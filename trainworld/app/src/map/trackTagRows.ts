@@ -271,8 +271,18 @@ export function headingChevron(colour: string, deg: number): HTMLSpanElement {
   c.className = "heading-chevron";
   c.style.color = colour;
   c.style.transform = `rotate(${deg.toFixed(1)}deg)`;
-  c.innerHTML = `<svg viewBox="0 0 14 14" width="${14 * CHEV_PX_PER_UNIT}" height="${14 * CHEV_PX_PER_UNIT}" style="display:block;overflow:visible"><path d="M4.32 3.5 L10.38 7 L4.32 10.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  c.innerHTML = `<svg viewBox="0 0 14 14" width="${14 * CHEV_PX_PER_UNIT}" height="${14 * CHEV_PX_PER_UNIT}" style="display:block;overflow:visible"><path d="${CHEVRON}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   return c;
+}
+
+const CHEVRON = "M4.32 3.5 L10.38 7 L4.32 10.5";
+/** An arrow against a bar: trains come in this way and turn back. */
+const TURN_SIGN = "M2.7 7 H7.6 M5.3 4.6 L7.7 7 L5.3 9.4 M10.9 3.7 V10.3";
+
+/** Draws the turn back sign in `chevron` (`headingChevron`) in place of its V, or the V again. */
+export function setTurnSign(chevron: HTMLElement, turn: boolean) {
+  const path = chevron.querySelector("path")!, d = turn ? TURN_SIGN : CHEVRON;
+  if (path.getAttribute("d") !== d) path.setAttribute("d", d);
 }
 
 /** One line of the tag holding `facts`. */

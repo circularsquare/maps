@@ -1,7 +1,7 @@
 //! Trailing blocks `LTW2` through `LWT1`, each writer paired with its reader, plus `fold_ltw`.
 
 use super::super::super::params::*;
-use super::super::{ease_valid, live_rail, plat_slot, push_valid, saved_stops, ONES_LEVEL, R, W};
+use super::super::{ease_valid, live_rail, plat_slot, push_valid, saved_stops, LIT_LEVEL, ONES_LEVEL, R, W};
 use super::{picked, DecodeCtx, EncodeCtx};
 use crate::track::bus::BusSize;
 use crate::track::lateral::{LineOff, Shape};
@@ -238,7 +238,8 @@ pub(crate) fn read_lte<const WINDOWED: bool>(r: &mut R, c: &mut DecodeCtx) -> Re
 // --- LRS1 ---
 
 /// T-5416: per-run stored `RunStop` lists for every rail line: count, then per line its dense index
-/// and two runs, each a count followed by `(nid, flags[0..2=side, 2=pinned, 3=has_serves, 4=one, 5=list], slot_or_255, [serves_nid], [count, (nid, slot)...])`.
+/// and two runs, each a count followed by `(nid, flags[0..2=side, 2=pinned, 3=has_serves, 4=one, 5=list], slot_or_255, [serves_nid], [count, (nid, slot)...])`,
+/// the list the stop's platforms (`RunStop::lit`) in slot order.
 pub(crate) fn write_lrs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
     let node = |n: u32| c.node_id.get(n as usize).copied().unwrap_or(u32::MAX);
     let runs = |l: u32| Some(c.net.line_runs(l)).filter(|runs| live_rail(c.net, l) && runs.iter().any(|run| !run.is_empty()));
@@ -246,18 +247,21 @@ pub(crate) fn write_lrs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
         w.u(i);
         for run in runs {
             w.count(run, |w, rs| {
-                let list = rs.pin == Pin::Any;
+                let mut list: Vec<u8> = (0..16).filter(|&p| rs.lights(p)).filter_map(|p| plat_slot(c.net, rs.node, p)).collect();
+                list.sort_unstable();
                 let has_serves = rs.serves != rs.node;
                 let flags = rs.side.min(EXACT_ONLY)
                     | (rs.is_pinned() as u8) << 2
                     | (has_serves as u8) << 3
                     | (rs.one as u8) << 4
-                    | (list as u8) << 5;
+                    | (!list.is_empty() as u8) << 5;
                 let nid = node(rs.node);
                 let place = rs.place.filter(|_| nid != u32::MAX && c.net.is_station(rs.node));
                 w.all([nid, flags as u32, place.and_then(|p| plat_slot(c.net, rs.node, p)).unwrap_or(255) as u32]);
                 w.all(has_serves.then(|| node(rs.serves)));
-                w.all(list.then_some(0u32));
+                if !list.is_empty() {
+                    w.count(list, |w, slot| w.all([nid, slot as u32]));
+                }
             });
         }
     });
@@ -270,27 +274,38 @@ pub(crate) fn read_lrs1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
         let mut runs: Runs = [vec![], vec![]];
         for run in &mut runs {
             for _ in 0..r.u()? {
-                let (node, flags, slot) = (r.u()?, r.u()?, r.u()?);
+                let (node, flags, mut slot) = (r.u()?, r.u()?, r.u()?);
                 let serves_raw = if flags & 8 != 0 { Some(r.u()?) } else { None };
-                let side = (flags & 3) as u8;
+                let mut side = (flags & 3) as u8;
                 let bad_flags = (flags >> 6) != 0 || side > EXACT_ONLY;
-                let pin = if flags & 32 != 0 {
-                    let count = r.u()?;
-                    if count != 0 {
-                        c.unknown += 1;
-                    }
-                    for _ in 0..count {
-                        (r.u()?, r.u()?);
-                    }
-                    Pin::Any
-                } else if flags & 4 != 0 { Pin::Pinned } else { Pin::Auto };
+                let pin = if flags & 4 != 0 { Pin::Pinned } else { Pin::Auto };
                 let n = if rail && !bad_flags { c.saved_node(node) } else { None };
+                let mut lit = 0;
+                if flags & 32 != 0 {
+                    for _ in 0..r.u()? {
+                        let (at, slot) = (r.u()?, r.u()?);
+                        match c.saved_place(n, slot).flatten().filter(|_| at == node) {
+                            Some(p) => lit |= 1 << p,
+                            None => c.unknown += 1,
+                        }
+                    }
+                    if c.level < LIT_LEVEL {
+                        // An end open to any platform, which held it to neither its side nor its platform.
+                        (side, slot, lit) = (EXACT_ONLY, 255, u16::MAX);
+                    }
+                }
                 let serves = match serves_raw {
                     Some(s) if n.is_some() => c.saved_node(s),
                     _ => n,
                 };
                 match (n, serves, c.saved_place(n, slot)) {
-                    (Some(node), Some(serves), Some(place)) => run.push(RunStop { node, side, place, pin, one: flags & 16 != 0, serves }),
+                    (Some(node), Some(serves), Some(place)) => {
+                        let mut stop = RunStop { node, side, place, pin, lit: 0, one: flags & 16 != 0, serves };
+                        if lit != 0 {
+                            stop.light(lit);
+                        }
+                        run.push(stop);
+                    }
                     _ => c.unknown += 1,
                 }
             }

@@ -243,6 +243,23 @@ impl Network {
         out
     }
 
+    /// How many lines but `but` use each platform of station `n`, by key: stop there, turn back there or run past it, on
+    /// either way.
+    pub(crate) fn place_users(&self, n: u32, but: u32) -> [usize; 16] {
+        let lines: Vec<u32> = super::passing::rail_lines_at_both_ways(self, n).into_iter().filter(|&l| l != but).collect();
+        let mut keys: Vec<(u32, u16)> = lines.iter().map(|&l| {
+            let stops = self.line_plats(l).iter().filter(|x| x.0 == n).fold(0, |keys, x| keys | 1u16 << x.2);
+            let lists = self.line_runs(l).iter().filter_map(|run| run.last()).filter(|s| s.node == n).fold(0, |keys, s| keys | s.lit);
+            (l, stops | lists)
+        }).collect();
+        for (l, _, place) in self.through_places(&[(n, lines)]).remove(&n).unwrap_or_default() {
+            if let (Some(place), Some(x)) = (place, keys.iter_mut().find(|x| x.0 == l)) {
+                x.1 |= 1 << place;
+            }
+        }
+        std::array::from_fn(|p| keys.iter().filter(|x| x.1 >> p & 1 != 0).count())
+    }
+
     /// Each track a train may arrive at station `n` on from `side`, as its platform and `running_rank`.
     fn ways_in(&self, n: u32, side: u8) -> Vec<(u8, i32)> {
         if !self.node_ok(n) || !self.by_track(n) {

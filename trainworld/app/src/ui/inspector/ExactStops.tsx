@@ -5,11 +5,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { t as tr, tNumber } from "../../i18n";
 import { complexOf } from "../../game/complexView";
-import { openEndText } from "../../game/endWhy";
-import { stationNodes } from "../../game/links";
 import { shown as pendingShown } from "../../game/pending";
-import { linesById, world } from "../../game/world";
-import type { Vehicle } from "../../game/vehicle";
 import type { LineVia } from "../../game/types";
 import { stopRowAdd, selection, loopTap, viaTap, type RailAddPosition } from "../../game/ui";
 import { setListHot } from "../../map/hovered";
@@ -114,12 +110,10 @@ export function useRailRows(line: number, stops: number, vias: LineVia[] | undef
   return { controls, waypointRows };
 }
 
-export function ExactStops({ line, lineNum, vehicle, visits, flip = false, colour, name, editing, vias, onDrop }: {
-  line: string; lineNum: number; vehicle: Vehicle; visits: number[]; flip?: boolean; colour: string; name: ReadonlyMap<string, string>; editing: boolean; vias?: LineVia[]; onDrop: (ref: PlaceRef) => void;
+export function ExactStops({ line, lineNum, visits, flip = false, colour, name, editing, vias, onDrop }: {
+  line: string; lineNum: number; visits: number[]; flip?: boolean; colour: string; name: ReadonlyMap<string, string>; editing: boolean; vias?: LineVia[]; onDrop: (ref: PlaceRef) => void;
 }) {
   const rows = exactRows(visits, flip);
-  const w = world.value, input = w && linesById(w).get(line);
-  const anyTip = (station: string) => (input && openEndText(input, w.lineStats[line], stationNodes(station))) || tr("exactStops.anyTip", { vehicle });
   const { controls, waypointRows } = useRailRows(lineNum, rows.length, vias, editing);
   // a stop's boardings count both ways: they go on its first row (hidden while editing exact stops, T-5143)
   const counted = new Set<number>();
@@ -135,7 +129,7 @@ export function ExactStops({ line, lineNum, vehicle, visits, flip = false, colou
           <>
             <li data-station={s} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
               <span class="grow">
-                <span class={"visit-n num" + (r.pin === 1 ? "" : " auto")} data-tip={r.pin === 2 ? anyTip(s) : tr(r.pin === 0 ? "exactStops.autoTip" : "exactStops.pinnedTip")}>{tNumber(k + 1)}</span>
+                <span class={"visit-n num" + (r.pin === 1 ? "" : " auto")} data-tip={tr(r.pin === 0 ? "exactStops.autoTip" : "exactStops.pinnedTip")}>{tNumber(k + 1)}</span>
                 <span class="stop-name" onClick={() => { selection.value = { kind: "station", station: s }; }}>{label}</span>
               </span>
               {!editing && (first ? <StopToday line={line} i={r.place} /> : <span class="n" />)}

@@ -73,6 +73,7 @@ fn four_minute_line() -> (TrackApi, u32) {
     crate::track::tests::terminals_at_dead_ends(&mut a.w); // both platforms at each end (T-2986)
     let id = a.new_line_id();
     assert_eq!(a.set_line_timed(id, &[s0, s1], 2, 2, 2, (30.0, 420.0), 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     (a, id)
 }
@@ -92,6 +93,7 @@ fn full_track_lists_the_edges_of_full_sections() {
     crate::track::tests::terminals_at_dead_ends(&mut a.w); // both platforms at each end (T-2986)
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[s0, s1], 60, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let full = a.full_track(0);
     assert!(!full.is_empty() && full.chunks(3).all(|c| c[1] >= FULL_RHO && c[2] > 20.0), "{full:?}");
@@ -222,6 +224,7 @@ fn headway_lines_follow_their_round_trip() {
     let mid = a.nodes_info().chunks(10).find(|c| (c[1] - 3000.0).abs() < 1.0).unwrap()[0] as u32;
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[s0, s1], 2, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.line_auto(id).is_empty());
     let manual = slots_to_rows(a.w.svc.lines[id as usize].trains);

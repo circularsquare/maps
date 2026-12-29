@@ -1,7 +1,7 @@
 //! T-5416 / T-5677: load-time migration of pre-level-72 saves from `load_table` into `line_runs`, before `keep_backs`.
 
 use crate::track::circuit::{find_hop, laps_with, passed_before, Circuit, Entry, Ground};
-use crate::track::net::{run_stop_nodes, EXACT_ONLY, LineData, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules};
+use crate::track::net::{run_stop_nodes, EXACT_ONLY, LineData, LoopKind, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules};
 use crate::track::runs::{has_unserved, serve_unserved, stops_at, stops_closed, Stand};
 use crate::track::vias::TrackSpot;
 
@@ -19,6 +19,50 @@ pub struct SavedVia {
 
 /// Waypoints of saves, until each has its place in the line's own lists.
 impl Network {
+    /// Give the ends of lines from saves below `LIT_LEVEL` the platforms their trains used: an end open to any platform,
+    /// and on a normal line each at a Terminal the player set no platform at, used its own and the one paired with it where
+    /// trains had a way there. A line without a route has all of the station's until it runs again.
+    pub(crate) fn light_old_ends(&mut self) {
+        for l in 0..self.line_count() as u32 {
+            let i = l as usize;
+            if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_kind[i] == LoopKind::Circle { continue; }
+            let terminal = |n: u32| self.station_upgrades(n) & crate::track::upgrades::TERMINAL != 0;
+            let ends: Vec<(usize, usize)> = (0..2)
+                .filter_map(|r| Some((r, self.line_runs(l)[r].len().checked_sub(1)?)))
+                .filter(|&(r, k)| {
+                    let s = self.line_runs(l)[r][k];
+                    s.lit != 0 || !s.is_pinned() && terminal(s.node)
+                })
+                .collect();
+            if ends.is_empty() { continue; }
+            let mut line = self.line_circuit[i].clone();
+            let broken = self.line_broken[i];
+            if !broken {
+                let paths = [self.line_path(l).to_vec(), self.back_path(l).unwrap_or_default()];
+                line.settle_auto(self, &paths, self.line_balloon(l), self.line_exact[i]);
+            }
+            for &(r, k) in &ends {
+                let s = line.runs()[r][k];
+                // (E30: a list needs a Terminal)
+                let keys = if terminal(s.node) { self.end_pair(&RunStop { place: s.place.filter(|_| !broken), ..s }) } else { 0 };
+                line.change_stop(r, k, |s| {
+                    s.lit = 0;
+                    s.light(keys);
+                });
+            }
+            self.line_circuit[i] = line;
+            if broken { continue; }
+            let used = crate::track::service::build_line(self, l).ends;
+            for (r, k) in ends {
+                // (one that only waits for construction keeps its list)
+                if used[r].station.is_none() || used[r].why.is_some() {
+                    self.line_circuit[i].change_stop(r, k, |s| s.lit = 0);
+                }
+            }
+        }
+        self.refresh_line_views();
+    }
+
     /// The hop of its run's own stops that `v` of `d` is in: of those its row spans, the one it lies nearest to (more than
     /// one where the list, in another order than the run's, has no row for a stop). None on a run without stops yet.
     pub(crate) fn own_hop(&self, d: &LineData, v: &SavedVia) -> Option<usize> {
@@ -197,12 +241,12 @@ impl Network {
                 .map(|s| {
                     let serves = serves_of(s);
                     if let Some(&(_, side, place)) = rules.plats.iter().find(|x| x.0 == s && x.1 < 2) {
-                        RunStop { node: s, side, place: Some(place), pin, one: false, serves }
+                        RunStop { node: s, side, place: Some(place), pin, lit: 0, one: false, serves }
                     } else if let Some(side) = self.one_stop_side(rules.ones, s) {
                         let place = self.by_track(s).then(|| self.side_places(s, side).first().copied()).flatten();
-                        RunStop { node: s, side, place, pin, one: false, serves }
+                        RunStop { node: s, side, place, pin, lit: 0, one: false, serves }
                     } else {
-                        RunStop { node: s, side: EXACT_ONLY, place: None, pin, one: false, serves }
+                        RunStop { node: s, side: EXACT_ONLY, place: None, pin, lit: 0, one: false, serves }
                     }
                 })
                 .collect();
@@ -213,7 +257,7 @@ impl Network {
                 .iter()
                 .copied()
                 .filter(|&s| self.node_ok(s))
-                .map(|s| RunStop { node: s, side: EXACT_ONLY, place: None, pin, one: false, serves: serves_of(s) })
+                .map(|s| RunStop { node: s, side: EXACT_ONLY, place: None, pin, lit: 0, one: false, serves: serves_of(s) })
                 .collect();
         };
         let mut out = Vec::with_capacity(stops.len());
@@ -237,12 +281,12 @@ impl Network {
                         continue;
                     }
                     let place = stand.and_then(|x| x.1);
-                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place, pin, one: false, serves });
+                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place, pin, lit: 0, one: false, serves });
                 } else {
                     if !stands && self.one_side(s).is_some() {
                         continue;
                     }
-                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None, pin, one: false, serves });
+                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None, pin, lit: 0, one: false, serves });
                 }
             } else {
                 let pin_e = sn.arr[k - 1];
@@ -253,12 +297,12 @@ impl Network {
                 if self.by_track(s) {
                     let Some(sd) = side else { continue };
                     let Some(place) = self.track_of(pin_e).and_then(|t| self.arrive_place(s, sd, t)) else { continue };
-                    out.push(RunStop { node: s, side: sd, place: Some(place), pin, one: false, serves });
+                    out.push(RunStop { node: s, side: sd, place: Some(place), pin, lit: 0, one: false, serves });
                 } else {
                     if side.is_some_and(|sd| self.one_side(s).is_some_and(|w| w != sd)) {
                         continue;
                     }
-                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None, pin, one: false, serves });
+                    out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None, pin, lit: 0, one: false, serves });
                 }
             }
         }
@@ -330,9 +374,9 @@ impl Network {
                         let r0_side = r0.iter().find(|x| x.node == s).map(|x| x.side).unwrap_or(EXACT_ONLY);
                         let rev_plat = rules.plats.iter().find(|x| x.0 == s && x.1 < 2 && x.1 != r0_side);
                         if let Some(&(_, side, place)) = rev_plat {
-                            RunStop { node: s, side, place: Some(place), pin, one: false, serves: s }
+                            RunStop { node: s, side, place: Some(place), pin, lit: 0, one: false, serves: s }
                         } else {
-                            RunStop { node: s, side: EXACT_ONLY, place: None, pin, one: false, serves: s }
+                            RunStop { node: s, side: EXACT_ONLY, place: None, pin, lit: 0, one: false, serves: s }
                         }
                     })
                     .collect()

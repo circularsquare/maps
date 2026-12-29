@@ -72,8 +72,8 @@ fn t7165_removal_keeps_two_platforms_of_one_station() {
     assert!(drop_b(&mut ring));
     assert_eq!(ring[0], [leave, other, c, a]);
 
-    for pin in [Pin::Any, Pin::Auto] {
-        let open = RunStop { pin, ..RunStop::auto(a.node) };
+    let list = RunStop { lit: 3, ..RunStop::pinned(a.node, crate::track::net::EXACT_ONLY, None) };
+    for open in [list, RunStop::auto(a.node)] {
         let mut single = [vec![open, b, a, c], vec![]];
         assert!(drop_b(&mut single));
         assert_eq!(single[0], [a, c]);
@@ -242,6 +242,11 @@ fn t7618_a_bound_drops_no_winner() {
         ];
         for (tag, scene, buttons) in scenes {
             let mut s = scene(right_hand);
+            if tag == "only the way back passes it" {
+                let (net, w) = (&s.a.w.net, crate::track::wasm::test_util::scenes::station_named(&s.a, "W"));
+                assert_eq!(net.place_users(w, u32::MAX).iter().sum::<usize>(), 1, "a platform passed on the way back is used");
+                assert_eq!(net.place_users(w, s.line), [0; 16]);
+            }
             let tag = format!("{tag}, right hand {right_hand}");
             let net = &s.a.w.net;
             let d = net.line_data(s.line).unwrap();
@@ -1465,7 +1470,7 @@ fn t6966_ghost_rows_are_the_clicks_rows() {
     let plats: Vec<(u8, u32, bool)> = a
         .line_platforms(s.local)
         .chunks_exact(7)
-        .filter(|r| r[0] as u32 == s.st_b && r[4] as u32 != super::platforms::ANY_PLACE)
+        .filter(|r| r[0] as u32 == s.st_b)
         .map(|r| (r[1] as u8, r[4] as u32, r[3] == 1.0))
         .collect();
     let off = plats
@@ -1546,7 +1551,7 @@ fn t7163_stop_click_reports_new_reversal_tier() {
 
     // Adding the stop via `platform_stop` also records `(4, B)`.
     let plat = a.line_platforms(l).chunks_exact(7)
-        .find(|r| r[0] as u32 == st_z && r[4] as u32 != super::platforms::ANY_PLACE)
+        .find(|r| r[0] as u32 == st_z)
         .map(|r| (r[1] as u32, r[4] as u32))
         .expect("platform at Z");
     assert_eq!(a.platform_stop(l, st_z, plat.0, plat.1), 0, "{}", a.issues());

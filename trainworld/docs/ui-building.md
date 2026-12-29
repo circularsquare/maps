@@ -1246,7 +1246,7 @@ Pressing or releasing Shift updates the preview on the next pointer move.
 Where exact circles show, a circle takes the stop click.
 
 See [Exact stops](#exact-stops), [Markers and clicks](#markers-and-clicks),
-[Waypoints](#waypoints), [Pick platforms](#pick-platforms), [Gaps and marks](#gaps-and-marks) and [Loops](#loops).
+[Waypoints](#waypoints), [Platforms at a line's end](#platforms-at-a-lines-end), [Gaps and marks](#gaps-and-marks) and [Loops](#loops).
 
 ### Exact stops
 
@@ -1261,15 +1261,14 @@ goes by left out; a stop's boardings (both ways') on its first row when not edit
 marks, or times.
 
 An Auto stop's number in the list is italic with a dashed underline and its lit platform circle has a dashed ring.
-The hover distinguishes Auto from Pinned (`line_visits`: 0 Auto, 1 Pinned, 2 Any).
+The hover distinguishes Auto from Pinned (`line_visits`: 0 Auto, 1 Pinned).
 While editing exact stops, boarding counts and their heading are hidden to make room for two per-row buttons:
 the next click on track places a waypoint, or the next click on a station or platform circle inserts that stop
 after the row (`linePlace`). Escape or clicking the active button again cancels. Clicking a circle on a loop adds the stop
 inside the lap arriving that way, or grows a balloon's stem past its end.
 
 The map shows a circle per stop point automatically, one per platform for each way its track runs,
-plus at the line's end any platform trains can turn into (one per direction on two-way track, paired
-outward along the track). Clicking a stop never changes a track's direction. A Spanish station's two
+and at the line's end one per platform trains can turn back on ([Platforms at a line's end](#platforms-at-a-lines-end)). Clicking a stop never changes a track's direction. A Spanish station's two
 platform edges on one track share one pair. At through stations, a one-way track running against the
 arrival shows a dim circle for that direction unless a turn makes the platform available. Hovering or
 clicking it says why. Clicking it leaves the line and track unchanged. Platforms used by another rail
@@ -1285,7 +1284,6 @@ Across the station, each pair sits at least half a step beyond the previous pair
 diameter plus 4 px. The same spacing rule as the track tool's extend arrows spreads pairs only as far as
 needed. Circles at stacked or crossing stations can also slide along the platform to avoid each other.
 Circles are tinted by track level (`levelColour`, 25% on unchosen discs, 30% on chosen white rings) and drawn lower level first.
-Any doesn't count toward either zoom cutoff here or in [Pick platforms](#pick-platforms).
 Chosen circles show the visit numbers in the line's colour with a visible outside direction chevron. A station
 clicked without a platform gets the one facing the way from the previous stop, chosen automatically until the line
 first runs.
@@ -1385,26 +1383,25 @@ takes it out (the dot goes at once, the route is made again
 drops a line's waypoint asks first saying the line will
   lose it. Bus lines have none.
 
-### Pick platforms
+### Platforms at a line's end
 
-The editing bar remembers the toggle per browser for mouse and touch. On open
-and loop rail lines alike, each station that can serve one way gets a round button per platform in place of its
-marker, an arrow inside the way its trains run. A through pair follows the running side, a one-way or one-track
-station gets one. A button is in the line's colour where its trains stop there, white with a grey ring where they
-don't, with the blueprint tint as above. A click turns that platform alone on or off. It shows at once and the
-worker's answer replaces it. A station with several platforms a way has a button for each, in track order from the
-left looking along side 0's way. A track both ways has two side by side
-  along it. The one the line stops at is in its colour. Clicking another platform of the station or a linked
-  platform the stop can use moves that visit and keeps the other picks. A different pass through that platform
-  adds a stop (R67). With Exact stops, only an automatic stop (dashed) moves. Clicking another platform
-  adds a stop beside one you chose. Click the old one to take it out.
-  At a turning end with extra room and multiple platform buttons for the arrival side, **A** lets trains use any platform.
-  The same choice appears with Exact stops. A lit A has a dashed ring and the exact list shows a dashed number.
-  The platforms trains use while A is lit look selected in a faded line color and show the stop number with Exact stops.
-  Clicking a platform pins the end again. Clicking the lit A removes the stop. A hides while adding a waypoint or
-inserting a stop.
-  Buttons appear from zoom 14.5 at every station in the same two staggered columns as exact stops.
-  Below that zoom, one or two buttons stay visible. Stations with more buttons show the plain marker instead.
+At a station where a line turns back, normal or on exact stops, the platforms on the side its trains arrive by each get a
+round button with the **turn back sign**: an arrow against a bar, pointing the way trains come in. Every platform has it,
+whichever way its track runs, as trains turn back on one-way track too. Lit ones are in the line's colour, the others white
+with a grey ring, with the blueprint tint as above. The line's buttons on the other side show only where it stops there.
+
+- **At a Terminal** a click on an unlit platform lets the line's trains turn back there too, and a click on a lit one takes
+  it away from them. They stay one stop, with one number and one row. A click on the only lit one removes the stop (R93).
+- **Without a Terminal** a click moves the stop (R67), and the hover adds that more than one platform needs a terminal. It
+  never buys one. With Exact stops, an end the player picked stays, and a click on another platform adds a stop: the lit
+  platform has the sign and the others keep their arrows.
+- A platform trains can't get in to and out of has its crossovers planned with the click, offered at their price where
+  automatic crossovers are off. Where none fits, the hover and the click say so.
+- While a waypoint or a row's stop is being added, the buttons show arrows, as a click there adds to the line.
+
+A click shows at once and the worker's answer replaces it. On a normal line every other station keeps its marker; a line on
+exact stops has a circle for each platform everywhere. On a normal line buttons show from zoom 14.5, and at any zoom
+where there are one or two. Shift+click on a button is one on its station.
 
 Under the name the tag offers to add, move or remove according to the trial click, or gives the click's
 own reason for refusal, then the marker's right-click row. The arrow dims for an opposing track or approach,

@@ -665,7 +665,7 @@ impl Network {
             }
         };
         self.line_runs(l).iter().all(|run| {
-            run.iter().enumerate().all(|(k, rs)| !(rs.is_pinned() && rs.side < 2) || rs.place.map_or(true, |pl| ok(k, rs, pl)))
+            run.iter().enumerate().all(|(k, rs)| !(rs.picked() && rs.side < 2) || rs.place.map_or(true, |pl| ok(k, rs, pl)))
         })
     }
 

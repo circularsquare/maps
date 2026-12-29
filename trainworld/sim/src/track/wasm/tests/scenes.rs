@@ -2,7 +2,7 @@
 //! final track count, and passes the rule checks (`track/invariants.rs`: I0-I4) as it is built; a test takes a scene and
 //! its named handles instead of building its own.
 
-use super::{api_rich, at_node, ends, free, node_near, tool_station};
+use super::{api_rich, at_node, ends, free, light_all_ends, node_near, tool_station};
 use crate::track::params::PLATFORM_MIN;
 use crate::track::upgrades::TERMINAL;
 pub(crate) use crate::track::wasm::stations::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
@@ -74,6 +74,7 @@ impl Build {
         let l = self.a.new_line_id();
         let r = self.a.set_line_with_trains(l, stops, 4, 2, 1, 0, 0, name.into());
         self.ok(r, &format!("line {name}"));
+        light_all_ends(&mut self.a);
         l
     }
 
@@ -85,6 +86,7 @@ impl Build {
     fn terminals(&mut self, at: &[u32]) {
         let r = self.a.set_station_upgrade(at, TERMINAL, true);
         self.ok(r, "Terminals");
+        light_all_ends(&mut self.a);
     }
 
     /// The rule checks on the scene as built: nothing noted while laying it (I0, I3, I4), and each of `lines` running,

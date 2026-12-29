@@ -125,7 +125,8 @@ impl TrackApi {
     pub fn line_exact(&self, id: u32) -> bool {
         self.w.net.line_ok(id) && self.w.net.line_exact[id as usize]
     }
-    /// Switching off keeps the runs but may change ridership when both ways now share one stop list.
+    /// Switching off keeps the runs but may change ridership when both ways now share one stop list. An end's list of
+    /// platforms stays either way.
     pub fn set_line_exact(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         if !self.w.net.line_holds_track(id) {
@@ -135,7 +136,6 @@ impl TrackApi {
             return 1;
         }
         d.exact = on;
-        let set = d.circuit.runs().each_ref().map(|run| run.last().is_some_and(|s| s.is_pinned()));
         // pinned where the runs stop now: an Auto stop's place may predate a reroute
         if on && !d.path.is_empty() {
             let back_p = self.w.net.back_path(id).unwrap_or_default();
@@ -143,23 +143,17 @@ impl TrackApi {
             d.circuit.settle_auto(&self.w.net, &[d.path.clone(), back_p], balloon, on);
         }
         d.circuit.each_stop(|s| {
-            s.pin = if on && s.side < 2 {
-                crate::track::runs::Pin::Pinned
+            if on && (s.side < 2 || s.lit != 0) {
+                s.hold();
             } else {
-                crate::track::runs::Pin::Auto
-            };
+                s.pin = crate::track::runs::Pin::Auto;
+            }
         });
         if !on {
             d.circuit.update_runs(&self.w.net, |runs| crate::track::runs::mark_ones(&self.w.net, runs));
         }
         if d.path.is_empty() {
             return self.commit_unrouted(id, &d, vec![], crossovers::EditKind::Priced);
-        }
-        // an end the player set no platform at stays open to any: one platform turns fewer trains
-        for r in (0..2).filter(|_| on) {
-            let Some(stop) = d.circuit.runs()[r].last().copied() else { continue };
-            let (_, end) = super::platforms::open_end(&self.w.net, &d, stop.node, stop.side);
-            if let Some(end) = end.filter(|e| e.visits().all(|(r, _)| !set[r])) { end.open(&mut d); }
         }
         d.sync_stops(&self.w.net);
         self.run(Op::Line { id, data: Some(d) })

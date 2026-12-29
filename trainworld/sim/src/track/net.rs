@@ -1909,8 +1909,9 @@ pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 mod keeps;
 pub mod move_plan;
 mod turn_end;
+#[cfg(test)]
+pub(in crate::track) use turn_end::WAYS_ASKED;
 pub use turn_end::{AltWay, EndAlt, EndTurn, EndWhy};
 pub(in crate::track) use turn_end::TurnNeed;
-#[cfg(test)]
 pub(in crate::track) use turn_end::other_platform_slot;
 pub use move_plan::{MoveGroup, MovePlan, PlannedShape};

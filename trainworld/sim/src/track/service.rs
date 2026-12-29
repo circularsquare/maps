@@ -707,7 +707,7 @@ impl LineSvc {
         }
     }
     pub fn after(&self, r: usize) -> usize {
-        if self.is_loop() { r } else { 1 - r }
+        crate::track::runs::run_after(self.is_loop(), r)
     }
     pub fn runs_on(&self, net: &Network, r: usize) -> bool {
         let (from, to) = (&self.runs[r], &self.runs[self.after(r)]);

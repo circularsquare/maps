@@ -1279,11 +1279,9 @@ fn t6825_her_berlin_end_at_turn() {
     let end = runs[0].last().unwrap();
     assert_eq!((end.node, end.side, end.place), (plu, 1, Some(0)));
     assert_eq!(runs[1][0].node, plu);
-    let buttons = a.line_platforms(id);
-    let any: Vec<_> = buttons.chunks_exact(7).filter(|row| row[4] as u32 == super::platforms::ANY_PLACE)
-        .map(|row| row[0] as u32).collect();
-    assert!(!any.contains(&urban));
-    assert!(any.contains(&plu), "{any:?}");
+    let ends: Vec<_> = a.line_turn_signs(id).chunks_exact(5).map(|row| row[0] as u32).collect();
+    assert!(!ends.contains(&urban));
+    assert!(ends.contains(&plu), "{ends:?}");
 }
 
 /// T-6551: her Berlin save settles node 1 on load (tracks 1..4 straight on, 5..6 into the double, no diagonal links,
@@ -1362,10 +1360,13 @@ fn t6973_her_leeds_regent_st_on_both_tracks() {
     assert!(a.load(&raw), "{path} loads");
     let line = 2u32;
     let regent = 15u32;
-    assert_eq!(a.platform_stop(line, regent, 0, 0), 0, "{}", a.issues());
+    let end = a.w.net.line_runs(line).iter().filter_map(|run| run.last()).find(|s| s.node == regent).unwrap();
+    if end.lights(1) {
+        assert_eq!(a.platform_stop(line, regent, 0, 1), 0, "{}", a.issues());
+    }
     a.w.settle_owed();
     let rt_pinned = a.w.svc.lines[line as usize].round_trip[0];
-    assert_eq!(a.platform_stop(line, regent, 0, super::platforms::ANY_PLACE), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(line, regent, 0, 1), 0, "{}", a.issues());
     a.w.settle_owed();
     let rt_any = a.w.svc.lines[line as usize].round_trip[0];
     assert!((rt_any - rt_pinned).abs() < 1e-6, "round trip on A ({rt_any:.3}) must match forced west turn ({rt_pinned:.3})");
@@ -1378,10 +1379,10 @@ fn t6973_her_leeds_regent_st_on_both_tracks() {
     assert!(alt.rows.iter().any(|row| row[0] as u32 == 46), "alt rows must include leg 46: {:?}", alt.rows);
 
     let buttons = a.line_platforms(line);
-    let faded = buttons.chunks_exact(7).any(|row| {
-        row[0] as u32 == regent && row[1] as u32 == 0 && row[4] as u32 == 1 && row[6] as i32 == 2
-    });
-    assert!(faded, "Regent St side 0 place 1 must have pin=2 (used by A)");
+    for place in [0, 1] {
+        let lit = buttons.chunks_exact(7).any(|row| row[0] as u32 == regent && row[1] as u32 == 0 && row[4] as u32 == place && row[3] == 1.0);
+        assert!(lit, "Regent St side 0 place {place} must be lit");
+    }
 
     let xos = a.line_crossovers(line);
     assert!(xos.contains(&29) && xos.contains(&46), "line_crossovers must hold 29 and 46: {xos:?}");

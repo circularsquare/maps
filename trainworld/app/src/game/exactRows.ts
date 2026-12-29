@@ -7,7 +7,7 @@ import { turnedLine } from "./turnedLine";
 /** A row of the list: the run (0 out, 1 back), its place on the line (`PlaceRef`), every stored `(run, index)` stop
  * this row stands for (its own, plus any dropped closing copy or merged terminus), the stop's slot in the
  * line's per-stop counts (-1 when uncounted), the station, its platform `(side, platPlace)`,
- * whether the player chose that platform (`pin` 1 Pinned, 0 Auto, 2 Any), and `next`, the stop of its run that the hop after it leaves from */
+ * whether the player chose that platform (`pin` 1 Pinned, 0 Auto), and `next`, the stop of its run that the hop after it leaves from */
 export interface Visit { run: number; n: number; stops: [run: number, index: number][]; place: number; node: number; side: number; platPlace: number; pin: number; next: { run: number; hop: number; n: number } }
 
 /** `line_visits` (seven numbers a visit: `[run, place, node, n, side, plat_place, pin]`) as the list's rows:

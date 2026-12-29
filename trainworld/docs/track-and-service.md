@@ -501,7 +501,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   The [save update card](ui-panels.md#save-update-card) shows the results of the load's repairs once.
 - **Crossovers** (`docs/track-rules.md` R13, D1, D2): manual crossovers are ordinary single tracks laid wherever
   they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, or one
-  makes the cycle more than 20 s faster, D1) and as arrival-side scissors for Terminal stations, on the arrival track and its partner (D2).
+  makes the cycle more than 20 s faster, D1) and as arrival-side scissors for Terminal stations, on the arrival track and its partner (D2),
+  and on another platform in the end's list where trains lack a way in or out (`lay_ways`).
   The game first looks for a line's turnback crossover up to 450 m along its own tracks on either side of its platform — past existing crossovers, changes in track count, or junctions where both tracks continue onto one piece (on the arrival side, the piece the line uses), and on the arrival side between the two single tracks the line runs on where the double splits into them, even at a fork with other branches — and the router picks whichever side gives the quicker round trip (R80). Because turning past the platform adds the run out to reverse a train length plus 40 m beyond the crossover (R27) and back, before the platform wins almost everywhere a spot fits there. If the line still turns back more than 450 m past its platform, the game tries the nearest places before or past the platform where the line uses two different tracks in opposite directions on the same piece. It keeps the first crossover that fits and shortens the round trip by more than 20 seconds (D1).
 - **High-speed track** (T-817, design notes/T-817.md): the third setting, single, double or quad (T-3352: single high-speed is 0.6 x 1.5 of double, one way or two; T-3126; 4 m apart, quad is one 4-track high-speed piece, priced at 1.8 times the double), a flyover's legs are one-way single high-speed (T-3170, "Flyovers" below), and a flying junction can be built by hand of the same.
   An edge flag (`EdgeData::hsr`, `TrackApi::set_route_hsr`), so a station placed on open ground
@@ -1112,8 +1113,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   track's); a passage half at each end, a building evenly over its constructed members; counted with the station
   (its Upkeep row, its lines' shares, its region; a port's waiting room with the port). The buy buttons' hovers give
   it under the price ("Upkeep $5k per day").
-  - **Terminal** (turnback sidings): a train turning at a line's end here is pooled over the end's two platforms
-    instead of holding one: 30 an hour a pair of tracks at the default turnaround, where without one it is 15 (6.2;
+  - **Terminal** (turnback sidings): a train turning at a line's end here is pooled over the platforms the line has
+    lit there (R93) instead of holding one: 30 an hour a pair of tracks at the default turnaround, where without one it is 15 (6.2;
     T-3107, Anita 2026-11-10: a dead end and a through station turn alike, and "terminal = 30 trains an hour" is all a
     player needs). A train reversing partway keeps to one platform, terminal or not (6.2, T-4178). The
     map draws no sidings and no train past the platform (T-3053); it draws the box's two ends as thick dark bars
@@ -1455,8 +1456,8 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   per place at the default 3 minutes, 30 an hour across a terminal's pair at 3 minutes and at 2; never
   counted quicker than 240 s, so no turnaround setting beats 30). Each turn carries its own platform
   set (E30, T-7000/T-7005): a run end takes its arrival platform track from `LineSvc::ends` (`Network::end_turn`),
-  plus its partner track where the line ends unpicked (`runs::end_platform_set` false) at a terminal
-  and trains have a way in and a way out of it; a partway reversal stands on its arrival platform track alone.
+  plus, at a terminal, the other platforms in the end stop's list (`RunStop::lit`, T-7911) that trains have a way in to
+  and a way out of. Clicks on the platforms set the list (R93); without one it uses its own alone. A new end, and an automatic one whose station gets a terminal, is given its list by the game ("Platform picks"); a partway reversal stands on its arrival platform track alone.
   `Network::turn_ways` finds the ways (T-7911): from the platform outward on the side trains arrive, over the
   fewest crossovers, then the shortest, to where the track meets the line's own run in and its run out, up to 450 m
   or as far as the crossover the line itself turns over. A crossover the player placed counts like any other.
@@ -1482,11 +1483,11 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   with one. Where all trains turn beyond the station, on no more platforms than are counted, it is kind 16, with the second hint always, since a terminal
   gives them nothing; at a track end it is kind 15, worded "Trains reverse here." with no hint (T-7671, T-7725).
   **Why an end uses one platform** (T-7766): `Network::end_turn` gives one reason (`EndWhy`) where the end has a second
-  platform, the first that holds: trains turn past the station, no Terminal (never on a tram stop), the end is set to
-  one platform, a crossover is missing. At a Terminal not set to one platform, a missing leg of its crossover that has no
+  platform, the first that holds: trains turn past the station, no Terminal (never on a tram stop), a crossover to a
+  platform in its list is missing. At a Terminal, a missing leg of its crossover that has no
   spot (`Network::leg_has_room`) reads as no room to fit a crossover, also where trains turn past the station because
   they reverse before they are back at it. A turning resource on one platform carries the reason its turns share. The
-  turning dot, the **A** button, an open end in the exact stops list, the Terminal's hover and the full-turning advice all read it (`game/endWhy.ts`),
+  turning dot, the platform buttons' hover (no Terminal), the Terminal's hover and the full-turning advice all read it (`game/endWhy.ts`),
   and the notice for building a Terminal adds the no-room sentence. Before the click, the Terminal hover gives the
   same warning from a dry run of the build. **Build at ends** previews both ends together and names each affected
   station. The hover and the notice stay silent where a line ending there has no reason.
@@ -1946,8 +1947,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   On an exact line another node also adds a stop (R67). The line is routed with its other picks as they
   are, and, trains keeping their track between stations, with only the new one where they leave no way to it (the
   other stops follow where the line then stops); neither reaching it, the stop is added and the line is broken.
-  A line's end has buttons only on the side its
-  trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
+  Where a line turns back, every platform on the side its trains arrive by has a button, whichever way its track runs
+  (`TurnEnd`): at a Terminal a click adds the platform or takes it off, elsewhere it moves the stop (R93, R67). The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
   turn back more is served by the other. T-5140, T-6827: in exact stops mode, `by_track` stations offer platform buttons for the ways each track runs (`platform_sides_for`, `exact_places_for_side`), plus any far-flavour stub-turn platform trains can turn into, whether or not the line stops or ends there (`Network::reachable_places`); clicking a stop never changes a track's direction, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
 - **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
@@ -1960,8 +1961,14 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   one fewest stop at too (`aimed_platform`, track-rules.md). While crossovers are laid, the lean
   off platforms others run through only decides between equal plans (`RUN_THROUGH_LAYING_S`), so it never moves a
   crossover; the lean toward the platform fewest stop at, or the running side where none do, stays 1.5 s (gap: a line at the station only on its way back isn't
-  counted, running through or stopping, `plat_uses`, T-7420), and exact stops require their pinned platform track except at an end set to A (LRS1 flag 32 with an empty list), which keeps only its station and arrival side (R24). A loop's closing hop arrives on the platform it
-  leaves from (`closes_on_track`, checked by `check_route_with` where two or more serve that way). One router finds
+  counted, running through or stopping, `plat_uses`, T-7420), and exact stops require their pinned platform track except at an end with a list of platforms (`RunStop::lit`, `LRS1` flag 32), which takes any of them from either side (R24); an automatic end keeps to its list too, unless that leaves no route. A loop's closing hop arrives on the platform it
+  leaves from (`closes_on_track`, checked by `check_route_with` where two or more serve that way). **Free platforms for a new end**
+  (`pick_free_platforms`, T-7911): an edit that makes a line turn back at a station where it didn't gives that end, unless the
+  player picked its platform, two platforms side by side at a terminal, else one. Best first: fewest other lines stopping, turning or passing there (`place_users`),
+  fewest ways in or out missing, two of one island, nearest the quickest route's. The first that existing track reaches with at most 60 s more
+  round trip is taken, three routes searched at most, else the best that has the quickest route's platform. With automatic crossovers off, only platforms that
+  already have a way in and out count. It is an automatic end's list, of one platform too, so later edits keep it. Buying a
+  terminal gives an end no one picked the platform beside its own by the same order; its trains keep their way, and no other edit moves a line's end to a free platform. One router finds
   and stores both runs (R21). A way change
   never moves a line silently: the question lists it (above).
 - **Exact stops** (T-3980, stage 11a of notes/T-3444-design/04-stops.md; `LineData::exact`, `TrackApi::set_line_exact`,
@@ -1969,7 +1976,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   out and back (`TrackApi::line_visits`: per visit the run, the stop's place in the list, the station the run stops at there
   and its number, below). A stop point is what a run already has: the station it stops at (the stop's own
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
-  stop time, path or train (an end the player set no platform at stays open to any platform). Switching back keeps the runs
+  stop time, path or train (an end keeps its list of platforms). Switching back keeps the runs
   but can change the line's ridership when demand counts both ways on one list with a passed stop.
   On switching back, an intermediate stop served in only one direction keeps that direction through later edits
   where the player can set it one way and the track does not force it. What exact changes is

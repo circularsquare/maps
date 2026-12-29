@@ -160,6 +160,7 @@ fn t5462_terminal_overlapping_x_scissors() {
     // each crossover splits its host in three
     let plain = doubles(&a) - 2 * singles(&a).len();
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(singles(&a).len(), 3, "1 at W + both scissors legs at E");
     let (n1, n2) = x_at(&a, es).expect("both legs at E share their two nodes");
     let host = (0..a.w.net.edge_count() as u32)
@@ -270,6 +271,7 @@ fn t7089_blueprint_scissors_keeps_running_line_on_one_platform() {
     d.upgrades |= crate::track::upgrades::TERMINAL;
     assert_eq!(a.run(Op::Station { node: es, data: Some(d) }), 0, "{}", a.issues());
     a.w.settle_owed();
+    crate::track::wasm::test_util::light_all_ends(&mut a);
 
     // Running line must stay on 1 platform while the opposing leg is blueprint.
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
@@ -288,7 +290,6 @@ fn t7089_blueprint_scissors_keeps_running_line_on_one_platform() {
 #[test]
 fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     use crate::track::capacity::ResKind;
-    use crate::track::runs::{end_platform_set, RunStop, Runs};
     use super::runrows_tests::sent;
     let x_at = |a: &TrackApi, es: u32| -> Option<(u32, u32)> {
         let xs: Vec<u32> = singles(a).into_iter().filter(|&s| (a.w.net.node_x[ends_of(a, s).0 as usize] - a.w.net.node_x[es as usize]).abs() < 400.0).collect();
@@ -301,6 +302,7 @@ fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     };
     let (mut a, _, es, l) = w_e_line(false);
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.w.settle_owed();
     let x_nodes = x_at(&a, es).expect("X scissors laid at E");
@@ -326,19 +328,15 @@ fn t6200_a_set_end_keeps_its_platform_at_a_terminal() {
     assert!((term_occ(&a, es) - occ_1).abs() < 1e-9);
     assert_eq!(x_at(&a, es), Some(x_nodes), "X scissors stay laid");
 
-    // Back to auto: restores spreading across both platforms
+    // Back to auto and A clicked: restores spreading across both platforms
     assert_eq!(a.set_line_exact(l, false), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     a.w.settle_owed();
     assert!(a.terminal_alt_ends(l).iter().any(|x| x.station == es));
     assert_eq!(picture_line_platforms(&a, es, l), 2);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 2);
     assert_eq!(sent(&a, l).places[0].len(), 2);
     assert!((term_occ(&a, es) - occ_2).abs() < 1e-9);
-
-    // One-way / balloon with empty runs[1]: run 1 reads run 0
-    let one_way: Runs = [vec![RunStop::pinned(1, 0, None), RunStop::pinned(3, 0, None)], vec![]];
-    assert!(end_platform_set(&one_way, 1, 3));
-    assert!(!end_platform_set(&one_way, 1, 1));
 }
 
 fn node_end(n: u32, x: f64, y: f64) -> [f64; 5] {
@@ -750,6 +748,7 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     let (w_piece, _) = a.w.net.anchor_of(w).unwrap();
     let inner_w = a.w.net.edge_recs[w_piece as usize].recs()[1].key;
     let last_back = *a.w.net.back_path(l).unwrap().last().unwrap();
@@ -818,6 +817,7 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     a.w.settle_owed();
     assert_why(&a, Some(EndWhy::NoTerminal));
     assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, true), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     a.w.settle_owed();
     assert_eq!(a.w.svc.lines[l as usize].ends[0].why, None);
 
@@ -857,13 +857,18 @@ fn t7000_a_terminal_missing_a_leg_turns_on_one_platform() {
     assert_eq!(picture_line_platforms(&a, es, l), 1);
     assert_eq!(a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize)[0], 1);
     assert_eq!(sent(&a, l).places[0].len(), 1);
+    // (loaded from a save before the lists, an end whose trains used one platform has none)
+    let mut old = api();
+    old.set_load_level(crate::track::save::LIT_LEVEL - 1);
+    assert!(old.load(&a.save()));
+    assert_eq!(old.w.net.line_runs(l)[0].last().unwrap().lit, 0);
     assert!((max_term_occ(&a) - occ_1).abs() < 1e-9, "after delete: got {}, want {occ_1}", max_term_occ(&a));
     assert_why(&a, Some(EndWhy::MissingCrossover));
 
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
     crate::track::wasm::test_util::set_end(&mut a, l);
     a.w.settle_owed();
-    assert_why(&a, Some(EndWhy::Set));
+    assert_why(&a, None);
     assert_eq!(sent(&a, l).places[0].len(), 1);
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.undo(), 0, "{}", a.issues());
@@ -1438,10 +1443,117 @@ fn t7401_join_crossover_is_offered_and_only_where_needed() {
     assert!(!a.line_broken(l) && !a.w.net.ports_at(j).ends().iter().any(|&c| a.w.net.crossover(c >> 1).is_some()));
 }
 
+/// Her double into a 7 track last station, a crossover each way on the double: a second line ends on two free platforms side
+/// by side, the first keeps its own, and a click on any other platform lays nothing. Without a Terminal each has one.
+fn two_lines_past_a_seven_track_fan(terminal: bool, auto: bool) {
+    use crate::track::wasm::test_util::{at_node, draw_xo, scenes};
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let joint = node_near(&a, 2000.0);
+    assert_eq!(a.add_route(&[at_node(&a, joint), free(2700.0, 0.0)].concat(), &[], 7, false), 0, "{}", a.issues());
+    let piece = |a: &TrackApi, tracks: u8| (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == tracks).unwrap();
+    let (double, fan) = (piece(&a, 2), piece(&a, 7));
+    assert_eq!(a.add_station(3, double, 200.0, 0.0, 160, "W".into()), 0, "{}", a.issues());
+    let w = node_near(&a, 200.0);
+    let e = super::plats_tests::anchor_on_every_track(&mut a, fan, 250.0);
+    draw_xo(&mut a, 1820.0, 2.0, 1900.0, -2.0);
+    let (n1, n2) = (node_near(&a, 1820.0), node_near(&a, 1900.0));
+    a.set_route_join(&[1820.0, -2.0, 1900.0, 2.0]);
+    assert_eq!(a.add_route(&[at_node(&a, n1), at_node(&a, n2)].concat(), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+    if terminal {
+        assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    }
+    let mut add = |a: &mut TrackApi, name: &str| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 0, 0, name.into()), 0, "{}", a.issues());
+        l
+    };
+    let end = |a: &mut TrackApi, l: u32| {
+        a.w.settle_owed();
+        (a.w.net.line_runs(l)[0].last().unwrap().keys(), a.w.svc.lines[l as usize].ends[0].places())
+    };
+    let red = add(&mut a, "Red");
+    let was = end(&mut a, red);
+    if terminal {
+        // a last stop gone with its station leaves a new end, which has free platforms too
+        let past = scenes::piece_near(&a, 2560.0, 0.0);
+        assert_eq!(a.add_station(3, past, 2560.0, 0.0, 120, "Z".into()), 0, "{}", a.issues());
+        let (z, green) = (node_near(&a, 2560.0), a.new_line_id());
+        assert_eq!(a.set_line_with_trains(green, &[w, e, z], 4, 2, 0, 0, 0, "Green".into()), 0, "{}", a.issues());
+        let last = a.w.net.line_runs(green)[0].last().unwrap().node;
+        assert_eq!((last, a.delete_pieces(&[], &[z])), (z, 0), "{}", a.issues());
+        let new = end(&mut a, green);
+        assert!(new.0.count_ones() == 2 && new.0 & was.0 == 0 && new.1 == 2, "{new:?} {was:?}");
+        assert_eq!(a.remove_line(green), 0, "{}", a.issues());
+    }
+    if !auto {
+        crate::track::wasm::test_util::auto_off(&mut a);
+    }
+    let blue = add(&mut a, "Blue");
+    let got = end(&mut a, blue);
+    let n = 1 + u8::from(terminal);
+    let beside = |keys: u16| keys.count_ones() == n as u32 && (keys >> keys.trailing_zeros()) + 1 == 1 << n;
+    assert!(beside(was.0) && beside(got.0) && was.0 & got.0 == 0 && (was.1, got.1) == (n, n), "{was:?} {got:?}");
+    if !terminal {
+        // (a pick of the game's own keeps a list of one; made the player's by Exact stops, it is a platform like any other)
+        let one = |a: &TrackApi| *a.w.net.line_runs(blue)[0].last().unwrap();
+        let mut settled = a.w.net.line_data(blue).unwrap();
+        settled.circuit.change_stop(0, 1, |s| s.light(got.0));
+        a.w.net.line_circuit[blue as usize] = settled.circuit.clone();
+        assert_eq!((one(&a).lit, one(&a).is_pinned()), (got.0, false));
+        let paths = [settled.path.clone(), settled.back.as_ref().unwrap().path.clone()];
+        settled.circuit.settle_auto(&a.w.net, &paths, false, true);
+        assert_eq!(settled.circuit.runs()[0].last().unwrap().lit, 0);
+        assert_eq!(a.set_line_exact(blue, true), 0, "{}", a.issues());
+        let pinned = one(&a);
+        a.w.reload();
+        assert_eq!((pinned.lit, pinned.is_pinned(), one(&a)), (0, true, pinned));
+        // (one without a route too)
+        let mut d = a.w.net.line_data(blue).unwrap();
+        (d.exact, d.path, d.back) = (false, vec![], None);
+        d.circuit.each_stop(|s| s.pin = crate::track::runs::Pin::Auto);
+        d.circuit.change_stop(0, 1, |s| s.light(got.0));
+        assert_eq!(a.run(Op::Line { id: blue, data: Some(d) }), 0, "{}", a.issues());
+        assert_eq!((one(&a).lit, a.set_line_exact(blue, true)), (got.0, 0), "{}", a.issues());
+        assert_eq!((one(&a).lit, one(&a).is_pinned()), (0, true));
+    }
+    if terminal && auto {
+        // its new end may add 60 s to the trip there was before the first pick, measured on the way found
+        let mut laid = crossovers::Laid::default();
+        let pair_s = a.round_trip_s(blue, &laid).unwrap();
+        assert!(!a.move_end(blue, 0, got.0, pair_s - 1.0, &mut laid) && a.move_end(blue, 0, got.0, pair_s + 0.01, &mut laid));
+        for (limit, moves) in [(Some(pair_s - 1.0), false), (None, true)] {
+            assert!(a.move_end(blue, 0, was.0, f64::INFINITY, &mut laid));
+            let mut d = a.w.net.line_data(blue).unwrap();
+            let last = d.circuit.runs()[0].len() - 1;
+            d.circuit.change_stop(0, last, |s| s.lit = 0);
+            assert!(a.sketch_line(blue, d, &mut laid));
+            (laid.from.turned, laid.trip_limit) = (Some(vec![]), limit);
+            a.pick_free_platforms(blue, true, &mut laid);
+            let keys = a.w.net.line_runs(blue)[0].last().unwrap().keys();
+            assert!((keys & was.0 == 0) == moves && laid.trip_limit.is_some_and(|s| moves || Some(s) == limit), "{keys:b}");
+        }
+        a.unsketch_laid(&mut laid);
+    }
+    if terminal {
+        let xos = singles(&a);
+        for p in (0..7).filter(|p| got.0 >> p & 1 == 0) {
+            assert_eq!(a.platform_stop(blue, e, 0, p), 0, "{}", a.issues());
+        }
+        assert_eq!((end(&mut a, blue), end(&mut a, red)), ((0b1111111, 7), was));
+        assert_eq!(singles(&a), xos);
+    }
+}
+
 /// T-7006: arrival-side scissors on the outer tracks (slots 0 and 3) past a 2-to-4 widening fan are found by the
 /// shared `throat_walk` finder, mated when one leg is deleted, and stay isolated from a nearer single on slots 1 and 2.
 #[test]
 fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
+    two_lines_past_a_seven_track_fan(true, true);
+    two_lines_past_a_seven_track_fan(true, false);
+    two_lines_past_a_seven_track_fan(false, true);
     use crate::track::net::path_edge;
     use crate::track::wasm::test_util::at_node;
 
@@ -1548,6 +1660,7 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     if a.w.net.line_runs(l)[1].last().is_some_and(|s| s.place != Some(0)) {
         assert_eq!(a.platform_stop(l, w, 0, 0), 0, "{}", a.issues());
     }
@@ -1560,6 +1673,7 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
     let singles_before = singles(&a);
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, false), 0, "{}", a.issues());
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     let added: Vec<u32> = singles(&a).into_iter().filter(|s| !singles_before.contains(s)).collect();
     assert_eq!(added.len(), 1, "expected exactly 1 new mate leg, got {added:?}");
     let mate_leg = added[0];
@@ -1621,6 +1735,7 @@ fn seven_platforms_off_a_double_share_an_x() {
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     a.w.settle_owed();
 
     let e = a.w.net.home_of(es).unwrap().0;
@@ -1646,15 +1761,39 @@ fn seven_platforms_off_a_double_share_an_x() {
     }
     assert_eq!(a.undo(), 0, "{}", a.issues());
 
-    // An unbuilt station on the joint before the X, as an old save can hold one, doesn't stop a running line's ways.
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.w.settle_owed();
     let running = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.stored_paths(l), View::AsBuilt);
     let built = running(&a);
     assert!(built.iter().flatten().all(Option::is_some), "{built:?}");
+
+    // Every platform lit: with the track paired with the one they arrive on not built, the others stay.
+    let mut d = a.w.net.line_data(l).unwrap();
+    let last = d.circuit.runs()[0].len() - 1;
+    let all = a.w.net.station_places(es).into_iter().fold(0, |keys, p| keys | 1u16 << p);
+    d.circuit.change_stop(0, last, |s| s.light(all));
+    assert_eq!(a.run(crate::track::world::Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let used = a.w.net.edge_recs[e as usize].slot_of(crate::track::net::path_key(*a.w.net.line_path(l).last().unwrap())).unwrap() as usize;
+    let pair = crate::track::net::other_platform_slot(&a.w.net, es, e, used).unwrap();
+    let places = |a: &TrackApi| crate::track::service::build_line(&a.w.net, l).ends[0].places();
+    assert_eq!(places(&a), 7);
+    a.w.net.edge_recs[e as usize].recs_mut()[pair].planned = true;
+    assert_eq!(places(&a), 6);
+    a.w.net.edge_recs[e as usize].recs_mut()[pair].planned = false;
+
+    // An unbuilt station on the joint before the X, as an old save can hold one, doesn't stop a running line's ways.
     crate::track::tests::set_old_station(&mut a.w, joint, crate::track::tests::old_station(40, "Mid", false, 0));
     assert!(a.w.net.is_station(joint) && !a.w.net.station_built(joint));
     assert_eq!(running(&a), built);
+
+    // Trains turning on two at W too: the track they arrive on is the limit, not the stations.
+    assert_eq!(a.set_station_upgrade(&[w], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
+    a.w.settle_owed();
+    assert_eq!([0, 1].map(|r| a.w.svc.lines[l as usize].ends[r].places()), [7, 2]);
+    let [headway_s, kind] = a.line_held(l)[super::service::HELD_LIMIT..][..2] else { unreachable!() };
+    assert!(kind == 0.0 && headway_s > 120.0, "a stretch of track, slower than W's two platforms: {headway_s} s, kind {kind}");
 }
 
 /// T-8090: a crossover drawn where the track changes kind has to fit the slower kind, which it is laid as.

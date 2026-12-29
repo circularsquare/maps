@@ -313,7 +313,7 @@ fn follows(net: &Network, l: u32, d: &LineData, pieces: &[u32], at: &[u32]) -> b
     let kept = |p: &[PathEntry]| { let mut v: Vec<PathEntry> = p.iter().filter(|&&p| !pieces.contains(&path_edge(p))).map(|&p| with_part(p, 0)).collect(); v.dedup(); v };
     let bare = |x: &LineData| {
         let mut b = LineData { path: vec![], back: None, ..x.clone() };
-        b.circuit.each_stop(|s| if at.contains(&s.node) { (s.side, s.place) = (0, None) });
+        b.circuit.each_stop(|s| if at.contains(&s.node) { s.put(s.node, 0, None) });
         b
     };
     kept(&now.path) == kept(&d.path) && bare(&now) == bare(d)

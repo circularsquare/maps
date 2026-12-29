@@ -411,6 +411,9 @@ impl TrackApi {
                 if level <= save::LEGACY_04_LEVEL {
                     self.build_old_returns();
                 }
+                if level < save::LIT_LEVEL {
+                    self.w.net.light_old_ends();
+                }
                 if level < save::END_STATIONS_LEVEL {
                     crate::track::bus::store_end_stations(&mut self.w.net);
                 }

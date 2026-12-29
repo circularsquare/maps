@@ -45,13 +45,7 @@ impl TrackApi {
         }
         let at_stop: Vec<usize> = (0..d.circuit.runs()[run_idx].len()).filter(|&i| d.circuit.runs()[run_idx][i].serves == stop).collect();
         for &i in &at_stop {
-            d.circuit.change_stop(run_idx, i, |rs| *rs = crate::track::runs::RunStop {
-                node: at,
-                side: crate::track::runs::EXACT_ONLY,
-                place: None,
-                pin: crate::track::runs::Pin::Pinned,
-                ..*rs
-            });
+            d.circuit.change_stop(run_idx, i, |rs| rs.pin_to(at, crate::track::runs::EXACT_ONLY, None));
         }
         if at_stop.is_empty() && !crate::track::runs::exact_closed(&d.circuit.runs()[0]) {
             // where the stop comes in the run's own order: run 1 goes through the stops the other way
@@ -61,12 +55,8 @@ impl TrackApi {
             let pos = run.iter().position(|rs| rank(rs.serves).is_some_and(|i| if run_idx == 0 { i > k } else { i < k })).unwrap_or(run.len());
             d.circuit.update_runs(&self.w.net, |runs| {
                 runs[run_idx].insert(pos, crate::track::runs::RunStop {
-                    node: at,
-                    side: crate::track::runs::EXACT_ONLY,
-                    place: None,
-                    pin: crate::track::runs::Pin::Pinned,
-                    one: false,
                     serves: stop,
+                    ..crate::track::runs::RunStop::pinned(at, crate::track::runs::EXACT_ONLY, None)
                 });
                 for rs in &mut runs[1 - run_idx] {
                     if rs.serves == stop {

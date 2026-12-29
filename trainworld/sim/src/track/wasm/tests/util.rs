@@ -235,10 +235,19 @@ pub(crate) fn tool_station(a: &mut TrackApi, n: u32, platform: u16, name: &str) 
     a.last_stations()[0]
 }
 
-/// Click the platform line `l`'s way out ends at, which sets it there.
+/// Turn every line's trains back on two platforms at its ends at Terminals, as clicking the second one there does.
+pub(crate) fn light_all_ends(a: &mut TrackApi) {
+    if let Some(op) = crate::track::tests::light_op(&a.w.net) {
+        assert_eq!(a.run(op), 0, "{}", a.issues());
+    }
+}
+
+/// Click off the other lit platforms where line `l`'s way out ends, which leaves the one it arrives at.
 pub(crate) fn set_end(a: &mut TrackApi, l: u32) {
     let end = *a.w.net.line_runs(l)[0].last().unwrap();
-    assert_eq!(a.platform_stop(l, end.node, end.side as u32, end.place.unwrap() as u32), 0, "{}", a.issues());
+    for p in (0..16).filter(|&p| end.lights(p) && Some(p) != end.place) {
+        assert_eq!(a.platform_stop(l, end.node, end.side as u32, p as u32), 0, "{}", a.issues());
+    }
 }
 
 /// T-6267: a line of three rows in a game of three at the default hours, built and run.

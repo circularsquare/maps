@@ -652,8 +652,10 @@ fn t7007_single_track_ends_turn_by_the_owner() {
     assert_eq!(runrows_tests::sent(&a, l).places[0].len(), 1);
     assert!(!a.terminal_alt_ends(l).iter().any(|x| x.station == st[2]));
 
-    // Reload lays the real 2-track passing loops: 2 places, 2 platforms in line_run_rows, alt track is the loop's other track.
+    // Reload lays the real 2-track passing loops, and with A clicked: 2 places, 2 platforms in line_run_rows, alt track is
+    // the loop's other track.
     let mut b = reload(&a);
+    crate::track::wasm::test_util::light_all_ends(&mut b);
     assert_eq!(b.w.svc.lines[l as usize].end_places(&b.w.net, l as usize)[0], 2);
     assert_eq!(runrows_tests::sent(&b, l).places[0].len(), 2);
     let alts = b.terminal_alt_ends(l);

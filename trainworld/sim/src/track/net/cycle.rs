@@ -118,9 +118,16 @@ pub struct EditFrom {
     /// The unbuilt crossovers it runs over. The game builds them when the player leaves Edit stops, so they keep it
     /// neither from running nor from being routed on built track.
     pub own: Vec<u32>,
+    /// The stations its trains turned back at, which keep the platforms they have there. None where no edit asks.
+    pub turned: Option<Vec<u32>>,
 }
 
 impl EditFrom {
+    /// Whether the edit made the line turn back at `end`, a run's last stop, whose platform the game may choose.
+    pub(in crate::track) fn gave_end(&self, end: &RunStop) -> bool {
+        !end.is_pinned() && end.lit == 0 && self.turned.as_ref().is_some_and(|was| !was.contains(&end.serves))
+    }
+
     /// The track the line edited into `d` is routed on: built track first while it was running, unless the player set
     /// something not built yet or no one joined part of the built track holds all its stops and waypoints, which leaves
     /// no built way to look for.
@@ -380,8 +387,7 @@ impl CycleInput {
         for run in &mut self.exact {
             for s in run {
                 if !s.is_pinned() {
-                    s.side = crate::track::runs::EXACT_ONLY;
-                    s.place = None;
+                    s.put(s.node, crate::track::runs::EXACT_ONLY, None);
                 }
             }
         }
@@ -454,7 +460,8 @@ fn append_layers(net: &Network, c: &CycleRuns, r: usize, prefs: bool, layers: &m
     for (i, stand) in run_stands(c, r).into_iter().enumerate().skip(1) {
         layers.extend(hop_targets(net, c.vias[r], i - 1).map(Layer::Via));
         let at = c.exact[r].get(i).filter(|rs| rs.node == stand.node);
-        let pref = at.filter(|rs| prefs && !rs.is_pinned() && rs.side < 2).map(|rs| (rs.side, rs.place));
+        let stand = at.map_or(stand, RunStop::lit_stand);
+        let pref = at.filter(|rs| prefs && !rs.picked() && rs.side < 2).map(|rs| (rs.side, rs.place));
         layers.push(Layer::Stop { stand, pref });
     }
 }
@@ -645,8 +652,8 @@ impl CycleRuns<'_> {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Layer {
-    /// A stop: target `node`, optional stand-in `serves` (for Auto stand-ins), hard `(side, place)` if Pinned,
-    /// and soft preferred `(side, place)` if Auto.
+    /// A stop: target `node`, optional stand-in `serves` (for Auto stand-ins), the side and platforms it is held to if
+    /// Pinned or with a list, and soft preferred `(side, place)` where that leaves a choice.
     Stop {
         stand: Stand,
         pref: Option<(u8, Option<u8>)>,
@@ -1004,8 +1011,8 @@ impl<'a> Pass<'a> {
     fn stops(&self, st: PathEntry, layer: Layer) -> Option<f64> {
         let Layer::Stop { stand, pref } = layer else { return None };
         let (arr, side, place) = stand_at(self.net, &stand, st)?;
-        let Stand { node, serves, pinned, .. } = stand;
-        if pinned.is_some() {
+        let Stand { node, serves, .. } = stand;
+        if stand.fixed() {
             return Some(0.0);
         }
         let matches_pref = pref.is_none_or(|(pr_s, pr_pl)| side == pr_s && pr_pl.is_none_or(|pl| place.is_none_or(|x| x == pl)));
@@ -1453,6 +1460,8 @@ impl Network {
     /// How far `c`'s cycle search reaches on existing track (T-7199). Loops search lap 0 only in each mode
     /// `c.lap` allows, keeping the deeper failure; either closing gives `Reach::Closes`.
     pub fn route_reach(&self, c: &CycleRuns) -> Option<Reach> {
+        let free = c.unlisted();
+        let c = &CycleRuns { exact: free.as_ref().map_or(c.exact, |[a, b]| [a, b]), ..*c };
         let e = self.shunt_m(&c.runs);
         let starts = self.cycle_starts(*c.runs[0].first()?);
         let (trips, kinds) = trips(c);
@@ -1493,7 +1502,7 @@ impl Network {
         #[cfg(test)]
         let ub = if bound_mode() == Bound::Off { f64::INFINITY } else { ub };
         let mut cut = false;
-        let cycle = self.route_cycle_search(c, None, CYCLE_SETTLE_MAX, ub, &mut cut).map(|p| p.cycle);
+        let cycle = self.route_cycle_listed(c, None, CYCLE_SETTLE_MAX, ub, &mut cut).map(|p| p.cycle);
         // Either can admit a balloon up to one dwell above the limit.
         cut |= cycle.as_ref().is_some_and(|cy| cy.cost_s >= ub);
         (cycle.filter(|cy| cy.cost_s < ub), cut)
@@ -1552,7 +1561,7 @@ impl Network {
     /// cycle is returned (E26). Each search starts from the candidates `cands` disables; those the kept searches disable
     /// go back to it.
     fn route_cycle_in(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize, ub: f64) -> Option<Proposal> {
-        self.route_cycle_search(c, cands, cap, ub, &mut false)
+        self.route_cycle_listed(c, cands, cap, ub, &mut false)
     }
 
     fn route_cycle_search(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize, ub: f64, cut: &mut bool) -> Option<Proposal> {

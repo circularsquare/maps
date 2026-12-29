@@ -1484,26 +1484,26 @@ impl TrackApi {
             .filter_map(|l| {
                 net.line_data(l)
                     .filter(|d| d.bus.is_none())
-                    .map(|d| (l, d, net.line_constructed(l)))
+                    .map(|d| (l, d, net.line_constructed(l), net.edit_from(l)))
             })
             .collect();
         let (ferries, rail): (Vec<_>, Vec<_>) = users.into_iter().partition(|u| u.1.ferry.is_some());
-        for (l, mut d, _) in ferries {
+        for (l, mut d, ..) in ferries {
             let Some(r) = d.ferry.take() else { continue };
             let (stops, r) = crate::track::ferry::without_ports(net, &d.stops, &r, st);
             (d.stops, d.ferry) = (stops, Some(r));
             ops.push(Op::Line { id: l, data: Some(d) });
         }
         if !rail.is_empty() {
-            let inv = self.w.sketch(Op::Batch(ops.clone()), false).ok();
-            for (l, mut d, running) in rail {
+            let mut sketched: Vec<Op> = self.w.sketch(Op::Batch(ops.clone()), false).ok().into_iter().collect();
+            for (l, mut d, running, from) in rail {
                 d = super::lines::line_without(&self.w.net, l, &d, |rs| {
                     st.binary_search(&rs.node).is_err() && st.binary_search(&rs.serves).is_err()
                 });
                 d.only.retain(|x| st.binary_search(&x.0).is_err());
-                ops.extend(self.plan_removal_ops(l, d, crate::track::net::View::of_built(running)));
+                ops.extend(self.plan_lost_stop(l, d, from, crate::track::net::View::of_built(running), &mut sketched));
             }
-            if let Some(inv) = inv {
+            for inv in sketched.into_iter().rev() {
                 self.w.unsketch(inv);
             }
         }
