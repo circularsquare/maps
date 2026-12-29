@@ -829,8 +829,8 @@ impl TrackApi {
                 let is_end = edit.ends.iter().any(|&i| edit.stops[i].node == station);
                 if is_end { ends.push(line) } else { cands.push(line) }
             }
-        } else if let Some(laps) = super::stop_places::lap_places(rest, RunStop { one: true, ..RunStop::auto(station) }, false) {
-            cands.extend(laps.into_iter().map(|runs| with_runs(net, d, runs)));
+        } else if let Some(hops) = super::stop_places::lap_hops(rest, RunStop::auto(station)) {
+            cands.extend(super::stop_places::lap_places(net, rest, RunStop { one: true, ..RunStop::auto(station) }, &hops));
         } else {
             for cand in super::stop_places::slot_cands(net, id, rest, station, &ComplexesOnce::new()) {
                 let ones = one_way_variants(net, &cand, station);

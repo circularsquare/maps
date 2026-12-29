@@ -593,6 +593,7 @@ fn t6544_end_loop_runs_both_ways() {
         }
     }
     end_loop_with_stops_past_one_laps_end();
+    clicks_on_an_exact_end_loop();
 }
 
 /// `stem`: the stations before the loop, two or with one between, which on "stop out" and "stop back" has a platform for that
@@ -698,19 +699,87 @@ fn end_loop_with_stops_past_one_laps_end() {
         let list: Vec<u32> = stops.iter().copied().chain([s.k]).chain(stops.iter().rev().copied()).collect();
         assert_eq!(a.set_line_with_trains(l, &list, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
         for &one in &ones { assert_eq!(a.add_stop(l, one), 0, "{}", a.issues()); }
-        assert_eq!(a.take_stop(l, s.k), 0, "{}", a.issues());
-        let name = |n: u32| if n == s.first { "A".to_string() } else { a.w.net.station_name(n).to_string() };
-        let runs = a.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| name(s.node)).collect::<Vec<_>>().join(" "));
-        assert_eq!(runs, left);
-        // (each stop of either way has its own place in the line's list)
-        for r in 0..2 {
-            let mut list = a.w.net.line_stops(l).to_vec();
-            if r == 1 { list.reverse(); }
-            let mut rows = list.iter();
-            assert!(a.w.net.line_runs(l)[r].iter().all(|s| rows.any(|&x| x == s.serves)), "{runs:?}: way {r} in {:?}", a.w.net.line_stops(l).iter().map(|&n| name(n)).collect::<Vec<_>>());
+        let name = |a: &TrackApi, n: u32| if n == s.first { "A".to_string() } else { a.w.net.station_name(n).to_string() };
+        let named = |a: &TrackApi| a.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| name(a, s.node)).collect::<Vec<_>>().join(" "));
+        // a platform the player picked at B, on each lap and each way over the stem, is still that way's
+        let picks: Vec<(usize, usize)> = if both { (0..2).flat_map(|lap| [(lap, 0), (lap, 1)]).collect() } else { vec![] };
+        for pick in std::iter::once(None).chain(picks.into_iter().map(Some)) {
+            if let Some((lap, way)) = pick {
+                let mut d = a.w.net.line_data(l).unwrap();
+                d.circuit.each_stop(|s| s.pin = crate::track::runs::Pin::Auto);
+                let at: Vec<usize> = d.circuit.runs()[lap].iter().enumerate().filter(|(_, x)| x.serves == stops[1]).map(|(i, _)| i).collect();
+                d.circuit.change_stop(lap, at[way], |s| s.pin = crate::track::runs::Pin::Pinned);
+                a.w.net.set_line(l, Some(d)).unwrap();
+            }
+            assert_eq!(a.take_stop(l, s.k), 0, "{}", a.issues());
+            let runs = named(a);
+            assert_eq!(runs, left, "{pick:?}");
+            assert!(!a.line_broken(l), "{runs:?}: {}", a.issues());
+            // (each stop of either way has its own place in the line's list)
+            for r in 0..2 {
+                let mut list = a.w.net.line_stops(l).to_vec();
+                if r == 1 { list.reverse(); }
+                let mut rows = list.iter();
+                assert!(a.w.net.line_runs(l)[r].iter().all(|s| rows.any(|&x| x == s.serves)), "{runs:?}: way {r} in {:?}", a.w.net.line_stops(l).iter().map(|&n| name(a, n)).collect::<Vec<_>>());
+            }
+            if let Some((lap, way)) = pick {
+                let run = &a.w.net.line_runs(l)[if runs[0].ends_with('A') { lap } else { way }];
+                let picked = run.iter().filter(|x| x.serves == stops[1] && x.is_pinned()).count();
+                // (the station where trains turn back has the platform they come in at)
+                assert_eq!(picked, usize::from(way == 0 || !runs[0].ends_with('B')), "{runs:?}, picked on lap {lap}, way {way}: {run:?}");
+            }
+            assert_eq!(a.undo(), 0);
         }
-        assert!(!a.line_broken(l), "{runs:?}: {}", a.issues());
     }
+}
+
+/// T-8232: on an exact end loop a click puts the stop in each lap at that lap's own quickest place, and a shift-click takes
+/// it off one lap: every other stop and waypoint stays where it is.
+fn clicks_on_an_exact_end_loop() {
+    use super::test_util::scenes::{piece_near, station_named, teardrop, TeardropShape, TEMPLATE_SIDE};
+    let mut s = teardrop(TeardropShape::default());
+    let a = &mut s.a;
+    let [x, b, c] = [(1000.0, "X"), (1300.0, "B"), (1700.0, "C")].map(|(at, name)| {
+        let e = piece_near(a, at, 0.0);
+        assert_eq!(a.add_station_as(3, e, at, 0.0, 60, name.into(), TEMPLATE_SIDE, 2, at, 0.0), 0, "{}", a.issues());
+        station_named(a, name)
+    });
+    a.set_station_one(&[1900.0, -10.0]);
+    let e = piece_near(a, 1900.0, 0.0);
+    assert_eq!(a.add_station(2, e, 1900.0, 0.0, 60, "W".into()), 0, "{}", a.issues());
+    a.set_station_one(&[]);
+    let w = station_named(a, "W");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let exact_line = |a: &mut TrackApi, stops: &[u32]| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        l
+    };
+    let runs = |a: &TrackApi, l: u32| {
+        assert!(!a.line_broken(l), "{}", a.issues());
+        a.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<_>>())
+    };
+    // the loop starts at X, with nothing between it and K on the way out
+    let l = exact_line(a, &[s.first, b, s.k, b, s.first]);
+    for stop in [b, x, b] { assert_eq!(a.toggle_stop(l, stop), 0, "{}", a.issues()); }
+    assert_eq!(runs(a, l), [vec![x, s.k, b, s.first, x], vec![x, s.k, b, s.first, x]], "B clicked again");
+    // a stop only one lap makes stays when another becomes one way
+    let l = exact_line(a, &[s.first, b, c, s.k, c, b, s.first]);
+    assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
+    let was = runs(a, l);
+    assert_eq!([0, 1].map(|r| was[r].contains(&w)), [false, true]);
+    assert_eq!(a.one_way_stop(l, c), 0, "{}", a.issues());
+    assert_eq!(runs(a, l), [vec![s.first, b, s.k, c, b, s.first], was[1].clone()], "C one way");
+    // a waypoint on the way out is still on the way out when the stem grows
+    let l = exact_line(a, &[b, s.k, b]);
+    let e = piece_near(a, 600.0, 0.0);
+    assert_eq!(a.add_line_via(l, e, 1, 0.5), 0, "{}", a.issues());
+    let hop = |a: &TrackApi| a.w.net.line_vias(l).iter().map(|v| (v.run, v.hop)).collect::<Vec<_>>();
+    assert_eq!(hop(a), [(0, (b, s.k))]);
+    assert_eq!(a.toggle_stop(l, x), 0, "{}", a.issues());
+    assert_eq!(runs(a, l), [vec![x, s.k, b, x], vec![x, s.k, b, x]], "X past the end");
+    assert_eq!(hop(a), [(0, (x, s.k))]);
 }
 
 fn load_loop(bytes: &[u8], level: u32) -> TrackApi {

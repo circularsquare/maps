@@ -219,7 +219,7 @@ impl TrackApi {
         let simple = super::platforms::routes_simply(&d) && !self.w.net.exact_asymmetric(id);
         d.drop_stops(&self.w.net, |r, idx, _| keep[r][idx]);
         if simple {
-            let runs = refill(&self.w.net, id, &d, &kept, false, &ComplexesOnce::new());
+            let runs = refill(&self.w.net, id, &d, &kept, None, &ComplexesOnce::new());
             d.circuit.set_runs(&self.w.net, runs);
         }
         self.commit_order(id, d, vec![], crossovers::EditKind::Removal, true, false).unwrap_or(0)
@@ -1045,8 +1045,10 @@ impl TrackApi {
                 let keep_in = |keep: usize| {
                     let mut k = d.clone();
                     let (at, drop) = if keep == 0 { (i0, i1) } else { (i1, i0) };
-                    if k.drop_ring_stop(net, (1 - keep, drop)) {
+                    if k.exact {
+                        // (an end of an open line has none, so the mark can go on before the ring is cut again)
                         k.circuit.change_stop(keep, at, |s| s.one = one);
+                        k.drop_visits(net, &[(1 - keep, drop)]);
                         return k;
                     }
                     k.circuit.update_runs(net, |runs| {
@@ -1303,7 +1305,7 @@ fn line_without_in(net: &Network, l: u32, d: &LineData, keep: impl Fn(&RunStop) 
         } else {
             without_stops(&d.stops, |st| keep(&RunStop::auto(st)))
         };
-        let runs = refill(net, l, &left, &order, laps_left, cx);
+        let runs = refill(net, l, &left, &order, laps_left.then(|| d.circuit.runs()), cx);
         left.circuit.set_runs(net, runs);
     }
     left
@@ -1339,17 +1341,18 @@ fn keep_cut_run(
     keep
 }
 
-/// Simple line `d`'s runs, some stops taken off, filled for the stations `order` it has left, in the order they had.
-fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], laps_left: bool, cx: &ComplexesOnce) -> Runs {
+/// Simple line `d`'s runs, some stops taken off, filled for the stations `order` it has left, in the order they had. `laps`:
+/// the runs it had with those stops, where they are a loop's and close without them too.
+fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], laps: Option<&Runs>, cx: &ComplexesOnce) -> Runs {
     let from = net.edit_from(l);
     let view = from.see_stops(net, &Runs::default(), order, &d.circuit);
     let asked = |d: &LineData, order: &[u32]| edited_stops_in(net, order, Some(l), Some(d), None, view, cx).unwrap_or(order.to_vec());
     let edited = asked(d, order);
     let runs = d.circuit.runs();
-    if !laps_left || runs[1].is_empty() && closed(&edited) {
-        // (a loop run one way may go round more than once for a waypoint, with a stop at each pass)
+    // (a loop run one way may go round more than once for a waypoint, with a stop at each pass)
+    let Some(before) = laps.filter(|_| !runs[1].is_empty() || !closed(&edited)) else {
         return crate::track::runs::autofill_in(net, runs, &edited, d.one_way, PathHint::Search(view), cx);
-    }
+    };
     // Where the line ends: where its trains turn back on both laps, or on a lap that makes every stop of the other one.
     // Any other end would lose a stop or put it on the wrong side, so the line stays a loop.
     let turn = |stops: &[u32]| (!closed(stops)).then(|| stops.last().copied()).flatten();
@@ -1363,7 +1366,7 @@ fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], laps_left: bool, c
         if out == back || makes_all(0) { Some(out) } else { makes_all(1).then_some(back) }
     });
     let Some(end) = end else { return runs.clone() };
-    let (was, order) = crate::track::runs::opened_at(runs, end);
+    let (was, order) = crate::track::runs::opened_at(runs, end, before);
     crate::track::runs::autofill_in(net, &was, &order, d.one_way, PathHint::Search(view), cx)
 }
 
