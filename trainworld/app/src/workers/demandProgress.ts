@@ -252,19 +252,22 @@ export class DemandProgress {
     // before those are read, no figure
     let left: number | null = null, measured = false;
     const early = netIn ? null : this.h.packs.ahead;
+    // A save's stations can start opening packs before the network puts them in the job.
+    const packs = early ? [...this.h.packs.fetching] : job.items;
     if (netIn && !needsSolve) left = this.dataLeft(job.items, loaded, now);
     else if (netIn || early) {
       const run = ofJob && netIn ? s! : null, zones = early ? this.h.packs.solveNeed(early.svc) : run?.cities ?? sn ?? job.cities, at = early?.svc ?? run?.svc ?? svc;
       if (zones && at) {
         const sizes = early ? loadSizes(early.layout, zones, (id) => this.h.packs.guessTrips(id, early.svc)) : serviceSizes(this.h, at, zones);
         const only = !!(this.h.hold && run?.ahead && [...this.h.packs.viewedSet()].every((id) => run.ahead!.cities.includes(id)));
-        left = wholeLeft(this.h, run, sizes, doneRound, now, only) + this.openLeft(job, early ? [...this.h.packs.fetching] : job.items, loaded, now, run?.tally?.last.size ? null : openingMs(sizes));
+        left = wholeLeft(this.h, run, sizes, doneRound, now, only) + this.openLeft(job, packs, loaded, now, run?.tally?.last.size ? null : openingMs(sizes));
         // (packs still opening after the first pass: their time is a guess, and the card stays at half)
         measured = !!run && allLoaded && ((only ? run.got.clusterRes?.get(run.ahead!.key)?.published : run.published) ?? -1) >= 0;
       }
     }
     const t = tickWait(job, { now, left, measured });
-    const step: Stage = !netIn ? "game" : !allLoaded ? "data" : "demand";
+    const loadingData = !allLoaded || (early && !packs.every(loaded));
+    const step: Stage = loadingData ? "data" : netIn ? "demand" : "game";
     this.barParts = { stops: svc ? stopCount(svc) : -1, lines: svc?.lines.length ?? -1, zones: sn?.size ?? -1, items: job.items.length, workers: this.h.computeN, netIn: netIn ? 1 : 0, elapsed: now - job.since, published: s && job.version === s.version ? s.published : -2, sent: s && job.version === s.version ? now - s.sentAt : -1, measured: measured ? 1 : 0, shown: t.shown, left: t.leftMs ?? -1 }; // ?debug=1
     const cities = job.cities.filter((id) => !isMarket(id));
     noteLoad("demand " + step, { zones: cities, workers: this.h.computeN }); // T-3927, T-3933

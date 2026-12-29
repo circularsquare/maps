@@ -1201,14 +1201,16 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   "Status and busy tags"); the clock is not capped for it. Zones still solving then show their own loading bar and grey ("A zone
   still loading is grey" in [ui-demand-views.md](ui-demand-views.md)) until their final lands. The time is greyed, the play and
   speed buttons are dimmed, and their hovers say "The clock starts when demand has loaded". Meanwhile a card in the middle of
-  the map names the stage in hand over a filling bar: "Loading..." (the game itself, until its network reaches demand), "Loading
-  city data" (the packs downloading and opening in the workers that hold them) and "Calculating trips" (the solve to the round
+  the map names the stage in hand over a filling bar: "Loading network" (while waiting for the network), "Loading
+  city data" (while packs download and open, even before the network arrives) and "Calculating trips" (the solve to the round
   the clock waits for), naming no cities and counting nothing (the packs open in one batch per worker, so no count could move).
-  **Opening a v0.4 save** shows "Converting save from v0.4" in place of "Loading..." while the track model converts it: the bar
+  **Opening a v0.4 save** shows "Converting save from v0.4" in place of "Loading network" while the track model converts it: the bar
   follows the sim's counted steps (`progress::step_of`, one per unit: "N/M stations", then "N/M lines" under the bar), each
   count its own bar from empty, and the time left is the pace so far (none before the first unit is done, and it may go up when
   the lines start). The network's arrival ends it; the normal card then starts from an empty bar. A save with nothing to convert
-  never shows it. The percentage is only the bar's hover ("42% loaded"). The card has no Cancel (a reload does the same). While
+  never shows it. The map card shows the percentage under the bar on the left (the count instead during conversion)
+  and in the bar's hover ("42% loaded"). Before the main menu the page shows "Loading..." and just the bar.
+  The card has no Cancel (a reload does the same). While
   loading the game and city data it takes no input but the bar's hover (a press elsewhere pans the map beneath). Once the map
   and network are in and only trips are left to calculate (`STAGE_TEXT.demand`), a drag moves the card anywhere inside the
   window (not remembered between loads) and an x closes it into the top status tag ("Calculating trips here…" or "Calculating

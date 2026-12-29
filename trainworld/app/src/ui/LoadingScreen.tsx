@@ -19,7 +19,7 @@ import { loadFailText } from "../game/loadText";
 import { leaveToMenu, pageWith, reloadIntoGame, reloadTarget } from "../workers/clockClient";
 import { FeedbackOpen, feedbackOpen, startFeedbackUi } from "./FeedbackPanel";
 import { blockKeysOutside } from "../game/keys";
-import { LoadBar, loadBarTip } from "../map/LoadBar";
+import { LoadBar, loadPercent } from "../map/LoadBar";
 import { bunnyTrain } from "./bunnyTrain";
 import { Icon } from "./widgets";
 import { t } from "../i18n";
@@ -69,8 +69,7 @@ function LoadingScreen() {
  * the map. Pointer events pass through it to the map, except on the bar (its hover), and once the
  * map and network are in and only trips remain (T-4346: STAGE_TEXT.demand), a drag moves the card
  * anywhere in the window and its x closes it into the top status bar.
- * T-677: the bunny's train on top (only here; the small statuses have their bar alone, T-2728). T-1194: it names the stage in hand (game/loadBar.ts), "Loading..."
- * until the demand pool has a load to describe. */
+ * T-677: the bunny's train on top (only here; the small statuses have their bar alone, T-2728). */
 function LoadingCard() {
   // (T-2574: a load ended at a cached result shows its bar full a moment first)
   const up = loadingCardShown(), ending = cardEnding.value;
@@ -117,7 +116,7 @@ function LoadingCard() {
   }, [starting, seq]);
 
   if (!shown) return null;
-  const step = load?.step ?? STAGE_TEXT.game;
+  const step = seq ? load?.step ?? STAGE_TEXT.game : t("loadBar.game");
   const fraction = load?.fraction ?? 0;
   const left = load?.leftMs;
 
@@ -155,9 +154,9 @@ function LoadingCard() {
         </button>}
         <div class="bunny-train" aria-hidden="true" dangerouslySetInnerHTML={{ __html: bunnyTrain }} />
         <p class="big">{step}</p>
-        <LoadBar fraction={fraction} step={step} />
+        <LoadBar fraction={fraction} step={step} quiet={!seq} />
         <p class="load-left small muted num">
-          <span>{load?.count && t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count)}</span>
+          <span>{seq > 0 && (load?.count ? t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count) : `${loadPercent(fraction)}%`)}</span>
           {starting && quiet > 0 ? <span>{quietText(quiet)}</span> : left != null && <span>{leftText(left)}</span>}
         </p>
       </div>
@@ -248,9 +247,6 @@ export function startLoadingGate() {
   document.body.appendChild(root);
   render(h(LoadingScreen, null), root);
   const card = document.getElementById("loading-root")!;
-  // Hydration keeps the running animations, but skips attributes. Only the game has the hover text.
-  const bar = card.querySelector<HTMLElement>(".load-bar");
-  if (bar) bar.dataset.tip = loadBarTip(0, STAGE_TEXT.game);
   hydrate(h(LoadingCard, null), card);
   // While the failure screen is up, keys go nowhere but its buttons (the map's, the tools', space
   // for the clock)
