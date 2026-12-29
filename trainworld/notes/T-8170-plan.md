@@ -1,5 +1,7 @@
 # T-8170 plan: the map draws one track where there is one, and trains don't pass there
 
+**Call made mid-build, 12-29 00:38 (orchestrator, to t8170):** A copy of the save is in your scratch folder, which the runner allows: --save C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t8170/trainsworld-polska-day-15922.save. Any other save you need: copy it there yourself with Copy-Item from artifacts/trainworld/held-saves/saves (read only there). Measure line 19, then go on as planned to Code written.
+
 By the track lead, 12-29, on master 338535498. Replaces the plan of 12-28, which wasn't built. The decision and its counts: `T-8170-call.md`. [R] = read, [M] = counted on saves, [I] = inferred. One landing. Astra can build it, with an Opus review. Checked (`T-8170-check.md`, pass with fixes, worked in).
 
 ## Cause [R]
