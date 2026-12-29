@@ -186,6 +186,39 @@ impl TrackApi {
     pub fn line_trip_stride(&self) -> u32 {
         LINE_TRIP_STRIDE
     }
+    /// T-7791: the built tracks line `line`'s trains run on, per run `[count, per stretch of one track: from, to (m along the
+    /// run), the track's id]`. Two trains have a track each where neither runs on an id of the other's.
+    pub fn run_tracks(&self, line: u32) -> Vec<f64> {
+        let Some(ls) = self.svc_line(line) else { return vec![] };
+        let mut out = vec![];
+        for run in ls.runs.iter().take(ls.live_runs()) {
+            let at = out.len();
+            out.push(0.0);
+            for (i, x) in run.segs.iter().enumerate() {
+                let (to, id) = (run.seg_off.get(i + 1).copied().unwrap_or(run.len), self.w.net.d_track(x.edge()).0 as f64);
+                let n = out.len();
+                if out[at] > 0.0 && out[n - 1] == id {
+                    out[n - 2] = to;
+                } else {
+                    out.extend([run.seg_off[i], to, id]);
+                    out[at] += 1.0;
+                }
+            }
+        }
+        out
+    }
+    /// T-7791: the slot an exact line's departures run in, as `[local second it starts at, slot]` through the day, in no order.
+    pub fn exact_slots(&self, line: u32) -> Vec<f64> {
+        let (net, svc) = (&self.w.net, &self.w.svc);
+        let Some(lat) = svc.lattice(net, line as usize).filter(|lat| lat.daily.is_some()) else { return vec![] };
+        PERIOD_HOURS
+            .iter()
+            .flat_map(|&(from, _)| {
+                let sec = (from * 3600.0 - lat.lead).rem_euclid(86400.0).ceil() as u32 % 86400;
+                [sec as f64, crate::track::daily::DailySchedule::slot_of(sec, lat.lead, &lat.period_slot) as f64]
+            })
+            .collect()
+    }
     /// T-6480: samples `k0..=k1` (clamped to the run's) with their sideways distances, then the bend points of
     /// intervals touching them (`b0..b1`, `b0 = k0.saturating_sub(1)`, `b1 = (k1 + 1).min(n)`). Layout:
     /// `[sample_count, (x, y, side) * sample_count, (interval, count, (x, y, side) * count)...]`.
