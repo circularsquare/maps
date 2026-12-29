@@ -27,7 +27,7 @@ import { lineTrips, type LineTrip } from "./lineTrips";
 import { metaAt, pathLength, phaseCount, phaseFirst, PROFILE_VARS, profileRun, SLOTS, tripSeconds } from "../../map/profiles";
 import { profileS } from "../../map/networkEval";
 import { timeAt } from "../../map/trainGuard";
-import { clashes, GRID_S, holdsOf, meets, onGrid, slotAt, snapTo, standsOf, type Course, type Meet, type Train } from "./mareyMeet";
+import { canTake, clashes, GRID_S, holdsOf, meets, nearest, onGrid, slotAt, snapsOf, visitsOf, type Course, type Meet, type Snap, type Train } from "./mareyMeet";
 import { runStops } from "../../game/lineRuns";
 import { backIndices } from "./ttRows";
 
@@ -122,8 +122,9 @@ const pathOf = (r: Run, k: number) => (k < COARSE_K ? r.coarse : r.path);
 interface Mark { x: number; y: number; colour: string; tip: string }
 
 /** T-7791: what an exact line's trains can meet or be in the way of: the trips of every line on its two-way single track
- * (`trips`), the tracks each runs on per run (`TrackApi.run_tracks`), and the slots its departures run in. */
-interface Singles { trips: Map<number, Trip[]>; tracks: Map<number, number[][]>; slots: Float64Array }
+ * (`trips`), the stations each visits per run (`TrackApi.run_visits`), the slots its departures run in, whether another departure
+ * can change its trains' times (`TrackApi.exact_slots`), and what was asked for (`asked`). */
+interface Singles { asked: string; trips: Map<number, Trip[]>; visits: Map<number, number[][]>; slots: Float64Array; timed: boolean }
 /** A train dragged this close to a meeting, px, takes it. */
 const SNAP_PX = 6;
 /** The mark where two trains are on single track at once: its size and how near the pointer reads it, px. */
@@ -131,23 +132,23 @@ const CLASH_R = 4;
 
 /** Asks for `Singles`: nothing for a line that shares no single track. The trains of a whole trip before and after the window
  * [t0, t1) are asked for too, as a train moved to its edge meets them. */
-async function askSingles(line: number, t0: number, t1: number, wanted: () => boolean): Promise<Singles | null> {
+async function askSingles(asked: string, line: number, t0: number, t1: number, wanted: () => boolean): Promise<Singles | null> {
   const r = live.overlay?.renderer, net = r?.net, on = r?.guard.singleLines(line) ?? [];
-  const none: Singles = { trips: new Map(), tracks: new Map(), slots: new Float64Array(0) };
+  const none: Singles = { asked, trips: new Map(), visits: new Map(), slots: new Float64Array(0), timed: false };
   if (!net || !on.length) return none;
   const ask = (q: Parameters<typeof queryClock>[0]) => queryClock(q, false, wanted);
   const slots = await ask({ what: "exactSlots", line });
   if (!slots?.length) return slots && none;
   let long = 0;
   for (let p = line * 2 * SLOTS; p < (line + 1) * 2 * SLOTS; p++) long = Math.max(long, tripSeconds(net.meta, metaAt(net.meta, p * PROFILE_VARS)));
-  const out: Singles = { ...none, slots };
+  const out: Singles = { ...none, slots: slots.subarray(1), timed: slots[0] === 1 };
   for (const o of on) {
-    const [trips, tracks] = await Promise.all([ask({ what: "lineTrips", line: o, t0: t0 - long, t1: t1 + long }), ask({ what: "runTracks", line: o })]);
-    if (!trips || !tracks) return null;
+    const [trips, visits] = await Promise.all([ask({ what: "lineTrips", line: o, t0: t0 - long, t1: t1 + long }), ask({ what: "runVisits", line: o })]);
+    if (!trips || !visits) return null;
     out.trips.set(o, tripsOf(trips));
     const runs: number[][] = [];
-    for (let i = 0; i < tracks.length; i += 1 + 3 * tracks[i]) runs.push([...tracks.subarray(i + 1, i + 1 + 3 * tracks[i])]);
-    out.tracks.set(o, runs);
+    for (let i = 0; i < visits.length; i += 1 + 5 * visits[i]) runs.push([...visits.subarray(i + 1, i + 1 + 5 * visits[i])]);
+    out.visits.set(o, runs);
   }
   return out;
 }
@@ -196,8 +197,9 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   const span = PLOT_W / k;
   const now = clock.minute.value * 60;
   const base = win.t0;
+  const asked = `${l.num}|${w.version}|${win.t0}|${win.t1}`;
   const answer = useClockQuery({ what: "lineTrips", line: l.num, t0: win.t0, t1: win.t1 }, [l.num, w.version, win.t0, win.t1],
-    (d) => ({ line: l.num, base, trips: tripsOf(d) }));
+    (d) => ({ line: l.num, base, asked, trips: tripsOf(d) }));
   const showOthers = display.value.chartOtherLines;
   const otherKey = (() => {
     if (!links) return "";
@@ -270,31 +272,30 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   }, [answer, net, w.version, flip, H, dir, toRun0]);
 
   // T-7791: an exact line's trains on single track, against those coming the other way, other lines' too whether or not shown
-  const singles = useLatestAnswer(exact ? (on) => askSingles(l.num, win.t0, win.t1, on) : null, [exact, l.num, w.version, win.t0, win.t1]);
+  const singles = useLatestAnswer(exact ? (on) => askSingles(asked, l.num, win.t0, win.t1, on) : null, [exact, l.num, w.version, win.t0, win.t1]);
+  // (an edit brings the world, the trains drawn and the two answers one after another: nothing is said until all are its own)
+  const together = singles?.asked === asked && answer?.asked === asked && live.overlay?.renderer.netVersion === w.version;
   const meeting = useMemo(() => {
     const guard = live.overlay?.renderer.guard;
-    if (!exact || !singles?.trips.has(l.num) || !net || !guard || guard.network !== net) return null;
-    const byNum = linesByNum(w), courses = new Map<number, Course | null>();
+    if (!exact || !together || !answer || !singles?.trips.has(l.num) || !net || !guard || guard.network !== net) return null;
+    const courses = new Map<number, Course | null>();
     const courseOf = (o: number, p: number): Course | null => {
       let c = courses.get(p);
       if (c === undefined) {
-        const row = metaAt(net.meta, p), ol = byNum.get(o), ost = ol && w.lineStats[ol.id], run = profileRun(p), dur = tripSeconds(net.meta, row);
-        if (!ol || !ost || !phaseCount(net.meta, row)) c = null;
+        const row = metaAt(net.meta, p), run = profileRun(p), dur = tripSeconds(net.meta, row);
+        if (!phaseCount(net.meta, row)) c = null;
         else {
-          const at = (s: number) => timeAt(net, p, s, dur);
-          const stops = standsOf(net.phases, phaseFirst(net.meta, row), phaseCount(net.meta, row), dur, runStops(ol.stops, ost.backRun, run), ost.stopS[run], at);
-          c = { uses: guard.singleUses(p), stops, tracks: singles.tracks.get(o)?.[run] ?? [], timeAt: at, posAt: (tau) => profileS(net, p, tau) };
+          const rows = singles.visits.get(o)?.[run] ?? [];
+          c = { uses: guard.singleUses(p), visits: visitsOf(net.phases, phaseFirst(net.meta, row), phaseCount(net.meta, row), dur, rows, (s) => timeAt(net, p, s, dur)), posAt: (tau) => profileS(net, p, tau) };
         }
         courses.set(p, c);
       }
       return c;
     };
-    const trains: Train[] = [], timed = new Set<number>();
+    const trains: Train[] = [];
     for (const [o, trips] of singles.trips) for (const t of trips) {
       const c = courseOf(o, t.p);
       if (c) trains.push({ key: `${o}@${t.p}@${t.dep}`, dep: t.dep, c });
-      // a slot where some trains have times of their own (they wait for faster trains): a moved train's aren't known
-      if (o === l.num && t.p % PROFILE_VARS) timed.add(t.p - (t.p % PROFILE_VARS));
     }
     const holds = holdsOf(trains), own = `${l.num}@`;
     /** the profile a departure of `run` at `t` takes, and until when; null where none is known */
@@ -302,7 +303,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       const s = slotAt(singles.slots, t, shift);
       if (!s) return null;
       const p = ((l.num * 2 + run) * SLOTS + s.slot) * PROFILE_VARS;
-      return { p, until: s.until, known: !timed.has(p) && !!courseOf(l.num, p) };
+      return { p, until: s.until };
     };
     /** the clashes of a train of profile `p` leaving at `dep`; `all` or once per pair of the line's own */
     const clashMarks = (key: string, p: number, dep: number, skip: string, all: boolean) => {
@@ -311,23 +312,27 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
         .map((x) => ({ x: x.at - base, y: yOf(toRun0(profileRun(p), profileS(net, p, x.tau))), keys: [key, x.with.key] }));
     };
     const marks = trains.filter((t) => t.key.startsWith(own)).flatMap((t) => clashMarks(t.key, +t.key.split("@")[1], t.dep, "", false));
-    const known = new Map<string, Meet[]>();
-    /** where the train `key` of `run` can be dragged to meet another */
-    const meetsOf = (key: string, run: number): Meet[] => {
-      let out = known.get(key);
+    // the departures of each run there are: a train can't be moved onto another's
+    const taken = [0, 1].map((run) => new Set(answer.trips.filter((t) => profileRun(t.p) === run).map((t) => Math.round(t.at))));
+    const known = new Map<string, Snap[]>();
+    /** the departures at which `r`, a train of the line, meets another. Only in the period it runs in, on the same kind of day,
+     * and on a line whose trains' times no departure changes: anywhere else its times would be others than those shown. */
+    const snapsFor = (r: Run): Snap[] => {
+      let out = known.get(r.key);
       if (!out) {
-        known.set(key, (out = []));
-        for (let t = win.t0; t < win.t1; ) {
-          const s = profileAt(run, t);
+        const c = singles.timed ? null : courseOf(l.num, r.p!), ms: Meet[] = [];
+        for (let t = win.t0; c && t < win.t1; ) {
+          const s = profileAt(r.run!, t);
           if (!s || s.until <= t) break;
-          if (s.known) out.push(...meets(courseOf(l.num, s.p)!, trains, holds, key, t, Math.min(s.until, win.t1)));
+          if (s.p === r.p) ms.push(...meets(c, trains, holds, r.key, t, Math.min(s.until, win.t1)));
           t = s.until;
         }
+        known.set(r.key, (out = snapsOf(ms, shift, canTake(taken[r.run!], r.dep!, weekendAt ?? (() => false)))));
       }
       return out;
     };
-    return { marks, clashMarks, profileAt, meetsOf };
-  }, [exact, singles, net, net?.phases, w.version, flip, H, toRun0, shift]);
+    return { marks, clashMarks, profileAt, snapsFor };
+  }, [exact, together, answer, singles, net, net?.phases, w.version, flip, H, toRun0, shift]);
 
   // the other lines' trains on the stretches they share, and their passes over at-grade conflicts
   const otherDrawn = useMemo(() => {
@@ -406,15 +411,10 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     const p = dep === r.dep ? r.p! : (meeting?.profileAt(r.run!, dep)?.p ?? r.p!), pr = drawn?.pathsOf(p);
     return pr ? { ...r, p, path: pr.path, coarse: pr.coarse, x: dep - base } : { ...r, x: dep - base };
   };
-  /** where the train dragged to `at` lands: at a meeting close by, else on the grid */
-  const dropAt = (d: { key: string; run: number; dep: number }, at: number): { dep: number; meet: Meet | null } => {
-    const sec = (t: number) => (((Math.round(t + shift) % 86400) + 86400) % 86400);
-    const taken = new Set(answer?.trips.filter((t) => profileRun(t.p) === d.run && sec(t.dep) !== sec(d.dep)).map((t) => sec(t.dep)));
-    // (a departure stays on its kind of day, so one dragged onto the other kind leaves on another date)
-    const snap = snapTo(meeting?.meetsOf(d.key, d.run) ?? [], at, shift, SNAP_PX / k, (t) => !taken.has(sec(t)) && weekendAt?.(t) === weekendAt?.(d.dep));
-    if (snap) return snap;
-    const by = Math.round((at - d.dep) / GRID_S) * GRID_S;
-    return { dep: by ? onGrid(d.dep + by, shift) : d.dep, meet: null };
+  /** where train `r` dragged to `at` lands: at a meeting close by, else on the grid */
+  const dropAt = (r: Run, at: number): { dep: number; meet: Meet | null } => {
+    const by = Math.round((at - r.dep!) / GRID_S) * GRID_S;
+    return nearest(meeting?.snapsFor(r) ?? [], at, SNAP_PX / k) ?? { dep: by ? onGrid(r.dep! + by, shift) : r.dep!, meet: null };
   };
   // px from the plot's left of the window's start
   const x0 = -(view0 - base) * k;
@@ -557,12 +557,13 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       const z = (cv as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
       const dx = (e.clientX - d.startX) / z;
       if (!d.moved && Math.abs(dx) < 4) return;
+      const { dep, meet } = dropAt(d.r, d.dep + dx / k);
+      if (d.moved && dep === d.to) return;
       d.moved = true;
-      const { dep, meet } = dropAt(d, d.dep + dx / k);
       d.to = dep;
       setDragState({ key: d.key, to: dep, r: movedRun(d.r, dep) });
       cv.style.cursor = "ew-resize";
-      cv.setAttribute("data-tip", local(dep) + (meet ? "\n" + tr("mareyChart.meetTip", { station: names.get(meet.id) ?? "", time: local(meet.at(dep)) }) : ""));
+      cv.setAttribute("data-tip", local(dep) + (meet ? "\n" + tr("mareyChart.meetTip", { station: names.get(String(meet.node)) ?? "", time: local(meet.at(dep)) }) : ""));
       return;
     }
     if (adding) {
@@ -575,7 +576,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     if (e.buttons) return;
     const { key, tip, run } = hitAt(e);
     const hint = exact && run && !run.colour && tip === run.tip;
-    cv.setAttribute("data-tip", (tip ?? "") + (hint ? "\n" + tr(meeting?.meetsOf(run.key, run.run!).length ? "mareyChart.dragToMeet" : "mareyChart.dragToMove") : ""));
+    cv.setAttribute("data-tip", (tip ?? "") + (hint ? "\n" + tr(meeting?.snapsFor(run).some((x) => x.dep !== run.dep) ? "mareyChart.dragToMeet" : "mareyChart.dragToMove") : ""));
     if (onPick) cv.style.cursor = key === null ? "" : (exact && run && !run.colour ? "grab" : "pointer");
     if (key !== hot) onHot(key);
   };

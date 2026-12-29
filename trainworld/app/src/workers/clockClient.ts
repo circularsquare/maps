@@ -118,7 +118,7 @@ function answer(h: Waiting, d: Float64Array) {
  * for it (at most POLL_REST_MAX_MS), so they take at most a third of the worker. The rest paces repeats: a panel's first
  * ask, `fresh` (ui/useClockQuery.ts `useFirstAsk`), goes at once (T-5631). */
 const POLL_READS = new Set<ClockQ["what"]>(["today", "pastFares", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks", "lineStopPicks",
-  "lineTrips", "runTracks", "exactSlots", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "upgradeCosts", "upgradeCost", "platformCost", "junction",
+  "lineTrips", "runVisits", "exactSlots", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "upgradeCosts", "upgradeCost", "platformCost", "junction",
   "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "constructCost", "lineAlight"]);
 const POLL_REST = 2;
 const POLL_REST_MAX_MS = 3000;

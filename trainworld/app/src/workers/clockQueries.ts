@@ -95,7 +95,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   // T-2603: the line's timetable and chart, `TRIP_STRIDE` numbers a trip (`TrackApi.line_trips`, ui/inspector/lineTrips.ts)
   lineTrips: (a, q) => a.line_trips(q.line, q.t0, q.t1),
   // T-7791: the chart's trains meeting on single track (ui/inspector/mareyMeet.ts)
-  runTracks: (a, q) => a.run_tracks(q.line),
+  runVisits: (a, q) => a.run_visits(q.line),
   exactSlots: (a, q) => a.exact_slots(q.line),
   // T-3346: a station's departures board, three numbers a departure (`TrackApi.station_departures`)
   stationDeps: (a, q) => a.station_departures(q.line, q.node, q.t0, q.t1),

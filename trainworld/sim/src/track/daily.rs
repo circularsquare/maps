@@ -539,8 +539,8 @@ mod tests {
         assert_eq!((dem[1], dem[3], dem[4]), (0.0, 0.0, 0.0), "other periods have 0: {dem:?}");
         // the slot a departure would run in, asked before it is moved, is the one it runs in after (each period's first and last second)
         let slots = api.exact_slots(l);
-        assert_eq!(slots.len(), 2 * PERIOD_HOURS.len());
-        let from: Vec<(u32, u32)> = slots.chunks(2).map(|c| (c[0] as u32, c[1] as u32)).collect();
+        assert_eq!((slots.len(), slots[0]), (1 + 2 * PERIOD_HOURS.len(), 0.0));
+        let from: Vec<(u32, u32)> = slots[1..].chunks(2).map(|c| (c[0] as u32, c[1] as u32)).collect();
         let said = |sec: u32| from.iter().filter(|x| x.0 <= sec).max().or(from.iter().max()).unwrap().1;
         let runs_in = |api: &TrackApi, sec: u32| {
             let day = (10.0 * 86400.0 + sec as f64) - api.w.svc.lines[l as usize].shift;

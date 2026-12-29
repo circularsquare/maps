@@ -6,7 +6,7 @@ import { profileS } from "../../map/networkEval";
 import type { NetworkBuffers } from "../../map/networkTypes";
 import { metaAt, packMeta, phaseCount, phaseFirst, profileOf, tripSeconds } from "../../map/profiles";
 import { timeAt, TrainGuard } from "../../map/trainGuard";
-import { clashes, holdsOf, meets, onGrid, places, slotAt, snapTo, standsOf, type Course, type Train } from "./mareyMeet";
+import { canTake, clashes, holdsOf, meets, nearest, onGrid, places, slotAt, snapsOf, visitsOf, type Course, type Train } from "./mareyMeet";
 
 function assert(cond: unknown, msg: string): asserts cond { if (!cond) throw new Error(msg); }
 const same = (got: unknown, want: unknown, msg: string) => assert(JSON.stringify(got) === JSON.stringify(want), `${msg}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
@@ -28,23 +28,24 @@ const net = {
 const guard = new TrainGuard();
 guard.setNetwork(net);
 
-const STOPS = ["West", "Loop", "East"], OFFS = [0, 2700, 5400];
-function courseOf(p: number, tracks: number[]): Course {
-  const row = metaAt(net.meta, p), dur = tripSeconds(net.meta, row), at = (s: number) => timeAt(net, p, s, dur);
-  const ids = p === BACK ? [...STOPS].reverse() : STOPS;
-  return { uses: guard.singleUses(p), stops: standsOf(net.phases, phaseFirst(net.meta, row), phaseCount(net.meta, row), dur, ids, OFFS, at), tracks, timeAt: at, posAt: (tau) => profileS(net, p, tau) };
+// stations 1 West, 2 Loop, 3 East, at nodes 11, 12 and 13; the ids of the tracks each way comes and goes on
+const AT = [[0, 1, 11], [2700, 2, 12], [5400, 3, 13]];
+const OUT_ROWS = [[1, 1], [2, 2], [4, 4]].flatMap((t, i) => [...AT[i], ...t]), BACK_ROWS = [[4, 4], [3, 3], [1, 1]].flatMap((t, i) => [AT[i][0], AT[2 - i][1], AT[2 - i][2], ...t]);
+function courseOf(p: number, rows: number[]): Course {
+  const row = metaAt(net.meta, p), dur = tripSeconds(net.meta, row);
+  return { uses: guard.singleUses(p), visits: visitsOf(net.phases, phaseFirst(net.meta, row), phaseCount(net.meta, row), dur, rows, (s) => timeAt(net, p, s, dur)), posAt: (tau) => profileS(net, p, tau) };
 }
-const out = courseOf(OUT, [0, 2600, 1, 2600, 2800, 2, 2800, 5400, 4]), back = courseOf(BACK, [0, 2600, 4, 2600, 2800, 3, 2800, 5400, 1]);
+const out = courseOf(OUT, OUT_ROWS), back = courseOf(BACK, BACK_ROWS);
 const B = 30000;
 const train = (key: string, dep: number, c: Course): Train => ({ key, dep, c });
 const other = train("back", B, back);
 
 same(out.uses.map((u) => [u.stretch, u.from, u.to]), [[0, 0, 155], [1, 185, 340]], "a train's times on single track");
-same(out.stops.map((x) => [x.id, x.from, x.to]), [["West", 0, 0], ["Loop", 155, 185], ["East", 340, 580]], "its stops");
+same(out.visits.map((x) => [x.station, x.from, x.to]), [[1, 0, 0], [2, 155, 185], [3, 340, 580]], "its visits");
 
 // each leaves Loop 5 s after the other is in, or more
-const range = (others: Train[], c = out) => meets(c, others, holdsOf(others), "me", B - 3600, B + 3600).map((m) => [m.id, m.from - B, m.to - B]);
-same(range([other]), [["Loop", -25, 25]], "the departures that meet at Loop");
+const range = (others: Train[], c = out) => meets(c, others, holdsOf(others), "me", B - 3600, B + 3600).map((m) => [m.node, m.from - B, m.to - B]);
+same(range([other]), [[12, -25, 25]], "the departures that meet at Loop");
 const all = holdsOf([other]), clashAt = (dep: number) => clashes(train("me", dep, out), all, "me");
 for (const [by, n] of [[-26, 1], [-25, 0], [0, 0], [25, 0], [26, 1]]) assert(clashAt(B + by).length === n, `leaving ${by} s after it clashes ${clashAt(B + by).length} times`);
 // leaving 100 s after it, the train is still on the first stretch when the other comes onto it: they cross where their lines do
@@ -66,33 +67,47 @@ for (const [by, waits] of [[-26, true], [-25, false], [25, false], [26, true]] a
 
 // a third train on the next stretch shuts the departures that would meet it there
 same(range([other, train("late", B + 180, back)]), [], "with one 180 s behind it");
-same(range([other, train("late", B + 360, back)]), [["Loop", -25, 15], ["Loop", 345, 385]], "with one 360 s behind it");
+same(range([other, train("late", B + 360, back)]), [[12, -25, 15], [12, 345, 385]], "with one 360 s behind it");
 // one going the same way is in nobody's way
-same(range([other, train("ahead", B, out)]), [["Loop", -25, 25]], "with one going the same way");
-// a stop on one track, or two stretches that only join, is no place to meet
-same(places({ ...out, tracks: [0, 5400, 1] }, { ...back, tracks: [0, 5400, 1] }).length, 0, "a stop on one track");
-const joined = (c: Course): Course => ({ ...c, uses: [{ ...c.uses[0], b: 2700 }, { ...c.uses[1], a: 2700 }] });
-same(places(joined(out), joined(back)).length, 0, "a junction");
+same(range([other, train("ahead", B, out)]), [[12, -25, 25]], "with one going the same way");
+// a stop on one track is no place to meet
+const on1 = (c: Course): Course => ({ ...c, visits: c.visits.map((x) => ({ ...x, tracks: [1, 1] })) });
+same(places(on1(out), on1(back)).length, 0, "a stop on one track");
+// two branches: a train to another station as far along between the same stretches never comes to Loop
+const branch: Course = { ...back, visits: back.visits.map((x) => (x.station === 2 ? { ...x, station: 5, node: 15 } : x)) };
+same(places(out, branch).length, 0, "a station only one of them reaches");
 // a train that turns back on the stretch: nothing is offered, and nothing is said to meet there
 const turning = { ...back, uses: back.uses.map((u) => ({ ...u, way: -1 })) };
 same(range([train("turns", B, turning)]), [], "a train turning back on single track");
-// one that runs past Loop is met by one standing there, not by one that runs past too
-const past = (c: Course): Course => ({ ...c, stops: c.stops.filter((x) => x.id !== "Loop") });
+// one that runs past Loop is met by one standing there, but two that both run past have no meeting, though they cross on the loop
+const past = (c: Course): Course => ({ ...c, visits: c.visits.map((x) => (x.station === 2 ? { ...x, to: x.from } : x)) });
 same([places(out, past(back)).length, places(past(out), back).length, places(past(out), past(back)).length], [1, 1, 0], "a train that doesn't stop at Loop");
-
+// one that is in a third's way before it gets to Loop may be late: no meeting with it. After Loop it is no matter
+const third = (from: number, to: number, stretch: number) => ({ key: "third", dep: B, c: { ...out, visits: [], uses: [{ ...out.uses[0], stretch, from, to }] } });
+const late = third(150, 160, 1), after = third(400, 420, 0);
+same(clashes(other, holdsOf([other, late]), "").length, 1, "it is in the third's way");
+same(range([other, late]), [], "with one that may be late");
+same(range([other, after]), [[12, -25, 25]], "with one in a third's way only later");
 // the period's own times: 60 s longer at Loop leaves 60 s more room
-same(range([other], courseOf(SLOW, out.tracks)), [["Loop", -85, 25]], "a train with a longer stop");
+same(range([other], courseOf(SLOW, OUT_ROWS)), [[12, -85, 25]], "a train with a longer stop");
 // each visit has its own time, and two holds in one place are one stand
 const twice = [0, 0, 10, 0, 90, 900, 10, -1, 100, 950, 0, 0, 110, 950, 0, 0, 150, 950, 0, 1, 160, 1000, 10, 0, 250, 1900, 10, -1, 260, 1950, 0, 0, 265, 1950, 0, 1];
-same(standsOf(twice, 0, 9, 300, ["A", "A"], [950, 1950], () => NaN).map((x) => [x.from, x.to]), [[100, 150], [260, 265]], "a stop visited twice");
+same(visitsOf(twice, 0, 9, 300, [950, 7, 17, 1, 1, 1950, 7, 17, 1, 1], () => NaN).map((x) => [x.from, x.to]), [[100, 150], [260, 265]], "a stop visited twice");
 
 // the nearest departure on the line's 15 s grid, whatever its local time is ahead by, that no other train has
 const ms = meets(out, [other], all, "me", B - 3600, B + 3600);
-same(snapTo(ms, B + 40, 0, 60, () => true)?.dep, B + 15, "the nearest departure");
-same(snapTo(ms, B + 40, 0, 60, (t) => t !== B + 15)?.dep, B, "the nearest no other train has");
-same(snapTo(ms, B + 40, 7, 60, () => true)?.dep, B + 23, "on a clock 7 s ahead");
+const snap = (dep: number, shift: number, free = (_: number) => true) => nearest(snapsOf(ms, shift, free), dep, 60)?.dep;
+same(snapsOf(ms, 0, () => true).map((x) => x.dep - B), [-15, 0, 15], "the departures it can be dragged to");
+same(snap(B + 40, 0), B + 15, "the nearest departure");
+same(snap(B + 40, 0, canTake(new Set([B + 15]), B + 600, () => false)), B, "the nearest no other train has");
+same(snap(B + 40, 0, canTake(new Set([B + 15]), B + 15, () => false)), B + 15, "its own is its own");
+same(snap(B + 40, 7), B + 23, "on a clock 7 s ahead");
+same(snap(B + 90, 0), undefined, "too far away");
+// a departure a day before at the same time is of the other kind of day: it takes nothing from this one
+const weekend = (t: number) => t >= B - 3600;
+same(snap(B + 40, 0, canTake(new Set([B + 15 - 86400]), B + 600, weekend)), B + 15, "a Friday departure at a Saturday one's time");
+same(snap(B + 40, 0, canTake(new Set(), B + 15 - 86400, weekend)), undefined, "a Friday train onto Saturday");
 same(onGrid(B + 20, 7), B + 23, "a train dragged freely lands on the same grid");
-same(snapTo(ms, B + 90, 0, 60, () => true), null, "too far away");
 
 // slots: the night's runs over midnight, each to the next one's start
 const slots = [5 * 3600, 0, 9 * 3600, 1, 23 * 3600, 4];
