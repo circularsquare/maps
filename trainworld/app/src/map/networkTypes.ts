@@ -49,7 +49,7 @@ export const F_PLACEMENT = 32;
 export const F_WAY_BACK = 512;
 /** High-speed track (T-817), and lines over it: a thin centre line along the stroke. */
 export const F_HSR = 256;
-/** A crossover drawn over its pair, shown as the pair's middle opens (T-7087). */
+/** A crossover drawn over its pair, or the half circle a cable's two wires end in, shown as the pair's middle opens (T-7087). */
 export const F_PAIR_XO = 1024;
 /** Tram track (T-2926), both kinds alike, and lines over it: thinner than rail, with two wires along it (T-2927). */
 export const F_TRAM = 4096;

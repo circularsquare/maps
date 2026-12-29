@@ -495,8 +495,8 @@ export interface FerryRow {
 
 /** T-5473: a piece's rails (`rail_polylines`, world units, x, y, height each, a to b): per track in id order (`offsets`'
  * order) its points and its key (T-5854: a line row names its track by key), per slot from the left its track's index in
- * them (the sim's slot), and its single-lead links with built flag, closed track key (-1 none), and piece end (0 a, 1 b). */
-export interface EdgeRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[]; leadClose: number[]; leadEnd: number[] }
+ * them (the sim's slot), and its single-lead links with built flag, closed track key (-1 none), and piece end (0 a, 1 b). `rounds`: `PlaneRails`'. */
+export interface EdgeRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[]; leadClose: number[]; leadEnd: number[]; rounds?: Float64Array[] }
 
 /** T-5854: one `line_polylines` row as the map draws it (workers/railPolylines.ts `LineEntryRow`), its points in world
  * units, x, y, height each, a to b; `drawnBy` (T-6004) the index in `LineRails.strokes` of the stroke row drawing it, -1

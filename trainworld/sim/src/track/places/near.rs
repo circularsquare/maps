@@ -24,6 +24,8 @@ pub struct PolylineLayout {
     pub flag_blueprint: u32,
     pub flag_pair: u32,
     pub flag_stroke: u32,
+    /// Drawn only where lines lie on their own track, so never given a place.
+    pub flag_unplaced: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -493,7 +495,7 @@ impl Tracks {
             let r = 1 + i * layout.row_stride;
             let flags = buf[r + layout.col_flags] as u32;
             let drawn_by = buf[r + layout.col_drawn_by] as i32;
-            if drawn_by >= 0 && (flags & layout.flag_stroke) == 0 {
+            if (drawn_by >= 0 && (flags & layout.flag_stroke) == 0) || (flags & layout.flag_unplaced) != 0 {
                 continue;
             }
             let first = buf[r + layout.col_first] as usize;

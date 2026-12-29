@@ -215,7 +215,7 @@ impl TrackApi {
                 let Some(f) = flip(entry) else { return };
                 f
             };
-            let (entries, wins) = super::polylines::end_walk(net, walk_entry, win, stop);
+            let (entries, wins) = super::polylines::end_walk(net, walk_entry, win, stop, net.platform_len(stop) as f64 / 2.0);
             if entries.is_empty() {
                 return;
             }

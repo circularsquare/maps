@@ -5,7 +5,7 @@ use crate::track::places::table::{held, Table};
 use crate::track::places::{place_lines, Widths};
 
 use super::wasm_bindgen;
-use super::polylines::{LINE_BLUEPRINT, LINE_PAIR, LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE};
+use super::polylines::{LINE_BLUEPRINT, LINE_PAIR, LINE_PT_STRIDE, LINE_ROUND, LINE_STRIDE, LINE_STROKE};
 
 /// Packed `line_polylines` column and flag layout (matches `polylines.rs` `LineRow::put` and `sample_into`).
 pub(super) const LINE_LAYOUT: PolylineLayout = PolylineLayout {
@@ -23,6 +23,7 @@ pub(super) const LINE_LAYOUT: PolylineLayout = PolylineLayout {
     flag_blueprint: LINE_BLUEPRINT,
     flag_pair: LINE_PAIR,
     flag_stroke: LINE_STROKE,
+    flag_unplaced: LINE_ROUND,
 };
 
 /// Rows and their place table. Each is handed over once.
