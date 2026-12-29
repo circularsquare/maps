@@ -106,7 +106,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8313 [P3] {L:edit-speed} {waits:after T-8310, which takes most of its frames} Traffic view and trip results don't stall the map
   - Context: T-8267, causes 5, 7 and the rest of 6: fresh riders bring a whole new network in the Traffic view (seen once), trip results are added up on the main thread in 40-117 ms bursts, and four readers each pick under the pointer (6 ms a move).
   - Goal: No frame over 50 ms from these on the North America save
-- T-8326 [P2] {L:edit-speed} Hovering with the track tool lists only the touched lines (taking, 2026-12-29, agent t8326)
+- T-8326 [P2] {L:edit-speed} Hovering with the track tool lists only the touched lines
   - Context: T-8252's world/impact.rs served_stations lists every line's stops before each hover, about 2.8M instructions (a millisecond) more on the big save: open, crossing, busway and delete hover up to +13%. Anita feels big saves are choppy. T-8273 changes the same function.
   - Goal: The hover steps of edit-work are back at their figures from before T-8252, with the same notices
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -117,7 +117,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8250 [P2] {L:small-fixes} Bus stops keep their names, and get their own naming setting
+- T-8250 [P2] {L:small-fixes} Bus stops keep their names and get a naming setting
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
