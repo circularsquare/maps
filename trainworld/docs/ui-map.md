@@ -874,15 +874,15 @@ The hover says "40 riders changing to subway A".
 ## Life at stations
 
 [T-686; `map/stationLife.ts`, `stationSound.ts`, `faces.ts`] From zoom 14 (`STATION_BOX_ZOOM`), with
-the clock running, a train pulling in at a built station in view is found by its stop offset passing
-the station's between two samples (eight a second, half as often while the camera moves, only the lines stopping in view).
+the clock running, an arrival at a built station or bus stop in view is found by the vehicle passing
+the stop's offset between two samples (eight a second, half as often while the camera moves, only the lines stopping in view).
 A hidden page or a gap over 150 game seconds skips arrivals. Below
 zoom 14, or with Faces off and Volume at 0%, no timer runs and there is no canvas. The riders come
 from the boarding account: those who get on are the platform's crowd when the train arrives plus
 arrivals until it leaves, less those left behind; those who get off are the load carried in plus
 those who got on, less the load carried on.
 
-- **Faces**: one per 20 riders getting off (rounded at random), at most 4 per train, 5 per platform
+- **Faces** (except buses and ferries): one per 20 riders getting off (rounded at random), at most 4 per train, 5 per platform
   and 36 in all. Each rises 30 px over 2 s and fades, 14 px across at zoom 14 to 20 px at 17, from
   its train's own platform as drawn (each line's station is its own box, so a complex's faces stay
   with their lines; the figures are that platform's own) [T-2751]: one of 5 places spread over the
@@ -914,7 +914,9 @@ those who got on, less the load carried on.
   station's country, and lives 3.5 s [T-5887]: an arriving remark, a phone hello, a greeting for the
   local time or the way to another running line at the complex. Where `map/facePhrases.ts` has no
   phrase there is no bubble, never one in another language.
-- **Sound** (WebAudio, no files): one soft sine note as the train pulls in, the line's own, one of the 12 semitones from C5
+- **Sound** [T-8330]: a dry marimba for buses including BRT, muted string for cable cars, harbor bell for
+  ferries, a soft sine note for trains and trams. The marimba and the bell's strike use the same recording
+  and stay silent until it loads. The bus sounds an octave below the line's note, one of the 12 semitones from C5
   [T-706]: a city's first five lines (a line's city is where its first stop is) take C, E, G, D, A in
   that order, later lines a semitone from their number. The note is chosen once, when the arrival
   code first meets the line, and kept in the save (`notes` in the header: note and city, per line id,
@@ -932,7 +934,8 @@ those who got on, less the load carried on.
   until the first click or key with Volume above 0%: the audio context opens once it is over, with no button held and the
   camera still, when the page is next idle [T-1207] (`map/audioOut.ts`). Volume is the setting times a zoom gain (a quarter at 14, full from
   17), divided by the square root of the number sounding in the last 0.9 s including this one.
-  The second and third get the note alone, none beyond three. Sound is panned by the station's
+  The second and third get the note alone, none beyond three. Buses play last in a sample
+  and count all recent arrivals. Other modes count only non-bus arrivals, so a bus cannot silence a train. Sound is panned by the station's
   place on screen. At the second speed at most two pops per group, none of the arrival sounds
   at the third or faster.
 - **Train sounds** [T-1776; `map/trainSound.ts`]: under the same volume slider and

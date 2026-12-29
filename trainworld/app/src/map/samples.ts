@@ -1,12 +1,14 @@
-// The recorded building sounds (T-1474; sounds/ in app/public): fetched at start, decoded the moment the
+// The recorded sounds (T-1474; sounds/ in app/public): fetched at start, decoded the moment the
 // audio context opens (audioOut.ts), so a click can start one with nothing left to load or decode.
 
-const FILES = { snap: "sounds/snap.wav", pop: "sounds/pop.wav", knock: "sounds/knock.wav", construct: "sounds/construct.wav" } as const;
-export type SampleName = keyof typeof FILES;
-const NAMES = Object.keys(FILES) as SampleName[];
+const BUILD_FILES = { snap: "sounds/snap.wav", pop: "sounds/pop.wav", knock: "sounds/knock.wav", construct: "sounds/construct.wav" } as const;
+export type SampleName = keyof typeof BUILD_FILES;
+const FILES = { ...BUILD_FILES, marimba: "sounds/marimba.wav" };
+type Recording = keyof typeof FILES;
+const NAMES = Object.keys(FILES) as Recording[];
 
-const bytes: Partial<Record<SampleName, Promise<ArrayBuffer | null>>> = {};
-const ready: Partial<Record<SampleName, { buf: AudioBuffer; peak: number }>> = {};
+const bytes: Partial<Record<Recording, Promise<ArrayBuffer | null>>> = {};
+const ready: Partial<Record<Recording, { buf: AudioBuffer; peak: number }>> = {};
 
 /** Start fetching the files (once); relative to the page, as the map's fonts are. */
 export function fetchSamples() {
@@ -33,6 +35,6 @@ export async function decodeSamples(ctx: BaseAudioContext) {
 }
 
 /** A decoded sample and its peak; null until decoded. */
-export function sample(n: SampleName): { buf: AudioBuffer; peak: number } | null {
+export function sample(n: Recording): { buf: AudioBuffer; peak: number } | null {
   return ready[n] ?? null;
 }
