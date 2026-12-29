@@ -80,9 +80,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
-- T-8217 [P3] {L:edit-speed} {waits:the track lead: whether a two hour detour is an answer worth searching for (notes/T-8217.md)} Far waypoints on big networks take up to a minute
-  - Context: Big save, line 227: placing a waypoint far off the line on planned track still takes 415-452 G, about a minute; far ones on built track 10 to 40 G. The estimate says 19,000-23,000 s where the real trip is 26,500, so about 220 places are searched for nothing. Two designs missed their bars; patches and counts in notes/T-8125.md.
-  - Goal: Those clicks take a few seconds at most, with ordinary waypoint hovers no slower
+- T-8217 [P3] {L:edit-speed} {waits:T-8179 on master, same files; plan notes/T-8217-plan-2.md} Far waypoints on big networks take up to a minute
+  - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
+  - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
