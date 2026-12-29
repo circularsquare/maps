@@ -286,7 +286,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
 - T-3836 [P3] {L:real-networks} Real network names in the player's language
-  - Context: Landing B is on master. World data writes the 42 names files again, then our look at four cities.
+  - Context: World data writes the 42 names files again with the code of 12-29 evening, then our look at four cities.
   - Goal: A new game on a real network has station and line names in the game's language where the map has them; codes and later language changes leave names alone.
   - Other: Plan: notes/T-3836-plan.md
 - T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
@@ -363,10 +363,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7769 (3 players), folded into T-7751, which closed 12-28 after new-game scenes passed. Counted then: 27 lines in older games still turn past their last stop, over 20 s lost, until a stop is edited.
   - Goal: A line that would gain from a crossover at its last station gets it, or an offer, without its stops being edited
   - Other: notes/T-7751-count-l3-result.md
-- T-7791 [P1] {L:timetables} {waits:cloud builder B builds it on claude/t-7791, after its three T-4248 fixes} Timetables let trains pass each other on single track
+- T-7791 [P1] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
-  - Other: DECISIONS.md, T-3526; design to Anita before building
+  - Other: Plan: notes/T-7791-plan.md. DECISIONS.md, T-3526
 - T-8275 [P3] {L:timetables} A train held behind another line's train shows as held
   - Context: Was T-6352, closed 12-28 as one sighting with a deep fix. Anita saw it. Flicker fixed, the train stands and hover counts the wait; the timetable still says it left.
   - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
