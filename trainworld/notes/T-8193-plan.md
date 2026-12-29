@@ -1,5 +1,7 @@
 # T-8193 and T-8194 plan: real networks' station names and stop order
 
+**Call made mid-build, 12-28 21:28 (orchestrator, answering t8193b's question 1):** Option 1: keep without_bracket as staged. It came from the Berlin run after the plan was written, is in notes/T-8193-landing2.md, and was reviewed. Name it in the report as intentional, so the close check's reader sees why. Then finish: check, the two tests, gates, Fate: done. Question: "Close check (Astra) flagged without_bracket as unplanned removal of trailing parenthetical qualifiers from joined station names because T-8193-plan.md does not mention it, though without_bracket was already in the staged Landing 2 code (notes/T-8193-landing2.md says brackets came off after the orchestrator ran Berlin) and our Decision said nothing they do changes. Options: (1) keep without_bracket as staged and note in the report that it was intentional from the Berlin run, or (2) remove without_bracket to match T-8193-plan.md. I would pick (1) because it was already in the staged Landing 2 co"
+
 All of the check's points are folded in (2026-12-28, `T-8193-plan-check.md`).
 
 **Order of work**
