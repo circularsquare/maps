@@ -659,8 +659,8 @@ with every section showing while searching.
     reached; a ramp fades out toward a hidden level (removed rather than faded, DECISIONS.md 2026-11-27); kept while the page is
     open, not remembered, so a reload never opens on a map missing a level; 0 also hides every bus and ferry line with its stops
     and ports, from the map and the schematic, while a raised busway or bus station goes by its own level;
-  - under them icon buttons for every mode offered (`modeShown`) or hidden now, whether or not the game has any (Train, High
-    speed, Tram, Monorail, Rubber-tired metro, Maglev, Cable car, Bus and Ferry, the Lines tab's Type icons, each white with its icon in its
+  - under them icon buttons for every mode offered (`modeShown`) or hidden now, whether or not the game has any (Tram, Train,
+    Rubber-tired metro, Monorail, High speed, Maglev, Bus, Cable car and Ferry, the Lines tab's Type icons, each white with its icon in its
     `MODE_ICON_COLOURS` mode colour, lit and unlit like the level buttons), a click removes that kind's lines and their
     vehicles, its track (a busway is the buses') and the stations no shown kind uses (one stays while its own kind or any line
     stopping there is shown), with their names and marks, from the map and the schematic, picks and snaps passing over them,
@@ -715,7 +715,7 @@ with every section showing while searching.
 
 ### Panels, text and language
 
-**Default bullet shapes**: after the Performance section, a row per shown mode (Train, Tram, Bus and Ferry), each a row of the
+**Default bullet shapes**: after the Performance section, a row per shown mode (Tram, Train, Bus and Ferry), each a row of the
 four bullet shapes, the buttons touching in one compact grid (no gaps between rows or buttons) (circle, square, diamond,
 outline; no hovers, aria labels only), the shape of that mode's lines that have none of their own
 ([ui-inspectors.md](ui-inspectors.md) "Line shapes"). Train and Tram start on the circle, Bus on the square, Ferry on the pill,

@@ -452,7 +452,6 @@ button.save-add:hover { color: var(--text); }
 .blueprint-bar { align-items: center; --bar-gap-x: 8px; }
 .blueprint-bar .bp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--bar-gap-y) var(--bar-gap-x); }
 .blueprint-bar .bp-row.bp-actions { flex-wrap: nowrap; }
-.blueprint-bar .bp-type .btn.icon svg { width: 19px; height: 19px; }
 .blueprint-bar .count { min-width: 58px; }
 /* T-3956: the track picture, one stroke per track, a click on one picks it */
 .blueprint-bar .track-picture { display: inline-flex; align-items: center; }
@@ -520,7 +519,7 @@ button.save-add:hover { color: var(--text); }
 .tool-bar .group .btn:not(.lv):not(.icon) { padding-top: 2px; }
 /* T-5033: a control that does not apply to what the station tool is over stays in place, greyed */
 .tool-bar .dim, .tool-bar .stepper.dim .v { color: var(--rule); }
-.tool-bar .btn.icon svg { width: 19px; height: 19px; }
+.tool-bar :where(.btn.icon) svg { width: 19px; height: 19px; }
 .tool-bar .tb-narrow, .tool-bar-pop { display: none; }
 .tool-chip { position: relative; z-index: 7; padding: 2px 8px; background: var(--bg); border: 1px solid var(--rule); color: var(--muted); white-space: nowrap; }
 /* T-4330: the Select tool's modes, her icons: track in the blueprint blue (game/shadeTable.ts markBlueprint), track in grey, the purple bubble */
@@ -570,7 +569,6 @@ button.save-add:hover { color: var(--text); }
 .tool-pick > .btn, .tool-modes > .btn { padding: 0 6px; gap: 4px; }
 /* T-1802: the construct icons a tad bigger than the 14 px text-button glyph and the 16 px icon-button one */
 .tool-pick > .btn svg, .tool-modes > .btn svg { width: 17px; height: 17px; }
-.btn.icon.new-bus svg, .btn.icon.new-ferry svg { width: 19px; height: 19px; }
 .tool-pick .key { margin-left: 2px; }
 #tool-notes .bad, .tool-tag.bad, .tool-tag .bad { color: var(--bad); }
 

@@ -18,7 +18,7 @@ setModeChecked("tram", false);
 setModeChecked("ferry", false);
 same(shown(), ["train", "hsr", "bus"], "an unticked mode hides");
 modesHeld.value = new Set(["tram"]);
-same(shown(), ["train", "hsr", "tram", "bus"], "shown again when the game has some");
+same(shown(), ["tram", "train", "hsr", "bus"], "shown again when the game has some");
 setModeChecked("monorail", true);
 same(modeShown("monorail"), true, "Monorail ticked");
 setModeChecked("monorail", false);

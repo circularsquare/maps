@@ -110,18 +110,63 @@ export const Icon = {
   addPoint: () => <svg viewBox="0 0 16 16"><path d="M1.5 13.5l4.5-3M10 10.5l4.5 3M12 1.5v5M9.5 4h5" /><rect x="6" y="8.5" width="4" height="4" /></svg>,
   // T-5143: a waypoint dot on a track with a plus
   waypoint: () => <svg viewBox="0 0 16 16"><path d="M1.5 11.5h4M10.5 11.5h4M8 2v5M5.5 4.5h5" /><circle class="solid" cx="8" cy="11.5" r="2.2" /></svg>,
-  bus: () => <svg viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="9" rx="2" /><path d="M3 7h10M5.5 11.5v2M10.5 11.5v2" /><circle class="solid" cx="5.5" cy="9.3" r=".7" /><circle class="solid" cx="10.5" cy="9.3" r=".7" /></svg>,
-  // T-2194: a boat on waves
-  /** T-3944, T-4010: a road's two edges with its lane line dashed (BRT) */
-  brt: () => <svg viewBox="0 0 16 16"><path d="M2.5 1.5v13M13.5 1.5v13M8 2v2M8 7v2M8 12v2" /></svg>,
-  tram: () => <svg viewBox="0 0 16 16"><rect x="3.5" y="4" width="9" height="7.5" rx="1.8" /><path d="M3.5 8h9M5.5 4V1.5h5V4M5 13.8l1.2-2.3M11 13.8l-1.2-2.3" /><circle class="solid" cx="5.8" cy="9.8" r=".7" /><circle class="solid" cx="10.2" cy="9.8" r=".7" /></svg>,
-  // a car seen head on, straddling its beam
-  monorail: () => <svg viewBox="0 0 16 16"><rect x="4.3" y="1.4" width="7.4" height="5.8" rx="1.6" /><path d="M4.3 4.1h7.4M5.9 7.2v1.9h4.2V7.2M7 9.1v5.3M9 9.1v5.3M5.4 14.4h5.2" /><circle class="solid" cx="6" cy="5.7" r=".6" /><circle class="solid" cx="10" cy="5.7" r=".6" /></svg>,
-  // a tyre round a spoked wheel
-  maglev: () => <svg viewBox="0 0 16 16"><path d="M1.5 9.3h9.6c2 0 3.4-.7 3.4-1.7 0-1.4-3-3.9-6.8-4.3H1.5zM9 3.6l1.6 2.6h2.8M2.5 11.6h2.2M6.9 11.6h2.2M11.3 11.6h2.2M1.5 14h13" /></svg>,
-  cable: () => <svg viewBox="0 0 16 16"><path d="M1 5l14-4M8 3v3M4 6h8l1.5 4v2a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-2zM2.5 10h11M8 6v4" /></svg>,
-  rubberTyred: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.7" stroke-width="2.5" /><circle class="solid" cx="8" cy="8" r="1.2" /><path stroke-width="1.1" d="M8 8V3.9M8 8l3.9-1.3M8 8l2.4 3.3M8 8l-2.4 3.3M8 8L4.1 6.7" /></svg>,
-  ferry: () => <svg viewBox="0 0 16 16"><path d="M2.5 8.5h11l-1.8 3H4.3zM5 8.5V6h5.5l1 2.5M7 6V4" /><path d="M1.5 13.8c1.1-.7 2.1-.7 3.2 0s2.1.7 3.3 0 2.1-.7 3.2 0 2.1.7 3.3 0" /></svg>,
+  tram: () => <svg class="mode" viewBox="0 0 20 20">
+    <rect x="4.75" y="5.25" width="10.5" height="10" rx="2.5" />
+    <path d="M4.75 9.75h10.5M7.25 5.25v-3h5.5v3M7.5 15.5L6.25 17.25M12.5 15.5L13.75 17.25" />
+    <circle class="solid" stroke="none" cx="7.5" cy="12.5" r="1.6" />
+    <circle class="solid" stroke="none" cx="12.5" cy="12.5" r="1.6" />
+  </svg>,
+  train: () => <svg class="mode" viewBox="0 0 20 20">
+    <rect x="3.75" y="2.75" width="12.5" height="11" rx="3" />
+    <path d="M3.75 8.25h12.5M7.25 14L5 17.25M12.75 14L15 17.25" />
+    <circle class="solid" stroke="none" cx="7" cy="11" r="1.4" />
+    <circle class="solid" stroke="none" cx="13" cy="11" r="1.4" />
+  </svg>,
+  metro: () => <svg class="mode" viewBox="0 0 20 20">
+    <path d="M2.25 17.25V10a7.75 7.75 0 0 1 15.5 0v7.25" />
+    <rect x="6.25" y="6.75" width="7.5" height="7" rx="1.75" />
+    <path d="M6.25 10.25h7.5M8 14l-1 3.25M12 14l1 3.25" />
+  </svg>,
+  intercity: () => <svg class="mode" viewBox="0 0 20 20">
+    <rect x="1.75" y="4.75" width="16.5" height="7" rx="1.75" />
+    <path d="M1.75 14.75h16.5" />
+    <path class="solid" stroke="none" d="M4 6.5h3V9H4zM8 6.5h4V9H8zM13 6.5h3V9h-3zM3 12.25h2v.8a1 1 0 0 1-2 0zM6 12.25h2v.8a1 1 0 0 1-2 0zM12 12.25h2v.8a1 1 0 0 1-2 0zM15 12.25h2v.8a1 1 0 0 1-2 0z" />
+  </svg>,
+  rubberTyred: () => <svg class="mode" viewBox="0 0 20 20">
+    <circle cx="10" cy="10" r="6.75" stroke-width="2.5" />
+    <circle class="solid" stroke="none" cx="10" cy="10" r="2.1" />
+    <path d="M10 10V4M10 10l5.7-1.85M10 10l3.5 4.85M10 10l-3.5 4.85M10 10L4.3 8.15" />
+  </svg>,
+  monorail: () => <svg class="mode" viewBox="0 0 20 20">
+    <rect x="4.75" y="1.25" width="10.5" height="9.5" rx="2.75" />
+    <path d="M4.75 4.75h10.5M8.25 11v6M11.75 11v6M6 17.25h8" />
+    <circle class="solid" stroke="none" cx="7.5" cy="7.5" r="1.65" />
+    <circle class="solid" stroke="none" cx="12.5" cy="7.5" r="1.65" />
+  </svg>,
+  highSpeed: () => <svg class="mode" viewBox="0 0 20 20">
+    <path d="M1.75 13.75h10.9c3.1 0 5.1-.8 5.1-2 0-1.65-3.8-4.6-8.35-5H1.75zM1.75 16.75h16.5" />
+    <path class="solid" d="M11.25 7.15l1.9 3.1h3.35c-1.3-1.3-3-2.4-5.25-3.1z" />
+  </svg>,
+  maglev: () => <svg class="mode" viewBox="0 0 20 20">
+    <path d="M1.75 10.75h10.9c3.1 0 5.1-.8 5.1-2 0-1.65-3.8-4.6-8.35-5H1.75zM2.75 13.25h2.5M8.75 13.25h2.5M14.75 13.25h2.5M1.75 15.75h16.5" />
+    <path class="solid" d="M11.25 4.15l1.9 3.1h3.35c-1.3-1.3-3-2.4-5.25-3.1z" />
+  </svg>,
+  bus: () => <svg class="mode" viewBox="0 0 20 20">
+    <rect x="3.75" y="2.75" width="12.5" height="11.5" rx="2.5" />
+    <path d="M3.75 8.25h12.5M6.75 14.5v1.75M13.25 14.5v1.75" />
+    <circle class="solid" stroke="none" cx="7" cy="11.5" r="1.5" />
+    <circle class="solid" stroke="none" cx="13" cy="11.5" r="1.5" />
+  </svg>,
+  brt: () => <svg class="mode" viewBox="0 0 20 20">
+    <path d="M3.75 2.75v14.5M16.25 2.75v14.5M10 2.75v2.5M10 8.75v2.5M10 14.75v2.5" />
+  </svg>,
+  cable: () => <svg class="mode" viewBox="0 0 20 20">
+    <path d="M1.75 6.4l16.5-4.7M10 4.1v4.65M5.9 8.75h8.2l1.65 4v1.75a2 2 0 0 1-2 2h-7.5a2 2 0 0 1-2-2v-1.75zM4.25 12.75h11.5M10 8.75v4" />
+  </svg>,
+  ferry: () => <svg class="mode" viewBox="0 0 20 20">
+    <path d="M3.25 10.25h13.5l-2.25 3.5h-9zM6.25 10.25v-3h6.5l1.25 3M8.75 7.25v-2.5" />
+    <path d="M2 16.75c1.3-.9 2.6-.9 4 0s2.6.9 4 0 2.6-.9 4 0 2.6.9 4 0" />
+  </svg>,
   // T-2565: three rows of waves, the diagram's water switch
   waves: () => <svg viewBox="0 0 16 16"><path d="M1.5 4.8c1.1-.7 2.1-.7 3.2 0s2.1.7 3.3 0 2.1-.7 3.2 0 2.1.7 3.3 0M1.5 8.5c1.1-.7 2.1-.7 3.2 0s2.1.7 3.3 0 2.1-.7 3.2 0 2.1.7 3.3 0M1.5 12.2c1.1-.7 2.1-.7 3.2 0s2.1.7 3.3 0 2.1-.7 3.2 0 2.1.7 3.3 0" /></svg>,
   bin: () => <svg viewBox="0 0 16 16"><path d="M2.5 4.5h11M6.5 4.5V2.5h3v2M4 4.5l.8 9h6.4l.8-9M6.8 7v4M9.2 7v4" /></svg>,
@@ -167,14 +212,6 @@ export const Icon = {
   // how commuters reach a station: on foot, or by a ride (car, bus, bike or lift)
   walk: () => <svg viewBox="0 0 16 16"><circle cx="9.5" cy="2.8" r="1.3" /><path d="M9.5 5.2l-1.8 3 2.3 2.3v3.7M7.7 8.2L5.3 9.4M9.6 6.4l2.4 1.8M7.7 8.2L6.2 14" /></svg>,
   ride: () => <svg viewBox="0 0 16 16"><path d="M1.8 11.2V8.4l1.6-3.4h9.2l1.6 3.4v2.8zM1.8 8.4h12.4" /><circle cx="4.8" cy="11.4" r="1.3" class="bg" /><circle cx="11.2" cy="11.4" r="1.3" class="bg" /></svg>,
-  // an inter-region trip's modes (with `ride` for the car)
-  train: () => <svg viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="8.5" rx="2" /><path d="M3 6.8h10M5.8 11l-1.9 2.9M10.2 11l1.9 2.9" /><circle class="solid" cx="5.6" cy="9" r=".7" /><circle class="solid" cx="10.4" cy="9" r=".7" /></svg>,
-  // T-3798: a high-speed train's long nose, side on, over the rail
-  highSpeed: () => <svg viewBox="0 0 16 16"><path d="M1.5 11.5h9.6c2 0 3.4-.7 3.4-1.7 0-1.4-3-3.9-6.8-4.3H1.5zM9 5.8l1.6 2.6h2.8M1.5 13.8h13" /></svg>,
-  // a train in its tunnel
-  metro: () => <svg viewBox="0 0 16 16"><path d="M1.8 14V7.7a6.2 6.2 0 0 1 12.4 0V14" /><rect x="5" y="6.2" width="6" height="5.3" rx="1.3" /><path d="M5 8.8h6M6.3 11.5l-.8 2.3M9.7 11.5l.8 2.3" /></svg>,
-  // a coach side on, over the rail
-  intercity: () => <svg viewBox="0 0 16 16"><rect x="1.3" y="4.6" width="13.4" height="6.2" rx="1.4" /><path d="M3.3 6.6h1.6v1.5H3.3zM6.1 6.6h1.6v1.5H6.1zM8.9 6.6h1.6v1.5H8.9zM11.7 6.6h1.3v1.5h-1.3zM1.3 13.4h13.4" /><circle class="solid" cx="3.6" cy="11.9" r=".75" /><circle class="solid" cx="5.6" cy="11.9" r=".75" /><circle class="solid" cx="10.4" cy="11.9" r=".75" /><circle class="solid" cx="12.4" cy="11.9" r=".75" /></svg>,
   plane: () => <svg viewBox="0 0 16 16"><path d={PLANE_PATH} /></svg>,
   // an alert's mark, a circled exclamation point, coloured by its severity
   alert: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" /><path d="M8 4.6v3.2" /><circle class="solid" stroke="none" cx="8" cy="11.1" r="1.4" /></svg>,

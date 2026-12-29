@@ -136,17 +136,17 @@ bars have a 2 px top edge in their mode's colour.
   zero to yellow at 300 m, then logarithmically through orange at 1 km, red at 3 km, dark red at 10 km, purple at 30 km and blue
   at 100 km, green at 600 km and pale green at 1,500 km to pale yellow green from 3,000 km. The palest colors, at both
   ends, get a rim in the plain track color.
-- The second row: coloured mode icons for **Regular**, **High speed**, **Tram** or **Busway** track, then three icon
-  buttons, **Single track**, **Double track**
+- The second row: coloured mode icons for **Tram**, **Regular**, **Rubber-tired metro**, **Monorail**,
+  **High speed**, **Maglev**, **Busway** or **Cable car** track, then three icon buttons, **Single track**, **Double track**
   and More, named with its count: **4 tracks** until the Advanced row's **Tracks** picks another, 3 to 16; its icon is that
   number above up to four lines, and it is on for any count above 2. Price and upkeep scale with track count
   (`tracksShare`). Single is 0.6x double and each additional track adds 0.4x. More can be high speed. Busway and
   Cable car have no count buttons.
-  While Monorail is offered (the Modes window above), **Monorail** stands after Tram, with no real-network snap, and
+  While Monorail is offered (the Modes window above), **Monorail** has no real-network snap, and
   no level below its
   lowest (ground) is offered for it, here or for a pick holding it in the selection bar, which offers it no
-  retype. Picking it raises a lower drawing level. While offered, **Rubber-tired metro** stands after Monorail, with no
-  real-network snap, at every level. **Maglev** follows it with the same level and snap choices.
+  retype. Picking it raises a lower drawing level. While offered, **Rubber-tired metro** has no
+  real-network snap, at every level. **Maglev** has the same level and snap choices.
   **Cable car** starts at +3 and goes down to +1. It keeps automatic ramps and has no real-network snap.
   Its two tracks run one each way, 4 m apart, with a fixed design speed of 21.6 km/h.
   Tram and Busway share a level starting at ground. Leaving a type that forced a level restores the
@@ -186,7 +186,8 @@ and track reach here. Cable car also has the ramp switch. Neither offers speed, 
   a stepper through 4, 5, 6, 8, 10, 12, 16 and 20 m (any value from 4 to 20 m typed in the shown unit),
   4 m by default, stored per track. Everything the player reads says level for the track's steps, never elevation.
 - **The station bar**, one row: first what the tool places, icon buttons with their names as hovers,
-  **Auto**, **Train station** (the default) and the other enabled kinds, remembered per browser. Maglev stations
+  **Auto**, then the enabled kinds in the track bar's order with **Port** last (**Train station** is the default),
+  remembered per browser. Maglev stations
   start at 200 m (40 to 320 m).
   On a phone one button showing the picked kind opens them above the bar. A cable station always has two 20 m side platforms.
   The length, template and count controls are hidden for it, including on Auto over a cable.
@@ -1056,7 +1057,7 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
 
 - Top row gives count (hover status and pieces), track length (hover daily upkeep once built), track picture,
   levels, type, Add point for track, Speed limit and Copy. The common level or kind is solid, none for mixed.
-  The bar offers Regular, High speed (hover 1.5×) and Tram according to [modes](#the-build-tab).
+  The bar offers Tram, Regular and High speed (hover 1.5×) according to [modes](#the-build-tab).
   Blueprint type changes are free, one undo, by Rebuild rules including station and line conversion,
   dwell and turnaround. Refused pieces count separately, already matching pieces as set. Successful
   blueprint level and kind edits also set the drawing tool.

@@ -10,6 +10,7 @@ import { cityById, HOME_CITY, isCity, viewedZone, zoneCountry } from "../game/ci
 import { BRT_FARE, brtFare, BUS_FARE, busFare, FERRY_FARES, ferryFare, RAIL_FARES, railFare, type RailFare, isCustomCurve, passesLimit, scaleNodes, tidyHsr, tidyTransfer, transferFare, type FareNode, type Fares } from "../game/fareCurve";
 import { boatOf, boatRunKm, MEDIUM, type Boat } from "../game/boats";
 import { boatFleet, FLEETS, fleetMode, fleetStock, type Fleet } from "../game/fleets";
+import { inModeOrder } from "../game/modes";
 import { vehiclesInUse } from "../game/lineRunning";
 import { SPARE_TAN } from "../game/palette";
 import { TRANSIT_COLOURS } from "../game/transitModes";
@@ -282,11 +283,13 @@ function fleetCostTip(m: MoneyState, f: Fleet): string {
   }
 }
 
+const vehicleOrder = inModeOrder(FLEETS, fleetMode);
+
 /** T-7679: a row per kind of vehicle owned: its name, a bar and the count. A bar's length grows with the log of the count, the
  * most owned filling the column; its parts are true shares, since a log split would misstate how many run. */
 function VehicleRows({ m }: { m: MoneyState }) {
   const running = vehiclesInUse.value, plain = plainBoats(boatSizesHeld(m));
-  const held = FLEETS.map((f) => ({ f, ...fleetStock(m, f) })).filter((k) => k.owned > 0);
+  const held = vehicleOrder.map((f) => ({ f, ...fleetStock(m, f) })).filter((k) => k.owned > 0);
   if (!held.length) return null;
   const most = Math.log1p(Math.max(...held.map((k) => k.owned)));
   return (

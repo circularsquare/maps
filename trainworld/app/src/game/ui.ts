@@ -529,7 +529,7 @@ export const purposeFilter = signal<PurposeFilter>("all");
  * line, on at first (T-1529) and kept while the page is open. Not stored, so there is no old choice
  * to carry over. */
 export const relatedLines = signal(true);
-/** What the station tool places, in the bar's order. */
+/** What the station tool places. */
 export const STATION_KIND_IDS = ["rail", "tram", "monorail", "rubberTyred", "maglev", "cable", "bus", "port"] as const;
 export type StationKind = typeof STATION_KIND_IDS[number];
 /** The track each kind of station stands on (a BRT station and a port stand on none) and the platform length a new

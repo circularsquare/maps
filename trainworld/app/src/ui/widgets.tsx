@@ -4,7 +4,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { levelLabel } from "../game/format";
 import { iconInk, inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette";
-import { MODES, modeShown } from "../game/modes";
+import { MODES, modeShown, TRACK_BUTTONS } from "../game/modes";
 import { IDLE_TIP, isIdleLine } from "../game/lineRunning";
 import { Icon } from "../map/icons";
 import { BULLET_WRAP_W, chipClass, bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw, type BulletSize } from "../game/bullet";
@@ -12,7 +12,6 @@ import { shapeOf } from "../game/lineShapeState";
 import { LINE_SHAPES, type LineShape, type PickShape } from "../game/lineShape";
 import { fifths, LEVEL_CAP, LEVEL_MAX, type Level, type LineInput } from "../game/types";
 import { display, pickLevels, selection, uiScale, type ListSort } from "../game/ui";
-import { TRACK_TYPES } from "../game/trackKinds";
 import { knock } from "../game/world";
 import { transitName, transitParts, type TransitMode, type TransitShares } from "../game/transitModes";
 import type { Signal } from "@preact/signals";
@@ -486,7 +485,7 @@ export function ModeIcons<T>({ options, isOn, onPick, label, cls = "", children 
 }
 
 /** One table of track types with their mode icons and colours, shared by the track bar and selection bar. */
-export const trackTypeIcons = () => Object.values(TRACK_TYPES).map((row) => ({
+export const trackTypeIcons = () => TRACK_BUTTONS.map((row) => ({
   value: row.type, kind: row.type === 2 ? "regular" as const : row.type, label: t(row.name), icon: Icon[row.icon], colour: MODE_ICON_COLOURS[row.colour],
 }));
 

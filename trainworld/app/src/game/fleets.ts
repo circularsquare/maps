@@ -9,7 +9,6 @@ import type { TransitMode } from "./transitModes";
 import type { TrainType } from "./trainTypes";
 import type { LineStats } from "./types";
 
-/** In the order the Money tab lists them. */
 export const FLEETS = ["cars", "fastCars", "tramCars", "monorailCars", "rubberCars", "maglevCars", "cableCars", "buses", "artBuses", "smallBoats", "mediumBoats", "largeBoats"] as const;
 export type Fleet = (typeof FLEETS)[number];
 export const busFleet = (size: BusSize): Fleet => (size === 1 ? "artBuses" : "buses");

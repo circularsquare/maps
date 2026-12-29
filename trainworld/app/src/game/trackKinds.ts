@@ -25,7 +25,6 @@ export const isTram =(e: Piece) => specOf(e).family === TRACK_SPECS.tram.family;
 
 // A busway shares tram strokes and design settings, but has its own joins and no street snap.
 // `icon` and `colour` are keys, not values: workers read this file and must not pull in the icons or the palette.
-// The rows' order is the bar's (the string keys keep it; `2` sorts first).
 export const TRACK_TYPES = {
   2: { type: 2, mode: "train", name: "toolBar.regular", priceTip: "toolBar.priceTip", icon: "train", colour: "rail", kind: TRACK_SPECS.regular, look: "rail", snaps: "rail", real: "rail", plain: false, ramps: true, startLevel: null },
   hsr: { type: "hsr", mode: "hsr", name: "toolBar.highSpeed", priceTip: "toolBar.priceTip", icon: "highSpeed", colour: "hsr", kind: TRACK_SPECS.highSpeed, look: "hsr", snaps: "rail", real: "rail", plain: false, ramps: true, startLevel: null },

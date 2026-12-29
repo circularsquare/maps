@@ -3,15 +3,14 @@
 
 import type { MessageKey } from "../i18n";
 import type { Icon } from "../map/icons";
-import { LINE_TYPE_BY_ID, modeShown } from "./modes";
+import { inModeOrder, LINE_TYPE_BY_ID, modeShown } from "./modes";
 import { TRAIN_TYPES } from "./trackSpecs";
-import type { TrainType } from "./trainTypes";
+import { LINE_TYPE_OF, type TrainType } from "./trainTypes";
 import type { LineStats } from "./types";
 
 /** The types `pickable` answers yes for, so the table below can't miss or add one. */
 export type TrainPick = { [T in TrainType]: (typeof TRAIN_TYPES)[T]["pick"] extends true ? T : never }[TrainType];
 
-/** In the buttons' order. */
 export const TRAIN_PICKS: Readonly<Record<TrainPick, { name: MessageKey; icon: keyof typeof Icon; colour: string }>> = {
   metro: LINE_TYPE_BY_ID.metro,
   train: LINE_TYPE_BY_ID.train,
@@ -29,7 +28,9 @@ export function carsAs(st: Pick<LineStats, "type" | "cars" | "carsSet">, type: T
   return run(type, st.cars < run(st.type!, platformCars) ? st.cars : platformCars);
 }
 
+const buttons = inModeOrder(Object.keys(TRAIN_PICKS) as TrainPick[], p => LINE_TYPE_OF[p]);
+
 /** The types offered to a line that runs `type`. */
 export function picksFor(type: TrainType | undefined): TrainPick[] {
-  return (Object.keys(TRAIN_PICKS) as TrainPick[]).filter((p) => p !== "highSpeed" || type === p || modeShown("hsr"));
+  return buttons.filter((p) => p !== "highSpeed" || type === p || modeShown("hsr"));
 }
