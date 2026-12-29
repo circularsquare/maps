@@ -539,7 +539,7 @@ impl TrackWorld {
                 if let Some((cand, runs, ())) = resplit_routed(net, l, &d, Some([&d.path, &bp]), view, cx, route_once) {
                     let path_changed = runs[0] != d.path || runs[1] != old_back;
                     d.circuit.set_runs(net, cand);
-                    d.back = CycleInput::apply_runs(net, l, &mut d, runs);
+                    d.back = CycleInput::apply_runs(net, &mut d, runs);
                     ops.push(Op::Line { id: l, data: Some(d) });
                     if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) {
                         rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 });
@@ -583,7 +583,7 @@ impl TrackWorld {
                 runs = runs2;
             }
             let path_changed = runs[0] != d.path || runs[1] != old_back;
-            d.back = CycleInput::apply_runs(net, l, &mut d, runs);
+            d.back = CycleInput::apply_runs(net, &mut d, runs);
             ops.push(Op::Line { id: l, data: Some(d) });
             if matches!(why, Why::Bridged | Why::Shorter(_)) { rows.push(LineImpact { line: l, kind: Impact::Bridged, at: 0 }); }
             else if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }

@@ -61,15 +61,6 @@ mod rows {
     }
 }
 
-/// The rows a line with stops `stops` lists for run `run`: its stops, or its stored return's list.
-pub(crate) fn listed_stops(stops: &[u32], back: Option<&super::net::RoutedBack>, run: usize) -> Vec<u32> {
-    match back {
-        _ if run == 0 => stops.to_vec(),
-        Some(b) => b.stops.clone(),
-        None => stops.iter().rev().copied().collect(),
-    }
-}
-
 /// A waypoint as the cycle router carries it: piece, key and chainage in decimetres.
 pub type HopVia = (u32, u8, u32);
 
@@ -220,12 +211,14 @@ impl Network {
         if run == 0 { service_rows(&d.circuit.runs()[0], &d.stops, false) } else { d.return_rows(self) }
     }
 
-    /// The row of the line's list (`listed_stops`) that a waypoint in hop `hop` of run `run` of `d` comes after: of the
-    /// rows its hop spans, the one it lies nearest to. None where the list has under two stops.
+    /// The row of the list a save has for run `run` of `d` that a waypoint in hop `hop` comes after: of the rows its hop
+    /// spans, the one it lies nearest to. None where the list has under two stops.
     pub(crate) fn via_row(&self, d: &LineData, (run, hop, spot): (usize, usize, TrackSpot)) -> Option<u32> {
-        let listed = listed_stops(&d.stops, d.back.as_ref(), run);
         let (nodes, rows) = self.service_table(d, run);
-        if rows.len() < 2 || run == 1 && nodes != listed {
+        // (without a way back stored, it is read as the line's list turned round)
+        let turned = run == 1 && d.back.is_none();
+        if rows.len() < 2 || turned && !nodes.iter().eq(d.stops.iter().rev()) {
+            let listed: Vec<u32> = if turned { d.stops.iter().rev().copied().collect() } else if run == 1 { nodes } else { d.stops.clone() };
             let alone = Circuit::of(laps_with(d.circuit.runs(), [(run, hop, spot)]));
             return alone.vias_along(self, run, &listed).pop().map(|x| x.0 as u32);
         }

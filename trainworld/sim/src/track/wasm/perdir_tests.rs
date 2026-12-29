@@ -95,7 +95,7 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert!(stand_in_of(net, l).is_empty(), "right hand {right_hand}: no auto stand-in");
             assert!(net.line_path(l).iter().all(|&e| net.dir_ok(e)));
             assert!(net.path_reversals(net.line_path(l)).is_empty(), "no turn back on the way out");
-            let (_back_stops, back) = net.back_run(l).unwrap();
+            let back = net.back_path(l).unwrap();
             assert!(net.path_reversals(&back).is_empty(), "no turn back on the way back");
             let ls = &a.w.svc.lines[l as usize];
             assert!(ls.ok, "the service builds");
@@ -127,7 +127,7 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert!(!net.line_broken[l as usize] && net.line_stops(l).len() == 4);
             assert!(stand_in_of(net, l).is_empty());
             assert!(net.path_reversals(net.line_path(l)).is_empty(), "no turn back on the way out");
-            assert!(net.path_reversals(&net.back_run(l).unwrap().1).is_empty(), "no turn back on the way back");
+            assert!(net.path_reversals(&net.back_path(l).unwrap()).is_empty(), "no turn back on the way back");
             let r_nodes = |r: usize| net.line_runs(l)[r].iter().map(|s| s.node).collect::<Vec<_>>();
             assert!(r_nodes(0).contains(&click) ^ r_nodes(1).contains(&click), "click in one run");
             assert!(r_nodes(0).contains(&other) ^ r_nodes(1).contains(&other), "other in the other run");
@@ -275,7 +275,7 @@ fn runs_straight(a: &TrackApi, l: u32) -> bool {
     let net = &a.w.net;
     !net.line_broken[l as usize]
         && net.path_reversals(net.line_path(l)).is_empty()
-        && net.path_reversals(&net.back_run(l).unwrap().1).is_empty()
+        && net.path_reversals(&net.back_path(l).unwrap()).is_empty()
 }
 
 /// Shift-clicks `st`, which may change no other stop but the one that becomes the end in its place; whether it was taken.
@@ -468,7 +468,7 @@ fn shift_click_keeps_a_turn_at_a_track_end(right_hand: bool) {
     let turns_there = |a: &TrackApi| {
         let net = &a.w.net;
         let on = |path: &[crate::track::net::PathEntry]| path.iter().any(|&p| crate::track::net::path_edge(p) == drawn);
-        net.edge_ok(drawn) && !net.line_broken[l as usize] && (on(net.line_path(l)) || on(&net.back_run(l).unwrap().1))
+        net.edge_ok(drawn) && !net.line_broken[l as usize] && (on(net.line_path(l)) || on(&net.back_path(l).unwrap()))
     };
     assert!(turns_there(&a) && past_e(&a).is_none(), "premise, right hand {right_hand}");
     assert!(shift_only(&mut a, l, n), "right hand {right_hand}: {}", a.issues());

@@ -112,8 +112,8 @@ pub(crate) fn write_lpf2(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
             return vec![];
         }
         let ss = saved_stops(c.net, l);
-        let back = c.net.line_back[l as usize].as_ref().filter(|_| c.net.line_exact[l as usize]);
-        let on_line = |s: u32| c.net.line_stops(l).contains(&s) || ss.picks.iter().any(|x| x.1 == s) || back.is_some_and(|b| b.stops.contains(&s));
+        let back = ss.back.as_ref().filter(|_| c.net.line_exact[l as usize]);
+        let on_line = |s: u32| c.net.line_stops(l).contains(&s) || ss.picks.iter().any(|x| x.1 == s) || back.is_some_and(|b| b.contains(&s));
         let plat = |&(s, side, place): &(u32, u8, u8)| {
             let node = c.node(s).filter(|_| on_line(s) && c.net.is_station(s))?;
             Some([node, side as u64, plat_slot(c.net, s, place)? as u64])
@@ -134,7 +134,7 @@ pub(crate) fn read_lpf2(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
                 // T-5005: LTW1 saves wrote LPF2 picks for hidden twin rows; drop without counting unread.
                 continue;
             }
-            // T-4910: a rail line's stop, stand-in (`load_table` picks), or exact return stop (`line_back`),
+            // T-4910: a rail line's stop, stand-in (`load_table` picks), or exact return stop (its list there),
             // on side 0 or 1, its place on a track there, the first for that station and side.
             let s = rail
                 .then(|| u32::try_from(node).ok().filter(|&n| (n as usize) < c.n_nodes && c.net.is_station(n)))
@@ -142,7 +142,7 @@ pub(crate) fn read_lpf2(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
                 .filter(|&n| {
                     c.net.line_stops(i as u32).contains(&n)
                         || c.net.load_table.lines.get(i).is_some_and(|row| row.picks.iter().any(|x| x.1 == n))
-                        || (c.net.line_exact[i] && c.net.line_back[i].as_ref().is_some_and(|b| b.stops.contains(&n)))
+                        || (c.net.line_exact[i] && saved_stops(c.net, i as u32).back.as_ref().is_some_and(|b| b.contains(&n)))
                 });
             c.add_plat(i, s, side, slot);
         }

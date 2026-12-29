@@ -442,7 +442,7 @@ impl Network {
     fn back_built(&self, l: u32, own: &[u32]) -> bool {
         self.line_runs_once(l)
             || self.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| {
-                !b.path.is_empty() && self.path_built(&b.path, own) && b.stops.iter().all(|&s| self.node_ok(s) && self.station_built(s))
+                !b.path.is_empty() && self.path_built(&b.path, own) && self.line_runs(l)[1].iter().all(|s| self.node_ok(s.node) && self.station_built(s.node))
             })
     }
 
@@ -508,9 +508,12 @@ impl Network {
             && self.line_one_way.get(l as usize).copied().unwrap_or(false)
     }
 
-    /// Line `l`'s stored return path (`back_run`).
+    /// Line `l`'s stored return path (`line_back`). None when the line runs once round (one-way loop) or has none stored.
     pub fn back_path(&self, l: u32) -> Option<Vec<PathEntry>> {
-        self.back_run(l).map(|r| r.1)
+        if self.line_runs_once(l) {
+            return None;
+        }
+        self.line_back.get(l as usize).and_then(|b| b.as_ref()).map(|b| b.path.clone())
     }
 
     /// Return path for a line whose forward run is `(stops, path)` and stored return is `stored`:

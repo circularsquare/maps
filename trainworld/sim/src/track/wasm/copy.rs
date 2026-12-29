@@ -358,10 +358,10 @@ impl TrackApi {
             // T-5834: dropped crossover spots are the source game's
             d.xo_drops.clear();
             // its kept return run (a balloon loop's, an exact line's own way back), where the copy holds all of it
-            d.back = src.line_back.get(l as usize).and_then(|b| b.as_ref()).and_then(|b| {
-                let stops: Option<Vec<u32>> = b.stops.iter().map(|n| want.stations.contains(n).then(|| ids.node[n])).collect();
+            let held = src.line_runs(l)[1].iter().all(|s| want.stations.contains(&s.node));
+            d.back = src.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|_| held).and_then(|b| {
                 let path: Option<Vec<PathEntry>> = b.path.iter().map(|&p| picked.contains(&path_edge(p)).then(|| with_piece(p, ids.edge[&path_edge(p)]))).collect();
-                Some(RoutedBack { stops: stops?, path: path? })
+                Some(RoutedBack { path: path? })
             });
             ops.push(Op::Line { id, data: Some(d) });
         }

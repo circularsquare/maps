@@ -1645,7 +1645,6 @@ fn t7429_load_keeps_the_stops_of_an_end_loop() {
     let mut d = a.w.net.line_data(l).unwrap();
     assert_eq!((d.circuit.runs()[0].len(), d.circuit.runs()[1].len()), (5, 5), "First, Mid, K, Mid, First both ways round");
     d.circuit.update_runs(&a.w.net, |runs| (runs[0].remove(3), runs[1].remove(1)));
-    d.back.as_mut().unwrap().stops = d.circuit.runs()[1].iter().map(|s| s.node).collect();
     a.w.net.set_line(l, Some(d)).unwrap();
     assert_eq!(a.w.net.line_stops(l).len(), 4, "First, Mid, K, First");
     let b = t7429_loads_running(&a, l);

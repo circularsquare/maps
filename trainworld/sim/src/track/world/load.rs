@@ -271,7 +271,7 @@ impl TrackWorld {
             if forward && cycle.is_none() {
                 unrouted.push(l);
             }
-            let found = cycle.is_some_and(|runs| super::net::CycleInput::put_on(&self.net, l, &mut routed, runs));
+            let found = cycle.is_some_and(|runs| super::net::CycleInput::put_on(&self.net, &mut routed, runs));
             if found && routed.back.is_some()
                 && routed.path == path && routed.stops == stops
                 && {

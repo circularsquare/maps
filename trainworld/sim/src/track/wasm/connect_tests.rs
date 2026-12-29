@@ -571,8 +571,7 @@ fn t4067_four_tracks_connected_by_singles() {
             let l2 = line(&mut a, &stops);
             let mut d = a.w.net.line_data(l2).unwrap();
             d.path = p;
-            let back_stops: Vec<u32> = stops.iter().rev().copied().collect();
-            d.back = Some(crate::track::net::RoutedBack { stops: back_stops, path: back });
+            d.back = Some(crate::track::net::RoutedBack { path: back });
             assert_eq!(a.run(Op::Line { id: l2, data: Some(d) }), 0, "{}", a.issues());
             assert!(runs(&a, l2), "{:?}", a.w.net.check_line(l2));
             for q in [xm, my] {

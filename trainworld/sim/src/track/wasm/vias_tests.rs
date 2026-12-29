@@ -772,7 +772,7 @@ fn one_way_bypass_routes_matching_direction_only_and_never_loops() {
     assert_eq!((v.hop, v.hop_idx, v.run), ((sb, sa), 0, 1));
     assert!(!on(&a, l, far), "forward stays direct");
     assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty());
-    let (_, back) = a.w.net.back_run(l).expect("return run");
+    let back = a.w.net.back_path(l).expect("return run");
     assert!(back.iter().any(|&p| path_edge(p) == far), "return uses 1-way bypass");
     assert!(a.w.net.path_reversals(&back).is_empty(), "return has no reversals");
     assert!(!has_repeat_seg(&back), "return never repeats a segment");
@@ -789,7 +789,7 @@ fn one_way_bypass_routes_matching_direction_only_and_never_loops() {
     assert!(b.load(&bytes));
     assert_eq!(b.w.net.line_vias(l), a.w.net.line_vias(l));
     assert_eq!(b.w.net.line_path(l), a.w.net.line_path(l));
-    assert_eq!(b.w.net.back_run(l), a.w.net.back_run(l));
+    assert_eq!((b.w.net.back_path(l), b.w.net.back_rows(l)), (a.w.net.back_path(l), a.w.net.back_rows(l)));
     assert_eq!(b.save(), bytes, "LRW2 round-trips byte-identically");
     assert!(save::decode(&bytes[..at]).map(|n| n.load_table.vias.is_empty()).unwrap());
 
@@ -816,7 +816,7 @@ fn one_way_bypass_routes_matching_direction_only_and_never_loops() {
     // Undo restores direct return and drops the waypoint.
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert!(a.w.net.line_vias(l).is_empty());
-    assert!(!a.w.net.back_run(l).unwrap().1.iter().any(|&p| path_edge(p) == far));
+    assert!(!a.w.net.back_path(l).unwrap().iter().any(|&p| path_edge(p) == far));
 
     // 2. Flip detour to 1-way EAST (`A -> B`, dir = 1): unpinned `add_line_via` binds to `run = 0`, and return stays
     //    direct (never flipped onto the opposite direction when no partner exists).
@@ -826,7 +826,7 @@ fn one_way_bypass_routes_matching_direction_only_and_never_loops() {
     assert_eq!((v.hop, v.hop_idx, v.run), ((sa, sb), 0, 0));
     assert!(on(&a, l, far), "forward uses 1-way east bypass");
     assert!(!has_repeat_seg(a.w.net.line_path(l)));
-    let (_, back) = a.w.net.back_run(l).expect("return run");
+    let back = a.w.net.back_path(l).expect("return run");
     assert!(!back.iter().any(|&p| path_edge(p) == far), "return stays direct without flipping 1-way via");
     assert!(a.w.net.path_reversals(&back).is_empty());
     assert!(!has_repeat_seg(&back));
@@ -838,7 +838,7 @@ fn a_waypoint_on_double_track_stores_a_joined_return() {
     let crate::track::wasm::test_util::scenes::DoubleLine { mut a, line: l, main, .. } =
         crate::track::wasm::test_util::scenes::double_line();
     assert!(!a.line_broken(l), "premise: L not broken");
-    assert!(a.w.net.back_run(l).is_some(), "premise: back_run Some");
+    assert!(a.w.net.back_path(l).is_some(), "premise: a way back is stored");
     assert!(a.runs_join(l), "premise: runs_join");
 
     let key = a.w.net.line_path(l).iter().copied().find(|&p| path_edge(p) == main).map(crate::track::net::path_key).expect("premise: run 0 uses main");
@@ -849,7 +849,7 @@ fn a_waypoint_on_double_track_stores_a_joined_return() {
     assert_eq!(a.w.net.line_vias(l).len(), 1);
     assert_eq!(a.w.net.line_vias(l)[0].run, 0);
     assert!(!a.line_broken(l), "L not broken");
-    let (back_stops, _) = a.w.net.back_run(l).expect("return run");
+    let back_stops = a.w.net.back_rows(l);
     assert!(a.w.net.cycle_vias(&back_stops, a.w.net.circuit(l), 1).is_empty(), "run 1 holds no copy of run 0 waypoint");
 }
 
@@ -1154,7 +1154,7 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     assert_eq!(a.w.net.line_vias(l).len(), 1);
     assert_eq!(a.w.net.line_vias(l)[0].run, 1, "one-way waypoint moved to return run");
     assert!(!a.line_broken(l), "line stays running");
-    let (_, back) = a.w.net.back_run(l).expect("return run");
+    let back = a.w.net.back_path(l).expect("return run");
     assert!(back.iter().any(|&p| path_edge(p) == far), "return path passes the waypoint's track");
 
     // Loop fixture: reversing a one-way loop stops it, with the waypoint kept; reversing a two-way loop
@@ -1209,7 +1209,7 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     assert_eq!(t3.w.net.line_vias(l3).len(), 1);
     assert_eq!(t3.w.net.line_vias(l3)[0].run, 1, "two-way loop reversal moves one-way waypoint to run 1");
     assert!(!t3.line_broken(l3));
-    let (_, back3) = t3.w.net.back_run(l3).expect("two-way loop return run");
+    let back3 = t3.w.net.back_path(l3).expect("two-way loop return run");
     assert!(back3.iter().any(|&p| path_edge(p) == pass3), "return lap passes the moved waypoint");
 
     // One lap alone stops at Side, which the list has between A and B for both. The other lap's button asks for its own
@@ -1756,19 +1756,19 @@ fn t7785_broken_line_waypoint_survives_stop_edit_and_save() {
         assert_eq!(a.w.net.line_vias(line).len(), 1);
         assert_eq!((a.w.net.line_vias(line)[0].run, a.w.net.line_vias(line)[0].hop, a.w.net.line_vias(line)[0].hop_idx), (1, (mid, west), 1));
 
-        // 4a. Delete track elsewhere on the line (`gone_ops`): keeps `back.stops`, row, and waypoint across save/load.
+        // 4a. Delete track elsewhere on the line (`gone_ops`): keeps the way back's rows, and waypoint across save/load.
         let other_edge = a.w.net.line_path(line).iter().map(|&p| path_edge(p))
             .find(|&e| e != main && a.w.net.edge_tracks[e as usize] == 2 && a.w.net.anchors_by_record(e).is_empty())
             .unwrap();
         assert_eq!(a.delete_edge(other_edge), 0, "{}", a.issues());
         assert!(a.line_broken(line));
         assert_eq!(a.line_vias(line)[4], 1.0, "exact return waypoint keeps row after delete_edge");
-        let expected_back = Some((vec![east, mid, west], vec![]));
-        assert_eq!(a.w.net.back_run(line), expected_back);
+        let expected_back = (Some(vec![]), vec![east, mid, west]);
+        assert_eq!((a.w.net.back_path(line), a.w.net.back_rows(line)), expected_back);
         let bytes = a.save();
         let mut b = TrackApi::new(-73.985, 40.758, true);
         assert!(b.load(&bytes));
-        assert_eq!(b.w.net.back_run(line), expected_back);
+        assert_eq!((b.w.net.back_path(line), b.w.net.back_rows(line)), expected_back);
         assert_eq!(b.w.net.line_vias(line).len(), 1, "exact return waypoint survives save/load after delete_edge");
         assert_eq!((b.w.net.line_vias(line)[0].run, b.w.net.line_vias(line)[0].hop, b.w.net.line_vias(line)[0].hop_idx), (1, (mid, west), 1));
         assert_eq!(b.line_vias(line)[4], 1.0);
@@ -1936,7 +1936,8 @@ fn a_stop_after_a_row_past_the_line_is_refused() {
     let (mut t, l, [a, x1, x2, b], middle) = detour_line();
     let e = detour_leg(&t, x1, middle);
     assert_eq!(t.put_via(l, e, detour_slot(&t, e, 1), 0.5, None, Some(place_of(&t, l, 1, 0)), false), 0, "{}", t.issues());
-    t.w.net.line_back[l as usize].as_mut().unwrap().stops = vec![b, x2, x1, a];
+    t.w.net.update_line_runs(l, |runs| for (i, x) in [(1, x2), (2, x1)] { runs[1].insert(i, crate::track::runs::RunStop::auto(x)); });
+    println!("ZZ {:?} rows {:?} stops {:?} vias {:?}", t.w.net.line_runs(l), t.w.net.back_rows(l), t.w.net.line_stops(l), t.w.net.line_vias(l));
     let d = t.w.net.line_data(l).unwrap();
     assert_eq!(t.w.net.via_gap(&d, d.circuit.all_vias().next().unwrap()), Some(2), "premise: a row past the line's two stops");
     assert_ne!(t.put_stop_by(l, via_at(&t, l, 0), false, x2, 2, 255), 0);

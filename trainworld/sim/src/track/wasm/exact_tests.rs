@@ -445,7 +445,7 @@ pub(super) fn t5348_corridor(exact: bool) -> (TrackApi, u32, [u32; 5]) {
 fn t5348_passed_through_return_platform_and_reach_parity() {
     for exact in [false, true] {
         let (mut t, l2, [_, nb, _, nd, ne]) = t5348_corridor(exact);
-        let (_, ret_path) = t.w.net.back_run(l2).expect("L2 has a return run");
+        let ret_path = t.w.net.back_path(l2).expect("L2 has a return run");
         // Find the return-direction platform (side, place) at D that `ret_path` literally passes through.
         let mut d_ret_plat: Option<(u8, u8)> = None;
         for &pe in &ret_path {
@@ -485,7 +485,7 @@ fn t5348_passed_through_return_platform_and_reach_parity() {
         assert_eq!(d_why, Some(1), "exact={exact}: passed-through return platform at D must report Ok (1) in platform_reach");
         assert_eq!(t.platform_stop(l2, nd, ret_side as u32, ret_place as u32), 0, "exact={exact}: {}", t.issues());
         assert!(!t.line_broken(l2), "exact={exact}: line runs after adding passed-through return platform at D");
-        let (ret_stops, _) = t.w.net.back_run(l2).unwrap_or_else(|| {
+        let ret_stops = t.w.net.back_path(l2).map(|_| t.w.net.back_rows(l2)).unwrap_or_else(|| {
             panic!(
                 "exact={exact}: return run after adding D (stops={:?}, path_len={}, ex={:?}, line_back={}, check_line={:?})",
                 t.w.net.line_stops(l2),
@@ -521,7 +521,7 @@ fn a_part_built_asymmetric_exact_line_waits_for_construct() {
     assert!(!s.a.line_broken(l), "premise: line is not broken");
     assert!(!s.a.w.net.line_constructed(l), "premise: line has unbuilt Far extension");
     assert!(s.a.w.net.exact_asymmetric(l), "premise: line is exact asymmetric");
-    let (stored_stops, stored_path) = s.a.w.net.back_run(l).expect("premise: stored return exists");
+    let (stored_stops, stored_path) = s.a.w.net.back_path(l).map(|p| (s.a.w.net.back_rows(l), p)).expect("premise: stored return exists");
     assert_eq!(stored_stops, vec![far, s.east, s.west], "premise: stored return skips Mid");
 
     let ls = &s.a.w.svc.lines[l as usize];
@@ -919,7 +919,7 @@ fn t7863_a_stop_is_where_the_train_can_stand() {
     let mut line = net.line_data(l).unwrap();
     line.circuit.set_runs(net, [&[k, back, k, d][..], &[d, k]].map(|r| r.iter().map(|&n| RunStop { pin: Pin::Pinned, ..RunStop::auto(n) }).collect()));
     let way = net.route_cycle(&CycleInput::of(net, l, &line, View::Planned).unwrap().runs()).expect("a round trip");
-    line.back = CycleInput::settle_runs(net, l, &mut line, way.runs);
+    line.back = CycleInput::settle_runs(net, &mut line, way.runs);
     a.w.net.put_line_with_service(l, Some(line), true).unwrap();
     let net = &a.w.net;
     assert!(!a.line_broken(l) && net.line_stops(l) == [k, back, k, d], "premise: {:?}, {:?}", net.line_stops(l), net.check_line(l));
@@ -1744,7 +1744,7 @@ fn t7864_ends_are_where_trains_turn() {
     let edit = crate::track::ring::RingEdit { stops: ring.stops.clone(), ends: [ring.ends[0], west], to: (0..count).map(Some).collect() };
     let mut line = right.recut(net, &ring, &edit, None);
     line.path = right.path[..arrives].to_vec();
-    line.back = Some(crate::track::net::RoutedBack { stops: vec![], path: [&right.path[arrives..], &back].concat() });
+    line.back = Some(crate::track::net::RoutedBack { path: [&right.path[arrives..], &back].concat() });
     line.sync_stops(net);
     assert_ne!(line.circuit.runs(), right.circuit.runs(), "premise: cut at West");
     assert!(line.circuit.rows() != right.circuit.rows() && line.only != right.only, "premise: the cut renumbers them");
@@ -1805,8 +1805,7 @@ fn a_switch_keeps_the_line_running() {
         let net = &a.w.net;
         let (d, svc) = (net.line_data(l).unwrap(), &a.w.svc.lines[l as usize]);
         assert!(svc.ok && svc.running && !a.line_broken(l), "exact {}: the line stopped (ok {}, built {}, broken {})", d.exact, svc.ok, svc.built, a.line_broken(l));
-        assert_eq!(d.back.as_ref().unwrap().stops, d.return_rows(net).0);
-        let stops: Vec<Vec<_>> = d.circuit.runs().iter().map(|r| r.iter().map(|x| x.plat_key()).collect()).collect();
+                let stops: Vec<Vec<_>> = d.circuit.runs().iter().map(|r| r.iter().map(|x| x.plat_key()).collect()).collect();
         let vias: Vec<_> = d.circuit.rows().iter().map(|v| (v.run, v.hop, v.hop_idx, v.piece, v.key, v.s)).collect();
         (stops, d.path, d.back.unwrap().path, d.trains, svc.round_trip, vias)
     };
@@ -1814,7 +1813,7 @@ fn a_switch_keeps_the_line_running() {
     assert_eq!(before.5.iter().map(|v| v.0).collect::<Vec<_>>(), [0, 1], "premise: a waypoint each way");
     let mut lists = vec![];
     for on in [false, true] {
-        lists.push(s.a.w.net.line_back[l as usize].clone().unwrap().stops);
+        lists.push(s.a.w.net.back_rows(l));
         assert_eq!(s.a.set_line_exact(l, on), 0, "{}", s.a.issues());
         assert_eq!(shown(&mut s.a), before, "exact {on}");
     }
@@ -1836,12 +1835,9 @@ fn a_switch_keeps_the_line_running() {
 
     for (on, stale) in [(true, 1), (false, 0)] {
         assert!(s.a.set_line_exact(l, on) <= 1);
-        let mut old = s.a.w.net.line_data(l).unwrap();
-        old.back.as_mut().unwrap().stops = lists[stale].clone();
-        s.a.w.net.put_line_with_service(l, Some(old), false).unwrap();
-        assert!(!crate::track::service::build_line(&s.a.w.net, l).ok, "premise: the old list stops the line");
+        assert_ne!(s.a.w.net.back_rows(l), lists[stale], "premise: a save with an old list");
         let mut opened = api();
-        assert!(opened.load(&s.a.save()));
+        assert!(opened.load(&super::test_util::save_with_back_list(&mut s.a, l, &lists[stale])));
         assert_eq!(shown(&mut opened), before, "opened, exact {on}");
     }
 }

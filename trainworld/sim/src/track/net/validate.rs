@@ -1107,13 +1107,13 @@ impl Network {
     pub fn turn_count(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> usize {
         match stops_loop_kind(stops, self.line_balloon(l)) {
             LoopKind::None => {
-                let stored = (path == self.line_path(l)).then(|| self.back_run(l).map(|b| b.1)).flatten();
+                let stored = (path == self.line_path(l)).then(|| self.back_path(l)).flatten();
                 let back = self.return_path(stops, path, stored.as_deref());
                 self.partway(&[path, &back], 2)
             }
             LoopKind::Balloon => {
                 let turns = |lap: &[PathEntry]| self.partway(&[lap], 1) + 1;
-                turns(path) + self.back_run(l).map_or(0, |(_, back)| turns(&back))
+                turns(path) + self.back_path(l).map_or(0, |back| turns(&back))
             }
             LoopKind::Circle => self.partway(&[path], 0),
         }

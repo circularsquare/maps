@@ -578,15 +578,14 @@ fn wrong_way(net: &Network, d: &LineData, s: u32, side: u8, place: u32) -> bool 
     !places.contains(&p) && net.against_places(s, side).contains(&p)
 }
 
-/// A clone of `d` with no stored route, stops synced, return stops kept: what `lay_line` and not-running commits take.
+/// A clone of `d` with no stored route, stops synced, a way back with no path where it has one: what `lay_line` and not-running commits take.
 pub(super) fn unrouted(net: &Network, d: &LineData) -> LineData {
     let mut ld = d.clone();
     ld.path = vec![];
     ld.back = None;
     ld.sync_stops(net);
-    let back_stops = (!crate::track::net::line_runs_once(&ld)).then(|| ld.return_rows(net).0);
-    if let Some(stops) = back_stops.filter(|s| s.len() >= 2) {
-        ld.back = Some(crate::track::net::RoutedBack { stops, path: vec![] });
+    if !crate::track::net::line_runs_once(&ld) && ld.return_rows(net).0.len() >= 2 {
+        ld.back = Some(Default::default());
     }
     ld
 }
@@ -752,7 +751,7 @@ pub(super) fn route_base(net: &Network, id: u32, base: std::borrow::Cow<LineData
     let result = match cycle {
         Some(cy) => {
             let mut ld = base.into_owned();
-            ld.back = CycleInput::settle_runs(net, id, &mut ld, cy.runs);
+            ld.back = CycleInput::settle_runs(net, &mut ld, cy.runs);
             Ok((ld, SlotPrice {
                 past: cy.past,
                 #[cfg(test)]

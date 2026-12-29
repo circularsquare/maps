@@ -140,7 +140,7 @@ impl TrackApi {
         let set = d.circuit.runs().each_ref().map(|run| run.last().is_some_and(|s| s.is_pinned()));
         // pinned where the runs stop now: an Auto stop's place may predate a reroute
         if on && !d.path.is_empty() {
-            let back_p = self.w.net.back_run(id).map_or_else(Vec::new, |(_, p)| p);
+            let back_p = self.w.net.back_path(id).unwrap_or_default();
             let balloon = d.balloon();
             d.circuit.settle_auto(&self.w.net, &[d.path.clone(), back_p], balloon, on);
         }
@@ -160,7 +160,7 @@ impl TrackApi {
             let (_, end) = super::platforms::open_end(&self.w.net, &d, stop.node, stop.side);
             if let Some(end) = end.filter(|e| e.visits().all(|(r, _)| !set[r])) { end.open(&mut d); }
         }
-        d.sync_kept(&self.w.net);
+        d.sync_stops(&self.w.net);
         self.run(Op::Line { id, data: Some(d) })
     }
     /// T-3980, T-5244, T-5416: a rail line's stops as stop points in running order, out and back, seven numbers each:

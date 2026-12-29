@@ -520,8 +520,8 @@ fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_loads_broke
     let mut d = api();
     d.w = w2;
     let l2 = crate::track::tests::line(&mut d.w, &[n2[0], n2[1], n2[2], n2[0]], [8.0, 4.0, 2.0]);
-    let saved_back = d.w.net.line_back[l2 as usize].clone();
-    assert!(saved_back.is_some());
+    let saved_back = d.w.net.back_rows(l2);
+    assert!(d.w.net.line_back[l2 as usize].is_some());
     // Flip e2[0] directly in the network data without rerouting so the save holds a stale lap 1.
     d.w.net.edge_recs[e2[0] as usize].set_way(1);
     let stale_bytes = d.save();
@@ -529,5 +529,6 @@ fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_loads_broke
     assert!(e.load(&stale_bytes));
     assert!(e.line_broken(l2) && !e.w.net.line_one_way[l2 as usize], "stale lap 1 loads broken, setting stays both ways");
     assert_eq!(e.w.net.check_line(l2), Err(crate::track::net::Issue::NoLapBack { line: l2 }));
-    assert_eq!(e.w.net.line_back[l2 as usize].as_ref().map(|b| &b.stops), saved_back.as_ref().map(|b| &b.stops), "stored lap 1 kept");
+    assert!(e.w.net.line_back[l2 as usize].is_some());
+    assert_eq!(e.w.net.back_rows(l2), saved_back, "stored lap 1 kept");
 }

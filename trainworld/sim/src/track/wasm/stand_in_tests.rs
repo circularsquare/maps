@@ -105,7 +105,7 @@ fn t4909_tap_on_the_other_nodes_moves_the_forward_run() {
     assert_eq!(n.line_stops(l), &[term[0], west, term[1]], "listed at west");
     assert_eq!(stand_in_of(n, l), &[(west, east)], "run 0 stands at east");
     assert!(on(n.line_path(l)).contains(&pieces[1]) && !on(n.line_path(l)).contains(&pieces[0]), "{:?}", on(n.line_path(l)));
-    let (_, back) = n.back_run(l).unwrap();
+    let back = n.back_path(l).unwrap();
     assert!(on(&back).contains(&pieces[0]), "the return runs the local pair");
     assert_eq!(a.line_fwd_stops(l), vec![term[0], east, term[1]]);
     assert!(a.line_back_stops(l).is_empty(), "run 1 stops at the stop's own node");

@@ -199,7 +199,7 @@ fn her_t5348_turn_past_crossover() {
         let net = &a.w.net;
         assert!(!a.line_broken(l), "{label}: line runs");
         let back = net.line_back[l as usize].as_ref().expect("return run");
-        let stops = [net.line_stops(l).to_vec(), back.stops.clone()];
+        let stops = [net.line_stops(l).to_vec(), net.back_rows(l)];
         let paths = [net.line_path(l).to_vec(), back.path.clone()];
         let used_edges: Vec<u32> = paths.iter().flatten().map(|&p| path_edge(p)).collect();
         for &s in drawn {

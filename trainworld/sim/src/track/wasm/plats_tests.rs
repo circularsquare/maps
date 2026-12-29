@@ -427,7 +427,7 @@ fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it() {
     let last = *a.w.net.line_path(l).last().unwrap();
     assert_eq!(path_key(last), to, "ends on the platform clicked");
     assert_eq!(pick_at(&a, l, t, side), Some(to));
-    let first = a.w.net.back_run(l).expect("a return run").1[0];
+    let first = a.w.net.back_path(l).expect("a return run")[0];
     assert_eq!((path_edge(first), path_key(first)), (path_edge(last), to), "and leaves it from there");
     assert!(runs(&a, l));
     assert_eq!(plat_rows(&a, l, t).iter().filter(|r| r.1).map(|r| r.2).collect::<Vec<_>>(), vec![to]);
@@ -692,7 +692,7 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
             }
 
             // Run 1 must serve M on the clicked return side.
-            let (_, back) = a.w.net.back_run(l).expect("return run");
+            let back = a.w.net.back_path(l).expect("return run");
             assert!(
                 a.w.net.path_serves(&back, nm, &[(nm, ret_side)]),
                 "with_loop={with_loop} exact={exact}: return run must serve M on clicked side {ret_side}"

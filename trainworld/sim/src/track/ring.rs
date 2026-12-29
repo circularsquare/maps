@@ -413,8 +413,8 @@ impl LineData {
         let first = self.cut_at_turns(net, &mut paths)?;
         let [out, back] = paths;
         self.path = out;
-        self.back = Some(RoutedBack { stops: vec![], path: back });
-        self.sync_kept(net);
+        self.back = Some(RoutedBack { path: back });
+        self.sync_stops(net);
         Some(first)
     }
 
@@ -459,8 +459,8 @@ fn only_after(st: u32, packed: u8, ring: &Ring, edit: &RingEdit) -> u8 {
 
 impl CycleInput {
     /// `settle_runs` for a route that is stored: an exact line's ends move to where its trains turn.
-    pub fn apply_runs(net: &Network, l: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
-        d.back = Self::settle_runs(net, l, d, runs);
+    pub fn apply_runs(net: &Network, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
+        d.back = Self::settle_runs(net, d, runs);
         d.end_at_turns(net);
         d.back.take()
     }

@@ -295,8 +295,18 @@ pub(crate) fn strip_lrs1(bytes: &[u8]) -> Vec<u8> {
 }
 
 /// Line `l`'s pre-LRS1 `SavedStops` row, derived from its runs.
+/// A save of `a` as an older build wrote it, with `list` for line `l`'s way back.
+pub(crate) fn save_with_back_list(a: &mut TrackApi, l: u32, list: &[u32]) -> Vec<u8> {
+    let (i, table) = (l as usize, &mut a.w.net.load_table.lines);
+    assert!(table.is_empty(), "premise: loaded");
+    table.resize_with(i + 1, Default::default);
+    table[i].back = Some(list.to_vec());
+    let bytes = a.save();
+    a.w.net.load_table.lines.clear();
+    bytes
+}
 pub(crate) fn saved_row(net: &Network, l: u32) -> SavedStops {
-    SavedStops { ones: ones_at(net, l), picks: stand_in_of(net, l), plats: plat_of(net, l) }
+    SavedStops { ones: ones_at(net, l), picks: stand_in_of(net, l), plats: plat_of(net, l), back: net.line_back[l as usize].as_ref().map(|_| net.back_rows(l)) }
 }
 
 /// Distance from `p` to segment `a`-`b` in the same coordinates.
@@ -721,9 +731,6 @@ fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
             *n += n_off;
         }
         if let Some(b) = &mut d.back {
-            for n in &mut b.stops {
-                *n += n_off;
-            }
             for p in &mut b.path {
                 *p = with_piece(*p, path_edge(*p) + e_off);
             }

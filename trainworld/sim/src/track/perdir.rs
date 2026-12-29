@@ -687,18 +687,17 @@ impl Network {
             && path.iter().all(|&p| self.track_of(p).is_some() && self.track_of(self.reverse_entry(p)).is_some())
     }
 
-    /// Partner return candidate for line `l` before run-1 comparison and route checks: none when `l` is set to run once,
+    /// Partner return candidate for line `l`, and where it stops, before run-1 comparison and route checks: none when `l` is set to run once,
     /// `partner_back` fails, or a closed loop's mapped lap leaves a cycle gap.
-    pub(crate) fn partner_offer(&self, l: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, nodes: [&[u32]; 2]) -> Option<RoutedBack> {
+    pub(crate) fn partner_offer(&self, l: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, nodes: [&[u32]; 2]) -> Option<(Vec<u32>, RoutedBack)> {
         if self.runs_once(l, stops, path) {
             return None;
         }
         let (own, bp) = self.partner_back(stops, path, rules, nodes).ok()?;
-        let b = RoutedBack { stops: own, path: bp };
-        if crate::track::net::stops_closed(stops) && self.cycle_gap(&[&b.path]).is_some() {
+        if crate::track::net::stops_closed(stops) && self.cycle_gap(&[&bp]).is_some() {
             return None;
         }
-        Some(b)
+        Some((own, RoutedBack { path: bp }))
     }
 
     /// Load fill (partner pass): drop a failing stored return where a one-way line runs once or
@@ -711,15 +710,6 @@ impl Network {
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
                 continue;
             }
-            // Saves up to 0.5.1 list only the stops a loop's way back makes, and later ones may hold a line switched to or
-            // from exact stops with the list it had before.
-            if !self.line_circuit[i].runs()[1].is_empty() && self.line_back[i].is_some() {
-                let mut d = self.line_data(l).unwrap();
-                if d.sync_back(self) {
-                    self.line_back[i] = d.back;
-                    changed = true;
-                }
-            }
             let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
             if path.is_empty() {
                 continue;
@@ -729,16 +719,16 @@ impl Network {
                 let mut bwd = crate::track::runs::run_nodes(self.line_circuit[i].runs(), stops, 1);
                 bwd.reverse();
                 let fwd = crate::track::runs::run_nodes(self.line_circuit[i].runs(), stops, 0);
-                let b = self.partner_offer(l, stops, path, rules, [&fwd, &bwd])?;
+                let (own, b) = self.partner_offer(l, stops, path, rules, [&fwd, &bwd])?;
                 let ex1 = &self.line_circuit[i].runs()[1];
                 let has_pin = crate::track::runs::any_pinned(self.line_circuit[i].runs());
                 if !ex1.is_empty() && (self.line_exact[i] || has_pin || crate::track::runs::asymmetric(self, self.line_circuit[i].runs(), self.line_exact[i], stops, path, once)) {
-                    if b.stops.len() != ex1.len() || b.stops.iter().zip(ex1).any(|(&s, x)| s != x.node) {
+                    if own.len() != ex1.len() || own.iter().zip(ex1).any(|(&s, x)| s != x.node) {
                         return None;
                     }
                     if has_pin {
                         let picks = crate::track::runs::picks_of(self.line_circuit[i].runs());
-                        let derived = self.derive_run_exact_stops(&b.stops, &b.path, rules.for_run(1), crate::track::runs::Pin::Pinned, &picks, path.last().copied());
+                        let derived = self.derive_run_exact_stops(&own, &b.path, rules.for_run(1), crate::track::runs::Pin::Pinned, &picks, path.last().copied());
                         if derived.len() != ex1.len() || !derived.iter().zip(ex1).all(|(a, b)| a.same_plat(b)) {
                             return None;
                         }
@@ -765,14 +755,5 @@ impl Network {
             }
         }
         changed
-    }
-
-    /// Line `l`'s stored return run (`line_back`).
-    /// None when the line runs once round (one-way loop) or has none stored.
-    pub fn back_run(&self, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-        if self.line_runs_once(l) {
-            return None;
-        }
-        self.line_back.get(l as usize).and_then(|b| b.as_ref()).map(|b| (b.stops.clone(), b.path.clone()))
     }
 }

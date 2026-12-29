@@ -224,7 +224,7 @@ pub(super) fn turn_offers(net: &Network, line: u32) -> Vec<Turn> {
     let fwd_nodes = crate::track::runs::run_nodes(cur.circuit.runs(), stops, 0);
     let real_back = stored_back(&cur);
     let r1_in_order = if real_back.is_some() { crate::track::runs::run_nodes(cur.circuit.runs(), stops, 1) } else { fwd_nodes.clone() };
-    let back_stops: Vec<u32> = real_back.map_or_else(|| fwd_nodes.iter().rev().copied().collect(), |b| b.stops.clone());
+    let back_stops: Vec<u32> = real_back.map_or_else(|| fwd_nodes.iter().rev().copied().collect(), |_| cur.return_rows(net).0);
     let back_path = net.return_path(stops, path, real_back.map(|b| b.path.as_slice()));
     let fwd_rev: Vec<u32> = fwd_nodes.iter().rev().copied().collect();
     let r1_return: &[u32] = if real_back.is_some() && !net.exact_asymmetric(line) && fwd_rev.len() == back_stops.len() { &fwd_rev } else { &back_stops };

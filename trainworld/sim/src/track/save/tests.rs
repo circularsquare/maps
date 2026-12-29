@@ -271,7 +271,8 @@ fn t7190_decode_clears_path_and_back_with_gone_entry() {
     let mut bad_path = orig.clone();
     bad_path[0] = stale;
     net.line_path[l as usize] = net.paths.replace(net.line_path[l as usize], &bad_path);
-    net.line_back[l as usize] = Some(RoutedBack { stops: stops.iter().rev().copied().collect(), path: orig.clone() });
+    net.line_back[l as usize] = Some(RoutedBack { path: orig.clone() });
+    net.load_table.lines[l as usize].back = Some(stops.iter().rev().copied().collect());
     net.line_broken[l as usize] = true;
 
     let bytes = encode(&net);
@@ -284,7 +285,8 @@ fn t7190_decode_clears_path_and_back_with_gone_entry() {
 
     // Kept return path with a gone track entry (forward path live): decodes with both cleared.
     let mut net2 = decode(&sample()).unwrap();
-    net2.line_back[l as usize] = Some(RoutedBack { stops: stops.iter().rev().copied().collect(), path: bad_path });
+    net2.line_back[l as usize] = Some(RoutedBack { path: bad_path });
+    net2.load_table.lines[l as usize].back = Some(stops.iter().rev().copied().collect());
     net2.line_broken[l as usize] = true;
     let bytes2 = encode(&net2);
     let (decoded2, unread2) = decode_read(&bytes2).unwrap();

@@ -568,11 +568,10 @@ impl Platform {
     }
 }
 
-/// T-3954: a line's return run routed through the network, kept with the line (`Network::line_back`): run 1's stop
-/// nodes in its own order and its path, `edge << 1 | dir` entries.
+/// T-3954: a line's return run routed through the network, kept with the line (`Network::line_back`): its path, `edge << 1 |
+/// dir` entries, empty while the line has no route. Its stops are run 1's (`Circuit`), its rows `LineData::return_rows`.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct RoutedBack {
-    pub stops: Vec<u32>,
     pub path: Vec<PathEntry>,
 }
 
@@ -582,6 +581,19 @@ pub struct SavedStops {
     pub ones: Vec<(u32, u8)>,
     pub picks: Vec<(u32, u32)>,
     pub plats: Vec<(u32, u8, u8)>,
+    /// The stops listed for the way back, None where the save has no way back for the line.
+    pub back: Option<Vec<u32>>,
+}
+
+impl SavedStops {
+    /// The rows a save lists for run `run` of a line with stops `stops`.
+    pub fn listed(&self, stops: &[u32], run: usize) -> Vec<u32> {
+        match &self.back {
+            _ if run == 0 => stops.to_vec(),
+            Some(back) => back.clone(),
+            None => stops.iter().rev().copied().collect(),
+        }
+    }
 }
 
 /// Filled by `decode`, taken by `home_saved` (`stations`), `migrate_runs` (`lines`) and `own_vias` (`vias`), written back by

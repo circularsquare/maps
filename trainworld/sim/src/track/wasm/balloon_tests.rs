@@ -229,7 +229,7 @@ fn t5695_run_end_turnaround_counted_once() {
     assert_eq!(a.set_line_with_trains(l, &[p, pu], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let cy = cycle(&a, &[p, pu]).expect("lent turn at Suur-Paala");
     let mut d = a.w.net.line_data(l).unwrap();
-    d.back = Some(RoutedBack { stops: vec![pu, p], path: cy.runs[1].clone() });
+    d.back = Some(RoutedBack { path: cy.runs[1].clone() });
     a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     let split = a.line_dwell_split(l);
     assert_eq!(split, [30.0, 180.0], "lent turn counted once");
@@ -272,7 +272,7 @@ fn t5695_run_end_turnaround_counted_once() {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "O".into(), colour: 0,
         stops: vec![s.first, s.mid], path: cy.runs[0].clone(), tph: [6.0, 3.0, 1.0],        cars: 0, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
         outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(),
-        only: vec![], fare_dist: false, exact: false, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], back: Some(RoutedBack { stops: vec![s.mid, s.first], path: cy.runs[1].clone() }),
+        only: vec![], fare_dist: false, exact: false, circuit: crate::track::net::Circuit::new(runs_data), xo_drops: vec![], back: Some(RoutedBack { path: cy.runs[1].clone() }),
     };
     a.w.net.set_line(l, Some(d)).unwrap();
     a.w.reload();

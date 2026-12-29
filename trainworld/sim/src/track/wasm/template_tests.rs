@@ -317,7 +317,7 @@ fn t6316_outer_station_lines_stop_outer_and_pass_inner() {
         let side_c = s.a.w.net.arrive_side(last_fwd).unwrap() as u32;
         assert_eq!(s.a.platform_stop(s.express, s.st_c, side_c, inner_e as u32), 0, "{}", s.a.issues());
     }
-    let last_back = *s.a.w.net.back_run(s.express).unwrap().1.last().unwrap();
+    let last_back = *s.a.w.net.back_path(s.express).unwrap().last().unwrap();
     if path_key(last_back) != inner_w {
         let side_a = s.a.w.net.arrive_side(last_back).unwrap() as u32;
         assert_eq!(s.a.platform_stop(s.express, s.st_a, side_a, inner_w as u32), 0, "{}", s.a.issues());

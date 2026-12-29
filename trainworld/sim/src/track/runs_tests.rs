@@ -37,7 +37,7 @@ fn t7508_a_run_passes_by_a_stop_only_the_other_run_makes() {
             assert!(path.iter().all(|&p| net.path_nodes(p).1 != other), "premise: this way never passes the other's stop");
         }
         assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
-        let rows = [run_nodes(net.line_runs(l), net.line_stops(l), 0), net.back_run(l).unwrap().0];
+        let rows = [run_nodes(net.line_runs(l), net.line_stops(l), 0), net.back_rows(l)];
         for r in 0..2 {
             assert!(net.stop_places(l, r as u8, &rows[r], &paths[r]).is_some(), "the map draws way {r}");
         }
@@ -57,7 +57,6 @@ fn t7508_a_run_passes_by_a_stop_only_the_other_run_makes() {
     assert!(net.check_line(l).is_ok(), "premise: {:?}", net.check_line(l));
     net.update_line_runs(l, |runs| runs[0].insert(2, RunStop::auto(missed)));
     net.line_stops[i] = net.stops.replace(net.line_stops[i], &[west, out, missed, back, east]);
-    net.line_back[i].as_mut().unwrap().stops = vec![east, back, missed, out, west];
     assert!(matches!(net.check_line(l), Err(crate::track::net::Issue::OneTrackStop { node, .. }) if node == missed), "{:?}", net.check_line(l));
 }
 
@@ -93,11 +92,11 @@ fn t7554_both_laps_of_a_loop_list_every_stop() {
     every_stop_listed(&a);
 
     // A save up to 0.5.1 lists only the stops the way back makes.
-    a.w.net.line_back[l as usize].as_mut().unwrap().stops.retain(|&n| n != side);
+    let old: Vec<u32> = a.w.net.back_rows(l).into_iter().filter(|&n| n != side).collect();
     let mut b = api();
-    assert!(b.load(&a.save()));
+    assert!(b.load(&crate::track::wasm::test_util::save_with_back_list(&mut a, l, &old)));
     every_stop_listed(&b);
-    assert_eq!(b.w.net.line_back[l as usize].as_ref().unwrap().stops.len(), stops.len());
+    assert_eq!(b.w.net.back_rows(l).len(), stops.len());
 }
 
 /// R18: one-sided stops staggered along a street, alternately out and back, stay in street order on the list.
@@ -152,13 +151,12 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     s.a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
     let net = &mut s.a.w.net;
     net.line_stops[i] = net.stops.replace(net.line_stops[i], &[s.west, next, s.mid, s.east]);
-    net.line_back[i].as_mut().unwrap().stops = vec![s.east, s.mid, next, s.west];
     let state = |a: &TrackApi| {
         let net = &a.w.net;
         assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
         let served = net.line_runs(l).each_ref().map(|run| run.iter().map(|x| x.serves).collect::<Vec<_>>());
         let vias: Vec<_> = net.line_vias(l).iter().map(|v| (v.run, v.hop, v.hop_idx, v.piece, v.s)).collect();
-        (net.line_stops(l).to_vec(), net.line_back[i].clone().unwrap(), served, net.line_path(l).to_vec(), vias)
+        (net.line_stops(l).to_vec(), (net.back_rows(l), net.back_path(l).unwrap()), served, net.line_path(l).to_vec(), vias)
     };
     let load = |bytes: Vec<u8>| {
         let mut a = api();
@@ -172,8 +170,8 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     assert_eq!(a.set_line_look(l, "Renamed".into(), 1), 0, "{}", a.issue_text());
     let after = state(&a);
     assert_eq!(after.0, order);
-    assert_eq!(after.1.stops, order.iter().rev().copied().collect::<Vec<_>>());
-    assert_eq!((&after.1.path, &after.2, &after.3), (&before.1.path, &before.2, &before.3), "nothing it runs over moves");
+    assert_eq!(after.1.0, order.iter().rev().copied().collect::<Vec<_>>());
+    assert_eq!((&after.1.1, &after.2, &after.3), (&before.1.1, &before.2, &before.3), "nothing it runs over moves");
     let hops: Vec<_> = after.4.iter().map(|v| (v.0, v.1, v.2)).collect();
     assert_eq!(hops, [(0, (next, s.east), 1), (1, (s.east, s.mid), 0)]);
     assert_eq!(state(&load(a.save())), after, "and a save gives it all back");
@@ -582,7 +580,7 @@ fn t6392_migration_keeps_partner_when_neither_run_serves_a_stop() {
     let runs = net.line_runs(l);
     assert!(!runs[0].iter().any(|stop| stop.serves == mid));
     assert_eq!(runs[1].get(1), Some(&RunStop::auto(mid)));
-    assert_eq!(net.line_back[i].as_ref().unwrap().stops, [east, mid, west]);
+    assert_eq!(net.back_rows(l), [east, mid, west]);
     assert!(!net.stops_off_path(l));
 }
 

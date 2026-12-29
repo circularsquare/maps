@@ -190,8 +190,7 @@ impl TrackApi {
                         && !net.is_bus(l)
                         && !net.is_ferry(l)
                         && (net.line_stops(l).contains(&node)
-                            || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.node == node || s.serves == node))
-                            || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.contains(&node)))
+                            || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.node == node || s.serves == node)))
                 })
                 .filter_map(|l| net.line_data(l).map(|d| (l, d, net.line_constructed(l))))
                 .collect()
@@ -240,7 +239,7 @@ impl TrackApi {
                     d.sync_stops(net);
                     let balloon = d.balloon();
                     d.circuit.settle_auto(net, &[d.path.clone(), back_path.clone()], balloon, d.exact);
-                    d.sync_kept(net);
+                    d.sync_stops(net);
                     if !net.runs_off_path(d.circuit.runs(), [&d.path, &back_path]) {
                         if *d.circuit.runs() != old_runs {
                             ops.push(Op::Line { id: l, data: Some(d) });

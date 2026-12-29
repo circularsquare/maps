@@ -714,7 +714,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
                 }
             }
             let runs = CycleInput::route(net, *id, &d, laid.see(net, &d))?;
-            d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
+            d.back = CycleInput::apply_runs(net, &mut d, runs);
             if !super::platforms::on_track_ok(net, *id, &d, *allow_dup) {
                 return None;
             }
@@ -752,7 +752,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
             if runs[run].is_empty() {
                 return None;
             }
-            d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
+            d.back = CycleInput::apply_runs(net, &mut d, runs);
             Some((*id, d))
         }
         PendingLineEdit::Detour { id, data, via_xys } => {
@@ -783,7 +783,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit, laid: &Laid) -> Opt
                 }
             });
             let runs = CycleInput::route(net, *id, &d, laid.see(net, &d))?;
-            d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
+            d.back = CycleInput::apply_runs(net, &mut d, runs);
             Some((*id, d))
         }
     }

@@ -7,11 +7,11 @@ use super::super::super::ferry::Boat;
 use super::super::super::moves::{self, Move, MoveKind};
 use super::super::super::net::{pack_only, Bundle, OuterGroup, PlannedShape, PlatformAt, StationData, ALIGHT_ONLY, BOARD_ONLY};
 use super::super::super::params::*;
-use super::super::super::vias::{listed_stops, TrackSpot};
+use super::super::super::vias::TrackSpot;
 use super::super::decode::{lv_in, pis_from, ramps_in};
 use super::super::encode::{put_pis, put_ramps};
 use super::super::SavedVia;
-use super::super::{face_saveable, keyed_piece, live_rail, put_place, put_slot, resolve_place, OutPlace, R, W};
+use super::super::{face_saveable, keyed_piece, live_rail, put_place, put_slot, resolve_place, saved_stops, OutPlace, R, W};
 use super::{picked, DecodeCtx, EncodeCtx};
 
 // --- LGN1 ---
@@ -637,16 +637,16 @@ pub(crate) fn read_lrw<const RUN: u8>(r: &mut R, c: &mut DecodeCtx) -> Result<()
     for _ in 0..r.u()? {
         let i = r.ux()?;
         // a rail line that is there and no share, a live piece's track and two stops side by side
-        let stops = if c.whole_rail(i) { listed_stops(c.net.line_stops(i as u32), c.net.line_back[i].as_ref(), usize::from(RUN)) } else { vec![] };
+        let listed = if c.whole_rail(i) { saved_stops(c.net, i as u32).listed(c.net.line_stops(i as u32), usize::from(RUN)) } else { vec![] };
         for _ in 0..r.u()? {
             let (e, slot, dm, row) = (r.ux()?, r.ux()?, r.u()?, r.ux()?);
             let e = u32::try_from(e).ok().filter(|&e| c.net.edge_ok(e));
             let key = e.and_then(|e| c.net.edge_recs[e as usize].recs().get(slot).map(|t| t.key));
-            let hop = row.checked_add(2).and_then(|end| stops.get(row..end)).map(|x| (x[0], x[1]));
+            let hop = row.checked_add(2).and_then(|end| listed.get(row..end)).map(|x| (x[0], x[1]));
             match (hop, e.zip(key)) {
                 (Some(stops), Some((piece, key))) => {
                     let spot = TrackSpot { piece, key, s: dm as f32 / 10.0 };
-                    c.net.load_table.vias.entry(i as u32).or_default().push(SavedVia { run: RUN, row: row as u32, stops, spot });
+                    c.net.load_table.vias.entry(i as u32).or_default().push(SavedVia { run: RUN, row: row as u32, rows: listed.len() as u32, stops, spot });
                 }
                 _ => c.unknown += 1,
             }

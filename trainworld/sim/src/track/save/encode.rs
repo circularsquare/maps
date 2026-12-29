@@ -129,7 +129,9 @@ fn write_lines(w: &mut W, c: &EncodeCtx, spans: bool) {
                 None => w.u(0),
                 Some(b) => {
                     w.u(1);
-                    w.deltas(b.stops.iter().map(node));
+                    // (an older save not yet loaded has its list still)
+                    let rows = saved_stops(c.net, l).back.clone().unwrap_or_else(|| d.return_rows(c.net).0);
+                    w.deltas(rows.iter().map(node));
                     path_out(w, c.net, &b.path, c.edge_id, true);
                 }
             }

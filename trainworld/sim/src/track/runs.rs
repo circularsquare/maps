@@ -1441,34 +1441,8 @@ impl LineData {
                 at.insert(ins, k);
                 next = ins;
             }
-            if fits && stops != self.stops {
-                // The runs are as they were, so nothing need route the line again: the return's list moves with
-                // this one here.
-                self.stops = stops;
-                self.sync_back(net);
-                return;
-            }
         }
         self.stops = stops;
-    }
-
-    /// `sync_stops` for an edit that keeps both paths: no routing follows to write the return's list.
-    pub(crate) fn sync_kept(&mut self, net: &Network) {
-        self.sync_stops(net);
-        self.sync_back(net);
-    }
-
-    /// Write the stored return's list as `return_rows` has it, which the service matches it against: a normal line's has
-    /// the stops made only on the way out, an exact line's has not. Whether it differed.
-    pub(crate) fn sync_back(&mut self, net: &Network) -> bool {
-        if self.back.is_none() {
-            return false;
-        }
-        let rows = self.return_rows(net).0;
-        let back = self.back.as_mut().unwrap();
-        let differs = back.stops != rows;
-        back.stops = rows;
-        differs
     }
 
     /// Derive owned `ones` and `plats` from `self.runs` for one `StopRules` borrow.
@@ -1481,10 +1455,6 @@ impl LineData {
 
     fn asymmetric(&self, net: &Network) -> bool {
         asymmetric(net, self.circuit.runs(), self.exact, &self.stops, &self.path, crate::track::net::line_runs_once(self))
-    }
-
-    pub fn routed_back_stops(&self, net: &Network, _id: u32) -> Vec<u32> {
-        self.return_rows(net).0
     }
 
     /// Exact and asymmetric returns have their own order. A simple return shares the
@@ -1538,6 +1508,11 @@ fn own_rows<T>(run: &[T], station: impl Fn(&T) -> u32, node: impl Fn(&T) -> u32)
 }
 
 impl Network {
+    /// `return_rows`' stops of live line `l`.
+    pub(crate) fn back_rows(&self, l: u32) -> Vec<u32> {
+        self.line_data(l).map_or_else(Vec::new, |d| d.return_rows(self).0)
+    }
+
     /// The `plats` view of `used`: `(node, side, place)` at stations with 2 or more platforms on that side.
     /// `mid_batch`: inside `Op::Batch`, before `derive` rebuilds `stop_points` for a freshly split piece,
     /// `side_places` may be 0 for a while, so a by-track station with 3+ places counts as multi until then.
