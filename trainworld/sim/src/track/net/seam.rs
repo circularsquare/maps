@@ -10,13 +10,16 @@ pub const SEAM_REACH: f64 = 6000.0;
 /// The least a gap may be to take the seam while a game runs, plane m.
 pub const SEAM_GAP: f64 = 6000.0;
 
-/// Points that run on: the first in the network's range, each other one the short way from the one before. While the seam
-/// stays at 180 a leg over half the world long goes the long way, as it was drawn (`home_line`, `step_x`, `crosses`).
+/// The copy of a stored `x` the short way from `from`.
+fn beside(x: f64, from: f64) -> f64 {
+    frame::home(x, from - frame::WORLD_W / 2.0)
+}
+
+/// Points that run on: the first in the network's range, each other one the short way from the one before.
 fn run_on(pts: &mut [[f64; 2]], seam: f64) {
     let mut last: Option<f64> = None;
     for p in pts {
-        let at = last.map_or(seam, |l| l - frame::WORLD_W / 2.0);
-        p[0] = frame::home(p[0], at);
+        p[0] = last.map_or_else(|| frame::home(p[0], seam), |l| beside(p[0], l));
         last = Some(p[0]);
     }
 }
@@ -45,7 +48,7 @@ impl Network {
     /// The east-west plane step from `a` to `b` the short way round, with the same bits wherever the seam is.
     #[inline]
     pub fn step_x(&self, a: f64, b: f64) -> f64 {
-        if frame::SEAM_OPEN && self.frame.scaled() { frame::wrap_dx(frame::fold(b) - frame::fold(a)) } else { b - a }
+        if self.frame.scaled() { frame::wrap_dx(frame::fold(b) - frame::fold(a)) } else { b - a }
     }
 
     /// Whether the short way between `a` and `b` lies over the network's seam.
@@ -53,9 +56,14 @@ impl Network {
         frame::SEAM_OPEN && self.frame.scaled() && (self.home(a) - self.home(b)).abs() > frame::WORLD_W / 2.0
     }
 
+    /// The berth of a port at node `n` as the network stores it: beside its landing, over the seam if it must.
+    pub(super) fn home_berth(&self, n: u32, b: [f64; 2]) -> [f64; 2] {
+        if self.frame.scaled() { [beside(b[0], self.node_x[n as usize]), b[1]] } else { b }
+    }
+
     /// A line's own points as the network stores them. A ferry's run on, so it may cross the seam.
     pub(super) fn home_line(&self, d: &mut LineData) {
-        if !frame::SEAM_OPEN || !self.frame.scaled() {
+        if !self.frame.scaled() {
             return;
         }
         if let Some(r) = &mut d.bus {
@@ -134,9 +142,9 @@ impl Network {
         }
     }
 
-    /// Cut the plane at `seam` (-180 to 180) and store every point in the range from there, a ferry's running on (a save
-    /// has them folded). What is derived is
-    /// stale until it is derived again (`TrackWorld::move_seam`).
+    /// Cut the plane at `seam` (-180 to 180) and store every point in the range from there, a ferry's running on and a berth
+    /// beside its landing (a save has them folded). What is derived is stale until it is derived again
+    /// (`TrackWorld::move_seam`).
     pub(crate) fn set_seam(&mut self, seam: f64) {
         if !self.frame.scaled() {
             return;
@@ -148,17 +156,21 @@ impl Network {
         for r in self.line_ferry.iter_mut().flatten() {
             run_on(&mut r.points, seam);
         }
+        for s in self.stations.iter_mut().flatten() {
+            if let (Some(b), Some(&n)) = (&mut s.berth, s.nodes.first()) {
+                b[0] = beside(b[0], self.node_x[n as usize]);
+            }
+        }
     }
 
-    /// How far east and west everything that may not cross the seam reaches: whole pieces, a port with its berth, bus
-    /// legs, buildings, kept stops and both ends of a move plan, each [from, to] the short way, so past 180 where it
+    /// How far east and west everything that may not cross the seam reaches: whole pieces, bus legs, buildings, kept stops and both ends of a move plan, each [from, to] the short way, so past 180 where it
     /// crosses it.
     pub(crate) fn spans(&self) -> Vec<[f64; 2]> {
         let mut out = vec![];
         let mut add = |xs: &mut dyn Iterator<Item = f64>| out.extend(frame::span(xs));
         for n in 0..self.node_count() as u32 {
             if self.node_ok(n) {
-                add(&mut std::iter::once(self.node_x[n as usize]).chain(self.station_berth(n).map(|b| b[0])));
+                add(&mut std::iter::once(self.node_x[n as usize]));
             }
         }
         for e in 0..self.edge_count() as u32 {
@@ -203,14 +215,13 @@ impl Network {
         for op in flat {
             match op {
                 Op::Edge { data: Some(d), .. } => out.extend(piece(d.a, d.b, &mut d.pis.iter().map(|p| p.x))),
-                Op::Station { node, data: Some(d) } => out.extend(frame::span(at(*node).into_iter().chain(d.berth.map(|b| b[0])))),
                 Op::Line { data: Some(d), .. } | Op::RestoreLine { data: Some(d), .. } | Op::CarryLine { data: Some(d), .. } => {
                     let points = d.bus.as_ref().map_or(&[][..], |r| &r.points);
                     out.extend(points.windows(2).filter_map(|w| frame::span(w.iter().map(|p| p[0]))));
                 }
                 Op::Keep { data: Some(d), .. } => out.extend(frame::span([d.x])),
                 Op::MovePlan(plan) => out.extend(self.plan_spans(plan)),
-                // (nodes are above; the rest hold no place)
+                // (nodes are above, a ferry's points and berths may cross the seam, and the rest hold no place)
                 Op::Batch(_) | Op::Node { .. } | Op::Edge { .. } | Op::Station { .. } | Op::Line { .. } | Op::RestoreLine { .. } | Op::CarryLine { .. } | Op::Keep { .. }
                 | Op::TrainCounts { .. } | Op::AutoTrains { .. } | Op::Weekend { .. } | Op::Rows { .. } | Op::Extra { .. } | Op::Hours { .. } | Op::Split { .. }
                 | Op::DeleteEdge { .. } | Op::Link { .. } | Op::Apart { .. } | Op::Conns { .. } | Op::Nudge(_) | Op::MoveTrain { .. } | Op::AutoSpace { .. }

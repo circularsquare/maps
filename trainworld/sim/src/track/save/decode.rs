@@ -173,6 +173,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         ltw_counts: vec![],
         ltw_parent: vec![],
         ltw1_twins: vec![],
+        ferries_over_180: vec![],
         corner_levels: (body < RAMPS_BODY_LEVEL).then(|| CornerLevels { pieces: corner_levels, planned: Default::default() }),
     };
     for b in &BLOCKS {

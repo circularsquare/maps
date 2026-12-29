@@ -394,7 +394,7 @@ impl IntercityApi {
         let theta = self.base.band_unsoftened(self.base.n_bands() - 1);
         let mut walks: Vec<(usize, f32)> = Vec::with_capacity(K);
         let comp = station_components(&build_graph(&net0, &self.base));
-        let slots = LineSlots::new(&net0);
+        let slots = LineSlots::round(&net0, m.round_m);
         // T-2216 stage 2: a zone's sites walk and ride only to stations on its land (`zone_land`; a
         // station's is its nearest site's), as the local layer between land parts
         let st_land = zone_lands_on().then(|| m.station_lands(&net0));

@@ -52,6 +52,8 @@ pub(super) struct DecodeCtx<'a> {
     pub(super) ltw_counts: Vec<u8>,
     pub(super) ltw_parent: Vec<Option<(u32, u8)>>,
     pub(super) ltw1_twins: Vec<usize>,
+    /// `LFS1`'s lines, for `LFR3`.
+    pub(super) ferries_over_180: Vec<usize>,
     /// None in a save that stores its ramps.
     pub(super) corner_levels: Option<CornerLevels>,
 }

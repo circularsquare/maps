@@ -281,6 +281,7 @@ fn assert_same(what: &str, was: &[Vec<String>], now: &[Vec<String>]) {
 #[test]
 fn the_same_scene_across_the_meridian_is_the_same_network() {
     scenes_are_the_same();
+    ferries_lie_over_180();
     ground_is_read_the_same();
     seam_moves_only_for_what_it_would_part();
     poles_are_refused();
@@ -304,6 +305,78 @@ fn scenes_are_the_same() {
     // from 180, where it moves out of the way by itself
     assert_same("over 180, seam at 180", &over, &laid_round(180.0, &[frame::SEAM_180], false));
     assert_same("over 180, seam moved each time", &kept, &laid_round(180.0, &[at(-90.0), 0.0, at(90.0)], true));
+}
+
+/// In the game's own place for the seam, 180, a ferry goes over it the short way (T-4248).
+fn ferries_lie_over_180() {
+    use super::ferry::{K_PORT, K_WAYPOINT};
+    let at = |lon: f64| quant(frame::EARTH_R * lon.to_radians());
+    let has = |b: &[u8], tag: &[u8]| b.windows(4).any(|w| w == tag);
+    // each point `dx`, `dy` from the middle and its kind; a port's landing lies 40 m on to the east and 90 m to the south
+    let sail = |lon: f64, pts: &[(f64, f64, u8)]| -> Vec<Vec<f64>> {
+        let mut s = Scene { a: api_rich(), x0: at(lon) };
+        let mut ports = vec![];
+        for (i, p) in pts.iter().enumerate().filter(|(_, p)| p.2 == K_PORT) {
+            let (x, bx) = (s.x(p.0 + 40.0), s.x(p.0));
+            assert_eq!(s.a.preview_port(x, Y0 + p.1 - 90.0, bx, Y0 + p.1), 0, "port {i} at {lon}");
+            assert_eq!(s.a.add_port(x, Y0 + p.1 - 90.0, bx, Y0 + p.1, format!("P{i}")), 0, "port {i} at {lon}");
+            // (a landing by the seam moves it in a test; in the game it stays)
+            s.a.move_seam(frame::SEAM_180);
+            ports.push(s.a.last_port());
+            let berth = s.a.port_berth(s.a.last_port());
+            assert!((berth[0] - bx).abs() < 2e-3 && berth[1] == quant(Y0 + p.1), "berth {i} at {lon}: {berth:?}, asked {bx}");
+        }
+        let rows: Vec<f64> = pts.iter().flat_map(|p| [p.0, p.1, p.2 as f64, 7.0]).collect();
+        let (l, route) = (s.a.new_line_id(), s.at(&rows, 4));
+        let quote = s.a.ferry_quote(l, &ports, &route, 60.0);
+        assert_eq!(s.a.set_ferry_line(l, &ports, &route, 900, 1200, 1800, 0, "F".into()), 0);
+        assert_eq!(s.a.construct_all(), 0);
+        assert_eq!(s.a.w.net.seam, frame::SEAM_180);
+        let figures = |a: &TrackApi| -> Vec<Vec<f64>> {
+            let samples = a.run_samples(l, 0, 200.0, 0.25, 0, usize::MAX);
+            // each step between two samples, which runs on over 180
+            let steps = samples[4..1 + 3 * samples[0] as usize].chunks(3).zip(samples[1..].chunks(3)).flat_map(|(b, a)| [b[0] - a[0], b[1] - a[1]]).collect();
+            vec![vec![a.ferry_m(l)], a.stop_times(l, 0, 0), a.stop_times(l, 1, 0), a.line_trips(l, 0.0, 86_400.0).into_iter().map(|v| if v.is_nan() { -1.0 } else { v }).collect(), steps]
+        };
+        let was = figures(&s.a);
+        assert_eq!(s.a.remove_line(l), 0);
+        assert_eq!(s.a.undo(), 0);
+        assert_eq!(s.a.redo(), 0);
+        assert_eq!(s.a.undo(), 0);
+        assert_eq!(figures(&s.a), was, "after undo at {lon}");
+        let saved = s.a.save();
+        assert_eq!(has(&saved, b"LFS1"), lon == 180.0, "at {lon}");
+        let mut b = api_rich();
+        assert!(b.load(&saved), "the save at {lon} opens");
+        assert!(b.save() == saved, "the save at {lon} loads as it was");
+        assert_eq!(figures(&b), was, "loaded at {lon}");
+        if lon == 180.0 {
+            // a save from before: its line keeps going the long way
+            let from = saved.windows(4).position(|w| w == b"LFS1").unwrap();
+            let to = saved.windows(4).position(|w| w == b"LFR3").unwrap();
+            let mut old = api_rich();
+            assert!(old.load(&[&saved[..from], &saved[to..]].concat()));
+            assert!(pts.len() > 2 || old.ferry_m(l) > 1e7 && old.ferry_m(l) + was[0][0] < 4.1e7, "{} m the long way", old.ferry_m(l));
+        }
+        [vec![quote], was].concat()
+    };
+    let (p, w) = (K_PORT, K_WAYPOINT);
+    let trips: [&[(f64, f64, u8)]; 5] = [
+        &[(-4000.0, 0.0, p), (5000.0, 300.0, p)],
+        // back over it, by a waypoint on 180, and a landing and its berth on either side
+        &[(6000.0, 0.0, p), (0.0, -900.0, w), (-20.0, 2000.0, p)],
+        &[(-9000.0, 0.0, p), (0.0, 700.0, w), (0.0, 1400.0, w), (3000.0, 0.0, p), (-3000.0, -4000.0, p)],
+        // the width of the Pacific, Yokohama to Seattle
+        &[(-4.49e6, 0.0, p), (6.4e6, 400.0, p)],
+        &[(6.4e6, 0.0, p), (1000.0, 9000.0, w), (-4.49e6, 400.0, p)],
+    ];
+    for (k, pts) in trips.iter().enumerate() {
+        let (over, home) = (sail(180.0, pts), sail(if k < 3 { 100.0 } else { 0.0 }, pts));
+        for (part, (a, b)) in over.iter().zip(&home).enumerate() {
+            let apart = a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            assert!(a.len() == b.len() && apart < 0.01, "trip {k}, part {part}: {} and {} figures, {apart} apart", a.len(), b.len());
+        }
+    }
 }
 
 /// Water, roads, terrain and street speeds round (`lon`, `lat`), each over both sides of it.

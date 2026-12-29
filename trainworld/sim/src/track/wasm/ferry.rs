@@ -19,7 +19,7 @@ impl TrackApi {
     /// Add a blueprint port: its landing at (x, y) on the shore, its berth at (bx, by) in the water,
     /// within `ferry::BERTH_MAX_M` of it. 0 when added; `last_port` is then its node.
     pub fn add_port(&mut self, x: f64, y: f64, bx: f64, by: f64, name: String) -> u32 {
-        if let Some(r) = self.entered(&[x, bx], |a| a.add_port(a.home(x), y, a.home(bx), by, name.clone())) {
+        if let Some(r) = self.entered(&[x], |a| a.add_port(a.home(x), y, bx, by, name.clone())) {
             return r;
         }
         let (r, node) = self.road_station(x, y, ferry::PORT_PLATFORM, name, None, Some([quant(bx), quant(by)]), false);
@@ -29,7 +29,7 @@ impl TrackApi {
     /// Whether `add_port` with these arguments would succeed, tried and rolled back (T-4989: the ghost); 0 when it would,
     /// otherwise `issue_kinds()` says why.
     pub fn preview_port(&mut self, x: f64, y: f64, bx: f64, by: f64) -> u32 {
-        if let Some(r) = self.entered(&[x, bx], |a| a.preview_port(a.home(x), y, a.home(bx), by)) {
+        if let Some(r) = self.entered(&[x], |a| a.preview_port(a.home(x), y, bx, by)) {
             return r;
         }
         self.road_station(x, y, ferry::PORT_PLATFORM, String::new(), None, Some([quant(bx), quant(by)]), true).0
@@ -47,7 +47,7 @@ impl TrackApi {
         if !self.w.net.is_port(node) {
             return vec![];
         }
-        self.w.net.station_berth(node).map_or(vec![], |b| b.to_vec())
+        self.w.net.station_berth(node).map_or(vec![], |b| vec![crate::track::frame::fold(b[0]), b[1]])
     }
     /// The live ports.
     pub fn ports(&self) -> Vec<u32> {
