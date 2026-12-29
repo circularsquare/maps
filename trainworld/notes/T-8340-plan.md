@@ -1,5 +1,11 @@
 # T-8340: the play recorder says what was on the screen
 
+**Calls after the check (orchestrator, 12-29; notes/T-8340-check.md, PASS WITH FIXES). They come before the text below:**
+- The wrapper around `map.fire` takes both forms (`typeof ev === "string" ? ev : ev?.type`), keeps `this` and returns what `fire` returned. It is there only while recording, and stopping puts the real one back.
+- The game run opens the typical save of checks/player-saves.json. If a recording doesn't show the new fields in two runs, stop and report.
+- If `node trainworld/tools/diag_report.mjs` is refused, leave that run to the orchestrator and say so.
+- The tests extend the mock in frameTrace.test.ts with a window and `hasFocus`.
+
 12-29, from reading master; no run. Shares no file with T-8339.
 
 ## What exists

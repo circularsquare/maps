@@ -90,7 +90,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
-- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute
+- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute (taking, 2026-12-29, agent t8217)
   - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
 - T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md); after T-8311's run} Deleting a long track on a big save doesn't hang
@@ -255,9 +255,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is on master: travel times toward a point in sim/src/demand/travel_time.rs. Landing 2: the map asks for and draws the picture (notes/T-3418-plan.md).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
-- T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
-  - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
-  - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -454,7 +451,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer
   - Context: T-8333 package C, 12-29: what T-8310 leaves of the pointer's 20% of long frames; its first step measures. After T-8310 and T-8181.
   - Goal: Marks, trains and junctions under the pointer come from an index, none from a walk of all
-- T-8339 [P2] {L:edit-speed} No freeze when the map stops with a build tool
+- T-8339 [P2] {L:edit-speed} {after:T-3418} No freeze when the map stops with a build tool
   - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
   - Goal: Stopping the map redraws only shading that is new on the screen, in slices
 - T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen

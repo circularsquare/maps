@@ -1,5 +1,11 @@
 # T-8339: no freeze when the map stops with a build tool out
 
+**Calls after the check (orchestrator, 12-29; notes/T-8339-check.md, PASS WITH FIXES). They come before the text below:**
+- Built after T-3418's landing 2 is on master. Its shared helpers for the image's box and drawing (`rasterBox`, `mapRaster`, `updateImage`) stay the one copy: move or reuse them, don't write `wanted` again. Read master's terrainTint.ts first.
+- Hiding the wash keeps the image (visibility only), so putting the tool away and taking it out again paints nothing.
+- Add the `timed(...)` calls around each paint and each slice, so the paints can be counted. Master's count of five for five short pans is taken from its code.
+- Snapshot the terrain blocks with a margin of 500 m, since a hexagon at the image's edge can have its centre in the next block.
+
 12-29, from reading master; no new run. The brown terrain wash is meant (docs/ui-map.md "The class tint"), not the relief shading.
 
 ## What exists
