@@ -73,3 +73,8 @@ Use audioOut() for every sound so mute and master volume apply. Reuse snap.wav f
 - `trainworld/app/src/game/ui.ts`
 - `trainworld/app/src/game/lineActions.ts`
 - `trainworld/app/src/main.ts`
+
+## Also here (from T-8330's game look, 12-29)
+
+The ferry bell is worked out anew at each arrival, about 20 ms on the main thread. Work it out once per pitch, off the main thread or in idle time before the first ferry
+arrives, and keep it, as the marimba recording is kept. Count: no bell worked out after the first of its pitch.
