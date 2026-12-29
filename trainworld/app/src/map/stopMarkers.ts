@@ -26,6 +26,7 @@ import { stationNodes } from "../game/links";
 import { sortLines } from "../game/placeLineOrder";
 import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
+import { TRACK_SPECS } from "../game/trackKinds";
 import type { LineInput, LineVia, StationInput, TrackEdge, TrackNode, WorldView } from "../game/types";
 import { stopRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing, viaTap } from "../game/ui";
 import { afterStopEdits, say, stopsQueued, world } from "../game/world";
@@ -1147,7 +1148,7 @@ export class StopMarkers {
    * can be added, then, for a new line, stations no trains stop at yet (T-1899), then the nearest. */
   hit(px: number, py: number): StopHit | null {
     if (!this.line) return null;
-    const served = newLine.peek()?.line === this.line.num ? this.served() : null;
+    const served = newLine.peek()?.line === this.line.num ? this.served(this.line.num) : null;
     const slop = touchInput.peek() ? 5 : 2;
     // rank, then higher draw z (higher level / chosen on top), then nearness
     let best: string | null = null, bestRank = -1, bestZ = -Infinity, bestD = Infinity, side: number | null = null, place = 0;
@@ -1170,18 +1171,20 @@ export class StopMarkers {
     return best === null ? null : { id: best, side, place };
   }
 
-  private servedFor: { w: WorldView; ids: Set<string> } | null = null;
-  /** The stations some other line's running trains stop at. */
-  private served(): Set<string> {
+  private servedFor: { w: WorldView; line: number; ids: Set<string> } | null = null;
+  /** A blueprint already takes the only line a cable can carry. */
+  private served(line: number): Set<string> {
     const w = world.peek();
     if (!w) return new Set();
-    if (this.servedFor?.w !== w) {
+    if (this.servedFor?.w !== w || this.servedFor.line !== line) {
       const ids = new Set<string>();
       for (const l of w.save.lines) {
         const st = w.lineStats[l.id];
-        if (l.num !== this.line?.num && st?.status === "running" && st.trainsNeeded.some((t) => t > 0)) for (const s of l.stops) ids.add(s);
+        if (l.num === line) continue;
+        const running = st?.status === "running" && st.trainsNeeded.some((t) => t > 0);
+        for (const s of l.stops) if (running || w.nodes.get(Number(s))?.kind === TRACK_SPECS.cable.id) ids.add(s);
       }
-      this.servedFor = { w, ids };
+      this.servedFor = { w, line, ids };
     }
     return this.servedFor.ids;
   }

@@ -7,7 +7,7 @@ import { distance, unitMetres } from "../game/format";
 import { legsRevision } from "./cellLegs";
 import { clickWaiting } from "./toolWait";
 import { metresBetween } from "../game/frame";
-import { buildLevel, besideOn, singleTrack, stationKind, tool, trackType } from "../game/ui";
+import { besideOn, singleTrack, stationKind, tool, trackType } from "../game/ui";
 import { clickWorld } from "./clickMap";
 import { endNode } from "./trackDraw";
 import { pinned, reachOn } from "./trackReach";
@@ -321,20 +321,21 @@ export function placeMarks(tk: Tools) {
   // T-1721: the track tool's point: red branching off a piece, yellow joining at a node, blue beside track
   const hb = t === "track" && h?.kind === "free" ? tk.hoverBeside : null;
   tk.ring.className = "snap-ring" + (t !== "track" ? "" : hb ? " beside" : h?.kind === "edge" ? " branch" : h?.kind === "node" ? " join" : ""); // i18n-ignore: diagnostics, not shown to players
-  if ((t === "track" || t === "station") && h && h.kind !== "free" && !(t === "track" && endPick)) {
+  if (t === "station" && h && h.kind !== "free") {
     // (a station shows its box, or nothing before its track's first answer, never the snap ring; T-6067: a station
     // refused for room has the red dot on what it runs into)
-    const mark = t === "station" && v?.ok === false ? v.mark : undefined;
-    tk.ring.style.display = t === "station" ? "none" : "";
-    if (t === "station") {
-      stationRings(tk, boxSpot(h, v) ?? h);
-      stationGhost(tk, h);
-      if (mark) {
-        tk.ring.className = "snap-ring branch"; // i18n-ignore: class names
-        tk.ring.style.display = "";
-        put(tk.ring, ...mark);
-      }
-    } else put(tk.ring, h.lx, h.ly, ...(h.kind === "node" && h.dot ? h.dot : [0, 0]));
+    const mark = v?.ok === false ? v.mark : undefined;
+    tk.ring.style.display = "none";
+    stationRings(tk, boxSpot(h, v) ?? h);
+    stationGhost(tk, h);
+    if (mark) {
+      tk.ring.className = "snap-ring branch"; // i18n-ignore: class names
+      tk.ring.style.display = "";
+      put(tk.ring, ...mark);
+    }
+  } else if (t === "track" && h && !endPick && (h.kind !== "free" || h.level !== undefined)) {
+    tk.ring.style.display = "";
+    put(tk.ring, h.lx, h.ly, ...(h.kind === "node" && h.dot ? h.dot : [0, 0]));
   } else if (hb) {
     tk.ring.style.display = "";
     put(tk.ring, hb.lx, hb.ly);
@@ -357,7 +358,7 @@ export function placeMarks(tk: Tools) {
   } else if (t === "track" && tk.ghostStart && h && !tk.snapped && tk.tooFar(h, tk.ghostStart)) {
     showTag(tk, tooFarText(), true, ...at!);
   } else if (t === "track" && tk.ghostStart && h && (pv || tk.waiting())) {
-    const rows: HTMLDivElement[] = pv ? placementTag(pv, buildLevel.peek(), drawingSpec(trackType.peek(), tk.street.active)) : [document.createElement("div")];
+    const rows: HTMLDivElement[] = pv ? placementTag(pv, tk.freeLevel(h), drawingSpec(trackType.peek(), tk.street.active)) : [document.createElement("div")];
     if (activeSlotConflict) {
       const warn = document.createElement("div");
       warn.className = "bad";

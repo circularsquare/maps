@@ -22,13 +22,13 @@
 // Everything drawn is blueprint until constructed (SPEC 6.4).
 
 import { t as tr } from "../i18n";
-import { effect } from "@preact/signals";
+import { effect, untracked } from "@preact/signals";
 import { type Map as MlMap, type MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/frame";
 import { reachOn, reachPointer, toggleReach } from "./trackReach";
-import { ask, autoRamp, buildLevel, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, STATION_TRACKS, stationChoice, stationKind, stationLength, stationTemplate, stationTracks, TEMPLATE_CODE, tool, drawingSpacing, trackSettings, type Tool } from "../game/ui";
+import { ask, autoRamp, buildLevel, levelReach, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, STATION_TRACKS, stationChoice, stationKind, stationLength, stationTemplate, stationTracks, TEMPLATE_CODE, tool, drawingSpacing, trackSettings, type Tool } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -39,7 +39,7 @@ import { hideBusy, showBusy } from "../game/busy";
 import { type PreviewBox, type RouteEnd, type RouteTrackPick, type StationBox } from "../workers/protocol";
 import { gameStamp, onRoadsLanded, type ClockClient, type PreviewAnswer } from "../workers/clockClient";
 import { roadTileTemplate } from "./busRoads";
-import { toLngLat, toLocal } from "./geo";
+import { toLngLat } from "./geo";
 import type { Level, TrackEdge } from "../game/types";
 import { setRunBreak } from "../game/pending";
 import { warmGhostLocal, type Leave } from "./ghostLocal";
@@ -68,7 +68,7 @@ import { hoverPath } from "./lineToolAhead";
 import { clearXoHover, hasXoHover, xoHover, xoHoverVersion } from "./xoDrop";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
 import { drawBand, placeMarks } from "./toolMarks";
-import { besideFor, joinPoint, pxPerMetre, snap, spotFamily, trackEndPts } from "./trackSnap";
+import { besideFor, joinPoint, onStart, pxPerMetre, snap, spotFamily, trackEndPts } from "./trackSnap";
 import { pointClick, pointHover } from "./toolPoint";
 import { cameraMoved, clearPreview, clickEnd, drawOnward, dropRun, endNode, ghostStrokes, ownTrackOut, realReq, requestPreview, schedulePaint, segmentClick, showPreview, standIn, straight, streetMove, streetReq, takeBackSegment, tooFar, trackClick, waitFrom, waiting } from "./trackDraw";
 import { addVia, aimAt, autoFast, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggleStop, viaTrack } from "./lineTool";
@@ -263,7 +263,18 @@ export class Tools {
       if (this.start) this.reset();
       else this.exit();
     });
-    effect(() => { buildLevel.value; autoRamp.value; trackSettings.value; quadTrack.value; moreTracks.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; drawingSpacing.value; buildWays.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : requestPreview(this); });
+    effect(() => {
+      buildLevel.value; levelReach.value;
+      if (tool.value === "track") {
+        autoRamp.value; trackSettings.value; quadTrack.value; moreTracks.value; singleTrack.value;
+        designSpeed.value; flyoverSpeed.value; drawingSpacing.value; buildWays.value;
+      }
+      untracked(() => {
+        if (tool.peek() === "track" && this.real?.active) this.real.again();
+        else if (tool.peek() === "track" && this.street?.active) this.street.again();
+        else if (this.hover || freeStarted()) this.refreshBuildHover();
+      });
+    });
     // T-1929: the worker prices road crossings from the basemap's own zoom 14 tiles; the ghost is
     // asked again when more of them land
     let roadsSent = false;
@@ -398,7 +409,12 @@ export class Tools {
     this.streetSwitch();
     const p = this.pointer;
     if (tool.peek() === "line" && this.busStops?.active && p) this.busStops.hover(p.px, p.py, on); // T-4069
-    if ((tool.peek() === "track" || tool.peek() === "station") && p) this.move({ point: { x: p.px, y: p.py }, lngLat: { lng: p.lng, lat: p.lat }, originalEvent: e } as unknown as MapMouseEvent);
+    this.refreshBuildHover();
+  }
+
+  private refreshBuildHover() {
+    const p = this.pointer;
+    if ((tool.peek() === "track" || tool.peek() === "station") && p) this.move({ point: { x: p.px, y: p.py }, lngLat: { lng: p.lng, lat: p.lat } } as MapMouseEvent);
   }
 
   /** T-2927: Ctrl is the free click only for rail; with Tram it flips the street snap */
@@ -516,12 +532,11 @@ export class Tools {
     if (s.kind === "node") return { kind: "node", node: s.node };
     const p = this.pack(s.lx, s.ly);
     if (s.kind === "edge") return { kind: "edge", edge: s.edge, x: p.x, y: p.y };
-    return { kind: "free", x: p.x, y: p.y, level: this.freeLevel() };
+    return { kind: "free", x: p.x, y: p.y, level: this.freeLevel(s) };
   }
 
-  /** The elevation of a segment's end on open ground: the one picked. */
-  freeLevel(): Level {
-    return buildLevel.peek();
+  freeLevel(s?: Snap | null): Level {
+    return s?.kind === "free" && s.level !== undefined ? s.level : buildLevel.peek();
   }
 
   drawTool(t: Tool): DrawTool | undefined {
@@ -633,10 +648,9 @@ export class Tools {
         return;
       }
       // the start tapped with nothing waiting ends the run, as a click on it does (T-707)
-      const [sx, sy] = this.screen(...toLocal(this.start.lng, this.start.lat));
-      if (!this.touchAt && Math.hypot(sx - e.point.x, sy - e.point.y) < SAME_TAP_PX) return this.reset();
-      this.touchAt = ll;
       this.move(e);
+      if (!this.touchAt && this.hover && onStart(this, e.point.x, e.point.y, this.hover, SAME_TAP_PX)) return this.reset();
+      this.touchAt = ll;
     } else if (t === "station") {
       this.move(e);
       const k = stationKind.peek();

@@ -36,7 +36,7 @@ export const OVERLAP_PX = 4;
 export type Snap =
   | { kind: "node"; node: number; lx: number; ly: number; pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][]; connect?: true }
   | { kind: "edge"; edge: number; lx: number; ly: number; pick?: RouteTrackPick; dots?: [number, number][] }
-  | { kind: "free"; lx: number; ly: number };
+  | { kind: "free"; lx: number; ly: number; level?: number };
 
 export type Spot = Exclude<Snap, { kind: "free" }>;
 
