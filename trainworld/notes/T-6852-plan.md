@@ -283,39 +283,10 @@ lines of worker detail, and keeping engine and runtime apart adds only cross-lin
 
 ## Production files
 
-Landing 2 only.
+Landing 3a only (landing 2's list is in git, before 2026-12-29). Its plan: T-6852-plan3.md, the call at its top.
 
 - `trainworld/docs/demand-rules.md`
-- `trainworld/docs/demand.md`
-- `trainworld/docs/demand-sources.md`
-- `trainworld/docs/demand-timing.md`
+- `trainworld/docs/demand-mode.md`
 - `trainworld/docs/demand-kernel.md`
 - `trainworld/docs/demand-runtime.md`
-- `trainworld/docs/demand-mode.md`
-- `trainworld/docs/demand-market.md`
 - `trainworld/docs/demand-views.md`
-- `trainworld/docs/demand-worldwide.md`
-- `trainworld/docs/data-register.md`
-- `trainworld/docs/regional.md`
-- `trainworld/docs/zones.md`
-- `trainworld/docs/world.md`
-- `trainworld/docs/ui-panels.md`
-- `trainworld/docs/track-and-service.md`
-- `trainworld/docs/adding-a-city-by-hand.md`
-- `trainworld/CLAUDE.md`
-- `trainworld/SPEC.md`
-- `trainworld/wiki/rush-hours.md`
-- `trainworld/wiki/weekends-and-holidays.md`
-- `trainworld/wiki/who-travels.md`
-- `trainworld/wiki/read/rush-hours.md`
-- `trainworld/wiki/read/weekends-and-holidays.md`
-- `trainworld/wiki/read/who-travels.md`
-- `trainworld/app/src/game/attractions.ts`
-- `trainworld/app/src/game/days.ts`
-- `trainworld/app/src/workers/demandClusters.ts`
-- `trainworld/app/src/workers/demandSums.ts`
-- `trainworld/pipeline/attractions_json.py`
-- `trainworld/pipeline/attractions_osm.py`
-- `trainworld/pipeline/merge_cells.py`
-- `trainworld/pipeline/routes.py`
-- `trainworld/notes/demand-measurements.md`
