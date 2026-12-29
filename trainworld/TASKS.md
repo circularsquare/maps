@@ -97,13 +97,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
   - Goal: A long delete on a big save answers quickly, and the reported hang is fixed or ruled out
   - Other: notes/T-7184-diagnosis.md
-- T-8310 [P2] {L:edit-speed} Three small causes of uneven frames on big saves (taking, 2026-12-29, agent t8310)
+- T-8310 [P2] {L:edit-speed} Three small causes of uneven frames on big saves
   - Context: T-8267 measured Anita's North America save (notes/T-8267.md, causes 4, 8 and 6): the simplified track copies are made in 30-80 ms steps, trains are placed by the moment of drawing, and the first pointer moves after loading freeze about 2 s in all.
   - Goal: None of the three shows in the same recording: steps near 8 ms, even train steps, no freeze at the first hover
-- T-8311 [P2] {L:edit-speed} No freeze when the day's period turns on big saves (taking, 2026-12-29, agent t8311)
+- T-8311 [P2] {L:edit-speed} No freeze when the day's period turns on big saves
   - Context: T-8267, cause 2: at 16x one freeze of 67-117 ms every 15 to 22 s, exactly at the five period turns. Likely the colour layers rebuilt at once (setLayers, putSlots); the quiet run with them left out proves it first.
   - Goal: A game day on the North America save has no frame over 33 ms at a period turn
-- T-8312 [P2] {L:edit-speed} No graphics wait after an edit on big saves
+- T-8312 [P2] {L:edit-speed} No graphics wait after an edit on big saves (taking, 2026-12-29, agent t8312)
   - Context: T-8267, causes 1 and 3: 100-167 ms with the page idle after 5 of 6 placed pieces and each undo, rows of 50-150 ms after line edits. Whole network drawn while the copy is made, or the uploads: the quiet run tells.
   - Goal: An edit that moves no line rebuilds no line boxes and no whole search grid; about half the wait after a placed piece goes
 - T-8313 [P3] {L:edit-speed} {waits:after T-8310, which takes most of its frames} Traffic view and trip results don't stall the map
@@ -254,8 +254,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} Isochrone map mode
-  - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
+- T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418b)
+  - Context: Landing 1 is on master: travel times toward a point in sim/src/demand/travel_time.rs. Landing 2: the map asks for and draws the picture (notes/T-3418-plan.md).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades (taking, 2026-12-29, agent t5266)
@@ -274,7 +274,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
-- T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text (taking, 2026-12-29, agent t8327)
+- T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text
   - Context: Anita 12-29, with a picture: 'often the bar looks like 95% full but it says like 6 min left', and it 'often flips between' trips here, after your change, and in 356 cities, which 'doesnt always really feel connected to actual player input'. T-7916 mended the loading card's estimate. Her recording logs the bar.
   - Goal: The bar's fill agrees with its time left, and its text changes only for something the player did or can see
 
@@ -394,9 +394,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7769 (3 players), folded into T-7751, which closed 12-28 after new-game scenes passed. Counted then: 27 lines in older games still turn past their last stop, over 20 s lost, until a stop is edited.
   - Goal: A line that would gain from a crossover at its last station gets it, or an offer, without its stops being edited
   - Other: notes/T-7751-count-l3-result.md
-- T-8309 [P3] {L:track-rework} A builder's hosted game waits out a full core queue
-  - Context: 12-29: three builders in one morning (t8227, t8261, t8269) lost their hosted game: its core claim timed out behind a long queue, status said failed and reload answered 'no core from the ledger'. Each stopped to ask. Tooling only.
-  - Goal: The hosted game keeps its place in the queue, or claims again by itself on the next call
 - T-7791 [P1] {L:timetables} {waits:cloud builder B builds it on claude/t-7791, after its three T-4248 fixes} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -443,7 +440,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too (taking, 2026-12-29, agent t8328)
+- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too
   - Context: T-8183's game check, 12-29: with blueprints hidden, a planned track's direction arrow stays on the map. The arrow draw has no blueprint filter; read in code on master, not tried there.
   - Goal: With blueprints hidden, nothing of a planned track is drawn
 - T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks
@@ -470,7 +467,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer
   - Context: T-8333 package C, 12-29: what T-8310 leaves of the pointer's 20% of long frames; its first step measures. After T-8310 and T-8181.
   - Goal: Marks, trains and junctions under the pointer come from an index, none from a walk of all
-- T-8338 [P2] {L:edit-speed} Profit colors no longer stutter while trips come in
+- T-8338 [P2] {L:edit-speed} Profit colors no longer stutter while trips come in (taking, 2026-12-29, agent t8338)
   - Context: T-8267, 12-29: in the Profit coloring every trip result works out the money of all track again, 55-138 ms, 22 times in 3.5 s on Anita's save.
   - Goal: At most one full count every 3 s while results arrive, the last one always counted
 - T-8339 [P2] {L:edit-speed} No freeze when the map stops with a build tool
@@ -481,7 +478,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A recording names coloring, projection, focus and the slow frame's parts
 - T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains
   - Context: Anita 12-29: 'some people have been noting occasionally that their revenues are weirdly high on saturdays... i feel like saturdays should usually be lower.' Long trips run at 1.69 of a weekday on Saturday, from a US survey of mostly car trips.
-  - Goal: A Saturday's long trips against a weekday's fit real long distance rail, with the average day unchanged
+  - Goal: Trips between cities at 1.40 of a weekday on Saturday and 1.30 on Sunday (Anita 12-29: 'sat 140 sun 130'), the average day unchanged
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -568,7 +565,7 @@ T-1345's LODES lumps (T-043).
 Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto airport (T-283).
 
 ### Russia's build (held)
-- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even
+- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even (taking, 2026-12-29, agent t791)
   - Context: Anita's yes 12-29, full strength: an OpenStreetMap job place counts 1 + D/10,000, D the jobs a km2 around it, share kept (notes/T-791.md section 3). Plan of the code and of the run over 4,352 zones are being written; T-6033's borders ride along.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
