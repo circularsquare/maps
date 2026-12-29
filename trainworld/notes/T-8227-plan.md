@@ -88,9 +88,9 @@ VERDICT: simplest
 - `trainworld/docs/ui-inspectors.md`
 - `trainworld/docs/track-and-service.md`
 
-(part 1 above; the files of the next two, not held yet:)
 
-Files of part 2, T-8250:
+
+## Files of part 2, T-8250
 - [trainworld/app/src/game/ui.ts] [trainworld/app/src/game/stops.ts] [trainworld/app/src/ui/SettingsTab.tsx]
 - [trainworld/app/src/map/stationNames.ts] [trainworld/app/src/map/realStations.ts] [trainworld/app/src/map/stationTool.ts]
 - [trainworld/app/src/map/stationPort.ts] [trainworld/app/src/map/ferryDraw.ts] [trainworld/app/src/map/busDraw.ts] [trainworld/app/src/map/busStops.ts]
@@ -112,7 +112,7 @@ Files of part 2, T-8250:
 
 **Done when.** Typecheck, gates, one game run covering all three callers, keyboard and touch, no suggestions, missing streets and a name already in use. A narrow-panel picture shows the field and readable choices. No unrelated name field changes.
 
-Files of the list:
+## Files of the list
 - [trainworld/app/src/map/stationNames.ts] [trainworld/app/src/map/realStations.ts]
 - [trainworld/app/src/ui/inspector/NameEdit.tsx] [trainworld/app/src/ui/inspector/StationInspector.tsx] [trainworld/app/src/ui/inspector/BusStopInspector.tsx] [trainworld/app/src/ui/style-inspector.css]
 - [trainworld/app/src/i18n/messages/en.json] [trainworld/app/src/i18n/context.json]
