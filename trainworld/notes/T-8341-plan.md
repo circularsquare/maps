@@ -1,5 +1,7 @@
 # T-8341 plan: fewer long trips on weekends
 
+**Call made mid-build, 12-29 18:24 (orchestrator, to t8341):** Opus reviewed it: trainworld/notes/T-8341-review.md in the main checkout. The rule and the average are right; four things are left. (1) purposeTable.ts isn't regenerated, so the app wouldn't load: run agent_cargo.py test --demand write_purpose_table -- --ignored, then the typecheck, the test purpose_table_file_is_current and checks/t1148-market-rule.mjs. Wait for cores for this one, up to an hour, with --min 2: nothing can be landed without it. (2) test_longtrip_fit.py: expect 0.17532, I approve it, the plan's figure was rounded wrongly. (3) wiki/between-cities.md: drop "each weekday" from the 0.107 trips, then wiki_build.py. (4) SPEC.md 143 and 152 and the comment in days.ts 14-15: longer trips on rush days are 1.885 times a weekday's, and the weekend rates of longer trips are Anita's choice of 12-29 (1.40, 1.30), no longer NHTS 2017's; edit these yourself. I write the DECISIONS line. The other Rust tests of days, intercity and t4720 in the same claim if you can. Report with Fate; the full run and the figures on the typical and big saves are the landing's.
+
 Anita, 12-29: "maybe lets do sat 140 sun 130". Research and sources: notes/T-8341-saturdays.md (its own proposal, 1.00 / 1.10, is not what she chose).
 Figures here are worked out by hand; nothing has been built or run.
 
