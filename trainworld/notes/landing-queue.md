@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-29 00:31)
+# Trees waiting to land (landing agent, 12-29 03:20)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -10,16 +10,20 @@ Look at `handoff.py status` for a live run before rebasing a tree. A note's `## 
 
 ## Landing now
 
-- Nothing. On master since 12-28 22:00, full run green (1773): T-8046, T-8201, T-8117, T-7748, T-6450, T-8222 with T-8207, T-8193 landings 1 and 2, T-8055, T-8129 with T-8211, T-8189, T-8212, T-8085, T-8208, T-8125 (rest is T-8217), T-8182 with T-8137, T-8226, T-7697's architecture, ui-map, code-map and demand-runtime.
+Nothing. Master is green at 5cc8e8016 (sim/ 88a1469008c6). **No WASM publish until the orchestrator writes that the 8800 build is done.**
+
+- On master since 12-29 02:15: T-8191 (open until Boston, Bucharest and Milan are rebuilt), T-7690 in two parts, T-7697's country data (open: the track and service docs in seven files), T-8233, T-8170, T-8230, T-7992, T-4020. T-7125 is open again with what is left in its context.
+- A tree older than 1b036923d that still passes the stop and turn times to set_line_with_trains, set_bus_line or set_ferry_line gets a compile error at its rebase: drop the two times from the call.
 
 ## Next
 
-- **After world data's Malaysia rebuild**, which runs a second time (pipeline files can't land while it runs): t8191 (T-8191, `feature`, `--left` until Boston, Bucharest and Milan are rebuilt; script ready, rebased, tests pass).
-- **t7690** (T-7690), on the orchestrator's word and with no queue job running, in two parts. Part 1 in a small tree of its own, `tooling`, `--left`: pipeline/freeze.py, tools/rebuildq.py, tools/test_rebuildq.py and the "Run commit" line of docs/world-run.md. Part 2 right after: the rest, `feature`, income table, fareBits.json and world_field.py together. Then `agent_cargo.py wasm --all` in the main tree.
-- **Fourth round**, stack `stack44` (t8219 is in it and compiles): t8219 (T-8219, `feature`), t8214 (T-8214, `fix`), t8190 (T-8190, `fix`; keep its rows and t8219's in edit_table_tests.rs), t7783a (`--left` for T-7783, T-8220 closes). Freeze it when the first three are in; t7783a may miss it. Both t8219 and t7783a change map/tools.ts, map/stopMarkers.ts and wasm/lines.rs.
-- **Fifth round**: t8179b.
-- Riders since T-8046 charge the game's fares: typical 7,718,146 trips a day, big 48,494,339. Older baselines are void.
-- A sim/ round needs one full run: record it in the stack before landing (freeze the stack first: any edit while the run waits voids the record). GitHub has 20 runs a day (New York).
+- **t8179b** (T-8179 landing 1, `feature --left`), on the orchestrator's word: its builder is on Opus's three small mends. Then a fresh stack, a full run and the held saves again. No changelog item yet; the orchestrator adds one with landing 2. It rewords rule R78 and adds R118 in docs/track-rules.md: R78 needs `--rules-ok <answered ask id>` on its own options.
+- **t8221** (flyovers), on the orchestrator's word. In review: t3744.
+- **t7125** (the second train at a dead end stop) is being built; Opus reads it, and it goes into the same update.
+- edit-work refuses a stack whose app/ is older than master's: rebase the stack first (the stamp stays valid while sim/ is the same).
+- Riders since T-8046 charge the game's fares: typical 7,718,146 trips a day, big 48,494,339 on city data 20261228-221533. Older baselines are void.
+- A sim/ round needs one full run: freeze the stack, push it once (`git push origin tw/stackN`, 20 GitHub runs a day, New York; about 6 minutes), and let `agent_cargo.py --tree stackN test --full` record it before landing.
+- A tree of several commits is replayed one by one in a landing: put it first in the round if an older commit of it collides.
 
 ## Not landing
 
@@ -28,5 +32,5 @@ Look at `handoff.py status` for a live run before rebasing a tree. A note's `## 
 ## Later
 
 - At the next full 8800 build: no `__LOGO__` left and the data address filled in, in the built index.html. Smoke over the landings after 4197dca0b. Looks owed there: T-8019 (Boston, line 126), T-8140 (Terminal hover in a complex).
-- Superseded trees that can go: t6187, t8135, t8141, t8146 (their work landed from t6187b and cities2).
+- Superseded trees that can go: t6187, t8135, t8146 (their work landed from t6187b and cities2).
 - Never remove: t8000, t8016, t5900, t7336, round-bench. `finish` removes a tree when it closes, so landing one of these needs `--keep-tree`.

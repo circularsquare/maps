@@ -94,9 +94,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8227 [P2] {L:small-fixes} {waits:its design (agent running), then Anita's pick} Settings for how new stations get their names
   - Context: Anita 12-28: 'think about how to offer more settings for automatic station naming since its something players spend a lot of time doing lol. so would be a substantial quality of life. idrk how people name stations, there seem to be a lot of systems.' Start with evidence from player saves and requests, then a design for her.
   - Goal: A player who names stations by a system gets most names right without typing them
-- T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
-  - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
-  - Goal: Each is near its published share, or a task says what is off.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -362,7 +359,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} {waits:part 2 of T-7911 on master (polylines.rs); then its first part, Opus, tree t8179b} Blueprint track pushed by a planned station shows once
+- T-8179 [P2] {L:track-rework} {waits:her yes to two rule rows (asks.py)} Blueprint track pushed by a planned station shows once
   - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
