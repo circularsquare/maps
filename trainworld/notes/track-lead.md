@@ -147,4 +147,4 @@ Gone as causes: joins, clicked track and shapes worked out again after every edi
 
 ## Order of work
 
-1. T-8157 (live): handed over. 2. Clicking several platforms at a line's end: all handed over; answer mid-build questions, look at it on 8800 after landing 6. 3. T-6334, fewer rules (goal Track 8): tasks T-8174, T-8175, T-8176, T-8177 filed, plans to write. 4. T-7229's plan, after T-7911. T-7193 (slower lines on the passing tracks) waits for Anita (a-2026-12-29-11); on her yes a fresh plan. Stops and questions from what is building come before all of these. 5. T-7961 and the small ones. 6. Wishes.
+1. T-8157 (live): handed over. 2. Clicking several platforms at a line's end: all handed over; answer mid-build questions, look at it on 8800 after landing 6. 3. T-6334, fewer rules (goal Track 8): tasks T-8174, T-8175, T-8176, T-8177 filed, plans to write. 4. T-7229's plan, after T-7911. T-7193 (slower lines on the passing tracks, R117): hers 12-29, "okay"; I write a fresh plan once T-7911's landing 3 is on master. Stops and questions from what is building come before all of these. 5. T-7961 and the small ones. 6. Wishes.
