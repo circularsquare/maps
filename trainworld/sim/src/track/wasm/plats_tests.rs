@@ -194,6 +194,7 @@ fn t6901_any_marks_the_platforms_it_uses() {
     clicks_with_automatic_crossovers_off();
     a_double_s_dead_end_shows_both_platforms();
     a_click_asks_only_lines_near_its_crossovers();
+    a_new_end_leaves_the_other_ends_list();
 }
 
 /// A line out to a Terminal of four platforms on `quad_stations`, its end there on the platform the router picked.
@@ -453,6 +454,10 @@ fn an_end_turned_past_keeps_its_other_platforms() {
         assert_eq!(a.commit(Op::Batch(plan.ops), EditMode::free(false)), 0, "{}", a.issues());
     }
     let l = line(&mut a, &[w, t]);
+    assert_eq!(lit_at(&a, l, t).len(), 1, "a new end there gets no second platform");
+    a.auto_crossovers = true;
+    assert_eq!(a.second_platforms(&[t]).len(), 0, "nor does one whose station gets a Terminal");
+    a.auto_crossovers = false;
     a.w.net.line_circuit[l as usize] = with_end(&a, l, |s| s.lit = 0b11).circuit;
     a.w.reload();
     let end = *a.w.net.line_runs(l)[0].last().unwrap();
@@ -1613,4 +1618,43 @@ fn t7152_tashkent_load_fills_blank_exact_stop() {
     }
     assert!(checked > 0, "expected at least one exact rail line in tashkent-1126.save");
     eprintln!("T7152 Tashkent-1126: checked {checked} exact rail lines");
+}
+
+/// Trying free platforms at one end never takes the list off the other: two doubles side by side with no way between them,
+/// so the pair of the second is out of reach for a line that turns on the first at its other end.
+fn a_new_end_leaves_the_other_ends_list() {
+    use crate::track::wasm::crossovers::Laid;
+    let mut a = api();
+    a.set_cash(1e9);
+    auto_off(&mut a);
+    a.set_route_ways(&[2, 1, 2, 1]);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    a.set_route_ways(&[]);
+    let e = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 3000.0, 0.0));
+    let [t, w] = [2800.0, 200.0].map(|m| anchor_on_every_track(&mut a, e, m));
+    assert_eq!(a.set_station_upgrade(&[t, w], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    for first in [320.0, 2310.0] {
+        for (k, slots) in [[0, 1], [1, 0], [2, 3], [3, 2]].into_iter().enumerate() {
+            let from = first + 92.0 * k as f64;
+            let track = scenes::piece_near(&a, from, 0.0);
+            let [s0, s1] = [from, from + 80.0].map(|x| a.w.net.project(track, x, 0.0).0);
+            let plan = a.plan_crossover(track, [s0.min(s1), s0.max(s1)], slots, 3, true, Fit::Normal).expect("a crossover");
+            assert_eq!(a.commit(Op::Batch(plan.ops), EditMode::free(false)), 0, "{}", a.issues());
+        }
+    }
+    let l = line(&mut a, &[w, t]);
+    a.w.settle_owed();
+    let lists = |a: &TrackApi| [0, 1].map(|r| a.w.net.line_runs(l)[r].last().unwrap().lit);
+    let own = lists(&a);
+    let beside = 0b1111 ^ own[0];
+    assert!(own[0] == own[1] && [0b11, 0b1100].contains(&own[0]), "premise: a pair at each end, {own:?}");
+    let mut laid = Laid::default();
+    assert!(!a.move_end(l, 0, beside, f64::INFINITY, &mut laid));
+    assert_eq!(lists(&a), own);
+    // (without the other end's list there is a way)
+    let mut d = a.w.net.line_data(l).unwrap();
+    let last = d.circuit.runs()[1].len() - 1;
+    d.circuit.change_stop(1, last, |s| s.lit = 0);
+    assert!(a.sketch_line(l, d, &mut laid) && a.move_end(l, 0, beside, f64::INFINITY, &mut laid), "premise: a way there");
+    a.unsketch_laid(&mut laid);
 }

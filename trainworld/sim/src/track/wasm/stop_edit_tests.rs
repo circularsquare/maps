@@ -242,6 +242,11 @@ fn t7618_a_bound_drops_no_winner() {
         ];
         for (tag, scene, buttons) in scenes {
             let mut s = scene(right_hand);
+            if tag == "only the way back passes it" {
+                let (net, w) = (&s.a.w.net, crate::track::wasm::test_util::scenes::station_named(&s.a, "W"));
+                assert_eq!(net.place_users(w, u32::MAX).iter().sum::<usize>(), 1, "a platform passed on the way back is used");
+                assert_eq!(net.place_users(w, s.line), [0; 16]);
+            }
             let tag = format!("{tag}, right hand {right_hand}");
             let net = &s.a.w.net;
             let d = net.line_data(s.line).unwrap();

@@ -143,11 +143,11 @@ impl TrackApi {
             d.circuit.settle_auto(&self.w.net, &[d.path.clone(), back_p], balloon, on);
         }
         d.circuit.each_stop(|s| {
-            s.pin = if on && (s.side < 2 || s.lit != 0) {
-                crate::track::runs::Pin::Pinned
+            if on && (s.side < 2 || s.lit != 0) {
+                s.hold();
             } else {
-                crate::track::runs::Pin::Auto
-            };
+                s.pin = crate::track::runs::Pin::Auto;
+            }
         });
         if !on {
             d.circuit.update_runs(&self.w.net, |runs| crate::track::runs::mark_ones(&self.w.net, runs));

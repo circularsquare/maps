@@ -1446,7 +1446,7 @@ fn t7401_join_crossover_is_offered_and_only_where_needed() {
 /// Her double into a 7 track last station, a crossover each way on the double: a second line ends on two free platforms side
 /// by side, the first keeps its own, and a click on any other platform lays nothing. Without a Terminal each has one.
 fn two_lines_past_a_seven_track_fan(terminal: bool, auto: bool) {
-    use crate::track::wasm::test_util::{at_node, draw_xo};
+    use crate::track::wasm::test_util::{at_node, draw_xo, scenes};
     let mut a = api();
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
@@ -1476,6 +1476,18 @@ fn two_lines_past_a_seven_track_fan(terminal: bool, auto: bool) {
     };
     let red = add(&mut a, "Red");
     let was = end(&mut a, red);
+    if terminal {
+        // a last stop gone with its station leaves a new end, which has free platforms too
+        let past = scenes::piece_near(&a, 2560.0, 0.0);
+        assert_eq!(a.add_station(3, past, 2560.0, 0.0, 120, "Z".into()), 0, "{}", a.issues());
+        let (z, green) = (node_near(&a, 2560.0), a.new_line_id());
+        assert_eq!(a.set_line_with_trains(green, &[w, e, z], 4, 2, 0, 0, 0, "Green".into()), 0, "{}", a.issues());
+        let last = a.w.net.line_runs(green)[0].last().unwrap().node;
+        assert_eq!((last, a.delete_pieces(&[], &[z])), (z, 0), "{}", a.issues());
+        let new = end(&mut a, green);
+        assert!(new.0.count_ones() == 2 && new.0 & was.0 == 0 && new.1 == 2, "{new:?} {was:?}");
+        assert_eq!(a.remove_line(green), 0, "{}", a.issues());
+    }
     if !auto {
         crate::track::wasm::test_util::auto_off(&mut a);
     }
@@ -1484,6 +1496,47 @@ fn two_lines_past_a_seven_track_fan(terminal: bool, auto: bool) {
     let n = 1 + u8::from(terminal);
     let beside = |keys: u16| keys.count_ones() == n as u32 && (keys >> keys.trailing_zeros()) + 1 == 1 << n;
     assert!(beside(was.0) && beside(got.0) && was.0 & got.0 == 0 && (was.1, got.1) == (n, n), "{was:?} {got:?}");
+    if !terminal {
+        // (a pick of the game's own keeps a list of one; made the player's by Exact stops, it is a platform like any other)
+        let one = |a: &TrackApi| *a.w.net.line_runs(blue)[0].last().unwrap();
+        let mut settled = a.w.net.line_data(blue).unwrap();
+        settled.circuit.change_stop(0, 1, |s| s.light(got.0));
+        a.w.net.line_circuit[blue as usize] = settled.circuit.clone();
+        assert_eq!((one(&a).lit, one(&a).is_pinned()), (got.0, false));
+        let paths = [settled.path.clone(), settled.back.as_ref().unwrap().path.clone()];
+        settled.circuit.settle_auto(&a.w.net, &paths, false, true);
+        assert_eq!(settled.circuit.runs()[0].last().unwrap().lit, 0);
+        assert_eq!(a.set_line_exact(blue, true), 0, "{}", a.issues());
+        let pinned = one(&a);
+        a.w.reload();
+        assert_eq!((pinned.lit, pinned.is_pinned(), one(&a)), (0, true, pinned));
+        // (one without a route too)
+        let mut d = a.w.net.line_data(blue).unwrap();
+        (d.exact, d.path, d.back) = (false, vec![], None);
+        d.circuit.each_stop(|s| s.pin = crate::track::runs::Pin::Auto);
+        d.circuit.change_stop(0, 1, |s| s.light(got.0));
+        assert_eq!(a.run(Op::Line { id: blue, data: Some(d) }), 0, "{}", a.issues());
+        assert_eq!((one(&a).lit, a.set_line_exact(blue, true)), (got.0, 0), "{}", a.issues());
+        assert_eq!((one(&a).lit, one(&a).is_pinned()), (0, true));
+    }
+    if terminal && auto {
+        // its new end may add 60 s to the trip there was before the first pick, measured on the way found
+        let mut laid = crossovers::Laid::default();
+        let pair_s = a.round_trip_s(blue, &laid).unwrap();
+        assert!(!a.move_end(blue, 0, got.0, pair_s - 1.0, &mut laid) && a.move_end(blue, 0, got.0, pair_s + 0.01, &mut laid));
+        for (limit, moves) in [(Some(pair_s - 1.0), false), (None, true)] {
+            assert!(a.move_end(blue, 0, was.0, f64::INFINITY, &mut laid));
+            let mut d = a.w.net.line_data(blue).unwrap();
+            let last = d.circuit.runs()[0].len() - 1;
+            d.circuit.change_stop(0, last, |s| s.lit = 0);
+            assert!(a.sketch_line(blue, d, &mut laid));
+            (laid.from.turned, laid.trip_limit) = (Some(vec![]), limit);
+            a.pick_free_platforms(blue, true, &mut laid);
+            let keys = a.w.net.line_runs(blue)[0].last().unwrap().keys();
+            assert!((keys & was.0 == 0) == moves && laid.trip_limit.is_some_and(|s| moves || Some(s) == limit), "{keys:b}");
+        }
+        a.unsketch_laid(&mut laid);
+    }
     if terminal {
         let xos = singles(&a);
         for p in (0..7).filter(|p| got.0 >> p & 1 == 0) {

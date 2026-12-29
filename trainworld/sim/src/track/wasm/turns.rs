@@ -37,6 +37,9 @@ pub(in crate::track::wasm) struct Laid {
     pub load_repair: bool,
     /// The line whose stops are being edited, as the edit found it (not running for any other laying).
     pub from: EditFrom,
+    /// The most seconds that line's round trip may take with its new ends on free platforms, from its trip before the
+    /// first was picked.
+    pub trip_limit: Option<f64>,
     /// Each crossover is checked as it is sketched, and one that makes a fault is taken off as one with no room is.
     pub checked: bool,
     /// The first fault that took one off.
@@ -1113,7 +1116,7 @@ impl TrackApi {
         }
         // (a crossover laid above can also take a new end off the platforms it was given)
         let routed = !self.w.net.line_path(l).is_empty();
-        let picked = routed && (laid || !had_path) && self.pick_free_platforms(l, out);
+        let picked = routed && (laid || !had_path) && self.pick_free_platforms(l, self.turnbacks_enabled(), out);
         if routed && (picked || !had_path) {
             let before_sc = out.singles.len();
             self.terminal_scissors(l, built, false, view, out, &mut known);
@@ -1142,8 +1145,13 @@ impl TrackApi {
     pub(in crate::track::wasm) fn round_trip_s(&self, l: u32, laid: &Laid) -> Option<f64> {
         let net = &self.w.net;
         let d = net.line_data(l).filter(|_| self.runs_join(l))?;
-        let inp = CycleInput::of(net, l, &d, laid.see(net, &d))?;
-        net.cycle_cost(&inp.runs(), &self.stored_paths(l).map(<[PathEntry]>::to_vec))
+        self.trip_s(l, &d, &self.stored_paths(l).map(<[PathEntry]>::to_vec), laid)
+    }
+
+    /// The seconds of a round trip of line `l`, `d`, over the runs `paths`.
+    pub(in crate::track::wasm) fn trip_s(&self, l: u32, d: &LineData, paths: &[Vec<PathEntry>; 2], laid: &Laid) -> Option<f64> {
+        let net = &self.w.net;
+        net.cycle_cost(&CycleInput::of(net, l, d, laid.see(net, d))?.runs(), paths)
     }
 
     /// Lays crossovers for line `l` with `lay`, which sketches the line over them and says whether it could. A crossover
@@ -1178,7 +1186,7 @@ impl TrackApi {
     /// turn while it runs, and gets the crossover it will need once the station is constructed.
     pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
         if !self.w.net.line_path(l).is_empty() {
-            self.pick_free_platforms(l, laid);
+            self.pick_free_platforms(l, self.turnbacks_enabled(), laid);
         }
         let Some(d) = self.w.net.line_data(l) else { return Ok(()) };
         let view = laid.from.see(&self.w.net, &d).view;

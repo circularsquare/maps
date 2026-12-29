@@ -339,13 +339,29 @@ impl TrackWorld {
     }
 }
 
-/// The rail lines on the pieces station `n` stands on: its anchor's piece, or a node station's pieces.
-pub(super) fn rail_lines_at(net: &Network, n: u32) -> Vec<u32> {
-    let pieces: Vec<u32> = match net.anchor_of(n) {
+/// The pieces station `n` stands on: its anchor's piece, or a node station's pieces.
+fn pieces_at(net: &Network, n: u32) -> Vec<u32> {
+    match net.anchor_of(n) {
         Some((e, _)) => vec![e],
         None => net.ports_at(n).ends().iter().map(|&c| c >> 1).collect(),
-    };
-    let mut lines: Vec<u32> = pieces.iter().filter(|&&e| net.edge_ok(e)).flat_map(|&e| net.lines_on_edge(e).iter().copied()).filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l)).collect();
+    }
+}
+
+/// The rail lines whose way out runs on the pieces station `n` stands on.
+pub(super) fn rail_lines_at(net: &Network, n: u32) -> Vec<u32> {
+    let lines = pieces_at(net, n).into_iter().filter(|&e| net.edge_ok(e)).flat_map(|e| net.lines_on_edge(e).iter().copied());
+    only_rail(net, lines.collect())
+}
+
+/// `rail_lines_at` and the lines there only on their way back.
+pub(super) fn rail_lines_at_both_ways(net: &Network, n: u32) -> Vec<u32> {
+    let mut pieces = pieces_at(net, n);
+    pieces.sort_unstable();
+    only_rail(net, net.lines_over(&pieces))
+}
+
+fn only_rail(net: &Network, mut lines: Vec<u32>) -> Vec<u32> {
+    lines.retain(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l));
     lines.sort_unstable();
     lines.dedup();
     lines

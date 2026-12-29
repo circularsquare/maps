@@ -267,6 +267,13 @@ impl RunStop {
             self.lit = 0;
         }
     }
+    /// Hold the stop where it is as the player's choice; a list it waits on for a route stays.
+    pub(crate) fn hold(&mut self) {
+        self.pin = Pin::Pinned;
+        if self.place.is_some() {
+            self.drop_list_of_one();
+        }
+    }
     /// Only the platforms `left` of its list are still there: the others leave it, and what is left stays chosen, waiting
     /// for a route where the stop's own is gone. One with none left keeps its list, which nothing serves.
     pub(crate) fn keep_listed(&mut self, left: u16) {
@@ -1078,7 +1085,7 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
             if !pin0 {
                 run[0].put(n0, side, place);
                 if exact {
-                    run[0].pin = Pin::Pinned;
+                    run[0].hold();
                 }
             } else if run[0].side == EXACT_ONLY || side == run[0].side {
                 let n0 = run[0].node;
@@ -1094,7 +1101,7 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
                 if !s.picked() {
                     s.put(node, side, place);
                     if exact {
-                        s.pin = Pin::Pinned;
+                        s.hold();
                     }
                 } else if exact && (s.side == EXACT_ONLY || s.place.is_none() && net.by_track(s.node)) {
                     s.put(s.node, side, place);

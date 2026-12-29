@@ -269,7 +269,7 @@ impl TrackApi {
         }
         let Ok(inv) = self.w.sketch(base_op.clone(), false) else { return base_op };
         let mut laid = Laid { sketched: vec![inv], from: from.clone(), ..Laid::default() };
-        self.pick_free_platforms(id, &mut laid);
+        self.pick_free_platforms(id, false, &mut laid);
         self.unsketch_laid(&mut laid);
         if laid.ops.is_empty() { base_op } else { Op::Batch(std::iter::once(base_op).chain(laid.ops).collect()) }
     }
@@ -999,7 +999,7 @@ impl TrackApi {
         if self.turnbacks_enabled() {
             let _ = self.lay_edit(id, false, &mut laid, None);
         } else {
-            self.pick_free_platforms(id, &mut laid);
+            self.pick_free_platforms(id, false, &mut laid);
         }
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
