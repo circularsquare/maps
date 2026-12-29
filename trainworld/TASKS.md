@@ -240,7 +240,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
-- T-8264 [P3] {L:community} The server keeps modded scores, marked and hidden
+- T-8264 [P3] {L:community} The server keeps modded scores, marked and hidden (taking, 2026-12-29, agent t8264)
   - Context: Anita 12-29: modded games not on the leaderboards unqualified; keep them marked and hidden, so it can be decided later whether to show them with a flag. Today the server refuses their figures for good (notes/T-3707.md). In shonei-server; the deploy waits for her word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
 - T-3418 [P3] {L:map-look} Isochrone map mode
@@ -385,6 +385,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-29: tiny lakes shouldn't need ramps; thin rivers may go the same way, still at water's price. Any mapped water refuses ground track today. Up to 100 m of unbroken water, rail and off-street tram; stations stay off water. Her yes to design and rule: 'ok soudns good. lets do it'.
   - Goal: Flat track crosses up to 100 m of water without ramps, at water's price; wider water still gets a bridge.
   - Other: Plan: notes/T-8272-plan.md
+- T-8273 [P3] {L:track-rework} An Exact line names a stop lost one way
+  - Context: From T-8252's review (Opus, 12-29): an edit can take a station's call away in one direction of an Exact line while the other keeps it, and nothing is said unless the route changes too (world/impact.rs, runs.rs stops_moved).
+  - Goal: The note after an edit names a stop lost in one direction
+- T-8274 [P3] {L:track-rework} Filing a P4 task on an empty line works
+  - Context: 12-29: tasks.py add refuses a task on a line without an open task unless --section is given, and the heading 'Track and trains' exists twice, so no value fits. Anita wants small tasks kept at P4, so filing one must be easy. Tooling only.
+  - Goal: tasks.py add files a P4 task on any line of LINES.md without a section
 - T-7791 [P3] {L:timetables} {waits:plan settled; starts after T-8179 is on master} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
