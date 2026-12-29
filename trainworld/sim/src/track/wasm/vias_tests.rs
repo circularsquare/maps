@@ -1200,7 +1200,7 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
 
     // A loop that loses its first stop keeps the waypoint on its stretch, the closing hop now.
     let (mut t, l, [_, nb, nc], _) = make_loop(true);
-    assert_eq!(t.drop_stop(l, 0), 0, "{}", t.issues());
+    assert_eq!(t.take_stop(l, t.w.net.line_stops(l)[0]), 0, "{}", t.issues());
     assert_eq!(t.w.net.line_vias(l).iter().map(|v| (v.run, v.hop, v.hop_idx)).collect::<Vec<_>>(), [(0, (nc, nb), 1)], "stops {:?}", t.w.net.line_stops(l));
 
     // With one on the hop into that stop too, the two run in the order the train passes them.
@@ -1209,7 +1209,7 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     let last = *t.w.net.line_path(l).last().unwrap();
     let slot = t.w.net.edge_recs[path_edge(last) as usize].slot_of(crate::track::net::path_key(last)).unwrap() as u32;
     assert_eq!(t.put_via(l, path_edge(last), slot, 0.5, None, Some(place_of(&t, l, 0, 2)), false), 0, "{}", t.issues());
-    assert_eq!(t.drop_stop(l, 0), 0, "{}", t.issues());
+    assert_eq!(t.take_stop(l, t.w.net.line_stops(l)[0]), 0, "{}", t.issues());
     assert_eq!(t.w.net.line_vias(l).iter().map(|v| (v.piece, v.hop, v.hop_idx)).collect::<Vec<_>>(), [(path_edge(last), (nc, nb), 1), (first, (nc, nb), 1)]);
     assert!(!t.line_broken(l), "{}", t.issues());
 
@@ -1246,7 +1246,7 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
         assert_eq!(t.put_via(l, e, detour_slot(&t, e, 0), 0.5, None, Some(place_of(&t, l, 0, hop)), false), 0, "{}", t.issues());
     }
     for (gone, want) in [(0, [(0, (x1, x2), 0), (0, (x2, b), 1)]), (3, [(0, (a, x1), 0), (1, (x2, x1), 0)])] {
-        assert_eq!(t.drop_stop(l, gone), 0, "{}", t.issues());
+        assert_eq!(t.take_stop(l, t.w.net.line_stops(l)[gone]), 0, "{}", t.issues());
         assert_eq!(t.w.net.line_vias(l).iter().map(|v| (v.run, v.hop, v.hop_idx)).collect::<Vec<_>>(), want, "stop {gone} out");
         assert_eq!(t.undo(), 0);
     }
@@ -1269,9 +1269,9 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
         let last = *before.circuit.runs()[0].last().unwrap();
         let open = !last.is_pinned() && platforms::open_end(&t.w.net, &before, b, last.side).1.is_some();
         let place = if open { platforms::ANY_PLACE } else { last.place.map_or(platforms::NO_PLACE as u32, u32::from) };
-        for how in ["drop_stop", "end_line_at", "platform_stop", "toggle_stops"] {
+        for how in ["take_stop", "end_line_at", "platform_stop", "toggle_stops"] {
             let r = match how {
-                "drop_stop" => t.drop_stop(l, 3),
+                "take_stop" => t.take_stop(l, t.w.net.line_stops(l)[3]),
                 "end_line_at" => t.end_line_at(l, 2),
                 "platform_stop" => t.platform_stop(l, b, u32::from(last.side), place),
                 // (the clicks of a group go one by one on an exact line)
@@ -1613,7 +1613,7 @@ fn t7785_broken_line_waypoint_survives_stop_edit_and_save() {
         assert_eq!(b.undo(), 0);
 
         // Remove `mid` beside the waypoint while broken: moves back to hop 0 and survives save/load.
-        assert_eq!(b.drop_stop(l, 1), 0, "{}", b.issues());
+        assert_eq!(b.take_stop(l, b.w.net.line_stops(l)[1]), 0, "{}", b.issues());
         assert!(b.line_broken(l), "run {run}: line stays broken after remove");
         let lv_rem = b.line_vias(l);
         assert_eq!(lv_rem.len(), 6, "run {run}: waypoint present after remove");

@@ -102,7 +102,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert_eq!(a.add_stop(train, st[2]), 0, "{}", a.issues());
     assert_eq!(a.line_stops(train), st);
     // T-5416 §2.3: removals always succeed; dropping the tram stop leaves the line not running (trains cannot run on tram track).
-    assert_eq!(a.drop_stop(train, 1), 0);
+    assert_eq!(a.take_stop(train, a.w.net.line_stops(train)[1]), 0);
     assert!(a.w.net.line_path(train).is_empty());
     assert_eq!(a.undo(), 0);
     // a high-speed tram line is refused

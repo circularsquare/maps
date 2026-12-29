@@ -1140,7 +1140,7 @@ fn t6412_a_cut_back_line_lowers_its_count_in_the_edit() {
     assert!(a.load(&bytes));
     assert_eq!(a.line_row_trains(id), old);
     assert!(!a.can_undo());
-    assert_eq!(a.drop_stop(id, 2), 0, "{}", a.issues());
+    assert_eq!(a.take_stop(id, a.w.net.line_stops(id)[2]), 0, "{}", a.issues());
     a.settle_owed();
     assert_cut_back(&a, id, stops, old[0]);
     let new = a.line_row_trains(id);
@@ -1186,7 +1186,7 @@ fn t6412_a_five_row_line_is_lowered() {
     let midday = row_caps(&a, id)[1];
     assert_eq!(a.set_line_row_trains(id, vec![2, midday, 2, 2, 2]), 0, "{}", a.issues());
     assert_eq!(a.line_row_trains(id)[1], midday);
-    assert_eq!(a.drop_stop(id, 2), 0, "{}", a.issues());
+    assert_eq!(a.take_stop(id, a.w.net.line_stops(id)[2]), 0, "{}", a.issues());
     a.settle_owed();
     assert_cut_back(&a, id, stops, midday);
     let counts = a.line_row_trains(id);

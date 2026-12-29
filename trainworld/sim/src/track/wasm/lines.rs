@@ -198,15 +198,6 @@ impl TrackApi {
         }
         out
     }
-    /// Take stop `i` (index into `stops`) out of both runs and route the line again (`commit_runs`),
-    /// never refusing for a reversal (R35).
-    pub fn drop_stop(&mut self, id: u32, i: u32) -> u32 {
-        let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.bus.is_some() || d.ferry.is_some() || (i as usize) >= d.stops.len() {
-            return self.refuse(Issue::LinePath { line: id });
-        }
-        self.take_stop(id, d.stops[i as usize])
-    }
     /// End the line at stop `i` (index into `stops`): drops every stop past it toward the nearer end
     /// (the later end when level) from both runs by position. The chosen stop must stay an end.
     pub fn end_line_at(&mut self, id: u32, i: u32) -> u32 {

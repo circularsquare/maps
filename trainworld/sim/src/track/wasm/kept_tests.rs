@@ -211,7 +211,7 @@ fn t6837_end_stop_drop_meta_matches_phases_while_owed() {
     check_step(&mut a, &l1_before, l1_stamp_before, "before drop");
 
     a.set_answer_first(true);
-    assert_eq!(a.drop_stop(l0, 0), 0, "{}", a.issues());
+    assert_eq!(a.take_stop(l0, a.w.net.line_stops(l0)[0]), 0, "{}", a.issues());
     assert!(a.owes(), "end stop drop leaves service work owed");
     assert!(a.svc_geom(l0).is_none(), "dropping end stop lays a crossover that makes old LineSvc stale while owed");
     assert_eq!(a.line_phase_stamp(l0), empty_stamp, "stale line {l0} phase stamp must match empty phases while owed");

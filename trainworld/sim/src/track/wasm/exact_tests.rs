@@ -1734,7 +1734,7 @@ fn t7864_ends_are_where_trains_turn() {
         assert_eq!(s.a.set_line_exact(s.line, exact), u32::from(!exact), "{}", s.a.issues());
         for (was, want) in [((OFF, ON), (0, 0)), ((ON, OFF), (0, 0)), ((OFF, 0), (0, 0)), ((ON, ON), (ON, 0)), ((OFF, OFF), (0, OFF))] {
             assert_eq!(s.a.edit_stop_only(s.line, s.mid, |_| pack_only(was.0, was.1)), 0, "{}", s.a.issues());
-            assert_eq!(s.a.drop_stop(s.line, 2), 0, "{}", s.a.issues());
+            assert_eq!(s.a.take_stop(s.line, s.a.w.net.line_stops(s.line)[2]), 0, "{}", s.a.issues());
             assert_eq!(s.a.w.net.line_stops(s.line), &[s.west, s.mid]);
             let now = unpack_only(s.a.w.net.stop_only(s.line, s.mid));
             assert_ne!(now, (ON, OFF), "exact {exact}, {was:?}: nobody gets on or off");

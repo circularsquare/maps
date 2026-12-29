@@ -338,10 +338,16 @@ pub fn exact_closed(stops: &[RunStop]) -> bool {
     stops.len() >= 3 && stops[0].node == stops[stops.len() - 1].node
 }
 
-/// Re-close a loop's lap after its first and closing stop went: it now closes at the next one.
-pub fn reclose_exact_loop(run: &mut Vec<RunStop>, was_closed: bool) {
-    if was_closed && run.len() >= 2 && run[0].node != run[run.len() - 1].node {
+/// Re-close the lap of way `r` after its first and closing stop went: the way out at the next one, and the way back at the
+/// one before, so that a loop's two ways still start at one station.
+pub fn reclose_exact_loop(run: &mut Vec<RunStop>, r: usize, was_closed: bool) {
+    if !was_closed || run.len() < 2 || run[0].node == run[run.len() - 1].node {
+        return;
+    }
+    if r == 0 {
         run.push(run[0]);
+    } else {
+        run.insert(0, run[run.len() - 1]);
     }
 }
 
@@ -506,12 +512,12 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
     runs[r].remove(idx);
     if was_closed && idx == 0 {
         runs[r].pop();
-        reclose_exact_loop(&mut runs[r], true);
+        reclose_exact_loop(&mut runs[r], r, true);
     } else if was_closed && idx == runs[r].len() {
         if !runs[r].is_empty() {
             runs[r].remove(0);
         }
-        reclose_exact_loop(&mut runs[r], true);
+        reclose_exact_loop(&mut runs[r], r, true);
     }
     // run 0 is the one stops are added to: a run 1 left alone would be a dead end for the next click
     if runs[0].is_empty() {
@@ -545,7 +551,7 @@ pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize
         if run.len() != before {
             changed = true;
         }
-        reclose_exact_loop(run, was_closed[r]);
+        reclose_exact_loop(run, r, was_closed[r]);
     }
     changed
 }

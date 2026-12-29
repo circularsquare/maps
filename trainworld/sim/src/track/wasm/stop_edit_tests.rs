@@ -67,7 +67,7 @@ fn t7165_removal_keeps_two_platforms_of_one_station() {
         assert_eq!(ring[0], [a]);
     }
     let mut ring = [vec![a, other, b, c], vec![]];
-    reclose_exact_loop(&mut ring[0], true);
+    reclose_exact_loop(&mut ring[0], 0, true);
     let leave = ring[0][0];
     assert!(drop_b(&mut ring));
     assert_eq!(ring[0], [leave, other, c, a]);
@@ -112,7 +112,7 @@ fn undo_express_stop_drop_restores_every_lines_departures() {
             .collect::<Vec<_>>()
     };
     let before = departures(&a.w);
-    assert_eq!(a.drop_stop(express, 1), 0, "{}", a.issues());
+    assert_eq!(a.take_stop(express, a.w.net.line_stops(express)[1]), 0, "{}", a.issues());
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(departures(&a.w), before);
 
@@ -1366,8 +1366,7 @@ fn t6094_removing_a_stop_takes_it_out_of_both_runs() {
             assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
         }
 
-        let b_idx = s.a.w.net.line_stops(l).iter().position(|&x| x == b).unwrap() as u32;
-        assert_eq!(s.a.drop_stop(l, b_idx), 0, "exact={exact}: {}", s.a.issues());
+        assert_eq!(s.a.take_stop(l, b), 0, "exact={exact}: {}", s.a.issues());
         let r = s.a.w.net.line_runs(l);
         assert!(!runs::stops_at(r, b), "exact={exact}: B must be in neither run");
         for st in [a, c, d] {

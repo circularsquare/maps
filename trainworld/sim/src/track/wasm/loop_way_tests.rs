@@ -202,6 +202,28 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
     assert_eq!(a.w.svc.lines[l as usize].kind, LoopKind::Circle);
     assert!(!a.line_one_way(l), "run 1 goes round by its own leg");
     assert!(termini(&a).is_empty(), "{:?}", termini(&a));
+    // its first station off: both ways start at the next one, and nothing but the station goes
+    for exact in [false, true] {
+        if exact { assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues()); }
+        let mut d = a.w.net.line_data(l).unwrap();
+        d.circuit.each_stop(|s| if s.node == st[1] { s.pin = crate::track::runs::Pin::Pinned });
+        a.w.net.set_line(l, Some(d)).unwrap();
+        assert_eq!(a.put_via(l, legs[1], 0, 0.5, None, None, false), 0, "{}", a.issues());
+        let was = a.w.net.line_runs(l).clone();
+        let via = a.w.net.line_vias(l)[0].clone();
+        assert_eq!((via.run, via.hop), (1, (st[1], st[0])), "on the last hop of the way back");
+        assert_eq!(a.take_stop(l, st[0]), 0, "{}", a.issues());
+        assert!(!a.w.net.line_broken[l as usize], "exact {exact}: {}", a.issues());
+        let runs = a.w.net.line_runs(l).clone();
+        assert_eq!(runs.each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<_>>()), [vec![st[1], st[2], st[1]], vec![st[1], st[2], st[1]]], "exact {exact}");
+        for r in 0..2 {
+            assert!(runs[r].iter().all(|s| was[r].iter().any(|w| (w.node, w.side, w.place, w.pin) == (s.node, s.side, s.place, s.pin))), "exact {exact}: platforms and picks stay: {:?} was {:?}", runs[r], was[r]);
+        }
+        let now = &a.w.net.line_vias(l)[0];
+        assert_eq!((now.run, now.hop, now.piece), (1, (st[1], st[2]), via.piece), "between the stops left on each side of it");
+        assert_eq!((a.undo(), a.undo()), (0, 0));
+    }
+    assert_eq!(a.set_line_exact(l, false), 0, "{}", a.issues());
     // a stop on the westbound leg too (a tram stop on one of a pair of one-way streets)
     let k = a.new_line_id();
     assert_eq!(a.set_line_with_trains(k, &[st[0], st[1], st[2], st[0]], 4, 2, 0, 30.0, 180.0, 0, 0, "K".into()), 0, "{}", a.issue_kinds());

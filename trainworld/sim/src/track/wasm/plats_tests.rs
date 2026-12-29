@@ -104,7 +104,7 @@ fn ring_compares_against_arrival() {
     let new = RunStop::pinned(t, old.side, Some(to));
     d.circuit.update_runs(&a.w.net, |runs| {
         *runs = [vec![old, runs[1][1]], vec![]];
-        reclose_exact_loop(&mut runs[0], true);
+        reclose_exact_loop(&mut runs[0], 0, true);
     });
     d.loop_kind = crate::track::net::LoopKind::Circle;
     assert!(super::platforms::slot_fits(&d, 0, 1, &new));
@@ -207,7 +207,7 @@ fn t6543_exact_end_uses_all_turning_room() {
     };
     assert_eq!(a.platform_stop(l, east, side, ANY_PLACE), 0, "{}", a.issues());
     open(&mut a);
-    assert_eq!(a.drop_stop(l, 1), 0, "{}", a.issues());
+    assert_eq!(a.take_stop(l, a.w.net.line_stops(l)[1]), 0, "{}", a.issues());
     assert!(!a.w.net.line_stops(l).contains(&mid));
     open(&mut a);
     assert_eq!(a.undo(), 0);

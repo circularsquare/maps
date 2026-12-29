@@ -230,8 +230,9 @@ fn gen(a: &TrackApi, vw: &View, r: &mut Rng) -> Option<Op> {
         }
         70..=72 => {
             let l = ln?;
-            let n = a.line_stops(l).len().max(1);
-            Op::new(["dropStop", "endLineAt"][r.below(2)], vec![f(l), r.below(n) as f64])
+            let stops = a.line_stops(l);
+            let i = r.below(stops.len().max(1));
+            if r.below(2) == 0 { Op::new("dropStop", vec![f(l), f(*stops.get(i)?)]) } else { Op::new("endLineAt", vec![f(l), i as f64]) }
         }
         73 => Op::new("openLoop", vec![f(ln?)]),
         74..=75 => Op::new("removeLine", vec![f(ln?)]),
@@ -393,7 +394,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             a.route_faults(&[u(0)], &[u(1)]);
         }
         "dropStop" => {
-            a.drop_stop(u(0), u(1));
+            a.take_stop(u(0), u(1));
         }
         "endLineAt" => {
             a.end_line_at(u(0), u(1));
