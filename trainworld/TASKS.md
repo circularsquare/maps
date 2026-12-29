@@ -106,9 +106,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8313 [P3] {L:edit-speed} {waits:after T-8310, which takes most of its frames} Traffic view and trip results don't stall the map
   - Context: T-8267, causes 5, 7 and the rest of 6: fresh riders bring a whole new network in the Traffic view (seen once), trip results are added up on the main thread in 40-117 ms bursts, and four readers each pick under the pointer (6 ms a move).
   - Goal: No frame over 50 ms from these on the North America save
-- T-8321 [P2] {L:edit-speed} The slow frame report never calls a busy gap idle (taking, 2026-12-29, agent t8321)
-  - Context: The recorder's busyMs can read 0 for a gap the page was busy in: the browser may deliver the long frame after the gap is posted (notes/T-8269-clock-check.md, with the fix). Recordings made since 464ba0490 stay readable from their raw events.
-  - Goal: diag_report works out per gap what the recorded long frames cover, also in older recordings, and calls the rest unknown
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
@@ -123,7 +120,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
-- T-8316 [P3] {L:small-fixes} The demandKept test sometimes fails on a busy computer
+- T-8316 [P3] {L:small-fixes} The demandKept test sometimes fails on a busy computer (taking, 2026-12-29, agent t8316)
   - Context: app/src/workers/demandKept.test.ts failed at lines 617, 655 and 749 on 12-29 in different trees, each after settled(), and passed with the same code on other runs. Find what settled() doesn't wait for, or whether a real race in the demand workers shows here.
   - Goal: The cause is named and mended; the test passes 20 times in a row on a loaded computer
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -224,7 +221,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8213 [P3] {L:other-modes} {waits:reviewed, pictures clean (claude/t-8213 23acadb7a); goes in with T-8181 after T-8179} Cable cars go round at the end station
   - Context: Anita 12-28, after building her first cable cars: a rounded station, and the wire goes round in a half circle past the station's middle with the cabins on it. Drawing only. notes/T-8213-plan.md.
   - Goal: At an end station the wire and the cabins go round a half circle
-- T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks
+- T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks (taking, 2026-12-29, agent t8224)
   - Context: Anita 12-28: trains keep their sound; ferries, trams, cable cars and buses get their own. Also a UI sound for settings like the track count: 'most ui things should have a sound response.' She finds or makes the sounds herself on 12-29; remind her then. map/stationSound.ts, public/sounds. T-8204 touches the same sound files.
   - Goal: Each of the four modes arrives with its own sound, and most controls answer a click with one
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -254,9 +251,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
   - Goal: Owner shares edit access to a save with friends under an owner-wins lock.
-- T-5520 [P3] {L:community} Investigate repeated network too big to share errors (taking, 2026-12-29, agent t5520)
-  - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
-  - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
@@ -289,6 +283,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
+- T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings
+  - Context: Anita 12-29: 'while placing bus stops we should show the like distance reference rings, 500m and 1km like tram.' The tram stop tool draws them today; ports and other stations as they are.
+  - Goal: The bus stop tool shows the same 500 m and 1 km rings as the tram stop tool
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
