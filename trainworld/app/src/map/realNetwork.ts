@@ -26,7 +26,9 @@ import { Protocol } from "pmtiles";
 import { SHADES, type ShadeColours } from "../game/shadeTable";
 import { display, mapShade, snapMode, snapping } from "../game/ui";
 import { followedKinds } from "../game/realFollow";
+import { boxesMeet, metresToBox } from "../game/frame";
 import { firstSymbolId } from "./basemap";
+import { viewBox } from "./geo";
 import { styleUp } from "./styleReady";
 import { ringBox } from "../game/rings";
 import { keepUnlessRejected } from "../workers/patientFetch";
@@ -174,10 +176,10 @@ export function startRealNetwork(map: maplibregl.Map) {
     await load();
     if (!on || !regions) return;
     if (!styleUp(map)) return; // style.load runs it again
-    const b = map.getBounds(), c = map.getCenter();
-    const dist = (r: Region) => Math.min(...r.parts.map((p) => Math.hypot(Math.max(0, p[0] - c.lng, c.lng - p[2]), Math.max(0, p[1] - c.lat, c.lat - p[3]))));
+    const c = map.getCenter(), view = viewBox(map);
+    const dist = (r: Region) => Math.min(...r.parts.map((p) => metresToBox(p, c.lng, c.lat)));
     const hits = regions
-      .filter((r) => !added.has(r.cc) && r.parts.some((p) => p[0] <= b.getEast() && p[2] >= b.getWest() && p[1] <= b.getNorth() && p[3] >= b.getSouth()))
+      .filter((r) => !added.has(r.cc) && r.parts.some((p) => boxesMeet(p, view)))
       .sort((x, y) => dist(x) - dist(y))
       .slice(0, PER_PASS);
     if (!hits.length) return void ensureExtra();

@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c163",
+      "text": "fixed track, stations and trains on the far side of 180° longitude not showing on the flat map",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4248",
+      "by": "t-4248-l3",
+      "at": "2026-12-29T11:03:53Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true,
+      "note": "T-4248 landing 3; labels, demand bubbles and clicks too; track over 180 comes in landing 6"
+    },
+    {
       "id": "c162",
       "text": "a station outside every city region now takes the fares of the region nearest to it across 180° longitude too, so tonga and samoa charge new zealand's fares instead of hawaii's",
       "edited": null,

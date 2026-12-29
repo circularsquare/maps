@@ -14,7 +14,8 @@ import { cellModes, cityCells, demandAskTurn, demandView, type DemandView } from
 import { count } from "../game/format";
 import { language, t, tNumber } from "../i18n";
 import type { DemandDay } from "../game/days";
-import { boxHolds } from "../game/frame";
+import { boxHolds, worldStep } from "../game/frame";
+import { viewBox } from "./geo";
 import { isActive } from "../game/inactiveCities";
 import { zoneFailures } from "../game/loading";
 import { demandComing } from "../ui/Spinner";
@@ -132,8 +133,10 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
   /** The nearest cell within reach of each attraction in the zone's box, by a grid of cells. */
   const placeIn = (zone: CityId, xy: Float32Array, n: number): Map<number, number> => {
     const frame = getWorldFrame(), grid = new Map<string, number[]>();
+    // east of the zone's first cell, so a zone over 180 is in one piece
+    const east = (x: number) => worldStep(x - xy[0]);
     for (let c = 0; c < n; c++) {
-      const k = `${Math.floor(xy[2 * c] / REACH_M)},${Math.floor(xy[2 * c + 1] / REACH_M)}`;
+      const k = `${Math.floor(east(xy[2 * c]) / REACH_M)},${Math.floor(xy[2 * c + 1] / REACH_M)}`;
       (grid.get(k) ?? grid.set(k, []).get(k)!).push(c);
     }
     const box = widenBox(zoneBox(cityById(zone)), 1000), out = new Map<number, number>();
@@ -141,11 +144,11 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     for (let i = 0; i < total; i++) {
       const alng = lng[i], alat = lat[i];
       if (!boxHolds(box, alng, alat)) continue;
-      const [x, y] = frame.fromLonLat(alng, alat), gx = Math.floor(x / REACH_M), gy = Math.floor(y / REACH_M);
+      const [ax, y] = frame.fromLonLat(alng, alat), x = east(ax), gx = Math.floor(x / REACH_M), gy = Math.floor(y / REACH_M);
       let best = -1, bd = REACH_M;
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
         for (const c of grid.get(`${gx + dx},${gy + dy}`) ?? []) {
-          const d = Math.hypot(xy[2 * c] - x, xy[2 * c + 1] - y);
+          const d = Math.hypot(east(xy[2 * c]) - x, xy[2 * c + 1] - y);
           if (d <= bd) { bd = d; best = c; }
         }
       }
@@ -207,12 +210,11 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     const w = overlay.cssW, h = overlay.cssH;
     let k = 0;
     if (display.peek().attractionsAndAirports && all.n && z >= minZoom() && !cityOverview.peek() && w > 0 && h > 0) {
-      const b = map.getBounds();
-      const w0 = b.getWest(), e0 = b.getEast(), s0 = b.getSouth(), n0 = b.getNorth();
+      const view = viewBox(map);
       const { n: total, lng, lat } = all;
       for (let i = 0; i < total; i++) {
         const alng = lng[i], alat = lat[i];
-        if (alng < w0 || alng > e0 || alat < s0 || alat > n0) continue;
+        if (!boxHolds(view, alng, alat)) continue;
         if (z < showsFrom(i)) continue;
         const { x, y } = map.project([alng, alat]);
         if (x < -SIZE || y < -SIZE || x > w + SIZE || y > h + SIZE || hiddenOnGlobe(alng, alat)) continue;

@@ -128,11 +128,19 @@ world-sampler.md, open call 4); the registry's single `market` becomes a list th
 **Over 180** [T-4248]. Longitudes come as -180 to 180. The box, outline and cells of a zone that lies over 180 run on past it,
 and lookups take the copy of a place on the zone's side (`lonGap`, `lonNear`, `lonsMeet` in `game/frame.ts`; sim `wrap_lon`), so a
 zone's stations, distances, road tiles, bus speeds, local time and the trip explorer's clicked point are the same there as anywhere.
-Three lookups in the page still measure in world metres, cut at 180: the station tool's nearby trips (`cellLegs.ts`), an
-attraction's cell (`attractionMarks.ts`) and the trip explorer's nearest place centre (`tripView.ts`). A pack's frame looks over 180 up to 45 degrees
+A step in world metres takes the short way round with `worldStep`. A pack's frame looks over 180 up to 45 degrees
 from its origin (`fromLonLatNear`, sim `Frame::from_lonlat_near`); the market's holds the whole world and stays cut at 180, so
 the market has no walk between two stations on either side of it. A stop outside every zone charges the fares of the nearest
 one, whichever side it is on: New Zealand's in Tonga and Samoa, Petropavlovsk's in the western Aleutians (Adak, Atka).
+
+On the flat map, which MapLibre repeats east and west, everything of ours is drawn once for each copy of the world in view
+(`Camera.copies` in `map/gl.ts`); away from 180 that is one, until the view is about as wide as the world. A label, a mark or a
+click takes a place in the copy nearest the view's middle (`copyOf` in `map/geo.ts`), so in a view wider than the world a place
+seen twice is named and clicked in one of them. `mapView.ts` `followCopies` gives MapLibre's own `project` and `unproject` the
+same rule, and `unproject` answers in -180 to 180. What a map shows runs on past 180: compare it with `boxHolds` or
+`boxesMeet` (`viewBox`). The draw anchor stays on the side of the view's middle; track on the other side is then placed to about
+4 m, which shows close in. A line drawn from separate points tears where it passes the far side of the world from a view over 180.
+The complex map and thumbnails draw one copy.
 
 App code that compares world metres with a metre figure goes through `groundScale` or
 `groundDist` (`game/coords.ts`, T-306): station complexes (`Network::near_shapes` takes the scale),

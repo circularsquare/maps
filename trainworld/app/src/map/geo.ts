@@ -16,6 +16,7 @@
 // into each set's local units), and is rebuilt when `anchor().version` changes (the signal
 // `anchorVersion`, map/anchorVersion.ts). Disc sizes use k at the disc (`kAtY`, `kAtLat`).
 
+import type { Map as MlMap } from "maplibre-gl";
 import { greatCircleM } from "../game/frame";
 
 export const EARTH_C = 40075016.686;
@@ -46,6 +47,34 @@ export function makeAnchor(lng: number, lat: number, version: number): Anchor {
 
 /** Layout measures from the equator so its distances and cache keys survive a camera move. */
 export const WORLD_ANCHOR = makeAnchor(0, 0, 0);
+
+/** What a map shows, as degrees west, south, east, north, `pad` more each way. Over 180 a side runs on past it: compare
+ * with `boxHolds` and `boxesMeet` (game/frame.ts). */
+export function viewBox(map: Pick<MlMap, "getBounds">, pad = 0): [number, number, number, number] {
+  const b = map.getBounds();
+  return [b.getWest() - pad, b.getSouth() - pad, b.getEast() + pad, b.getNorth() + pad];
+}
+
+/** The copies of the world a flat view shows: MapLibre's flat map repeats it east and west (docs/world.md "Over 180"). */
+export interface Copies {
+  /** how many worlds east each lies, the one nearest the view's middle first */
+  at: readonly number[];
+  /** the view's middle, mercator x */
+  mid: number;
+}
+export const ONE_COPY: Copies = { at: [0], mid: 0.5 };
+/** The copies in a view from mercator x `x0` to `x1`. */
+export function copiesIn(x0: number, x1: number): Copies {
+  if (!(x1 - x0 < 100)) return ONE_COPY;
+  const mid = (x0 + x1) / 2, first = Math.floor(mid), at = [first];
+  for (let k = Math.floor(x0); k < x1; k++) if (k !== first) at.push(k);
+  return { at, mid };
+}
+/** How many worlds east of itself a place at mercator x is shown: in the copy nearest the view's middle. A view inside
+ * one world leaves it where it is, so a line right round the world from the view isn't torn there. */
+export function copyOf(c: Copies, mx: number): number {
+  return c.at.length === 1 && c.at[0] === 0 ? 0 : Math.round(c.mid - mx);
+}
 export type Pts = Float32Array | Float64Array;
 export type PointsById = Pick<ReadonlyMap<number, Pts>, "get">;
 
@@ -137,7 +166,8 @@ export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor):
   const to = anchorGrid(lng, lat);
   if (!to) return null;
   if (Math.hypot(...toLocal(lng, lat, a)) * pxPerUnitAt(zoom) <= ANCHOR_REACH_PX) return null;
-  if (greatCircleM(lng, lat, a.lng, a.lat) <= ANCHOR_REACH_M) return null;
+  // near on the ground but over 180, local units are a world away
+  if (greatCircleM(lng, lat, a.lng, a.lat) <= ANCHOR_REACH_M && Math.abs(lng - a.lng) < 180) return null;
   return to[0] === a.lng && to[1] === a.lat ? null : to;
 }
 

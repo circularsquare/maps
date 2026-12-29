@@ -12,6 +12,7 @@ import { initialView, rememberView } from "../game/cities";
 import { display, ownsMapDrag, tool } from "../game/ui";
 import { watchGraphics } from "../game/loading";
 import { effect } from "@preact/signals";
+import { copiesIn, copyOf, ONE_COPY } from "./geo";
 import { mapBearing } from "./live";
 import { cappedPixelRatio, noteRatio } from "./graphicsInfo";
 import { touchInput } from "./touch";
@@ -45,6 +46,7 @@ export function createMap(container: HTMLElement): maplibregl.Map {
     ...(cappedPixelRatio() !== null ? { pixelRatio: cappedPixelRatio()! } : {}),
     maxTileCacheSize: tileCacheSize(),
   });
+  followCopies(map);
   // T-5382: the Settings pick applies at once
   effect(() => { void display.value.tileCache; applyTileCache(map); });
   // T-3998: compact mode opens the credits when the control is added; fold them before the first frame
@@ -67,6 +69,33 @@ export function createMap(container: HTMLElement): maplibregl.Map {
   followProjection(map);
   map.on("moveend", () => { const c = map.getCenter(); rememberView(c.lng, c.lat, map.getZoom()); });
   return map;
+}
+
+/** The flat map repeats the world (docs/world.md "Over 180"): `project` takes a place to its copy nearest the view's
+ * middle, as the overlay draws it (gl.ts `Camera.copies`), and `unproject`, which a mouse event's `lngLat` comes from
+ * too, answers in -180 to 180. */
+function followCopies(map: maplibregl.Map) {
+  const project = map.project.bind(map), unproject = map.unproject.bind(map), box = map.getContainer();
+  let w = 0, h = 0, copies = ONE_COPY;
+  const follow = () => {
+    const xs = [[0, 0], [w, 0], [0, h], [w, h]].map((p) => (unproject(p as [number, number]).lng + 180) / 360);
+    copies = copiesIn(Math.min(...xs), Math.max(...xs));
+  };
+  const size = () => {
+    w = box.clientWidth, h = box.clientHeight;
+    follow();
+  };
+  map.on("move", follow);
+  map.on("resize", size);
+  size();
+  map.project = (at: maplibregl.LngLatLike) => {
+    const ll = maplibregl.LngLat.convert(at), k = copyOf(copies, (ll.lng + 180) / 360);
+    return project(k ? new maplibregl.LngLat(ll.lng + 360 * k, ll.lat) : ll);
+  };
+  map.unproject = (at: maplibregl.PointLike) => {
+    const ll = unproject(at);
+    return Math.abs(ll.lng) > 180 ? ll.wrap() : ll;
+  };
 }
 
 /** T-1510: a fetch that fails outright (the page is being left, the network or a server is down) is

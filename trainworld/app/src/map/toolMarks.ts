@@ -18,12 +18,12 @@ import { deleteTag } from "./toolDelete";
 import { realStationUnder } from "./realStations";
 import { world } from "../game/world";
 import { type PreviewAnswer } from "../workers/clockClient";
-import { anchor, edgeBox, toLngLat, toLocal } from "./geo";
+import { anchor, EARTH_C, edgeBox, toLngLat, toLocal } from "./geo";
 import { pointerLocal } from "./pick";
 import { edgesNear } from "./snapIndex";
 import { screenRatio } from "./graphicsInfo";
 import { boxVisibility } from "./strokeLod";
-import { localCamera, viewPlanes } from "./gl";
+import { copiesOf, localCamera, mercToCss, viewPlanes } from "./gl";
 import { arcOnScreen, drawTangent, endHeading } from "./curveCircle";
 import { keepKids, placeAt, shiftPlaced } from "./screenPlace";
 import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst, wayArrow } from "./trackTagRows";
@@ -97,17 +97,20 @@ export function drawBand(tk: Tools) {
   // Only the flat camera has one scale across the whole padded view, even when rotated.
   const at = tk.overlay.globe ? null : pointerLocal(tk.overlay, W / 2, H / 2);
   const reach = Math.hypot(W / 2 + BESIDE_PX, H / 2 + BESIDE_PX);
-  const near = at && edgesNear(n, at[0], at[1], reach * at[2]);
-  const view = viewPlanes(localCamera(cam, anchor()), W, H, BESIDE_PX);
-  const xy = [0, 0];
-  for (const pts of near ? near.map(e => e.pts) : n.edgePts.values()) {
-    let box = bandBoxes.get(pts);
-    if (!box) bandBoxes.set(pts, box = edgeBox(pts));
-    if (boxVisibility(box, 0, view) === "outside") continue;
-    for (let k = 0; k + 2 < pts.length; k += 3) {
-      tk.overlay.toScreenInto(pts[k], pts[k + 1], xy);
-      if (k === 0) g.moveTo(xy[0], xy[1]);
-      else g.lineTo(xy[0], xy[1]);
+  const xy = [0, 0], copies = copiesOf(cam), local = anchor();
+  for (const copy of copies) {
+    // the view's middle lies in the first copy
+    const near = at && edgesNear(n, at[0] + (copies[0] - copy) * EARTH_C, at[1], reach * at[2]);
+    const view = viewPlanes(localCamera(cam, local, copy), W, H, BESIDE_PX);
+    for (const pts of near ? near.map(e => e.pts) : n.edgePts.values()) {
+      let box = bandBoxes.get(pts);
+      if (!box) bandBoxes.set(pts, box = edgeBox(pts));
+      if (boxVisibility(box, 0, view) === "outside") continue;
+      for (let k = 0; k + 2 < pts.length; k += 3) {
+        mercToCss(cam, local.merc[0] + pts[k] / EARTH_C, local.merc[1] + pts[k + 1] / EARTH_C, W, H, xy, 0, copy);
+        if (k === 0) g.moveTo(xy[0], xy[1]);
+        else g.lineTo(xy[0], xy[1]);
+      }
     }
   }
   g.lineWidth = BESIDE_PX * 2;

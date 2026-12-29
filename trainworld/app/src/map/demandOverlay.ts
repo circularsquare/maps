@@ -11,7 +11,7 @@ import { MODE_COLOURS, rgbf, UNBUILT_RIM } from "../game/palette";
 import { shadeColours } from "../game/shades";
 import { DISC } from "../workers/commutersProtocol";
 import { anchor, pxPerUnitAt, type Anchor } from "./geo";
-import { compile, fitSparse, GpuTimer, localCamera, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type Camera, type LocalCamera } from "./gl";
+import { compile, copiesOf, fitSparse, GpuTimer, localCamera, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { bubblePad, hot, onHot, SELECTED_PAD_PX } from "./hovered";
 import type { Overlay } from "./overlay";
 import { PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, shapePoints, type StationShape } from "./stationGeometry";
@@ -500,7 +500,7 @@ export class DemandOverlay {
     return { vao, buf, count: data.length / LINE, anchor: a, data };
   }
 
-  private drawLines(cam: Camera, matrices: Map<number, LocalCamera>, pxPerUnit: number, dpr: number) {
+  private drawLines(cameras: (a: Anchor) => LocalCamera[], pxPerUnit: number, dpr: number) {
     if (!this.lines.size || !this.lineProg) return;
     const gl = this.gl, u = this.lineU;
     gl.useProgram(this.lineProg);
@@ -512,11 +512,11 @@ export class DemandOverlay {
     gl.uniform1f(u.u_full, LINE_FULL_PX * dpr);
     gl.uniform1f(u.u_pad, bubblePad.px * dpr);
     for (const s of this.lines.values()) {
-      let m = matrices.get(s.anchor.version);
-      if (!m) matrices.set(s.anchor.version, (m = localCamera(cam, s.anchor)));
-      setCamera(gl, u, m);
       gl.bindVertexArray(s.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.count);
+      for (const m of cameras(s.anchor)) {
+        setCamera(gl, u, m);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.count);
+      }
     }
     gl.bindVertexArray(null);
   }
@@ -570,10 +570,15 @@ export class DemandOverlay {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     // each set is drawn with the matrix of the anchor it was built at (T-317, map/geo.ts); most
-    // draws have one anchor, a switch has two for a moment
-    const matrices = new Map<number, LocalCamera>();
+    // draws have one anchor, a switch has two for a moment; one matrix for each copy of the world in view
+    const matrices = new Map<number, LocalCamera[]>();
+    const cameras = (a: Anchor) => {
+      let m = matrices.get(a.version);
+      if (!m) matrices.set(a.version, (m = copiesOf(cam).map((k) => localCamera(cam, a, k))));
+      return m;
+    };
     const pxPerUnit = pxPerUnitAt(zoom) * dpr;
-    this.drawLines(cam, matrices, pxPerUnit, dpr);
+    this.drawLines(cameras, pxPerUnit, dpr);
     gl.useProgram(this.prog);
     gl.uniform2f(this.u.u_viewport, this.canvas.width, this.canvas.height);
     gl.uniform1f(this.u.u_px_per_unit, pxPerUnit);
@@ -586,7 +591,7 @@ export class DemandOverlay {
     gl.uniform1f(this.u.u_opacity, this.opaque ? 1 : this.bubbleOpacity);
     gl.uniform1f(this.u.u_pad, bubblePad.px * dpr);
     this.discsDrawn = 0;
-    let uploaded = -1;
+    let set: LocalCamera | null = null;
     const lit = hot().disc;
     const near = this.sets.get("near");
     const spinning = this.loading && !!near;
@@ -594,14 +599,11 @@ export class DemandOverlay {
     for (const s of list) {
       gl.uniform1i(this.u.u_hot, lit && lit.discs === s.data ? lit.i : -1);
       gl.uniform1f(this.u.u_spin, s === near ? spin : -1);
-      if (s.anchor.version !== uploaded) {
-        uploaded = s.anchor.version;
-        let m = matrices.get(uploaded);
-        if (!m) matrices.set(uploaded, (m = localCamera(cam, s.anchor)));
-        setCamera(gl, this.u, m);
-      }
       gl.bindVertexArray(s.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.count);
+      for (const m of cameras(s.anchor)) {
+        if (m !== set) setCamera(gl, this.u, (set = m));
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.count);
+      }
       this.discsDrawn += s.count;
     }
     gl.bindVertexArray(null);

@@ -20,7 +20,7 @@ import { watchGraphics } from "../game/loading";
 import { lighter } from "../game/lighter";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { anchor, EARTH_C, toLocal } from "./geo";
-import { cameraFrom, clipToCss, errorsTaken, mercToCss, sizeCanvasLike, takeErrors, type Camera } from "./gl";
+import { cameraFrom, errorsTaken, mercToCss, sizeCanvasLike, takeErrors, type Camera } from "./gl";
 import { hidden } from "./visibility";
 import { checkStrokes } from "./rendererStrokes";
 import { cameraMoving } from "../game/ui";
@@ -394,7 +394,8 @@ export class Overlay {
   }
 
   /** local units (of the current anchor, which the drawn network shares, T-307) -> CSS px in the
-   * map container, with the camera of the last frame; NaN behind the globe's horizon */
+   * map container, with the camera of the last frame, in the copy of the world nearest the view's
+   * middle; NaN behind the globe's horizon */
   toScreen(x: number, y: number): [number, number] {
     const out: [number, number] = [NaN, NaN];
     this.toScreenInto(x, y, out);
@@ -408,16 +409,14 @@ export class Overlay {
     const c = this.cam;
     if (!c) { out[at] = out[at + 1] = NaN; return; }
     const o = anchor().merc;
-    if (c.globe) mercToCss(c, o[0] + x / EARTH_C, o[1] + y / EARTH_C, this.cssW, this.cssH, out, at);
-    else clipToCss(c.merc, o[0] + x / EARTH_C, o[1] + y / EARTH_C, this.cssW, this.cssH, out, at);
+    mercToCss(c, o[0] + x / EARTH_C, o[1] + y / EARTH_C, this.cssW, this.cssH, out, at);
   }
 
   /** Mercator 0..1 -> CSS px in the map container, as `toScreenInto`. */
   mercToScreen(mx: number, my: number, out: { [i: number]: number }, at = 0) {
     const c = this.cam;
     if (!c) { out[at] = out[at + 1] = NaN; return; }
-    if (c.globe) mercToCss(c, mx, my, this.cssW, this.cssH, out, at);
-    else clipToCss(c.merc, mx, my, this.cssW, this.cssH, out, at);
+    mercToCss(c, mx, my, this.cssW, this.cssH, out, at);
   }
 
   /** CSS px in the map container -> local units of the current anchor on the globe's surface, or

@@ -20,6 +20,7 @@ import { clock } from "../game/clock";
 import { membersOf } from "../game/complexes";
 import { complexes } from "../game/complexView";
 import { ridesOn, run0Stretch, runStops } from "../game/lineRuns";
+import { boxHolds } from "../game/frame";
 import { shiftAt } from "../game/localTime";
 import { hourOfDay } from "../game/periods";
 import { display } from "../game/ui";
@@ -28,7 +29,7 @@ import { linesAtMap, world } from "../game/world";
 import { Faces, type Mood, type PlatformSpot } from "./faces";
 import { goneS, lineAt, platformShapeAt, stationIndexOf } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
-import { toLngLat } from "./geo";
+import { toLngLat, viewBox } from "./geo";
 import type { Overlay } from "./overlay";
 import { platformPoints, STATION_BOX_ZOOM } from "./stationGeometry";
 import { soundOn } from "./audioOut";
@@ -196,13 +197,12 @@ export function startStationLife(map: MlMap, overlay: Overlay, post: (notes: Rec
     prevT = now;
     if (!(now - prev > 0) || now - prev > MAX_GAP_S) return;
 
-    const bounds = map.getBounds();
-    const west = bounds.getWest(), east = bounds.getEast(), south = bounds.getSouth(), north = bounds.getNorth();
+    const view = viewBox(map);
     const inView = new Map<string, StationInput>();
     // T-4400: nothing at a station the player hid, or from a line they hid
     const offs = !!(hidden.levels || hidden.modes);
     for (const s of w.save.stations) {
-      if (s.built && s.lng >= west && s.lng <= east && s.lat >= south && s.lat <= north && !(offs && stationOff(s.id))) inView.set(s.id, s);
+      if (s.built && boxHolds(view, s.lng, s.lat) && !(offs && stationOff(s.id))) inView.set(s.id, s);
     }
     if (!inView.size) return;
     const lines = new Map<string, VisLine>();

@@ -6,12 +6,12 @@
 import type { Geometry } from "geojson";
 import type { Map as MlMap } from "maplibre-gl";
 import { compass } from "../game/places";
-import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
+import { boxesMeet, M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
 import { countryAt, hoodsNear, placesNear, stationPlaceName, townsNear, type NearPlace } from "../game/placeList";
 import { display } from "../game/ui";
 import { language, type Lang } from "../i18n";
 import { countryNativeLang, isLatin, nativeCompass, nativeLang, nativeNumbered, nativeStation, readable, stationForm, type NativeLang } from "../i18n/nativeNames";
-import { toLngLat, toLocal } from "./geo";
+import { toLngLat, toLocal, viewBox } from "./geo";
 import type { NetworkBuffers } from "./networkTypes";
 import { edgesNear } from "./snapIndex";
 import { whenIdle } from "./cellIndex";
@@ -156,8 +156,8 @@ export function warmStreetNames(map: MlMap) {
   }
   const tm = src?.tm;
   if (!tm) return;
-  const b = map.getBounds();
-  const todo = tilesOf(tm).filter(({ tile, box }) => box[0] <= b.getEast() && box[2] >= b.getWest() && box[1] <= b.getNorth() && box[3] >= b.getSouth() && !tileFeats.get(tile)?.layers.has("transportation_name"));
+  const view = viewBox(map);
+  const todo = tilesOf(tm).filter(({ tile, box }) => boxesMeet(box, view) && !tileFeats.get(tile)?.layers.has("transportation_name"));
   const next = () => {
     const t = todo.pop();
     if (!t) return void (warming = false);
