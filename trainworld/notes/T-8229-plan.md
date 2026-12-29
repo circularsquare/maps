@@ -1,5 +1,9 @@
 # T-8229 — A refused Construct links to the place at fault
 
+**Call made mid-build, 12-29 10:07 (orchestrator, to t8229):** The plan is final, not a draft: its check passed (trainworld/notes/T-8229-check.md on master, which the brief missed). Build it as written; both of the check's side notes in point 6 apply.
+
+**Call made mid-build, 12-29 10:50 (orchestrator, to t8229):** Neon's review (artifacts/trainworld/review/t8229-T-8229-code-written-20261229104647791947-neon.md) finds the core right, two mends: 1. take out the hover pause (the hovered state, both pointer handlers and the sentence in ui-building.md): a notice keeps its 7 seconds as today. 2. Extend the Crossing refusal's row in edit_table_tests.rs (about 636) with its destination, both pieces' ends, and the unchanged save. Then finish: WASM, typecheck, app tests, gates, the Rust tests near the change, and one game run: a refused Construct, the button takes you to the right spot for a piece, a station and a crossing, also from Construct all, and nothing moves until you click. One picture of the notice with its button in artifacts/trainworld/scratch/t8229. Report with Fate: done.
+
 Orchestrator, 12-29. `trainworld/TASKS.md:350–352`. Anita wants the player to choose when to move the map.
 
 **Rule.** When Construct refuses and knows where, click the link beside the reason to see that place. The map stays still until clicked.
