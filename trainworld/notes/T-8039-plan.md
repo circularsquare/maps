@@ -1,5 +1,7 @@
 # T-8039 — Indian zone names
 
+**Call made mid-build, 12-29 07:57 (orchestrator, to t8039):** Your names table is good. Since then a helper filled in the Japanese and Chinese names, and the tree was rebased (one WIP commit, 19818e497). One code edit is left, yours: trainworld/tools/place_names_rules.mjs. 1. HAND_LABELS, in the file's own form and with a short why where its neighbours have one:    ksl: ja, zh-Hans and zh-TW all undefined (Wikidata's labels still carry the old name Hoshangabad)    mdr: ja プーンチ, zh-Hans 旁切, zh-TW 旁切 (Chinese Wikipedia's title for the Indian district)    sop: zh-TW 沙赫多爾    lwa: zh-Hans 林梦, zh-TW 林夢 (Wikidata's label names the airport) 2. Read the helper's PINNED entries for jad, ngx and dig in the same file: right place, same form as the others. 3. If the names file can take the four labels without the network (read place_names.mjs; don't work around a refusal), apply them to app/src/i18n/place-names-zones.json the way the tool would. Otherwise leave it: I run the tool after you. 4. Run place_names_match.mjs, the typecheck and the gates. Known and not yours: hua and wmi. Report in 6 lines: ready to land or what I still have to run.
+
 **The simplest model is the existing hand-set name table.** Keep the zone code and boundaries, and give each affected zone one everyday name. No new naming algorithm is needed.
 
 I reviewed all **781 Indian zones** and found **125 candidate changes**, including two existing names that would otherwise clash. The proposed set leaves 781 distinct Indian display names, ignoring case and accents.
