@@ -4,6 +4,15 @@
 
 Anita’s decision is in `maps/trainworld/TASKS.md:240–242`. Earlier decisions are in `maps/trainworld/notes/T-3707.md:24–32` and `maps/trainworld/notes/T-3377-plan.md:51,67`.
 
+## Calls of 12-29 (orchestrator, after notes/T-8264-check.md; they win over the text below)
+
+1. Deleting a modded game also deletes its figures on the server: `dropOnce` in account.ts must not skip a game whose figures were sent as modded.
+2. A game that is both modded and sandbox or a copy sends what it sends today: the notice alone, no figures.
+3. An answer 426 (unpublished build) or 400 (older server) to a modded submission falls back once to today's notice, so the game is still hidden. No retry every 15 s.
+4. Earlier community shares keep their snapshot, as documented.
+5. A new game id, or deleting and sending again, can lose the mark only for someone forging requests. Accepted, as in T-3707.
+6. Two halves: the server's first (a Claude subagent in shonei-server, which commits there; Astra's allowlist doesn't reach it), then account.ts. The deploy waits for Anita's word.
+
 ## What happens today
 
 Paths below are relative to `shonei-server` unless prefixed with `maps/`. I reviewed server commit `fc8ce53`.
