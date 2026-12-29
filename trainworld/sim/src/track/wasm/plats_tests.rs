@@ -464,11 +464,13 @@ fn an_end_turned_past_keeps_its_other_platforms() {
     assert_eq!(left, Some((t, end.place)));
 }
 
-/// A platform taken off asks about ways only at line ends its crossovers are near.
+/// A platform taken off asks what crossovers a line keeps, and the ways at its end, only of lines near them.
 fn a_click_asks_only_lines_near_its_crossovers() {
     let mut a = api();
     a.set_cash(1e9);
-    let lines = [0.0, 6000.0].map(|y| {
+    // (a network of a few map squares has every line near)
+    assert_eq!(a.add_route(&ends(free(0.0, 12000.0), free(40000.0, 12000.0)), &[], 2, false), 0, "{}", a.issues());
+    let lines = [0.0, 1500.0, 6000.0].map(|y| {
         assert_eq!(a.add_route(&ends(free(0.0, y), free(3000.0, y)), &[], 4, false), 0, "{}", a.issues());
         let e = piece(&a, node_near(&a, 0.0, y), node_near(&a, 3000.0, y));
         let [t, w] = [2800.0, 200.0].map(|m| anchor_on_every_track(&mut a, e, m));
@@ -481,12 +483,16 @@ fn a_click_asks_only_lines_near_its_crossovers() {
         }
         (l, t, far)
     });
-    let [(l, t, far), (_, other, _)] = lines;
+    let [(l, t, far), (beside, ends_beside, _), (away, ..)] = lines;
     let asked = || crate::track::net::WAYS_ASKED.take();
+    let lines_asked = || crate::track::wasm::crossovers::LINES_ASKED.take();
     asked();
+    lines_asked();
     assert_eq!(a.can_platform_stop(l, t, 0, far), super::platforms::PlatReach::Ok);
     let at = asked();
-    assert!(at.contains(&t) && !at.contains(&other), "{at:?}");
+    assert!(at.contains(&t) && !at.contains(&ends_beside), "{at:?}");
+    let of = lines_asked();
+    assert!([l, beside].iter().all(|x| of.contains(x)) && !of.contains(&away), "{of:?}");
 }
 
 /// An end open to any platform in an old save turned trains on one where there is no Terminal, a tram stop too.
