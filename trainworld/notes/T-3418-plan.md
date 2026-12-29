@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-29 15:37 (orchestrator, to t3418b):** The removal in Rust is fine and small, no review of its own. What is left is the feature itself, and nothing of it is written yet: the map of travel times (plan notes/T-3418-plan.md, landing 2: the pin, the question to the workers, the colours over the cells, the legend, hiding the demand bubbles while it is open, closing it again). It is app code only. So: write it all first, without waiting for cores (typecheck and the app tests of one file need none or one); no Rust run, no WASM until the code is complete. Work through the plan's steps in order and commit to its choices; ask only when the plan and the code contradict each other. When it is complete: typecheck, the tests, gates, then one game run with the pictures the plan names. If the cores don't come within 10 minutes, report 'Code written' with exact steps for our checker instead of waiting. Changelog item and new strings with it.
 
+**Call made mid-build, 12-29 16:26 (orchestrator, to t3418b):** Your game page (port 6149) has held 3 cores for 43 minutes while seven jobs wait. If you aren't taking a picture or a count with it this minute, close it (play.mjs close, or your own process) and open it again when the next look is ready, with --min 2. Then go on. In your next report line say what is left.
+
 Anita, 12-29. “we can do to the spot, doesn't matter that much to me. just have one of them ig.”
 
 This settles the direction and scope of `trainworld/TASKS.md:237–239`. Build the first view in `artifacts/trainworld/review/travel-time-map-design.md:9–29,43–51,72`. Drop the nearest stop view, all tiers and the driving switch.
