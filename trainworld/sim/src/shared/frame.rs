@@ -65,9 +65,9 @@ pub const WORLD_W: f64 = 40_030_228.884;
 
 /// T-4248: the plane is a cylinder cut open along the seam, `Network::seam`: a network's points lie in
 /// `[seam, seam + WORLD_W)`, and no track, bus route or building of it crosses the cut, so a plain difference
-/// between two of them is right; the seam moves out of the way of one that would (`wasm/seam.rs`). A ferry's points run on from its first instead, across it if they must. Saves, and
-/// everything that asks about the world, get x in -180 to 180 (`fold`). In the game the seam stays at 180, where
-/// `SEAM_180` is, until the map can draw a network cut elsewhere; tests put it anywhere.
+/// between two of them is right; the seam moves out of the way of one that would (`wasm/seam.rs`). A ferry's points run on from its first instead, and a port's berth from
+/// its landing, across it if they must, wherever it is. Saves, and everything that asks about the world, get x in -180 to 180 (`fold`). In the game the seam stays at 180,
+/// where `SEAM_180` is, until the map can draw a network cut elsewhere; tests put it anywhere.
 pub const SEAM_OPEN: bool = cfg!(test);
 pub const SEAM_180: f64 = -WORLD_W / 2.0;
 

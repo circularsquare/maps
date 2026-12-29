@@ -132,7 +132,14 @@ pub struct LineSlots {
 }
 
 impl LineSlots {
+    #[cfg(test)]
     pub fn new(net: &Network) -> Self {
+        Self::round(net, f64::INFINITY)
+    }
+
+    /// `round_m`: the plane's width once round the world. A hop goes the short way (T-4248: a ferry over 180).
+    pub fn round(net: &Network, round_m: f64) -> Self {
+        let round = round_m as f32;
         let mut line_len = vec![0f32; net.n_lines()];
         let mut by_st: Vec<Vec<u32>> = vec![vec![]; net.n_stations()];
         for l in 0..net.n_lines() {
@@ -142,7 +149,10 @@ impl LineSlots {
             let stops = net.stops(l);
             line_len[l] = stops
                 .windows(2)
-                .map(|w| (net.st_x[w[1] as usize] - net.st_x[w[0] as usize]).hypot(net.st_y[w[1] as usize] - net.st_y[w[0] as usize]))
+                .map(|w| {
+                    let dx = (net.st_x[w[1] as usize] - net.st_x[w[0] as usize]).abs();
+                    dx.min((round - dx).abs()).hypot(net.st_y[w[1] as usize] - net.st_y[w[0] as usize])
+                })
                 .sum();
             let lid = l as u32;
             for s in stops.iter().copied().chain(net.back_only(l)) {

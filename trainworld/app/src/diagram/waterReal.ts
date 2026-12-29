@@ -5,7 +5,7 @@
 // thinned to centre lines and traced as arcs between the places where rivers meet or end. Each arc's crossings with the
 // hops' tracks say which hops cross it, where. Pure: no DOM, no fetch.
 
-import { EARTH_R } from "../game/frame";
+import { EARTH_R, lonGap } from "../game/frame";
 import type { DiagramGraph } from "./graph";
 import { simplifyLine } from "../map/geo";
 import { diagramWasm } from "./carryWasm";
@@ -102,7 +102,7 @@ function maskRows(masks: WaterMask[], f: MercFrame) {
   const cols = masks.map((m) => {
     const c0 = Math.cos(m.lat * RAD), s = EARTH_R * RAD * c0;
     // lon = 360 (fx + x / k) - 180
-    return { B: (s * 360) / (k * m.cell), A: (s * (360 * fx - 180 - m.lon) - m.x0) / m.cell };
+    return { B: (s * 360) / (k * m.cell), A: (s * lonGap(m.lon, 360 * fx - 180) - m.x0) / m.cell };
   });
   const latOf = (y: number) => {
     const my = fy - y / k;
@@ -145,7 +145,7 @@ function maskCover(masks: WaterMask[], f: MercFrame) {
   return (x: number, y: number) => {
     const lat = (2 * Math.atan(Math.exp(Math.PI * (1 - 2 * (fy - y / k)))) - Math.PI / 2) / RAD, lon = 360 * (fx + x / k) - 180;
     for (const m of masks) {
-      const r = (EARTH_R * (lat - m.lat) * RAD - m.y0) / m.cell, c = (EARTH_R * RAD * Math.cos(m.lat * RAD) * (lon - m.lon) - m.x0) / m.cell;
+      const r = (EARTH_R * (lat - m.lat) * RAD - m.y0) / m.cell, c = (EARTH_R * RAD * Math.cos(m.lat * RAD) * lonGap(m.lon, lon) - m.x0) / m.cell;
       if (r >= 0 && r < m.h && c >= 0 && c < m.w) return true;
     }
     return false;
@@ -160,8 +160,10 @@ export function maskPixel(masks: WaterMask[], f: MercFrame): (x: number, y: numb
   // per mask: its box in graph metres, its column at graph x (A + B x) and its row at a latitude (rA + rB lat)
   const mk = masks.map((m) => {
     const s = EARTH_R * RAD * Math.cos(m.lat * RAD), ry = EARTH_R * RAD;
-    const lon0 = m.lon + m.x0 / s, lon1 = m.lon + (m.x0 + m.w * m.cell) / s;
-    return { m, cA: (s * (360 * fx - 180 - m.lon) - m.x0) / m.cell, cB: (s * 360) / (k * m.cell), rA: (-ry * m.lat - m.y0) / m.cell, rB: ry / m.cell,
+    // (the copy of the mask nearest the frame, over 180 too)
+    const at = 360 * fx - 180, gap = lonGap(m.lon, at), turn = 360 * Math.round((at - m.lon - gap) / 360);
+    const lon0 = m.lon + m.x0 / s + turn, lon1 = m.lon + (m.x0 + m.w * m.cell) / s + turn;
+    return { m, cA: (s * gap - m.x0) / m.cell, cB: (s * 360) / (k * m.cell), rA: (-ry * m.lat - m.y0) / m.cell, rB: ry / m.cell,
       x0: ((lon0 + 180) / 360 - fx) * k, x1: ((lon1 + 180) / 360 - fx) * k, y0: gy(m.lat + m.y0 / ry), y1: gy(m.lat + (m.y0 + m.h * m.cell) / ry) };
   });
   if (!mk.length) return () => -1;

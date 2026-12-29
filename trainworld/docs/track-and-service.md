@@ -3829,6 +3829,9 @@ Code: `track/ferry.rs`, exports `wasm/ferry.rs`.
   as for a bus line (6.7): a circle in the service, one way unless set both ways (T-2981). The route runs from the first
   port's berth round to it again, so its first and last `K_PORT` points are that berth. The port is named
   twice in the stop list and is built, paid for and kept once.
+- **Over 180** [T-4248]: each point lies the short way round from the one before. In a save below
+  `SHORT_WAY_LEVEL` (`save-levels/T-4248-ferries.level`) a leg from one side to the other went the long way, so it gets a middle
+  point and keeps its route, with nearly the same length and times.
 - **Saves**: a trailing `LFR3` block (save level 19) holds the ports' berths (as mm deltas from their
   landings) and each ferry line's route (points, kinds, speeds) and whether it is constructed. A save
   without it has no ports or ferries and loads as before. An `LFR2` block (level 5, speeds searched at 32 km/h) and an `LFR1` block (level 3, at 25) are the same:

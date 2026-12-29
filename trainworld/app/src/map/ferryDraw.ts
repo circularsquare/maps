@@ -43,6 +43,7 @@ import { moneyState } from "../game/money";
 import { ask, loopTap, renameLinePrompt, selection, stopRowAdd, tool } from "../game/ui";
 import { edit, say, world } from "../game/world";
 import { metresBetween } from "../game/frame";
+import { toLngLat, toLocal, tornAt, WORLD_ANCHOR } from "./geo";
 import { FERRY_KEY, keyIsTheirs } from "../game/keys";
 import { modeShown } from "../game/modes";
 import { FerryWater, KIND_PORT, KIND_WAYPOINT, type LinePoint, type LineRoute, type PortSnap } from "../ferry/ferryWater";
@@ -1172,12 +1173,17 @@ export class FerryDraw implements DrawTool {
     const parts: string[] = [];
     const path = (ll: number[], from: number, to: number) => {
       let d = "";
+      const go = (c: "M" | "L", lng: number, lat: number) => { const s = this.map.project([lng, lat]); d += `${c}${s.x.toFixed(1)} ${s.y.toFixed(1)}`; };
       for (let i = from; i <= to; i++) {
-        const s = this.map.project([ll[2 * i], ll[2 * i + 1]]);
-        d += `${i === from ? "M" : "L"}${s.x.toFixed(1)} ${s.y.toFixed(1)}`;
+        const lng = ll[2 * i], lat = ll[2 * i + 1];
+        // over 180: out at one edge of the world and in at the other
+        const cut = i > from ? tornAt(...toLocal(ll[2 * i - 2], ll[2 * i - 1], WORLD_ANCHOR), ...toLocal(lng, lat, WORLD_ANCHOR), WORLD_ANCHOR) : null;
+        if (cut) go("L", ...toLngLat(cut.out, cut.y, WORLD_ANCHOR)), go("M", ...toLngLat(cut.back, cut.y, WORLD_ANCHOR));
+        go(i === from ? "M" : "L", lng, lat);
       }
       return d;
     };
+    const straight = (...pts: Pt[]) => path(pts.flatMap((p) => [p.lng, p.lat]), 0, pts.length - 1);
     const stroke = (d: string, colour: string, dash = false) => {
       parts.push(`<path d="${d}" fill="none" stroke-linejoin="round" stroke-linecap="round" style="stroke:var(--map-land);stroke-width:7px;stroke-opacity:.9"/>`);
       parts.push(`<path d="${d}" fill="none" stroke-linejoin="round" stroke-linecap="${dash ? "butt" : "round"}" style="stroke:${colour};stroke-width:3.5px${dash ? ";stroke-dasharray:7 4" : ""}"/>`);
@@ -1209,9 +1215,8 @@ export class FerryDraw implements DrawTool {
     const waying = this.waying();
     const portCheck = !waying && this.at && !touchInput.peek() && u.kind === "shore" ? this.portCheck(u.landing, u.berth) : null;
     const ghost = (from: Pt, at: Pt, to?: Pt | null) => {
-      const a = xy(from), c = xy(at);
-      const b = to ? xy(to) : null;
-      parts.push(`<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${c.x.toFixed(1)} ${c.y.toFixed(1)}${b ? `L${b.x.toFixed(1)} ${b.y.toFixed(1)}` : ""}" fill="none" style="stroke:var(--ferry-ghost);stroke-width:2px;stroke-opacity:.85;stroke-dasharray:4 4"/>`);
+      const c = xy(at);
+      parts.push(`<path d="${to ? straight(from, at, to) : straight(from, at)}" fill="none" style="stroke:var(--ferry-ghost);stroke-width:2px;stroke-opacity:.85;stroke-dasharray:4 4"/>`);
       if (waying) parts.push(`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" style="fill:var(--ferry-ghost);stroke:var(--map-land);stroke-width:2px"/>`);
     };
     const wp = waying && this.at && this.wayWater() !== false ? this.wayPlace(this.at) : null;
@@ -1223,15 +1228,15 @@ export class FerryDraw implements DrawTool {
     }
     // where a click would put a new port (T-2468), its landing and berth as a port's, in the ghost colour
     if (!waying && this.at && !touchInput.peek() && u.kind === "shore" && portCheck?.ok !== false) {
-      const a = xy(u.landing), b = xy(u.berth);
-      parts.push(`<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}" style="stroke:var(--ferry-ghost);stroke-width:2.5px"/>`);
+      const a = xy(u.landing);
+      parts.push(`<path d="${straight(u.landing, u.berth)}" style="stroke:var(--ferry-ghost);stroke-width:2.5px"/>`);
       parts.push(`<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="5.5" style="fill:var(--map-land);stroke:var(--ferry-ghost);stroke-width:2.5px"/>`);
     }
     // each port: a line from its landing to its berth and a station circle; the active end larger
     const ei = endIndex(this.ports.length, this.head);
     this.ports.forEach((p, i) => {
-      const a = xy(p.landing), b = xy(p.berth), big = i === (u.kind === "handle" ? u.i : -1);
-      parts.push(`<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}" style="stroke:${col};stroke-width:2.5px"/>`);
+      const a = xy(p.landing), big = i === (u.kind === "handle" ? u.i : -1);
+      parts.push(`<path d="${straight(p.landing, p.berth)}" style="stroke:${col};stroke-width:2.5px"/>`);
       const at = `cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}"`;
       // T-3142: a port the line serves one way is filled on the half to the right of the way the boats go
       const way = this.dirty || p.node === null ? undefined : this.oneWay.get(p.node);

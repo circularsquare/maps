@@ -265,6 +265,14 @@ fn a_short_bus_between_two_train_stations_is_a_bus() {
     net.line_kind[0] = LineKind::Bus;
     let slots = LineSlots::new(&net);
     assert_eq!((0..4).map(|s| slots.has_train(s)).collect::<Vec<_>>(), vec![false; 4]);
+    // T-4248 (docs/world.md "Demand packs and the market"): a short ferry over 180 degrees is no longer than the train
+    (net.line_kind[0], net.line_kind[1]) = (LineKind::Train, LineKind::Ferry);
+    let (over, train) = (net.line_stops[3] as usize, net.line_stops[1] as usize);
+    (net.st_x[0], net.st_x[over], net.st_x[train]) = (14_990e3, -14_990e3, 14_890e3);
+    for (round_m, first) in [(30_000e3, train), (f64::INFINITY, over)] {
+        let at = [over, train];
+        assert_eq!(at[LineSlots::round(&net, round_m).pick([].into_iter(), &at, 1)[0]], first);
+    }
 }
 
 /// docs/demand-runtime.md "Station search" and docs/demand-rules.md "Capacity and crowding" M134.

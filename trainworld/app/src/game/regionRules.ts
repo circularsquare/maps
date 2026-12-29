@@ -17,7 +17,7 @@ import { groundDist } from "./coords";
 import { lineFares } from "./fareInEffect";
 import { busStopsById, stopsById } from "./stops";
 import type { LineInput, LineStats, StationInput, WorldView } from "./types";
-import { lonGap, lonNear } from "./frame";
+import { lonGap, lonHome, lonNear } from "./frame";
 import { upgradeUpkeep } from "./upgrades";
 import { checkPatches, freshly, perLineOf, sameBuilt, type PerLine } from "./worldDiff";
 
@@ -141,7 +141,7 @@ export function busKmByRegion(w: WorldView, line: string): Map<string, number> {
       for (let k = 0; k + 3 < r.length; k += 2) {
         acc += groundDist(r[k], r[k + 1], r[k + 2], r[k + 3]);
         if (acc < piece && k + 4 < r.length) continue;
-        add(out, placeAt((ll[from] + ll[k + 2]) / 2, (ll[from + 1] + ll[k + 3]) / 2) ?? "", acc * scale);
+        add(out, placeAt(lonHome((ll[from] + lonNear(ll[k + 2], ll[from])) / 2), (ll[from + 1] + ll[k + 3]) / 2) ?? "", acc * scale);
         from = k + 2;
         acc = 0;
       }

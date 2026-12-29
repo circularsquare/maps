@@ -2,9 +2,10 @@
 
 use super::super::super::bus::{self, BusRoute, HandAt, HandStop};
 use super::super::super::ferry::{self, FerryRoute};
+use super::super::super::frame;
 use super::super::super::net::{GroupLook, Network, StationData, Weekend, DAY_UNKNOWN};
 use super::super::super::params::*;
-use super::super::{one_way_default, saved_stops, NEWER_FORMAT, OLD_BUS_ROWS, R, W};
+use super::super::{one_way_default, saved_stops, NEWER_FORMAT, OLD_BUS_ROWS, SHORT_WAY_LEVEL, R, W};
 use super::{picked, DecodeCtx, EncodeCtx};
 
 // --- LUI1 ---
@@ -355,7 +356,7 @@ pub(crate) fn read_lfr<const VERSION: u8>(r: &mut R, c: &mut DecodeCtx) -> Resul
     for _ in 0..r.u()? {
         let (i, built) = (r.ux()?, r.u()? != 0);
         let mut at = [0.0; 2];
-        let (mut points, mut kinds, mut v) = (vec![], vec![], vec![]);
+        let (mut points, mut kinds, mut v): (Vec<[f64; 2]>, Vec<u8>, Vec<f64>) = (vec![], vec![], vec![]);
         for _ in 0..r.u()? {
             points.push(r.step(&mut at)?);
             kinds.push(r.u()? as u8);
@@ -365,6 +366,17 @@ pub(crate) fn read_lfr<const VERSION: u8>(r: &mut R, c: &mut DecodeCtx) -> Resul
                 2 => ferry::v_from_lfr2(mps),
                 _ => mps,
             });
+        }
+        if c.level < SHORT_WAY_LEVEL {
+            // a point in the middle of each leg that went round the world keeps it on that way
+            for k in (1..points.len()).rev() {
+                let (a, b) = (points[k - 1], points[k]);
+                if (b[0] - a[0]).abs() > frame::WORLD_W / 2.0 {
+                    points.insert(k, [quant(0.5 * (a[0] + b[0])), quant(0.5 * (a[1] + b[1]))]);
+                    kinds.insert(k, ferry::K_ROUTE);
+                    v.insert(k, v[k - 1].min(v[k]));
+                }
+            }
         }
         if i < c.n_lines {
             c.net.line_ferry[i] = Some(FerryRoute::new(points, kinds, v, built));

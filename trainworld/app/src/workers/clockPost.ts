@@ -9,7 +9,7 @@ import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
 import { bandEdges, diagramGraph, drawsBus, placedOnPieces, type DiagramGraph } from "../diagram/graph";
 import { nodeLngLat, regionGroups } from "../diagram/regions";
-import { busGraph, stopsIn } from "../diagram/busGraph";
+import { busFrame, busGraph, stopsIn } from "../diagram/busGraph";
 import { cutLines } from "../diagram/cut";
 import { StrokeSender, strokesOfPieces, type BendRange, type StrokeKind, type StrokeMode } from "../map/strokePost";
 import { NO_CITIES } from "./saveFile";
@@ -124,17 +124,12 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
     });
     const lone = buses.filter((l) => !stopsIn(l, boxes));
     if (lone.length) {
-      const frameOf = (ls: ClockLine[]) => {
-        let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
-        for (const l of ls) for (const p of l.bus!.stops) (w = Math.min(w, p.lng)), (e = Math.max(e, p.lng)), (s = Math.min(s, p.lat)), (n = Math.max(n, p.lat));
-        return makeAnchor(Math.round((w + e) / 2), Math.round((s + n) / 2), 0);
-      };
-      const all = busGraph(lone, cx, frameOf(lone)), byId = new Map(lone.map((l) => [runKey(l), l]));
+      const all = busGraph(lone, cx, busFrame(lone)), byId = new Map(lone.map((l) => [runKey(l), l]));
       const bg = regionGroups(all);
       for (const nodes of bg.length > 1 ? bg : [null]) {
         if (!nodes) { graphs.push(all); break; }
         const inIt = new Set(nodes), ls = all.lines.filter((l) => l.chain.length && inIt.has(l.chain[0])).map((l) => byId.get(runKey(l))!);
-        graphs.push(busGraph(ls, cx, frameOf(ls)));
+        graphs.push(busGraph(ls, cx, busFrame(ls)));
       }
     }
   }

@@ -318,10 +318,13 @@ export function buildRaster(get: TileGet, b: Box): Raster {
   /** bridge segments in cell units, x0, y0, x1, y1 */
   const segs: number[] = [];
   const reachC = BRIDGE_GAP_M / cell;
+  const west = tileSpan(b, b.z ?? WATER_ZOOM).x;
   for (const [tx, ty, tz] of tilesOf(b)) {
     const t = get(tx, ty, tz);
     const ext = t.extent, nt = 2 ** tz;
-    const cx = (px: number) => (f.x(((tx + px / ext) / nt) * 360 - 180) - x0) / cell;
+    // the tile's own column under the box, for one past 180 degrees
+    const col = west + ((((tx - west) % nt) + nt) % nt);
+    const cx = (px: number) => (f.x(((col + px / ext) / nt) * 360 - 180) - x0) / cell;
     const cy = (py: number) => {
       const n = Math.PI - (2 * Math.PI * (ty + py / ext)) / nt;
       return (f.y((180 / Math.PI) * Math.atan(Math.sinh(n))) - y0) / cell;
@@ -1610,6 +1613,15 @@ interface V {
   sharp?: boolean;
   /** on a leg with no route */
   bad?: boolean;
+}
+
+/** A line's points, each the short way round from the one before, so past 180 degrees if the line goes over it. */
+export function runOn(points: LinePoint[]): LinePoint[] {
+  let lon = 0;
+  return points.map((p) => {
+    lon = p.at[0] + 360 * Math.round((lon - p.at[0]) / 360);
+    return { ...p, at: [lon, p.at[1]] };
+  });
 }
 
 /** Join a line's legs: their corners rounded as wide as the water allows, waypoints passed smoothly,

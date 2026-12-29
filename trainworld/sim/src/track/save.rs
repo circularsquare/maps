@@ -45,7 +45,8 @@ use decode::decode_read_at;
 /// trains to the bit, and the lines the settle left circling; without it a load settles in full.
 /// A trailing `LFR3` block (T-2193, T-2450, T-3435) makes stations ports (their berths) and gives the ferry
 /// lines their routes; without it there are none. `LFR2` and `LFR1` are the same with their speeds searched at 32
-/// and 25 km/h in open water, raised on load (`ferry::v_from_lfr2`, `v_from_lfr1`).
+/// and 25 km/h in open water, raised on load (`ferry::v_from_lfr2`, `v_from_lfr1`). A leg from one side of 180 to
+/// the other goes the short way; in a save below `SHORT_WAY_LEVEL` it went round the world, and does so still.
 /// A trailing `BLD1` block (T-2217) carries the station buildings; without it there are none.
 /// A trailing `LBD1` block (T-2871) carries the day each constructed station, edge and line was
 /// first built; without it, or where it is damaged, they read as built before recording began.
@@ -485,6 +486,10 @@ const _: () = assert!(LEVEL >= TWO_WAY_END_LEVEL);
 /// T-6029: the first level whose `LRS1` flag 16 stores `RunStop::one` (a player's one-way stop); a save below it sets
 /// `one` once from its pins on load (`runs::ones_from_old_pins`).
 pub const ONES_LEVEL: u32 = 81;
+/// T-4248: the first level whose ferries' legs go the short way over 180 (save-levels/T-4248-ferries.level). When this lands
+/// after other levels, it is `LEVEL` as it then is.
+pub const SHORT_WAY_LEVEL: u32 = 131;
+const _: () = assert!(LEVEL >= SHORT_WAY_LEVEL);
 /// T-6111 / T-6146 / T-6150 / T-6551: the first level whose joints all store their track-end ids and pairs (no guessed
 /// pairs or non-meeting multi-joins between 2+ pieces); a save or clip below it settles joins once after its first derive
 /// (`Network::settle_old_joins`).
