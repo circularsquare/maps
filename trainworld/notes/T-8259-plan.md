@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-29 10:41 (orchestrator, to t8259):** Reviewed by Neon: no fault in the code, one test missing. In test_university_sources.py add the neighbouring refusal: two of three colleges out of reach, so placed > 0 but under 95% and more than max(1, 5%) of colleges left out, still raises 'university location coverage below 95%'. Run that test file and the gates, no rebase, and report in 5 lines.
 
+**Call made mid-build, 12-29 10:52 (orchestrator, to t8259):** Two more rows for airport_passengers.csv, same terms as the others, idents checked against OurAirports (stop on a mismatch): Avalon (YMAV, AVV), 1250000, 2026, source 'operator: 1.25 million a year, Avalon Airport aviation manager, 2026-07-22 (https://www.melbourne.org.au/news/avalon-airport-melbourne-building-victorias-gateway-for-growth); BITRE leaves Avalon out as confidential'. Sunshine Coast (YBSU, MCY), 1728391, 2025, source 'BITRE Airport traffic data 1985 to 2025, calendar years'. No airport pass. If you have already finished, I add them at the landing.
+
 ## Settled by world data (2026-12-29), wins over the text below
 
 - A college's count is shared over its campuses only when the official file classes it as two-year or mostly two-year (321 colleges, about 563,000 students moved). A university keeps its count at its address: its outlying land (RELLIS, Sugar Land, South Boulder) holds far fewer students than its area says.
