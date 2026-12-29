@@ -464,6 +464,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8334 [P1] {L:edit-speed} The blueprint's price never holds up the next click
   - Context: T-8333, 12-29, Anita's recording on her big save: 39 of 164 clicks waited behind a blueprint price, 16.7 of 33.4 s of all edit waiting. The next click calls the price off with the stop signs hovers use.
   - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
+- T-8335 [P1] {L:edit-speed} Dragging the globe with a build tool stays smooth
+  - Context: T-8267, 12-29, Anita's save: 83 ms a frame with the track tool on the globe, 200 with stations, 17 on the flat map; the pointer's place mixes two cameras, so every node and piece is searched.
+  - Goal: A map drag with a tool on searches no whole network, globe as flat; counted in work
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
