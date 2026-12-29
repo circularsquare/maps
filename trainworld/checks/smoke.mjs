@@ -21,7 +21,7 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, SAVES, NOISE, SMOKE_FIGURES, launchChrome, collectErrors, keepLegacyButton, demandFinal, finalInPage, acrossLine, buildLine, pickFreePort, registry, startVite } from './lib.mjs';
+import { GAME_NAVIGATION, HERE, MAPS, REAL_SAVE, SAVES, NOISE, SMOKE_FIGURES, launchChrome, collectErrors, dismissLoadDialogs, demandFinal, finalInPage, acrossLine, buildLine, pickFreePort, registry, startVite } from './lib.mjs';
 import { PROFILES_PER_LINE } from './lib/profiles.mjs';
 import { serveRelease } from './static-serve.mjs';
 
@@ -359,11 +359,7 @@ async function newGames(ctx, BASE, sep, errors) {
 
 /** Clicks on the real save's stations and trains. */
 async function clicks(page) {
-  // The save update can cover both click targets. The served build exposes no /src modules.
-  await page.waitForFunction(() => document.querySelector('dialog.confirmation[open]') ||
-    (!window.tw.clock.held.peek() && !document.querySelector('.loading-card')));
-  const keep = keepLegacyButton(page);
-  if (await keep.isVisible()) await keep.click();
+  await dismissLoadDialogs(page);
 
   // 4. a click on a station picks it: stations with no other station within 400 m, at zoom 16
   try {

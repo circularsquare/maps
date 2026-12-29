@@ -291,7 +291,8 @@ export const STATE = {
       const p = m.project([lng, lat]), x = r.left + p.x, y = r.top + p.y;
       const inView = p.x >= 0 && p.y >= 0 && p.x <= r.width && p.y <= r.height;
       const top = inView ? document.elementFromPoint(x, y) : null;
-      const onMap = !!top && (top === m.getCanvas() || box.contains(top) || top.closest('.maplibregl-canvas-container, .tool-marks, .maplibregl-marker') !== null);
+      // Capacity dots handle map picks too. A track aim still avoids them because a junction can win.
+      const onMap = !!top && (top === m.getCanvas() || box.contains(top) || top.closest('.maplibregl-canvas-container, .tool-marks, .maplibregl-marker, .cap-mark') !== null);
       const cover = onMap ? null : !inView ? 'outside the view' : top ? (top.id ? '#' + top.id : top.tagName.toLowerCase() + '.' + [...top.classList].join('.')) + ' ' + (top.closest('[aria-label], [id]')?.getAttribute('aria-label') ?? top.closest('[id]')?.id ?? '') : 'nothing';
       return { x, y, onMap, cover };
     });
