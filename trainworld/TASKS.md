@@ -458,6 +458,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8331 [P3] {L:map-look} The loading bar never goes back while converting old saves
   - Context: T-8323's game look, 12-29, typical save (v0.4): the card reached 24%, the conversion showed its own count for 8 s, then the percent began again at 0%. Older than T-8323; saves of the current version don't convert.
   - Goal: Opening an old save shows one bar that only goes forward, conversion included
+- T-8333 [P1] {L:edit-speed} Small changes no longer go through the whole network
+  - Context: Anita 12-29: 'could we maybe systematically find every check that like looks through all line piece or looks through all drawings in general or something?' Nine Neons read app and sim: about 200 rows in artifacts/trainworld/review/scans.
+  - Goal: Pointer, map moves, clock states and edits on a big save do only the changed or visible part, each checked place fixed or named with a reason
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
