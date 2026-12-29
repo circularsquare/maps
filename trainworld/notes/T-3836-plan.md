@@ -105,3 +105,10 @@ After a refresh only `real_names.py` runs again (about 3 minutes); no city is re
 - Edit time ok: nothing runs after the start. Derived state: the names file, written with each save it belongs to, checked at each release build. Limits: none. Goals: none further away. Sonnet for all three.
 
 VERDICT: simplest
+
+## For landing B's builder (world data, 12-29)
+
+- The 42 files are in `trainworld/data/packs/real/<city>.names.json`, 1.08 MB together. Stations are [name, x_mm, y_mm, {lang: name}], lines [index from zero, name, {lang: name}].
+- Traditional Chinese is zh-TW, Simplified zh-Hans: match them to the app's own language codes. Osaka has ja and ko, Tokyo en and ko, Moscow ru.
+- Istanbul, Madrid, Delhi, Melbourne and Toronto have a file with nothing in it: an empty file, and a missing one, must work like today.
+- The files are not in freeze 20261229-083719. Test against `data/packs/real` in the tree; 8800 shows the names from the first freeze after 12-29 13:40.
