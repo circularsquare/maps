@@ -8,7 +8,7 @@
 // forgets it), so a dev page or a check makes no request that could fail. Everything waits for
 // `/noritetsu/config` to say `trainworld`: an older server, or none, keeps every icon hidden.
 //
-// While signed in, each normal game's points (the forecast weekday's, the Cities tab's) and its weekday profit (T-3879) are sent at
+// While signed in, each normal or modded game's points (the forecast weekday's, the Cities tab's) and its weekday profit (T-3879) are sent at
 // most every two wall minutes when they change and only from a whole final solve (T-3639), joined or
 // not, so a board is current the moment its player joins. A game owns a random id per browser slot
 // (`GAMES_KEY`), or its account game's id (T-988); a sandbox sends only the fact, once, which the server keeps for good. A slot deleted here
@@ -423,6 +423,13 @@ const EARLIER = "earlier:";
 const entryOf = (slot: string): GameEntry | undefined => { const e = games()[slot]; return isStale(slot, e) ? undefined : e; };
 const stamped = (slot: string, e: GameEntry): GameEntry => ({ ...e, origin: originOf(slot) ?? e.origin });
 
+/** The id follows the game across accounts. Only the same account can reuse a send, notice or share. */
+function scoreEntry(slot: string, acct: string): GameEntry {
+  const e = entryOf(slot);
+  const id = slotAt(slot)?.cloud?.id ?? e?.id ?? newGameId();
+  return e?.id === id && e.acct === acct ? e : { id, acct };
+}
+
 /** The playing game's slot, when it is a stored one this tab writes (not a `?new=1` page). */
 function playingSlot(): string | null {
   const s = saveSlotsState.peek();
@@ -456,16 +463,13 @@ export async function gameForShare(): Promise<string | null> {
   tidyEntries(); // an earlier game's entry in this slot is put aside first, never written over (T-3720)
   void dropDeleted();
   await sendScores(true);
-  const cid = saveSlotsState.peek().slots.find((x) => x.key === slot)?.cloud?.id;
-  let e = entryOf(slot) ?? { id: cid ?? newGameId() };
-  if (cid && e.id !== cid) e = { id: cid };
-  if (m && unranked(m) && !e.sandbox && m.game === listed) {
+  const e = scoreEntry(slot, s.account.id);
+  if (m && scoreMode(m) !== "normal" && !e.sandbox && m.game === listed) {
     try {
       await api("PUT", `trainworld/score/${e.id}`, latch(m));
       e.sandbox = true;
     } catch { /* shared untagged */ }
   }
-  e.acct = s.account.id;
   e.shared = true;
   lsSet(GAMES_KEY, { ...games(), [slot]: stamped(slot, e) });
   return e.id;
@@ -501,12 +505,11 @@ function figures(): { day: number; points: number; cities: Record<string, number
   return { day: Math.floor(hour / 24), points, cities, profit: clamp(profit), profitCities };
 }
 
-/** A game whose figures never rank: a sandbox, (T-3115) a copy of a shared network, or (T-3707) a modded game, which
- * the server is told is a sandbox so it never ranks there either, the copy's own play notwithstanding. */
-const unranked = (m: { mode: string; copy?: boolean; modded?: boolean }) => m.mode === "sandbox" || m.copy === true || m.modded === true;
+type ScoreGame = { mode: string; copy?: boolean; modded?: boolean };
+const scoreMode = (m: ScoreGame) => m.mode === "sandbox" || m.copy ? "sandbox" : m.modded ? "modded" : "normal";
 /** T-3707: the latch the server keeps for good; a modded game says so (older servers read it as a sandbox's). T-3721: a
  * copy played as a normal game says so too, which its share shows as Copy. */
-const latch = (m: { mode: string; copy?: boolean; modded?: boolean }) =>
+const latch = (m: ScoreGame) =>
   m.modded ? { mode: "sandbox", modded: true } : m.mode !== "sandbox" && m.copy === true ? { mode: "sandbox", copy: true } : { mode: "sandbox" };
 
 /** T-3707: the server keeps scores only from the published game, and refused this page's (shonei-server
@@ -515,6 +518,9 @@ const latch = (m: { mode: string; copy?: boolean; modded?: boolean }) =>
 export const scoresRefused = signal(false);
 let refusedAt = 0;
 const REFUSED_WAIT_MS = 10 * 60_000;
+// An older server rejects only the modded mode. Allow a deploy to catch up without suppressing normal scores.
+let moddedRetryAt = 0;
+const refusedModded = new Set<string>();
 
 let sending = false;
 /** Send the playing game's figures if they changed and the gap has passed (`now` skips the gap). */
@@ -526,50 +532,53 @@ export async function sendScores(now = false): Promise<void> {
   if (sending || !s || accountState.peek() !== "on" || !slot || !m || m.game !== saveSlotsState.peek().game) return;
   const acct = s.account.id;
   tidyEntries(); // T-3720: an earlier game's entry in this slot is put aside, never written over or waited on
-  // T-988: the slot's game id on the account names its figures too (a fork or a kept copy has a new one)
-  const cid = saveSlotsState.peek().slots.find((x) => x.key === slot)?.cloud?.id;
-  let e = entryOf(slot) ?? { id: cid ?? newGameId() };
-  if (cid && e.id !== cid) e = { id: cid };
-  let body: unknown;
-  if (unranked(m)) {
-    // only a game that may have figures on this account needs the notice; a modded one is latched anyway (T-3707), so
-    // a build that does not read the mark (an open tab of an older one) can never list it
-    if (e.sandbox || (!m.modded && (e.acct !== acct || !e.sent))) return;
-    body = latch(m);
-  } else {
-    const f = figures();
-    if (!f || (scoresRefused.peek() && Date.now() - refusedAt < REFUSED_WAIT_MS)) return;
-    // (the server's profit flag too: a server that dropped `profit` is sent to again once it keeps it)
-    const sig = JSON.stringify([f.points, f.cities, f.profit ?? null, f.profitCities ?? null, accountConfig.peek()?.trainworldProfit === true]);
-    const before = e.acct === acct ? e.sent : undefined;
-    if (sig === before || (!before && f.points <= 0)) return;
-    if (!now && before && Date.now() - (e.at ?? 0) < SEND_GAP_MS) return;
-    body = { mode: "normal", build: BUILD, ...f };
-    e.sent = sig;
-  }
+  const e = scoreEntry(slot, acct);
+  const refusalKey = `${acct}:${e.id}`;
+  const mode = scoreMode(m);
+  const before = e.sent;
+  // Hiding a previously ranked game cannot wait for a final solve, the send gap or a published build.
+  const notice = mode !== "normal" && (m.modded || before) && !e.sandbox;
+  const blocked = mode === "sandbox" || (scoresRefused.peek() && Date.now() - refusedAt < REFUSED_WAIT_MS)
+    || (mode === "modded" && (Date.now() < moddedRetryAt || refusedModded.has(refusalKey)));
+  const f = blocked || (!now && before && Date.now() - (e.at ?? 0) < SEND_GAP_MS) ? null : figures();
+  // A server that dropped profit gets another send once it keeps it.
+  const sig = f && JSON.stringify([mode, f.points, f.cities, f.profit ?? null, f.profitCities ?? null, accountConfig.peek()?.trainworldProfit === true]);
+  const submit = f && sig !== before && (before || f.points > 0) ? sig : null;
+  if (!submit && !notice) return;
   sending = true;
   try {
-    await api("PUT", `trainworld/score/${e.id}`, body);
-    if (unranked(m)) e.sandbox = true;
-    else {
-      delete e.sandbox; // listed, so not latched: a 403 remembered by mistake, or a latch taken off by hand
-      if (scoresRefused.peek()) scoresRefused.value = false;
+    const path = `trainworld/score/${e.id}`;
+    let needsNotice = !submit;
+    if (submit) {
+      try {
+        await api("PUT", path, { mode, build: BUILD, ...f });
+        e.sent = submit;
+        e.at = Date.now();
+        if (mode === "normal") delete e.sandbox;
+        scoresRefused.value = false;
+      } catch (error) {
+        const { status, code } = error as ApiError;
+        if (status === 403) {
+          if (mode === "modded") refusedModded.add(refusalKey);
+          e.sandbox = true;
+          e.sent = submit;
+        } else {
+          if (status === 426 || code === "unpublished") { scoresRefused.value = true; refusedAt = Date.now(); }
+          else if (mode === "modded" && status === 400) moddedRetryAt = Date.now() + REFUSED_WAIT_MS;
+          else return;
+          if (!notice) return;
+          needsNotice = true;
+        }
+      }
     }
-    e.acct = acct;
-    e.at = Date.now();
+    if (needsNotice) await api("PUT", path, latch(m));
+    if (mode !== "normal") e.sandbox = true;
     // a share made while this went up (gameForShare) is kept: its mark takes the share down with the game
-    if (games()[slot]?.id === e.id && games()[slot]?.shared) e.shared = true;
-    lsSet(GAMES_KEY, { ...games(), [slot]: stamped(slot, e) });
+    const all = games(), current = all[slot];
+    if (current?.id === e.id && current.acct === acct && current.shared) e.shared = true;
+    lsSet(GAMES_KEY, { ...all, [slot]: stamped(slot, e) });
     if (boards.peek().at) boards.value = { ...boards.peek(), at: 0 }; // the boards may have moved
-  } catch (err) {
-    // T-3707: not the published build (a dev page, or a tab open since a publish): none of this page's will be kept
-    if ((err as ApiError).code === "unpublished") { scoresRefused.value = true; refusedAt = Date.now(); }
-    // a game the server knows as a sandbox: it stays unlisted, so stop asking
-    else if ((err as ApiError).status === 403) {
-      const shared = e.shared || (games()[slot]?.id === e.id && games()[slot]?.shared) || undefined;
-      lsSet(GAMES_KEY, { ...games(), [slot]: stamped(slot, { ...e, sandbox: true, acct, ...(shared ? { shared } : {}) }) });
-    }
-  } finally {
+  } catch { /* retry the notice on the next send */ } finally {
     sending = false;
   }
 }
@@ -655,7 +664,7 @@ async function dropOnce() {
     // a game another slot here holds lives on there (a tab's change kept aside, keepOtherTabs)
     const holder = holderOf(e.id);
     if (holder) { forgetEntry(slot, e.id, holder.key); continue; }
-    if ((e.sent && !e.sandbox) || e.shared) {
+    if (e.sent || e.shared) {
       if (!s || e.acct !== s.account.id || accountState.peek() !== "on") continue; // later, signed in
       if (!await goneFromAccount(e.id)) continue; // T-3720: later, once the account no longer has it
       if (games()[slot]?.id !== e.id || holderOf(e.id)) continue; // changed during the list's request
