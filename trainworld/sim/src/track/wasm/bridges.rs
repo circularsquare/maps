@@ -18,7 +18,9 @@ impl TrackApi {
         let least = if full { geom::ramps().per_level } else { geom::ramps().floor };
         let b = bridge::over(&f, shape, &wet, [Lv::GROUND, Lv::of(1)], lift, least);
         self.bridge_refused |= b.is_err();
-        b.ok().flatten()
+        let line = b.ok().flatten();
+        self.route_on_bridge = line.is_some();
+        line
     }
 
     /// T-2414: what a bridge refusal names: the end of `shape` (start first) with water within a
@@ -128,19 +130,27 @@ impl TrackApi {
 
     /// The drawing `shape` as the line it is laid as: its corners, and its levels as ramps. It is bridged over water, or
     /// ramped over or under track it crosses (`ramped`), else as drawn, a ramp in the middle of each leg that changes level,
-    /// or beside the middle where that clears track it crosses (`heights::clear_of`).
+    /// or where it clears track it crosses (`heights::clear_of`). `route_ramp_m` is then the length its ramps have.
     /// `full`: over water, require full-length ramps so a blueprint loose end can be lifted before shortening.
     pub(super) fn shaped(&mut self, shape: &[Pi], lift: [bool; 2], on: [&[u32]; 2], full: bool) -> Line {
+        let now = geom::ramps();
+        self.route_ramp_m = now.per_level.round() as u16;
         if let Some(line) = self.ramped(shape, lift, on, full) {
             return line;
         }
         let net = &self.w.net;
-        let mut line = Line { v: geom::corners(shape), from: shape[0].level, ramps: net.decide(shape, geom::ramps()) };
+        let mut line = Line { v: geom::corners(shape), from: shape[0].level, ramps: net.decide(shape, now) };
         if !line.ramps.is_empty() {
             let f = net.fit_line(&line);
-            let crossed = to_clear(net, &f, on, self.route_kind_of(self.route_tracks), self.route_tracks, self.route_pitch);
-            if let Some(ramps) = heights::clear_of(line.from, &line.ramps, f.len, &crossed) {
-                line.ramps = ramps;
+            let (kind, tracks) = (self.route_kind_of(self.route_tracks), self.route_tracks);
+            let crossed = to_clear(net, &f, on, kind, |_| true, |e| net.drawing_hits(&f, tracks, self.route_pitch, e));
+            let room = Room { crossed, ..Room::default() };
+            if !room.clear(line.from, &line.ramps, f.len) {
+                let lengths: Vec<_> = ramp_tries(self.route_kmh, kind).into_iter().filter(|&m| m as f64 <= now.per_level).map(|m| Ramps::of(m, kind)).collect();
+                if let Some((ramps, r)) = heights::clear_of(line.from, &line.ramps, f.len, now, &lengths, &room) {
+                    line.ramps = ramps;
+                    self.route_ramp_m = r.per_level.round() as u16;
+                }
             }
         }
         line
@@ -152,6 +162,7 @@ impl TrackApi {
     /// `ramp_found` where there is such track, and `ramp_failed` where the ramps have no room. `on`: the pieces the
     /// shape meets at each end (`pieces_met`). `full`: passed to `bridged` when no track is crossed.
     pub(super) fn ramped(&mut self, shape: &[Pi], lift: [bool; 2], on: [&[u32]; 2], full: bool) -> Option<Line> {
+        self.route_on_bridge = false;
         let n = shape.len();
         if self.ramp_try == Ramp::Flat || n < 2 {
             return self.bridged(shape, lift, full);
@@ -228,28 +239,134 @@ fn crossed(net: &Network, f: &geom::Fit) -> Vec<(u32, f64, f64)> {
     out
 }
 
-/// Where a drawing of `tracks` tracks of `kind` `pitch` m apart, laid as `f`, crosses track its ramps have to clear, measured as
-/// `find_crossings` does: where the center lines cross, and at a junction's own crossing where the rails do too. None
-/// within `SHARED_NODE_CLEAR` of a node the two share. `on`: the pieces it meets at each end.
-fn to_clear<'a>(net: &'a Network, f: &geom::Fit, on: [&[u32]; 2], kind: TrackKind, tracks: u8, pitch: f64) -> Vec<heights::Crossed<'a>> {
+/// Where a line of track of `kind`, laid as `f`, crosses the track that `meets` says its ramps have to clear, measured as
+/// `find_crossings` does: where the center lines cross, and at a junction's own crossing where the rails do too
+/// (`rail_hits`, with a piece). None within `SHARED_NODE_CLEAR` of a node the two share. `on`: the pieces it meets at each end.
+fn to_clear<'a>(
+    net: &'a Network, f: &geom::Fit, on: [&[u32]; 2], kind: TrackKind, meets: impl Fn(u32) -> bool,
+    rail_hits: impl Fn(u32) -> Vec<(f64, f64, bool, f64, f64)>,
+) -> Vec<heights::Crossed<'a>> {
     let ends = [0.0, f.len].map(|s| geom::pos_at(&f.pieces, s));
     let past_node = |e: u32, x: f64, y: f64| !(0..2).any(|w| on[w].contains(&e) && (x - ends[w].0).hypot(y - ends[w].1) < SHARED_NODE_CLEAR * net.k_at(y));
     let mut all = crossed(net, f);
     all.retain(|&(e, s, _)| {
         let (x, y, _) = geom::pos_at(&f.pieces, s);
-        past_node(e, x, y)
+        meets(e) && past_node(e, x, y)
     });
-    let own = |&&(e, s, _): &&(u32, f64, f64)| (0..2).any(|w| on[w].contains(&e) && crate::track::net::parts_across(&f.pieces, w, s, net.edge_pieces(e)));
-    let mut rails = vec![];
-    for &(e, at, _) in all.iter().filter(own) {
-        // Each rail crossing belongs to the nearest one of the center lines.
-        let nearest = |s: f64| all.iter().filter(|c| c.0 == e).map(|c| c.1).min_by(|a, b| (a - s).abs().total_cmp(&(b - s).abs()));
-        let hits = net.drawing_hits(f, tracks, pitch, e);
-        // A metre either way: a curve's chords start elsewhere once its ramp has moved, and the crossing with them.
-        rails.extend(hits.into_iter().filter(|&(s, _, _, x, y)| past_node(e, x, y) && nearest(s) == Some(at)).flat_map(|(s, t, ..)| [(e, s - 1.0, t), (e, s + 1.0, t)]));
+    let mut out = vec![];
+    for &(e, at, t) in &all {
+        let own = (0..2).any(|w| on[w].contains(&e) && crate::track::net::parts_across(&f.pieces, w, at, net.edge_pieces(e)));
+        let crossed = |s, t| heights::Crossed { s, vert: net.edge_vert(e), t, flat: kind.crosses_flat(net.edge_kind[e as usize]), own };
+        out.push(crossed(at, t));
+        if own {
+            // Each rail crossing belongs to the nearest one of the center lines.
+            let nearest = |s: f64| all.iter().filter(|c| c.0 == e).map(|c| c.1).min_by(|a, b| (a - s).abs().total_cmp(&(b - s).abs()));
+            for (s, t, _, x, y) in rail_hits(e) {
+                if past_node(e, x, y) && nearest(s) == Some(at) {
+                    // A metre either way: a curve's chords start elsewhere once its ramp has moved, and the crossing with them.
+                    out.extend([crossed(s - 1.0, t), crossed(s + 1.0, t)]);
+                }
+            }
+        }
     }
-    all.extend(rails);
-    all.into_iter().map(|(e, s, t)| heights::Crossed { s, vert: net.edge_vert(e), t, flat: kind.crosses_flat(net.edge_kind[e as usize]) }).collect()
+    out
+}
+
+/// What a laid line's ramps on piece `e` have to respect: the track it crosses, but for the pairs of pieces in `but`, its
+/// platforms and planned joints, and water. `old`: the ramps that stay.
+pub(super) fn room_on<'a>(net: &'a Network, e: u32, line: &Line, old: &'a [LaidRamp], but: &BTreeSet<(u32, u32)>) -> Room<'a> {
+    let (f, kind) = (net.fit_line(line), net.edge_kind[e as usize]);
+    let on = [0, 1].map(|w| net.ports_at(net.end_node(e, w)).ends().iter().map(|c| c >> 1).filter(|&o| o != e).collect::<Vec<_>>());
+    let meets = |o: u32| o != e && !but.contains(&(e.min(o), e.max(o)));
+    let platform = |n: u32| net.platform_len(n) as f64 / 2.0 + 1.0;
+    let mut taken: Vec<[f64; 2]> = net.platforms_on(e, 1.0).iter().map(|p| [p.mid - platform(p.node), p.mid + platform(p.node)]).collect();
+    taken.extend(net.edge_recs[e as usize].blueprint_nodes().iter().map(|b| [b.chainage() - 1.0, b.chainage() + 1.0]));
+    // T-3106: street tram track lies on the street's own bridge
+    let water = if kind == TrackKind::StreetTram { vec![] } else { bridge::water(net.water_mask.as_ref(), &f, false) };
+    Room {
+        crossed: to_clear(net, &f, [&on[0], &on[1]], kind, meets, |o| net.rail_hits(e, o)),
+        taken,
+        water: water.into_iter().map(|w| [w[0] - bridge::SHORE, w[1] + bridge::SHORE]).collect(),
+        old,
+        ..Room::default()
+    }
+}
+
+/// The pairs of pieces that cross less than a level apart: an edit isn't refused for one that was there before it.
+pub(super) fn too_close(net: &Network) -> BTreeSet<(u32, u32)> {
+    net.crossings.iter().filter(|c| c.kind == CrossKind::Bad).map(|c| (c.e1, c.e2)).collect()
+}
+
+/// The ramps an edit laid on a piece, for `clear_ramps`.
+#[derive(Default)]
+pub(super) struct RampsLaid {
+    /// Those that were there before, which stay.
+    pub old: Vec<LaidRamp>,
+    /// The level the piece was put on.
+    pub level: Option<Lv>,
+    /// The lengths per level they may have, longest first; none for the piece's own.
+    pub lengths: Vec<u16>,
+    /// Its heights before, for a change that may not turn a crossing on one level into one a level apart, or back.
+    pub was: Option<Vec<[f64; 2]>>,
+}
+
+impl TrackApi {
+    /// An edit's `ops` with the ramps it lays, piece by piece in `laid`, moved off track they cross less than a level
+    /// apart, where there is room (`heights::clear_of`). Returns the pieces changed.
+    pub(super) fn clear_ramps(&mut self, ops: &mut [Op], laid: &BTreeMap<u32, RampsLaid>) -> Vec<u32> {
+        if laid.is_empty() {
+            return vec![];
+        }
+        let before = too_close(&self.w.net);
+        let Ok(inv) = self.w.sketch(Op::Batch(ops.to_vec()), false) else { return vec![] };
+        let mut undo = vec![inv];
+        let moved = self.clear_laid_ramps(laid, &before, &mut undo);
+        for inv in undo.into_iter().rev() {
+            self.w.unsketch(inv);
+        }
+        fn put(ops: &mut [Op], to: &EdgeData, e: u32) {
+            for o in ops {
+                match o {
+                    Op::Batch(v) => put(v, to, e),
+                    Op::Edge { id, data: Some(d) } if *id == e => (d.ramps, d.ramp) = (to.ramps.clone(), to.ramp),
+                    _ => {}
+                }
+            }
+        }
+        moved.iter().for_each(|(e, d)| put(ops, d, *e));
+        moved.into_iter().map(|m| m.0).collect()
+    }
+
+    /// `clear_ramps` on an edit that is sketched already, `before` it the pairs `too_close`: the pieces changed, sketched
+    /// too, their inverses put on `undo`.
+    pub(super) fn clear_laid_ramps(&mut self, laid: &BTreeMap<u32, RampsLaid>, before: &BTreeSet<(u32, u32)>, undo: &mut Vec<Op>) -> Vec<(u32, EdgeData)> {
+        let mut moved = vec![];
+        for (&e, l) in laid {
+            let net = &self.w.net;
+            if !too_close(net).iter().any(|p| (p.0 == e || p.1 == e) && !before.contains(p)) {
+                continue;
+            }
+            let Some(mut d) = net.edge_data(e) else { continue };
+            let (line, len, now) = (net.edge_line(e), net.edge_len[e as usize], net.edge_ramps(e));
+            let own = [now.per_level.round() as u16];
+            let lengths = if l.lengths.is_empty() { &own[..] } else { &l.lengths[..] };
+            let lengths: Vec<_> = lengths.iter().map(|&m| Ramps::of(m, d.kind)).collect();
+            let room = Room { was: l.was.as_deref(), keeps: l.level, ..room_on(net, e, &line, &l.old, before) };
+            let Some((ramps, r)) = heights::clear_of(line.from, &line.ramps, len, now, &lengths, &room) else { continue };
+            if ramps == d.ramps {
+                continue;
+            }
+            d.ramps = ramps;
+            if r.per_level != now.per_level {
+                d.ramp = stored_ramp(r.per_level.round() as u16, d.kind);
+            }
+            if let Ok(inv) = self.w.sketch(Op::Edge { id: e, data: Some(d.clone()) }, false) {
+                undo.push(inv);
+                moved.push((e, d));
+            }
+        }
+        moved
+    }
 }
 
 /// Where alignment `f`, at height `own` there, crosses other track within `LEVEL_H` of level `base`

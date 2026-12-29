@@ -6,7 +6,6 @@ use super::*;
 use crate::track::{frame::near_x, lateral::q64, tracks::BlueprintNode};
 use crate::track::heights::LaidRamp;
 use crate::track::net::{PlatformAt, Where};
-use std::collections::{BTreeMap, BTreeSet};
 
 /// A piece as one of its two places has it.
 #[derive(Clone, PartialEq)]
@@ -200,7 +199,7 @@ impl TrackApi {
     /// `drawn`, planned in the planned view, as the one edit of the network trains run on: built track keeps its shape,
     /// what is new stands on it where it is now, and the planned shapes go to `MovePlan`. The edit as it is where
     /// it touches nothing that moves.
-    pub(super) fn laid_drawing(&mut self, drawn: &Drawing) -> Result<Op, Vec<Issue>> {
+    pub(super) fn laid_drawing(&mut self, drawn: &Drawing, asked: Option<(&[u32], Option<Lv>)>) -> Result<Op, Vec<Issue>> {
         let Drawing { op, before, after, .. } = drawn;
         let after = after.as_ref().expect("read once applied");
         let keys = |p: &Place| (p.pieces.keys().copied().collect::<BTreeSet<u32>>(), p.nodes.keys().copied().collect::<BTreeSet<u32>>());
@@ -212,6 +211,8 @@ impl TrackApi {
         let (mut ops, redrawn) = self.laid_ops(drawn, &now).map_err(|i| vec![i])?;
         let bent = self.bent_back(&ops, after, &redrawn)?;
         ops.extend(bent);
+        let laid = self.old_place_ramps(&ops, &redrawn, asked);
+        self.clear_ramps(&mut ops, &laid);
 
         let off_items = self.w.net.move_plan.off_items(&self.w.net);
         let mut next = self.w.net.move_plan.clone();
@@ -240,6 +241,26 @@ impl TrackApi {
         self.w.take_back_plans([inv]);
         ops.push(Op::MovePlan(next));
         Ok(Op::Batch(ops))
+    }
+
+    /// The pieces whose ramps `ops` lays anew where they lie now, for `clear_ramps`. A piece keeps one length of ramp for both
+    /// its places, so they are only moved.
+    fn old_place_ramps(&self, ops: &[Op], redrawn: &BTreeSet<u32>, asked: Option<(&[u32], Option<Lv>)>) -> BTreeMap<u32, RampsLaid> {
+        let net = &self.w.net;
+        let mut out = BTreeMap::new();
+        for op in ops {
+            let Op::Edge { id, data: Some(d) } = op else { continue };
+            let there = net.edge_ok(*id);
+            let old = if there { net.laid_ramps(*id) } else { &[] };
+            // (a new piece not drawn here is part of one the edit cut, with its ramps)
+            if d.ramps.is_empty() || d.ramps == old || !there && !redrawn.contains(id) {
+                continue;
+            }
+            let picked = asked.filter(|a| a.0.contains(id));
+            let was = picked.filter(|a| there && a.1.is_none()).map(|_| net.edge_vert(*id).to_vec());
+            out.insert(*id, RampsLaid { old: old.to_vec(), level: picked.and_then(|a| a.1), was, ..Default::default() });
+        }
+        out
     }
 
     /// The edit's ops with every piece already there in its old place, `now`, and cut there with the same ids. New track

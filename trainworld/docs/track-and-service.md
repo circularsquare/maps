@@ -254,8 +254,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   speed cap, down to the 160 m / 5% aimed floor; only if nothing fits at any aimed speed do they
   retry at the 120 m / 6.7% floor); other tools keep the piece's own (a rebuild's, a split's,
   a bridge laid again). A drawing has a level per PI, the one selected when it was clicked, and its ramps are centred
-  between vertices of different levels, or as near the centre as puts them on one level with, or a full level from, all track the
-  drawing crosses (`heights::clear_of`). Laid track stores where its ramps are (`EdgeData::ramps`, `track/heights.rs`, R114):
+  between vertices of different levels. Where a ramp there would cross other track less than a full level apart, each ramp
+  goes where the piece has the fewest flat crossings first (a junction's own doesn't count), then where it is longest, then
+  the nearest such place (`heights::clear_of`). A level or type change, a moved junction and a bridge over water do the same, only
+  where they would be refused otherwise (`clear_ramps`): ramps that were there before stay, none goes onto a platform, a planned
+  junction or, at ground level, water and its shore, a type change switches no crossing between flat and a level apart, and at
+  least 1 m of a piece put on a level stays on it. Laid track stores where its ramps are (`EdgeData::ramps`, `track/heights.rs`, R114):
   a cut or join carries them as they are, a reshape keeps each over the same ground, moved over or shortened only where
   the piece leaves it too little room, and a new level, kind or target speed lays them again. A drawn ramp longer than its leg spreads into the legs either
   side at its two levels, as near its centre as they allow, so it starts sooner and a corner

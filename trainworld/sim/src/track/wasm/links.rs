@@ -614,7 +614,7 @@ impl TrackApi {
         });
         let laid = planned.and_then(|(mut plan, drawn)| {
             if let Some(d) = drawn? {
-                plan.take = vec![self.laid_drawing(&d)?];
+                plan.take = vec![self.laid_drawing(&d, Some((&edges, level)))?];
             }
             Ok(plan)
         });
