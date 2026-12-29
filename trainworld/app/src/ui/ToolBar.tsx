@@ -76,22 +76,31 @@ function SpeedStepper({ sig = designSpeed, max = DESIGN_GUARD, label = t("toolBa
     type={{ text: String(Math.round(kmhToShown(v))), set: (n) => { sig.value = clampDesign(kmhFromShown(n), max); } }} />;
 }
 
-/** T-5160: once the player steps the station bar's track count by hand, picking wide track in the track bar stops updating it. */
+/** Once the player changes the station count, it stops following wide track. */
 let stationTracksManual = false;
 function pickTrackCount(n: number) {
   setTrackCount(n);
   if (n >= 3 && !stationTracksManual) stationTracks.value = n;
 }
 
-/** T-3968: the track count, 1 to `MAX_TRACKS`: 1 and 2 are Single and Double track, 3 and up More laying that many. */
+function countControls(n: number, min: number, pick: (count: number) => void, disabled = false, tip?: string) {
+  const set = (value: number) => {
+    const to = Math.max(min, Math.min(MAX_TRACKS, Math.round(value)));
+    if (to === n) return false;
+    pick(to);
+    return true;
+  };
+  return {
+    count: true, disabled, tipValue: tip,
+    onStep: (step: number) => set(n + step),
+    type: disabled ? undefined : { text: String(n), tip, set: (value: number) => { set(value); } },
+  };
+}
+
 function TrackCountStepper() {
   const n = buildMode().count;
-  return <Stepper value={tNumber(n)} sizes={Array.from({ length: MAX_TRACKS }, (_, i) => tNumber(i + 1))} count label={t("toolBar.trackCountLabel")} onStep={(s) => {
-    const to = Math.max(1, Math.min(MAX_TRACKS, n + s));
-    if (to === n) return false;
-    pickTrackCount(to);
-    return undefined;
-  }} />;
+  return <Stepper value={tNumber(n)} sizes={Array.from({ length: MAX_TRACKS }, (_, i) => tNumber(i + 1))}
+    label={t("toolBar.trackCountLabel")} {...countControls(n, 1, pickTrackCount)} />;
 }
 
 /** T-4865: centre-to-centre spacing between parallel tracks, stepped through `TRACK_SPACINGS` or typed. */
@@ -341,6 +350,10 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
   const outer = on === "outer";
   const min = outer ? 3 : 2;
   const n = Math.max(min, stationTracks.value);
+  const pick = (count: number) => {
+    stationTracksManual = true;
+    stationTracks.value = count;
+  };
   return (
     <>
       <div class="group tb-count" role="group" aria-label={t("toolBar.platformTracks")}>
@@ -351,16 +364,10 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
           }}><I /></button>
         ))}
       </div>
-      {wideTrack.value && <Stepper value={t(outer ? "toolBar.moreTracks" : "toolBar.stationTracks", { count: n })} wide count
+      {wideTrack.value && <Stepper value={t(outer ? "toolBar.moreTracks" : "toolBar.stationTracks", { count: n })} wide
         sizes={(["toolBar.moreTracks", "toolBar.stationTracks"] as const).flatMap((k) => Array.from({ length: MAX_TRACKS - 1 }, (_, i) => t(k, { count: i + 2 })))}
-        label={t(outer ? "toolBar.trackCountLabel" : "toolBar.stationTracksLabel")} disabled={disabled || on === "single"}
-        tipValue={outer ? undefined : t("toolBar.stationTracksTip")} onStep={(s) => {
-          const to = Math.max(min, Math.min(MAX_TRACKS, n + s));
-          if (to === n) return false;
-          stationTracksManual = true;
-          stationTracks.value = to;
-          return undefined;
-        }} />}
+        label={t(outer ? "toolBar.trackCountLabel" : "toolBar.stationTracksLabel")}
+        {...countControls(n, min, pick, disabled || on === "single", outer ? undefined : t("toolBar.stationTracksTip"))} />}
     </>
   );
 }

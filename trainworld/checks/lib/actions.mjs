@@ -329,7 +329,7 @@ export function actions(d) {
       await d.sleep(PRESS_SETTLE_MS);
       for (let i = 1; i < points.length; i++) {
         const s = await at(points[i], 'press', center);
-        const before = await state('counts');
+        const before = await state('edgeIds');
         if (d.input === 'touch') await d.tap(s.x, s.y);
         else await d.move(s.x, s.y, { steps: 8 });
         const ghost = await until(d, () => state('drawing'), (g) => g.settled && !['search', 'fit', 'preview'].includes(g.street) && !['rest', 'search', 'fit', 'preview'].includes(g.real), { timeout, what: 'the ghost' }).catch((e) => ({ error: e.message }));
@@ -339,9 +339,10 @@ export function actions(d) {
         const last = i === points.length - 1;
         if (d.input === 'touch') await d.tap(s.x, s.y); // the second tap on the same spot confirms
         else await d.press(s.x, s.y, { shift: !last });
-        const done = await until(d, async () => ({ dr: await state('drawing'), c: await state('counts') }), (v) => !v.dr.placing && v.c.edges !== before.edges, { timeout, what: 'the segment to be placed' }).catch(() => null);
-        segments.push({ ok: !!done, edges: await state('edgesFrom', { from: before.edges }), ghost: g.preview ?? ghost.preview ?? null, notes: await see('notes') });
-        if (!done) break;
+        const edges = await until(d, async () => (await state('drawing')).placing ? [] : state('edgesFrom', { before }),
+          (added) => added.length > 0, { timeout, what: 'the segment to be placed' }).catch(() => []);
+        segments.push({ ok: edges.length > 0, edges, ghost: g.preview ?? ghost.preview ?? null, notes: await see('notes') });
+        if (!edges.length) break;
       }
       // a run left open ends: Enter with a keyboard, the touch bar's stop button (its cross) with a finger
       if ((await state('drawing')).start) await (d.input === 'touch' ? d.control({ css: '.touch-bar-host button.stop' }) : d.key('Enter'));
@@ -731,7 +732,8 @@ export function actions(d) {
         const s = pickOne(await state('stations', {}), which, 'station', which == null ? await state('selection') : null);
         return { ...s, at: [s.lng, s.lat] };
       },
-      edgesFrom: (from = 0) => state('edgesFrom', { from }),
+      edgeIds: () => state('edgeIds'),
+      edgesFrom: (from = 0) => state('edgesFrom', Array.isArray(from) ? { before: from } : { from }),
       drawing: () => state('drawing'),
       demand: () => state('demand'),
       selection: () => state('selection'),

@@ -353,16 +353,22 @@ export const STATE = {
     const w = window.tw.world.value;
     return { lines: w.save.lines.length, stations: w.save.stations.length, edges: w.edges.length, nodes: w.nodes.size, trackKm: Math.round(w.edges.reduce((a, e) => a + e.lengthM, 0) / 100) / 10 };
   },
-  /** the edges from index `from` on: id, ends, tracks, kind, built or blueprint, plus 0.5 track-rework fields */
-  edgesFrom: ({ from = 0 }) => window.tw.world.value.edges.slice(from).map((e) => ({
-    id: e.id, a: e.a, b: e.b, tracks: e.tracks, kind: e.kind, built: e.built ?? null,
-    join: e.join ?? 0, way: e.autoWay ?? e.oneWay ?? 0,
-    hsr: !!e.hsr, level: e.level ?? null, spacing: e.spacing ?? null,
-    lengthM: e.lengthM != null ? Math.round(e.lengthM * 10) / 10 : null,
-    oneWay: e.oneWay ?? 0, setWay: e.setWay ?? 0,
-    offsets: e.offsets ? [...e.offsets] : null,
-    plannedSlots: e.plannedSlots ?? null,
-  })),
+  edgeIds: () => window.tw.world.value.edges.map((e) => e.id),
+  /** A new edge can reuse an ID in a gap, so only an explicit index request can use a slice. */
+  edgesFrom: ({ from = 0, before }) => {
+    const edges = window.tw.world.value.edges;
+    const old = before && new Set(before);
+    const rows = old ? edges.filter((e) => !old.has(e.id)) : edges.slice(from);
+    return rows.map((e) => ({
+      id: e.id, a: e.a, b: e.b, tracks: e.tracks, kind: e.kind, built: e.built ?? null,
+      join: e.join ?? 0, way: e.autoWay ?? e.oneWay ?? 0,
+      hsr: !!e.hsr, level: e.level ?? null, spacing: e.spacing ?? null,
+      lengthM: e.lengthM != null ? Math.round(e.lengthM * 10) / 10 : null,
+      oneWay: e.oneWay ?? 0, setWay: e.setWay ?? 0,
+      offsets: e.offsets ? [...e.offsets] : null,
+      plannedSlots: e.plannedSlots ?? null,
+    }));
+  },
   /** stations: id (num), name, lon/lat; `near` [lng, lat] sorts them by distance from it, `limit` caps the list */
   stations: ({ near = null, limit = 1e9 } = {}) => {
     const all = window.tw.world.value.save.stations.map((s) => ({ id: s.num, name: s.name, lng: s.lng, lat: s.lat, built: !!s.built, length: s.length ?? null, upgrades: s.upgrades ?? 0 }));

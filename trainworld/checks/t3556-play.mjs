@@ -22,6 +22,79 @@ const check = (ok, what, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} 
 const C = [-73.93, 40.66];
 const P = (dx, dy) => [C[0] + dx / (111.32 * Math.cos((C[1] * Math.PI) / 180)), C[1] + dy / 111.32]; // km east, north
 
+const platforms = 'platforms the station covers';
+const trackBar = { within: '.track-bar', exact: true };
+const stationBar = { within: '.station-bar', exact: true };
+
+async function placementCounts(g) {
+  const { act, see, page } = g;
+  const tracks = (n) => act.type('Type tracks', String(n), trackBar);
+  const station = (n) => act.type(`Type ${platforms}`, String(n), stationBar);
+  const count = async () => (await see.toolbar()).steppers[platforms];
+  const mid = P(0, 1.5);
+  await act.camera(mid, 14);
+  await act.tool('track', { type: 'regular', advanced: true });
+  await tracks(0);
+  check((await see.toolbar()).pressed['Single track'], 'typing 0 selects Single');
+  await tracks(2);
+  check((await see.toolbar()).pressed['Double track'], 'typing 2 selects Double');
+  await tracks(17);
+  check((await see.toolbar()).pressed['16 tracks'], 'track count stops at 16');
+  await act.click('Fewer tracks', trackBar);
+  check((await see.toolbar()).pressed['15 tracks'], 'the minus button steps down');
+  await tracks(6);
+  check((await see.toolbar()).pressed['6 tracks'], 'More shows the typed track count');
+  const wide = await act.drawTrack([P(-0.8, 1.5), P(0.8, 1.5)]);
+  const [segment] = wide.segments;
+  check(wide.ok && segment.ghost?.ok && segment.edges.length > 0 && segment.edges.every((e) => e.tracks === 6),
+    'the preview succeeds and every edge laid has six tracks', JSON.stringify(segment));
+  await act.tool('station', { template: 'side' });
+  check(await count() === '6 platforms', 'Side follows the typed track count');
+  const field = page.getByRole('button', { name: `Type ${platforms}` });
+  await field.hover();
+  await page.getByRole('tooltip').filter({ hasText: 'Platforms the station covers' }).waitFor({ timeout: 5000 });
+  await station(6);
+  await act.tool('track', { advanced: true });
+  await tracks(6.5);
+  await act.tool('station');
+  check(await count() === '7 platforms', 'an unchanged count still follows a rounded track count');
+  await station(4);
+  await act.tool('track', { advanced: true });
+  await tracks(8);
+  await act.tool('station');
+  check(await count() === '4 platforms', 'a changed count stops following');
+  await act.hover(mid);
+  const placed = await act.placeStation(mid);
+  check(placed.ok, 'Side placed on the six-track segment');
+  await act.tool('station', { template: 'island' });
+  await station(17);
+  check(await count() === '16 platforms', 'Island stops at 16');
+  await station(1);
+  check(await count() === '2 platforms', 'Island starts at 2');
+  await act.click(`More ${platforms}`, stationBar);
+  check(await count() === '3 platforms', 'the plus button steps up');
+  await field.click();
+  const input = page.locator('.station-bar input.typing');
+  await input.fill('5.6');
+  await input.blur();
+  check(await count() === '6 platforms', 'blur commits the rounded count');
+  await field.click();
+  await input.fill('9');
+  await act.key('Escape');
+  check(await count() === '6 platforms', 'Escape cancels typing');
+  await act.tool('station', { template: 'outer' });
+  await act.type('Type tracks', '2', stationBar);
+  check((await see.toolbar()).steppers.tracks === '3 tracks', 'Outer starts at 3 tracks');
+  await act.tool('station', { template: 'single' });
+  check(await page.locator('.station-bar button.typed').count() === 0, 'Single has no typing button');
+  if (placed.ok) {
+    await act.selectAt([placed.lng, placed.lat]);
+    await act.click('Copy layout', { within: '#inspector' });
+    await field.waitFor({ timeout: 5000 });
+    check(await count() === '4 platforms', 'the placed station has four platforms');
+  }
+}
+
 let g;
 if (process.env.NEW !== '0') {
 g = await openGame({ url: BASE, city: 'nyc', ui: { shade: 'light', display: { dayShown: 'weekday' }, v: 2 }, prefix: 'tw-t3556-' });
@@ -85,6 +158,7 @@ try {
   const f2 = await g.shot(join(SHOTS, 't3556_box.png'), { box: [P(-2, -1.5), P(2, 1)], pad: 10 });
   // the box is 4 km by 2.5 km: about 550 by 345 px at zoom 13 here, with the pad
   check(existsSync(f1) && existsSync(f2) && clip.width > 500 && clip.width < 600 && clip.height > 300 && clip.height < 400, 'crops of the panel and of a lon/lat box', `${f1}, ${f2}; box ${Math.round(clip.width)} x ${Math.round(clip.height)} px`);
+  await placementCounts(g);
   const errs = g.pageErrors();
   check(errs.length === 0, 'no console errors (new game)', errs.slice(0, 3).join(' | '));
 } catch (e) {
@@ -104,6 +178,20 @@ if (process.env.TOUCH !== '0') {
     check(run.ok && run.segments.every((x) => x.edges.length > 0) && !left, 'by touch: two segments tapped (a tap, a second tap to confirm), the run stopped from the touch bar', run.segments.map((x) => x.notes.at(-1)?.text).join(' / '));
     const st = await g.act.placeStation(P(-1.5, 0));
     check(st.ok, 'by touch: a station tapped and confirmed', st.name ?? JSON.stringify(st.notes));
+    await g.act.tool('track', { advanced: true, snap: { real: false, roads: false, beside: false } });
+    const desktop = g.page.viewportSize();
+    const phone = { width: 390, height: 844 };
+    await g.page.setViewportSize(phone);
+    await g.act.click('Type tracks', trackBar);
+    await g.driver.fill({ focused: true }, '6');
+    check((await g.see.toolbar()).pressed['6 tracks'], 'phone tap and type six tracks');
+    await g.page.setViewportSize(desktop);
+    await g.act.drawTrack([P(-1, -1), P(1, -1)]);
+    await g.act.tool('station', { template: 'side' });
+    await g.page.setViewportSize(phone);
+    await g.act.click(`Type ${platforms}`, stationBar);
+    await g.driver.fill({ focused: true }, '4');
+    check((await g.see.toolbar()).steppers[platforms] === '4 platforms', 'phone tap and type four platforms');
   } catch (e) {
     check(false, 'the touch part ran to the end', e.stack ?? e.message);
   } finally {

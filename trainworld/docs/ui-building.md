@@ -193,7 +193,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   "Try to ramp over track you cross at the same level and build new junctions as flyovers"; on by
   default) [T-1615, T-3092, [track-and-service.md](track-and-service.md) 6.1 "Ramping over track",
   "Flyovers"], then the **keep placing** switch and **track reach** eyedropper.
-  Then **Tracks**, a stepper from 1 to 16 showing the count the tool lays: 1 and 2 pick Single and Double track, 3 and up
+  Then **Tracks**. Step the count or click the number to type it (1 to 16). 1 and 2 pick Single and Double track, 3 and up
   More with that count, which one stroke lays as one piece [T-3968, T-4776]. Beside the stepper sits the **Track directions**
   arrow picker (`WayPicker`, `TrackApi::set_route_ways`, `buildWays`, not saved) [T-6080]: one arrow per track from left to right looking the
   way you draw (red forward, blue back, grey two-way). Untouched arrows are pale and show automatic directions (the running side's default,
@@ -219,9 +219,9 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   wedge across both when the clear platform width is 4 m and over, up to 30 m, and the platforms face each other for at
   least two thirds of the shortest platform (a single track looks on the pointer's side first, then the other), and placing a **Side**, **Outer** or **Single** station facing an
   existing side-platform station within that rule auto-joins them into an island platform with the hover tag *"Joins {name} as an island platform"*), and
-  with Side platforms, Island platform or Side platforms on outer tracks picked, once the game has a piece of 3 or more tracks, the track count stepper
+  with Side platforms, Island platform or Side platforms on outer tracks picked, once the game has a piece of 3 or more tracks, a count you can step or click to type
   (**2 platforms** to 16, hover "Platforms the station covers", or **3 tracks** to 16 under Outer with no count tooltip, picking Outer at 2 setting it to 4; `build.stationTracks`, T-4774, T-6316; picking 3 or more tracks in the
-  track bar sets it to that count until stepped manually, T-5160); under **Single platform** (once shown) it stays in place, greyed [T-5251]. They apply
+  track bar sets it to that count until you change the station count by stepping or typing, T-5160); under **Single platform** (once shown) it stays in place, greyed [T-5251]. They apply
   to a train station or tram stop (and stay active under **Auto** [T-5251]); under Bus station or Port they stay in place, greyed [T-5033]. Each
   kind places only its own: a train station snaps to train track only (never tram track), a tram stop to tram track only,
   and on open ground a train station brings regular or high-speed track (the track bar's high speed) and a tram stop tram
