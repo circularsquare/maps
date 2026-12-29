@@ -69,7 +69,7 @@ fn picks_survive_stop_list_edits() {
             }
             for (i, s) in old.iter().enumerate().filter(|(_, s)| s.is_pinned()) {
                 // A run starts at the platform the other one ends at.
-                if super::platforms::leave_copy(old, i, false) || (open && run[0].node == s.node) {
+                if crate::track::runs::lap_start(old, i) || (open && run[0].node == s.node) {
                     continue;
                 }
                 assert!(run[1..].contains(s), "{stops:?} lost {s:?} going from {before:?} to {after:?}");
@@ -1192,7 +1192,7 @@ fn t7152_facing_stand_by_axis_and_side_set_kept() {
     // A pinned stop with side already set (even without place) keeps its side and pin.
     let kept = RunStop::pinned(mid, from_e.0, None);
     let mut line = crate::track::net::Circuit::new([vec![RunStop::auto(west), kept], vec![]]);
-    let _ = crate::track::runs::fill_exact_blanks(&a.w.net, &mut line, false);
+    let _ = crate::track::runs::fill_exact_blanks(&a.w.net, &mut line);
     assert_eq!(line.runs()[0][1], kept, "side-set pinned stop is never overwritten");
 }
 
@@ -1355,13 +1355,12 @@ fn laps(d: &LineData) -> Vec<Vec<crate::track::runs::RunStop>> {
 /// Fails unless a click left every other stop of an exact line where it was: it put in, moved or took off one stop, or on a
 /// whole station (`station`) only that one's. The runs must meet already, with nothing left to add at an end.
 pub(crate) fn only_clicked_changed(before: &LineData, after: &LineData, station: Option<u32>) {
-    use crate::track::runs::{exact_closed, share_ends, RunStop};
+    use crate::track::runs::{exact_closed, RunStop};
     if !before.exact || !after.exact || exact_closed(&before.circuit.runs()[0]) != exact_closed(&after.circuit.runs()[0]) {
         return;
     }
-    let mut shared = crate::track::net::Circuit::new(after.circuit.runs().clone()).runs().clone();
-    share_ends(&mut shared, after.loop_kind);
-    assert_eq!(&shared, after.circuit.runs(), "the runs don't meet, before {:?}", before.circuit.runs());
+    let shared = crate::track::net::Circuit::new(after.circuit.runs().clone());
+    assert_eq!(shared.runs(), after.circuit.runs(), "the runs don't meet, before {:?}", before.circuit.runs());
 
     // (a stop the router places has its platform once the line runs)
     let same = |a: &RunStop, b: &RunStop| a.node == b.node && (a.one_platform_with(b) || !a.is_pinned() || !b.is_pinned());

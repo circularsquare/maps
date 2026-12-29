@@ -266,7 +266,7 @@ pub(crate) fn stand_in_of(net: &Network, l: u32) -> Vec<(u32, u32)> {
 /// Line `l`'s platform picks: `(node, side, place)` where it stops at one of 2 or more platforms on that side, the
 /// first for each node and side.
 pub(crate) fn plat_of(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
-    net.runs_plats(net.line_runs(l), false)
+    net.line_places(l as usize, false)
 }
 
 /// Line `l`'s one-way stops: `(station, side)` for each station a player can make one-way that only one run stops at.

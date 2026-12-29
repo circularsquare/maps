@@ -1926,9 +1926,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
   stop time, path, train or demand array (an end the player set no platform at stays open to any platform), and switching back restores the line's data exactly. What exact changes is
   pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md). No bus or ferry line is exact. A copy of an exact line is. The line
-  panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). An open line holds each end once,
-  where trains arrive at it, with the player's platform, and the other run starts at that stop (`circuit.rs` `join`,
-  `runs_of`). **Every click on an exact line changes one stop** (T-7864): an open line's stops are one ring in running
+  panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). A line holds each stop once,
+  where trains arrive at it, with the player's platform: an open line's runs start at each other's last stop, a loop's laps
+  at their own (`circuit.rs` `join`, `runs_of`; `Network::leaving` gives the side a circle's trains leave its first stop by). **Every click on an exact line changes one stop** (T-7864): an open line's stops are one ring in running
   order, each end once (`ring.rs` `ring`), the edit adds, moves or takes off one stop of it, and `cut` makes the two
   runs again, with waypoints and pick up or drop off only stops kept where they were (`LineData::recut`). A new stop is
   priced in every gap of the ring, and next to an end also as that end; the old end then stays the one stop it was, on
