@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-29 03:11 (orchestrator, answering t3744's question 1):** Yes to both. edit-work counts track edits only, which fares don't touch: skip it, and note the solve rounds and time of the typical save at 0 and at -0.10 from one game session instead. The ferry row: both km on the first hop keeps its -2; add the even 1+1 sailing with its new right answer (-1) and the uneven 1+10; name the changed fixture in the report. Question: "edit-work.mjs reads only the level and track bytes, throwing the whole fares header away in checks/lib/edit-steps.mjs readSaveFile. It cannot run with a fare setting. I would run its standard typical count once, and verify -0.10 separately in the game on typical. Is that what you want, or should I stop? Also the existing ferry fan test asserts -2 for one -10 call on a 1+1 sailing, exactly the removed sailing cap. I would keep the assertion by putting both km on the first hop for that fixture and add the uneven 1+10 separately."
 
+**Call made mid-build, 12-29 03:13 (orchestrator, to t3744):** For your rebase: T-7992 (1b036923d) is on master; line calls no longer take the two times. A call that still passes them gives a compile error: drop those two arguments (applyInner in clockEdits.ts, one test each in edit_table_tests.rs and flyover_tests.rs).
+
 Plan against master `88f776fa8`. All paths below are relative to `trainworld/`. Read-only review, no files changed.
 
 ## Simplest model and invariant
