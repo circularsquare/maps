@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-29 10:11 (orchestrator, answering t8248's question 1):** Agreed: don't rebase. Run the full test on your present base and report; I arrange the rebase on T-8256 and a second full run before the landing. Name in your report the lines in realsave.rs where T-8256's store call and its two checks have to end up relative to yours. Question: "agent-tree rebase commits dirty work as WIP contrary to no commits, and rebase is absent from trusted list. Please arrange rebase from orchestrator before full test or confirm leave rebase to landing and run full on current base. I prefer landing handles rebase."
 
+**Call made mid-build, 12-29 10:16 (orchestrator, to t8248):** A small addition from world data, no name you write changes (T-3836 will reuse it at the start of a game). In sim/src/real_finish.rs, in the library beside joined_names.rs under the same feature so the app's build can call them: (1) a pub function ends(net, line) that returns the 'first - last' piece (one station if both are equal, each cut at ' / '), reading names from net, not from realsave's own node_names; your name rule uses it. (2) a pub function letter_of(name), your copy of lineLetter.ts letterOf, separate from the rename. If you have already finished the full tests, make the change and run them once more. No answer needed.
+
 VERDICT: simplest. One pass sets the trains of the lines that stand at a full place, one rule names lines. No list of cities, no save format change.
 
 **Changed since the check (2026-12-29):**
