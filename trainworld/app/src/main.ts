@@ -124,7 +124,7 @@ import { startLineFigures } from "./game/lineFigures";
 import { startEditNote } from "./game/editNote";
 import { startBorderMults } from "./game/borderMults";
 import { fifths, type Selection } from "./game/types";
-import { anchor, kAtY, toLngLat, toLocal } from "./map/geo";
+import { anchor, kAtY, toLngLat, toLocal, viewBox } from "./map/geo";
 import { Debug, perfText } from "./ui/Debug";
 import { Dock } from "./ui/Dock";
 import { ToolNotes } from "./ui/ToolNotes";
@@ -493,18 +493,23 @@ client.onTrips = (epoch, version, trips, board, ends, nexts, bays) => {
   overlay.invalidate();
 };
 renderer.onEpoch = (e) => client.setEpoch(e);
-// The draw anchor follows the view (T-307, map/geo.ts): asked for when a move ends far from it;
+// The draw anchor follows the view (T-307, map/geo.ts): asked for when a move ends far from it, or comes to 180;
 // once the network drawn at the new one is in, a MapLibre frame moves everything placed on it
 // (names, tags, the trip view) with the same camera.
 const bounds = () => { const b = map.getBounds(); client.followBounds(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()); };
+const follow = (moving: boolean) => {
+  const c = map.getCenter(), [w, , e] = viewBox(map);
+  client.followView(c.lng, c.lat, map.getZoom(), e - w, moving);
+};
+map.on("move", () => follow(true));
 map.on("moveend", () => {
-  const c = map.getCenter();
-  client.followView(c.lng, c.lat, map.getZoom());
+  follow(false);
   // T-871: zoomed out, water masks are left to the edits that need them
   if (map.getZoom() > ZONE_LOAD_ZOOM) bounds();
 });
 bounds();
 client.onAnchor = () => {
+  follow(map.isMoving()); // (a game opened while the view was over 180)
   map.triggerRepaint();
   overlay.invalidate();
 };

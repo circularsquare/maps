@@ -16,6 +16,7 @@
 // into each set's local units), and is rebuilt when `anchor().version` changes (the signal
 // `anchorVersion`, map/anchorVersion.ts). Disc sizes use k at the disc (`kAtY`, `kAtLat`).
 
+import type { Map as MlMap } from "maplibre-gl";
 import { greatCircleM } from "../game/frame";
 
 export const EARTH_C = 40075016.686;
@@ -33,6 +34,9 @@ export interface Anchor {
   /** its mercator 0..1 position */
   merc: [number, number];
   version: number;
+  /** For a view over 180: places are held the short way round from the anchor, where any other holds them at their
+   * longitude from -180 to 180. */
+  round: boolean;
 }
 
 function mercY(lat: number) {
@@ -40,12 +44,29 @@ function mercY(lat: number) {
   return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
 }
 
-export function makeAnchor(lng: number, lat: number, version: number): Anchor {
-  return { lng, lat, merc: [(lng + 180) / 360, mercY(lat)], version };
+export function makeAnchor(lng: number, lat: number, version: number, round = false): Anchor {
+  return { lng, lat, merc: [(lng + 180) / 360, mercY(lat)], version, round };
 }
+
+/** Local units from a place `x` east of anchor `a` to where `a` holds it. */
+const toHeld = (x: number, a: Anchor) => (a.round ? -EARTH_C * Math.round(x / EARTH_C) : 0);
 
 /** Layout measures from the equator so its distances and cache keys survive a camera move. */
 export const WORLD_ANCHOR = makeAnchor(0, 0, 0);
+
+/** What a map shows, as degrees west, south, east, north, `pad` more each way. Over 180 a side runs on past it: compare
+ * with `boxHolds` and `boxesMeet` (game/frame.ts). */
+export function viewBox(map: Pick<MlMap, "getBounds">, pad = 0): [number, number, number, number] {
+  const b = map.getBounds();
+  return [b.getWest() - pad, b.getSouth() - pad, b.getEast() + pad, b.getNorth() + pad];
+}
+
+/** The middle, mercator x, of a flat view from `x0` to `x1` that is over 180 and narrower than the world; null for any
+ * other (docs/world.md "Over 180"). */
+export const middleOver180 = (x0: number, x1: number): number | null => (x1 - x0 < 1 && (x0 < 0 || x1 > 1) ? (x0 + x1) / 2 : null);
+/** How many worlds east of itself such a view shows a place at mercator x: nearest its middle. Any other view leaves it
+ * where it is, so a line right round the world from the view isn't torn there. */
+export const worldsEast = (mid: number | null, mx: number): number => (mid === null ? 0 : Math.round(mid - mx));
 export type Pts = Float32Array | Float64Array;
 export type PointsById = Pick<ReadonlyMap<number, Pts>, "get">;
 
@@ -58,9 +79,13 @@ export function edgeBox(p: Pts): Float64Array {
   return Float64Array.of(a, b, c, d);
 }
 
-export function writeLocal(d: Float32Array, offset: number, w: ArrayLike<number>, stride: number, at = anchor(), width = stride) {
-  const [dx, dy] = anchorShift(WORLD_ANCHOR, at);
+/** World units to local ones. Every `each` numbers of `w` are held together (`Anchor.round`), so that nothing drawn in one
+ * piece is torn. */
+export function writeLocal(d: Float32Array, offset: number, w: ArrayLike<number>, stride: number, at = anchor(), width = stride, each = Infinity) {
+  const [ax, dy] = anchorShift(WORLD_ANCHOR, at);
+  let dx = ax, next = 0;
   for (let k = 0; k < w.length; k += stride, offset += width) {
+    if (k === next) dx = ax + toHeld(w[k] + ax, at), next += each;
     d[offset] = w[k] + dx;
     d[offset + 1] = w[k + 1] + dy;
     for (let j = 2; j < width; j++) d[offset + j] = w[k + j];
@@ -91,9 +116,9 @@ export function simplifyLine(p: number[], tol: number): number[] {
   return out;
 }
 
-export function worldToLocal(w: Float64Array, at = anchor(), stride = 3): Float32Array {
+export function worldToLocal(w: Float64Array, at = anchor(), stride = 3, each = Infinity): Float32Array {
   const d = new Float32Array(w.length);
-  writeLocal(d, 0, w, stride, at);
+  writeLocal(d, 0, w, stride, at, stride, each);
   return d;
 }
 
@@ -132,13 +157,25 @@ export function anchorGrid(lng: number, lat: number): [number, number] | null {
   ];
 }
 
-/** Where the anchor should go for a view centred at (lng, lat) at `zoom`, or null to stay at `a`. */
-export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor): [number, number] | null {
-  const to = anchorGrid(lng, lat);
-  if (!to) return null;
+/** A view narrower than this, degrees, is taken to reach half its width past its sides, so that the network is held round
+ * 180 by the time a drag gets there. A wider one would post the network again and again while it is zoomed or dragged. */
+const AHEAD_DEG = 40;
+
+/** Where the anchor should go for a view centred at (lng, lat) at `zoom`, `width` degrees wide, or null to stay at `a`.
+ * `moving`: only where a narrow view comes to 180. */
+export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor, width = 0, moving = false): Pick<Anchor, "lng" | "lat" | "round"> | null {
+  const grid = anchorGrid(lng, lat);
+  if (!grid) return null;
+  const turnTo = (d: number) => Math.abs(d - 360 * Math.round(d / 360)), ahead = width < AHEAD_DEG;
+  const round = width < 360 && turnTo(lng - 180) < (ahead ? width : width / 2);
+  const holds = a.round ? width < 360 && turnTo(lng - a.lng) + width / 2 <= 180 : !round;
+  const to = { lng: grid[0], lat: grid[1], round };
+  if (to.lng === a.lng && to.lat === a.lat && round === a.round) return null;
+  if (!holds) return moving && (a.round || !ahead) ? null : to;
+  if (moving) return null;
   if (Math.hypot(...toLocal(lng, lat, a)) * pxPerUnitAt(zoom) <= ANCHOR_REACH_PX) return null;
   if (greatCircleM(lng, lat, a.lng, a.lat) <= ANCHOR_REACH_M) return null;
-  return to[0] === a.lng && to[1] === a.lat ? null : to;
+  return to;
 }
 
 /** lng/lat -> local units */
@@ -146,7 +183,8 @@ export function toLocal(lng: number, lat: number, a: Anchor = current): [number,
   return mercToLocal((lng + 180) / 360, mercY(lat), a);
 }
 export function mercToLocal(mx: number, my: number, a: Anchor = current): [number, number] {
-  return [(mx - a.merc[0]) * EARTH_C, (my - a.merc[1]) * EARTH_C];
+  const x = (mx - a.merc[0]) * EARTH_C;
+  return [x + toHeld(x, a), (my - a.merc[1]) * EARTH_C];
 }
 /** lng/lat -> mercator 0..1, as `toLocal` works it out: `(m - a.merc) * EARTH_C` is `toLocal` to the
  * bit, so positions kept as these move to a new anchor without the lng/lat again (T-1170) */
@@ -169,7 +207,7 @@ export function localToMerc(x: number, y: number, a: Anchor = current): [number,
 export function toLngLat(x: number, y: number, a: Anchor = current): [number, number] {
   const [mx, my] = localToMerc(x, y, a);
   const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * my))) * 180) / Math.PI;
-  return [mx * 360 - 180, lat];
+  return [(a.round ? mx - Math.floor(mx) : mx) * 360 - 180, lat];
 }
 
 /** Column-major 4x4: local units of anchor `a` -> mercator 0..1. */
@@ -188,9 +226,11 @@ export function kAtY(y: number, a: Anchor = current): number {
   return Math.cosh(anchorPsi(a) - y * PSI_PER_UNIT);
 }
 /** Local units of anchor `to` that a point at (0, 0) of anchor `from` is at: add it to positions in
- * `from`'s units to get `to`'s. */
-export function anchorShift(from: Anchor, to: Anchor): [number, number] {
-  return [(from.merc[0] - to.merc[0]) * EARTH_C, (from.merc[1] - to.merc[1]) * EARTH_C];
+ * `from`'s units, near `x` there, to get `to`'s. */
+export function anchorShift(from: Anchor, to: Anchor, x = 0): [number, number] {
+  const dx = (from.merc[0] - to.merc[0]) * EARTH_C;
+  const held = to.round ? toHeld(x + dx, to) : from.round ? -EARTH_C * Math.floor(from.merc[0] + x / EARTH_C) : 0;
+  return [dx + held, (from.merc[1] - to.merc[1]) * EARTH_C];
 }
 /** Local units per metre of ground at a latitude. */
 export function kAtLat(lat: number): number {

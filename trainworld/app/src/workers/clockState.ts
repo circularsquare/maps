@@ -306,7 +306,7 @@ export function packLocal(x: number, y: number): [number, number] {
 }
 export function anchorSpec() {
   const a = anchor();
-  return { lng: a.lng, lat: a.lat, version: a.version };
+  return { lng: a.lng, lat: a.lat, version: a.version, round: a.round };
 }
 
 /** Owned mutable clock-worker core state. */

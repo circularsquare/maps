@@ -1,6 +1,7 @@
 import { computed, effect } from "@preact/signals";
 import type { GeoJSONSource, Map as MlMap } from "maplibre-gl";
 import { addLine, coordinates, drawings, encodeLine, eraseAt, erasing } from "../game/drawings";
+import { lonNear } from "../game/frame";
 import { hexOf } from "../game/palette";
 import { display, tool } from "../game/ui";
 import { saveSlotsState } from "../workers/clockClient";
@@ -97,13 +98,19 @@ export class PencilTool {
     this.source(LIVE, this.kept.length >= 5 ? [feature(this.kept, 0, this.map)] : []);
   }
 
+  /** The place at `p`, on the side of the line's point before it: over 180 a line runs on past it. */
+  private ground(p: Point, before?: Point): Point {
+    const { lng, lat } = this.map.unproject(p);
+    return [before ? lonNear(lng, before[0]) : lng, lat];
+  }
+
   private sample(p: Point) {
     if (this.last && this.last[0] === p[0] && this.last[1] === p[1]) return;
     this.last = p;
-    this.line.push(this.map.unproject(p).toArray());
+    this.line.push(this.ground(p, this.line.at(-1)));
     const xy = simplifyLine(this.line.flatMap(ll => { const { x, y } = this.map.project(ll); return [x, y]; }), 1);
     const points: Point[] = [];
-    for (let i = 0; i < xy.length; i += 2) points.push(this.map.unproject([xy[i], xy[i + 1]]).toArray());
+    for (let i = 0; i < xy.length; i += 2) points.push(this.ground([xy[i], xy[i + 1]], points.at(-1)));
     this.kept = encodeLine(display.peek().drawColour, points);
   }
 

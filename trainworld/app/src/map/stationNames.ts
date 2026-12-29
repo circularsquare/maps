@@ -1,12 +1,12 @@
 import type { Geometry } from "geojson";
 import type { Map as MlMap } from "maplibre-gl";
 import { compass } from "../game/places";
-import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
+import { boxesMeet, lonGap, M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
 import { countryAt, hoodsNear, placesNear, stationPlaceName, townsNear, type NearPlace } from "../game/placeList";
 import { display, STATION_NAME_SOURCES, type StationKind } from "../game/ui";
 import { language, type Lang } from "../i18n";
 import { countryNativeLang, isLatin, nativeCompass, nativeLang, nativeNumbered, nativeStation, readable, stationForm, type NativeLang } from "../i18n/nativeNames";
-import { toLngLat, toLocal } from "./geo";
+import { toLngLat, toLocal, viewBox } from "./geo";
 import type { NetworkBuffers } from "./networkTypes";
 import { edgesNear } from "./snapIndex";
 import { whenIdle } from "./cellIndex";
@@ -46,7 +46,7 @@ export function trackDirection(net: NetworkBuffers | null, lx: number, ly: numbe
     }
   if (!seg) return null;
   const [a0, a1] = toLngLat(seg[0], seg[1], net.anchor), [b0, b1] = toLngLat(seg[2], seg[3], net.anchor);
-  const ex = (b0 - a0) * Math.cos((a1 * Math.PI) / 180), ny = b1 - a1, l = Math.hypot(ex, ny);
+  const ex = lonGap(a0, b0) * Math.cos((a1 * Math.PI) / 180), ny = b1 - a1, l = Math.hypot(ex, ny);
   return l ? [ex / l, ny / l] : null;
 }
 
@@ -150,8 +150,8 @@ export function warmStreetNames(map: MlMap) {
   }
   const tm = src?.tm;
   if (!tm) return;
-  const b = map.getBounds();
-  const todo = tilesOf(tm).filter(({ tile, box }) => box[0] <= b.getEast() && box[2] >= b.getWest() && box[1] <= b.getNorth() && box[3] >= b.getSouth() && !tileFeats.get(tile)?.layers.has("transportation_name"));
+  const view = viewBox(map);
+  const todo = tilesOf(tm).filter(({ tile, box }) => boxesMeet(box, view) && !tileFeats.get(tile)?.layers.has("transportation_name"));
   const next = () => {
     const t = todo.pop();
     if (!t) return void (warming = false);

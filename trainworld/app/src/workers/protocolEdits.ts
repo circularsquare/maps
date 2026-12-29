@@ -503,7 +503,7 @@ export type ToClock =
   | { kind: "epoch"; epoch: number }
   /** the draw anchor moved (T-307, map/geo.ts): rebuild every drawn position relative to it and send
    * a full state */
-  | { kind: "anchor"; lng: number; lat: number; version: number }
+  | { kind: "anchor"; lng: number; lat: number; version: number; round: boolean }
   /** the game clock (main thread, game/clock.ts) whenever it is set, paused, resumed or changes
    * speed, and when the worker asks ("clockAsk"): game seconds `t` at wall time `at` (performance.timeOrigin + performance.now(), the
    * clock game/clock.ts runs on, never Date.now(): T-488), moving `rate` game s per wall s (0

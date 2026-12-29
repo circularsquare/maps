@@ -34,6 +34,7 @@ import { demandPending } from "../ui/Spinner";
 import { heldLegs } from "./cellLegs";
 import { addFinder } from "./demandHover";
 import { toLngLat, toLocal, unitPerPxAt } from "./geo";
+import { worldStep } from "../game/frame";
 import { fitSparse } from "./gl";
 import type { NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
@@ -75,7 +76,7 @@ function snapToDemandCell(pt: [number, number], lng: number, lat: number, scale:
   let near = -1, nearD2 = (CELL_HIT_M * scale) ** 2;
   let best = -1, bestD2 = (SNAP_RADIUS_M * scale) ** 2;
   for (let c = 0; c < L.legs.length; c++) {
-    const d2 = (L.xy[2 * c] - px) ** 2 + (L.xy[2 * c + 1] - py) ** 2;
+    const d2 = worldStep(L.xy[2 * c] - px) ** 2 + (L.xy[2 * c + 1] - py) ** 2;
     if (d2 < nearD2) (nearD2 = d2), (near = c);
     if (L.legs[c] > 0 && d2 < bestD2) (bestD2 = d2), (best = c);
   }
@@ -556,7 +557,7 @@ async function farEnd(from: [number, number], to: [number, number], long: LongKe
   const cellAt = (pt: [number, number]) => {
     let best = -1, bestD = 600 * 600;
     for (let c = 0; c < cells.n; c++) {
-      const d = (cells.xy[2 * c] - pt[0]) ** 2 + (cells.xy[2 * c + 1] - pt[1]) ** 2;
+      const d = worldStep(cells.xy[2 * c] - pt[0]) ** 2 + (cells.xy[2 * c + 1] - pt[1]) ** 2;
       if (d <= bestD) (bestD = d), (best = c);
     }
     return best;
@@ -568,7 +569,7 @@ async function farEnd(from: [number, number], to: [number, number], long: LongKe
     if (id) return cityById(id).place;
     let best = -1, bestD = FAR_PLACE_M;
     for (const c of CITIES) {
-      const p = lngLatToPack(c.center[0], c.center[1]), d = Math.hypot(p.x - pt[0], p.y - pt[1]);
+      const p = lngLatToPack(c.center[0], c.center[1]), d = Math.hypot(worldStep(p.x - pt[0]), p.y - pt[1]);
       if (d <= bestD) (bestD = d), (best = c.place);
     }
     return best;
@@ -599,7 +600,7 @@ async function farEnd(from: [number, number], to: [number, number], long: LongKe
   const selected = long ? ic.byPurpose?.get(long) : ic;
   if (!selected) return places();
   const flowsOf = end === "home" ? selected.starts : selected.ends;
-  const dist = (p: { x: number; y: number }) => Math.hypot(p.x - other[0], p.y - other[1]);
+  const dist = (p: { x: number; y: number }) => Math.hypot(worldStep(p.x - other[0]), p.y - other[1]);
   const theirs = pair[a >= 0 ? 1 : 0];
   const matches = (z: { all: number; place: number }) => z.all > 0 && z.place === theirs;
   const zone = flowsOf.zones.filter(matches).sort((p, q) => dist(p) - dist(q))[0];
