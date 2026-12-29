@@ -90,7 +90,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8217 [P3] {L:edit-speed} {waits:T-8179 on master, same files; plan notes/T-8217-plan-2.md} Far waypoints on big networks take up to a minute
   - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
-- T-8269 [P1] {L:edit-speed} The diagnostics recorder logs slow frames
+- T-8269 [P1] {L:edit-speed} The diagnostics recorder logs slow frames (taking, 2026-12-29, agent t8269)
   - Context: Anita 12-29: the game feels choppy only on big saves, she can't say when, and offered to play normally while everything is recorded. The recorder logs freezes and edits, not frames. Plan: notes/T-8269-plan.md.
   - Goal: A diagnostics file says when frames were slow, what ran in them and what the player was doing
 - T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md); after T-8311's run} Deleting a long track on a big save doesn't hang
@@ -454,7 +454,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md, notes/T-3821-plan.md section 2 (if deleting frees too little, packing is designed there); the account's backups are a server landing of their own. After T-7593
 - T-8270 [P1] {L:accounts-server} A long game's account save nears its size limit
-  - Context: Found 12-29 (notes/T-5520.md): one player's game is at 3.81 of 4 MiB, up 0.24 in two days. Past the limit the account save stops. The game's cap (cloud.ts) and the server's (MaxTwSaveBytes) must move together, or old region money days be trimmed.
+  - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
