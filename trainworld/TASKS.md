@@ -55,7 +55,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8196 [P3] {L:loading} Find why the big Korea save takes minutes to open
   - Context: a-realistic-united-korea day 1737 takes about 450 s to open in Node on a busy computer. Read 12-28 (notes/T-8196.md): it is the conversion of a 0.4 save (level 41), so once per old save. Three suspects, each with a counter: next, one counting run when the computer has room, then fix the one that dominates. The browser isn't timed yet.
   - Goal: The Korea save opens about as fast for its size as the other big saves, or the cause is named
-- T-8226 [P2] {L:loading} Loading card shows a bar without the percent (taking, 2026-12-28, agent t8226)
+- T-8226 [P2] {L:loading} Loading card shows a bar without the percent
   - Context: Anita 12-28, after a long hang on the card: 'it was frozen for most of the time so i guess we cant really rely on it being animated. so lets drop the % text (since itll mostly be stationary) and just have a bar. lets also replace Loading with Loading...'
   - Goal: The card shows the bunny car, 'Loading...' and the bar, with no percent under it
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
@@ -244,7 +244,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8214 [P3] {L:other-modes} A cable car counts as crowded only when full (taking, 2026-12-28, agent t8214)
   - Context: The simulation rates a cabin at 6.7 of 10 riders, so the crowding dots, the Traffic view and Average load call a cable crowded from 7 a cabin, though everyone in a cabin sits. One figure in params.rs; a very busy cable's trips move a little. Also the trip crowding tooltip, left from T-8117: "Once a train is 70% full..." shows for a ride by cable only (tripInspector.crowdingTip, trip.ts:523, TripInspector.tsx:201). From New modes, 12-28.
   - Goal: Crowding dots, Traffic view and Average load on a cable agree with its cabins' gauge, and the crowding tooltip says what is true for a cable car
-- T-8219 [P2] {L:other-modes} A second cable shares an existing cable car station (taking, 2026-12-28, agent t8219)
+- T-8219 [P2] {L:other-modes} A second cable shares an existing cable car station
   - Context: Anita ran into it on her first cable (12-28). A click on a middle cable station joins the old cable and is refused with 'A cable can't branch.' Hers on levels: 'they'd have to be at different levels, stations at a point. since they can't intersect.' App only; three things to check first are in the plan.
   - Goal: A new cable can start or end at a station that has one, at the same point on the nearest free level, with its own station and line
 - T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks
