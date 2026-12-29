@@ -17,7 +17,7 @@ fn built_straight_line() -> (TrackApi, u32, u32, u32, u32) {
     let w = a.w.net.stops_cut_on(e).find(|&m| (a.w.net.node_x[m as usize] - 500.0).abs() < 1.0).unwrap();
     let ea = a.w.net.stops_cut_on(e).find(|&m| (a.w.net.node_x[m as usize] - 3500.0).abs() < 1.0).unwrap();
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, ea], 4, 2, 0, 30.0, 180.0, 6, 0xcc0000, "L1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, ea], 4, 2, 0, 6, 0xcc0000, "L1".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.svc.lines[l as usize].running, "line should be running after construct");
     (a, e, w, ea, l)

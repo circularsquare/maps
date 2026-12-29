@@ -121,7 +121,7 @@ fn t6487_setting_a_way_keeps_the_link() {
         let w = st_near(0.0, 0.0);
         let b = st_near(3500.0, 1500.0);
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[w, b], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert!(a.w.net.line_path(l).iter().any(|&p| path_edge(p) == s));
         let before = joins(&a);
         let fx = a.oneway_effects(s, 3 - was);

@@ -350,7 +350,7 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSa
   }
   syncState(false);
   const line = api.new_line_id();
-  const make = a => a.set_line_with_trains(line, Uint32Array.of(stops[0], stops[2]), 2, 2, 1, 20, 120, 4, 0xcc3333, 'Local');
+  const make = a => a.set_line_with_trains(line, Uint32Array.of(stops[0], stops[2]), 2, 2, 1, 4, 0xcc3333, 'Local');
   trial('planned', null, make);
   if (make(api) !== 0) throw new Error(api.issue_kinds());
   syncState(false);
@@ -363,7 +363,7 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSa
   let next = 0xffffffff;
   edit('new-line', a => {
     next = a.new_line_id();
-    return a.set_line_with_trains(next, Uint32Array.from(stops), 2, 2, 1, 20, 120, 4, 0xcc3333, 'Express');
+    return a.set_line_with_trains(next, Uint32Array.from(stops), 2, 2, 1, 4, 0xcc3333, 'Express');
   });
   edit('delete-line', a => a.remove_line(next));
   edit('copy-line', a => a.copy_line(line, a.new_line_id(), 'Copy', undefined, undefined, undefined));

@@ -221,7 +221,7 @@ fn offer_price_is_the_charge_where_built_value_falls() {
     });
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     crate::track::wasm::test_util::auto_off(&mut a);
-    a.set_line_with_trains(1, &st, 0, 0, 0, 30.0, 180.0, 5, 0, "L".into());
+    a.set_line_with_trains(1, &st, 0, 0, 0, 5, 0, "L".into());
     let price = a.crossover_offer_info()[2];
     let (built, cash) = (a.built_cost(), a.cash());
     assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
@@ -292,7 +292,7 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
         let (mut a, _, sb) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
         let sw = add_west_feeder_station(&mut a);
         a.set_auto_crossovers(auto);
-        let lay = |a: &mut TrackApi| a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into());
+        let lay = |a: &mut TrackApi| a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 4, 0x3366cc, "L1".into());
         Network::take_search_counts();
         assert_eq!(a.dry(false, lay).value, 0);
         let lay_proposals = Network::take_search_counts().2;
@@ -360,7 +360,7 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let stops = [st_a, find_station(&a, "M"), st_b, st_a];
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &stops, 4, 2, 2, 30.0, 180.0, 0, 0, "Oval".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &stops, 4, 2, 2, 0, 0, "Oval".into()), 0, "{}", a.issues());
     let net = &a.w.net;
     let d = net.line_data(id).unwrap();
     let cycle = CycleInput::of(net, id, &d, View::AsBuilt).unwrap();
@@ -393,7 +393,7 @@ pub(in crate::track::wasm) fn t7352_no_offer_for_a_crossover_onto_blueprint_trac
         assert_eq!(a.construct(&edges, &stations), 0, "{}", a.issues());
         assert_eq!(a.w.net.edge_built[leg as usize], leg_built);
         a.set_auto_crossovers(true);
-        assert_eq!(a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 4, 0x3366cc, "L1".into()), 0, "{}", a.issues());
         assert!(a.crossover_offer_info().is_empty());
         if leg_built {
             // (an edit lays its crossovers in blueprint, to be paid for with the edit, so the line isn't constructed yet)
@@ -417,7 +417,7 @@ fn t5420_offer_with_two_crossovers_on_one_piece() {
     let piece = (a.w.net.node_x[a.w.net.edge_a[em as usize] as usize], a.w.net.node_x[a.w.net.edge_b[em as usize] as usize]);
     assert_eq!(a.add_station_as(3, em, 600.0, 0.0, 120, "M".into(), TEMPLATE_SINGLE, 1, 600.0, -4.0 * k), 0, "{}", a.issues());
     let sm = find_station(&a, "M");
-    a.set_line_with_trains(1, &[sw, sm, sa, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into());
+    a.set_line_with_trains(1, &[sw, sm, sa, sb], 2, 2, 2, 4, 0x3366cc, "L1".into());
     let info = a.crossover_offer_info();
     assert_eq!(info.len(), 3, "an offer: {info:?} {}", a.issues());
     assert!(info[1] >= 2.0, "{info:?}");

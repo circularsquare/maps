@@ -58,7 +58,7 @@ fn placed() -> Placed {
     let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
     let (w, e) = (tool_station(&mut a, w, 200, "S"), tool_station(&mut a, e, 200, "S"));
     let l = a.w.net.alloc_line();
-    assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     // (the line's turnbacks split the ends off, so the piece under the middle)
     let piece = piece_at(&a, 2000.0);
     let (before, path0) = (bytes(&a), a.w.net.line_path(l).to_vec());
@@ -89,7 +89,7 @@ fn t4037_anchor_lifecycle() {
     assert!(line_ok(&a, l));
     // a line from W to it turns back there
     let l2 = a.w.net.alloc_line();
-    assert_eq!(a.set_line_with_trains(l2, &[w, m], 4, 2, 0, 30.0, 180.0, 0, 0, "T".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l2, &[w, m], 4, 2, 0, 0, 0, "T".into()), 0, "{}", a.issues());
     assert!(line_ok(&a, l2));
     assert!(parts_on(a.w.net.line_path(l2), piece).iter().all(|&k| k == 0), "on the part before it");
     let runs = &a.w.svc.lines[l2 as usize].runs;
@@ -210,7 +210,7 @@ fn t4444_capacity_update_is_whole_at_an_anchor() {
     let Placed { mut a, piece, w, m, l, .. } = placed();
     assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
     let back = a.w.net.alloc_line();
-    assert_eq!(a.set_line_with_trains(back, &[w, m], 4, 2, 0, 30.0, 180.0, 0, 0, "T".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(back, &[w, m], 4, 2, 0, 0, 0, "T".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let m_piece = a.w.net.anchor_of(m).unwrap().0;
     assert!(a.w.net.d_of_piece(m_piece).any(|d| d >= crate::track::derived::EXTRA_BASE), "the anchor cuts the piece in parts");

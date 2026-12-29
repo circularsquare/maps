@@ -185,10 +185,10 @@ fn lay_curved_corridor(a: &mut TrackApi, dy: f64) -> (u32, u32) {
         .map(|&(x, y)| station_near(a, x, y))
         .collect();
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &st, 4, 2, 0, 30.0, 180.0, 0, 0, format!("L{l1}")), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l1, &st, 4, 2, 0, 0, 0, format!("L{l1}")), 0, "{}", a.issues());
     assert!(!a.line_broken(l1));
     let l2 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l2, &st, 4, 2, 0, 30.0, 180.0, 0, 0, format!("L{l2}")), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l2, &st, 4, 2, 0, 0, 0, format!("L{l2}")), 0, "{}", a.issues());
     assert!(!a.line_broken(l2));
     (l1, l2)
 }

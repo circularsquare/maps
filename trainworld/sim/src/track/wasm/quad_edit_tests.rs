@@ -31,7 +31,7 @@ fn drop_stop_end_line_and_stop_passed_keep_the_path() {
     let on_drawn = |a: &TrackApi, k: usize| *stations(a, &format!("S{k}")).iter().min_by(|&&p, &&q| a.w.net.node_y[p as usize].abs().total_cmp(&a.w.net.node_y[q as usize].abs())).unwrap();
     let s: Vec<u32> = (0..xs.len()).map(|k| on_drawn(&a, k)).collect();
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &s, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &s, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     let (stops0, path0) = (a.w.net.line_stops(id).to_vec(), a.w.net.line_path(id).to_vec());
     let len = |a: &TrackApi, p: &[PathEntry]| p.iter().map(|&x| a.w.net.edge_len[path_edge(x) as usize]).sum::<f64>();
     let len0 = len(&a, &path0);
@@ -92,7 +92,7 @@ fn line_train_length_capped_by_platforms() {
     }
     let (sa, sb) = (stations(&a, "A")[0], stations(&a, "B")[0]);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[sa, sb], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     let cars = |a: &TrackApi| a.w.svc.lines[id as usize].cars;
     assert_eq!(cars(&a), 10);
     assert_eq!(a.line_cars_cap(id), vec![10, sa]);
