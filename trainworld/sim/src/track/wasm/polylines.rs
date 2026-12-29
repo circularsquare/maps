@@ -142,12 +142,9 @@ pub(super) fn rail_polylines_in(net: &Network, pieces: &[u32]) -> Vec<f64> {
     rail_rows(net, &pieces, &net.leads_at(&pieces), |t| Some(net.track_rail(t)), |l| net.track_rail(l.to_track))
 }
 
-/// Planned tracks already have their Construct rail in the ordinary drawing.
+/// Every track of `piece`, planned ones too, without its leads.
 pub(super) fn held_tracks(net: &Network, piece: u32) -> Vec<f64> {
-    rail_rows(net, &[piece], &[], |t| {
-        let tr = net.track(t);
-        net.is_laid(Shown::Track(piece, tr.key)).then(|| net.track_rail(t))
-    }, |l| net.track_rail(l.to_track))
+    rail_rows(net, &[piece], &[], |t| Some(net.track_rail(t)), |l| net.track_rail(l.to_track))
 }
 
 /// Every track and lead of live `pieces` as `rail_polylines` sends them: built ones in today's layout, planned ones in

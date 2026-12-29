@@ -348,8 +348,15 @@ impl TrackApi {
         let ex_first = self.route_express_first;
         let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
         let drawing = kept.is_some().then(|| Drawing::new(&self.w.net, &op));
-        let ops = if let Op::Batch(v) = &op { v.as_slice() } else { std::slice::from_ref(&op) };
-        let cuts: Vec<_> = ops.iter().filter_map(|o| if let Op::Split { edge, s, new_edge, .. } = o { Some((*edge, *new_edge, *s)) } else { None }).collect();
+        fn cuts_of(op: &Op, out: &mut Vec<(u32, u32, f64)>) {
+            match op {
+                Op::Batch(v) => v.iter().for_each(|o| cuts_of(o, out)),
+                Op::Split { edge, s, new_edge, .. } => out.push((*edge, *new_edge, *s)),
+                _ => {}
+            }
+        }
+        let mut cuts = vec![];
+        cuts_of(&op, &mut cuts);
         // T-5171 (Slice 3): every route preview reads its laid pieces' polylines from the trial network via the
         // unified evaluator (`preview_route_pieces`), matching built track with zero drift.
         let (r, route_drawn) = self.trial_drawn(

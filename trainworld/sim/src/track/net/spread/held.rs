@@ -150,16 +150,18 @@ impl Network {
     /// a waiting push runs on over it. No station is solved.
     pub(crate) fn in_layout_with_new<'a, T>(&'a self, pieces: &[u32], cuts: &[(u32, u32, f64)], read: impl FnOnce(&'a Network) -> T) -> T {
         if !self.construct_moves() { return read(self); }
-        let mut on: Vec<(u32, Push)> = self.held.moved.iter().flat_map(|(&o, m)| m.pushes.iter().flatten().map(move |&p| (o, p))).collect();
-        let laid = on.len();
+        let mut on: Vec<(u32, Push)> = vec![];
         for &(e, far, s) in cuts {
-            let over: Vec<_> = on.iter().filter(|x| x.1.piece == e).map(|&(o, p)| (o, Push { piece: far, s: p.s.map(|x| x - s), ..p })).collect();
+            let laid = self.held.moved.iter().flat_map(|(&o, m)| m.pushes.iter().flatten().map(move |&p| (o, p)));
+            let over: Vec<_> = laid.chain(on.iter().copied()).filter(|x| x.1.piece == e)
+                .map(|(o, p)| (o, Push { piece: far, s: p.s.map(|x| x - s), ..p })).collect();
             on.extend(over);
         }
-        let on = on.split_off(laid);
         let pushed = |e: &u32| !pieces.contains(e) && (self.held.moved.values().any(|m| m.pieces.contains(e)) || on.iter().any(|x| x.1.piece == *e));
         let beside: BTreeSet<u32> = pieces.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| self.piece_nodes(e))
             .flat_map(|n| self.ports_at(n).ends().iter().map(|c| c >> 1).collect::<Vec<_>>()).filter(pushed).collect();
+        // (track that meets no pushed track is laid the same in both)
+        if beside.is_empty() { return read(self); }
         let mut met = MeetingPairs::default();
         self.meeting_pairs(beside.into_iter(), &mut met);
         let mut layout = self.held_layout(true);
