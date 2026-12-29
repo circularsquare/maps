@@ -31,6 +31,9 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 - **T-7690 (no country's income under 0.02 of the US) lands right after the Malaysia job** (orchestrator 11, 12-28 23:1x): tell it when the job has ended, and start no other queue job or light pass until it says T-7690 is in.
   Then: `start_difficulty.py --tiers` before the next freeze (only Aleppo's label should change); countryIncome.json is no longer a run's output; the next market step redoes every row, so the airport pass's
   market step must cover all zones, not only P/market_ids_all13.txt, and its rows can't be compared digit for digit (South Africa and Lesotho shift slightly). A repair of the live version must not take that commit.
+- **The queue is closed until orchestrator 11 writes** (12-29 02:2x: t8191, t7690 in two parts and T-8141 land first, "probably in one to two hours"). Then, mine: tiers, land T-8110, airport pass, and the
+  rebuild of the 51 cities and 10 save steps (T-8193). After that rebuild look at Milan's tram 14 and San Francisco's L: both should run (T-8141, tight end curves). Then T-8215's counts.
+- T-7968 (longtrip_fit.py weights touristiness by zone): checked plan in notes/T-7968-plan.md, mine to run or to hand back to orchestrator 11 when the pipeline is free; no hurry.
 - Then the campus cleanup.
 
 ## Next
