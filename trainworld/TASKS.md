@@ -103,10 +103,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8170 [P3] {L:small-fixes} {waits:part 1 of T-7911 on master; then the track lead's plan} Sao Paulo's line 6 doesn't step sideways
   - Context: Found by T-8019, 12-28: trainsworld-sao-paulo-day-925 opens with 'I5 parted rails' (5 places, 2.00 m) and 'I5 drawn gap' (3) on line 6, pieces 364 to 443: the drawn pair jumps from the middle onto its rails, a square notch. App side. Picture: artifacts/trainworld/scratch/t8019/saopaulo-tree.png.
   - Goal: The line is drawn without a notch there, and the banner is gone
-- T-8172 [P3] {L:small-fixes} Merging tracks show no bare rails by the line (taking, 2026-12-28, agent t8172)
+- T-8172 [P3] {L:small-fixes} Merging tracks show no bare rails by the line
   - Context: Seen by T-8019, 12-28, at zoom 18 on every place where single tracks merge: gray lead rails lie on top of the line, and a bare stub of the single track runs between them. rendererDraw.ts draws rnd.turnback after drawLines(), and polylines.rs draws each track to its node under the leads. Picture: scratch/t8019/boston-tree.png.
   - Goal: A merge with a line on it shows the line over its rails and no leftover stub
-- T-8199 [P2] {L:small-fixes} A late train vanishes when the hour changes (taking, 2026-12-28, agent t8199)
+- T-8199 [P2] {L:small-fixes} A late train vanishes when the hour changes
   - Context: Left by T-8188: the sim's trip list for an hour (Service::trips, t.end > t0) leaves out a trip that ended before the hour by the timetable, though its late train is still drawn. The train is gone until its next trip leaves, 2 to 4 minutes in the test scene; master does it too.
   - Goal: A train running late stays on the map through the change of hour
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -219,7 +219,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-8117 [P2] {L:other-modes} A cable car line's texts say cabins
+- T-8117 [P2] {L:other-modes} A cable car line's texts say cabins (taking, 2026-12-28, agent t8117)
   - Context: Texts about a cable car line say trains where it has cabins. 122 texts choose between four vehicle nouns in 16 languages, and most use boat for whatever is left over, so a fifth noun can't just be added. Needed before 0.6 is published; after the cable button (stage 4).
   - Goal: Every text about a cable car line says cabins, and every other kind keeps its word, in all languages
 - T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
@@ -381,7 +381,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
-- T-7911 [P2] {L:track-rework} Terminals work the way players expect (taking, 2026-12-28, agent t7911b)
+- T-7911 [P2] {L:track-rework} Terminals work the way players expect
   - Context: Landing 1 of notes/T-7911-plan.md is in: the app draws a line's end by platform number, for any count; nothing a player sees. Left, landings 2 to 6: lines use the platforms the player picks at a Terminal, new lines take free ones, and crossovers are laid once per throat. Never publish 3, 4 or 5 without 6.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
@@ -407,7 +407,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} {waits:part 2 of T-7911 on master (polylines.rs); then its first part, Opus, tree t8179b} Blueprint track pushed by a planned station shows once
+- T-8179 [P2] {L:track-rework} {waits:part 2 of T-7911 on master (polylines.rs); then its first part, Opus, tree t8179b} Blueprint track pushed by a planned station shows once (taking, 2026-12-28, agent t8179b)
   - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
@@ -415,7 +415,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8186 [P2] {L:track-rework} Track crosses under a level apart beside a junction (taking, 2026-12-28, agent t8186)
+- T-8186 [P2] {L:track-rework} Track crosses under a level apart beside a junction
   - Context: T-7617 (live since 0.5.2) lets it through by accident; at Tong Mi trains wait 5 min for track 5.7 m below. Anita 12-28: we should refuse it. notes/T-8186-plan.md.
   - Goal: Such track is refused, as everywhere else. Built track stays.
 - T-8190 [P2] {L:track-rework} {waits:T-8186 on master, then one read-only scan (step 1 of notes/T-8190-plan.md) and the track lead's look at it} Exceptions to track refusals allow only their own case
@@ -424,12 +424,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8192 [P2] {L:track-rework} {after:T-8186} Ramps are laid clear of crossings wherever there is room
   - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
   - Goal: They use T-8186's function. Lands before the update that carries T-8186 goes out.
-- T-8201 [P2] {L:track-rework} A line with an end loop shows its real headway
+- T-8201 [P2] {L:track-rework} A line with an end loop shows its real headway (taking, 2026-12-28, agent t8201)
   - Context: Anita 12-28: 'making the headway halved'. Run both ways, half the trains go around each way and share the rest of the line, evenly spaced; the panel shows the gap between trains going the same way around, twice the wait there. Riders already get the real wait.
   - Goal: The headway shown and typed is the one on the shared part of the line; trains and riders do not change.
 - T-8202 [P2] {L:track-rework} {waits:T-8201 and T-7911's change to the stop list; the track lead plans it then, from section T-8202 of notes/T-8200-plan.md} Exact stops look like the normal stop list
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
+- T-8208 [P2] {L:track-rework} Track whose ramp starts at a station can be deleted
+  - Context: At Tong Mi the delete tool refuses the red piece with 'Can't place a junction on a ramp.': removal keeps 4 m of track past the platform, and that cut lands on the ramp. Anita has to redraw this piece after T-8186, so it matters in the same update. Found in T-8186's game run; not tried on the released version.
+  - Goal: A piece whose ramp starts right at a platform can be deleted like any other
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -449,7 +452,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out
   - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
   - Goal: Boston and Bucharest run all their lines, and no other city's ends move
-- T-8193 [P2] {L:real-networks} Real networks' stations have their own right names
+- T-8193 [P2] {L:real-networks} Real networks' stations have their own right names (taking, 2026-12-28, agent t8193)
   - Context: Looking at 8 of 40 cities: Melbourne's Flinders Street station is called Stop 11: Collins Street, since tram stops near a station give it their name; Parliament, Caulfield and State Library too. Unnamed stops: Melbourne 15, Washington 8, Hamburg 3, Budapest and Rome 2, Stockholm's Arlanda, Kyiv, Mumbai, Rio, Riyadh 1. notes/T-8073-look40.md.
   - Goal: No station in a built network is blank or carries a tram stop's name where trains stop
 - T-8194 [P2] {L:real-networks} Real networks' lines call at stops in the real order
