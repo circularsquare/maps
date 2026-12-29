@@ -351,7 +351,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7125 [P3] {L:track-rework} {waits:T-8170 (trainGuard.ts), which probably cures it: T-7125.md} Switchback stops with trains leaving the same way
   - Context: 1 report with pictures, 12-15: at a Hakone-style switchback station one train never leaves, then vanishes. Reach: few. Get the save from the player if possible.
   - Goal: At a switchback station every train leaves the way it came in and none vanishes.
-- T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks
+- T-7549 [P2] {L:track-rework} {goal:S1} {waits:city rebuilds (world data)} Every line runs on the premade real networks
   - Context: Landing 1 is in (12-28). Eight cities built again: 779 of 783 lines run. Five ship (T-8128); Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways are still left out, two causes, planned in T-8132 (its landing 2 is part of that). Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
