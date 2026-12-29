@@ -390,7 +390,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8251 [P2] {L:track-rework} {after:T-8179 and T-8181 and T-8235} A planned station stays put when its track is reshaped
   - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
   - Goal: You drag a corner and the station stays where you put it; only the bend moves
-- T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such (taking, 2026-12-29, agent t8252)
+- T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such
   - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
   - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
 - T-8272 [P2] {L:track-rework} {waits:starts after the T-8179 stack (T-8235, T-8183) is on master; its rule becomes R120} Flat track crosses small water without a bridge
@@ -517,10 +517,10 @@ T-1345's LODES lumps (T-043).
 - T-5721 [P2] {L:region-redraws} {waits:world data's run synced: it changes pack_gate.py} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
-- T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first
+- T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first (taking, 2026-12-29, agent t6033)
   - Context: Her 12-29: fix exclaves generally, no confirmation. Players report them near Seremban and Rembau, and missing coast in Selangor. Malaysia has six pieces enclosed by another zone (0.4 to 47 km2), Tanjung Tuan cut off by the sea, and coast in no zone at Kuala Selangor. World: about 270 pieces under 25 km2 in about 190 zones.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
-  - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
+  - Other: Plan: notes/T-6033-plan.md
 - T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside
   - Context: The rule is on master and changes 89 zones in rural China and 25 in North Korea at their next rebuild. Left: rebuild them with the next data run, then compare the same homes before and after.
   - Goal: After the rebuild most medical trips in those zones stay in their own county and fewer cross into other zones.
