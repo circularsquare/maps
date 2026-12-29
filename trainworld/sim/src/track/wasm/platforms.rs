@@ -386,7 +386,7 @@ impl TrackApi {
             if path.is_empty() {
                 continue;
             }
-            for (s, side, place) in crate::track::runs::runs_places(net.line_runs(other)) {
+            for (s, side, place) in crate::track::runs::runs_places(&net.line_uses(other)) {
                 if side < 2 {
                     push(s, side, place, vis);
                 }

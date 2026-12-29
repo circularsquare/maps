@@ -374,8 +374,8 @@ pub fn end_platform_set(runs: &Runs, r: usize, node: u32) -> bool {
 }
 
 /// Turn a closed loop's stored copies into an open line's old runs for `autofill`, splitting run 0 at `p` (where the
-/// loop starts coming back). On a circle, run 0's first copy becomes Auto with no platform (a circle's first stop
-/// stores the side it leaves by, not an arrival of the open line).
+/// loop starts coming back). A circle's first stop becomes Auto with no platform: the open line's trains come to that end
+/// from the other side.
 pub fn opened(runs: &Runs, p: usize, kind: crate::track::net::LoopKind) -> Runs {
     if runs[0].is_empty() {
         return [vec![], vec![]];
@@ -396,13 +396,13 @@ pub fn opened(runs: &Runs, p: usize, kind: crate::track::net::LoopKind) -> Runs 
 }
 
 /// A train visits both runs of an open line, but only one lap of a loop. Count the most visits
-/// to a platform on any one trip, ignoring the repeated closing stop and shared departures.
-fn exact_platform_counts(line: &Circuit, stops: &Runs) -> Vec<((u32, u8, Option<u8>), usize)> {
+/// to a platform on any one trip, each stop where trains arrive at it.
+fn exact_platform_counts(line: &Circuit) -> Vec<((u32, u8, Option<u8>), usize)> {
+    let stops = line.runs();
     let mut counts: Vec<((u32, u8, Option<u8>), [usize; 2])> = vec![];
     for (r, run) in stops.iter().enumerate() {
-        let slice = if exact_closed(run) { &run[..run.len() - 1] } else { &run[..] };
-        for (i, s) in slice.iter().enumerate() {
-            if !s.is_pinned() || line.arrival(r, i).0 != r {
+        for (i, s) in run.iter().enumerate() {
+            if !s.is_pinned() || line.arrival(r, i) != (r, i) {
                 continue;
             }
             let k = s.plat_key();
@@ -422,9 +422,10 @@ fn exact_platform_counts(line: &Circuit, stops: &Runs) -> Vec<((u32, u8, Option<
 /// Whether `new` introduces a duplicate same-platform stop compared to `old` (disallowed except explicit
 /// "Add a stop after"; existing duplicates stay allowed during unrelated edits). Shared termini and
 /// single-ended dead-end switchback stations (`node_ports.n <= 1`) are exempt across runs.
-pub fn exact_stops_has_new_dup(net: &Network, old: (&Circuit, &Runs), new: (&Circuit, &Runs)) -> bool {
-    let counts = |(line, stops): (&Circuit, &Runs)| -> Vec<((u32, u8, Option<u8>), usize)> {
-        let mut c = exact_platform_counts(line, stops);
+pub fn exact_stops_has_new_dup(net: &Network, old: &Circuit, new: &Circuit) -> bool {
+    let counts = |line: &Circuit| -> Vec<((u32, u8, Option<u8>), usize)> {
+        let stops = line.runs();
+        let mut c = exact_platform_counts(line);
         if !exact_closed(&stops[0]) && !stops[0].is_empty() && !stops[1].is_empty() {
             let mut seen_dead: Vec<(u32, u8, Option<u8>)> = vec![];
             for (i, es) in stops[0].iter().enumerate() {
@@ -469,15 +470,8 @@ impl Network {
         if !d.exact || d.bus.is_some() || d.ferry.is_some() || allow_dup {
             return false;
         }
-        let none = Circuit::default();
-        let (old, kind, mut paths) = if self.line_ok(id) { (self.circuit(id), self.line_kind[id as usize], self.stored_paths(id)) } else { (&none, LoopKind::None, [&[][..]; 2]) };
-        // (an edit not routed yet leaves its first stop as the line does now)
-        let left = self.leaving(old.runs(), kind, paths);
-        if !d.path.is_empty() {
-            paths = [&d.path, d.back.as_ref().map_or(&[], |b| &b.path)];
-        }
-        let leaves = self.leaving(d.circuit.runs(), if d.loop_kind == LoopKind::None { kind } else { d.loop_kind }, paths);
-        exact_stops_has_new_dup(self, (old, &left), (&d.circuit, &leaves))
+        let old = if self.line_ok(id) { self.circuit(id) } else { &Circuit::default() };
+        exact_stops_has_new_dup(self, old, &d.circuit)
     }
 }
 
@@ -926,28 +920,12 @@ pub fn came_in(kind: crate::track::net::LoopKind, r: usize, paths: [&[PathEntry]
     }
 }
 
-/// The run and hop each run's train comes in on at its first stop (`came_in`), deriving the loop kind from
-/// `exact_closed(&runs[r])` and `balloon`.
-pub fn run_ins(runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> [Option<(usize, PathEntry)>; 2] {
-    [0, 1].map(|r| {
-        let kind = if !exact_closed(&runs[r]) {
-            crate::track::net::LoopKind::None
-        } else if balloon {
-            crate::track::net::LoopKind::Balloon
-        } else {
-            crate::track::net::LoopKind::Circle
-        };
-        came_in(kind, r, paths)
-    })
-}
-
 /// Settle every `Pin::Auto` stop in `runs` to the `(node, side, place)` its routed cycle `cy_runs`
 /// actually stopped at ("the path wins"). On an exact line (`exact`), each settled stop becomes `Pin::Pinned`,
 /// and a `Pin::Pinned` stop with blank fields (side `EXACT_ONLY`, or no platform at a by-track station) gets those
 /// blank fields filled once without rewriting any set field. `line` holds the line's waypoints, and which runs start at the
 /// other one's end: that stop is settled where trains arrive at it.
 pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2], balloon: bool, exact: bool, line: &Circuit) {
-    let ins = run_ins(runs, [&cy_runs[0], &cy_runs[1]], balloon).map(|x| x.map(|(_, p)| p));
     // (before any stop settles on a stand-in: what the search went by)
     let shunt_m = net.shunt_m(&runs.each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>()));
     for r in 0..2 {
@@ -970,7 +948,7 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
         let fill0 = !pin0
             || (exact && (run[0].side == EXACT_ONLY || (run[0].place.is_none() && net.by_track(run[0].node))));
         if fill0 && !starts_at_end && (n0 == run[0].node || (!pin0 && n0 == run[0].serves)) {
-            let (side, place) = net.start_stand(ins[r], path).unwrap_or((EXACT_ONLY, None));
+            let (side, place) = net.start_stand(cy_runs[1 - r].last().copied(), path).unwrap_or((EXACT_ONLY, None));
             let place = if net.by_track(n0) { place } else { None };
             if !pin0 {
                 run[0].node = n0;
@@ -1449,7 +1427,7 @@ impl LineData {
     pub fn run_rules(&self, net: &Network) -> RunRules {
         RunRules {
             ones: ones_of(net, self.circuit.runs()),
-            plats: net.runs_plats(self.circuit.runs(), self.loop_kind, [&self.path, self.back.as_ref().map_or(&[], |b| &b.path)], true),
+            plats: net.runs_plats(&net.leaving(self.circuit.runs(), self.loop_kind, [&self.path, self.back.as_ref().map_or(&[], |b| &b.path)]), true),
         }
     }
 
@@ -1490,11 +1468,11 @@ fn own_rows<T>(run: &[T], station: impl Fn(&T) -> u32, node: impl Fn(&T) -> u32)
 }
 
 impl Network {
-    /// The `plats` view of `runs`: `(node, side, place)` at stations with 2 or more platforms on that side.
+    /// The `plats` view of `used` (`leaving`): `(node, side, place)` at stations with 2 or more platforms on that side.
     /// `mid_batch`: inside `Op::Batch`, before `derive` rebuilds `stop_points` for a freshly split piece,
     /// `side_places` may be 0 for a while, so a by-track station with 3+ places counts as multi until then.
-    pub(crate) fn runs_plats(&self, runs: &Runs, kind: LoopKind, paths: [&[PathEntry]; 2], mid_batch: bool) -> Vec<(u32, u8, u8)> {
-        runs_places(&self.leaving(runs, kind, paths))
+    pub(crate) fn runs_plats(&self, used: &Runs, mid_batch: bool) -> Vec<(u32, u8, u8)> {
+        runs_places(used)
             .into_iter()
             .filter(|&(node, side, _)| {
                 if !self.node_ok(node) {
@@ -1507,7 +1485,13 @@ impl Network {
     }
 
     pub(crate) fn line_places(&self, i: usize, mid_batch: bool) -> Vec<(u32, u8, u8)> {
-        self.runs_plats(self.line_circuit[i].runs(), self.line_kind[i], self.stored_paths(i as u32), mid_batch)
+        self.runs_plats(&self.line_uses(i as u32), mid_batch)
+    }
+
+    /// Line `l`'s runs as every list of the platforms a line uses reads them: at a circle's first stop, the platform its
+    /// trains arrive at and the one a train starting there leaves from.
+    pub(crate) fn line_uses(&self, l: u32) -> Runs {
+        self.leaving(self.line_runs(l), self.line_kind[l as usize], self.stored_paths(l))
     }
 
     fn stored_paths(&self, l: u32) -> [&[PathEntry]; 2] {
@@ -1515,10 +1499,11 @@ impl Network {
     }
 
     /// `runs` with a circle's laps starting where trains leave their first stop, not where they arrive at it.
-    pub(crate) fn leaving(&self, runs: &Runs, kind: LoopKind, paths: [&[PathEntry]; 2]) -> Runs {
+    fn leaving(&self, runs: &Runs, kind: LoopKind, paths: [&[PathEntry]; 2]) -> Runs {
         let mut runs = runs.clone();
         for (run, path) in runs.iter_mut().zip(paths).filter(|(run, _)| kind != LoopKind::Balloon && exact_closed(run)) {
-            let starts = path.first().is_some_and(|&p| self.path_nodes(p).0 == run[0].node);
+            // (a broken line can still name a piece that is gone)
+            let starts = path.first().is_some_and(|&p| self.edge_ok(crate::track::net::path_edge(p)) && self.path_nodes(p).0 == run[0].node);
             (run[0].side, run[0].place) = starts.then(|| self.start_stand(None, path)).flatten().unwrap_or((EXACT_ONLY, None));
         }
         runs

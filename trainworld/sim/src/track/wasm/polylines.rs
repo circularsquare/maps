@@ -1208,7 +1208,7 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
         let paths: [Vec<PathEntry>; 2] = [0, 1].map(|r| if r < ls.live_runs() { ls.runs[r].piece_path(net) } else { vec![] });
         let sp = line_spines(net, l);
         let stored = net.line_runs(l);
-        let ins = crate::track::runs::run_ins(stored, [&paths[0], &paths[1]], net.line_balloon(l));
+        let ins = [0, 1].map(|r| crate::track::runs::came_in(net.line_loop(l), r, [&paths[0], &paths[1]]));
         for r in 0..ls.live_runs() {
             let run = &ls.runs[r];
             if run.segs.is_empty() {
@@ -1221,7 +1221,7 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                 let (mut via_run, mut via_seg, mut cs) = (r, k, entries[r][k].piece_s(d));
                 let mut arriving = i + 1 == run.stop_s.len();
                 let mut flip = false;
-                // T-5467: a run's first stop where the train came in on its incoming hop (`run_ins`: the other run's
+                // T-5467: a run's first stop where the train came in on its incoming hop (`came_in`: the other run's
                 // last on an open line, this lap's own last on a balloon) and stands there as it arrived (`start_stand`),
                 // on that hop's track where it is not the one this run leaves on; facing the way it came in unless it
                 // turns back there (an end it runs on past to turn, it leaves still that way)

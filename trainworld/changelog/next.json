@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8055-1",
+      "text": "fixed clicking the other direction's platform at the first stop of a loop with Exact stops on being refused: it now adds a stop there",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8055",
+      "by": "cloud1",
+      "at": "2026-12-29T01:25:57Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c133",
       "text": "an old save can switch lines with close stations to Metro when you open it",
       "edited": null,

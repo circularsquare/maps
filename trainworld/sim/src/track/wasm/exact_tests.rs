@@ -1270,6 +1270,7 @@ fn t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way() {
     assert_eq!(s.a.issue_kinds(), "OneWayReach");
 }
 
+/// T-7198, T-8055: a second stop at a platform the line stops at is refused, and only that; and the lists of those platforms.
 #[test]
 fn t7198_duplicate_platform_names_its_reason() {
     use crate::track::runs::RunStop;
@@ -1283,6 +1284,64 @@ fn t7198_duplicate_platform_names_its_reason() {
     let failed = Err(super::platforms::PlatReach::NoRoute);
     assert_ne!(s.a.finish_line_edit(s.line, d, false, false, super::crossovers::EditKind::Add, failed), 0);
     assert_eq!(s.a.issue_kinds(), "PlatformTwice");
+
+    // a Manual circle's first stop counts once, where trains arrive: a click on any stop's platform for the other
+    // direction adds a stop, and a second stop at a platform it stops at is refused, with a route or without
+    let crate::track::wasm::test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } = crate::track::wasm::test_util::scenes::double_ring();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[st_a, st_b, st_c, st_d, st_a], 4, 2, 1, 30.0, 180.0, 0, 0, "Ring".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let lap = a.w.net.line_runs(l)[0].clone();
+    let routed = a.w.net.line_data(l).unwrap();
+    for (i, &old) in lap.iter().enumerate().skip(1) {
+        let place = a.w.net.side_places(old.node, 1 - old.side)[0];
+        let new = RunStop::pinned(old.node, 1 - old.side, Some(place));
+        assert_eq!(a.platform_stop(l, new.node, new.side as u32, place as u32), 0, "{new:?}: {}", a.issues());
+        let run = &a.w.net.line_runs(l)[0];
+        assert!(run[1..].contains(&new) && run.len() == lap.len() + 1, "{new:?}: {run:?}");
+        assert!(lap.iter().all(|s| run.contains(s)), "{new:?}: {run:?}");
+        assert_eq!(a.undo(), 0);
+
+        for path in [routed.path.clone(), vec![]] {
+            // (put in two hops on, so never next to itself)
+            let mut twice = LineData { path, ..routed.clone() };
+            twice.circuit.insert_stop(0, (i + 1) % (lap.len() - 1), 0, old);
+            assert!(a.w.net.new_dup_refused(l, &twice, false), "{:?}", twice.circuit.runs()[0]);
+            let failed = Err(super::platforms::PlatReach::NoRoute);
+            assert_ne!(a.finish_line_edit(l, twice, false, false, super::crossovers::EditKind::Add, failed), 0);
+            assert_eq!(a.issue_kinds(), "PlatformTwice");
+        }
+    }
+    assert_a_circles_first_stop_lists_both_its_platforms();
+}
+
+/// T-8055: at a circle's first stop every list of the platforms a line uses has the one its trains arrive at and the one a
+/// train starting there leaves from, also straight after the line changes its kind of loop, before `derive`.
+fn assert_a_circles_first_stop_lists_both_its_platforms() {
+    use crate::track::net::LoopKind;
+    let crate::track::wasm::test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, .. } = crate::track::wasm::test_util::scenes::ring_of_tracks(4);
+    let mut add = |stops: &[u32], name: &str| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{}", a.issues());
+        l
+    };
+    let (ring, other) = (add(&[st_a, st_b, st_c, st_a], "Ring"), add(&[st_b, st_c], "Other"));
+    assert_eq!(a.set_line_one_way(ring, true), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(other, true), 0, "{}", a.issues());
+
+    let at_first = |plats: &[(u32, u8, u8)]| plats.iter().filter(|p| p.0 == st_a).map(|p| (p.1, p.2)).collect::<std::collections::BTreeSet<_>>();
+    let listed = at_first(a.w.net.line_plats(ring));
+    assert_eq!(listed.iter().map(|p| p.0).collect::<Vec<_>>(), [0, 1], "one platform each way");
+    let hint: Vec<(u32, u8, u8)> = a.line_platform_users(other).chunks(4).filter(|u| u[3] == ring as f64).map(|u| (u[0] as u32, u[1] as u8, u[2] as u8)).collect();
+    assert!(listed.is_subset(&at_first(&hint)), "{listed:?}, {hint:?}");
+
+    let circle = a.w.net.line_data(ring).unwrap();
+    for loop_kind in [LoopKind::Balloon, LoopKind::Circle] {
+        a.w.net.put_line_with_service(ring, Some(LineData { loop_kind, ..circle.clone() }), false).unwrap();
+        assert_eq!(a.w.net.line_plats(ring), a.w.net.line_places(ring as usize, true), "{loop_kind:?}");
+        assert_eq!(at_first(a.w.net.line_plats(ring)).len(), if loop_kind == LoopKind::Circle { 2 } else { 1 }, "{loop_kind:?}");
+    }
 }
 
 /// T-7210: a line broken by an answered stop click reads as not running with no service while owed,

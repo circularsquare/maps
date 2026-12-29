@@ -495,18 +495,24 @@ pub(crate) struct DoubleRing {
 }
 
 pub(crate) fn double_ring() -> DoubleRing {
+    ring_of_tracks(2)
+}
+
+/// `double_ring` on `tracks` tracks, with islands across more than 2.
+pub(crate) fn ring_of_tracks(tracks: u8) -> DoubleRing {
     let mut b = Build::new("double_ring");
-    b.route(free(-2000.0, 0.0), free(0.0, 1500.0), &[-2000.0, 1500.0, 400.0, 0.0], 2);
+    b.route(free(-2000.0, 0.0), free(0.0, 1500.0), &[-2000.0, 1500.0, 400.0, 0.0], tracks);
     let (west, north) = (node_near(&b.a, -2000.0, 0.0), node_near(&b.a, 0.0, 1500.0));
-    b.route(at_node(&b.a, north), free(2000.0, 0.0), &[2000.0, 1500.0, 400.0, 0.0], 2);
+    b.route(at_node(&b.a, north), free(2000.0, 0.0), &[2000.0, 1500.0, 400.0, 0.0], tracks);
     let east = node_near(&b.a, 2000.0, 0.0);
-    b.route(at_node(&b.a, east), free(0.0, -1500.0), &[2000.0, -1500.0, 400.0, 0.0], 2);
+    b.route(at_node(&b.a, east), free(0.0, -1500.0), &[2000.0, -1500.0, 400.0, 0.0], tracks);
     let south = node_near(&b.a, 0.0, -1500.0);
-    b.route(at_node(&b.a, south), at_node(&b.a, west), &[-2000.0, -1500.0, 400.0, 0.0], 2);
-    let st_a = b.station("A", -800.0, 1500.0, 120, TEMPLATE_SIDE, 2, 0.0);
-    let st_b = b.station("B", 800.0, 1500.0, 120, TEMPLATE_SIDE, 2, 0.0);
-    let st_c = b.station("C", 800.0, -1500.0, 120, TEMPLATE_SIDE, 2, 0.0);
-    let st_d = b.station("D", -800.0, -1500.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    b.route(at_node(&b.a, south), at_node(&b.a, west), &[-2000.0, -1500.0, 400.0, 0.0], tracks);
+    let template = if tracks > 2 { TEMPLATE_ISLAND } else { TEMPLATE_SIDE };
+    let st_a = b.station("A", -800.0, 1500.0, 120, template, tracks, 0.0);
+    let st_b = b.station("B", 800.0, 1500.0, 120, template, tracks, 0.0);
+    let st_c = b.station("C", 800.0, -1500.0, 120, template, tracks, 0.0);
+    let st_d = b.station("D", -800.0, -1500.0, 120, template, tracks, 0.0);
     b.construct_all();
     let a = b.finish(&[]);
     DoubleRing { a, st_a, st_b, st_c, st_d }

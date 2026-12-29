@@ -166,7 +166,7 @@ fn is_rail_parent(net: &Network, l: u32) -> bool {
 /// of it stands nowhere its path stops (I2). An exact line is the player's own route, left as it is (an old save's
 /// kept off its path, T-5533, too: docs/track-rules.md puts the player's act above routes staying put).
 fn reroutes_off_path(net: &Network, l: u32, runs: &Runs, paths: [&[PathEntry]; 2]) -> bool {
-    !net.line_exact[l as usize] && net.invariant_line(l) && net.runs_off_path(runs, paths, net.line_balloon(l))
+    !net.line_exact[l as usize] && net.invariant_line(l) && net.runs_off_path(runs, paths)
 }
 
 /// `lines`: the lines the player edits, not those an op only carries along with the track under them (`follows`).

@@ -625,6 +625,7 @@ impl Network {
                 self.line_pick[i] = d.pick;
                 self.line_exact[i] = is_exact;
                 self.line_circuit[i] = if is_rail { d.circuit } else { Default::default() };
+                self.line_kind[i] = kind; // (`write_line_views` reads it)
                 self.line_xo_drops[i] = if !is_rail { vec![] } else { d.xo_drops };
                 self.line_only[i] = if d.ferry.is_some() {
                     vec![]
@@ -641,7 +642,6 @@ impl Network {
                     self.line_plats[i].clear();
                     self.line_beside[i] = false;
                 }
-                self.line_kind[i] = kind;
                 self.line_limit[i] = d.limit;
                 self.line_fare_dist[i] = d.fare_dist;
                 self.line_weekend[i] = d.weekend;

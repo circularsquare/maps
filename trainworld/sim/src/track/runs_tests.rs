@@ -424,7 +424,7 @@ fn t6419_old_one_way_mark_on_a_ring_keeps_it_in_one_lap() {
     one_stops = t.line_one_stops(l);
     one_stops.sort_unstable();
     assert_eq!(one_stops, want, "the hover offers both ways again there");
-    assert!(!net.runs_off_path(runs, [net.line_path(l), &net.back_path(l).unwrap()], net.line_balloon(l)));
+    assert!(!net.runs_off_path(runs, [net.line_path(l), &net.back_path(l).unwrap()]));
 }
 
 /// T-7256: on a loop run both ways a shift-click does what it does on an open line. Put back both ways, a stop goes between
@@ -519,7 +519,7 @@ fn t6423_a_ring_lap_made_again_keeps_its_one_way_stop() {
     let net = &t.w.net;
     check(net.line_runs(l), b);
     assert!(!t.line_broken(l), "{:?}", net.check_line(l));
-    assert!(!net.runs_off_path(net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap()], net.line_balloon(l)));
+    assert!(!net.runs_off_path(net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap()]));
 
     let (mut t, l, [_, b, ..]) = migrated_ring_with_one_way_stops();
     assert_eq!(t.set_line_one_way(l, true), 0, "{}", t.issue_text());
@@ -551,7 +551,7 @@ fn t6128_old_one_way_mark_on_an_end_keeps_it_in_both_runs() {
     assert_eq!(runs[0].first().map(|s| s.node), Some(a), "A stays run 0's first stop: {runs:?}");
     assert_eq!(runs[1].last().map(|s| s.node), Some(a), "A stays run 1's last stop: {runs:?}");
     let back = t.w.net.back_path(l).unwrap_or_default();
-    assert!(!t.w.net.runs_off_path(runs, [t.w.net.line_path(l), &back], t.w.net.line_balloon(l)), "runs stand on path: {:?}", t.w.net.line_breaks(l));
+    assert!(!t.w.net.runs_off_path(runs, [t.w.net.line_path(l), &back]), "runs stand on path: {:?}", t.w.net.line_breaks(l));
 }
 
 #[test]
