@@ -123047,13 +123047,13 @@
    "id": "kuh",
    "name": "Kuching",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "MYS"
    ],
    "iso2": "MY",
-   "people": 1122043,
+   "people": 1202477,
    "origin": [
     110.3531,
     1.5165
@@ -123095,14 +123095,31 @@
      "33779110B63441603219939",
      "33779110B62675576943422",
      "33779110B56719394889376",
-     "33779110B92334117421735"
+     "33779110B92334117421735",
+     "33779110B47271679866120",
+     "33779110B99865134553025",
+     "33779110B65126021925294",
+     "33779110B9167360658042",
+     "33779110B77500275511118",
+     "33779110B26697815027652",
+     "33779110B56138545297775",
+     "33779110B1155702469534",
+     "33779110B84067070989813",
+     "33779110B44547478613001",
+     "33779110B87647456694816",
+     "33779110B73660043784884",
+     "33779110B53440174624326",
+     "33779110B60096999722313",
+     "33779110B15833899638714",
+     "33779110B20824795517251",
+     "33779110B99445326304551"
     ]
    },
    "bbox": [
-    109.93,
+    109.528,
     0.851,
-    110.862,
-    1.806
+    111.117,
+    2.081
    ],
    "source": {
     "zone": "T-723",
@@ -123135,7 +123152,24 @@
      "BUSO TOWN DISTRICT",
      "SINIAWAN TOWN DISTRICT",
      "TAI TON TOWN DISTRICT",
-     "24 MILE(SIMANGGANG ROAD) TOWN DISTRICT"
+     "24 MILE(SIMANGGANG ROAD) TOWN DISTRICT",
+     "GADING LUNDU LAND DISTRICT",
+     "LUNDU TOWN DISTRICT",
+     "PUEH LAND DISTRICT",
+     "RAMBUNGAN TOWN DISTRICT",
+     "SAMPADI LAND DISTRICT",
+     "SEMATAN TOWN DISTRICT",
+     "STUNGKOR LAND DISTRICT",
+     "STUNGKOR TOWN DISTRICT",
+     "GEDONG TOWN DISTRICT",
+     "MENUKU LAND DISTRICT",
+     "PUNDA-SABAL  LAND DISTRICT",
+     "SEBANGAN TOWN DISTRICT",
+     "SEBANGAN-KEPAYANG LAND DISTRICT",
+     "SEBUYAU TOWN DISTRICT",
+     "SEDILU-GEDONG LAND DISTRICT",
+     "SIMUNJAN TOWN DISTRICT",
+     "TEBELU TOWN DISTRICT"
     ],
     "groups": [
      "Kuching",
@@ -123144,25 +123178,39 @@
      "Bau",
      "Tebedu",
      "Samarahan"
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-8162",
+     "why": "Lundu and Simunjan (8 and 9 units, 74,929 people outside packs, 3,945 km2) are under the 50,000 zone floor even with min_density 0.0, so they join Kuching (kuh) without forming a separate zone (T-8162)"
+    },
+    "rebuilt_for": "T-8162"
    },
    "run": {
-    "run_batch": "20261102-134624",
+    "run_batch": "20261228-230614",
+    "built": "2026-12-28T23:41:45",
+    "shipped": "2026-11-02T14:33:59",
+    "claim": "20261228-230614",
     "steps": {
-     "build": 17.6,
-     "stations": 1.3,
-     "places": 2.4,
-     "routes": 23.7,
-     "merge": 1.5,
-     "nocar": 2.2,
-     "everyday": 1.8
+     "build": 368.9,
+     "stations": 10.0,
+     "places": 8.4,
+     "routes": 59.0,
+     "merge": 2.5,
+     "everyday": 1.4
     },
-    "built": "2026-11-02T13:56:29",
+    "built_sha": {
+     "json_sha256": "b2928ccbb4f1384f3304ba4ee6bbfb8c9ebbf01639dc5d4a22ec57a4cd386807",
+     "bin_sha256": "0ae7bb3573fc2cd8f31d160d8b405ec435b0b955f974ddd176753914cdb67ae3"
+    },
+    "built_on": "d18e9e907958e5c8",
+    "gated": "2026-12-28T23:52:41",
     "gate": {
      "warn": []
     },
-    "gated": "2026-11-02T14:09:41",
-    "shipped": "2026-11-02T14:33:59"
+    "gate_sha": {
+     "json_sha256": "b2928ccbb4f1384f3304ba4ee6bbfb8c9ebbf01639dc5d4a22ec57a4cd386807",
+     "bin_sha256": "0ae7bb3573fc2cd8f31d160d8b405ec435b0b955f974ddd176753914cdb67ae3"
+    }
    }
   },
   {
@@ -125677,7 +125725,7 @@
     "BRN"
    ],
    "iso2": "BN",
-   "people": 439616,
+   "people": 456432,
    "origin": [
     114.9179,
     4.8913
@@ -125712,13 +125760,20 @@
      "61948251B57548256602068",
      "61948251B45352761075123",
      "61948251B19223628537644",
-     "61948251B45101535974167"
+     "61948251B45101535974167",
+     "61948251B53229815406537",
+     "61948251B45112766204024",
+     "61948251B1597109499272",
+     "61948251B95137919607383",
+     "61948251B75204442156496",
+     "61948251B89864279297653",
+     "61948251B26721653634836"
     ]
    },
    "bbox": [
     113.999,
     4.002,
-    115.103,
+    115.377,
     5.057
    ],
    "source": {
@@ -125745,32 +125800,52 @@
      "Tamoi",
      "Saba",
      "Sungai Kebun",
-     "Kota Batu"
+     "Kota Batu",
+     "Amo",
+     "Bangar",
+     "Batu Apoi",
+     "Bunkok",
+     "Labu",
+     "Rambai",
+     "Ukong"
     ],
     "T-2702": {
      "added": [
       "61948251B45101535974167"
      ],
      "why": "units the plan state had lost (representative point in no first-level unit), in no pack"
-    }
+    },
+    "hand_edit": {
+     "task": "T-8162",
+     "why": "Temburong's 5 mukims (4.9 km across water from Brunei-Muara, 13,905 people) plus Tutong's Ukong and Rambai (2,906 people) fold into Bandar Seri Begawan (gad); Brunei's ZONE_RULES entry stays unchanged (T-8162)"
+    },
+    "rebuilt_for": "T-8162"
    },
    "run": {
-    "run_batch": "20261107-072922",
-    "built": "2026-11-07T08:27:25",
-    "gated": "2026-11-07T10:01:47",
-    "shipped": "2026-11-07T17:39:27",
+    "run_batch": "20261228-230614",
+    "built": "2026-12-28T23:39:16",
+    "shipped": "2026-12-29T00:32:42",
+    "claim": "20261228-230614",
     "steps": {
-     "build": 16.3,
-     "stations": 0.8,
-     "places": 1.5,
-     "routes": 10.0,
-     "merge": 0.6,
-     "nocar": 1.1,
-     "everyday": 0.7
+     "build": 190.7,
+     "stations": 45.6,
+     "places": 11.3,
+     "routes": 43.0,
+     "merge": 4.3,
+     "everyday": 2.3
     },
-    "parked": "2026-11-07T09:06:44",
+    "built_sha": {
+     "json_sha256": "cfed8025da2d7e33bf426a6ddcb326d253322d1a95fb4d5fa19ca68c32e27ba8",
+     "bin_sha256": "d2a392a4f1a8a406c142e95e492de3635e98cd6552394e50a30fd303ed6bfc3b"
+    },
+    "built_on": "bbbf061f5b45d08d",
+    "gated": "2026-12-28T23:52:41",
     "gate": {
      "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "318de05b8793909f3be32d766531d8ad03c4f0ccbcc43021c2c3c206d37d7003",
+     "bin_sha256": "9a701d86ea23eaac34475bcac7704f1b37afe8c9a8417ec194c77efd5dcc73b1"
     }
    }
   },
@@ -460896,6 +460971,830 @@
    "gate_relax": {
     "drive_factor_median": "T-7721: Himalayan valleys, roads wind round ridges and climb in switchbacks (gate picture, 3.44)"
    }
+  },
+  {
+   "order": 6719,
+   "id": "tbb",
+   "name": "Tatau",
+   "kind": "zone",
+   "status": "parked",
+   "region": "world",
+   "countries": [
+    "MYS"
+   ],
+   "iso2": "MY",
+   "people": 352413,
+   "origin": [
+    112.8515,
+    2.8756
+   ],
+   "tz": "Asia/Kuching",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/malaysia-singapore-brunei"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MYS": [
+     "33779110B38213598553296",
+     "33779110B49610108574679",
+     "33779110B58972072310750",
+     "33779110B31067280300259",
+     "33779110B85561356471237",
+     "33779110B28656902644926",
+     "33779110B50331237212110",
+     "33779110B64907909178430",
+     "33779110B20843116559743",
+     "33779110B26077190409372",
+     "33779110B34279754375813",
+     "33779110B45720613430449",
+     "33779110B16531716733789",
+     "33779110B29748597394610",
+     "33779110B68057638852785",
+     "33779110B85543371609845",
+     "33779110B40353804337361",
+     "33779110B81495196569723",
+     "33779110B54741637749416",
+     "33779110B61233242138157",
+     "33779110B32234428328758",
+     "33779110B80422603751202",
+     "33779110B69027231818745",
+     "33779110B54867032016385",
+     "33779110B67622291109565",
+     "33779110B76117245455400",
+     "33779110B50737458362581",
+     "33779110B22994754815743",
+     "33779110B16496342004890",
+     "33779110B97869499766866",
+     "33779110B54640447793426",
+     "33779110B69027520459930",
+     "33779110B90700605044033",
+     "33779110B81298094590707",
+     "33779110B92866483474553",
+     "33779110B51010485311068",
+     "33779110B61719119743019",
+     "33779110B82401681031018",
+     "33779110B44259844837205",
+     "33779110B51181820926248",
+     "33779110B49536403245413",
+     "33779110B38205646914315",
+     "33779110B32689055522772",
+     "33779110B16810488172966",
+     "33779110B80318765580708",
+     "33779110B38837009043099",
+     "33779110B30586254335060",
+     "33779110B32531377851369",
+     "33779110B90476969469238",
+     "33779110B56596671532667",
+     "33779110B10686494467538",
+     "33779110B27170610179912~1",
+     "33779110B83887646026130",
+     "33779110B69039263220795",
+     "33779110B69217003713363",
+     "33779110B36135078093880",
+     "33779110B99709624421813",
+     "33779110B55563578652733",
+     "33779110B98285494327649",
+     "33779110B79291326012567",
+     "33779110B30663929700429",
+     "33779110B1384293922719",
+     "33779110B96360254488108",
+     "33779110B89369629220160",
+     "33779110B63935216104433",
+     "33779110B586057031075"
+    ]
+   },
+   "bbox": [
+    111.455,
+    0.987,
+    115.234,
+    3.357
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "MENUAN LAND DISTRICT",
+     "MUKAH LAND DISTRICT",
+     "BUAN LAND DISTRICT",
+     "PUNAN LAND DISTRICT",
+     "OYA-DALAT LAND DISTRICT",
+     "MENYAN LAND DISTRICT",
+     "LUKUT LAND DISTRICT",
+     "PEDANUM LAND DISTRICT",
+     "MARUP LAND DISTRICT",
+     "KATIBAS LAND DISTRICT",
+     "MURUM LAND DISTRICT",
+     "BUKIT BESAI LAND DISTRICT",
+     "MAMAU LAND DISTRICT",
+     "MAPAI LAND DISTRICT",
+     "BALINGIAN LAND DISTRICT",
+     "JIKANG LAND DISTRICT",
+     "SPAPA LAND DISTRICT",
+     "SUAU LAND DISTRICT",
+     "MELURUN LAND DISTRICT",
+     "TEKOYONG LAND DISTRICT",
+     "GIGIS LAND DISTRICT",
+     "BULOH LAND DISTRICT",
+     "ARIP LAND DISTRICT",
+     "KAKUS LAND DISTRICT",
+     "SANGAN LAND DISTRICT",
+     "ANAP LAND DISTRICT",
+     "LASSA LAND DISTRICT",
+     "IBAU LAND DISTRICT",
+     "MAJAU LAND DISTRICT",
+     "BAWAN LAND DISTRICT",
+     "BANGKIT LAND DISTRICT",
+     "MERIRAI LAND DISTRICT",
+     "BANING LAND DISTRICT",
+     "OYAN LAND DISTRICT",
+     "SELANGAU LAND DISTRICT",
+     "ANGKUAH LAND DISTRICT",
+     "PELUGAU LAND DISTRICT",
+     "RIRONG LAND DISTRICT",
+     "SONG TOWN DISTRICT",
+     "PELAGUS LAND DISTRICT",
+     "SKRANG LAND DISTRICT",
+     "SIKAT LAND DISTRICT",
+     "DANUM LAND DISTRICT",
+     "BATU LAGA LAND DISTRICT",
+     "IGAN TOWN DISTRICT",
+     "KANOWIT TOWN DISTRICT",
+     "LEMANAK LAND DISTRICT",
+     "ENGKILILI TOWN DISTRICT",
+     "AI ENGKARI LAND DISTRICT",
+     "LUBOK ANTU TOWN DISTRICT",
+     "ENTEMU LAND DISTRICT",
+     "PAKU LAND DISTRICT",
+     "METAH LAND DISTRICT",
+     "KUMBONG LAND DISTRICT",
+     "MAROH LAND DISTRICT",
+     "PLANDOK LAND DISTRICT",
+     "RETUS LAND DISTRICT",
+     "BAOH LAND DISTRICT",
+     "KRANGGAS LAND DISTRICT",
+     "BALUI LAND DISTRICT",
+     "SPALI LAND DISTRICT",
+     "MENGIONG LAND DISTRICT",
+     "JULAU TOWN DISTRICT",
+     "SERANI LAND DISTRICT",
+     "SKRANG TOWN DISTRICT",
+     "LALAI LAND DISTRICT"
+    ],
+    "groups": [
+     "Tatau",
+     "Kanowit",
+     "Belaga",
+     "Mukah",
+     "Kapit",
+     "Lubok Antu",
+     "Selangau",
+     "Dalat",
+     "Song",
+     "Bukit Mabong",
+     "Julau",
+     "Pakan",
+     "Matu"
+    ],
+    "rebuilt_for": "T-8162"
+   },
+   "run": {
+    "claim": "20261228-230614",
+    "run_batch": "20261228-230614",
+    "steps": {
+     "build": 441.9,
+     "stations": 202.1,
+     "places": 2.4,
+     "routes": 41.4,
+     "merge": 3.6,
+     "everyday": 1.4
+    },
+    "built": "2026-12-28T23:45:41",
+    "built_sha": {
+     "json_sha256": "b78a207186758fc5707820c08fdc42f7de25c54e832e6d877e6fafd9cc5a9c6a",
+     "bin_sha256": "b1780fb4a92ff01b2f0b64e54cd693577c7366ce2ef3d336fd9db6180ab60799"
+    },
+    "built_on": "8cf499a7f1b5ce83",
+    "reason": "gate: water_points_in_water 0.9 40 points; dry: [[113.44867, 1.52041, 44], [112.49728, 1.70308, 40], [112.34769, 1.67969, 40], [113.40915, 1.48015, 42]]",
+    "gate": {
+     "fail": [
+      "water_points_in_water 0.9 40 points; dry: [[113.44867, 1.52041, 44], [112.49728, 1.70308, 40], [112.34769, 1.67969, 40], [113.40915, 1.48015, 42]]"
+     ],
+     "warn": [
+      "area_km2 61270.61188491274",
+      "drive_factor_median 2.289022796332201",
+      "fleet_range 1"
+     ]
+    },
+    "parked": "2026-12-28T23:53:01",
+    "ran_on": "5e716520c2b22b1d"
+   },
+   "gate_relax": {
+    "water_points_in_water": "T-8162: 36 of 40 in water; the four dry points are on upper Rajang and Balleh river stretches about 80 m wide, and this 61,000 km2 zone has a 50 m water mask that keeps nothing under 100 m wide; Bakun, Murum, Batang Ai and the wide rivers are all in"
+   }
+  },
+  {
+   "order": 6720,
+   "id": "jea",
+   "name": "Jerantut",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "MYS"
+   ],
+   "iso2": "MY",
+   "people": 260845,
+   "origin": [
+    102.3669,
+    3.9439
+   ],
+   "tz": "Asia/Kuala_Lumpur",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/malaysia-singapore-brunei"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MYS": [
+     "33779110B77681939638992",
+     "33779110B80010029516013",
+     "33779110B8403795808214",
+     "33779110B68920478529649",
+     "33779110B2472692311254",
+     "33779110B41477441277212",
+     "33779110B19556605787050",
+     "33779110B22197239373164",
+     "33779110B28783239413650",
+     "33779110B92686571461467",
+     "33779110B38305145006484",
+     "33779110B69700163794019",
+     "33779110B77636289491819",
+     "33779110B12232911072435",
+     "33779110B57867698517370",
+     "33779110B60100272299406",
+     "33779110B11383584387321",
+     "33779110B36371102174630",
+     "33779110B21782707382206",
+     "33779110B98125946788363",
+     "33779110B36487354292132",
+     "33779110B71093377514173",
+     "33779110B20229638827304",
+     "33779110B85718690028447~1",
+     "33779110B44787656296062",
+     "33779110B1225804840574~1",
+     "33779110B81173818806882",
+     "33779110B51453476481296",
+     "33779110B93546913351326",
+     "33779110B93945752598531",
+     "33779110B18462068250924",
+     "33779110B58673406197304",
+     "33779110B65878937099502",
+     "33779110B83214307863929",
+     "33779110B25464797713706",
+     "33779110B64551981149636",
+     "33779110B15000812895211",
+     "33779110B35218352796951",
+     "33779110B87398042937499"
+    ]
+   },
+   "bbox": [
+    101.444,
+    3.735,
+    103.229,
+    5.481
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "MUKIM PEDAH",
+     "MUKIM PULAU TAWAR",
+     "MUKIM HULU JELAI",
+     "BANDAR KUALA LIPIS",
+     "MUKIM KUALA BERANG",
+     "MUKIM PENGHULU DIMAN",
+     "MUKIM TANGGUL",
+     "MUKIM BATU YON",
+     "MUKIM TEH",
+     "MUKIM HULU TELEMUNG",
+     "MUKIM HULU CHEKA",
+     "MUKIM JENAGUR",
+     "MUKIM PENJOM",
+     "MUKIM TEMBELING",
+     "MUKIM KUALA TELEMUNG",
+     "MUKIM TELANG",
+     "MUKIM CHEKA",
+     "MUKIM HULU BERANG",
+     "BANDAR JERANTUT",
+     "MUKIM BURAU",
+     "MUKIM TERSAT",
+     "MUKIM KECHAU",
+     "MUKIM TANJUNG BESAR",
+     "MUKIM GUA",
+     "MUKIM BUDU",
+     "MUKIM TEBING TINGGI",
+     "PEKAN MERAPUH",
+     "MUKIM HULU TEMBELING",
+     "PEKAN PADANG TENGKU",
+     "MUKIM KUALA TEMBELING",
+     "MUKIM KUALA LIPIS",
+     "PEKAN KECHAU TUI",
+     "PEKAN KUALA BERANG",
+     "BANDAR BENTA",
+     "PEKAN PENJOM",
+     "PEKAN RPSB KG. PAGAR",
+     "MUKIM KELOLA",
+     "PEKAN JERANSANG",
+     "MUKIM HULU TERENGGANU"
+    ],
+    "groups": [
+     "Jerantut",
+     "Lipis",
+     "Hulu Terengganu"
+    ],
+    "rebuilt_for": "T-8162"
+   },
+   "run": {
+    "claim": "20261228-230614",
+    "run_batch": "20261228-230614",
+    "steps": {
+     "build": 428.6,
+     "stations": 150.6,
+     "places": 6.1,
+     "routes": 28.7,
+     "merge": 1.4,
+     "everyday": 1.3
+    },
+    "built": "2026-12-28T23:44:26",
+    "built_sha": {
+     "json_sha256": "2d4c655d2b9ce4777579205542750a2cc67d77c143cd8b26ac675a3cf205b968",
+     "bin_sha256": "342391741f1ac9bfa0a5562f980ab116b7e594dfbee800c06009c5935c060b5b"
+    },
+    "built_on": "8f67451134eb558c",
+    "gated": "2026-12-28T23:52:41",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "97fa92a8ed6d83058118d2570f9513afaa2a74b139487f45ee6d37ebce5605ef",
+     "bin_sha256": "884aca3df5f703a04a3ac2a71164bcf9a897b5dc17f2818c9534a1c17075c00c"
+    },
+    "shipped": "2026-12-29T00:32:43"
+   }
+  },
+  {
+   "order": 6721,
+   "id": "nba",
+   "name": "Nabawan",
+   "kind": "zone",
+   "status": "gated",
+   "region": "world",
+   "countries": [
+    "MYS"
+   ],
+   "iso2": "MY",
+   "people": 218070,
+   "origin": [
+    116.4348,
+    5.0452
+   ],
+   "tz": "Asia/Kuching",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/malaysia-singapore-brunei"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MYS": [
+     "92858781B11747054778186",
+     "92858781B64999201183352",
+     "92858781B32366551894999",
+     "92858781B57526539682129"
+    ]
+   },
+   "bbox": [
+    115.887,
+    4.157,
+    117.907,
+    6.767
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Beluran",
+     "Kalabakan",
+     "Tongod",
+     "Nabawan / Persiangan"
+    ],
+    "groups": [
+     "Nabawan / Persiangan",
+     "Beluran",
+     "Kalabakan",
+     "Tongod"
+    ],
+    "rebuilt_for": "T-8162"
+   },
+   "run": {
+    "claim": "20261228-230614",
+    "run_batch": "20261228-230614",
+    "steps": {
+     "build": 375.3,
+     "stations": 11.4,
+     "places": 7.6,
+     "routes": 55.9,
+     "merge": 2.4,
+     "everyday": 1.6
+    },
+    "built": "2026-12-28T23:41:46",
+    "built_sha": {
+     "json_sha256": "96bf4607bfd8a1308212434a47663ed59880e09cf9e3b5a8efc5dc57d8dc91a5",
+     "bin_sha256": "67ebf77aeeaf1dd93e1e0b2f7d790a840012d7b4b6314c500241ca1ce3a31524"
+    },
+    "built_on": "aa6ef121656d35b5",
+    "gated": "2026-12-28T23:52:41",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "drive_factor_median 2.1503379159523",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "96bf4607bfd8a1308212434a47663ed59880e09cf9e3b5a8efc5dc57d8dc91a5",
+     "bin_sha256": "67ebf77aeeaf1dd93e1e0b2f7d790a840012d7b4b6314c500241ca1ce3a31524"
+    }
+   }
+  },
+  {
+   "order": 6722,
+   "id": "huk",
+   "name": "Hulu Perak",
+   "kind": "zone",
+   "status": "shipped",
+   "region": "world",
+   "countries": [
+    "MYS"
+   ],
+   "iso2": "MY",
+   "people": 184360,
+   "origin": [
+    101.1301,
+    5.4259
+   ],
+   "tz": "Asia/Kuala_Lumpur",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/malaysia-singapore-brunei"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MYS": [
+     "33779110B14486008233139",
+     "33779110B84316000881082",
+     "33779110B18974032885888",
+     "33779110B8468812618757",
+     "33779110B93603087315940",
+     "33779110B92888218431859",
+     "33779110B79130598178964",
+     "33779110B32162856267814",
+     "33779110B59037278260019~1",
+     "33779110B51494744479802",
+     "33779110B98373459826736",
+     "33779110B893597960411",
+     "33779110B58566685859132",
+     "33779110B84407208985325",
+     "33779110B88830159499090",
+     "33779110B9325614465536",
+     "33779110B24825969898679~2",
+     "33779110B25375699074863",
+     "33779110B55015524946016",
+     "33779110B34089439056508",
+     "33779110B47201444395832",
+     "33779110B33534313834881",
+     "33779110B90409557251775",
+     "33779110B17328627085841",
+     "33779110B44879765041368",
+     "33779110B5234230447983",
+     "33779110B36639918140989",
+     "33779110B35027962271066",
+     "33779110B71358909184098"
+    ]
+   },
+   "bbox": [
+    100.867,
+    4.547,
+    102.666,
+    5.911
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "MUKIM RELAI",
+     "MUKIM GERIK",
+     "BANDAR GUA MUSANG",
+     "MUKIM PENGKALAN HULU",
+     "MUKIM SIGAR",
+     "MUKIM KENERING",
+     "MUKIM LENGGONG",
+     "MUKIM KERUNAI",
+     "MUKIM KETIL",
+     "MUKIM ULU NENGGIRI",
+     "MUKIM RENOK",
+     "BANDAR GERIK",
+     "MUKIM TEMENGOR",
+     "MUKIM TEMELONG",
+     "MUKIM DURIAN PIPIT",
+     "BANDAR LENGGONG",
+     "MUKIM PULAI",
+     "MUKIM KUALA BETIS",
+     "MUKIM BELUKAR SEMANG",
+     "MUKIM LIMAU KASTURI",
+     "MUKIM BATU PAPAN",
+     "MUKIM HENDROP",
+     "MUKIM BLAU",
+     "MUKIM BELUM",
+     "MUKIM KUALA SUNGAI",
+     "MUKIM TUEL",
+     "MUKIM BALAR",
+     "MUKIM HAU",
+     "MUKIM GUA MUSANG"
+    ],
+    "groups": [
+     "Hulu Perak",
+     "Gua Musang",
+     "Kecil Lojing"
+    ],
+    "rebuilt_for": "T-8162"
+   },
+   "run": {
+    "claim": "20261228-230614",
+    "run_batch": "20261228-230614",
+    "steps": {
+     "build": 425.4,
+     "stations": 142.4,
+     "places": 3.3,
+     "routes": 30.0,
+     "merge": 1.6,
+     "everyday": 1.5
+    },
+    "built": "2026-12-28T23:44:17",
+    "built_sha": {
+     "json_sha256": "2958070435f16f99c8554ffdf1851675d92728c968b02da88f1d6039bf2a5eb7",
+     "bin_sha256": "739796e5b791adc8827218bf1fbe02b1d7d0f17a38108f815603066d6c94a7b2"
+    },
+    "built_on": "a5e4ca9c371a610c",
+    "gated": "2026-12-28T23:52:41",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "9620fcd8692ab98117c6ffa3e4da8ba0aaa1bbd559bb97b5e987a56cf0e7ed14",
+     "bin_sha256": "077f14968e52ba55fbfaa750d1e4d7674950d80ccbce4b7b75e4412fb8f3661d"
+    },
+    "shipped": "2026-12-29T00:32:46"
+   }
+  },
+  {
+   "order": 6723,
+   "id": "skz",
+   "name": "Subis",
+   "kind": "zone",
+   "status": "gated",
+   "region": "world",
+   "countries": [
+    "MYS"
+   ],
+   "iso2": "MY",
+   "people": 145008,
+   "origin": [
+    113.7568,
+    3.8063
+   ],
+   "tz": "Asia/Kuching",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/malaysia-singapore-brunei"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MYS": [
+     "33779110B36229021341581",
+     "33779110B87608707100451",
+     "33779110B83833701666760",
+     "33779110B81954970757620",
+     "33779110B7979220544107",
+     "33779110B4566420089793",
+     "33779110B4741377018099",
+     "33779110B22647951302391",
+     "33779110B88055211649146",
+     "33779110B55344546168458",
+     "33779110B142857249359",
+     "33779110B27755018255311",
+     "33779110B22327156315065",
+     "33779110B96597902733656",
+     "33779110B71575080713509",
+     "33779110B90460885922861",
+     "33779110B1707191662050",
+     "33779110B61448091284173",
+     "33779110B21735207686819",
+     "33779110B74571571186313",
+     "33779110B22016558014034",
+     "33779110B39771312647012",
+     "33779110B34050220070197",
+     "33779110B34755653051037",
+     "33779110B7584792975759",
+     "33779110B65247221385585",
+     "33779110B85298761230414",
+     "33779110B41040072145646",
+     "33779110B87918289875146",
+     "33779110B59524459306743",
+     "33779110B39535289077625"
+    ]
+   },
+   "bbox": [
+    112.987,
+    2.671,
+    115.658,
+    4.533
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "NIAH LAND DISTRICT",
+     "SAWAI LAND DISTRICT",
+     "PUYUT LAND DISTRICT",
+     "SIBUTI LAND DISTRICT",
+     "SUAI LAND DISTRICT",
+     "RASAN LAND DISTRICT",
+     "LAVANG LAND DISTRICT",
+     "TINJAR LAND DISTRICT",
+     "DULIT LAND DISTRICT",
+     "SELEZU LAND DISTRICT",
+     "BUKIT KISI LAND DISTRICT",
+     "BAKONG LAND DISTRICT",
+     "PATAH LAND DISTRICT",
+     "BOK LAND DISTRICT",
+     "MARUDI TOWN DISTRICT",
+     "TELANG USANG LAND DISTRICT",
+     "JELALONG LAND DISTRICT",
+     "PANDAN LAND DISTRICT",
+     "BATU KAPAL LAND DISTRICT",
+     "LIO MATOH LAND DISTRICT",
+     "TUTOH LAND DISTRICT",
+     "BAREO LAND DISTRICT",
+     "TERAJA LAND DISTRICT",
+     "KAMUNTING LAND DISTRICT",
+     "BINIO LAND DISTRICT",
+     "AKAH LAND DISTRICT",
+     "SILAT LAND DISTRICT",
+     "APOH LAND DISTRICT",
+     "BEKENU TOWN DISTRICT",
+     "LONG LAMA TOWN DISTRICT",
+     "LUBOK NIBONG TOWN DISTRICT"
+    ],
+    "groups": [
+     "Subis",
+     "Sebauh",
+     "Marudi",
+     "Beluru",
+     "Telang Usan",
+     "Miri"
+    ],
+    "rebuilt_for": "T-8162"
+   },
+   "run": {
+    "claim": "20261228-230614",
+    "run_batch": "20261228-230614",
+    "steps": {
+     "build": 156.5,
+     "stations": 18.9,
+     "places": 5.5,
+     "routes": 35.9,
+     "merge": 2.0,
+     "everyday": 1.5
+    },
+    "built": "2026-12-28T23:43:03",
+    "built_sha": {
+     "json_sha256": "6b51a58d2e9e2226e4caf9b96cfbc490006a0a6142e8d438beaa9450ed38c35f",
+     "bin_sha256": "1e64bafdde072359654d1221e99cca8eef024798695d5bcc59a3336478e1520e"
+    },
+    "built_on": "6c5044e5591b9cad",
+    "gated": "2026-12-28T23:52:41",
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.184200810815618"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "6b51a58d2e9e2226e4caf9b96cfbc490006a0a6142e8d438beaa9450ed38c35f",
+     "bin_sha256": "1e64bafdde072359654d1221e99cca8eef024798695d5bcc59a3336478e1520e"
+    }
+   }
+  },
+  {
+   "order": 6724,
+   "id": "lwa",
+   "name": "Lawas",
+   "kind": "zone",
+   "status": "gated",
+   "region": "world",
+   "countries": [
+    "MYS"
+   ],
+   "iso2": "MY",
+   "people": 127985,
+   "origin": [
+    115.4054,
+    4.867
+   ],
+   "tz": "Asia/Kuching",
+   "utc_offset": 8,
+   "extracts": [
+    "asia/malaysia-singapore-brunei"
+   ],
+   "archetype": "D",
+   "module": null,
+   "units": {
+    "MYS": [
+     "92858781B73026696392194",
+     "33779110B57895193713493",
+     "33779110B65894116551666",
+     "33779110B34455752258797",
+     "33779110B67247607308344",
+     "33779110B13502808383102",
+     "33779110B72065471923569",
+     "33779110B64359189454294",
+     "33779110B5408011547047",
+     "33779110B92258786223407",
+     "33779110B1745442622800",
+     "33779110B38382403697217",
+     "33779110B15117468323096",
+     "33779110B73744382189017",
+     "33779110B98925574680269"
+    ]
+   },
+   "bbox": [
+    114.77,
+    3.808,
+    115.878,
+    5.154
+   ],
+   "source": {
+    "zone": "T-723",
+    "unit_names": [
+     "Sipitang",
+     "PANDARUAN LAND DISTRICT",
+     "LAWAS LAND DISTRICT",
+     "TRUSAN LAND DISTRICT",
+     "DANAU LAND DISTRICT",
+     "LIMBANG TOWN DISTRICT",
+     "MERAPOK LAND DISTRICT",
+     "LAWAS TOWN DISTRICT",
+     "SUNGAI MEDALAM LAND DISTRICT",
+     "LONG SEMADO LAND DISTRICT",
+     "LONG NAPIR LAND DISTRICT",
+     "LONG MERARAP LAND DISTRICT",
+     "TENGOA-SUKANG LAND DISTRICT",
+     "SUNGAI ADANG LAND DISTRICT",
+     "BATU LAWI LAND DISTRICT"
+    ],
+    "groups": [
+     "Lawas",
+     "Limbang",
+     "Sipitang"
+    ],
+    "rebuilt_for": "T-8162"
+   },
+   "run": {
+    "claim": "20261228-230614",
+    "run_batch": "20261228-230614",
+    "steps": {
+     "build": 109.4,
+     "stations": 10.2,
+     "places": 6.7,
+     "routes": 16.9,
+     "merge": 1.5,
+     "everyday": 1.2
+    },
+    "built": "2026-12-28T23:44:15",
+    "built_sha": {
+     "json_sha256": "9fa0081b00de93e3f8b417e2ba5dd3a7ce00ab613f7e9d26297df41b914f236b",
+     "bin_sha256": "01addae3c9cbad49038732e5ba248a24de86d0e1e7448ec0eb0e9e95b53368fd"
+    },
+    "built_on": "fc3702bbfc235e0c",
+    "gated": "2026-12-28T23:52:41",
+    "gate": {
+     "warn": []
+    },
+    "gate_sha": {
+     "json_sha256": "9fa0081b00de93e3f8b417e2ba5dd3a7ce00ab613f7e9d26297df41b914f236b",
+     "bin_sha256": "01addae3c9cbad49038732e5ba248a24de86d0e1e7448ec0eb0e9e95b53368fd"
+    }
+   }
   }
  ],
  "dropped": [
@@ -479367,1554 +480266,196 @@
    }
   },
   "MYS": {
-   "built": "2026-11-02",
+   "built": "2026-12-28",
    "task": "T-1738",
-   "rule": "free units at or over 20 people a km2 (or holding 400,000), taken by their parent at level 1 (T-1191), grouped in their region until each zone holds 500,000 (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within 1,500,000 that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 400,000 another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one cut across it and its halves regrouped; travel by gravity on GHSL people (20 km cells, within 200 km); unbuilt metros first take the rest of a city they mostly hold, then touching units under 100,000 whose biggest partner they are, when the grown metro wraps nothing new (T-1191)",
-   "kept": [],
+   "rule": "free units at or over 0 people a km2 (or holding 400,000), taken by their parent at level 1 (T-1191), grouped in their region until each zone holds the floor for its land (1,289,781 at 1,000 km2, 768,251 at 10,450, 452,542 at 100,000) (or 100,000 over 100,000 km2): under 100,000 into the zone it travels with most, then a neighbour keeping both within the cap of their joined land (2,304,752 at 10,450 km2) that is a travel partner (50% of its biggest partner's travel), else one making a compact zone (75% of its convex hull, or within 0.05 of the bigger part's; its people's ground detour within 0.30 of the flatter part's, T-4687) unless both hold an urban centre of 100,000 (T-1191), partners first, each by nearest people centre, whose union wraps no zone, metro or pack (T-1140, T-1087); under 80% of its floor another region's passing neighbour when its own region has none; nothing passing, it stays; islands the most populous zone within 150 km (10 km from 100,000); then each zone still wrapping one sheds a small arm that has a home, else is cut across it and its halves regrouped (T-1375); travel by gravity on GHSL people (20 km cells, within 200 km)",
+   "kept": [
+    "buk",
+    "kob",
+    "kix",
+    "klu",
+    "kta",
+    "kut",
+    "kul",
+    "kuh",
+    "koe",
+    "sen",
+    "mlk",
+    "sep",
+    "sna",
+    "baf",
+    "ulu",
+    "kur",
+    "sib",
+    "lru",
+    "keg",
+    "tua",
+    "hik",
+    "kog",
+    "mii",
+    "mnj",
+    "bit",
+    "pnt",
+    "lna"
+   ],
    "dead": [
-    {
-     "unit": "33779110B93035326920686",
-     "name": "PEKAN TIOMAN",
-     "people": 2147,
-     "group": "Rompin",
-     "per_km2": 15.0
-    },
-    {
-     "unit": "33779110B98909145673746",
-     "name": "BANDAR TIOMAN",
-     "people": 83,
-     "group": "Rompin",
-     "per_km2": 15.0
-    },
-    {
-     "unit": "92858781B73026696392194",
-     "name": "Sipitang",
-     "people": 36920,
-     "group": "Sipitang",
-     "per_km2": 14.2
-    },
-    {
-     "unit": "92858781B57526539682129",
-     "name": "Nabawan / Persiangan",
-     "people": 42362,
-     "group": "Nabawan / Persiangan",
-     "per_km2": 6.5
-    },
-    {
-     "unit": "92858781B64999201183352",
-     "name": "Kalabakan",
-     "people": 51624,
-     "group": "Kalabakan",
-     "per_km2": 12.4
-    },
-    {
-     "unit": "92858781B32366551894999",
-     "name": "Tongod",
-     "people": 46549,
-     "group": "Tongod",
-     "per_km2": 4.6
-    },
-    {
-     "unit": "92858781B11747054778186",
-     "name": "Beluran",
-     "people": 87153,
-     "group": "Beluran",
-     "per_km2": 15.1
-    },
     {
      "unit": "33779110B44547478613001",
      "name": "MENUKU LAND DISTRICT",
      "people": 8738,
-     "group": "Simunjan",
-     "per_km2": 18.5
+     "alone": true
     },
     {
      "unit": "33779110B20824795517251",
      "name": "SIMUNJAN TOWN DISTRICT",
      "people": 826,
-     "group": "Simunjan",
-     "per_km2": 18.5
+     "alone": true
     },
     {
      "unit": "33779110B73660043784884",
      "name": "SEBANGAN TOWN DISTRICT",
      "people": 677,
-     "group": "Simunjan",
-     "per_km2": 18.5
+     "alone": true
     },
     {
      "unit": "33779110B60096999722313",
      "name": "SEBUYAU TOWN DISTRICT",
      "people": 1320,
-     "group": "Simunjan",
-     "per_km2": 18.5
+     "alone": true
     },
     {
      "unit": "33779110B15833899638714",
      "name": "SEDILU-GEDONG LAND DISTRICT",
      "people": 13982,
-     "group": "Simunjan",
-     "per_km2": 18.5
+     "alone": true
     },
     {
      "unit": "33779110B87647456694816",
      "name": "PUNDA-SABAL  LAND DISTRICT",
-     "people": 7977,
-     "group": "Simunjan",
-     "per_km2": 18.5
+     "people": 7961,
+     "alone": true
     },
     {
      "unit": "33779110B53440174624326",
      "name": "SEBANGAN-KEPAYANG LAND DISTRICT",
      "people": 5497,
-     "group": "Simunjan",
-     "per_km2": 18.5
-    },
-    {
-     "unit": "33779110B44259844837205",
-     "name": "SONG TOWN DISTRICT",
-     "people": 1817,
-     "group": "Song",
-     "per_km2": 5.2
-    },
-    {
-     "unit": "33779110B54640447793426",
-     "name": "BANGKIT LAND DISTRICT",
-     "people": 2775,
-     "group": "Song",
-     "per_km2": 5.2
-    },
-    {
-     "unit": "33779110B36135078093880",
-     "name": "PLANDOK LAND DISTRICT",
-     "people": 874,
-     "group": "Song",
-     "per_km2": 5.2
-    },
-    {
-     "unit": "33779110B51010485311068",
-     "name": "ANGKUAH LAND DISTRICT",
-     "people": 1934,
-     "group": "Song",
-     "per_km2": 5.2
-    },
-    {
-     "unit": "33779110B26077190409372",
-     "name": "KATIBAS LAND DISTRICT",
-     "people": 11979,
-     "group": "Song",
-     "per_km2": 5.2
-    },
-    {
-     "unit": "33779110B74571571186313",
-     "name": "LIO MATOH LAND DISTRICT",
-     "people": 2842,
-     "group": "Telang Usan",
-     "per_km2": 1.3
-    },
-    {
-     "unit": "33779110B22327156315065",
-     "name": "PATAH LAND DISTRICT",
-     "people": 4055,
-     "group": "Telang Usan",
-     "per_km2": 1.3
-    },
-    {
-     "unit": "33779110B22016558014034",
-     "name": "TUTOH LAND DISTRICT",
-     "people": 2787,
-     "group": "Telang Usan",
-     "per_km2": 1.3
-    },
-    {
-     "unit": "33779110B59524459306743",
-     "name": "LONG LAMA TOWN DISTRICT",
-     "people": 602,
-     "group": "Telang Usan",
-     "per_km2": 1.3
-    },
-    {
-     "unit": "33779110B90460885922861",
-     "name": "TELANG USANG LAND DISTRICT",
-     "people": 3391,
-     "group": "Telang Usan",
-     "per_km2": 1.3
-    },
-    {
-     "unit": "33779110B65247221385585",
-     "name": "AKAH LAND DISTRICT",
-     "people": 1601,
-     "group": "Telang Usan",
-     "per_km2": 1.3
-    },
-    {
-     "unit": "33779110B85298761230414",
-     "name": "SILAT LAND DISTRICT",
-     "people": 1581,
-     "group": "Telang Usan",
-     "per_km2": 1.3
-    },
-    {
-     "unit": "33779110B38382403697217",
-     "name": "LONG MERARAP LAND DISTRICT",
-     "people": 924,
-     "group": "Lawas",
-     "per_km2": 10.7
-    },
-    {
-     "unit": "33779110B15117468323096",
-     "name": "TENGOA-SUKANG LAND DISTRICT",
-     "people": 906,
-     "group": "Lawas",
-     "per_km2": 10.7
-    },
-    {
-     "unit": "33779110B64359189454294",
-     "name": "LAWAS TOWN DISTRICT",
-     "people": 3595,
-     "group": "Lawas",
-     "per_km2": 10.7
-    },
-    {
-     "unit": "33779110B34455752258797",
-     "name": "TRUSAN LAND DISTRICT",
-     "people": 11162,
-     "group": "Lawas",
-     "per_km2": 10.7
-    },
-    {
-     "unit": "33779110B96410137805155",
-     "name": "BA'KELALAN LAND DISTRICT",
-     "people": 1390,
-     "group": "Lawas",
-     "per_km2": 10.7
-    },
-    {
-     "unit": "33779110B65894116551666",
-     "name": "LAWAS LAND DISTRICT",
-     "people": 17636,
-     "group": "Lawas",
-     "per_km2": 10.7
-    },
-    {
-     "unit": "33779110B92258786223407",
-     "name": "LONG SEMADO LAND DISTRICT",
-     "people": 1127,
-     "group": "Lawas",
-     "per_km2": 10.7
-    },
-    {
-     "unit": "33779110B41040072145646",
-     "name": "APOH LAND DISTRICT",
-     "people": 1533,
-     "group": "Marudi",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B34755653051037",
-     "name": "KAMUNTING LAND DISTRICT",
-     "people": 2141,
-     "group": "Marudi",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B71575080713509",
-     "name": "MARUDI TOWN DISTRICT",
-     "people": 3903,
-     "group": "Marudi",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B83833701666760",
-     "name": "PUYUT LAND DISTRICT",
-     "people": 9109,
-     "group": "Marudi",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B39535289077625",
-     "name": "LUBOK NIBONG TOWN DISTRICT",
-     "people": 22,
-     "group": "Marudi",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B34050220070197",
-     "name": "TERAJA LAND DISTRICT",
-     "people": 3211,
-     "group": "Marudi",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B97869499766866",
-     "name": "BAWAN LAND DISTRICT",
-     "people": 2992,
-     "group": "Mukah",
-     "per_km2": 16.3
-    },
-    {
-     "unit": "33779110B49610108574679",
-     "name": "MUKAH LAND DISTRICT",
-     "people": 30031,
-     "group": "Mukah",
-     "per_km2": 16.3
-    },
-    {
-     "unit": "33779110B38205646914315",
-     "name": "SIKAT LAND DISTRICT",
-     "people": 1732,
-     "group": "Mukah",
-     "per_km2": 16.3
-    },
-    {
-     "unit": "33779110B68057638852785",
-     "name": "BALINGIAN LAND DISTRICT",
-     "people": 6154,
-     "group": "Mukah",
-     "per_km2": 16.3
-    },
-    {
-     "unit": "33779110B82401681031018",
-     "name": "RIRONG LAND DISTRICT",
-     "people": 1828,
-     "group": "Kapit",
-     "per_km2": 11.1
-    },
-    {
-     "unit": "33779110B51181820926248",
-     "name": "PELAGUS LAND DISTRICT",
-     "people": 1814,
-     "group": "Kapit",
-     "per_km2": 11.1
-    },
-    {
-     "unit": "33779110B83887646026130",
-     "name": "METAH LAND DISTRICT",
-     "people": 1144,
-     "group": "Kapit",
-     "per_km2": 11.1
-    },
-    {
-     "unit": "33779110B38213598553296",
-     "name": "MENUAN LAND DISTRICT",
-     "people": 31056,
-     "group": "Kapit",
-     "per_km2": 11.1
-    },
-    {
-     "unit": "33779110B22994754815743",
-     "name": "IBAU LAND DISTRICT",
-     "people": 3797,
-     "group": "Kapit",
-     "per_km2": 11.1
-    },
-    {
-     "unit": "33779110B28656902644926",
-     "name": "MENYAN LAND DISTRICT",
-     "people": 18388,
-     "group": "Kanowit",
-     "per_km2": 17.5
-    },
-    {
-     "unit": "33779110B69217003713363",
-     "name": "MAROH LAND DISTRICT",
-     "people": 955,
-     "group": "Kanowit",
-     "per_km2": 17.5
-    },
-    {
-     "unit": "33779110B30663929700429",
-     "name": "SPALI LAND DISTRICT",
-     "people": 650,
-     "group": "Kanowit",
-     "per_km2": 17.5
-    },
-    {
-     "unit": "33779110B29748597394610",
-     "name": "MAPAI LAND DISTRICT",
-     "people": 6501,
-     "group": "Kanowit",
-     "per_km2": 17.5
-    },
-    {
-     "unit": "33779110B38837009043099",
-     "name": "KANOWIT TOWN DISTRICT",
-     "people": 1473,
-     "group": "Kanowit",
-     "per_km2": 17.5
-    },
-    {
-     "unit": "33779110B50331237212110",
-     "name": "LUKUT LAND DISTRICT",
-     "people": 17185,
-     "group": "Kanowit",
-     "per_km2": 17.5
+     "alone": true
     },
     {
      "unit": "33779110B65126021925294",
      "name": "PUEH LAND DISTRICT",
-     "people": 11417,
-     "group": "Lundu",
-     "per_km2": 18.8
+     "people": 6520,
+     "alone": true
     },
     {
      "unit": "33779110B26697815027652",
      "name": "SEMATAN TOWN DISTRICT",
      "people": 575,
-     "group": "Lundu",
-     "per_km2": 18.8
+     "alone": true
     },
     {
      "unit": "33779110B77500275511118",
      "name": "SAMPADI LAND DISTRICT",
      "people": 7042,
-     "group": "Lundu",
-     "per_km2": 18.8
+     "alone": true
     },
     {
      "unit": "33779110B56138545297775",
      "name": "STUNGKOR LAND DISTRICT",
-     "people": 7544,
-     "group": "Lundu",
-     "per_km2": 18.8
+     "people": 5821,
+     "alone": true
     },
     {
      "unit": "33779110B47271679866120",
      "name": "GADING LUNDU LAND DISTRICT",
-     "people": 15936,
-     "group": "Lundu",
-     "per_km2": 18.8
+     "people": 15969,
+     "alone": true
     },
     {
-     "unit": "33779110B55344546168458",
-     "name": "SELEZU LAND DISTRICT",
-     "people": 4637,
-     "group": "Sebauh",
-     "per_km2": 5.4
+     "unit": "33779110B66293354910811",
+     "name": "SANTUBONG TOWN DISTRICT",
+     "people": 41,
+     "alone": true
     },
     {
-     "unit": "33779110B4566420089793",
-     "name": "RASAN LAND DISTRICT",
-     "people": 6205,
-     "group": "Sebauh",
-     "per_km2": 5.4
-    },
-    {
-     "unit": "33779110B1707191662050",
-     "name": "JELALONG LAND DISTRICT",
-     "people": 3317,
-     "group": "Sebauh",
-     "per_km2": 5.4
-    },
-    {
-     "unit": "33779110B7584792975759",
-     "name": "BINIO LAND DISTRICT",
-     "people": 1912,
-     "group": "Sebauh",
-     "per_km2": 5.4
-    },
-    {
-     "unit": "33779110B21735207686819",
-     "name": "BATU KAPAL LAND DISTRICT",
-     "people": 2907,
-     "group": "Sebauh",
-     "per_km2": 5.4
-    },
-    {
-     "unit": "33779110B61448091284173",
-     "name": "PANDAN LAND DISTRICT",
-     "people": 3028,
-     "group": "Sebauh",
-     "per_km2": 5.4
-    },
-    {
-     "unit": "33779110B4741377018099",
-     "name": "LAVANG LAND DISTRICT",
-     "people": 6055,
-     "group": "Sebauh",
-     "per_km2": 5.4
-    },
-    {
-     "unit": "33779110B586057031075",
-     "name": "LALAI LAND DISTRICT",
-     "people": 220,
-     "group": "Selangau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B40353804337361",
-     "name": "SPAPA LAND DISTRICT",
-     "people": 5304,
-     "group": "Selangau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B32234428328758",
-     "name": "GIGIS LAND DISTRICT",
-     "people": 4919,
-     "group": "Selangau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B92866483474553",
-     "name": "SELANGAU LAND DISTRICT",
-     "people": 2120,
-     "group": "Selangau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B80422603751202",
-     "name": "BULOH LAND DISTRICT",
-     "people": 4862,
-     "group": "Selangau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B61719119743019",
-     "name": "PELUGAU LAND DISTRICT",
-     "people": 1842,
-     "group": "Selangau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B69027231818745",
-     "name": "ARIP LAND DISTRICT",
-     "people": 4808,
-     "group": "Selangau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B27170610179912~1",
-     "name": "PAKU LAND DISTRICT",
-     "people": 1162,
-     "group": "Selangau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B16531716733789",
-     "name": "MAMAU LAND DISTRICT",
-     "people": 8077,
-     "group": "Belaga",
-     "per_km2": 2.6
-    },
-    {
-     "unit": "33779110B79291326012567",
-     "name": "BALUI LAND DISTRICT",
-     "people": 705,
-     "group": "Belaga",
-     "per_km2": 2.6
-    },
-    {
-     "unit": "33779110B31067280300259",
-     "name": "PUNAN LAND DISTRICT",
-     "people": 18844,
-     "group": "Belaga",
-     "per_km2": 2.6
-    },
-    {
-     "unit": "33779110B34279754375813",
-     "name": "MURUM LAND DISTRICT",
-     "people": 10795,
-     "group": "Belaga",
-     "per_km2": 2.6
-    },
-    {
-     "unit": "33779110B16810488172966",
-     "name": "BATU LAGA LAND DISTRICT",
-     "people": 1653,
-     "group": "Belaga",
-     "per_km2": 2.6
-    },
-    {
-     "unit": "33779110B32689055522772",
-     "name": "DANUM LAND DISTRICT",
-     "people": 1708,
-     "group": "Belaga",
-     "per_km2": 2.6
-    },
-    {
-     "unit": "33779110B22647951302391",
-     "name": "TINJAR LAND DISTRICT",
-     "people": 5488,
-     "group": "Beluru",
-     "per_km2": 4.2
-    },
-    {
-     "unit": "33779110B27755018255311",
-     "name": "BAKONG LAND DISTRICT",
-     "people": 4171,
-     "group": "Beluru",
-     "per_km2": 4.2
-    },
-    {
-     "unit": "33779110B88055211649146",
-     "name": "DULIT LAND DISTRICT",
-     "people": 5006,
-     "group": "Beluru",
-     "per_km2": 4.2
-    },
-    {
-     "unit": "33779110B96597902733656",
-     "name": "BOK LAND DISTRICT",
-     "people": 3990,
-     "group": "Beluru",
-     "per_km2": 4.2
-    },
-    {
-     "unit": "33779110B7979220544107",
-     "name": "SUAI LAND DISTRICT",
-     "people": 7224,
-     "group": "Subis",
-     "per_km2": 15.6
-    },
-    {
-     "unit": "33779110B36229021341581",
-     "name": "NIAH LAND DISTRICT",
-     "people": 20607,
-     "group": "Subis",
-     "per_km2": 15.6
-    },
-    {
-     "unit": "33779110B87608707100451",
-     "name": "SAWAI LAND DISTRICT",
-     "people": 18652,
-     "group": "Subis",
-     "per_km2": 15.6
-    },
-    {
-     "unit": "33779110B142857249359",
-     "name": "BUKIT KISI LAND DISTRICT",
-     "people": 4433,
-     "group": "Subis",
-     "per_km2": 15.6
-    },
-    {
-     "unit": "33779110B81954970757620",
-     "name": "SIBUTI LAND DISTRICT",
-     "people": 8527,
-     "group": "Subis",
-     "per_km2": 15.6
-    },
-    {
-     "unit": "33779110B87918289875146",
-     "name": "BEKENU TOWN DISTRICT",
-     "people": 759,
-     "group": "Subis",
-     "per_km2": 15.6
-    },
-    {
-     "unit": "33779110B1384293922719",
-     "name": "MENGIONG LAND DISTRICT",
-     "people": 562,
-     "group": "Bukit Mabong",
-     "per_km2": 1.2
-    },
-    {
-     "unit": "33779110B10686494467538",
-     "name": "ENTEMU LAND DISTRICT",
-     "people": 1170,
-     "group": "Bukit Mabong",
-     "per_km2": 1.2
-    },
-    {
-     "unit": "33779110B81298094590707",
-     "name": "OYAN LAND DISTRICT",
-     "people": 2203,
-     "group": "Bukit Mabong",
-     "per_km2": 1.2
-    },
-    {
-     "unit": "33779110B89369629220160",
-     "name": "SERANI LAND DISTRICT",
-     "people": 356,
-     "group": "Bukit Mabong",
-     "per_km2": 1.2
-    },
-    {
-     "unit": "33779110B81495196569723",
-     "name": "SUAU LAND DISTRICT",
-     "people": 5221,
-     "group": "Bukit Mabong",
-     "per_km2": 1.2
-    },
-    {
-     "unit": "33779110B16496342004890",
-     "name": "MAJAU LAND DISTRICT",
-     "people": 3542,
-     "group": "Bukit Mabong",
-     "per_km2": 1.2
-    },
-    {
-     "unit": "33779110B69039263220795",
-     "name": "KUMBONG LAND DISTRICT",
-     "people": 1019,
-     "group": "Bukit Mabong",
-     "per_km2": 1.2
-    },
-    {
-     "unit": "33779110B69027520459930",
-     "name": "MERIRAI LAND DISTRICT",
-     "people": 2772,
-     "group": "Bukit Mabong",
-     "per_km2": 1.2
-    },
-    {
-     "unit": "33779110B90700605044033",
-     "name": "BANING LAND DISTRICT",
-     "people": 2253,
-     "group": "Bukit Mabong",
-     "per_km2": 1.2
-    },
-    {
-     "unit": "33779110B55563578652733",
-     "name": "BAOH LAND DISTRICT",
-     "people": 789,
-     "group": "Dalat",
-     "per_km2": 18.0
-    },
-    {
-     "unit": "33779110B85561356471237",
-     "name": "OYA-DALAT LAND DISTRICT",
-     "people": 18808,
-     "group": "Dalat",
-     "per_km2": 18.0
-    },
-    {
-     "unit": "33779110B64907909178430",
-     "name": "PEDANUM LAND DISTRICT",
-     "people": 15732,
-     "group": "Pakan",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B45720613430449",
-     "name": "BUKIT BESAI LAND DISTRICT",
-     "people": 9186,
-     "group": "Lubok Antu",
-     "per_km2": 9.7
-    },
-    {
-     "unit": "33779110B90476969469238",
-     "name": "AI ENGKARI LAND DISTRICT",
-     "people": 1287,
-     "group": "Lubok Antu",
-     "per_km2": 9.7
-    },
-    {
-     "unit": "33779110B32531377851369",
-     "name": "ENGKILILI TOWN DISTRICT",
-     "people": 1378,
-     "group": "Lubok Antu",
-     "per_km2": 9.7
-    },
-    {
-     "unit": "33779110B49536403245413",
-     "name": "SKRANG LAND DISTRICT",
-     "people": 1737,
-     "group": "Lubok Antu",
-     "per_km2": 9.7
-    },
-    {
-     "unit": "33779110B30586254335060",
-     "name": "LEMANAK LAND DISTRICT",
-     "people": 1435,
-     "group": "Lubok Antu",
-     "per_km2": 9.7
-    },
-    {
-     "unit": "33779110B20843116559743",
-     "name": "MARUP LAND DISTRICT",
-     "people": 13706,
-     "group": "Lubok Antu",
-     "per_km2": 9.7
-    },
-    {
-     "unit": "33779110B56596671532667",
-     "name": "LUBOK ANTU TOWN DISTRICT",
-     "people": 1236,
-     "group": "Lubok Antu",
-     "per_km2": 9.7
-    },
-    {
-     "unit": "33779110B98285494327649",
-     "name": "KRANGGAS LAND DISTRICT",
-     "people": 775,
-     "group": "Lubok Antu",
-     "per_km2": 9.7
-    },
-    {
-     "unit": "33779110B63935216104433",
-     "name": "SKRANG TOWN DISTRICT",
-     "people": 231,
-     "group": "Lubok Antu",
-     "per_km2": 9.7
-    },
-    {
-     "unit": "33779110B67247607308344",
-     "name": "DANAU LAND DISTRICT",
-     "people": 11757,
-     "group": "Limbang",
-     "per_km2": 11.5
-    },
-    {
-     "unit": "33779110B73744382189017",
-     "name": "SUNGAI ADANG LAND DISTRICT",
-     "people": 517,
-     "group": "Limbang",
-     "per_km2": 11.5
-    },
-    {
-     "unit": "33779110B98925574680269",
-     "name": "BATU LAWI LAND DISTRICT",
-     "people": 42,
-     "group": "Limbang",
-     "per_km2": 11.5
-    },
-    {
-     "unit": "33779110B13502808383102",
-     "name": "LIMBANG TOWN DISTRICT",
-     "people": 7886,
-     "group": "Limbang",
-     "per_km2": 11.5
-    },
-    {
-     "unit": "33779110B5408011547047",
-     "name": "SUNGAI MEDALAM LAND DISTRICT",
-     "people": 1720,
-     "group": "Limbang",
-     "per_km2": 11.5
-    },
-    {
-     "unit": "33779110B1745442622800",
-     "name": "LONG NAPIR LAND DISTRICT",
-     "people": 974,
-     "group": "Limbang",
-     "per_km2": 11.5
-    },
-    {
-     "unit": "33779110B57895193713493",
-     "name": "PANDARUAN LAND DISTRICT",
-     "people": 27784,
-     "group": "Limbang",
-     "per_km2": 11.5
-    },
-    {
-     "unit": "33779110B99709624421813",
-     "name": "RETUS LAND DISTRICT",
-     "people": 873,
-     "group": "Matu",
-     "per_km2": 6.5
-    },
-    {
-     "unit": "33779110B80318765580708",
-     "name": "IGAN TOWN DISTRICT",
-     "people": 1486,
-     "group": "Matu",
-     "per_km2": 6.5
-    },
-    {
-     "unit": "33779110B50737458362581",
-     "name": "LASSA LAND DISTRICT",
-     "people": 3830,
-     "group": "Matu",
-     "per_km2": 6.5
-    },
-    {
-     "unit": "33779110B27305891929111",
-     "name": "MATU TOWN DISTRICT",
-     "people": 676,
-     "group": "Matu",
-     "per_km2": 6.5
-    },
-    {
-     "unit": "33779110B67622291109565",
-     "name": "SANGAN LAND DISTRICT",
-     "people": 4234,
-     "group": "Tatau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B58972072310750",
-     "name": "BUAN LAND DISTRICT",
-     "people": 20113,
-     "group": "Tatau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B76117245455400",
-     "name": "ANAP LAND DISTRICT",
-     "people": 3953,
-     "group": "Tatau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B54867032016385",
-     "name": "KAKUS LAND DISTRICT",
-     "people": 4374,
-     "group": "Tatau",
-     "per_km2": 6.4
-    },
-    {
-     "unit": "33779110B96360254488108",
-     "name": "JULAU TOWN DISTRICT",
-     "people": 441,
-     "group": "Julau",
-     "per_km2": 9.2
-    },
-    {
-     "unit": "33779110B85543371609845",
-     "name": "JIKANG LAND DISTRICT",
-     "people": 5508,
-     "group": "Julau",
-     "per_km2": 9.2
-    },
-    {
-     "unit": "33779110B54741637749416",
-     "name": "MELURUN LAND DISTRICT",
-     "people": 5186,
-     "group": "Julau",
-     "per_km2": 9.2
-    },
-    {
-     "unit": "33779110B61233242138157",
-     "name": "TEKOYONG LAND DISTRICT",
-     "people": 4983,
-     "group": "Julau",
-     "per_km2": 9.2
-    },
-    {
-     "unit": "33779110B39771312647012",
-     "name": "BAREO LAND DISTRICT",
-     "people": 2543,
-     "group": "Miri",
-     "per_km2": 1.1
-    },
-    {
-     "unit": "33779110B5234230447983",
-     "name": "MUKIM TUEL",
-     "people": 309,
-     "group": "Kecil Lojing",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B90409557251775",
-     "name": "MUKIM BLAU",
-     "people": 857,
-     "group": "Kecil Lojing",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B35027962271066",
-     "name": "MUKIM HAU",
-     "people": 227,
-     "group": "Kecil Lojing",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B93603087315940",
-     "name": "MUKIM SIGAR",
-     "people": 10725,
-     "group": "Kecil Lojing",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B36639918140989",
-     "name": "MUKIM BALAR",
-     "people": 254,
-     "group": "Kecil Lojing",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B33534313834881",
-     "name": "MUKIM HENDROP",
-     "people": 887,
-     "group": "Kecil Lojing",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B25375699074863",
-     "name": "MUKIM KUALA BETIS",
-     "people": 2175,
-     "group": "Kecil Lojing",
-     "per_km2": 8.5
-    },
-    {
-     "unit": "33779110B71358909184098",
-     "name": "MUKIM GUA MUSANG",
-     "people": 62,
-     "group": "Gua Musang",
-     "per_km2": 11.7
-    },
-    {
-     "unit": "33779110B14486008233139",
-     "name": "MUKIM RELAI",
-     "people": 27132,
-     "group": "Gua Musang",
-     "per_km2": 11.7
-    },
-    {
-     "unit": "33779110B59037278260019~1",
-     "name": "MUKIM KETIL",
-     "people": 7188,
-     "group": "Gua Musang",
-     "per_km2": 11.7
-    },
-    {
-     "unit": "33779110B24825969898679~2",
-     "name": "MUKIM PULAI",
-     "people": 2384,
-     "group": "Gua Musang",
-     "per_km2": 11.7
-    },
-    {
-     "unit": "33779110B34089439056508",
-     "name": "MUKIM LIMAU KASTURI",
-     "people": 1495,
-     "group": "Gua Musang",
-     "per_km2": 11.7
-    },
-    {
-     "unit": "33779110B44879765041368",
-     "name": "MUKIM KUALA SUNGAI",
-     "people": 521,
-     "group": "Gua Musang",
-     "per_km2": 11.7
-    },
-    {
-     "unit": "33779110B51494744479802",
-     "name": "MUKIM ULU NENGGIRI",
-     "people": 6833,
-     "group": "Gua Musang",
-     "per_km2": 11.7
-    },
-    {
-     "unit": "33779110B98373459826736",
-     "name": "MUKIM RENOK",
-     "people": 5862,
-     "group": "Gua Musang",
-     "per_km2": 11.7
-    },
-    {
-     "unit": "33779110B47201444395832",
-     "name": "MUKIM BATU PAPAN",
-     "people": 1449,
-     "group": "Gua Musang",
-     "per_km2": 11.7
-    },
-    {
-     "unit": "33779110B18974032885888",
-     "name": "BANDAR GUA MUSANG",
-     "people": 21751,
-     "group": "Gua Musang",
-     "per_km2": 11.7
-    },
-    {
-     "unit": "33779110B87398042937499",
-     "name": "MUKIM HULU TERENGGANU",
-     "people": 32,
-     "group": "Hulu Terengganu",
-     "per_km2": 19.0
-    },
-    {
-     "unit": "33779110B57867698517370",
-     "name": "MUKIM KUALA TELEMUNG",
-     "people": 5930,
-     "group": "Hulu Terengganu",
-     "per_km2": 19.0
-    },
-    {
-     "unit": "33779110B69700163794019",
-     "name": "MUKIM JENAGUR",
-     "people": 7876,
-     "group": "Hulu Terengganu",
-     "per_km2": 19.0
-    },
-    {
-     "unit": "33779110B65878937099502",
-     "name": "PEKAN KUALA BERANG",
-     "people": 1763,
-     "group": "Hulu Terengganu",
-     "per_km2": 19.0
-    },
-    {
-     "unit": "33779110B36487354292132",
-     "name": "MUKIM TERSAT",
-     "people": 4188,
-     "group": "Hulu Terengganu",
-     "per_km2": 19.0
-    },
-    {
-     "unit": "33779110B19556605787050",
-     "name": "MUKIM TANGGUL",
-     "people": 11407,
-     "group": "Hulu Terengganu",
-     "per_km2": 19.0
-    },
-    {
-     "unit": "33779110B2472692311254",
-     "name": "MUKIM KUALA BERANG",
-     "people": 17152,
-     "group": "Hulu Terengganu",
-     "per_km2": 19.0
-    },
-    {
-     "unit": "33779110B41477441277212",
-     "name": "MUKIM PENGHULU DIMAN",
-     "people": 12111,
-     "group": "Hulu Terengganu",
-     "per_km2": 19.0
-    },
-    {
-     "unit": "33779110B92686571461467",
-     "name": "MUKIM HULU TELEMUNG",
-     "people": 8822,
-     "group": "Hulu Terengganu",
-     "per_km2": 19.0
-    },
-    {
-     "unit": "33779110B36371102174630",
-     "name": "MUKIM HULU BERANG",
-     "people": 4786,
-     "group": "Hulu Terengganu",
-     "per_km2": 19.0
-    },
-    {
-     "unit": "33779110B11383584387321",
-     "name": "MUKIM CHEKA",
-     "people": 5041,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B85718690028447~1",
-     "name": "MUKIM GUA",
-     "people": 3398,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B60100272299406",
-     "name": "MUKIM TELANG",
-     "people": 5630,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B81173818806882",
-     "name": "PEKAN MERAPUH",
-     "people": 2497,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B22197239373164",
-     "name": "MUKIM BATU YON",
-     "people": 8891,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B8403795808214",
-     "name": "MUKIM HULU JELAI",
-     "people": 20224,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B93546913351326",
-     "name": "PEKAN PADANG TENGKU",
-     "people": 2435,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B58673406197304",
-     "name": "PEKAN KECHAU TUI",
-     "people": 1948,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B44787656296062",
-     "name": "MUKIM BUDU",
-     "people": 3311,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B83214307863929",
-     "name": "BANDAR BENTA",
-     "people": 1661,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B25464797713706",
-     "name": "PEKAN PENJOM",
-     "people": 1411,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B77636289491819",
-     "name": "MUKIM PENJOM",
-     "people": 7597,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B68920478529649",
-     "name": "BANDAR KUALA LIPIS",
-     "people": 19812,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B20229638827304",
-     "name": "MUKIM TANJUNG BESAR",
-     "people": 3417,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B18462068250924",
-     "name": "MUKIM KUALA LIPIS",
-     "people": 2277,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B71093377514173",
-     "name": "MUKIM KECHAU",
-     "people": 3595,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B64551981149636",
-     "name": "PEKAN RPSB KG. PAGAR",
-     "people": 566,
-     "group": "Lipis",
-     "per_km2": 17.2
-    },
-    {
-     "unit": "33779110B51453476481296",
-     "name": "MUKIM HULU TEMBELING",
-     "people": 2455,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B1225804840574~1",
-     "name": "MUKIM TEBING TINGGI",
-     "people": 2767,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B93945752598531",
-     "name": "MUKIM KUALA TEMBELING",
-     "people": 2345,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B77681939638992",
-     "name": "MUKIM PEDAH",
-     "people": 30561,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B38305145006484",
-     "name": "MUKIM HULU CHEKA",
-     "people": 8036,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B80010029516013",
-     "name": "MUKIM PULAU TAWAR",
-     "people": 22425,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B15000812895211",
-     "name": "MUKIM KELOLA",
-     "people": 293,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B35218352796951",
-     "name": "PEKAN JERANSANG",
-     "people": 98,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B98125946788363",
-     "name": "MUKIM BURAU",
-     "people": 4288,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B12232911072435",
-     "name": "MUKIM TEMBELING",
-     "people": 6366,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B28783239413650",
-     "name": "MUKIM TEH",
-     "people": 8885,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B21782707382206",
-     "name": "BANDAR JERANTUT",
-     "people": 4548,
-     "group": "Jerantut",
-     "per_km2": 12.8
-    },
-    {
-     "unit": "33779110B79130598178964",
-     "name": "MUKIM LENGGONG",
-     "people": 9592,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B893597960411",
-     "name": "BANDAR GERIK",
-     "people": 5615,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B8468812618757",
-     "name": "MUKIM PENGKALAN HULU",
-     "people": 17324,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B55015524946016",
-     "name": "MUKIM BELUKAR SEMANG",
-     "people": 1595,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B92888218431859",
-     "name": "MUKIM KENERING",
-     "people": 10168,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B9325614465536",
-     "name": "BANDAR LENGGONG",
-     "people": 3073,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B84316000881082",
-     "name": "MUKIM GERIK",
-     "people": 25331,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B58566685859132",
-     "name": "MUKIM TEMENGOR",
-     "people": 5025,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B17328627085841",
-     "name": "MUKIM BELUM",
-     "people": 818,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B32162856267814",
-     "name": "MUKIM KERUNAI",
-     "people": 7962,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B88830159499090",
-     "name": "MUKIM DURIAN PIPIT",
-     "people": 3167,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
-    },
-    {
-     "unit": "33779110B84407208985325",
-     "name": "MUKIM TEMELONG",
-     "people": 4578,
-     "group": "Hulu Perak",
-     "per_km2": 14.1
+     "unit": "33779110B26820662894736",
+     "name": "MUKIM LUBOK SETOL",
+     "people": 1044,
+     "alone": true
     },
     {
      "unit": "33779110B57276733429085",
      "name": "MUKIM PULAU REDANG",
      "people": 2063,
      "alone": true
+    },
+    {
+     "unit": "33779110B41941720371503",
+     "name": "PEKAN KUALA PAKA",
+     "people": 4,
+     "alone": true
     }
    ],
    "merges": [
-    "Samarahan (629) joins Asajaya (biggest partner, shared border 5 km)",
-    "MALUDAM TOWN DISTRICT (1,998) joins Pusa (biggest partner, shared border 3 km)",
+    "Dungun (4) stays as it is: no zone beside it",
+    "Kuching (41) stays as it is: no zone beside it",
+    "Pasir Mas (1,044) stays as it is: no zone beside it",
     "Kuala Nerus (2,063) stays as it is: an island with no zone within reach",
-    "MUKIM PERNU (5,825) joins Melaka Tengah (biggest partner, shared border 8 km)",
-    "Tanjung Manis (14,486) joins Sarikei (biggest partner, shared border 34 km)",
-    "Kabong (20,056) joins Sarikei (biggest partner, shared border 49 km)",
-    "Kuala Penyu (22,977) joins Beaufort (biggest partner, shared border 46 km)",
-    "Maradong (25,855) joins Sibu (biggest partner, shared border 61 km)",
-    "Pusa (26,187) joins Betong (biggest partner, shared border 44 km)",
-    "Tebedu (26,961) joins Serian (biggest partner, shared border 68 km)",
-    "Saratok (27,468) joins Betong (biggest partner, shared border 68 km)",
-    "Jelebu (40,058) joins Seremban (biggest partner, shared border 32 km)",
-    "Telupid (40,276) joins Ranau (biggest partner, shared border 81 km)",
-    "Jeli (40,557) joins Tanah Merah (biggest partner, shared border 55 km)",
-    "Cameron Highlands (41,586) joins Kampar (biggest partner that wraps nothing, shared border 20 km, another region)",
-    "Selama (41,868) joins Kerian (biggest partner, shared border 17 km)",
-    "Rembau (42,219) joins Seremban (biggest partner, shared border 19 km)",
-    "Daro (42,432) joins Sibu (biggest partner, shared border 53 km)",
-    "Bandar Baharu (43,920) joins Kulim (biggest partner, shared border 63 km)",
-    "Tambunan (45,895) joins Penampang (biggest partner, shared border 14 km)",
-    "Pitas (46,203) joins Kota Marudu (biggest partner, shared border 36 km)",
-    "Pokok Sena (53,545) joins Kota Setar (biggest partner, shared border 25 km)",
-    "Setiu (57,248) joins Kuala Nerus (biggest partner, shared border 76 km)",
-    "Bau (58,659) joins Kuching (biggest partner, shared border 80 km)",
-    "Putatan (62,443) joins Kota Kinabalu (biggest partner, shared border 7 km)",
-    "Kuala Pilah (65,759) joins Seremban (biggest partner, shared border 82 km)",
-    "Padang Terap (68,413) joins Kota Setar (biggest partner, shared border 34 km)",
-    "Sri Aman (68,454) joins Betong (biggest partner, shared border 55 km)",
-    "Muallim (68,665) joins Batang Padang (biggest partner, shared border 68 km)",
-    "Bagan Datuk (69,483) joins Hilir Perak (biggest partner, shared border 48 km)",
-    "Tenom (70,817) joins Keningau (biggest partner, shared border 77 km)",
-    "Yan (71,693) joins Kuala Muda (biggest partner, shared border 28 km)",
-    "Sik (74,026) joins Kuala Muda (biggest partner, shared border 20 km)",
-    "Mersing (77,937) joins Kluang (biggest partner, shared border 73 km)",
-    "Kunak (81,960) joins Tawau (biggest partner, shared border 65 km)",
-    "Langkawi (84,245) stays as it is: an island with no zone within reach",
-    "Labuan (89,000) joins Beaufort (across water, 2 km, another region)",
-    "Sarikei (91,874) joins Sibu (biggest partner, shared border 102 km)",
-    "Machang (94,147) joins Kota Bharu (biggest partner, shared border 12 km)",
-    "Rompin (96,020) joins Pekan (biggest partner, shared border 155 km)",
-    "Kudat (98,117) joins Kota Marudu (biggest partner, shared border 55 km)",
-    "Raub (99,587) joins Bentong (biggest partner, shared border 50 km)",
-    "Pendang (102,335) joins Kota Setar (nearest centre, partner 1.00)",
-    "Tampin (102,624) joins Seremban (nearest centre, partner 0.79)",
-    "Marang (104,312) joins Kuala Terengganu (nearest centre, partner 1.00)",
-    "Bera (105,729) joins Temerloh (nearest centre, compact 0.80)",
-    "Kuala Krai (109,309) joins Tanah Merah (nearest centre, partner 0.57)",
-    "Maran (111,903) joins Temerloh (nearest centre, partner 0.97)",
-    "Pasir Puteh (114,798) joins Kota Bharu (every join wraps; left to the ring cut)",
-    "Kota Belud (115,057) joins Tuaran (nearest centre, partner 0.54)",
-    "Port Dickson (115,617) joins Seremban (nearest centre, partner 0.53)",
-    "Asajaya (116,822) joins Kuching (nearest centre, partner 1.00)",
-    "Perak Tengah (122,752) joins Kinta (nearest centre, partner 1.00)",
-    "Jempol (129,153) joins Seremban (nearest centre, partner 0.56)",
-    "Pontian (132,610) stays as it is: no neighbour is a partner or makes a compact zone",
-    "Bachok (137,352) joins Kota Bharu (nearest centre, partner 1.00)",
-    "Baling (142,382) joins Kuala Muda (nearest centre, partner 1.00)",
-    "Besut (143,273) joins Kota Bharu (nearest centre, none of its region passing, partner 1.00, another region)",
-    "Sabak Bernam (143,488) joins Kuala Selangor (nearest centre, compact 0.77)",
-    "Kampar (145,063) joins Kinta (nearest centre, partner 1.00)",
-    "Tumpat (148,175) joins Kota Bharu (every join wraps; left to the ring cut)",
-    "Semporna (155,703) joins Tawau (nearest centre, partner 1.00)",
-    "Jasin (156,196) joins Melaka Tengah (nearest centre, partner 1.00)",
-    "Dungun (156,868) joins Kemaman (nearest centre, partner 1.00)",
-    "Ledang (158,516) joins Muar (nearest centre, partner 0.65)",
-    "Betong (161,092) joins Sibu (nearest centre, partner 0.93)",
-    "Kuala Kangsar (162,815) joins Kinta (nearest centre, partner 1.00)",
-    "Ranau (163,564) joins Penampang (nearest centre, compact 0.78)",
-    "Papar (165,038) joins Kota Kinabalu (nearest centre, partner 1.00)",
-    "Bintulu (173,776) stays as it is: no zone beside it",
-    "Serian (179,338) joins Kuching (nearest centre, partner 1.00)",
-    "Pasir Mas (184,594) joins Kota Bharu (nearest centre, partner 1.00)",
-    "Batang Padang (189,307) joins Hilir Perak (nearest centre, compact 0.78)",
-    "Segamat (190,956) joins Muar (nearest centre, partner 1.00)",
-    "Seberang Perai Tengah (191,136) joins Timur Laut (nearest centre that wraps nothing, partner 0.58)",
-    "Kinabatangan (194,587) joins Sandakan (nearest centre, partner 1.00)",
-    "Beaufort (196,075) joins Keningau (nearest centre, partner 0.70)",
-    "Barat Daya (201,644) joins Timur Laut (nearest centre, partner 0.74)",
-    "Kota Tinggi (203,396) joins Kluang (every join wraps; left to the ring cut)",
-    "Pekan (206,459) joins Kuantan (nearest centre, partner 1.00)",
-    "Alor Gajah (217,383) joins Melaka Tengah (nearest centre, partner 1.00)",
-    "Kuala Nerus (218,755) joins Kuala Terengganu (nearest centre, partner 1.00)",
-    "Bentong (223,873) joins Temerloh (nearest centre, compact 0.76)",
-    "Kerian (227,741) joins Larut dan Matang (nearest centre, partner 0.67)",
-    "Kota Marudu (232,325) joins Tuaran (nearest centre, partner 1.00)",
-    "Kubang Pasu (234,383) joins Kota Setar (nearest centre, partner 1.00)",
-    "Manjung (239,528) stays as it is: no neighbour is a partner or makes a compact zone",
-    "Perlis (242,003) joins Kota Setar (nearest centre, partner 1.00, another region)",
-    "Lahad Datu (247,907) joins Tawau (nearest centre, partner 0.98)",
-    "Miri (272,966) stays as it is: no zone beside it",
-    "Tanah Merah (273,537) joins Kota Bharu (smallest neighbour, none within the cap, partner 1.00)",
-    "Ulu Selangor (283,894) joins Kuala Selangor (nearest centre, compact 0.72)",
-    "Kemaman (336,071) joins Kuantan (nearest centre, none of its region passing, partner 1.00, another region)",
-    "Kulim (384,519) joins Kuala Muda (nearest centre, partner 0.55)",
-    "Hilir Perak (400,095) stays as it is: no neighbour is a partner or makes a compact zone",
-    "Penampang (413,487) joins Kota Kinabalu (nearest centre, partner 1.00)",
-    "Batu Pahat (466,660) joins Muar (nearest centre, partner 0.87)",
-    "Seberang Perai Selatan (474,195) stays as it is: every join would wrap",
-    "Tuaran (478,179) stays as it is: no neighbour within the cap",
-    "Keningau (491,667) stays as it is: no neighbour within the cap",
-    "ring cut 1: Seberang Perai Utara wraps Timur Laut, joined",
-    "ring cut 1: Kluang wraps Johor Bahru, cut into Kota Tinggi (2 units) and Kluang (1)",
-    "Kota Tinggi (281,333) stays as it is: every join would wrap",
-    "Kluang (333,696) joins Muar (nearest centre, partner 1.00)",
-    "ring cut 2: Seberang Perai Utara wraps Seberang Perai Selatan, cut into Seberang Perai Tengah (2 units) and Timur Laut (2)",
-    "ring cut 3: Seberang Perai Tengah wraps Timur Laut, cut into Seberang Perai Tengah (1 units) and Seberang Perai Utara (1)",
-    "Seberang Perai Tengah (191,136) joins Timur Laut (nearest centre that wraps nothing, partner 0.76)",
-    "ring left: Seberang Perai Utara wraps Timur Laut",
-    "ring left: Seberang Perai Utara wraps Seberang Perai Selatan",
-    "Bukit Mertajam's functional urban area: the 3 zones its centre was split between made one, 1,761,437 people"
-   ],
-   "remnants": {
-    "kua": [
-     "33779110B81851408738574",
-     "33779110B43638992479579",
-     "33779110B48615003013921",
-     "33779110B58882197280003",
-     "33779110B94029966301942",
-     "33779110B87003374958539",
-     "33779110B59398131000121",
-     "33779110B11908921365822",
-     "33779110B80846088115555",
-     "33779110B2236610301417",
-     "33779110B57322986030377",
-     "33779110B7707857028143",
-     "33779110B30444380493826",
-     "33779110B85148652524009~1",
-     "33779110B55908519344330",
-     "33779110B11522507087524",
-     "33779110B42911788027218",
-     "33779110B76387836782891",
-     "33779110B34589726750571",
-     "33779110B25868684226293",
-     "33779110B14159483546676",
-     "33779110B81850994200756~1",
-     "33779110B96114550227404"
-    ],
-    "joo": [
-     "33779110B69156036741339",
-     "33779110B78876890887227"
-    ]
-   }
+    "Miri (2,540) joins Telang Usan (biggest partner, shared border 93 km)",
+    "Matu (6,190) joins Dalat (biggest partner, shared border 57 km)",
+    "Kecil Lojing (15,436) joins Gua Musang (biggest partner, shared border 88 km)",
+    "Pakan (15,659) joins Julau (biggest partner, shared border 69 km)",
+    "Beluru (18,655) joins Subis (biggest partner, shared border 107 km)",
+    "Marudi (19,023) joins Telang Usan (biggest partner that wraps nothing, shared border 126 km)",
+    "Bukit Mabong (19,096) joins Kapit (biggest partner, shared border 156 km)",
+    "Song (19,379) joins Kapit (biggest partner, shared border 126 km)",
+    "Selangau (25,238) joins Mukah (biggest partner, shared border 97 km)",
+    "Dalat (25,787) joins Mukah (biggest partner, shared border 90 km)",
+    "Sebauh (27,804) joins Belaga (biggest partner that wraps nothing, shared border 88 km)",
+    "Lubok Antu (30,971) joins Julau (biggest partner, shared border 29 km)",
+    "Tatau (32,681) joins Mukah (biggest partner, shared border 203 km)",
+    "Lundu (35,928) stays as it is: no zone beside it",
+    "Telang Usan (38,422) joins Limbang (biggest partner that wraps nothing, shared border 124 km)",
+    "Simunjan (39,001) stays as it is: no zone beside it",
+    "Lawas (40,107) joins Limbang (biggest partner, shared border 35 km)",
+    "Sipitang (40,222) joins Nabawan / Persiangan (biggest partner, shared border 8 km)",
+    "Kanowit (45,153) joins Julau (biggest partner, shared border 80 km)",
+    "Tongod (45,236) joins Beluran (biggest partner that wraps nothing, shared border 4 km)",
+    "Kalabakan (45,335) joins Beluran (biggest partner, shared border 99 km)",
+    "Belaga (69,586) joins Kapit (biggest partner that wraps nothing, shared border 357 km)",
+    "Hulu Terengganu (74,067) joins Gua Musang (biggest partner, shared border 89 km, another region)",
+    "Subis (78,783) joins Kapit (biggest partner, shared border 238 km)",
+    "Nabawan / Persiangan (81,016) joins Beluran (biggest partner, shared border 167 km)",
+    "Jerantut (93,066) joins Lipis (biggest partner, shared border 119 km)",
+    "Hulu Perak (94,248) joins Gua Musang (biggest partner, shared border 80 km, another region)",
+    "Julau (107,901) joins Mukah (nearest centre, partner 0.94)",
+    "Limbang (126,185) joins Kapit (every join wraps; left to the ring cut)",
+    "Lipis (186,778) joins Gua Musang (every join wraps; left to the ring cut, another region)",
+    "Mukah (232,516) joins Kapit (every join wraps; left to the ring cut)",
+    "Beluran (258,292) joins Kapit (every join wraps; left to the ring cut, another region)",
+    "Gua Musang (445,206) stays as it is: no zone beside it",
+    "ring cut 1: Kapit wraps Bintulu, cut into Dalat (16 units) and Kalabakan (10)",
+    "ring cut 1: Gua Musang wraps Kota Bharu, cut into Hulu Perak (3 units) and Lipis (3)",
+    "Hulu Perak (184,360) stays as it is: every join would wrap",
+    "Lipis (260,845) stays as it is: every join would wrap",
+    "Dalat (399,615) stays as it is: no zone beside it",
+    "Kalabakan (443,861) stays as it is: no zone beside it",
+    "ring cut 2: Kalabakan wraps Miri, cut into Subis (3 units) and Kalabakan (7)",
+    "ring cut 2: Dalat wraps Bintulu, cut into Dalat (8 units) and Song (8)",
+    "Subis (97,806) joins Song (biggest partner, shared border 526 km)",
+    "Dalat (199,835) stays as it is: every join would wrap",
+    "Song (297,587) stays as it is: every join would wrap",
+    "Kalabakan (346,055) stays as it is: every join would wrap",
+    "ring cut 3: Song wraps Bintulu, cut into Song (5 units) and Sebauh (6)",
+    "ring cut 3: Kalabakan wraps Keningau, cut into Limbang (4 units) and Kalabakan (3)",
+    "Sebauh (145,008) stays as it is: every join would wrap",
+    "Song (152,578) joins Dalat (nearest centre, partner 1.00)",
+    "Limbang (168,779) stays as it is: every join would wrap",
+    "Kalabakan (177,276) stays as it is: every join would wrap",
+    "ring left: Sebauh wraps Miri",
+    "ring left: Sebauh wraps Bintulu",
+    "Limbang: Nabawan / Persiangan (40,794) apart from its zone, moved to Kalabakan (T-3012)"
+   ]
   },
   "BRN": {
    "built": "2026-11-02",
