@@ -120,7 +120,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
-- T-8316 [P3] {L:small-fixes} The demandKept test sometimes fails on a busy computer (taking, 2026-12-29, agent t8316)
+- T-8316 [P3] {L:small-fixes} The demandKept test sometimes fails on a busy computer
   - Context: app/src/workers/demandKept.test.ts failed at lines 617, 655 and 749 on 12-29 in different trees, each after settled(), and passed with the same code on other runs. Find what settled() doesn't wait for, or whether a real race in the demand workers shows here.
   - Goal: The cause is named and mended; the test passes 20 times in a row on a loaded computer
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -283,9 +283,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
-- T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings
+- T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings (taking, 2026-12-29, agent t8322)
   - Context: Anita 12-29: 'while placing bus stops we should show the like distance reference rings, 500m and 1km like tram.' The tram stop tool draws them today; ports and other stations as they are.
   - Goal: The bus stop tool shows the same 500 m and 1 km rings as the tram stop tool
+- T-8323 [P1] {L:map-look} The map's loading card shows percent and step again
+  - Context: Anita 12-29, on the card over the map: 'i only wanted it removed for the one that shows while opening the page and waiting to enter the main menu', and 'undo the change to just say Loading... rather than showing a more specific step'. From T-8226 (338535498).
+  - Goal: The card over the map shows its percent and names its step; the one before the main menu shows only the bar
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
