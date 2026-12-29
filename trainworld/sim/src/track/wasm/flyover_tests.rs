@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::capacity::junction_crosses;
-use crate::track::wasm::test_util::{api_rich as api, ends, free, live as alive, tool_station};
+use crate::track::wasm::test_util::{api_rich as api, ends, free, live as alive, node_near, tool_station};
 
 /// The node nearest (x, y) with 3+ edge ends.
 fn junction_near(a: &TrackApi, x: f64, y: f64) -> u32 {
@@ -179,4 +179,144 @@ fn t3092_flyover_lays_two_one_way_legs() {
         assert!(out.iter().all(|e| !back.contains(e)), "each direction its own leg: {out:?} {back:?}");
         assert!(crate::track::capacity::move_conflicts(&a.w.net, &a.w.svc.lines).is_empty());
     }
+    t8221_flyovers_go_to_the_branchs_level();
+}
+
+/// The rows of T-8221: a branch that ends on another level than the main has both its legs ramp once, to the first level
+/// that way, and meet there. Where that doesn't fit, or it ends on the main's level, the crossing leg goes over and back.
+fn t8221_flyovers_go_to_the_branchs_level() {
+    let world = |right_hand: bool| {
+        let mut a = TrackApi::new(-73.985, 40.758, right_hand);
+        a.set_cash(1e9);
+        a.set_auto_crossovers(false);
+        a
+    };
+    let to = |x: f64, y: f64, level: f64| [0.0, 0.0, x, y, level];
+    let double = |a: &mut TrackApi, from: [f64; 5], end: [f64; 5]| {
+        assert_eq!(a.add_route(&ends(from, end), &[], 2, false), 0, "{}", a.issues());
+        a.route_pieces[0]
+    };
+    // Draws a branch with flyovers on, `into` the main or out of it, and gives the crossing leg and the route's pieces
+    // from the main on, each with its ramps as it goes from there, m from its near end, and the levels they reach.
+    type Laid = Vec<(f64, f64, i8)>;
+    let from_main = |a: &TrackApi, e: u32, at: u32| -> Laid {
+        let l = a.w.net.edge_line(e);
+        let l = if a.w.net.edge_a[e as usize] == at { l } else { l.flipped(a.w.net.edge_len[e as usize]) };
+        l.ramps.iter().map(|r| (r.span().0, r.span().1, r.to.whole())).collect()
+    };
+    let draw = |a: &mut TrackApi, main: u32, level: f64, far: [f64; 5], into: bool| {
+        let near = [2.0, main as f64, 1000.0, 0.0, level];
+        let line = if into { ends(far, near) } else { ends(near, far) };
+        a.set_route_ramp(true);
+        let shown = a.preview_route(&line, &[], 2, true)[0];
+        let labels = a.preview_ramp_labels();
+        let r = a.add_route(&line, &[], 2, true);
+        a.set_route_ramp(false);
+        assert_eq!((shown, r, a.route_flyovers_flat()), (1.0, 0, 0), "to {far:?}, into {into}: {}", a.issues());
+        labels
+    };
+    // The junction at the main, J3, the plain leg, the crossing leg and the rest of the route.
+    let parts = |a: &TrackApi| {
+        let net = &a.w.net;
+        let leg = a.route_flyover_edges[1];
+        let j = junction_near(a, 1000.0, 0.0);
+        let j3 = if net.edge_a[leg as usize] == j { net.edge_b[leg as usize] } else { net.edge_a[leg as usize] };
+        let at = |e: u32, n: u32| net.edge_a[e as usize] == n || net.edge_b[e as usize] == n;
+        let plain = alive(a).into_iter().find(|&e| e != leg && at(e, j) && at(e, j3)).unwrap();
+        let rest = alive(a).into_iter().find(|&e| e != leg && e != plain && at(e, j3)).unwrap();
+        for n in [j, j3] {
+            assert!(!junction_crosses(net, n), "moves cross at {n}");
+        }
+        assert!(net.crossings.is_empty(), "{:?}", net.crossings);
+        (j, j3, plain, leg, rest)
+    };
+    let levels = |l: &Laid| l.iter().map(|r| r.2).collect::<Vec<_>>();
+
+    // (the main's level, the branch's)
+    for (level, end) in [(0i8, -1i8), (0, 1), (-1, 0)] {
+        for (right_hand, side, into) in [(true, 1.0, false), (true, -1.0, false), (false, 1.0, false), (false, -1.0, false), (true, 1.0, true), (true, -1.0, true), (false, 1.0, true), (false, -1.0, true)] {
+            let id = format!("{level} to {end}, right hand {right_hand}, side {side}, into {into}");
+            let mut a = world(right_hand);
+            let main = double(&mut a, to(-3000.0, 0.0, level as f64), to(5000.0, 0.0, level as f64));
+            draw(&mut a, main, level as f64, to(3500.0, side * 1500.0, end as f64), into);
+            let (j, j3, plain, leg, rest) = parts(&a);
+            let net = &a.w.net;
+            assert_eq!((net.node_level[j as usize], net.node_level[j3 as usize]), (Lv::of(level), Lv::of(end)), "{id}");
+            assert_eq!([leg, plain].map(|e| levels(&from_main(&a, e, j))), [vec![end], vec![end]], "{id}: one ramp each");
+            assert!(from_main(&a, rest, j3).is_empty(), "{id}: level from J3 on");
+            let far = other_end(&a, rest, j3);
+            assert!((net.node_x[far as usize] - 3500.0).abs() < 0.1 && (net.node_y[far as usize] - side * 1500.0).abs() < 0.1 && net.node_level[far as usize] == Lv::of(end), "{id}: the far end");
+            // A line out and back runs on different legs.
+            let (w, b) = (node_near(&a, -3000.0, 0.0), far);
+            let (w, b) = (tool_station(&mut a, w, 200, "W"), tool_station(&mut a, b, 200, "B"));
+            let line = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(line, &[w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "Branch".into()), 0, "{id}: {}", a.issues());
+            assert_eq!(a.construct_all(), 0, "{id}: {}", a.issues());
+            let used = [0, 1].map(|r| {
+                let path = a.w.svc.lines[line as usize].runs[r].piece_path(&a.w.net);
+                let path: Vec<u32> = path.iter().map(|&p| crate::track::net::path_edge(p)).collect();
+                [leg, plain].map(|e| path.contains(&e))
+            });
+            assert!(used == [[true, false], [false, true]] || used == [[false, true], [true, false]], "{id}: {used:?}");
+        }
+    }
+
+    // Two levels down: the first of them early, the legs meet, and the rest is where it is drawn without a flyover.
+    for into in [false, true] {
+        let mut a = world(true);
+        let main = double(&mut a, free(-3000.0, 0.0), free(5000.0, 0.0));
+        let e = double(&mut a, [2.0, main as f64, 1000.0, 0.0, 0.0], to(3500.0, 1500.0, -2.0));
+        let drawn = a.w.net.ramp_spans(e)[0];
+        a.undo();
+        draw(&mut a, main, 0.0, to(3500.0, 1500.0, -2.0), into);
+        let (j, j3, plain, leg, rest) = parts(&a);
+        assert_eq!(a.w.net.node_level[j3 as usize], Lv::of(-1));
+        assert_eq!([leg, plain].map(|e| levels(&from_main(&a, e, j))), [vec![-1], vec![-1]], "into {into}");
+        let (second, off) = (from_main(&a, rest, j3), a.w.net.edge_len[plain as usize]);
+        assert!(second.len() == 1 && second[0].2 == -2, "into {into}: {second:?}");
+        assert!((second[0].0 + off - (drawn.0 + drawn.1) / 2.0).abs() < 0.1 && (second[0].1 + off - drawn.1).abs() < 0.1, "into {into}: {second:?} past {off}, drawn {drawn:?}");
+    }
+
+    // Other track at -1 under the main: over and back, and the route's ramp where it is drawn without a flyover.
+    let mut a = world(true);
+    let main = double(&mut a, free(-3000.0, 0.0), free(5000.0, 0.0));
+    double(&mut a, to(1150.0, 0.0, -1.0), to(4000.0, 0.0, -1.0));
+    let e = double(&mut a, [2.0, main as f64, 1000.0, 0.0, 0.0], to(3500.0, 1500.0, -1.0));
+    let drawn = a.w.net.ramp_spans(e)[0];
+    a.undo();
+    draw(&mut a, main, 0.0, to(3500.0, 1500.0, -1.0), false);
+    let (j, j3, plain, leg, rest) = parts(&a);
+    assert_eq!((levels(&from_main(&a, leg, j)), levels(&from_main(&a, plain, j))), (vec![1, 0], vec![]), "other track at -1");
+    let ramp = from_main(&a, rest, j3)[0];
+    assert!((ramp.0 + a.w.net.edge_len[plain as usize] - drawn.0).abs() < 0.1, "{ramp:?}, drawn {drawn:?}");
+
+    // Too short for a 200 m ramp before J3: a shorter one, and the preview marks it where it is laid.
+    for into in [false, true] {
+        let mut a = world(true);
+        let main = double(&mut a, free(-3000.0, 0.0), free(5000.0, 0.0));
+        let labels = draw(&mut a, main, 0.0, to(1300.0, 60.0, -1.0), into);
+        let (j, _, plain, leg, _) = parts(&a);
+        let ramp = from_main(&a, plain, j)[0];
+        assert_eq!(levels(&from_main(&a, leg, j)), vec![-1], "into {into}");
+        assert!((ramp.1 - ramp.0 - 120.0).abs() < 0.1, "into {into}: {ramp:?}");
+        let mid = (ramp.0 + ramp.1) / 2.0;
+        let mid = if a.w.net.edge_a[plain as usize] == j { mid } else { a.w.net.edge_len[plain as usize] - mid };
+        let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(plain), mid);
+        assert!(labels.len() == 3 && (labels[0] - x).hypot(labels[1] - y) < 1.0 && labels[2] == 96.0, "into {into}: {labels:?}, laid at {x}, {y}");
+    }
+
+    // From one double to another on its level: a flyover at each end.
+    let mut a = world(true);
+    let main = double(&mut a, free(-3000.0, 0.0), free(5000.0, 0.0));
+    let other = double(&mut a, free(-1000.0, 2000.0), free(9000.0, 2000.0));
+    a.set_route_ramp(true);
+    assert_eq!(a.add_route(&ends([2.0, main as f64, 1000.0, 0.0, 0.0], [2.0, other as f64, 6000.0, 2000.0, 0.0]), &[], 2, true), 0, "{}", a.issues());
+    assert_eq!((a.route_flyovers_flat(), a.route_legs.len(), junctions(&a).len()), (0, 2, 4), "a flyover at each end");
+    assert!(a.w.net.crossings.is_empty() && junctions(&a).iter().all(|&j| !junction_crosses(&a.w.net, j)));
+}
+
+/// The end of piece `e` that isn't `n`.
+fn other_end(a: &TrackApi, e: u32, n: u32) -> u32 {
+    let ends = [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]];
+    if ends[0] == n { ends[1] } else { ends[0] }
 }

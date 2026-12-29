@@ -131,17 +131,22 @@ fn at(net: &Network, w: &Walk, s: f64) -> Option<(f64, f64, f64)> {
 /// The leg `v` (its corners at `level`, J to J3, crossing the main at chainage `s_x`) a level up over the track it crosses
 /// at its own level, or else down under it, by the bridge's ramps (`shaped` as a route is): None where neither
 /// fits, or past `reach` (T-3691). It keeps level track `shore` m either side of the main. Where each end leaves the track
-/// it meets there (`on`) is no crossing.
-fn ramp_leg(net: &Network, v: &[Pi], level: Lv, s_x: f64, shore: f64, reach: i8, on: [&[u32]; 2]) -> Option<Line> {
+/// it meets there (`on`) is no crossing. With `meet`, the level at J3, off `level` it goes only that way, by one ramp, and
+/// stays there (T-8221).
+#[allow(clippy::too_many_arguments)]
+fn ramp_leg(net: &Network, v: &[Pi], [level, meet]: [Lv; 2], s_x: f64, shore: f64, reach: i8, on: [&[u32]; 2]) -> Option<Line> {
+    // level all the way, whatever its last corner's, so that all it crosses at the main's level is found
     let mut f = net.fit(v);
     let inside = SHARED_NODE_CLEAR + 5.0;
     let mut crossed = super::draw::flat_spans(net, &f, level, level.m(), on);
     crossed.retain(|w| w[0] > inside && w[1] < f.len - inside);
     let pad = shore - bridge::SHORE;
     crossed.push([s_x - pad, s_x + pad]);
+    let mut v = v.to_vec();
+    v.last_mut()?.level = meet;
     for up in [level >= Lv::GROUND, level < Lv::GROUND] {
         let to = level.up(if up { 1 } else { -1 });
-        if to.out_of_reach(level, reach) {
+        if to.out_of_reach(level, reach) || meet != level && to != meet {
             continue;
         }
         let mut spans = crossed.clone();
@@ -149,7 +154,10 @@ fn ramp_leg(net: &Network, v: &[Pi], level: Lv, s_x: f64, shore: f64, reach: i8,
             spans.extend(bridge::water(net.water_mask.as_ref(), &f, false));
         }
         spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
-        if let Ok(Some(line)) = bridge::over(&f, v, &spans, [level, to], [false; 2], geom::ramps().per_level) {
+        if meet != level {
+            spans = vec![[spans[0][0], f.len]];
+        }
+        if let Ok(Some(line)) = bridge::over(&f, &v, &spans, [level, to], [false; 2], geom::ramps().per_level) {
             f.vert = heights::vert(line.from, &line.ramps, f.len);
             if super::draw::flat_spans(net, &f, to, to.m(), on).is_empty() {
                 return Some(line);
@@ -180,6 +188,55 @@ fn set_radii(verts: &mut [Pi], scaled: bool, cap: f64, floor: f64) -> Option<geo
 }
 
 type FlyoverPlan = (Vec<Op>, Vec<u32>, Vec<u32>, Line);
+
+/// T-8221: where the route `re` drawn from junction `j` ends a level or more from there: the first level that way, and the
+/// piece with that level's ramp moved toward `j`, `per_level` m long. It starts where the route is GAP off the main (`fwd`
+/// its piece ahead), or where it was drawn if that is nearer, or past that where it clears all other track with no crossing
+/// on one level. The rest of a ramp of more levels stays where it was drawn. None where it has no such place.
+fn early_ramp(net: &Network, [j, re, fwd]: [u32; 3], rside: u8, per_level: geom::Ramps) -> Option<(Lv, EdgeData)> {
+    let mut d = net.edge_data(re)?;
+    let (line, len, level) = (net.edge_line(re), net.edge_len[re as usize], net.node_level[j as usize]);
+    // as walked from `j`, which a route drawn into the main ends at
+    let back = d.a != j;
+    let turned = |from: Lv, ramps: Vec<LaidRamp>| if back { heights::flip(from, &ramps, len) } else { ramps };
+    let (from, end) = (line.from, line.to());
+    let far = if back { from } else { end };
+    let mut ramps = turned(from, line.ramps);
+    let up = far > level;
+    let meet = level.up(if up { 1 } else { -1 });
+    let first = *ramps.first()?;
+    let past = |l: Lv| if up { l >= meet } else { l <= meet };
+    if !past(far) || !past(first.to) {
+        return None;
+    }
+    let (s0, s1) = first.span();
+    let drawn = (s1 - s0) * LEVEL_H / (first.to.m() - level.m()).abs();
+    let main = walk(net, j, fwd, rside, REACH, |_| true);
+    let k = net.k_at(net.node_y[j as usize]);
+    let mut start = 0.0;
+    while start < s0 {
+        let (x, y, _) = geom::pos_at(net.edge_pieces(re), if back { len - start } else { start });
+        if main.segs.iter().all(|g| net.project(g.0, x, y).1 >= GAP * k) {
+            break;
+        }
+        start += 5.0;
+    }
+    let start = start.min(s0);
+    ramps[0] = LaidRamp::new(start, start + per_level.per_level.min(drawn), meet);
+    if first.to != meet {
+        ramps.insert(1, LaidRamp::new(s0 + drawn, s1, first.to));
+    }
+    let old = turned(level, ramps.clone());
+    let old = if back { &old[..old.len() - 1] } else { &old[1..] };
+    let line = Line { ramps: turned(level, ramps), ..net.edge_line(re) };
+    let mut room = super::bridges::room_on(net, re, &line, old, &BTreeSet::new());
+    room.taken.push(if back { [len - start, len] } else { [0.0, start] });
+    d.ramps = heights::clear_of(from, &line.ramps, len, per_level, &[per_level], &room)?.0;
+    if per_level != net.edge_ramps(re) {
+        d.ramp = super::draw::stored_ramp(per_level.per_level.round() as u16, d.kind);
+    }
+    Some((meet, d))
+}
 
 /// Build the ops for one flyover candidate: split the route at J3, narrow its J side to one-way
 /// single track, and lay the crossing leg from J to J3 with stored ramp `stored_ramp`.
@@ -281,7 +338,9 @@ impl TrackApi {
         };
         // the route's own pieces: its new edges less the halves of the track it splits
         let halves: Vec<u32> = ops.iter().filter_map(|o| if let Op::Split { new_edge, .. } = o { Some(*new_edge) } else { None }).collect();
-        let route_edges: Vec<u32> = ne.iter().copied().filter(|e| !halves.contains(e)).collect();
+        let mut route_edges: Vec<u32> = ne.iter().copied().filter(|e| !halves.contains(e)).collect();
+        // T-8221: only the ramps of a route laid as one piece move
+        let one_piece = route_edges.len() == 1 && self.route_line.is_some();
         // a route the checks refuse anyway gets no flyover and no note
         match self.w.sketch(Op::Batch(ops.clone()), true) {
             Ok(inv) => self.w.unsketch(inv),
@@ -291,7 +350,7 @@ impl TrackApi {
         let (saved_bridge, saved_short) = (self.bridge_refused, self.bridge_short.clone());
         for j in js {
             let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { break };
-            let plan = self.plan_flyover(j, &route_edges, &mut ids);
+            let plan = self.plan_flyover(j, &route_edges, one_piece, &mut ids);
             self.w.unsketch(inv);
             let (more, pn, pe, leg) = match plan {
                 Some(Some(p)) => p,
@@ -302,6 +361,11 @@ impl TrackApi {
                 None => continue,
             };
             ops.extend(more);
+            // the cut's far half, which can hold the route's other junction, in the order drawn
+            let cut = ops.iter().rev().find_map(|o| if let Op::Split { edge, new_edge, .. } = o { Some((*edge, *new_edge)) } else { None });
+            if let Some((i, new)) = cut.and_then(|(e, new)| Some((route_edges.iter().position(|&r| r == e)?, new))) {
+                route_edges.insert(i + 1, new);
+            }
             nn.extend(pn);
             ne.extend(&pe);
             self.route_flyover_edges.extend(pe);
@@ -309,13 +373,26 @@ impl TrackApi {
             self.route_junctions.retain(|x| x.0 != j);
         }
         (self.bridge_refused, self.bridge_short) = (saved_bridge, saved_short);
+        // the preview reads the drawing's ramps from its line
+        if one_piece && route_edges.len() > 1 {
+            if let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) {
+                let net = &self.w.net;
+                let ramps = heights::concat(route_edges.iter().map(|&e| (net.edge_len[e as usize], net.laid_ramps(e))));
+                self.w.unsketch(inv);
+                if let Some(l) = self.route_line.as_mut() {
+                    l.ramps = ramps;
+                }
+            }
+        }
         (Op::Batch(ops), verts, nn, ne)
     }
 
     /// The ops laying a flyover at junction `j` of the route sketched in (`route_edges` its
     /// pieces), the nodes and edges they add, and the crossing leg's alignment. None where `j` is
     /// not a split of 2-track rail by a 2-track route; Some(None) where it is but has no room.
-    fn plan_flyover(&mut self, j: u32, route_edges: &[u32], ids: &mut u32) -> Option<Option<FlyoverPlan>> {
+    /// Where the route ends on another level its ramp comes first (`early_ramp`) and the legs meet on that level, if that
+    /// fits at one of the route's ramp lengths; else they meet on the main's. `one_piece`: the route may move its ramp.
+    fn plan_flyover(&mut self, j: u32, route_edges: &[u32], one_piece: bool, ids: &mut u32) -> Option<Option<FlyoverPlan>> {
         let net = &self.w.net;
         let i = j as usize;
         let p = net.ports_at(j);
@@ -332,7 +409,23 @@ impl TrackApi {
         if !double_rail(re) || !double_rail(fwd) || !double_rail(back) {
             return None;
         }
-        Some(self.lay_flyover(j, re, fwd, back, rside, route_edges, ids))
+        let level = net.node_level[i];
+        if one_piece {
+            let (now, kind) = (net.edge_ramps(re), net.edge_kind[re as usize]);
+            for m in super::bridges::ramp_tries(self.route_kmh, kind).into_iter().filter(|&m| m as f64 <= now.per_level) {
+                let Some((meet, d)) = early_ramp(&self.w.net, [j, re, fwd], rside, geom::Ramps::of(m, kind)) else { continue };
+                let op = Op::Edge { id: re, data: Some(d) };
+                let Ok(inv) = self.w.sketch(op.clone(), true) else { continue };
+                // (its place may have no crossing on one level, the junction's own aside)
+                let flat = self.w.net.crossings.iter().any(|c| (c.e1 == re || c.e2 == re) && matches!(c.kind, CrossKind::Flat(_)));
+                let plan = if flat { None } else { self.lay_flyover(j, re, fwd, back, rside, route_edges, meet, ids) };
+                self.w.unsketch(inv);
+                if let Some((more, nn, ne, leg)) = plan {
+                    return Some(Some((std::iter::once(op).chain(more).collect(), nn, ne, leg)));
+                }
+            }
+        }
+        Some(self.lay_flyover(j, re, fwd, back, rside, route_edges, level, ids))
     }
 
     /// T-3120: the flyover at `j`, as tight as its curves allow (T-3169: each curve at least the
@@ -341,9 +434,9 @@ impl TrackApi {
     /// beside it, turns across the main once a ramp up has room, and comes down between the main and
     /// the route, GAP from it, to J3: along a line beside J3's tangent where that crosses the main
     /// far enough ahead (case A), else straight from just past J3 at the angle that puts the
-    /// crossing there (case B). Its curves are as wide as their legs hold, up to the target speed's.
+    /// crossing there (case B). Its curves are as wide as their legs hold, up to the target speed's. `meet`: J3's level.
     #[allow(clippy::too_many_arguments)]
-    fn lay_flyover(&mut self, j: u32, re: u32, fwd: u32, back: u32, rside: u8, route_edges: &[u32], ids: &mut u32) -> Option<FlyoverPlan> {
+    fn lay_flyover(&mut self, j: u32, re: u32, fwd: u32, back: u32, rside: u8, route_edges: &[u32], meet: Lv, ids: &mut u32) -> Option<FlyoverPlan> {
         let reach = self.level_reach;
         let (level, scaled, jx, jy, shift, k, u, nrm, far_gap, shore, crossing_out, plain_out, joined, route, main, limit, main_room, kind, leg_min) = {
             let net = &self.w.net;
@@ -438,9 +531,10 @@ impl TrackApi {
                 };
                 let stored = super::draw::stored_ramp(ramp_m, kind);
             let ramps = geom::Ramps::of(stored, kind);
-            let room_j3 = ramp_room(ramp_m);
+            // (a leg that stays on `meet` has no ramp after the crossing)
+            let room_j3 = ramp_room(if meet == level { ramp_m } else { 0 });
             // Keep the crossing past `derive_node`'s rank sample so J ranks the leg on the main's far side.
-            let room_j = room_j3.max(crate::track::net::RANK_D + shore);
+            let room_j = ramp_room(ramp_m).max(crate::track::net::RANK_D + shore);
             let floor = leg_min.max(r_aim * AIM_SLACK);
             let cap = self.route_cap.max(r_aim);
             // where a curve under the aim wants a crossing further on (case B), how much further, m
@@ -519,7 +613,7 @@ impl TrackApi {
                     }
                     // Skip spots on a ramp or at another level before fitting any shapes at this spot.
                     let vert = net.edge_vert(e);
-                    if (geom::height_at(vert, t) - level.m()).abs() >= 0.01 || geom::on_ramp(vert, t - 1.0, t + 1.0) {
+                    if (geom::height_at(vert, t) - meet.m()).abs() >= 0.01 || geom::on_ramp(vert, t - 1.0, t + 1.0) {
                         continue;
                     }
                     let Some((x, y, th)) = at(net, &route, d3) else { break };
@@ -608,7 +702,7 @@ impl TrackApi {
                             let Ok((nd3, _)) = net.split_joint(e, t) else {
                                 return TryShape::SkipSpot;
                             };
-                            if nd3.level != level || (nd3.x - x).hypot(nd3.y - y) > 0.01 * k {
+                            if nd3.level != meet || (nd3.x - x).hypot(nd3.y - y) > 0.01 * k {
                                 return TryShape::SkipSpot;
                             }
                             can_cut = true;
@@ -616,7 +710,7 @@ impl TrackApi {
                         tries += 1;
                         let at_j: Vec<u32> = net.ports_at(j).ends().iter().map(|&c| c >> 1).collect();
                         let on = [&at_j[..], &[e][..]];
-                        match ramp_leg(net, &v, level, s_x, shore, reach, on) {
+                        match ramp_leg(net, &v, [level, meet], s_x, shore, reach, on) {
                             Some(shape) => TryShape::Ready(shape),
                             None => TryShape::RampFailed,
                         }
