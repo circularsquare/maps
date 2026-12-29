@@ -1,5 +1,7 @@
 # T-3836 plan: station and line names of a real network in the player's language
 
+**Call made mid-build, 12-29 15:03 (orchestrator, to t3836b):** Neon PASS on the code. Finish: the remaining landing checks (typecheck, the app and pipeline tests you touched, gates, held saves near loading); the full Rust run is the landing's. No game run: our checker looks at it once world data has written the 42 names files with your 80% rule, after the landing. Say in the report what to look at (which city in which language, what must show) and the exact command that writes the 42 files. Fate: left with only those two.
+
 **No mixed languages (Anita, 12-29, typed to world data; overrides the text below):** "i feel like we should maybe not translate paris to korean for koeran players. i feel like using the native name or english is prob fine?" Rule, in `real_names.build`: a city keeps a language only if at least 80% of its named stations have a name in it; otherwise that language goes from its stations and its lines alike, and the player sees the name in the save. English and the city's own language are always kept. Counted on the 42 files: every language kept has 82% or more (Sendai in Korean is the lowest), every one dropped 53% or less (Taipei in Korean and Japanese, Paris in Korean 14%, Berlin in Japanese 4%, the rest under 10%). Goes in with landing B, with one unit test (a language under and one over the limit; English under it stays); world data then writes the 42 files again. The files there now still have the mixed ones.
 
 
