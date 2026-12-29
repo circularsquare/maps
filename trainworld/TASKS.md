@@ -97,7 +97,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8227 [P2] {L:small-fixes} {waits:its design (agent running), then Anita's pick} Settings for how new stations get their names
   - Context: Anita 12-28: 'think about how to offer more settings for automatic station naming since its something players spend a lot of time doing lol. so would be a substantial quality of life. idrk how people name stations, there seem to be a lot of systems.' Start with evidence from player saves and requests, then a design for her.
   - Goal: A player who names stations by a system gets most names right without typing them
-- T-8249 [P3] {L:small-fixes} A new line's calculating trips text ends while paused (taking, 2026-12-29, agent t8249)
+- T-8249 [P3] {L:small-fixes} A new line's calculating trips text ends while paused
   - Context: Seen on 8800 12-29 with the clock paused: a new line's row says calculating trips after its figures arrived, until the clock runs. pendingOf (app/src/game/today.ts:250) takes riders today below 1 as not ready, and a paused clock has no departures yet. Finding: artifacts/trainworld/review/calculating-paused.md.
   - Goal: The text goes as soon as the line's figures are in, clock running or not
 - T-8250 [P3] {L:small-fixes} Bus stops keep their names after a save is loaded
@@ -380,7 +380,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8229 [P3] {L:track-rework} {waits:Anita's yes (the map would jump to the fault)} A refused Construct says which piece is at fault
   - Context: Constructing many blueprints at once builds nothing when one has a fault, and the message names no place (T-8190's review, 12-29). The sim knows the piece or station. A player with 40 blueprint pieces in two cities has to search for it.
   - Goal: The refusal shows or names the piece or station at fault
-- T-8235 [P3] {L:track-rework} {waits:cloud builder A has it (claude/t-8235, on T-8179's first part)} Joined track beside a station meets after an edit
+- T-8235 [P2] {L:track-rework} {waits:built (claude/t-8235), in review; goes in after T-8179} Joined track beside a station meets after an edit
   - Context: Seven joins between doubles or wider stand 3 or 6 m apart, all beside a station, in two players' games: six in the New York save, one in a big Italian one. Plan T-8235-plan.md (track lead): mend at nodes where the edit changes a push; I8 compares partners after an edit; one run tells why 200 m is refused.
   - Goal: Joined track meets after its station is edited, and why 200 m is refused is known
 - T-7791 [P3] {L:timetables} {waits:her answer on the design (asks.py)} Timetables let trains pass each other on single track
@@ -421,7 +421,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-8247 [P3] {L:cleanup} Four leftovers in tests and checks folded (taking, 2026-12-29, agent t8247)
+- T-8247 [P3] {L:cleanup} Four leftovers in tests and checks folded
   - Context: Astra's scan of 12-29 (artifacts/trainworld/review/simplify-scan-1229.md, findings 1, 2, 3 and 5): the old ledger check a .test.mjs copy replaced, five copies of a test network in intercity/tests.rs, and two sets of shared test helpers. About 300 lines; no game code.
   - Goal: Each of the four has one copy, and every assertion is still made.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
