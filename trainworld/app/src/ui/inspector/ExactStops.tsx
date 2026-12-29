@@ -65,7 +65,7 @@ export function RowAddingLine({ text }: { text: string }) {
 }
 
 function WaypointRow({ via, inArc, drop, children }: {
-  via: LineVia; inArc: boolean; drop?: (ref: PlaceRef) => void; children: ComponentChildren;
+  via: LineVia; inArc: boolean; drop?: () => void; children: ComponentChildren;
 }) {
   return (
     <li class="via">
@@ -74,7 +74,7 @@ function WaypointRow({ via, inArc, drop, children }: {
         <span class="stop-name" onClick={() => { selection.value = { kind: "track", edge: via.edge }; }}>{tr("lineInspector.waypoint")}</span>
       </span>
       {children}
-      {drop && <RowRemoveButton onClick={() => drop(via)} />}
+      {drop && <RowRemoveButton onClick={drop} />}
     </li>
   );
 }
@@ -101,10 +101,10 @@ export function useRailRows(line: number, stops: number, vias: LineVia[] | undef
     if (reverse) held.reverse();
     return held.map((v) => {
       // (station rows use the indices from 0 up)
-      const add = controls(-1 - v.n, { by: v, before: reverse });
+      const add = controls(-1 - v.n, { by: { n: v.n, seen: { vias } }, before: reverse });
       return (
         <>
-          <WaypointRow via={v} inArc={inArc} drop={editing ? drop : undefined}>{add.buttons}</WaypointRow>
+          <WaypointRow via={v} inArc={inArc} drop={editing && drop ? () => drop({ n: v.n, seen: { vias } }) : undefined}>{add.buttons}</WaypointRow>
           {add.hint}
         </>
       );
@@ -129,7 +129,7 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
         const label = name.get(s) ?? "";
         const first = !editing && r.place >= 0 && !counted.has(r.place);
         if (first) counted.add(r.place);
-        const add = controls(k, { by: { n: r.next.n, node: r.node } }, label);
+        const add = controls(k, { by: { n: r.next.n, seen: { visits } } }, label);
         return (
           <>
             <li data-station={s} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
@@ -141,7 +141,7 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
               {editing && (
                 <>
                   {add.buttons}
-                  <RowRemoveButton name={label} tip={tr("lineInspector.removeStop", { name: label })} onClick={() => onDrop({ n: r.n, node: r.node })} />
+                  <RowRemoveButton name={label} tip={tr("lineInspector.removeStop", { name: label })} onClick={() => onDrop({ n: r.n, seen: { visits } })} />
                 </>
               )}
             </li>

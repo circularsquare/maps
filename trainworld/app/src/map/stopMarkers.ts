@@ -30,7 +30,7 @@ import type { LineInput, LineVia, StationInput, TrackEdge, TrackNode, WorldView 
 import { stopRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing, viaTap } from "../game/ui";
 import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import { bulletNode } from "../game/bullet";
-import { exactRows, lastRowAt, platNumbers } from "../game/exactRows";
+import { exactRows, lastRowAt, platNumbers, type PlaceRef } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
@@ -316,13 +316,13 @@ export class StopMarkers {
   /** the tap a long press leaves behind is not a click on the marker or track */
   private swallow = false;
   /** T-4984: mouse or touch press/drag on a waypoint dot, and active touch pointers */
-  private viaPress: { via: LineVia; k: number; x: number; y: number; touch: boolean; pointerId: number } | null = null;
+  private viaPress: { ref: PlaceRef; k: number; x: number; y: number; touch: boolean; pointerId: number } | null = null;
   private clicked: string | null = null;
-  private viaDrag: { via: LineVia; k: number; px: number; py: number; target: ViaHit | null } | null = null;
+  private viaDrag: { ref: PlaceRef; k: number; px: number; py: number; target: ViaHit | null } | null = null;
   private swallowVia = false;
   private fingers = new Set<number>();
 
-  constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number, place: number) => void, private viaTrack: (px: number, py: number) => ViaHit | null, private addVia: (at: ViaHit) => void, private moveVia: (via: LineVia, to: ViaHit) => void) {
+  constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number, place: number) => void, private viaTrack: (px: number, py: number) => ViaHit | null, private addVia: (at: ViaHit) => void, private moveVia: (via: PlaceRef, to: ViaHit) => void) {
     this.box = document.createElement("div");
     this.box.className = "stop-marks";
     this.box.style.display = "none";
@@ -1125,6 +1125,8 @@ export class StopMarkers {
     this.place();
   }
 
+  viaRef = (v: LineVia): PlaceRef => ({ n: v.n, seen: { vias: this.vias } });
+
   /** T-4929: a click takes waypoint `v` out: the dot goes at once, and the places after it move up, a stop's too, so a second
    * click before the edit is answered names the right one. */
   viaGone(v: LineVia) {
@@ -1566,7 +1568,7 @@ export class StopMarkers {
     const hit = this.viaAt(x, y, touch ? 8 : 3);
     if (hit) {
       this.map.dragPan.disable();
-      this.viaPress = { via: hit.via, k: hit.k, x, y, touch, pointerId: e.pointerId };
+      this.viaPress = { ref: this.viaRef(hit.via), k: hit.k, x, y, touch, pointerId: e.pointerId };
       return;
     }
     // T-4984: holding a finger on track places a waypoint (as holding on water in the ferry tool)
@@ -1593,7 +1595,7 @@ export class StopMarkers {
     if (!vp || e.pointerId !== vp.pointerId) return;
     if (!this.viaDrag) {
       if (Math.hypot(px - vp.x, py - vp.y) < (vp.touch ? PRESS_SLOP_PX : 3)) return;
-      this.viaDrag = { via: vp.via, k: vp.k, px, py, target: null };
+      this.viaDrag = { ref: vp.ref, k: vp.k, px, py, target: null };
       this.hideTag();
       setGrabbing(true);
     }
@@ -1621,7 +1623,7 @@ export class StopMarkers {
       const { edge, slot, at } = drag.target;
       this.vias = this.vias.map((x, k) => (k === drag.k ? { ...x, edge, slot, at } : x));
       this.place();
-      this.moveVia(drag.via, drag.target);
+      this.moveVia(drag.ref, drag.target);
     } else {
       this.place();
     }

@@ -82,22 +82,33 @@ export function lastRowAt(rows: readonly Visit[], pairs: ArrayLike<number>, plat
   return nums.length > 1 ? rows[nums[nums.length - 1] - 1] : undefined;
 }
 
-/** A stop or waypoint as a click names it: its place on the line then (`Visit.n`, `LineVia.n`), and what stood there. */
-export type PlaceRef = { n: number } & ({ node: number } | { edge: number; slot: number; at: number });
+/** The stops and waypoints of a line, as `lineStats` or the map has them. */
+type Places = Pick<LineStats, "visits" | "vias">;
+/** A stop or waypoint as a click names it: its place on the line (`Visit.n`, `LineVia.n`) in the lists the player saw. */
+export type PlaceRef = { n: number; seen: Places };
 
-/** The place of `ref` now, which the edits sent before its own may have moved: the nearest to where it was with the same
- * station or the same spot, the lower of two as near, or null where it is gone. */
-export function placeNow(st: Pick<LineStats, "visits" | "vias"> | undefined, ref: PlaceRef): number | null {
-  const held: number[] = [];
-  if ("node" in ref) {
-    const v = st?.visits ?? [];
-    for (let k = 0; k + 6 < v.length; k += 7) if (v[k + 2] === ref.node) held.push(v[k + 3]);
-  } else {
-    // (one the map has just moved is not yet on the sim's decimetre)
-    for (const v of st?.vias ?? []) if (v.edge === ref.edge && v.slot === ref.slot && Math.abs(v.at - ref.at) < 0.01) held.push(v.n);
+/** What stands at each place: a stop's way, station and platform where trains arrive at it, a waypoint's way, track and share. */
+function standing({ visits = [], vias = [] }: Places): Map<number, { on: string; at: number }> {
+  const out = new Map<number, { on: string; at: number }>();
+  for (let k = 0; k + 6 < visits.length; k += 7) {
+    const [run, , node, n, side, plat] = visits.slice(k, k + 7);
+    // (a run starts where the other one, or its own lap, ends)
+    const starts = k === 0 || visits[k - 7] !== run;
+    if (!starts || !out.has(n)) out.set(n, { on: `${run}/${node}/${side}/${plat}`, at: 0 });
   }
-  const off = (n: number) => Math.abs(n - ref.n);
-  return held.length ? held.reduce((a, b) => (off(b) < off(a) || (off(b) === off(a) && b < a) ? b : a)) : null;
+  for (const v of vias) out.set(v.n, { on: `via/${v.run}/${v.edge}/${v.slot}`, at: v.at });
+  return out;
+}
+
+/** The place now of the stop or waypoint `ref` names, which the edits sent before its own may have moved. Null where it is
+ * gone, or where some of several alike are: a click never means another one. */
+export function placeNow(st: Places | undefined, { n, seen }: PlaceRef): number | null {
+  const was = standing(seen), it = was.get(n);
+  if (!it || !st) return null;
+  // (one the map has just moved is not yet on the sim's decimetre)
+  const alike = (all: typeof was) => [...all].filter(([, x]) => x.on === it.on && Math.abs(x.at - it.at) < 0.01).map((x) => x[0]).sort((a, b) => a - b);
+  const then = alike(was), now = alike(st === seen ? was : standing(st));
+  return now.length === then.length ? now[then.indexOf(n)] : null;
 }
 
 /** Single stop-count rule shared by the line inspector panel and the Edit stops banner. Only an

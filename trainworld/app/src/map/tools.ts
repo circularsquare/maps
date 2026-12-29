@@ -40,7 +40,8 @@ import { type PreviewBox, type RouteEnd, type RouteTrackPick, type StationBox } 
 import { gameStamp, onRoadsLanded, type ClockClient, type PreviewAnswer } from "../workers/clockClient";
 import { roadTileTemplate } from "./busRoads";
 import { toLngLat, toLocal } from "./geo";
-import type { Level, LineVia, TrackEdge } from "../game/types";
+import type { PlaceRef } from "../game/exactRows";
+import type { Level, TrackEdge } from "../game/types";
 import { setRunBreak } from "../game/pending";
 import { warmGhostLocal, type Leave } from "./ghostLocal";
 import { type Overlay } from "./overlay";
@@ -797,7 +798,7 @@ export class Tools {
 
   viaTrack(px: number, py: number): { edge: number; slot: number; at: number } | null { return viaTrack(this, px, py); }
   addVia(at: { edge: number; slot: number; at: number }) { addVia(this, at); }
-  moveVia(via: LineVia, to: { edge: number; slot: number; at: number }) { moveVia(this, via, to); }
+  moveVia(via: PlaceRef, to: { edge: number; slot: number; at: number }) { moveVia(this, via, to); }
   toggleStop(station: number, oneWay = false) { toggleStop(this, station, oneWay); }
   loopStop(station: number, tier: StopTier) { loopStop(this, station, tier); }
   queueStop(station: number, tier?: StopTier, oneWay = false) { queueStop(this, station, tier, oneWay); }

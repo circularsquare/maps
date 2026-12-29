@@ -7,6 +7,7 @@ Section 6's comparison was run again on both.
 
 **What moved, read again for the build of A** (12-29, against T-8055, T-8106, T-8115, T-7911 landing 2, T-8129 and T-8211; every step still fits):
 - `gap_beside` returns an Option: a line with no stops has no gap. `put_via` with neither `out` nor `by` is the free add, and with both it is refused.
+- Change 4 of section 5 (a double click takes off both visits) is gone since the review: a click means one visit and no other (`notes/T-7783.md`).
 - `placeNow` allows 0.01 of the piece on a waypoint's spot, as the sim rounds a moved one to a decimetre.
 - T-8211 keeps a gap's waypoints in passing order. So "next to waypoint n" says which place the search tries, and the order on one piece is the trains'.
 - The waypoint limit and its reason went with T-8129.

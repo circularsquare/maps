@@ -130,17 +130,29 @@ same(line45Nums.get("854/1/0"), "3", "Helsinki line 45: first visit to 854 gets 
 same(line45Nums.get("854/0/1"), "7", "Helsinki line 45: second visit to 854 gets 7");
 
 // T-7783: a click names what it was on, and its place is looked up once the edits sent before it are in
-const placed = (nodes: number[], vias: LineStats["vias"] = []) => ({ visits: visits(nodes.map((node, i) => [0, i, node, 0, 1, PIN])), vias });
 const via = (n: number, at: number) => ({ edge: 7, slot: 0, at, n, gap: 0, run: 0 });
-same(placeNow(placed([10, 20, 30]), { n: 3, node: 30 }), 2, "a stop before it taken out");
-same(placeNow(placed([10, 15, 20, 30]), { n: 1, node: 20 }), 2, "a stop put in before it");
-same(placeNow(placed([10, 30]), { n: 1, node: 20 }), null, "gone");
-same(placeNow(placed([10, 20, 30, 20, 40]), { n: 3, node: 20 }), 3, "the visit clicked, of two");
-same(placeNow(placed([10, 30, 20, 40]), { n: 3, node: 20 }), 2, "its first visit taken out before it");
-same(placeNow(placed([10, 20, 30, 20, 40]), { n: 2, node: 20 }), 1, "the lower of two as near");
-same(placeNow(placed([10, 20], [via(1, 0.25), via(2, 0.75)]), via(3, 0.75)), 2, "a waypoint before it taken out");
-same(placeNow(placed([10, 20], [via(1, 0.75)]), via(1, 0.25)), null, "a waypoint gone, another on its track");
-same(placeNow(placed([10, 20], [via(1, 0.2501)]), via(1, 0.25)), 1, "a waypoint just moved, now on the sim's decimetre");
-same(placeNow(undefined, via(1, 0.25)), null, "the line gone");
+const places = (way: string[], vias: LineStats["vias"] = []) => ({
+  // (a stop is its station's letter and platform: "B1" of the way out, "b2" of the way back)
+  visits: visits(way.map((s, i) => [s[0] >= "a" ? 1 : 0, i, s.toUpperCase().charCodeAt(0), s[0] >= "a" ? 1 : 0, Number(s[1]), PIN])), vias,
+});
+/** The stop a click on `seen[at]` finds once the line is `now`. */
+const finds = (seen: string[], at: number, now: string[]) => {
+  const n = placeNow(places(now), { n: places(seen).visits[7 * at + 3], seen: places(seen) });
+  return n === null ? null : now.find((_, i) => places(now).visits[7 * i + 3] === n);
+};
+const both = ["A1", "B1", "C1", "D1", "E1", "e1", "d2", "c2", "b2", "a1"], less = (...gone: string[]) => both.filter((s) => !gone.includes(s));
+same(finds(both, 1, both), "B1", "nothing sent before it");
+same(finds(both, 2, less("B1")), "C1", "a stop before it taken out");
+same(finds(both, 3, less("B1", "C1")), "D1", "two before it: D of the way out, though D of the way back is nearer by number");
+same(finds(both, 3, less("B1", "C1", "D1")), null, "gone, and the way back's D is another stop");
+same(finds(["A1", "B1", "B2", "C1"], 1, ["B1", "B2", "C1"]), "B1", "a station's two platforms one after the other: the one clicked");
+same(finds(["A1", "B1", "B2", "C1"], 1, ["A1", "B2", "C1"]), null, "a double click leaves the other platform");
+same(finds(["A1", "B1", "C1", "B1", "D1"], 3, ["C1", "B1", "D1"]), null, "one of two alike gone: neither can be told");
+const wps = (vias: LineStats["vias"]) => places(["A1", "B1"], vias);
+same(placeNow(wps([via(1, 0.75)]), { n: 2, seen: wps([via(1, 0.25), via(2, 0.75)]) }), 1, "a waypoint before it taken out");
+same(placeNow(wps([via(1, 0.75)]), { n: 1, seen: wps([via(1, 0.25), via(2, 0.75)]) }), null, "a waypoint gone, another on its track");
+same(placeNow(wps([via(1, 0.2501)]), { n: 1, seen: { vias: [via(1, 0.25)] } }), 1, "a waypoint just moved, now on the sim's decimetre");
+same(placeNow(places(["A1", "B1", "C1"]), { n: 1, seen: wps([via(1, 0.25)]) }), null, "a stop where the waypoint was");
+same(placeNow(undefined, { n: 1, seen: wps([via(1, 0.25)]) }), null, "the line gone");
 
 console.log("exactRows.test: ok");
