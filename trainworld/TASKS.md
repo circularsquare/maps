@@ -90,7 +90,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
-- T-8217 [P3] {L:edit-speed} {waits:T-8179 on master, same files; plan notes/T-8217-plan-2.md} Far waypoints on big networks take up to a minute
+- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute
   - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
 - T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md); after T-8311's run} Deleting a long track on a big save doesn't hang
@@ -120,7 +120,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8250 [P2] {L:small-fixes} {waits:the T-8179 stack (save level); part 2 of notes/T-8227-plan.md} Bus stops keep their names, and get their own naming setting
+- T-8250 [P2] {L:small-fixes} Bus stops keep their names, and get their own naming setting
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -274,7 +274,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
-- T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text (taking, 2026-12-29, agent t8327)
+- T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text
   - Context: Anita 12-29, with a picture: 'often the bar looks like 95% full but it says like 6 min left', and it 'often flips between' trips here, after your change, and in 356 cities, which 'doesnt always really feel connected to actual player input'. T-7916 mended the loading card's estimate. Her recording logs the bar.
   - Goal: The bar's fill agrees with its time left, and its text changes only for something the player did or can see
 
@@ -370,13 +370,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8202 [P2] {L:track-rework} {waits:T-8201 and T-7911's change to the stop list; the track lead plans it then, from section T-8202 of notes/T-8200-plan.md} Exact stops look like the normal stop list
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
-- T-8218 [P3] {L:track-rework} {waits:T-8179 part 1 on master, whose code it uses} Overlay shows the built neighbour's new curve
+- T-8218 [P3] {L:track-rework} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
 - T-8251 [P2] {L:track-rework} {after:T-8181} A planned station stays put when its track is reshaped
   - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
   - Goal: You drag a corner and the station stays where you put it; only the bend moves
-- T-8272 [P2] {L:track-rework} {waits:the next free builder place; its rule becomes R120} Flat track crosses small water without a bridge
+- T-8272 [P2] {L:track-rework} {waits:the next free builder place; its rule becomes R120} Flat track crosses small water without a bridge (taking, 2026-12-29, agent t8272)
   - Context: Anita 12-29: tiny lakes shouldn't need ramps; thin rivers may go the same way, still at water's price. Any mapped water refuses ground track today. Up to 100 m of unbroken water, rail and off-street tram; stations stay off water. Her yes to design and rule: 'ok soudns good. lets do it'.
   - Goal: Flat track crosses up to 100 m of water without ramps, at water's price; wider water still gets a bridge.
   - Other: Plan: notes/T-8272-plan.md
@@ -481,7 +481,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8343 [P2] {L:achievements} A sound for achievements, and their view in sandboxes
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Earning one is silent now. In a sandbox the view shows with one line on top, 'Sandbox games don't earn achievements'. First of five; after T-5266 (same panel).
   - Goal: An earned achievement plays one short sound, a region's goal a quieter one; the view opens in a sandbox
-- T-8344 [P2] {L:achievements} Region goals pay achievement points, with a 50% goal
+- T-8344 [P2] {L:achievements} {waits:built with T-8343, in its tree} Region goals pay achievement points, with a 50% goal
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). 1, 2, 3, 5 and 10 points at 10, 20, 30, 40 and 50% transit, adding up (all hers). After T-5266, whose total they join.
   - Goal: Each region's goals reached pay their points, old saves at once
 - T-8345 [P2] {L:achievements} Thirteen new achievements
