@@ -1,21 +1,5 @@
 [
   {
-    "id": "a-2026-12-29-7",
-    "title": "Station names: a list to pick from, instead of more settings?",
-    "text": "Players' saves show more settings would help little (28 of 100 typed names right), while a list of about 8 names in the name field would have the right one for about half. OK to build the list, and no new setting? Page: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\station-names-design.md",
-    "since": "2026-12-29",
-    "by": "orch11",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-29-8",
-    "title": "Station names: real station's name from farther away, and twice side by side?",
-    "text": "OK that a new train or metro station takes a real station's name from up to 300 m away (150 now), and that it may have the same name as your station beside it when both are at the same real station? Some players who like street names would get a station name more often. Page: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\station-names-design.md",
-    "since": "2026-12-29",
-    "by": "orch11",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-29-21",
     "title": "Real networks: station names in the player's language, chosen at the start?",
     "text": "A Japanese player asked for this: starting Osaka's real network, they see station names in English letters even where the map has the Japanese name. The design: when a real network starts, each station and line gets its name in the game's language where the map has one, and today's name where it doesn't. Names then stay, also when the player changes the language later, so typed names are never touched. Of the stations in 35 built cities, 7,769 of 13,340 have a name marked with a game language, today only English, Japanese or Korean; the other languages can come when we next collect the map data. It adds about 15 KB at most to a city's download. Is choosing once at the start enough? I'd say yes. It would come with a later rebuild of the cities, not tonight's. The design: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\names-in-your-language-design.md",
@@ -50,6 +34,30 @@
     "id": "a-2026-12-29-31",
     "title": "Buses: a different road for the way back?",
     "text": "Players want a bus that takes one street out and another street back, without making it a loop: in a loop every stop shows up twice and the timetable has no two ends. The design: draw the line as today, then Shift drag the route onto another street to choose the way back; both ways show with arrows, and the line keeps its two ends. It also mends the setting that makes buses obey one-way streets, which the way back ignores today. It's a big piece, about 1,200 to 2,000 lines of code. Worth it? I'd do it, after 0.6 unless you want it sooner. Design: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\one-way-buses.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-34",
+    "title": "Same name for two stations at one real station?",
+    "text": "Nobody asked for the 300 m reach, so it's dropped. In players' saves about one typed name in five is the same as another station's within 500 m, mostly a metro stop beside a train station, and the game never gives the same name twice by itself. Should a new station next to yours, both at the same real station, get that station's name too?",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-35",
+    "title": "Station names: a setting for what comes first, by kind of stop?",
+    "text": "Two rows in the settings: 'Name train and metro stations after' and 'Name bus and tram stops after', each with Real station, Cross street or Neighborhood. Bus stops would start on Cross street, trains on Real station. Today street bus stops only ever get neighborhood or town names, never a street. The list of names in the name field would come too, for single stations. OK?",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-36",
+    "title": "Modded games: keep their scores, hidden?",
+    "text": "Today a modded game is marked for good and the server throws its scores away. To decide later whether to show them with a flag, the server would keep them, marked modded and hidden. It needs a small server update. OK? The settings file idea is dropped.",
     "since": "2026-12-29",
     "by": "orch11",
     "role": "main"

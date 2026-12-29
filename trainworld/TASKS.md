@@ -35,7 +35,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: Measured 12-26. Local drives ignore slope, buses too. Peru shows slope is a real cause (flat 1.34 of published times, hills 0.68); Himalaya 0.3 to 0.4; Alps, Norway, Japan fine; China unproven. One factor by slope halves the gap and moves riders over 20% for 270M people. After the long trips switch, with a run that rewrites packs anyway.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
-- T-8259 [P2] {L:world-tooling} University and hospital updates work on every zone
+- T-8259 [P2] {L:world-tooling} University and hospital updates work on every zone (taking, 2026-12-29, agent t8259)
   - Context: A light pass skips zones with no fine copy and only counts them: the next data run would do 90 of 342 zones. T-8110 already does airports on such zones. Same landing: no outline rebuilds or downloads, a college's count shared over its campuses, market rows for whole regions. notes/next-data-run.md section 3.
   - Goal: The next data run does all 342 zones, and a zone a pass would skip stops it by name.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
@@ -87,7 +87,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
   - Other: notes/T-7640.md
-- T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
+- T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names (taking, 2026-12-29, agent t8154)
   - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
   - Goal: A player who opens a complex finds how to name its stations separately
 - T-8168 [P3] {L:small-fixes} {waits:a save from Andy: the report has only text and pictures (notes/T-8168.md)} Edit stops and the station panel name the same platform
