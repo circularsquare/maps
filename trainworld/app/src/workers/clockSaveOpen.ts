@@ -176,14 +176,20 @@ async function drawSummary(): Promise<SlotSummary> {
   const a = cs.api!;
   const ni = a.nodes_info();
   const byCity = new Map<string, number>();
-  const stationXY: { city: string | null; x: number; y: number }[] = [];
+  const stationXY: { city: string | null; x: number; y: number }[] = [], cityAt = new Map<string, number>();
+  let over = false;
   for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
     if (ni[i + NODE_COL.platform] <= 0) continue;
     const [lng, lat] = packLngLat(ni[i + NODE_COL.x], ni[i + NODE_COL.y]);
     const c = cityWithin(lng, lat); // T-318: a station over dead space is in no city
     if (c) byCity.set(c, (byCity.get(c) ?? 0) + 1);
     const [x, y] = toLocal(lng, lat);
-    stationXY.push({ city: c, x, y });
+    // over 180 from the first of its city, on that one's side
+    const first = c === null ? undefined : cityAt.get(c);
+    if (c !== null && first === undefined) cityAt.set(c, x);
+    const by = first === undefined ? 0 : EARTH_C * Math.round((first - x) / EARTH_C);
+    if (by) over = true;
+    stationXY.push({ city: c, x: x + by, y });
   }
   const stations = stationXY.length;
   const cities = [...byCity].sort((x, y) => y[1] - x[1]).map(([c]) => c);
@@ -226,8 +232,9 @@ async function drawSummary(): Promise<SlotSummary> {
     };
     function* points(xy: ArrayLike<number>): Generator<[number, number]> { for (let k = 0; k < xy.length; k += 2) yield [xy[k], xy[k + 1]]; }
     const drawn = [...track.map((xy) => ({ xy, colour: "" })), ...routes].map((p) => ({ ...p, box: boxOf(points(p.xy)) })).filter((p) => p.box[2] >= p.box[0]);
-    // with a ferry that runs on over 180, each piece is held on the side of the world nearest the rest
-    const west = westEdge(), over = drawn.some((p) => p.box[0] < west - 1 || p.box[2] > west + EARTH_C + 1);
+    // with a ferry that runs on over 180, or a city on both sides of it, each piece is held on the side of the world nearest the rest
+    const west = westEdge();
+    over ||= drawn.some((p) => p.box[0] < west - 1 || p.box[2] > west + EARTH_C + 1);
     const middle = (b: Box) => (b[0] + b[2]) / 2;
     const east = (b: Box, to: Box) => (over ? EARTH_C * Math.round((middle(to) - middle(b)) / EARTH_C) : 0);
     const all = drawn.slice(1).reduce<Box>((b, { box }) => {
