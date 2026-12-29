@@ -86,7 +86,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8267 [P2] {L:edit-speed} Find what still makes the game feel choppy
   - Context: Anita 12-29: earlier smoothness work helped a lot, but it still feels a little choppy sometimes. Earlier profiles covered panning only (notes/T-6946.md, T-6976-bench.md). Profile ordinary play: trains running, building, panels open, trips calculating.
   - Goal: A ranked list of what causes slow or uneven frames in ordinary play, each with its cost and a fix
-- T-8269 [P1] {L:edit-speed} The diagnostics recorder logs slow frames
+- T-8269 [P1] {L:edit-speed} The diagnostics recorder logs slow frames (taking, 2026-12-29, agent t8269)
   - Context: Anita 12-29: the game feels choppy only on big saves, she can't say when, and offered to play normally while everything is recorded. The recorder logs freezes and edits, not frames. Plan: notes/T-8269-plan.md.
   - Goal: A diagnostics file says when frames were slow, what ran in them and what the player was doing
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -100,7 +100,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8227 [P2] {L:small-fixes} Settings for how new stations get their names (taking, 2026-12-29, agent t8227)
+- T-8227 [P2] {L:small-fixes} Settings for how new stations get their names
   - Context: Anita 12-28: 'think about how to offer more settings for automatic station naming since its something players spend a lot of time doing lol. so would be a substantial quality of life. idrk how people name stations, there seem to be a lot of systems.' Start with evidence from player saves and requests, then a design for her.
   - Goal: A player who names stations by a system gets most names right without typing them
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
@@ -174,7 +174,7 @@ Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in 
 Her notes from testing the 11-02 landings (verbatim in notes/todo-2026-11-02c.md):
 Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "feels nice", Traffic view "looks pretty good", related lines "looks great", adding local games to the account worked.
 - T-1876 [P3] {L:jobs-places} Australian jobs from the 2016 census
-  - Context: Australia uses tier 0's job proxy; 2021's place of work was taken in lockdown.
+  - Context: Compare jobs by 2016 census district with the game's. Anita's yes to both ABS files on 12-29; abs.gov.au is closed until 4 January 2027 9:00 Sydney time, and it refuses our downloads, so she fetches them in her browser after that. Plan: notes/T-1876-plan.md.
   - Goal: Commuters in Sydney, Melbourne and the other cities go to the job centres of the 2016 Working Population Profile (ABS, CC BY 4.0).
   - Other: notes/T-1857.md
 - T-2511 [P3] {L:schematic-rivers} {after:v0.6} Diagram sea fallbacks
@@ -381,7 +381,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such (taking, 2026-12-29, agent t8252)
   - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
   - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
-- T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
+- T-7791 [P3] {L:timetables} {waits:plan settled; starts after T-8179 is on master} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
   - Other: DECISIONS.md, T-3526; design to Anita before building
@@ -400,7 +400,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names (taking, 2026-12-29, agent t8248)
   - Context: 12-29, Nagoya's rebuilt network on 8800: a new game opens with 'Track at 100% of capacity' near Centrair, each train waiting 4 min 19 s, and the list has two lines called JC and two called E. Not checked whether other cities do the same, or whether real trains run that close. Pictures: artifacts/trainworld/scratch/look8800-1229.
   - Goal: A fresh real network opens without track alerts the real one wouldn't have, and lines sharing a letter can be told apart in the list
-- T-8256 [P3] {L:real-networks} Real networks store their track joins when built (taking, 2026-12-29, agent t8256)
+- T-8256 [P3] {L:real-networks} Real networks store their track joins when built
   - Context: 12-29: realsave.rs lays raw pieces without storing join ids, so a trial edit beside such a joint raises the dev warning I6 'unstored track end id at joint' (Hiroshima 7, Moscow 6, Hong Kong 1). Trains run by the fallback rule. Fix: run store_joins_ops over all nodes before the turnback loop, as track/bench.rs does. Notes: T-8240 diagnosis.
   - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops
 - T-8260 [P3] {L:real-networks} Lines tab hides a code the bullet already shows
@@ -414,7 +414,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deployed 12-25 18:16: the server counts automatic backups over 30 days old once a day and deletes nothing (TRAINWORLD_EXPIRE). Deadline: 23.1 GB on 12-25 (+767 MB/day), 32 GiB alert about Jan 6, players refused at 40 GiB about Jan 17. Her yes 12-28; deleting is on since 12-28 19:52 (setting before it: /root/shonei.env.before-expire). The count: 35,573 backups of 17,505 games, 2.65 GB, about three days of growth, so the bigger disk is needed too (T-3821-plan.md): bring Anita the exact price and steps before about January 5.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md, notes/T-3821-plan.md section 2 (if deleting frees too little, packing is designed there); the account's backups are a server landing of their own. After T-7593
-- T-8270 [P1] {L:accounts-server} A long game's account save nears its size limit
+- T-8270 [P1] {L:accounts-server} A long game's account save nears its size limit (taking, 2026-12-29, agent t8270)
   - Context: Found 12-29 (notes/T-5520.md): one player's game is at 3.81 of 4 MiB, up 0.24 in two days. Past the limit the account save stops. The game's cap (cloud.ts) and the server's (MaxTwSaveBytes) must move together, or old region money days be trimmed.
   - Goal: Long games keep saving to the account
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
