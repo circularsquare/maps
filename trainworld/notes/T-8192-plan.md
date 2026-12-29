@@ -16,6 +16,8 @@
    - `move_draw.rs`: `laid_drawing` and `bent_back` call the same helper on the ops they return, as the moved end does. The builder says in the report where the sketch is made.
    - Its question to Anita about flat crossings on built track is answered by call 1. The price carries the crossing, as for any level change since T-8166; no new words in the confirm dialog.
    - Checked again with these calls (`T-8192-check2.md`, pass with fixes): worked into calls 2, 4, 5 and the first point here.
+8. **A crossing left at the old place of a planned move is no gap (12-28, on the builder's question).** Only blueprint track is let off, and only at its old place (`only_moving_blueprint`, `waits_to_move`): the map doesn't show it there, no train runs there and nobody can build it there. The planned place is checked in full. Built track is never let off.
+   Any edit that ends the move without building it checks the old place and is refused if it doesn't fit (`stuck_at_old_place`, `MoveKeepsTrack`). Refusing earlier would refuse for something the player can't see (T-7546's plan, step 4). Laying the ramp clear there where it fits is still good: fewer discards are refused.
 
 Cloud, 12-29, on master 177765662. [T] = tried with a prototype, since removed; [R] = only read.
 
