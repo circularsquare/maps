@@ -1,5 +1,7 @@
 # T-5266 · Rider hats in the achievement shop
 
+**Call made mid-build, 12-29 12:08 (orchestrator, to t5266):** Both reviews are done: Neon PASS, Opus FIX 1 (notes/T-5266-review.md on master). Mend: 1) a double click on Buy buys and at once returns the hat; ignore the later clicks of a multi click (e.detail > 1), as TopBar.tsx and LinesTab.tsx do. 2) The bubble's tail uses the taller place only when the face wears one of the eight bought hats; every other face keeps today's gap between head and bubble. Then the rest of your list: typecheck, the full app tests, gates, i18n and the save checks. Pictures: try your own game once; if it can't claim cores, don't try again and don't work around it: leave a probe in scratch/t5266 that opens a game with enough points, saves the shop (light and dark) and each hat worn by riders on the map, and say how to run it; a helper runs it. Report in a few lines.
+
 ## Calls after the check (12-29), these win over the text below
 
 1. **Room for tall hats.** The face sprite (`map/faces.ts`, SPRITE, its centre and scale, the speech bubble's offset) grows enough that none of the eight drawings is cut off and the bubble's tail clears the tallest. A face without a hat keeps its size and place on screen.
