@@ -36,8 +36,14 @@ report), docs another tree is changing, and the wording of what stays (Anita: sh
 
 ## Production files
 
-- `trainworld/docs/demand-runtime.md`
-- `trainworld/notes/T-7697-demand-runtime.md`
+- `trainworld/docs/demand-worldwide.md`
+- `trainworld/docs/country-data.md` (new)
+- `trainworld/docs/data-register.md`
+- `trainworld/docs/world-run.md`
+- `trainworld/docs/orchestrator-world.md`
+- `trainworld/docs/adding-a-country.md`
+- `trainworld/SPEC.md`
+- `trainworld/notes/T-7697-country-data.md` (new)
 
 ## Checks
 
