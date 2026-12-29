@@ -110,6 +110,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita signed off 12-01 on design in notes/T-3744.md (signed Fare per stop, step ~0.01, default 0, intermediate stops across modes/zones, base floor before transfers, under Transfer fare); held post-0.5.
   - Goal: Build signed Fare per stop in the advanced fares panel per notes/T-3744.md.
   - Other: notes/T-3739.md (section 2); research/fares-zones-2026-11-18.md; notes/T-3744.md
+- T-8244 [P3] {L:fares} Trips start at a stop where riders only board
+  - Context: A station with one line where one direction is boarding only starts no trips that way: search.rs leaves the stop off its leaf list unless Fare per stop is set. Seen 12-29 in T-3744's tree; master reads the same, not run there. Drop the per_stop condition once T-3744 is on master.
+  - Goal: Those trips exist at every fare setting
 - T-3729 [P4] {L:steam} Steam store page
   - Context: 2026-11-19: Steamworks account made, fee paid, tax form in (Valve's checks take up to about 45 days); you're taking screenshots into artifacts/trainworld/steam/screenshots, then agents make the store images. You, 2026-11-18: a free downloadable version on Steam, no paid DLC, a Ko-fi link if allowed; disclose AI code and translations. Valve bans description links. No standalone build yet.
   - Goal: A live Coming soon page, then the downloadable build at least 2 weeks later.
