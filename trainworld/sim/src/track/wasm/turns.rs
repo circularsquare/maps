@@ -153,6 +153,16 @@ thread_local! {
     pub(super) static FAR_ENDS_JUDGED: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(vec![]) };
 }
 
+/// How near a crossover the track of a line that uses it or waits for it lies, m: well past the farthest a train goes on
+/// beyond a stop to turn.
+const USED_NEAR_M: f64 = 2000.0;
+
+#[cfg(test)]
+thread_local! {
+    /// The lines `kept_uncrossed` was asked about.
+    pub(in crate::track::wasm) static LINES_ASKED: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(vec![]) };
+}
+
 /// One end of a line at a Terminal: its platforms, a bit per key, and those trains have a way in to and out of.
 #[derive(Clone, Copy, Debug)]
 pub(in crate::track::wasm) struct EndWays {
@@ -381,16 +391,47 @@ impl TrackApi {
                 }
             };
             self.crossed(l).for_each(&mut record);
-            let stops = net.line_stops(l);
-            let ends = [stops.first(), stops.last(), net.line_runs(l)[1].last().map(|s| &s.node)];
-            if ends.into_iter().flatten().any(|&n| net.station_upgrades(n) & crate::track::upgrades::TERMINAL != 0) {
-                self.line_scissors(l, &mut record);
-            }
-            for xo in self.waits_for(l) {
-                record(xo);
-            }
+            self.kept_uncrossed(l, None, record);
         }
         users
+    }
+
+    /// The crossovers line `l` keeps though its runs may not go over them: those of its ways at Terminal ends and those it
+    /// waits for. With `among`, any that is not one of them can be left out.
+    fn kept_uncrossed(&self, l: u32, among: Option<&[u32]>, mut record: impl FnMut(u32)) {
+        #[cfg(test)]
+        LINES_ASKED.with_borrow_mut(|lines| lines.push(l));
+        let near = |n: &TurnNeed| among.is_none_or(|xos| {
+            let [arrive, depart] = self.end_runs(l, n.station);
+            self.w.net.turn_ways_reach([&arrive, &depart], xos)
+        });
+        if self.line_turns(l).iter().any(|n| n.is_terminal && near(n)) {
+            self.line_scissors(l, &mut record);
+        }
+        self.waits_for(l).into_iter().for_each(record);
+    }
+
+    /// The rail lines with track within `USED_NEAR_M` of one of the crossovers `xos`: all that can use one or wait for it.
+    fn lines_near(&self, xos: &[u32]) -> Vec<u32> {
+        let net = &self.w.net;
+        let mut pieces = xos.to_vec();
+        for &xo in xos {
+            let [a, b] = [net.edge_a[xo as usize] as usize, net.edge_b[xo as usize] as usize];
+            let (x, y) = ([net.node_x[a], net.node_x[b]], [net.node_y[a], net.node_y[b]]);
+            let m = USED_NEAR_M * if net.frame().scaled() { crate::track::frame::merc_k(y[0]) } else { 1.0 };
+            let around = [x[0].min(x[1]) - m, y[0].min(y[1]) - m, x[0].max(x[1]) + m, y[0].max(y[1]) + m];
+            match net.grid.in_box(around) {
+                Some(near) => pieces.extend(near),
+                None => return self.rail_lines().collect(),
+            }
+        }
+        pieces.sort_unstable();
+        pieces.dedup();
+        let mut lines = net.lines_over(&pieces);
+        lines.retain(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l));
+        lines.sort_unstable();
+        lines.dedup();
+        lines
     }
 
     /// T-6127: whether line `l` is live, unbroken, valid, and has a running service (or a non-empty valid path while
@@ -1671,25 +1712,17 @@ impl TrackApi {
         if free.is_empty() {
             return free;
         }
-        let lines: Vec<u32> = self.rail_lines().filter(|&l| Some(l) != except).collect();
+        let mut lines = self.lines_near(&free);
+        lines.retain(|&l| Some(l) != except);
         for &l in &lines {
             self.crossed(l).for_each(|xo| free.retain(|&x| x != xo));
         }
-        // (what is left may still be a leg or a way at a line's end, or awaited; asked only of lines that end near enough)
         for &l in &lines {
             if free.is_empty() {
                 break;
             }
-            let near = self.line_turns(l).iter().any(|n| {
-                let [arrive, depart] = self.end_runs(l, n.station);
-                n.is_terminal && self.w.net.turn_ways_reach([&arrive, &depart], &free)
-            });
-            if near {
-                self.line_scissors(l, |xo| free.retain(|&x| x != xo));
-            }
-            for xo in self.waits_for(l) {
-                free.retain(|&x| x != xo);
-            }
+            let asked = free.clone();
+            self.kept_uncrossed(l, Some(&asked), |xo| free.retain(|&x| x != xo));
         }
         free
     }

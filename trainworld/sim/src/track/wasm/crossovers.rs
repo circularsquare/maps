@@ -11,6 +11,8 @@ use crate::track::net::{path_dir, path_edge, path_key, path_part, EditFrom, Path
 pub(super) use manual_crossover::{invert_map, xo_room, ChainSeg, ManualCrossoverReq, NodeEnd, XoCut, XoEnd};
 use manual_crossover::{XoCuts, XoSingle};
 pub(super) use turns::CycleInput;
+#[cfg(test)]
+pub(super) use turns::LINES_ASKED;
 pub(super) use turns::{CycleSeed, EndWays, Laid, LayErr, MidRun, Relay};
 
 #[derive(Default)]
