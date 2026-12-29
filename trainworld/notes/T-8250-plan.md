@@ -1,7 +1,7 @@
 # T-8250 plan: bus stops keep their names, and a Bus stops row in the naming settings
 
 One landing, Rust and app. Written 12-29 from steps 4 and 6 of `trainworld/notes/T-8227-plan.md`, on master `782558fdc` (the T-8179
-stack is in). Replaces the earlier T-8250 plan. Answers the gaps in `trainworld/notes/T-8250-check.md`. Line numbers are
+stack is in). Replaces the earlier T-8250 plan. Neon's check (`trainworld/notes/T-8250-check.md`, pass with fixes) is worked in. Line numbers are
 from that master. No game, build or test was run for this plan. One script was: `artifacts/trainworld/scratch/t8250/cross.mjs`.
 
 **Anita asked, 12-29:** "why is there no setting for new bus station names? is that still being worked on?"
@@ -25,8 +25,11 @@ click waits for the lookup, and a name that arrives after the next edit is lost 
 - `HandStop` gets `mark: u32`, `BusRoute` gets `marks: [u32; 3]` (start, end, half-way stop). 0 is "none yet".
 - `Network` gets `stop_names: Vec<String>`, indexed by mark, "" while the name is on its way. It is outside undo: undo and redo move
   marks, which always point at the same name. A mark no stop uses is left there and not saved.
-- **One place gives out marks:** where the network takes a line's record (`net/edit.rs:645`, `self.line_bus[i] = d.bus`): each mark
-  still 0 gets the next number and an empty name. The same function runs once after a load. So no edit can forget it.
+- **One place gives out marks:** the start of `write_line_with_service` (`net/edit.rs:583`), on the new record, before anything is compared:
+  each placed stop and end still at 0 gets the next number and an empty name, and `marks[2]` does on a closed Manual route only. The same
+  function runs once after a load. So no edit can forget it. A `marks[2]` whose loop has no automatic half-way stop just now is unused and harmless.
+- **Comparisons:** `LineData::same_service` (`net.rs:701`) clears the marks in its `bare`, as it clears `only`. `built_view` and `was != now`
+  (`net/edit.rs:43`, `587`) then need nothing: a record whose stops didn't change carries the marks it had.
 - `name_bus_stops(marks, names)` writes only where the name is empty. That is the whole "only once" rule.
 - New read `bus_stop_marks(line)`, in `bus_stops`' order: the mark of each stop, 0 for a station's stop and an automatic stop. Manual stops are
   matched to the plan with `bus::placed_as` (`bus.rs:1166`). A stop two placed stops were joined into takes the first one's mark.
@@ -39,9 +42,11 @@ Edits, each decided:
 |---|---|
 | Stop placed, both kinds of click (`put_bus_stop`) | new |
 | Stop turned to one direction, the other, or both (`try_turn_bus_stop`) | kept (`..*h`) |
-| A loop's half-way stop becomes a placed one (`wasm/bus.rs:360-366`) | takes `marks[2]`, which goes back to 0 |
+| A loop's half-way stop becomes a placed one (`wasm/bus.rs:360-366`) | takes `marks[2]`, which goes back to 0 and gets a new number |
 | Route redrawn, placed stops (`set_bus_route`, `placed`) | kept (`..*h`); a stop the new route no longer passes goes, as today |
-| Route redrawn, ends | an end takes the mark of the nearest old stop (end or placed) within 200 m (`STATION_REACH_M`, what placed stops use), each mark once; else new. This covers a reversed route and one cut back to a placed stop |
+| Route redrawn, ends | an end takes the mark of the nearest old end within 200 m (`STATION_REACH_M`), each mark once, so a reversed route keeps both names; else that of a placed stop the new route dropped, within 200 m; else new. **Never the mark of a placed stop still in `hand` or `hand_kept`** (stops may be 50 m apart, so both would show one name), but for the next row |
+| Route cut back to end at a placed stop | the placed stop is still in `hand`, but within 50 m of the end (`HAND_GAP_M`) the end takes its place. The end takes its mark and the placed stop gets a new one |
+| Loop redrawn, half-way stop | keeps `marks[2]` while the route is closed and its half-way point is within 200 m of the old one; else 0, so a new number |
 | Auto or spacing, then Manual again | kept in `hand_kept` for the session, as the stops are |
 | Start taken out and put back (`first_off`) | kept in `marks[0]` |
 | Line copied | same marks, same names |
@@ -49,17 +54,17 @@ Edits, each decided:
 
 ## Which name
 
-Extend `newStationName` in `map/stationNames.ts`, the single owner. `nameSource` returns `d.busNameSource` for `bus`, `port` and bus stops.
-Preferred source first, then the others in today's order, then nearest place, then town, as for trams.
+Extend `newStationName` in `map/stationNames.ts`, the single owner. `nameSource` returns `d.busNameSource` for a bus stop, and for `bus` and `port`
+the same, except that `street`, the default, gives `real`: today's order (orchestrator's call, 12-29). Preferred source first, then the others in today's order, then nearest place, then town, as for trams.
 
 | | Real station | Cross street | Neighborhood |
 |---|---|---|---|
 | Street bus stop | within 150 m | the crossing street, below | as trams |
-| Bus station | within 150 m, as today | the crossing street, along its heading | as trams |
+| Bus station | within 150 m, as today | nearest street on screen, as today | as trams |
 | Ferry port | never, as today | nearest named street within 400 m, as today | as today |
 
-- **Default: Cross street** (`T-8227-plan.md:51`). Ports with the default choose exactly as today. Bus stations change: street before
-  real station.
+- **Default: Cross street** (`T-8227-plan.md:51`). It changes bus stops only. With it, bus stations and ports choose exactly as today: real station, then
+  street, then neighborhood (ports without the real station). Any other choice in the row applies to all three.
 - **Different from its neighbors:** a street bus stop avoids the names on its own line only (stops and stations). Avoiding every
   station's name in the world would refuse "Main St" because of another city. Bus stations and ports avoid all station names, as today.
 - **Both directions of a pair:** a new stop within 50 m (`KEEP_M`) of a bus stop that has a name takes that name, whether it is on this line or
@@ -75,7 +80,7 @@ bus route can't be drawn before they load. Their `transportation_name` layer hol
 The sim's own street data has speeds only, no names. So the crossing street works at any zoom, unlike the train and tram rule
 (zoom 13 and what is on screen), which stays as it is.
 
-**Test**, on the route's points up to 150 m along the road each way from the stop (a bus station: a straight line along its heading):
+**Test**, for street bus stops, on the route's points up to 150 m along the road each way from the stop:
 1. The bus's own road is every named line within 15 m of the stop and within 30 degrees of the route there. Leave out those names wherever
    they appear.
 2. A crossing street is any other named line that comes within 10 m of those route points, more than 30 degrees off the route at that spot.
@@ -100,10 +105,11 @@ crossing (Central Kowloon Bypass under Ma Tau Wai Road), since the layer has no 
 - The setting, streets and real stations are not used for these, so the result doesn't depend on where the camera is. The same goes for a stop saved
   in the moment before its name arrived.
 - How the page knows: the clock worker keeps the number of marks right after the load; a mark up to that number is from the save.
-- **When:** on the page, after the load, never in `openSave`. Start once the first load is over (`loadProgress` in `game/loading.ts` is null then, but also
-  before it begins: check which signal says it), lines in view first, one line at a time in
-  `whenIdle`. Each zone's place list is fetched once, as now. The visible city never waits (goal Performance 3). A stop placed in this
-  session goes before all of them.
+- **When:** on the page, never in `openSave`. Start at `whenGameReady()` (`game/loading.ts:130`: this game is loaded and its first trips are in), lines
+  in view first, one line at a time in `whenIdle`. Check on each step that it is still the same game. Each zone's place list is fetched once, as now. The
+  visible city never waits (goal Performance 3). A stop placed in this session, also while the save still loads, is named at once and goes before these.
+- **In a few batches:** collect the names and send one `busStopNames` when 500 are ready or none are left, never one per line: each message
+  costs one state read.
 - These names don't mark the game as edited; they go into the next save made. Closed without a save, the next opening gives the same ones.
 - **A place list still loading:** the lookup waits for it (`placesNear` loads first) and the stop shows today's words until then. If the fetch
   fails, nothing is written.
@@ -116,22 +122,26 @@ k-th placed stop, written like `LBW1` (`save/blocks/mid.rs:284`). Nothing named,
 ## Steps
 
 1. **Rust.** The marks, the list, the one place that gives them out, `redrawn_marks` beside `redrawn_ends`, the block, `bus_stop_marks`,
-   `bus_stop_name(mark)`, `bus_mark_count`, `name_bus_stops`. The last notes the lines changed as `name_new_stations` notes nodes
-   (`wasm/stations.rs:588`), and no trips, path or service is worked out again. Check that no "did anything change" comparison of a
-   `BusRoute` or `LineData` now sees a difference because of a mark.
+   `bus_stop_name(mark)`, `bus_mark_count`, `name_bus_stops`. No trips, path or service is worked out again for a name.
+   Comparisons as under Model.
 2. **Clock worker.** `busRow` (`clockDemand.ts:648`) puts `mark` and `name` on `ClockBus.stops`, and `old: true` for a mark from the save. New message
    `busStopNames { names: [mark, name][], game }`, placed where `stationName` is in `clockFollowUpOrder.ts` and the message table, ignored
-   for another game. Send the changed lines' rows at once, as a line rename does; `namePatch` sends only nodes today.
+   for another game. **How names reach the page:** `name_bus_stops` notes the changed lines with `svc.note_edited` (`track/service.rs:1049`; a noted bus line
+   always counts as changed, `wasm/touched.rs:188`), and the handler calls
+   `later({ net: false, name: true, service: false, trips: false, path: false, early: false, ... })` as `stationName` does (`clock.worker.ts:1038`). That state
+   read makes the bus rows of noted lines again (`stateRows.ts:916`) and no others. Send no patch: `namePatch` carries nodes only, and `movedPaths`
+   (`clockPatchLines.ts:75-76`) skips a bus line whose path is the same and refuses one whose path isn't. `markEdited()` for new stops only, not for `old` ones.
 3. **Page, new `map/busNames.ts`.** On a new world, look at each `ClockBus` object not seen before (a WeakSet, so an edit looks at the lines it changed),
    queue marks without a name, remember those asked. One line's stops go in order, each avoiding the names just given.
-4. **Streets, new `map/streetNames.ts`.** The tile read, the crossing test and the nearest street. `roadTiles.ts` gets the `transportation_name`
-   reader beside `decodeRoads`, sharing its `Reader`. `nameFor` in `stationTool.ts` uses it for bus stations; `stationPort.ts` and `ferryDraw.ts`
-   keep their calls.
+4. **Streets, new `map/streetNames.ts`.** The tile read and the crossing test. `roadTiles.ts` gets the `transportation_name`
+   reader beside `decodeRoads`, sharing its `Reader`. Only bus stops use it; `stationTool.ts`, `stationPort.ts` and `ferryDraw.ts` don't change.
 5. **Readers.** `game/stops.ts` `namedBus`: typed name, else the stop's own, else today's words. `custom` stays for typed names only, so map labels
    don't change. The bus panel, Crowding, the stop's own panel and the map hover all read that one name. Today the first two and the last two disagree.
+   The hover (`busStopTip`, `map/busLayer.ts:1445`) reads the typed name, then the stop's own, then today's "End of line" or "Bus stop", not
+   `stationNames`, which would say "Bus stop near X" on every automatic stop.
    In Crowding, placed stops then show names in place of "Stop 4".
 6. **Setting.** `busNameSource` in `game/ui.ts` beside `tramNameSource`, starting on `street`, with the same check of stored values; the row in `SettingsTab.tsx`.
-7. **Docs.** `track-and-service.md`: "Placing stations" (the bus row, ports, the crossing test) and "Stops by hand" (names, `LNB1`).
+7. **Docs.** `track-and-service.md`: "Placing stations" (the bus row, bus stations, ports, the crossing test) and "Stops by hand" (names, `LNB1`).
    `ui-inspectors.md`: the bus line panel's Stops, a bus stop's panel title. `ui-panels.md`: Defaults.
 
 **Buses and ferries:** a ferry's stops are ports, which are stations and already keep their names. Only their source changes, through the row.
@@ -146,7 +156,7 @@ k-th placed stop, written like `LBW1` (`save/blocks/mid.rs:284`). Nothing named,
 | `settingsTab.realStation`, `settingsTab.crossStreet`, `search.placeKind` | its choices | Real station / Cross street / Neighborhood | reused |
 | `busInspector.end`, `world.busStop`, `world.busStopNear` | a stop with no name yet | End / Bus stop / Bus stop near {name} | reused |
 
-`i18n/context.json`: the new key, and `crossStreet` ("a street crossing the track or the bus's road").
+`i18n/context.json`: the new key, and `crossStreet` ("a street crossing the track or the bus's road; for new bus stations and ports this choice keeps the usual order").
 
 Changelog, two items: "choose what new bus stops, bus stations and ferry ports are named after" (area other, note: joins T-8227's item) and "fixed
 bus stops changing names after loading a save or adding stops" (area other, `--fix`).
@@ -155,22 +165,29 @@ bus stops changing names after loading a save or adding stops" (area other, `--f
 
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`, with one new test beside the T-8198 one (`wasm/loop_tests.rs:361-433`): name both ends and two placed
   stops; add a stop between, undo, redo; a name that arrives after a later edit survives undoing that edit; redraw with one end within 200 m and one
-  further; reverse; copy; save and load twice, the same bytes the second time. A line with nothing named writes no `LNB1`.
+  further; reverse; cut the route back to 60 m and to 190 m past a placed stop that stays (the end's mark differs from the stop's) and to the stop itself (the end
+  takes its name); a loop's half-way stop promoted; no two stops of the line share a mark after any of these; copy; save and load twice, the same bytes the second time. A line with nothing named writes no `LNB1`.
+  Its comment cites `docs/track-and-service.md` "Stops by hand".
 - `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, then `npm run check --prefix trainworld/app`
-- One table test for the crossing test: a crossing, a parallel road, a bend in the bus's own road, its own name in a second piece, no named street.
+- `npm run test:ts --prefix trainworld/app src/map/streetNames.test.ts`, a table test of the crossing test: a crossing, a parallel road, a bend in the bus's own road, its
+  own name in a second piece, no named street. Its comment cites `docs/track-and-service.md` "Placing stations".
+- `node trainworld/checks/t5495-clock-msg-table.mjs`
 - `node trainworld/checks/gates.mjs`, `node trainworld/checks/i18n.mjs`
-- `node trainworld/checks/held-saves.mjs` and `node trainworld/checks/load-invariants.mjs` (the save format changes). Get master's result first if one fails.
-- One game run on a new line drawn on Argyle Street, Kowloon (camera and helpers in `artifacts/trainworld/scratch/t8198/route.js`, `lib.js`): ends and two
+- `node trainworld/checks/held-saves.mjs`. Not run on master for this plan: if it fails, run it with `--new <main tree's app/src/wasm/track>` to see whether master does too.
+- `node trainworld/checks/load-invariants.mjs run --url http://localhost:<your port>/` (without `run` it checks nothing). Master passed at `464ba0490`, 12-29 18:12, both saves.
+- One game run, on the default setting, on a new line drawn on Argyle Street, Kowloon (camera and helpers in `artifacts/trainworld/scratch/t8198/route.js`, `lib.js`): ends and two
   placed stops get crossing streets, also when zoomed out; a pair on both sides shares one; add a stop, save, reload: same names in the bus panel,
-  stop panel, Crowding and hover; a typed name stays, and clearing it brings the first one back; changing the row renames nothing.
+  stop panel, Crowding and hover; a typed name stays, and clearing it brings the first one back; changing the row renames nothing. A new bus station takes the real station's name on the default and
+  a neighborhood once the row says so.
 - The same run opens `artifacts/trainworld/scratch/t8198/argyle.save` (made before this) twice, with a save between: the names equal what master's bus panel
   shows, both times.
+- If the line on Argyle Street or `argyle.save` doesn't give what is described above in 2 runs, stop and report what you saw and the shape you need.
 - One picture of Settings > Defaults.
 
-**Stop and ask** if a saved name can only be sent to the page by reading every line again, or if naming old stops holds up the load.
+**Stop and ask** if naming old stops holds up the load, or if the state read turns out to read more than the noted lines.
 
-**For the review, visible beyond the ask:** the stop's own panel, its hover and Crowding show the stop's name; stops within 50 m share one; bus
-stations start on the cross street.
+**Settled, Anita has been told (12-29):** the stop's own panel, its hover and Crowding show the stop's name; stops within 50 m share one; bus stations and
+ports follow the row, whose label stays "Bus stops".
 
 ## Production files
 
@@ -190,7 +207,6 @@ stations start on the cross street.
 - `trainworld/app/src/workers/protocolEdits.ts`
 - `trainworld/app/src/workers/clockDemand.ts`
 - `trainworld/app/src/workers/clockNames.ts`
-- `trainworld/app/src/workers/clockPatch.ts`
 - `trainworld/app/src/workers/clockFollowUpOrder.ts`
 - `trainworld/app/src/workers/clockSaveOpen.ts`
 - `trainworld/app/src/workers/clock.worker.ts`
@@ -199,7 +215,6 @@ stations start on the cross street.
 - `trainworld/app/src/map/streetNames.test.ts`
 - `trainworld/app/src/map/roadTiles.ts`
 - `trainworld/app/src/map/stationNames.ts`
-- `trainworld/app/src/map/stationTool.ts`
 - `trainworld/app/src/map/busLayer.ts`
 - `trainworld/app/src/main.ts`
 - `trainworld/app/src/game/stops.ts`
