@@ -31,7 +31,7 @@ all of them; notes/T-8110-check.md item 6 shows why that is wrong).
    end how many zones ran that way. The pack keeps its `merged` header block. A stale copy is still refused. The failure text "left res-9 in data/packs" must be true for these zones too.
 5. `pipeline/light_pass.py`: with `--airports-only` the res-9 condition goes, for `--ids` and `--with`; every other pass keeps it, and prints how many shipped zones it leaves out for want of a copy. With
    `--airports-only` and `--ids`, the named zones all get the step, also one whose airport audit is missing or empty. An id in `--ids` that is not a shipped, registered zone stops the
-   pass and is named.
+   pass and is named. Its own failure text "left res-9 in data/packs" is made true for zones without a copy too. --airports-only is read before `id_lists` and `--with` use it.
 6. `light_pass plan` is documented to write nothing, and creates and deletes its log folder, which would delete an existing batch's logs: make it write nothing.
 
 ## What the player will see
