@@ -1,70 +1,70 @@
-# Next world data run: US students (T-315) and medical visits (T-1258)
+# Next world data run: US students (T-315) and five airports (T-8110)
 
-**Changed 12-29 11:20 (world data):** this run is the US only (T-315, 228 zones, about an hour at 4 cores) plus the airport pass for the five new rows. T-1258's 114 zones in China and North Korea go into notes/big-data-run.md, which solves them again anyway: drop `t1258-med`, and take the medical zones and near7.txt out of cross.txt. If T-791's code hasn't landed by 2027-01-02, run them here after all. The small test in section 6 keeps its medical zones: it proves T-8259.
+**Changed 12-29 12:45 (world data):** T-8259 is on master. Rehearsed on live data without writing or copying: every student and airport step, and the trips across zones. The run is 227 US zones and 5 airport zones, five queue jobs, about 1.5 h at 4 cores. **Before queuing: the scratch-tree test in section 6 has not run, and St Kitts needs one Wikidata question (section 3).**
+T-1258's 114 zones in China and North Korea go into notes/big-data-run.md, which solves them again anyway. If T-791's code hasn't landed by 2027-01-02, run them here after all.
 
-Planned 2026-12-29, read-only. Scripts and lists: `../artifacts/trainworld/scratch/nextrun/`. "Measured" = from data or a log; "estimate" says so.
-
-**Recommendation: one small code landing first, then run at once, without waiting for T-791. About 1.5-2 h at 4 cores, 1-1.5 h at 6 (estimates).**
-Queued as the code stands, it would do 90 of the 342 zones and only count the other 252 as "omitted".
+Scripts and lists: `../artifacts/trainworld/scratch/nextrun/`. "Measured" = from data, a rehearsal or a log; "estimate" says so.
 
 ## 1. What each change needs
 - **No commute solve.** The solve reads the packs' home and work weights only (`sim/src/bin/joint_gravity.rs`). T-315 replaces school and university arrays (`tier0.py:1740`), T-1258 only `medical_visits` (`enrich_medical.py:289`). Jobs, workers, people and commute flows stay.
 - Readers of the changed arrays: trips across zones (`sim/src/demand/cross.rs:173-196`), trips in the game (`everyday.rs:1263-1275`), which cells merge (`merge_cells.py:88,95`, always inside one 2 km square), the pack gate (`pack_gate.py:739-743`).
+- Airport trips are read by the trips across zones too (`cross.rs:122`), so the airport pass goes before that step.
 - So: destinations, `cross_everyday` for whole solve regions, market files and rows of every zone in those regions, `localTrips`, start tiers, fit board, freeze.
 
 ## 2. Zones (measured)
-- T-315: 228 US plan rows. T-1258: 114 = 89 China + 25 North Korea. No overlap: 342 (`changed342.txt`).
-- **Fine (resolution 9) copy present: 1 of 228 US (Kauai), 89 of 89 China, 0 of 25 North Korea.** `light_pass.id_lists` drops the rest. The local backup has no US copies either.
-- Trips across zones: 10 US regions (236 zones), 18 Chinese + 1 North Korean (577), and 7 Chinese regions that only have a changed zone as a neighbour (138; medical draws start at the home). With Kauai, 952 zones (`redraw.txt`). Left out: Vietnam and Russia touch 2 and 1 changed Chinese zones over a border counted at 5%; Korea-North Korea and Russia-North Korea are 0.
+- T-315: 228 US plan rows, 227 in this run. **Onslow County (onl) is out:** its step stops with "university location coverage below 95%", because two small colleges (James Sprunt, 421 students, and Pamlico, 69) lie off its map. T-8259's rule forgives one. It keeps today's students until that rule changes; left in, it would stop the first job and with it the chain.
+- Airports: Zuunmod (zuu, Ulaanbaatar's airport), Basseterre (sgt, St Kitts), Santa Cruz (sac, Viru Viru), Geelong (gte, Avalon), Sunshine Coast (sun). All are shipped plan rows. Four have a fine copy; Basseterre runs in place.
+- Fine (resolution 9) copy among the US zones: Kauai only. The other 226 run in place, which T-8259 allows for this step.
+- The join redraws 14 regions, 288 zones, and writes 289 market files (Kauai has no neighbours). The gate covers the 232 named zones, not their neighbours.
 
-## 3. Landing needed first: T-8259 (plan: T-8259-plan.md)
-1. Universities alone and medical run in place on merged packs with no fine copy, as airports do. Accuracy, measured on 10 US zones that have both: campuses land 58-185 m off on average, 594 m at most.
-2. The medical step reads the shipped outline and downloads nothing (`enrich_medical.py:229` rebuilds it today).
-3. One small college off the map no longer stops a zone (Kern, Allen, Onslow, Mesa, Williamson counties).
-4. A named zone the pass can't do stops it before the first write; market files are made for every zone of the regions redrawn.
-5. A college's count is shared over its same-named campuses in the zone, the total unchanged: 485 colleges, 814,000 students moved over 2 km. Miami Dade's Kendall campus gets 7,039, not 0; Dallas's Richland 5,891, not 208.
-6. Six college towns pass the gate's 0.08 outings a resident: McLennan 0.121, Broome 0.095, Champaign 0.093, Centre 0.088, Ingham 0.084, Anderson 0.083. Asked of Anita. **Before the run**: if she keeps the real counts, `tools/country/setbuilt.py mco,bmc,cmi,cey,inc,adr university_rate "<her words>"`; if not, nothing, and their students are held at the limit.
+## 3. What the rehearsal found (each step on the live data in memory, nothing written)
+- **US: 227 of 228 pass.** Students 16,123,124 -> 10,442,164. No other value in any pack changes. Seattle 249,838 -> 111,676, Kern 40,628 -> 23,606, McLennan 43,883 -> 116,576, Miami 351,317 -> 188,127, Dallas 439,734 -> 252,403: the same as the builder's copies. Preflight passes for all.
+- **Airports: 4 of 5 pass.** Trips a day in the zone: Santa Cruz 0 -> 5,309, Geelong 0 -> 410, Sunshine Coast 1,454 -> 1,963, Zuunmod 0 -> 77. Zuunmod is small because 97% of Ulaanbaatar's airport trips start outside it; the trips across zones place those.
+- **Basseterre stops:** no saved Wikidata answer for airports SKB and NEV, and the step may no longer ask by itself. One small query, no file, from `trainworld/pipeline` before queuing: `..\..\venv\Scripts\python.exe -c "import enrich_airports; enrich_airports.fill_wikidata_boardings(['NEV', 'SKB'])"`. Or take `sgt` out of `air5.txt` and `cross.txt`.
+- **The queue refuses the old entries.** `rebuildq.py` now takes only build, solve and rebuild after `world_run.py`, so `world_run.py step light_pass` is a bad command. Section 7 calls `light_pass.py` itself; the queue's own check passes, and so do its `plan` and preflight.
+- **Start tiers must come before the freeze** (docs/world-run.md "Start tiers"). The old order would have left them out of the frozen game files.
+- Medical, for the big run: Xundian under 500 m 0.19% -> 16.81% (expected 17.19%), mean kept distance 39.15 -> 3.26 km (expected 3.26). Phyongsan 29.02% -> 31.44%, 3.02 -> 2.50 km. Same estimate as T-1258's plan, on the arrays the landed step wrote.
 
-## 4. Time (logs: T-8110 on 12-29 at 4 jobs, light passes 11-12 and 11-28)
-| Step | Measured | This run, 4 cores | 6 cores |
-|---|---|---|---|
-| destinations, 342 zones | 5.7-9.4 s a zone | 10 min | 7 |
-| trips across zones | all zones 8,099 s | 20-30 min | 15-20 |
-| market files + rows | 2,502 s for 4,950 files + 607 s | 18 min (52 if all) | 13 |
-| localTrips | 731 s | 12 min | 9 |
-| gate, fit, freeze | 38 s for a few zones | 10-15 min, a guess | 8-12 |
-| start tiers `--fresh` | 13.7 min | 14 min | 10 |
+## 4. Time at 4 cores
+| Job | Minutes | From |
+|---|---|---|
+| 1 `t315-us` | 17 | steps 5.7-9.4 s a zone (T-8259's copies), then the US fit, 8 min (12-29 log) |
+| 2 `t315-air` | 3 | 3 zones took 32 s on 12-29, then four small fits |
+| 3 `t315-join` | 50 | trips across zones 14 (measured today: 586 s on one core to find the regions, about 240 s to draw at 2 threads); market 3 for files, up to 10 for rows; local trips 12; fits 9 |
+| 4 `t315-tiers` | 14 | 10.4 min of measuring at 3 cores on 12-25 |
+| 5 `t315-gate` | 7 | 0.88 s a zone on 11-29, building its program, freeze |
 
-A US commute solve would add about 1.5 h (98 min on 12-19 at 6 cores). Rebuilding the 228 US zones instead: about 9 core hours, 50 extracts to download (her yes), plus that solve.
+Total about 1.5 h. Only the trips across zones were timed today, on a busy computer; the rest comes from logs.
 
 ## 5. T-791 later
-It changes 4,352 zones: all 114 medical ones, none of the 228 US ones (they use published jobs). Its own run redraws China and North Korea anyway, so this run would lose about 20 min of redraw plus those market files. Nothing of the US half's destinations is lost. No reason to wait.
-Riders: any of T-8110's eleven airports whose row is in by then (same regions step, but add their zones). Nothing in zone-fixes-by-country.md fits: all are redraws, rebuilds, real networks or names. T-7723 and T-3764 are not ready.
+It changes none of the 227 US zones (published jobs). It does solve the five airport zones' countries again, which keeps their airport trips.
 
-## 6. Small test first (scratch tree, about 20 min, estimate)
-- Seattle (sea): students 249,838 -> 111,676. Kern County (ken): no longer stops. McLennan (mco): 43,883 -> 116,576, or 76,894 if held. Miami (mim): Kendall campus 7,039, North 7,793. Dallas (dll): Richland 5,891.
-- Xundian (xud): medical trips under 500 m 0.19% -> 17.19%, mean 39.27 -> 3.26 km. Dancheng (dnc): 0.02% -> 5.37%, 21.88 -> 3.74 km (T-1258-plan).
-- Phyongsan (phy): no fine copy, 0 hospitals, 10,888 of 14,888 beds spread (4,000 are left for care outside the zone); its outline file unchanged.
-- In-place zones: every other array byte-equal. Zones with a fine copy merge again, so compare people, jobs and commute sums per 2 km square.
+## 6. Small test first: still to do
+A helper may not copy game data (Anita, 12-09), so the scratch tree is a builder's or the orchestrator's to make. Without it these have not run together on changed data: writing the packs, trips across zones, market, local trips, gate.
+- Needed, in one folder on C: hard links to `data/packs`, `data/work` (top-level files), `data/built/res9` and `data/built/pairs`, as `solve_stage.make` does; **real copies** of `app/src/game/*.json`, `pipeline/*.json`, `data/work`'s files that aren't per zone, and `data/work/<id>.*` for the tested zones. The audit files are written in place, so a hard link there would change the live file.
+- Then with `TW_RUN_ROOT` set to it and `TW_SIM_DIR` to the real `sim/`: the first three jobs' commands on `sea ken mco mim dll` and `sac`, then `--steps gate`. No freeze. Medical: `--through "enrich_medical {id}"` on `xud phy`.
+- Expect section 3's figures, and in the gate no new FAIL.
 
-## 7. Queue entries (after T-8259 lands; `--universities` comes with it)
-Put the lists in `trainworld/data/work/nextrun/`: `us228.txt`, `med114.txt`, and `cross.txt` = `changed342.txt` + `near7.txt` (one zone per neighbour region).
+## 7. Queue entries
+Copy `us227.txt`, `air5.txt` and `cross.txt` (232) from the scratch folder to `trainworld/data/work/nextrun/`. The entries are also in `queue.json` there, ready for `rebuildq.py add`.
 ```json
-{"id":"t315-us","task":"T-315","what":"official student counts in 228 US zones","kind":"rebuild","min":4,"writes":["packs","registry"],"locks":"own","backup":false,"est_min":8,"cmd":["{py}","-I","trainworld/pipeline/world_run.py","step","light_pass","run","--jobs","{cores}","--ids","trainworld/data/work/nextrun/us228.txt","--through","tier0 {id} --universities","--steps","backup,through","--backup","pre-T315-T1258"]}
-{"id":"t1258-med","task":"T-1258","what":"medical visits in 89 Chinese and 25 North Korean zones","kind":"rebuild","min":4,"after":["t315-us"],"writes":["packs","registry"],"locks":"own","backup":false,"est_min":5,"cmd":["{py}","-I","trainworld/pipeline/world_run.py","step","light_pass","run","--jobs","{cores}","--ids","trainworld/data/work/nextrun/med114.txt","--through","enrich_medical {id}","--steps","through"]}
-{"id":"t1258-join","task":"T-1258","what":"trips across zones, market rows, gate and freeze for 952 zones","kind":"rebuild","min":4,"after":["t1258-med"],"writes":["packs","registry"],"locks":"own","backup":false,"est_min":75,"cmd":["{py}","-I","trainworld/pipeline/world_run.py","step","light_pass","run","--jobs","{cores}","--ids","trainworld/data/work/nextrun/cross.txt","--steps","cross,market,trips,gate,freeze"]}
-{"id":"t1258-tiers","task":"T-1258","what":"start difficulty measured again","kind":"rebuild","min":4,"after":["t1258-join"],"writes":["registry"],"est_min":14,"cmd":["{py}","-I","trainworld/pipeline/start_difficulty.py","--fresh","--jobs","{cores}"]}
+{"id": "t315-us", "task": "T-315", "what": "official student counts in 227 US zones", "kind": "rebuild", "min": 4, "writes": ["packs", "registry"], "locks": "own", "backup": false, "est_min": 17, "cmd": ["{py}", "trainworld/pipeline/light_pass.py", "run", "--jobs", "{cores}", "--batch", "t315-us", "--ids", "trainworld/data/work/nextrun/us227.txt", "--through", "tier0 {id} --universities", "--steps", "backup,through", "--backup", "../undo/T-315"]}
+{"id": "t315-air", "task": "T-315", "what": "airport trips in five zones: Zuunmod, Basseterre, Santa Cruz, Geelong, Sunshine Coast", "kind": "rebuild", "min": 4, "after": ["t315-us"], "writes": ["packs", "registry"], "locks": "own", "backup": false, "est_min": 3, "cmd": ["{py}", "trainworld/pipeline/light_pass.py", "run", "--jobs", "{cores}", "--batch", "t315-air", "--ids", "trainworld/data/work/nextrun/air5.txt", "--airports-only", "--steps", "through"]}
+{"id": "t315-join", "task": "T-315", "what": "trips across zones, market rows and local trips for the 232 zones and their regions", "kind": "rebuild", "min": 4, "after": ["t315-air"], "writes": ["packs", "registry"], "locks": "own", "backup": false, "est_min": 50, "cmd": ["{py}", "trainworld/pipeline/light_pass.py", "run", "--jobs", "{cores}", "--batch", "t315-join", "--ids", "trainworld/data/work/nextrun/cross.txt", "--steps", "cross,market,trips"]}
+{"id": "t315-tiers", "task": "T-315", "what": "start difficulty measured again", "kind": "rebuild", "min": 3, "after": ["t315-join"], "writes": ["registry"], "est_min": 14, "cmd": ["{py}", "-I", "trainworld/pipeline/start_difficulty.py", "--fresh", "--jobs", "{cores}"]}
+{"id": "t315-gate", "task": "T-315", "what": "gate for the 232 zones, then the freeze", "kind": "rebuild", "min": 4, "after": ["t315-tiers"], "writes": ["packs", "registry"], "locks": "own", "backup": false, "est_min": 7, "cmd": ["{py}", "trainworld/pipeline/light_pass.py", "run", "--jobs", "{cores}", "--batch", "t315-gate", "--ids", "trainworld/data/work/nextrun/cross.txt", "--steps", "gate,freeze"]}
 ```
-- **Undo copy**: the first job hard-links packs, fine copies, registry and market rows into `data/work/pre-T315-T1258/`. It does not hold `data/built/pairs/` or `start-difficulty.json`: copy those by hand first.
-- **Freeze and sync**: the third job freezes; the queue commits the game's JSON files after each job.
-- Skip the `load` step and read "new fails" with care: light_pass compares with November packs.
+- **Undo copy**: job 1 hard-links packs and fine copies into `data/undo/T-315/` and copies the registry and market rows (`--backup ../undo/T-315` is read from `data/work`).
+- **It misses, so copy by hand first** into `data/undo/T-315/more/` (about 77 MB, plain copies): from `data/built/pairs/`, the `.cross_everyday.json` of anm, atl-us-south-atlantic, cic-us-east-north-central, hfd-us-northeast, hoo, hos-us-west-south-central, nal-us-east-south-central, pho-us-mountain, snd-us-pacific, sts-us-west-north-central, lap-bo, mel, ula-mn (sgt-kn has none yet); from `data/work/`, `market_rows.json`, `market_rows.inputs.json`, `wikidata_boardings.v3.json`; from `app/src/game/`, `local-splits.json` and `start-difficulty.json`; and `tools/fitboard/fit.json`. The audit files in `data/work` aren't kept; no player sees them.
+- **Fit**: jobs 1 to 3 each end with the fit of the countries they changed. "Fit held" stops the chain until it is settled. None of the five countries is held now.
+- Read "new fails" with care: light_pass compares with November packs.
 
 ## 8. Checks after
-- Unchanged: people, jobs, workers, commute flows, `joint_commutes` files, outlines, the zone list. Fit board: "between" unchanged for the US, China, North Korea; US trips a person about 1% lower (3.168 now, 3.132 real).
-- US students in the 223 zones that compute: 15.97M -> 10.35M (sharing over campuses doesn't change it; holding the six towns takes off about 71,000). Nantucket has none: a WARN.
-- `freeze.py moved`: no US zone's total should move over 5%. Up to 19 zones in China and North Korea may lose over 20% of trips to other zones.
+- Unchanged: people, jobs, workers, commute flows, `joint_commutes` files, outlines, the zone list. Fit board: "between" unchanged for the US; US trips a person about 1% lower (3.168 now, 3.132 real).
+- US students in the 227 zones: 16.12M -> 10.44M. Nantucket has none: a WARN. Onslow unchanged.
+- Airport trips as in section 3.
+- `freeze.py moved`: no US zone's total should move over 5%.
 
 ## 9. What players see, and what to tell Anita
 - US, whole zones (estimate): total trips -2.8% (Clallam) to +4.7% (McLennan). At 2 km: 674 of 534,326 squares with 5,000+ trip ends move over 20% (counted before sharing over campuses; count again after the landing).
-- Upper bound for trips to other zones, if every medical trip stayed home: Kanggye 51%, Nancheng 36%, Fengcheng and Kusong 35%, Jongju 34%; the largest places are Enshi, Sinan, Sheyang (22-25%).
 - Changelog, one item: "US universities now use official student counts, so big state universities get more trips and many small colleges get fewer".

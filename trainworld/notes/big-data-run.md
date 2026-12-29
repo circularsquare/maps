@@ -1,5 +1,8 @@
 # The big data run: denser city centers (T-791), with T-6033 and T-1258
 
+**From t791's proof (12-29):** Navi Mumbai's airport (NMI) has no saved passenger answer; the solve no longer asks by itself and would stop there. Before a batch is queued, look for every airport code of its zones without a saved answer and fill them in one go (`enrich_airports.fill_wikidata_boardings`, a small query, no file). Changelog draft for the first batch: "Big cities have more jobs in the center, so expect more riders on lines into downtown".
+
+
 **The rest of the 171 map files (Anita, 12-29, typed to world data):** asked whether to stay with the ten or download all 171 (about 43 GB) for the big run: "run: up to you. we should do it eventually tho". World data's pick: batches 1 and 2 go with the ten and what is on disk. If their full builds go cleanly, each later batch also gets its own countries' files (Geofabrik, only files on T-6033's list, never over osm_sweep's 15 GB on disk at once), since a pass of its own later would have to solve those commutes a second time. If they don't, those places wait for their next rebuild, and T-6033 stays open until `split_zones.py --waiting` lists nothing without a cause.
 
 
@@ -7,7 +10,7 @@
 
 **Anita's yes, 12-29, typed to world data:** these ten files from Geofabrik (download.geofabrik.de), about 1.67 GB in all, for this run: Bangladesh 356 MB; India's eastern and central zones, 602 MB together; China's Anhui, Jiangsu, Shandong, Hebei, Henan and Tianjin, 375 MB together; Vietnam 336 MB. Nothing beyond these. The run fetches them. Before queuing, compare the sizes on the site: ask again if the total passes 2 GB. Malaysia's and Kyrgyzstan's files are on disk, with a second link in data/undo/keep-osm/ (delete it after the run).
 
-**What changed (12-29, after `T-791-check.md`):** 33 zones without a joint solve are out, the undo copy left `data/work`, the first test expects no drift, and T-6033 is cut to files on disk plus a short list. Still to do once T-8259 has landed: the dry runs of batches 1 and 2.
+**What changed (12-29, after `T-791-check.md`):** 33 zones without a joint solve are out, the undo copy left `data/work`, the first test expects no drift, and T-6033 is cut to files on disk plus a short list. The dry runs of batches 1 and 2 match the zone lists.
 
 World data, read-only plan. Code first: `T-791-plan.md`. Tables: `../artifacts/trainworld/scratch/bigrun/`. "Measured" = from a log or data; the rest are estimates. **About 27 hours at 4 cores or 21 at 6 (estimates), in 8 batches of 2 to 5 hours. Each batch ends in a freeze that could be published. No download for T-791 itself.**
 
@@ -49,7 +52,7 @@ Anita paused all AWS use on 11-30 until she says otherwise. The account also get
 2. **Moscow, no solve:** the rule on a copy of its pack. Expect the Central Okrug to go from 17.3 to about 22% of the city's jobs; a published study says about 25%. Total jobs and people unchanged; airports at their staff figures.
 3. **Istanbul, Cadiz and Mumbai, no solve:** Istanbul Airport at its staff figure; Gibraltar's jobs untouched; Mumbai has no signal cache and no fine copy, so it tests that path, errands included.
 4. **South Korea, whole solve** (24 zones, 174 s measured): every step in order, the routed drives finding 0 places to route, Korea's fit held or not. Go on only if all four match. If Korea's average commute moves out of its fit range, stop: that is a question about the rule.
-- **Still to do, after T-8259 lands:** `solve T-791 <places> --dry` for batches 1 and 2. Expect 353 zones solved (363 minus nine remote Indonesian ones and Mapun) and 739 plus Shanghai, whose jobs stay. The lists in section 10 are unchecked until then. An earlier try gave no answer in 110 seconds. Also the count of places that move 1 km.
+- **Dry runs of batches 1 and 2 done 12-29:** batch 1 lists 363 zones and solves 353 in 12 units; the ten left out are the nine remote Indonesian ones and Mapun. Batch 2 lists and solves 740 in 32 units: the 739 plus Shanghai, whose jobs stay. Both as expected. Working out the units alone took about 10 minutes of one core each time, 28 on a busy computer. Still to count: the places that move 1 km.
 ## 8. T-6033: borders, coast, reclaimed land
 Settled with its author (`T-6033-plan.md` section 5): no 171 files. A zone is built in full only when its border changes and its map files are on disk, and the short list with Vietnam is downloaded (Anita's yes, top of this note). All others wait for their next rebuild. MB = as last downloaded (our logs); hours are estimates, 89 s more a zone and 148 s a file. Once a country's file is there, its zones that only gain coast or strips are built too, so "Zones" counts them.
 
@@ -69,7 +72,7 @@ Settled with its author (`T-6033-plan.md` section 5): no 171 files. A zone is bu
 ## 9. T-1258: do the 114 medical zones here
 Yes. All 114 (89 in China, 25 in North Korea) are solved again here, and a solve redraws trips across zones. Doing medical just before saves the smaller run about 20 minutes of redraw and the market files of 18 Chinese regions.
 - **The smaller run shrinks to the US:** 228 zones changed, 236 redrawn, about an hour at 4 cores (estimate, was 1.5-2). Drop `t1258-med`, take the medical zones and `near7.txt` out of `cross.txt`, rename the last two jobs.
-- `t1258-med` becomes two jobs of a few minutes, straight before batch 1 (North Korea) and batch 2 (China). No freeze may fall between it and its solve.
+- `t1258-med` becomes two jobs of a few minutes (command: `trainworld/pipeline/light_pass.py run ...`; the queue refuses `world_run.py step`), straight before batch 1 (North Korea) and batch 2 (China). No freeze may fall between it and its solve.
 - The cost: China's medical trips stay wrong until batch 2. If T-791's code is not in within a few days, keep the smaller run as it was planned.
 ## 10. Queue
 One solve job per batch, each `after` the one before (and after its `build T-6033` job, if `to_build` names any zone), `"min":4`, `"locks":"own"`, `"backup":true`, `"writes":["packs","registry"]`, command `{py} -I trainworld/pipeline/world_run.py solve T-791 <places> --jobs {cores}`. Batch 1: `KR,KP,PH,ID,TL`. Batch 2: `CN,MO,TW,MN`. `start_difficulty.py --fresh` after batches 2 and 8, or before any publish.
