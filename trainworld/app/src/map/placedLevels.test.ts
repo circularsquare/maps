@@ -1,3 +1,4 @@
+// T-8221: docs/ui-building.md "Drawing track": the elevations in the drawing tag, start and end from the drawn route.
 import { placedLevels } from "./placedLevels";
 
 function same(got: number[], want: number[], why: string) {
