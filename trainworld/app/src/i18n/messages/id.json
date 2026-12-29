@@ -1554,7 +1554,7 @@
   "loadBar.data": "Memuat data kota",
   "loadBar.demand": "Menghitung perjalanan",
   "loadBar.fewSeconds": "Tinggal beberapa detik",
-  "loadBar.game": "Memuat",
+  "loadBar.game": "Memuat...",
   "loadBar.convert": "Mengonversi simpanan dari v0.4",
   "loadBar.convertStations": "{done}/{of} stasiun",
   "loadBar.convertLines": "{done}/{of} lini",

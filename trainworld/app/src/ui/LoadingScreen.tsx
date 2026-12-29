@@ -69,7 +69,7 @@ function LoadingScreen() {
  * the map. Pointer events pass through it to the map, except on the bar (its hover), and once the
  * map and network are in and only trips remain (T-4346: STAGE_TEXT.demand), a drag moves the card
  * anywhere in the window and its x closes it into the top status bar.
- * T-677: the bunny's train on top (only here; the small statuses have their bar alone, T-2728). T-1194: it names the stage in hand (game/loadBar.ts), "Loading"
+ * T-677: the bunny's train on top (only here; the small statuses have their bar alone, T-2728). T-1194: it names the stage in hand (game/loadBar.ts), "Loading..."
  * until the demand pool has a load to describe. */
 function LoadingCard() {
   // (T-2574: a load ended at a cached result shows its bar full a moment first)
@@ -144,7 +144,6 @@ function LoadingCard() {
     setDragging(false);
   };
 
-  // T-1479: the share done and, once there is an estimate, the time left
   const posStyle = pos ? { position: "fixed" as const, left: `${pos.x}px`, top: `${pos.y}px` } : undefined;
   return <div class={"loading-card-wrap" + (pos ? " dragged" : "")}>
     <div class="loading-card-pos" style={posStyle}>
@@ -157,7 +156,10 @@ function LoadingCard() {
         <div class="bunny-train" aria-hidden="true" dangerouslySetInnerHTML={{ __html: bunnyTrain }} />
         <p class="big">{step}</p>
         <LoadBar fraction={fraction} step={step} />
-        <p class="load-left small muted num"><span>{load?.count ? t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count) : `${Math.floor(fraction * 100)}%`}</span>{starting && quiet > 0 ? <span>{quietText(quiet)}</span> : left != null && <span>{leftText(left)}</span>}</p>
+        <p class="load-left small muted num">
+          <span>{load?.count && t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count)}</span>
+          {starting && quiet > 0 ? <span>{quietText(quiet)}</span> : left != null && <span>{leftText(left)}</span>}
+        </p>
       </div>
     </div>
   </div>;

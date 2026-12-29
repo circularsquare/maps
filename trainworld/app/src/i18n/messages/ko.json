@@ -1554,7 +1554,7 @@
   "loadBar.data": "도시 데이터 불러오는 중",
   "loadBar.demand": "이동 계산 중",
   "loadBar.fewSeconds": "몇 초 남음",
-  "loadBar.game": "불러오는 중",
+  "loadBar.game": "불러오는 중...",
   "loadBar.convert": "v0.4 저장 파일 변환 중",
   "loadBar.convertStations": "역 {done}/{of}",
   "loadBar.convertLines": "노선 {done}/{of}",

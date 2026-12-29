@@ -1554,7 +1554,7 @@
   "loadBar.data": "都市データを読み込み中",
   "loadBar.demand": "移動を計算中",
   "loadBar.fewSeconds": "残り数秒",
-  "loadBar.game": "読み込み中",
+  "loadBar.game": "読み込み中…",
   "loadBar.convert": "v0.4のセーブを変換中",
   "loadBar.convertStations": "駅{done}/{of}",
   "loadBar.convertLines": "路線{done}/{of}",

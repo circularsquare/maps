@@ -1198,10 +1198,10 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   "Status and busy tags"); the clock is not capped for it. Zones still solving then show their own loading bar and grey ("A zone
   still loading is grey" in [ui-demand-views.md](ui-demand-views.md)) until their final lands. The time is greyed, the play and
   speed buttons are dimmed, and their hovers say "The clock starts when demand has loaded". Meanwhile a card in the middle of
-  the map names the stage in hand over a filling bar: "Loading" (the game itself, until its network reaches demand), "Loading
+  the map names the stage in hand over a filling bar: "Loading..." (the game itself, until its network reaches demand), "Loading
   city data" (the packs downloading and opening in the workers that hold them) and "Calculating trips" (the solve to the round
   the clock waits for), naming no cities and counting nothing (the packs open in one batch per worker, so no count could move).
-  **Opening a v0.4 save** shows "Converting save from v0.4" in place of "Loading" while the track model converts it: the bar
+  **Opening a v0.4 save** shows "Converting save from v0.4" in place of "Loading..." while the track model converts it: the bar
   follows the sim's counted steps (`progress::step_of`, one per unit: "N/M stations", then "N/M lines" under the bar), each
   count its own bar from empty, and the time left is the pace so far (none before the first unit is done, and it may go up when
   the lines start). The network's arrival ends it; the normal card then starts from an empty bar. A save with nothing to convert

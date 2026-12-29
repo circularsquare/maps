@@ -1554,7 +1554,7 @@
   "loadBar.data": "正在加载城市数据",
   "loadBar.demand": "正在计算出行",
   "loadBar.fewSeconds": "还剩几秒",
-  "loadBar.game": "正在加载",
+  "loadBar.game": "正在加载…",
   "loadBar.convert": "正在转换v0.4存档",
   "loadBar.convertStations": "{done}/{of}个车站",
   "loadBar.convertLines": "{done}/{of}条线路",

@@ -1554,7 +1554,7 @@
   "loadBar.data": "Загрузка данных города",
   "loadBar.demand": "Расчёт поездок",
   "loadBar.fewSeconds": "Осталось несколько секунд",
-  "loadBar.game": "Загрузка",
+  "loadBar.game": "Загрузка...",
   "loadBar.convert": "Преобразование сохранения из v0.4",
   "loadBar.convertStations": "{done}/{of} станций",
   "loadBar.convertLines": "{done}/{of} линий",

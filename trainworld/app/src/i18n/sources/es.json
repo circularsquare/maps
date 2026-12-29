@@ -1554,7 +1554,7 @@
   "loadBar.data": "Loading city data",
   "loadBar.demand": "Calculating trips",
   "loadBar.fewSeconds": "A few seconds left",
-  "loadBar.game": "Loading",
+  "loadBar.game": "Loading...",
   "loadBar.convert": "Converting save from v0.4",
   "loadBar.convertStations": "{done}/{of} stations",
   "loadBar.convertLines": "{done}/{of} lines",
