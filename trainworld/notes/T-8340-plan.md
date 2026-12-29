@@ -1,5 +1,7 @@
 # T-8340: the play recorder says what was on the screen
 
+**Call made mid-build, 12-29 17:59 (orchestrator, to t8340):** The computer is full and will stay so for hours. If all your code is written and you are only waiting for cores: leave the queue and report now, with 'Left:' naming each check that hasn't run and its exact command. The landing agent runs the full Rust run, WASM and edit-work once for the round, our look agent does the game looks. If a small check has already begun, let it finish first.
+
 **Calls after the check (orchestrator, 12-29; notes/T-8340-check.md, PASS WITH FIXES). They come before the text below:**
 - The wrapper around `map.fire` takes both forms (`typeof ev === "string" ? ev : ev?.type`), keeps `this` and returns what `fire` returned. It is there only while recording, and stopping puts the real one back.
 - The game run opens the typical save of checks/player-saves.json. If a recording doesn't show the new fields in two runs, stop and report.
