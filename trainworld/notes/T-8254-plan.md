@@ -1,5 +1,7 @@
 # T-8254: six small things players reported
 
+**Call made mid-build, 12-29 08:18 (orchestrator, answering t8254's question 1):** The computer is full, so the page may just load slowly. Use play.mjs on your provided Vite with a new sandbox game in a small city instead of nyc (wait for the pack, not for trips); none of the three pictures needs trips. If that fails once more, finish everything else, put the pictures in the report as not done, and I resume you, which starts the game fresh. Question: "The provided game on port 6157 shows nyc failed in play.mjs status. The first play.mjs reload failed immediately with page.waitForFunction Timeout 300000ms exceeded. Can you restart that game for the three screenshots? I would use the restarted game, or a headless check on the provided Vite if you prefer."
+
 Orchestrator, 12-29, from Neon's reading (artifacts/trainworld/review/small-player-bugs-1229.md, items 2 to 6 and 8). Check each cause in the code first; where it is another one, say so.
 
 1. **A symbol whose text wraps keeps its shape.** `ui/widgets.tsx` (`Chip`) and `game/bullet.ts` (`bulletChip`) drop the diamond when the text is wider than `BULLET_WRAP_W`, and `.chip.wrap` in `ui/style.css` breaks words anywhere. Rule: a wrapped symbol has the outline of its shape, and a word is split only if it alone doesn't fit. A diamond gets the outline of the wide diamond, taller. Every shape, not only the diamond.
