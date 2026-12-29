@@ -9,7 +9,7 @@ use crate::track::runs::{PathHint, RunStop, Runs, Stand};
 use crate::track::world::LineClick;
 use super::hop_way::HopWay;
 use super::*;
-use crate::track::net::{app_entry, Extra};
+use crate::track::net::Extra;
 
 /// T-2987: the lowest speed limit a rail line can be given, km/h.
 const LINE_LIMIT_MIN: u32 = 40;
@@ -219,7 +219,7 @@ impl TrackApi {
         let simple = super::platforms::routes_simply(&d) && !self.w.net.exact_asymmetric(id);
         d.drop_stops(&self.w.net, |r, idx, _| keep[r][idx]);
         if simple {
-            let runs = refill(&self.w.net, id, &d, &kept, &ComplexesOnce::new());
+            let runs = refill(&self.w.net, id, &d, &kept, false, &ComplexesOnce::new());
             d.circuit.set_runs(&self.w.net, runs);
         }
         self.commit_order(id, d, vec![], crossovers::EditKind::Removal, true, false).unwrap_or(0)
@@ -1227,7 +1227,11 @@ fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, left: Option
     let [lap, _] = net.plain_cycle([&stops, &[]], line, vias, view)?.runs;
     let n = lap.len();
     let exact = line.is_some_and(|l| net.line_ok(l) && net.line_exact[l as usize]);
-    if n == 0 || (0..n).any(|i| app_entry(lap[i]) != app_entry(lap[n - 1 - i]) ^ 1) {
+    // (past a crossover it may come back on another piece between the same two nodes, as the two halves of a circle are, but a
+    // circle doesn't turn)
+    let out_and_back = n > 0 && n % 2 == 0 && net.turns_back(lap[n / 2 - 1], lap[n / 2])
+        && (0..n / 2).all(|i| net.path_nodes(lap[i]) == { let (a, b) = net.path_nodes(lap[n - 1 - i]); (b, a) });
+    if !out_and_back {
         return Some(if exact { stops } else { every_pass(net, &stops, &lap) });
     }
     let sn = net.stop_nodes_for(&lap, &stops);
@@ -1288,10 +1292,12 @@ fn line_without_in(net: &Network, l: u32, d: &LineData, keep: impl Fn(&RunStop) 
     let simple = super::platforms::routes_simply(d) && !net.exact_asymmetric(l);
     let mut left = d.clone();
     left.drop_stops(net, |_, _, s| keep(s));
-    // A loop that still closes without the stop keeps what its two laps stop at.
+    // A loop that still closes without the stop keeps what its two laps stop at. Stops that read the same backwards may be
+    // no loop any more but a line out and back: its track tells (`edited_stops`).
     let laps_left = left.circuit.runs().iter().all(|r| crate::track::runs::exact_closed(r));
-    if simple && !laps_left {
-        let runs = refill(net, l, &left, &without_stops(&d.stops, |st| keep(&RunStop::auto(st))), cx);
+    let order = without_stops(&d.stops, |st| keep(&RunStop::auto(st)));
+    if simple && (!laps_left || order.iter().eq(order.iter().rev())) {
+        let runs = refill(net, l, &left, &order, laps_left, cx);
         left.circuit.set_runs(net, runs);
     }
     left
@@ -1328,11 +1334,15 @@ fn keep_cut_run(
 }
 
 /// Simple line `d`'s runs, some stops taken off, filled for the stations `order` it has left, in the order they had.
-fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce) -> Runs {
+fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], keep_laps: bool, cx: &ComplexesOnce) -> Runs {
     let from = net.edit_from(l);
     let view = from.see_stops(net, &Runs::default(), order, &d.circuit);
     let edited = edited_stops_in(net, order, Some(l), Some(d), None, view, cx);
-    crate::track::runs::autofill_in(net, d.circuit.runs(), edited.as_deref().unwrap_or(order), d.one_way, PathHint::Search(view), cx)
+    let order = edited.as_deref().unwrap_or(order);
+    if keep_laps && closed(order) {
+        return d.circuit.runs().clone();
+    }
+    crate::track::runs::autofill_in(net, d.circuit.runs(), order, d.one_way, PathHint::Search(view), cx)
 }
 
 /// Positions in `nodes` where `path` already passes `station` without stopping, and where

@@ -581,6 +581,41 @@ fn t6544_end_loop_runs_both_ways() {
     assert_eq!(s.a.line_dwell_split(id)[1], 360.0);
     assert!(s.a.runs_join(id));
     assert!(net.line_breaks(id).is_empty(), "I1/I2: {:?}", net.line_breaks(id));
+    // Without the loop's own station the track says what is left: trains that turn back at the last stop make an open line,
+    // past a crossover too, and those that go round to turn are a loop still. The click and the list agree.
+    for (long, crossover) in [(false, false), (true, false), (true, true)] {
+        end_loop_without_its_station(long, crossover);
+    }
+}
+
+fn end_loop_without_its_station(long: bool, crossover: bool) {
+    use super::test_util::scenes::{piece_near, station_named, teardrop, TeardropShape, TEMPLATE_SIDE};
+    let mut s = teardrop(TeardropShape::default());
+    let a = &mut s.a;
+    let mut stem = vec![s.first, s.mid];
+    if long {
+        let e = piece_near(a, 1500.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 120, "Near".into(), TEMPLATE_SIDE, 2, 1500.0, 0.0), 0, "{}", a.issues());
+        stem.insert(1, station_named(a, "Near"));
+    }
+    if crossover {
+        let (e0, e1) = (piece_near(a, 2050.0, 0.0), piece_near(a, 2250.0, 0.0));
+        a.set_route_join(&[2050.0, 2.0, 2250.0, -2.0]);
+        assert_eq!(a.add_route(&[2.0, e0 as f64, 2050.0, 0.0, 0.0, 2.0, e1 as f64, 2250.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+        a.set_route_join(&[]);
+    }
+    if a.blueprint_cost() > 0.0 { assert_eq!(a.construct_all(), 0, "{}", a.issues()); }
+    let there_and_back = |far: Option<u32>| stem.iter().copied().chain(far).chain(stem.iter().rev().copied().skip(usize::from(far.is_none()))).collect::<Vec<_>>();
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &there_and_back(Some(s.k)), 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
+    let left = if long && !crossover { there_and_back(None) } else { stem.clone() };
+    for by_list in [false, true] {
+        let code = if by_list { a.set_stops(l, &there_and_back(None)) } else { a.take_stop(l, s.k) };
+        assert_eq!(code, 0, "{}", a.issues());
+        assert!(!a.line_broken(l), "long {long} crossover {crossover} list {by_list}: {}", a.issues());
+        assert_eq!(a.w.net.line_stops(l), left, "long {long} crossover {crossover} list {by_list}");
+        assert_eq!(a.undo(), 0);
+    }
 }
 
 fn load_loop(bytes: &[u8], level: u32) -> TrackApi {

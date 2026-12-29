@@ -1118,8 +1118,11 @@ pub(crate) fn picks_of(runs: &Runs) -> Vec<(u32, u32)> {
     picks
 }
 
-/// Whether `runs[0]` and `runs[1]` reversed list their shared stations in different order.
+/// Whether `runs[0]` and `runs[1]` reversed list their shared stations in different order, or are laps starting at two stations.
 fn shared_order_differs(runs: &Runs) -> bool {
+    if runs.iter().all(|r| exact_closed(r)) && runs[0][0].serves != runs[1][0].serves {
+        return true;
+    }
     let in_run = |r: &[RunStop], st: u32| r.iter().any(|x| x.serves == st);
     let mut out: Vec<u32> = runs[0].iter().map(|s| s.serves).filter(|&st| in_run(&runs[1], st)).collect();
     let mut back: Vec<u32> = runs[1].iter().rev().map(|s| s.serves).filter(|&st| in_run(&runs[0], st)).collect();
@@ -1260,7 +1263,7 @@ pub fn asymmetric(net: &Network, runs: &Runs, exact: bool, stops: &[u32], path: 
 
 /// Whether simple-mode `runs` share no common stop order, so the one-way-stop model (`stops` + `ones`) can't describe
 /// them and they run as two one-way lines (T-4897), as an exact line's do (T-5416 Q2: switching Exact off keeps
-/// asymmetric runs): the stations both runs stop at come in another order, or run 1 stops at a station run 0 neither
+/// asymmetric runs): the stations both runs stop at come in another order, two laps start at two stations, or run 1 stops at a station run 0 neither
 /// lists nor passes on `path` that neither its track nor the player makes one-way.
 pub fn simple_asymmetric(net: &Network, runs: &Runs, path: &[PathEntry]) -> bool {
     if runs[1].is_empty() {
