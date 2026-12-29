@@ -618,46 +618,15 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<
     };
     let mut blamed = vec![];
     for i in issues {
-        match *i {
-            Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2, .. } => pair(e1, e2, &mut out),
-            Issue::Geom { edge: e, .. }
-            | Issue::GroundOverWater { edge: e, .. }
-            | Issue::WaterTooLong { edge: e }
-            | Issue::NoSuchEdge { edge: e }
-            | Issue::StationTrack { edge: e }
-            | Issue::EdgeLoop { edge: e }
-            | Issue::Tracks { edge: e }
-            | Issue::Cable { edge: e, .. }
-            | Issue::NodeHeading { edge: e, .. }
-            | Issue::SplitPoint { edge: e, .. }
-            | Issue::NoRoomForCrossover { edge: e }
-            | Issue::CrossoverOnPlatform { edge: e }
-            | Issue::SplitRamp { edge: e, .. }
-            | Issue::AddTrack { edge: e, .. }
-            | Issue::KeepsKind { edge: e, .. }
-            | Issue::BuiltStationLevel { edge: e } => edge(e, &mut out),
-            Issue::NoSuchNode { node }
-            | Issue::NodeOneSided { node }
-            | Issue::NodeLevel { node }
-            | Issue::NodeInUse { node }
-            | Issue::StationPorts { node }
-            | Issue::StationJunction { node }
-            | Issue::StationFamily { node }
-            | Issue::JoinsOwnOnly { node, .. }
-            | Issue::BuswayStation { node }
-            | Issue::PlatformLength { node }
-            | Issue::PlatformRoom { node, .. }
-            | Issue::PlatformNotLevel { node }
-            | Issue::PlatformCrossing { node }
-            | Issue::TrackPlatformBlock { node }
-            | Issue::StationGroundOverWater { node }
-            | Issue::NotAtPort { node }
-            | Issue::NotAtBrtStation { node }
-            | Issue::PortBerth { node }
-            | Issue::NoRoomToSpread { node, .. } => at_node(node, &mut out),
-            // T-3889: a train line the change would put on tram track: the picked pieces it runs on
-            Issue::TramTrack { line } => out.extend(net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).filter(|&e| picked(e))),
-            _ => {}
+        let named = i.named();
+        if let &[e1, e2] = named.pieces() {
+            pair(e1, e2, &mut out);
+        } else {
+            for &e in named.pieces() { edge(e, &mut out); }
+            for &n in named.blamed_nodes() { at_node(n, &mut out); }
+        }
+        if let Issue::TramTrack { line } = *i {
+            out.extend(net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).filter(|&e| picked(e)));
         }
         blamed.extend(out.drain(..).map(|edge| Refusal { edge, why: i.clone() }));
     }

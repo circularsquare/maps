@@ -4,7 +4,7 @@ use crate::track::params::{LEVEL_H, PLATFORM_STRIP_MIN_M, TRACK_PITCH_M};
 use crate::track::world::Op;
 use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE};
 use crate::track::wasm::polylines::polylines_tests::i5_breaks;
-use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, lay_ramp_at, node_near, scenes::piece_near, unlisted_crossings};
+use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, from_old_save, lay_ramp_at, node_near, scenes::piece_near, unlisted_crossings};
 use crate::track::wasm::TrackApi;
 use Edit::*;
 
@@ -638,6 +638,84 @@ fn t8186_a_ramp_beside_a_junction_clears_what_it_crosses() {
             assert_eq!(a.issue_kinds(), "Crossing");
         }
     }
+
+    for built in [false, true] {
+        for fault in ["GroundOverWater", "PlatformCrossing"] {
+            let mut a = api_rich();
+            a.set_auto_crossovers(false);
+            let e = route(&mut a, free(0.0, 900.0), free(0.0, -900.0), 2);
+            let station = if fault == "PlatformCrossing" {
+                route(&mut a, free(-400.0, 80.0), free(400.0, 80.0), 2);
+                assert_eq!(a.add_station_as(2, e, 0.0, 0.0, 80, "S".into(), TEMPLATE_SIDE, 2, 0.0, 0.0), 0, "{}", a.issue_kinds());
+                Some(node_near(&a, 0.0, 0.0))
+            } else {
+                None
+            };
+            if built { assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds()); }
+            if let Some(node) = station {
+                let mut data = a.w.net.station_data(node).unwrap();
+                data.platform = 200;
+                a.w.apply_and_derive(Op::Station { node, data: Some(data) }).unwrap();
+                // The unchecked length change bypasses the API's price updates.
+                a.reset_kept();
+            } else {
+                a.set_water(100.0, -50.0, -50.0, 1, 1, &[0, 2], &[0, 1]);
+            }
+            if built {
+                let issues = a.w.net.validate(&[e], station.as_slice(), &[]);
+                assert!(issues.iter().any(|i| super::super::issue_kind(&a.w.net, i) == fault), "{fault}: {issues:?}");
+                assert_eq!(a.add_track(&[e], -1), 0, "beside {fault}: {}", a.issue_kinds());
+            } else {
+                let before = a.save();
+                assert_ne!(a.construct_all(), 0, "constructed {fault}");
+                assert!(a.issue_kinds().contains(fault), "{fault}: {}", a.issue_kinds());
+                assert_eq!(a.save(), before, "{fault}");
+            }
+        }
+    }
+
+    let mut a = double_with_a_joint(false);
+    let west = piece_near(&a, -400.0, 0.0);
+    let east = piece_near(&a, 400.0, 0.0);
+    assert_eq!(a.construct(&[west], &[]), 0, "{}", a.issue_kinds());
+    let mut data = a.w.net.edge_data(east).unwrap();
+    data.kind = crate::track::params::TrackKind::Monorail;
+    a.w.apply_and_derive(from_old_save(east, data)).unwrap();
+    a.reset_kept();
+    let joint = node_near(&a, 0.0, 0.0);
+    assert_eq!(a.w.net.built_ports(joint), 1);
+    assert!(matches!(a.w.net.validate(&[east], &[joint], &[]).as_slice(), [crate::track::net::Issue::JoinsOwnOnly { .. }]));
+    let before = a.save();
+    assert_ne!(a.construct(&[east], &[]), 0, "constructed a monorail joined to train track");
+    assert_eq!(a.issue_kinds(), "JoinsOwnOnly:Monorail");
+    assert_eq!(a.save(), before);
+
+    let mut a = double_with_a_joint(true);
+    assert_eq!(over_the_near_rail(&mut a, 300.0, 1.0, 400.0, 0.0), 0, "{}", a.issue_kinds());
+    let branch = a.route_pieces[0];
+    let joint = node_near(&a, 0.0, 0.0);
+    let west = piece_near(&a, -400.0, 0.0);
+    let mut data = a.w.net.edge_data(west).unwrap();
+    // Only the west piece leaves the joint outside its heading tolerance.
+    data.pis.push(crate::track::geom::Corner { x: -450.0, y: 3.0, radius: 200.0 });
+    a.w.apply_and_derive(from_old_save(west, data)).unwrap();
+    a.reset_kept();
+    let issues = a.w.net.validate(&[branch], &[joint], &[]);
+    assert!(matches!(issues[..], [crate::track::net::Issue::NodeHeading { edge, .. }] if edge == west), "{issues:?}");
+    assert_eq!(a.construct(&[branch], &[]), 0, "{}", a.issue_kinds());
+    assert_eq!(a.w.net.built_ports(joint), 3);
+
+    let scene = crate::track::wasm::test_util::scenes::straight(1, 3000.0, &[(300.0, "A"), (2700.0, "B")]);
+    let mut a = scene.a;
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &scene.stations, 4, 2, 1, 30.0, 180.0, 0, 0, "AB".into()), 0, "{}", a.issue_kinds());
+    let e = piece_near(&a, 1500.0, 0.0);
+    assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issue_kinds());
+    assert!(a.line_broken(line) && !a.w.net.line_path(line).is_empty());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    assert_eq!(a.w.net.built_tracks(e), 1);
+    assert!(scene.stations.iter().all(|&n| a.w.net.station_built(n)));
+    assert!(a.line_broken(line));
 }
 
 /// A blueprint station lengthened to reach over a built crossover 80 to 160 m south of its middle.
