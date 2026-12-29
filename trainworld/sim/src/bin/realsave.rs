@@ -879,8 +879,8 @@ fn kind_rank(kind: &str) -> Result<u8, String> {
     }
 }
 
-/// T-8193: the station to name each group by, for the groups with more than one kind of train: the one with the most
-/// important trains, then the most lines, then the oldest (the lowest node). A blank name never wins.
+/// T-8193: the station to name each group by, for the groups of several stations with more than one kind of train: the one
+/// with the most important trains, then the most lines, then the oldest (the lowest node). A blank name never wins.
 fn named_by(groups: &[Vec<Joined>]) -> Result<Vec<u32>, String> {
     let mut out = vec![];
     for group in groups {
@@ -897,7 +897,7 @@ fn named_by(groups: &[Vec<Joined>]) -> Result<Vec<u32>, String> {
                 best = best.into_iter().chain([key]).min();
             }
         }
-        out.extend(best.filter(|_| kinds.len() > 1).map(|b| b.2));
+        out.extend(best.filter(|_| group.len() > 1 && kinds.len() > 1).map(|b| b.2));
     }
     Ok(out)
 }
@@ -998,6 +998,7 @@ mod tests {
         assert_eq!(pick(&[("Tram stop", &["tram"]), (" ", &["commuter", "commuter"]), ("Metro", &["metro"])]), [2], "a blank name never wins");
         assert_eq!(pick(&[("", &["tram"]), ("", &["commuter"])]), [0u32; 0], "all blank");
         assert_eq!(pick(&[("One line", &["metro"]), ("Two lines", &["metro", "metro"])]), [0u32; 0], "one kind keeps the game's rule");
+        assert_eq!(pick(&[("Shared", &["commuter", "metro"])]), [0u32; 0], "a station joined to no other");
         let two = [group(&[("Alone", &["tram"])]), group(&[("Tram stop", &["tram"]), ("Metro", &["metro"])])];
         assert_eq!(named_by(&two).unwrap(), [1], "each group by itself");
         let e = named_by(&[group(&[("Hill", &["funicular"])])]).unwrap_err();

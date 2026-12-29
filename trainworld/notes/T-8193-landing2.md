@@ -6,7 +6,7 @@ aren't in the repository.
 **Rule** (`named_by`). In each group of stations the game joins, if more than one kind of train stops there, the station
 with the most important trains gives the name (commuter, metro, light rail or monorail, tram), then the one with most
 lines, then the oldest. A blank name never wins. That station is saved with `named: true`, so the game takes its name.
-Groups with one kind of train, the app, the game's own naming rule and the save format are unchanged.
+A station joined to no other, a group with one kind of train, the app, the game's own naming rule and the save format are unchanged.
 
 **Read in the code**
 - `name_joined` runs after `merge_old_stations` and its reload. A merged station keeps its node's number, and nothing from
@@ -21,7 +21,7 @@ Groups with one kind of train, the app, the game's own naming rule and the save 
 
 **Tests**: default 1431 passed, 41 ignored; `demand` 1770 passed, 50 ignored; both as on master. Those `--lib` runs leave
 out the two new tests, which run with `cargo test --profile agent --bin realsave --features demand,track-api` (2 passed).
-They cover the five asked cases, an unknown kind, and the marks after saving and loading. On that test's small network, a
+They cover the five asked cases, a lone station with two kinds, an unknown kind, and the marks after saving and loading. On that test's small network, a
 one-off probe gave the same running lines and the same file apart from the marks, with and without the call.
 
 **To look at on real cities**
