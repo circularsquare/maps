@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-29 00:49 (orchestrator, answering t8123's question 1):** Skip the rebase altogether: the landing settles that one prop. Go on and report as usual. Question: "T-8214 is still listed without taking and master LineInspector last changed by T-8117. agent-tree rebase commits dirty work as WIP and workers must leave edits uncommitted. Should I skip rebase if T-8214 is still absent at report time, or wait for a clean-tree rebase before editing? I prefer skipping if absent as the single prop addition is separate."
 
+**Call made mid-build, 12-29 01:05 (orchestrator, to t8123):** Code review passes. Text review (artifacts/trainworld/review/t8123-neon-text.md): in schedulePanel.dailyFleet's tram arm, use the vehicle counter that schedule.vehicles already uses, in zh-Hans, zh-TW and ko (its section 2 has the three lines). Its section 3 names other texts in the same panels that still say train on a tram line: do those that take the same vehicle by the same rule and need no new key; leave any that a tram line can't reach, and say which. Messages and sources both, i18n checks, gates, Fate: done.
+
 ## Now [R]
 - The simplest model is already there. `app/src/game/vehicle.ts:13` gets the noun from the line's stats. T-8117 keeps that in `.tw-trees/t8117/trainworld/app/src/game/vehicle.ts:14`.
 - `notes/T-8117-plan.md:15–17,94–101` drops the ten Exact texts from the cabin work. `app/src/game/trackSpecs.ts:42–43,74–75` gives trams holdsTrack and cabins false.
