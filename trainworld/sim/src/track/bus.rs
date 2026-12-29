@@ -506,14 +506,8 @@ impl<'a> Poly<'a> {
             out.push(r);
         };
         for i in 1..self.pts.len() {
-            let (a, b) = (self.pts[i - 1], self.pts[i]);
-            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-            let l2 = dx * dx + dy * dy;
-            let t = if l2 > 0.0 { (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-            let (px, py) = (a[0] + t * dx, a[1] + t * dy);
-            let d = (x - px).hypot(y - py) / net.k_at(py);
+            let (s, d) = self.nearest_on(net, x, y, i);
             if d <= within {
-                let s = self.road[i - 1] + t * (self.road[i] - self.road[i - 1]);
                 if run.map_or(true, |r| d < r.1) {
                     run = Some((s, d));
                 }
@@ -542,18 +536,43 @@ impl<'a> Poly<'a> {
         }
         self.passes_within(net, x, y, best + NEAR_PASS_M, 0.0).into_iter().map(|p| p.0).collect()
     }
+    /// The point nearest (x, y) of the stretch ending at point `i`: road metres and ground distance.
+    fn nearest_on(&self, net: &Network, x: f64, y: f64, i: usize) -> (f64, f64) {
+        let (a, b) = (self.pts[i - 1], self.pts[i]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let l2 = dx * dx + dy * dy;
+        let t = if l2 > 0.0 { (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+        let (px, py) = (a[0] + t * dx, a[1] + t * dy);
+        (self.road[i - 1] + t * (self.road[i] - self.road[i - 1]), (x - px).hypot(y - py) / net.k_at(py))
+    }
+    /// `project` onto the road the buses drive the way `way` heads, `one_way`: on the way out only. None where no road is.
+    pub fn project_driven(&self, net: &Network, x: f64, y: f64, way: f64, one_way: bool) -> Option<(f64, f64)> {
+        let driven = |s: &f64| heading_at(self.pts, &self.road, *s).is_some_and(|g| along(g, way) || (!one_way && along(g + PI, way)));
+        let mut best: Option<(f64, f64)> = None;
+        for i in 1..self.pts.len() {
+            let (s, d) = self.nearest_on(net, x, y, i);
+            if best.is_some_and(|b| d >= b.1) {
+                continue;
+            }
+            // (a corner heads between its two stretches, so where that is another way, the point a metre along)
+            let (lo, hi) = (self.road[i - 1], self.road[i]);
+            let inside = if hi - lo > 2.0 { s.clamp(lo + 1.0, hi - 1.0) } else { 0.5 * (lo + hi) };
+            let Some(s) = [s, inside].into_iter().find(driven) else { continue };
+            let (px, py) = self.at_road(s);
+            let d = (x - px).hypot(y - py) / net.k_at(py);
+            if best.map_or(true, |b| d < b.1) {
+                best = Some((s, d));
+            }
+        }
+        best
+    }
     /// `project` over the stretches ending at points `lo..hi`.
     fn project_in(&self, net: &Network, x: f64, y: f64, lo: usize, hi: usize) -> (f64, f64) {
         let mut best = (0.0, f64::INFINITY);
         for i in lo.max(1)..hi.min(self.pts.len()) {
-            let (a, b) = (self.pts[i - 1], self.pts[i]);
-            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-            let l2 = dx * dx + dy * dy;
-            let t = if l2 > 0.0 { (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-            let (px, py) = (a[0] + t * dx, a[1] + t * dy);
-            let d = (x - px).hypot(y - py) / net.k_at(py);
-            if d < best.1 {
-                best = (self.road[i - 1] + t * (self.road[i] - self.road[i - 1]), d);
+            let at = self.nearest_on(net, x, y, i);
+            if at.1 < best.1 {
+                best = at;
             }
         }
         best
@@ -1002,19 +1021,20 @@ impl<'a> HandRoute<'a> {
         Some([out, back])
     }
 
-    /// `two_ways`, the direction buses drive on the road at (x, y) first; the way out where both share the very road.
-    pub(crate) fn ways_from(&self, h: &HandStop, x: f64, y: f64) -> Option<[f64; 2]> {
-        /// Two passes this near are the same road, ground m.
-        const SAME_ROAD_M: f64 = 1.0;
+    /// Ground metres between two places on the route.
+    pub(crate) fn apart(&self, a: &Place, b: &Place) -> f64 {
+        let ((ax, ay), (bx, by)) = (self.poly.at_road(a.0), self.poly.at_road(b.0));
+        (ax - bx).hypot(ay - by) / self.net.k_at(ay)
+    }
+
+    /// `two_ways`, the one that the road clicked, heading `toward`, is driven first; the way out where both share the very
+    /// road.
+    pub(crate) fn ways_from(&self, h: &HandStop, toward: f64) -> Option<[f64; 2]> {
         let [out, back] = self.two_ways(h)?;
-        let off = |p: &Place| {
-            let (px, py) = self.poly.at_road(p.0);
-            (px - x).hypot(py - y) / self.net.k_at(y)
-        };
         let on = self.passes_of(h);
-        let least = on.iter().map(off).fold(f64::INFINITY, f64::min);
-        let here = on.iter().find(|p| off(p) <= least + SAME_ROAD_M).and_then(|p| self.heading(p));
-        Some(if here.is_some_and(|g| along(g, back)) { [back, out] } else { [out, back] })
+        let pass = |way: f64| on.iter().find(|p| self.heading(p).is_some_and(|g| along(g, way)));
+        let own_road = matches!((pass(out), pass(back)), (Some(a), Some(b)) if self.apart(a, b) > SAME_POINT_M);
+        Some(if own_road && along(toward, back) { [back, out] } else { [out, back] })
     }
 
     /// Where a placed stop is along the route, once per pass over its point where a bus stops: all of them, or with a
@@ -1037,7 +1057,7 @@ impl<'a> HandRoute<'a> {
 
     /// Where a placed stop's point is along the route, once per pass over it (T-3109). At a station, each takes the
     /// station's pass within `HAND_STATION_REACH_M`; where none has one (the station or the route moved), the stop is at
-    /// the station's nearest pass.
+    /// the station's nearest pass, of those driven its way where there are any.
     fn passes_of(&self, h: &HandStop) -> Vec<Place> {
         let points = on_route_at(self.poly, self.net, h.p[0], h.p[1]);
         let near = |st: &[Pass], s: f64| nearest_pass(st, s).filter(|k| (k.0 - s).abs() <= HAND_STATION_REACH_M);
@@ -1050,6 +1070,8 @@ impl<'a> HandRoute<'a> {
             HandAt::Near | HandAt::Exact => vec![],
         };
         if !own.is_empty() && !points.iter().any(|&s| near(&own, s).is_some()) {
+            let driven: Vec<Pass> = own.iter().copied().filter(|k| h.way.is_some_and(|w| heading_at(self.poly.pts, &self.poly.road, k.0).is_some_and(|g| along(g, w) || (!self.one_way && along(g + PI, w))))).collect();
+            let own = if driven.is_empty() { own } else { driven };
             let off = |s: f64| nearest_pass(&own, s).map(|k| ((k.0 - s).abs(), k));
             return points.iter().filter_map(|&s| off(s)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| stop(x.1)).into_iter().collect();
         }
@@ -1058,8 +1080,11 @@ impl<'a> HandRoute<'a> {
     }
 }
 
+/// Ground metres within which two places are one point of the road.
+pub(crate) const SAME_POINT_M: f64 = 1.0;
+
 /// Whether line `l`'s buses all go one way round its loop.
-fn runs_one_way(net: &Network, l: u32, closed: bool) -> bool {
+pub(crate) fn runs_one_way(net: &Network, l: u32, closed: bool) -> bool {
     closed && net.line_one_way.get(l as usize).copied().unwrap_or(false)
 }
 
@@ -1331,12 +1356,15 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
             continue;
         }
         let g = stops[k].s;
-        // up to halfway to the next stop that every bus stopping here stops at too: riders one way have no use for a
-        // stop the other way
-        let mine = stops[k].serves.runs & live;
-        let half = |j: &usize| Some(&stops[*j]).filter(|o| o.serves.runs & mine == mine).map(|o| 0.5 * (g + o.s));
-        let a = boundaries[..j].iter().rev().find_map(half).unwrap_or(0.0);
-        let b = boundaries[j + 1..].iter().find_map(half).unwrap_or(len);
+        // up to halfway to the next stop of a run that stops here, the farther where its two runs' differ: riders one way
+        // have no use for a stop the other way
+        let runs = [1, 2].into_iter().filter(|r| stops[k].serves.runs & live & r != 0);
+        let (mut a, mut b) = (len, 0.0f64);
+        for run in runs {
+            let half = |j: &usize| Some(&stops[*j]).filter(|o| o.serves.runs & run != 0).map(|o| 0.5 * (g + o.s));
+            a = a.min(boundaries[..j].iter().rev().find_map(half).unwrap_or(0.0));
+            b = b.max(boundaries[j + 1..].iter().find_map(half).unwrap_or(len));
+        }
         stops[k].cover = Some(if spaced { [a.max(g - SPACED_COVER_M), b.min(g + SPACED_COVER_M)] } else { [a, b] });
     }
     let reach = reach.iter().map(|&(s, node, _, unbuilt)| Reach { node, s, unbuilt }).collect();

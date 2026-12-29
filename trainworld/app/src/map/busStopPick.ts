@@ -12,6 +12,10 @@ export const STOP_SNAP_M = 60;
 /** A point of a route, in the network's plane and in longitude and latitude. */
 export interface RoutePoint { x: number; y: number; lng: number; lat: number }
 
+/** What a shift click on the route does where that is not what a click does: adds a stop for one direction, or makes the one
+ * way stop at that very point serve both. */
+export type ShiftDoes = "one" | "both";
+
 export interface RouteHit {
   kind: "route";
   x: number;
@@ -26,12 +30,15 @@ export interface RouteHit {
   unbuilt?: true;
   snapped: boolean;
   exact?: true;
-  /** a shift click here adds a stop for one direction */
-  shift?: boolean;
+  /** the plane heading of the route under the pointer, wherever the point has snapped to */
+  toward: number;
+  shift?: ShiftDoes;
+  /** Shift is held, and without it a click here adds no stop */
+  shiftOnly?: boolean;
 }
 
 /** A place on the route that takes no stop because of one there (decided by the sim's `bus_stop_try`). */
-export type BlockedHit = ({ kind: "blocked"; why: "station"; name: string } | { kind: "blocked"; why: "close" }) & { shift?: boolean };
+export type BlockedHit = ({ kind: "blocked"; why: "station"; name: string } | { kind: "blocked"; why: "close"; name?: string }) & { shift?: ShiftDoes };
 
 /** What a shift click on a placed stop does (the sim's `BusStopTurn`): what a click does, or the next direction, or nothing for
  * another stop in the way. */
@@ -43,7 +50,7 @@ export type StopTurn = (typeof StopTurn)[keyof typeof StopTurn];
 export interface StopHit { kind: "stop"; x: number; y: number; name: string | undefined; oneWay?: boolean; stays?: boolean; turn?: StopTurn }
 
 /** Where a stop would land on the route, or why it can't. */
-export type Landing = { goes: true; x: number; y: number; mx: number; my: number } | { goes: false; why: "station" | "close" };
+export type Landing = { goes: true; x: number; y: number; mx: number; my: number; both?: boolean } | { goes: false; why: "station" | "close" };
 /** The sim's answer for a point of the route. `shift`: a shift click's, where the buses drive both ways; without it a shift
  * click does what a click does. */
 export interface TryResult { click: Landing; shift?: Landing }
@@ -52,15 +59,15 @@ export interface TryResult { click: Landing; shift?: Landing }
 export const landingOf = (res: TryResult, shift: boolean): Landing => (shift && res.shift) || res.click;
 
 export function applyTry(hit: RouteHit, res: TryResult, shift: boolean): RouteHit | BlockedHit {
-  const at = landingOf(res, shift), adds = res.shift?.goes === true;
+  const at = landingOf(res, shift), does = res.shift?.goes ? (res.shift.both ? "both" : "one") : undefined;
   if (at.goes) {
     // (Ctrl would not keep a one way stop from the other road)
     const moved = at === res.click && Math.hypot(at.x - hit.x, at.y - hit.y) > 0.5;
-    return { ...hit, x: at.x, y: at.y, mx: at.mx, my: at.my, snapped: hit.snapped || moved, shift: adds };
+    return { ...hit, x: at.x, y: at.y, mx: at.mx, my: at.my, snapped: hit.snapped || moved, shift: does, shiftOnly: !res.click.goes };
   }
   return at.why === "station"
-    ? { kind: "blocked", why: "station", name: hit.name ?? t("stopMarkers.station"), shift: adds }
-    : { kind: "blocked", why: "close", shift: adds };
+    ? { kind: "blocked", why: "station", name: hit.name ?? t("stopMarkers.station"), shift: does }
+    : { kind: "blocked", why: "close", shift: does };
 }
 
 const TURN_ROW = {
@@ -76,9 +83,9 @@ export function tagRows(hit: StopHit | RouteHit | BlockedHit, shift: boolean, to
     const does = [...(hit.stays ? [] : [t("stopMarkers.remove")]), ...(row ? [t(row)] : [])];
     return does.length && hit.oneWay ? [t("stopMarkers.oneWay"), ...does] : does;
   }
-  const one = hit.shift && !touch ? [t("stopMarkers.shiftAddOneWay")] : [];
+  const one = hit.shift && !touch ? [t(hit.shift === "both" ? "stopMarkers.shiftBothWays" : "stopMarkers.shiftAddOneWay")] : [];
   if (hit.kind === "blocked") return [t(hit.why === "station" ? "stopMarkers.alreadyStop" : "stopMarkers.tooClose"), ...one];
-  return [...(hit.unbuilt ? [t("stopMarkers.busUnbuilt")] : []), t("stopMarkers.add"), ...one, ...(hit.snapped && !touch ? [t("stopMarkers.addExact")] : [])];
+  return [...(hit.unbuilt ? [t("stopMarkers.busUnbuilt")] : []), ...(hit.shiftOnly ? [] : [t("stopMarkers.add")]), ...one, ...(hit.snapped && !touch ? [t("stopMarkers.addExact")] : [])];
 }
 
 const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) => metresBetween(a.lng, a.lat, b.lng, b.lat);
@@ -87,7 +94,7 @@ export type StationPass = { p: RoutePoint; node: number; unbuilt: boolean };
 export interface Meeting { p: RoutePosition; stop: ClockBus["stops"][number]; name: string }
 
 /** Segment index plus fraction distinguishes nearby stretches on a winding route. */
-export interface RoutePosition extends RoutePoint { along: number }
+export interface RoutePosition extends RoutePoint { along: number; heading: number }
 export interface StopSpan { first: number; last: number }
 
 const canStop = (s: StationPass) => !s.unbuilt;
@@ -142,5 +149,5 @@ export function pickOnRoute(
   const [mx, my] = toMerc01(p.lng, p.lat);
   const pass = station ?? skipped;
   const name = pass ? stationName(pass) : (meet ?? join)?.name;
-  return { kind: "route", x: p.x, y: p.y, lng: p.lng, lat: p.lat, mx, my, ...(name ? { name } : {}), ...(pass ? { station: pass.node } : {}), ...(pass?.unbuilt ? { unbuilt: true } : {}), snapped: p !== here, ...(exact ? { exact } : {}) };
+  return { kind: "route", x: p.x, y: p.y, lng: p.lng, lat: p.lat, mx, my, ...(name ? { name } : {}), ...(pass ? { station: pass.node } : {}), ...(pass?.unbuilt ? { unbuilt: true } : {}), snapped: p !== here, toward: here.heading, ...(exact ? { exact } : {}) };
 }

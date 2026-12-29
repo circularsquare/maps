@@ -121,7 +121,7 @@ const QUERY_HANDLERS: QueryHandlers = {
     const st = q.station ?? 0xffffffff;
     const at = (d: Float64Array) => (d.length < 3 ? [] : [d[0], d[1], d[2], ...packLngLat(d[1], d[2])]);
     const click = at(a.bus_stop_try(q.line, q.x, q.y, !!q.exact, st));
-    return new Float64Array(click.length ? [...click, ...at(a.bus_stop_shift_try(q.line, q.x, q.y, !!q.exact, st))] : []);
+    return new Float64Array(click.length ? [...click, ...at(a.bus_stop_shift_try(q.line, q.x, q.y, !!q.exact, st, q.toward ?? 0))] : []);
   },
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
   rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind),

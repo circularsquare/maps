@@ -15,7 +15,7 @@ const { applyTry, needsSimTry, pickOnRoute, StopTurn, tagRows } = await import("
 
 const LAT0 = 40.758, LNG0 = -73.985;
 const DEG_PER_M = 180 / (Math.PI * EARTH_R);
-const pt = (x: number, y: number) => ({ x, y, along: y, lng: LNG0, lat: LAT0 + y * DEG_PER_M });
+const pt = (x: number, y: number) => ({ x, y, along: y, heading: Math.PI / 2, lng: LNG0, lat: LAT0 + y * DEG_PER_M });
 
 // Parallel streets 150 m apart passing station 42 on both legs
 const span = { first: 0, last: 1000 };
@@ -106,6 +106,11 @@ rows(applyTry(plain40, { click: goes(40), shift: goes(40) }, false), [ADD, ADD_O
 rows(applyTry(plain40, { click: tooClose, shift: goes(40) }, false), [CLOSE, ADD_ONE], "beside a stop for the other way");
 const across = applyTry(plain40, { click: tooClose, shift: goes(60) }, true);
 assert(across.kind === "route" && across.y === 60, "with Shift held the marker is where the one way stop lands");
+rows(across, [ADD_ONE], "and nothing about a click, which adds none here", true);
+rows(applyTry(plain40, { click: goes(40), shift: goes(40) }, true), [ADD, ADD_ONE], "a click adds one too", true);
+const same = { click: tooClose, shift: { ...goes(40), both: true } };
+rows(applyTry(plain40, same, false), [CLOSE, "Shift click to stop both ways"], "at the very point of a one way stop");
+rows(applyTry(plain40, same, true), ["Shift click to stop both ways"], "and with Shift held", true);
 rows(applyTry(plain40, { click: goes(40), shift: tooClose }, true), [CLOSE], "beside a stop each way");
 assert(applyTry(ctrl, { click: goes(100), shift: goes(100) }, true).kind === "route", "Ctrl and Shift together");
 

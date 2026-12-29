@@ -21,7 +21,7 @@ import { metresBetween } from "../game/frame";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
 import { sizeAt } from "./stopMarkers";
-import { LONG_PRESS_MS, TOUCH_SLOP_PX, touchInput } from "./touch";
+import { LONG_PRESS_MS, suppressTap, TOUCH_SLOP_PX, touchInput } from "./touch";
 import { halfFill, headingAtPlane } from "./halfDot";
 import { applyTry, landingOf, needsSimTry, pickOnRoute, StopTurn, tagRows, type BlockedHit, type Landing, type Meeting, type RouteHit, type RoutePosition, type StationPass, type StopHit, type StopSpan, type TryResult } from "./busStopPick";
 
@@ -54,9 +54,9 @@ const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }
 
 /** An answer of `bus_stop_try`: verdict, x, y, longitude, latitude. */
 function landing([verdict, x, y, lng, lat]: ArrayLike<number> & Iterable<number>): Landing {
-  if (verdict !== 0) return { goes: false, why: verdict === 1 ? "station" : "close" };
+  if (verdict === 1 || verdict === 2) return { goes: false, why: verdict === 1 ? "station" : "close" };
   const [mx, my] = toMerc01(lng, lat);
-  return { goes: true, x, y, mx, my };
+  return { goes: true, x, y, mx, my, both: verdict === 3 };
 }
 
 const tryVersion = () => {
@@ -75,12 +75,13 @@ const turnKey = (line: number, hit: StopHit) => `${line}|${hit.x}|${hit.y}`;
 
 const stopTry = createSimStore<string, TryResult>(async (keys) => {
   const k = keys[0];
-  const [line, x, y, exact, st] = k.split("|").map(Number);
+  const [line, x, y, exact, st, toward] = k.split("|").map(Number);
   const d = await queryClock({
     what: "busStopTry",
     line,
     x,
     y,
+    toward,
     ...(exact ? { exact: true } : {}),
     ...(st >= 0 ? { station: st } : {}),
   });
@@ -88,13 +89,14 @@ const stopTry = createSimStore<string, TryResult>(async (keys) => {
   return new Map([[k, { click: landing(d.subarray(0, 5)), shift: d.length < 10 ? undefined : landing(d.subarray(5)) }]]);
 }, tryVersion);
 
-const tryKey = (line: number, hit: RouteHit) => `${line}|${hit.x}|${hit.y}|${hit.exact ? 1 : 0}|${hit.station ?? -1}`;
+const tryKey = (line: number, hit: RouteHit) => `${line}|${hit.x}|${hit.y}|${hit.exact ? 1 : 0}|${hit.station ?? -1}|${hit.toward.toFixed(2)}`;
 
 /** The point `k` of the way along route stretch `i`. */
 function routePoint(bus: ClockBus, i: number, k: number): RoutePosition {
   const r = bus.route, ll = bus.routeLL;
   return {
     along: i + k,
+    heading: Math.atan2(r[2 * i + 3] - r[2 * i + 1], r[2 * i + 2] - r[2 * i]),
     x: r[2 * i] + k * (r[2 * i + 2] - r[2 * i]), y: r[2 * i + 1] + k * (r[2 * i + 3] - r[2 * i + 1]),
     lng: ll[2 * i] + k * (ll[2 * i + 2] - ll[2 * i]), lat: ll[2 * i + 1] + k * (ll[2 * i + 3] - ll[2 * i + 1]),
   };
@@ -143,8 +145,6 @@ export class BusStopMarkers {
   private at: { px: number; py: number; exact: boolean } | null = null;
   private press: { x: number; y: number; timer: number } | null = null;
   private fingers = new Set<number>();
-  /** the click a held press leaves behind is none of its own */
-  private swallow = false;
 
   constructor(private map: MlMap, private overlay: Overlay) {
     this.box = document.createElement("div");
@@ -319,7 +319,8 @@ export class BusStopMarkers {
     const rows = !hit || hit.kind === "end" ? [] : tagRows(hit, this.shift, touchInput.peek());
     this.ghostAt = hit?.kind === "route" ? [hit.mx, hit.my] : null;
     this.ghost.style.display = this.ghostAt ? "" : "none";
-    this.map.getCanvas().style.cursor = (hit?.kind === "stop" && rows.length) || hit?.kind === "route" ? "pointer" : "crosshair";
+    const refused = hit?.kind === "stop" && this.shift && hit.turn === StopTurn.Blocked;
+    this.map.getCanvas().style.cursor = (hit?.kind === "stop" && rows.length && !refused) || hit?.kind === "route" ? "pointer" : "crosshair";
     if (!hit || !rows.length) return this.hideTag();
     const name = "name" in hit && hit.name ? [hit.name] : [];
     tagLines(this.tag, [...name, ...rows]);
@@ -344,7 +345,7 @@ export class BusStopMarkers {
     }
     const stale = editsSentCount() !== this.loadedSent;
     // away from other stops a route that is no loop is driven both ways
-    if (!stale && !this.closed && !needsSimTry(this.bus, this.reachOn, hit)) return this.showHit({ ...hit, shift: true }, px, py);
+    if (!stale && !this.closed && !needsSimTry(this.bus, this.reachOn, hit)) return this.showHit({ ...hit, shift: "one" }, px, py);
     const key = tryKey(line, hit);
     const cached = stopTry.get(key);
     if (cached) return this.showHit(applyTry(hit, cached, shift), px, py);
@@ -364,7 +365,6 @@ export class BusStopMarkers {
 
   /** Holding a finger on a stop or the route does what a shift click does. */
   private pressDown(e: PointerEvent) {
-    this.swallow = false;
     if (e.pointerType !== "touch") return;
     this.fingers.add(e.pointerId);
     this.pressEnd();
@@ -376,8 +376,8 @@ export class BusStopMarkers {
     const timer = window.setTimeout(() => {
       this.press = null;
       navigator.vibrate?.(15);
+      suppressTap();
       void this.click(px, py, false, true);
-      this.swallow = true;
     }, LONG_PRESS_MS);
     this.press = { x: e.clientX, y: e.clientY, timer };
   }
@@ -389,10 +389,6 @@ export class BusStopMarkers {
 
   /** A click on the map. */
   async click(px: number, py: number, exact = false, shift = false) {
-    if (this.swallow) {
-      this.swallow = false;
-      return;
-    }
     const seq = this.hoverSeq;
     const hit = this.pick(px, py, exact);
     if (this.line === null || !this.bus || !hit || hit.kind === "end") {
@@ -410,7 +406,7 @@ export class BusStopMarkers {
         if (gameStamp.peek() !== game) return;
       }
       if (turn === StopTurn.Blocked) {
-        if (this.line === line && this.hoverSeq === seq) this.showHit({ kind: "blocked", why: "close" }, px, py);
+        if (this.line === line && this.hoverSeq === seq) this.showHit({ kind: "blocked", why: "close", name: hit.name }, px, py);
       } else if (turn !== StopTurn.None) void edit({ op: "busHandStop", line, x: hit.x, y: hit.y, on: false, shift: true });
       else if (!hit.stays) void edit({ op: "busHandStop", line, x: hit.x, y: hit.y, on: false });
       return;
@@ -431,7 +427,7 @@ export class BusStopMarkers {
     }
     if (canShow) this.hideTag();
     const one = shift && res.shift === landingOf(res, shift);
-    void edit({ op: "busHandStop", line, x: hit.x, y: hit.y, on: true, exact: hit.exact, station: hit.station, ...(one ? { shift: true } : {}) });
+    void edit({ op: "busHandStop", line, x: hit.x, y: hit.y, on: true, exact: hit.exact, station: hit.station, ...(one ? { shift: true, toward: hit.toward } : {}) });
   }
 
   private hideTag() {
@@ -440,6 +436,7 @@ export class BusStopMarkers {
 
   private leave() {
     this.hoverSeq++;
+    this.pressEnd();
     this.at = null;
     this.hideTag();
     this.ghostAt = null;

@@ -3493,9 +3493,11 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   a train passes a stop). The other pass of a one-way loop is then no stop at all. The 50 m count only between stops that serve
   the same direction, so the stop for one way can stand anywhere beside the one for the other. The line's first and last stops
   serve both ways always, and so does one where the route turns round (`heading_at`) or whose direction no bus drives any
-  more. A redraw, a reversal, a copy and a loop turned one way or two keep the direction on the road; the Save keeps it
+  more. A stop with a direction is always looked up along the road driven that way (`Poly::project_driven`), never at the nearest point
+  of the route: a redraw keeps it on its own road where the ways run side by side. A reversal, a copy and a loop turned one way
+  or two keep the direction too; the Save keeps it
   (`LBW1`). In all other ways it is a line with its own spacing: 400 m of
-  `cover` each way (up to halfway to the next stop its buses make too), `bus::spaced_profile`. A redraw keeps the stops within 200 m of the new route, moved onto
+  `cover` each way (up to halfway to the next stop its buses make, the farther where its two directions' differ), `bus::spaced_profile`. A redraw keeps the stops within 200 m of the new route, moved onto
   it, and those whose station is. Leaving to a spacing keeps the stops in `BusRoute::hand_kept` for the session (not saved); choosing hand again gives them back (T-2939). The Save keeps them (`LBH1`). A stop placed with Ctrl+click (T-4069) is never a station's (`HandAt::Exact`). The Save keeps these in `LBE1` and the stations of stops placed at one in `LBA1`; a save from before `LBA1` has each street stop that is at a station stored as that station's once on load, none moving (`store_hand_stations`).
 - **Kept stops** (T-4080, `bus::keep`; design notes/T-4080-design.md). A plain stop's id lasts only until its line's
   stops are placed again, so a name or a connection belongs to a point, the stop's place when it was made: a kept stop,

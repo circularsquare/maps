@@ -20,9 +20,19 @@ wherever a bus comes by in that direction; the 50 m count only between stops tha
 - **What the app is told**: not a stored direction and a yes or no per stop in every bus row, but the answer itself, asked when the
   pointer is on a stop. It adds nothing to the rows. The question is a dry run like the one that already runs for a point near a stop.
 - A turn whose place is taken by another stop is passed over; with no choice left the tag says "Too close to another stop".
-- **`cover`** (the stretch whose homes walk to a stop) reached halfway to the next stop in the list. Beside a stop for the way
-  out, the one for the way back would take all homes past it, and they could no longer ride out from there. It now reaches halfway
-  to the next stop that its own buses make too. Lines without a one way stop come out the same.
+- **`cover`** (the stretch whose homes walk to a stop) reached halfway to the next stop in the list. It now goes, for each run the stop
+  serves, halfway to the next stop that run makes, and takes the farther. Lines without a one way stop come out the same.
+
+## After the reviews (12-29)
+One rule: a stop with a direction is looked up along the road driven that way (`Poly::project_driven`), never at the nearest point.
+- Redraw: stops, those kept from an earlier Manual, and marks go onto the road driven their way within 200 m, else the nearest.
+- Shift click: the app sends the heading of the route under the pointer (`toward`), so a snap across the road doesn't change
+  the direction. A heading, not a point, so the question stays the same along a snap and its answer is reused.
+- A stop at a station whose route moved goes to the station's nearest pass driven its way.
+- The other direction at a one way stop's very point (within 1 m) makes that stop serve both ways, and the tag says so
+  ("Shift click to stop both ways").
+- Left: hovering a loop asks the sim at each new point (Opus 6). Away from stops the answer is needed for the tag, as only the sim
+  knows where a loop is driven both ways. The tag at a turn sharper than 150 degrees on an open route (Neon 5) stays too.
 
 ## Every reader of a bus line's stops
 | Reader | Needed |

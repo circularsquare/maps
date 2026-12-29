@@ -396,7 +396,7 @@ function applyInner(op: EditOp): Applied {
     case "busHand":
       return { r: a.set_bus_hand(op.line) };
     case "busHandStop":
-      if (op.shift) return { r: op.on ? a.shift_bus_stop(op.line, op.x, op.y, !!op.exact, op.station ?? 0xffffffff) : a.turn_bus_stop(op.line, op.x, op.y) };
+      if (op.shift) return { r: op.on ? a.shift_bus_stop(op.line, op.x, op.y, !!op.exact, op.station ?? 0xffffffff, op.toward ?? 0) : a.turn_bus_stop(op.line, op.x, op.y) };
       if (op.on && op.exact) return { r: a.set_bus_stop_exact(op.line, op.x, op.y) };
       if (op.on && op.station !== undefined) return { r: a.set_bus_stop_at(op.line, op.x, op.y, op.station) };
       return { r: a.set_bus_stop(op.line, op.x, op.y, op.on) };

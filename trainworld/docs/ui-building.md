@@ -647,7 +647,9 @@ within 100 m of a non-station stop. The latter transfer links show from 1 m apar
   last row explaining Ctrl, and holding or letting go of Ctrl moves the marker at once.
   **Shift click** (T-8198; with a finger, holding) makes a stop one way, where the buses drive the road both ways: on the
   route it adds a stop for the direction of the road clicked (the way out where both share the very road), or for the other
-  where that is too close to a stop; on a stop it goes from both ways to the way out, the way back and both again, passing
+  where that is too close to a stop. The road is the one under the pointer, also where the marker has snapped to another line's
+  stop across the road. At the very point of a one way stop it makes that stop serve both ways instead of adding a second there.
+  On a stop it goes from both ways to the way out, the way back and both again, passing
   over a choice another stop is in the way of. The tag names the next one, and holding Shift moves the marker to where the one
   way stop lands. Everywhere else a shift click does what a click does, on the line's first stop too; a loop's last stop between
   its ends can turn but not go. A one way stop has the half dot on the map and in the panel's list, as on a train line.
