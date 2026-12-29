@@ -31,6 +31,6 @@ Nothing. Master is green at 7e02f6dec (sim/ 88a1469008c6). 8800 is built at 1b03
 
 ## Later
 
-- At the next full 8800 build: no `__LOGO__` left and the data address filled in, in the built index.html. Smoke over the landings after 4197dca0b. Looks owed there: T-8019 (Boston, line 126), T-8140 (Terminal hover in a complex).
+- At the next full 8800 build: no `__LOGO__` left and the data address filled in, in the built index.html. Smoke over the landings after 4197dca0b. Looks done 12-29 04:20: T-8019, T-8140 (Terminal hover in a complex).
 - Superseded trees that can go: t6187, t8135, t8146 (their work landed from t6187b and cities2).
 - Never remove: t8000, t8016, t5900, t7336, round-bench. `finish` removes a tree when it closes, so landing one of these needs `--keep-tree`.
