@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c187",
+      "text": "planned stations stay where you put them when you reshape their track, instead of sliding along it or stopping the drag",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8251",
+      "by": "t-8251",
+      "at": "2026-12-29T23:21:59Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "T-8251; most often seen as 'The platform would run past the end of the track.' when dragging the last corner before an end station"
+    },
+    {
       "id": "c182",
       "text": "renamed 124 Indian zones after their main towns",
       "edited": null,
