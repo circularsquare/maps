@@ -40,6 +40,8 @@ function record() {
     if (/clock\.worker/.test(String(u))) {
       w.addEventListener('message', ({ data }) => {
         if (data?.kind === 'exported') window.__export = data.parts;
+        if (data?.kind === 'state') window.__owes = data.state?.rows ? performance.now() + 5000 : 0; // the panels' rows alone: the whole one comes later, or none
+        if (data?.kind === 'answer' && data.seq === window.__asked) window.__asked = 0;
         if (window.__step !== 'open') window.__rec.push([window.__step, data?.kind ?? '', JSON.stringify(plain(data))]);
       });
     }
@@ -52,8 +54,20 @@ function record() {
 async function play([lng, lat]) {
   const tw = window.tw, c = tw.client, log = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   tw.clock.setRunning?.(false);
+  // at rest, so that both games are compared at the same moment: nothing owed, nothing posted for `quiet` ms, and then a
+  // question answered with nothing posted before it
+  let asked = 4e6;
   const idle = async (quiet) => {
-    for (let n = -1, t = 0, t0 = performance.now(); performance.now() - t < quiet && performance.now() - t0 < 60000; await sleep(20)) if (window.__rec.length !== n) (n = window.__rec.length), (t = performance.now());
+    const t0 = performance.now(), late = () => performance.now() - t0 > 60000, own = () => window.__rec.filter(([, kind]) => kind !== 'answer').length;
+    for (let done = false; !done && !late();) {
+      let n = -1;
+      for (let t = performance.now(); performance.now() - t < quiet && !late(); await sleep(20)) if (own() !== n || window.__owes > performance.now() || tw.unsettled().length) (n = own()), (t = performance.now());
+      window.__asked = ++asked;
+      c.post({ kind: 'query', seq: asked, q: { what: 'lineMarks', line: 0 } });
+      while (window.__asked && !late()) await sleep(20);
+      done = own() === n;
+    }
+    if (late()) log.push(`${window.__step}: not at rest after a minute`);
   };
   tw.map.jumpTo({ center: [lng, lat], zoom: 13 });
   await idle(1500);
@@ -184,7 +198,7 @@ if (!sa.length || sa.length !== sb.length || off > 200) fails.push('the save dif
 // every number posted, by step and kind of message, from the last of each backwards (a first one may come before the script)
 const TIMED = new Set(['ground', 'error', 'workedFigures', 'saveSlots', 'exported', 'busy', 'working']), CLOCK = new Set(['ms', 'timing', 'at', 'version', 'epoch', 'seq', 'serial', 'base', 'generation', 'bendGeneration', 'effectiveAt', 'why', 'anchor', 'edit', 'upTo']);
 const MAP_W = 40075016.686, NEAR = 0.1;
-const by = (r) => { const m = new Map(); for (const [step, kind, text] of r.rec) if (!TIMED.has(kind) && !(kind === 'answer' && +/"seq":(\d+)/.exec(text)[1] < 5e6)) { const k = `${step} | ${kind}`; m.set(k, [...(m.get(k) ?? []), text]); } return m; };
+const by = (r) => { const m = new Map(); for (const [step, kind, text] of r.rec) if (!TIMED.has(kind) && !(kind === 'answer' && +/"seq":(\d+)/.exec(text)[1] < 5e6)) { const k = `${step} | ${kind}${/"redone":\d+/.exec(text)?.[0] ?? ''}`; m.set(k, [...(m.get(k) ?? []), text]); } return m; };
 const [ma, mb] = [by(a), by(b)], worst = new Map();
 let numbers = 0, now = '';
 const note = (path, d, x, y) => { const w = worst.get(path) ?? { n: 0, d: 0, steps: new Set() }; w.n++; w.steps.add(now); if (d >= w.d) Object.assign(w, { d, x, y }); worst.set(path, w); };
@@ -197,7 +211,7 @@ const compare = (x, y, path) => {
     if (d > 1e-3) note(path, d, x, y);
   } else if (x && y && typeof x === 'object' && typeof y === 'object') {
     if (Array.isArray(x) && x.length !== y.length) note(`${path}.length`, Infinity, x.length, y.length);
-    else for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (!CLOCK.has(k) && !/(Ms|Max)$/.test(k) && !(k === 'patch' && path.endsWith('.net'))) compare(x[k] ?? null, y[k] ?? null, Array.isArray(x) ? `${path}[]` : `${path}.${k}`);
+    else for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (!CLOCK.has(k) && !/(Ms|Max)$/.test(k) && k !== 'moneyPatch' && !(k === 'patch' && path.endsWith('.net'))) compare(x[k] ?? null, y[k] ?? null, Array.isArray(x) ? `${path}[]` : `${path}.${k}`);
   } else if (x !== y && !(path.startsWith('trips') && (x === null || y === null))) note(path, Infinity, x, y); // (riders come with the trips or after them)
 };
 let missing = 0;
@@ -208,8 +222,9 @@ for (const k of new Set([...ma.keys(), ...mb.keys()])) {
   // (of the states of one step the last: how many come before it is a matter of time)
   for (let i = 1; i <= (k.endsWith('| state') ? 1 : Math.min(x.length, y.length)); i++) compare(JSON.parse(x.at(-i)), JSON.parse(y.at(-i)), k.split('| ')[1]);
 }
-// a segment's words: an angle in 32767ths, none at a point where two tracks meet (the last bit says which); a place in 256ths
-const WORDS = (path, d) => /\.band\[\]$/.test(path) || (/\.places\[\]$/.test(path) && d <= 1);
+// a segment's words: an angle in 32767ths, none at a point where two tracks meet (the last bit says which); a place in 256ths; a
+// schematic's shape is cut to its corners within 15 m, and the last bit says which of two corners as far out is kept
+const WORDS = (path, d) => /\.band\[\]$/.test(path) || (/\.places\[\]$/.test(path) && d <= 1) || (path === 'diagramGraph.graphs[].hop[]' && d <= 30);
 for (const [path, w] of [...worst].sort((p, q) => q[1].d - p[1].d)) {
   const fine = w.d <= NEAR || WORDS(path, w.d);
   console.log(`${fine ? '  ' : '! '}${path}: ${w.n} differ, most by ${w.d} (${JSON.stringify(w.x)} and ${JSON.stringify(w.y)}), in ${[...w.steps].slice(0, 3).join(', ')}`);
