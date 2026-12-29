@@ -390,9 +390,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such
   - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
   - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
-- T-8255 [P3] {L:track-rework} Boston save opens with drawn gaps on line 233
-  - Context: The shared Boston save (day 1287) shows a red banner on 8800 e255df950: I5 drawn gap, 7 places, worst 9.96 px, line 233 E. T-7764 saw it too, on master of then. T-8230 mended only the check's other banner. First find out whether the line is really drawn with a gap or the check is wrong.
-  - Goal: The save opens without a banner, and line 233 is drawn without gaps
+- T-8255 [P3] {L:track-rework} The drawn gap check reads folded crossovers right
+  - Context: The Boston save's banner (I5 drawn gap, 9.96 px, line 233 E) is a false alarm: at Atlantic City the line is drawn whole, and drawnJoins.ts compares stroke middles where a crossover is folded into a pair. The other 3 places (Washington, line 219) are edge steps of 3 to 4 px at zoom 16.3, not gaps. Plan in notes.
+  - Goal: The save opens without a false banner, and the check still finds a real gap
 - T-7791 [P3] {L:timetables} {waits:her answer on the design (asks.py)} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way

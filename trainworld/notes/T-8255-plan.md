@@ -1,0 +1,17 @@
+# T-8255: the drawn gap check reads folded crossovers right
+
+Orchestrator, 12-29, from a look at the Boston save on 8800 (e255df950). Pictures: `artifacts/trainworld/scratch/look8800-1229b/8255_*.png`.
+
+**Seen.** 7 places are 2 spots.
+- Atlantic City (39.364167, -74.444711), zoom 17.2: 9.96 px, lines 233, 234, 235, 237, pieces 13733 to 13728 (a 39 m crossover into an 11 m piece with four tracks, no platform). Drawn whole at 17.2 and 18. The check is wrong.
+- Washington, Mass. Ave by K St NW (38.90144, -77.01968), zoom 16.3: 3.4 to 4.0 px, line 219, pieces 12225 to 12042 and inside 12224 (four tracks pushed by a platform, splitting 2+1+1). The color is whole; the band's edge steps by a few px.
+
+**Cause of the first, read and not tested.** `app/src/map/drawnJoins.ts` (`drawnEnd`, `joinGapPx`) works out where the shader puts each stroke's end. A crossover folded into a pair has no rail side there, so the check compares the middles, one 4 m pitch apart.
+
+**Do.** Find what the shader really does with such a row and have the check use the same rule, from the same source if there is one: no exception for crossovers by name, no larger allowance. If the shader is the one that is wrong at some zoom, say so and stop.
+Washington: say in the report whether the steps come from the split or from the check's model; change nothing there.
+
+**Done when:** the check names no place at Atlantic City on the row data of those pieces (a unit row in the check's test, built from them), and the test still fails on a real gap. Typecheck, that test, gates. No game run is needed. No changelog, no text.
+
+## Production files
+- `trainworld/app/src/map/drawnJoins.ts`
