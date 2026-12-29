@@ -1,6 +1,13 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8226 [P2] {L:loading} Loading card shows a bar without the percent (2026-12-29): The card shows the bunny car, Loading... and the bar, with no percent under it, in every language. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders (2026-12-29): Every train type but maglev costs 0.50 dollars more per car-km. A monorail car holds 130 riders, 195 at crush. Close check (Neon): done.
+- T-8182 [P2] {L:other-modes} Trains cost 50 cents more per car-km to run (2026-12-29): Every train type but maglev costs 0.50 dollars more per car-km. A monorail car holds 130 riders, 195 at crush. Close check (Astra): done. (on the worker's report; tree unchanged).
+- T-8125 [P2] {L:edit-speed} The route estimate reverses a train only where it could (2026-12-29): The first search, over built track only, is skipped when a waypoint is on unbuilt track: 26 to 28% less work on the big save, same answers. The rest is T-8217. Rest: T-8217. Close check (Neon): done.
+- T-8208 [P2] {L:track-rework} Track whose ramp starts at a station can be deleted (2026-12-29): The delete tool takes a piece whose ramp starts right at a platform, like any other. Close check (Neon): done.
+- T-8085 [P3] {L:loading} Keep less of the drawn network in memory (2026-12-28): Measured after T-7302; the worker keeps a settled pass's keys and traffic only, 80 MB less on the big save. Numbers in notes/T-8085.md. Close check (Neon): done.
+- T-8212 [P2] {L:other-modes} Cable car fixes from Anita's first lines (2026-12-28): Default headways are kept apart for each mode. The cable car fixes from Anita's first lines are in; notes/T-8212.md lists them. Close check (Neon): done.
 - T-8055 [P3] {L:track-simplify} A loop's first stop is stored once (2026-12-28): closed without code: Landed 12-28 (3008d3b7a): a loop's first stop is stored once. The leftover (wasm/platforms.rs keeps it twice while an edit runs) is in T-8065.
 - T-8189 [P3] {L:track-drawing} Lead-ins reach the radius they are asked for (2026-12-28): Drawing with corners or moving a piece's end, the first curve is sized for the turn it makes, and the tightest one offered is accepted. Track already laid stays where it is. Close check (Neon): done.
 - T-8211 [P2] {L:track-simplify} Waypoints on one piece keep the order trains pass them (2026-12-28): The limit of four is gone. Waypoints on one piece are stored in the order trains pass them, whichever was clicked first, so the line still runs after that piece is cut and another waypoint is added. Close check (Neon): done.

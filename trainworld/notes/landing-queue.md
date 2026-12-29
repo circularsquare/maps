@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-28 18:15)
+# Trees waiting to land (landing agent, 12-29 00:31)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -10,22 +10,23 @@ Look at `handoff.py status` for a live run before rebasing a tree. A note's `## 
 
 ## Landing now
 
-Nothing. Everything up to T-7985 (c161b50e2) is on master.
+- Nothing. On master since 12-28 22:00, full run green (1773): T-8046, T-8201, T-8117, T-7748, T-6450, T-8222 with T-8207, T-8193 landings 1 and 2, T-8055, T-8129 with T-8211, T-8189, T-8212, T-8085, T-8208, T-8125 (rest is T-8217), T-8182 with T-8137, T-8226, T-7697's architecture, ui-map, code-map and demand-runtime.
 
 ## Next
 
-- **t7911b (T-7911 landing 2) with t8186 (T-8186)**, then t8125 and t8046, as they report "Fate: done". All 20 GitHub runs of 12-28 are used: the full run goes on this computer, or on GitHub after midnight (New York).
-- Any sim/ change costs a GitHub run at landing, also when the tree ran the full tests itself (its record leaves out the demand build): let small ones ride with a round.
-- Closed until world data writes "synced" or "undone" (run started 12-28 17:18): pipeline/ except .md, countryIncome.json, pack_gate.py, pack_gate_fleet.json, t2213_packs_load.py, market_check.py, town_centres.py, and sim changes to how commutes are solved or long trip rows are made.
+- **After world data's Malaysia rebuild**, which runs a second time (pipeline files can't land while it runs): t8191 (T-8191, `feature`, `--left` until Boston, Bucharest and Milan are rebuilt; script ready, rebased, tests pass).
+- **t7690** (T-7690), on the orchestrator's word and with no queue job running, in two parts. Part 1 in a small tree of its own, `tooling`, `--left`: pipeline/freeze.py, tools/rebuildq.py, tools/test_rebuildq.py and the "Run commit" line of docs/world-run.md. Part 2 right after: the rest, `feature`, income table, fareBits.json and world_field.py together. Then `agent_cargo.py wasm --all` in the main tree.
+- **Fourth round**, stack `stack44` (t8219 is in it and compiles): t8219 (T-8219, `feature`), t8214 (T-8214, `fix`), t8190 (T-8190, `fix`; keep its rows and t8219's in edit_table_tests.rs), t7783a (`--left` for T-7783, T-8220 closes). Freeze it when the first three are in; t7783a may miss it. Both t8219 and t7783a change map/tools.ts, map/stopMarkers.ts and wasm/lines.rs.
+- **Fifth round**: t8179b.
+- Riders since T-8046 charge the game's fares: typical 7,718,146 trips a day, big 48,494,339. Older baselines are void.
+- A sim/ round needs one full run: record it in the stack before landing (freeze the stack first: any edit while the run waits voids the record). GitHub has 20 runs a day (New York).
 
-## After that
+## Not landing
 
-- **t8055 (T-8055)**: a builder rebases it, then it comes with fresh checks. T-7783, T-8147 and T-8065 wait for it.
-- **T-8108** with the fix 00f4601be on origin/claude/optimistic-bohr-ukv21y: only T-8108's own diff into a new tree, name `SplitRamp` in `off_ramp`, review (Neon), held saves, edit-work.
+- **T-8163** (Anita, 12-28: a waypoint goes where you click). **t8223** (mode icons: Anita wants other drawings).
 
 ## Later
 
 - At the next full 8800 build: no `__LOGO__` left and the data address filled in, in the built index.html. Smoke over the landings after 4197dca0b. Looks owed there: T-8019 (Boston, line 126), T-8140 (Terminal hover in a complex).
-- Riders before and after: only with the tool since T-8043 on both sides (typical 9,642,124 rail trips a day).
 - Superseded trees that can go: t6187, t8135, t8141, t8146 (their work landed from t6187b and cities2).
 - Never remove: t8000, t8016, t5900, t7336, round-bench. `finish` removes a tree when it closes, so landing one of these needs `--keep-tree`.
