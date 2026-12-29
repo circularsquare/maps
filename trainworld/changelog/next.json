@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c184",
+      "text": "a line's new last stop now goes to platforms other lines aren't using",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7911",
+      "by": "l5",
+      "at": "2026-12-29T19:53:03Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c183",
       "text": "at a terminal, click the platforms a line turns back on, as many as you like",
       "edited": null,

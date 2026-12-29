@@ -118,9 +118,16 @@ pub struct EditFrom {
     /// The unbuilt crossovers it runs over. The game builds them when the player leaves Edit stops, so they keep it
     /// neither from running nor from being routed on built track.
     pub own: Vec<u32>,
+    /// The stations its trains turned back at, which keep the platforms they have there. None where no edit asks.
+    pub turned: Option<Vec<u32>>,
 }
 
 impl EditFrom {
+    /// Whether the edit made the line turn back at `end`, a run's last stop, whose platform the game may choose.
+    pub(in crate::track) fn gave_end(&self, end: &RunStop) -> bool {
+        !end.is_pinned() && end.lit == 0 && self.turned.as_ref().is_some_and(|was| !was.contains(&end.serves))
+    }
+
     /// The track the line edited into `d` is routed on: built track first while it was running, unless the player set
     /// something not built yet or no one joined part of the built track holds all its stops and waypoints, which leaves
     /// no built way to look for.

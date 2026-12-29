@@ -15,6 +15,7 @@ Single model of track, stations and lines; `docs/track-and-service.md` §6.1 hol
 
 - Changing ends costs one price, partway or at an end; on a normal line a partway reversal is taken when quickest.
 - An Auto stop leans 1.5 s toward the platform fewest lines pass through without stopping, then the one fewest other lines use (Anita, 2026-12-21).
+- A new stop at a line's last station takes the platforms fewest other lines use, if that adds at most 60 s to the round trip.
 - Ties keep what the line had: an Auto stop leans 0.05 s to where it was.
 
 ## Part A: Words the rows use

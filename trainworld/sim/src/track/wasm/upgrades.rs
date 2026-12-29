@@ -87,6 +87,12 @@ impl TrackApi {
                 }
             }
         }
+        if bit == upgrades::TERMINAL && on {
+            if let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) {
+                ops.extend(self.second_platforms(&self.stop_nodes(nodes)));
+                self.w.unsketch(inv);
+            }
+        }
         // T-5049, T-5350: turning Terminal on lays the opposing crossover of the two-way (scissors) crossover
         // for any line already terminating here (built on built station+track at the quoted upgrade price,
         // blueprint on blueprint, degrading cleanly if room only allows one leg); turning it off cleans up

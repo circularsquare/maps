@@ -1443,10 +1443,64 @@ fn t7401_join_crossover_is_offered_and_only_where_needed() {
     assert!(!a.line_broken(l) && !a.w.net.ports_at(j).ends().iter().any(|&c| a.w.net.crossover(c >> 1).is_some()));
 }
 
+/// Her double into a 7 track last station, a crossover each way on the double: a second line ends on two free platforms side
+/// by side, the first keeps its own, and a click on any other platform lays nothing. Without a Terminal each has one.
+fn two_lines_past_a_seven_track_fan(terminal: bool, auto: bool) {
+    use crate::track::wasm::test_util::{at_node, draw_xo};
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let joint = node_near(&a, 2000.0);
+    assert_eq!(a.add_route(&[at_node(&a, joint), free(2700.0, 0.0)].concat(), &[], 7, false), 0, "{}", a.issues());
+    let piece = |a: &TrackApi, tracks: u8| (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == tracks).unwrap();
+    let (double, fan) = (piece(&a, 2), piece(&a, 7));
+    assert_eq!(a.add_station(3, double, 200.0, 0.0, 160, "W".into()), 0, "{}", a.issues());
+    let w = node_near(&a, 200.0);
+    let e = super::plats_tests::anchor_on_every_track(&mut a, fan, 250.0);
+    draw_xo(&mut a, 1820.0, 2.0, 1900.0, -2.0);
+    let (n1, n2) = (node_near(&a, 1820.0), node_near(&a, 1900.0));
+    a.set_route_join(&[1820.0, -2.0, 1900.0, 2.0]);
+    assert_eq!(a.add_route(&[at_node(&a, n1), at_node(&a, n2)].concat(), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+    if terminal {
+        assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    }
+    let mut add = |a: &mut TrackApi, name: &str| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 0, 0, name.into()), 0, "{}", a.issues());
+        l
+    };
+    let end = |a: &mut TrackApi, l: u32| {
+        a.w.settle_owed();
+        (a.w.net.line_runs(l)[0].last().unwrap().keys(), a.w.svc.lines[l as usize].ends[0].places())
+    };
+    let red = add(&mut a, "Red");
+    let was = end(&mut a, red);
+    if !auto {
+        crate::track::wasm::test_util::auto_off(&mut a);
+    }
+    let blue = add(&mut a, "Blue");
+    let got = end(&mut a, blue);
+    let n = 1 + u8::from(terminal);
+    let beside = |keys: u16| keys.count_ones() == n as u32 && (keys >> keys.trailing_zeros()) + 1 == 1 << n;
+    assert!(beside(was.0) && beside(got.0) && was.0 & got.0 == 0 && (was.1, got.1) == (n, n), "{was:?} {got:?}");
+    if terminal {
+        let xos = singles(&a);
+        for p in (0..7).filter(|p| got.0 >> p & 1 == 0) {
+            assert_eq!(a.platform_stop(blue, e, 0, p), 0, "{}", a.issues());
+        }
+        assert_eq!((end(&mut a, blue), end(&mut a, red)), ((0b1111111, 7), was));
+        assert_eq!(singles(&a), xos);
+    }
+}
+
 /// T-7006: arrival-side scissors on the outer tracks (slots 0 and 3) past a 2-to-4 widening fan are found by the
 /// shared `throat_walk` finder, mated when one leg is deleted, and stay isolated from a nearer single on slots 1 and 2.
 #[test]
 fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
+    two_lines_past_a_seven_track_fan(true, true);
+    two_lines_past_a_seven_track_fan(true, false);
+    two_lines_past_a_seven_track_fan(false, true);
     use crate::track::net::path_edge;
     use crate::track::wasm::test_util::at_node;
 

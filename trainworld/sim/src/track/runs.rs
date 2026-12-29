@@ -241,9 +241,13 @@ impl RunStop {
         (self.node, self.side, self.place) = (node, side, place);
         self.drop_list_of_one();
     }
-    /// Turn back on the platforms `keys` too. A stop without a platform yet waits for a route to one of them, from either
-    /// side; even one is a list until then.
+    /// Turn back on the platforms `keys` too; none is no list. A stop without a platform yet waits for a route to one of
+    /// them, from either side.
     pub(crate) fn light(&mut self, keys: u16) {
+        if keys == 0 {
+            self.lit = 0;
+            return;
+        }
         self.lit = keys | self.place.map_or(0, bit);
         if self.place.is_some() {
             self.drop_list_of_one();
@@ -257,8 +261,9 @@ impl RunStop {
         self.pin_to(self.node, self.side, Some(place));
         self.light(keys);
     }
+    /// A picked platform needs no list. An Auto stop keeps one of a single platform: it holds the stop there.
     fn drop_list_of_one(&mut self) {
-        if self.lit.count_ones() == 1 {
+        if self.lit.count_ones() == 1 && self.is_pinned() {
             self.lit = 0;
         }
     }
