@@ -1,5 +1,13 @@
 # T-8262 — Direction for buses and ferries
 
+## Calls after the check (12-29), these win over the text below
+
+1. No tooltip change and no string at all: Speed and Profit don't name buses either. en.json and context.json stay out.
+2. No Belgrade timing run and no shader work for bends: one colour per drawn segment. Lines without a loop fill one colour at once.
+3. The hover's arrow stays, with an empty label for screen readers beside the line's name (never "track" for a bus or ferry). In Direction the hover reaches a route on a built busway without asking for profit figures; Profit keeps its own condition.
+4. Opposing lines on one road: the top line's colour shows, as in Line, Speed and Profit. Selecting a line shows its own.
+5. If the shape to test doesn't come up in two runs of the game, stop and report which one you need.
+
 ## Today
 
 - Direction draws the track itself at line width, with no line strokes. East is red, north purple, west blue, south yellow, southwest green and both ways grey. Colours blend around curves. Automatic directions are 33.75% paler than manually set ones.
@@ -55,8 +63,6 @@ Build on T-8261 in the same tree, separately committed. Source references below 
 - `trainworld/app/src/map/trackHover.ts`
 - `trainworld/app/src/map/pick.ts`
 - `trainworld/app/src/map/rendererShaders.ts`
-- `trainworld/app/src/i18n/messages/en.json`
-- `trainworld/app/src/i18n/context.json`
 
 ## Tests and done when
 

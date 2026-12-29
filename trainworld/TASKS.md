@@ -24,9 +24,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} Demand rule comments in the code, and the rule counter
-  - Context: Landings 1 to 4 are on master: every demand rule has one numbered row. Left: comments in Rust and in six pipeline files that still name the old docs (list in notes/T-6852.md), one pass; landing 5, the checker that counts rules.
-  - Goal: Each demand rule is written once, and a session finds it in one read.
+- T-6852 [P2] {L:world-tooling} A counter for the demand rules page
+  - Context: Landings 1 to 4 and the comments in the code are on master. Left: landing 5 of notes/T-6852-plan4.md, the counter for the demand rules page.
+  - Goal: Every rule on the demand rules page is named by at least one test or piece of code, and a counter says which aren't.
   - Other: Plan: notes/T-6852-plan5.md (the comment pass)
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: Missing: Tottori Sand Dunes, Amanohashidate (a player in Japan), Wat Pho; dunes, sandbars and gorges aren't counted. Wat Arun is in, but low. In though nobody can visit: Syonan Jinja 411,000 visits a year, Jurong Bird Park 684,000, The Istana 1.04M. OSM matches a third of the rows, so a place drops only on a positive sign.
@@ -113,9 +113,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
   - Other: notes/T-7640.md
-- T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
-  - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
-  - Goal: A player who opens a complex finds how to name its stations separately
 - T-8168 [P3] {L:small-fixes} {waits:a save from Andy: the report has only text and pictures (notes/T-8168.md)} Edit stops and the station panel name the same platform
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
@@ -224,12 +221,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8213 [P3] {L:other-modes} {waits:reviewed, pictures clean (claude/t-8213 23acadb7a); goes in with T-8181 after T-8179} Cable cars go round at the end station
   - Context: Anita 12-28, after building her first cable cars: a rounded station, and the wire goes round in a half circle past the station's middle with the cabins on it. Drawing only. notes/T-8213-plan.md.
   - Goal: At an end station the wire and the cabins go round a half circle
-- T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks (taking, 2026-12-29, agent t8224)
+- T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks
   - Context: Anita 12-28: trains keep their sound; ferries, trams, cable cars and buses get their own. Also a UI sound for settings like the track count: 'most ui things should have a sound response.' She finds or makes the sounds herself on 12-29; remind her then. map/stationSound.ts, public/sounds. T-8204 touches the same sound files.
   - Goal: Each of the four modes arrives with its own sound, and most controls answer a click with one
-- T-8263 [P3] {L:other-modes} The bus loop hint says the loop runs one way
-  - Context: Players ask how to make a one way bus route and don't know a closed loop is one. Anita 12-29: no separate road back, too much work; the clearer hint was offered in the same answer. review/one-way-buses.md, Loops: the hint is Right click to close loop.
-  - Goal: Someone drawing a bus loop learns that it runs one way
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -260,10 +254,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
-- T-8264 [P3] {L:community} The server keeps modded scores, marked and hidden (taking, 2026-12-29, agent t8264)
+- T-8264 [P3] {L:community} The server keeps modded scores, marked and hidden
   - Context: Anita 12-29: modded games not on the leaderboards unqualified; keep them marked and hidden, so it can be decided later whether to show them with a flag. Today the server refuses their figures for good (notes/T-3707.md). In shonei-server; the deploy waits for her word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} Isochrone map mode
+- T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418)
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
@@ -280,16 +274,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8223 [P3] {L:map-look} Mode icons have matching line widths
-  - Context: Anita 12-28, with a picture of the build bar: 'the mode icons are a bit weird lookin cuz theyre not all the same line width. would like to try to bring those mostly in line. the tire icon's tire can still be slightly thicker sinec it represents a black tire.' map/icons.tsx.
-  - Goal: The mode icons look like one set at the size they are shown, the tire slightly thicker
 - T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out
   - Context: Anita 12-28: 'we should move the zoom level at which we start bundling out by 2x. so like keep lines drawing on their track for 2x more zoomed out. might actually want 4x tbh but lets do 2 for now.' One zoom level; keep it one figure, so 4x is a one-number change.
   - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
 - T-8261 [P2] {L:map-look} Bus arrows only where the way back is elsewhere
   - Context: Anita 12-29, with a picture of Waterloo Road: where a bus goes back and forth along literally the exact same road, draw no chevrons, it is two way there; where the two ways are very close but apart, such as opposite sides of a street, keep them, so a low tolerance.
   - Goal: A bus line shows arrows only on road it uses in one direction
-- T-8262 [P2] {L:map-look} The Direction map view shows buses and ferries
+- T-8262 [P2] {L:map-look} {waits:T-8261 on master, it builds on it} The Direction map view shows buses and ferries
   - Context: Anita 12-29: we should probably get the track direction map mode working for buses, and maybe ferries.
   - Goal: In the Direction view a player sees which way each bus route and one way ferry runs
 
@@ -448,11 +439,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 12-29, Nagoya's rebuilt network on 8800: a new game opens with 'Track at 100% of capacity' near Centrair, each train waiting 4 min 19 s, and the list has two lines called JC and two called E. Not checked whether other cities do the same, or whether real trains run that close. Pictures: artifacts/trainworld/scratch/look8800-1229.
   - Goal: A fresh real network opens without track alerts the real one wouldn't have, and lines sharing a letter can be told apart in the list
 - T-8256 [P3] {L:real-networks} Real networks store their track joins when built
-  - Context: 12-29: realsave.rs lays raw pieces without storing join ids, so a trial edit beside such a joint raises the dev warning I6 'unstored track end id at joint' (Hiroshima 7, Moscow 6, Hong Kong 1). Trains run by the fallback rule. Fix: run store_joins_ops over all nodes before the turnback loop, as track/bench.rs does. Notes: T-8240 diagnosis.
-  - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops
-- T-8260 [P3] {L:real-networks} Lines tab hides a code the bullet already shows
-  - Context: After T-8248, lines sharing a code are named like 'EAL Lok Ma Chau - Admiralty'. The row shows the bullet EAL and about 6 characters of the name, so both EAL lines read 'EAL L...'. For any line whose name starts with its bullet's text and a space. App change, trainworld orchestrator's. Search and sort keep the full name.
-  - Goal: Lines that share a code can be told apart in the tab.
+  - Context: The cities in the game are still the old builds; they are rebuilt once, together with T-8257 and T-8248.
+  - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops.
 
 ## Held features
 
@@ -493,7 +481,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8110 [P2] {L:airports} Eleven more airports get airport trips
   - Context: 14 airports have their trips, in freeze 20261229-054833. Two more rows found 12-29: Ulaanbaatar 2,180,000 (2024) and St Kitts 337,676 (estimate), in scratch/orchestrator/t8110/rows2.csv; they join the next data run. Avalon, Santa Cruz and Freeport wait for three small files (asked 12-29). Nothing usable published for Vientiane, Yangon, Kabul, Alexandria, Paro and St Vincent after two searches.
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
-- T-8271 [P3] {L:airports} Fewer airport trips go by car
+- T-8271 [P3] {L:airports} Fewer airport trips go by car (taking, 2026-12-29, agent t8271)
   - Context: Anita 12-29: 'maybe make airport trips less likely to drive? or like charge way higher parking cost'. School weighs the car twice (purpose.rs car_mul); airports once. Parking follows job density, so airports park nearly free. Rail share now 25 to 40% with a link, really 7 to 60% (notes/T-4244.md): low in London and Tokyo, high in New York.
   - Goal: One worldwide rule brings airport rail shares closer to real ones; tried on London, Tokyo, New York and Hong Kong.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
