@@ -4,7 +4,7 @@
 use super::*;
 use crate::track::net::{path_edge, path_key, path_part, Candidate, Candidates, Cycle, CycleRuns, Network, PathEntry, Proposal, TurnCosts};
 pub(crate) use crate::track::wasm::test_util::{api_no_auto as api, draw_xo, edge_at};
-use crate::track::wasm::test_util::scenes;
+use crate::track::wasm::test_util::{scenes, place_of};
 
 pub(crate) fn node_near(a: &TrackApi, x: f64) -> u32 {
     let n = &a.w.net;
@@ -300,7 +300,7 @@ fn t6018_platform_edit_keeps_stub_turn_pinned_stop() {
     let circle = |rows: Vec<f64>| rows.chunks_exact(7).any(|r| (r[0] as u32, r[1] as u8, r[4] as u8) == (es, side, place));
     let before = route(&a);
     let at = a.w.net.line_runs(l)[0].iter().position(|s| s.node == es).unwrap();
-    assert_eq!(a.remove_exact_stop(l, 0, at as u32), 0, "{}", a.issues());
+    assert_eq!(a.take_place(l, place_of(&a, l, 0, at as u32)), 0, "{}", a.issues());
     assert!(a.w.net.line_runs(l).iter().flatten().all(|s| s.node != es), "E taken off");
     assert!(circle(a.line_platforms(l)) && !circle(a.line_platforms_against(l)), "E's platform still offered");
     let hover = a.platform_reach_at(l, es, side, place as u32, true);

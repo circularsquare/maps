@@ -20,10 +20,8 @@ export type PathTarget =
  * out than a hover may. */
 export function targetOf(op: EditOp): PathTarget | null {
   switch (op.op) {
-    case "lineVia": return op.after === undefined ? { what: "editPath", op } : null;
-    case "toggleStop":
-    case "dropVia":
-    case "dropExactStop": return { what: "editPath", op };
+    case "linePlace": return "station" in op || "edge" in op && (op.by ?? op.out) !== undefined ? null : { what: "editPath", op };
+    case "toggleStop": return { what: "editPath", op };
     case "platformStop": return { what: "platformReach", line: op.line, station: op.station, side: op.side, place: op.place, path: true };
     default: return null;
   }

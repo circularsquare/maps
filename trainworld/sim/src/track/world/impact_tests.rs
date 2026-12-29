@@ -3,7 +3,7 @@ use super::*;
 use crate::track::compile::WAY_AB;
 use crate::track::net::RunStop;
 use crate::track::vias::Via;
-use crate::track::wasm::test_util::{api_rich as api, ends, free};
+use crate::track::wasm::test_util::{api_rich as api, ends, free, place_of};
 use crate::track::wasm::TrackApi;
 
 fn st_near(a: &TrackApi, x: f64, y: f64) -> u32 {
@@ -171,8 +171,8 @@ fn a_line_on_a_detour_takes_a_shorter_way() {
 
     let (mut a, _, l) = round_ways(&[4000.0]);
     let arc = edge_near(&a, 4000.0, 4000.0);
-    for (run, from, to) in [(0, stops[0], stops[1]), (1, stops[1], stops[0])] {
-        assert_eq!(a.add_line_via_at(l, arc, 0, 0.5, run, 0, from as i32, to as i32, None), 0, "{}", a.issue_text());
+    for run in [0, 1] {
+        assert_eq!(a.put_via(l, arc, 0, 0.5, None, Some(place_of(&a, l, run, 0)), false), 0, "{}", a.issue_text());
     }
     let round = line_snap(&a.w, l);
     draw_straight(&mut a, 2000.0, 6000.0);

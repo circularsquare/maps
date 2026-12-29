@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
-use crate::track::wasm::test_util::{ends, free, mid_of};
+use crate::track::wasm::test_util::{ends, free, mid_of, place_of};
 use crate::track::wasm::test_util::scenes::{self, TeardropShape, TeardropTail, TEMPLATE_SIDE};
 
 fn api(w: TrackWorld) -> TrackApi {
@@ -105,7 +105,7 @@ fn t6677_second_turn_keeps_one_way() {
     let before = a.save();
     assert_eq!(a.set_tracks_way(&[leg, leg], &[0, 1], &[2, 2]), 0, "{}", a.issues());
     assert_eq!(tier_of(&a, id, m), 7, "premise: a turn, which only goes round one way");
-    assert_eq!(a.add_line_via_at(id, arc, 0, 0.3, 1, 0, k as i32, north as i32, None), 0, "{}", a.issues());
+    assert_eq!(a.put_via(id, arc, 0, 0.3, None, Some(place_of(&a, id, 1, 0)), false), 0, "{}", a.issues());
     assert!(!a.line_broken(id));
     assert_eq!(tier_of(&a, id, m), 0);
     assert_ne!(a.turn_end(id, m), 0);
@@ -119,7 +119,7 @@ fn t6677_second_turn_keeps_one_way() {
     let stem = scenes::piece_near(&a, 1900.0, 0.0);
     let vias = |a: &TrackApi| a.w.net.line_vias(id).iter().map(|v| (v.run, v.hop)).collect::<Vec<_>>();
     let slot = (0..2).find(|&slot| a.w.net.slot_ways(stem)[slot as usize] == 2).unwrap();
-    assert_eq!(a.add_line_via_at(id, stem, slot, 0.5, 1, 5, m as i32, b as i32, None), 0, "{}", a.issues());
+    assert_eq!(a.put_via(id, stem, slot, 0.5, None, Some(place_of(&a, id, 1, 5)), false), 0, "{}", a.issues());
     assert_eq!(vias(&a), [(1, (m, b))]);
     assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
     assert_eq!(vias(&a), [(0, (m, b))]);

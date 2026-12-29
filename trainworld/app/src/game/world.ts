@@ -53,7 +53,7 @@ export function setCrossoverOfferHandler(f: (offer: CrossoverOffer, accept: () =
 }
 /** Stop/route edits whose success supersedes any prior error notice in `ToolNotes` (T-5181). */
 const CLEAR_BAD_OPS = new Set<EditOp["op"]>([
-  "moveVia", "busHandStop", "acceptCrossoverOffer", "finalizeLineCrossovers",
+  "busHandStop", "acceptCrossoverOffer", "finalizeLineCrossovers",
 ]);
 
 /** T-1659: told of every refusal (map/buildSound.ts plays the knock). */
@@ -127,16 +127,20 @@ export function queueStopEdit(f: () => Promise<void>): Promise<void> {
   if (stopsQueued.peek() === 0) stopsMoved = performance.now();
   stopsQueued.value++;
   chained++;
-  const p = stopQueue.then(f).finally(() => { chained--; stopsQueued.value--; stopsMoved = performance.now(); });
+  const undoes = undoing;
+  const p = stopQueue.then(() => undoes).then(f).finally(() => { chained--; stopsQueued.value--; stopsMoved = performance.now(); });
   stopQueue = p.catch(() => {});
   return p;
 }
 /** queued stop edits not yet answered (`queueStopEdit`) */
 let chained = 0;
+/** The undos and redos not yet answered, and how many of them still wait for the clicks made before them. */
+let undoing: Promise<unknown> = Promise.resolve(), undosWaiting = 0;
 /** T-4114: a plain stop click (`toggleStop`, which the worker reads against the stops it holds), sent at once, not after
- * the clicks still out; edits queued after it wait for it as for the others. Behind a queued edit it keeps its place. */
+ * the clicks still out; edits queued after it wait for it as for the others. Behind a queued edit, or an undo that waits, it
+ * keeps its place. */
 export function sendStopEdit(f: () => Promise<void>): Promise<void> {
-  if (chained > 0) return queueStopEdit(f);
+  if (chained > 0 || undosWaiting > 0) return queueStopEdit(f);
   if (stopsQueued.peek() === 0) stopsMoved = performance.now();
   stopsQueued.value++;
   const p = f().finally(() => { stopsQueued.value--; stopsMoved = performance.now(); });
@@ -148,8 +152,10 @@ const stopsStuck = () => performance.now() - stopsMoved >= STOPS_GIVE_UP_MS;
 /** Resolves once every stop click made so far is answered (at once when none is out), or when none has been answered
  * for `STOPS_GIVE_UP_MS`. */
 export async function afterStopEdits(): Promise<void> {
-  while (stopsQueued.peek() > 0 && !stopsStuck()) {
-    await Promise.race([stopQueue, new Promise((r) => setTimeout(r, STOPS_GIVE_UP_MS - (performance.now() - stopsMoved)))]);
+  let out = stopsQueued.peek() > 0;
+  const sent = stopQueue.then(() => { out = false; });
+  while (out && !stopsStuck()) {
+    await Promise.race([sent, new Promise((r) => setTimeout(r, STOPS_GIVE_UP_MS - (performance.now() - stopsMoved)))]);
   }
 }
 
@@ -170,6 +176,18 @@ function afterClicks(): Promise<unknown> {
   return Promise.race([new Promise<void>((r) => clickWaiters.push(r)), new Promise((r) => setTimeout(r, CLICKS_GIVE_UP_MS))]);
 }
 
+/** T-3731: an undo or redo takes back the last stop click shown, so it waits for the clicks still out; T-4214: and before
+ * that for the map clicks waiting for the map or being carried out. A stop edit queued after it names a place on the line it
+ * leaves, so that one waits until the undo calls what this gives. */
+async function undoTurn(): Promise<() => void> {
+  if (clicksBusy()) await afterClicks();
+  let done = () => {};
+  undoing = Promise.all([undoing, new Promise<void>((r) => (done = r))]);
+  undosWaiting++;
+  await afterStopEdits().finally(() => undosWaiting--);
+  return done;
+}
+
 /** Send an edit; a refusal is explained in `notice`. Resolves with the answer either way. `silent`:
  * its sound was played already (the click that sent it, or the one sound of a run of edits). `game`: the game stamp
  * (clockClient `gameStamp`) of an edit sent later than it was made, a queued stop edit's: refused under another. */
@@ -182,12 +200,15 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   }
   breakDeleteRun();
   if (!silent) beforeEdit?.(op);
-  if (!sink) return { ok: false, issues: [], charge: 0 };
-  // T-3731: an undo or redo takes back the last stop click shown, so it waits for the clicks still out; T-4214: and the
-  // last map click, waiting for the map or being carried out. T-4311: still sent as the track run that asked (`asRun`)
+  // T-4311: an undo that waits is still sent as the track run that asked (`asRun`)
   const run = sendingRun();
-  if ((op.op === "undo" || op.op === "redo") && stopsQueued.peek() > 0) await afterStopEdits();
-  if ((op.op === "undo" || op.op === "redo") && clicksBusy()) await afterClicks();
+  if (op.op !== "undo" && op.op !== "redo") return sendEdit(op, quiet, silent, early, game, run);
+  const undone = await undoTurn();
+  try { return await sendEdit(op, quiet, silent, early, game, run); } finally { undone(); }
+}
+
+async function sendEdit(op: EditOp, quiet: boolean, silent: boolean, early: boolean | "rows" | "click", game: number | undefined, run: ReturnType<typeof sendingRun>): Promise<EditAnswer> {
+  if (!sink) return { ok: false, issues: [], charge: 0 };
   noteEdit(op, world.peek());
   if (op.op !== "fares" && op.op !== "border" && op.op !== "undo" && op.op !== "redo") editsSent.value++;
   // `early` (T-1407): the answer may come before `world` holds the edit (`a.early`); "rows" (T-2766, a stop click):

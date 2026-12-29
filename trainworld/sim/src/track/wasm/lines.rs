@@ -164,8 +164,8 @@ impl TrackApi {
         self.run(Op::Line { id, data: Some(d) })
     }
     /// T-3980, T-5244, T-5416: a rail line's stops as stop points in running order, out and back, seven numbers each:
-    /// `[run, place, node, stops_here, side, plat_place, pin]` (`place`: the stop's slot in the line's per-stop
-    /// counts, or -1; `pin`: 0 Auto, 1 Pinned). Emitted directly from `d.runs`
+    /// `[run, place, node, n, side, plat_place, pin]` (`place`: the stop's slot in the line's per-stop
+    /// counts, or -1; `n`: its place on the line, `Circuit::nth`, one for both copies of an end; `pin`: 0 Auto, 1 Pinned). Emitted directly from `d.runs`
     /// for every rail line (including when not running). Empty for a bus or ferry line.
     pub fn line_visits(&self, id: u32) -> Vec<f64> {
         let Some(d) = self.w.net.line_data(id).filter(|d| d.bus.is_none() && d.ferry.is_none()) else {
@@ -173,6 +173,7 @@ impl TrackApi {
         };
         let asym = self.w.net.exact_asymmetric(id);
         let [r0, r1] = crate::track::net::made(&d);
+        let n = |r: usize, i: usize| d.circuit.number(crate::track::net::At::Stop(r, i)).map_or(-1.0, |n| n as f64);
         let asym_slots = asym.then(|| crate::track::service::back_slots(&d.stops, d.stops.len(), r1.iter().map(|rs| Some(rs.node))).0);
         let mut out = Vec::with_capacity((r0.len() + r1.len()) * 7);
         for (k, rs) in r0.iter().enumerate() {
@@ -181,7 +182,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().position(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([0.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(0, k).pin as u8 as f64]);
+            out.extend([0.0, place, rs.node as f64, n(0, k), rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(0, k).pin as u8 as f64]);
         }
         for (k, rs) in r1.iter().enumerate() {
             let place = if crate::track::runs::exact_closed(r0) && d.stops.first() == Some(&rs.serves) {
@@ -193,7 +194,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().rposition(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([1.0, place, rs.node as f64, 1.0, rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(1, k).pin as u8 as f64]);
+            out.extend([1.0, place, rs.node as f64, n(1, k), rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(1, k).pin as u8 as f64]);
         }
         out
     }

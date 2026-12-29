@@ -5,7 +5,7 @@ use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::capacity::ResKind;
 use crate::track::net::{entry, path_key, PlatformAt, StationData};
-use crate::track::wasm::test_util::{api_no_auto as api, draw_xo};
+use crate::track::wasm::test_util::{api_no_auto as api, draw_xo, place_of};
 use crate::track::wasm::test_util::scenes::{chain_with_tracks, Chain};
 
 /// Single approaches let all three middle tracks reach both end stations through the 3x1 fan.
@@ -32,10 +32,10 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
 
 fn set_line(a: &mut TrackApi, stops: &[u32], piece: u32, slot: u32) -> (u32, u32) {
     let id = line(a, stops);
-    let r = a.add_line_via_at(id, piece, slot, 0.5, 0, 0, -1, -1, None);
+    let r = a.put_via(id, piece, slot, 0.5, None, Some(place_of(&a, id, 0, 0)), false);
     if r == 0 && slot == 0 {
         let back_hop = (stops.len() - 2) as u32;
-        return (id, a.add_line_via_at(id, piece, slot, 0.5, 1, back_hop, -1, -1, None));
+        return (id, a.put_via(id, piece, slot, 0.5, None, Some(place_of(&a, id, 1, back_hop)), false));
     }
     (id, r)
 }

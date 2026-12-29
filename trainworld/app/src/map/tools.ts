@@ -32,6 +32,7 @@ import { ask, autoRamp, buildLevel, buildWays, designSpeed, stopRowAdd, flyoverS
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
+import type { PlaceRef } from "../game/exactRows";
 import { loadRealStationsAt } from "./realStations";
 import { clickNet, clickWorld, plannedMap, type ToolMap } from "./clickMap";
 import { afterStopEdits, clearBadNotice, edit, stopsQueued, world } from "../game/world";
@@ -797,7 +798,7 @@ export class Tools {
 
   viaTrack(px: number, py: number): { edge: number; slot: number; at: number } | null { return viaTrack(this, px, py); }
   addVia(at: { edge: number; slot: number; at: number }) { addVia(this, at); }
-  moveVia(index: number, at: { edge: number; slot: number; at: number }) { moveVia(this, index, at); }
+  moveVia(via: PlaceRef, to: { edge: number; slot: number; at: number }) { moveVia(this, via, to); }
   toggleStop(station: number, oneWay = false) { toggleStop(this, station, oneWay); }
   loopStop(station: number, tier: StopTier) { loopStop(this, station, tier); }
   queueStop(station: number, tier?: StopTier, oneWay = false) { queueStop(this, station, tier, oneWay); }
