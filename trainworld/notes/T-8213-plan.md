@@ -7,7 +7,7 @@ run. [R] read in the code, [I] inferred, check first. Drawing only: no rail, pri
 the middle of the station. would also like the wire to curve around and follow the path of the car. currently the two wires just continue on straight. want them to curve
 around a circle into each other, and the car to follow that wire around."
 
-Sketch: `artifacts/trainworld/scratch/t7581/cable/cable-station-1.png` (`loop.py` beside it). A is this plan; B, a full circle, is there to compare.
+Sketch: `artifacts/trainworld/scratch/t7581/cable/cable-station-2.png` (`loop.py` beside it), the right-hand one. Anita, 12-28, on the first sketch's rounded square (0.6): "maybe like 70% as much rounding as the rounded square."
 
 ## Now [R]
 - The line's color stops at the platform's middle and the bare wires run on 10 m to the platform's end. The way round is a formula that never leaves the stop: `turnAt` and
@@ -37,7 +37,7 @@ radius is 2 m, its far point is 7 m past the middle, and a 3 m cabin on it stays
 **Check first:** part 2 for one end, one picture at zoom 14, 16 and 18. If the pair's own drawing pulls the half circles apart or doubles them, stop and report with the picture.
 
 ## 3. The rounded station
-- A cable car station's box has rounded corners, **0.6 of its half width**, in a real station's round shape between a square and a circle. All cable stations, middle ones too.
+- A cable car station's box has rounded corners, **0.42 of its half width** (70% of the first sketch's 0.6). All cable stations, middle ones too.
 - One flag beside `ST_TRAM` in `stationGeometry.ts`, set from the station's own track kind (never its size), and one function for the corner, 0 for every other station.
 - Every place that draws or measures the box takes it: `boxSdf` in the station shader (rim, white, waiting riders), the selection outline, `demandOverlay.ts`, the hover, the ghost while placing (`stationShape`,
   `stationTool.ts`), the move preview (`movePlan.ts`). The pale platforms inside are cut to the white shape, or their corners would cross the rim. Clicking may keep the square.

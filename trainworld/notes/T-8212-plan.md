@@ -33,9 +33,9 @@ not show that" / "lets make the 1km reference ring aroudn the station as you pla
 - For a trip with load L on a stretch and room for C: `L + z * a`, `a = min(1.5 * sqrt(L), L, C - L)`, `z` from -1 to 1, from a hash of line, run and departure
   time. So a cabin's number is the same every hour it is read and at every reload; it is up or down for its whole trip; never under 0 or over C; the average
   stays; a full one stays full. 3 of 10 becomes 1 to 5.
-- **Cabins only**, by the line's own type (`"cabin"`), never by size. Anita asked about cabins ("it looks a little weird how every car has exactly the same number of riders"); every
-  vehicle was this session's idea and she has not said yes to it. If she does, the test on the type goes and nothing else changes.
-- C is `capacity(vehicleCars(...)).crush`. Work: one pass over the hour's loads each time they arrive; skipped when no line is a cable car.
+- **Every vehicle, with no test on the mode**: a bus of 12 becomes 7 to 17, a train of 400 becomes 370 to 430. Asked whether buses and trains should get it too, Anita, 12-28: "oh yeah i
+  would do random rider numbers for vehicles."
+- C is `capacity(vehicleCars(...)).crush`. Work: one pass over the hour's loads each time they arrive; report its milliseconds on the big save.
 
 ## 4. No surcharge row that adds nothing
 - `terrainFact` and `waterFact` (`map/trackTagRows.ts`) return null at `scale` 0, and the price breakdown (`ui/Blueprint.tsx`, `adds`) skips a surcharge of 0. For any
