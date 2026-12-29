@@ -379,7 +379,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8218 [P3] {L:track-rework} {waits:T-8179 part 1 on master, whose code it uses} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
-- T-8221 [P2] {L:track-rework} Automatic flyovers go toward the level the branch ends on (taking, 2026-12-29, agent t8221)
+- T-8221 [P2] {L:track-rework} Automatic flyovers go toward the level the branch ends on
   - Context: Anita 12-28: a branch from 0 to -1 flies over (0, +1, -1); it should fly under and stay there. One going to +1 shouldn't go up, down and up again. Cause (flyover.rs, read only): ramp_leg never looks at the end level; lay_flyover only joins the legs on the main's level. Her words and an idea: notes/T-8221.md. After T-8192.
   - Goal: A crossing leg ramps once, toward the level the drawn route ends on, and stays there where it fits
 - T-8229 [P3] {L:track-rework} {waits:Anita's yes (the map would jump to the fault)} A refused Construct says which piece is at fault
