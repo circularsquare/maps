@@ -151,7 +151,7 @@ and follows the blueprint width on planned single and double track.
   Corners less than 40 m apart along a piece form one bend with a tower at its midpoint. A bend within 40 m
   of a joined end takes the place of the nearer end's tower. Extra towers divide gaps evenly to keep them at most
   300 m apart. A station replaces towers within 15 m of the stop. Towers appear once the piece is placed and hide with the mode.
-  Each tower has a bar across the cables and a white dot in the middle. The thicker parts on the cables shorten as the
+  Each tower has a bar across the cables and a white dot in the middle. The thicker parts on the cables follow them round the tower's bend and shorten as the
   cables draw closer together (`cable_towers` in the simulation, `M_TOWER` in `map/gradeMarks.ts`). They fade as 300 m gets from
   five tower widths down to 2.5, and are blue while planned. No pointer finds a tower.
 - Maglev track has regular width. A single stroke has a pale middle up to 70% of its width, with at least one device pixel
@@ -282,7 +282,7 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
   fatter than the sides, so curves made of short segments do not pinch the gap. All casings
   draw before any colour, giving one outline. Each band is drawn square to the path
   between its shifted ends, so it keeps its width as it crosses the bundle.
-  Line and track strokes drop points closer than 8 plane m to the last one kept (`MIN_SEG_M`).
+  Line and track strokes drop points closer than 8 plane m to the last one kept (`MIN_SEG_M`; 0.1 on a cable, `CABLE_MIN_SEG_M`).
   The last point stays, moving the segment before it if too close.
 - **Traffic** takes a second set of places (`NetworkRenderer.placeLook`). Each slot is as wide as
   its line's riders on that stretch between stops, so a trunk is the sum of its lines. A click

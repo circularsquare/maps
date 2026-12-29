@@ -440,25 +440,25 @@ export function buildMarks(
   jn.forEach((n, i) => {
     if (n.crosses || n.geomCrosses) {
       const tier = (n.builtPorts >= 3 ? 0 : 1) + (n.crosses ? 0 : 2);
-      marks.push(junctions[i * 2], junctions[i * 2 + 1], M_JUNCTION, 0, tier, n.level, 0);
+      marks.push(junctions[i * 2], junctions[i * 2 + 1], M_JUNCTION, 0, tier, n.level, 0, 0);
     }
   });
   // T-3164: one-way track no train can use, at any node but a station; pointing in wins where both
   for (const n of s.nodes) {
     if (!n.unusable || n.platform > 0) continue;
     const p = nodeWorld.get(n.id, n.builtPorts < n.ports) ?? toLocal(n.lng, n.lat, WORLD_ANCHOR);
-    marks.push(p[0], p[1], n.unusable & 1 ? M_CONVERGE : M_DIVERGE, 0, n.builtPorts >= n.ports ? 0 : 1, n.level, 0);
+    marks.push(p[0], p[1], n.unusable & 1 ? M_CONVERGE : M_DIVERGE, 0, n.builtPorts >= n.ports ? 0 : 1, n.level, 0, 0);
   }
   const cx = s.crossings;
   if (cx) for (let k = 0; k + 4 < cx.length; k += 5) {
     const kind = cx[k + 2];
     const shape = kind === 1 ? M_BAD : kind === 2 ? M_LOOSE : M_CROSSING;
     const tier = (cx[k + 4] === 1 ? 0 : 1) + (kind === 3 ? 2 : 0);
-    marks.push(cx[k], cx[k + 1], shape, 0, tier, cx[k + 3], 0);
+    marks.push(cx[k], cx[k + 1], shape, 0, tier, cx[k + 3], 0, 0);
   }
   // (a heading runs from east to north, a mark's angle to the south as local y does)
   const tw = s.towers;
-  if (tw) for (let k = 0; k + 4 < tw.length; k += 5) marks.push(tw[k], tw[k + 1], M_TOWER, -tw[k + 2], tw[k + 3] === 1 ? 0 : 1, tw[k + 4], 0);
+  if (tw) for (let k = 0; k + 6 < tw.length; k += 7) marks.push(tw[k], tw[k + 1], M_TOWER, -tw[k + 2], tw[k + 3] === 1 ? 0 : 1, tw[k + 4], tw[k + 5], tw[k + 6]);
   let plannedXos: typeof s.edges | null = null;
   for (const e of s.edges) if (!e.built && e.crossover) (plannedXos ??= []).push(e);
   if (plannedXos) {
@@ -501,7 +501,7 @@ export function buildMarks(
         stDist = Math.sqrt(bestD2);
         if ((mx - sx) * dx + (my - sy) * dy < 0) { dx = -dx; dy = -dy; }
       }
-      marks.push(mx, my, M_XO, Math.atan2(dy, dx), e.off ? 3 : 1, Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(z / LEVEL_M))), stDist);
+      marks.push(mx, my, M_XO, Math.atan2(dy, dx), e.off ? 3 : 1, Math.max(-LEVEL_MAX, Math.min(LEVEL_MAX, Math.round(z / LEVEL_M))), stDist, 0);
     }
   }
   // T-3562: a loop at the first piece a line's run goes over twice in the same direction, at the piece's middle
@@ -516,7 +516,7 @@ export function buildMarks(
     if (!pts || pts.length < 6) continue;
     const k = Math.floor((pts.length / 3 - 1) / 2) * 3, f = ((pts.length / 3 - 1) % 2) / 2;
     const z = pts[k + 2] + f * (pts[k + 5] - pts[k + 2]);
-    marks.push(pts[k] + f * (pts[k + 3] - pts[k]), pts[k + 1] + f * (pts[k + 4] - pts[k + 1]), M_REPEAT, 0, builtEdge.get(id!) === false ? 1 : 0, Math.max(-3, Math.min(3, Math.round(z / LEVEL_M))), 0);
+    marks.push(pts[k] + f * (pts[k + 3] - pts[k]), pts[k + 1] + f * (pts[k + 4] - pts[k + 1]), M_REPEAT, 0, builtEdge.get(id!) === false ? 1 : 0, Math.max(-3, Math.min(3, Math.round(z / LEVEL_M))), 0, 0);
   }
   lap("rest.marks");
   // T-3094, T-5264: chevrons along one-way track, incrementally cached per edge with local-component peer clearance

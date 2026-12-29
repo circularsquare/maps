@@ -556,7 +556,8 @@ impl TrackApi {
         if d.pis.iter().map(|p| p.at(Lv::GROUND).quantised().corner()).eq(next_pis.iter().copied()) {
             return Ok(Reshape { op: Op::Batch(vec![]), line: line_of(net, &d, &[]), tracks: d.tracks.n(), kind: d.kind, before: None, after: None });
         }
-        let old_radii = net.fit_shape(&vertices_of(net, &d, &[])).radius;
+        let old_fit = net.fit_shape(&vertices_of(net, &d, &[]));
+        let old_radii = &old_fit.radius;
         let old = std::mem::replace(&mut d.pis, next_pis);
         // T-2927: street tram track shaped by hand no longer follows the street
         if d.kind == TrackKind::StreetTram {
@@ -565,14 +566,26 @@ impl TrackApi {
         let same_count = old.len() == d.pis.len();
         let mut moved: Vec<(u32, f64, f64)> = vec![];
         let mut others: Vec<(u32, u32, EdgeData)> = vec![];
+        // A kind that turns at its joints keeps them where the player placed them, but one whose own corner is dragged.
+        let off = d.kind.spec().corner_radius.map(|_| joint_corners(net, id, &old_fit));
         if !old.is_empty() && !d.pis.is_empty() {
-            let ends = [(d.a, old[0], d.pis[0]), (d.b, old[old.len() - 1], d.pis[d.pis.len() - 1])];
-            for (node, near_old, near_new) in ends {
+            let last = [old.len() - 1, d.pis.len() - 1];
+            // (any corner of a wide turn at the end is dragged for the end)
+            let grabbed = |w: usize| {
+                let n = off.filter(|_| same_count).map_or(1, |off| off[w].max(1));
+                (0..n).map(|k| if w == 0 { [k; 2] } else { last.map(|l| l - k) }).find(|&[o, p]| (old[o].x, old[o].y) != (d.pis[p].x, d.pis[p].y)).unwrap_or(if w == 0 { [0; 2] } else { last })
+            };
+            let ends = [(0, d.a), (1, d.b)].map(|(w, n)| (n, old[grabbed(w)[0]], d.pis[grabbed(w)[1]]));
+            for (w, (node, near_old, near_new)) in ends.into_iter().enumerate() {
                 if (near_old.x, near_old.y) == (near_new.x, near_new.y) || moved.iter().any(|m| m.0 == node) {
                     continue;
                 }
                 let Some((o, which, od, far, joint)) = self.free_joint(node, id, near_old, built_ok) else { continue };
-                let Some((x, y)) = joint.node_at((near_new.x, near_new.y), (far.x, far.y)) else { continue };
+                let at = match off {
+                    Some(off) => (off[w] > 0).then(|| (net.node_x[node as usize] + near_new.x - near_old.x, net.node_y[node as usize] + near_new.y - near_old.y)),
+                    None => joint.node_at((near_new.x, near_new.y), (far.x, far.y)),
+                };
+                let Some((x, y)) = at else { continue };
                 moved.push((node, quant(x), quant(y)));
                 others.push((o, which, od));
             }
@@ -592,6 +605,9 @@ impl TrackApi {
             .collect();
         let cap = edit_cap(self.route_cap, self.route_kind_of(d.tracks.n()), d.kind);
         design_corners(net, &mut d, &moved, &made, cap);
+        if let Some(off) = off {
+            self.turn_at_ends(&mut d, id, &old, off, &moved, cap);
+        }
         let line = relaid(net, id, &mut d, &moved);
         let (tracks, kind) = (d.tracks.n(), d.kind);
         if moved.is_empty() {
@@ -614,10 +630,42 @@ impl TrackApi {
             } else if joint == b {
                 after = Some(o);
             }
+            if off.is_some() {
+                let (was, off) = (od.pis.clone(), joint_corners(net, o, &net.fit_shape(&vertices_of(net, &od, &[]))));
+                self.turn_at_ends(&mut od, o, &was, off, &moved, cap);
+            }
             relaid(net, o, &mut od, &moved);
             ops.push(Op::Edge { id: o, data: Some(od) });
         }
         Ok(Reshape { op: Op::Batch(ops), line, tracks, kind, before, after })
+    }
+
+    /// The corners off the ends of reshaped piece `id` laid again for its new way on, but one the edit moved without its node
+    /// (`moved`): `off` of `old` turned there (`joint_corners`).
+    fn turn_at_ends(&self, d: &mut EdgeData, id: u32, old: &[Corner], off: [usize; 2], moved: &[(u32, f64, f64)], cap: f64) {
+        let net = &self.w.net;
+        let same = |p: &Corner, o: &Corner| (p.x, p.y) == (o.x, o.y);
+        let goes = |n: u32| moved.iter().any(|m| m.0 == n);
+        let first = if goes(d.a) || d.pis.iter().zip(&old[..off[0]]).all(|(p, o)| same(p, o)) { off[0].min(d.pis.len()) } else { 0 };
+        let last = if goes(d.b) || d.pis.iter().rev().zip(old.iter().rev().take(off[1])).all(|(p, o)| same(p, o)) { off[1].min(d.pis.len() - first) } else { 0 };
+        d.pis.truncate(d.pis.len() - last);
+        d.pis.drain(..first);
+        let ends = [d.a, d.b].map(|n| {
+            let at = moved.iter().find(|m| m.0 == n).map_or((net.node_x[n as usize], net.node_y[n as usize]), |m| (m.1, m.2));
+            (n, at)
+        });
+        let gets = ends.map(|(n, _)| net.port_count(n) >= 2);
+        let ends = [0, 1].map(|w: usize| {
+            let (n, at) = ends[w];
+            let ports = &net.node_ports[n as usize];
+            let ahead = ports.find(id, w as u32).is_none_or(|q| ports.side[q] == 1);
+            (at, net.node_level[n as usize], net.node_heading[n as usize] + if ahead { 0.0 } else { PI }, w as u32)
+        });
+        let [a, b] = fresh_leads(d, ends, &d.pis, gets, net.frame().scaled(), cap);
+        let made: Vec<(usize, f64)> = [a.map(|_| 0), b.map(|_| d.pis.len() + usize::from(a.is_some()))].into_iter().flatten().map(|k| (k, 0.0)).collect();
+        d.pis.extend(b);
+        d.pis.splice(0..0, a);
+        design_corners(net, d, moved, &made, cap);
     }
 
     /// The other piece at a joint of a stroke (T-244) that may follow a corner of `e` next to it
@@ -1205,7 +1253,8 @@ impl TrackApi {
                 let fi = far as usize;
                 let (fx, fy) = (net.node_x[fi], net.node_y[fi]);
                 let far_keep = net.port_count(far) >= 2;
-                let old_radii = net.fit_shape(&vertices_of(net, &d, &[])).radius;
+                let old_fit = net.fit_shape(&vertices_of(net, &d, &[]));
+                let old_radii = &old_fit.radius;
                 // PIs from the moved node outwards
                 let mut v = std::mem::take(&mut d.pis);
                 let mut old_r: Vec<f64> = (0..v.len())
@@ -1223,7 +1272,18 @@ impl TrackApi {
                 let mut made: Vec<Option<f64>> = vec![None; v.len()];
                 let scaled = net.frame().scaled();
                 let cap = edit_cap(self.route_cap, self.route_kind_of(d.tracks.n()), d.kind).max(min_centre_radius(d.kind.spec().min_radius, d.tracks.outer_off_m()));
-                if keep && (v.len() >= 2 || (v.len() == 1 && !far_keep)) {
+                let turns_at_ends = d.kind.spec().corner_radius.is_some();
+                if turns_at_ends {
+                    let mut off = joint_corners(net, e, &old_fit);
+                    if which == 1 {
+                        off.reverse();
+                    }
+                    let stay = off[0]..v.len() - off[1];
+                    v = v[stay.clone()].to_vec();
+                    old_r = old_r[stay].to_vec();
+                    made = vec![None; v.len()];
+                }
+                if keep && !turns_at_ends && (v.len() >= 2 || (v.len() == 1 && !far_keep)) {
                     // its first PI holds the heading: it moves with the node
                     let (ox, oy) = (v[0].x - net.node_x[i], v[0].y - net.node_y[i]);
                     v[0].x = quant(v[0].x + dx + (ox * turn.cos() - oy * turn.sin() - ox));
@@ -1234,20 +1294,15 @@ impl TrackApi {
                     let fp = &net.node_ports[fi];
                     let side = fp.find(e, 1 - which).map_or(1, |q| fp.side[q]);
                     let fdir = if side == 1 { heading(far) } else { heading(far) + PI };
-                    let ends = [((x, y), net.node_level[i], leave, which), ((fx, fy), net.node_level[fi], fdir, 1 - which)]
-                        .map(|(at, level, dir, w)| RailEnd::of_end(at, level, dir, d.shift[w as usize], w, scaled));
-                    let between: Vec<Pi> = v.iter().map(|p| p.at(Lv::GROUND)).collect();
-                    let gets = [keep, v.is_empty() && far_keep];
-                    let [near_dir, far_dir] = [0, 1].map(|i| gets[i].then_some(ends[i].dirs[0]));
-                    let how = LeadHow { scaled, cap, full: true, street: None, between: R_CAP };
-                    let [near, far] = end_leads([&|_| near_dir, &|_| far_dir], [0, 1].map(|i| Pi::new(ends[i].x, ends[i].y, 0.0, ends[i].level)), &between, &how)
-                        .map(|l| l.map(|l| l.p));
+                    let ends = [((x, y), net.node_level[i], leave, which), ((fx, fy), net.node_level[fi], fdir, 1 - which)];
+                    let gets = [keep, (turns_at_ends || v.is_empty()) && far_keep];
+                    let [near, far] = fresh_leads(&d, ends, &v, gets, scaled, cap);
                     if let Some(p) = far {
-                        v.push(p.corner());
+                        v.push(p);
                         made.push(Some(0.0));
                     }
                     if let Some(p) = near {
-                        v.insert(0, p.corner());
+                        v.insert(0, p);
                         made.insert(0, Some(0.0));
                     }
                 }
