@@ -463,7 +463,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
   - Context: T-7791's look, 12-29: dragging a train in the timetable can put it a minute behind another of its own line, and 'trains needed' went from 5 to 6, with no word about either while dragging. After T-7791 lands.
   - Goal: While dragging, the hint says when the new time needs another train
-- T-8352 [P3] {L:small-fixes} Undo survives a crossover built after stop editing
+- T-8352 [P3] {L:small-fixes} {waits:Anita's answer to a-2026-12-29-62 on the price coming back; then T-7911 on master first} Undo survives a crossover built after stop editing
   - Context: Found 12-29, same before: remove a line's end stop, Stop editing: the game builds the crossover the new end needs ($40.1M in the look) and the whole undo list empties, as Construct does. The player only edited stops. The track lead decides how.
   - Goal: After Stop editing, Ctrl+Z still brings back the line as it was
 - T-8353 [P2] {L:cleanup} Remove what today's planned track change left unused
