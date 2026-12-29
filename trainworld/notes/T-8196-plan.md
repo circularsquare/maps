@@ -1,0 +1,4 @@
+# T-8196 plan
+
+**Call made mid-build, 12-29 00:13 (orchestrator, answering t8196's question 1):** Yes to all of it: the agent profile, one filtered test for both saves, 3 cores while compiling, the probe as a scratch patch only, no full and no held run. The agent profile makes everything slower than the game, so judge by the shares and the counts, not the seconds. No gates needed either, since nothing lands. Question: "agent_cargo.py test claims up to 3 cores and forces profile agent (inherits release, opt-level 1), worker rules forbid --release. May I use that for one single-threaded filtered test of both saves, allowing 3 for compilation only, then check, gates, and keep the probe as a scratch patch only, skipping full and held per diagnosis? Otherwise please specify an allowed release and 2-core entry point."
+
