@@ -81,7 +81,7 @@ takes any question with a sign), `Hover::called_off` in the sim.
 - `trainworld/app/src/game/quotes.ts`
 - `trainworld/sim/src/track/world/history.rs`
 - `trainworld/sim/src/track/wasm/money.rs`
-- `trainworld/sim/src/track/wasm/hover.rs`
+- `trainworld/sim/src/track/hover.rs`
 - `trainworld/app/src/workers/clockClient.ts`
 
 Tests: `app/src/workers/stopSign.test.ts` (new), `sim/src/track/wasm/tests/blueprint_tests.rs`, `sim/src/track/world_tests.rs`.
