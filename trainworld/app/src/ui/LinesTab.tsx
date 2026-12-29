@@ -399,6 +399,11 @@ interface LineProps extends Figures {
   end?: string;
 }
 
+function nameBesideBullet({ name, letter }: LineInput): string {
+  const prefix = letter + " ";
+  return letter && name.startsWith(prefix) ? name.slice(prefix.length).trimStart() || name : name;
+}
+
 const LineRow = memo(function LineRow({ l, st, handlers, cls, depth, markDepth, eyes, renaming, city, riders, money, showTrains,
   kind, near, distance, at, lev, v, flip, start, end, d, k, pending, trains, net, run, up }: LineProps) {
   if (import.meta.env.DEV) listStats.lineRows++;
@@ -413,7 +418,7 @@ const LineRow = memo(function LineRow({ l, st, handlers, cls, depth, markDepth, 
           onBlur={(e) => { handlers.current.rename(null); renameLine(l.id, e.currentTarget.value); }} onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") handlers.current.rename(null); }} />
       ) : (
         // T-2786: a triple click renames (a double click snaps the camera)
-        <span class="grow line-name" onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); handlers.current.rename(l.id); } }}>{l.name}</span>
+        <span class="grow line-name" data-tip={l.name} onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); handlers.current.rename(l.id); } }}>{nameBesideBullet(l)}</span>
       )}
       {city !== undefined && <span class="val muted w-city" data-tip={city ? t("linesTab.cityTip", { city }) : undefined}>{city}</span>}
       {st.status !== "running" ? (
@@ -837,7 +842,7 @@ export function LinesTab() {
       {ghost && drag && (
         // the dock is zoomed by the UI scale, the pointer is not
         <div class="row-ghost" style={{ left: (drag.x + 12) / uiScale.value + "px", top: (drag.y + 8) / uiScale.value + "px" }}>
-          <Chip line={ghost} plain /><span>{ghost.name}</span>
+          <Chip line={ghost} plain /><span>{nameBesideBullet(ghost)}</span>
         </div>
       )}
       {ghostGroup && drag && (

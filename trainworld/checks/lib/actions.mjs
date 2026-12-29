@@ -442,7 +442,7 @@ export function actions(d) {
         if (!filter.open) await d.control(findBtn);
         await d.fill(findInput, name);
       }
-      const row = id ? `#dock .pane li[data-drop="l:${id}"]` : `#dock .pane li:has(.line-name:text-is("${name}"))`;
+      const row = id ? `#dock .pane li[data-drop="l:${id}"]` : `#dock .pane li:has(.line-name[data-tip=${JSON.stringify(name)}])`;
       try {
         for (let k = 0; k < 3; k++) {
           await d.control({ css: row });
