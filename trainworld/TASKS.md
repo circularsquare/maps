@@ -319,7 +319,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Built with T-7783 B, T-8147 and T-8216 in tree t8232, all checks green. Two sightings in play are being compared with 8800, and the last mends get one more read by Opus. Lands with T-8065's first part.
   - Goal: Clicking a station on an Exact loop never drops another stop
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
-  - Context: Exact stops, end loop First Mid K Mid First: take First off and Mid is the end. Its stop on the way out goes, rightly. But if only that outward platform was picked, the pick is copied onto the arriving stop (reclose_laps, runs.rs), so trains must turn to reach it. Small; the end of notes/T-8239-plan.md says what to do.
+  - Context: Built on claude/t-8239 and lands with T-8232 and T-8065 (tree t8065). Left after that: the tests' click guard (only_clicked_changed, rule R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes; then one test makes the real click.
   - Goal: The new end's arriving stop keeps its own platform
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
