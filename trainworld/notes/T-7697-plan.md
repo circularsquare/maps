@@ -28,8 +28,8 @@ report), docs another tree is changing, and the wording of what stays (Anita: sh
 
 ## Production files
 
-- `trainworld/docs/architecture.md`
-- `trainworld/notes/T-7697.md`
+- `trainworld/docs/ui-map.md`
+- `trainworld/notes/T-7697-ui-map.md`
 
 ## Checks
 
