@@ -463,7 +463,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8343 [P2] {L:achievements} A sound for achievements, and their view in sandboxes
+- T-8343 [P2] {L:achievements} A sound for achievements, and their view in sandboxes (taking, 2026-12-29, agent t8343)
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Earning one is silent now. In a sandbox the view shows with one line on top, 'Sandbox games don't earn achievements'. First of five; after T-5266 (same panel).
   - Goal: An earned achievement plays one short sound, a region's goal a quieter one; the view opens in a sandbox
 - T-8344 [P2] {L:achievements} {waits:built with T-8343, in its tree} Region goals pay achievement points, with a 50% goal
@@ -478,6 +478,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8348 [P2] {L:edit-speed} Kept train paths are right after a stop edit
   - Context: Found 12-29 by ?patch=check on player-big.save: Cairo Line 5, Edit stops, remove the last stop with its x: 'T-4149 check: the kept run samples of lines 4 differ from the model's' (clockMain.ts). Whether a player sees trains drawn off is not known yet.
   - Goal: No edit leaves a line's kept train paths different from ones worked out from nothing
+- T-8349 [P2] {L:edit-speed} The page's lists after an edit follow only what changed
+  - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
+  - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server

@@ -135,6 +135,12 @@ After the code, the same run in the tree, then an undo, then two quick removals.
 No new test or standing check: `?patch=check` compares the settled state after every edit. Changelog: one item if the run on
 master shows the trains vanish.
 
+## Calls after the check (orchestrator, 12-29; notes/T-8348-check-2.md, PASS WITH FIXES)
+- Step 1 also asks that `posted.net` is there before it reads it.
+- Step 2: keep `trainsKept` in a local before it is taken off the state, and pass it to `touchedOf` and `listsPosted`; otherwise the lists of moved lines are cleared all the same.
+- Step 3 comes before `rowsBuilt`, and its state carries no `platforms`.
+- Two runs of player-big.save are fine: the first decides whether the rest is built.
+
 ## Production files
 
 - `trainworld/app/src/workers/clockMain.ts`
