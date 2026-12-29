@@ -87,28 +87,39 @@ type Places = Pick<LineStats, "visits" | "vias">;
 /** A stop or waypoint as a click names it: its place on the line (`Visit.n`, `LineVia.n`) in the lists the player saw. */
 export type PlaceRef = { n: number; seen: Places };
 
-/** What stands at each place: a stop's way, station and platform where trains arrive at it, a waypoint's way, track and share. */
-function standing({ visits = [], vias = [] }: Places): Map<number, { on: string; at: number }> {
-  const out = new Map<number, { on: string; at: number }>();
+/** What stands at a place: a waypoint, or a stop of one way (a line's end is one of both), with its platform or its share of
+ * the track. */
+interface Stand { n: number; what: string; plat: string; at: number }
+function standing({ visits = [], vias = [] }: Places): Stand[] {
+  const out: Stand[] = vias.map((v) => ({ n: v.n, what: `via/${v.edge}/${v.slot}`, plat: String(v.run), at: v.at }));
   for (let k = 0; k + 6 < visits.length; k += 7) {
-    const [run, , node, n, side, plat] = visits.slice(k, k + 7);
-    // (a run starts where the other one, or its own lap, ends)
-    const starts = k === 0 || visits[k - 7] !== run;
-    if (!starts || !out.has(n)) out.set(n, { on: `${run}/${node}/${side}/${plat}`, at: 0 });
+    const [run, , node, n, side, plat] = visits.slice(k, k + 7), what = `${run}/${node}`;
+    // (a lap's first stop is also its last)
+    if (!out.some((x) => x.n === n && x.what === what)) out.push({ n, what, plat: `${side}/${plat}`, at: 0 });
   }
-  for (const v of vias) out.set(v.n, { on: `via/${v.run}/${v.edge}/${v.slot}`, at: v.at });
   return out;
 }
 
 /** The place now of the stop or waypoint `ref` names, which the edits sent before its own may have moved. Null where it is
  * gone, or where some of several alike are: a click never means another one. */
 export function placeNow(st: Places | undefined, { n, seen }: PlaceRef): number | null {
-  const was = standing(seen), it = was.get(n);
-  if (!it || !st) return null;
-  // (one the map has just moved is not yet on the sim's decimetre)
-  const alike = (all: typeof was) => [...all].filter(([, x]) => x.on === it.on && Math.abs(x.at - it.at) < 0.01).map((x) => x[0]).sort((a, b) => a - b);
-  const then = alike(was), now = alike(st === seen ? was : standing(st));
-  return now.length === then.length ? now[then.indexOf(n)] : null;
+  if (!st) return null;
+  const was = standing(seen), now = st === seen ? was : standing(st);
+  const find = (it: Stand): number | null => {
+    // (a waypoint the map has just moved is not yet on the sim's decimetre)
+    const alike = (all: Stand[], anyPlat: boolean) => all.filter((x) => x.what === it.what && (anyPlat || x.plat === it.plat) && Math.abs(x.at - it.at) < 0.01).map((x) => x.n).sort((a, b) => a - b);
+    const same = (anyPlat: boolean) => {
+      const then = alike(was, anyPlat), left = alike(now, anyPlat);
+      return left.length === then.length ? left[then.indexOf(it.n)] : null;
+    };
+    const own = same(false);
+    if (own !== null) return own;
+    // a stop that has become the line's end is one with the other way's, on the platform trains arrive at
+    const end = same(true);
+    return end !== null && now.filter((x) => x.n === end).length > 1 ? end : null;
+  };
+  const found = new Set(was.filter((x) => x.n === n).map(find));
+  return found.size === 1 ? [...found][0] : null;
 }
 
 /** Single stop-count rule shared by the line inspector panel and the Edit stops banner. Only an

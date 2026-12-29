@@ -134,12 +134,13 @@ export function queueStopEdit(f: () => Promise<void>): Promise<void> {
 }
 /** queued stop edits not yet answered (`queueStopEdit`) */
 let chained = 0;
-/** The undos and redos not yet answered. */
-let undoing: Promise<unknown> = Promise.resolve();
+/** The undos and redos not yet answered, and how many of them still wait for the clicks made before them. */
+let undoing: Promise<unknown> = Promise.resolve(), undosWaiting = 0;
 /** T-4114: a plain stop click (`toggleStop`, which the worker reads against the stops it holds), sent at once, not after
- * the clicks still out; edits queued after it wait for it as for the others. Behind a queued edit it keeps its place. */
+ * the clicks still out; edits queued after it wait for it as for the others. Behind a queued edit, or an undo that waits, it
+ * keeps its place. */
 export function sendStopEdit(f: () => Promise<void>): Promise<void> {
-  if (chained > 0) return queueStopEdit(f);
+  if (chained > 0 || undosWaiting > 0) return queueStopEdit(f);
   if (stopsQueued.peek() === 0) stopsMoved = performance.now();
   stopsQueued.value++;
   const p = f().finally(() => { stopsQueued.value--; stopsMoved = performance.now(); });
@@ -182,7 +183,8 @@ async function undoTurn(): Promise<() => void> {
   if (clicksBusy()) await afterClicks();
   let done = () => {};
   undoing = Promise.all([undoing, new Promise<void>((r) => (done = r))]);
-  await afterStopEdits();
+  undosWaiting++;
+  await afterStopEdits().finally(() => undosWaiting--);
   return done;
 }
 
@@ -198,10 +200,15 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   }
   breakDeleteRun();
   if (!silent) beforeEdit?.(op);
-  if (!sink) return { ok: false, issues: [], charge: 0 };
   // T-4311: an undo that waits is still sent as the track run that asked (`asRun`)
   const run = sendingRun();
-  const undone = op.op === "undo" || op.op === "redo" ? await undoTurn() : undefined;
+  if (op.op !== "undo" && op.op !== "redo") return sendEdit(op, quiet, silent, early, game, run);
+  const undone = await undoTurn();
+  try { return await sendEdit(op, quiet, silent, early, game, run); } finally { undone(); }
+}
+
+async function sendEdit(op: EditOp, quiet: boolean, silent: boolean, early: boolean | "rows" | "click", game: number | undefined, run: ReturnType<typeof sendingRun>): Promise<EditAnswer> {
+  if (!sink) return { ok: false, issues: [], charge: 0 };
   noteEdit(op, world.peek());
   if (op.op !== "fares" && op.op !== "border" && op.op !== "undo" && op.op !== "redo") editsSent.value++;
   // `early` (T-1407): the answer may come before `world` holds the edit (`a.early`); "rows" (T-2766, a stop click):
@@ -209,7 +216,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   // clicked on the map): the answer may come once the map the tools pick on holds it (map/clickMap.ts), before `world`
   const ctxBefore = editContext?.();
   const stamp = game ?? ctxBefore?.game;
-  const a = await asRun(run, () => sink!(op, early, game)).finally(undone);
+  const a = await asRun(run, () => sink!(op, early, game));
   if (a.ok && BRINGS_BACK.has(op.op)) broughtBack.value++;
   const wantFinalize = a.ok && early !== "rows" && TRAITS[op.op].lineStops && "line" in op && typeof op.line === "number";
   const shouldFinalizeOutside = () => {
