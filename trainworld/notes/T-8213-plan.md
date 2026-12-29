@@ -60,6 +60,10 @@ radius is 2 m, its far point is 7 m past the middle, and a 3 m cabin on it stays
 - The flag goes wherever `ST_TRAM` does: `networkStations.ts` 593's mask, `lineAhead.ts` 311, `stationAhead.ts` 63. Without it a station would flash square for a moment after a click.
 - **No gray platforms in a cable station**, on the map or in the ghost: Anita, 12-28, "i also think the "gray "platforms' are a bit ugly and we can maybe just drop them." The strips are left out where they are made (`networkStations.ts`, `stationTool.ts`
   609), by the same flag; the platforms themselves stay in the simulation. Clicking may keep the square.
+- **Every cable station is the same rounded square, also where the cable turns in it** (12-29, from the builder's pictures: the box followed the bend and came out with a notch and a pointed corner, at zoom 14 too).
+  Its middle is the platform's middle and it points from one end of the platform to the other; the wire turns inside it. A platform is always 20 m, so a turn and the half circle fit. One helper in
+  `stationGeometry.ts` takes a `PlatformShape` and gives it back straight (`phi` 0, no `pts`), used by the look wherever a cable box's shape is made: `networkStations.ts` (built and planned), `movePlan.ts`, the ghost in
+  `stationTool.ts`. Only the drawn box: the platform in the simulation, the wires and the cabins keep the bend.
 - The waiting room joins at the middle of a side, which stays straight. Zoomed-out dots stay.
 
 ## Not done, and why
