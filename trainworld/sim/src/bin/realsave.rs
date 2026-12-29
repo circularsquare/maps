@@ -19,6 +19,7 @@
 //!
 //! Station and line names are tidied as they go in (T-1442, `track::names`): the lines lose their
 //! feed ("subway 6X" is "6X"), the stations their capitals and "STATION".
+//! Of stations the game joins into one, the one with the most important trains gives the name (T-8193, `joined_names`).
 //!
 //! Writes `nyc_real.twt2` (the network part of a save, uncompressed, in the game's Mercator frame
 //! with its settled rates, T-3233; each line's turnbacks are laid as a player's line-add lays them,
@@ -31,6 +32,7 @@
 
 use serde_json::{json, Value};
 use trainworld_sim::track::geom::{self, Lv, Pi};
+use trainworld_sim::joined_names;
 use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
 use trainworld_sim::track::net::{EdgeData, Issue, LineData, Network, NodeData, PathEntry, StationData};
@@ -610,6 +612,8 @@ fn main() {
         w.reload();
     }
     eprintln!("stations made anchors: {merged}");
+    let line_kinds: Vec<_> = line_ids.iter().map(|&(li, id)| (id, lines[li]["kind"].as_str().unwrap_or(""))).collect();
+    joined_names::name_joined(&mut w.net, &line_kinds);
     // Lay each line's turnback crossovers and stored return as the game's line-add does.
     let (mut laid, mut refused) = (0usize, 0usize);
     for &(li, id) in &line_ids {
