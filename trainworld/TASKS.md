@@ -318,7 +318,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8232 [P3] {L:track-simplify} {waits:cloud builder B has it} An Exact loop's click keeps the way back's stop
   - Context: Built with T-7783 B, T-8147 and T-8216 in tree t8232, all checks green. Two sightings in play are being compared with 8800, and the last mends get one more read by Opus. Lands with T-8065's first part.
   - Goal: Clicking a station on an Exact loop never drops another stop
-- T-8239 [P3] {L:track-simplify} Shortening an Exact end loop keeps its other stops
+- T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} Shortening an Exact end loop keeps its other stops
   - Context: Exact stops, end loop First Mid K Mid First: taking First off also drops Mid's stop on the way out without a word, since exact_closed (runs.rs:337, 570) compares stations, not platforms. Trains must not then stop at both platforms of Mid in a row. Older than T-8232; Opus, review t8232-opus2.md point 6.
   - Goal: Taking a loop's first station off never drops another stop
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need

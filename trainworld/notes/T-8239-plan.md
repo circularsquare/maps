@@ -122,3 +122,7 @@ T-7256, loop stop edits, landed at +34/−18 in about 53 minutes from launch (`t
 **Review conclusion:** The stored-arrival model is simplest. The player-facing interpretation remains on the edge because an existing per-lap preservation assertion and the prohibition on consecutive Mid stops cannot both hold literally. Hold the build for Anita's answer.
 
 VERDICT: simplest
+
+## The question is answered (orchestrator, 12-29)
+
+Yes: one lap keeps the outward platform and the other the homeward one, each train stops at Mid once. That keeps both of the player's picks (goal Track 6) and is what a circle does already; it needs no word from Anita. A one-way loop with two picked platforms at its new end keeps the arriving one, as today; that stays out of this build.
