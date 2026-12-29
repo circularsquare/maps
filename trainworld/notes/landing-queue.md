@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-29 09:40)
+# Trees waiting to land (landing agent, 12-29 09:55)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -14,7 +14,7 @@ Master is green at 9130f54d1 (sim/ f3224656beb8), WASM built in the main folder.
 
 **t8179c** (T-8179, both halves, `fix`, closes, changelog item in the tree) waits for a mend (a branch drawn partway beside a planned station) and for Anita's answer to a-2026-12-29-24: it adds rules R118 and R119 and rewords none. Its tests of 07:50 (stack58) no longer count, since master's sim/ has moved: rebase, full run, held saves, edit-work (then at most +9%, built-platform-sides), riders. The landing agent's `t8179c/finish.sh <ask id>` still names t8247, which has landed: take that part out. Tree t8179b stays until the orchestrator's word; its work is in t8179c.
 
-- On master since 12-29 02:15: T-8191 (open until Boston, Bucharest and Milan are rebuilt), T-7690 in two parts, T-7697's country data (open: the track and service docs in seven files), T-8233, T-8170, T-8230, T-7992, T-4020, T-7125 (the long wait at three single branches is T-8234), T-8238, T-8221 with T-8192, T-8242, T-3744, T-8245, T-8236, T-7968, T-8237, T-6852 parts 3a and 3b (open), T-8240 (open: the rebuilds), T-8249, T-8244, T-1258 and T-315 (both open until their zones are rebuilt); then T-8039, T-7783 with T-8147, T-8216 and T-8065, T-6852 parts 3 and 4 (open), T-7720, T-8254, T-8253, T-8255, T-8198 (open), T-8232, T-8247.
+- On master since 12-29 02:15: T-8191 (open until Boston, Bucharest and Milan are rebuilt), T-7690 in two parts, T-7697's country data (open: the track and service docs in seven files), T-8233, T-8170, T-8230, T-7992, T-4020, T-7125 (the long wait at three single branches is T-8234), T-8238, T-8221 with T-8192, T-8242, T-3744, T-8245, T-8236, T-7968, T-8237, T-6852 parts 3a and 3b (open), T-8240 (open: the rebuilds), T-8249, T-8244, T-1258 and T-315 (both open until their zones are rebuilt); then T-8039, T-7783 with T-8147, T-8216 and T-8065, T-6852 parts 3 and 4 (open), T-7720, T-8254, T-8253, T-8255, T-8198 (open), T-8232, T-8247, T-8258.
 - **Changelog ids**: a tree whose own items carry c-numbers loses those master has used by then (the landing takes them for edits of master's items). After its rebase, give them ids of their own (`t8232-1`) and put master's back; `finish` prints how many it parked.
 - A tree older than 1b036923d that still passes the stop and turn times to set_line_with_trains, set_bus_line or set_ferry_line gets a compile error at its rebase: drop the two times from the call.
 
