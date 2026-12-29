@@ -71,8 +71,10 @@ class WorldStampTests(unittest.TestCase):
                     mock.patch.object(realnet, "WORK", str(out)), \
                     mock.patch.object(realnet, "world_stamp", return_value=expected), \
                     mock.patch.object(realnet, "line_ends", return_value=[]), \
+                    mock.patch("real_names.write") as write_names, \
                     mock.patch.object(sys, "argv", ["realnet.py", "ship", "seo"]):
                 realnet.cmd_ship()
+            write_names.assert_called_once()
             shipped_header, shipped_track = _read_header(root / "data" / "packs" / "real" / "seo.save")
             self.assertEqual((shipped_header["city"], shipped_header["region"], shipped_track),
                              (expected["city"], expected["region"], b"TWT7payload"))

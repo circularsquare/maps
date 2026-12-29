@@ -1094,6 +1094,13 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
 
 #### Real networks
 
+- `pipeline/real_names.py [city ...]` writes `packs/real/<id>.names.json` beside each finished save.
+  Station rows hold the saved name, Mercator x and y in whole millimetres and names by locale.
+  Line rows hold the zero-based line index, saved name and complete names by locale.
+  Stations match a country stop by name within 400 m, nearest per language. A named route must
+  serve at least a quarter of the line's stations. Exact names precede suffix matches, then the
+  route serving more stations wins. Shipping regenerates the file. A freeze keeps it if present
+  and resaving checks every row against the new save before copying it.
 - `packs/real/<id>.save` for New York, London, Paris, Tokyo, Seoul,
   Toronto and Sendai, made by hand from timetables, and the cities in `pipeline/realauto.json`
   (big metros that have a pack), made with no hand work from noritetsu's OSM

@@ -96,7 +96,11 @@ Chinese take theirs, as Intl (ICU) writes them for the locale.
 
 - Save data and anything stored: ids, kinds, slot keys, the names a player gave.
 - Station, line, zone and place names from the data (they are the data's, in their own language). Registry
-  cities, zones, basemap labels and CJK/Korean place search results are the exceptions (below).
+  cities, zones, basemap labels and CJK/Korean place search results are exceptions (below).
+  For [real networks](architecture.md#real-networks) the pipeline also prepares station and line
+  names from the map in a separate file. Missing translations and names already in the target
+  script keep the saved wording. Line codes stay, numbered lines use `lineActions.defaultName`
+  and an express suffix uses the language's word for express.
 - Logs, `console.*`, thrown errors that only a developer sees, the `?debug` readouts, checks' output.
 - Message keys, CSS classes, `data-*` values other than `data-tip`, URLs.
 - The privacy and terms pages (the English is the binding text). The licence notices are on the about page

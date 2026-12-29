@@ -16,7 +16,7 @@
 
 A freeze is `data/frozen/<stamp>/`: `packs/` holds hard links to every file a production build
 copies from data/packs (vite.config.ts: each registered zone's five files,
-outlines.json, realms.geojson, market-drives.bin, market-zones.bin, real/*.save, realgraph/*.rgr and its index.json, place-index/), `game/` copies of the four data
+outlines.json, realms.geojson, market-drives.bin, market-zones.bin, real/*.save and *.names.json, realgraph/*.rgr and its index.json, place-index/), `game/` copies of the four data
 files the app bundles (registry.json, market-rows.json, zone-aliases.json, zone-names.json,
 zone-shown.json), and
 `manifest.json` each file's size and modified time. A hard link keeps a file as it was because every
@@ -107,7 +107,7 @@ def build_files(root):
     # T-2054: optional, as the market takes the drive rule without them; `pack_fit` refuses one without the other
     have += [f for f in ("market-drives.bin", "market-zones.bin") if (packs / f).is_file()]
     missing = [f for f in want if f not in have]
-    for sub, ok in (("real", lambda n: n.endswith(".save")), ("realgraph", lambda n: n.endswith(".rgr") or n == "index.json"), ("outlines", lambda n: n.endswith(".json"))):
+    for sub, ok in (("real", lambda n: n.endswith((".save", ".names.json"))), ("realgraph", lambda n: n.endswith(".rgr") or n == "index.json"), ("outlines", lambda n: n.endswith(".json"))):
         if (packs / sub).is_dir():
             have += [f"{sub}/{n}" for n in sorted(os.listdir(packs / sub)) if ok(n)]
     index = packs / "place-index"  # T-4004: optional, as search then finds near towns only

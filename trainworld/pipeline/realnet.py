@@ -1571,6 +1571,7 @@ def cmd_ship():
     import gzip
     import struct
     import shared_lock
+    import real_names
     stamp = world_stamp()
     out = os.path.join(ROOT, "data", "packs", "real")
     os.makedirs(out, exist_ok=True)
@@ -1588,6 +1589,7 @@ def cmd_ship():
         with open(p + ".new", "wb") as f:
             f.write(gzip.compress(b"TWG1" + struct.pack("<I", len(hj)) + hj + raw[8 + n:], mtime=0))
         shared_lock.replace_atomic(p + ".new", p)
+        real_names.write(city, p, out)
         print(f"{city}: {os.path.getsize(p):,} bytes -> {p}")
 
 
@@ -1603,6 +1605,7 @@ def cmd_resave():
     import time
     import shared_lock
     import simbin
+    import real_names
     src, out = (os.path.abspath(p) for p in sys.argv[2:4])
     # an older build still in an open tab, and the freezes, hold the originals
     assert not os.path.exists(out) or not os.path.samefile(src, out), "resave writes to another folder than it reads"
@@ -1629,6 +1632,7 @@ def cmd_resave():
         with open(p + ".new", "wb") as f:
             f.write(gzip.compress(_game_bytes(header, track, r["level"]), mtime=0))
         shared_lock.replace_atomic(p + ".new", p)
+        real_names.copy_checked(city, src, p)
         lines += r["lines"]
         stopped += [f"{city} {line}" for line in r["stopped"]]
         print(f"{k} of {len(cities)} {city}: {r['lines'] - len(r['stopped'])} of {r['lines']} lines run, {r['stops']:,} stops, "

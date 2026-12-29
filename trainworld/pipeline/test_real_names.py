@@ -1,0 +1,112 @@
+"""Station and line identity through shipping and resaving (architecture.md, Real networks)."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import real_names as names
+import freeze
+
+
+class RealNamesTest(unittest.TestCase):
+    def setUp(self):
+        self.save = {"nodes": [{"name": "Shoji", "x": 0.001, "y": -0.002},
+                               {"name": "Shoji", "x": 1112, "y": 0},
+                               {"name": "大阪", "x": 2224, "y": 0}],
+                     "lines": [{"name": "Main Line", "stops": [0, 2]},
+                               {"name": "Main Line", "stops": [1, 2]}]}
+        self.stops = {
+            10: ({"name": "小路", "name:en": "Shōji"}, 0, 0),
+            11: ({"name": "少路", "name:en": "Shoji"}, .01, 0),
+            12: ({"name": "大阪", "name:ja": "大阪駅", "name:en": "Osaka"}, .02, 0),
+            13: ({"name": "小路駅", "name:en": "Shoji (East)", "name:ko": "쇼지"}, .001, 0),
+        }
+        self.rels = {
+            1: ({"type": "route", "name": "本線", "name:en": "Main Line"}, [("n", 10, "stop")]),
+            2: ({"type": "route", "name": "幹線", "name:en": "Other Main Line"}, [("n", 11, "stop")]),
+        }
+
+    def build(self):
+        return names.build(self.save, self.stops, self.rels, "jp")
+
+    def test_nearest_per_language_and_keeps_existing_script(self):
+        self.assertEqual(self.build()["stations"], [
+            ["Shoji", 1, -2, {"ja": "小路", "ko": "쇼지"}],
+            ["Shoji", 1112000, 0, {"ja": "少路"}],
+            ["大阪", 2224000, 0, {"en": "Osaka"}],
+        ])
+
+    def test_same_label_different_routes(self):
+        self.assertEqual(self.build()["lines"], [
+            [0, "Main Line", {"ja": "本線"}],
+            [1, "Main Line", {"ja": "幹線"}],
+        ])
+
+    def test_route_master_supplies_the_line_name(self):
+        self.rels[3] = ({"type": "route_master", "name": "中央本線", "name:en": "Main Line"},
+                        [("r", 1, "")])
+        self.assertEqual(self.build()["lines"][0][2]["ja"], "中央本線")
+
+    def test_russian_route_shortened_in_its_own_script(self):
+        self.rels[1][0]["name"] = "МЦД-2: Нахабино → Подольск"
+        self.rels[2][0]["name"] = "Маршрут: Москва → Тула"
+        lines = names.build(self.save, self.stops, self.rels, "ru")["lines"]
+        self.assertEqual([row[2]["ru"] for row in lines], ["МЦД-2", "Москва - Тула"])
+
+    def test_only_one_side_of_route_name_is_a_stop(self):
+        label = "Osaka - Kobe Line"
+        self.save["nodes"][0]["name"] = "Osaka"
+        self.save["lines"] = [{"name": label, "stops": [0, 2]}]
+        self.stops[10] = ({"name": "大阪", "name:en": "Osaka"}, 0, 0)
+        self.rels[1][0].update({"name": "阪神本線", "name:en": label})
+        self.assertEqual(self.build()["lines"], [[0, label, {"ja": "阪神本線"}]])
+
+    def test_two_short_services_cannot_pool_their_stops(self):
+        self.rels[3] = ({"type": "route_master", "name": "中央本線", "name:en": "Main Line"},
+                        [("r", 1, ""), ("r", 2, "")])
+        routes = names.route_index(self.rels, {10: {0}, 11: {1}})
+        self.assertEqual(names.route_names("Main Line", range(5), routes, "jp", ["ja"]), {})
+
+    def test_local_script_fallback_belongs_to_its_country(self):
+        self.assertEqual(names.translation({"name": "台北"}, "zh-TW", "tw"), "台北")
+        self.assertEqual(names.translation({"name": "台北"}, "ja", "tw"), "")
+        self.assertEqual(names.translation({"name": "台北 Taipei"}, "zh-TW", "tw"), "")
+
+    def test_freeze_includes_only_save_and_names(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(freeze.shared_lock, "read_json", return_value={"cities": []}):
+            real = Path(tmp, "data/packs/real")
+            real.mkdir(parents=True)
+            for file in ("city.names.json", "city.save", "city.json"):
+                (real / file).touch()
+            self.assertEqual(freeze.build_files(tmp)[0], ["real/city.names.json", "real/city.save"])
+
+    def test_labels_ends_and_suffixes(self):
+        self.save["lines"] = [{"name": label, "stops": [0, 2]} for label in
+                              ("Main Line Shoji - 大阪 express（1）", "JC Shoji", "Line 2 Shoji", "U2")]
+        lines = self.build()["lines"]
+        self.assertEqual([r[2]["ja"] for r in lines], ["本線 小路 - 大阪 急行（1）", "JC 小路", "路線2 小路"])
+        self.assertEqual(lines[2][2]["ko"], "2호선 쇼지")
+
+    def test_copy_checks_saved_coordinates_and_line_number(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(names.readsave, "read", return_value=self.save):
+            src = Path(tmp, "src")
+            src.mkdir()
+            save = Path(tmp, "city.save")
+            path = src / "city.names.json"
+            target = save.with_suffix(".names.json")
+            path.write_bytes(json.dumps(self.build()).encode())
+            names.copy_checked("city", src, save)
+            self.assertEqual(target.read_bytes(), path.read_bytes())
+            self.save["nodes"][0]["x"] += .001
+            with self.assertRaisesRegex(ValueError, "station"):
+                names.copy_checked("city", src, save)
+            self.save["nodes"][0]["x"] -= .001
+            self.save["lines"].pop()
+            with self.assertRaisesRegex(ValueError, "line"):
+                names.copy_checked("city", src, save)
+            path.unlink()
+            names.copy_checked("city", src, save)
+            self.assertFalse(target.exists())
