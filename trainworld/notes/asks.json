@@ -181,5 +181,13 @@
     "since": "2026-12-29",
     "by": "world",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-29-28",
+    "title": "Should the check also distinguish Washington’s continuous band-edge",
+    "text": "Ask Anita: Should the check also distinguish Washington’s continuous band-edge steps from genuine gaps, or should those warnings remain? (from r-048038bc T-8255, report)",
+    "since": "2026-12-29",
+    "by": "t8255",
+    "role": "main"
   }
 ]

@@ -107,7 +107,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8254 [P3] {L:small-fixes} Six small things players reported, badges to saves (taking, 2026-12-29, agent t8254)
   - Context: From the 12-28 player reports, causes read by Neon: wrapped diamond badges turn round and split words, the drawing tag covers the track's direction, a boarding hover covers the numbers, -3 walking trips, an articulated bus's peak load without calculating, saves renamed only while playing. All in the plan.
   - Goal: Each of the six reads and behaves right for a player
-- T-8258 [P3] {L:small-fixes} Line names stay readable in the list while trips calculate
+- T-8258 [P3] {L:small-fixes} Line names stay readable in the list while trips calculate (taking, 2026-12-29, agent t8258)
   - Context: 8800, 12-29: opening Berlin (122 lines), the line list shows one character of each name for the two minutes trips calculate, because calculating trips takes the riders column's width and more. Badge 12 has the name 1. Picture: artifacts/trainworld/scratch/look8800-1229c/1_berlin.png.
   - Goal: A line's name has the same width in the list while trips calculate as after
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -443,7 +443,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
 - T-8110 [P2] {L:airports} Eleven more airports get airport trips
-  - Context: Done 12-29: 14 airports have their trips, in freeze 20261229-054833. Left: eleven airports without a row; UBN, AVV and VVI have a rough figure, the other eight none (notes/T-8110.md).
+  - Context: 14 airports have their trips, in freeze 20261229-054833. Two more rows found 12-29: Ulaanbaatar 2,180,000 (2024) and St Kitts 337,676 (estimate), in scratch/orchestrator/t8110/rows2.csv; they join the next data run. Avalon, Santa Cruz and Freeport wait for three small files (asked 12-29). Nothing usable published for Vientiane, Yangon, Kabul, Alexandria, Paro and St Vincent after two searches.
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
