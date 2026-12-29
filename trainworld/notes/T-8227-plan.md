@@ -1,5 +1,7 @@
 # T-8227 and T-8250: new stations and bus stops get names the player would choose
 
+**Call made mid-build, 12-29 10:56 (orchestrator, to t8227):** The demandKept failure isn't yours: it passes here on master and in your tree, it only fails on a busy computer. Neon's review (artifacts/trainworld/review/t8227-T-8227-final-20261229105201953586-neon.md) has two mends, both right: 1. key namesOut by ticket, so two quick clicks with the same name don't erase each other. 2. one table test in the naming owner's test: the same name allowed within 150 m of the real station with a neighbour within 500 m nearest to it, and refused at 151 to 300 m, beyond 500 m, and when the neighbour's nearest real station is another. One small look: the heading reads 'New station names   Name after'; take out 'Name after', the rows say it already, and its string and translation context. New picture of the Defaults area. Typecheck, app tests, gates, i18n, then report with Fate: done if all is green.
+
 Orchestrator plan, 12-29. Read-only review of master. No files changed.
 
 ## Calls of 12-29 (orchestrator; they win over the text below)
