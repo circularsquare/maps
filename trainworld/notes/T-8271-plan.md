@@ -10,3 +10,5 @@
 
 **Call made mid-build, 12-29 15:03 (orchestrator, to t8271):** Order of the last steps: Tokyo, then London, then agent_cargo.py test --full for the landing, and Seoul last, only if time is left. T-8341 (weekend trips between cities) lands before you and touches five of your files, so don't rebase yet; report with your landing finished and I resume you for it.
 
+**Call made mid-build, 12-29 15:04 (orchestrator, to t8271):** Keep your present claim, it is third in line. For the full Rust tests you may once go ahead of the line: cores.py claim ... --first, or agent_cargo.py's own flag for it if it has one (on orchestrator 11's word). Only that one time.
+
