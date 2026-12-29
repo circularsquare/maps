@@ -36,7 +36,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
 - T-8259 [P2] {L:world-tooling} University and hospital updates work on every zone
-  - Context: A light pass skips zones with no fine copy and only counts them: the next data run would do 90 of 342 zones. T-8110 already does airports on such zones. Same landing: no outline rebuilds or downloads, a college's count shared over its campuses, market rows for whole regions. notes/next-data-run.md section 3.
+  - Context: Landed; world data runs the refresh of 228 US and 114 Chinese and North Korean zones, then an airport pass for the five new rows.
   - Goal: The next data run does all 342 zones, and a zone a pass would skip stops it by name.
 - T-3764 [P3] {L:new-countries} {goal:D1} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
@@ -49,7 +49,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
   - Other: notes/T-3659.md
-- T-8282 [P3] {L:solve-speed} The same intercity network always shows the same profit
+- T-8282 [P3] {L:solve-speed} {waits:one run of four steps: does the profit still differ after the second full refresh (notes/T-8282-diagnosis.md); before it, accepted} The same intercity network always shows the same profit
   - Context: Was T-6287 (player report 1796732708), merged 12-24 into T-6581, which checked riders and fares. Undo didn't restore profit. T-7858 may have fixed it: check that first on an intercity save.
   - Goal: Undoing an edit brings an intercity line's profit back to what it was
   - Other: notes/T-6581-check.md
@@ -93,11 +93,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8269 [P1] {L:edit-speed} The diagnostics recorder logs slow frames
   - Context: Anita 12-29: the game feels choppy only on big saves, she can't say when, and offered to play normally while everything is recorded. The recorder logs freezes and edits, not frames. Plan: notes/T-8269-plan.md.
   - Goal: A diagnostics file says when frames were slow, what ran in them and what the player was doing
-- T-8287 [P3] {L:edit-speed} Deleting a long track on a big save doesn't hang
+- T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md); after T-8311's run} Deleting a long track on a big save doesn't hang
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
   - Goal: A long delete on a big save answers quickly, and the reported hang is fixed or ruled out
   - Other: notes/T-7184-diagnosis.md
-- T-8310 [P2] {L:edit-speed} Three small causes of uneven frames on big saves
+- T-8310 [P2] {L:edit-speed} Three small causes of uneven frames on big saves (taking, 2026-12-29, agent t8310)
   - Context: T-8267 measured Anita's North America save (notes/T-8267.md, causes 4, 8 and 6): the simplified track copies are made in 30-80 ms steps, trains are placed by the moment of drawing, and the first pointer moves after loading freeze about 2 s in all.
   - Goal: None of the three shows in the same recording: steps near 8 ms, even train steps, no freeze at the first hover
 - T-8311 [P2] {L:edit-speed} No freeze when the day's period turns on big saves
