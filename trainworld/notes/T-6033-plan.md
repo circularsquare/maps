@@ -1,5 +1,8 @@
 # T-6033 plan: small exclaves, coast and reclaimed land, in every build from now on
 
+**Settled (Anita, 12-29):** "for exclaves that are like... fixing them would break an international border, we dont necessarily have to do those. just exclaves that are within one country should be automatic cleanups". So a piece moves only between two zones of the same country, and never when the piece itself is another country's land, also where a zone holds guest countries. A test covers both. Section 2 already says the first.
+**Settled (world data, 12-29):** no 171 downloads. The big run does the zones whose OpenStreetMap file is on disk (Malaysia) and perhaps a short list Anita says yes to; the rest go with their next rebuild.
+
 Read-only diagnosis, 2026-12-29. Scripts and results: artifacts/trainworld/scratch/t6033/. Anita, 12-10: "tiny exclaves to always be moved into the
 zone that surrounds them everywhere"; 12-29: peninsulas and reclaimed land too, "generally change our rule for going forward as well".
 The code lands before T-791's run over 4,352 zones; the borders of those zones are done in that run, not in a run of their own.
