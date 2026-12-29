@@ -106,7 +106,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
 
 ## Interface
-- T-8244 [P3] {L:fares} Trips start at a stop where riders only board (taking, 2026-12-29, agent t8244)
+- T-8244 [P3] {L:fares} Trips start at a stop where riders only board
   - Context: A station with one line where one direction is boarding only starts no trips that way: search.rs leaves the stop off its leaf list unless Fare per stop is set. Seen 12-29 in T-3744's tree; master reads the same, not run there. Drop the per_stop condition once T-3744 is on master.
   - Goal: Those trips exist at every fare setting
 - T-3729 [P4] {L:steam} Steam store page
@@ -393,8 +393,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8135 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} Real networks' line ends run on by all that's missing
   - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
-- T-8215 [P3] {L:real-networks} {waits:T-8193's city rebuild; then world data counts} Real networks built by country, players pick the zones
-  - Context: Anita 12-28 wonders about building whole countries at a time toward a whole world network, players choosing which zones to include; today each of 42 cities is its own start. First step, world data: count lines, stations and lines left out for Taiwan, then Japan. No building before she has seen the counts.
+- T-8215 [P3] {L:real-networks} {waits:Anita's answers to the two asks of 12-29} Real networks built by country, players pick the zones
+  - Context: Counts and design are done 12-29 (notes/T-8215.md): Taiwan 28 lines and 341 stations, Japan 857 and 8,391, high speed and many local trains missing. Left: Anita's answers on building all of Taiwan as one start and on filling in local trains, then a build plan.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
 - T-8240 [P2] {L:real-networks} {waits:world data, who takes it itself} Rebuilt trams don't take kilometres of detour between neighbouring stops (taking, 2026-12-29, agent t8240)
   - Context: 12-29: rebuilt Berlin, Moscow, Hong Kong and Hiroshima gained 15 tram hops of 1.4 to 8 km between stops 230-830 m apart; their old files are back. Hiroshima's 5 and 8 kept their stops, so it's the routing over the track. Six cities not in the game show long hops too. Details: end of notes/T-8193-plan.md.
