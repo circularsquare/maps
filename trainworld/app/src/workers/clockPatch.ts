@@ -14,6 +14,7 @@ import { drawnEdge, isApart } from "../map/networkEdges";
 import { drawnEdgeNow, drawnRailsNow, readPlan, rowEnv, rowsCanGo, stateRows } from "./clockMain";
 import { posted } from "./clockPost";
 import { cs, send } from "./clockState";
+import { parseHeldRails } from "./heldRails";
 import { EDGE_COL, EDGE_INFO_STRIDE } from "./infoRows";
 import { movedPaths, NEED_SETTLE } from "./clockPatchLines";
 
@@ -80,6 +81,8 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
   for (const id of moved.goneLines) patchedLines.add(id);
   for (const l of moved.newLines) patchedLines.add(l.id);
   const movePlanRows = readPlan(api)?.slice();
+  // (with no ids it answers with every station's)
+  const pushed = edgeIds.length || nodeIds.length ? api.held_rails_rows(edgeIds, nodeIds) : undefined;
   const pts = edges.map((e) => drawnEdgeNow(api, e.id));
   // T-5837: rails for the touched pieces so tools pick/delete on the sim's drawn rails before the full network arrives
   // (railReach node neighbours wait for the network right after)
@@ -100,6 +103,7 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
     pts,
     draw,
     movePlanRows,
+    ...(pushed?.length ? { heldPatch: parseHeldRails(pushed, id => nodes.find(n => n.id === id) ?? stateRows.nodeRow(id)!) } : {}),
     anchor: anchor().version,
     ...(moved.lines.length ? { lines: moved.lines } : {}),
     ...(moved.goneLines.length ? { goneLines: moved.goneLines } : {}),

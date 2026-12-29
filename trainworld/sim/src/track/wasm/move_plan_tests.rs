@@ -1454,6 +1454,27 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         built_as_clicked(&mut c, &new, &xs, &format!("{len} m, stations {stations:?}, branches {branches:?}"));
     }
 
+    // What each edit touched is enough to read the push it changed, so the page has it with the edit's word (T-8183).
+    let mut c = islands(1500.0, &[]);
+    let word = |c: &mut TrackApi, edit: &dyn Fn(&mut TrackApi) -> u32| {
+        c.take_touched();
+        assert_eq!(edit(c), 0, "{}", c.issues());
+        let t = c.peek_touched();
+        let (edges, nodes) = t[1..].split_at(t[0] as usize);
+        parse(&c.held_rails_rows(edges, nodes)).1
+    };
+    let e = edge_at(&c, 900.0);
+    let rows = word(&mut c, &|c| c.add_station_as(3, e, 900.0, 0.0, 200, "Isle".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0));
+    let st = station_named(&c, "Isle");
+    let pushed = rows[&st].clone();
+    assert!(!pushed.is_empty(), "placed");
+    assert!(word(&mut c, &|c| c.undo())[&st].is_empty(), "undone");
+    assert_eq!(word(&mut c, &|c| c.redo())[&st], pushed, "done again");
+    assert!(word(&mut c, &|c| c.set_blueprint_off(&[], &[st], true))[&st].is_empty(), "switched off");
+    assert_eq!(word(&mut c, &|c| c.set_blueprint_off(&[], &[st], false))[&st], pushed, "and on");
+    assert_ne!(word(&mut c, &|c| c.add_track(&[e], -1))[&st], pushed, "a track added");
+    assert!(word(&mut c, &|c| c.delete_pieces(&[], &[st]))[&st].is_empty(), "deleted");
+
     // A branch taken back leaves the push as it was.
     let mut c = islands(1500.0, &[900.0]);
     let xs = [650.0, 700.0, 740.0];

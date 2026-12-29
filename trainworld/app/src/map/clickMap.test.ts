@@ -3,6 +3,7 @@
 // Run with: npm run test:ts --prefix trainworld/app src/map/clickMap.test.ts
 import "./testLocation";
 import type { WorldView } from "../game/types";
+import type { ClockState } from "../workers/protocol";
 import type { PlaneRails } from "../workers/railPolylines";
 import { anchor, makeAnchor, setAnchor } from "./geo";
 import type { NetworkBuffers } from "./networkTypes";
@@ -10,9 +11,13 @@ import type { NetworkBuffers } from "./networkTypes";
 (globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
 // (first, as in the app: `game/world` and what it imports load each other)
 await import("../workers/clockClient");
-const { plannedMap } = await import("./clickMap");
-const { packPtsToLocal, plannedRails } = await import("./movePlan");
+const { clickWorld, plannedMap, setClickBase } = await import("./clickMap");
+const { buildMovePlanDraw, packPtsToLocal, plannedRails } = await import("./movePlan");
 const { slotLines } = await import("./trackStrokes");
+const { hidden } = await import("./visibility");
+const { world: shownWorld } = await import("../game/world");
+const { pendingClear, pendingOutside } = await import("../game/pending");
+const { toWorld } = await import("../workers/clockSnapshot");
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -46,6 +51,48 @@ const plan = { groupCount: 1, edges: new Map(), nodes: new Map(), anchors: new M
 const both = world({ heldRails: push([1, rails(7, 2)], [3, rails(6, 1)]), movePlan: plan });
 assert(same(seen(both, 1), at(20, 15)), "a piece with a move and a push takes the move");
 assert(same(seen(both, 3), at(6, 1)), "a push elsewhere still shows beside a move");
+
+// Planned tracks on a built piece: the track tool has every track, the overlay only the built ones (the rest are drawn already).
+const lanes: [number[], number][] = [[[9, 4, 0], 0], [[9, 4, 0], 1], [[9, 4, 0], 2], [[6, 1], 0], [[6, 1], 1]];
+for (const [ys, planned] of lanes) {
+  // (the added track is the last by id, whatever its slot)
+  const byId = [...ys.filter((_, s) => s !== planned), ys[planned]];
+  const sent = { ...rails(...byId), order: ys.map(y => byId.indexOf(y)) };
+  const w = world({ edges: [{ ...edge(1, true), tracks: ys.length, plannedSlots: [planned] }], heldRails: push([1, sent]) }), n = net(), what = `${ys.length} tracks, slot ${planned} planned`;
+  assert(same(seen(w, 1), at(...ys)), `${what}: each slot on its own rail`);
+  const strokes = buildMovePlanDraw(w, n)!.strokes!, drawn = Array.from({ length: strokes.count }, (_, i) => strokes.seg[i * 4 + 1]);
+  const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length, on = at(...byId), added = on.pop()!;
+  // (two built tracks side by side are one stroke at their middle)
+  assert(Math.abs(mean([...new Set(drawn)]) - mean(on)) < 1 && drawn.every(y => Math.abs(y - added) > 1), `${what}: the overlay draws the built ones, got ${drawn}`);
+}
+
+hidden.blueprints = true;
+assert(plannedMap(from) === from && same(seen(pushed, 1), at(0)), "with blueprints hidden a pushed rail stays as drawn");
+assert(same(seen(both, 1), at(20, 15)) && same(seen(both, 3), at(0)), "but not a pending move's");
+hidden.blueprints = false;
+assert(same(seen(both, 3), at(6, 1)), "and shown again");
+
+// An edit's own word brings the pushes it changed, before the next state: a station planned, one more, the first undone.
+const station = (id: number, r: PlaneRails | null) => [id, r && { rails: new Map([[1, r]]), boxes: [] }] as const;
+const state = {
+  version: 1, edges: [], nodes: [], lines: [], loads: [], flatLoads: [], markers: [], periods: [], hours: [], keeps: [], buildings: [], cash: 0, builtCost: 0, blueprintCost: 0,
+  heldPatch: { full: true, entries: new Map([station(7, rails(7, 2))]) },
+} as unknown as ClockState;
+const send = (...entries: ReturnType<typeof station>[]) => pendingOutside({
+  edges: [], nodes: [], goneEdges: [], goneNodes: [99], pts: [], anchor: anchor().version, heldPatch: { full: false, entries: new Map(entries) },
+}, 2);
+const pushedTo = () => plannedRails(clickWorld()!).get(1)?.tracks.map(t => t[1]) ?? [];
+shownWorld.value = toWorld(state);
+setClickBase(state);
+assert(same(pushedTo(), at(7, 2)), "the state's push");
+send(station(7, rails(12, 3)));
+assert(same(pushedTo(), at(12, 3)), "an edit moves the push at once");
+send(station(8, rails(30, 25)), station(7, null));
+assert(same(pushedTo(), at(30, 25)), "another station's, the first one gone");
+send(station(8, null));
+assert(!pushedTo().length, "no push is left after the last");
+pendingClear();
+assert(same(pushedTo(), at(7, 2)), "and the state's again without the edits");
 
 const y = plannedRails(pushed).get(1)!.tracks[0][1];
 setAnchor(makeAnchor(anchor().lng + 1, anchor().lat + 1, anchor().version + 1));
