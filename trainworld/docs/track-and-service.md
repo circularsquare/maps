@@ -2563,7 +2563,7 @@ Greedy on
 - **Trains join and leave at the ends** (T-206, notes/T-206.md). An edit that changes a running
   line's departures (its train count, a whole-line fleet's headway after track or congestion
   changes, its turnaround) takes effect at one game time (the edit's, a moment later for a train
-  count, below): departures before it keep the
+  count, below; the map draws it then, or at once if the game is paused before that moment): departures before it keep the
   old pattern (an *era*, `Service::eras`), so every train already running carries on where it was;
   departures after it follow the new one. A train running when its profile changed is drawn from
   where it was (`Service::shifts`: at the same place, or at the same stop with the dwell it had
