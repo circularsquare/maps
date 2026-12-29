@@ -1030,3 +1030,54 @@ fn t7253_sao_paulo_line2_reaches_its_middle_stop() {
     assert!(c.load(&edited));
     assert_eq!(all_ways(&a), all_ways(&c), "ways after edit match reload");
 }
+
+/// T-7791: trains going opposite ways have a track each on a passing loop, and nowhere else on single track, a stop on one
+/// track included (`run_tracks`, what the timetable chart takes for a place to meet).
+#[test]
+fn t7791_opposing_trains_have_a_track_each_only_on_the_loop() {
+    use crate::track::wasm::test_util::scenes::{piece_near, single_loop, station_named, straight, TEMPLATE_SINGLE};
+    // per run, each station's stop node with where the run is there and the tracks it comes and goes on
+    let visits = |a: &TrackApi, l: u32| {
+        let (d, mut i, mut out) = (a.run_visits(l), 0, vec![]);
+        while i < d.len() {
+            let to = i + 1 + 5 * d[i] as usize;
+            out.push(d[i + 1..to].chunks(5).map(|v| (v[2] as u32, v[0], [v[3], v[4]])).collect::<Vec<_>>());
+            i = to;
+        }
+        out
+    };
+    // the stations where the two runs have no track in common
+    let own = |v: &[Vec<(u32, f64, [f64; 2])>], w: &[Vec<(u32, f64, [f64; 2])>]| -> Vec<u32> {
+        v[0].iter().filter(|x| w[1].iter().any(|y| y.0 == x.0 && !y.2.iter().any(|t| x.2.contains(t)))).map(|x| x.0).collect()
+    };
+    let mut s = single_loop();
+    let v = visits(&s.a, s.line);
+    let run = &s.a.w.svc.lines[s.line as usize].runs[0];
+    assert_eq!(v[0].iter().map(|x| x.0).collect::<Vec<_>>(), [s.west, s.loop_station, s.east]);
+    assert_eq!(v[0].iter().map(|x| x.1).collect::<Vec<_>>(), run.stop_s, "where it stands");
+    assert_eq!(own(&v, &v), [s.loop_station]);
+    assert_eq!(s.a.guard_singles()[0], 2.0, "a stretch either side of the loop");
+    // a line that runs past Loop goes through it; one that ends there never reaches East
+    let past = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(past, &[s.west, s.east], 2, 1, 1, 0, 0, "Past".into()), 0, "{}", s.a.issues());
+    let short = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(short, &[s.west, s.loop_station], 2, 1, 1, 0, 0, "Short".into()), 0, "{}", s.a.issues());
+    let (p, q) = (visits(&s.a, past), visits(&s.a, short));
+    assert_eq!(p[0].iter().map(|x| x.0).collect::<Vec<_>>(), [s.west, s.loop_station, s.east]);
+    assert_eq!(own(&p, &v), [s.loop_station]);
+    assert!(q.iter().flatten().all(|x| x.0 != s.east));
+    // a line with its stops only, before its trains are worked out, has no visits yet
+    let stops = crate::track::service::LineSvc::stored_rail_stops(&s.a.w.net, s.line);
+    *s.a.w.svc.lines.make_mut(s.line as usize) = stops;
+    assert!(s.a.run_visits(s.line).iter().all(|&n| n == 0.0));
+
+    let mut one = straight(1, 6000.0, &[(300.0, "West"), (5700.0, "East")]);
+    let e = piece_near(&one.a, 3000.0, 0.0);
+    assert_eq!(one.a.add_station_as(3, e, 3000.0, 0.0, 120, "Mid".into(), TEMPLATE_SINGLE, 1, 3000.0, -10.0), 0, "{}", one.a.issues());
+    let l = one.a.new_line_id();
+    let stops = [one.stations[0], station_named(&one.a, "Mid"), one.stations[1]];
+    assert_eq!(one.a.set_line_with_trains(l, &stops, 2, 1, 1, 0, 0, "L".into()), 0, "{}", one.a.issues());
+    assert_eq!(one.a.construct_all(), 0);
+    let v = visits(&one.a, l);
+    assert!(!one.a.line_broken(l) && v[0].len() == 3 && own(&v, &v).is_empty(), "a stop on one track: {v:?}");
+}

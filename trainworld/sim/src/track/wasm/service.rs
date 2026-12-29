@@ -186,6 +186,42 @@ impl TrackApi {
     pub fn line_trip_stride(&self) -> u32 {
         LINE_TRIP_STRIDE
     }
+    /// T-7791: the stations line `line`'s trains stop at or go through, visit by visit, per run `[count, per visit: m along the
+    /// run (where it stands, if it stops), the station's id, its stop node there, the ids of the tracks it comes in on and
+    /// leaves on (the same one twice at an end)]`. Two trains there have a track each where none is on both their lists.
+    pub fn run_visits(&self, line: u32) -> Vec<f64> {
+        let Some(ls) = self.svc_line(line) else { return vec![] };
+        let net = &self.w.net;
+        let mut out = vec![];
+        for run in ls.runs.iter().take(ls.live_runs()) {
+            let at = out.len();
+            out.push(0.0);
+            // (a run worked out for its stops alone has no lengths)
+            for (k, (&n, &s)) in run.nodes.iter().zip(&run.node_s).enumerate() {
+                let Some(station) = net.station_of(n) else { continue };
+                let stop = run.stop_idx.iter().position(|&i| i as usize == k).filter(|&j| !run.passes(j)).map(|j| run.stop_s[j]);
+                let s = stop.or_else(|| run.revisits.iter().find(|v| v.idx as usize == k).map(|v| v.s)).unwrap_or(s);
+                let track = |i: usize| run.segs.get(i).map(|x| net.d_track(x.edge()).0 as f64);
+                let (came, goes) = (k.checked_sub(1).and_then(track), track(k));
+                let Some(any) = came.or(goes) else { continue };
+                out.extend([s, station.0 as f64, n as f64, came.unwrap_or(any), goes.unwrap_or(any)]);
+                out[at] += 1.0;
+            }
+        }
+        out
+    }
+    /// T-7791: the slots an exact line's departures run in: first whether its trains can have times of their own there
+    /// (`timing::timed_together`: another departure can then change them), then `[local second it starts at, slot]` through
+    /// the day, in no order.
+    pub fn exact_slots(&self, line: u32) -> Vec<f64> {
+        let (net, svc) = (&self.w.net, &self.w.svc);
+        let Some(lat) = svc.lattice(net, line as usize).filter(|lat| lat.daily.is_some()) else { return vec![] };
+        let starts = PERIOD_HOURS.iter().flat_map(|&(from, _)| {
+            let sec = (from * 3600.0 - lat.lead).rem_euclid(86400.0).ceil() as u32 % 86400;
+            [sec as f64, crate::track::daily::DailySchedule::slot_of(sec, lat.lead, &lat.period_slot) as f64]
+        });
+        std::iter::once(crate::track::timing::timed_together(svc, line) as u8 as f64).chain(starts).collect()
+    }
     /// T-6480: samples `k0..=k1` (clamped to the run's) with their sideways distances, then the bend points of
     /// intervals touching them (`b0..b1`, `b0 = k0.saturating_sub(1)`, `b1 = (k1 + 1).min(n)`). Layout:
     /// `[sample_count, (x, y, side) * sample_count, (interval, count, (x, y, side) * count)...]`.

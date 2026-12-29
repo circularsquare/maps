@@ -572,6 +572,24 @@ colour on the rule marks each of its trains passing: the line's trains near a do
 (shown only on a line with other lines to draw) hides the other lines' trains and dots but not the rules; on at first,
 remembered on this device with the display settings (`chartOtherLines`).
 
+**Meeting on single track** [T-7791, `ui/inspector/mareyMeet.ts`]: on a line set to Exact, a train dragged on the chart takes a
+departure close by (6 px) at which it meets a train coming the other way at a station without either waiting for the other, and
+the hover names the station and the time. A meeting is only the two trains' times: nothing is saved, no other departure moves,
+and it is worked out again from the times and tracks there are. Each train's time on a stretch of two-way single track is the
+map guard's ([ui-map.md](ui-map.md), "Taking single track in turn"; `TrainGuard.singleUses`), five seconds to spare. They meet at
+a station that both visit on their own runs, stopping or going through (`TrackApi.run_visits`), between two such stretches and
+with no track in common there, so not at a junction, a stop on one track or a station on another branch; at least one of them
+stops. Its arrival and leaving at each visit are read from its own profile. A departure is offered only if it puts the train in
+no other's way anywhere on single track, any line's, shown or not; if the other train is in nobody's way before it gets there,
+as one that waits comes late; if no other train of that way has it; on the same kind of day (a line with the same trains every day has
+one kind); and where the run times are known:
+in the period the train runs in now, on a line whose trains aren't timed one by one against other lines' (`TrackApi.exact_slots`),
+and next to no stretch where a train turns back. Anywhere else a drag is free, in 15 s steps, drawn as a train of the period it
+lands in (`exact_slots`). The hover "Drag to meet another train at a station" shows when there is such a departure to take.
+A ring marks where two trains going opposite ways are on one stretch at once, in the drag too. After an
+edit, rings and meetings wait until the trips and the network drawn are both of the new world, and come back as the network
+goes in (`renderer.netShown`, a signal). Where two trains' courses meet is worked out once per pair (`boardOf`).
+
 The trips are the table's: one `lineTrips` question a line over the table's day (from two hours before it), asked again only
 as the hour turns or the network changes, never as the view zooms or scrolls. The trains are drawn on a canvas, only the
 trips in view; the ticks, labels, veil and now line are SVG over and under it.

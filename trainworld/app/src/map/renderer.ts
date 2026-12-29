@@ -1092,8 +1092,11 @@ export class NetworkRenderer {
     if (build) this.buildAhead();
   }
   /** T-4114: the version of the last full state put in (main.ts), whose edits the network drawn holds, so a guess at a
-   * click knows whether it shows the stops the world holds; -1 for track drawn ahead of a load's first state */
-  netVersion = -1;
+   * click knows whether it shows the stops the world holds; -1 for track drawn ahead of a load's first state. A signal, so a
+   * panel that reads the network drawn is drawn again with it, paused too */
+  readonly netShown = signal(-1);
+  get netVersion() { return this.netShown.peek(); }
+  set netVersion(v: number) { this.netShown.value = v; }
 
   private buildAhead() {
     for (const r of this.aheadRes) r.del();
