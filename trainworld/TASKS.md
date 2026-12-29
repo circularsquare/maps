@@ -331,7 +331,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8065 [P3] {L:track-simplify} {waits:after T-7783 A (tree t7783a) is on master} A line's way back keeps no second stop list
   - Context: {after:T-8055} {after:T-7783} Plans checked 12-28. Landing 1: notes/T-8065-plan.md, 75 min, Neon; the builder prints the 28 refusals first, and the track lead sees them unless all are a loop's second lap. Landing 2: notes/T-8065-plan-L2.md, 110 min, checked again after landing 1. Held saves at both. The loop part is T-8165. Also from T-8055: wasm/platforms.rs keeps a loop's first stop twice while an edit runs; edit the one stored lap instead.
   - Goal: Code that means one way reads that way's own stops, and none are stored twice
-- T-8147 [P3] {L:track-simplify} {waits:T-8055 and T-7783 part A on master, same files} A stop added after a station goes right after it
+- T-8147 [P3] {L:track-simplify} {waits:cloud builder B has it (claude/t-8147, claude/t-8216, on top of claude/t-7783-b)} A stop added after a station goes right after it
   - Context: Question 2 of notes/T-7783-plan.md: rule D4 says a new stop goes right after the chosen row, but with a waypoint in that gap it may land behind the waypoint. For stops only; after T-7783 landing A.
   - Goal: The row's + always adds the stop next to its row, waypoint or not
 - T-8169 [P2] {L:track-simplify} {waits:T-7911's landing 4 on master} Show and pick each line's platforms without a switch
@@ -340,7 +340,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8209 [P2] {L:track-simplify} {after:T-8169} A stop or waypoint goes exactly where it was clicked
   - Context: Anita 12-28: 'there should be no exceptions to like exact mode clicking a waypoint or stop, it should go exactly where u click.' Three clicks break it: Add a stop after beside the circles, the same on a circle without Exact stops, and a waypoint on a platform circle. notes/T-8209-plan.md, checked; R25's wording has her yes.
   - Goal: With Exact stops on, a click lands on the platform or track clicked, or is refused with its reason
-- T-8216 [P3] {L:track-simplify} {waits:T-8055 and T-7783 part A on master, same files} A circle's platform list has only where trains stop
+- T-8216 [P3] {L:track-simplify} {waits:cloud builder B has it (claude/t-8147, claude/t-8216, on top of claude/t-7783-b)} A circle's platform list has only where trains stop
   - Context: A circle's first stop lists the platform a starting train would leave from as well. With four tracks that hides the real one: another line's automatic platforms count the empty one as used and share a platform while one stands empty. Master too. Opus, artifacts/trainworld/review/t8055-cloud2-opus.md finding 1.
   - Goal: The list, the Edit stops hint and automatic platforms count only platforms trains stop at
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
@@ -395,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
+- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case (taking, 2026-12-29, agent t8190)
   - Context: Scan of 59 saves done 12-28 (notes/T-8190-scan.md). The track lead's plan: one landing, notes/T-8190-plan.md: Construct refuses every kind of fault that drawing refuses, stations included, and one arm of same_fault goes (world/reroute.rs). The rest is closed there with its reasons; rails that jump 3 m at two New York stations are looked at in T-8179.
   - Goal: Each exception names the one case it allows; everything else is still refused.
 - T-8192 [P2] {L:track-rework} {waits:cloud builder A, branch claude/t-8192} Ramps are laid clear of crossings wherever there is room
@@ -413,6 +413,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8221 [P2] {L:track-rework} {waits:T-8192 on master, whose search it uses} Automatic flyovers go toward the level the branch ends on
   - Context: Anita 12-28: a branch from 0 to -1 flies over (0, +1, -1); it should fly under and stay there. One going to +1 shouldn't go up, down and up again. Cause (flyover.rs, read only): ramp_leg never looks at the end level; lay_flyover only joins the legs on the main's level. Her words and an idea: notes/T-8221.md. After T-8192.
   - Goal: A crossing leg ramps once, toward the level the drawn route ends on, and stays there where it fits
+- T-8229 [P3] {L:track-rework} A refused Construct says which piece is at fault
+  - Context: Constructing many blueprints at once builds nothing when one has a fault, and the message names no place (T-8190's review, 12-29). The sim knows the piece or station. A player with 40 blueprint pieces in two cities has to search for it.
+  - Goal: The refusal shows or names the piece or station at fault
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -466,7 +469,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
-- T-7524 [P3] {L:checks} {goal:T7} Drawn crossovers that are not real track are counted
+- T-7524 [P3] {L:checks} {goal:T7} Drawn crossovers that are not real track are counted (taking, 2026-12-29, agent t7524)
   - Context: Counted 12-28: 9 of 41 held saves, all old, draw a grey diagonal from single track onto double track that carries on: 343 at 125 places, most in one save. About half carry a line's route, so they can't simply go. Table: artifacts/trainworld/scratch/t7524/T-7524.md. The check lands once those saves open clean.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
