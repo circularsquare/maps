@@ -283,6 +283,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8262 [P2] {L:map-look} {waits:T-8261 on master, it builds on it} The Direction map view shows buses and ferries
   - Context: Anita 12-29: we should probably get the track direction map mode working for buses, and maybe ferries.
   - Goal: In the Direction view a player sees which way each bus route and one way ferry runs
+- T-8315 [P2] {L:map-look} A small portrait of the train panel's random rider
+  - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
+  - Goal: A selected train's Random rider box shows a random face, a new one with each rider
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
