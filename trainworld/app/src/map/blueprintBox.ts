@@ -607,8 +607,7 @@ export class BlueprintBox {
     bpPicked.value = has ? withoutPicked(cur, hit) : unionPicked(cur, hit);
   }
 
-  /** What a box holds: the track with both its ends inside it and the stations (drawn, so zoomed in
-   * enough) inside it; the blueprint ones if there are any, else the constructed ones (T-829). Track
+  /** An area must cost the same even when zoomed out past the station drawing threshold. Track
    * only partly inside is not picked (T-2019, Anita), so the pick shows what a drag moves: the
    * nodes inside the box (T-1898, "only move the waypoints that are in the selection box"). */
   private within(r: Rect): BpPicked {
@@ -616,12 +615,10 @@ export class BlueprintBox {
     const out: BpPicked = { edges: [], stations: [], nodes: [] };
     if (!n || !w) return out;
     const p = new Float64Array(4);
-    if (this.map.getZoom() >= STATIONS_ZOOM) {
-      for (let i = 0; i < n.stationCount; i++) {
-        if (this.overlay.renderer.stationHidden(i)) continue;
-        this.overlay.toScreenInto(n.stations[i * 3], n.stations[i * 3 + 1], p, 0);
-        if (insideBox(r, p[0], p[1])) out.stations.push(Number(n.stationIds[i]));
-      }
+    for (let i = 0; i < n.stationCount; i++) {
+      if (this.overlay.renderer.stationHidden(i)) continue;
+      this.overlay.toScreenInto(n.stations[i * 3], n.stations[i * 3 + 1], p, 0);
+      if (insideBox(r, p[0], p[1])) out.stations.push(Number(n.stationIds[i]));
     }
     const inside = new Set(out.stations);
     const held = new Map<number, boolean>();

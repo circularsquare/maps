@@ -992,11 +992,12 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
   (from zoom 9), and the squares move with a drag; the drag shows each curve's speed
   label on the previewed track and, where it cannot be moved, why, as a node drag does.
 - **Left drag** elsewhere draws a box. It picks the track with both its ends inside it (a piece the box
-  only cuts across is not picked or highlighted, so the pick is what a drag moves) and the stations
-  inside it (stations only from zoom 9, where they are drawn; a junction goes with its track, never
-  on its own), blueprint if the box holds any, else constructed; the pick follows the box live.
+  only cuts across is not picked or highlighted, so the pick is what a drag moves) and stations whose
+  map points are inside it, even below zoom 9 where station symbols normally disappear. The platform
+  crossing the box alone does not count. A junction goes with its track. The pick follows the box live
+  and keeps blueprints if the box holds any, otherwise constructed pieces.
   **Shift+drag adds** to the pick, and the sum keeps one kind by the same rule (constructed pieces
-  drop out once any blueprint is in). A click picks the piece under the pointer (a station first,
+  drop out once any blueprint is in). A click picks the piece under the pointer (a station first from zoom 9,
   blueprint over constructed), a click on nothing clears the pick. A piece that is constructed or
   removed leaves a blueprint pick.
 - **4 tracks picked whole** (`map/trackPick.ts`):
@@ -1059,13 +1060,14 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
   On phones one row scrolls across the bottom below notes, with icon and short count, icon actions at least
   36 px and one level button opening choices above (hover current level or mixed).
 
-- Top row gives count (hover status and pieces), track length (hover daily upkeep once built), track picture,
+- Top row gives the total count (hover for status and separate track and station counts at any zoom),
+  track length (hover daily upkeep once built), track picture,
   levels, type, Add point for track, Speed limit and Copy. The common level or kind is solid, none for mixed.
   The bar offers Tram, Regular and High speed (hover 1.5×) according to [modes](#the-build-tab).
   Blueprint type changes are free, one undo, by Rebuild rules including station and line conversion,
   dwell and turnaround. Refused pieces count separately, already matching pieces as set. Successful
   blueprint level and kind edits also set the drawing tool.
-- Bottom row offers **Construct** at one price for selected blueprint stations and track, even disabled
+- Bottom row offers **Construct** at one price for selected blueprint stations and track at any zoom, even disabled
   (on built pieces only added tracks, even with one picked). Red if unaffordable. It takes C from Build.
   Then Rebuild for built, or **Enable** if any blueprint is off, **Disable** otherwise, then Remove.
   E switches in Select only, so the key is left out in plain selection. Each switch is undoable.
