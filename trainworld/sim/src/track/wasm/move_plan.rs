@@ -648,7 +648,7 @@ impl TrackApi {
         node_group.extend(joints.into_iter().filter_map(|n| Some((n, anchor_group.remove(&n)?))));
 
         self.try_with_planned_view(true, |this| {
-            let (ops, mut drawn) = planned_spreads(&this.w.net, edge_group.keys().copied(), anchor_group.keys().chain(node_group.keys()).copied(), false);
+            let (ops, mut drawn) = planned_spreads(&this.w.net, edge_group.keys().copied(), anchor_group.keys().chain(node_group.keys()).copied());
             drawn.extend(edge_group.keys().copied());
             // (the plan's spreads stored for these rows alone, so every reader of `spread_all` sees them; nothing between
             // here and the unsketch can return, so the live spreads always come back)
@@ -781,7 +781,7 @@ fn station_row(net: &Network, out: &mut Vec<f64>, n: u32, root: u32, off: bool, 
 /// a plan touches (`stations` it moves or anchors on its pieces, and those pushing one of its `pieces`); a cluster with
 /// no room keeps its stored spread, as Construct's lenient pass does. Also the pieces of those stations' pushes, stored
 /// and new, so a parting the plan takes away is drawn too.
-fn planned_spreads(net: &Network, pieces: impl Iterator<Item = u32>, stations: impl Iterator<Item = u32>, planned: bool) -> (Vec<Op>, Vec<u32>) {
+fn planned_spreads(net: &Network, pieces: impl Iterator<Item = u32>, stations: impl Iterator<Item = u32>) -> (Vec<Op>, Vec<u32>) {
     let mut roots: BTreeSet<u32> = stations.collect();
     let mut pieces = pieces.peekable();
     if pieces.peek().is_some() {
@@ -803,11 +803,7 @@ fn planned_spreads(net: &Network, pieces: impl Iterator<Item = u32>, stations: i
             }
             continue;
         }
-        let (cluster, res, _) = if planned {
-            net.planned_spread(n)
-        } else {
-            net.compute_station_spread(n, crate::track::net::SpreadAsk::default())
-        };
+        let (cluster, res, _) = net.compute_station_spread(n, crate::track::net::SpreadAsk::default());
         done.extend(cluster.iter().copied());
         if let Ok(pushes) = res {
             drawn.extend(pushes.iter().chain(cluster.iter().flat_map(|&m| net.stored_spread(m))).map(|p| p.piece));

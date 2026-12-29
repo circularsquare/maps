@@ -496,7 +496,7 @@ pub fn face_laid(face: u16) -> bool {
 }
 /// T-4829: the sides a constructed station's platform is to have once Construct runs, bits 6 and 7 of `face` as
 /// `FACE_SIDES`, 0 for none. A change of sides there moves built track, so the station panel holds it until Construct
-/// (`Network::station_spread_as`); the sides laid now stay what trains run past and the map draws.
+/// (`Network::planned_spread`); the sides laid now stay what trains run past and the map draws.
 pub fn face_plan(face: u16) -> u16 {
     (face >> 6) & FACE_SIDES
 }
