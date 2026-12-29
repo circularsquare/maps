@@ -1356,8 +1356,13 @@ export class BusDraw implements DrawTool {
     if (h >= 0 && at && !touchInput.peek()) {
       const finishes = finishesAt(this.pts, samePt, this.head, h);
       const first = this.pts.length < 2 ? [] : this.opensExtend(h) ? [row(t("busDraw.clickExtend"))] : [row(finishes ? t(this.line === null ? "busDraw.clickMake" : "busDraw.clickSave") : t("busDraw.clickDelete"))];
-      const right = { open: "busDraw.rightOpen", stop: "busDraw.rightStopLooping", delete: "busDraw.rightDelete", close: "busDraw.rightClose", loopBack: "busDraw.rightLoopBack" } as const;
       const a = rightAction(this.pts, samePt, this.head, h);
+      const right = {
+        open: "busDraw.rightOpen", stop: "busDraw.rightStopLooping", delete: "busDraw.rightDelete",
+        close: a === "close" && (this.line === null || world.peek()?.lineStats[String(this.line)]?.oneWay)
+          ? "busDraw.rightCloseOneWay" : "busDraw.rightClose",
+        loopBack: "busDraw.rightLoopBack",
+      } as const;
       return show([...first, row(t("busDraw.dragMove")), ...(a ? [row(t(right[a]))] : [])]);
     }
     // where a click (or a drop) would be refused, the tag says why before it

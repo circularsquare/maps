@@ -418,6 +418,7 @@
   "busDraw.clickSave": "Click to save the route",
   "busDraw.clickDelete": "Click to delete",
   "busDraw.rightClose": "Right click to close loop",
+  "busDraw.rightCloseOneWay": "Right click to close a one way loop",
   "busDraw.rightLoopBack": "Right click to loop back here",
   "busDraw.rightStopLooping": "Right click to stop looping back",
   "busDraw.rightOpen": "Right click to open loop",
