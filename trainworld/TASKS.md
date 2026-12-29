@@ -368,7 +368,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8209 [P2] {L:track-simplify} {after:T-8169} A stop or waypoint goes exactly where it was clicked
   - Context: Anita 12-28: 'there should be no exceptions to like exact mode clicking a waypoint or stop, it should go exactly where u click.' Three clicks break it: Add a stop after beside the circles, the same on a circle without Exact stops, and a waypoint on a platform circle. notes/T-8209-plan.md; R25's wording is with Anita.
   - Goal: With Exact stops on, a click lands on the platform or track clicked, or is refused with its reason
-- T-8211 [P2] {L:track-simplify} {waits:cloud builder A's plan (claude/t-8211-plan)} Waypoints on one piece keep the order trains pass them
+- T-8211 [P2] {L:track-simplify} {waits:cloud builder A, building on claude/t-8129} Waypoints on one piece keep the order trains pass them
   - Context: Two waypoints on one piece, clicked in the order trains pass them, are stored the other way round. The line runs, but after that piece is cut between them the next waypoint there breaks it. On master too; T-8129 makes it easier to meet: same update. notes/T-8129.md.
   - Goal: Two clicked in either order are stored alike, and the line still runs after the track is cut and another is added
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
