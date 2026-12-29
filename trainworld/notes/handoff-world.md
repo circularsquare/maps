@@ -30,6 +30,8 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
   zones changed the list of starts); one freeze; sync; a changelog item for the airports; orchestrator 11 gets the freeze stamp (it builds nothing on data/packs until then).
 - **T-8193, cities: all 61 pass, 24 shipped** to data/packs/real (Berlin, Moscow, Hong Kong and Hiroshima put back to their old files, new tram detours: T-8240) (undo data/work/pre-T8193/real; notes/T-8193-plan.md at its end). They go out with the freeze above. Looked at in the game, 12-29.
   Milan's tram 14 still can't turn at P.le Cimitero Maggiore (told to orchestrator 11, whose call it is). The other 33 stay in scratch/t8193/out; keep scratch/t8193/c74.
+- **T-8240, tram detours**: cause found (notes/T-8240.md): at a three-armed tram junction the builder makes one two-sided node, so one move has to reverse; since 12-14 that sends the tram to the next place it can turn. 64 hops in 16 of the 61
+  builds, Prague 15. An agent tries the fix and writes notes/T-8240-plan.md; then a plan check, a builder, and 18 cities rebuilt. Melbourne and St Petersburg ship with theirs, as their old files are no better (my call).
 - Then T-8215's counts (Taiwan, Japan).
 - T-7968 (longtrip_fit.py weights touristiness by zone): checked plan in notes/T-7968-plan.md, mine to run or to hand back to orchestrator 11 when the pipeline is free; no hurry.
 - Then the campus cleanup.
