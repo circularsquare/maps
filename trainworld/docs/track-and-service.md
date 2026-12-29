@@ -1981,7 +1981,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   and leaves every waypoint in its place in the trip: between the stops on each side, or past the new end, first on the
   way that leaves it. Trains run on to it and turn there. Any other edit compares each run with itself, by station, when the
   line's stops are written (`Circuit::set_runs`): a change at one place moves no waypoint, and a stop put in between the
-  same two stops goes on the side of it that adds least straight distance, unless the click named the row. Where the stops
+  same two stops goes on the side of it that adds least straight distance, unless the click named the row. So where stops were only put in or
+  taken off, a waypoint stays between the nearest two left that it stood between, also on a loop its trains go round twice,
+  where the second round puts the same stations in again (`circuit.rs` `around`). Where the stops
   come in a new order, a waypoint between P and Q goes where its own run has P and later Q, else where the other run
   does, right after P or right before Q if stops come between them. Else it goes where its run has Q right before P, two
   of them in reverse order, else right after P, else right before Q, else after the nearest stop before it that is left.
