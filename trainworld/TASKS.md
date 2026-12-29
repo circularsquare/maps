@@ -24,7 +24,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} Demand rule comments in the code, and the rule counter (taking, 2026-12-29, agent t6852e)
+- T-6852 [P2] {L:world-tooling} Demand rule comments in the code, and the rule counter
   - Context: Landings 1 to 4 are on master: every demand rule has one numbered row. Left: comments in Rust and in six pipeline files that still name the old docs (list in notes/T-6852.md), one pass; landing 5, the checker that counts rules.
   - Goal: Each demand rule is written once, and a session finds it in one read.
   - Other: Plan: notes/T-6852-plan5.md (the comment pass)
@@ -87,14 +87,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
   - Other: notes/T-7640.md
-- T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names (taking, 2026-12-29, agent t8154)
+- T-8154 [P3] {L:small-fixes} A complex's panel has the button for separate station names
   - Context: Three players want joined stations or bus stops to keep their own names (1798298409, 1798305532, 1798356285). A link button in each station's header does it since 0.5, but the panel of the whole complex, which one of them pictured, doesn't show it.
   - Goal: A player who opens a complex finds how to name its stations separately
 - T-8168 [P3] {L:small-fixes} {waits:a save from Andy: the report has only text and pictures (notes/T-8168.md)} Edit stops and the station panel name the same platform
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8227 [P2] {L:small-fixes} Settings for how new stations get their names
+- T-8227 [P2] {L:small-fixes} Settings for how new stations get their names (taking, 2026-12-29, agent t8227)
   - Context: Anita 12-28: 'think about how to offer more settings for automatic station naming since its something players spend a lot of time doing lol. so would be a substantial quality of life. idrk how people name stations, there seem to be a lot of systems.' Start with evidence from player saves and requests, then a design for her.
   - Goal: A player who names stations by a system gets most names right without typing them
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
@@ -201,7 +201,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8224 [P3] {L:other-modes} {waits:Anita picks the sounds herself, reminder 12-29} Arrival sounds per mode, and a sound for settings clicks
   - Context: Anita 12-28: trains keep their sound; ferries, trams, cable cars and buses get their own. Also a UI sound for settings like the track count: 'most ui things should have a sound response.' She finds or makes the sounds herself on 12-29; remind her then. map/stationSound.ts, public/sounds. T-8204 touches the same sound files.
   - Goal: Each of the four modes arrives with its own sound, and most controls answer a click with one
-- T-8263 [P3] {L:other-modes} The bus loop hint says the loop runs one way
+- T-8263 [P3] {L:other-modes} The bus loop hint says the loop runs one way (taking, 2026-12-29, agent t8263)
   - Context: Players ask how to make a one way bus route and don't know a closed loop is one. Anita 12-29: no separate road back, too much work; the clearer hint was offered in the same answer. review/one-way-buses.md, Loops: the hint is Right click to close loop.
   - Goal: Someone drawing a bus loop learns that it runs one way
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -260,7 +260,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out
   - Context: Anita 12-28: 'we should move the zoom level at which we start bundling out by 2x. so like keep lines drawing on their track for 2x more zoomed out. might actually want 4x tbh but lets do 2 for now.' One zoom level; keep it one figure, so 4x is a one-number change.
   - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
-- T-8261 [P2] {L:map-look} Bus arrows only where the way back is elsewhere
+- T-8261 [P2] {L:map-look} Bus arrows only where the way back is elsewhere (taking, 2026-12-29, agent t8261)
   - Context: Anita 12-29, with a picture of Waterloo Road: where a bus goes back and forth along literally the exact same road, draw no chevrons, it is two way there; where the two ways are very close but apart, such as opposite sides of a street, keep them, so a low tolerance.
   - Goal: A bus line shows arrows only on road it uses in one direction
 - T-8262 [P2] {L:map-look} The Direction map view shows buses and ferries
@@ -391,7 +391,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8256 [P3] {L:real-networks} Real networks store their track joins when built (taking, 2026-12-29, agent t8256)
   - Context: 12-29: realsave.rs lays raw pieces without storing join ids, so a trial edit beside such a joint raises the dev warning I6 'unstored track end id at joint' (Hiroshima 7, Moscow 6, Hong Kong 1). Trains run by the fallback rule. Fix: run store_joins_ops over all nodes before the turnback loop, as track/bench.rs does. Notes: T-8240 diagnosis.
   - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops
-- T-8260 [P3] {L:real-networks} Lines tab hides a code the bullet already shows (taking, 2026-12-29, agent t8260)
+- T-8260 [P3] {L:real-networks} Lines tab hides a code the bullet already shows
   - Context: After T-8248, lines sharing a code are named like 'EAL Lok Ma Chau - Admiralty'. The row shows the bullet EAL and about 6 characters of the name, so both EAL lines read 'EAL L...'. For any line whose name starts with its bullet's text and a space. App change, trainworld orchestrator's. Search and sort keep the full name.
   - Goal: Lines that share a code can be told apart in the tab.
 
@@ -477,7 +477,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 
 ### Russia's build (held)
 - T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even
-  - Context: You said it was "definitely noticeable". Russia is built (T-2295) on tier 0's job proxy (30% GHSL non-residential volume, 50% OSM job places, 20% people). Moscow is not among T-2297's 61 census rows, so it needs a rebuild of its own.
+  - Context: Anita's yes 12-29, full strength: an OpenStreetMap job place counts 1 + D/10,000, D the jobs a km2 around it, share kept (notes/T-791.md section 3). Plan of the code and of the run over 4,352 zones are being written; T-6033's borders ride along.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
 
