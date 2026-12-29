@@ -215,19 +215,20 @@ function middleOf(lp: LanePoints<Float64Array>, order: readonly number[]): Float
   return out;
 }
 
-/** Cut polyline `pts` (x, y, z triples) and optional per-point `lane` to fraction `[w0, w1]` of its length. */
-function cutPoints(pts: Float64Array, w0: number, w1: number, lane: number | Uint8Array = 0): { pts: Float64Array; lane: number | Uint8Array } {
+/** Cut polyline `pts` (x, y, z triples) and optional per-point `lane` and `across` to fraction `[w0, w1]` of its length. */
+function cutPoints(pts: Float64Array, w0: number, w1: number, lane: number | Uint8Array = 0, across?: Float32Array): { pts: Float64Array; lane: number | Uint8Array; across?: Float32Array } {
   const n = pts.length / 3;
-  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane };
+  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane, across };
   if (w0 >= w1 - 1e-6) return { pts: new Float64Array(0), lane: typeof lane === "number" ? lane : new Uint8Array(0) };
   const at = new Float64Array(n);
   for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
   const s0 = Math.max(0, w0) * at[n - 1], s1 = Math.max(s0, Math.min(1, w1) * at[n - 1]);
-  const out: number[] = [], ln: number[] = [];
+  const out: number[] = [], ln: number[] = [], ac: number[] = [];
   const put = (k: number, f: number) => {
     const j = k + 1;
     for (let c = 0; c < 3; c++) out.push(pts[k * 3 + c] + (pts[j * 3 + c] - pts[k * 3 + c]) * f);
     if (typeof lane !== "number") ln.push(Math.round(lane[k] + (lane[j] - lane[k]) * f));
+    if (across) ac.push(across[f < 0.5 ? k : j]);
   };
   const fOn = (k: number, s: number) => (at[k + 1] > at[k] ? Math.min(1, Math.max(0, (s - at[k]) / (at[k + 1] - at[k]))) : 0);
   let k = 0;
@@ -235,7 +236,7 @@ function cutPoints(pts: Float64Array, w0: number, w1: number, lane: number | Uin
   put(k, fOn(k, s0));
   for (; k < n - 2 && at[k + 1] < s1; k++) put(k, 1);
   put(k, fOn(k, s1));
-  return { pts: Float64Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln) };
+  return { pts: Float64Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln), ...(across ? { across: Float32Array.from(ac) } : {}) };
 }
 
 /** T-4153: a node's edges (ids and rows, in edge order, an edge ending there twice listed twice) and what they make it */
@@ -544,8 +545,8 @@ export function buildEdges(
       // Keep `lp` whole for picks and `edgeDraw`; cut only the drawn strokes of closed track ends.
       let strokeLp = lp;
       if (rounds.some((r) => r)) {
-        const cut = cutPoints(lp.lpts, rounds[0]?.[1] ?? 0, rounds[1]?.[1] ?? 1, lp.lane);
-        strokeLp = { lpts: cut.pts, lane: cut.lane, src: segsOn(ownPts, cut.pts) };
+        const cut = cutPoints(lp.lpts, rounds[0]?.[1] ?? 0, rounds[1]?.[1] ?? 1, lp.lane, lp.across);
+        strokeLp = { lpts: cut.pts, lane: cut.lane, across: cut.across, src: segsOn(ownPts, cut.pts) };
         anyClosed = true;
       } else if (anyClosed) {
         if (rails.length === 1) {
