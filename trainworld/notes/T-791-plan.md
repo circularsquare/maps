@@ -1,3 +1,5 @@
+**Not built as planned (world data orchestrator, 2026-12-29).** The rule moves two cities, has a cliff at 10 million people and lifts Moscow's Central Okrug from 17.2% to 19.4% of the city's jobs, where a published study says about 40%. The proxy looks too flat in most big cities, so a diagnosis (notes/T-791.md) first tests it against places with published counts.
+
 # T-791 plan — Put more jobs in big cities’ business districts
 
 **One landing, Gemini Neon, 55–70 minutes.** Read-only planning against master `6ec000f57`. Paths below start at the repository root.
