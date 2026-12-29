@@ -49,7 +49,6 @@ import {
   type PlatformSpan,
 } from "./stationGeometry";
 import { stationOutside } from "./stationSide";
-import type { singleSplitEnds } from "./terminalBays";
 import {
   drawnEach,
   oneBox,
@@ -289,7 +288,6 @@ export function buildStations(
   diff: EdgeDiff | null,
   nodeDiff: Set<number> | null,
   nodesSame: boolean,
-  splits: ReturnType<typeof singleSplitEnds>,
   eb: EdgesBuildResult,
   lb: Pick<LinesBuildResult, "countsWas" | "counted">,
   lap: (k: string) => void,
@@ -398,7 +396,7 @@ export function buildStations(
   };
   const edgesOf = (node: number) => (waysAt.get(node) ?? []).map((id) => edgeEnds.get(id)!);
   // T-4153: the stations whose numbers may differ from the last finished build's (`NetCache.stArr`): those at a node whose
-  // row, edges, ways, lines through it or stops changed, at an end of a piece of track made again, whose split changed,
+  // row, edges, ways, lines through it or stops changed, at an end of a piece of track made again,
   // and single-track ones whose way out to a join read an edge or node that changed; null: every one
   const ka = cache.stArr;
   let stDirty: Set<number> | null = null;
@@ -412,10 +410,6 @@ export function buildStations(
     for (const n of waysNew) d.add(n);
     if (fault !== "st-lined") for (const n of linedNew) d.add(n);
     if (!stationTrust) for (const n of counted.stops) d.add(n);
-    if (splits !== kept0.splits) {
-      for (const n of splits.stations) if (!kept0.splits.stations.has(n)) d.add(n);
-      for (const n of kept0.splits.stations) if (!splits.stations.has(n)) d.add(n);
-    }
     const rowMoved = (e: number) => rowsNew.has(e) || gone.has(e);
     // (a station inside a piece is drawn along it; T-5429: any station's box spans the piece its slots count on)
     for (const n of st) {
@@ -444,10 +438,8 @@ export function buildStations(
     const slotPts = slotPiece !== undefined ? edgePts.get(slotPiece) : undefined;
     const end = piece === undefined && ids.length && slotEdge && slotPts ? { first: way(n.id, ids[first]), pts: slotPts, atA: slotEdge.a === n.id } : undefined;
     const slotted = slotPiece !== undefined && (piece !== undefined || ids.length > 0);
-    // T-5891: a station whose platforms are on one track, edges laid on at most one side of it, and whose track doesn't
-    // split round a loop there (T-3564) has one box over that track (`oneBox`), laid over the base box below
-    const split = splits.stations.has(n.id);
-    const isOne = slotted && !split && !!oneTrack(n);
+    // A platform on just one side gets an asymmetric box over its track.
+    const isOne = slotted && !!oneTrack(n);
     const tram = !!(isTram(n) || n.brtStation);
     const spans = slotted && !isOne ? stationSpans(n.slotOffs, n.slots, !!n.plannedSlots?.length, end, n.lineOffs, n.faces, { lat: n.lat, beside: n.beside, tram }) : [];
     const sameSpans = (a: readonly PlatformSpan[] | undefined, b: readonly PlatformSpan[]) => {
@@ -521,7 +513,7 @@ export function buildStations(
     stationLine.set(box.line, i * 2 * PLATFORM_POINTS);
     const drawnSpan = boxSpans(c)[0];
     stationTracks[i] = drawnSpan ? (drawnSpan.off - drawnSpan.mid) / Math.cos(n.lat * Math.PI / 180) : 0;
-    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !one) || split ? 16 : 0) | (one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0) | spanFlags(drawnSpan) | (tram ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
+    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | (pe?.tracks === 2 && !one ? 16 : 0) | (one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0) | spanFlags(drawnSpan) | (tram ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
     return c !== prevC;
   };
   let stPatch: NetPatch["stations"];

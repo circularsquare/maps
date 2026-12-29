@@ -251,6 +251,55 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     pathTable: new Float64Array([0, 1]), pathEntry: new Float64Array([0]), pathFrom: new Float64Array([0]), pathLen: new Float64Array([1000]),
   } as unknown as NetworkBuffers;
   const turnMeta = new Float32Array(turns.meta.buffer), vec4 = (t: Float32Array) => (i: number) => ({ x: t[i * 4], y: t[i * 4 + 1], z: t[i * 4 + 2], w: t[i * 4 + 3] });
+  // A shunt past the last platform and a switchback A–J–B–J–C both register two opposite
+  // passes by one train. An unrelated train keeps the guard active even with just one train on A–B–C.
+  for (const [name, stub, dwell, following] of [["switchback", 1000, 180, false], ["shunt", 200, 10, true]] as const) {
+    const guard = new TrainGuard(), other = profileOf(1, 0, 0);
+    const b = 300 + stub, length = b * 2, arrive = b / 10, leave = arrive + dwell, end = leave + arrive;
+    const net = {
+      ...turns,
+      phases: new Float32Array([
+        0, 0, 10, 0, arrive - 10, b - 100, 10, -1, arrive, b - 50, 0, 0,
+        leave, b + 50, 0, 1, leave + 10, b + 100, 10, 0, 0, 0, 1, 0,
+      ]),
+      meta: packMeta(2, [[p0, 0, 5, end, length], [p1, 0, 5, end, length], [other, 5, 1, 1000, 1000]]),
+      lineTable: new Float32Array([0, 5, length, length / 4, ...sharedTable]), lineCars: new Float32Array([2, 2]),
+      pathTable: new Int32Array([0, 4, 4, 1]), pathEntry: new Int32Array([0, 2, 3, 4, 6]),
+      pathFrom: new Float32Array([0, 300, b, b + stub, 0]), pathLen: new Float32Array([300, stub, stub, 300, 1000]),
+      singles: new Float64Array([2, 1, 1, 1, 3]),
+    };
+    guard.setNetwork(net);
+    const frame = { epoch: 0, trips: new Float32Array(following ? [p0, 0, p0, 46] : [p0, 0, other, 0]), ends: null, nexts: null, project: null, w: 0, h: 0 };
+    const camera = { m: [], globe: [], plane: [], at: [] } as unknown as LocalCamera;
+    for (let time = 47; time <= end; time++) {
+      guard.draw({ ...frame, time }, camera, 0);
+      assert(guard.guardedCount === 2, `${name} needs two active trains at ${time}`);
+      assert(guard.lag[0] === 0, `train waited ${guard.lag[0]} s for its own ${name} at ${time}`);
+      if (following && time === 80) assert(guard.lag[1] > 0, "following train must wait for the returning train");
+    }
+    assert(profileS(net, p0, end - guard.lag[0]) === length, `${name} reaches the next stop`);
+    // Both approaches to J put the second train on the same inbound track during the turn.
+    for (const second of [p0, p1]) {
+      const pair = new TrainGuard(), dep = arrive + dwell / 2 - 25;
+      pair.setNetwork(net);
+      const trips = new Float32Array([p0, 0, second, dep]);
+      let reached = false;
+      for (let time = 1; time <= 2 * end; time++) {
+        pair.draw({ ...frame, trips, time }, camera, 0);
+        assert(pair.lag[0] === 0, `${name} first train blocked at ${time}`);
+        const tau = time - dep - pair.lag[1];
+        if (time === leave) assert(pair.lag[1] > 0, `${name} second train must wait at J`);
+        if (time >= leave && profileS(net, p0, time) < b + stub) {
+          assert(profileS(net, second, tau) < 300, `${name} second train entered before the first cleared`);
+        }
+        if (tau >= end) {
+          reached = profileS(net, second, tau) === length;
+          break;
+        }
+      }
+      assert(reached, `${name} second train reaches its last stop`);
+    }
+  }
   for (const heldAt of [NaN, LEAVES - 0.5]) {
     const guard = new TrainGuard();
     guard.setNetwork(turns);

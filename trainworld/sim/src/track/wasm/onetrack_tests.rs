@@ -111,11 +111,11 @@ fn switching_between_one_track_and_both() {
     assert_eq!(b.station_one(mid), 0);
 }
 
-/// On single track a one-track station is a stop with no passing loop: the single-track section runs
-/// on through it, where a passing station cuts it.
+/// Only a real loop cuts the single-track section, even with a platform each way.
 #[test]
 fn on_single_track_it_is_a_stop_with_no_passing() {
     let (mut a, [s0, mid, s1]) = run(true, 1, None, true);
+    assert_eq!(a.w.net.node_tracks(mid), 2);
     line(&mut a, &[s0, mid, s1]);
     let passing = singles(&a);
     let (mut b, [s0, mid, s1]) = run(true, 1, Some(-10.0), true);
@@ -124,6 +124,14 @@ fn on_single_track_it_is_a_stop_with_no_passing() {
     assert!(b.w.svc.lines[0].runs.iter().all(|r| r.pass.is_empty()), "both ways stop");
     assert_eq!(singles(&b), passing - 1, "one section the less");
     assert_eq!(platform_users(&b, mid).len(), 2);
+
+    // As on load where a saved station's loop won't fit.
+    let (mut c, [s0, mid, s1]) = run(true, 1, Some(-10.0), true);
+    super::passloop_tests::drawn_loops(&mut c, &[mid]);
+    line(&mut c, &[s0, mid, s1]);
+    assert_eq!(c.w.net.node_tracks(mid), 1);
+    assert_eq!(c.w.net.node_platforms(mid).count(), 2);
+    assert_eq!(singles(&c), singles(&b));
 }
 
 /// A running side switched with track laid: the platform stays on its track, which now carries the

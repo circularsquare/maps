@@ -39,7 +39,7 @@ fn single_run(one: bool, built: bool) -> (TrackApi, [u32; 3]) {
 
 /// Stations `st` given both platforms on their one track, as a station on single track was saved before its loop was
 /// track (the loop only drawn).
-fn drawn_loops(a: &mut TrackApi, st: &[u32]) {
+pub(super) fn drawn_loops(a: &mut TrackApi, st: &[u32]) {
     for &m in st {
         let mut d = a.w.net.station_data(m).unwrap();
         let (e, mid) = a.w.net.anchor_of(m).unwrap();
@@ -115,9 +115,8 @@ fn on_built_track_the_loop_waits_for_construct() {
 }
 
 /// A save whose stations on single track have their loops only drawn loads with the loops laid, free; a line over them
-/// keeps its run lengths and each single-track section is held from station to station as before (05-sim 4, held
-/// fixed), and its round trip loses only the wait its two runs had at the one shared platform track. The save written
-/// then loads with nothing more to lay.
+/// keeps its run lengths. The middle loop cuts the shared section in two and the runs lose the wait at the shared
+/// platform track. The save written then loads with nothing more to lay.
 #[test]
 fn a_saved_drawn_loop_is_laid_on_load_with_its_figures() {
     let (mut a, st) = single_run(true, true);
@@ -134,19 +133,15 @@ fn a_saved_drawn_loop_is_laid_on_load_with_its_figures() {
         assert!((la.runs[r].len - lb.runs[r].len).abs() < 0.01, "run {r} length {} {}", la.runs[r].len, lb.runs[r].len);
         assert_eq!(la.runs[r].stop_idx.len(), lb.runs[r].stop_idx.len());
     }
-    // the one change: each way stops at its own platform track, so the two runs no longer wait for each other there
+    // Each way stops at its own platform track, so the two runs no longer wait for each other there.
     let wait = |a: &TrackApi| {
         let cap = &a.w.svc.cap;
         (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Platform && cap.res[r].node == st[1]).map(|r| cap.delay[r][0] * cap.users_of(r).len() as f64).sum::<f64>()
     };
     assert!(wait(&a) > 1.0 && wait(&b) < 0.01, "{} {}", wait(&a), wait(&b));
     assert!((la.round_trip[0] - lb.round_trip[0] - wait(&a)).abs() < 0.5, "round trip {} {}, the shared platform's wait {}", la.round_trip[0], lb.round_trip[0], wait(&a));
-    let occ = |a: &TrackApi| {
-        let mut v: Vec<f64> = users(a, ResKind::SingleTrack).iter().flatten().map(|u| (u.2 * 100.0).round() / 100.0).collect();
-        v.sort_by(f64::total_cmp);
-        v
-    };
-    assert_eq!(occ(&a), occ(&b), "single-track sections held as before");
+    assert_eq!(users(&a, ResKind::SingleTrack).len(), 1, "one shared track through the middle stop");
+    assert_eq!(users(&b, ResKind::SingleTrack).len(), 2, "trains can pass on the new loop");
     let c = reload(&b);
     assert_eq!(singles(&c), singles(&b), "nothing more to lay");
 }
