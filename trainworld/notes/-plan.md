@@ -13,3 +13,6 @@ Anita, 12-29, about the card over the map (tram drawing, "Loading...", bar, "Abo
 - `trainworld/app/src/ui/LoadingScreen.tsx`
 - `trainworld/app/src/ui/loading-card.css`
 - `trainworld/app/index.html`
+- `trainworld/app/src/game/loadBar.ts`
+- `trainworld/app/src/game/loadBarCore.ts`
+- `trainworld/app/src/game/loading.ts`
