@@ -19,9 +19,6 @@ The same place was offered to a click on one platform of B (`platforms.rs`): the
 ## The row whose change was approved
 The approved value (`X B K A X | X K B A X`) holds for the click it is about: B clicked on a loop whose laps are both `X K A X`. The test got to that loop by clicking B, X, B on `A B K B A`, and X is on the stem as well, so the rule no longer starts the loop at X. Those three clicks give `A X B K A | A K B X A` now. The test makes the loop `X K A X` directly instead, and the approved value stands.
 
-## `line_spines` (review of T-8065 landing 2)
-`back_rows` reads the stored fields; it no longer copies the line. `return_rows` is one function of those fields, and `LineData::return_rows` calls it.
-
 ## Checks
 - Rust: 1434 passed, 41 ignored; with `demand` 1774, 50; the same before. Expected results changed: the approved one.
 - Found, not mine: on a one-way Exact end loop a click on the way out's platform of a stem station trips the test-only check `assert_visits` (`cycle.rs`, router against walk). The same without this change. The check isn't in the game's build; whether the route it doubts is wrong I did not look into.
@@ -32,4 +29,7 @@ It counts passes now. Where the home pass shares its hop with the one out, the s
 - `A C A`, D past C: was `A C D A | A D C A`, both on the way out's platform. Now the same order, out in the first lap and home in the second.
 - The loop `C A C` with its one stop at A on the way home, D past A: was `D A C D` in both laps, with the start moved to D. Now `C D A C | C D A C`, D out and then home, and a click on D's home platform no longer moves the start.
 - The 188 clicks of the earlier probe: no change. The new row is in `clicks_on_an_exact_end_loop`. No expected result changed.
-- Rust: 1434 / 41 and 1774 / 50, the same as before.
+
+## A waypoint in the same hop (Opus's review)
+`lap_passes` also tells how many of the hop's waypoints a pass comes after, and the stops go in with `Circuit::insert_stop`; nothing is guessed by distance. `loop_lap_insert` (loops without Exact stops) had the same guess and takes the same path now.
+- `A C A`, the second lap at C on the way out, waypoint W on the loop in that lap, D clicked: was `A C D W A`, D home before W. Now `A C W D A`. New row in `clicks_on_an_exact_end_loop`; it fails on the old code. No expected result changed; Rust counts as above.
