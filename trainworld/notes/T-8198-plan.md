@@ -1,5 +1,15 @@
 # T-8198: Shift click makes a bus stop serve one direction
 
+**After the check (T-8198-check.md; section 6 has the lines):**
+- Saves: `read_laf1` and `read_lbo2` plan the route while reading, so the new `way` block is read before both, right after `LBY1`. A save with a chosen direction on a one-way loop, written and read back, is one test case.
+- Direction at a corner: sum the two unit vectors, not the raw segments; at a closed loop's ends take the last and first segment. Use one boundary (cos > 0) in `HandRoute::places` and `route_stop_ways`.
+- A road passed three times: gather the headings over every pass that stops there, never from `runs_at` alone.
+- First and last stop always serve both ways, also with `first_off`; the app offers no shift click there.
+- What the app is told: for each placed stop its stored direction (or none) and whether the bus passes there both ways. The tag and the next step follow from those two; one-way-only road means shift click does what a click does. The hovered point on the route gets the same yes or no.
+- The stop list in `BusInspector.tsx` shows a one-direction stop's half dot as the train panel does (`oneWayClass`, `oneWayTip`), and its waiting time at stops (`2 * lap`) counts the runs that stop.
+- With a finger: a held press in `busStops.ts` itself, with the click after it swallowed.
+- If something doesn't reproduce in 2 runs, stop and report the shape you need.
+
 By Astra; steps rewritten by the track lead, 12-28, after making the two calls it asked for. [R] = read on master, nothing run.
 
 ## The two calls
@@ -63,6 +73,8 @@ If an expected result changes, stop and report it. **Stop and report** too if a 
 - `trainworld/app/src/workers/protocolState.ts#*`
 - `trainworld/app/src/workers/clockEdits.ts#*`
 - `trainworld/app/src/workers/clockDemand.ts#busRow`
+- `trainworld/app/src/ui/inspector/BusInspector.tsx#*`
+- `trainworld/sim/src/track/bus/tests.rs#*`
 - `trainworld/app/src/map/lineTool.ts#*`
 - `trainworld/app/src/map/busStopPick.ts#*`
 - `trainworld/app/src/map/busStops.ts#*`
