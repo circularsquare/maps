@@ -29,6 +29,10 @@ import twpaths  # noqa: E402
 SECTION = "Code health"
 TID = re.compile(r"\bT-(\d+)\b")
 JOBS = [
+    {"name": "zone-pieces", "every": 30, "since": "2026-12-29", "line": "region-redraws",
+     "title": "Check small pieces on zone borders",
+     "context": "Run checks/split_zones.py --waiting across shipped borders, one core.",
+     "goal": "File pieces still misplaced after both zones were rebuilt."},
     {"name": "code-health", "every": 14, "since": "2026-11-28", "line": "code-health", "title": "Fortnightly code health review",
      "context": "The read-only review of whether the code is getting harder to change, procedure in docs/code-health.md "
                 "(Anita 11-28: every two weeks).",

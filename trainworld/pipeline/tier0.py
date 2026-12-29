@@ -50,8 +50,7 @@ census or registers then upgrade single inputs by replacing one function. What e
 
 Config keys (a CITIES entry with "tier0": True): origin, water, boundary_file (GeoJSON, any
 polygons, dissolved; or a callable returning its path, as england.itl3_boundary), water_source, extract (Geofabrik path), iso2 (World Bank country),
-boundary_drawn (callable -> (shapely geometry, source text), optional: the pack's drawn outline as
-given, where the footprint boundary_file is clipped to the shore), cell_points (callable boundary ->
+cell_points (callable boundary ->
 (lat, lon) arrays, optional: points that each get a cell, a census's small areas), regions
 (callable (lat, lon) of the pack's cells -> (u8 region per cell, the header's regions block),
 optional), admin_totals (callable boundary -> [(name, shapely geometry, population)] for the units
@@ -515,8 +514,8 @@ _OUTLINES = {}  # city: (cfg, outline); a build asks four times (T-1083)
 def build_boundary(city, cfg):
     if city in _OUTLINES and _OUTLINES[city][0] is cfg:
         return _OUTLINES[city][1]
-    if callable(cfg["boundary_file"]):  # T-288: a country module writes it from admin units
-        cfg["boundary_file"] = cfg["boundary_file"]()
+    import zone_borders
+    cfg["boundary_file"] = zone_borders.outline(city, cfg)
     with open(cfg["boundary_file"]) as f:
         fc = json.load(f)
     feats = fc["features"] if "features" in fc else [fc]
@@ -527,12 +526,8 @@ def build_boundary(city, cfg):
             return [round(c[0], 6), round(c[1], 6)]
         return [rnd(x) for x in c]
 
-    if cfg.get("boundary_drawn"):  # a country's own drawn outline, kept as given (T-1016: TIGER counties)
-        drawn, source = cfg["boundary_drawn"]()
-        geom = mapping(drawn)
-    else:
-        geom = mapping(without_spikes(merged.simplify(0.0003, preserve_topology=True)))  # T-4722
-        source = f"tier 0: {os.path.basename(cfg['boundary_file'])}"
+    geom = mapping(without_spikes(merged.simplify(0.0003, preserve_topology=True)))  # T-4722
+    source = zone_borders.source(city)
     out = {"type": "FeatureCollection", "features": [{
         "type": "Feature", "properties": {"city": city, "source": source},
         "geometry": {"type": geom["type"], "coordinates": rnd(geom["coordinates"])}}]}

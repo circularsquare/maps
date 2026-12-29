@@ -60,7 +60,6 @@ BUILD_STEPS = ["build", "stations", "places", "routes", "merge", "everyday"]
 VITE_FILES = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")  # vite.config.ts copies these
 QUIET_S = 1200  # a step whose log has not grown this long dumps its stack into the log (T-764)
 STEP_ALARM_S = 3600  # a step still running after 1 h dumps its stack once and alerts the orchestrator (T-6037)
-MODULE_OUTLINES = {"england", "france", "germany", "usa"}  # plan_hooks giving a boundary_file (T-555)
 # A step still running after this long is stopped and its row parks (four times as long for a row
 # over BIG_PEOPLE): the longest seen, a 20M pack's build, takes under an hour on 3 cores.
 STEP_LIMIT_S = {"build_city": 5400, "routes": 3600, "pack_gate": 5400, "intercity": 7200, "fit_board": 7200, None: 1800}
@@ -163,8 +162,12 @@ def step_main(argv):
     name, args = argv[0], argv[1:]
     if not name.startswith("@"):
         return run_main(name, args)
-    out = {"@read_extract": read_extract, "@groups": groups_of,
-           "@corridors": corridors_file}[name](args)
+    if name == "@borders":
+        import zone_borders
+        out = zone_borders.prepare(*json.loads(Path(args[0]).read_text(encoding="utf-8")))
+    else:
+        out = {"@read_extract": read_extract, "@groups": groups_of,
+               "@corridors": corridors_file}[name](args)
     if out is not None:
         print("RESULT " + json.dumps(out))
 
@@ -244,8 +247,7 @@ class Run(Rebuild):
         self.jobs = max(1, int(opts.get("jobs", 2)))
         self.browser = not self.scratch
         self.lock = threading.Lock()
-        # T-1978, T-1980: builds, a gate chunk during builds (GATE_SLOTS) and a region's read ahead
-        # (one) share the run's slots; gate chunks go one at a time
+        # Builds share the slots with one gate chunk at a time.
         self.slots = Slots(self.jobs)
         self.gate_turn = threading.Lock()
         self.streak = (None, 0)  # T-775: the last park's reason, as compared, and how many in a row
@@ -662,6 +664,7 @@ class Run(Rebuild):
         signal.signal(signal.SIGINT, self.on_ctrl_c)
         t0 = time.time()
         # T-5883: rows gated earlier (their packs unchanged since, regate_changed) go straight to the solve
+        selected = rows
         ready = [r["id"] for r in rows if r["status"] == "gated"]
         rows = [r for r in rows if r["status"] != "gated"]
         regs = self.regions(rows)
@@ -675,6 +678,7 @@ class Run(Rebuild):
                 self.freeze_app()
             self.everyday = self.build_everyday()
             self.country_inputs(rows)
+            self.prepare(selected)
             gated = ready + self.run_regions(regs)
             if self.solving() and not self.stop_asked():
                 t = time.time()
@@ -694,6 +698,15 @@ class Run(Rebuild):
             self.drop_frozen_sim()
             self.stop_vite()  # one still serving the app copy would keep it from going
             self.drop_frozen()
+        if not self.stop_asked():
+            from zone_borders import waiting
+            self.report["waiting"] = waiting(self.places, self.root)
+            for r in self.report["waiting"]:
+                msg = f"border {r['owner']} -> {r['host']} {r['km2']} km2 at {r['at']}"
+                if r["fault"]:
+                    self.problem(msg)
+                else:
+                    print("waiting:", msg, flush=True)
         self.write_report(t0)
 
     def sim_vs_head(self):
@@ -807,31 +820,92 @@ class Run(Rebuild):
     def rec(self, cid, **kv):
         self.report["rows"].setdefault(cid, {}).update(kv)
 
+    def prepare(self, rows):
+        from plan_config import MODULE_OUTLINES
+        self.prepared = time.time()
+        todo = [r for r in rows if self.needs_build(r)]
+        if not todo:
+            return
+        for r in todo:
+            self.clear_row_caches(r["id"])
+        extracts = sorted({e for r in todo for e in r["extracts"]})
+        admin = {e for r in todo if r.get("module") not in MODULE_OUTLINES for e in r["extracts"]}
+        with contextlib.ExitStack() as locks:
+            for e in extracts:
+                locks.enter_context(self.held("extract-" + e.replace("/", "_"), "prepare", root=REAL))
+            before = {e: set(self.caches(e)) for e in extracts}
+            try:
+                failed = self.downloads(extracts, admin)
+                for e in extracts:
+                    if self.stop_asked():
+                        return
+                    if e in failed:
+                        continue
+                    ok, _, tail = self.step("@read_extract", [e] + (["--admin"] if e in admin else []),
+                                            self.logs / "prepare.read.log", threads=min(self.jobs, 2))
+                    if not ok:
+                        failed[e] = tail
+            finally:
+                self.made({e: sorted(set(self.caches(e)) - before[e]) for e in extracts})
+            if self.stop_asked():
+                return
+            if failed:
+                for r in todo:
+                    bad = next((e for e in r["extracts"] if e in failed), None)
+                    if bad:
+                        self.fail_row(r["id"], "extract", f"extract {bad}: {str(failed[bad])[-300:]}")
+                raise RunFault("cannot settle borders without " + ", ".join(failed))
+            active = [r["id"] for r in todo]
+            # Skipped parked packs have no registry entry and never reach the build queue.
+            fixed = sorted(i for i in (set(self.places) | {r["id"] for r in rows}) - set(active)
+                           if (self.packs / f"{i}.boundary.geojson").exists())
+            spec = self.logs / "borders.json"
+            spec.parent.mkdir(parents=True, exist_ok=True)
+            spec.write_text(json.dumps([active, fixed]), encoding="utf-8")
+            ok, _, moves = self.step("@borders", [str(spec)], self.logs / "borders.log",
+                                     limit=STEP_LIMIT_S["build_city"] * len(active))
+            if not ok:
+                raise RunFault(f"settling borders failed: {moves}")
+            if moves:
+                self.record_moves(moves)
+        self.report["prepare_seconds"] = round(time.time() - self.prepared)
+
+    def record_moves(self, moves, clear=False):
+        with self.held("plan", "border moves"):
+            doc = self.plan_doc()
+            for r in build_rows(doc):
+                relevant = [m for m in moves if r["id"] in (m["from"], m["to"])]
+                if not relevant:
+                    continue
+                rec = r.setdefault("run", {})
+                old = rec.get("moves", [])
+                keep = [m for m in old if m not in relevant]
+                if not clear:
+                    keep.extend(relevant)
+                if keep:
+                    rec["moves"] = keep
+                else:
+                    rec.pop("moves", None)
+            shared().write_atomic(self.plan_path, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
+
     def run_regions(self, regs):
-        """The regions as a pipeline, each in its own thread holding its extracts throughout (T-786).
-        Region k+1 downloads and reads while region k builds and gates (T-1980), one region ahead at
-        most (a GDAL read commits about 6 GB, T-1080): it reads once region k's builds have started,
-        and builds once region k's builds are done, while k's last gate chunk runs (T-1978). A fault
-        in one region stops the others at their next stage, and is raised here."""
+        """The last gate chunk can overlap the next region's builds."""
         n = len(regs)
-        may_read = [threading.Event() for _ in range(n + 1)]
         may_build = [threading.Event() for _ in range(n + 1)]
-        may_read[0].set()
         may_build[0].set()
         out, errors, threads = [[] for _ in regs], [None] * n, []
 
         def go(i):
             try:
-                out[i] = self.region(i + 1, regs[i], (may_read[i], may_read[i + 1], may_build[i], may_build[i + 1]))
+                out[i] = self.region(i + 1, regs[i], may_build[i + 1])
             except BaseException as x:  # noqa: BLE001 (raised again in the main thread)
                 errors[i] = x
                 self.stopping = True
             finally:
-                may_read[i + 1].set()
                 may_build[i + 1].set()
 
         for i in range(n):
-            while not self.wait_or_stop(may_read[i]):
+            while not self.wait_or_stop(may_build[i]):
                 pass
             if self.stop_asked():
                 break
@@ -850,21 +924,20 @@ class Run(Rebuild):
         """Wait for an event a while; True once it is set or the run is stopping."""
         return ev.wait(secs) or self.stop_asked()
 
-    def region(self, k, reg, turns):
+    def region(self, k, reg, next_build):
         """One region, holding its extracts (T-786: another run sharing one waits, and a run's end deletes none
         another holds; data/raw is this tree's in a scratch run too)."""
         with contextlib.ExitStack() as st:
             for e in sorted({e for r in reg if self.needs_build(r) for e in r["extracts"]}):
                 st.enter_context(self.held("extract-" + e.replace("/", "_"), f"region {k}", root=REAL))
-            return self.region_held(k, reg, *turns)
+            return self.region_held(k, reg, next_build)
 
-    def region_held(self, k, reg, may_read, next_read, may_build, next_build):
+    def region_held(self, k, reg, next_build):
         ids = [r["id"] for r in reg]
         exs = sorted({e for r in reg for e in r["extracts"]})
         rr = {"n": k, "extracts": exs, "rows": ids, "seconds": {}}
         self.report["regions"].append(rr)
         print(f"region {k}: {' '.join(ids)} ({', '.join(exs)})", flush=True)
-        L = self.logs / f"region{k}"
         # a row registered with no ship verdict (a run that died mid-gate, or a gated row whose pack changed since) is
         # taken out first; a gated row never reaches a region (run_rows)
         stale = [i for i in ids if i in {c["id"] for c in self.registry()["cities"]}]
@@ -872,40 +945,8 @@ class Run(Rebuild):
             print(f"  unregistering {stale}: not shipped", flush=True)
             with self.held("packs", "unregister stale packs"):
                 self.unregister(stale)
-        # downloads and reads, once a region, while the region before builds (T-1980)
         already = [r["id"] for r in reg if not self.needs_build(r)]
         todo = [r for r in reg if r["id"] not in already]
-        if todo:
-            while not self.wait_or_stop(may_read):
-                pass
-            if self.stop_asked():
-                return []
-            t = time.time()
-            # osm_units' outline reads the admin relations, unless the country module draws its own
-            bexs = sorted({e for r in todo for e in r["extracts"]})
-            admin = {e for r in todo if r.get("module") not in MODULE_OUTLINES for e in r["extracts"]}
-            before = {e: self.caches(e) for e in bexs}
-            failed = self.downloads(bexs, admin)
-            rr["seconds"]["download"] = round(time.time() - t)
-            t = time.time()
-            for e in bexs:
-                if e in failed:
-                    continue
-                with self.slots_held(1, first=True):  # a read is one core, taken from the builds under way
-                    ok, _, tail = self.step("@read_extract", [e] + (["--admin"] if e in admin else []), f"{L}.read.log", threads=2)
-                if not ok:
-                    failed[e] = tail
-            self.made({e: sorted(set(self.caches(e)) - set(before[e])) for e in bexs})
-            rr["seconds"]["read"] = round(time.time() - t)
-            for r in todo:
-                bad = [e for e in r["extracts"] if e in failed]
-                if bad:
-                    self.fail_row(r["id"], "extract", f"extract {bad[0]}: {str(failed[bad[0]])[-300:]}")
-            todo = [r for r in todo if not any(e in failed for e in r["extracts"])]
-        # builds once the region before has built, its gate's last chunk meanwhile (T-1978)
-        while not self.wait_or_stop(may_build):
-            pass
-        next_read.set()
         built, done, kick = list(already), threading.Event(), threading.Event()
         gater = None
         if not self.stop_asked():
@@ -1016,6 +1057,8 @@ class Run(Rebuild):
         """Each extract whose caches are not all on disk, unless its .osm.pbf is: four tries."""
         failed = {}
         for e in exs:
+            if self.stop_asked():
+                break
             stem = str(OSM / e.replace("/", "_"))
             need = osm_sweep.CACHES + ((".admin.fgb",) if e in admin else ())
             if all(Path(stem + c).exists() for c in need) or Path(stem + ".osm.pbf").exists():
@@ -1046,8 +1089,6 @@ class Run(Rebuild):
         if self.stop_asked():
             return
         print(f"  {cid} {r['name']}: building", flush=True)
-        # every row that actually builds clears its old caches first (T-2437)
-        self.clear_row_caches(cid)
         self.set_row(cid, "planned", run_batch=self.batch, reason=None, failed=None, steps=None, gate=None, gated=None,
                      gate_sha=None, built_sha=None, built_on=None, parked=None, ran_on=None, again=self.o.get("retry_unchanged"))
         L = self.logs / cid
@@ -1077,7 +1118,7 @@ class Run(Rebuild):
                 self.set_row(cid, steps=steps)
                 self.fail_row(cid, f"build:{s}", f"{s} failed: {str(tail)[-400:]}")
                 return
-        old = self.reused_caches(cid, t0)
+        old = self.reused_caches(cid, self.prepared)
         if old:
             self.set_row(cid, steps=steps)
             self.fail_row(cid, "build:caches", f"built on caches older than its build, an earlier row's of its id: {', '.join(old)[:300]}")
@@ -1473,6 +1514,13 @@ class Run(Rebuild):
         if any(p.startswith("market step failed") for p in self.report.get("problems", [])):
             print("  not frozen for publishing: the market step failed", flush=True)
             return
+        from zone_borders import verify_moves
+        complete = []
+        rows = self.rows()
+        if any(r.get("run", {}).get("moves") for r in rows):
+            complete, faults = verify_moves(rows, self.registry(), self.packs)
+            if faults:
+                return self.problem("not frozen: rebuild " + ", ".join(faults))
         args = ["settle", "--before", str(self.logs / "fit-before.json")] + self.fit_args
         ok, _, res = self.step("fit_board", args, self.logs / "fit.log")
         if self.stop_asked():
@@ -1497,6 +1545,8 @@ class Run(Rebuild):
             return
         if not ok:
             return self.problem(f"freeze failed: {str(res)[-300:]}")
+        if complete:
+            self.record_moves(complete, clear=True)
         for note in freeze.run_notes(res):
             self.problem(note, note=True)
         self.commit_outputs(sync_only=True)

@@ -2,10 +2,8 @@
 tier0's hooks (notes/T-1004.md section 2), from the sources and readers the 13 built US packs use
 (build_city's `blocks_for_state` and `jobs_for_state`, group_quarters, the ACS summary file):
 
-- **Outline**: the drawn boundary is the row's TIGER/Line 2020 counties, water out to the state lines,
-  simplified topologically once for the country (tiger_counties.py), so it meets a built pack's border
-  exactly; the footprint the build filters by is the cartographic counties (cb_2020_us_county_500k,
-  clipped to the shore), as build_city's.
+- **Outline**: the row's cartographic counties (cb_2020_us_county_500k, clipped to the shore)
+  go through zone_borders with the other outlines before the build.
 - **People**: 2020 census blocks (TIGER/Line TABBLOCK20 POP20, the .dbf only, by HTTP range) less the
   people in institutions (PL 94-171 P5, T-234). Each block's people go over the cells nearer its
   internal point than any other block's, by GHSL; a block whose cells hold no GHSL people keeps them
@@ -41,7 +39,6 @@ from shapely.geometry import mapping, shape
 from geom import unite
 import build_city as b
 import group_quarters
-import tiger_counties
 import wfh as acs
 
 CACHE = os.path.join(b.WORK, "usa")
@@ -200,19 +197,6 @@ def footprint_file(cid, counties):
     return out
 
 
-def drawn(cid, counties):
-    """The drawn outline: the row's simplified TIGER/Line counties, dissolved (as build_city's), less
-    parts with nobody in them."""
-    geoms = []
-    for st in sorted({c[:2] for c in counties}):
-        tiger = tiger_counties.counties(b.fetch, st if st in tiger_counties.OWN_STATES else None)
-        absent = [c for c in counties if c[:2] == st and c not in tiger]
-        assert not absent, f"TIGER counties missing {absent}"
-        geoms += [tiger[c] for c in counties if c[:2] == st]
-    return peopled(cid, counties, unite(geoms)), (f"Census TIGER/Line 2020 counties tl_2020_us_county, dissolved, simplified "
-                              f"{tiger_counties.TOLERANCE_DEG} degrees (T-352): {len(counties)} counties")
-
-
 def block_points(cid, counties):
     rb = row_blocks(cid, counties)
     sel = (rb.d["pop"] > 0) | (rb.d["jobs"] > 0)
@@ -311,7 +295,6 @@ def plan_hooks(row):
     check_units(counties)
     keys = {
         "boundary_file": lambda: footprint_file(cid, counties),
-        "boundary_drawn": lambda: drawn(cid, counties),
         "cell_points": lambda boundary: block_points(cid, counties),
         "population": lambda city, boundary, sig: population(cid, counties, sig),
         "wfh": lambda: wfh_share(counties),

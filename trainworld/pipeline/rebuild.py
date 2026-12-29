@@ -87,12 +87,25 @@ def places(kind, names, root=REAL, rows=None):
 
 class Rebuild:
     REBUILD_FROM = ("shipped", "parked", "built", "gated")
+    repeat_pair = frozenset()
 
     def select(self):
         rows = sorted(self.rows(), key=lambda r: r["order"])
         if self.o["kind"] == "solve":
             return [r for r in rows if r["id"] in self.places and r["status"] == "gated"]
         busy = {r["id"]: owner for r in rows if (owner := self.claimed(r))}
+        self.repeat_pair = set()
+        by = {r["id"]: r for r in rows if r["id"] in self.places}
+        pending = {i for i, r in by.items() if self.needs_build(r) or self.resets(r)}
+        # A host may also own another piece. Follow the whole chain before the backup and disk check.
+        while pending:
+            i = pending.pop()
+            for m in by[i].get("run", {}).get("moves", []):
+                pair = {m["from"], m["to"]}
+                if not pair <= by.keys():
+                    raise SystemExit(f"restart with both sides of the move: {sorted(pair)}")
+                pending.update(pair - self.repeat_pair)
+                self.repeat_pair.update(pair)
         return self.rebuild_rows(rows, busy)
 
     def skip_unchanged(self, rows):
@@ -103,7 +116,7 @@ class Rebuild:
         sb, same, code = simbin, {}, None
         for r in rows:
             run = r.get("run") or {}
-            if r["status"] != "parked" and not run.get("failed"):
+            if r["id"] in self.repeat_pair or (r["status"] != "parked" and not run.get("failed")):
                 continue
             if code is None:
                 code = sb.code_on(self.root)
@@ -122,13 +135,13 @@ class Rebuild:
         """T-5889, T-5931: a row a `rebuild T-x` set planned (or found planned) that has been built since (built,
         gated, shipped, or parked with its pack and inputs intact, with source.rebuilt_for T-x): a retry of the same
         task keeps its status instead of resetting it."""
-        return (r.get("source") or {}).get("rebuilt_for") == self.o["task"] \
+        return r["id"] not in self.repeat_pair and (r.get("source") or {}).get("rebuilt_for") == self.o["task"] \
             and (r["status"] in ("built", "gated", "shipped") or (r["status"] == "parked" and not self.needs_build(r)))
 
     def resets(self, r):
         if self.o["kind"] == "solve" or self.rebuilt_already(r):
             return False
-        if self.o.get("fresh"):
+        if self.o.get("fresh") or r["id"] in self.repeat_pair:
             return r["status"] in self.REBUILD_FROM
         return r["status"] == "shipped" or r["status"] == "parked" and self.needs_build(r)
 

@@ -27,6 +27,7 @@ BR_UNITS = "{0}_units.geojson"
 BR_OUTLINE = "{0}_outline.geojson"
 BR_SURVEY = "{0}_survey.json"
 # data/work
+SETTLED = "{0}.settled.geojson"
 OUTLINE = "{0}.outline.geojson"
 UNITS = "{0}.units.geojson"
 SIGNALS = "{0}.tier0_signals.npz"
@@ -47,7 +48,7 @@ ROW_CACHES = (
     ("data/raw", tuple("{0}/" + n for n in (BR_SETORES, BR_PLAN_SETORES, BR_UNITS, BR_OUTLINE, BR_SURVEY))),
     ("data/raw/t142b", _overpass(TERMINALS, MEDICAL, HOSPITAL_BUILDINGS)),
     ("data/raw/t196", _overpass(PARKS_EXTRACT)),
-    ("data/work", (OUTLINE, UNITS, SIGNALS)),
+    ("data/work", (OUTLINE, SETTLED, UNITS, SIGNALS)),
 )
 
 

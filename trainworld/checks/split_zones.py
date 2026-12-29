@@ -1,6 +1,6 @@
 """T-3012: zones whose land is in more than one piece. Read-only over data/packs and the registry.
 
-    python checks/split_zones.py [--out FILE] [--ids a,b,c] [--min-km2 N] [--touch-m N]
+    python checks/split_zones.py [--waiting] [--out FILE] [--ids a,b,c] [--min-km2 N] [--touch-m N]
                                  (from trainworld/, ..\\venv's Python; about 2-3 minutes over every zone, one core)
 
 Every registered city and zone (app/src/game/registry.json) has its land in `data/packs/<id>.boundary.geojson`;
@@ -129,6 +129,17 @@ def exclaves(zones):
 
 
 def main():
+    if "--waiting" in sys.argv:
+        sys.path.insert(0, str(TW / "pipeline"))
+        import zone_borders
+        rows = zone_borders.waiting(arg("--ids").split(",") if arg("--ids") else None, TW)
+        for r in rows:
+            print("fault" if r["fault"] else "waiting", r["owner"], "->", r["host"], r["km2"], "km2",
+                  *r["built"], r["at"])
+        if arg("--out"):
+            Path(arg("--out")).write_text(json.dumps(rows, indent=1), encoding="utf-8")
+        print(f"{len(rows)} pieces, {sum(r['fault'] for r in rows)} faults")
+        sys.exit(int(any(r["fault"] for r in rows)))
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if "-h" in sys.argv or "--help" in sys.argv:
         sys.exit(__doc__)
@@ -153,7 +164,7 @@ def main():
                 res[a] = ne_iso[int(b)]
         return res
 
-    geoms, found, order = {}, {}, []
+    geoms, order = {}, []
     for c in reg:
         cid = c["id"]
         f = PACKS / f"{cid}.boundary.geojson"

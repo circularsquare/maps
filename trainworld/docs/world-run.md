@@ -211,17 +211,16 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   costs seconds, not the row. `netget.settle` puts a download in the cache: an empty file, or a `.zip` that
   isn't one (an outage page), is deleted and stops the build.
 - **Rows** go in plan order, a region at a time: rows sharing a Geofabrik extract, chained. The
-  region's extracts are downloaded (four tries) unless their caches or `.osm.pbf` are on disk, and
-  read once into the caches (`osm_features`, inland water, roads, admin relations). Regions overlap
-  one deep (T-1980): each runs in its own thread holding its extracts' locks; region k+1 downloads
-  and reads once region k's builds have started (never two reads ahead: each GDAL read commits about
-  6 GB, T-1080), and builds once region k's builds are done, while k's last gate chunk runs.
+  runner prepares all regions together after the country inputs. It clears stale caches and holds
+  extract locks while downloading missing files (four tries), reading each once into caches for
+  features, inland water, roads and admin relations, and settling all the outlines below. Only then
+  do builds start. The next region can build during the last gate chunk of the previous one.
 - **Per row**: a row that needs a build (`planned`, missing its pack on disk, a `parked` row with no `run.built_sha`,
   or whose build inputs changed since `run.built_on`, T-5931) first loses the
   per-city caches named after its id, which an earlier row of that id or its old outline left (T-1743, T-891, T-2437):
   `data/raw/tier0/osm_jobs_<id>`, `osm_education_<id>`, `lsoa2021_bgc_<id>.json`, `data/raw/<id>/<id>_plan_setores.gpkg`, `osm_*_<id>.json.gz` (older ones `.json`) in
   `data/raw/t142b` and `t196`, Australia's `sa1_<id>_*.json`, Canada's `da_<id>_*.json` and `ct_<id>_*.json`, `data/work/<id>`'s
-  outline, units and tier 0 signals. A country module's own outline and unit files (`<id>_kreise.geojson` and the like) stay, and are
+  drawn and settled outlines, units and tier 0 signals. A country module's own outline and unit files (`<id>_kreise.geojson` and the like) stay, and are
   made again when they don't hold exactly the row's units (`row_caches.holds_units`). Then
   `build_city`, `pack_gate stations` (the gate's station and water-points files, `docs/adding-a-city-by-hand.md` 8, T-5931), `places`,
   `routes --keep-pbf`, `merge_cells` (which runs `read_pack`'s checks on its output before it
@@ -630,7 +629,7 @@ education cache needs a build with the zone's extract.
   missing output file) is recorded on `run.failed` (stage, reason, `ran_on`) without changing `status`, or
   raised as a run fault. The `run` record also holds batch, seconds a step, gate warnings, a parked row's
   reason, and the claiming run while one runs it (`claim`). A
-  batch's report (shipped, parked with reasons, warnings, times: a region's download, read,
+  batch's report (shipped, parked with reasons, warnings, times for preparation and each region's
   builds, gate and `gate_after_builds`, the gate's wall after its builds) and every log go to
   `../artifacts/trainworld/world_run/<batch>/`.
 - **Stopping a batch or queue job**. Run `world_run.py stop <batch-or-job-id>` using the id from
@@ -755,24 +754,29 @@ sources. Each field comes from the row or a rule:
   touches land the build already fills that way (`osm_units.fill_strips`, T-5060), and the build prints each such unit
   (T-610); a NUTS-3 unit's polygon may not ship (non-commercial terms), so its gap takes the
   geoBoundaries units lying mostly inside it instead, at the finest level with an open licence
-  (T-925, data-register.md). Units are clipped to the OSM coastline, holes filled, coastal land within 3 km of the units that none of them covers (reclaimed after the polygons were drawn: Shenzhen's Houhai, 6 km2) joins the unit it borders longest when units and sea close it in, an island across a strait of 500 m or less the unit it lies nearest (`osm_units.reclaimed`, T-3428; the islands, T-2869: Jakarta's port islands), a tenth or
+  (T-925, data-register.md). Units are clipped to the OSM coastline, holes filled except for other rows' units, a tenth or
   more (or at least 200 km2 on a large unit) of another plan row's geoBoundaries unit (outside the row's own units) — plus any thinner strip of the same
   row touching that cut land, and any piece left stranded off the row's own units by those cuts — left out, since that
   row's build fills so much from the unit's polygon (`osm_units.held_land`, T-3033, T-5060: an unrelated thinner
   overlap along a shared border stays, OSM's line; the build prints the rows that take the land back at their next
-  build, and it is in no zone until then), the outline cut along every
-  existing pack, a detached part of one of its geoBoundaries units (not the unit's biggest) under 25 km2 that lies
-  wholly inside another row's units (holes filled; of several such rows touching it, the smallest) left to that row,
-  whose build takes it in instead of cutting it out as an enclave (`osm_units.stray_parts` and `host_of`, T-3033; both
-  builds ask of the same unit, so they agree). The owner leaves an outline part only when it lies within that row's
-  units and pieces, give or take 100 m, so none of it is in neither zone once both are rebuilt. For now only the
-  owner rows in `ENCLOSED_ROWS`, Dagestan's around khy and mak; the owner is rebuilt before the host, and the piece is
-  in no zone between. Then pieces under 0.05 km2 or with nobody in them (GHSL 100 m) dropped, unless a piece with nobody
-  in it holds 0.2 km2 of GHSL built surface (all buildings, 2020, `BUILT_KEEP_M2`; T-3375: Singapore's Jurong Island
+  build, and it is in no zone until then), the outline cut along packs outside the run. Drop detached pieces
+  under 0.05 km2 or with nobody in them (GHSL 100 m), unless an empty piece of at least 0.05 km2
+  lies within 500 m of the zone or it holds 0.2 km2 of GHSL built surface (all buildings, 2020, `BUILT_KEEP_M2`; T-3375: Singapore's Jurong Island
   and Sentosa, which have no residents; an empty islet or a reserve has next to none; whole units with no
   residents beside a metro join it in the plan instead, docs/zones.md 2). Units with
   their OSM names go to `data/work/<id>.units.geojson`, the outline to `.outline.geojson`;
   `osm_units.py <id>` writes them and prints each unit's match.
+- **Settlement** (`pipeline/zone_borders.py`). Draw all outlines first. Earlier rows in plan order
+  win overlaps. Fixed neighbours include intact packs already built on a restart. Apply the rules in
+  [zones.md section 2](zones.md) and write `data/work/<id>.settled.geojson`. Every tier 0 build reads
+  that file, including planned US rows. A standalone build settles its own drawing against fixed neighbours.
+  Country checks use each row's unit countries, or the pack country without units. The explicit lines
+  in `country_rules.LINES` take precedence over Natural Earth, including its territory and de facto
+  corrections. Reject entire pieces touching excluded land. Preserve units planned for future zones.
+  Both rows record each transfer and an interior point in `run.moves`. Restart both if one build
+  failed. A freeze requires exactly one shipped owner per point. Clear the records after a successful
+  freeze with both sides shipped. `checks/split_zones.py --waiting` lists remaining transfers and
+  flags a transfer only if both boundary files name their settled outlines as the source.
 - **From the row**: origin, region name, `utc_offset`, `iso2`, the extracts (also the water
   source's).
 - **Water cell** 25 m, or 50 m where the mask would pass 150M pixels (as `japan_zones.py`).
@@ -795,7 +799,7 @@ sources. Each field comes from the row or a rule:
   | england | outline (whole ITL3 units, ONS BGC), district totals, population by LSOA, BRES jobs and sectors, GIAS schools | English rows |
   | france | outline (départements from their communes), population by commune, INSEE jobs by commune of work | NUTS-3 units to départements by name |
   | germany | outline (Kreise, VG250), Zensus 100 m population scaled to Gemeinden, Pendlerrechnung jobs | NUTS-3 units to Kreise by VG250's `NUTS` |
-  | usa | outline (TIGER/Line counties drawn, the cartographic ones as footprint), people by 2020 block less institutions, LODES WAC jobs and sectors (newest year back to 2016), ACS work from home over the row's counties, the US reach (`commute_reach_km`, factor 1) with each cell's state as its region; per-state caches in `data/work/usa/` (`usa.py state <fips>` ahead of a run, `usa.py check <id>` for figures by county) | US rows (unit set USA, county GEOIDs); Puerto Rico rows (PRI) take the outline, people and work from home only |
+  | usa | outline (settled cartographic county footprint), people by 2020 block less institutions, LODES WAC jobs and sectors (newest year back to 2016), ACS work from home over the row's counties, the US reach (`commute_reach_km`, factor 1) with each cell's state as its region; per-state caches in `data/work/usa/` (`usa.py state <fips>` ahead of a run, `usa.py check <id>` for figures by county) | US rows (unit set USA, county GEOIDs); Puerto Rico rows (PRI) take the outline, people and work from home only |
   | brazil | population by 2022 census tract (the states' GeoPackages in `data/raw/tier0/brazil/`, 1.5 GB); RAIS jobs at CNEFE's addresses up to PNAD's people at work (caches `rais_2025_cep.npz`, `cnefe_cep_cells.npz` there; `brazil.py check <ids>` for figures against a built row) | every Brazilian row, zones too (T-2437, T-3747) |
   | canada | everyday destinations by census tract of work | any province |
   | mexico | population by urban AGEB and rural locality (census 2020), DENUE jobs and everyday destinations (SCIAN 46 + 81 errands, 71 + 72 leisure; errand share of jobs allowed up to 30%) | every Mexican row, zones too (T-2080, T-2081, T-2558) |
@@ -805,9 +809,6 @@ sources. Each field comes from the row or a rule:
   | district_jobs | jobs and jobs_url only. Each district gets its share from `district_jobs.csv` of population times the World Bank employment rate per resident. Tier 0 spreads jobs within districts, including airport staff. `district_jobs.py check hon sin` compares live packs with this split. | Hong Kong and Singapore |
   | admin_totals | census totals by unit (`country_rules.ADMIN_TOTALS_CONFIGS`) | rows of a country with an entry and no module of its own |
   | india, nigeria | none | |
-
-  A country outline is the plan's own units in the census's polygons, so it needs no cut along
-  packs: the plan gives every unit to one metro.
 
 To build an existing pack's metro as a test, `world_plan.py row <pack> <out.json>` plans it as if
 the pack did not exist, a one-row plan file whose row names the pack in `test_of` (the outline is

@@ -20,6 +20,7 @@ INFORMAL_BLEND = {"nres": 0.2, "osm": 0.3, "pop": 0.5}
 # A plan row's status: planned (not built yet), built (pack written, not yet gated), shipped
 # (registered) or parked (left unregistered, its reason in `run`); world_run.py moves rows along.
 # The plan's entries for existing hand-made packs are "built" too, but have no units.
+MODULE_OUTLINES = {"england", "france", "germany", "usa"}
 ROW_STATES = ("planned", "built", "gated", "shipped", "parked")
 
 
@@ -154,6 +155,7 @@ def global_config(row, sources):
     held = guests.of(row, sources)
     return {
         **zone,
+        **({"test_of": row["test_of"]} if row.get("test_of") else {}),
         **({"guests": held} if held else {}),
         "plan_row": row,
         "tier0": True,

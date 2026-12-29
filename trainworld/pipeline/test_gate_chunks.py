@@ -207,6 +207,7 @@ class GateChunksTests(unittest.TestCase):
                 mock.patch.object(r2, "check_sim"), \
                 mock.patch.object(r2, "step", side_effect=fake_step_run2), \
                 mock.patch.object(r2, "unregister", side_effect=self._unregister_ids), \
+                mock.patch("zone_borders.waiting", return_value=[]), \
                 mock.patch.object(r2, "write_report"), \
                 contextlib.redirect_stdout(io.StringIO()):
             picked = r2.select()

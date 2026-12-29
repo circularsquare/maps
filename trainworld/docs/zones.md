@@ -40,6 +40,18 @@ One unit per zone, so zone lines are lines that every national dataset already u
 under 100,000 people joins the neighbouring non-city zone it travels with most (below). A
 unit belongs to a city zone (and so is not a non-city zone) when that city's pack lists it.
 
+**When zones are rebuilt together**, a detached piece up to 50 km2, other than the zone's largest
+part, joins the neighbour sharing the longest edge in its own country. At least 90% of its edge
+must border zones of that country or sea, and at least 5% must border those zones. Pieces within
+100 m of the rest of their zone stay, or within 500 m on the coast. A transfer waits until both
+zones build together. International borders and guest countries stay intact.
+
+Land outside every zone up to 50 km2 joins the zone along its longest edge if zones and
+sea surround at least 90% of it. Enclosed holes have no minimum size or distance limit.
+Land open to the sea must measure at least 0.1 km2. Coastal land must lie within
+2.5 km of the zones, and an island joins the nearest zone across at most 500 m of sea. The
+OpenStreetMap coastline decides what counts as sea. Each rebuild checks again for new land.
+
 **Guests** (Anita, 2026-12-22, T-7495). A country of under 100,000 people with a land neighbour is no zone of its own: it is a guest in
 the zone beside it, city or not (one with no land neighbour is a zone of its own). Monaco is in Nice, Liechtenstein in St. Gallen, Gibraltar in Cádiz, San Marino in
 Ravenna and Andorra in Lleida. The zone's outline takes in the guest's land, the guest's published people and jobs
@@ -48,19 +60,17 @@ Everything else (rates, commute reach, borders, money, the zone's name) treats t
 its lines in `guests.csv`, its `unit_sources` entry (kind `geoBoundaries as drawn`: Natural Earth's outlines of
 places this small are wrong) and its units and extract on the host's plan row.
 
-**Boundary file.** A zone's drawn boundary is its units dissolved. In the US the units are TIGER/Line
-2020 counties, which include the water inside each county out to the state and county lines at sea
-(T-352), so an outline and the outside shade run straight offshore instead of hugging the coast.
-Neighbouring zones share exact simplified borders, so their boundaries do not overlap.
+**Boundary file.** Planned US packs use the settled outline of the cartographic counties,
+clipped to the shore. Older US packs may still include county waters offshore until rebuilt.
 
-**Sea off the coast** [T-1145, `pipeline/zone_water.py`]. Boundary files elsewhere stop at the
+**Sea off the coast** [T-1145, `pipeline/zone_water.py`]. Boundary files generally stop at the
 shore, so the coarse outlines (`packs/outlines.json`) add the sea: every coastal zone's outline takes
 the sea within 5 km of its land (`REACH_M`), and sea that the zones' land and reach close in is taken
 whole up to 3,000 km² (`BAY_KM2`: Tokyo Bay inside the Uraga channel, Osaka Bay, the basins between
 the Seto islands), unless land no zone holds borders most of it. Where reaches meet, each piece of sea
 goes to the zone with the nearest land (a Voronoi split over points every 250 m along the outlines),
 national borders at sea included; land no zone holds keeps the sea nearest it. The sea is OSM's
-coastline water polygons; lakes and rivers inland are not added. In the US, where counties already
+coastline water polygons; lakes and rivers inland are not added. For older US packs where counties already
 reach 3 nautical miles out, little changes. Only the coarse outlines and the shades take the sea:
 packs, cells and water masks do not.
 

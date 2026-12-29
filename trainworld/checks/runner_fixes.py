@@ -16,7 +16,7 @@
 6. T-1979: netget retries a reset connection and a 503 in place; a 404 asked for comes back; the
    World Bank figures go through it (a local server, a temp folder).
 7. T-1978, T-1980: the region pipeline with stand-in steps (nothing built, no lock taken): region
-   k+1 reads while region k builds and not before, builds after k's builds; rows gated in chunks
+   k+1 builds after k's builds; rows gated in chunks
    while builds go on, each row once, never two gates at once; a gate's run fault stops the run.
 One PASS or FAIL line each.
 """
@@ -340,6 +340,7 @@ def pipeline_check():
             run.gate = gate
             regs = run.regions(rows)
             try:
+                run.prepare(rows)
                 got = run.run_regions(regs)
                 return got, None, rows
             except world_run.RunFault as x:
@@ -362,11 +363,11 @@ def pipeline_check():
         gated = [i for g in gates for i in g[1]]
         early = [g for g in gates if g[1][0].startswith("r1x") and when("gate", lambda e, g=g: e[1] == g[1] and e[2] == "start")[0] < r1b[1]]
         ok = (sorted(got) == sorted(r["id"] for r in rows) and sorted(gated) == sorted(got)
-              and r1b[0] < r2r[0] < r1b[1] and r2b[0] >= r1b[1] - 0.05 and r3r[0] >= r2b[0] - 0.05 and r3b[0] >= r2b[1] - 0.05
+              and r2r[1] <= r1b[0] and r2b[0] >= r1b[1] - 0.05 and r3r[1] <= r1b[0] and r3b[0] >= r2b[1] - 0.05
               and early and max(g[3] for g in gates) == 1)
-        report("regions pipelined: read ahead one, gate in chunks while building", ok,
+        report("regions pipelined: read ahead of all builds, gate in chunks while building", ok,
                f"{len(gates)} gate chunks ({len(early)} of region 1 during its builds), each row gated {len(gated) / max(1, len(got)):.0f}x; "
-               f"region 2 read {r2r[0] - r1b[0]:.1f} s after region 1's builds began, built {r2b[0] - r1b[1]:+.1f} s after they ended")
+               f"region 2 read {r1b[0] - r2r[0]:.1f} s before region 1's builds began, built {r2b[0] - r1b[1]:+.1f} s after they ended")
         events.clear()
         got, fault, rows = make([6, 6, 6], fault_region=2)
         at = min(t for t, *e in events if e[0] == "fault")
