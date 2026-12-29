@@ -347,7 +347,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8218 [P3] {L:track-rework} {waits:T-8179 part 1 on master, whose code it uses} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
-- T-8229 [P3] {L:track-rework} A refused Construct says which piece is at fault
+- T-8229 [P3] {L:track-rework} A refused Construct says which piece is at fault (taking, 2026-12-29, agent t8229)
   - Context: Constructing many blueprints at once builds nothing when one has a fault, and the message names no place (T-8190's review, 12-29). The sim knows the piece or station. A player with 40 blueprint pieces in two cities has to search for it.
   - Goal: The refusal shows or names the piece or station at fault
 - T-8235 [P2] {L:track-rework} {waits:reviewed, both saves pass (claude/t-8235 95c39f3cd); goes in after T-8179} Joined track beside a station meets after an edit
@@ -381,6 +381,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8256 [P3] {L:real-networks} Real networks store their track joins when built (taking, 2026-12-29, agent t8256)
   - Context: 12-29: realsave.rs lays raw pieces without storing join ids, so a trial edit beside such a joint raises the dev warning I6 'unstored track end id at joint' (Hiroshima 7, Moscow 6, Hong Kong 1). Trains run by the fallback rule. Fix: run store_joins_ops over all nodes before the turnback loop, as track/bench.rs does. Notes: T-8240 diagnosis.
   - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops
+- T-8260 [P3] {L:real-networks} Lines tab hides a code the bullet already shows
+  - Context: After T-8248, lines sharing a code are named like 'EAL Lok Ma Chau - Admiralty'. The row shows the bullet EAL and about 6 characters of the name, so both EAL lines read 'EAL L...'. For any line whose name starts with its bullet's text and a space. App change, trainworld orchestrator's. Search and sort keep the full name.
+  - Goal: Lines that share a code can be told apart in the tab.
 
 ## Held features
 
