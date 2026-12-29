@@ -40,7 +40,7 @@ import { BAY_SLOTS, BAY_STRIDE, bayP } from "./terminalBays";
 /** T-2980, T-7086: the place a trip leaving an end starts from (same frame as arrival codes), -1 none. */
 const leftFrom = (v: number) => (v < BAY_SLOTS ? -1 : v);
 import type { EditTouched } from "../workers/protocol";
-import { metaAt, metaLines, nextTrip, pathLength, phaseCount, phaseFirst, profileLine, profileRun, shownSeconds, TRAIN_TIME_EPS_S, tripDrawn, tripKey, tripsByLine, tripSeconds, type ProfileMeta } from "./profiles";
+import { LATE_MAX_S, metaAt, metaLines,nextTrip, pathLength, phaseCount, phaseFirst, profileLine, profileRun, shownSeconds, TRAIN_TIME_EPS_S, tripDrawn, tripKey, tripsByLine, tripSeconds, type ProfileMeta } from "./profiles";
 import { sameNumbers } from "../same";
 import { trace } from "../game/freezeTrace";
 
@@ -54,11 +54,8 @@ export const GUARD_GAP_M = 30;
 /** A held train makes up its lag at this many seconds a game second: drawn up to 30% faster than
  * its timetable until it is back on it. */
 export const LAG_DECAY = 0.3;
-/** No train is held further behind its timetable than this, s: past it the timetable is too far
- * from what can be drawn (a pattern the following loss does not foresee) and it is let through. */
-const LAG_MAX = 1200;
 /** T-3264: the lag of a dropped trip, past any trip's length: drawn, picked and tagged nowhere. A train
- * the guard would hold later than LAG_MAX is dropped rather than drawn through the train it waits for,
+ * the guard would hold later than LATE_MAX_S is dropped rather than drawn through the train it waits for,
  * with its later trips already due; it comes back on time at its first departure not yet due. */
 export const LAG_DROPPED = 1e9;
 /** A clock step longer than this (a load, a jump of the clock) starts every train on its timetable. */
@@ -187,12 +184,12 @@ export class TrainGuard {
   private standCache = new Map<number, number>();
   private standPhases: Float32Array | null = null;
   /** the last frame: trains standing for single track; since the last `resetCounts`, trains let on
-   * at LAG_MAX (checks) */
+   * at LATE_MAX_S (checks) */
   singleHeld = 0;
   singleLetOn = 0;
-  /** since the last `resetCounts`: trips dropped at LAG_MAX (checks) */
+  /** since the last `resetCounts`: trips dropped at LATE_MAX_S (checks) */
   droppedCount = 0;
-  /** this frame: trips held past LAG_MAX, dropped at the end of `update` */
+  /** this frame: trips held past LATE_MAX_S, dropped at the end of `update` */
   private drop = new Set<number>();  /** the game time of the last update: the lags hold for the frame drawn at it */
   lastTime = NaN;
   /** how many trips were guarded the last frame (checks) */
@@ -995,7 +992,7 @@ export class TrainGuard {
         let at = i, end = f.trips[i * 2 + 1] + lasts(f, meta, i) + lag[i];
         for (let k = 0; k < 8; k++) {
           const j = nextTrip(f.trips, f.ends, f.nexts, at), want = Math.max(0, end - f.ends[at]);
-          if (j < 0 || lag[j] >= LAG_MAX || (!want && !lag[j])) break;
+          if (j < 0 || lag[j] >= LATE_MAX_S || (!want && !lag[j])) break;
           // (trip i is still drawn, so `end` is no earlier than now: this never takes back a wait of j's own,
           // which starts at its departure)
           this.visit(f, j);
@@ -1005,7 +1002,7 @@ export class TrainGuard {
             if (this.gapped[i]) this.gapped[j] = 1;
           }
           if (l !== lag[j]) { lag[j] = l; changed = true; }
-          if (l >= LAG_MAX) break;
+          if (l >= LATE_MAX_S) break;
           at = j;
           end = f.trips[j * 2 + 1] + lasts(f, meta, j) + lag[j];
         }
@@ -1090,11 +1087,11 @@ export class TrainGuard {
     return changed;
   }
 
-  /** A lag `l` for trip `i`, at most LAG_MAX; one past it marks the trip to be dropped (T-3264). */
+  /** A lag `l` for trip `i`, at most LATE_MAX_S; one past it marks the trip to be dropped (T-3264). */
   private capLag(i: number, l: number): number {
-    if (l <= LAG_MAX) return l;
+    if (l <= LATE_MAX_S) return l;
     this.drop.add(i);
-    return LAG_MAX;
+    return LATE_MAX_S;
   }
 
   /** T-3264: trip `i` is dropped, and so are its train's next trips already due (`uTime`, game s -
@@ -1521,7 +1518,7 @@ export class TrainGuard {
             again = true;
           }
         }
-        if (go > A + 1e-6 && lag[i] + Math.min(go, uTime) - A > LAG_MAX) {
+        if (go > A + 1e-6 && lag[i] + Math.min(go, uTime) - A > LATE_MAX_S) {
           // waited too long behind a timetable that cannot be drawn: dropped rather than drawn through
           this.singleLetOn++;
           this.drop.add(i);

@@ -1988,7 +1988,8 @@ fn t6957_return_trip_loads_cover_skipped_and_split_stretches() {
         while s.a.boarding_step(16) {}
 
         let epoch = 2.0 * DAY + 8.0 * 3600.0;
-        let trips = s.a.w.svc.trips(&s.a.w.net, epoch, epoch + 3600.0);
+        let (from, to) = crate::track::service::hour_window(epoch);
+        let trips = s.a.w.svc.trips(&s.a.w.net, from, to);
         let h = s.a.boarding_hour(epoch);
         let nt = h[0] as usize;
         assert_eq!(nt, trips.len(), "{label}: trip count matches");

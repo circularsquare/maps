@@ -2532,7 +2532,7 @@ Greedy on
   slot and variant), NaN when the train leaves service, and it leaves at this trip's end. The app
   looks it up by those two (`nextTrip` in map/profiles.ts) and never works out its direction, so a
   selected train is followed onto its next trip (T-245), the same way around on a loop. Eras are dropped
-  once no train of theirs can be drawn (an hour plus the longest trip and two headways after the
+  once no train of theirs can be drawn (an hour and 20 minutes plus the longest trip and two headways after the
   change); until then a save carries them and the shifts (T-1071, [architecture.md](architecture.md)
   11), so a game saved mid-change loads with its trains where they were. Deterministic: the drawn
   trips are a function of the service, its eras and the hour asked for, and every window agrees.

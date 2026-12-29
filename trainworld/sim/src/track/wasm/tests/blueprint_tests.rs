@@ -622,7 +622,8 @@ fn blueprint_construct_run() {
     assert!(!a.trips(8.0 * 3600.0).is_empty());
     // T-2603: one line's trips over a window are the drawn trips of each hour in it
     let t0 = 8.0 * 3600.0;
-    let one = a.line_trips(id, t0, t0 + 3600.0);
+    let (from, to) = crate::track::service::hour_window(t0);
+    let one = a.line_trips(id, from, to);
     let all = a.trips(t0);
     let stride = a.line_trip_stride() as usize;
     assert_eq!(one.len() / stride, all.len() / 4, "{one:?} {all:?}");

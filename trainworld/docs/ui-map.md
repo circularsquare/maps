@@ -762,7 +762,8 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   that would be held later (a timetable that cannot be drawn, such as an express with nowhere to pass
   its local) is dropped instead of drawn through the train it waits for, at single track too, and so
   are its train's later trips already due; it comes back on time at its first departure not yet due
-  [T-3264, `LAG_DROPPED`]. A clock jump of over 15 minutes starts every train on its timetable.
+  [T-3264, `LAG_DROPPED`]. The hour's list of trips reaches the same 20 minutes back (`LATE_MAX_S`), so a late
+  train stays on the map through the change of hour. A clock jump of over 15 minutes starts every train on its timetable.
   Between clock jumps, a train still on the same trip stays visible [T-6350]. A hold at departure
   keeps it drawn at the platform. If a hold would hide it or move it back at least 1 m and more
   than 0.01 game seconds, it stays at its last drawn position.

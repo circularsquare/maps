@@ -10,6 +10,10 @@
 export const SLOTS = 5;
 /** The sim's `timing::PROFILE_VARS` (checked against `TrackApi.profile_vars`). */
 export const PROFILE_VARS = 256;
+/** The sim's `service::LATE_MAX_S` (checked against `TrackApi.late_max_s`), how far back an hour's list of trips
+ * reaches. No train is held further behind its timetable than this, s: past it the timetable is too far from what
+ * can be drawn (a pattern the following loss does not foresee) and it is let through. */
+export const LATE_MAX_S = 1200;
 /** Profile indices a run takes: its slots' and their variants'. */
 export const PROFILES_PER_RUN = SLOTS * PROFILE_VARS;
 /** Profile indices a line takes: both runs'. */

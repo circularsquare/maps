@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::track::net::EndWhy;
+use crate::track::service::{hour_window, LATE_MAX_S};
 use crate::track::timing::PROFILE_VARS;
 
 #[cfg(test)]
@@ -132,8 +133,8 @@ impl TrackApi {
         self.kept_now();
         self.kept.meta()
     }
-    /// Trips drawn in `[epoch, epoch + 3600)`: per trip, profile index, departure relative to
-    /// `epoch` (may be negative: still running from before) and when it stops being drawn,
+    /// The trips of the hour at `epoch` (`hour_window`): per trip, profile index, departure relative to
+    /// `epoch` (may be negative: from before) and when it stops being drawn by the timetable,
     /// relative to `epoch` (its train leaves service or takes its next departure, T-206), and the
     /// profile index of the trip its train runs next, which leaves at that end (NaN when it leaves
     /// service there, T-245). Running lines only.
@@ -154,7 +155,12 @@ impl TrackApi {
     }
     /// `trips` worked out whole, with nothing kept, for `?patch=check` and the tests.
     pub fn trips_whole(&self, epoch: f64) -> Vec<f32> {
-        self.w.svc.trips(&self.w.net, epoch, epoch + 3600.0).iter().flat_map(|t| trip_row(t, epoch)).collect()
+        let (t0, t1) = hour_window(epoch);
+        self.w.svc.trips(&self.w.net, t0, t1).iter().flat_map(|t| trip_row(t, epoch)).collect()
+    }
+    /// The latest a train is drawn behind its timetable (`LATE_MAX_S`), which the page's train guard must match.
+    pub fn late_max_s(&self) -> f64 {
+        LATE_MAX_S
     }
     /// T-2603: line `line`'s trips (all shares, T-3335) drawn in `[t0, t1)`, game seconds, in absolute time, `line_trip_stride` numbers a trip: the
     /// profile index, departure and end as `trips` gives them, and the time of its train's next departure (NaN for none); T-4597: its departure in the line's

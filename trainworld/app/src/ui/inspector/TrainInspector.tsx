@@ -109,12 +109,12 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
     );
   const atEnd = s >= stopS[n - 1] - 1;
   // the typical train this hour on this stretch, from the same account as this one (T-230): its
-  // line's trains in this direction drawn this hour
+  // line's trains in this direction drawn this hour, not those that ended before it (listed for running late)
   let sum = 0, many = 0;
   const b = r!.board!;
   for (let k = 0; k < r!.tripCount; k++) {
     const pk = r!.trips[k * 2];
-    if (profileLine(pk) !== profileLine(profile) || profileRun(pk) !== run) continue;
+    if (r!.tripEnds![k] <= 0 || profileLine(pk) !== profileLine(profile) || profileRun(pk) !== run) continue;
     // (at the last stop, what each leaves with on its next trip)
     const v = !atEnd ? tripLoad(b, k, stretch) : Number.isNaN(r!.tripNexts?.[k] ?? NaN) ? null : r!.tripStands?.[k * 4 + 3] ?? null;
     if (v !== null) { sum += v; many++; }

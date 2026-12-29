@@ -110,12 +110,18 @@ fn named(a: &TrackApi, h: u32, r: Row) -> (u32, Row) {
 }
 
 /// T-7409, docs/track-and-service.md "Trains on a running line": each trip's row names the one trip its train runs next. On
-/// a loop that is the same way around, though the other way's train leaves the first stop in the same second.
+/// a loop that is the same way around, though the other way's train leaves the first stop in the same second. T-8199: an
+/// hour's rows keep the trips that ended up to `LATE_MAX_S` before it, whose trains may be running late.
 #[test]
 fn t7409_each_trip_names_its_next() {
     let ways = |a: &TrackApi| (0..2u32).filter(|&run| rows(a, 7).iter().any(|r| run_of(r.profile) == run)).collect::<Vec<_>>();
     // every trip of the hour names one; the first departure each way, followed for three trips
     let check = |a: &TrackApi, turns: bool, what: &str| {
+        let seven = 2.0 * 86400.0 + 7.0 * 3600.0;
+        let listed = |r: &Row| rows(a, 7).iter().any(|x| x.profile == r.profile && (x.dep - r.dep).abs() < 0.01);
+        let (late, gone): (Vec<Row>, Vec<Row>) = rows(a, 6).into_iter().filter(|r| r.end <= seven).partition(|r| r.end > seven - LATE_MAX_S);
+        assert!(!late.is_empty() && late.iter().all(listed), "{what}: ended within the limit, listed at 07:00: {late:?}");
+        assert!(!gone.is_empty() && !gone.iter().any(listed), "{what}: ended before the limit, not listed at 07:00: {gone:?}");
         for r in rows(a, 7) {
             let (_, x) = named(a, 7, r);
             assert_eq!(run_of(x.profile) != run_of(r.profile), turns, "{what}: {r:?} then {x:?}");

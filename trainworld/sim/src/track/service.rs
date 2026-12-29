@@ -45,6 +45,15 @@ pub(crate) use lattice::level_stretches;
 use eras::{era_var, ERA_LOOKBACK_S};
 use lattice::{DAY_S, MIN_GAP_SHARE};
 
+/// The latest a train is drawn behind its timetable (s): the page's train guard holds none later.
+pub(crate) const LATE_MAX_S: f64 = 1200.0;
+
+/// The `trips` window of the hour's list at `epoch`: every train that can still be on the map in the hour, one
+/// running late included.
+pub(crate) fn hour_window(epoch: f64) -> (f64, f64) {
+    (epoch - LATE_MAX_S, epoch + 3600.0)
+}
+
 /// A physical stop on the path. Several visits can share a timetable row.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Visit {

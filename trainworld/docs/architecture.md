@@ -438,7 +438,8 @@ Web first, so it can be shared as a link.
 - **Time on the GPU** [notes/T-018.md, notes/T-040.md]: keyframe times are relative to a render
   epoch at the start of the current game hour, so the float32 time stays under 3600 s and positions
   within about 2 cm. When the hour turns the clock worker lists the next hour's trips relative to
-  the new epoch (computed in float64), and only that buffer is re-uploaded.
+  the new epoch (computed in float64), those that ended up to 20 minutes before it included (a late train
+  is still drawn), and only that buffer is re-uploaded.
 
 ### Frame loop and the draw caches
 
