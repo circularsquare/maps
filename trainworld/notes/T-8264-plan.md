@@ -13,6 +13,12 @@ Anita’s decision is in `maps/trainworld/TASKS.md:240–242`. Earlier decisions
 5. A new game id, or deleting and sending again, can lose the mark only for someone forging requests. Accepted, as in T-3707.
 6. Two halves: the server's first (a Claude subagent in shonei-server, which commits there; Astra's allowlist doesn't reach it), then account.ts. The deploy waits for Anita's word.
 
+## Production files
+
+- `trainworld/app/src/game/account.ts`
+
+**The server's half is built** (shonei-server a862be8, not deployed). What it answers: a modded submission gets 200 with `listed:false`; 403 only on a sandbox or copy latch; an older server answers 400. The old notice keeps the stored figures.
+
 ## What happens today
 
 Paths below are relative to `shonei-server` unless prefixed with `maps/`. I reviewed server commit `fc8ce53`.
@@ -57,7 +63,7 @@ Achievement counts continue skipping modded saves independently. Test the existi
 
 **On the edge — earlier Community shares.** `docs/trainworld-api.md:594–597` explicitly makes a share a snapshot. An earlier clean share retains its earlier clean score even after the live game becomes modded. I would preserve that rule. Its live leaderboard score disappears immediately. I am unsure whether Anita also wants historical clean snapshots withdrawn. That would change the existing sharing contract.
 
-## Production files
+## Files, both repos
 
 Estimated changed lines, excluding tests.
 
