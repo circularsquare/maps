@@ -120,6 +120,14 @@ are today, once per result.
 **Done when** the goals of T-8343 and T-8344 hold, the three sounds are on her page, and an old save shows its goals' points on opening
 with no sound.
 
+## From the plan check (wins over the text above)
+
+- `points()` takes a missing money state too (`moneyState.value` is null before the first money message) and gives 0.
+- The silent first load (clockWorked.ts): `forgetWorked` sets the flag when the opened game has lines; `giveGoals` clears it only once `st.starsWait` is off and `st.stars`
+  holds a final zone, never on an earlier empty pass. A sandbox plays no goal sound: read `mode` from clockState there.
+- The page of sounds goes in the tree's own scratch folder (artifacts/trainworld/scratch/<tree>/), copied with `trainworld/tools/worker_copy.py`; the orchestrator puts it on 8800.
+- Whether a goal reached also shows a notice is asked (a-2026-12-29-55); until Anita answers, build the sound alone, called from one place so a notice can join it.
+
 ## Production files
 
 - `trainworld/app/src/game/goalRules.ts`
