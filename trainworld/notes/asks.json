@@ -173,5 +173,13 @@
     "since": "2026-12-29",
     "by": "world",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-29-27",
+    "title": "Jobs bunch more in big city centres",
+    "text": "Should cities without published job counts put more of their jobs in the centre? Today every shop or office on the map counts the same, so big cities come out too flat. The new rule counts a place for more where jobs are already dense. Share of jobs, real / today / new: Moscow's central district about 25 / 17 / 22%, Beijing's six inner districts 64 / 61 / 65%, Shanghai's seven core districts 36 / 29 / 35%. In test cities with real counts, Tokyo gets right, London gets closer (32 / 16 / 22% within 5 km), Toronto gets worse (14 / 16 / 20%). About 2% of jobs move, in 4,352 zones; totals and homes stay. It would come with the next full data run. My pick: yes. (T-791, notes/T-791.md)",
+    "since": "2026-12-29",
+    "by": "world",
+    "role": "world"
   }
 ]
