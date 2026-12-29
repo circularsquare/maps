@@ -97,6 +97,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8227 [P2] {L:small-fixes} {waits:its design (agent running), then Anita's pick} Settings for how new stations get their names
   - Context: Anita 12-28: 'think about how to offer more settings for automatic station naming since its something players spend a lot of time doing lol. so would be a substantial quality of life. idrk how people name stations, there seem to be a lot of systems.' Start with evidence from player saves and requests, then a design for her.
   - Goal: A player who names stations by a system gets most names right without typing them
+- T-8249 [P3] {L:small-fixes} A new line's calculating trips text ends while paused (taking, 2026-12-29, agent t8249)
+  - Context: Seen on 8800 12-29 with the clock paused: a new line's row says calculating trips after its figures arrived, until the clock runs. pendingOf (app/src/game/today.ts:250) takes riders today below 1 as not ready, and a paused clock has no departures yet. Finding: artifacts/trainworld/review/calculating-paused.md.
+  - Goal: The text goes as soon as the line's figures are in, clock running or not
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -478,7 +481,7 @@ T-1345's LODES lumps (T-043).
 - T-8039 [P3] {L:region-redraws} {waits:world data: a names table, any time outside a sync} Indian zones carry their main town's name (taking, 2026-12-29, agent t8039)
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
-- T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside
+- T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside (taking, 2026-12-29, agent t1258)
   - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
   - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.
   - Other: notes/someday.md
