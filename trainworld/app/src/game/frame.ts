@@ -34,6 +34,8 @@ export function lonNear(lon: number, near: number): number {
   const d = lon - near;
   return d > 180 ? lon - 360 : d < -180 ? lon + 360 : lon;
 }
+/** A longitude in -180 to 180, from one that may run on past it any number of times (a ferry's points do, in the sim). */
+export const lonHome = (lon: number): number => (Math.abs(lon) <= 180 ? lon : lon - 360 * Math.round(lon / 360));
 /** A box in degrees, west, south, east, north; its east side may run on past 180. */
 type LonLatBox = readonly [number, number, number, number] | readonly number[];
 /** The copy of `lon` a box may hold. */

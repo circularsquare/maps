@@ -25,6 +25,7 @@ import { cameraOrder, KM_PER_DEG, mergeParts, nodeLngLat, placeParts, REGION_JOI
 import { cityById, isCity } from "../game/cities";
 import { placesOfZone } from "../game/placeList";
 import { EARTH_C, makeAnchor, toLngLat, toMerc01 } from "../map/geo";
+import { lonGap, lonNear } from "../game/frame";
 import { placeNameInk } from "../map/basemap";
 import { encodePngRows } from "../map/canvasRead";
 import { SHADES } from "../game/shadeTable";
@@ -66,7 +67,7 @@ import { ACTION_KEYS, TOOL_KEYS, MAP_KEYS } from "../ui/toolKeys";
 import { hiddenLevels, hiddenLines, hiddenModes } from "../game/lineVisibility";
 import { hidden } from "../map/visibility";
 import type { ThinIn } from "./thin";
-import { mergeBuses, THIN_BOX_PAD, type BusLineIn } from "./busGraph";
+import { goesOver, mergeBuses, nearBox, ranOn, type BusLineIn } from "./busGraph";
 import { busPlaces } from "../game/busLinks";
 import { busRuns } from "./cut";
 import { stationsById, stopsById } from "../game/world";
@@ -163,7 +164,7 @@ export function diagramTheme() {
 /** the node nearest a place on the ground, of `among` if given: each region's nodes measured in its own frame (T-3448) */
 function nearestNode(s: Shown, lng: number, lat: number, among?: Iterable<number>): number {
   const at = s.parts.map(({ graph: g }) => {
-    const [lx, ly] = toLocal(lng, lat, makeAnchor(g.origin[0], g.origin[1], 0));
+    const [lx, ly] = toLocal(lonNear(lng, g.origin[0]), lat, makeAnchor(g.origin[0], g.origin[1], 0));
     return [(lx - g.mid[0]) / g.k, -(ly - g.mid[1]) / g.k];
   });
   let best = -1, bd = Infinity;
@@ -259,7 +260,7 @@ function zoneFrame(g: DiagramGraph): { frame: ZoneFrame; box: [number, number, n
   let fx = 0, fy = 0, c = 0, w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
   g.key.forEach((key, i) => {
     const st = key >= 0 ? byId.get(String(key)) : undefined;
-    const [lng, lat] = st ? [st.lng, st.lat] : key < 0 ? toLngLat(g.mid[0] + g.x[i] * g.k, g.mid[1] - g.y[i] * g.k, at) : [NaN, NaN];
+    const [lng, lat] = st ? [lonNear(st.lng, g.origin[0]), st.lat] : key < 0 ? toLngLat(g.mid[0] + g.x[i] * g.k, g.mid[1] - g.y[i] * g.k, at) : [NaN, NaN];
     if (!Number.isFinite(lng)) return;
     const [mx, my] = toMerc01(lng, lat);
     (fx += mx - g.x[i] * k), (fy += my + g.y[i] * k), c++;
@@ -383,20 +384,24 @@ function thinInputs(parts: readonly LaidOut[], inside: Inside | null): ThinIn[][
     // T-3409: with cities chosen, each run of its stops inside them, cut there with a stub
     const runs = inside ? busRuns(b0, (s) => (s.station >= 0 ? inside.stations.has(s.station) : inside.stops.has(s.id))) : "all";
     for (const r of runs === "all" ? [{ stops: b0.stops, routeLL: b0.routeLL }] : runs) {
-      const b = { ...b0, stops: r.stops, routeLL: r.routeLL }, stub = { ...("cutA" in r && r.cutA ? { stubA: r.cutA } : {}), ...("cutB" in r && r.cutB ? { stubB: r.cutB } : {}) };
+      let b = { ...b0, stops: r.stops, routeLL: r.routeLL };
+      const stub = { ...("cutA" in r && r.cutA ? { stubA: r.cutA } : {}), ...("cutB" in r && r.cutB ? { stubB: r.cutB } : {}) };
       let best = -1, score = 0;
       parts.forEach((p, pi) => {
         let at = 0, inBox = 0;
-        const [x0, y0, x1, y1] = p.box;
         for (const s of b.stops) {
           if (s.station >= 0 && nodeOf[pi].has(String(s.station))) at++;
-          if (s.lng >= x0 - THIN_BOX_PAD && s.lng <= x1 + THIN_BOX_PAD && s.lat >= y0 - THIN_BOX_PAD && s.lat <= y1 + THIN_BOX_PAD) inBox++;
+          if (nearBox(s, p.box)) inBox++;
         }
         const sc = at * 1e4 + inBox;
         if (sc > score) (score = sc), (best = pi);
       });
       if (best < 0) continue;
       const [fx, fy, k] = parts[best].frame;
+      if (goesOver(b)) {
+        const home = b.stops.findIndex((s) => (s.station >= 0 && nodeOf[best].has(String(s.station))) || nearBox(s, parts[best].box));
+        b = { ...b, ...ranOn(b, home, parts[best].graph.origin[0]) };
+      }
       const xy = (lng: number, lat: number): [number, number] => { const [mx, my] = toMerc01(lng, lat); return [(mx - fx) * k, -(my - fy) * k]; };
       const route = new Float64Array(b.routeLL.length);
       for (let i = 0; i + 1 < b.routeLL.length; i += 2) [route[i], route[i + 1]] = xy(b.routeLL[i], b.routeLL[i + 1]);
@@ -460,10 +465,9 @@ function mergeBusesIntoGraphs(graphs: DiagramGraph[], inside: Inside | null): Di
       graphs.forEach((_, gi) => {
         if (!isRail[gi]) return;
         let at = 0, inBox = 0;
-        const [x0, y0, x1, y1] = boxes[gi];
         for (const s of r.stops) {
           if (s.station >= 0 && nodeOf[gi].has(String(s.station))) at++;
-          if (s.lng >= x0 - THIN_BOX_PAD && s.lng <= x1 + THIN_BOX_PAD && s.lat >= y0 - THIN_BOX_PAD && s.lat <= y1 + THIN_BOX_PAD) inBox++;
+          if (nearBox(s, boxes[gi])) inBox++;
         }
         const sc = at * 1e4 + inBox;
         if (sc > score) (score = sc), (best = gi);
@@ -560,7 +564,7 @@ function ghostsOf(s: Shown, chosen: readonly string[]): Ghost[] {
     for (const p of pts) {
       const cos = Math.cos((p.lat * Math.PI) / 180);
       for (const n of nodes) {
-        const d = ((n.lng - p.lng) * cos) ** 2 + (n.lat - p.lat) ** 2;
+        const d = (lonGap(p.lng, n.lng) * cos) ** 2 + (n.lat - p.lat) ** 2;
         if (d < bd) (bd = d), (best = n.k);
       }
     }
@@ -569,7 +573,7 @@ function ghostsOf(s: Shown, chosen: readonly string[]): Ghost[] {
     let fit = fits.get(part);
     if (!fit) fits.set(part, (fit = similarity(s, part)));
     // the city's middle in the region's ground units, as nearestNode measures
-    const lng = pts.reduce((a, p) => a + p.lng, 0) / pts.length, lat = pts.reduce((a, p) => a + p.lat, 0) / pts.length;
+    const lng = pts.reduce((a, p) => a + lonNear(p.lng, g.origin[0]), 0) / pts.length, lat = pts.reduce((a, p) => a + p.lat, 0) / pts.length;
     const [lx, ly] = toLocal(lng, lat, makeAnchor(g.origin[0], g.origin[1], 0));
     const i = best - s.base[part], ux = (lx - g.mid[0]) / g.k - g.x[i], uy = -(ly - g.mid[1]) / g.k - g.y[i];
     const vy0 = fit.flip ? -uy : uy, dx = fit.c * ux - fit.s * vy0, dy = fit.s * ux + fit.c * vy0, len = Math.hypot(dx, dy);

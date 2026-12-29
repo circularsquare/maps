@@ -3,6 +3,7 @@
 // lay them out, so here they make a graph of their own and are laid out as rail lines are, drawn thin. Its nodes are
 // their stops (a station's stops one node per complex), each line its stops in order.
 
+import { boxHolds, lonGap, lonHome, lonNear } from "../game/frame";
 import { kAtY, makeAnchor, simplifyLine, toLocal, type Anchor } from "../map/geo";
 import { cutOf, type DiagramGraph, type DiagramLine } from "./graph";
 
@@ -26,10 +27,45 @@ const HOP_TOL_M = 15;
 
 /** whether any of a line's stops lies within a box (west, south, east, north, degrees) padded by THIN_BOX_PAD */
 export function stopsIn(l: BusLineIn, boxes: readonly number[][]): boolean {
-  for (const s of l.bus?.stops ?? []) for (const b of boxes) {
-    if (s.lng >= b[0] - THIN_BOX_PAD && s.lng <= b[2] + THIN_BOX_PAD && s.lat >= b[1] - THIN_BOX_PAD && s.lat <= b[3] + THIN_BOX_PAD) return true;
-  }
+  for (const s of l.bus?.stops ?? []) for (const b of boxes) if (nearBox(s, b)) return true;
   return false;
+}
+/** whether a stop lies within a box padded by THIN_BOX_PAD, over 180 too */
+export const nearBox = (s: { lng: number; lat: number }, [w, so, e, n]: readonly number[]): boolean =>
+  boxHolds([w - THIN_BOX_PAD, so - THIN_BOX_PAD, e + THIN_BOX_PAD, n + THIN_BOX_PAD], s.lng, s.lat);
+
+/** A ferry's stops and route for a region's sheet, each longitude the short way from the one before, the whole on the side of
+ * the world where its stop `home` is nearest `lng0`. Anything that does not go over 180 stays as it is. */
+export function ranOn<S extends { lng: number; lat: number }>(b: { stops: S[]; routeLL: number[] }, home: number, lng0: number): { stops: S[]; routeLL: number[] } {
+  const ll = b.routeLL.slice();
+  for (let i = 2; i < ll.length; i += 2) ll[i] = ll[i - 2] + lonGap(lonHome(ll[i - 2]), ll[i]);
+  let from = 0;
+  const lng = b.stops.map((s) => {
+    let best = Infinity;
+    for (let i = from; i + 1 < ll.length; i += 2) {
+      const d = lonGap(lonHome(ll[i]), s.lng) ** 2 + (ll[i + 1] - s.lat) ** 2;
+      if (d < best) (best = d), (from = i);
+    }
+    return ll[from] + lonGap(lonHome(ll[from]), s.lng);
+  });
+  const by = 360 * Math.round((lng0 - lng[home]) / 360);
+  return { stops: b.stops.map((s, i) => ({ ...s, lng: lng[i] + by })), routeLL: ll.map((v, i) => (i % 2 ? v : v + by)) };
+}
+
+/** whether a ferry's route goes over 180 */
+export const goesOver = (b: { ferry?: unknown; routeLL: readonly number[] }): boolean =>
+  !!b.ferry && b.routeLL.some((lng, i, ll) => i > 1 && i % 2 === 0 && Math.abs(lng - ll[i - 2]) > 180);
+
+/** The anchor of bus and ferry lines' graph: the middle of their stops' box on a 1 degree grid. Where a ferry goes over 180
+ * the box runs on past it and the anchor is a round one, so the ports lie on one sheet as near each other as they are. */
+export function busFrame(ls: readonly BusLineIn[]): Anchor {
+  const over = ls.some((l) => !!l.bus && goesOver(l.bus));
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const l of ls) for (const p of l.bus?.stops ?? []) {
+    const lng = over && w <= e ? lonNear(p.lng, (w + e) / 2) : p.lng;
+    (w = Math.min(w, lng)), (e = Math.max(e, lng)), (s = Math.min(s, p.lat)), (n = Math.max(n, p.lat));
+  }
+  return makeAnchor(Math.round((w + e) / 2), Math.round((s + n) / 2), 0, over);
 }
 
 /** The graph of bus and ferry lines `lines`, places from anchor `at`; `complexOf` each node's complex (stations). */
@@ -57,7 +93,7 @@ export function busGraph(lines: readonly BusLineIn[], complexOf: Uint32Array, at
       const g = nodeOf(s);
       let best = Infinity, bi = from;
       for (let i = from; i + 1 < b.routeLL.length; i += 2) {
-        const d = (b.routeLL[i] - s.lng) ** 2 + (b.routeLL[i + 1] - s.lat) ** 2;
+        const d = lonGap(s.lng, b.routeLL[i]) ** 2 + (b.routeLL[i + 1] - s.lat) ** 2;
         if (d < best) (best = d), (bi = i);
       }
       from = bi;
@@ -175,7 +211,7 @@ export function mergeBuses(
       const gi = nodeOf(s);
       let best = Infinity, bi = from;
       for (let i = from; i + 1 < b.routeLL.length; i += 2) {
-        const d = (b.routeLL[i] - s.lng) ** 2 + (b.routeLL[i + 1] - s.lat) ** 2;
+        const d = lonGap(s.lng, b.routeLL[i]) ** 2 + (b.routeLL[i + 1] - s.lat) ** 2;
         if (d < best) (best = d), (bi = i);
       }
       from = bi;

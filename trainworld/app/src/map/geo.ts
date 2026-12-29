@@ -178,6 +178,20 @@ export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor, 
   return to;
 }
 
+/** A step east in world or local units, the short way round. */
+export const eastStep = (dx: number): number => dx - EARTH_C * Math.round(dx / EARTH_C);
+/** The local x of the west edge of the world as anchor `a` holds it; the east one is EARTH_C on. */
+export const westEdge = (a: Anchor = current): number => (a.round ? -EARTH_C / 2 : -a.merc[0] * EARTH_C);
+/** Where a leg from local (x0, y0) to (x1, y1) leaves the world as anchor `a` holds it and where it comes back in, or null
+ * for one that stays inside. A ferry's points are held one by one, so a leg over that edge is drawn in two pieces. */
+export function tornAt(x0: number, y0: number, x1: number, y1: number, a: Anchor = current): { out: number; back: number; y: number } | null {
+  const dx = x1 - x0;
+  if (Math.abs(dx) <= EARTH_C / 2) return null;
+  const west = westEdge(a), east = west + EARTH_C;
+  const [out, back] = dx < 0 ? [east, west] : [west, east], step = eastStep(dx);
+  return { out, back, y: step ? y0 + ((out - x0) / step) * (y1 - y0) : y0 };
+}
+
 /** lng/lat -> local units */
 export function toLocal(lng: number, lat: number, a: Anchor = current): [number, number] {
   const x = ((lng + 180) / 360 - a.merc[0]) * EARTH_C;

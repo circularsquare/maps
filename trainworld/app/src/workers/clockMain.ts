@@ -1,7 +1,7 @@
 // The state built for the main thread, and sending it (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { anchor, kAtY, worldToLocal, WORLD_ANCHOR, toLocal, writeLocal } from "../map/geo";
+import { anchor, EARTH_C, eastStep, kAtY, worldToLocal, WORLD_ANCHOR, toLocal, writeLocal } from "../map/geo";
 import { mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { BUSY_MS } from "../game/busy";
@@ -96,7 +96,10 @@ function readRun(a: TrackApi, id: number, run: number, k0 = 0, k1 = 0xffffffff, 
     m.set(toLocal(...packLngLat(raw[i + 1], raw[i + 2]), WORLD_ANCHOR), k);
     m[k + 2] = raw[i + 3];
   }
-  return { m, count, bends: bendsOf(raw.subarray(1 + count * 3), m) };
+  const bends = bendsOf(raw.subarray(1 + count * 3), m);
+  // a ferry over 180 runs on in the sim; here each sample is at its own place in the world
+  for (let i = k0 * 3, end = i + count * 3; i < end; i += 3) m[i] = eastStep(m[i]);
+  return { m, count, bends };
 }
 
 /** Offsets from the straight between samples survive anchor moves. Side stays in ground metres. */
@@ -109,7 +112,7 @@ function bendsOf(raw: ArrayLike<number>, merc: Float64Array): Float32Array {
     i += 2;
     for (let j = 1; j <= m; j++, i += 3) {
       const [x, y] = toLocal(...packLngLat(raw[i], raw[i + 1]), WORLD_ANCHOR), f = j / (m + 1);
-      out.push(x - ax - (bx - ax) * f, y - ay - (by - ay) * f, raw[i + 2] - merc[t + 2] - (merc[t + 5] - merc[t + 2]) * f);
+      out.push(eastStep(x - ax) - eastStep(bx - ax) * f, y - ay - (by - ay) * f, raw[i + 2] - merc[t + 2] - (merc[t + 5] - merc[t + 2]) * f);
     }
   }
   return new Float32Array(out);
@@ -417,6 +420,12 @@ function firstRun(a: TrackApi, id: number): Float64Array {
 export function drawnLine(a: TrackApi, id: number): Float32Array {
   const m = firstRun(a, id), xy = new Float32Array(m.length / 3 * 2);
   writeLocal(xy, 0, m, 3, anchor(), 2);
+  // one piece: a ferry over 180 runs on past it
+  for (let k = 2, by = 0; k < xy.length; k += 2) {
+    const step = m[(k / 2) * 3] - m[(k / 2) * 3 - 3];
+    if (Math.abs(step) > EARTH_C / 2) by -= EARTH_C * Math.sign(step);
+    if (by) xy[k] += by;
+  }
   return xy;
 }
 /** T-3250: a line's return run, sampled as `firstRun`, where it takes its own way back (`back`, its

@@ -5,7 +5,7 @@
 // thinned to centre lines and traced as arcs between the places where rivers meet or end. Each arc's crossings with the
 // hops' tracks say which hops cross it, where. Pure: no DOM, no fetch.
 
-import { EARTH_R } from "../game/frame";
+import { EARTH_R, lonGap } from "../game/frame";
 import type { DiagramGraph } from "./graph";
 import { simplifyLine } from "../map/geo";
 import { diagramWasm } from "./carryWasm";
@@ -102,7 +102,7 @@ function maskRows(masks: WaterMask[], f: MercFrame) {
   const cols = masks.map((m) => {
     const c0 = Math.cos(m.lat * RAD), s = EARTH_R * RAD * c0;
     // lon = 360 (fx + x / k) - 180
-    return { B: (s * 360) / (k * m.cell), A: (s * (360 * fx - 180 - m.lon) - m.x0) / m.cell };
+    return { B: (s * 360) / (k * m.cell), A: (s * lonGap(m.lon, 360 * fx - 180) - m.x0) / m.cell };
   });
   const latOf = (y: number) => {
     const my = fy - y / k;
@@ -161,7 +161,7 @@ export function maskPixel(masks: WaterMask[], f: MercFrame): (x: number, y: numb
   const mk = masks.map((m) => {
     const s = EARTH_R * RAD * Math.cos(m.lat * RAD), ry = EARTH_R * RAD;
     const lon0 = m.lon + m.x0 / s, lon1 = m.lon + (m.x0 + m.w * m.cell) / s;
-    return { m, cA: (s * (360 * fx - 180 - m.lon) - m.x0) / m.cell, cB: (s * 360) / (k * m.cell), rA: (-ry * m.lat - m.y0) / m.cell, rB: ry / m.cell,
+    return { m, cA: (s * lonGap(m.lon, 360 * fx - 180) - m.x0) / m.cell, cB: (s * 360) / (k * m.cell), rA: (-ry * m.lat - m.y0) / m.cell, rB: ry / m.cell,
       x0: ((lon0 + 180) / 360 - fx) * k, x1: ((lon1 + 180) / 360 - fx) * k, y0: gy(m.lat + m.y0 / ry), y1: gy(m.lat + (m.y0 + m.h * m.cell) / ry) };
   });
   if (!mk.length) return () => -1;

@@ -4,7 +4,8 @@
 
 import type { Map as MlMap } from "maplibre-gl";
 import { roadTileTemplate } from "../map/busRoads";
-import type { LegStats, LineRoute, LinePoint, LonLat, PortSnap } from "./route";
+import { runOn, type LegStats, type LineRoute, type LinePoint, type LonLat, type PortSnap } from "./route";
+import { lonHome } from "../game/frame";
 import { noteStaleBuild } from "../game/staleBuild";
 import type { FerryIn, FerryOut } from "../workers/ferryWater.worker";
 
@@ -62,7 +63,9 @@ export class FerryWater {
   /** A port for a click on land by the water: its landing and berth, or why not. */
   async port(at: LonLat, reach?: number): Promise<PortSnap | null> {
     const m = await this.ask({ kind: "port", id: this.next++, at, reach });
-    return m.kind === "port" ? m.snap : null;
+    if (m.kind !== "port") return null;
+    const home = ([lon, lat]: LonLat): LonLat => [lonHome(lon), lat];
+    return m.snap.ok ? { ...m.snap, landing: home(m.snap.landing), berth: home(m.snap.berth) } : m.snap;
   }
 
   /** What is under a point: water, or land a port could go on. Null while the tiles fail. */
@@ -74,8 +77,9 @@ export class FerryWater {
   /** A line's route through its ports' berths and waypoints in order. A newer request with the same `key`
    * (a drag) drops an older one still waiting: it answers null. */
   async line(points: LinePoint[], key?: string): Promise<{ route: LineRoute; stats: (LegStats | null)[]; ms: number } | null> {
-    const m = await this.ask({ kind: "line", id: this.next++, points, key });
-    return m.kind === "line" ? m : null;
+    const m = await this.ask({ kind: "line", id: this.next++, points: runOn(points), key });
+    if (m.kind !== "line") return null;
+    return { ...m, route: { ...m.route, ll: m.route.ll.map((v, i) => (i % 2 ? v : lonHome(v))) } };
   }
 
   dispose() {

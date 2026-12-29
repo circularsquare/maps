@@ -1,7 +1,7 @@
 // Save encoding, memory-pressure retries, slot thumbnails, save opening, new game, and
 // import/export whole-game handlers extracted from workers/clock.worker.ts (T-5109).
 import { TrackApi } from "../wasm/track/sim";
-import { anchor, anchorGrid, makeAnchor, setAnchor, toLocal } from "../map/geo";
+import { anchor, anchorGrid, EARTH_C, makeAnchor, setAnchor, toLocal, westEdge } from "../map/geo";
 import { CITIES, cityWithin, isCity, WORLD_ID } from "../game/cities";
 import { MERC_FRAME_KIND } from "../game/frame";
 import { activeBuilds, inactiveAt, inactiveCities, isActive } from "../game/inactiveCities";
@@ -226,7 +226,14 @@ async function drawSummary(): Promise<SlotSummary> {
     };
     function* points(xy: ArrayLike<number>): Generator<[number, number]> { for (let k = 0; k < xy.length; k += 2) yield [xy[k], xy[k + 1]]; }
     const drawn = [...track.map((xy) => ({ xy, colour: "" })), ...routes].map((p) => ({ ...p, box: boxOf(points(p.xy)) })).filter((p) => p.box[2] >= p.box[0]);
-    const all = boxOf(drawn.flatMap((p) => [[p.box[0], p.box[1]], [p.box[2], p.box[3]]] as [number, number][]));
+    // with a ferry that runs on over 180, each piece is held on the side of the world nearest the rest
+    const west = westEdge(), over = drawn.some((p) => p.box[0] < west - 1 || p.box[2] > west + EARTH_C + 1);
+    const middle = (b: Box) => (b[0] + b[2]) / 2;
+    const east = (b: Box, to: Box) => (over ? EARTH_C * Math.round((middle(to) - middle(b)) / EARTH_C) : 0);
+    const all = drawn.slice(1).reduce<Box>((b, { box }) => {
+      const by = east(box, b);
+      return [Math.min(b[0], box[0] + by), Math.min(b[1], box[1]), Math.max(b[2], box[2] + by), Math.max(b[3], box[3])];
+    }, drawn[0]?.box ?? boxOf([]));
     if (!(all[2] >= all[0])) return summary;
     // T-894: the biggest cities by stations, each framed on its own stations; a city with under 8%
     // of the biggest's stations is a fringe of its network, not a panel. A network with no station
@@ -273,13 +280,14 @@ async function drawSummary(): Promise<SlotSummary> {
       ctx.fillRect(px0, py0, pw, ph);
       const k = Math.max(0.8, Math.sqrt((pw * ph) / (THUMB_W * THUMB_H)));
       for (const p of drawn) {
-        if (!inside(p.box)) continue;
+        const by = east(p.box, f.box);
+        if (!inside([p.box[0] + by, p.box[1], p.box[2] + by, p.box[3]])) continue;
         ctx.strokeStyle = p.colour || sh.thumbTrack;
         ctx.lineWidth = (p.colour ? 6 : 3) * k;
         ctx.beginPath();
         let lx = NaN, ly = NaN;
         for (let j = 0; j < p.xy.length; j += 2) {
-          const qx = ox + p.xy[j] * s, qy = oy + p.xy[j + 1] * s;
+          const qx = ox + (p.xy[j] + by) * s, qy = oy + p.xy[j + 1] * s;
           if (j > 0 && j < p.xy.length - 2 && Math.hypot(qx - lx, qy - ly) < 0.8) continue;
           if (j === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy);
           lx = qx; ly = qy;

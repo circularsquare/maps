@@ -5,7 +5,7 @@
 // chainage) are already ground metres.
 
 import { getWorldFrame } from "./cities";
-import { mercK } from "./frame";
+import { mercK, worldStep } from "./frame";
 
 
 export function lngLatToPack(lng: number, lat: number): { x: number; y: number } {
@@ -22,7 +22,7 @@ export function groundScale(y: number): number {
   return mercK(y);
 }
 
-/** Ground metres between two nearby world points (within a few km; exact enough to 100 km). */
+/** Ground metres between two nearby world points, the short way round (within a few km; exact enough to 100 km). */
 export function groundDist(ax: number, ay: number, bx: number, by: number): number {
-  return Math.hypot(ax - bx, ay - by) / groundScale((ay + by) / 2);
+  return Math.hypot(worldStep(ax - bx), ay - by) / groundScale((ay + by) / 2);
 }

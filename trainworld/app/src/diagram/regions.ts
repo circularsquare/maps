@@ -9,6 +9,7 @@ import type { DiagramGraph, DiagramLine } from "./graph";
 import type { Drawing } from "./draw";
 import type { NamePlan, LevelNames } from "./names";
 import type { CityNames } from "./cityNames";
+import { boxesMeet, lonNear } from "../game/frame";
 import { EARTH_C, makeAnchor, toLngLat, toMerc01 } from "../map/geo";
 
 /** separate regions whose nearest stations are within this join (km) */
@@ -35,10 +36,30 @@ const km = (lng1: number, lat1: number, lng2: number, lat2: number): number => {
   return KM_PER_DEG * Math.hypot(dl * c, lat1 - lat2);
 };
 type Box = [number, number, number, number];
-const joined = (A: Box, B: Box): Box => [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[2], B[2]), Math.max(A[3], B[3])];
-const overlap = (A: Box, B: Box): boolean => A[0] <= B[2] && B[0] <= A[2] && A[1] <= B[3] && B[1] <= A[3];
+/** the two boxes' own, B's on A's side of the world */
+const joined = (A: Box, B: Box): Box => {
+  const by = lonNear((B[0] + B[2]) / 2, (A[0] + A[2]) / 2) - (B[0] + B[2]) / 2;
+  return [Math.min(A[0], B[0] + by), Math.min(A[1], B[1]), Math.max(A[2], B[2] + by), Math.max(A[3], B[3])];
+};
+const overlap = (A: Box, B: Box): boolean => boxesMeet(A, B);
 const sideKm = (b: Box): number =>
   KM_PER_DEG * Math.max(b[3] - b[1], (b[2] - b[0]) * Math.cos(((b[1] + b[3]) / 2) * RAD));
+
+/** Makes each node's longitude the short way from the one it is reached from along the graph's edges and lines. */
+function runOn(g: DiagramGraph, lng: Float64Array) {
+  if (!g.ea.some((a, e) => Math.abs(lng[a] - lng[g.eb[e]]) > 180)) return;
+  const by = new Map<number, number[]>();
+  const pair = (a: number, b: number) => { for (const [p, q] of [[a, b], [b, a]]) { const v = by.get(p); if (v) v.push(q); else by.set(p, [q]); } };
+  g.ea.forEach((a, e) => pair(a, g.eb[e]));
+  for (const l of g.lines) for (let i = 1; i < l.chain.length; i++) pair(l.chain[i - 1], l.chain[i]);
+  const seen = new Uint8Array(lng.length);
+  for (let i = 0; i < lng.length; i++) {
+    if (seen[i]) continue;
+    const queue = [i];
+    seen[i] = 1;
+    for (const a of queue) for (const b of by.get(a) ?? []) if (!seen[b]) (seen[b] = 1), (lng[b] = lonNear(lng[b], lng[a])), queue.push(b);
+  }
+}
 
 /** The graph's regions: each its nodes, ascending (the clock worker builds each one's graph in a frame of its own, so
  * a city far from the rest has the graph it has alone). */
@@ -61,6 +82,8 @@ export function regionGroups(g: DiagramGraph): Int32Array[] {
   }
   // the components: their boxes and points a fifth of a degree apart (distances between them good to about 20 km)
   const compOf = new Map<number, number>(), comps: { box: [number, number, number, number]; pts: number[] }[] = [], seen: Set<string>[] = [];
+  // each component's longitudes run on from its first node's along its lines and track, so a box over 180 stays one
+  runOn(g, lng);
   for (let i = 0; i < n; i++) {
     const r = find(i);
     let c = compOf.get(r);

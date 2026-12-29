@@ -2,7 +2,7 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { asProfileMeta } from "../map/profiles";
-import { mercK } from "../game/frame";
+import { lonHome, mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { headwaysFor, headwaysIn } from "../game/newLine";
 import { accountCars } from "../game/boarding";
@@ -695,7 +695,7 @@ function ferryRow(a: TrackApi, id: number): ClockBus {
   const r = a.ferry_route(id), st = a.bus_stops(id), stops: ClockBus["stops"] = [];
   for (let k = 0; k + 7 < st.length; k += 8) {
     const [lng, lat] = packLngLat(st[k + 1], st[k + 2]);
-    stops.push({ id: st[k], x: st[k + 1], y: st[k + 2], lng, lat, kind: st[k + 4], station: st[k + 5] });
+    stops.push({ id: st[k], x: st[k + 1], y: st[k + 2], lng: lonHome(lng), lat, kind: st[k + 4], station: st[k + 5] });
   }
   const route: number[] = [], kinds: number[] = [], speeds: number[] = [];
   for (let k = 1; k + 3 < r.length; k += 4) {
@@ -708,7 +708,10 @@ function ferryRow(a: TrackApi, id: number): ClockBus {
   let routeLL = had?.ll ?? [];
   if (!same) {
     routeLL = [];
-    for (let k = 0; k + 1 < route.length; k += 2) routeLL.push(...packLngLat(route[k], route[k + 1]));
+    for (let k = 0; k + 1 < route.length; k += 2) {
+      const [lng, lat] = packLngLat(route[k], route[k + 1]);
+      routeLL.push(lonHome(lng), lat);
+    }
     busRouteLL.set(id, { route, ll: routeLL });
   }
   // each port's landing is its node (`stops` has none under two ports); its berth the kind 1 point
