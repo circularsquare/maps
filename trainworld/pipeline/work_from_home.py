@@ -26,7 +26,6 @@ import json
 import os
 import re
 import sys
-from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TABLE = os.path.join(HERE, "work_from_home.json")
@@ -83,21 +82,12 @@ def rural_people(h3, pop, cut):
     return float(below + cut[1] * at)
 
 
-def _res9_copy(stem, header):
-    import built_dirs
-    pack = Path(stem)
-    if "merged" in header and pack.parent.match("data/packs"):
-        original = built_dirs.res9(pack.parents[2]) / pack.name
-        if original.with_suffix(".json").exists():
-            return str(original)
-    return None
-
-
 def pack_cells(stem, header):
     """Use the same population before and after a merge, which can move people across res-8 boundaries."""
     import numpy as np
+    import packio
     from read_pack import DTYPES
-    if original := _res9_copy(stem, header):
+    if original := packio.res9_copy(stem, header):
         stem = original
         with open(stem + ".json", encoding="utf-8") as f:
             header = json.load(f)
@@ -209,7 +199,7 @@ def scale_pack(city, stem=None, dry=False):
     before = totals["commute_work"]
     if dry:
         return before, int(round(before * k))
-    if live and _res9_copy(stem, header):
+    if live and packio.res9_copy(stem, header):
         sys.exit(f"{city}: merged, and the merge counts commuters; merge_cells.py {city} --through \"work_from_home {{id}}\" (T-1261)")
     from read_pack import DTYPES
     with open(stem + ".bin", "rb") as f:

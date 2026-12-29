@@ -595,13 +595,16 @@ audits, queries Wikidata 200 ids at a time and builds the world table for sharin
 (`campus_pools.py build`, T-3273). It lists packs missing education caches and skips them in the table.
 Every build with an extract fills its cache, including hand packs. Next comes `merge_cells --through` with
 `--keep-going`, "tier0 {id} --education --airports" on the packs whose airport audit names an airport and
-"--education" on the rest (`--airports-only`: "tier0 {id} --airports" on the first alone; `--with lon,seo,sha` adds
+"--education" on the rest (`--airports-only`: "tier0 {id} --airports" on the first alone, and it also runs in place on
+merged packs with no res-9 copy — the only per-cell step allowed to — with `--ids` naming every shipped zone to run even
+without an airport audit; `--with lon,seo,sha` adds
 hand-made tier 0 packs; `--through "tier0 {id} --everyday"` runs that step on every pack instead, the everyday destinations
-alone; `--backup NAME` backs up into `data/work/NAME/`); `cross_everyday --group auto`; `market_zones --full --workers N`; every zone's
+alone; `--backup NAME` backs up into `data/work/NAME/`); `cross_everyday --group auto`; `market_zones --full --workers N`
+(`--ids` limits `cross` and `market` to the named zones too); every zone's
 `localTrips`; the figures gate (`pack_gate.py --no-browser`) in N processes; `t2213_packs_load.py` against
 the baseline; `freeze.py`. Logs and times in `../artifacts/trainworld/light_pass/<batch>/`. A pack whose
-step failed stays res-9 in data/packs and the run stops after that step, listing them (`failed.txt`):
-`--from through --ids <failed.txt>`, then `--from cross`. `plan` prints the id lists and writes nothing.
+step failed stays res-9 in data/packs (or stays merged if `--undo` did not run) and the run stops after that step, listing the failed plan ids (`failed.txt`):
+rerun with the two printed commands. `plan` prints the id lists and writes nothing.
 Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan rows and are left as they are.
 
 ### Status, stopping and faults

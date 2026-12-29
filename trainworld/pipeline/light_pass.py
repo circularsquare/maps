@@ -19,11 +19,11 @@ Steps, in order (each its own process and log in ../artifacts/trainworld/light_p
   gate       checks/pack_gate.py --no-browser over every pack, in N processes, figures and rates
   load       checks/t2213_packs_load.py after.json --against the baseline
   freeze     freeze.py
-`--from STEP` starts there (the steps before it done); `--steps a,b` runs those alone; `--ids FILE` only
+`--from STEP` starts there (the steps before it done; with `--steps`, keeps its steps from `STEP` on in `STEPS` order); `--steps a,b` runs those alone; `--ids FILE` only
 the packs listed (a proof on a scratch tree: TW_RUN_ROOT, docs/world-run.md "A scratch tree"). The run holds the `packs` lock throughout, so no
 world_run gate or join starts meanwhile; it claims N cores in cores.py. A through failure leaves that pack
-res-9 in data/packs: the run stops after `through` with the failed ids in failed.txt; rerun them with
-`--from through --ids <file>`, then `--from cross`.
+res-9 in data/packs (or merged if --undo did not run): the run stops after `through` with the failed plan
+ids in failed.txt; rerun with the two printed commands.
 """
 import datetime
 import json
@@ -56,37 +56,70 @@ def opt(args, flag, default=None):
     return args[args.index(flag) + 1] if flag in args else default
 
 
-def id_lists(only=None):
-    """(airport packs, the other packs): shipped tier 0 plan rows, registered, with a res-9 copy."""
+def _rerun_args(args, replace):
+    """Copy `args[1:]`, replacing each `--flag` and its value from `replace` (None drops it)."""
+    out, i = [], 1
+    while i < len(args):
+        if args[i] in replace:
+            i += 2
+        else:
+            out.append(args[i])
+            i += 1
+    for k, v in replace.items():
+        if v is not None:
+            out += [k, str(v)]
+    return " ".join(f'"{a}"' if any(c.isspace() for c in a) else a for a in out)
+
+
+def id_lists(only=None, airports_only=False):
+    """(airport packs, the other packs, omitted_no_copy): shipped tier 0 plan rows, registered.
+    With `airports_only`, the res-9 copy requirement is dropped (and with `only`, every named
+    zone gets the airports step even if its airport audit is missing or empty). Any id in `only`
+    that is not a shipped, registered tier-0 zone stops the pass."""
     reg = {c["id"] for c in json.loads(REG.read_text(encoding="utf-8"))["cities"]}
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
-    res9 = built_dirs.res9()
-    ids = [r["id"] for r in plan["metros"] if r.get("units") and r.get("status") == "shipped"
-           and r["id"] in reg and (res9 / f"{r['id']}.bin").exists()]
+    shipped = [r["id"] for r in plan["metros"] if r.get("units") and r.get("status") == "shipped"
+               and r["id"] in reg]
     if only is not None:
-        ids = [i for i in ids if i in only]
+        unknown = sorted(set(only) - set(shipped))
+        if unknown:
+            raise SystemExit(
+                f"light_pass: --ids names zone(s) that are not shipped, registered tier-0 zones: {' '.join(unknown)}")
+        cand = [i for i in shipped if i in only]
+    else:
+        cand = shipped
+    if airports_only:
+        ids, omitted = cand, 0
+    else:
+        res9 = built_dirs.res9()
+        ids = [i for i in cand if (res9 / f"{i}.bin").exists()]
+        omitted = len(cand) - len(ids)
+    if airports_only and only is not None:
+        return ids, [], omitted
     air, rest = [], []
     for cid in ids:
         p = WORK / f"{cid}.airports.audit.json"
         a = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
         (air if isinstance(a, list) and a else rest).append(cid)
-    return air, rest
+    return air, rest, omitted
 
 
 class Run:
     def __init__(self, args):
+        self.args = list(args)
         self.jobs = int(opt(args, "--jobs", 2))
         self.batch = opt(args, "--batch") or datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         self.logs = MAPS / "artifacts/trainworld/light_pass" / self.batch
-        self.logs.mkdir(parents=True, exist_ok=True)
         f = opt(args, "--ids")
         self.only = set(Path(f).read_text().split()) if f else None
-        self.air, self.rest = id_lists(self.only)
-        # T-4657: `--with a,b` hand-made tier 0 packs (lon, seo, sha: not plan rows) with the airport packs, where
-        # they have a res-9 copy; `--airports-only` the airports step alone, on the packs with airports
-        res9 = built_dirs.res9()
-        self.air += [i for i in (opt(args, "--with") or "").split(",") if i and i not in self.air and (res9 / f"{i}.bin").exists()]
         self.airports_only = "--airports-only" in args
+        self.air, self.rest, self.omitted_no_copy = id_lists(self.only, airports_only=self.airports_only)
+        # T-4657: `--with a,b` hand-made tier 0 packs (lon, seo, sha: not plan rows) with the airport packs, where
+        # they have a res-9 copy (not needed for `--airports-only`); `--airports-only` the airports step alone
+        res9 = built_dirs.res9()
+        self.extra_with = [i for i in (opt(args, "--with") or "").split(",")
+                           if i and i not in self.air and (self.airports_only or (res9 / f"{i}.bin").exists())]
+        self.air += self.extra_with
         self.template = opt(args, "--through")
         if self.airports_only:
             self.rest = []
@@ -137,7 +170,7 @@ class Run:
         self.step("wikidata", self.tw("wikidata_prefill"))
 
     def through(self):
-        failed = []
+        failed, failed_state = [], {}
         air = "tier0 {id} --airports" if self.airports_only else "tier0 {id} --education --airports"
         groups = (((self.air + self.rest, self.template, "through-template"),) if self.template else
                   ((self.air, air, "through-airports"), (self.rest, "tier0 {id} --education", "through-education")))
@@ -150,20 +183,49 @@ class Run:
                       check=False)
             log = (self.logs / f"{name}.log").read_text(encoding="utf-8", errors="replace")
             # the log is appended across reruns of a batch: a pack's last line decides
-            last = {ln.split()[1]: ln.split()[0] for ln in log.splitlines() if ln.startswith(("FAILED ", "DONE "))}
-            failed += [i for i in ids if last.get(i) == "FAILED"]
-        (self.logs / "failed.txt").write_text(" ".join(failed))
+            last = {ln.split()[1]: ln.split() for ln in log.splitlines() if ln.startswith(("FAILED ", "DONE "))}
+            for i in ids:
+                if (tok := last.get(i)) and tok[0] == "FAILED":
+                    failed.append(i)
+                    failed_state[i] = tok[3] if len(tok) > 3 else "res9"
+        extra_set = set(getattr(self, "extra_with", ()))
+        failed_plan = [i for i in failed if i not in extra_set]
+        failed_with = [i for i in failed if i in extra_set]
+        (self.logs / "failed.txt").write_text(" ".join(failed_plan))
         if failed:
-            raise SystemExit(f"through: {len(failed)} packs failed, left res-9 in data/packs: {self.logs / 'failed.txt'}; "
-                             f"rerun with --from through --ids {self.logs / 'failed.txt'}, then --from cross")
+            n_res9 = sum(failed_state[i] == "res9" for i in failed)
+            state = ("left res-9 in data/packs" if n_res9 == len(failed) else
+                     "stayed merged in data/packs" if not n_res9 else
+                     f"{n_res9} left res-9 in data/packs, {len(failed) - n_res9} stayed merged")
+            rerun = _rerun_args(self.args, {"--from": "through", "--ids": str(self.logs / "failed.txt"),
+                                            "--with": ",".join(failed_with) if failed_with else None})
+            tail = f", then {_rerun_args(self.args, {'--from': 'cross'})}" if self.todo_steps("cross") else ""
+            raise SystemExit(f"through: {len(failed)} packs failed ({state}): {self.logs / 'failed.txt'}; "
+                             f"rerun with {rerun}{tail}")
+
+    def todo_steps(self, start=None):
+        chosen = list(self.steps) if self.steps else list(STEPS)
+        if start is None:
+            return chosen
+        cut = STEPS.index(start)
+        return [s for s in chosen if STEPS.index(s) >= cut]
+
+    def _scope(self):
+        return None if self.only is None else sorted(self.only | set(self.extra_with))
 
     def cross(self):
-        some = sorted(self.only) if self.only is not None else []  # --ids: the units holding them
-        self.step("cross", self.tw("cross_everyday", "--group", "auto", *some), env=self.threads())
+        some = self._scope()
+        if some == []:
+            print("  cross: skipped (0 zones)", flush=True)
+            return
+        self.step("cross", self.tw("cross_everyday", "--group", "auto", *(some or [])), env=self.threads())
 
     def market(self):
-        some = sorted(self.only) if self.only is not None else ["--full"]
-        self.step("market", self.tw("market_zones", *some, "--workers", str(self.jobs)))
+        some = self._scope()
+        if some == []:
+            print("  market: skipped (0 zones)", flush=True)
+            return
+        self.step("market", self.tw("market_zones", *(some or ["--full"]), "--workers", str(self.jobs)))
 
     def trips(self):
         self.step("trips", self.tw("light_pass", "trips"), env=self.threads())
@@ -229,7 +291,7 @@ class Run:
     def freeze(self):
         self.step("freeze", self.tw("freeze", "--locked"), env=self.threads())  # this run holds the packs lock
 
-    def go(self, start):
+    def go(self, start=None):
         os.environ.setdefault("TW_CORE_POOL", "world")
         sys.path.insert(0, str(HERE))
         import fit_board
@@ -241,10 +303,12 @@ class Run:
         if own_claim:
             subprocess.run([PY, MAPS / "cores.py", "claim", str(self.jobs), "light-pass", "--pid", str(os.getpid()),
                             f"T-3244 light pass {self.batch}"], cwd=str(MAPS), check=True)
-        print(f"light pass {self.batch}: {len(self.air)} packs with airports, {len(self.rest)} without; jobs {self.jobs}; "
+        self.logs.mkdir(parents=True, exist_ok=True)
+        extra = f" ({self.omitted_no_copy} shipped omitted, no res-9 copy)" if self.omitted_no_copy else ""
+        print(f"light pass {self.batch}: {len(self.air)} packs with airports, {len(self.rest)} without{extra}; jobs {self.jobs}; "
               f"logs {self.logs}", flush=True)
         t0 = time.time()
-        todo = self.steps or STEPS[STEPS.index(start):]
+        todo = self.todo_steps(start)
         # the rates program from sim/ as it is at the start, so a sim edit meanwhile changes nothing (T-931)
         self.exe = self.everyday_exe() if "gate" in todo else None
         try:
@@ -283,7 +347,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     r = Run(args)
     if args[0] == "plan":
-        print(f"{len(r.air)} packs with airports, {len(r.rest)} without; steps {' '.join(STEPS)}; logs {r.logs}")
-        shutil.rmtree(r.logs)
+        extra = f" ({r.omitted_no_copy} shipped omitted, no res-9 copy)" if r.omitted_no_copy else ""
+        print(f"{len(r.air)} packs with airports, {len(r.rest)} without{extra}; steps {' '.join(r.todo_steps(opt(args, '--from')))}; logs {r.logs}")
     else:
-        r.go(opt(args, "--from", STEPS[0]))
+        r.go(opt(args, "--from"))
