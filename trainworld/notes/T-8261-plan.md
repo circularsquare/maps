@@ -10,6 +10,8 @@ Two landings, in order. Read-only review, 12-29. Paths below are relative to tra
 
 4. From the check (notes/T-8261-check.md): export `THIN_M` from `busRoads.ts` and use it; keep the intervals per route array (a WeakMap on `l.route`), so an edit elsewhere computes nothing again; for the Direction view put the two-way boundaries into `cuts(l)` always, so switching the view rebuilds nothing, and landings stay plain grey. Wherever the text below says "1 ground metre", read 2.5 m.
 
+5. **Roads above each other (12-29, after the road data):** the 2.5 m rule stands, level or not. A bridge or tunnel within 2.5 m of the other way for some tens of metres is one line on the screen, and arrows both ways on one line is what Anita wants gone. Nothing reads the level. Same-level pairs begin at 3.4 m (Hong Kong), so the rule separates them as she asked.
+
 ## Simplest model
 
 VERDICT: simplest
