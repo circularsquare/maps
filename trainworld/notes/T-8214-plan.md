@@ -1,0 +1,50 @@
+# T-8214: A cable car counts as crowded only when full
+
+## Now
+- Wait for T-8212 on master (`trainworld/TASKS.md:245–247,251–253`). Its planned `vehicleRoom` gives a cabin ten seats, ten rated and ten maximum (`trainworld/notes/T-8212-plan.md:24–31,118–119`). That helper is absent from the master I read.
+- **The suggested one-figure change would increase capacity.** `CABIN.riders_scale` is 10/240. `build` multiplies it by crush, and `LineSvc::rated` takes two thirds of crush (`trainworld/sim/src/track/params.rs:980–990`, `trainworld/sim/src/track/service/build.rs:544`, `trainworld/sim/src/track/service.rs:499–505`).
+- `stretch_hours` divides by rated. `line_hour` marks stretches from 1.005 of rated (`trainworld/sim/src/track/boarding.rs:1004–1019,1605–1606`, `trainworld/sim/src/track/boarding/hour.rs:190–203`). At ten rated, a full cabin would never qualify.
+- `averageLoad` and the track hover calculate capacity independently (`trainworld/app/src/ui/inspector/schedule.tsx:610–619`, `trainworld/app/src/map/stretchLoad.ts:43–53`). The dots consume rated shares (`trainworld/app/src/game/today.ts:115–123,140–150`).
+- Demand receives cable kind and scaled cars (`trainworld/app/src/workers/clockDemand.ts:553–557`). `period_net` scales seats, rated and crush separately (`trainworld/sim/src/demand/api/pass.rs:20–34,49`).
+- `crowd_factors` normally starts at max(seats, 70% rated) and divides by rated minus that start. Ten seats and ten rated would give a zero denominator (`trainworld/sim/src/demand/kernel.rs:373–375`, `trainworld/sim/src/demand/kernel/assign.rs:699–713`).
+
+## The rule
+**A cabin has ten places, all seated. Its rated load equals its maximum.** Seven riders means 70%, nine means 90%, ten means 100% and full. Other vehicles keep their current figures.
+
+## Steps
+1. Leave `CABIN.riders_scale` alone. In `LineSvc::rated`, return `self.crush()` for `Some(TrainType::Cabin)`. The service already holds the train type (`trainworld/sim/src/track/service.rs:281,581`).
+2. In `line_hour`, use an inclusive 1.0 threshold for cabins and the existing threshold elsewhere. Pass the actual share through. The Traffic shader accepts a positive mark (`trainworld/app/src/map/rendererShaders.ts:492–497`).
+3. Reuse T-8212's `vehicleRoom` for Average load, the crowding panel's fallback and capacity summary, the line capacity text and mode figures. Pass rated and crush into `stretchLoad` from `trackHover` instead of reconstructing them from cars.
+4. Keep the existing dot colour scale. A 100% cabin uses the 100% colour (`trainworld/app/src/game/palette.ts:81–87`). No artificial 150% share to make it red.
+5. In `period_net`, for `LineKind::Cable` set seats and rated equal to the computed crush. In `crowd_factors`, give an all-seated cable no standing penalty. Keep the existing capacity and left-behind calculation (`trainworld/sim/src/demand/kernel/stalls.rs:61`).
+6. Update `trainworld/docs/demand-kernel.md:206–207`. **Anita's call** if she wants an additional penalty for waiting for a full cabin beyond existing left-behind costs. I recommend none. I can't predict the trip-count change without a run.
+
+## Tests
+- Extend `trainworld/sim/src/track/wasm/tests/fleet_tests.rs:438–495`. Assert `(rated, crush) == (10, 10)` before and after loading. Master gives approximately `(6.67, 10)`. Keep the scale expectation at line 600.
+- Extend `trainworld/sim/src/track/boarding/tests.rs:1255–1270` with cabin stretches averaging 7, 9 and 10. Only ten appears in Traffic, with share 1.0. Keep the existing train threshold assertion.
+- Extend `trainworld/sim/src/demand/api/tests.rs:1347–1376` with a cable of 10/240 cars. Expect `(seats, rated, crush) = (10, 10, 10)`.
+- Extend `trainworld/sim/src/demand/kernel/tests.rs:272–289,1150` with loads below, at and above ten per departure. No standing penalty or nonfinite cost. Keep the six-second wait and capacity cap.
+- Extend T-8212's planned `trainworld/app/src/game/boarding.test.ts` (`trainworld/notes/T-8212-plan.md:74`) with aggregate shares of 70%, 90%, 100%, capped at 100%, and unchanged train and bus controls.
+
+## Done when
+`venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` and `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`
+`npm run check --prefix trainworld/app` and `npm run test:ts --prefix trainworld/app src/game/boarding.test.ts`
+`node trainworld/checks/gates.mjs --change feature`. In game compare a busy cable's gauge, dots, Traffic, hover and Average load against the same underlying loads. Record changes in trips and riders left behind.
+
+## Production files
+- `trainworld/sim/src/track/service.rs#rated`
+- `trainworld/sim/src/track/boarding/hour.rs#line_hour`
+- `trainworld/sim/src/demand/api/pass.rs#period_net`
+- `trainworld/sim/src/demand/kernel/assign.rs#crowd_factors`
+- `trainworld/app/src/game/boarding.ts#*`
+- `trainworld/app/src/game/modeFigures.ts#trainRow`
+- `trainworld/app/src/map/stretchLoad.ts#stretchLoad`
+- `trainworld/app/src/map/trackHover.ts#*`
+- `trainworld/app/src/ui/inspector/schedule.tsx#averageLoad`
+- `trainworld/app/src/ui/inspector/CrowdingPanel.tsx#*`
+- `trainworld/app/src/ui/inspector/LineInspector.tsx#*`
+- `trainworld/docs/demand-kernel.md#*`
+
+VERDICT: simplest
+
+Read-only review of master. No files changed and no tests or gates run. Expected failures above are inferred from the code.
