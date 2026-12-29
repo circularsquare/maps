@@ -370,7 +370,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8251 [P2] {L:track-rework} {after:T-8181} A planned station stays put when its track is reshaped
   - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
   - Goal: You drag a corner and the station stays where you put it; only the bend moves
-- T-8272 [P2] {L:track-rework} {waits:the next free builder place; its rule becomes R120} Flat track crosses small water without a bridge (taking, 2026-12-29, agent t8272)
+- T-8272 [P2] {L:track-rework} {waits:the next free builder place; its rule becomes R120} Flat track crosses small water without a bridge
   - Context: Anita 12-29: tiny lakes shouldn't need ramps; thin rivers may go the same way, still at water's price. Any mapped water refuses ground track today. Up to 100 m of unbroken water, rail and off-street tram; stations stay off water. Her yes to design and rule: 'ok soudns good. lets do it'.
   - Goal: Flat track crosses up to 100 m of water without ramps, at water's price; wider water still gets a bridge.
   - Other: Plan: notes/T-8272-plan.md
@@ -478,7 +478,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8348 [P2] {L:edit-speed} Kept train paths are right after a stop edit
   - Context: Found 12-29 by ?patch=check on player-big.save: Cairo Line 5, Edit stops, remove the last stop with its x: 'T-4149 check: the kept run samples of lines 4 differ from the model's' (clockMain.ts). Whether a player sees trains drawn off is not known yet.
   - Goal: No edit leaves a line's kept train paths different from ones worked out from nothing
-- T-8349 [P2] {L:edit-speed} The page's lists after an edit follow only what changed
+- T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
 
