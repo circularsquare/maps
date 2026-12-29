@@ -485,8 +485,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health 12-29, game 2 (notes/code-health-2026-12-29-game.md), open since 11-28: every setting is passed on by hand in 8 files. After T-8334.
   - Goal: A new setting is one row in one table
 - T-8360 [P3] {L:cleanup} One function decides when an edit is answered
-  - Context: Code health 12-29, game 3 and 4 (notes/code-health-2026-12-29-game.md): handleEdit steers by 7 flags; saveFile.ts, 1,865 lines, mixes the format with the storage. The second after T-8343.
-  - Goal: The choice has its own tests, and the save format its own file
+  - Context: Code health 12-29, game 3 (notes/code-health-2026-12-29-game.md): handleEdit steers by 7 flags. The split of saveFile.ts is dropped: it only moves code. Not beside T-8352.
+  - Goal: handleEdit picks one of six answers from one function with its own tests
 - T-8361 [P2] {L:small-fixes} Star points, a shop button and smiling faces under Achievements
   - Context: Anita 12-29, with two pictures (artifacts/trainworld/scratch/achievements-panel): a star as the points icon, 'Total 41 [star]', 'Unspent 31 [star]'; the shop's faces all smiling in three colors, one long hair, one short; a small square shop button right of the total; a tad more space under the title.
   - Goal: The achievements window looks as she described it
