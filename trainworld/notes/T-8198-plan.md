@@ -1,5 +1,15 @@
 # T-8198: Shift click makes a bus stop serve one direction
 
+By Astra; steps rewritten by the track lead, 12-28, after making the two calls it asked for. [R] = read on master, nothing run.
+
+## The two calls
+1. **One stored choice per placed stop, yes, and it is a direction on the road.** It is no second model beside the lines' runs: a bus line has none stored, only its route and its placed stops, so T-8055 and T-8065 don't touch it. **Trains stay as they are.** A train line's rows already say which way each stop and waypoint is used; a second record there would have to be kept equal to them.
+   - `HandStop` gets `way: Option<heading>`, the plane heading the bus drives there; none is both ways. Storing "out" or "back" would have to be turned round by every edit that turns a route round or redraws it. A heading stays right by itself.
+   - **More than two passes:** the direction decides. Each time the bus comes by, on either run, it stops if it drives within 90 degrees of the stored heading. So the first and a third pass the same way go together. If it never drives that way any more, the stop serves both ways.
+   - **Reversing, redrawing, copying, one-way loop on or off:** the stop keeps its direction on the road.
+   - **Waypoints:** a bus route has none, its road is the drawing itself. Train waypoints already belong to one direction.
+2. **Separate return roads, and one way while drawing: not in this task.** They stay a design for Anita, `T-8198.md` "Later part".
+
 ## Now
 - Anita wants to choose a direction on the shared road of a one-way loop, then flip it. The third click restoring both is the track lead's addition (`trainworld/notes/T-8198.md:3–14`, `trainworld/TASKS.md:233–235`).
 - `HandStop` stores a point and what it snaps to. `HandRoute::places` makes a stop on every nearby pass. `hand_stops` orders them and enforces spacing (`trainworld/sim/src/track/bus.rs:195–197,722–731,909–929,984–1007`).
@@ -7,39 +17,48 @@
 - `build_bus` builds both runs from the same plan. `BusRoute::only` governs boarding and alighting, not whether a bus stops (`trainworld/sim/src/track/service/build.rs:707–733`, `trainworld/sim/src/track/bus.rs:237–240`).
 - `service_stop_ways` already reports one-way loop stops and suppresses opposite passes. Two-way buses return no headings (`trainworld/sim/src/track/wasm/lines.rs:853–861,1552–1592`).
 - `lineTool` forwards Ctrl/Cmd alone. `BusStopMarkers` draws the existing half marker and sends add/remove (`trainworld/app/src/map/lineTool.ts:98–100`, `trainworld/app/src/map/busStops.ts:178–189,214,259–281`).
+- [R] **The game already holds a stop that one run passes:** `Run.pass` (T-3332). The stop keeps its place in every list of both runs, so stop k of one is still n-1-k of the other. Riders (`span::line_span`), gaps (`gap_pass.rs`, `span/gaps.rs`) and overtakes read it. Trains fill it, buses don't yet.
 
 ## The rule
-**Store the player's choice once on the placed stop.** Both is the default. On an eligible shared road, Shift cycles outward, return, both. A normal click adds both or removes the placement. A single-pass road keeps normal click behavior.
-- Use the same hover, click, drag and removal conventions for stops and waypoints. Bus drawing handles already own route geometry (`trainworld/app/src/map/busDraw.ts:14–26`). Rail waypoints have their own run and position (`trainworld/app/src/map/lineTool.ts:184–191`).
-- **On the edge.** Choosing a pass on a one-way loop fits the current model. An ordinary return service needs different stopping patterns on its two runs. Treating its return as another nearby geometric pass would be wrong.
+**A placed bus stop serves both ways, or the one way the player chose, wherever the bus comes by in that direction.** Shift click goes way out, way back, both. A plain click adds a stop both ways and takes any stop out, as today. Where the bus comes by one way only, shift click does what a click does. The line's first and last stop always serve both ways.
 
 ## Steps
-1. Add `Both | Out | Back` to `HandStop`, independent of `HandAt`. Preserve it through redraw, copying and `hand_kept`. Existing placements default to Both.
-2. For a one-way loop, apply the choice to the existing passes in `HandRoute::places` before spacing. Use the same result for `placed_as`. Keep both-way placement unchanged. Never infer the saved choice from a heading or generated stop ID.
-3. Make Shift an atomic edit of the placement, including the first addition. Keep station snapping, exact placement, undo and the closing stop. A protected last intermediate stop may change direction without being removed.
-4. Save the choice with the placement using the existing sparse placement-block convention (`trainworld/sim/src/track/save/blocks/mid.rs:231–251`). Register the block and level as required by `trainworld/sim/src/track/save.rs:399,441–445`.
-5. Return the placement's choice and available directions with the editable stops. Keep the shared eight-number `bus_stops` records intact (`trainworld/app/src/workers/clockDemand.ts:648–665,695,792`).
-6. Forward Shift separately from exact placement. Hover names the next action. Use the existing heading for the half marker. A hold performs the same edit once and consumes the tap. Train holds currently call `loopAt` or add a waypoint (`trainworld/app/src/map/stopMarkers.ts:1535–1581`).
-7. **Track lead's call before building** — agree how ordinary out-and-back lines and directional bus waypoints share a stored run choice. Also settle roads with more than two passes and what reversing a line preserves. I would keep the same choice on each player-placed item and build the runs from those choices.
-8. **Anita's call** — separate return roads and choosing one-way while drawing are separate design decisions. The report supports directional stops (`trainworld/notes/feedback-triage-2026-11-18.md:509–513`). I couldn't verify the original Discord messages. Keep that investigation open as requested in `trainworld/notes/T-8198.md:16–19`.
+1. `HandStop.way`, kept by redraw, copy and `hand_kept`. Saved in the placed stops' block by the convention at `save/blocks/mid.rs:231-251`, with its level and block registered; older saves have none.
+2. **`bus.rs`:** one helper gives the direction of the road at a point of the route: across the point (the stretch before and the one after together), so that at a corner the way out and the way back are exact opposites. At the point where a route turns round there is none, and the stop is both ways. `route_stop_ways` uses the same helper: today it takes the stretch after the point, so two passes at a right-angled corner don't count as opposite [R].
+   `HandRoute::places` returns with each place which runs stop there; `BusStop` carries it. A place no running run stops at is left out: the other pass of a one-way loop. It leaves before the spacing is applied.
+3. **`service/build.rs` `build_bus`** sets `pass` from it. The run's times are worked out from the stops it makes, so a passed stop costs no time, and a passed stop gets the time the bus drives by. Trains do this in `run_profile_planned`, with the stops `with_ends` leaves out; share the part that fills the passed stops' times.
+4. **Readers that don't know a bus can pass a stop:** `wasm/service.rs` `station_departures` and `for_station_departures` list a departure there; `service_stop_ways` returns nothing for a two-way bus. The builder goes through every use of `plan.stops` and `n - 1 - k` for buses and names in the report what each needed.
+5. **The edit:** `bus_stop_edit` takes the next choice as one edit with the stop it adds. Its check for "nothing changed" compares only place and station, so a flip would be dropped [R]: it compares `way` too. The last stop between a loop's ends may change direction, though it can't be taken out.
+6. **App:** `lineTool.ts` passes Shift on beside Ctrl. `busStops.ts` picks the action and the tag. With a finger, the held press that stands for Shift on a train line. The half marker is there already.
+
+## Player text
+Reused: `stopMarkers.shiftAddOneWay`, `shiftOneWay`, `shiftBothWays`, `oneWay`. New, on a stop that serves the way out: "Shift click to stop the other way". No shift line in the tag where there is only one way. Changelog, area as `docs/changelog-style.md` has it for buses: "shift click a bus stop to make it one way".
+
+## Limits
+- Riders: bus lines that share a stop are counted together only where every stop there is plain (`busmerge.rs` `places_ok`). A one-way stop turns that off at its place, as a boarding-only stop does today. No change.
+- Edit time: same work per edit, nothing new per hover. Derived state: none.
 
 ## Tests
-- Extend `trainworld/sim/src/track/wasm/loop_tests.rs:139–183,277–289`. At x=1,000, Shift gives one outward stop, then one return stop with opposite heading, then two without a one-way mark. Master gives two immediately.
-- Repeat the 10 m separated passes at a station and with exact placement. Check removal from either pass, single-pass fallback, last intermediate stop, undo, redraw, Auto/Manual and save/load.
-- Extend `trainworld/app/src/map/busStops.test.ts:46–59,85–87` with the Shift action and next tag for each choice, Ctrl+Shift, blocked and protected hits. Check touch and waypoint parity in game.
+- `wasm/loop_tests.rs` near 139 and 277, one-way loop with a road driven both ways: shift gives one stop the way out, then one the way back with the opposite heading, then both. Master gives two at once. The same at a station, with the passes 10 m apart, and at a right-angled corner.
+- An out-and-back line: a stop the way out only. Both runs keep the same number of stops, the way back passes it in less time than with the stop, nobody boards or gets off there on the way back, and its departures aren't listed.
+- A route that comes by three times: the first and third pass go together.
+- Redraw, route drawn the other way round, one-way loop off and on, copy, undo, save and load: same direction on the road.
+- `busStops.test.ts` near 46 and 85: action and tag for each choice, Ctrl+Shift, a blocked spot, the last stop of a loop.
+- One game run: a bus on each kind of line stopping one way and driving by the other way, with a picture of the marker.
 
-## Done when
-`venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` and `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`
-`npm run check --prefix trainworld/app` and `npm run test:ts --prefix trainworld/app src/map/busStops.test.ts`
-`node trainworld/checks/gates.mjs --change feature`. Verify both directions by watching buses actually stop. The full task remains open pending the run-model decision.
+If an expected result changes, stop and report it. **Stop and report** too if a reader in step 4 needs more than a check of `pass`.
 
 ## Production files
 - `trainworld/sim/src/track/bus.rs#*`
 - `trainworld/sim/src/track/wasm/bus.rs#*`
+- `trainworld/sim/src/track/service/build.rs#build_bus#run_profile_planned`
+- `trainworld/sim/src/track/wasm/lines.rs#service_stop_ways#route_stop_ways`
+- `trainworld/sim/src/track/wasm/service.rs#station_departures#for_station_departures`
 - `trainworld/sim/src/track/save.rs#*`
 - `trainworld/sim/src/track/save/blocks/early.rs#read_lbh1`
 - `trainworld/sim/src/track/save/blocks/mid.rs#*`
 - `trainworld/sim/save-levels/T-8198.level#*`
+- `trainworld/sim/src/track/wasm/loop_tests.rs#*`
 - `trainworld/app/src/workers/protocolEdits.ts#*`
 - `trainworld/app/src/workers/protocolState.ts#*`
 - `trainworld/app/src/workers/clockEdits.ts#*`
@@ -47,7 +66,13 @@
 - `trainworld/app/src/map/lineTool.ts#*`
 - `trainworld/app/src/map/busStopPick.ts#*`
 - `trainworld/app/src/map/busStops.ts#*`
+- `trainworld/app/src/map/busStops.test.ts#*`
 - `trainworld/app/src/i18n/messages/en.json#*`
-- `trainworld/docs/ui-building.md#*`
+- `trainworld/docs/ui-building.md`
+- `trainworld/docs/track-and-service.md`
 
-VERDICT: FAIL - redo simpler: store Both, Out or Back once on each placed stop or waypoint and build the runs from those choices
+VERDICT: simplest (one direction on the placed stop; the runs use the passed stops trains already have)
+edit time: same
+derived state: none
+visible: as asked, with "both" as the third shift click
+goals: none further away
