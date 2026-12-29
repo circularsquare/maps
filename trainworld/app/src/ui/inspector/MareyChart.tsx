@@ -338,7 +338,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       return out;
     };
     return { marks, clashMarks, profileAt, snapsFor };
-  }, [exact, together, answer, singles, net, net?.phases, w.version, flip, H, toRun0, shift]);
+  }, [exact, together, answer, singles, net, net?.phases, w.version, flip, H, toRun0, shift, weekendAt]);
 
   // the other lines' trains on the stretches they share, and their passes over at-grade conflicts
   const otherDrawn = useMemo(() => {
