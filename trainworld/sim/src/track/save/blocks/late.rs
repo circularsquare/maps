@@ -299,7 +299,7 @@ pub(crate) fn read_lrs1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
             if c.level < ONES_LEVEL {
                 crate::track::runs::ones_from_old_pins(c.net, &mut runs, c.net.line_exact[i]);
             }
-            c.net.set_line_runs(i as u32, runs);
+            c.runs.push((i as u32, runs));
         }
     }
     Ok(())
@@ -385,13 +385,11 @@ pub(crate) fn read_lxd1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
 
 // --- LLT1 (read-only) ---
 
-/// Every balloon's laps share their first and last stop, once `LRS1` has given them.
-pub(crate) fn share_run_ends(c: &mut DecodeCtx) {
-    for i in 0..c.n_lines {
-        let kind = c.net.line_kind[i];
-        if c.live_rail(i) && kind == crate::track::net::LoopKind::Balloon {
-            c.net.update_line_runs(i as u32, |runs| crate::track::runs::share_ends(runs, kind));
-        }
+/// `LRS1`'s runs, once each loop's kind is known: a save holds a loop's stop at both ends of a lap.
+pub(crate) fn place_runs(c: &mut DecodeCtx) {
+    for (l, mut runs) in std::mem::take(&mut c.runs) {
+        crate::track::runs::share_ends(&mut runs, c.net.line_kind[l as usize]);
+        c.net.set_line_runs(l, runs);
     }
 }
 

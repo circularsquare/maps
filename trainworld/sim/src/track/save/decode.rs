@@ -167,6 +167,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         n_lines,
         level,
         unknown,
+        runs: vec![],
         dead_node,
         manual: vec![],
         ltw_counts: vec![],

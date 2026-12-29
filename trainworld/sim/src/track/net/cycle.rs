@@ -197,8 +197,7 @@ impl CycleInput {
         let runs = [r0, r1];
         let vias = [0, 1].map(|r| net.cycle_vias(&runs[r], &d.circuit, r));
         let tram = net.stops_tram(&runs[0]) || net.stops_tram(&runs[1]) || net.path_tram(&d.path);
-        let mut exact = [d.circuit.runs()[0].clone(), ex1];
-        crate::track::runs::share_ends(&mut exact, d.loop_kind);
+        let exact = [d.circuit.runs()[0].clone(), ex1];
         // (an edit not laid yet can still list in `d.stops` those it had before)
         let stops = d.stations(net, &exact);
         Some(CycleInput {
@@ -284,18 +283,6 @@ impl CycleInput {
             }
         }
         let balloon = is_loop && d.balloon();
-        if is_loop {
-            let ins = crate::track::runs::run_ins(d.circuit.runs(), [&runs[0], &runs[1]], balloon);
-            for (r, path) in runs.iter().enumerate().filter(|&(r, path)| !path.is_empty() && !d.circuit.runs()[r].is_empty()).collect::<Vec<_>>() {
-                d.circuit.change_stop(r, 0, |first| {
-                    // A circle's first copy comes from where its lap leaves, not a player pick.
-                    if !balloon {
-                        (first.side, first.place) = (crate::track::net::EXACT_ONLY, None);
-                    }
-                    net.fill_first_exact_stop(std::slice::from_mut(first), ins[r].map(|(_, p)| p), path);
-                });
-            }
-        }
         d.circuit.settle_auto(net, &runs, balloon, d.exact);
         let [r0, r1] = runs;
         // Both runs' paths are on the line before its order is worked out, so the waypoints of both move with it.

@@ -1,7 +1,7 @@
 //! A rail line's stops and waypoints (`LineData::circuit`, `Network::line_circuit`): one list per run, in the order trains
-//! pass them, a waypoint an entry among the stops. An open line's lists hold every stop once, where trains come to it: a
-//! run starts at the other one's last stop. The fields are private, so a line is written through the doors here:
-//! those that keep every stop where it is in the order leave the waypoints alone, and those that set the runs anew give
+//! pass them, a waypoint an entry among the stops. The lists hold every stop once, where trains come to it: a run of an open
+//! line starts at the other one's last stop, a loop's lap at its own last. The fields are private, so a line is written
+//! through the doors here: those that keep every stop where it is in the order leave the waypoints alone, and those that set the runs anew give
 //! each waypoint its place among the new stops (`place`).
 
 use super::net::{Network, PathEntry};
@@ -17,12 +17,14 @@ pub enum Entry {
 /// The runs a line's trains make (`0` out, `1` back; run 1 empty on a loop run one way), each with its waypoints.
 pub type Laps = [Vec<Entry>; 2];
 
+type Starts = [Option<usize>; 2];
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Circuit {
     laps: Laps,
-    /// Each run starts at the other's last stop, which `laps` leaves out there (`join`). A loop's lists can hold the same
-    /// stops, so it can't be told from them.
-    joined: bool,
+    /// The run at whose last stop each run starts, which `laps` leaves out there (`join`): its own on a loop. None where the
+    /// lap holds the stop it starts at.
+    starts: Starts,
     /// `laps` without the waypoints and with the stop each run starts at, for the many readers of the stops alone
     /// (`runs_of`). `LineData::stops` is a view of it, written by `LineData::sync_stops`. Saved in `LRS1`.
     runs: Runs,
@@ -67,15 +69,18 @@ fn stops_mut(lap: &mut [Entry]) -> impl DoubleEndedIterator<Item = &mut RunStop>
     lap.iter_mut().filter_map(|e| if let Entry::Stop(s) = e { Some(s) } else { None })
 }
 
-/// Make each run of an open line start at the stop the other one ends at, and say whether they do. One stop missing from
-/// the other run is put there, and a stop put in as an end isn't one-way and keeps only a platform the player chose. That
-/// platform wins over an automatic one, whichever copy has it, and stays with the copy trains arrive at. False for the
-/// lists that stand as they are: a loop, a line without a way back, and one stop with nowhere else to go.
-fn join(laps: &mut Laps) -> bool {
+/// The run at whose last stop each run starts: a loop's lap at its own, and an open line's runs are made to start at each
+/// other's. One stop missing from the other run is put there, and a stop put in as an end isn't one-way and keeps only a
+/// platform the player chose. That platform wins over an automatic one, whichever copy has it, and stays with the copy trains arrive at. None for the lists
+/// that stand as they are: a line without a way back, and one stop with nowhere else to go.
+fn join(laps: &mut Laps) -> Starts {
     let runs = laps.each_ref().map(|lap| stops_of(lap).collect::<Vec<_>>());
     let [n0, n1] = runs.each_ref().map(Vec::len);
-    if n0 == 0 || n1 == 0 || exact_closed(&runs[0]) {
-        return false;
+    if exact_closed(&runs[0]) {
+        return [0, 1].map(|r| exact_closed(&runs[r]).then_some(r));
+    }
+    if n0 == 0 || n1 == 0 {
+        return [None; 2];
     }
     let first = runs[0][0];
     if (n0 == 1 || n1 == 1) && runs.iter().flatten().all(|s| s.node == first.node) {
@@ -83,7 +88,7 @@ fn join(laps: &mut Laps) -> bool {
             *stops_mut(&mut laps[0]).next().unwrap() = first.prefer_pinned(runs[1][0]);
             laps[1].retain(|e| !is_stop(e));
         }
-        return false;
+        return [None; 2];
     }
     if n0 == 1 && [runs[1][0], runs[1][n1 - 1]].iter().all(|s| s.node == first.node) {
         // (both ends would be the way out's one stop, so it goes on to the next)
@@ -108,12 +113,15 @@ fn join(laps: &mut Laps) -> bool {
         *stops_mut(&mut laps[out]).next_back().unwrap() = shared;
         *stops_mut(&mut laps[back]).next().unwrap() = RunStop { pin: Pin::Auto, ..shared };
     }
-    true
+    [Some(1), Some(0)]
 }
 
-fn runs_of(laps: &Laps, joined: bool) -> Runs {
+fn runs_of(laps: &Laps, starts: Starts) -> Runs {
     [0, 1].map(|r| {
-        let start = joined.then(|| RunStop { pin: Pin::Auto, ..stops_of(&laps[1 - r]).next_back().unwrap() });
+        let start = starts[r].map(|from| {
+            let end = stops_of(&laps[from]).next_back().unwrap();
+            if from == r { end } else { RunStop { pin: Pin::Auto, ..end } }
+        });
         start.into_iter().chain(stops_of(&laps[r])).collect()
     })
 }
@@ -135,22 +143,25 @@ impl Circuit {
 
     /// The line whose runs are `laps`, each with the stop it starts at.
     pub(crate) fn of(mut laps: Laps) -> Circuit {
-        let joined = join(&mut laps);
-        if joined {
-            for lap in &mut laps {
-                lap.remove(lap.iter().position(is_stop).unwrap());
-            }
+        let starts = join(&mut laps);
+        for (lap, _) in laps.iter_mut().zip(starts).filter(|(_, from)| from.is_some()) {
+            lap.remove(lap.iter().position(is_stop).unwrap());
         }
-        Circuit { runs: runs_of(&laps, joined), laps, joined }
+        Circuit { runs: runs_of(&laps, starts), laps, starts }
     }
 
     pub fn runs(&self) -> &Runs {
         &self.runs
     }
 
-    /// Where in `runs` trains arrive at stop `(r, i)`: the other run's last where `r` starts at it, else the stop itself.
+    /// Where in `runs` trains arrive at stop `(r, i)`: at the end of a run where `r` starts at it, else the stop itself.
     pub fn arrival(&self, r: usize, i: usize) -> (usize, usize) {
-        if self.joined && i == 0 { (1 - r, self.runs[1 - r].len() - 1) } else { (r, i) }
+        self.starts[r].filter(|_| i == 0).map_or((r, i), |from| (from, self.runs[from].len() - 1))
+    }
+
+    /// How many stops of run `r` its lap leaves out.
+    fn left_out(&self, r: usize) -> usize {
+        usize::from(self.starts[r].is_some())
     }
 
     /// Stop `(r, i)` as trains arrive at it, with the player's choice of platform.
@@ -165,7 +176,7 @@ impl Circuit {
 
     /// Run `r`'s waypoints in running order, each with its hop among the run's stops, from 0.
     pub fn vias(&self, r: usize) -> impl Iterator<Item = (usize, TrackSpot)> + '_ {
-        vias_of(&self.laps[r], usize::from(self.joined))
+        vias_of(&self.laps[r], self.left_out(r))
     }
 
     /// Every waypoint in running order, as (run, hop, spot): the order the app counts them in.
@@ -193,7 +204,7 @@ impl Circuit {
     pub fn set_runs(&mut self, ground: &impl Ground, runs: Runs) {
         let now = Circuit::new(runs);
         let same = |(was, now): (&Vec<RunStop>, &Vec<RunStop>)| was.iter().map(|s| s.serves).eq(now.iter().map(|s| s.serves));
-        if self.joined == now.joined && self.runs.iter().zip(&now.runs).all(same) {
+        if self.starts == now.starts && self.runs.iter().zip(&now.runs).all(same) {
             self.restand(&now.runs);
         } else if !self.has_vias() {
             *self = now;
@@ -232,33 +243,27 @@ impl Circuit {
 
     /// The stops of `runs`, each for the one in its place. Trains' arrival at an end counts, not where a run starts.
     fn restand(&mut self, runs: &Runs) {
-        for (lap, run) in self.laps.iter_mut().zip(runs) {
-            stops_mut(lap).zip(&run[usize::from(self.joined)..]).for_each(|(s, now)| *s = *now);
+        for r in 0..2 {
+            let at = self.left_out(r);
+            stops_mut(&mut self.laps[r]).zip(&runs[r][at..]).for_each(|(s, now)| *s = *now);
         }
         self.stood();
     }
 
-    /// The last step of a change to stops where they stand. One that makes a loop of an open line gives each run a start of
-    /// its own, and one that opens a loop shares its ends.
+    /// The last step of a change to stops where they stand, which can make a loop of an open line.
     fn stood(&mut self) {
         let was_loop = exact_closed(&self.runs[0]);
-        self.runs = runs_of(&self.laps, self.joined);
+        self.runs = runs_of(&self.laps, self.starts);
         if exact_closed(&self.runs[0]) != was_loop {
             *self = Circuit::of(laps_with(&self.runs, self.all_vias()));
         }
     }
 
     /// Change stop `(r, i)` where it stands: where trains arrive at it, whichever run's copy is named.
-    pub fn change_stop(&mut self, r: usize, i: usize, f: impl FnMut(&mut RunStop)) {
-        self.change_stops(r, &[i], f);
-    }
-
-    /// `change_stop` for several stops of run `r` as one change: a loop's two ends, changed one by one, would open it.
-    pub fn change_stops(&mut self, r: usize, at: &[usize], mut f: impl FnMut(&mut RunStop)) {
-        for &i in at {
-            let (r, i) = self.arrival(r, i);
-            f(stops_mut(&mut self.laps[r]).nth(i - usize::from(self.joined)).unwrap());
-        }
+    pub fn change_stop(&mut self, r: usize, i: usize, f: impl FnOnce(&mut RunStop)) {
+        let (r, i) = self.arrival(r, i);
+        let at = i - self.left_out(r);
+        f(stops_mut(&mut self.laps[r]).nth(at).unwrap());
         self.stood();
     }
 
@@ -277,7 +282,8 @@ impl Circuit {
 
     /// Put a waypoint in hop `hop` of run `run`, behind the first `slot` there.
     pub fn insert_via(&mut self, run: usize, hop: usize, slot: usize, spot: TrackSpot) {
-        insert(&mut self.laps[run], hop + 1 - usize::from(self.joined), slot, Entry::Via(spot));
+        let before = hop + 1 - self.left_out(run);
+        insert(&mut self.laps[run], before, slot, Entry::Via(spot));
     }
 
     /// Put a stop in hop `hop` of run `run`, behind the first `slot` waypoints there.
@@ -325,14 +331,12 @@ impl Circuit {
     /// A balloon with a longer stem: `stop` for its first stop, and past its last. The old last is where trains stop at the
     /// old first one.
     pub fn grow_stem(&self, stop: RunStop) -> Circuit {
-        let mut laps = self.laps.clone();
-        for lap in laps.iter_mut() {
-            if let Some(first) = lap.iter_mut().find(|e| matches!(e, Entry::Stop(_))) {
-                *first = Entry::Stop(stop);
-                lap.push(Entry::Stop(stop));
-            }
+        let mut out = self.clone();
+        for lap in out.laps.iter_mut().filter(|lap| lap.iter().any(is_stop)) {
+            lap.push(Entry::Stop(stop));
         }
-        Circuit::of(laps)
+        out.stood();
+        out
     }
 }
 
@@ -463,7 +467,7 @@ fn place(laps: &Laps, runs: &Runs, ground: &impl Ground) -> Laps {
 impl Network {
     /// Line `l`'s stops and waypoints; none for a line that isn't there.
     pub fn circuit(&self, l: u32) -> &Circuit {
-        static NONE: Circuit = Circuit { laps: [vec![], vec![]], joined: false, runs: [vec![], vec![]] };
+        static NONE: Circuit = Circuit { laps: [vec![], vec![]], starts: [None; 2], runs: [vec![], vec![]] };
         self.line_circuit.get(l as usize).unwrap_or(&NONE)
     }
 

@@ -45,7 +45,9 @@ fn t7165_removal_keeps_two_platforms_of_one_station() {
     use crate::track::runs::{drop_stops_where, reclose_exact_loop, Pin, RunStop, Runs};
     // (an open line's way out and back is a ring, which the line takes its stops off)
     let drop_b = |runs: &mut Runs| {
-        let Some(ring) = ring_of(&crate::track::net::Circuit::new(runs.clone())) else { return drop_stops_where(runs, true, |_, _, s| s.node != 2) };
+        let line = crate::track::net::Circuit::new(runs.clone());
+        *runs = line.runs().clone();
+        let Some(ring) = ring_of(&line) else { return drop_stops_where(runs, true, |_, _, s| s.node != 2) };
         let edit = ring.without(true, |i| ring.stops[i].node != 2);
         *runs = cut(&edit.stops, edit.ends).0;
         edit.stops.len() < ring.stops.len()

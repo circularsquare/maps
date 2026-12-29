@@ -24,7 +24,7 @@ use std::hash::{Hash, Hasher};
 use super::geom::{self, Lv};
 use super::heights;
 use super::net::{add_part, path_edge, split_parts, Issue, Network, PathEntry, PlatformAt, Push, Spreads, StationData, StationEdit};
-use super::runs::{exact_closed, run_ins, RunStop, Runs, EXACT_ONLY};
+use super::runs::{exact_closed, RunStop, Runs, EXACT_ONLY};
 use super::world::{Op, TrackRemap};
 
 /// I3: how far, ground m, a kept rail point may lie from every rail after an edit.
@@ -186,13 +186,13 @@ impl Network {
 
     /// Whether some stored stop of line `l` stands nowhere its path or return run stops (an I2 break).
     pub fn stops_off_path(&self, l: u32) -> bool {
-        self.invariant_line(l) && self.runs_off_path(self.line_runs(l), [self.line_path(l), &self.back_path(l).unwrap_or_default()], self.line_balloon(l))
+        self.invariant_line(l) && self.runs_off_path(self.line_runs(l), [self.line_path(l), &self.back_path(l).unwrap_or_default()])
     }
 
     /// I2 on `runs` run on `paths` (a line's runs as stored or as an edit settles them): whether some stop stands
     /// nowhere its run's path stops. False while a path names a dead piece (I1's break).
-    pub fn runs_off_path(&self, runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> bool {
-        self.gone_entry(paths).is_none() && self.stop_gaps(runs, paths, balloon).iter().any(Option::is_some)
+    pub fn runs_off_path(&self, runs: &Runs, paths: [&[PathEntry]; 2]) -> bool {
+        self.gone_entry(paths).is_none() && self.stop_gaps(runs, paths).iter().any(Option::is_some)
     }
 
     /// I1: the first entry of `paths` whose piece is dead or whose track key is gone from its piece, as (run, step).
@@ -203,9 +203,8 @@ impl Network {
     }
 
     /// I2: each run's first stop off its path (`stop_gap`).
-    fn stop_gaps(&self, runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> [Option<(usize, u32, String)>; 2] {
-        let ins = run_ins(runs, paths, balloon);
-        [0, 1].map(|r| self.stop_gap(&runs[r], paths[r], ins[r].map(|(_, p)| p), !runs[1 - r].is_empty()))
+    fn stop_gaps(&self, runs: &Runs, paths: [&[PathEntry]; 2]) -> [Option<(usize, u32, String)>; 2] {
+        [0, 1].map(|r| self.stop_gap(&runs[r], paths[r], paths[1 - r].last().copied(), !runs[1 - r].is_empty()))
     }
 
     /// Line `l`'s I1 and I2 breaks (for a broken rail line, only the I1 gone-track check).
@@ -237,7 +236,7 @@ impl Network {
             let detail = format!("run {r} step {k} of {} at {} is no move, turn or stub turn{}", paths[r].len(), path_edge(a), if wrap { " (the wrap)" } else { "" });
             out.push(Break { inv: "I1", line: l, node: self.path_nodes(a).1, detail });
         }
-        for (r, gap) in self.stop_gaps(runs, paths, self.line_balloon(l)).into_iter().enumerate() {
+        for (r, gap) in self.stop_gaps(runs, paths).into_iter().enumerate() {
             if let Some((k, node, why)) = gap {
                 out.push(Break { inv: "I2", line: l, node, detail: format!("run {r} stop {k}: {why}") });
             }
@@ -246,7 +245,7 @@ impl Network {
     }
 
     /// I2 for one run: the first stored stop no entry of `path` stands at (after the stops before it), as `settle_auto`
-    /// settles them: index, node, why. `came_in`: the hop the train comes in on at the first stop (`run_ins`); `other`:
+    /// settles them: index, node, why. `came_in`: the hop the train comes in on at an open line's first stop; `other`:
     /// the line has another run (with none routed in, where the first stop stands is unknown).
     fn stop_gap(&self, run: &[RunStop], path: &[PathEntry], came_in: Option<PathEntry>, other: bool) -> Option<(usize, u32, String)> {
         if run.len() < 2 || path.is_empty() {
@@ -257,8 +256,9 @@ impl Network {
         if n0 != s0.node && n0 != s0.serves {
             return Some((0, s0.node, format!("the run leaves from node {n0}")));
         }
-        let unknown = came_in.is_none() && !exact_closed(run) && other;
-        if s0.side < EXACT_ONLY && !unknown {
+        // (a loop's lap starts at its closing stop, looked at below as trains arrive there)
+        let known = !exact_closed(run) && (came_in.is_some() || !other);
+        if s0.side < EXACT_ONLY && known {
             if let Some((side, place)) = self.start_stand(came_in, path) {
                 if side != s0.side || (self.by_track(n0) && s0.place.is_some() && place != s0.place) {
                     return Some((0, s0.node, format!("stored side {} place {:?}, stands at side {side} place {place:?}", s0.side, s0.place)));

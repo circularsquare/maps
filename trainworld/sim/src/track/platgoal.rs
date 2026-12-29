@@ -193,7 +193,7 @@ impl Network {
         }
         let mut out: HashMap<u32, Vec<(u32, u8, Option<u8>)>> = HashMap::new();
         for (l, here) in stations {
-            let path = self.line_path(l);
+            let (path, used) = (self.line_path(l), self.line_uses(l));
             let back = self.line_back[l as usize].as_ref().filter(|_| !self.line_runs_once(l)).map(|b| &b.path[..]);
             // (a line with no stored return runs back on its way out's partner tracks)
             let mirrored = if back.is_none() && !self.line_runs_once(l) { path } else { &[] };
@@ -202,7 +202,7 @@ impl Network {
             for (n, side, p) in arrivals {
                 let Some(side) = side.filter(|_| here.contains(&n)) else { continue };
                 let seen = out.entry(n).or_default();
-                if seen.iter().any(|x| (x.0, x.1) == (l, side)) || self.line_runs(l).iter().flatten().any(|s| s.node == n && s.side == side) {
+                if seen.iter().any(|x| (x.0, x.1) == (l, side)) || used.iter().flatten().any(|s| s.node == n && s.side == side) {
                     continue;
                 }
                 seen.push((l, side, self.entry_track(p).and_then(|t| self.arrive_place(n, side, t))));

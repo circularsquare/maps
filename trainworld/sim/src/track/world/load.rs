@@ -518,9 +518,6 @@ impl TrackWorld {
             let mut circuit = self.net.line_circuit[i].clone();
             let paths = [self.net.line_path(l).to_vec(), self.net.back_path(l).unwrap_or_default()];
             circuit.settle_auto(&self.net, &paths, self.net.line_balloon(l), self.net.line_exact.get(i).copied().unwrap_or(false));
-            if self.net.line_balloon(l) {
-                circuit.update_runs(&self.net, |runs| crate::track::runs::share_ends(runs, self.net.line_kind[i]));
-            }
             if circuit != self.net.line_circuit[i] {
                 if let Some(d) = self.net.line_data(l) {
                     let _ = self.net.set_line(l, Some(crate::track::net::LineData { circuit, ..d }));
@@ -550,7 +547,7 @@ impl TrackWorld {
             synced.sync_stops(&self.net);
             synced.stops != d.stops
         };
-        if !relisted && !crate::track::runs::fill_exact_blanks(&self.net, &mut d.circuit.clone(), d.balloon()) {
+        if !relisted && !crate::track::runs::fill_exact_blanks(&self.net, &mut d.circuit.clone()) {
             return;
         }
         let _ = self.net.set_line(l, Some(d));

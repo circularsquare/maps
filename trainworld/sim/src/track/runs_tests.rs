@@ -424,7 +424,7 @@ fn t6419_old_one_way_mark_on_a_ring_keeps_it_in_one_lap() {
     one_stops = t.line_one_stops(l);
     one_stops.sort_unstable();
     assert_eq!(one_stops, want, "the hover offers both ways again there");
-    assert!(!net.runs_off_path(runs, [net.line_path(l), &net.back_path(l).unwrap()], net.line_balloon(l)));
+    assert!(!net.runs_off_path(runs, [net.line_path(l), &net.back_path(l).unwrap()]));
 }
 
 /// T-7256: on a loop run both ways a shift-click does what it does on an open line. Put back both ways, a stop goes between
@@ -519,7 +519,7 @@ fn t6423_a_ring_lap_made_again_keeps_its_one_way_stop() {
     let net = &t.w.net;
     check(net.line_runs(l), b);
     assert!(!t.line_broken(l), "{:?}", net.check_line(l));
-    assert!(!net.runs_off_path(net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap()], net.line_balloon(l)));
+    assert!(!net.runs_off_path(net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap()]));
 
     let (mut t, l, [_, b, ..]) = migrated_ring_with_one_way_stops();
     assert_eq!(t.set_line_one_way(l, true), 0, "{}", t.issue_text());
@@ -551,7 +551,7 @@ fn t6128_old_one_way_mark_on_an_end_keeps_it_in_both_runs() {
     assert_eq!(runs[0].first().map(|s| s.node), Some(a), "A stays run 0's first stop: {runs:?}");
     assert_eq!(runs[1].last().map(|s| s.node), Some(a), "A stays run 1's last stop: {runs:?}");
     let back = t.w.net.back_path(l).unwrap_or_default();
-    assert!(!t.w.net.runs_off_path(runs, [t.w.net.line_path(l), &back], t.w.net.line_balloon(l)), "runs stand on path: {:?}", t.w.net.line_breaks(l));
+    assert!(!t.w.net.runs_off_path(runs, [t.w.net.line_path(l), &back]), "runs stand on path: {:?}", t.w.net.line_breaks(l));
 }
 
 #[test]
@@ -856,14 +856,14 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
             assert!(after.iter().any(|x| x.1 == s.mid), "rh={right_hand}: Mid still offered: {after:?}");
             assert_eq!((s.a.undo(), s.a.undo()), (0, 0));
         }
-        // An end's platform picked at the station the line's other end stands at makes a loop, whose ends are its own stops.
+        // An end's platform picked at the station the line's other end stands at makes a loop, whose laps start at their own ends.
         let lap = s.a.new_line_id();
         assert_eq!(s.a.set_line_with_trains(lap, &[e_st, s.east, w_st], 4, 2, 0, 30.0, 180.0, 0, 0, "Loop".into()), 0, "rh={right_hand}: {}", s.a.issue_text());
         assert_eq!(s.a.w.net.circuit(lap).arrival(0, 0), (1, 2), "rh={right_hand}: open: {:?}", s.a.w.net.line_runs(lap));
         assert_eq!(s.a.set_stop_pick(lap, e_st, PI, w_st), 0, "rh={right_hand}: {}", s.a.issue_text());
         let c = s.a.w.net.circuit(lap);
         assert!(crate::track::runs::exact_closed(&c.runs()[0]), "rh={right_hand}: {:?}", c.runs());
-        assert_eq!([c.arrival(0, 0), c.arrival(1, 0)], [(0, 0), (1, 0)], "rh={right_hand}: {:?}", c.runs());
+        assert_eq!([c.arrival(0, 0), c.arrival(1, 0)], [(0, 2), (1, 2)], "rh={right_hand}: {:?}", c.runs());
         assert_eq!((s.a.undo(), s.a.undo()), (0, 0));
         // A station only the way back passes stands in its place along the way out, between two both ways pass.
         let (mut a, [p, q, n, south]) = kerbside_complex(right_hand);
@@ -1349,7 +1349,7 @@ fn t6030_share_ends_one_stop_collapses_same_plat() {
     let one = RunStop { one: true, ..at(2, 0) };
     let read = |runs: &Runs| crate::track::net::Circuit::new(runs.clone()).runs().clone();
 
-    let kept: [(&str, Runs); 9] = [
+    let kept: [(&str, Runs); 7] = [
         ("open line", [vec![auto(at(1, 1)), at(2, 0), at(3, 0)], vec![auto(at(3, 0)), at(2, 1), at(1, 1)]]),
         ("two stops", [vec![auto(at(1, 1)), at(2, 0)], vec![auto(at(2, 0)), at(1, 1)]]),
         ("one stop", [vec![at(1, 0)], vec![]]),
@@ -1357,8 +1357,6 @@ fn t6030_share_ends_one_stop_collapses_same_plat() {
         ("no way back yet", [vec![at(1, 0), at(2, 0)], vec![]]),
         ("an end open to any platform", [vec![auto(at(1, 1)), at(2, 0), any], vec![auto(any), at(1, 1)]]),
         ("a one-way stop next to an end", [vec![auto(at(1, 1)), one, at(3, 0)], vec![auto(at(3, 0)), at(1, 1)]]),
-        ("loop both ways", [vec![auto(blank(1)), at(2, 0), at(3, 0), at(1, 0)], vec![auto(blank(1)), at(3, 1), at(2, 1), at(1, 1)]]),
-        ("loop one way", [vec![auto(blank(1)), at(2, 0), at(3, 0), at(1, 0)], vec![]]),
     ];
     for (what, runs) in kept {
         assert_eq!(read(&runs), runs, "{what}");
@@ -1388,6 +1386,14 @@ fn t6030_share_ends_one_stop_collapses_same_plat() {
         assert_eq!(read(&want), want, "{what}, read again");
         assert!(!exact_closed(&want[0]), "{what}: not a loop");
     }
+
+    // A loop's lap starts at its closing stop.
+    let (out, back) = ([at(2, 0), at(3, 0), at(1, 0)], [at(3, 1), at(2, 1), at(1, 1)]);
+    let lap = |start: RunStop, stops: &[RunStop]| [&[start], stops].concat();
+    let both = [lap(auto(blank(1)), &out), lap(auto(blank(1)), &back)];
+    assert_eq!(read(&both), [lap(at(1, 0), &out), lap(at(1, 1), &back)], "loop both ways");
+    let [once, _] = both;
+    assert_eq!(read(&[once, vec![]]), [lap(at(1, 0), &out), vec![]], "loop one way");
 }
 
 #[test]

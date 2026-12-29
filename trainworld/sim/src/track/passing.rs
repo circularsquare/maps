@@ -170,11 +170,12 @@ impl TrackWorld {
         let at: Vec<(u32, Vec<u32>)> = stations.iter().filter(|&&n| net.node_ok(n) && net.is_station(n) && net.by_track(n))
             .map(|&n| (n, rail_lines_at(net, n))).collect();
         let through = net.through_places(&at);
+        let used: std::collections::HashMap<u32, crate::track::runs::Runs> = at.iter().flat_map(|x| &x.1).map(|&l| (l, net.line_uses(l))).collect();
         for &(n, ref lines) in &at {
             for side in 0..2u8 {
                 let Some(outer) = outer_for(n, side) else { continue };
                 let stopping = lines.iter().filter_map(|&l| {
-                    let stop = net.line_runs(l).iter().flatten().find(|s| s.node == n && s.side == side)?;
+                    let stop = used[&l].iter().flatten().find(|s| s.node == n && s.side == side)?;
                     Some((true, l, stop.place))
                 });
                 let passing = through.get(&n).into_iter().flatten().filter(|x| x.1 == side).map(|x| (false, x.0, x.2));

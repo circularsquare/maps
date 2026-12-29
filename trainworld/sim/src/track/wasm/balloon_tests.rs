@@ -327,7 +327,7 @@ fn stop_after_turning(a: &mut TrackApi, l: u32, r: usize) {
     let arriving = *[&d.path, &d.back.as_ref().expect("a routed way back").path][r].last().unwrap();
     let (last, side) = (d.circuit.runs()[r].len() - 1, a.w.net.arrive_side(arriving).unwrap());
     let node = d.circuit.runs()[r][last].node;
-    super::platforms::move_visit(&a.w.net, &mut d, (r, last), node, 1 - side, None);
+    super::platforms::move_visit(&mut d, (r, last), node, 1 - side, None);
     assert!(CycleInput::on_track(&a.w.net, l, &mut d, View::Planned), "trains reach the other platform: {:?}", d.circuit.runs());
     assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
     a.settle_owed();
@@ -414,9 +414,9 @@ fn t7671_a_switchback_before_an_end_keeps_its_turnaround() {
     assert_eq!(turns, want);
 }
 
-/// T-5788 (stage B): a balloon's first stop stands where trains arrive (`run_ins` returns the lap's own last entry):
+/// T-5788 (stage B): a balloon's first stop stands where trains arrive (`came_in` returns the lap's own last entry):
 /// (1) on `teardrop_tail`, `settle_auto` settles First to the arrival side (opposite the leaving side), I2 holds with
-/// First Pinned on the arrival side and catches First Pinned on the leaving side, and `pin_with_twin` moves First and
+/// First Pinned on the arrival side and catches First Pinned on the leaving side, and `move_visit` moves First and
 /// its closing twin together;
 /// (2) on a node-station First between two pieces, `stop_stands_in` places First's stand point on the arriving piece
 /// and track.
@@ -465,9 +465,10 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
     assert_eq!(s.a.w.net.line_runs(id)[0][0].side, arr_side, "Auto First settles to arrival side");
     assert!(s.a.w.net.line_breaks(id).is_empty(), "I2 holds on Auto First: {:?}", s.a.w.net.line_breaks(id));
 
-    // `pin_with_twin` on a balloon lap pins First and its closing stop together (not index 0 alone).
-    let mut tw = s.a.w.net.line_runs(id).clone();
-    super::platforms::pin_with_twin(&mut tw, 0, 0, s.first, arr_side, Some(1), true);
+    // A pick at First is a pick at its closing stop.
+    let mut picked = s.a.w.net.line_data(id).unwrap();
+    super::platforms::move_visit(&mut picked, (0, 0), s.first, arr_side, Some(1));
+    let tw = picked.circuit.runs();
     let last_i = tw[0].len() - 1;
     assert_eq!(tw[0][0], RunStop::pinned(s.first, arr_side, Some(1)));
     assert_eq!(tw[0][last_i], RunStop::pinned(s.first, arr_side, Some(1)), "closing stop moves with First on a balloon");
