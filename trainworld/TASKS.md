@@ -84,7 +84,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8021 [P3] {L:edit-speed} {waits:T-8125, T-8055 and T-8179 part 1 on master, same files} Stored route price differs from its search
+- T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: A stored route costs 1 to 5 s more than its search says (Sao Paulo day 925 line 17, Warsaw line 5). Read 12-28, notes/T-8021.md: only the stored price charges slow wrong-way running inside a shunt. One probe confirms it, then one function prices a piece for all. Needs a plan; same files as T-8125.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
@@ -274,7 +274,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
-- T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text
+- T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text (taking, 2026-12-29, agent t8327)
   - Context: Anita 12-29, with a picture: 'often the bar looks like 95% full but it says like 6 min left', and it 'often flips between' trips here, after your change, and in 356 cities, which 'doesnt always really feel connected to actual player input'. T-7916 mended the loading card's estimate. Her recording logs the bar.
   - Goal: The bar's fill agrees with its time left, and its text changes only for something the player did or can see
 
@@ -306,7 +306,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
-- T-3836 [P3] {L:real-networks} Real network names in the player's language (taking, 2026-12-29, agent t3836b)
+- T-3836 [P3] {L:real-networks} Real network names in the player's language
   - Context: The names files are built by pipeline/real_names.py. Left: landing B in app and sim (notes/T-3836-plan.md).
   - Goal: A new game on a real network has station and line names in the game's language where the map has them; codes and later language changes leave names alone.
   - Other: Plan: notes/T-3836-plan.md
@@ -363,7 +363,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} {waits:part 1 is on master (c7e4d5d49); part 2's plan is the track lead's} Planned moves of track draw lines and stations there too
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:behind T-7911 and T-8272 (the track lead's order); part 2: plan notes/T-8183-plan-L2.md, checked} Planned moves of track draw lines and stations there too
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
@@ -436,7 +436,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too
+- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too (taking, 2026-12-29, agent t8328)
   - Context: T-8183's game check, 12-29: with blueprints hidden, a planned track's direction arrow stays on the map. The arrow draw has no blueprint filter; read in code on master, not tried there.
   - Goal: With blueprints hidden, nothing of a planned track is drawn
 - T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks
