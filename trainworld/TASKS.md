@@ -251,6 +251,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8219 [P2] {L:other-modes} {waits:T-7748, T-8201, T-8129 and T-8055 on master, same files} A second cable shares an existing cable car station
   - Context: Anita ran into it on her first cable (12-28). A click on a middle cable station joins the old cable and is refused with 'A cable can't branch.' Hers on levels: 'they'd have to be at different levels, stations at a point. since they can't intersect.' App only; three things to check first are in the plan.
   - Goal: A new cable can start or end at a station that has one, at the same point on the nearest free level, with its own station and line
+- T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks
+  - Context: Anita 12-28: trains keep their sound; ferries, trams, cable cars and buses get their own. Also a UI sound for settings like the track count: 'most ui things should have a sound response.' She finds or makes the sounds herself on 12-29; remind her then. map/stationSound.ts, public/sounds. T-8204 touches the same sound files.
+  - Goal: Each of the four modes arrives with its own sound, and most controls answer a click with one
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -298,6 +301,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
+- T-8223 [P3] {L:map-look} Mode icons have matching line widths
+  - Context: Anita 12-28, with a picture of the build bar: 'the mode icons are a bit weird lookin cuz theyre not all the same line width. would like to try to bring those mostly in line. the tire icon's tire can still be slightly thicker sinec it represents a black tire.' map/icons.tsx.
+  - Goal: The mode icons look like one set at the size they are shown, the tire slightly thicker
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -316,9 +322,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-8189 [P3] {L:track-drawing} Lead-ins reach the radius they are asked for
-  - Context: Drawing with corners or moving a piece's end, the first curve off a track is sized for the wrong turn and comes out about 6% too tight; at the smallest radius it is refused. Crossovers use the same sizing. From T-8144's review.
-  - Goal: The first curve off a track has the design speed's radius, and the tightest one offered is accepted.
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -337,14 +340,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
 - T-8055 [P3] {L:track-simplify} {waits:its last review and the save checks (claude/t-8055)} A loop's first stop is stored once
-  - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
+  - Context: Built and on master: a loop's first stop is stored once, both changed clicks accepted by the orchestrator. The close check asks for one thing simpler: edit the single stored lap directly in wasm/platforms.rs, showing its first stop only through the run view, in place of keeping two copies in step during an edit.
   - Goal: Built, or closed with the reason
 - T-8065 [P3] {L:track-simplify} {waits:T-8055 on master, which moves the same route code} A line's way back keeps no second stop list
   - Context: {after:T-8055} {after:T-7783} Plans checked 12-28. Landing 1: notes/T-8065-plan.md, 75 min, Neon; the builder prints the 28 refusals first, and the track lead sees them unless all are a loop's second lap. Landing 2: notes/T-8065-plan-L2.md, 110 min, checked again after landing 1. Held saves at both. The loop part is T-8165. Also from T-8055: wasm/platforms.rs keeps a loop's first stop twice while an edit runs; edit the one stored lap instead.
   - Goal: Code that means one way reads that way's own stops, and none are stored twice
-- T-8129 [P3] {L:track-simplify} {waits:T-8211 on the same branch, claude/t-8129} Any number of waypoints between two stops
-  - Context: {after:T-7805} Landing B of notes/T-8106-plan.md (section 5; accepted by the track lead): the limit of four, its slot and line issue, and the text "There can be at most 4 waypoints between two stops." go. 25 min. The report gives a click's work at 4 and at 8 waypoints.
-  - Goal: A fifth waypoint between two stops goes in like any other
 - T-8147 [P3] {L:track-simplify} {waits:T-8055 and T-7783 part A on master, same files} A stop added after a station goes right after it
   - Context: Question 2 of notes/T-7783-plan.md: rule D4 says a new stop goes right after the chosen row, but with a waypoint in that gap it may land behind the waypoint. For stops only; after T-7783 landing A.
   - Goal: The row's + always adds the stop next to its row, waypoint or not
@@ -354,9 +354,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8209 [P2] {L:track-simplify} {after:T-8169} A stop or waypoint goes exactly where it was clicked
   - Context: Anita 12-28: 'there should be no exceptions to like exact mode clicking a waypoint or stop, it should go exactly where u click.' Three clicks break it: Add a stop after beside the circles, the same on a circle without Exact stops, and a waypoint on a platform circle. notes/T-8209-plan.md, checked; R25's wording has her yes.
   - Goal: With Exact stops on, a click lands on the platform or track clicked, or is refused with its reason
-- T-8211 [P2] {L:track-simplify} {waits:cloud builder A, building on claude/t-8129} Waypoints on one piece keep the order trains pass them
-  - Context: Two waypoints on one piece, clicked in the order trains pass them, are stored the other way round. The line runs, but after that piece is cut between them the next waypoint there breaks it. On master too; T-8129 makes it easier to meet: same update. notes/T-8129.md.
-  - Goal: Two clicked in either order are stored alike, and the line still runs after the track is cut and another is added
 - T-8216 [P3] {L:track-simplify} {waits:T-8055 and T-7783 part A on master, same files} A circle's platform list has only where trains stop
   - Context: A circle's first stop lists the platform a starting train would leave from as well. With four tracks that hides the real one: another line's automatic platforms count the empty one as used and share a platform while one stands empty. Master too. Opus, artifacts/trainworld/review/t8055-cloud2-opus.md finding 1.
   - Goal: The list, the Edit stops hint and automatic platforms count only platforms trains stop at
@@ -453,7 +450,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
   - Goal: Boston and Bucharest run all their lines, and no other city's ends move
 - T-8193 [P2] {L:real-networks} Real networks' stations have their own right names
-  - Context: Landing 1 is in: the pipeline gives every stop its place's name, fills or drops unnamed ones, and calls at stops in the order along the track. Left: landing 2 (a joined station goes by its main trains, tree t8193b), landing 3, and the rebuild of the cities.
+  - Context: Landings 1 and 2 are in: every stop has its place's name, calls come in the order along the track, and a joined station takes the name of the station with the most important trains. Left: landing 3 and the rebuild of the cities.
   - Goal: No station in a built network is blank or carries a tram stop's name where trains stop
 - T-8194 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run} Real networks' lines call at stops in the real order
   - Context: Melbourne's Bendigo line has its stops out of order in the extract: trains zigzag between Macedon, Kyneton and Woodend, one leg cuts across country, and the line never joins the city. Kolkata lines 4 and 11 may have it too; Boston CR-Franklin and Milan RE2 flag, perhaps rightly. Picture: scratch/cities40look/mel_bendigo.png.
@@ -476,7 +473,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
+- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search (taking, 2026-12-28, agent t7697d)
   - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-building and code-map, last track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
