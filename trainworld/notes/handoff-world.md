@@ -1,29 +1,29 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 9de1da2b-d82e-4d9b-8207-cfddfb0077f1, name world data orch 11, account 1 (app), since 2026-12-28 11:13
-Updated: 2026-12-29 15:20. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
+Updated: 2026-12-29 17:06. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 11, local_0704de1e-5690-4050-9be8-4f618595b97e since 12-28 11:12; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
 Successor: `reports.py register <your session id>` at takeover, else builders' reports aren't recorded (a missed one: `reports.py sweep --session <id> --since <UTC time>`).
 
-## State 12-29 15:20 (read this first; it overrides the sections below)
+## State 12-29 17:06 (read this first; it overrides the sections below)
 
 Good freeze: **20261229-083719** (8800 builds only from it; tell orchestrator 11 when the US run starts and ends, it takes no freeze until then).
 **Agent limit 8 for now** (Anita 12-29 through orchestrator 11: "maybe lets lower cap to 8 fornow"). It counts all agents of both orchestrators; a resume isn't refused by the tool, so look at `codex_agent.py list` first. Ten ran at 13:00: start or resume nothing until it is under 8.
 
 Running (Astra, `--pool world`; briefs in artifacts/trainworld/scratch/orchestrator/<name>-brief.md, plans in notes/T-*-plan.md):
-- **t8248b** (T-8248, landed 736fa1eff): rebuilds the 42 shipped cities into artifacts/trainworld/scratch/t8248b/out since 15:18 (brief: scratch/orchestrator/t8248-rebuild-brief.md), compares, looks at six in the game. On its report: read the table, ship the good ones (`realauto.py ship`, `realnet.py ship` for the seven hand-made), names files again, look, freeze, tell orchestrator 11 before touching data/packs/real.
+- **T-8248, the 42 rebuilt cities**: built, all in artifacts/trainworld/scratch/t8248b/out (report r-8842ec58; table .tw-trees/t8248b/trainworld/notes/T-8248-rebuild.md). I judged all 42 fit to ship, the 8 "held" ones too (spellings, joined stop sides, newer map data, airport people movers left out by rule); orchestrator 11 agrees. t8248b was resumed about 17:00 for two looks: crowding alerts old against new (hon tyo nyc), London and Toronto opened. **Nothing goes into data/packs/real before orchestrator 11 says tonight's 8800 build has its data.** Then: ship (`realauto.py ship`, `realnet.py ship` for nyc lon par tyo seo tor sdj), real_names.py once more, look, freeze, commit with its notes file, changelog c161 check, then data/work/pre-T8240 may go. Report to Anita with a line each for Chongqing, Hangzhou, Qingdao, Tianjin, Toronto, New York.
 - T-6033 landed (3c22e3661, 14:29); stays open for the big data run.
 - T-791 landed (8699f00f0, 15:05); stays open for the big data run. T-8341 (weekend trips between cities) changes longtrip_fit.py day_factors() and lands today, before the big run.
-- **t8271** (T-8271): **Anita picked 1.5 times** (12-29), no flat fee. Landing written in its tree; left: Tokyo, London, full Rust tests, Seoul if time. Lands BEFORE T-8341 (which waits for it): review, then orchestrator 11. Seoul dropped for now. Anita gets the last cities' shares.
+- **T-8271, airport trips**: Anita keeps 1.5 (12-29, after the full table: "yeah we can keep 1.5 for airports"). Orchestrator 11 reviews and lands it; T-8341 waits for it, and the big data run waits for T-8341.
 - US run (T-315): not in rebuildq (it never gets a turn there, T-8332). First part ended clean at 16:05 (all checks pass; scripts sums.py, reg.py in artifacts/trainworld/scratch/nextrun). Second part started 16:08: `run_part.py rest 4`, log part-rest.log, step logs in artifacts/trainworld/light_pass/t315-b-*; it ends in the freeze. Then: section 8 of notes/next-data-run.md, `run_commit.py sync`, the changelog item, one line to orchestrator 11. Undo copies in data/undo/T-315 (hand copies in more/).
 
 Next, in this order:
 1. US run (about an hour, notes/next-data-run.md): copy the lists to data/work/nextrun, undo copies, tell orchestrator 11, queue, check, freeze, sync, changelog.
-2. Real networks, all cities rebuilt **once**, after T-8248/8257 land: compare, look in the game, ship, freeze. Undo copy data/work/pre-T8240 until then.
-3. **T-3836** names: A landed (042f98bb4), 42 names files written. Landing B is orchestrator 11's, with the rule "a city gets a language only if 80% of its stations have it" (Anita: no Paris in Korean). Write the 42 files again when it says B is on master: `venv/Scripts/python.exe trainworld/pipeline/real_names.py` (3 min, 1 core).
-4. T-8215 Taiwan, landing A: brief ready, starts after T-8248/8257.
+2. Ship the 42 rebuilt cities (above).
+3. **T-3836** names: A and B landed (B 8db22d413). The 42 names files are being written again since 17:04 with her 80% rule, for tonight's 8800 build; tell orchestrator 11 "written" once checked. Once more after the rebuilt cities ship: `venv/Scripts/python.exe trainworld/pipeline/real_names.py` (3 min, 1 core). Open after that: the look at four cities.
+4. T-8215 Taiwan, landing A: brief ready (scratch/orchestrator/t8215-brief.md), nothing blocks it but a free agent place.
 5. Big data run (notes/big-data-run.md, about 29 h): jobs rule, exclaves with ten Geofabrik files (in data/undo/keep-osm, downloaded), medical sites; the other countries' map files with the later batches if the first go well (Anita: "up to you. we should do it eventually tho"). Tell her before it starts.
 
 Open with Anita: nothing. The three Malaysia pictures of T-6033 are fine by her (12-29: "yeah malaysia screenshots look fine.").
