@@ -7,13 +7,17 @@ A station that pushes tracks apart also has to bring the track beyond its piece 
 
 Not one odd place [M, 12-29]: 7 nodes, all beside a station, in two players' games: six in New York (`artifacts/trainworld/scratch/t8190/saves/boston-3jez86gn.save`: 701, 970, 1118, 1182, 1303, 1307) and one in Italy (`na-883.save`, 10186). All are 3 m apart but one, which is 6 m. None in the other saves counted (the count stopped before the held saves, whose own check allows none). Which edit left them isn't known.
 
+**A second gap in the same list, found 12-29 [R by me and by `T-8183-check2.md`, not run].** `meeting_pairs` looks only at a piece's two ends. A branch planned partway along built track joins at a planned node on that piece (`blueprint_nodes`), which it skips. So when a station there pushes the track, the branch's end isn't laid again, neither by the edit nor in Construct's layout. Constructing the branch later cuts the piece there and keeps the join as stored. So: a station planned on built track, a branch planned beside it, the station constructed, then the branch, and the 3 m stay. Constructing both together is fine, as the piece is cut before the pushes are laid. **That may be the edit that makes these jumps [I]; the first test below shows it.**
+
 ## Rule
 **Where a station edit changes a push at a node, every stored join there between two pieces of two or more tracks meets afterwards, also one that was apart before.** `unmet_joins` already says which joins those are, and the held saves check fails on any of them. No track rule row is added, removed or reworded (R9 and R59 get truer).
 
 ## Change
 1. `ends.rs#meeting_pairs`: keep a pair when it is within `MEET_M`, as now, or when both its pieces have two or more tracks and it is a stored join. Use `unmet_joins`' own test, lifted into one small function both call; no second definition.
    A single onto a double keeps its gap (that is its lead). An open pair counts only at a node where this edit changes a push: at other nodes placed rails stay, and I3 (`rails_kept`) would rightly report them.
-2. `ends.rs#stale_ends`: which end follows, for a pair that was open. At Queens Plaza both pieces carry the push, so both ends would be queued, and the one with more room could ease onto the other's stale ease. **The end that already has an ease follows, and that ease is replaced.** If neither or both have one, as today.
+   Also at every planned node on the piece, not only its two ends. `rail_gap_at_join` then needs the node it is asked about: it works it out from the first rail's end, which for a planned node gives the end of the whole piece.
+   `MeetingPairs::follow_cut` has to know the cut at the planned node itself: when the edit cuts the piece there (a station taken away), the rail before the node keeps its piece's end and the one after it is the new piece's start. Today it would send the first to the new piece's far end.
+2. `ends.rs#stale_ends` lays only real ends again, as `unmet_joins` tells them apart (`real`): at a planned node the built track runs through, and laying "its end" would move the piece's own end. And which end follows, for a pair that was open. At Queens Plaza both pieces carry the push, so both ends would be queued, and the one with more room could ease onto the other's stale ease. **The end that already has an ease follows, and that ease is replaced.** If neither or both have one, as today.
    `end_eases` and both readers (`world/ops.rs`, `net/spread/held.rs`) stay as they are, so a planned station is drawn with the mend too, as Construct will lay it.
 3. `invariants.rs#push_end_breaks` (I8): after its own two looks, one more: a stored join between two pieces of two or more tracks, on a piece a station pushes, more than `LEAD_M` apart. Same function as 1.
    - `wasm/invariants.rs#check_invariants_pushes`, the one look as a save opens, leaves this third look out: nothing is mended on load, so the red banner would show there for good.
@@ -28,6 +32,7 @@ Not planned here, since the reason isn't known. **With the mend in, run once:** 
 - It is refused: report that condition with what it had and what it needed, and leave it. Undo brings the 200 m back. I decide then. No widening of what the solver allows.
 
 ## Tests
+- **First, on the code as it is:** a built double with a station planned on it, then a double branch planned partway along where the station will push the rails, then the station constructed, then the branch. (The station first: placing one after the branch cuts the piece at once.) The same with both constructed together, with a single branch, and with the station deleted while the branch is still planned. Print the gap at the join after each step. If it is 3 m, that is where these come from: the same scenes become rows and must meet at every step, in Construct's layout too. If they meet already, say what does it, and leave the planned nodes out.
 - No new track test: rows in `wasm/spread_tests.rs` `t6414_a_station_holds_to_the_parting_without_slowing` (R59), or in another of R59's five if its scene fits better. Two doubles joined, a station pushing tracks near the join, the far piece's end eased off by 3 m through the stored records. An edit that changes the station's push: the rails meet within 1 mm and the join is still stored; undo gives the 3 m back exactly. Second row: a single onto a double keeps its lead.
   Third row: both pieces pushed and one carrying the stale ease: that ease goes and the pushed rail doesn't move.
 - On copies, once: each of the seven stations beside those nodes made 20 m shorter, and whether the join meets. If one stays open, say why; that is no reason to go on.
@@ -49,7 +54,7 @@ Mending them as a save loads. `meet_old_joins` could do it for one more save lev
 A few more pairs per edited station, each one read of two ends. Nothing new is stored.
 
 ## Production files
-- trainworld/sim/src/track/ends.rs#meeting_pairs#unmet_joins#stale_ends
+- trainworld/sim/src/track/ends.rs#meeting_pairs#unmet_joins#stale_ends#rail_gap_at_join#follow_cut
 - trainworld/sim/src/track/invariants.rs#push_end_breaks
 - trainworld/sim/src/track/wasm/invariants.rs#check_invariants_pushes
 
@@ -57,6 +62,6 @@ Tests: trainworld/sim/src/track/wasm/spread_tests.rs. Docs: the sentence on join
 
 Changelog: one item, area track, `--fix`: "Track that jumped sideways just past a station joins up again when you change the station."
 
-Budget row "Trip figures, sim". `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test spread`, then `test --full`. About 80 minutes, Astra, with an Opus review. **It is a small fault: if it goes past two hours, or needs anything stored, stop and send it back to me.**
+Budget row "Trip figures, sim". `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test spread`, then `test --full`. About 100 minutes, Astra, with an Opus review. **It is a small fault: if it goes past two hours, or needs anything stored, stop and send it back to me.**
 
 VERDICT: simplest
