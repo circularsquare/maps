@@ -1312,7 +1312,7 @@ gesture hints and Done. Enter and Escape also leave. Red removal crosses show in
   stop editing every station has its marker at once, the line's stops as stops and the others at 65% until the
   worker answers. After an edit the last answer stands with only the stops changed. A click on a marker adds or
   removes a stop in one edit among the stops the worker holds then, and never turns the line around a loop. On a stop it
-  takes out every visit of it (`toggleStop`), and a loop that loses its first stop closes again on its new first stop.
+  takes out every visit of it (`toggleStop`), and a loop that loses its first stop closes again on its new first stop, both ways.
   A **shift-click** (mouse only; `oneWayStop`, `TrackApi::one_way_stop`) adds the station as a stop served
   one way only, or makes a stop one way, or serves a stop so made both ways again (track-and-service.md "One-way
   stops the player sets"); its stop list row and marker show it as any stop served one way. On a one-way station

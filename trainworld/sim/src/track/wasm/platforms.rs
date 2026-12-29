@@ -386,7 +386,7 @@ impl TrackApi {
             if path.is_empty() {
                 continue;
             }
-            for (s, side, place) in crate::track::runs::runs_places(&net.line_uses(other)) {
+            for (s, side, place) in crate::track::runs::runs_places(net.line_runs(other)) {
                 if side < 2 {
                     push(s, side, place, vis);
                 }
@@ -505,12 +505,14 @@ impl TrackApi {
         }
         let gap = d.circuit.gap_beside(by as usize, before).filter(|g| d.exact || g.2.is_some());
         let Some((r, hop, slot)) = gap else { return self.refuse(Issue::LinePath { line: id }) };
+        // (next to a station's row, no waypoint of the hop comes between)
+        let slot = slot.unwrap_or_else(|| if before { d.circuit.vias(r).filter(|v| v.0 == hop).count() } else { 0 });
         let stop = if side_u8 == ONLY { RunStop::auto(station) } else { RunStop::pinned(station, side_u8, place_opt) };
         if d.ring().is_some() {
             let (r, i) = d.stop_at_turns(&self.w.net, (r, hop));
             let ring = d.ring().unwrap();
             let Some(&gap) = ring.places[r].get(i) else { return self.refuse(Issue::LinePath { line: id }) };
-            let cands: Vec<LineData> = ring.insertions(stop, [gap]).iter().map(|e| d.recut(&self.w.net, &ring, e, slot)).collect();
+            let cands: Vec<LineData> = ring.insertions(stop, [gap]).iter().map(|e| d.recut(&self.w.net, &ring, e, Some(slot))).collect();
             if cands.is_empty() {
                 return self.refuse(Issue::StopTwice { line: id, node: station });
             }
@@ -532,10 +534,7 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         let was = d.circuit.runs().clone();
-        match slot {
-            Some(slot) => d.circuit.insert_stop(r, hop, slot, stop),
-            None => d.circuit.update_runs(&self.w.net, |runs| runs[r].insert(hop + 1, stop)),
-        }
+        d.circuit.insert_stop(r, hop, slot, stop);
         if let Some(row) = row {
             let at = if r == 0 { row + 1 } else { d.stops.len() - row - 1 };
             d.stops.insert(at, station);
@@ -579,15 +578,14 @@ fn wrong_way(net: &Network, d: &LineData, s: u32, side: u8, place: u32) -> bool 
     !places.contains(&p) && net.against_places(s, side).contains(&p)
 }
 
-/// A clone of `d` with no stored route, stops synced, return stops kept: what `lay_line` and not-running commits take.
+/// A clone of `d` with no stored route, stops synced, a way back with no path where it has one: what `lay_line` and not-running commits take.
 pub(super) fn unrouted(net: &Network, d: &LineData) -> LineData {
     let mut ld = d.clone();
     ld.path = vec![];
     ld.back = None;
     ld.sync_stops(net);
-    let back_stops = (!crate::track::net::line_runs_once(&ld)).then(|| ld.return_rows(net).0);
-    if let Some(stops) = back_stops.filter(|s| s.len() >= 2) {
-        ld.back = Some(crate::track::net::RoutedBack { stops, path: vec![] });
+    if !crate::track::net::line_runs_once(&ld) && ld.return_rows(net).0.len() >= 2 {
+        ld.back = Some(Default::default());
     }
     ld
 }
@@ -753,7 +751,7 @@ pub(super) fn route_base(net: &Network, id: u32, base: std::borrow::Cow<LineData
     let result = match cycle {
         Some(cy) => {
             let mut ld = base.into_owned();
-            ld.back = CycleInput::settle_runs(net, id, &mut ld, cy.runs);
+            ld.back = CycleInput::settle_runs(net, &mut ld, cy.runs);
             Ok((ld, SlotPrice {
                 past: cy.past,
                 #[cfg(test)]
@@ -830,6 +828,8 @@ impl TrackApi {
                 let is_end = edit.ends.iter().any(|&i| edit.stops[i].node == station);
                 if is_end { ends.push(line) } else { cands.push(line) }
             }
+        } else if let Some(hops) = super::stop_places::lap_hops(rest, RunStop::auto(station)) {
+            cands.extend(super::stop_places::lap_places(net, rest, RunStop { one: true, ..RunStop::auto(station) }, &hops));
         } else {
             for cand in super::stop_places::slot_cands(net, id, rest, station, &ComplexesOnce::new()) {
                 let ones = one_way_variants(net, &cand, station);
@@ -1471,7 +1471,8 @@ impl TrackApi {
         }
         // On a balloon, grow the stem with `new_stop` as both ends; the old end stays a stop where trains arrive at it.
         let mut all: Vec<LineData> = vec![];
-        if !on_line && was_closed && balloon {
+        // (not at a station already on the stem: the loop would only start elsewhere)
+        if !on_line && was_closed && balloon && super::stop_places::stem_hops(&self.w.net, &d, station).is_none() {
             all.push(LineData { circuit: d.circuit.grow_stem(new_stop), ..d.clone() });
         }
         all.extend(cands.into_iter().map(|runs| with_runs(&self.w.net, &d, runs)));

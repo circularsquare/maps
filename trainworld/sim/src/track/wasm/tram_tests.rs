@@ -102,7 +102,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert_eq!(a.add_stop(train, st[2]), 0, "{}", a.issues());
     assert_eq!(a.line_stops(train), st);
     // T-5416 §2.3: removals always succeed; dropping the tram stop leaves the line not running (trains cannot run on tram track).
-    assert_eq!(a.drop_stop(train, 1), 0);
+    assert_eq!(a.take_stop(train, a.w.net.line_stops(train)[1]), 0);
     assert!(a.w.net.line_path(train).is_empty());
     assert_eq!(a.undo(), 0);
     // a high-speed tram line is refused
@@ -1645,7 +1645,6 @@ fn t7429_load_keeps_the_stops_of_an_end_loop() {
     let mut d = a.w.net.line_data(l).unwrap();
     assert_eq!((d.circuit.runs()[0].len(), d.circuit.runs()[1].len()), (5, 5), "First, Mid, K, Mid, First both ways round");
     d.circuit.update_runs(&a.w.net, |runs| (runs[0].remove(3), runs[1].remove(1)));
-    d.back.as_mut().unwrap().stops = d.circuit.runs()[1].iter().map(|s| s.node).collect();
     a.w.net.set_line(l, Some(d)).unwrap();
     assert_eq!(a.w.net.line_stops(l).len(), 4, "First, Mid, K, First");
     let b = t7429_loads_running(&a, l);

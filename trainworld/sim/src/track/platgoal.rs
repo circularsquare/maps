@@ -193,7 +193,7 @@ impl Network {
         }
         let mut out: HashMap<u32, Vec<(u32, u8, Option<u8>)>> = HashMap::new();
         for (l, here) in stations {
-            let (path, used) = (self.line_path(l), self.line_uses(l));
+            let (path, used) = (self.line_path(l), self.line_runs(l));
             let back = self.line_back[l as usize].as_ref().filter(|_| !self.line_runs_once(l)).map(|b| &b.path[..]);
             // (a line with no stored return runs back on its way out's partner tracks)
             let mirrored = if back.is_none() && !self.line_runs_once(l) { path } else { &[] };

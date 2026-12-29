@@ -491,7 +491,7 @@ function applyInner(op: EditOp): Applied {
       return withClickTier(a, op.autoFast ? withAutoFast(a, op.line, set) : { r: set() });
     }
     case "dropStop":
-      return refusedAs(a.drop_stop(op.line, op.index), dropWhy);
+      return refusedAs(a.take_stop(op.line, op.station), dropWhy);
     case "endLineAt":
       return refusedAs(a.end_line_at(op.line, op.index), dropWhy);
     case "lineExact":

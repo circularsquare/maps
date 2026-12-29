@@ -681,12 +681,13 @@ works as before.
   trains at its level now is drawn faded, its bullets too. While the pointer is on a line the map draws that line full and
   every other line muted (ui-map.md "Lines and track"), as stop editing does.
 - **Editing stops**, every edit keeping the line's path and a normal service edit (demand re-solves, one undo each; sim
-  `drop_stop`, `end_line_at`, `stop_passed`, track-and-service.md). Each line has its own click target at each of its places,
+  `take_stop`, `end_line_at`, `stop_passed`, track-and-service.md). Each line has its own click target at each of its places,
   half way to its neighbours (at most 11 px a side) and the row's height, ticks included; the click takes that line's stop out
   and no other's, and the hover names the line by its bullet (`tipBullet` in ui/tip.ts). A stop between the ends leaves the
   track as it is, an end stop's removal shortens the path to the new end. Shift-click on a stop between the ends ends the line
   there, the stops past it toward the nearer end going. Over a passed station the click adds the stop. A stop that cannot go has
-  no click and the plain hover: a bus line's, a line's last two, a loop's ends, and where trains turn back. One edit at a time.
+  no click and the plain hover: a bus line's, a line's last two, a loop's ends, and where trains turn back. Quick clicks
+  all count: each is worked out on the line the ones before it left, as in the line panel (`stopEdits.ts`), and does nothing if its stop has gone or the line needs it by then.
 
 ## The bus line panel
 

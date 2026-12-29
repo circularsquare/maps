@@ -420,17 +420,17 @@ impl Network {
         }
         let rules = self.line_rules(l);
         let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
-        let fwd_stops = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
+        let [fwd, ret] = [0, 1].map(|r| crate::track::runs::way_rows(self.line_runs(l), stops, r));
         let (own, stands) = (self.line_run_stops(l), self.line_stands(l));
         let turns = self.stop_reversals(&own[0], path);
-        let Some(at) = self.match_rows(&nodes, &fwd_stops, &stands, &turns, rules, path) else { return true };
-        let back = self.back_run(l).filter(|(_, b)| !b.is_empty()).and_then(|(rs, b)| {
+        let Some(at) = self.match_rows(&nodes, &fwd.nodes, &stands, &turns, rules, path) else { return true };
+        let back = self.back_path(l).filter(|b| !b.is_empty()).and_then(|b| {
             let rnodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
-            let at = self.match_rows(&rnodes, &rs, &stands, &self.stop_reversals(&own[1], &b), rules.for_run(1), &b)?;
-            Some((rs, b, at))
+            let at = self.match_rows(&rnodes, &ret.nodes, &stands, &self.stop_reversals(&own[1], &b), rules.for_run(1), &b)?;
+            Some((b, at))
         });
-        let back = back.as_ref().map(|(rs, b, at)| (&rs[..], &b[..], at));
-        !self.missed_stops(l, stops, path, &at, back, true).contains(&s)
+        let back = back.as_ref().map(|(b, at)| (&ret.stations[..], &b[..], at));
+        !self.missed_stops(l, stops, (&fwd.stations, path, &at), back, true).contains(&s)
     }
 
     /// Whether rail line `l`'s two runs share no common stop order (`runs::asymmetric`).
@@ -447,7 +447,7 @@ impl Network {
     fn back_built(&self, l: u32, own: &[u32]) -> bool {
         self.line_runs_once(l)
             || self.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| {
-                !b.path.is_empty() && self.path_built(&b.path, own) && b.stops.iter().all(|&s| self.node_ok(s) && self.station_built(s))
+                !b.path.is_empty() && self.path_built(&b.path, own) && self.line_runs(l)[1].iter().all(|s| self.node_ok(s.node) && self.station_built(s.node))
             })
     }
 
@@ -513,9 +513,12 @@ impl Network {
             && self.line_one_way.get(l as usize).copied().unwrap_or(false)
     }
 
-    /// Line `l`'s stored return path (`back_run`).
+    /// Line `l`'s stored return path (`line_back`). None when the line runs once round (one-way loop) or has none stored.
     pub fn back_path(&self, l: u32) -> Option<Vec<PathEntry>> {
-        self.back_run(l).map(|r| r.1)
+        if self.line_runs_once(l) {
+            return None;
+        }
+        self.line_back.get(l as usize).and_then(|b| b.as_ref()).map(|b| b.path.clone())
     }
 
     /// Return path for a line whose forward run is `(stops, path)` and stored return is `stored`:

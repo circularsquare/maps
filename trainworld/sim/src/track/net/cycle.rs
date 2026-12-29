@@ -68,7 +68,7 @@ pub fn made(d: &LineData) -> [&[RunStop]; 2] {
 }
 
 /// The nodes each run itself stops at, in its order, which its reversals are found with (R27), by the router and every
-/// reader of its path. The line's rows (`run_nodes`, `RoutedBack::stops`) also list stops only the other run makes.
+/// reader of its path. The line's rows (`run_nodes`, `return_rows`) also list stops only the other run makes.
 /// Run 1 is empty when a loop runs once (`line_runs_once`) and run 0 reversed on a loop with no run 1.
 pub fn run_stop_nodes(d: &LineData) -> [Vec<u32>; 2] {
     stop_nodes_of(d.circuit.runs(), d.one_way)
@@ -260,11 +260,11 @@ impl CycleInput {
     /// Settle routed runs `[r0, r1]` onto `d` (loop kind for an unset closing lap, any cleared first exact stop,
     /// Auto stops, `d.path` and views) and build the stored return when run 1 is non-empty and the runs join
     /// (`runs_gap` None). The ends stay as searched: a trial's price is the search's, with its wait at each end.
-    pub(crate) fn settle_runs(net: &Network, l: u32, d: &mut LineData, mut runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
+    pub(crate) fn settle_runs(net: &Network, d: &mut LineData, mut runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
         let is_loop = exact_closed(&d.circuit.runs()[0]);
         if is_loop && d.loop_kind == LoopKind::None && !runs[0].is_empty() && net.cycle_gap(&[&runs[0]]).is_none() {
             d.path = runs[0].clone();
-            d.back = Some(RoutedBack { stops: vec![], path: runs[1].clone() });
+            d.back = Some(RoutedBack { path: runs[1].clone() });
             d.sync_stops(net);
             if let Some((stops, path)) = net.branch_end(d) {
                 if d.circuit.runs()[0].len() == stops.len() && d.circuit.runs()[0].len() >= 3 {
@@ -287,11 +287,9 @@ impl CycleInput {
         let [r0, r1] = runs;
         // Both runs' paths are on the line before its order is worked out, so the waypoints of both move with it.
         d.path = r0;
-        d.back = Some(RoutedBack { stops: vec![], path: r1 });
+        d.back = Some(RoutedBack { path: r1 });
         d.sync_stops(net);
-        d.back.take()
-            .filter(|b| !b.path.is_empty() && net.runs_gap(is_loop, [&d.path, &b.path]).is_none())
-            .map(|b| RoutedBack { stops: d.routed_back_stops(net, l), ..b })
+        d.back.take().filter(|b| !b.path.is_empty() && net.runs_gap(is_loop, [&d.path, &b.path]).is_none())
     }
 
     /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.
@@ -348,16 +346,16 @@ impl CycleInput {
     }
 
     pub(crate) fn on_track_with(net: &Network, l: u32, d: &mut LineData, view: LineView, first: Option<Option<Cycle>>) -> bool {
-        Self::route_with(net, l, d, view, first, f64::INFINITY, &mut false).0.is_some_and(|cy| Self::put_on(net, l, d, cy.runs))
+        Self::route_with(net, l, d, view, first, f64::INFINITY, &mut false).0.is_some_and(|cy| Self::put_on(net, d, cy.runs))
     }
 
     /// `on_track` with its cycle found (`route`).
-    pub(crate) fn put_on(net: &Network, l: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> bool {
+    pub(crate) fn put_on(net: &Network, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> bool {
         let is_loop = exact_closed(&d.circuit.runs()[0]);
         if runs[0].is_empty() || !is_loop && (runs[1].is_empty() || net.runs_gap(false, [&runs[0], &runs[1]]).is_some()) {
             return false;
         }
-        d.back = Self::apply_runs(net, l, d, runs);
+        d.back = Self::apply_runs(net, d, runs);
         true
     }
 

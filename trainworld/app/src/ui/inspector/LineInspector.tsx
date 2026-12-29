@@ -67,7 +67,7 @@ import { marksFrom, markTip, type RouteMark } from "./lineMarks";
 import { StopChip, StopChipPop, stopPicksOf } from "./StopChip";
 import { ExactStops, ExactToggle, RowRemoveButton, useRailRows } from "./ExactStops";
 import { displayedStopCount, placeNow, type PlaceRef } from "../../game/exactRows";
-import { indexOfRef, refAt, withoutStop } from "./stopEdits";
+import { dotEdit, indexOfRef, refAt, stopDot } from "./stopEdits";
 import { TRACK_SPECS, TRAIN_TYPES } from "../../game/trackSpecs";
 
 const stationsNow = (): ReadonlyMap<number, StationInput> => (world.value ? stationsByNum(world.value) : new Map());
@@ -651,8 +651,6 @@ function RailLineInspector({ id }: { id: string }) {
   const passed = editingStops ? st.passed : [];
   const pending = pendingAt?.v === w.version ? pendingAt : null;
   const sendStops = (build: (cur: string[], st: LineStats) => EditOp | null) => queueLineStopEdit(id, build);
-  const setStops = (build: (cur: string[]) => number[] | null) =>
-    sendStops((cur) => { const stops = build(cur); return stops && { op: "setStops", line: l.num, stops }; });
   const addPassed = (gaps: number[]) => {
     setPendingAt(null);
     const refs = gaps.map((gap) => [refAt(l.stops, gap), refAt(l.stops, gap + 1)] as const);
@@ -665,20 +663,11 @@ function RailLineInspector({ id }: { id: string }) {
     });
   };
   const stationsText = (n: number) => tr("inspector.stations", { count: n });
-  // a loop's closing row opens it: a turned line goes back to its way out (T-3021)
-  // T-3122: a loop stops at every pass of a station, so the station goes with all its visits, as from the map
+  // a loop's closing row opens it: a turned line goes back to its way out (T-3021); else the station goes, as from the map
   const removeStop = (i: number) => {
-    if (!st.loop) return stopEditAt(i, "dropStop");
-    if (i > 0 && i === l.stops.length - 1) return stopEdit({ op: "openLoop", line: l.num });
-    const at = refAt(l.stops, i);
-    return setStops((cur) => withoutStop(cur, at));
-  };
-  const stopEditAt = (i: number, op: "dropStop" | "endLineAt") => {
-    const at = refAt(l.stops, i);
-    return sendStops((cur) => {
-      const index = indexOfRef(cur, at);
-      return index < 0 ? null : { op, line: l.num, index };
-    });
+    if (st.loop && i > 0 && i === l.stops.length - 1) return stopEdit({ op: "openLoop", line: l.num });
+    const s = l.stops[i];
+    return sendStops((cur) => (cur.includes(s) ? { op: "dropStop", line: l.num, station: Number(s) } : null));
   };
   const stopEdit = (op: EditOp) => sendStops(() => op);
   const dropPlace = (ref: PlaceRef) => void sendStops((_, st) => {
@@ -717,31 +706,11 @@ function RailLineInspector({ id }: { id: string }) {
   const flip = !turned && exactFlip;
   // T-1894: while stops are edited a click on a stop's dot takes it out keeping the path, Shift-click
   // ends the line there, as in the group view; a stop the line needs has no click
-  const takeOut = (row: TurnRow) => {
-    const gone = row.occ.map((k) => refAt(l.stops, k));
-    return setStops((cur) => {
-      const out = new Set(gone.map((r) => indexOfRef(cur, r)));
-      const left = cur.filter((_, k) => !out.has(k));
-      // T-3050: a loop's first station going takes the closing stop too; the line closes again on its new first stop
-      if (left.length && left[0] !== left[left.length - 1]) left.push(left[0]);
-      return left.map(Number);
-    });
-  };
   const dotClick = (i: number, row?: TurnRow): { tip: string; click: (e: MouseEvent) => void } | null => {
-    if (row) {
-      if (!editingStops || turned!.rows.length <= 2 || st.reversals?.some((k) => row.occ.includes(k))) return null;
-      return { tip: tr("busInspector.removeStop", { name: name.get(l.stops[i]) ?? "" }), click: () => void takeOut(row) };
-    }
-    const end = i === 0 || i === nStops - 1, loop = !!st.loop;
-    if (!editingStops || nStops <= 2 || st.reversals?.includes(i) || (loop && (end || nStops <= 3))) return null;
-    const here = name.get(l.stops[i]) ?? "";
-    const again = loop && l.stops.filter((s) => s === l.stops[i]).length > 1;
-    return {
-      tip: tr("busInspector.removeStop", { name: here }) + (end || loop || nStops < 3 || mobileDevice() ? "" : "\n" + tr("lineInspector.shiftEnd")),
-      click: (e) => {
-        if (again) return void removeStop(i);
-        void stopEditAt(i, e.shiftKey && !end && !loop ? "endLineAt" : "dropStop");
-      },
+    const dot = editingStops ? stopDot(l.stops, st, row?.occ ?? [i], !!row) : null;
+    return dot && {
+      tip: tr("busInspector.removeStop", { name: name.get(l.stops[i]) ?? "" }) + (dot.ends && !mobileDevice() ? "\n" + tr("lineInspector.shiftEnd") : ""),
+      click: (e) => void sendStops(dotEdit(l.num, refAt(l.stops, i), e.shiftKey && dot.ends, !!row)),
     };
   };
   // the station the line passes at a side line's stop (related lines while stops are edited)
@@ -831,7 +800,7 @@ function RailLineInspector({ id }: { id: string }) {
         )}
         {editingStops && (
           <RowRemoveButton name={name.get(s) ?? ""} tip={!row && st.loop && i > 0 && i === nStops - 1 ? tr("lineInspector.openLoop") : undefined}
-            onClick={() => (row ? void takeOut(row) : removeStop(i))} />
+            onClick={() => void removeStop(i)} />
         )}
       </li>
     );

@@ -202,11 +202,67 @@ fn t7508_a_blueprint_platform_the_other_way_does_without_stops_no_line() {
     assert_eq!(b.w.net.line_runs(l), &runs, "as saved");
 }
 
+/// T-8065: a way back with stops of its own turns at a platform still to be built, where the way out has one that is: on
+/// built track the line runs on, and passes that stop on the way back.
+fn a_way_back_turning_at_a_platform_to_build_runs_on() {
+    use super::test_util::scenes::{piece_near, station_named, straight};
+    // a stem from 0 to 2000 with S near its end; both branches join it from the west
+    let mut a = straight(2, 2000.0, &[]).a;
+    let e = piece_near(&a, 1000.0, 0.0);
+    assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    let j = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_x[n as usize].abs() < 1.0).unwrap();
+    for y in [900.0, -900.0] {
+        let ends = [1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -4000.0, y, 0.0];
+        assert_eq!(a.add_route(&ends, &[-1500.0, y / 3.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    }
+    let [west, end, side, stem] = [(-3500.0, 900.0, "A"), (-3500.0, -900.0, "B"), (-2500.0, 650.0, "C"), (1700.0, 0.0, "S")].map(|(x, y, name)| {
+        if name == "S" { a.set_station_one(&[x, y - 10.0]); }
+        assert_eq!(a.add_station(2, piece_near(&a, x, y), x, y, 60, name.into()), 0, "{}", a.issues());
+        station_named(&a, name)
+    });
+    a.set_station_one(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[west, side, stem, end], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let index = |a: &TrackApi, r: usize, n: u32| a.w.net.line_runs(l)[r].iter().position(|x| x.serves == n).unwrap() as u32;
+    let at = index(&a, 0, side);
+    assert_eq!(a.take_place(l, place_of(&a, l, 0, at)), 0, "{}", a.issues());
+
+    let places = |a: &TrackApi| [0, 1].map(|r| a.w.net.line_runs(l)[r][index(a, r, stem) as usize].place.unwrap());
+    let keys = |a: &TrackApi| a.w.net.station_data(stem).unwrap().at.iter().map(|p| p.place()).collect::<Vec<_>>();
+    let built = places(&a)[1];
+    let other = 1 - built;
+    assert_eq!(keys(&a), [built], "premise: one platform");
+    // the way back to the other platform: the first time the track to it is built too
+    let turn_at_other = |a: &mut TrackApi| {
+        assert_eq!(a.add_station_platform(stem, other, 1.0, 1, 0), 0, "{}", a.issues());
+        let before = place_of(a, l, 1, index(a, 1, side));
+        assert_eq!(a.put_stop_by(l, before, true, stem, 0, other as u32), 0, "{}", a.issues());
+        if let Some(k) = a.w.net.line_runs(l)[1].iter().position(|x| x.serves == stem && x.place == Some(built)) {
+            assert_eq!(a.take_place(l, place_of(a, l, 1, k as u32)), 0, "{}", a.issues());
+        }
+        assert_eq!(places(a), [built, other]);
+    };
+    turn_at_other(&mut a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.set_station_way(stem, 90.0), 0, "{}", a.issues());
+    if keys(&a) != [built] { assert_eq!((a.undo(), a.set_station_way(stem, 270.0)), (0, 0), "{}", a.issues()); }
+    assert_eq!(keys(&a), [built]);
+    turn_at_other(&mut a);
+    assert!(a.w.net.exact_asymmetric(l) && a.w.net.has_blueprint_platforms(stem), "premise");
+    assert!(a.w.net.line_constructed(l));
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    assert!(b.w.svc.lines[l as usize].running, "{}", b.line_issue(l));
+}
+
 /// T-5249: removing or moving a station platform with stopping lines (simple, exact, one-way stop, terminus,
 /// and asymmetric exact return) succeeds without refusing, drops or re-assigns affected stops cleanly, leaves
 /// unroutable lines broken instead of refusing, and preserves undo/redo.
 #[test]
 fn t5249_remove_platform_with_stopping_lines() {
+    a_way_back_turning_at_a_platform_to_build_runs_on();
     // 1. One-way stop on the removed platform (both exact and simple): drops the stop and reroutes [A, C].
     for exact in [false, true] {
         let mut w = world();
@@ -445,7 +501,7 @@ pub(super) fn t5348_corridor(exact: bool) -> (TrackApi, u32, [u32; 5]) {
 fn t5348_passed_through_return_platform_and_reach_parity() {
     for exact in [false, true] {
         let (mut t, l2, [_, nb, _, nd, ne]) = t5348_corridor(exact);
-        let (_, ret_path) = t.w.net.back_run(l2).expect("L2 has a return run");
+        let ret_path = t.w.net.back_path(l2).expect("L2 has a return run");
         // Find the return-direction platform (side, place) at D that `ret_path` literally passes through.
         let mut d_ret_plat: Option<(u8, u8)> = None;
         for &pe in &ret_path {
@@ -485,7 +541,7 @@ fn t5348_passed_through_return_platform_and_reach_parity() {
         assert_eq!(d_why, Some(1), "exact={exact}: passed-through return platform at D must report Ok (1) in platform_reach");
         assert_eq!(t.platform_stop(l2, nd, ret_side as u32, ret_place as u32), 0, "exact={exact}: {}", t.issues());
         assert!(!t.line_broken(l2), "exact={exact}: line runs after adding passed-through return platform at D");
-        let (ret_stops, _) = t.w.net.back_run(l2).unwrap_or_else(|| {
+        let ret_stops = t.w.net.back_path(l2).map(|_| t.w.net.back_rows(l2)).unwrap_or_else(|| {
             panic!(
                 "exact={exact}: return run after adding D (stops={:?}, path_len={}, ex={:?}, line_back={}, check_line={:?})",
                 t.w.net.line_stops(l2),
@@ -521,7 +577,7 @@ fn a_part_built_asymmetric_exact_line_waits_for_construct() {
     assert!(!s.a.line_broken(l), "premise: line is not broken");
     assert!(!s.a.w.net.line_constructed(l), "premise: line has unbuilt Far extension");
     assert!(s.a.w.net.exact_asymmetric(l), "premise: line is exact asymmetric");
-    let (stored_stops, stored_path) = s.a.w.net.back_run(l).expect("premise: stored return exists");
+    let (stored_stops, stored_path) = s.a.w.net.back_path(l).map(|p| (s.a.w.net.back_rows(l), p)).expect("premise: stored return exists");
     assert_eq!(stored_stops, vec![far, s.east, s.west], "premise: stored return skips Mid");
 
     let ls = &s.a.w.svc.lines[l as usize];
@@ -919,7 +975,7 @@ fn t7863_a_stop_is_where_the_train_can_stand() {
     let mut line = net.line_data(l).unwrap();
     line.circuit.set_runs(net, [&[k, back, k, d][..], &[d, k]].map(|r| r.iter().map(|&n| RunStop { pin: Pin::Pinned, ..RunStop::auto(n) }).collect()));
     let way = net.route_cycle(&CycleInput::of(net, l, &line, View::Planned).unwrap().runs()).expect("a round trip");
-    line.back = CycleInput::settle_runs(net, l, &mut line, way.runs);
+    line.back = CycleInput::settle_runs(net, &mut line, way.runs);
     a.w.net.put_line_with_service(l, Some(line), true).unwrap();
     let net = &a.w.net;
     assert!(!a.line_broken(l) && net.line_stops(l) == [k, back, k, d], "premise: {:?}, {:?}", net.line_stops(l), net.check_line(l));
@@ -1313,13 +1369,14 @@ fn t7198_duplicate_platform_names_its_reason() {
             assert_eq!(a.issue_kinds(), "PlatformTwice");
         }
     }
-    assert_a_circles_first_stop_lists_both_its_platforms();
+    assert_a_circle_lists_only_where_its_trains_stop();
 }
 
-/// T-8055: at a circle's first stop every list of the platforms a line uses has the one its trains arrive at and the one a
-/// train starting there leaves from, also straight after the line changes its kind of loop, before `derive`.
-fn assert_a_circles_first_stop_lists_both_its_platforms() {
-    use crate::track::net::LoopKind;
+/// T-8216: every list of the platforms a line uses has at a circle's first stop the one its trains arrive at, each way it
+/// runs, and never one a train could only start from; also straight after the line changes its kind of loop, before `derive`.
+fn assert_a_circle_lists_only_where_its_trains_stop() {
+    use crate::track::{net::{LoopKind, PathEntry}, platgoal::Aim};
+    type Plats = std::collections::BTreeSet<(u8, u8)>;
     let crate::track::wasm::test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, .. } = crate::track::wasm::test_util::scenes::ring_of_tracks(4);
     let mut add = |stops: &[u32], name: &str| {
         let l = a.new_line_id();
@@ -1327,20 +1384,52 @@ fn assert_a_circles_first_stop_lists_both_its_platforms() {
         l
     };
     let (ring, other) = (add(&[st_a, st_b, st_c, st_a], "Ring"), add(&[st_b, st_c], "Other"));
-    assert_eq!(a.set_line_one_way(ring, true), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(other, true), 0, "{}", a.issues());
 
-    let at_first = |plats: &[(u32, u8, u8)]| plats.iter().filter(|p| p.0 == st_a).map(|p| (p.1, p.2)).collect::<std::collections::BTreeSet<_>>();
-    let listed = at_first(a.w.net.line_plats(ring));
-    assert_eq!(listed.iter().map(|p| p.0).collect::<Vec<_>>(), [0, 1], "one platform each way");
-    let hint: Vec<(u32, u8, u8)> = a.line_platform_users(other).chunks(4).filter(|u| u[3] == ring as f64).map(|u| (u[0] as u32, u[1] as u8, u[2] as u8)).collect();
-    assert!(listed.is_subset(&at_first(&hint)), "{listed:?}, {hint:?}");
+    let at_first = |plats: &[(u32, u8, u8)]| plats.iter().filter(|p| p.0 == st_a).map(|p| (p.1, p.2)).collect::<Plats>();
+    let arrivals = |a: &TrackApi| a.w.net.line_runs(ring).iter().filter_map(|run| run.last()).map(|s| (s.node, s.side, s.place.unwrap())).collect::<Vec<_>>();
+    let check = |a: &TrackApi, ways: usize| {
+        let net = &a.w.net;
+        let stops = at_first(&arrivals(a));
+        assert_eq!(stops.len(), ways);
+        assert_eq!(at_first(net.line_plats(ring)), stops);
+        let d = net.line_data(ring).unwrap();
+        assert_eq!(at_first(&d.run_rules(net).plats), stops);
+        let hint: Vec<(u32, u8, u8)> = a.line_platform_users(other).chunks(4).filter(|u| u[3] == ring as f64).map(|u| (u[0] as u32, u[1] as u8, u[2] as u8)).collect();
+        assert_eq!(at_first(&hint), stops);
+    };
+    check(&a, 2);
 
+    // moving where the return arrives moves it in the lists, and leaves the platform it had to another line
+    assert_eq!(a.set_line_exact(ring, true), 0, "{}", a.issues());
+    let mut moved = a.w.net.line_data(ring).unwrap();
+    let was = *moved.circuit.runs()[1].last().unwrap();
+    let place = a.w.net.side_places(st_a, was.side).into_iter().find(|&p| Some(p) != was.place).unwrap();
+    let end = moved.circuit.runs()[1].len() - 1;
+    super::platforms::move_visit(&mut moved, (1, end), st_a, was.side, Some(place));
+    let way_in = |a: &TrackApi| *a.w.net.back_path(ring).unwrap().last().unwrap();
+    // how another line's train stands to the platforms the return had first and moved to
+    let aims = |a: &TrackApi, ins: [PathEntry; 2]| {
+        let uses = a.w.net.plat_uses(&[st_a]);
+        ins.map(|p| a.w.net.aimed_platform(&uses[0].1, st_a, was.side, p, Some(other)))
+    };
+    let had = way_in(&a);
+    assert_eq!(a.commit_line_edit(ring, moved, super::crossovers::EditKind::Add, false), 0, "{}", a.issues());
+    check(&a, 2);
+    let ins = [had, way_in(&a)];
+    assert_eq!(aims(&a, ins), [Aim::Aimed, Aim::Other]);
+    assert_eq!(a.undo(), 0);
+    check(&a, 2);
+    assert_eq!(aims(&a, ins), [Aim::Other, Aim::Aimed]);
+    assert_eq!(a.undo(), 0);
+
+    assert_eq!(a.set_line_one_way(ring, true), 0, "{}", a.issues());
+    check(&a, 1);
     let circle = a.w.net.line_data(ring).unwrap();
     for loop_kind in [LoopKind::Balloon, LoopKind::Circle] {
         a.w.net.put_line_with_service(ring, Some(LineData { loop_kind, ..circle.clone() }), false).unwrap();
         assert_eq!(a.w.net.line_plats(ring), a.w.net.line_places(ring as usize, true), "{loop_kind:?}");
-        assert_eq!(at_first(a.w.net.line_plats(ring)).len(), if loop_kind == LoopKind::Circle { 2 } else { 1 }, "{loop_kind:?}");
+        assert_eq!(at_first(a.w.net.line_plats(ring)).len(), 1, "{loop_kind:?}");
     }
 }
 
@@ -1711,7 +1800,7 @@ fn t7864_ends_are_where_trains_turn() {
     let edit = crate::track::ring::RingEdit { stops: ring.stops.clone(), ends: [ring.ends[0], west], to: (0..count).map(Some).collect() };
     let mut line = right.recut(net, &ring, &edit, None);
     line.path = right.path[..arrives].to_vec();
-    line.back = Some(crate::track::net::RoutedBack { stops: vec![], path: [&right.path[arrives..], &back].concat() });
+    line.back = Some(crate::track::net::RoutedBack { path: [&right.path[arrives..], &back].concat() });
     line.sync_stops(net);
     assert_ne!(line.circuit.runs(), right.circuit.runs(), "premise: cut at West");
     assert!(line.circuit.rows() != right.circuit.rows() && line.only != right.only, "premise: the cut renumbers them");
@@ -1734,7 +1823,7 @@ fn t7864_ends_are_where_trains_turn() {
         assert_eq!(s.a.set_line_exact(s.line, exact), u32::from(!exact), "{}", s.a.issues());
         for (was, want) in [((OFF, ON), (0, 0)), ((ON, OFF), (0, 0)), ((OFF, 0), (0, 0)), ((ON, ON), (ON, 0)), ((OFF, OFF), (0, OFF))] {
             assert_eq!(s.a.edit_stop_only(s.line, s.mid, |_| pack_only(was.0, was.1)), 0, "{}", s.a.issues());
-            assert_eq!(s.a.drop_stop(s.line, 2), 0, "{}", s.a.issues());
+            assert_eq!(s.a.take_stop(s.line, s.a.w.net.line_stops(s.line)[2]), 0, "{}", s.a.issues());
             assert_eq!(s.a.w.net.line_stops(s.line), &[s.west, s.mid]);
             let now = unpack_only(s.a.w.net.stop_only(s.line, s.mid));
             assert_ne!(now, (ON, OFF), "exact {exact}, {was:?}: nobody gets on or off");
@@ -1772,8 +1861,7 @@ fn a_switch_keeps_the_line_running() {
         let net = &a.w.net;
         let (d, svc) = (net.line_data(l).unwrap(), &a.w.svc.lines[l as usize]);
         assert!(svc.ok && svc.running && !a.line_broken(l), "exact {}: the line stopped (ok {}, built {}, broken {})", d.exact, svc.ok, svc.built, a.line_broken(l));
-        assert_eq!(d.back.as_ref().unwrap().stops, d.return_rows(net).0);
-        let stops: Vec<Vec<_>> = d.circuit.runs().iter().map(|r| r.iter().map(|x| x.plat_key()).collect()).collect();
+                let stops: Vec<Vec<_>> = d.circuit.runs().iter().map(|r| r.iter().map(|x| x.plat_key()).collect()).collect();
         let vias: Vec<_> = d.circuit.rows().iter().map(|v| (v.run, v.hop, v.hop_idx, v.piece, v.key, v.s)).collect();
         (stops, d.path, d.back.unwrap().path, d.trains, svc.round_trip, vias)
     };
@@ -1781,7 +1869,7 @@ fn a_switch_keeps_the_line_running() {
     assert_eq!(before.5.iter().map(|v| v.0).collect::<Vec<_>>(), [0, 1], "premise: a waypoint each way");
     let mut lists = vec![];
     for on in [false, true] {
-        lists.push(s.a.w.net.line_back[l as usize].clone().unwrap().stops);
+        lists.push(s.a.w.net.back_rows(l));
         assert_eq!(s.a.set_line_exact(l, on), 0, "{}", s.a.issues());
         assert_eq!(shown(&mut s.a), before, "exact {on}");
     }
@@ -1803,12 +1891,9 @@ fn a_switch_keeps_the_line_running() {
 
     for (on, stale) in [(true, 1), (false, 0)] {
         assert!(s.a.set_line_exact(l, on) <= 1);
-        let mut old = s.a.w.net.line_data(l).unwrap();
-        old.back.as_mut().unwrap().stops = lists[stale].clone();
-        s.a.w.net.put_line_with_service(l, Some(old), false).unwrap();
-        assert!(!crate::track::service::build_line(&s.a.w.net, l).ok, "premise: the old list stops the line");
+        assert_ne!(s.a.w.net.back_rows(l), lists[stale], "premise: a save with an old list");
         let mut opened = api();
-        assert!(opened.load(&s.a.save()));
+        assert!(opened.load(&super::test_util::save_with_back_list(&mut s.a, l, &lists[stale])));
         assert_eq!(shown(&mut opened), before, "opened, exact {on}");
     }
 }

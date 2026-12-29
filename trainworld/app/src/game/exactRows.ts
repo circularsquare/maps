@@ -10,12 +10,6 @@ import { turnedLine } from "./turnedLine";
  * whether the player chose that platform (`pin` 1 Pinned, 0 Auto, 2 Any), and `next`, the stop of its run that the hop after it leaves from */
 export interface Visit { run: number; n: number; stops: [run: number, index: number][]; place: number; node: number; side: number; platPlace: number; pin: number; next: { run: number; hop: number; n: number } }
 
-function sameStop(a: Visit, b: Visit): boolean {
-  if (a.node !== b.node) return false;
-  if (a.side < 0 || b.side < 0) return true;
-  return a.side === b.side && a.platPlace === b.platPlace;
-}
-
 /** `line_visits` (seven numbers a visit: `[run, place, node, n, side, plat_place, pin]`) as the list's rows:
  * each shared terminus once, since the way back starts at the far terminus and ends back
  * at the first. When `flip` is true (matching simple mode's north/west-first orientation) and run 1 has stops, starts
@@ -39,7 +33,7 @@ export function exactRows(v: ArrayLike<number>, flip = false): Visit[] {
     }
     for (const row of rows) {
       const last = out[out.length - 1];
-      if (last && last.run !== row.run && sameStop(last, row)) {
+      if (last && last.run !== row.run && last.n === row.n) {
         last.next = row.next;
         last.stops.push(...row.stops);
         continue;
@@ -47,7 +41,7 @@ export function exactRows(v: ArrayLike<number>, flip = false): Visit[] {
       out.push(row);
     }
   }
-  if (out.length > 1 && sameStop(out[out.length - 1], out[0])) {
+  if (out.length > 1 && out[out.length - 1].n === out[0].n) {
     const popped = out.pop()!;
     out[0].stops.push(...popped.stops);
   }

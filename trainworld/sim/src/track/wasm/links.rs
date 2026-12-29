@@ -381,10 +381,7 @@ impl TrackApi {
         edges.extend(net.back_only_edges(line));
         edges.extend(self.line_crossovers(line));
         let mut stops = net.line_stops(line).to_vec();
-        stops.extend(crate::track::runs::run_nodes(net.line_runs(line), net.line_stops(line), 0));
-        if let Some((back_stops, _)) = net.back_run(line) {
-            stops.extend(back_stops);
-        }
+        stops.extend(net.line_runs(line).iter().flatten().map(|s| s.node));
         for &n in &stops {
             if net.anchor_of(n).is_some() {
                 edges.extend(net.platform_cover(n).into_iter().map(|c| c.piece));
@@ -1482,8 +1479,7 @@ impl TrackApi {
             .filter(|&l| {
                 net.line_ok(l)
                     && (net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok())
-                        || net.line_runs(l).iter().any(|r| r.iter().any(|s| st.binary_search(&s.node).is_ok() || st.binary_search(&s.serves).is_ok()))
-                        || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.iter().any(|s| st.binary_search(s).is_ok())))
+                        || net.line_runs(l).iter().any(|r| r.iter().any(|s| st.binary_search(&s.node).is_ok() || st.binary_search(&s.serves).is_ok())))
             })
             .filter_map(|l| {
                 net.line_data(l)

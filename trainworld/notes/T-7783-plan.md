@@ -151,7 +151,7 @@ for B `checks/t2793-figure-dips.mjs`, `checks/t4509-zoom-edits.mjs`, `tools/edit
 2. **A row's + clicked while an earlier edit is still out.** Today it says the stop or waypoint couldn't be added if that edit changed the row's neighbors. After: it goes in next to that row.
 3. **The waypoint's sound** comes at the click, as a stop's does, not when the answer is in. If refused, the knock follows, as for a stop. Keeping today's costs 13 lines (T-5203 wanted
    no pop for a waypoint that doesn't change).
-4. A double click on the × of a station the line stops at twice takes off both. Today it takes off that stop and whichever moved into its place.
+4. (Gone since the review: a double click on an × takes off the one stop clicked.)
 5. **"The line has to keep this stop."** can no longer come from taking off one visit of an exact line; the sim's own reason shows. I know of no case that is refused today (R35).
 
 While a waypoint's removal is being worked out, the map's other numbers are one too high until the answer is in. `viaGone` already lowers the other waypoints' numbers by hand; it stays, and does the same for the
@@ -189,7 +189,6 @@ own, with a check on this ring; B starts after it, and starts by running the com
 - **D4 isn't always true.** It says adding after a station "puts it right after that station". If a waypoint already lies in that gap, the stop goes on whichever side of it adds
   least. `gap_beside` giving slot 0 next to a stop would make it true, one line. But a second waypoint added from the same station's row would then go before the first, and a waypoint out of
   order is the slow search of T-8115. So I leave it. Decided: for stops alone, as a task of its own, later.
-- `refAt` has the double click of change 4 too, for a simple loop.
 
 ## 8. Edit time
 

@@ -383,7 +383,7 @@ pub(super) fn line_spines(net: &Network, l: u32) -> [Option<DrawnSpine>; 2] {
         Some(DrawnSpine { path, d_entries, tracks, stretches })
     };
     let fwd = build(0, crate::track::runs::run_nodes(net.line_runs(l), net.line_stops(l), 0), net.line_path(l).to_vec());
-    let back = if fwd.is_some() { net.back_run(l).and_then(|(s, p)| build(1, s, p)) } else { None };
+    let back = if fwd.is_some() { net.back_path(l).and_then(|p| build(1, net.back_rows(l), p)) } else { None };
     [fwd, back]
 }
 

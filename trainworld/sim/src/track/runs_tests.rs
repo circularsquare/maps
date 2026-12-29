@@ -37,7 +37,7 @@ fn t7508_a_run_passes_by_a_stop_only_the_other_run_makes() {
             assert!(path.iter().all(|&p| net.path_nodes(p).1 != other), "premise: this way never passes the other's stop");
         }
         assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
-        let rows = [run_nodes(net.line_runs(l), net.line_stops(l), 0), net.back_run(l).unwrap().0];
+        let rows = [run_nodes(net.line_runs(l), net.line_stops(l), 0), net.back_rows(l)];
         for r in 0..2 {
             assert!(net.stop_places(l, r as u8, &rows[r], &paths[r]).is_some(), "the map draws way {r}");
         }
@@ -57,7 +57,6 @@ fn t7508_a_run_passes_by_a_stop_only_the_other_run_makes() {
     assert!(net.check_line(l).is_ok(), "premise: {:?}", net.check_line(l));
     net.update_line_runs(l, |runs| runs[0].insert(2, RunStop::auto(missed)));
     net.line_stops[i] = net.stops.replace(net.line_stops[i], &[west, out, missed, back, east]);
-    net.line_back[i].as_mut().unwrap().stops = vec![east, back, missed, out, west];
     assert!(matches!(net.check_line(l), Err(crate::track::net::Issue::OneTrackStop { node, .. }) if node == missed), "{:?}", net.check_line(l));
 }
 
@@ -92,12 +91,33 @@ fn t7554_both_laps_of_a_loop_list_every_stop() {
     };
     every_stop_listed(&a);
 
+    // A stop only the way back makes, past the closing stop, the first station's other visit or two platforms in a row.
+    let [x, b, c, f] = [s.st_a, s.st_b, s.st_c, side];
+    for (runs, want) in [
+        ([vec![x, b, x, c, x], vec![x, c, f, x, b, x]], vec![x, b, x, f, c, x]),
+        ([vec![x, b, c, b, x], vec![x, b, b, f, c, b, x]], vec![x, b, c, f, b, x]),
+    ] {
+        let mut d = a.w.net.line_data(l).unwrap();
+        (d.path, d.back) = (vec![], None);
+        d.circuit.set_runs(&a.w.net, runs.map(|run| run.into_iter().map(RunStop::auto).collect()));
+        d.sync_stops(&a.w.net);
+        assert_eq!(d.stops, want);
+    }
+
     // A save up to 0.5.1 lists only the stops the way back makes.
-    a.w.net.line_back[l as usize].as_mut().unwrap().stops.retain(|&n| n != side);
+    let old: Vec<u32> = a.w.net.back_rows(l).into_iter().filter(|&n| n != side).collect();
     let mut b = api();
-    assert!(b.load(&a.save()));
+    assert!(b.load(&crate::track::wasm::test_util::save_with_back_list(&mut a, l, &old)));
+    // (written out again before it is loaded, as `convert_frame` does, it keeps that list)
+    a.w.net.load_table.lines.resize_with(l as usize + 1, Default::default);
+    a.w.net.load_table.lines[l as usize].back = Some(old.clone());
+    let bytes = encode(&a.w.net);
+    a.w.net.load_table.lines.clear();
+    let unloaded = decode_read(&bytes).unwrap().0;
+    assert_eq!(unloaded.load_table.lines[l as usize].back.as_ref(), Some(&old));
+    assert!(encode(&unloaded) == bytes, "the same bytes");
     every_stop_listed(&b);
-    assert_eq!(b.w.net.line_back[l as usize].as_ref().unwrap().stops.len(), stops.len());
+    assert_eq!(b.w.net.back_rows(l).len(), stops.len());
 }
 
 /// R18: one-sided stops staggered along a street, alternately out and back, stay in street order on the list.
@@ -152,13 +172,12 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     s.a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
     let net = &mut s.a.w.net;
     net.line_stops[i] = net.stops.replace(net.line_stops[i], &[s.west, next, s.mid, s.east]);
-    net.line_back[i].as_mut().unwrap().stops = vec![s.east, s.mid, next, s.west];
     let state = |a: &TrackApi| {
         let net = &a.w.net;
         assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
         let served = net.line_runs(l).each_ref().map(|run| run.iter().map(|x| x.serves).collect::<Vec<_>>());
         let vias: Vec<_> = net.line_vias(l).iter().map(|v| (v.run, v.hop, v.hop_idx, v.piece, v.s)).collect();
-        (net.line_stops(l).to_vec(), net.line_back[i].clone().unwrap(), served, net.line_path(l).to_vec(), vias)
+        (net.line_stops(l).to_vec(), (net.back_rows(l), net.back_path(l).unwrap()), served, net.line_path(l).to_vec(), vias)
     };
     let load = |bytes: Vec<u8>| {
         let mut a = api();
@@ -168,12 +187,11 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     let old = s.a.save();
     let mut a = load(old.clone());
     let before = state(&a);
-    assert_eq!(before.0, [s.west, next, s.mid, s.east], "loading leaves the stored order");
+    assert_eq!(before.0, order, "loading puts the stored order right");
+    assert_eq!(before.1.0, order.iter().rev().copied().collect::<Vec<_>>());
     assert_eq!(a.set_line_look(l, "Renamed".into(), 1), 0, "{}", a.issue_text());
     let after = state(&a);
-    assert_eq!(after.0, order);
-    assert_eq!(after.1.stops, order.iter().rev().copied().collect::<Vec<_>>());
-    assert_eq!((&after.1.path, &after.2, &after.3), (&before.1.path, &before.2, &before.3), "nothing it runs over moves");
+    assert_eq!(after, before, "and a rename moves nothing");
     let hops: Vec<_> = after.4.iter().map(|v| (v.0, v.1, v.2)).collect();
     assert_eq!(hops, [(0, (next, s.east), 1), (1, (s.east, s.mid), 0)]);
     assert_eq!(state(&load(a.save())), after, "and a save gives it all back");
@@ -193,11 +211,38 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     let mut d = a.w.net.line_data(l).unwrap();
     (d.path, d.back) = (vec![], None);
     a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
-    assert_eq!((a.w.net.line_stops(l), a.w.net.line_vias(l).len()), (&before.0[..], 2));
+    let stored = [s.west, next, s.mid, s.east];
+    a.w.net.line_stops[i] = a.w.net.stops.replace(a.w.net.line_stops[i], &stored);
+    let d = a.w.net.line_data(l).unwrap();
+    a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
+    assert_eq!((a.w.net.line_stops(l), a.w.net.line_vias(l).len()), (&stored[..], 2));
     let mut d = a.w.net.line_data(l).unwrap();
     assert!(crate::track::net::CycleInput::on_track(&a.w.net, l, &mut d, crate::track::net::View::Planned));
     a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
     assert_eq!(state(&a), after);
+
+    // T-8065: two-way, not Exact, the way back alone stopping at a station the way out never passes. An older build's
+    // save lists it, and loading and the next edit keep it there.
+    let s = scenes::double_ring();
+    let mut a = s.a;
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[s.st_a, s.st_c], 4, 2, 2, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    let passes = |a: &TrackApi, n: u32| a.w.net.line_path(l).iter().any(|&p| { let (x, y) = a.w.net.path_nodes(p); x == n || y == n });
+    let other = if passes(&a, s.st_b) { s.st_d } else { s.st_b };
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.circuit.set_runs(&a.w.net, [vec![s.st_a, s.st_c], vec![s.st_c, other, s.st_a]].map(|run| run.into_iter().map(RunStop::auto).collect()));
+    assert!(crate::track::net::CycleInput::on_track(&a.w.net, l, &mut d, crate::track::net::View::Planned));
+    a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
+    let (net, i, list) = (&mut a.w.net, l as usize, [s.st_a, other, s.st_c]);
+    assert!(net.check_line(l).is_ok(), "premise: {:?}", net.check_line(l));
+    net.line_stops[i] = net.stops.replace(net.line_stops[i], &list);
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    assert!(!passes(&b, other) && b.line_exact_asymmetric(l), "premise: the way back has its own track");
+    assert_eq!(b.w.net.line_stops(l), list, "loaded");
+    assert_eq!(b.set_line_look(l, "M".into(), 0), 0, "{}", b.issue_text());
+    assert_eq!(b.w.net.line_stops(l), list, "edited");
+    assert!(b.w.net.back_rows(l).contains(&other), "the way back still stops there");
 }
 
 fn has_offer(t: &mut TrackApi) -> bool {
@@ -582,7 +627,7 @@ fn t6392_migration_keeps_partner_when_neither_run_serves_a_stop() {
     let runs = net.line_runs(l);
     assert!(!runs[0].iter().any(|stop| stop.serves == mid));
     assert_eq!(runs[1].get(1), Some(&RunStop::auto(mid)));
-    assert_eq!(net.line_back[i].as_ref().unwrap().stops, [east, mid, west]);
+    assert_eq!(net.back_rows(l), [east, mid, west]);
     assert!(!net.stops_off_path(l));
 }
 
@@ -1176,6 +1221,11 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
             } else {
                 assert_eq!(ring.a.toggle_stop(rl, rm), 0, "{}", ring.a.issue_text());
                 check_loop(&ring.a, "add RM first", false, true, false, 5, 6);
+                // its first stop off: the way back starts at B too, though RM comes after it there
+                assert_eq!(ring.a.take_stop(rl, ring.st_a), 0, "{}", ring.a.issue_text());
+                check_loop(&ring.a, "first stop off", false, true, false, 4, 5);
+                assert_eq!(ring.a.w.net.line_runs(rl).each_ref().map(|r| r[0].serves), [ring.st_b; 2], "rh={right_hand}: both ways start at B");
+                assert_eq!(ring.a.undo(), 0);
                 assert_eq!(ring.a.toggle_stop(rl, re), 0, "{}", ring.a.issue_text());
                 check_loop(&ring.a, "add RE second", true, true, false, 6, 6);
             }
@@ -1261,8 +1311,9 @@ fn t5674_reload_resplits_and_routes_predating_line() {
         assert_eq!(dp.a.set_line_with_trains(dl, &[dp.west, pe, dp.east], 4, 2, 0, 0, 0, "Pair".into()), 0, "{}", dp.a.issue_text());
         let saved_r = dp.a.w.net.line_runs(dl).clone();
         let saved_b = dp.a.w.net.line_back[dl as usize].clone();
+        let listed = dp.a.w.net.back_rows(dl);
         dp.a.w.net.set_line_runs(dl, Default::default());
-        let raw = dp.a.save();
+        let raw = crate::track::wasm::test_util::save_with_back_list(&mut dp.a, dl, &listed);
         dp.a.w.net.set_line_runs(dl, saved_r);
         dp.a.w.net.line_back[dl as usize] = saved_b;
         let mut b = TrackApi::new(0.0, 0.0, right_hand);
@@ -1443,9 +1494,7 @@ fn t7155_turn_stop_removal_keeps_runs_joined() {
     let a0 = RunStop::pinned(1, 0, Some(0));
     let a1 = RunStop::pinned(1, 1, Some(0));
     for (run, expected) in [(0, a1), (1, a0)] {
-        let mut one = [vec![a0], vec![a1]];
-        assert!(remove_at(&mut one, run, 0));
-        assert_eq!(one, [vec![expected], vec![]], "removing ({run}, 0) from 1-stop other-side leaves the other");
+        assert_eq!(without([vec![a0], vec![a1]], run, 0), [vec![expected], vec![]], "removing ({run}, 0) from 1-stop other-side leaves the other");
     }
 
     // Pinned one-way stop promoted to shared end keeps side/place/pin and clears `one`.

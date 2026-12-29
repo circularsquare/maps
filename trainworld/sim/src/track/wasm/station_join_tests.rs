@@ -423,7 +423,7 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
     d.sync_stops(net);
     let input = CycleInput::of(net, lt, &d, View::AsBuilt).unwrap();
     let cycle = net.route_cycle(&input.runs()).unwrap();
-    assert!(CycleInput::put_on(net, lt, &mut d, cycle.runs));
+    assert!(CycleInput::put_on(net, &mut d, cycle.runs));
     net.set_line(lt, Some(d)).unwrap();
     let stored = net.line_data(lt).unwrap();
     assert_eq!(stored.stops, [ta, tram_mid, tb]);

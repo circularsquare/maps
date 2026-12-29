@@ -113,13 +113,15 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         let (mut back, back_gone) = if spans && r.u()? == 1 {
             let stops: Vec<u32> = r.deltas()?.into_iter().map(|s| if (s as usize) < n_nodes { s } else { *dead_node.get_or_insert_with(|| net.alloc_node()) }).collect();
             let (bpath, gone) = path_in(&mut r, &net, n_edges, true, &mut unknown)?;
-            (Some(super::super::net::RoutedBack { stops, path: bpath }), gone)
+            net.load_table.lines[id as usize].back = Some(stops);
+            (Some(super::super::net::RoutedBack { path: bpath }), gone)
         } else {
             (None, false)
         };
         if path_gone || back_gone {
             path.clear();
             back = None;
+            net.load_table.lines[id as usize].back = None;
         }
         net.set_line(
             id,
