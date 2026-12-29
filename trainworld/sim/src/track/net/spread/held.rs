@@ -147,25 +147,32 @@ impl Network {
 
     /// `read` in Construct's layout, where the ends of the new track `pieces` that join pushed track are laid again as the
     /// click lays them (`refresh_held`). `cuts`: the pieces cut for them, each with its new far part and where that starts:
-    /// a waiting push runs on over it. No station is solved.
+    /// a waiting push runs on over it, and an end laid again is the far part's. No station is solved.
     pub(crate) fn in_layout_with_new<'a, T>(&'a self, pieces: &[u32], cuts: &[(u32, u32, f64)], read: impl FnOnce(&'a Network) -> T) -> T {
         if !self.construct_moves() { return read(self); }
-        let mut on: Vec<(u32, Push)> = vec![];
+        let (mut covers, mut moved) = (Self::covers(&self.held.groups), std::borrow::Cow::Borrowed(&self.held.moved));
         for &(e, far, s) in cuts {
-            let laid = self.held.moved.iter().flat_map(|(&o, m)| m.pushes.iter().flatten().map(move |&p| (o, p)));
-            let over: Vec<_> = laid.chain(on.iter().copied()).filter(|x| x.1.piece == e)
-                .map(|(o, p)| (o, Push { piece: far, s: p.s.map(|x| x - s), ..p })).collect();
-            on.extend(over);
+            let end_over = |c: &mut u32| if *c == e << 1 | 1 { *c = far << 1 | 1 };
+            covers.moves.iter_mut().for_each(|m| end_over(&mut m.0));
+            for m in moved.to_mut().values_mut().filter(|m| m.pieces.contains(&e)) {
+                m.pieces.insert(far);
+                m.ends.tracks.iter_mut().for_each(|t| end_over(&mut t.0));
+                if let Some(on) = &mut m.pushes {
+                    let over: Vec<_> = on.iter().filter(|p| p.piece == e).map(|&p| Push { piece: far, s: p.s.map(|x| x - s), ..p }).collect();
+                    on.extend(over);
+                }
+            }
         }
-        let pushed = |e: &u32| !pieces.contains(e) && (self.held.moved.values().any(|m| m.pieces.contains(e)) || on.iter().any(|x| x.1.piece == *e));
+        let pushed = |e: &u32| !pieces.contains(e) && moved.values().any(|m| m.pieces.contains(e));
         let beside: BTreeSet<u32> = pieces.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| self.piece_nodes(e))
             .flat_map(|n| self.ports_at(n).ends().iter().map(|c| c >> 1).collect::<Vec<_>>()).filter(pushed).collect();
         // (track that meets no pushed track is laid the same in both)
         if beside.is_empty() { return read(self); }
         let mut met = MeetingPairs::default();
         self.meeting_pairs(beside.into_iter(), &mut met);
-        let mut layout = self.held_layout(true);
-        for &(o, p) in &on { Arc::make_mut(&mut layout).add(self, o, &[p]); }
+        let mut layout = if cuts.is_empty() { self.held_layout(true) } else {
+            self.construct_layout(&covers, &moved)
+        };
         let mut ends = self.in_layout(layout.clone(), |net| net.stale_ends(met));
         ends.tracks.retain(|t| pieces.contains(&(t.0 >> 1)));
         self.ease_over(&mut layout, &ends);
@@ -190,21 +197,27 @@ impl Network {
         }
         let Layouts { today, in_turn, construct } = kept.as_mut().unwrap();
         let lay = || self.in_layout(today.clone(), |net| {
+            let covers = Self::covers(&self.held.groups);
+            if last { return net.construct_layout(&covers, &self.held.moved); }
             let mut out = net.spread_all();
-            net.ease_over(&mut out, &Self::covers(&self.held.groups));
-            if last {
-                for m in self.held.moved.values() {
-                    if let Some(p) = &m.pushes { net.lay_over(&mut out, &m.stations, p); }
-                }
-                net.ease_over(&mut out, &Self::ends(&self.held.moved));
-                return out;
-            }
+            net.ease_over(&mut out, &covers);
             let mut turns = Turns::new(out, true, BTreeSet::new(), BTreeMap::new());
             self.held.groups.values().for_each(|g| turns.keep(g.turn.clone()));
             turns.finish(net);
             turns.layout
         });
         if last { construct } else { in_turn }.get_or_insert_with(lay).clone()
+    }
+
+    /// Today's layout with `covers` and what is `moved` laid over it.
+    fn construct_layout(&self, covers: &LaidEnds, moved: &BTreeMap<u32, Moved>) -> Arc<Spreads> {
+        let mut out = self.spread_all();
+        self.ease_over(&mut out, covers);
+        for m in moved.values() {
+            if let Some(p) = &m.pushes { self.lay_over(&mut out, &m.stations, p); }
+        }
+        self.ease_over(&mut out, &Self::ends(moved));
+        out
     }
 
     fn covers(groups: &BTreeMap<When, HeldGroup>) -> LaidEnds {
