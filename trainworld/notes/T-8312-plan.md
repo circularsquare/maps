@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-29 15:02 (orchestrator, answering t8312's question 1):** Leave the run to our checker: report now, with the exact steps and the two counts to read (buildBlocks, and whole builds of the search grid) on the big save, tree and master. Question: "T-8312 close check asks for big-save counts and wait reduction. The game is still waiting for cores past the explicit ten-minute cutoff for handing the run to the checker. Should I now wait for cores and run the approved call counts only, or leave the run with the checker as originally directed? I recommend counts only once cores become available, no benchmark per plan."
 
+**Call made mid-build, 12-29 15:05 (orchestrator, to t8312):** One fix from the review: the two counts the checker has to read don't exist yet. Add the timed steps the plan names (game/stepTimes.ts): one in buildBlocks (trainCull.ts), one in CellIndex.whole (cellIndex.ts) for more than 4,096 records. Rerun the two tests, typecheck and gates; report in 4 lines, Fate: done.
+
 Third version, 12-29, after T-8312-check.md. Every point below was read in master. Final. No game run is needed to find anything out.
 
 ## What her recording shows (measured)
