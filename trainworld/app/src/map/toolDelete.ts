@@ -11,11 +11,13 @@ import type { WorldView } from "../game/types";
 import { describeRemovable, removeThing, trackBuilt, type Removable } from "../game/remove";
 import { createSimStore } from "./askSim";
 import { pointerLocal, trackAt } from "./pick";
-import { edgesNear, nodesNear } from "./snapIndex";
+import { nodesNear } from "./snapIndex";
 import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { clickWorld } from "./clickMap";
-import { toLngLat, toLocal } from "./geo";
+import { pendingPatches } from "../game/pending";
+import { kAtY, toLngLat, toLocal } from "./geo";
+import { railAt } from "./trackSnap";
 import { drawnLines, strokesFromDrawn } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
 import { touchInput } from "./touch";
@@ -51,32 +53,34 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false, 
   };
   const at = pointerLocal(tk.overlay, px, py);
   const ll = tk.map.unproject([px, py]);
-  const [plx, ply] = at ? [at[0], at[1]] : toLocal(ll.lng, ll.lat);
-  // T-5206: hit-test the drawn track strokes (`n.track.seg`, blueprint-first) like `trackHover`,
-  // so outer/shifted tracks off the unshifted centerline are pickable too.
-  const drawnTrack = (): number => {
-    const edge = trackAt(tk.overlay, px, py, () => true, click);
-    const ed = edge >= 0 ? edgeOf(w, edge) : undefined;
-    return ed && !edgeOff(ed) ? edge : -1;
-  };
+  const [lx, ly] = at ?? toLocal(ll.lng, ll.lat);
+  const edge = trackAt(tk.overlay, px, py, () => true, click);
+  let ed = edge >= 0 ? edgeOf(w, edge) : undefined;
+  if (ed && edgeOff(ed)) ed = undefined;
+  // A newly placed piece has rails in the click map before trackAt has its strokes.
+  const rnd = tk.overlay.renderer;
+  if (!ed && n !== rnd.net) {
+    const unit = kAtY(ly) / tk.pxPerMetre(lx, ly);
+    let closest = Infinity;
+    for (const patch of pendingPatches()) for (const { id } of patch.edges) {
+      if (rnd.net?.edgePts.has(id)) continue;
+      const pts = n.edgePts.get(id), e = edgeOf(w, id);
+      if (!pts || !e || edgeOff(e)) continue;
+      const r = railAt(rnd, pts, e, lx, ly, unit);
+      if (r && r.px < closest) [closest, ed] = [r.px, e];
+    }
+  }
+  const drawn = ed ? { kind: "track" as const, edge: ed.id, lx, ly } : null;
   let best = Infinity, hit: (Removable & { lx: number; ly: number }) | null = null;
-  const drawn = drawnTrack();
   const station = timed("hover.stationAt", () => tk.overlay.renderer.stationAt(px, py, (x, y) => tk.screen(x, y), 5));
   // (T-4214: a drawn station an edit since took out is not there to pick)
   const stationHit = station >= 0 && (w.nodes.get(Number(n.stationIds[station]))?.platform ?? 0) > 0;
   // T-6168: a dot has no box to tell its own track from a siding, so zoomed out the station dot is the pick in both modes
-  if (stationHit && !tk.overlay.renderer.stationStyle.boxes) {
+  if (stationHit && (!tk.overlay.renderer.stationStyle.boxes || !drawn)) {
     const [lx, ly] = stationMiddle(n, station);
     return { kind: "station", node: Number(n.stationIds[station]), lx, ly };
   }
-  if (stationHit) {
-    const snap = drawn < 0 ? tk.snap(px, py, ll) : null;
-    const edge = snap?.kind === "edge" ? snap.edge : drawn;
-    if (edge >= 0) return { kind: "track", edge, lx: plx, ly: ply };
-    const [lx, ly] = stationMiddle(n, station);
-    return { kind: "station", node: Number(n.stationIds[station]), lx, ly };
-  }
-  if (oneTrack && drawn >= 0) return { kind: "track", edge: drawn, lx: plx, ly: ply };
+  if (drawn && (stationHit || oneTrack)) return drawn;
   // T-4284: only the nodes near the pointer (12 px and more), in the world's order; every node with the map pitched
   const picks = (at && nodesNear(w, at[0], at[1], 12 * at[2], "pick")) ?? [...w.nodes.values()];
   // T-4214: a station placed since the drawn network was built has no box yet; the patched world has its node
@@ -96,27 +100,7 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false, 
     }
     if (hit) return hit;
   }
-  const s = tk.snap(px, py, ll);
-  if (drawn >= 0) return { kind: "track", edge: drawn, lx: plx, ly: ply };
-  if (s.kind === "edge") return { kind: "track", edge: s.edge, lx: plx, ly: ply };
-  if (s.kind === "node") {
-    // a plain node (track end, junction): the stretch nearest to the pointer there
-    let e = -1, bd = Infinity;
-    const tryPoint = (edge: number, pts: Float32Array, k: number) => {
-      const ed = edgeOf(w, edge);
-      if (ed && edgeOff(ed)) return;
-      const d = near(pts[k], pts[k + 1], 14);
-      if (d < bd) [bd, e] = [d, edge];
-    };
-    const close = at ? edgesNear(n, at[0], at[1], 14 * at[2]) : null;
-    if (close) {
-      for (const { edge, pts, ks } of close) for (const k of ks) tryPoint(edge, pts, k), tryPoint(edge, pts, k + 3);
-    } else {
-      for (const [edge, pts] of n.edgePts) for (let k = 0; k < pts.length; k += 3) tryPoint(edge, pts, k);
-    }
-    if (e >= 0) return { kind: "track", edge: e, lx: plx, ly: ply };
-  }
-  if (oneTrack) return null;
+  if (drawn || oneTrack) return drawn;
   // a bus line has no track: under the rail, so only where no rail is (T-1513)
   const buses = tk.overlay.renderer.buses;
   if (buses.any) {
