@@ -1,6 +1,7 @@
 // Train GPU slot tables, staging, trip buffer sync, and transform-feedback probe (T-5108, moved out of renderer.ts).
 
 import { readBoardHour, shownLoads, trainStands } from "../game/boarding";
+import { clock } from "../game/clock";
 import { linesById, world } from "../game/world";
 import type { WorldView } from "../game/types";
 import { placeRefs } from "./bandConstants";
@@ -293,12 +294,13 @@ export function putStaged(rnd: NetworkRenderer, s: NetworkRenderer["staged"][num
   for (const t of s.trips) putTrips(rnd, ...t);
 }
 
-/** Put in the staged states due at `time`, in order. */
-export function releaseStaged(rnd: NetworkRenderer, time: number) {
+/** Put in the staged states due at `time`, in order. Paused, one takes effect as soon as its trips are here: the clock doesn't
+ * reach its moment, and no train moves meanwhile. */
+export function releaseStaged(rnd: NetworkRenderer, time: number, running = clock.running.peek()) {
   const now = performance.now();
   const due = (i: number): boolean => {
     const s = rnd.staged[i];
-    if (time < s.at) return false;
+    if (running && time < s.at) return false;
     // trips that never come (the worker restarted) hold a state up no longer than this
     if (now - s.since > STAGE_WAIT_MS) return true;
     if (!s.loads) return s.trips.length > 0;

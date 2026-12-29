@@ -72,6 +72,36 @@ export function holdsOf(trains: Iterable<Train>): Holds {
   return out;
 }
 
+/** Trains to meet or keep clear of: by their course, with their times on single track and, once asked for, the places where
+ * each pair of courses meets. Kept while the world and the window stay. */
+export interface Board { holds: Holds; by: Map<Course, Train[]>; places: Map<Course, Map<Course, Place[]>> }
+export function boardOf(trains: readonly Train[]): Board {
+  const by = new Map<Course, Train[]>();
+  for (const t of trains) {
+    const ts = by.get(t.c);
+    if (ts) ts.push(t);
+    else by.set(t.c, [t]);
+  }
+  return { holds: holdsOf(trains), by, places: new Map() };
+}
+/** For each course that course `c` has places to meet with, those. */
+function placesFor(c: Course, board: Board): Map<Course, Place[]> {
+  let out = board.places.get(c);
+  if (!out) {
+    board.places.set(c, (out = new Map()));
+    for (const o of board.by.keys()) {
+      const ps = places(c, o);
+      if (ps.length) out.set(o, ps);
+    }
+  }
+  return out;
+}
+
+/** The window to ask trains for so that a train of a line whose longest run is `own` s, moved anywhere in [t0, t1), finds all it
+ * can meet and whether each of those is on time. The answer has every train under way in it (`line_trips`), so a longer line's needs
+ * no more; but one of those can be late by a train of any line (`runs`: their longest runs, s) that was done before. */
+export const windowFor = (t0: number, t1: number, own: number, runs: readonly number[]): { t0: number; t1: number } => ({ t0: t0 - own - Math.max(own, ...runs), t1: t1 + own });
+
 /** Five seconds exactly is room enough, whatever a sum of times rounds to. */
 const ROUND_S = 1e-3;
 
@@ -148,21 +178,19 @@ export function places(a: Course, b: Course): Place[] {
 export interface Meet { from: number; to: number; node: number; at: (dep: number) => number }
 
 /**
- * The departures in [from, to) at which a train of course `c` meets one of `others` at a station and is on single track with
+ * The departures in [from, to) at which a train of course `c` meets one of `board`'s trains at a station and is on single track with
  * none of them anywhere, in order. `skip`: the train's own key. A train in another's way before it gets there may be late, so
  * no meeting is with one.
  */
-export function meets(c: Course, others: readonly Train[], holds: Holds, skip: string, from: number, to: number): Meet[] {
-  const by = new Map<Course, Place[]>(), found: Meet[] = [];
+export function meets(c: Course, board: Board, skip: string, from: number, to: number): Meet[] {
+  const { holds } = board, found: Meet[] = [];
   const onTime = (t: Train, until: number) => t.c.uses.every((u) => {
     if (u.from >= until) return true;
     for (const h of holdsIn(holds, u.stretch, t.dep + u.from, t.dep + u.to)) if (h.t.key !== skip && h.t.key !== t.key && apart(u, h.u)) return false;
     return true;
   });
-  for (const t of others) {
+  for (const [o, ps] of placesFor(c, board)) for (const t of board.by.get(o)!) {
     if (t.key === skip) continue;
-    let ps = by.get(t.c);
-    if (!ps) by.set(t.c, (ps = places(c, t.c)));
     for (const { a, b, before, after, bBefore, bAfter } of ps) {
       const lo = Math.max(from, t.dep + b.from - a.to, t.dep + bBefore.to + SINGLE_AFTER_S - after.from);
       const hi = Math.min(to - 1e-3, t.dep + b.to - a.from, t.dep + bAfter.from - SINGLE_AFTER_S - before.to);
