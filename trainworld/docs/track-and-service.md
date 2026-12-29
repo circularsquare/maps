@@ -993,7 +993,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   3 m at 160 km/h). An S runs on through a plain joint where its track carries on slot to slot (T-4940, notes/T-4940.md:
   a drawn route is a piece per segment, so a curve is several pieces). New track off a station's curve starts on
   the drawn rail and stores its own shape. Where the new track already holds the shift, the station's curve stops
-  at the joint. Later edits to that station ease only the new track's end onto the moved rail (R59).
+  at the joint. Later edits to that station ease only the new track's end onto the moved rail (R59), a branch's that is still
+  planned too. Where such an edit moves a joint between two pieces of two or more tracks, their rails meet afterwards even if an
+  older save has them apart, unless that would bend one too tightly (`ends.rs` `stale_ends`); nothing moves on load.
   You can draw track up or down straight from a station's end, or put a station right beside a ramp.
   The station's tracks come back together on the ramp or after it. Only the platforms have to be level.
   The S keeps 5 m (`SPREAD_CLEAR_M`, T-7878; 20 m on pre-`LSS1` loads) from a junction, another station's platform, or a ramp, and 20 m (`SPREAD_OPEN_CLEAR_M`) when deciding whether to close before a loose end or parting tracks. Where tracks part or continue as a narrower bundle

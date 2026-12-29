@@ -706,6 +706,64 @@ fn t6395_a_branch_on_a_station_curve_matches_a_fresh_spread() {
     assert_eq!(a.add_route(&branch, &[], 2, false), 0, "{}", a.issues());
     assert_branch_joined(&a, a.route_pieces[0]);
     super::tests::offset_tests::assert_rails_kept("station branch", &a.w.net, &snap, 1.0);
+
+    // Joined tracks of 2+ track pieces beside a station meet after each edit there, a branch still planned too.
+    use crate::track::lateral::{ramp_lens, LineOff, Shape, TrackEase};
+    let apart = |net: &Network| net.unmet_joins(&net.stored_joins(), 1e-3).into_iter().map(|(join, rails, _)| (join, net.rail_gap_at_join(join[0], rails))).collect::<Vec<_>>();
+    for tracks in [1, 2] {
+        for built in [true, false] {
+            let mut a = api();
+            let e = route(&mut a, 2);
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            assert_eq!(place_on(&mut a, e, 2000.0, TEMPLATE_ISLAND), 0, "{}", a.issues());
+            let st = station(&a);
+            if built {
+                assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
+            }
+            let host = crate::track::wasm::test_util::edge_at(&a, 2150.0);
+            assert_eq!(a.add_route(&[2.0, host as f64, 2150.0, 0.0, 0.0, 0.0, 0.0, 2650.0, 120.0, 0.0], &[], tracks, false), 0, "{}", a.issues());
+            let check = |a: &TrackApi, step: &str| {
+                assert_eq!(apart(&a.w.net), [], "{tracks} tracks, station built {built}: {step}");
+                assert_eq!(a.w.net.in_construct_layout(apart), [], "{tracks} tracks, station built {built}: {step}, as Construct lays it");
+            };
+            check(&a, "both there");
+            assert_eq!(a.remove_station(st), 0, "{}", a.issues());
+            check(&a, "station gone");
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            check(&a, "branch built");
+        }
+    }
+
+    // Rails a save has 3 m apart there meet with the next edit of the station, where the end once eased off is laid again.
+    // A single onto a double keeps its lead.
+    for (tracks, onward) in [(2, false), (2, true), (1, false)] {
+        let (mut a, e, _, st) = island_across_joint();
+        let far = if onward {
+            (0..a.w.net.edge_count() as u32).find(|&p| a.w.net.edge_ok(p) && a.w.net.edge_a[p as usize] == a.w.net.edge_b[e as usize]).unwrap()
+        } else {
+            assert_eq!(a.add_route(&[2.0, e as f64, 1060.0, 0.0, 0.0, 0.0, 0.0, 1460.0, 120.0, 0.0], &[], tracks, false), 0, "{}", a.issues());
+            a.route_pieces[0]
+        };
+        let mut data = a.w.net.edge_data(far).unwrap();
+        let len = a.w.net.edge_len[far as usize];
+        let mut eases = data.tracks.eases().to_vec();
+        let off = [3.0, 0.0];
+        eases.extend(data.tracks.recs().iter().map(|r| TrackEase::slide_to_end(r.key, off.map(LineOff::left), [0.0, len], ramp_lens(off, len, |_| true), Shape::Smooth)));
+        data.tracks.set_eases(eases);
+        a.w.apply_and_derive(crate::track::wasm::test_util::from_old_save(far, data)).unwrap();
+        let label = format!("{tracks} tracks, onward {onward}");
+        let state = |a: &TrackApi| (apart(&a.w.net), a.w.net.edge_recs.iter().map(|t| t.eases().to_vec()).collect::<Vec<_>>());
+        let was = state(&a);
+        assert_eq!(was.0.len(), if tracks == 2 { 2 } else { 0 }, "{label}");
+        assert!(was.0.iter().all(|x| (x.1 - 3.0).abs() < 0.01), "{label}: {:?}", was.0);
+        assert_eq!(a.set_station_props(st, 180, "S".into()), 0, "{}", a.issues());
+        let now = state(&a);
+        assert_eq!(now.0, [], "{label}");
+        let changed: Vec<usize> = (0..now.1.len()).filter(|&p| now.1[p] != was.1[p]).collect();
+        assert_eq!(changed, if tracks == 2 { vec![far as usize] } else { vec![] }, "{label}: only the end once eased off moves");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(state(&a), was, "{label}: undone");
+    }
 }
 
 #[test]

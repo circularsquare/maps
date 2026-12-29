@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c162",
+      "text": "track that jumped sideways just past a station joins up again when you change the station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8235",
+      "by": "t-8235",
+      "at": "2026-12-29T11:40:00Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c161",
       "text": "The real networks of 28 cities are rebuilt: each line is listed once with its own name, missing stations are back, and lines and shuttles that aren't open to the public are gone. Kintetsu trains reach Nagoya station",
       "edited": null,
