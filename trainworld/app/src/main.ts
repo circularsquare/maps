@@ -528,7 +528,7 @@ const fareZoneTool = new FareZoneTool(map, overlay);
 live.tools = tools;
 // Stop editing (T-233): a toggle marker on every station; the page class hides the demand views
 tools.stops = new StopMarkers(map, overlay, (station, oneWay) => tools.toggleStop(station, oneWay), (station, tier) => tools.loopStop(station, tier), (station, side, place) => tools.platformStop(station, side, place), (px, py) => tools.viaTrack(px, py), (at) => tools.addVia(at), (index, at) => tools.moveVia(index, at));
-tools.busStops = new BusStopMarkers(map, overlay);
+tools.busStops = new BusStopMarkers(map, overlay, () => { if (tools.hoverMouse && !lastMouse()?.buttons) hoverWith(tools.hoverMouse); });
 // T-797: a large icon over every station where a line reverses partway
 new ReversalMarks(map, overlay);
 startRouteFaults();
@@ -818,8 +818,11 @@ function modifierMove(key?: KeyboardEvent) {
   const { clientX, clientY, buttons } = at;
   const move = new MouseEvent("mousemove", { clientX, clientY, buttons, shiftKey, ctrlKey, metaKey });
   if (buttons) return tools.building.onDrag(move);
-  // Reproject with the current camera without dispatching a DOM move to unrelated drags.
-  hoverMap(new MapMouseEvent("mousemove", map, move));
+  hoverWith(move);
+}
+/** Reproject with the current camera without dispatching a DOM move to unrelated drags. */
+function hoverWith(mouse: MouseEvent) {
+  hoverMap(new MapMouseEvent("mousemove", map, mouse));
 }
 for (const k of ["keydown", "keyup"] as const) window.addEventListener(k, (e) => {
   if (e.repeat || (k === "keydown" && keyIsTheirs(e))) return;

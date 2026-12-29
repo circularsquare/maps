@@ -1,6 +1,6 @@
 // T-7208 / T-7215 / T-7748 (docs/ui-building.md "Manual", docs/track-and-service.md "6.7 Bus lines"): Manual bus stop picking
 // snaps to stations and other bus lines, surfaces skipped BRT station info without snapping, and leaves gap/duplicate
-// refusals to the sim (`bus_stop_try`).
+// refusals to the sim (`bus_stop_try`). T-8198: what a click and a shift click do at each place, and the tag that says so.
 import "./testLocation";
 import { EARTH_R } from "../game/frame";
 import type { ClockBus } from "../workers/protocol";
@@ -11,11 +11,11 @@ function assert(cond: unknown, msg: string): asserts cond {
 
 const g = globalThis as Record<string, unknown>;
 g.document ??= { visibilityState: "visible", documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {} } }, addEventListener() {}, fonts: { ready: Promise.resolve() } };
-const { needsSimTry, pickOnRoute } = await import("./busStopPick");
+const { applyTry, needsSimTry, pickOnRoute, StopTurn, tagRows } = await import("./busStopPick");
 
 const LAT0 = 40.758, LNG0 = -73.985;
 const DEG_PER_M = 180 / (Math.PI * EARTH_R);
-const pt = (x: number, y: number) => ({ x, y, along: y, lng: LNG0, lat: LAT0 + y * DEG_PER_M });
+const pt = (x: number, y: number) => ({ x, y, along: y, heading: Math.PI / 2, lng: LNG0, lat: LAT0 + y * DEG_PER_M });
 
 // Parallel streets 150 m apart passing station 42 on both legs
 const span = { first: 0, last: 1000 };
@@ -73,6 +73,11 @@ assert(snap?.snapped && snap.y === 0 && snap.name === "Crosstown" && !("exact" i
 const transfer = atBus(60.01);
 assert(transfer && !transfer.snapped && transfer.y === 60.01 && transfer.name === "Crosstown" && !("exact" in transfer), "outside 60 m still names a transfer");
 assert(!atBus(101)?.name, "no transfer beyond 100 m");
+// a loop's roads 30 m apart, driven opposite ways: the pointer snaps to the other line's stop along its own road alone
+const wayBack = { ...meeting(0), p: { ...pt(1000, 30), along: 900, heading: -Math.PI / 2 } };
+const onWayOut = pickOnRoute([], [wayBack, meeting(0)], names, pt(1000, 25), span);
+assert(onWayOut?.snapped && onWayOut.y === 0 && onWayOut.toward === Math.PI / 2, "never across to the road that wasn't clicked");
+assert(!pickOnRoute([], [wayBack], names, pt(1000, 25), span)?.snapped, "with no point on its own road it stays");
 const conflict = pickOnRoute(station, [meeting(110)], names, pt(1000, 155), span);
 assert(conflict && !conflict.snapped && conflict.y === 155 && conflict.name === "Crosstown" && !("exact" in conflict), "a bus snap cannot pull the stop onto a station");
 const future = pickOnRoute([...station, { p: pt(1000, 160), node: 99, unbuilt: true }], [], names, pt(1000, 150), span);
@@ -82,5 +87,34 @@ const inside = { first: 150, last: 850 };
 assert(!pickOnRoute([], [], names, pt(1000, 10), inside), "no marker before the first stop");
 assert(!pickOnRoute([], [], names, pt(1000, 990), inside, true), "no marker after the last stop even with Ctrl");
 assert(pickOnRoute([], [], names, pt(1000, 10), span), "a removed first stop can be restored");
+
+const rows = (hit: Parameters<typeof tagRows>[0], want: string[], msg: string, touch = false) => {
+  const got = tagRows(hit, touch);
+  assert(got.join(" | ") === want.join(" | "), `${msg}: ${got.join(" | ")}`);
+};
+const ADD = "Click to add a stop", ADD_ONE = "Shift click to add a one way stop", REMOVE = "Click to remove the stop", CLOSE = "Too close to another stop";
+const placed = { kind: "stop", x: 0, y: 0, name: undefined } as const;
+rows({ ...placed, turn: StopTurn.OneWay }, [REMOVE, "Shift click to stop one way only"], "both ways");
+rows({ ...placed, oneWay: true, turn: StopTurn.OtherWay }, ["One way stop", REMOVE, "Shift click to stop the other way"], "the way out");
+rows({ ...placed, oneWay: true, turn: StopTurn.Both }, ["One way stop", REMOVE, "Shift click to stop both ways"], "the way back");
+rows({ ...placed, oneWay: true, turn: StopTurn.None }, ["One way stop", REMOVE], "on a road driven one way only");
+rows({ ...placed, stays: true, turn: StopTurn.OneWay }, ["Shift click to stop one way only"], "a loop's only stop turns but stays");
+rows({ ...placed, stays: true }, [], "and says nothing where it can't turn");
+rows({ ...placed, turn: StopTurn.OneWay }, [REMOVE], "no key on a touch screen", true);
+
+const goes = (y: number) => ({ goes: true, x: 1000, y, mx: 0, my: 0 }) as const;
+const tooClose = { goes: false, why: "close" } as const;
+rows(applyTry(plain40, { click: goes(40) }, false), [ADD], "driven one way only");
+rows(applyTry(plain40, { click: goes(40), shift: goes(40) }, false), [ADD, ADD_ONE], "driven both ways");
+rows(applyTry(plain40, { click: tooClose, shift: goes(40) }, false), [CLOSE, ADD_ONE], "beside a stop for the other way");
+const across = applyTry(plain40, { click: tooClose, shift: goes(60) }, true);
+assert(across.kind === "route" && across.y === 60, "with Shift held the marker is where the one way stop lands");
+rows(across, [ADD_ONE], "and nothing about a click, which adds none here");
+rows(applyTry(plain40, { click: goes(40), shift: goes(40) }, true), [ADD, ADD_ONE], "a click adds one too");
+const same = { click: tooClose, shift: { ...goes(40), both: true } };
+rows(applyTry(plain40, same, false), [CLOSE, "Shift click to stop both ways"], "at the very point of a one way stop");
+rows(applyTry(plain40, same, true), ["Shift click to stop both ways"], "and with Shift held");
+rows(applyTry(plain40, { click: goes(40), shift: tooClose }, true), [CLOSE], "beside a stop each way");
+assert(applyTry(ctrl, { click: goes(100), shift: goes(100) }, true).kind === "route", "Ctrl and Shift together");
 
 console.log("busStops.test.ts: ok");

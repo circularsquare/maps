@@ -74,7 +74,7 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         for h in bus.placed_mut() {
             h.p = at_pt(h.p);
         }
-        for (p, _) in &mut bus.only {
+        for (p, ..) in &mut bus.only {
             *p = at_pt(*p);
         }
     }
