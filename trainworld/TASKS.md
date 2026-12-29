@@ -59,7 +59,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8196 [P3] {L:loading} Find why the big Korea save takes minutes to open
   - Context: a-realistic-united-korea day 1737 takes about 450 s to open in Node on a busy computer. Read 12-28 (notes/T-8196.md): it is the conversion of a 0.4 save (level 41), so once per old save. Three suspects, each with a counter: next, one counting run when the computer has room, then fix the one that dominates. The browser isn't timed yet.
   - Goal: The Korea save opens about as fast for its size as the other big saves, or the cause is named
-- T-8226 [P2] {L:loading} Loading card shows a bar without the percent
+- T-8226 [P2] {L:loading} Loading card shows a bar without the percent (taking, 2026-12-28, agent t8226)
   - Context: Anita 12-28, after a long hang on the card: 'it was frozen for most of the time so i guess we cant really rely on it being animated. so lets drop the % text (since itll mostly be stationary) and just have a bar. lets also replace Loading with Loading...'
   - Goal: The card shows the bunny car, 'Loading...' and the bar, with no percent under it
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
@@ -218,7 +218,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-8123 [P3] {L:other-modes} {waits:T-8212 on master, same language files} Exact schedules say trams on tram lines
+- T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
   - Context: The Exact schedules panel, its train table and Use exact stops say train on tram lines too, while the rest of a tram line's texts say tram. Found planning T-8117.
   - Goal: A tram line's exact schedule says trams, in every language
 - T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders
@@ -242,13 +242,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8212 [P2] {L:other-modes} Cable car fixes from Anita's first lines
-  - Context: Anita built her first cable cars 12-28. A new line's default headways are kept per mode for only some modes, so her cable car default went onto a new train line. Also the cabin's load gauge, uneven riders, no hills row, first ring at 500 m, raspberry color. notes/T-8212-plan.md.
-  - Goal: Every mode has its own default headways, and cable cars look the way she asked
 - T-8213 [P3] {L:other-modes} {waits:T-8181 on master, same drawing code} Cable cars go round at the end station
   - Context: Anita 12-28, after building her first cable cars: a rounded station, and the wire goes round in a half circle past the station's middle with the cabins on it. Drawing only. notes/T-8213-plan.md.
   - Goal: At an end station the wire and the cabins go round a half circle
-- T-8214 [P3] {L:other-modes} {waits:T-8212 on master} A cable car counts as crowded only when full
+- T-8214 [P3] {L:other-modes} A cable car counts as crowded only when full
   - Context: The simulation rates a cabin at 6.7 of 10 riders, so the crowding dots, the Traffic view and Average load call a cable crowded from 7 a cabin, though everyone in a cabin sits. One figure in params.rs; a very busy cable's trips move a little. Also the trip crowding tooltip, left from T-8117: "Once a train is 70% full..." shows for a ride by cable only (tripInspector.crowdingTip, trip.ts:523, TripInspector.tsx:201). From New modes, 12-28.
   - Goal: Crowding dots, Traffic view and Average load on a cable agree with its cabins' gauge, and the crowding tooltip says what is true for a cable car
 - T-8219 [P2] {L:other-modes} A second cable shares an existing cable car station (taking, 2026-12-28, agent t8219)
@@ -307,7 +304,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8223 [P3] {L:map-look} Mode icons have matching line widths (taking, 2026-12-28, agent t8223)
   - Context: Anita 12-28, with a picture of the build bar: 'the mode icons are a bit weird lookin cuz theyre not all the same line width. would like to try to bring those mostly in line. the tire icon's tire can still be slightly thicker sinec it represents a black tire.' map/icons.tsx.
   - Goal: The mode icons look like one set at the size they are shown, the tire slightly thicker
-- T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out
+- T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out (taking, 2026-12-28, agent t8225)
   - Context: Anita 12-28: 'we should move the zoom level at which we start bundling out by 2x. so like keep lines drawing on their track for 2x more zoomed out. might actually want 4x tbh but lets do 2 for now.' One zoom level; keep it one figure, so 4x is a one-number change.
   - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
 
@@ -476,7 +473,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search (taking, 2026-12-28, agent t7697d)
+- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
   - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-building and code-map, last track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
