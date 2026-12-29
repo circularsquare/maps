@@ -285,10 +285,10 @@ lines of worker detail, and keeping engine and runtime apart adds only cross-lin
 
 ## Production files
 
-Landing 3a only (landing 2's list is in git, before 2026-12-29). Its plan: T-6852-plan3.md, the call at its top.
+Landing 3b only (3a is on master, 1a42c2f03). Its plan: T-6852-plan3.md, the call at its top.
 
+- `trainworld/docs/demand-worldwide.md`
+- `trainworld/docs/country-data.md`
 - `trainworld/docs/demand-rules.md`
-- `trainworld/docs/demand-mode.md`
-- `trainworld/docs/demand-kernel.md`
 - `trainworld/docs/demand-runtime.md`
-- `trainworld/docs/demand-views.md`
+- `trainworld/notes/demand-checks.md`

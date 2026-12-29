@@ -24,7 +24,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} {waits:3b after T-8240 (pipeline comments)} Mode choice, long trips and borders in the demand rules
+- T-6852 [P2] {L:world-tooling} Mode choice, long trips and borders in the demand rules
   - Context: Landing 3a is on master: demand-mode.md and demand-kernel.md are folded into demand-rules.md, demand-runtime.md and demand-views.md. Left: 3b (demand-worldwide.md, after T-8240), the Rust comments that still name the old docs (list in notes/T-6852.md), then landings 4 and 5. Plan: notes/T-6852-plan.md
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
@@ -399,9 +399,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8215 [P3] {L:real-networks} {waits:Anita's answers to the two asks of 12-29} Real networks built by country, players pick the zones
   - Context: Counts and design are done 12-29 (notes/T-8215.md): Taiwan 28 lines and 341 stations, Japan 857 and 8,391, high speed and many local trains missing. Left: Anita's answers on building all of Taiwan as one start and on filling in local trains, then a build plan.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
-- T-8240 [P2] {L:real-networks} {waits:world data, who takes it itself} Rebuilt trams don't take kilometres of detour between neighbouring stops (taking, 2026-12-29, agent t8240)
-  - Context: 12-29: rebuilt Berlin, Moscow, Hong Kong and Hiroshima gained 15 tram hops of 1.4 to 8 km between stops 230-830 m apart; their old files are back. Hiroshima's 5 and 8 kept their stops, so it's the routing over the track. Six cities not in the game show long hops too. Details: end of notes/T-8193-plan.md.
-  - Goal: The four ship with no new detour, and a build that gains one isn't shipped.
+- T-8240 [P2] {L:real-networks} {waits:world data, who takes it itself} Rebuilt trams don't take kilometres of detour between neighbouring stops
+  - Context: The builder no longer makes these detours. 18 cities have to be rebuilt; ship prints a city's detours and still ships it.
+  - Goal: Hiroshima, Berlin, Moscow and Hong Kong ship with no new detour, and shipping a city prints any it has.
 - T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
   - Context: 12-29, Nagoya's rebuilt network on 8800: a new game opens with 'Track at 100% of capacity' near Centrair, each train waiting 4 min 19 s, and the list has two lines called JC and two called E. Not checked whether other cities do the same, or whether real trains run that close. Pictures: artifacts/trainworld/scratch/look8800-1229.
   - Goal: A fresh real network opens without track alerts the real one wouldn't have, and lines sharing a letter can be told apart in the list
