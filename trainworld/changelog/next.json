@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c168",
+      "text": "shift click a bus stop to make it one way",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8198",
+      "by": "t8198",
+      "at": "2026-12-29T09:46:31Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c167",
       "text": "fixed removing the last station of a line's end loop sometimes also removing a stop that only one direction makes",
       "edited": null,

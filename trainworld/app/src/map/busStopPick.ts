@@ -26,10 +26,60 @@ export interface RouteHit {
   unbuilt?: true;
   snapped: boolean;
   exact?: true;
+  /** a shift click here adds a stop for one direction */
+  shift?: boolean;
 }
 
 /** A place on the route that takes no stop because of one there (decided by the sim's `bus_stop_try`). */
-export type BlockedHit = { kind: "blocked"; why: "station"; name: string } | { kind: "blocked"; why: "close" };
+export type BlockedHit = ({ kind: "blocked"; why: "station"; name: string } | { kind: "blocked"; why: "close" }) & { shift?: boolean };
+
+/** What a shift click on a placed stop does (the sim's `BusStopTurn`): what a click does, or the next direction, or nothing for
+ * another stop in the way. */
+export const StopTurn = { None: 0, OneWay: 1, OtherWay: 2, Both: 3, Blocked: 4 } as const;
+export type StopTurn = (typeof StopTurn)[keyof typeof StopTurn];
+
+/** A placed stop under the pointer. `stays`: a loop's only stop between its ends, which a click does not take out. `turn`: once
+ * the sim has said. */
+export interface StopHit { kind: "stop"; x: number; y: number; name: string | undefined; oneWay?: boolean; stays?: boolean; turn?: StopTurn }
+
+/** Where a stop would land on the route, or why it can't. */
+export type Landing = { goes: true; x: number; y: number; mx: number; my: number } | { goes: false; why: "station" | "close" };
+/** The sim's answer for a point of the route. `shift`: a shift click's, where the buses drive both ways; without it a shift
+ * click does what a click does. */
+export interface TryResult { click: Landing; shift?: Landing }
+
+/** The landing of a click, `shift` held or not. */
+export const landingOf = (res: TryResult, shift: boolean): Landing => (shift && res.shift) || res.click;
+
+export function applyTry(hit: RouteHit, res: TryResult, shift: boolean): RouteHit | BlockedHit {
+  const at = landingOf(res, shift), adds = res.shift?.goes === true;
+  if (at.goes) {
+    // (Ctrl would not keep a one way stop from the other road)
+    const moved = at === res.click && Math.hypot(at.x - hit.x, at.y - hit.y) > 0.5;
+    return { ...hit, x: at.x, y: at.y, mx: at.mx, my: at.my, snapped: hit.snapped || moved, shift: adds };
+  }
+  return at.why === "station"
+    ? { kind: "blocked", why: "station", name: hit.name ?? t("stopMarkers.station"), shift: adds }
+    : { kind: "blocked", why: "close", shift: adds };
+}
+
+const TURN_ROW = {
+  [StopTurn.None]: null, [StopTurn.Blocked]: null,
+  [StopTurn.OneWay]: "stopMarkers.shiftOneWay", [StopTurn.OtherWay]: "stopMarkers.shiftOtherWay", [StopTurn.Both]: "stopMarkers.shiftBothWays",
+} as const;
+
+/** The tag's rows under a name; none for a stop no click changes. `shift`: held. No row names a key on a touch screen. */
+export function tagRows(hit: StopHit | RouteHit | BlockedHit, shift: boolean, touch: boolean): string[] {
+  if (hit.kind === "stop") {
+    if (shift && hit.turn === StopTurn.Blocked) return [t("stopMarkers.tooClose")];
+    const row = touch ? null : TURN_ROW[hit.turn ?? StopTurn.None];
+    const does = [...(hit.stays ? [] : [t("stopMarkers.remove")]), ...(row ? [t(row)] : [])];
+    return does.length && hit.oneWay ? [t("stopMarkers.oneWay"), ...does] : does;
+  }
+  const one = hit.shift && !touch ? [t("stopMarkers.shiftAddOneWay")] : [];
+  if (hit.kind === "blocked") return [t(hit.why === "station" ? "stopMarkers.alreadyStop" : "stopMarkers.tooClose"), ...one];
+  return [...(hit.unbuilt ? [t("stopMarkers.busUnbuilt")] : []), t("stopMarkers.add"), ...one, ...(hit.snapped && !touch ? [t("stopMarkers.addExact")] : [])];
+}
 
 const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) => metresBetween(a.lng, a.lat, b.lng, b.lat);
 

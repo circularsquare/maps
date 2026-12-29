@@ -3486,8 +3486,15 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   mark is keyed by station, so both passes share it. It stops at nothing else, crossings and
   other stations included. A loop (T-3123) keeps at least one stop between: with none placed its stop at half its
   length (below) stands, the first stop placed makes that one a placed stop too, and the last placed one cannot be
-  taken out. An edit that leaves the stops as they were (compared stop by stop) is no edit. In all other ways it is a line with its own spacing: 400 m of
-  `cover` each way, `bus::spaced_profile`. A redraw keeps the stops within 200 m of the new route, moved onto
+  taken out. An edit that leaves the stops as they were (compared stop by stop) is no edit. **A placed stop serves both ways, or the one direction on the road the
+  player chose, wherever a bus comes by in that direction** (T-8198; `HandStop::way`, a plane heading; `HandRoute::places`): on
+  either run, a bus stops where it drives within 90 degrees of it, and drives by the other way without stopping (`Run::pass`, as
+  a train passes a stop). The other pass of a one-way loop is then no stop at all. The 50 m count only between stops that serve
+  the same direction, so the stop for one way can stand anywhere beside the one for the other. The line's first and last stops
+  serve both ways always, and so does one where the route turns round (`heading_at`) or whose direction no bus drives any
+  more. A redraw, a reversal, a copy and a loop turned one way or two keep the direction on the road; the Save keeps it
+  (`LBW1`). In all other ways it is a line with its own spacing: 400 m of
+  `cover` each way (up to halfway to the next stop its buses make too), `bus::spaced_profile`. A redraw keeps the stops within 200 m of the new route, moved onto
   it, and those whose station is. Leaving to a spacing keeps the stops in `BusRoute::hand_kept` for the session (not saved); choosing hand again gives them back (T-2939). The Save keeps them (`LBH1`). A stop placed with Ctrl+click (T-4069) is never a station's (`HandAt::Exact`). The Save keeps these in `LBE1` and the stations of stops placed at one in `LBA1`; a save from before `LBA1` has each street stop that is at a station stored as that station's once on load, none moving (`store_hand_stations`).
 - **Kept stops** (T-4080, `bus::keep`; design notes/T-4080-design.md). A plain stop's id lasts only until its line's
   stops are placed again, so a name or a connection belongs to a point, the stop's place when it was made: a kept stop,
@@ -3642,7 +3649,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   with three stretches or more between where they meet, runs out, around the loop at its far end and back the way it
   came: it is a loop as above (a circle, one way by default), its way out run twice. A place on the way out is on
   both passes (`Poly::project_passes`): a station within reach of the way out is a stop on the way out and on the
-  way back. A stop placed by hand (`on_route_at`) is a stop on every pass over its place and goes from all of them when taken
+  way back. A stop placed by hand for both ways (`on_route_at`) is a stop on every pass over its place and goes from all of them when taken
   out, whatever the route's shape, on the loop's part too where the bus uses a road twice (T-8112): on each run of stretches within 25 m of the nearest one (`Poly::near_passes`, T-3131, T-3210; on a Manual line a station passed twice at least 1 km apart along the road is a stop on each pass, while Auto and spaced lines still take the one nearest pass), and two stops of a one-way loop within 25 m of each other that the route leaves by opposite headings are one place, served both ways (`route_stop_ways`); one on a road the loop uses once is a stop once, served the way the bus goes around (both ways when the line runs both ways). The app sends the route so (ui-building.md "Loop back").
 - **Saves**: a trailing `LBS2` block holds each bus line's route (points and their bits, including `K_BUSWAY`, absent on older routes) and whether it
   is constructed; an `LBS1` block (T-1464) loads with every stretch straight. A trailing `LBP1` block

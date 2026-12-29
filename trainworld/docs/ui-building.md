@@ -485,6 +485,7 @@ extension. Exact stops and platform choices have their own rules [below](#making
 | Left click, a station not in the line | Add that port on a ferry line | Add a stop | none |
 | Shift click, water | Place a ferry waypoint | none | none |
 | Shift click, track | none | Put a waypoint on that track | none |
+| Shift click, the route or a stop | none | Stop one way only, or both ways again | Add a one way stop, or turn the stop there: the way out, the way back, both (a finger held does the same) |
 | Left click, a waypoint's dot | Remove a ferry waypoint | Take the waypoint out | none |
 | Left click, a middle or the first point or stop | Delete it unless starting a bus extension | Remove it | Remove it |
 | Left click, the last point | Save unless starting a bus extension | Remove it | none |
@@ -608,6 +609,9 @@ within 100 m of a non-station stop. The latter transfer links show from 1 m apar
   points back and forward and leave the game's own undo alone.
 - **By touch**: a tap previews, a second tap or the check places it; a tap on the active end with
   nothing waiting finishes, and a tap on any other point does what a click there does.
+
+### A bus line's stops
+
 - **Stop spacing** (`StopsHead` in `ui/inspector/BusInspector.tsx`): the bus panel's Stops heading
   carries two buttons, Auto and Manual, as the schedule's Buses and Headway pair does; not on a ferry. Under Auto
   (planned or constructed line) a Stop spacing row follows with a stepper from 400 m to 100 km. Its first step,
@@ -641,6 +645,12 @@ within 100 m of a non-station stop. The latter transfer links show from 1 m apar
   or already a stop at that station. A loop's automatic half-way stop gives way within 50 m.
   The marker always sits where the stop will land, with or without Ctrl; where it is snapped the tag has a
   last row explaining Ctrl, and holding or letting go of Ctrl moves the marker at once.
+  **Shift click** (T-8198; with a finger, holding) makes a stop one way, where the buses drive the road both ways: on the
+  route it adds a stop for the direction of the road clicked (the way out where both share the very road), or for the other
+  where that is too close to a stop; on a stop it goes from both ways to the way out, the way back and both again, passing
+  over a choice another stop is in the way of. The tag names the next one, and holding Shift moves the marker to where the one
+  way stop lands. Everywhere else a shift click does what a click does, on the line's first stop too; a loop's last stop between
+  its ends can turn but not go. A one way stop has the half dot on the map and in the panel's list, as on a train line.
   A click on the route adds a stop, a click on a stop takes it out, each one edit and one undo; the
   last stop stays and a line keeps two stops. The route's start is a stop to begin with and comes out like another
   (the line still runs from it, its first stop is then the next one, `BusRoute::first_off`, saved in `LAF1`); a click on
@@ -648,7 +658,7 @@ within 100 m of a non-station stop. The latter transfer links show from 1 m apar
   at one station holds off no other station's, and two bus stations, or a bus station and a train station, are two stops
   however close (train stations within 100 m of each other along the road are one stop on Auto, and on Manual each
   can have its own). On a loop the closing stop is the end, and the last stop between offers no removal
-  (it has no tag and takes no click); on a route that loops back a stop on the way out is drawn on both passes,
+  (it takes no plain click); on a route that loops back a stop on the way out is drawn on both passes,
   and a click on it takes out both. Choosing Auto (or any spacing) leaves Manual but the sim keeps the placed stops for the
   session (`BusRoute::hand_kept`, not saved): choosing Manual again gives them back, and a redraw in between
   keeps those within 200 m of the new route. A line's two end stops are drawn like its other stops in Auto

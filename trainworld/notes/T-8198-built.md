@@ -1,0 +1,47 @@
+# T-8198: what was built (cloud builder, 12-29)
+
+Anita's case: a line whose two ways run about 20 m apart. Before, a placed stop was one thing with every pass of the bus over
+its point, so a stop for one way could not exist, and the 50 m between stops counted against stops the same bus never makes in
+that direction. The rule is now the plan's: a placed stop serves both ways, or the one direction on the road the player chose,
+wherever a bus comes by in that direction; the 50 m count only between stops that serve the same direction.
+
+## How it works
+- `HandStop::way` is the only thing stored (block `LBW1`, read right after `LBY1`). `HandRoute::places` turns it into the
+  passes and runs that stop, `BusStop::serves` carries them, `build_bus` sets `Run.pass`.
+- `bus::heading_at` is the one helper for the direction of the road: half a metre before the point and half a metre after,
+  as unit vectors. None where the route turns sharper than 150 degrees.
+- The app asks the sim what a shift click does (`bus_stop_turn`, `bus_stop_shift_try`), so the tag and the click can't differ.
+
+## Where it differs from the plan, and why
+- **Which direction comes first** when a stop is added: the one driven on the road that was clicked. The way out comes first
+  only where both ways share the very road (within 1 m). With roads 20 m apart "the way out first" would put the stop on the
+  road she did not click. If that direction is too close to a stop, the other is tried, so the stop for the way back can
+  stand anywhere beside the one for the way out on a shared road as well.
+- **What the app is told**: not a stored direction and a yes or no per stop in every bus row, but the answer itself, asked when the
+  pointer is on a stop. It adds nothing to the rows. The question is a dry run like the one that already runs for a point near a stop.
+- A turn whose place is taken by another stop is passed over; with no choice left the tag says "Too close to another stop".
+- **`cover`** (the stretch whose homes walk to a stop) reached halfway to the next stop in the list. Beside a stop for the way
+  out, the one for the way back would take all homes past it, and they could no longer ride out from there. It now reaches halfway
+  to the next stop that its own buses make too. Lines without a one way stop come out the same.
+
+## Every reader of a bus line's stops
+| Reader | Needed |
+|---|---|
+| `station_departures`, `for_station_departures` | a check of `pass` |
+| `service_stop_ways` | two-way lines now answer (`two_way_bus_stop_ways`), a station's weighed over every stop there |
+| `route_stop_ways` | the shared direction helper; a one way stop is never joined with the one beside it |
+| `placed_as`, the "nothing changed" check of `bus_stop_edit` | compare the direction too |
+| `BusInspector.tsx` | half dot and its hover; the standing time counts the runs that stop |
+| `line_stop_runs`, `runs_at`, `line_span`, `gap_pass`, `span/gaps`, `busmerge`, `overtake` | nothing, they read `pass` |
+| `waiting_cap`, `stop_node`, crowding, `inactive`, `links`, `saves`, `keeps`, `bus_catches`, `LBO2` | nothing |
+| **`resolve_only`** (boarding-only and disembarking-only marks) | **more than `pass`: left as it is, see below** |
+
+## Left, for a decision
+`resolve_only` and `edit_stop_only` match a street stop's mark to every stop within 25 m of its point. That was safe while no two
+stops stood closer than 50 m. On a one-way loop, two one way stops within 25 m of each other are both made by the same run, so
+"boarding only" set on one also shows on, and works at, the other. On a line run both ways each run has its own half of the mark, so
+nothing shows. The fix I would make: a mark is its nearest stop's, and goes to others within 25 m only where neither is one way. The
+plan says to stop at a reader that needs more than a check of `pass`, so it is not made.
+
+## Stops and waypoints
+A bus route has no waypoints; the road is the drawing itself. Train waypoints already belong to one direction. Nothing to match.

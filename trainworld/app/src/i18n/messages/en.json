@@ -2673,6 +2673,7 @@
   "stopMarkers.shiftAddOneWay": "Shift click to add a one way stop",
   "stopMarkers.shiftOneWay": "Shift click to stop one way only",
   "stopMarkers.shiftBothWays": "Shift click to stop both ways",
+  "stopMarkers.shiftOtherWay": "Shift click to stop the other way",
   "stopMarkers.removeWaypoint": "Click to remove the waypoint",
   "stopMarkers.platformOn": "Add a stop at this platform",
   "stopMarkers.platformMove": "Move the stop to this platform",

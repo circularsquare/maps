@@ -172,7 +172,7 @@ export class Tools {
 
   constructor(readonly map: MlMap, readonly overlay: Overlay, readonly client: ClockClient) {
     for (const k of ["keydown", "keyup"] as const) window.addEventListener(k, (e) => this.noSnapFrom(e));
-    window.addEventListener("blur", () => this.noSnapFrom({ ctrlKey: false, metaKey: false }));
+    window.addEventListener("blur", () => this.noSnapFrom({ ctrlKey: false, metaKey: false, shiftKey: false }));
     // T-4871, T-5164: Ctrl pressed or let go over a track the delete tool shows toggles one-track preview, with no pointer move
     for (const k of ["keydown", "keyup", "blur"] as const) window.addEventListener(k, (e) => {
       if (tool.peek() === "delete" && this.delHover && !touchInput.peek()) {
@@ -403,7 +403,8 @@ export class Tools {
   noSnap = false;
 
   /** Follow Ctrl or Cmd from a pointer or key event; a change redraws the ghost where the pointer is. */
-  noSnapFrom(e: { ctrlKey: boolean; metaKey: boolean }) {
+  noSnapFrom(e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) {
+    this.busStops?.shiftFrom(e.shiftKey);
     const on = e.ctrlKey || e.metaKey;
     if (on === this.noSnap) return;
     this.noSnap = on;
@@ -563,7 +564,7 @@ export class Tools {
       const hit = !bus && this.stops?.hover(aim, e.point.x, e.point.y);
       if (bus || hit) clearXoHover(this);
       hoverPath(typeof hit === "object" ? hit : null);
-      if (bus) this.busStops!.hover(e.point.x, e.point.y, this.noSnap);
+      if (bus) this.busStops!.hover(e.point.x, e.point.y, this.noSnap, !!e.originalEvent?.shiftKey);
       else if (!hit) xoHover(this, e.point.x, e.point.y, aim);
     }
     this.pointer = { px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat };

@@ -98,7 +98,7 @@ export function aimAt(tk: Tools, px: number, py: number, shiftKey: boolean): Aim
 export function lineClick(tk: Tools, e: MapMouseEvent): Promise<void> | void {
   hoverPath(null);
   const { x, y } = e.point;
-  if (tk.busStops?.active) return tk.busStops.click(x, y, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
+  if (tk.busStops?.active) return tk.busStops.click(x, y, e.originalEvent.ctrlKey || e.originalEvent.metaKey, e.originalEvent.shiftKey);
   if (!tk.pickNet) return;
   // T-4984: the touch Waypoint button is waiting for a tap on a track
   if (viaTap.peek()) {
