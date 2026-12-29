@@ -1699,30 +1699,15 @@ impl Network {
         }
         #[cfg(test)]
         crate::track::scans::note(crate::track::scans::Scan::SpreadAll);
-        let stored = self.stations.iter().flatten().filter_map(|st| Some((*st.nodes.first()?, &st.spread))).filter(|&(leader, _)| self.node_ok(leader));
-        let s = std::sync::Arc::new(self.index_pushes(stored.flat_map(|(leader, spread)| spread.iter().map(move |&p| (leader, p)))));
-        *self.spread_index.borrow_mut() = Some(s.clone());
-        s
-    }
-
-    /// The live ones of `pushes`, each with its station's first stop node, a station's pushes together.
-    fn index_pushes(&self, pushes: impl Iterator<Item = (u32, Push)>) -> Spreads {
         let mut out = Spreads::default();
-        let mut first: Option<(u32, u32)> = None;
-        for (leader, p) in pushes {
-            if !out.add(self, leader, p) {
-                continue;
-            }
-            match first {
-                Some((owner, piece)) if owner == leader => {
-                    if piece != p.piece && out.multi_piece_owners.last() != Some(&leader) {
-                        out.multi_piece_owners.push(leader);
-                    }
-                }
-                _ => first = Some((leader, p.piece)),
+        for st in self.stations.iter().flatten().filter(|st| !st.spread.is_empty()) {
+            if let Some(&leader) = st.nodes.first().filter(|&&n| self.node_ok(n)) {
+                out.add(self, leader, &st.spread);
             }
         }
-        out
+        let s = std::sync::Arc::new(out);
+        *self.spread_index.borrow_mut() = Some(s.clone());
+        s
     }
 
     /// T-4940: the speed limits of track `key` of piece `e` from its a end, capped at `cap`: the piece's (`edge_limits`),
