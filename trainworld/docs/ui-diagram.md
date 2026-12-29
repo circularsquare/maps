@@ -530,9 +530,7 @@ the sheet (a tenth), the lines and the carry (seven tenths) and the map.
   again, until none is (up to 12 rounds; a city map's 8 left one station of New York with a line to Binghamton off its land once the centres grew, T-3345). So water takes the difference between
   neighbouring land masses' moves, and every station is on its own land. Solved by conjugate gradients with a multigrid
   whose prolongation follows the matrix (black box multigrid), made once and again only where a solve does not settle.
-  The solve runs in WASM (`sim/src/diagram.rs`, in the track module, which the diagram worker loads), with the same
-  arithmetic in the same order as the JavaScript one in `sheetLines.ts`, so the same bits; `?perfOff=carryWasm` (or a
-  module that does not load) solves in JavaScript.
+  The solve runs in WASM (`sim/src/diagram.rs`, in the track module, which the diagram worker loads once).
 - **Past the lattice** (T-4806): a place past the lattice's box (the stations' box and its margin), such as a bus or ferry
   route leaving the network or a far town, is mapped as the box's nearest point, then the rest of the way by the turn and
   scale that best fit the whole lattice (`pastEdge` in sheet.ts), for the sheet's map and the carry alike. So it keeps
