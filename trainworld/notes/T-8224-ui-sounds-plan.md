@@ -1,6 +1,24 @@
 # Interface sounds
 
-One sound for a player's completed action. **Bold** marks a change. Click means the track snap, including its existing lower station variant. Keep the distinct construction and refusal recordings.
+**What to build (12-29, after Neon's check; where the table or "Routing" below differ, this holds).**
+
+Anita: "most ui things should have a sound response"; "generally click sound for changing stuff in the world, pop for changing trains and how stuff runs in the world, new little tick mostly for changing settings. our existing soudns prob dont follow that perfectly, no need to conform super strictly"; "adjusting fares myabe use the tick"; "making a new line should have a pop sound. and enabling/disabling a mode of transport"; delete is the track click 4 semitones lower.
+
+1. No listener on the document and no state for a pending sound. The sound is played where the change is already decided:
+   - the shared controls in `ui/widgets.tsx` (Stepper, Segmented, Check, the pickers, toggles, SortHead, Chip) tick when the value really changed (they know `v !== p.value` and a refused step);
+   - `setDisplay` in `game/ui.ts` ticks for view settings, unless the control that called it already did: one of the two owns it, never both;
+   - the player's own pick on the map in `main.ts` ticks when the selection changes to another object;
+   - `ui/ModesSheet.tsx` pops once for a mode or a group;
+   - edits: the one table in `map/buildSound.ts` (`soundOf`, `afterEditSound`) says click, pop, tick or delete per kind of edit. A new line pops, also when `addLine` in `game/lineActions.ts` retries (once). Fares tick, also in FareGraph and AdvancedFares.
+2. From the table below, not built: opening and closing panels, pause, speed, camera and follow, borrow and repay, bind and unbind, undo and redo. They stay as they are today.
+3. Changing the edit table's `addTrack`, `addPoint`, `edgesKind`, `edgesLevel`, `flying`, `stationProps` and `joinStation`/`separateStation` from pop to click is part of it (one word each in the table).
+4. Tools that sound at once when a piece is placed keep doing so (drawing must feel immediate); a refusal then adds its knock, as today. Construction sounds stay as today, nothing is suppressed.
+5. A tick at most every 40 ms. Ticks are not written to `soundLog` (its 100 entries are read for knocks by checks/lib/reads.mjs).
+6. The tick is the one Anita picks on the sounds page; until then Tiny tap, its values in one place.
+7. Done: one unit test, "Interface sounds" in ui-map.md: every kind of edit has a sound in the table, and a control whose value didn't change is silent. `npm run typecheck --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/map/buildSound.test.ts`, gates. No game run by the builder; the look (soundLog reads and a list of what sounded) is ours. Budget row: App logic. No strings; changelog: "more buttons and settings have sounds".
+8. After T-8330 (buildVoices.ts).
+
+## The first table, for reference
 
 | Control or action | Today | Proposed |
 | --- | --- | --- |
@@ -45,19 +63,13 @@ Route existing direct tool sounds and folded clickSound intents through that sam
 Use audioOut() for every sound so mute and master volume apply. Reuse snap.wav for deletion. Cache the picked tick per context and keep at least 40 ms between ticks. Keep arrival, train and load audio separate.
 
 ## Production files
+
 - `trainworld/app/src/map/buildSound.ts`
 - `trainworld/app/src/map/buildVoices.ts`
-- `trainworld/app/src/game/world.ts`
-- `trainworld/app/src/game/nudge.ts`
-- `trainworld/app/src/main.ts`
 - `trainworld/app/src/ui/widgets.tsx`
 - `trainworld/app/src/ui/ModesSheet.tsx`
 - `trainworld/app/src/ui/FareGraph.tsx`
 - `trainworld/app/src/ui/AdvancedFares.tsx`
-- `trainworld/app/src/map/trackDraw.ts`
-- `trainworld/app/src/map/stationTool.ts`
-- `trainworld/app/src/map/stationFree.ts`
-- `trainworld/app/src/map/stationPort.ts`
-- `trainworld/app/src/map/busDraw.ts`
-- `trainworld/app/src/map/ferryDraw.ts`
-- `trainworld/docs/ui-map.md`
+- `trainworld/app/src/game/ui.ts`
+- `trainworld/app/src/game/lineActions.ts`
+- `trainworld/app/src/main.ts`
