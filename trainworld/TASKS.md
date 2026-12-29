@@ -462,6 +462,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too (taking, 2026-12-29, agent t8324)
   - Context: Anita 12-29: 'when i select a big track area and then construct the selection it doesnt construct the stations. i feel like itd make more sense if it did.' ui-building.md line 1064 says Construct already takes selected blueprint stations and track.
   - Goal: Construct on a selected area builds the blueprint track and the blueprint stations inside it, at the price shown before the click
+- T-8325 [P2] {L:checks} Resuming a builder counts against the limit too
+  - Context: 12-29: t6033 was released, then resumed while t8324 started, so ten ran; Anita asked why. tasks.py refuses a launch over MAX_AGENTS (line 1011), but codex_agent.py resume and gemini_agent.py resume never look at the board.
+  - Goal: A resume that would make more than 9 agents is refused with the launch's message; docs-only agents and the landing agent stay outside the count
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
