@@ -263,6 +263,25 @@ await testAsync('waitWasm releases landing.lock before waiting on a live wasm-re
 });
 
 // --- 5. Strict lock-order & --and handoff invariant (T-5375) ---
+async function runLockChild(code, tmp, marker) {
+  try {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', code], {
+      cwd: MAPS,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      env: { ...process.env, TW_TEST_ROOT: rootOf(tmp) },
+    });
+    let out = '', err = '';
+    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
+    child.stderr.on('data', (d) => { err += d.toString('utf8'); });
+    const exitCode = await new Promise((resolve) => child.on('exit', resolve));
+    assert.equal(exitCode, 0, `${marker} child exited ${exitCode}: stdout=${out} stderr=${err}`);
+    assert.ok(out.includes(marker), `expected ${marker}; stdout=${out}`);
+  } finally {
+    fs.rmSync(rootOf(tmp), { recursive: true, force: true });
+  }
+}
+
 await testAsync('holdLanding refuses to acquire landing.lock while holding a wasm-rebuild marker', async () => {
   const tmp = makeWork('tw-t5375-guard-');
   const agentTreeUrl = pathToFileURL(path.join(HERE, 'agent-tree.mjs')).href;
@@ -275,22 +294,7 @@ await testAsync('holdLanding refuses to acquire landing.lock while holding a was
     `payWasm(25, () => {});`,
     `console.log('GUARD_OK');`,
   ].join('\n');
-  try {
-    const child = spawn(process.execPath, ['--input-type=module', '-e', code], {
-      cwd: MAPS,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-      env: { ...process.env, TW_TEST_ROOT: rootOf(tmp) },
-    });
-    let out = '', err = '';
-    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
-    child.stderr.on('data', (d) => { err += d.toString('utf8'); });
-    const exitCode = await new Promise((resolve) => child.on('exit', resolve));
-    assert.equal(exitCode, 0, `guard child exited ${exitCode}: stdout=${out} stderr=${err}`);
-    assert.ok(out.includes('GUARD_OK'), `expected GUARD_OK; stdout=${out}`);
-  } finally {
-    fs.rmSync(rootOf(tmp), { recursive: true, force: true });
-  }
+  await runLockChild(code, tmp, 'GUARD_OK');
 });
 
 await testAsync('runLandingRound frees landing.lock after each turn, marks the rebuild with a sim/ landing, and refuses a turn after it', async () => {
@@ -331,22 +335,7 @@ await testAsync('runLandingRound frees landing.lock after each turn, marks the r
     `payWasm(25, () => {});`,
     `console.log('HANDOFF_OK');`,
   ].join('\n');
-  try {
-    const child = spawn(process.execPath, ['--input-type=module', '-e', code], {
-      cwd: MAPS,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-      env: { ...process.env, TW_TEST_ROOT: rootOf(tmp) },
-    });
-    let out = '', err = '';
-    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
-    child.stderr.on('data', (d) => { err += d.toString('utf8'); });
-    const exitCode = await new Promise((resolve) => child.on('exit', resolve));
-    assert.equal(exitCode, 0, `handoff child exited ${exitCode}: stdout=${out} stderr=${err}`);
-    assert.ok(out.includes('HANDOFF_OK'), `expected HANDOFF_OK; stdout=${out}`);
-  } finally {
-    fs.rmSync(rootOf(tmp), { recursive: true, force: true });
-  }
+  await runLockChild(code, tmp, 'HANDOFF_OK');
 });
 
 // Concurrent multi-process property test: simulate whole class of --and + concurrent finish shapes
