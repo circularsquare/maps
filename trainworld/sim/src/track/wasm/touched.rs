@@ -84,6 +84,12 @@ impl Touched {
             self.edges.extend_from_slice(edges);
         }
     }
+
+    pub(super) fn note_nodes(&mut self, nodes: &[u32]) {
+        if !self.all {
+            self.nodes.extend_from_slice(nodes);
+        }
+    }
 }
 
 #[derive(Default)]

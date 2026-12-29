@@ -26,8 +26,8 @@ impl LaneShifts {
 }
 
 impl Network {
-    pub(crate) fn stations_near(&self, pieces: &[u32]) -> std::collections::BTreeSet<u32> {
-        let mut checked = std::collections::BTreeSet::new();
+    /// The live pieces within `LANE_REACH_M` of `pieces`, one of those only when near another.
+    pub(super) fn pieces_beside(&self, pieces: &[u32]) -> std::collections::BTreeSet<u32> {
         let mut out = std::collections::BTreeSet::new();
         for &e in pieces {
             if !self.edge_ok(e) { continue; }
@@ -36,16 +36,16 @@ impl Network {
             let pad = LANE_REACH_M * self.k_at(y0).max(self.k_at(y1));
             let near = self.grid.in_box([x0 - pad, y0 - pad, x1 + pad, y1 + pad])
                 .unwrap_or_else(|| (0..self.edge_count() as u32).collect());
-            for f in near {
-                if f == e || !self.edge_ok(f) || !checked.insert(f) {
-                    continue;
-                }
-                let ends = [self.edge_a[f as usize], self.edge_b[f as usize]];
-                let nodes = self.platforms_on(f, 0.0).into_iter().map(|p| p.node).chain(ends);
-                out.extend(nodes.filter(|&n| self.station_faced(n)).map(|n| self.spread_node(n)));
-            }
+            out.extend(near.into_iter().filter(|&f| f != e && self.edge_ok(f)));
         }
         out
+    }
+
+    pub(crate) fn stations_near(&self, pieces: &[u32]) -> std::collections::BTreeSet<u32> {
+        self.pieces_beside(pieces).into_iter().flat_map(|f| {
+            let ends = [self.edge_a[f as usize], self.edge_b[f as usize]];
+            self.platforms_on(f, 0.0).into_iter().map(|p| p.node).chain(ends)
+        }).filter(|&n| self.station_faced(n)).map(|n| self.spread_node(n)).collect()
     }
 
     pub(crate) fn added_track_pushes(&self, mut stations: std::collections::BTreeSet<u32>, added: &[(u32, u8)]) -> Vec<(u32, Vec<Push>)> {
@@ -452,19 +452,24 @@ impl Network {
 
     /// T-5089, T-5170: how far station `m` pushes track `(piece, key)` aside (ground m, left of `piece` looking a to b).
     /// Reads stored pushes once `spreads_known` (so an unspread station beside new track reports 0); falls back to
-    /// `lane_shifts` only during legacy load (`!spreads_known`) or for held `planned` faces.
-    pub(super) fn station_track_shift(&self, m: u32, piece: u32, key: u8, planned: bool) -> f64 {
+    /// `lane_shifts` only during legacy load (`!spreads_known`) or for a station laid `with` the ones being solved.
+    pub(super) fn station_track_shift(&self, m: u32, piece: u32, key: u8, with: LaidWith<'_>) -> f64 {
         if !self.station_faced(m) {
             return 0.0;
         }
-        if self.spreads_known && !(planned && self.station_planned(m)) {
+        if self.spreads_known && !self.is_laid_with(with, m) {
             if let Ok(pushes) = self.station_spread(m) {
                 return pushed_d(&pushes, piece, key, [0.0, self.edge_len[piece as usize]]).unwrap_or_default();
             }
             return 0.0;
         }
-        let (nodes, plats) = self.station_plats(m, planned);
-        let (all_nodes, plats, _) = self.expand_cluster(&nodes, plats, planned, None);
+        let (all_nodes, plats) = if let LaidWith::Held(_) = with {
+            gather_members(&self.held_members(m, None).0, |s| self.station_plats(s, true))
+        } else {
+            let (nodes, plats) = self.station_plats(m, with.planned());
+            let (nodes, plats, _) = self.expand_cluster(&nodes, plats, with.planned(), None);
+            (nodes, plats)
+        };
         let gone = self.gone_crossovers(&all_nodes);
         let scope = SpreadScope { allowed: None, gone: &gone };
         let mut found = 0.0;

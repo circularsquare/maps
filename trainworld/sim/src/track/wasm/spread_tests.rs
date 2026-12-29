@@ -1801,6 +1801,61 @@ fn t6443_tracks_between_two_stations_curve_in_all_or_none() {
         pushes
     };
     assert_eq!(uneven(false), uneven(true));
+
+    // T-8179: planned on built track and constructed together, two stations are laid as one by one. On four tracks only
+    // the middle two have platforms.
+    use super::polylines::rail_polylines_in;
+    for (tracks, count, gap) in [(6, 6, mixed), (4, 2, 1.5 * s160(3.0))] {
+        for reverse in [false, true] {
+            let tag = format!("{tracks} tracks, reverse {reverse}");
+            let plan = |one_by_one: bool| {
+                let mut a = api();
+                let e = route(&mut a, tracks);
+                assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+                let mut ids = [0; 2];
+                for i in if reverse { [1, 0] } else { [0, 1] } {
+                    assert_eq!(place(&mut a, e, [1000.0, 1200.0 + gap][i], TEMPLATE_ISLAND, count, 0.0), 0, "{tag}: {}", a.issues());
+                    ids[i] = a.last_stations()[0];
+                    assert!(a.w.net.fully_held(ids[i]));
+                    if one_by_one { assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues()); }
+                }
+                (a, e, ids)
+            };
+            // the drawing and the price before Construct are what it lays and takes
+            let construct = |a: &mut TrackApi, e: u32, what: &str| {
+                let drawn = a.w.net.in_construct_layout(|net| rail_polylines_in(net, &[e]));
+                let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+                assert_eq!(a.construct_all(), 0, "{tag}, {what}: {}", a.issues());
+                assert!((quote - a.last_charge()).abs() < 1e-6, "{tag}, {what}: quote {quote}, charge {}", a.last_charge());
+                let laid = rail_polylines_in(&a.w.net, &[e]);
+                assert_eq!(drawn.len(), laid.len(), "{tag}, {what}");
+                let off = drawn.iter().zip(&laid).map(|(p, q)| (p - q).abs()).fold(0.0, f64::max);
+                assert!(off < 1e-3, "{tag}, {what}: laid {off} m from the drawing");
+            };
+            let same = |a: &TrackApi, b: &TrackApi, ids: [u32; 2], was: [u32; 2], what: &str| for (n, m) in ids.into_iter().zip(was) {
+                let (p, q) = (a.w.net.stored_spread(n), b.w.net.stored_spread(m));
+                assert!(!p.is_empty() && !Network::pushes_differ(p, q), "{tag}, {what}: {p:?}\n{q:?}");
+            };
+            let (one, _, was) = plan(true);
+            for p in one.w.net.stored_spread(was[0]) {
+                assert!(near(one.w.net.spread_push_at(p.piece, p.key, 1100.0 + gap / 2.0, &[]).own_line_m(), p.d.own_line_m()), "{tag}: {p:?}");
+            }
+            let (mut both, e, ids) = plan(false);
+            construct(&mut both, e, "together");
+            same(&both, &one, ids, was, "together");
+
+            let (mut a, e, ids) = plan(false);
+            assert_eq!(a.set_blueprint_off(&[], &[ids[1]], true), 0, "{tag}: {}", a.issues());
+            construct(&mut a, e, "one off");
+            assert!(!a.w.net.station_built(ids[1]));
+            let left = a.w.net.stored_spread(ids[0]);
+            assert!(!left.is_empty() && left.iter().all(|p| p.l[1] > 0.0), "{tag}: {left:?}");
+            assert_eq!(a.set_blueprint_off(&[], &[ids[1]], false), 0, "{tag}: {}", a.issues());
+            // (its drawing leaves out the curve Construct lays again at the built one: notes/T-8179.md)
+            assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+            same(&a, &one, ids, was, "the other after it");
+        }
+    }
 }
 
 #[test]

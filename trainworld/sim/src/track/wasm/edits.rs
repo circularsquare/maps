@@ -74,14 +74,23 @@ impl TrackApi {
     }
 
     pub(super) fn done(&mut self, r: Result<EditResult, Vec<Issue>>) -> u32 {
-        self.done_with(r, false)
+        self.done_with(r, None, false)
     }
 
-    fn done_with(&mut self, r: Result<EditResult, Vec<Issue>>, kept_fresh: bool) -> u32 {
+    /// `owed`: what services worked out before the edit touched, which counts as its own.
+    fn done_with(&mut self, r: Result<EditResult, Vec<Issue>>, owed: Option<crate::track::world::Dirty>, kept_fresh: bool) -> u32 {
         self.money_short = None;
         match r {
-            Ok(r) => {
+            Ok(mut r) => {
+                // (owed services move no track)
+                let moved = self.w.net.refresh_held(&r.dirty.edges, &r.dirty.nodes);
+                if let Some(d) = owed {
+                    crate::track::world::merge_dirty(&mut r.dirty, d);
+                }
                 self.note_model_change(kept::ModelChange::Edit(&r.dirty, kept_fresh));
+                self.note_held(&moved);
+                // the app reads the rails of `dirty_edges` again
+                r.dirty.edges.extend(moved.pieces);
                 self.last = Some(r);
                 self.issues.clear();
                 self.impact = self.w.take_impact();
@@ -129,7 +138,15 @@ impl TrackApi {
         };
         // Off-history edits buying nothing must not fill a pre-existing fleet shortfall for free (f1fc40b25).
         let restore_fleet = matches!(mode.history, EditHistory::Off { .. }) && matches!(r, Ok((_, t)) if t <= 0.0);
+        // one player action sent as several edits: the app reads what all of them touched
+        let first = if history == (HistoryMode::Off { with_edit: true }) { self.last.take() } else { None };
         let out = self.settle_with(r, Some(&before), true);
+        if let Some(first) = first {
+            match &mut self.last {
+                Some(last) => crate::track::world::merge_dirty(&mut last.dirty, first.dirty),
+                None => self.last = Some(first),
+            }
+        }
         if restore_fleet {
             self.fleet = fleet;
         }
@@ -351,6 +368,19 @@ impl TrackApi {
         self.service_moved |= !(d.lines.is_empty() && s.rebuilt.is_empty() && s.recomputed.is_empty() && s.shared.is_empty() && s.demand.is_empty());
     }
 
+    /// What is drawn from Construct's layout moved: its pieces, their stations and the waiting lines over them.
+    pub(super) fn note_held(&mut self, moved: &HeldMoved) {
+        self.touched.note_edges(&moved.pieces);
+        self.touched.note_nodes(&moved.nodes);
+        self.kept.note_records(&moved.pieces, &moved.nodes);
+        let net = &self.w.net;
+        let mut waiting = net.lines_over(&moved.pieces);
+        waiting.sort_unstable();
+        waiting.dedup();
+        waiting.retain(|&l| net.line_ok(l) && !net.line_constructed(l));
+        self.w.svc.note_edited(&waiting);
+    }
+
     /// The game time now, from the clock worker (T-206): an edit that changes a line's departures
     /// takes effect from here, trains already running keep their places, and patterns from before
     /// are forgotten once their trains are no longer drawn.
@@ -392,17 +422,20 @@ impl TrackApi {
             self.w.svc.note_changes(&self.w.net, before, self.edit_at);
         }
         match r {
-            Ok((mut r, trains)) => {
+            Ok((r, trains)) => {
                 // T-4272: owed services worked out before the edit count as its own (a refused edit, an undo with nothing
                 // to take or a trial leaves them to `settle_owed`); what a path that did not pay them first worked out
                 // is paid within the edit's trains
-                if let Some(d) = self.owed_pending.take() {
-                    crate::track::world::merge_dirty(&mut r.dirty, d);
+                let mut owed = self.owed_pending.take();
+                if owed.is_some() {
                     self.settled_demand.clear();
                 }
                 if let Some(d) = self.w.take_owed_done() {
                     if kept_fresh { self.kept.note(&d); }
-                    crate::track::world::merge_dirty(&mut r.dirty, d);
+                    match &mut owed {
+                        Some(o) => crate::track::world::merge_dirty(o, d),
+                        None => owed = Some(d),
+                    }
                 }
                 self.cash -= r.charge + trains;
                 // an answered edit's services are owed, and so are its cars: `pay_owed` buys what the running lines lack
@@ -412,7 +445,7 @@ impl TrackApi {
                     let need = cars_needed(&self.w);
                     self.fleet = std::array::from_fn(|k| self.fleet[k].max(need[k]));
                 }
-                let out = self.done_with(Ok(r), kept_fresh);
+                let out = self.done_with(Ok(r), owed, kept_fresh);
                 self.last_trains = trains;
                 out
             }
@@ -666,7 +699,7 @@ impl TrackApi {
         let mut out = Vec::with_capacity(pis.len() * EDGE_PI_N);
         // T-1898: high-speed track's curves are labelled up to its own cap, not 160
         let top = kind.v_cap_on(&f.vert);
-        let spots = net.corner_spots(id, &line.v, &f);
+        let spots = net.as_drawn(Shown::Piece(id), |net| net.corner_spots(id, &line.v, &f));
         for (i, p) in pis.iter().enumerate() {
             let rad = f.radius.get(i + 1).copied().unwrap_or(0.0);
             let (mx, my) = if rad > 0.0 && !f.pieces.is_empty() { let (x, y, _) = geom::pos_at(&f.pieces, f.vert_s[i + 1]); (x, y) } else { (p.x, p.y) };

@@ -291,7 +291,7 @@ impl Network {
             stops: _, paths: _, links: _, apart: _, node_conns: _, next_end: _, buildings: _, keeps: _, keep_free: _,
             keep_epoch: _, crossings: _, grid: _, edge_lines_off: _, edge_lines: _, water_mask: _, terrain: _, roads: _,
             streets: _, time_zones: _, touch: _, track_changes: _, names_changed: _, names_all: _, repriced: _, priced: _,
-            node_wet: _, mask_epoch: _, wet_cache: _, brt_lanes: _, busways: _, busways_planned: _, spread_index: _, hover: _,
+            node_wet: _, mask_epoch: _, wet_cache: _, brt_lanes: _, busways: _, busways_planned: _, spread_index: _, held: _, hover: _,
             spreads_known: _, ends_state: _, axes_old: _, axes_turned: _, faces_old: _, balloons_old: _,
             single_balloons_old: _, legacy_old: _, legacy_04: _, station_ways_old: _, conns_old: _, links_old: _,
             old_side_joins: _, move_plan: _, unmarked_crossovers: _, unmarked_branches: _,
