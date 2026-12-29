@@ -95,6 +95,7 @@ export class Tools {
   earlyNode = -1;
   /** a double click's second click came while the segment was still being placed (T-445) */
   endRun = false;
+  hoverMouse: MouseEvent | null = null;
   hover: Snap | null = null;
   /** the track the pointer is beside, while drawing from beside track (T-1685) */
   hoverBeside: { edge: number; lx: number; ly: number } | null = null;
@@ -171,15 +172,6 @@ export class Tools {
   touchKey = "";
 
   constructor(readonly map: MlMap, readonly overlay: Overlay, readonly client: ClockClient) {
-    for (const k of ["keydown", "keyup"] as const) window.addEventListener(k, (e) => this.noSnapFrom(e));
-    window.addEventListener("blur", () => this.noSnapFrom({ ctrlKey: false, metaKey: false }));
-    // T-4871, T-5164: Ctrl pressed or let go over a track the delete tool shows toggles one-track preview, with no pointer move
-    for (const k of ["keydown", "keyup", "blur"] as const) window.addEventListener(k, (e) => {
-      if (tool.peek() === "delete" && this.delHover && !touchInput.peek()) {
-        const ke = e as KeyboardEvent;
-        deleteHover(this, ...this.delAt, k !== "blur" && (ke.ctrlKey || ke.metaKey));
-      }
-    });
     this.box = marksLayer(map);
     this.tag = document.createElement("div");
     this.tag.className = "tool-tag build-tag";
@@ -204,6 +196,9 @@ export class Tools {
     // T-1777: a pointer gone off the map leaves no ghost, ring or tag where it was; T-3130: a segment being
     // drawn keeps its ghost, and so its tag with the price or why it can't be built
     map.getContainer().addEventListener("mouseleave", () => {
+      const t = tool.peek();
+      const keep = t === "track" && this.start && !reachOn.peek();
+      if (!keep && !this.drawTool(t)) this.hoverMouse = null;
       if (reachOn.peek()) {
         this.pointer = null;
         return reachPointer(this, null, false);
@@ -211,7 +206,7 @@ export class Tools {
       if (tool.peek() === "line") this.stops?.leaveMap();
       hoverPath(null);
       if (touchInput.peek() || (!this.hover && !this.hoverBeside && !this.delHover && tool.peek() !== "point" && !hasXoHover())) return;
-      if (tool.peek() === "track" && this.start) return;
+      if (keep) return;
       this.hover = this.hoverBeside = null;
       this.pointSpot = null;
       if (tool.peek() === "point") this.pointer = null;
@@ -326,6 +321,7 @@ export class Tools {
     Object.assign(touchActions, { confirm: () => { if (!waitClick(this, "confirm", null)) this.carrying(touchConfirm(this)); }, back: () => touchBack(this), stop: () => touchStop(this), drawn: () => placeTouch(this) });
     startClickWait(this);
     setRunBreak(() => dropRun(this));
+    effect(() => { tool.value; touchInput.value; this.hoverMouse = null; });
     effect(() => {
       tool.value;
       touchInput.value;
@@ -402,15 +398,11 @@ export class Tools {
    * put a click past a dead end onto that end (`danglingEndSnap`). */
   noSnap = false;
 
-  /** Follow Ctrl or Cmd from a pointer or key event; a change redraws the ghost where the pointer is. */
-  noSnapFrom(e: { ctrlKey: boolean; metaKey: boolean }) {
-    const on = e.ctrlKey || e.metaKey;
-    if (on === this.noSnap) return;
+  noSnapFrom(e?: MouseEvent | KeyboardEvent) {
+    const on = !!(e?.ctrlKey || e?.metaKey);
+    if (this.noSnap === on) return;
     this.noSnap = on;
     this.streetSwitch();
-    const p = this.pointer;
-    if (tool.peek() === "line" && this.busStops?.active && p) this.busStops.hover(p.px, p.py, on); // T-4069
-    this.refreshBuildHover();
   }
 
   private refreshBuildHover() {
@@ -556,7 +548,7 @@ export class Tools {
     if (t === "delete") return deleteHover(this, e.point.x, e.point.y, !!(e.originalEvent?.ctrlKey || e.originalEvent?.metaKey));
     const d = this.drawTool(t);
     if (d) return d.move(e);
-    if (e.originalEvent) this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
+    if (e.originalEvent) this.noSnapFrom(e.originalEvent);
     if (t === "line") {
       const bus = this.busStops?.active;
       const aim = bus ? null : aimAt(this, e.point.x, e.point.y, !!e.originalEvent?.shiftKey);
@@ -572,7 +564,6 @@ export class Tools {
       zoom: this.map.getZoom(), pitch: this.map.getPitch(), bearing: this.map.getBearing(),
     };
     if (t === "track" && reachOn.peek()) return reachPointer(this, e.point, false);
-    this.streetSwitch();
     this.ghostSpent = false;
     if (t === "point") {
       this.pointSpot = pointHover(this, e.point.x, e.point.y);
@@ -612,11 +603,10 @@ export class Tools {
     const t = tool.peek();
     if (t === "track" && reachOn.peek()) return reachPointer(this, e.point, true);
     if (t === "track") {
-      this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
-      this.streetSwitch();
+      this.noSnapFrom(e.originalEvent);
       trackClick(this, e);
     } else if (t === "station") {
-      this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
+      this.noSnapFrom(e.originalEvent);
       this.carrying(stationClick(this, e));
     }
     else if (t === "line") this.carrying(lineClick(this, e));
