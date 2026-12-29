@@ -775,7 +775,12 @@ impl Network {
         let platforms: Vec<_> = ways.iter().map(|&(_, path, at)| self.row_platforms(path, at, circle, built_only)).collect();
         let mut missed = vec![];
         for (r, &(stations, path, at)) in ways.iter().enumerate() {
-            let turns = self.path_reversals(path);
+            let mut turns = self.path_reversals(path);
+            // (a way back with stops of its own may turn at a platform still to be built where the way out has one: a line
+            // that runs so runs on, and passes that stop on the way back)
+            if r == 1 && !turns.is_empty() && self.exact_asymmetric(l) {
+                turns.clear();
+            }
             for (j, &s) in stations.iter().enumerate() {
                 // (a turn back partway arrives on the same track both ways)
                 let end = j == 0 || j + 1 == stations.len() || turns.contains(&at.0[j]);

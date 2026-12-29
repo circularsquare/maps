@@ -202,11 +202,67 @@ fn t7508_a_blueprint_platform_the_other_way_does_without_stops_no_line() {
     assert_eq!(b.w.net.line_runs(l), &runs, "as saved");
 }
 
+/// T-8065: a way back with stops of its own turns at a platform still to be built, where the way out has one that is: on
+/// built track the line runs on, and passes that stop on the way back.
+fn a_way_back_turning_at_a_platform_to_build_runs_on() {
+    use super::test_util::scenes::{piece_near, station_named, straight};
+    // a stem from 0 to 2000 with S near its end; both branches join it from the west
+    let mut a = straight(2, 2000.0, &[]).a;
+    let e = piece_near(&a, 1000.0, 0.0);
+    assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    let j = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_x[n as usize].abs() < 1.0).unwrap();
+    for y in [900.0, -900.0] {
+        let ends = [1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -4000.0, y, 0.0];
+        assert_eq!(a.add_route(&ends, &[-1500.0, y / 3.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    }
+    let [west, end, side, stem] = [(-3500.0, 900.0, "A"), (-3500.0, -900.0, "B"), (-2500.0, 650.0, "C"), (1700.0, 0.0, "S")].map(|(x, y, name)| {
+        if name == "S" { a.set_station_one(&[x, y - 10.0]); }
+        assert_eq!(a.add_station(2, piece_near(&a, x, y), x, y, 60, name.into()), 0, "{}", a.issues());
+        station_named(&a, name)
+    });
+    a.set_station_one(&[]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[west, side, stem, end], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let index = |a: &TrackApi, r: usize, n: u32| a.w.net.line_runs(l)[r].iter().position(|x| x.serves == n).unwrap() as u32;
+    let at = index(&a, 0, side);
+    assert_eq!(a.take_place(l, place_of(&a, l, 0, at)), 0, "{}", a.issues());
+
+    let places = |a: &TrackApi| [0, 1].map(|r| a.w.net.line_runs(l)[r][index(a, r, stem) as usize].place.unwrap());
+    let keys = |a: &TrackApi| a.w.net.station_data(stem).unwrap().at.iter().map(|p| p.place()).collect::<Vec<_>>();
+    let built = places(&a)[1];
+    let other = 1 - built;
+    assert_eq!(keys(&a), [built], "premise: one platform");
+    // the way back to the other platform: the first time the track to it is built too
+    let turn_at_other = |a: &mut TrackApi| {
+        assert_eq!(a.add_station_platform(stem, other, 1.0, 1, 0), 0, "{}", a.issues());
+        let before = place_of(a, l, 1, index(a, 1, side));
+        assert_eq!(a.put_stop_by(l, before, true, stem, 0, other as u32), 0, "{}", a.issues());
+        if let Some(k) = a.w.net.line_runs(l)[1].iter().position(|x| x.serves == stem && x.place == Some(built)) {
+            assert_eq!(a.take_place(l, place_of(a, l, 1, k as u32)), 0, "{}", a.issues());
+        }
+        assert_eq!(places(a), [built, other]);
+    };
+    turn_at_other(&mut a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.set_station_way(stem, 90.0), 0, "{}", a.issues());
+    if keys(&a) != [built] { assert_eq!((a.undo(), a.set_station_way(stem, 270.0)), (0, 0), "{}", a.issues()); }
+    assert_eq!(keys(&a), [built]);
+    turn_at_other(&mut a);
+    assert!(a.w.net.exact_asymmetric(l) && a.w.net.has_blueprint_platforms(stem), "premise");
+    assert!(a.w.net.line_constructed(l));
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    assert!(b.w.svc.lines[l as usize].running, "{}", b.line_issue(l));
+}
+
 /// T-5249: removing or moving a station platform with stopping lines (simple, exact, one-way stop, terminus,
 /// and asymmetric exact return) succeeds without refusing, drops or re-assigns affected stops cleanly, leaves
 /// unroutable lines broken instead of refusing, and preserves undo/redo.
 #[test]
 fn t5249_remove_platform_with_stopping_lines() {
+    a_way_back_turning_at_a_platform_to_build_runs_on();
     // 1. One-way stop on the removed platform (both exact and simple): drops the stop and reroutes [A, C].
     for exact in [false, true] {
         let mut w = world();

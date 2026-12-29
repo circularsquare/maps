@@ -398,11 +398,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`route_cycle`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
   (`CycleInput::on_track`), in the same edit (`TrackWorld::apply_rerouted`); one with no such way is left broken,
-  never refused. Every two-way open rail line stores its return run once (`Network::line_back`, saved, set by `Op::Line`
-  so an undo puts it back); `back_run` reads only that store (and `None` for a line that runs once), and `build_run`
+  never refused. Every two-way open rail line stores its return run's path once (`Network::line_back`, saved, set by `Op::Line`
+  so an undo puts it back), its stops being the way back's own (`Circuit`), listed as the line's mode has them (`return_rows`); `back_path` reads only that store (and `None` for a line that runs once), and `build_run`
   builds the return run from it (a rail line runs only when all its track, stations and platforms are built; a loop that runs one way
   has no return run and needs none). On load and reload
-  (`Network::keep_backs`, which also lists each return's stops as the line's mode has them), any two-way rail line saved without a return — or with a stale one that fails the route check
+  (`Network::keep_backs`, which also puts each line's stop list in the order its two runs give it, so that no later edit moves it), any two-way rail line saved without a return — or with a stale one that fails the route check
   while the worked-out return passes — stores its return (`Network::partner_back`
   where every step is a valid move or turn, else the cycle router). A return that passes the route and gap
   checks stays put. After repairs, a running line whose return failed those checks or whose route was repaired

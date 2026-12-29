@@ -1933,11 +1933,10 @@ fn a_waiting_waypoint_moves_to_the_hop_of_its_stops() {
 
 /// A way back's list that holds more stops than the line's own takes no stop after a row past the line's last.
 fn a_stop_after_a_row_past_the_line_is_refused() {
-    let (mut t, l, [a, x1, x2, b], middle) = detour_line();
+    let (mut t, l, [_, x1, x2, _], middle) = detour_line();
     let e = detour_leg(&t, x1, middle);
     assert_eq!(t.put_via(l, e, detour_slot(&t, e, 1), 0.5, None, Some(place_of(&t, l, 1, 0)), false), 0, "{}", t.issues());
     t.w.net.update_line_runs(l, |runs| for (i, x) in [(1, x2), (2, x1)] { runs[1].insert(i, crate::track::runs::RunStop::auto(x)); });
-    println!("ZZ {:?} rows {:?} stops {:?} vias {:?}", t.w.net.line_runs(l), t.w.net.back_rows(l), t.w.net.line_stops(l), t.w.net.line_vias(l));
     let d = t.w.net.line_data(l).unwrap();
     assert_eq!(t.w.net.via_gap(&d, d.circuit.all_vias().next().unwrap()), Some(2), "premise: a row past the line's two stops");
     assert_ne!(t.put_stop_by(l, via_at(&t, l, 0), false, x2, 2, 255), 0);

@@ -297,10 +297,11 @@ pub(crate) fn strip_lrs1(bytes: &[u8]) -> Vec<u8> {
 /// Line `l`'s pre-LRS1 `SavedStops` row, derived from its runs.
 /// A save of `a` as an older build wrote it, with `list` for line `l`'s way back.
 pub(crate) fn save_with_back_list(a: &mut TrackApi, l: u32, list: &[u32]) -> Vec<u8> {
-    let (i, table) = (l as usize, &mut a.w.net.load_table.lines);
-    assert!(table.is_empty(), "premise: loaded");
-    table.resize_with(i + 1, Default::default);
-    table[i].back = Some(list.to_vec());
+    assert!(a.w.net.load_table.lines.is_empty(), "premise: loaded");
+    let net = &a.w.net;
+    let mut rows: Vec<_> = (0..net.line_count() as u32).map(|k| if net.line_ok(k) { saved_row(net, k) } else { Default::default() }).collect();
+    rows[l as usize].back = Some(list.to_vec());
+    a.w.net.load_table.lines = rows;
     let bytes = a.save();
     a.w.net.load_table.lines.clear();
     bytes

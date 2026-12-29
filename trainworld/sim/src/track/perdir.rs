@@ -710,6 +710,16 @@ impl Network {
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
                 continue;
             }
+            // A save may have a stop of the way back alone in a place the list no longer gives it. Put right here, no later
+            // edit of the line moves its list.
+            if !self.line_circuit[i].runs()[1].is_empty() && self.line_back[i].is_some() {
+                let mut d = self.line_data(l).unwrap();
+                d.sync_stops(self);
+                if d.stops != self.line_stops(l) {
+                    self.line_stops[i] = self.stops.replace(self.line_stops[i], &d.stops);
+                    changed = true;
+                }
+            }
             let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
             if path.is_empty() {
                 continue;

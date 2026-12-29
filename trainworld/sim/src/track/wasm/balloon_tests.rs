@@ -725,6 +725,11 @@ fn end_loop_with_stops_past_one_laps_end() {
                 let mut rows = list.iter();
                 assert!(a.w.net.line_runs(l)[r].iter().all(|s| rows.any(|&x| x == s.serves)), "{runs:?}: way {r} in {:?}", a.w.net.line_stops(l).iter().map(|&n| name(a, n)).collect::<Vec<_>>());
             }
+            if pick.is_none() && left == ["A B H B A", "A B G B A"] {
+                let mut copy = api();
+                assert!(copy.load(&a.save()));
+                an_old_list_is_put_right_on_load(&mut copy, l, [stops[0], ones[1], stops[1], ones[0], stops[1], stops[0]]);
+            }
             if let Some((lap, way)) = pick {
                 let run = &a.w.net.line_runs(l)[if runs[0].ends_with('A') { lap } else { way }];
                 let picked = run.iter().filter(|x| x.serves == stops[1] && x.is_pinned()).count();
@@ -734,6 +739,35 @@ fn end_loop_with_stops_past_one_laps_end() {
             assert_eq!(a.undo(), 0);
         }
     }
+}
+
+/// T-8065: an older build stored line `l`'s stops in the order `old`, which is not its way back's. Loading puts the list
+/// right, with the route and a waypoint on the way back where they were, and a rename then moves nothing.
+fn an_old_list_is_put_right_on_load(a: &mut TrackApi, l: u32, old: [u32; 6]) {
+    let state = |a: &TrackApi| {
+        let d = a.w.net.line_data(l).unwrap();
+        assert!(!a.line_broken(l) && a.w.svc.lines[l as usize].running, "{}", a.line_issue(l));
+        let stops = d.circuit.runs().each_ref().map(|r| r.iter().map(|s| s.serves).collect::<Vec<_>>());
+        (d.stops.clone(), stops, a.w.net.line_vias(l).to_vec(), d.path, d.back)
+    };
+    let e = super::test_util::scenes::piece_near(a, 1100.0, 0.0);
+    let back = a.w.net.back_path(l).unwrap();
+    let key = back.iter().rev().copied().find(|&p| path_edge(p) == e).map(crate::track::net::path_key).unwrap();
+    let slot = a.w.net.edge_recs[e as usize].slot_of(key).unwrap() as u32;
+    let last = a.w.net.line_runs(l)[1].len() as u32 - 2;
+    assert_eq!(a.put_via(l, e, slot, 0.5, None, Some(super::test_util::place_of(a, l, 1, last)), false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let right = state(a);
+    assert_eq!(right.2.iter().map(|v| v.run).collect::<Vec<_>>(), [1], "premise: a waypoint on the way back");
+    assert_ne!(right.0, old, "premise: another order");
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.stops = old.to_vec();
+    a.w.net.put_line_with_service(l, Some(d), false).unwrap();
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    assert_eq!(state(&b), right, "loaded");
+    assert_eq!(b.set_line_look(l, "Renamed".into(), 1), 0, "{}", b.issues());
+    assert_eq!(state(&b), right, "renamed");
 }
 
 /// T-8232: on an exact end loop a click puts the stop in each lap at that lap's own quickest place, and a shift-click takes

@@ -5,6 +5,13 @@ Written 2026-12-28 by the track lead against master c2b63f3cb, from `notes/T-806
 **Plan check, 12-28: pass with fixes** (`notes/T-8065-check-L2.md`), all taken in below; I confirmed the old-save one in the code. Item 1 is new since that check, so run the check again when
 landing 1 is on master, against the code as it is then.
 
+**Brought up to date with landing 1, 12-29** (branch `claude/t-8065`, `notes/T-8065.md`):
+- Still on the merged list after landing 1: `stop_spread`, `line_spines`, `turn_offers`, `keep_backs`. The first keeps the line's own list and isn't touched. `line_spines` and `turn_offers` get the same rows from `return_rows`: the app
+  and the turn rows count by the line's list. `keep_backs` stops storing its answer's stops.
+- `sync_stops` alone writes the list. Its branch that carried the way back's list along goes, and `sync_kept`, `sync_back`, `routed_back_stops`, `listed_stops` and `back_run` with it.
+- The review's fault 2 (the way back's list left behind when the order changes) can't happen without a second list. What stays of it: `keep_backs` puts an old order right on load, and `own_hop` finds the hop of a waypoint whose row spans two.
+- `asked_hop` is gone (T-8216), so only the reader of `LRW1` and `LRW2` makes a `SavedVia`.
+
 ## Model
 
 **Invariant: a line's stops are stored once, as each way's own stops (`Circuit`) and the line's row list; the stored way back is a path.**
