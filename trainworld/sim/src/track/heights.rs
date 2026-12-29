@@ -35,6 +35,10 @@ impl LaidRamp {
     fn moved(self, by: i64) -> Self {
         Self { s0: self.s0 + by, s1: self.s1 + by, ..self }
     }
+    /// Whether this is the same ramp, to a millimetre: laying a piece's ramps again rounds each place.
+    fn same(&self, o: &Self) -> bool {
+        self.to == o.to && (self.s0 - o.s0).abs() <= 10 && (self.s1 - o.s1).abs() <= 10
+    }
     fn within(self, len: i64) -> Self {
         Self { s0: self.s0.clamp(0, len), s1: self.s1.clamp(0, len), ..self }
     }
@@ -193,6 +197,10 @@ impl Room<'_> {
         self.flat_ones(&vert(from, ramps, len), 0, q64(len)).is_some()
     }
 
+    fn stays(&self, r: &LaidRamp) -> bool {
+        self.old.iter().any(|o| o.same(r))
+    }
+
     fn level_left(&self, from: Lv, ramps: &[LaidRamp], len: f64) -> bool {
         self.keeps.is_none_or(|l| {
             let starts = std::iter::once((from, 0)).chain(ramps.iter().map(|r| (r.to, r.s1)));
@@ -206,7 +214,7 @@ impl Room<'_> {
         let end = q64(len);
         for i in 0..ramps.len() {
             let was = ramps[i];
-            if self.old.contains(&was) {
+            if self.stays(&was) {
                 continue;
             }
             let (lo, hi) = (if i == 0 { 0 } else { ramps[i - 1].s1 }, ramps.get(i + 1).map_or(end, |r| r.s0));
@@ -216,12 +224,12 @@ impl Room<'_> {
             let (first, last) = kept_off.fold((lo, hi), |(a, b), s| {
                 if s[0] + s[1] <= 2.0 * was.mid() { (a.max(q64(s[1])), b) } else { (a, b.min(q64(s[0]))) }
             });
-            // As it is or as near as it may be, just past each crossing, or just short of it: rounded away from it, as a
-            // crossing on one level is a metre off a ramp.
+            // As it is or as near as it may be, just past each crossing, or just short of it, rounded away from it: right
+            // at it for one a level apart, a metre off for one on one level.
             let near = (first - was.s0).max(0) + (last - was.s1).min(0);
-            let past = |c: &Crossed| ((c.s + 1.0) * EASE_SCALE).ceil() as i64 - was.s0;
-            let short = |c: &Crossed| ((c.s - 1.0) * EASE_SCALE).floor() as i64 - was.s1;
-            let by = std::iter::once(near).chain(self.crossed.iter().flat_map(|c| [past(c), short(c)]));
+            let past = |s: f64| (s * EASE_SCALE).ceil() as i64 - was.s0;
+            let short = |s: f64| (s * EASE_SCALE).floor() as i64 - was.s1;
+            let by = std::iter::once(near).chain(self.crossed.iter().flat_map(|c| [past(c.s), past(c.s + 1.0), short(c.s), short(c.s - 1.0)]));
             let mut best: Option<(usize, i64, LaidRamp)> = None;
             for by in by.filter(|by| was.s0 + by >= first && was.s1 + by <= last) {
                 ramps[i] = was.moved(by);
@@ -237,27 +245,30 @@ impl Room<'_> {
     }
 }
 
-/// A line's `ramps`, laid as `now` says, moved along it or laid at another of the `lengths` (longest first) so that all
-/// track it crosses is on one level with it or a full level away, and the length they have then: the fewest crossings on
-/// one level, then the longest ramps, then the nearest place. None where there is no such place.
-pub fn clear_of(from: Lv, ramps: &[LaidRamp], len: f64, now: Ramps, lengths: &[Ramps], room: &Room) -> Option<(Vec<LaidRamp>, Ramps)> {
-    let some_stay = ramps.iter().any(|r| room.old.contains(r));
+/// A line's ramps moved along it so that all track it crosses is on one level with it or a full level away, and the length
+/// they have: the fewest crossings on one level, then the longest ramps, then the nearest place. `tries`: the lengths they
+/// may have, longest first, each with the ramps where it starts from. None where there is no such place.
+pub fn clear_of(from: Lv, len: f64, tries: Vec<(Ramps, Vec<LaidRamp>)>, room: &Room) -> Option<(Vec<LaidRamp>, Ramps)> {
     let mut best: Option<(usize, Vec<LaidRamp>, Ramps)> = None;
-    for &r in lengths {
-        let laid = if r.per_level == now.per_level {
-            ramps.to_vec()
-        } else {
-            let laid = lay_again(from, ramps, len, r);
-            if some_stay || !issues(from, &laid, r.floor, Lv::MIN).is_empty() {
-                continue;
-            }
-            laid
-        };
+    for (r, laid) in tries {
         if let Some((n, laid)) = room.placed(from, laid, len).filter(|p| best.as_ref().is_none_or(|b| p.0 < b.0)) {
             best = Some((n, laid, r));
         }
     }
     best.map(|(_, laid, r)| (laid, r))
+}
+
+/// What `clear_of` tries for `ramps`, laid as `now` says: them, and them laid again about their middles at each other one of
+/// the `lengths` they have room for. One of `old` stays as it is, and with it the length of all.
+pub fn tries(from: Lv, ramps: &[LaidRamp], len: f64, now: Ramps, lengths: impl Iterator<Item = Ramps>, old: &[LaidRamp]) -> Vec<(Ramps, Vec<LaidRamp>)> {
+    let some_stay = ramps.iter().any(|r| old.iter().any(|o| o.same(r)));
+    lengths.filter_map(|r| {
+        if r.per_level == now.per_level {
+            return Some((r, ramps.to_vec()));
+        }
+        let laid = lay_again(from, ramps, len, r);
+        (!some_stay && issues(from, &laid, r.floor, Lv::MIN).is_empty()).then_some((r, laid))
+    }).collect()
 }
 
 /// The ramps between `s0` and `s1` of a piece, from `s0`, and the level there: neither is on a ramp.
@@ -352,7 +363,7 @@ pub fn broken(from: Lv, ramps: &[LaidRamp], to: Lv, len: f64) -> Option<&'static
 
 /// Whether two pieces' ramps are the same to a millimetre.
 pub fn same(a: &[LaidRamp], b: &[LaidRamp]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(p, q)| p.to == q.to && (p.s0 - q.s0).abs() <= 10 && (p.s1 - q.s1).abs() <= 10)
+    a.len() == b.len() && a.iter().zip(b).all(|(p, q)| p.same(q))
 }
 
 /// The ramps of a piece `len` m long laid again as `r` says, each about its own middle.

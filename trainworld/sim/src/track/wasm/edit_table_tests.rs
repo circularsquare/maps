@@ -4,7 +4,7 @@ use crate::track::params::{LEVEL_H, PLATFORM_STRIP_MIN_M, TRACK_PITCH_M};
 use crate::track::world::Op;
 use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE};
 use crate::track::wasm::polylines::polylines_tests::i5_breaks;
-use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, lay_ramp_at, node_near, scenes::piece_near, unlisted_crossings};
+use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, from_old_save, lay_ramp_at, node_near, scenes::piece_near, unlisted_crossings};
 use crate::track::wasm::TrackApi;
 use Edit::*;
 
@@ -695,7 +695,7 @@ fn t8192_edits_lay_ramps_clear() {
             let code = relevel(&mut a, e, level);
             row(format!("a wide branch to {level}, built {built}"), &a, code, e, &[[233.0, 433.0]], 0);
             // Track across it on the ground: short of it is a level apart, past it is a crossing on one level.
-            for (x, ramp, flat) in [(100.0, [101.0, 301.0], 1), (150.0, [29.0, 149.0], 0)] {
+            for (x, ramp, flat) in [(100.0, [101.0, 301.0], 1), (150.0, [30.0, 150.0], 0)] {
                 let mut a = new();
                 let e = joined(&mut a, 900.0);
                 across(&mut a, x, 0.0);
@@ -721,7 +721,7 @@ fn t8192_edits_lay_ramps_clear() {
     assert!(a.line_running(0), "the line runs on");
     let first = laid(&a, e).0[0];
     row("built track with a line".into(), &a, code, e, &laid(&a, e).0, 0);
-    assert_eq!(first, [29.0, 149.0], "built track with a line");
+    assert_eq!(first, [30.0, 150.0], "built track with a line");
 
     // Room only where it crosses other track on one level: the crossing is in the price.
     let mut a = new();
@@ -776,8 +776,8 @@ fn t8192_edits_lay_ramps_clear() {
         }
         let (ramps, want, flat) = match steps.last() {
             Some(&2.0) => (vec![[2.0, 402.0]], 402.0, 0),
-            Some(&0.0) => (vec![], 351.0, 1),
-            _ => (vec![[151.0, 351.0]], 351.0, 0),
+            Some(&0.0) => (vec![], 350.0, 1),
+            _ => (vec![[150.0, 350.0]], 350.0, 0),
         };
         row(format!("past a station to {steps:?}"), &a, code, beyond, &ramps, flat);
         assert!((end - want).abs() < 1.0, "past a station to {steps:?}: priced for {end} m");
@@ -793,11 +793,94 @@ fn t8192_edits_lay_ramps_clear() {
     assert_eq!(a.add_station(0, home, 1900.0, 0.0, 200, "S".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     let code = a.rebuild_pieces(&[home], &[], 1.0, 0);
-    row("past a station, a ramp there before".into(), &a, code, beyond, &[[151.0, 351.0], [1000.0, 1200.0]], 1);
+    row("past a station, a ramp there before".into(), &a, code, beyond, &[[150.0, 350.0], [1000.0, 1200.0]], 1);
+
+    // The nearest ramp is the station's where the station would lay one of its length now: one ramp after a second change
+    // and none back on the ground, on track with its own longer ramps and where only a shorter one fitted too.
+    let past = |own: u16, len: f64, x: f64| {
+        let mut a = new();
+        let home = route(&mut a, free(0.0, 0.0), free(2000.0, 0.0), 2);
+        let beyond = extend(&mut a, home, 2000.0 + len, 0.0, 2);
+        if len < 1000.0 {
+            let node = at_node(&a, a.w.net.edge_b[beyond as usize]);
+            for side in [100.0, -100.0] { route(&mut a, node, free(2300.0 + len, side), 2); }
+        }
+        let mut d = a.w.net.edge_data(beyond).unwrap();
+        d.ramp = own;
+        a.w.sketch(from_old_save(beyond, d), false).unwrap();
+        let other = across(&mut a, 2000.0 + x, 0.0);
+        assert_eq!(a.add_station(0, home, 1900.0, 0.0, 200, "S".into()), 0, "{}", a.issue_kinds());
+        assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+        (a, home, beyond, other)
+    };
+    for (own, len, x, one, two) in [
+        (0, 2000.0, 150.0, [150.0, 350.0], [2.0, 402.0]), (300, 2000.0, 150.0, [150.0, 450.0], [2.0, 602.0]),
+        (0, 330.0, 100.0, [100.0, 300.0], [2.0, 242.0]), (120, 330.0, 100.0, [100.0, 220.0], [2.0, 242.0]),
+    ] {
+        for (steps, ramps, flat) in [(&[1.0][..], vec![one], 0), (&[1.0, 2.0], vec![two], 0), (&[1.0, 0.0], vec![], 1), (&[1.0, 2.0, 0.0], vec![], 1)] {
+            let (mut a, home, beyond, _) = past(own, len, x);
+            let code = steps.iter().map(|&l| a.rebuild_pieces(&[home], &[], l, 0)).sum();
+            row(format!("{len} m past a station with {own} m ramps to {steps:?}"), &a, code, beyond, &ramps, flat);
+        }
+    }
+    let (mut a, home, beyond, _) = past(0, 330.0, 150.0);
+    let code = a.rebuild_pieces(&[home], &[], 1.0, 0);
+    row("a shorter ramp past a station".into(), &a, code, beyond, &[[150.0, 270.0]], 0);
+    let code = a.rebuild_pieces(&[home], &[], 0.0, 0);
+    row("a shorter ramp past a station, back".into(), &a, code, beyond, &[], 1);
+    // The player's ramp of another length right there goes with the station too.
+    let mut a = new();
+    let home = route(&mut a, free(0.0, 0.0), free(2000.0, 0.0), 2);
+    let beyond = extend(&mut a, home, 4000.0, 0.0, 2);
+    assert_eq!(a.add_station(0, home, 1900.0, 0.0, 200, "S".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_edges_level(&[home], 1.0), 0, "{}", a.issue_kinds());
+    let near = a.w.net.ramp_spans(beyond)[0].0;
+    lay_ramp_at(&mut a, beyond, near, near + 120.0);
+    let code = a.set_edges_level(&[home], 2.0);
+    row("the player's ramp right past the platform".into(), &a, code, beyond, &[[2.0, 402.0]], 0);
+
+    // One further out than that is placed track and stays, with a ramp of the station's own in front of it: the player's
+    // ramp 50 m on, or the other track gone (it had moved less than its length, so only a lower ramp fits there).
+    for (gone, players, to, own, place) in [
+        (false, true, 2.0, [2.0, 202.0], [250.0, 450.0]), (true, true, 0.0, [2.0, 202.0], [250.0, 450.0]),
+        (true, false, 1.2, [2.0, 42.0], [200.0, 400.0]), (true, false, 0.8, [2.0, 42.0], [200.0, 400.0]),
+    ] {
+        let mut a = new();
+        let home = route(&mut a, free(0.0, 0.0), free(2000.0, 0.0), 2);
+        let beyond = extend(&mut a, home, 4000.0, 0.0, 2);
+        let other = across(&mut a, 2200.0, 0.0);
+        assert_eq!(a.add_station(0, home, 1900.0, 0.0, 200, "S".into()), 0, "{}", a.issue_kinds());
+        assert_eq!(a.set_edges_level(&[home], 1.0), 0, "{}", a.issue_kinds());
+        if gone {
+            assert_eq!(a.delete_pieces(&[other], &[]), 0, "{}", a.issue_kinds());
+        }
+        if players {
+            lay_ramp_at(&mut a, beyond, place[0], place[1]);
+        }
+        let stays = a.w.net.laid_ramps(beyond).to_vec();
+        let code = a.set_edges_level(&[home], to);
+        let id = format!("a placed ramp past a station to {to}, the player's {players}");
+        assert_eq!((stays.len(), a.w.net.laid_ramps(beyond).get(1)), (1, stays.first()), "{id}");
+        row(id, &a, code, beyond, &[own, place], 0);
+    }
+
+    // A ramp laid again a rounding off its old place is the old one still, and doesn't move for a crossing it could clear.
+    use crate::track::{geom::Ramps, heights};
+    let level = crate::track::geom::Lv::of;
+    let ramp = |by: f64| heights::LaidRamp::new(300.0 + by, 500.0 + by, level(-1));
+    let ground = [[0.0, 0.0], [100.0, 0.0]];
+    let old = [ramp(0.0)];
+    let crossed = vec![heights::Crossed { s: 200.0, vert: &ground, t: 50.0, flat: true, own: false }];
+    let moves = |old: &[heights::LaidRamp]| {
+        let crossed = crossed.iter().map(|c| heights::Crossed { ..*c }).collect();
+        let room = heights::Room { crossed, old, ..Default::default() };
+        heights::clear_of(level(0), 900.0, vec![(Ramps::exact(150.0), vec![ramp(0.0001)])], &room).unwrap().0
+    };
+    assert_eq!((moves(&old), moves(&[])), (vec![ramp(0.0001)], vec![ramp(-300.0)]));
 
     // Track with a planned move: where it lies now and where it goes are each laid clear.
     for (other, now, then, flat) in [
-        ([[3150.0, -600.0], [3150.0, 600.0]], [29.0, 149.0], [29.0, 149.0], [0, 0]),
+        ([[3150.0, -600.0], [3150.0, 600.0]], [30.0, 150.0], [30.0, 150.0], [0, 0]),
         ([[1800.0, -600.0], [4500.0, 600.0]], [151.0, 351.0], [121.0, 321.0], [1, 0]),
     ] {
         let mut a = new();
@@ -813,6 +896,24 @@ fn t8192_edits_lay_ramps_clear() {
         a.try_with_planned_view(false, |a| Ok(row(format!("{id}, planned"), a, code, e, &[then], flat[1]))).unwrap();
     }
 
+    // Drawn under a river from 550 to 700 m, other track at -1 at 490 m: no ramp in the river, though past it is clear.
+    let mut a = new();
+    across(&mut a, 490.0, -1.0);
+    a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 550.0 && x < 700.0));
+    a.w.reload();
+    let code = a.add_route(&ends(free(0.0, 0.0), to(900.0, 0.0, -1.0)), &[], 2, false);
+    let e = a.route_pieces[0];
+    row("drawn under a river".into(), &a, code, e, &[[289.0, 489.0]], 1);
+
+    // Right up to a crossing a level apart: a 260 m piece has 0.5 m to spare.
+    let mut a = new();
+    let e = joined(&mut a, 260.0);
+    across(&mut a, 121.6, 0.0);
+    let code = a.set_edges_level(&[e], 1.0);
+    let end = a.w.net.ramp_spans(e)[0].1;
+    row("right up to other track".into(), &a, code, e, &[[2.0, 122.0]], 0);
+    assert!((end - 121.6).abs() < 0.001, "the ramp ends at {end}");
+
     // Another type has longer ramps. No crossing goes between one level and a level apart for it.
     for (at, x, level, flat) in [(300.0, 440.0, 0.0, 0), (300.0, 440.0, -1.0, 1), (2.0, 150.0, 0.0, 0)] {
         let mut a = new();
@@ -822,7 +923,7 @@ fn t8192_edits_lay_ramps_clear() {
         assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
         let code = a.rebuild_pieces(&[e], &[], f64::NAN, 2);
         if at == 300.0 {
-            row(format!("high speed, other track at level {level}"), &a, code, e, &[[239.0, 439.0]], flat);
+            row(format!("high speed, other track at level {level}"), &a, code, e, &[if level == 0.0 { [240.0, 440.0] } else { [239.0, 439.0] }], flat);
         } else {
             assert_eq!((code != 0, a.issue_kinds().as_str()), (true, "Crossing"), "past it is the only room");
             assert_eq!(laid(&a, e), (vec![[2.0, 122.0]], flat));
@@ -830,7 +931,7 @@ fn t8192_edits_lay_ramps_clear() {
     }
 
     // A branch's end moved up the ramp of the track it leaves, with track on the ground across the branch.
-    for (y, ramp) in [(500.0, [902.0, 1102.0]), (600.0, [1007.0, 1207.0])] {
+    for (y, ramp) in [(500.0, [901.0, 1101.0]), (600.0, [1006.0, 1206.0])] {
         let mut a = new();
         let e = route(&mut a, free(0.0, 0.0), to(4000.0, 0.0, 1.0), 2);
         assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
@@ -849,7 +950,7 @@ fn t8192_edits_lay_ramps_clear() {
         route(&mut a, free(x, 12.0), free(x, 400.0), 2);
         let code = over_the_near_rail(&mut a, 1000.0, 1.0, 600.0, level);
         let e = a.route_pieces[0];
-        row(format!("a drawn branch to {level}"), &a, code, e, &[[179.0, 379.0]], 0);
+        row(format!("a drawn branch to {level}"), &a, code, e, &[[180.0, 380.0]], 0);
     }
 
     // A bridge over water from 500 to 600 m, other track a level up `off` m short of the shore.
@@ -869,6 +970,42 @@ fn t8192_edits_lay_ramps_clear() {
         row(format!("a bridge, other track {off} m off"), &a, code, e, &[ramp, far], usize::from(off != 150.0));
         assert_eq!([raised[0], raised[raised.len() - 1]], [ramp[1], far[0]], "the preview's bridge, {off} m off");
     }
+
+    // Two rivers, other track a level up 20 m short of the first: every ramp keeps its 200 m, also those with nothing in
+    // the way, and between rivers with no room for two of them the track stays up.
+    for (second, ramps) in [(1500.0, vec![[279.0, 479.0], [615.0, 815.0], [1286.0, 1486.0], [1615.0, 1815.0]]), (930.0, vec![[279.0, 479.0], [1040.0, 1240.0]])] {
+        let mut a = new();
+        across(&mut a, 480.0, 1.0);
+        a.w.net.set_water_mask(Box::new(move |x: f64, _y: f64| x > 500.0 && x < 600.0 || x > second && x < second + 100.0));
+        a.w.reload();
+        let code = a.add_route(&ends(free(0.0, 0.0), free(2400.0, 0.0)), &[], 2, false);
+        let e = a.route_pieces[0];
+        row(format!("rivers at 500 and {second} m"), &a, code, e, &ramps, 1);
+    }
+
+    // Shorter ramps where they cross less on one level: a second track lies under the far 200 m ramp, past the 120 m one.
+    let mut a = new();
+    across(&mut a, 480.0, 1.0);
+    across(&mut a, 780.0, 1.0);
+    a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 500.0 && x < 600.0));
+    a.w.reload();
+    let ends = ends(free(0.0, 0.0), free(2400.0, 0.0));
+    a.preview_route(&ends, &[], 2, false);
+    let labels: Vec<f64> = a.preview_ramp_labels().chunks_exact(3).map(|l| l[0].round()).collect();
+    let code = a.add_route(&ends, &[], 2, false);
+    let e = a.route_pieces[0];
+    row("shorter for fewer on one level".into(), &a, code, e, &[[306.0, 466.0], [620.0, 780.0]], 1);
+    assert_eq!(labels, [386.0, 700.0], "the hover's speed labels, in the middle of the ramps");
+
+    // Between close rivers too, where the shorter ones go down under track that the longer ones would stay up to meet.
+    let mut a = new();
+    across(&mut a, 480.0, 1.0);
+    across(&mut a, 765.0, 1.0);
+    a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 500.0 && x < 600.0 || x > 930.0 && x < 1030.0));
+    a.w.reload();
+    let code = a.add_route(&ends, &[], 2, false);
+    let e = a.route_pieces[0];
+    row("down between close rivers".into(), &a, code, e, &[[359.0, 479.0], [615.0, 735.0], [791.0, 911.0], [1040.0, 1160.0]], 1);
 
     // A ramp the edit doesn't lay stays, and the edit is refused for it.
     let mut a = new();

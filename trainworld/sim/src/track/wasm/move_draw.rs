@@ -253,7 +253,7 @@ impl TrackApi {
             let there = net.edge_ok(*id);
             let old = if there { net.laid_ramps(*id) } else { &[] };
             // (a new piece not drawn here is part of one the edit cut, with its ramps)
-            if d.ramps.is_empty() || d.ramps == old || !there && !redrawn.contains(id) {
+            if d.ramps.is_empty() || heights::same(&d.ramps, old) || !there && !redrawn.contains(id) {
                 continue;
             }
             let picked = asked.filter(|a| a.0.contains(id));
