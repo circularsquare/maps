@@ -40,3 +40,7 @@ I read the diff, the branch's source at 81025f0a9 and the task notes, and ran no
    - **Away from 180 on a plain anchor:** positions and drawing order are the same. The added cost is a few corner lookups per camera move. Real-network regions load nearest first in metres instead of degrees, as noted last time.
 
 VERDICT: FIX 1, 2, 3, 4
+
+## Third look (Neon, 12-29 07:45), at f692d0316
+
+All four points met. Landings 1 to 3 are reviewed; they go in after T-8179, from claude/t-4248-l3. Landing 4 needs Anita's answer (a-2026-12-29-22).
