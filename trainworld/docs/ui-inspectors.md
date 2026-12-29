@@ -866,8 +866,8 @@ instead.
   - **Closest stations** [`ui/inspector/ClosestStations.tsx`, `game/walks.ts`]: the three other stations with the shortest walk,
     built or blueprint (blueprint muted and marked), each with the chips of its lines (six at most, then "+n") and walking minutes
     (the metres on hover). A click selects it (and moves the map if it is off screen). Its own complex and stations of its own
-    name are left out, and each name is listed once. The walk is the demand model's routed walk ([demand-mode.md](demand-mode.md)
-    4.3) x the 1.3 detour at the model's 6 km/h; a station water cuts off shows "no walk", only when fewer than three can be
+    name are left out, and each name is listed once. The walk is the demand model's routed walk ([demand-runtime.md](demand-runtime.md)
+    "Routed walking and driving") x the 1.3 detour at the model's 6 km/h; a station water cuts off shows "no walk", only when fewer than three can be
     walked to within 10 km.
   - **Passages**: each passage touching the complex, its length (price on hover) and Remove.
   - **Connections**: each bus stop connected to a station of the complex, its name and lines, the distance and Remove; a click opens

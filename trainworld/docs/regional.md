@@ -123,7 +123,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   After merging those rows, `market_zones.py` computes fh and, where applicable, th to seven significant digits for every
   place, including places whose packs stayed the same.
 - **Commutes between zones**: the cross-pack part of the joint commute gravity
-  ([demand-kernel.md](demand-kernel.md) 4.4, [zones.md](zones.md) 4), solved over each group of packs whose
+  ([demand-runtime.md](demand-runtime.md) "Gravity between zones", [zones.md](zones.md) 4), solved over each group of packs whose
   outlines come within 50 km of each other (T-539), spread from 2 km gravity zones to the
   market's zones and kept where at least one a day travels between two 6 km zones (each home zone's
   dropped commuters given to its kept pairs). They travel at the local commute's timing (70/12/6/4/8%
@@ -147,7 +147,7 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   landmass most of that part's people live on, another part its world landmass where it
   reaches the grid's edge or lies on another landmass than the main part, else an island of its own), so the pair loses the car, keeps its places' plane, and with
   none takes the bound. A zone's sites walk and ride only to stations on its land, a station's land
-  being its nearest site's own part's (the local layer's rule, demand-mode.md 4.3).
+  being its nearest site's own part's (the local layer's rule, demand-rules.md "Mode choice").
   Where that cut-off leaves rail at 0 the trip explorer still gives the best route, at share 0 (T-5906). The city
   inspector's inter-city bar shows these trips as "Not traveling", not car [T-2216 stage 3]: per corridor
   `corridor_mode`'s car share is 0 between landmasses and the share of its trips between zones on two
@@ -204,8 +204,8 @@ by its group's factor and its origin country's value of time (`set_fare_factors`
 gives them) [T-1286]. Commutes and outings between zones keep one group, the car's money at 3
 minutes a dollar and the fare at their home's weight in mode choice, but share the longer trips'
 route search, so they too pick routes at 0.4 (the lie; notes/T-3239.md). Rail's cost covers the
-whole rail trip, access included, and is chosen as in the local layers (T-718, demand-mode.md
-4.3, T-710): the pair's riders spread over its station pairs (up to 8 access stations at each end, 5.2)
+whole rail trip, access included, and is chosen as in the local layers (T-718, demand-rules.md
+M85–M86, T-710): the pair's riders spread over its station pairs (up to 8 access stations at each end, 5.2)
 by their whole cost, access and egress included, at the station choice's scale for the zones'
 distance (0.33 a perceived minute from 12 km, so nearly every pair), softened past 60 minutes by
 sqrt(60 / T) with T the car's perceived minutes (`rel_soft`: 0.19 at 3 hours by car, 0.12 at 8),
@@ -217,7 +217,7 @@ air by hours on the train: notes/T-5573-stage1.md.
 - *Car*: the rule is 15 minutes plus 1.25 times the great-circle distance at 85 km/h, plus the
   car's running cost a road km (T-1521: the two places' countries' mean of `countryIncome.json`
   `car`, gasoline at the pump at 8.5 litres a 100 km plus motorway tolls where they go by distance;
-  the market row's `cu`, 15 cents where a row has none) and the destination's parking (the local rule, docs/demand-mode.md 4.3, baked into the
+  the market row's `cu`, 15 cents where a row has none) and the destination's parking (the local rule, docs/demand-rules.md "Mode choice", baked into the
   market pack's `site_park`), both split over two occupants, the running cost at each income group's
   minutes a dollar (T-1431); no tolls at borders, distance tolls inside the running cost
   (T-270, T-1521), and North Korea's roads are open like any other's. Only within a landmass.
@@ -282,11 +282,11 @@ at least 1M passengers a year, the biggest eight; a route of 50,000 passengers a
 flight (both from the flights project's FR24 file, read offline only). Commutes between zones
 choose walking, rail or the car as local commutes do: walking takes its part of the three-way logit (the walk's
 weight against the car, the walk tier and the 10 km walk reach as locally, at the zones' centre distance,
-T-4721), rail and the car split the rest on the ratio curve of their costs (demand-mode.md 4.3, T-918), the drive weighted
+T-4721), rail and the car split the rest on the ratio curve of their costs (demand-rules.md "Mode choice", T-918), the drive weighted
 1.33 plus the work end's parking; their loads are the work purpose's [T-158]. Everyday outings between zones choose the same way
 (`LineTrip::rail_share` for both), on the walk zones.md 4a gives them and the car at their purpose's weight. The walking rule (a station pair slower than
 walking is no option) is not applied to them, nor to the outings.
-Their drive, and the everyday outings', is the local car's (demand-mode.md 4.3 "Driving", `local_drive`) [T-4721]:
+Their drive, and the everyday outings', is the local car's (demand-rules.md M74–M77, `local_drive`) [T-4721]:
 no 15 minutes to start, each end's first 2 km on local streets and up to 8 km more on main roads at that end's
 speeds, the road 1.25 times the straight line times the zone pair's routed road km ratio (its minutes ratio stays the
 longer trips': its fitted 24 minutes at the ends are what the street speeds stand for). Each end's speeds are the mean
@@ -333,7 +333,7 @@ loads the lines, so they add up to its entries and exits.
 
 ## 5.3 Park-and-ride
 
-The regional layer rides to stations as the local layer does ([demand-mode.md](demand-mode.md) 4.3, T-371),
+The regional layer rides to stations as the local layer does ([demand-rules.md](demand-rules.md) "Mode choice", T-371),
 through the same `kernel::access_options` [T-373]: from each 2 km zone of the market's sites
 (their homes and jobs, as a local zone's, give the drive's speeds and the parking), the cheapest
 station of each of 6 lines (`ride_lines`) within 15 km: the 4 cheapest lines, then up to 2 line

@@ -17,7 +17,10 @@ resident part of the draw by regional income. The row pass rescales `fh` to keep
 total fixed. Far trips abroad use `fx`, `ta x tx` and the directed border number.
 The car's perceived minutes add its country's fuel and tolls a road km (`carUsdPerKm`) and the destination zone's parking
 (`site_park`: the local parking rule's mean over drivers at each site's 2 km zone, job-weighted), both halved for two occupants
-(`routed_car`, a `Cost` of minutes and dollars). T-378: the plane (`air_cost`, [regional.md](regional.md) 5.1) is priced per pair of
+(`routed_car`, a `Cost` of minutes and dollars). For `site_park`, `park_by_cell` in `pipeline/intercity.py`
+copies the parking and congestion calculations from `park_parts` and `cordon_by_zone`.
+When M78–M80 or M83 changes, update that copy and rebuild the market packs.
+T-378: the plane (`air_cost`, [regional.md](regional.md) 5.1) is priced per pair of
 places (`PairRule`: car or not, the flight's minutes and fare, the crossings, the routed drive, and
 the plane's share of the trips not by rail over the departing place's income groups). T-1431: a
 place's row carries its income groups (`fg`, from the app's `marketWorld`), and each zone pair's
@@ -76,7 +79,7 @@ and `commute_trips`, from `bin/joint_gravity.rs --packs` by way of its group's
 `data/built/pairs/<group>.joint_commutes.json` (pipeline/market_zones.py); at opening merged by zone pair, at `set_network` kept between served
 zones (`cpairs`), and in each period's pass chosen
 once per commuter on its home-to-work station pairs (rail against the car on the cost ratio as in
-4.3, T-918; drive x 1.33 + parking at work; access weights at the damped logit's scale; the home
+demand-rules.md M59–M60, T-918; drive x 1.33 + parking at work; access weights at the damped logit's scale; the home
 end with rides, [regional.md](regional.md) 5.3), outward legs at `TO_WORK[q]`, the trip home at `TO_HOME[q]` on the
 same pairs reversed; their own assignment (`c_avg`) is the work purpose's share of the market's
 loads (`commute_loads`; the worker moves it from longer trips to work), with their own corridors

@@ -422,7 +422,7 @@ by a native bin (`joint_gravity`) with the kernel's own code. Every home's commu
 over every job in reach, in its own zone or another, so moving a zone line moves no commuter.
 
 - **Within one pack** a pair uses the pack's own decay table and border factor, exactly as the pack
-  does at runtime (with thin country's 4 km blocks too, docs/demand-kernel.md 1, T-852). Across
+  does at runtime (with thin country's 4 km blocks too, docs/demand-runtime.md "Gravity between zones", T-852). Across
   packs a block stands at the middle of its four squares. Every pack the solve balances takes
   its country's reach as a curve with no flat near end and ships it in its gravity block; a fixed neighbour keeps its own.
 - **Across packs** a pair uses the great-circle distance between the two gravity zones' centres,
@@ -458,7 +458,7 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   work zone is in the home's own pack included, kept apart from the balanced pairs when pairs under
   1 a day are dropped. The balance takes the rest: each such zone keeps 99% of its workers and each
   pack's jobs are scaled to its homes' total, so the balanced shares by pair do not move. The
-  balance itself has the pull cap (docs/demand-kernel.md 1): a zone's jobs pull at most 20 times
+  balance itself has the pull cap (docs/demand-runtime.md "Gravity between zones"): a zone's jobs pull at most 20 times
   harder or more weakly than its pack's mean, its pack's other zones filled at one ratio so the
   pack's net exchange stays nil.
 - **The balance** (T-297) is solved per group of packs joined by any pair within the cut (groups
@@ -522,7 +522,7 @@ of the zones' centres (T-4721), then a logit at 0.10 per perceived minute, the l
 sites' density, regional.md 5.1, T-4721) weighted 1.33 plus parking at the work end (5 minutes
 plus the work zone's parking, the local rule's mean over drivers, `site_park` job-weighted over the 6 km zone), against
 the best rail strategy with its walks, waits, transfers and fares, with the local commute's rail
-constant (`asc_rail`, 0; demand-mode.md 4.3), as the longer trips' is. A Saturday has 0.37 of a
+constant (`asc_rail`, 0; demand-rules.md "Mode choice"), as the longer trips' is. A Saturday has 0.37 of a
 weekday's commutes and a Sunday 0.24, with the weekend's work timing (purpose.rs `WORK_ROW`). Their loads join the
 work purpose's (T-158), so the purpose filter's "Work" shows them.
 
@@ -570,7 +570,7 @@ from both sides, so the everyday draw does not stop at the line.
   home end walks, or rides from 5 km (the commutes' access); the activity end walks, by attraction.
   The choice is the commutes' (section 4), with the commutes' car to the activity zone at the
   purpose's weight. The pair's walk is the one walk whose share with no rail, less the tenth who
-  never walk far (demand-mode.md 4.3), is the pack's share. Their
+  never walk far (demand-rules.md "Mode choice"), is the pack's share. Their
   loads join each purpose's in the purpose filter; their legs, rail and walking join the market's
   summary, by purpose.
 - **In selections and the trip explorer** (T-1229). A bubble selection's blocks (`selection_all_day` / `selection_rail_day`, after

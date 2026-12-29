@@ -35,7 +35,7 @@ discouraged by capacity and junction delays computed from scheduled frequencies
 
 The track is already a graph of directed segments between nodes, the shape a block system needs.
 The renderer reads **keyframes**: constant-acceleration phases (time, offset, speed, acceleration)
-along a path. The passenger model reads the service ([demand-kernel.md](demand-kernel.md)).
+along a path. The passenger model reads the service ([demand-runtime.md](demand-runtime.md) "Station search").
 
 ## 7. Technology
 

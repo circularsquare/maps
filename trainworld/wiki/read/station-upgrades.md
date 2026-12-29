@@ -16,5 +16,5 @@ A [cable car](cable-cars.md) station takes park and ride and a waiting room. Its
 
 **Passage.** A walkway between two stations so riders can change between them on foot. It costs US$10M plus US$90M a km of the straight line between them, and can be at most 1,000 m long. Its upkeep is the same share of its price, half at each end. Riders cross it at 2 m/s, and at a bus station it saves them 1 minute on each change. Bus stops can't have one. A drawn [station building](station-buildings.md) does a similar job for a whole cluster.
 
-Exact rule: `docs/track-and-service.md` "Station upgrades"; for what riders feel, `docs/demand-kernel.md` "Access and station-to-station times".
+Exact rule: `docs/track-and-service.md` "Station upgrades"; for what riders feel, `docs/demand-rules.md` "Mode choice".
 In the code: **main** `sim/src/track/upgrades.rs` `price`, also `passage_price`, `upkeep`, `pooled_turn_s`, `sim/src/shared/mod.rs` `PARK_RIDE_MIN`, `WAITING_ROOM_WAIT`, `PASSAGE_MPS` `sim/src/demand/network.rs` `CONNECTION_MIN`

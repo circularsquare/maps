@@ -1,6 +1,6 @@
 # Demand rules
 
-[Back to the spec](../SPEC.md). Who travels, where to and on which day: one row per rule, with its number. The docs behind the
+[Back to the spec](../SPEC.md). Who travels, where, when, how and who fits on board. Each rule has a number. The docs behind the
 rows are listed in Part D.
 
 **Principles** (every demand task reads these first):
@@ -86,7 +86,7 @@ comes from, or whose call it was and when. **Code** is the file and the name tha
 | M39 | A day has five periods, by local time at the line's first stop: morning peak 6-10, midday 10-16, evening peak 16-20, evening 20-24 and night 0-6. | judgement | `sim/src/shared/mod.rs` `PERIOD_HOURS` | `sim/src/track/boarding/tests.rs` `a_london_line_runs_on_londons_hours` |
 | M40 | A weekday's trips start in each period by the shares in "Weekday shares by period". | judgement on US surveys | `purpose.rs` `TABLE` (`out`, `ret`) | `days.rs` `day_shares_sum_to_one_and_weekday_is_the_tables` |
 | M41 | Commuters go home between the stations of their morning trip; on other outings the way out and the way home are chosen separately. | judgement | `api.rs` `TO_HOME`; `everyday.rs` | `everyday/tests.rs` `schedules_and_directional_service_are_independent` |
-| M42 | Everyone sits in a cable car, so riders only pay for crowding in time spent waiting for room. For other vehicles crowding goes by each period's busiest hour: 1.4 times its average hour in the peaks, 1.15 at midday, 1.3 in the evening, 1.5 at night. | judgement | `sim/src/shared/mod.rs` `PEAK_HOUR_FACTOR` | `sim/src/track/boarding/tests.rs` `shapes_keep_the_period_total_and_reach_the_busiest_hour` |
+| M42 | The busiest hour averages 1.4 times the period's hourly load in the peaks, 1.15 at midday, 1.3 in the evening and 1.5 at night. | judgement | `sim/src/shared/mod.rs` `PEAK_HOUR_FACTOR` | `sim/src/track/boarding/tests.rs` `shapes_keep_the_period_total_and_reach_the_busiest_hour` |
 | M43 | A new game starts on a Monday, and days 6 and 7 are a Saturday and a Sunday where the country says nothing else. | judgement | `sim/src/track/params.rs` `day_kind_at` | none yet |
 | M44 | Each country's own weekend and public holidays set the kind of day, and a public holiday runs as a Sunday unless most people work through it. | [world.md](world.md) "Calendar" | `app/src/game/holidayCalendar.ts` `kindOfIn` | `sim/src/track/boarding/tests.rs` `a_holiday_hour_reads_the_sunday_account_on_its_line_only` |
 | M45 | A Saturday or Sunday has a weekday's trips times the rates in "Day rates by purpose". | NHTS 2017; US airport checkpoints 2025 | `purpose.rs` `TABLE` (`day_rate`); `days.rs` `day_rate` | `days.rs` `day_shares_sum_to_one_and_weekday_is_the_tables` |
@@ -151,6 +151,129 @@ Saturday / Sunday. School, university, airport and medical trips keep their week
 | Social outings and attractions, home | 1.6 / 1.4% | 31.0 / 45.6% | 39.5 / 36.8% | 22.1 / 14.7% | 5.8 / 1.5% |
 | Longer trips | 16.6 / 13.3% | 31.4 / 39.4% | 19.6 / 28.5% | 29.5 / 16.6% | 2.9 / 2.2% |
 
+### Mode choice
+
+These are local commutes and outings. Times are perceived minutes unless marked real. Transit is the whole
+player network, ferries and cable cars included. For trips across zone lines see [regional.md](regional.md)
+"Mode choice" and "Park-and-ride". For the calculations see [demand-runtime.md](demand-runtime.md#gravity-between-zones).
+
+| # | Rule | Source | Code | Check |
+|---|---|---|---|---|
+| M55 | Everyone can drive on connected land, with taxis counted as cars and cycling as walking. | Anita T-854 | `kernel.rs` `car_choice` | none yet |
+| M56 | People compare walking, driving and transit in perceived minutes, giving transit and walking zero head start. | Anita T-918, T-3888 | `api.rs` `ASC_RAIL` | `kernel/tests.rs` `country_rail_constant` |
+| M57 | Walking takes its share among all three ways, each weighted by exp(−0.10 × perceived minutes). | Anita T-558 | `kernel.rs` `car_choice` | none yet |
+| M58 | Past 60 perceived minutes by car, multiply 0.10 by the square root of 60 divided by those minutes. | T-495 | `kernel.rs` `mode_beta` | none yet |
+| M59 | Of the rest, transit takes 1 / (1 + q³), where q is its cost divided by driving's. | Anita T-918 | `kernel.rs` `ratio_share` | `kernel/tests.rs` `home_parking_and_the_ratio_curve` |
+| M60 | Multiply the dearer way's share by a factor falling steadily from 1 at triple the cheaper cost to 0 at quadruple. | Anita T-918 | `kernel.rs` `ratio_share` | none yet |
+| M61 | People walk at 6 km/h over 1.3 times the distance around barriers, counting each minute as 1.5, including walks to and from stations. | Anita T-371, T-3888 | `kernel.rs` `walk_min`, `walk_trip_cost`, `w_walk` | `kernel/tests.rs` `walk_constant_is_in_minutes_and_the_walk_cost_is_flat` |
+| M62 | Walking the whole way stops at 10 km before the 1.3 detour. | T-558 | `kernel.rs` `WALK_REACH_KM` | none yet |
+| M63 | Beyond the cost of walking 800 unobstructed metres, 10% skip walking and compare driving with transit over all station pairs. | Anita T-3888 | `kernel.rs` `tier_at`, `tier_choice` | none yet |
+| M64 | People considering walking reject station pairs slower in real minutes than walking the whole way, counting access, waits, rides and walks between platforms or stations. | Anita T-2265 | `kernel/search.rs` `walk_column` | `kernel/tests.rs` `the_walking_rule_reads_the_real_minutes_between_stations` |
+| M65 | Reject slower station pairs only when together they carry more than 1% of the total station-pair weight. | T-2307 | `kernel/choice.rs` `in_zone_choice` | none yet |
+| M66 | A fare dollar counts as 4.4 minutes divided by the square root of the trip country's GDP per person at market rates over US$90,000. | World Bank, Anita T-2670 | `app/src/game/income.ts` `fareWeight`, `FARE_W_REF`, `FARE_E` | none yet |
+| M67 | Each dollar spent on the car counts as 3 minutes. | T-621 | `api.rs` `FARE_MIN_PER_USD` | none yet |
+| M68 | Riders pay one fare on distance travelled, with changes, stop prices, zones, multiples and limits as in the fare rules. | [Fares and the ledgers](track-and-service.md#fares-and-the-ledgers) | `kernel/search.rs` `trip_km` | `api/tests.rs` `fare_distances_follow_each_runs_track_and_base_is_once`, `kernel/tests/stop_fares.rs` `every_reader_charges_every_pair_the_same` |
+| M69 | Each new boarding after the first costs the transfer fare, initially zero, except changes within one fare zone run. | T-1801, T-3784 | `kernel.rs` `xfer_fare` | `kernel/tests.rs` `a_change_inside_a_zone_run_pays_no_transfer_fare` |
+
+#### Roads, water and parking
+
+| # | Rule | Source | Code | Check |
+|---|---|---|---|---|
+| M70 | Walkers use bridges and count crossing water as three times as far. | T-275, T-1164 | `routes.rs` `WATER_COST` | none yet |
+| M71 | Walking and driving, including station access, stay on the same connected land, which ferries and player-built rail bridges never join. | Anita T-2214 | `kernel.rs` `Parts` | none yet |
+| M72 | Between separate land parts, transit takes everyone up to triple an imaginary bridge drive's cost, falling linearly to nobody at quadruple. | Anita T-2214 | `kernel.rs` `bound_share` | none yet |
+| M73 | People left without a way across, including those turned away for lack of room, stay home and still count in trip totals. | Anita T-2214 | `api/views.rs` `cell_unreach_day` | none yet |
+| M74 | A road measures its routed length times 1.3 / 1.210, or 1.3 times straight distance without route data. | New York T-275 | `kernel.rs` `drive_factor` | none yet |
+| M75 | Drivers take local roads for 2 km then main roads for 8 km at each end, dividing short distances evenly, with 110 km/h between. | T-370, T-938 | `kernel.rs` `drive_min_f` | `kernel/tests.rs` `long_drive_slow_only_near_its_ends` |
+| M76 | Local and main road speeds fall from 44 and 88 km/h toward 16.5, halfway at 5,000 resident and working commuters combined per land km². | New York T-090, T-938 | `kernel.rs` `place_min_per_km` | none yet |
+| M77 | Driving costs 1.33 minutes per minute plus US$2.10 per trip and US$0.1365 per road km for ownership. | Anita T-1755 | `kernel.rs` `car_drive`, `car_own_min`, `car_own_km_min` | `kernel/tests.rs` `car_ownership_adds_dollars_per_trip_and_km` |
+| M78 | Everyone driving pays 7 minutes to park at the destination, plus its congestion charge. | T-637 | `kernel.rs` `park_parts` | none yet |
+| M79 | A paid space adds 15 × ln(d / 3,000) minutes limited to 0–50 before income adjustment, with d jobs per land km². | T-380 | `kernel.rs` `park_parts` | `kernel/tests.rs` `parking_by_land_density` |
+| M80 | The fraction parking free is 1 / (1 + d / 8,000), and the two groups choose separately. | T-380 | `kernel.rs` `park_parts`, `car_choice` | none yet |
+| M81 | Home parking costs every local driver 40% of the paid space price using residents per land km², in both directions. | Anita T-854 | `kernel.rs` `home_park_at` | `kernel/tests.rs` `home_parking_and_the_ratio_curve` |
+| M82 | Below US$35,000 GDP per person, multiply both space prices by the square root of income divided by US$35,000. | T-2278 | `kernel.rs` `park_income_of` | none yet |
+| M83 | Congestion adds 13.5 minutes south of Manhattan's 60th Street and 35.1 in central London, weighted by the fraction of destination jobs inside. | T-380 | `kernel/gravity.rs` `CORDONS`, `cordon_by_zone` | none yet |
+| M84 | Going to school doubles the entire car cost before choosing how to travel, leaving station access unchanged. | Anita T-3624 | `purpose.rs` `SCHOOL_ROW`, `car_mul` | none yet |
+
+#### Getting to a station
+
+| # | Rule | Source | Code | Check |
+|---|---|---|---|---|
+| M85 | Riders divide among station pairs in proportion to exp(−scale × total cost), so another useful pair makes transit more attractive. | Anita T-710 | `kernel/choice.rs` `in_zone_choice` | none yet |
+| M86 | For trips under 3, 3–7, 7–12 and at least 12 km, the scales per minute are about 0.68, 0.50, 0.37 and 0.29 respectively. | Anita T-710 | `kernel.rs` `band`, `REL_EDGES` | `kernel/tests.rs` `station_choice_scale_follows_the_trip_length` |
+| M87 | Each cell keeps the six nearest stations within a 3 km walk before the detour multiplier. | T-090 | `kernel/access.rs` `build_access` | `kernel/tests.rs` `access_matches_a_full_scan` |
+| M88 | At most three places among the six go to tram-only stops and bus stations combined. | T-2926, T-4012 | `kernel/access.rs` `TRAM_SLOTS`, `api/service.rs` `tram_stops` | `api/tram_tests.rs` `a_brt_station_takes_a_tram_stops_slot_and_a_waiting_rooms_wait` |
+| M89 | People can also walk to the two nearest bus stops via routes within 500 m, adding 100 m along the route. | Anita T-4224 | `kernel/access.rs` `BUS_SLOTS`, `BUS_REACH_M`, `BUS_WALK_EXTRA_M` | none yet |
+| M90 | Within a square or block, cells share walks by nearest station, nearest bus stop and 15-minute walking band to the station. | Anita T-720 | `kernel/subzones.rs` `build_subzones_on` | none yet |
+| M91 | For trips of at least 5 km, people may ride by car, bus, bike or lift at the home end in either direction. | Anita T-371 | `kernel.rs` `ride_min_km` | `api/tests.rs` `trips_home_end_at_stations_people_drive_to` |
+| M92 | Within 15 km people consider the cheapest station on each of the six cheapest lines to reach by a ride. | T-389 | `kernel/subzones.rs` `access_options` | none yet |
+| M93 | A ride costs 15 minutes plus 2.66 per driving minute, ownership on that road, home parking and the station cost. | New York T-372, Anita T-916 | `kernel.rs` `ride_w`, `ride_own` | none yet |
+| M94 | Drivers choose the cheaper of unlimited station parking at the local average price and a 10-minute drop-off. | T-621 | `kernel.rs` `ride_station_end` | none yet |
+| M95 | Park and ride saves 10 perceived minutes on a ride to or from that station. | T-1281 | `sim/src/shared/mod.rs` `PARK_RIDE_MIN` | `kernel/tests.rs` `a_waiting_room_shortens_perceived_waits_and_a_park_and_ride_rides` |
+| M96 | Homes beyond every walk can still have station access by ride from their 6 km square. | T-371 | `kernel/subzones.rs` `RIDE_GROUP` | none yet |
+| M97 | Transit requires access at both ends totalling at most 80 minutes, counting each driving minute as 1.33 for this limit. | T-090, T-916 | `kernel.rs` `pair_walk_max`, `ride_bound_cost` | none yet |
+
+#### Stations and changes
+
+| # | Rule | Source | Code | Check |
+|---|---|---|---|---|
+| M98 | Stations within 100 m merge in chains for demand, skipping direct joins between consecutive stops on one line. | T-161 | `api/service.rs` `merge_stations` | `api/tests.rs` `walking_transfers_and_merged_stations` |
+| M99 | Stations sharing an island platform merge even beyond 100 m. | T-5166 | `api/service.rs` `merge_stations` | `api/tests.rs` `island_stations_merge_past_merge_distance` |
+| M100 | Stations the player separates never merge or gain a walking connection by proximity. | Anita T-4048 | `api/service.rs` `merge_stations` | `api/tests.rs` `separated_stations_are_never_merged` |
+| M101 | Consecutive bus stops served by the same lines can count as one stop within 500 m of each other. | Anita T-4158 | `busmerge.rs` `groups`, `MERGE_M` | none yet |
+| M102 | Riders can change on foot within 300 m between stations or 150 m for a walk touching a bus stop. | Anita T-4079 | `network.rs` `walk_reach_m` | `kernel/tests.rs` `a_bus_stops_walks_are_shorter_and_slower_without_a_passage` |
+| M103 | Within a complex riders can walk between any two stations regardless of distance. | T-161 | `kernel/search.rs` `complex_members` | `kernel/tests.rs` `complex_members_are_walking_transfers` |
+| M104 | Connecting a bus stop to another stop or station joins their complexes for riders and keeps the stop separate for boarding counts. | Anita T-4083 | `app/src/workers/clockDemand.ts` `joinConnected` | `kernel/tests.rs` `a_bus_stop_connected_to_a_station_walks_at_any_distance` |
+| M105 | Each change costs 2 minutes plus waiting and walking between platforms. | Anita T-717 | `kernel.rs` `transfer_min` | `kernel/tests.rs` `a_change_costs_fixed_minutes_and_the_walk_between_platforms` |
+| M106 | A building halves the fixed change cost without reducing walks or transfer fares. | Anita T-2276 | `sim/src/shared/mod.rs` `BUILDING_CHANGE` | `kernel/tests.rs` `a_change_in_a_station_building_counts_less` |
+| M107 | Changing on one island platform removes the entire fixed change cost, keeping any walk. | T-3978 | `kernel/search.rs` `platform_adj` | `kernel/tests.rs` `island_change_counts_zero_minutes` |
+| M108 | People walk between platforms at 1.2 m/s over 1.3 times straight distance, counting each minute as 1.39. | T-717 | `kernel.rs` `xfer_min`, `w_xfer` | none yet |
+| M109 | Through a passage people walk straight at 2 m/s with the same weight. | Anita T-1281 | `sim/src/shared/mod.rs` `PASSAGE_MPS` | `kernel/tests.rs` `a_passage_walks_the_straight_line_faster` |
+| M110 | A connection on foot involving a bus stop or bus station without a passage takes one extra real minute. | Anita T-4079 | `network.rs` `connection_min` | `kernel/tests.rs` `a_bus_stops_walks_are_shorter_and_slower_without_a_passage` |
+| M111 | A trip can start or end with one connecting walk free of change costs and transfer fares, with no consecutive walks. | Anita T-3718 | `kernel/search.rs` `start_walks` | `kernel/tests.rs` `a_start_walk_never_walks_on` |
+| M112 | Each boarding includes at least one stop of riding. | T-1055 | `kernel/search.rs` `build_graph` | `kernel/tests.rs` `a_boarding_rides_at_least_one_stop` |
+| M113 | Riders stay aboard through a continuing line end or around a circle without changing, counting the time stopped. | T-6632, T-798 | `kernel/search.rs` `build_graph` | `kernel/tests.rs` `split_line_rides_through_carry_on_end` |
+| M114 | Riders never change directly back toward the previous stop, onto the same line toward its next stop or onto another train sharing the last hop's service. | Anita T-575, T-4064 | `kernel/search.rs` `Bar` | `kernel/tests.rs` `riders_wait_for_a_full_line_rather_than_ride_back` |
+| M115 | At a repeated stop riders can change onto the same line toward other stops. | Anita T-1268 | `kernel/search.rs` `Bar` | `kernel/tests.rs` `a_lollipop_line_changes_onto_itself_at_its_junction` |
+| M116 | After walking to another stop of the same line, riders can reboard only away from the part already ridden. | Anita T-3295 | `kernel/search.rs` `walk_ban` | `kernel/tests.rs` `a_walk_off_a_line_never_rides_it_back` |
+| M117 | First boarding and final disembarking each cost 2 minutes on trains and trams at all levels except street tram stops, and zero on other modes. | Anita T-4041 | `network.rs` `pays_ends` | `kernel/tests.rs` `a_train_trip_pays_its_way_in_and_out` |
+
+#### Service and waits
+
+| # | Rule | Source | Code | Check |
+|---|---|---|---|---|
+| M118 | An ordinary ride and wait count minute for minute, with one line's average wait half the gap between departures. | Anita T-585 | `kernel/search.rs` `board_cost` | none yet |
+| M119 | A waiting room, station building or bus station makes each minute waiting for service count as 0.8. | T-1281, T-4012 | `kernel/subzones.rs` `wait_factor` | `kernel/tests.rs` `a_waiting_room_shortens_perceived_waits_and_a_park_and_ride_rides` |
+| M120 | Each minute aboard a bus counts as 1.1 and the gap used for choosing buses is at least 4 minutes. | Anita T-4224 | `network.rs` `BUS_RIDE_WEIGHT`, `BUS_MIN_WAIT_MIN` | `kernel/tests.rs` `a_bus_line_boards_as_a_train_does` |
+| M121 | With independent lines, 75% take the one getting them there first and the rest the first departure still able to meet the best guaranteed arrival. | Anita T-4041 | `kernel/search.rs` `FIRST_ARRIVAL_SHARE`, `pool_cost` | `kernel/tests.rs` `common_lines_pool_wait_and_split_by_first_arrival` |
+| M122 | Train and tram runs between the same two successive platforms within 30 seconds of the fastest form one service for riders disembarking together after equally many stops. | Anita T-4050 | `kernel/search.rs` `even_classes`, `merge_even` | `kernel/tests.rs` `lines_on_one_track_and_stops_are_evenly_spaced` |
+| M123 | Within that service riders split by trains per hour, taking dearer trains less often as their extra cost overtakes the wait saved. | Anita T-4250 | `kernel/search.rs` `merge_even` | `kernel/tests.rs` `a_dearer_line_on_one_track_fades_out` |
+| M124 | For shared service the average wait is the sum of squared departure gaps divided by twice their sum. | Anita T-4514 | `sim/src/track/span/gaps.rs` `real_wait` | `kernel/tests.rs` `a_shared_stretch_waits_by_its_real_gaps` |
+| M125 | A timetable shift changing that wait by more than 5 seconds since the last calculation triggers another. | T-4514 | `sim/src/track/span/gaps.rs` `MOVE_S` | none yet |
+| M126 | People tolerate gaps in service from 30 minutes to 6 hours, with equal shares for equal ratios of waiting times. | Anita T-842 | `sim/src/track/span.rs` `TOL_MIN_S`, `TOL_MAX_S` | `sim/src/track/span.rs` `the_tolerance_ramps_from_half_an_hour_to_six` |
+| M127 | Boarding adds −ln(f) / 0.10 minutes for the fraction f with service soon enough, with no boarding at zero. | T-842 | `kernel/search.rs` `rn_span` | `api/tests.rs` `the_service_span_prices_stops_with_no_train_due` |
+| M128 | A stop restricted to boarding or disembarking permits only that action, and a passed stop permits neither. | T-3332, T-4013 | `sim/src/shared/mod.rs` `stop_span` | `kernel/tests.rs` `a_passed_stop_boards_and_alights_nobody` |
+| M129 | Ferry fans make up 15% of local outings except airport and medical trips, which have 7.5% like commutes. | Anita T-3892 | `purpose.rs` `fan_share` | `api/tests.rs` `commute_fans_are_the_mix_of_two_choices` |
+| M130 | Fans count each minute aboard one chosen ferry as 0.1, with ordinary prices and waits. | Anita T-2196 | `kernel/fans.rs` `FAN_RIDE_W` | `api/tests.rs` `commute_fans_ride_where_a_ferry_is_their_way` |
+
+### Capacity and crowding
+
+| # | Rule | Source | Code | Check |
+|---|---|---|---|---|
+| M131 | A standard 20 m car carries 160 riders at rated load and 240 at crush, and a Standard bus takes 70 at crush. | Anita T-2186, T-5950 | `sim/src/shared/mod.rs` `RATED_PER_CAR`, `CRUSH_PER_CAR`, `BUS_CRUSH` | none yet |
+| M132 | A tram section counts as three quarters of a car for seats, rated load and crush. | T-2926 | `sim/src/track/params.rs` `TRAM` | none yet |
+| M133 | Small, Medium and Large boats carry one, two and eight cars' worth of riders respectively. | T-3892 | `sim/src/track/params.rs` `TRAIN_TYPES` | `api/tests.rs` `a_boat_is_two_cars_and_no_bus` |
+| M134 | A cable car cabin seats ten, its rated load and limit, so crowding adds only a wait for room. | vehicle design | `sim/src/track/params.rs` `CABIN` | `kernel/tests.rs` `a_cabin_every_twelve_seconds` |
+| M135 | Crowding starts at the greater of seats and 70% of rated load, measured in the busiest hour. | Anita T-710 | `kernel.rs` `crowd_start` | `kernel/tests.rs` `crowding_starts_near_full` |
+| M136 | Above that point each ride minute costs 1 + x(1 + x) minutes, with x the fraction from there to rated load, continuing past 1. | Anita T-710 | `kernel/assign.rs` `crowd_factors` | `kernel/tests.rs` `crowding_starts_near_full` |
+| M137 | Bus crowding starts at the greater of seats and 85% of rated load, with x rising by 1 per further 30% of rated load. | T-2922 | `network.rs` `BUS_CROWD_START` | none yet |
+| M138 | Riders reconsider their trips for up to three rounds as crowded rides and full trains make other ways more attractive. | T-022 | `app/src/workers/demandLoadModel.ts` `ROUNDS` | none yet |
+| M139 | A period settles when changes in segment loads total less than 3% of the previous total. | T-434 | `kernel/stalls.rs` `settled` | `kernel/tests.rs` `crowding_rounds_stop_once_settled` |
+| M140 | Full trains add their average extra wait at boarding, up to 60 minutes. | T-188 | `kernel/stalls.rs` `LEFT_WAIT_CAP_MIN`, `left_behind` | `api/tests.rs` `left_behind_waits_grow_with_the_overload` |
+| M141 | People join the queue only up to this train's remaining room plus the same room on trains due within 30 minutes. | Anita T-1255 | `sim/src/shared/mod.rs` `WAIT_FOR_ROOM_S` | `api/tests.rs` `riders_are_held_to_the_trains_room` |
+| M142 | Riders aboard keep their places and each vehicle takes waiting riders up to crush at the actual scheduled frequency. | T-5901 | `kernel/stalls.rs` `capacity_fit` | `kernel/tests.rs` `a_frequent_bus_is_held_to_its_own_room` |
+| M143 | Those turned away drive or walk in the usual proportions where possible, and rides before a refused change still count. | Anita T-1070 | `kernel/stalls.rs` `cap_loads` | `api/tests.rs` `riders_are_held_to_the_trains_room` |
+
 ## Part C: Keeping the table
 
 - **Rows change only with behaviour.** Bug fixes match an existing row and leave this page alone.
@@ -160,9 +283,7 @@ Saturday / Sunday. School, university, airport and medical trips keep their week
 
 | File | Holds |
 |---|---|
-| [demand-mode.md](demand-mode.md) | How people choose between train, car and walking: what a trip costs them, parking, getting to a station |
-| [demand-kernel.md](demand-kernel.md) | How a trip is computed: commutes between squares, station access, routes, loading, crowding |
-| [demand-runtime.md](demand-runtime.md) | How the page runs it: the cells, which zones are open, kinds of day, warm-up, clusters |
+| [demand-runtime.md](demand-runtime.md) | Cells, calendar, workers, clusters, gravity, access, search, fares, choice and loading |
 | [demand-market.md](demand-market.md) | Longer trips in the sim: the world market, a superholiday's lean, the holiday share |
 | [demand-views.md](demand-views.md) | Loads by purpose, transfers, the trip explorer |
 | [country-data.md](country-data.md) | How tier 0 and each country's own inputs become demand packs |

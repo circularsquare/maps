@@ -12,5 +12,5 @@ The walk to the station is what loses most trips in the suburbs ([[walking-to-st
 
 **How many fit.** A Standard bus is full at {{sim/src/shared/mod.rs:BUS_CRUSH|0}} riders, and people start to mind the crowd at about {{sim/src/demand/network.rs:BUS_CROWD_START*crate::shared::BUS_CRUSH*crate::shared::RATED_PER_CAR/crate::shared::CRUSH_PER_CAR|0}}. An Articulated bus takes {{sim/src/demand/network.rs:BUS_SIZE_CARS[1]*crate::shared::CRUSH_PER_CAR|0}}. When it's full, people wait or go another way, as with [[full-trains]].
 
-Exact rule: `docs/demand-kernel.md` "Access and station-to-station times" for riders, `docs/track-and-service.md` "6.7 Bus lines" for routes, stops and prices. The same for commutes, everyday trips and trips between cities.
+Exact rule: `docs/demand-rules.md` "Mode choice" for riders, `docs/track-and-service.md` "6.7 Bus lines" for routes, stops and prices. The same for commutes, everyday trips and trips between cities.
 In the code: **main** `sim/src/demand/kernel/access.rs` `BUS_REACH_M`, `BUS_WALK_EXTRA_M` `sim/src/demand/network.rs` `BUS_RIDE_WEIGHT`, `BUS_MIN_WAIT_MIN`, `BUS_CROWD_START`, `BUS_SIZE_CARS` `sim/src/track/streets.rs` `bus_kmh`, `BUS_STOP_S` `sim/src/track/bus.rs` `STREET_STOP_M`

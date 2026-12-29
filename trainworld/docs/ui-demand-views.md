@@ -36,10 +36,10 @@ variables `--mode-*`): under 3-color (the default, T-1724) they are the colours 
 car is #ff4d4d and train #4d4dff (the default ramp's ends, lighter than the mode colours,
 T-1138), walking the same green #1eaa3c as under 3-color and planes orange #f07a14 [T-833, T-1724]. Planes are the longer-trip tables' plane column icon.
 The local layers' modes are train, walk and car; "car" stands for every way of getting about but
-those two (T-854, [demand-mode.md](demand-mode.md) 4.3).
+those two (T-854, [demand-rules.md](demand-rules.md) M55).
 
 **Not traveling** [T-2215, notes/T-2207.md 4]: trips people don't make, since no road joins the two land parts and no line of the player's
-carries them (it may serve them and cost too much, T-5906; [demand-mode.md](demand-mode.md) 4.3 "Between two land parts") are in no mode. Every bubble (local,
+carries them (it may serve them and cost too much, T-5906; [demand-rules.md](demand-rules.md) M71–M73) are in no mode. Every bubble (local,
 nearby zones', a selection's own, the zone bubbles zoomed out) is pulled towards the Not traveling grey by their share
 of its trips, under either colouring (`towardNone` in `game/palette.ts`: 214 in the dark theme, 182 in the light,
 lighter and flatter than the mix grey; a bubble of only such trips is that grey). Bars and swatches give them a

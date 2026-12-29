@@ -877,7 +877,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   The map draws it there, at its true length and bent as the track is, from
   zoom 14 ([ui-map.md](ui-map.md) "Stations"). Platform length caps train length (20 m cars).
   Platform tracks = the route's tracks, unless the station is a one-track station (below). Riders change between stations up to 300 m apart on foot,
-  and platforms within 100 m of each other count as one station (4.4). Stations whose platforms
+  and platforms within 100 m of each other count as one station (demand-rules.md M98). Stations whose platforms
   come within 50 m form a station complex, which a click on a station selects as one (T-249) and
   the station ridership circles show as one (8, T-146, T-1449); the player can join any two stations up to 1 km
   apart into one complex by a **passage** and remove it (T-197, T-1281; saved with the network as
@@ -889,7 +889,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   then it walks as any two of a complex. Removing a passage between stations the rule joins keeps them apart
   too. An edit that takes a pair out of joining range (a move) lets it go, inside the same edit. A station
   removed takes its passages and pairs with it, inside the same edit.
-  Riders change between any two stations of a complex on foot, however far apart (4.4, T-161),
+  Riders change between any two stations of a complex on foot, however far apart (demand-rules.md M103, T-161),
   through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a bus station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
   (below).
 - **Station templates** (T-3963, T-6316, notes/T-3963.md; `TrackApi::add_station_as`, `pick_plan` in `wasm/across.rs`): the
@@ -1057,7 +1057,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   undoes; a built station's switch plays the upgrade sound. A one-track station has no terminal, and has passing tracks only on one-way single track (elsewhere they go when it switches). Single
   track rebuilt double makes it an ordinary station; double rebuilt single keeps it one-track (no
   passing). Demand: a pass boards,
-  alights and changes nobody (`span` -1 for that route node, demand-kernel.md 4.3). A station of the
+  alights and changes nobody (`span` -1 for that route node, demand-rules.md M128). A station of the
   same complex on the other way's track makes the pass a stop there instead (6.3
   "Per-direction stops").
 - **Station buildings** (T-2217, `track/building.rs`, `wasm/buildings.rs`, `game/buildings.ts`;
@@ -1067,7 +1067,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (half a drawn box's width). Worked out again whenever stations or outlines change, never saved;
   a building joins its members into one complex as a passage would, at the plain change pace, and
   a change inside it counts 1 of its fixed 2 minutes, the walk whole, and a wait there counts as
-  in a waiting room (T-2220, T-2276, demand-kernel.md 4.4).
+  in a waiting room (T-2220, T-2276, demand-rules.md M106, M119).
   US$2,000 a m² of floor, paid at once, upkeep as a station upgrade's (0.2% of its price a day, shared evenly
   between its constructed members; an empty one's counts for the network only), counted in the built value; a new outline pays
   for the floor the old one did not cover and refunds nothing for floor given up; removing it
@@ -1143,10 +1143,10 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     terminal too (T-3574, Anita 2026-11-17), at the tram kind's level table instead of rail's (the terminal US$37.5M
     off street at grade, US$7.5M on a street; a tram stop with a terminal turns 30 an hour, without one 15); park and
     ride is a smaller lot at a tram stop (`TRAM_PARK_RIDE_COST`, US$5M, T-4344).
-  - **Park and ride**: a ride to or from the station costs 10 perceived minutes less ([demand-mode.md](demand-mode.md),
+  - **Park and ride**: a ride to or from the station costs 10 perceived minutes less ([demand-rules.md](demand-rules.md) "Mode choice",
     `kernel::ride_fixed`); a P after the station's name. Drawn as a car park beside the complex (below).
   - **Waiting room**: a wait for a train there counts at 0.8 of its minutes in route and mode
-    choice (`kernel::wait_factor`, [demand-mode.md](demand-mode.md)). Drawn on one box of the
+    choice (`kernel::wait_factor`, [demand-rules.md](demand-rules.md) "Mode choice"). Drawn on one box of the
     complex as an annex as deep as the box is wide, with that platform's waiting riders (its fuller
     side) filling it from the middle out.
   - **Shared by a complex** (T-1528, notes/T-1528.md): each stays a bit on each station, which is
@@ -2039,7 +2039,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   looping-back routes restrict all visits alike), one undoable edit, free; stop edits, station builds, BRT toggles and
   route redraws keep it on stops that remain (projecting bus points onto a redrawn route), removed stops lose it,
   and copies keep it. Demand reads each run's bits through
-  the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-kernel.md step 4), where
+  the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-rules.md M126–M128), where
   the stopped platform's edges (`face_only`, T-7180) add to the line's own setting and a stop both rule out takes no
   riders (`SPAN_PASS`); a
   change wakes demand as a stop edit does; `busmerge::places_ok` leaves restricted bus stops unmerged. The line panel's
@@ -2469,7 +2469,7 @@ Greedy on
   the arrows step from, and show, the seconds its departure is moved from its next day on (`Lattice::secs_now`). **Lies**: capacity's queueing and the spacing see
   the even pattern (a line placed later can meet a moved train); an uneven pattern's mean wait is longer than by headway, up to
   about half a minute where every other train of a 30 min row moves 6 min, and riders see it only at shared stops (6.3 above,
-  demand-kernel.md 4).
+  demand-rules.md M124).
 - **Exact daily trains** (T-5116, pairing with T-3346 Exact mode; `track/daily.rs`, `Network::line_daily`, `Op::DailySchedule`):
   a rail line may switch from Simple (period-based) mode to Exact mode in the schedule panel, storing explicit sorted local-day
   departure times (`0..86400` s, up to 1440 per direction per day) for each direction (`run 0`, `run 1`; run 0 alone on a one-way
@@ -2974,7 +2974,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   tenths (the UK 9.3, Japan 7.3, Mexico and China 4.6, India 2.0, Nigeria 1.6). In new and saved games, national income per head
   counts as at least 2% of the US figure for all purposes, including running costs and upkeep (T-7690).
   The power is the minutes
-  a dollar's too (docs/demand-mode.md), so a default fare weighs the same with riders everywhere and
+  a dollar's too (docs/demand-rules.md M66), so a default fare weighs the same with riders everywhere and
   fares follow income more gently than T-1521's: a US start's Japan $1.55, Mexico $1.00, India $0.45.
   The US keeps 11.6, so every saved curve charges the US as before; a save's start key from before
   (`Fares.income` absent: set under 0.7) becomes its country's scale now (`startFromOld`; a US start's
@@ -3117,7 +3117,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   that line's passenger-km. **Transfer fare** [T-1801]: `Fares.transfer` (curve units, absent for
   $0, saved in the header; an older save loads with none) is paid on each boarding after a trip's
   first except a change inside a fare zone run (above), never above the base fare (T-3689: `transferFare` holds it at read, and a lowered base, a typed fare and a
-  loaded save bring the stored one down; a base of 0 leaves none), times the trip's country's scale, in route choice and mode choice (docs/demand-mode.md)
+  loaded save bring the stored one down; a base of 0 leaves none), times the trip's country's scale, in route choice and mode choice (docs/demand-runtime.md "Fare calculation")
   and in fare income on the line boarded after the change (`fare_extra`, so inside `LineDemand.fareX`);
   the regional market's trips change free. Fare income is the first stretch's base on
   each of demand's trips and its rate on their passenger-km per period, plus demand's extra on the
@@ -3284,7 +3284,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   busiest clock hour is the busiest-hour factor times the mean hour: a tent (rising to the middle,
   falling away) for the two peaks and midday, falling from its start for the evening, highest at
   both ends for the night. The period's total is kept exactly. Riders arrive only as demand's
-  service span lets them (T-842b, docs/demand-kernel.md step 4): the shape at each moment is
+  service span lets them (T-842b, docs/demand-rules.md M126–M128): the shape at each moment is
   multiplied by the share of riders whose tolerance (30 minutes to 6 hours, log-uniform) covers the
   wait for the stop's next departure in a steady day, and scaled so the period's total is the same.
   So the only riders who come hours before a peak-only line's next train, or overnight before the first, are those who would wait that long; a
@@ -3294,7 +3294,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   (demand's alightings over the riders it has arriving, per period; everyone at the last stop), then
   it takes whoever is waiting up to its crush load (240 a car, 150% of the rated 160, T-2186). The rest wait for the next train of
   the same line and direction. Lines sharing stops keep separate queues: demand has already split
-  the riders between them by frequency (4.4's common lines), and a rider left behind does not
+  the riders between them (demand-rules.md M121–M124), and a rider left behind does not
   switch to another line. Where the train carries on at the end (a circle's every lap, T-798, T-6855)
   the last stop lets off only its share; the riders staying aboard join the first stop's queue of the
   run it carries on into when their train arrives there, ahead of later arrivals, so they leave on
@@ -3308,7 +3308,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   platform side (300 m, `WAITING_CAP`, whatever its platform), 200 at a bus stop, which has no platform (a
   bus's 12 m, `BUS_STOP_WAITING`), 667 for a BRT line at a bus station (its 40 m platform). Whoever comes when it is full is
   turned away, the latest arrivals first. Demand holds its riders to the same queue, though not to what the
-  stop holds (docs/demand-kernel.md step 7), so on a line
+  stop holds (docs/demand-rules.md "Capacity and crowding"), so on a line
   short of trains the platforms fill and every peak train leaves full, and the riders beyond those
   who ride (those demand's queue turned away at that stop) are the ones
   turned away. A rider whom full trains have still kept more
@@ -3417,9 +3417,9 @@ per person and does not change who travels: demand still decides that (SPEC 4).
 
 Riders left behind feed back into demand (T-188): each crowding round runs this rule on the
 period's own trains and adds the average extra wait at each line, direction and stop to that
-boarding's cost (docs/demand-kernel.md step 7), so a line that leaves people behind loses riders to
-other routes or the car, and after the rounds no line keeps more riders than its trains hold at
-crush in the busiest hour (T-1070). The account itself is not read back: the clock worker's day and demand's
+boarding's cost (docs/demand-rules.md "Capacity and crowding"), so a line that leaves people behind loses riders to
+other routes or the car. After the rounds, riders are held to the room on trains due within
+30 minutes (M141). The account itself is not read back: the clock worker's day and demand's
 periods give the same rule, but demand's is worked out inside the solve, so it settles with the
 crowding rounds. There are no signals (SPEC 2.1).
 
@@ -3524,7 +3524,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   (`BUS_STOP_LOCAL_M`) of a stop between, is on local streets; road over 10 km from both of a hop's stops is on open
   highway at 110; the rest is on main roads (a hop with no road left between its local stretches is all local);
   local streets 44 km/h in open country falling to 16.5 where homes and jobs are dense, main roads 88
-  falling the same way (half way at 5,000 a km² in the 2 km zone, demand-mode.md). Each 100 m of road takes
+  falling the same way (half way at 5,000 a km² in the 2 km zone, demand-rules.md M76). Each 100 m of road takes
   the density where it is; a stretch on a trunk road (`K_TRUNK`, below) counts the car at 88 at the least
   (`CAR_TRUNK_KMH`), however dense the place and however short the hop, but lifts the bus to no more than 1.4
   times the line's own street speed there (`BUS_TRUNK_MAX_X`, Anita 11-21: "25 35 35 49"; `streets::bus_fast_kmh`):
@@ -3733,8 +3733,9 @@ searches water.
 A ferry line (T-2193; design notes/T-2177.md) is a line on water between ports, with no track. The app
 searches the route on the basemap's water (T-2192) and hands the sim its points; the sim never sees the
 water. The player's tool and panel are ui-building.md "Drawing a ferry line" and ui-inspectors.md
-(T-2194), demand's side docs/demand-kernel.md step 4, "Ferries" (T-2195: a line like any other, its
-ports stations, a boat two cars). Code: `track/ferry.rs`, exports `wasm/ferry.rs`.
+(T-2194), demand's side docs/demand-rules.md M129–M130, M133 and docs/demand-runtime.md “Ferry fans”
+(T-2195: a line like any other, its ports stations, a boat one, two or eight cars by size).
+Code: `track/ferry.rs`, exports `wasm/ferry.rs`.
 
 - **On the map** (T-2194, `map/busLayer.ts`, whose rows a ferry line shares: the app's line row for a
   ferry is a bus row with `ferry` set): the route dashed in the line's colour on a continuous casing,

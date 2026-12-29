@@ -129,47 +129,11 @@ line** is counted inside a pack, commute or outing [T-5980].
   medical are drawn offline over the neighbouring packs' zones too; each zone keeps its own pack's
   share of them (`everyday_kept_<purpose>`, its budget times it) and the rest travel in the regional
   layer (section 5.1). Packs built before carry none and keep everything.
-- **Mode choice** recomputes after service or fare changes: station access, destination-specific
-  common-line strategies (a wait is half the combined headway, in plain minutes [T-585], and where lines share track
-  and stops from the real gaps between their departures [T-4514]; a change
-  of trains costs a fixed 2 perceived minutes, its wait and the walk between the two platforms'
-  centres [T-717]; a train's or tram's first boarding and last alighting, 2
-  each, at any level [T-3888, T-3910]), fare-sensitive choice between rail and driving, and up to three crowding
-  rounds that price crowded trains and riders left behind by full ones [T-188]; a period stops
-  once a round moves its loads under 3% [T-434, T-4093]. Riders choose among station pairs by how much
-  slower an option is relative to the trip's length: the scale is 20 over the trip's rough length
-  in perceived minutes (25 + 3 a straight km), in four distance bands, the regional layer's trips
-  too [T-718]; past 60 minutes it softens further, times sqrt(60 / T) (T the car's perceived
-  minutes between cities, the band's length in a city), so a long trip minds a minute less; a
-  train counts as crowded only from 70% of its rated load, 160 a car [T-710], and takes riders up
-  to 150% of it [T-2186]. Each round uses
-  the combined loads of every zone, the everyday layer and the regional market. Walking the whole
-  way is a third mode [T-558], its share from a logit at 0.10 a perceived minute (past 60 perceived
-  car-minutes 0.10 x sqrt(60 / T) [T-495]): 1.5 perceived minutes a minute at every length,
-  no head start, a tenth of people never walking it past 800 m and let off the walking rule
-  [T-3888], commutes walking between sampled cells rather than zone centres [T-587], so a good station
-  near a short trip takes some walkers and a long walk loses to the train. Rail and the car split
-  the rest on the ratio of their costs [T-918]: rail's share is 1 / (1 + (rail / car)^3), so twice
-  as dear gets 1 in 9, symmetric for the car, fading to nothing from 3 to 4 times either way; no
-  rail constant (time and money alone), car ownership $2.10 a trip plus $0.1365 a km and 7 minutes to
-  park [T-636, T-637, T-938]; a school trip's car counts twice, pupils being driven [T-3624]. National income per head counts as at least 2% of the US figure for all purposes [T-7690].
-  A fare dollar costs 4.4 x (GDP per head / $90,000)^-0.5 perceived
-  minutes in the trip's country, GDP at market rates (the US 4.4, Japan 7.0, China 11.2, India 25),
-  the car's money 3 everywhere [T-1277, T-1166, T-1521, T-2670]. The regional market's longer trips
-  split among rail, car and plane by 1 / cost^8 [T-5573] and come from three income groups per country, each
-  weighing every mode's money (car, plane, rail) at its own minutes a dollar [T-1431] times 0.4 [T-1521].
-  There the car costs its country's fuel and tolls a km and the plane $100 plus 5 cents a km. Game
-  dollars are US dollars at market rates: the car and the plane match published prices [T-1521]
-  and the starting fare curve is one simple line [T-1670].
-- **No car ownership** [T-854]: everyone can drive, and the car stands for every way about but
-  rail and walking. Instead, every car trip from a home pays parking at the home end, 0.4 of the
-  destination's paid-space rule on the home zone's residents per km², so dense places drive less.
-- **Walks and drives follow real paths** [T-275] round water and over OSM roads. Riders walk
-  between stations within 300 m after a ride, and between any two stations of a complex [T-161].
-- **Homes and places are grouped for the choice**: the cells of a 2 km zone that share their
-  nearest station and lie in the same 15-minute band of walking to it share one walk per station
-  [T-090, T-720]. The trip explorer answers for its two cells' own walks, and its hovers give the
-  grouped figure the map's bubbles count where it differs [T-720].
+- **Mode choice** changes with service and fares. People compare walking the whole way with driving and
+  taking the network. They weigh time and money from door to door, including getting to a station,
+  waiting for useful lines and changing between platforms. Crowding and waits for room can send them
+  another way. The trip explorer compares individual walks with the grouped figures on the map.
+  See [Mode choice and capacity](docs/demand-rules.md#mode-choice) and [the calculations](docs/demand-runtime.md#gravity-between-zones).
 - **Weekdays, Saturdays and Sundays** [T-260, T-262]: three kinds of day. Each line's country
   decides its weekend (Saturday and Sunday in most; Friday and Saturday in much of the Middle East,
   the day of rest running as a Sunday; a one-day weekend a Sunday) and its public holidays run as
@@ -214,17 +178,10 @@ The regional layer carries what crosses zones or goes far [T-117, T-276]. Detail
   their purposes' (docs/zones.md 4a).
 - **5.2 Access**: the same walks and rides to stations as local demand, so feeder lines and
   transfers carry real loads; nothing bypasses the player's local network.
-- **5.3 Park-and-ride** [T-295, T-371, T-389, T-373, T-372]: a commute or everyday trip of 5 km or more
-  may ride (car, bus, bike or a lift, one mode) from home to the cheapest station of each nearby
-  line within 15 km, at a fixed cost plus the drive, counted double a minute of driving the whole
-  way [T-916], plus parking or a drop-off at the station; the walk is a true 6 km/h walk. Its
-  constants are fitted on New York (T-372). The car pays parking by the destination's job density with a free-parking share, and
-  congestion charges in Manhattan and central London (T-380, docs/demand-mode.md 4.3). The regional layer's commutes between zones ride at the home end and
-  its inter-city trips at both ends, the far end a drop-off only, through the same
-  `access_options`, so a lone station in a new city draws riders from beyond walking reach. A
-  station's inspector splits the commuters who live nearby into those who walked and those who
-  drove, and the trip explorer shows a ride access as a drive [T-374]; the split covers
-  commutes only.
+- **5.3 Park-and-ride** follows the [local access rules](docs/demand-rules.md#mode-choice) at home
+  for commutes and outings. Longer trips allow rides at both ends, with only a drop-off at the far end.
+  [Regional demand](docs/regional.md) gives the station choices and the different treatment of money.
+  The station inspector separates walks from rides for local commuters.
 - **5.4 Size**: a zone's market pack opens and closes with the zone, in the same worker pool as
   the zone packs.
 
@@ -320,11 +277,10 @@ the Ferry tool (beside Bus, key O; T-2194), or alone with the Station tool's Por
 (T-3999), and with a shift click free waypoints on water the route passes
 through without stopping (T-3809); the line draws dashed, boats as pointed hulls, with a panel
 like a bus line's whose port list takes a port out by its dot or moves one by dragging (T-2275), and a
-ferry fare row per boat size in the Money tab (defaults Small 1.50, Medium 1.00, Large 1.00). A new line runs a boat every 20, 30 and 60 minutes at high, medium and low demand (T-2273, T-3400), over 40 km a boat an hour by day and none at night (T-3892), or the ferry default once one is set (T-3703). In demand (T-2195) a ferry line is a line like
-any other, its ports stations, with no boarding cost and its boat's riders; its rides pay the curve's part above the base
-times its boat size's ferry multiple, and trips by ferry are the network's. 15% of every everyday purpose's trips
-(7.5% of airport and medical ones and of commutes) are ferry fans, for whom each minute aboard a ferry counts 0.1
-(T-2196, T-3892, docs/demand-mode.md).
+ferry fare row per boat size in the Money tab (defaults Small 1.50, Medium 1.00, Large 1.00). A new line
+runs a boat every 20, 30 and 60 minutes at high, medium and low demand, or hourly by day and never at night
+over 40 km, unless the player has set a ferry default. Ports count as stations and ferry trips as network
+trips. See [demand rules](docs/demand-rules.md#mode-choice) for ferry fans and boarding.
 
 Detail: [docs/track-and-service.md](docs/track-and-service.md) (6.1 track and stations, 6.2
 capacity, 6.3 trains and schedules, 6.4 costs and money, 6.5 edits, 6.6 the boarding account, 6.7

@@ -40,7 +40,7 @@ See [Universities](country-data.md#universities).
   count prisoners at the prison, and is there an institutional population by small area; for one
   big prison per country, compare the population grid's cells over it with its capacity.
 
-## Commute flows ([demand-kernel.md](demand-kernel.md) 4.4)
+## Commute flows ([demand-runtime.md](demand-runtime.md))
 
 - **Distance curve shape.** Builds use d^-1 exp(-d/R km), with R from the country's
   `commute_reach_km` or `commute_reach_default_km` in `borders.json` (each country's reach and
@@ -73,7 +73,7 @@ See [Universities](country-data.md#universities).
   lumps (T-043) exist in other countries' registers too, and many countries have no workplace
   data at all (the GHSL proxy would replace it).
 
-## Mode choice ([demand-mode.md](demand-mode.md) 4.3)
+## Mode choice ([demand-rules.md](demand-rules.md#mode-choice))
 
 ### The curve, islands, damping and propensity
 
@@ -93,7 +93,7 @@ See [Universities](country-data.md#universities).
   it there). Check: the same corridors on the real network, and a country's long-trip survey by
   distance (MLIT's Inter-Regional Travel Survey, Eurostat, NEC FUTURE), at two lengths, so the slope as well
   as the level is seen.
-- **Islands no road reaches** (T-2214, T-2216; demand-mode.md "Between two land parts", regional.md 5.1
+- **Islands no road reaches** (T-2214, T-2216; demand-rules.md M71–M73, regional.md 5.1
   for places and zones on two landmasses).
   Why it may not carry over: where road ferries are part of
   the road network (Sweden's vägfärjor, Norway's riksvei ferries, the Philippines' RoRo routes,
@@ -198,11 +198,11 @@ See [Universities](country-data.md#universities).
   weights are fitted on New York only (T-372). Check: the share of rail riders
   reaching the station by car or bus per sampler city (UK NTS for London, Metrolinx surveys for
   Toronto) against the model's home-end ride share (rail trips at the ride access entries, `Subzones::ride`).
-- **Where a selection's train riders are drawn** (T-1920, demand-kernel.md step 5, `flows`).
+- **Where a selection's train riders are drawn** (T-1920, demand-views.md "Selections", `flows`).
   Why it may not carry over: where stations are dense (Tokyo,
   Paris) nearly every cell is in reach and nothing moves; where stations are far apart a far
   subzone's riders gather on its cells nearer the station, more than in New York.
-- **Walking the whole way** (T-558, T-636, T-3888, demand-mode.md "Walking"). Why it may not carry over: walking tolerance
+- **Walking the whole way** (T-558, T-636, T-3888, demand-rules.md M61–M65). Why it may not carry over: walking tolerance
   differs by climate, culture, street design and safety, and the share who can't walk far with age
   (people 65+ are 29% of Japan, 3% of Nigeria). Check: a country's travel survey walk shares by
   distance (NHTS, England's NTS, France's EMP, Japan's person-trip surveys) and its census
@@ -214,8 +214,8 @@ See [Universities](country-data.md#universities).
   operator's published entrance-to-platform times.
 - **Trams** (T-2926). A tram line is a rail line: it boards as any line does (the boarding cost's 2 and 2
   not at a stop on the street), each tram section counts as three quarters of a rail car in seats, rated and crush loads,
-  and a cell keeps at most 3 stops served only by tram lines among its 6 nearest stations, so a street of
-  close stops does not crowd out the metro a short walk away. A stop a metro or rail line also serves is
+  and a cell keeps at most 3 tram-only stops and bus stations combined among its 6 nearest stations, so a street of
+  close stops does not crowd out the metro a short walk away. A tram stop a metro or rail line also serves is
   an ordinary station. All three are one number for every place, for commutes, everyday trips and the market
   (longer trips, and commutes and outings across a zone line) alike (T-3909, T-3919). Why they may not carry over: where
   trams run in mixed traffic with long waits at signals or are unreliable, the missing boarding penalty
@@ -242,7 +242,7 @@ See [Universities](country-data.md#universities).
   services) the default overcharges. Check: a country's high-speed fare a km against its ordinary one.
 - **A line's own fare multiple** (T-3567, T-3578, track-and-service.md "Fares and the ledgers"). Mode choice, station choice, the market's income groups and
   the trip explorer read it in each station pair's cost (`trip_base_mul`): where riders split between lines the pair takes the
-  frequency-weighted mean of each branch's largest, exact on a single route and a little under the riders'
+  mean of the branches' largest multiples weighted by departure shares, exact on a single route and a little under the riders'
   mean where a split follows a line with a multiple. Choosing between routes inside a strategy does not see
   it. Income takes what the multiples add past one base (`base_extra`, below 0 under 1) into the network's
   pool of base fares, shared between lines with each line's weights and its cap of bases a boarding times
@@ -253,12 +253,12 @@ See [Universities](country-data.md#universities).
   are richer than the countryside), survey years differ by decades, and the trip rate by income
   within a country is taken from the one between countries. Check: a country's long-distance
   travel survey by income band.
-- **Which line riders take** (T-4041, T-4050, T-4250, demand-kernel.md step 4). Why it may not carry over:
+- **Which line riders take** (T-4041, T-4050, T-4250, demand-rules.md "Mode choice"). Why it may not carry over:
   elsewhere real timetables also space lines that share only a
   platform or meet at a junction, and where riders check a live departure board or an app they
   know the next train, which this rule assumes they act on. Check: the split between an express and a local on
   a corridor with published line counts.
-- **Waiting and crowding penalties** (the wait and the change in demand-kernel.md step 4, the crowding curve in step 7).
+- **Waiting and crowding penalties** (the wait and the change in demand-rules.md "Mode choice", the crowding curve in demand-rules.md "Capacity and crowding").
   A wait counts as plain minutes, half the headway, with no
   weight (Anita, T-585), where the literature (mostly US and European) weighs a platform wait
   1.5-2.5 times a minute aboard and a long wait at home before a known departure less. The
@@ -271,15 +271,14 @@ See [Universities](country-data.md#universities).
   headway overstates the wait, while on unreliable or exposed platforms a minute feels longer.
   Check: station entries against the counts, where a wait weight shows up as too much or too
   little pull to frequent lines.
-- **Route choice by relative difference** (T-710, demand-mode.md "Access and
-  egress"). Set by judgement, not fitted. Why it may not carry over: the trip's length comes
+- **Route choice by relative difference** (T-710, demand-rules.md M85–M86). Set by judgement, not fitted. Why it may not carry over: the trip's length comes
   from the straight line at an assumed rail speed, so a country with slow rail (or long access, as
   where riders ride to stations) has longer real trips than the rule assumes and gets a choice
   slightly too sharp. Check: the trip explorer's share on the clearly faster route of a few
   trips with unequal options, and station entries against the counts.
-- **Crowding rounds** (T-434, demand-kernel.md step 7). At most three. Measured on New York and Tokyo-sized grids, where the
+- **Crowding rounds** (T-434, demand-rules.md "Capacity and crowding"). At most three. Measured on New York and Tokyo-sized grids, where the
   peaks still move a few percent at round three; a far more crowded network (Mumbai) may need a fourth peak round.
-- **Riders left behind** (T-188, demand-kernel.md step 7; T-575, step 4). Nobody rides a full line the other way to
+- **Riders left behind** (T-188, demand-rules.md "Capacity and crowding"; T-575, demand-rules.md "Mode choice"). Nobody rides a full line the other way to
   board upstream, though Tokyo riders do (gyaku-nori). Why it may
   not carry over: crush loads differ (Tokyo's worst lines run at twice the rated load, 320 a car,
   and Mumbai packs more, pushers included, so "full" comes later; London and Chinese metros reach
@@ -290,7 +289,7 @@ See [Universities](country-data.md#universities).
   shape within a period is US commute timing. Check: published crush capacities per car for the
   country's stock, and left-behind or platform-queue surveys where they exist (London's and Hong
   Kong's operators publish some).
-- **The trains' room, as a queue** (T-1070, T-1255, demand-kernel.md step 7). Why it may not
+- **The trains' room, as a queue** (T-1070, T-1255, demand-rules.md "Capacity and crowding"). Why it may not
   carry over: where a line runs past 150% for real (Tokyo's worst lines at 200%, Mumbai's peaks,
   with pushers) the cap holds rail lower than it is; where
   riders shift their trips to the peak's shoulders rather than queue, the shape overstates the
@@ -496,7 +495,7 @@ See [Universities](country-data.md#universities).
   at all. Check: a country's top destinations by its tourism statistics against the zones that
   come out touristy.
 
-## Network and stations ([demand-kernel.md](demand-kernel.md) 4.4)
+## Network and stations ([demand-rules.md](demand-rules.md#mode-choice))
 
 - **Station merge and walking transfer distances** (100 m merge, 300 m walks). Fine for US
   stations; very large hubs (Shinjuku, Châtelet) have transfers over much longer underground walks.
@@ -507,7 +506,7 @@ See [Universities](country-data.md#universities).
   Two stations the player kept apart (T-4048) have a lie too: riders could still walk the
   street between them, and two stations on either side of the split that the distance rule did not link
   (100-300 m apart) still are a walk.
-- **Complexes as transfer points** (T-161, T-197, T-717, step 4). Set by judgement to agree with the existing walks, not
+- **Complexes as transfer points** (T-161, T-197, T-717, demand-rules.md "Mode choice"). Set by judgement to agree with the existing walks, not
   fitted. Why it may not carry over: in deep, crowded hubs (Shinjuku, Châtelet, Moscow's linked stations,
   London's Bank) a long interchange is slower than 1.2 m/s on the straight line x 1.3 (stairs,
   escalators, crowds, levels the plan view does not see), and riders weigh it more heavily. A
@@ -536,14 +535,14 @@ See [Universities](country-data.md#universities).
   `CONNECTION_MIN`. Such a place is never folded into a run of merged bus stops (`busmerge::unmerge_connected`),
   whose walks reach only 150 m. A kept stop joining two stations makes them one complex for demand, not for the
   app's complexes, as station links through a third station do.
-- **Changes inside a station building** (T-2220, T-2276, step 4). The walk between
+- **Changes inside a station building** (T-2220, T-2276, demand-rules.md "Mode choice"). The walk between
   platforms and any transfer fare are unchanged (with the walk cut too, a building that left one
   line's platforms outside swung a parallel line 83% on New York). Flat judgement figures the
   player buys; they read nothing local. Why it may not carry over: some real hubs are slow to
   change in however big their roof (Shinjuku, Chatelet, Penn Station's levels), where signage,
   stairs and crowds, not the roof, decide the time. Check: published interchange times inside a few
   big single-roof stations (Berlin Hbf, Tokyo, Grand Central) against the rule's.
-- **Island platform changes** (T-3978, T-5166, step 4). Flat judgement figure; reads nothing local. Check:
+- **Island platform changes** (T-3978, T-5166, demand-rules.md "Mode choice"). Flat judgement figure; reads nothing local. Check:
   none needed beyond the kernel test and ceiling tests unchanged.
 - **Station upgrades in demand** (T-1281). A park and ride takes 10
   perceived minutes off a ride's fixed 15 to or from that station; a waiting room counts the
@@ -552,23 +551,23 @@ See [Universities](country-data.md#universities).
   it does little, which the ride's other costs already show); the shelter discount stands for
   seats, heat and cover, worth more in harsh climates. Check: rail shares at a city's park and
   ride stations against nearby ones without.
-- **No train slower than walking** (T-1059, T-2265, T-2307; step 5). A rule of sense rather than a fitted
-  number, and it holds anywhere: nobody takes a train that takes longer than walking there. What can differ by place: straight lines stand for both walks, so where
+- **No train slower than walking** (T-1059, T-2265, T-2307; demand-rules.md M64–M65). A rule of sense rather than a fitted
+  number, and it holds anywhere: M63–M65 govern which slower trains are refused. What can differ by place: straight lines stand for both walks, so where
   streets are far from straight on one side only (a station across a motorway or rail yard, a gated
   campus, hill towns with long stairs) the rule can keep or refuse a pair a real rider would not;
   and where walking stands for cycling or a short bus (Amsterdam, Tokyo's suburbs) the real
   alternative is quicker than the walk, so the rule is if anything kind to the train. Everyday
   outings across a zone line have no such check (the regional layer has no walks to compare).
   Check: in a city's trip explorer, a few short trips beside a station that the rule refuses.
-- **The service span** (T-842, step 4). Anita's range, 2026-10-21; the shape
+- **The service span** (T-842, demand-rules.md "Mode choice"). Anita's range, 2026-10-21; the shape
   and the median of 1.7 h are judgement, not fitted. Why it may not carry
   over: the arrival shape it weighs riders by is the US one per period (the busiest-hour factors),
   and where people plan around a timetable (long-distance and rural lines, Swiss or Japanese
   regional clock-face service, a country whose last trains run past midnight) the tolerance is
-  longer than a turn-up-and-go rider's; on long trips the cost ratio (4.3) already makes the
+  longer than a turn-up-and-go rider's; on long trips the cost ratio (M59) already makes the
   extra minutes weigh less. Check: night and late-evening rail shares on a real network with
   service ending early (a commuter line without evening trains) against the model's.
-- **Bus corridors** (T-1464, T-3856, T-4224; reach in step 2, boarding, ride weight and least wait in step 4; the bus's
+- **Bus corridors** (T-1464, T-3856, T-4224; reach in demand-rules.md M89, boarding, ride weight and least wait in demand-rules.md "Mode choice"; the bus's
   run time in [track-and-service.md](track-and-service.md) 6.7). Judgement
   figures, not fitted. Why they may not carry over: bus speeds
   run from about 10 km/h in dense Asian and African centres to 25-30 in North American suburbs, and
@@ -578,7 +577,7 @@ See [Universities](country-data.md#universities).
   the one fare curve and the free change to rail overstate the feeder; a 500 m corridor is long
   where people with cars will not walk that far to a bus, and short where blocks are huge. Check: a
   city's bus ridership per route-km against the model's on a similar drawn network.
-- **Ferries as lines** (T-2195, T-3892, step 4; speeds and sizes in track-and-service.md 6.8 and 6.9, the ferry
+- **Ferries as lines** (T-2195, T-3892, demand-rules.md "Mode choice"; speeds and sizes in track-and-service.md 6.8 and 6.9, the ferry
   multiples in its "Fares and the ledgers"). Why it may not
   carry over: real ferries are priced every which way (Staten Island's is free, NYC Ferry's and
   Sydney's apart from the metro, Istanbul's the metro's), so one curve and one multiple stand for all
@@ -586,7 +585,7 @@ See [Universities](country-data.md#universities).
   land, standing for small ferries and bikes) stay, so a water crossing has its walk beside the
   player's ferry. Check: a drawn harbour ferry's weekday riders against the real one's at a similar
   headway (Staten Island about 70,000 a weekday before 2020 at a boat every 15-30 minutes).
-- **Ferry fans** (T-2196, T-3892, demand-mode.md "Ferry fans"). Why it holds: harbour ferries carry visitors and
+- **Ferry fans** (T-2196, T-3892, demand-rules.md M129–M130). Why it holds: harbour ferries carry visitors and
   day-trippers beside their commuters wherever they run, and the ride is the outing as much as the way there.
   Why it may not carry over: where a ferry is a plain commuter crossing with nothing to see (a short
   river shuttle) the fans overstate its weekend riders; a sightseeing cruise that goes nowhere is no

@@ -12,5 +12,5 @@ A cable car line is a cable with little cabins going round all day, one every fe
 
 **What it costs to run.** A cabin is US$0.1M and costs US$0.3 a km to run in the US. Poorer countries pay less. A km of cable costs $10k a game day to maintain, and a station $2k plus $10 for each rider boarding or disembarking ([upkeep](upkeep.md)).
 
-Exact rule: `docs/track-and-service.md` "Track settings" for building, "Trains and lines" for cabins. `docs/demand-kernel.md` "Loading and crowding" for riders.
+Exact rule: `docs/track-and-service.md` "Track settings" for building, "Trains and lines" for cabins. `docs/demand-rules.md` "Capacity and crowding" for riders.
 In the code: **main** `sim/src/track/params.rs` `CABLE_TRACK`, also `CABIN`, `CABIN_PRICE`, `CABLE_COST_KM`, `TOWER_GAP_M` `sim/src/track/wasm/snapshot.rs` `cable_towers`

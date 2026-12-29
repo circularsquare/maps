@@ -16,5 +16,5 @@ A boat never goes faster than the water allows: slow in a narrow channel, full s
 
 **Ferry fans.** Some people just like boats. On most everyday trips 15% of people are fans, and half as many on airport and medical trips and commutes. For a fan a minute aboard counts as 0.1 of a minute, so a ferry can win their trip even when it's slower.
 
-Exact rule: `docs/track-and-service.md` "6.9 Ferry lines" for boats, money and saves; `docs/demand-mode.md` "Weights, ferry fans, driving and parking" for fans. Fans are on everyday trips and commutes inside a zone only; trips between cities ride ferries as any line.
+Exact rule: `docs/track-and-service.md` "6.9 Ferry lines" for boats, money and saves; `docs/demand-rules.md` "Mode choice" for fans. Fans are on everyday trips and commutes inside a zone only; trips between cities ride ferries as any line.
 In the code: **main** `sim/src/track/ferry.rs` `Boat`, also `sim/src/track/params.rs` `SMALL_BOAT`, `MEDIUM_BOAT`, `LARGE_BOAT`, `BOAT_PRICE`, `SMALL_BOAT_PRICE`, `LARGE_BOAT_PRICE`, `PORT_COST` `app/src/game/fareCurve.ts` `FERRY_FARES` `app/src/game/newLine.ts` `LONG_FERRY_KM` `sim/src/demand/purpose.rs` `fan_share` `sim/src/demand/kernel/fans.rs` `FAN_RIDE_W`

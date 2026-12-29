@@ -99,6 +99,363 @@ table's layout needs, and a parent merged in two parts of one zone gives each it
 zone's res-9 cell count (`zone_cells9`), which the sim takes as the zone's land. Enrichments and routes run on the res-9 pack, kept in
 `data/built/res9/`.
 
+## Gravity between zones
+
+In `sim/src/demand/` a gravity zone means one square or block in one administrative region.
+A region boundary can give one square several zones at the same position. A cell belongs to the
+region holding most of its people and jobs. Commutes balance between zones once, independently of
+the player's network, then spread to cells by commuters at each end (M1, M6–M11).
+
+The pack's gravity block gives the curve. At distance d in km its weight is exp(−d / reach) / d.
+Across regions the first applicable multiplier wins — a named pack pair in `pipeline/border_pairs.json`
+(also used for outings and airport trips), the stored border factor in a fixed pack holding both regions,
+then `cross::border` from `pipeline/borders.json`. Solved packs write 1 in the header.
+
+**Grid and curve.** In thin country `coarsen` can group an aligned two by two square block
+(even lower-left indices) by region. At least two squares of that region must be present and each
+must have fewer than 1,000 weekday trip ends. Without `zone_size` all zones are single squares.
+A block has at most 16 km² of land. Centre distances set drive, trip length, walk estimates, bands
+and ride eligibility, with 0.52 of the side within a zone. For commute and outing decay average
+over constituent square pairs with equal weights. The lookup table has three runs per row for
+square pairs, mixed pairs offset by half a square and block pairs. Near searches test whether any
+two constituent squares are near. Route windows start at the lower left.
+
+Old curves with `decay_flat_km` use the value at that distance for shorter pairs (historically 2 km),
+before averaging. Absent means zero. Runtime and pack checks read the header, as do coarsening and
+`pack_gravity --keep-zones` by default. A fresh build or joint balance uses current country reach
+with no flat portion.
+
+**Balance.** The native Furness solve ships each cell's zone and two factors per zone.
+`joint_gravity` balances groups of packs connected by pairs within the cutoff. Each scales to
+its own jobs, with exact worker rows and Anderson mixing to column tolerance. Compare each column
+factor divided by jobs to its pack's job-weighted geometric mean under the same curve (M7).
+Capped zones can leave jobs empty or take surplus workers. All uncapped columns in that pack
+share the resulting fill ratio, keeping net exchange zero. The gravity header records the band,
+fill and fraction held. See [zones.md](zones.md) "Commutes between zones" for the separate
+long commutes and cross-pack pairs. Only internal flows remain locally, with `zone_home` and
+`zone_work` giving the retained totals used to scale each zone's cells.
+
+At open, rebuild trips from the uncut factors. `Gravity::drop_short` multiplies decay by
+`LenKernel::kept` for uniformly distributed points in each pair of squares, reducing the city total
+and both end counts. Cutting before balance would move the removed trips elsewhere.
+
+## Routed walking and driving
+
+Run `pipeline/routes.py` for the city after changing its zones. Its `--check` lists missing and
+stale routes. Runtime checks zone count and `zones_check` (position, region and block size).
+Missing or stale tables leave the straight-line defaults of M61 and M74. No local lookup spans
+packs. For unscaled factors between arbitrary places use `drive_factors` in that script.
+
+**Walking grid.** A 50 m pixel blocks walking at ordinary cost where three of four mask pixels
+are water. Walkable OpenStreetMap bridges restore land, excluding motorways and requiring explicit
+foot permission on trunk roads (yes, designated or permissive). Islets under 0.1 km² become water.
+Search eight neighbours from each station within M87, starting from nearby land for a landing
+on water. M70 applies on entering water and cutting a blocked corner diagonally. Multiply straight
+distance by path cost divided by unobstructed grid cost. Unreachable cells have no walk.
+`station_walks` caches exceptions by position for the worker, shared between commutes and outings.
+Edits search new or moved stations only. The map reads `walk_row` and `walk_x` separately by range
+for immediate hover and inspector answers. Its copy in `app/src/game/walks.ts` keeps the same
+search as `routes.rs`, even using a stale barrier without the zone check.
+
+For whole walks, split each zone by bank into at most four walk parts. From the cell nearest the
+weighted centre take cells reachable within 1.5 times straight distance plus 500 m, then repeat on
+the remainder. Within two squares, average factors from each representative to the other part's
+cells in both directions. Each cell uses its own bank, a subzone its dominant bank. Outside the
+window the factor is one. Transfer walks bypass the raster so populations can share a graph.
+
+**Land parts** determine whether a road could connect two places, separately from walk parts.
+Start with the water grid before footbridges. Restore land under any way usable by some motor
+traffic, including private roads, service ways, tracks and restricted bridges allowing buses or
+lorries, excluding emergency access (`way_flags`). Remove interior islets below 0.1 km² except
+those of at least 0.02 km² holding a cell and at least 150 m from other land. Keep eight-connected
+components holding cells. Join components reaching the grid edge on the same world landmass.
+The header records people, jobs, cells, edge access and the busiest cell's landmass. Across packs
+both components must reach the edge and share that landmass. Build with `routes.py --stage parts`
+or `parts_run.py`.
+
+Cells use land under their centre or nearest to it. Stations use the nearest cell, ports their own
+shore. Split a commute pair by home and job shares on each part (`Parts`), outings by sample.
+M72 uses a straight-line bridge times the unrouted detour, with local speeds, ownership and parking.
+There is no walking comparison between parts. The regional layer uses the main part of each 6 km zone.
+
+**Road lengths.** Public driving roads exclude service ways. Keep components with at least 200
+junctions. Join the nearest road point reachable without crossing water on the same part (any
+part if none there), allowing the straight-line detour for that connector. Within six squares
+use zone factors weighted over destination cells by commuters. Beyond, use regional supercells
+four squares wide, eight in countryside packs. A missing path or no joinable network within
+the 20 km margin gives a raw table factor of 1.3, still encoded and scaled under M74. The scale
+preserves the New York speed fit. For density D the open-to-dense speed difference in M76 is
+multiplied by 1 / (1 + D / 5,000) and added to the dense speed.
+
+Both windows store factors as exp(byte / 64), ordered by x offset, y offset then existing region.
+The sim expands to fixed region slots. Far supercells follow first occurrence. See `routes.rs`
+for layout and [regional.md](regional.md) for the separate world road lattice.
+
+## Access and walking samples
+
+For commutes within three squares each way, `set_walk_fine` takes six cells at each end where
+cumulative home or job weight in pack order crosses the odd twelfths. Compare their 36 centre
+distances, using 0.52 times the square root of represented land area within one cell. Exclude
+different parts and M11 distances before applying bank factors. Use zone centres farther away
+and where every same-part sample was too short. The drive remains between centres.
+
+Average the no-transit walk shares over retained samples. Against a driver parking free, invert
+the mean share to one equivalent walk cost for choice with transit and for M63. Outings use
+sampled cell distances and the pair mean for grouped choice. An outing crossing a zone boundary
+recovers the walk from the pack share already reduced for M63. Sum no-transit walking once by
+commute zone pair or outing sample. Subtract the share taken by transit using the pair's
+no-transit walking proportion. Both parking groups use the damping scale of the free driver's
+door-to-door cost including fixed charges. Apply M84 before damping, including paid parking
+in the doubled money comparison. University trips and station rides retain ordinary costs.
+
+**Access groups.** Scatter stations over nearby cells, ranking by routed walk. Bus-only stops
+enter only through their corridors, appended after stations. An automatic stop covers the route
+halfway to each neighbour including station stops. Use the nearest station for M90, the nearest
+bus stop if there is no station. Keep region and land part separate. For each candidate in the
+union of member lists, weight cells by home plus activity weight. Take −ln(mean exp(−0.10 × cost))
+/ 0.10 for perceived walks and mean distance for real time. Keep the cheapest within the separate
+station and bus limits. Each cell retains its own cheapest walk for [selections](demand-views.md#selections).
+
+`access_options` prices rides from the home-weighted centre using the local road calculation.
+M91 uses commute zone centres or the outing's mean sampled distance. The other end walks. The explorer labels a ride as driving.
+Deduplicate stations after choosing lines, then keep rides on the right land part. Beyond all
+walks group homes by three-by-three square, region and land part. Use their weighted centre and
+the most populous zone for decay, preserving each zone's total. Only groups with an eligible ride
+form subzones. Rebuild access and subzones on edits.
+
+**Merged stops.** Use mean positions for merged stations. Complex membership alone keeps
+separate positions and catchments, with walks even for a separated pair reconnected via a
+building, passage or third station. A connected bus stop (links up to 1 km) joins the demand
+complex only. For M101 take bus-only places in line order, skipping connected or already grouped
+places, stations, stops with a different reverse place and any stop marked under M128.
+Never group both ends or reduce another line to one stop. Each line visits the group once at its centre, giving half
+its internal running time to each adjacent hop. A ride entirely within the group disappears.
+Walks use actual stops. See [Selections](demand-views.md#selections) for redistribution.
+
+## Station search
+
+`kernel/search.rs` runs one reverse search per destination, using stations and a node for
+each line stop in each direction. The snapshot supplies line kinds and each run's platforms.
+A continuing end links its last node to the next run's first at the cost of the stand, boarding
+only on the departing node. A circle links back to its first stop. A one-way loop has no service
+in reverse. Offer boarding at the cost of riding the next hop even where riders already aboard
+would leave. Assignment, distances and the explorer follow that forced hop.
+
+**Service span.** For each stop, direction and period the clock integrates M126 against arrivals
+in the boarding account's local-time shape on a repeating day. Round the share to hundredths,
+omitting the array for unrestricted full service. Apply M127 alongside the wait for room.
+Recompute on pattern or stop-time changes, including changed spans in period invalidation and
+cache keys. The shared `stop_span` decodes −1 for passing the wrong side of a platform or
+conflicting restrictions, −2 for disembarking only and 2 plus share for boarding only.
+Respect each run's line setting and restrictions common to all usable platform edges, including
+alternate end platforms. No disembarking also bars walking off. No boarding removes the departure.
+Neither restriction by itself removes dwell. Planned first waits and span exceptions for longer
+trips are in [regional.md](regional.md) "Mode choice".
+
+**Independent departures.** Offer lines in increasing cost from boarding, including extra waits
+for room. Take the earliest of their worst arrivals (cost plus weighted headway) as cutoff.
+Only lines costing less before waiting can win. Each has an independent uniform wait over its
+spread. `pool_cost` integrates both M121 groups over intervals, with up to two Gauss points,
+exact through three useful lines. Keep expected cost plus fixed change and each departure's
+probability. A slow addition can raise that cost. The bus headway floor affects boarding shares
+and expected wait, leaving running minutes and capacity unchanged.
+
+**Shared departures.** Match station and platform positions at both ends of the hop, including
+different runs of the same line. Use the disembarking station and remaining stop count as a
+second key. Skipping a stop or riding past a branch can keep lines independent.
+`merge_even` adds lines cheapest first. For ordinary waits let H be the existing service's
+weighted headway and h the combined one. A new line retains its full frequency share up to
+extra cost h/2, fading linearly to zero at H − h/2. Price the lesser of that extra and a gap
+uniform between these limits. For planned waits use the corresponding spreads and centre the
+interval where accepting all new departures costs as much as ignoring them.
+
+For M124 the clock uses weekday timetable gaps, including moved trains, independent of map holds.
+Use the departure nearest mid-period and its pattern, or actual departures for a moved pattern.
+Wrap one common headway for unmoved patterns of equal frequency. Otherwise use gaps
+inside a period-length window centred on the first pattern's reference departure. Send the wait relative to even spacing
+(n times sum of squared gaps divided by squared sum) to hundredths. Divide pooled frequency by
+the largest participating factor for the wait only. The line split retains scheduled frequencies.
+The gap approximation can include runs outside the accepted subset.
+
+## Changes and walking connections
+
+A change within a demand station walks between platform centres. Between stations walk from
+the arriving platform to the other station position, then to the chosen platform. Use M108–M110,
+including the extra bus minute in real time. Shared islands use the same nonzero platform id.
+Compute the expected walk and island saving over accepted departures by share, keeping the
+departure pool independent of the arrival platform. An island margin keeps the queue monotone.
+Building membership comes from the live snapshot. The explorer uses the actual platforms on
+each route.
+
+At a station with departures barred to an arrival (M114–M116), give it a change node with
+its own pool over eligible departures. Group by incoming line, barred next stops (up to two,
+otherwise the whole line) and shared services. With no alternative that change leads nowhere.
+On a circle test the nearer direction back to the stop walked from. An indirect return on a
+different line remains possible. Once every arrival has settled elsewhere the change node
+closes without further offers.
+
+A useful late offer may join a settled station. Bar it to arrivals from that line, discard
+cyclic returns and rebuild settlement order with each node after its successors. Earlier
+settled costs stay as calculated. Change nodes take no late offers, so a slower line that
+might occasionally win can be missing.
+
+After each search `start_walks` compares the origin pool with a single walk to another station
+and its boarding pool, including the walk to that platform. Ordinary first boarding has no
+platform walk. The destination itself cannot be reached by this shortcut. Use the winner for
+cost, time, fare distance and display. Fold starting riders into the boarding station before
+loading, keeping the original entry. This step is unavailable during changes.
+
+## Destination tables
+
+Search only towards possible ends, including rides home and the required ports. `with_skims`
+extends shared tables for identical graphs and parameters within a worker, period and round.
+Coordinate rounding alone can separate graphs. Keep two tables, evicting the one with fewest
+searched destinations (oldest on ties) only for at least as much work. A cheaper call leaves
+one spare reusable by the next matching caller and discarded on mismatch. Solve outings right
+after commutes, then clear the cache after the period's stage.
+
+Keep station costs and real times, successors and settlement order by destination, accepted
+boarding bits at stations and changes, change stations and shares for multiple departures.
+Use short indices where they fit. Planned entry costs and departure lists are needed only
+with a live market. Cached tables drop expected waits. The explorer searches again for them.
+
+**Leaves.** Pop by cost then id, skipping stale copies after improvements. A single-line
+station with no walking links and every arriving rider barred from every departure is a leaf
+unless it is the destination. Settle interior route nodes along the line as their successors
+settle, queuing the ends. After the queue drains, combine leaf offers in the same cost and id
+order up to when the station would have settled. Include through departures even where only the
+arrival permits leaving. This preserves strategies and downstream-first order. Native
+`set_plain_search` supplies the comparison.
+
+## Fare calculation
+
+[Track and service](track-and-service.md#fares-and-the-ledgers) defines the curve, stop prices,
+fare zones, multiples and limits. Use actual track length in each direction. Average first and
+last stop scales for the base and adjacent stop scales for each stretch, using the nearest city
+outside all zones. Convert money at the pack country's weight (M66, `set_fare_weight`).
+National income has a floor of 2% of the US figure (`pipeline/world_field.py`, `floor_income`).
+
+**From route to station pair.** Search prices distance at the first slope, using the average
+first-to-last slope instead for stop discounts. Correct the station pair to the curve at expected
+kilometres, distributing the difference to ridden lines by weighted distance. Crowding multiplies
+ride time alone. For the base, `trip_base_mul` takes the larger of the line's own multiple and the
+remaining multiple along a ride, averaging alternatives by the strategy's departure shares.
+This is exact along one route. Taking a maximum after averaging at a later split can understate
+the mean of route maxima. The base correction affects station and mode choice, outside the
+departure search. Likewise `trip_ends` adds expected M117 costs by departure share after search.
+
+**Calls.** In `kernel/stop_fares.rs` give a discount on arrival and reverse it when the rider
+leaves. At a through call combine both nodes, offering only the arrival exit where both allow
+disembarking. For a surcharge price staying aboard separately from boarding here. A bend or zone
+price can exhaust the remaining discount. Working back from the destination, `ZoneWork` limits
+each hop to the distance fare left on the most discounted continuation. Floor the net distance
+charge at zero before the trip limit, then add transfer fares. Apply the same held amounts to
+choice, payment and display, including splits at entry or a change. Merged bus groups use the
+midpoint for demand and the selected endpoints in the explorer.
+
+**Transfers.** Include the transfer fare at the trip country's scale in each boarding cost,
+undoing it on first boarding. Complex changes count, through running does not. Search prices
+every change. For M69 subtract expected exempt changes from the station pair and reverse their
+charge on the boarding node in assignment. Count other transfers on the line boarded. The
+regional market changes free. It normalizes the search curve by the most common stop multiple
+and converts charged amounts by origin and income group for mode choice (regional.md "Mode choice").
+
+## Mode choice per subzone pair
+
+**Station pairs.** For M86 take the midpoint of each straight-distance band (18 km for the
+open band), using zone centres for commutes and mean sample distance for outings.
+With T = 25 + 3 × km, use 20 / min(T, 60), multiplied beyond 60 by sqrt(60 / T).
+Regional trips use the unsoftened band scale then soften by car minutes. For school outings
+across zone lines, use undoubled car minutes for this scale. M84 doubles them only for
+the final choice. Transit costs
+−ln(sum of pair weights) / scale. Offset station costs by 60 / scale before exponentiation,
+restoring it afterwards to keep roughly 0 to 129 / scale minutes representable in single
+precision. Exclude same-station pairs and treat summed weight below 1e−30 as zero.
+Floor transit cost at 0.01 for the ratio. Apply M60 to the cubic share and give
+the balance to the cheaper way.
+
+For each origin combine access weights with each station's onward weights once per band.
+Keep separate totals with and without rides. Multiply these rows by destination walk weights.
+Sort destinations and their zones by cheapest access to stop at M97. Within each origin and
+eight-by-eight block of destination squares, sample small commute pairs in zone order by
+trip weight, with the starting offset fixed by origin and block. Use the period's fraction
+of one daily commuter, at least 0.1 trips (one in coarse mode), as the chunk. Preserve block
+totals exactly. With the same grid, service and cost changes alone leave the sample fixed.
+
+Process eight pairs at a time in `kernel/mode.rs`, padding with zero weights, retaining scalar
+operation and summation order. Calculate station cost, driving, choice and destination shares
+together, then distribute back over access stations once per origin. Keep station pairs only
+over stations in access lists, plus counts by subzone and station at each end. Outings and
+the explorer call the single-pair `in_zone_choice`.
+
+**Walking comparison.** For M64 measure mean access distance or real driving time, expected
+station time and final walk in equivalent walking metres (`walk_eq_m`, station time stored
+as u16). `walk_column` includes expected waits, rides and connecting walks by departure
+share. Exclude fare, weights, crowding, wait for room and fixed boarding and change costs.
+Compare against the water-adjusted distance between subzone centres for commutes, mean sample
+distance for outings. This check stays local. No surviving pair leaves no transit for the
+people making that comparison. M63 uses the unfiltered cost even then.
+
+Keep a bit per pair in the scalar path. Commute lanes bypass testing outside walking reach or
+when even the longest possible trip passes. Otherwise cache real times up to each destination
+station and rejected weights by band as needed. Skip negligible rejected weight under M65.
+Remove the rejected share before taking the logarithm. Subtract those loads after assignment,
+or load survivors directly where subtraction would lose precision.
+
+## Ferry fans
+
+Ports work as stations, with sailing times including acceleration, ordinary transfers and
+crowding, and the boat size's fare multiple. `kernel/fans.rs` uses existing searches. For each
+station pair compare the ordinary cost with ordinary access to a port, one sailing on one
+line and the ordinary onward strategy. Include a change at each intermediate port. Use the
+cheaper option whole, mixing the resulting transit shares by M129 without adding trips.
+Across zone lines there are no fans.
+
+Use ordinary real times for the walking comparison and ordinary costs for M63. Where most
+fan weight but little ordinary weight would be lost to the commute walking test, use ordinary
+choice to avoid cancellation. The sailing weight applies to crowded ride minutes too, after
+subtracting fare. Reapply the full fare including stop charges, limiting discounts per incoming
+hop and to the sailing's distance fare overall. Curve corrections apply by leg. Port changes
+are absent from transfer counts and transfer revenue.
+
+Commuters reverse the legs home, using the ordinary way between ports without a reverse sailing.
+A return requiring an unsearched destination rules out that fan option. Load feeder legs as
+ordinary station pairs and sailing riders directly on the ferry, correcting port counts to
+one entry and exit per trip.
+
+## Loading and crowding
+
+Load each destination in reverse settlement order. At stations and change nodes divide flow
+by accepted departure shares, counting segment loads and each stop's boardings, disembarkings
+and [transfers](demand-views.md). Start with free flow. Freeze combined loads across populations
+for each subsequent round and average successive assignments, including the estimate. Scale
+period totals to M42 and compare with hourly seats and rated capacity for M135–M137.
+For M139 sum absolute segment changes against the previous total. The first comparison needs
+a previous round. A pass with unchanged costs throughout can reuse its answer, including waits.
+Skipped passes still count in reported rounds.
+
+**Wait for room.** `left_behind` and `capacity_fit` use the boarding account's arrival shape
+([track-and-service.md](track-and-service.md) "6.6 Boarding"), independently by period, line
+and direction, with even headways at timetable frequency regardless of the bus wait floor.
+Each vehicle lets the stop's share disembark before boarding. For the cost in the next round,
+let everyone queue without diversion or carry from the previous period. Clear any final queue
+at mean spare capacity. Divide extra rider-minutes beyond the first departure by boardings,
+applying M140 in plain minutes. The free-flow pass has no such wait.
+
+**Who fits.** Averaging retains some free flow, so the rounds alone can overload a line.
+After the final round use the greater of free-flow and averaged boardings at each stop as
+arrivals. Limit admissions by M141 after subtracting the existing queue. Retain averaged
+boardings up to the admitted count. A line within its room stays unchanged. A line full
+throughout can show a busiest-hour estimate above crush.
+
+Each population applies `cap_loads` by route node to loads, boardings, disembarkings and
+transfers. Deduct first-boarding refusals at their station and spread refused changes over
+all entries. Scale commute trips by entries retained at the departing end, mixing home and
+work by period, outings by pair and market trips by overall retained share. Restore lost
+walking or unserved trips (M73), leaving the balance to cars. Fares use retained loads.
+The clock's boarding account starts from boardings before this limit. Weekend figures scale
+the limited weekday result (M48). Explorer chances precede the limit.
+
 ## Kinds of day
 
 The rules and their figures are in [demand-rules.md](demand-rules.md) "Calendar"; this is how the days are worked out.

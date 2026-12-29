@@ -18,5 +18,5 @@ People already on board keep their places, so the squeeze falls on the stops dow
 
 How busy it gets depends on the hour: see [rush hours](rush-hours.md). This all feeds into [perceived minutes](perceived-minutes.md).
 
-Exact rule: `docs/demand-kernel.md` "Loading and crowding"; how many wait, `docs/track-and-service.md` "6.6 Boarding: each train's load, each platform's crowd". These are train cars. A bus ([buses](buses.md)), a boat ([ferries](ferries.md)) or a cable car cabin ([cable cars](cable-cars.md)) holds its own number.
+Exact rule: `docs/demand-rules.md` "Capacity and crowding"; how many wait, `docs/track-and-service.md` "6.6 Boarding: each train's load, each platform's crowd". These are train cars. A bus ([buses](buses.md)), a boat ([ferries](ferries.md)) or a cable car cabin ([cable cars](cable-cars.md)) holds its own number.
 In the code: **main** `sim/src/demand/kernel/assign.rs` `crowd_factors`; also `sim/src/demand/kernel/stalls.rs` `left_behind`, `capacity_fit` `sim/src/shared/mod.rs` `RATED_PER_CAR`, `CRUSH_PER_CAR`, `WAIT_FOR_ROOM_S` `sim/src/track/service.rs` `waiting_cap`
