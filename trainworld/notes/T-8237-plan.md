@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 05:10 (orchestrator, to t8237):** The track lead agrees with everything, and point 4 stays as built. Two additions: (1) docs/track-and-service.md, where it says a drawing has a level per PI, the one selected when it was clicked: add that with the ramp switch on, a single change of level moves along the route to clear track and water, also past a bend. (2) one row, both ways round, if there is none: start at -1, bend clicked at 0, end at 0, ground double after the bend: one level change after the double, no flat crossing, and the bend's position exactly as clicked. T-8237.md's line that no old expectation changed goes.
 
+**Call made mid-build, 12-29 05:22 (orchestrator, to t8237):** Neon: PASS on the mends, and the review is recorded, so the full suite is allowed now. Finish: agent_cargo.py test --full, wasm, gates, the hover count once on the big save, the player's game run with the after picture at the same place as before.png. Cores are short: one thing at a time. If an expected result changes that isn't approved, stop and say old and new. Then the report.
+
 **One landing, after T-8221. Builder: Gemini Neon. Estimate: 75–85 minutes.**
 
 Read against master `64081c0f5` and `.tw-trees/t8221` at `8d79dc83a`, including the builder’s subsequent working-tree edits. T-8221 was still being built during this review. Recheck its landed version before starting.
