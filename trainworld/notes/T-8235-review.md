@@ -7,7 +7,8 @@
 - **Opus 3:** the two runs on the saves are being made here (tree t8235); you get the table.
 - **Opus 4:** a planned branch left apart whose station is already gone: only if laying the branch's end again at Construct falls out of the same list in a few lines. Otherwise leave it and say so.
 - **Opus 5:** the "unless" wording is the track lead's; leave the doc line as it is.
-- Neon's points where they aren't the same: as each says, simplest form.
+- **Neon 2:** leave it. The track lead wants the check as strict as it is; the red pill on 8800 for an old gap that stays open is fine, players don't see it.
+- **Neon 3** is Opus 2 seen from another side: one mend for both. **Neon 4:** add that order (station planned, branch planned, station built, branch built) to the test. **Neon 1:** the save runs are being made here.
 
 ## Opus
 
