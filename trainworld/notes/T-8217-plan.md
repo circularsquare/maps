@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 06:31 (orchestrator, answering t8217's question 2):** Yes: request counts apart, compare final answers, line hashes and trip figures. Pauses depend on the clock, so their number says nothing. Question: "T-8217 scratch comparator included number of requests until pointer_paused cleared. Line 89 required 1 vs 2 requests because pauses use clock time (hover.rs time_up). Final answer length and hash, broken flag, line hash and trip figures identical. I propose logging request counts separately, comparing all final answers and figures unchanged and resuming diagnostic replay. OK?"
 
+**Call made mid-build, 12-29 16:06 (orchestrator, to t8217):** Your brief points to the wrong file. The plan to build is trainworld/notes/T-8217-plan-2.md (the track lead's), approved: its check, trainworld/notes/T-8217-check-2.md, passed with fixes, and they are worked in. T-8217-plan.md is an old diagnosis, already done: don't build or measure from it. If plan 2 names other files than you hold, name them in the report.
+
 **Recommendation: diagnosis only for this landing.** I don't see a simple change yet that is likely to bring the click down to a few seconds without making everyday hovers dearer. Keep T-8217 open.
 
 Read against master `312c5bc9c`. Nothing changed or run. Paths below are relative to the repository root.
