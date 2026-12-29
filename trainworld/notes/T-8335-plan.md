@@ -1,6 +1,6 @@
 # Moving the map with the track or station tool out, on the globe
 
-Final, 12-29. The coordinator gives it its number. First in the order of work.
+T-8335, 12-29.
 
 ## Cause (measured, then read in the code)
 
@@ -46,7 +46,8 @@ Not here: the other scans in `snap` that Neon found (`offEdges`, `doubleEnds`, `
 
 - New `trainworld/app/src/map/overlay.test.ts`: a globe camera; `unproject` from a camera moved by 1, 30 and 300 px; the answer projects back within 0.1 px through the last frame's camera. A point off the globe gives null.
 - One game run on the globe with the track tool, then the station tool: drag the map and count full scans in `snap` (0; master has one for almost each camera step). Same snap as on master once the map is still, at ten spots.
-- typecheck.
+- typecheck: `npm run check --prefix trainworld/app`; the test: `npm run test:ts --prefix trainworld/app src/map/overlay.test.ts`, its top comment cites docs/ui-map.md "Globe".
+- Her save: `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t8267/play.save`. If the scans do not show on master in 2 runs, stop and report.
 
 ## Done when
 
@@ -54,4 +55,5 @@ Full scans in `snap` while dragging on the globe are 0 with both tools, on her s
 
 ## Production files
 
-trainworld/app/src/map/overlay.ts
+- `trainworld/app/src/map/overlay.ts`
+- `trainworld/app/src/map/overlay.test.ts` (new)
