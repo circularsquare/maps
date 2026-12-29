@@ -6,7 +6,7 @@ g.location ??= { search: "", hash: "" };
 g.document ??= { documentElement: { dataset: {}, style: { setProperty() {} } }, addEventListener() {} };
 
 import { LEVEL_MAX } from "../game/types";
-import { CROSS_TRAM, CROSS_TRAMS_GLSL, crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_PORTAL, M_RAMP, M_RAMPEND, M_REPEAT, M_TOWER, M_XO, packCross } from "./markData";
+import { CROSS_TRAM, CROSS_TRAMS_GLSL, crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_PORTAL, M_RAMP, M_RAMPEND, M_REPEAT, M_TOWER, M_XO, MARK_STRIDE, packCross } from "./markData";
 import type { Overlay } from "./overlay";
 import { hidden, LEVEL_HIDDEN_GLSL, levelHidden } from "./visibility";
 import type { MarkView } from "./gradeMarks";
@@ -29,7 +29,7 @@ function glslFn(src: string, retType: string, name: string): string {
 /** Translate the small GLSL subset used in markRadius / levelHidden / crossTrams to JS. */
 function glslToJs(body: string): string {
   return body
-    .replace(/\b(?:int|float|bool)\s+(?=[a-zA-Z_])/g, "let ")
+    .replace(/\b(?:int|float|bool|vec2)\s+(?=[a-zA-Z_])/g, "let ")
     .replace(/\bint\s*\(/g, "glslInt(")
     .replace(/\bround\s*\(/g, "glslRound(")
     .replace(/\bclamp\s*\(/g, "glslClamp(");
@@ -70,6 +70,25 @@ for (let fifth = -3 * 5; fifth <= 3 * 5; fifth++) {
 assert(flatMode(false, false) === 0 && flatMode(false, true) === 0, "flatMarks=false gives 0");
 assert(flatMode(true, false) === 1 && flatMode(undefined, false) === 1 && flatMode(undefined, undefined) === 1, "active-only gives 1");
 assert(flatMode(true, true) === 2 && flatMode(undefined, true) === 2, "allFlatMarks gives 2");
+
+// 2c. A cable tower's own two numbers reach the shader, and it finds its wires round the bend: `along` m from the middle, `off` m out.
+assert(MARK_STRIDE === 8 && GRADE_MARKS_VS.includes("in vec4 a_mark;") && GRADE_MARKS_VS.includes("in vec4 a_style;"), "a mark is two vec4");
+type V2 = { x: number; y: number };
+const wireAt = new Function("p", "h", "r", "o", `const { sin, cos, max } = Math, atan = Math.atan2, length = (v) => Math.hypot(v.x, v.y), vec2 = (x, y) => ({ x, y });
+  ${glslToJs(glslFn(GRADE_MARKS_FS, "vec2", "wireAt"))}`) as (p: V2, h: number, r: number, o: number) => V2;
+for (const deg of [0, 5, 90, 150, 176]) {
+  for (const o of [-2, 2]) {
+    for (const along of [0, 0.3, 1, 2, 6]) {
+      for (const off of [-0.2, 0, 0.2]) {
+        const h = deg * Math.PI / 360, r = deg ? 3 : 0, R = r + o, turned = deg ? Math.min(h, along / R) : 0, past = deg ? Math.max(0, along - R * h) : along;
+        const out = deg ? R + off : o + off;
+        const p = { x: Math.sin(turned) * (deg ? out : 0) + Math.cos(turned) * past, y: Math.cos(turned) * out - Math.sin(turned) * past - r };
+        const at = wireAt(p, h, r, o);
+        assert(Math.abs(at.x - along) < 1e-9 && Math.abs(at.y - off) < 1e-9, `wire ${o} of a ${deg} degree bend: ${at.x}, ${at.y} for ${along}, ${off}`);
+      }
+    }
+  }
+}
 
 // 3. Visibility & radius parity: GRADE_MARKS_VS markRadius vs TS markRadius and markAt.
 const vsLevelHiddenBody = glslToJs(glslFn(GRADE_MARKS_VS, "bool", "levelHidden"));
@@ -128,7 +147,7 @@ try {
                   );
                   const cpuR = markRadius(shape, styleX, level, view);
                   assert(cpuR === gpuR, `markRadius mismatch: shape=${shape} styleX=${styleX} level=${level} zoom=${zoom} flat=${flat} ramps=${ramps} noBp=${noBp} hide=${levelHide}: cpu=${cpuR} gpu=${gpuR}`);
-                  const marks = new Float32Array([100, 100, shape, 0, styleX, level, -1]);
+                  const marks = new Float32Array([100, 100, shape, 0, styleX, level, -1, 0]);
                   const picked = markAt(fakeOverlay, marks, 100, 100, zoom) >= 0;
                   const drawn = gpuR > 0;
                   assert(picked === drawn, `markAt vs VS mismatch: shape=${shape} styleX=${styleX} level=${level} zoom=${zoom} flat=${flat} ramps=${ramps} noBp=${noBp} hide=${levelHide}: picked=${picked} drawn=${drawn}`);

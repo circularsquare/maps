@@ -103,6 +103,8 @@ export const LANE_HALF_M = 2;
  * one of no length at an edge's end, pointed anywhere and drew its round
  * cap off its band, a rounded prong. A chord this long strays under 0.1 m from a 100 m curve. */
 export const MIN_SEG_M = 8;
+/** The same for a cable, which turns within a few metres of its tower: its corners keep their shape, only points on top of each other go. */
+export const CABLE_MIN_SEG_M = 0.1;
 
 /** T-1271: `Strokes.trainSpeed` holds the fastest speed a running line's trains reach at each
  * built track segment's middle, km/h, on the segment's own track where its piece is drawn track by track. */

@@ -16,7 +16,9 @@ import {
   F_BAD,
   F_BLUEPRINT,
   BUSWAY_LOOK,
+  CABLE_MIN_SEG_M,
   F_CABLE,
+  F_LOOK,
   F_MONORAIL,
   F_RUBBER,
   F_MAGLEV,
@@ -53,7 +55,7 @@ export class StrokeBuilder {
   band = new Int16Array(0);
   private places?: number[];
   private banded: boolean;
-  /** `minSeg`: points closer than this (plane m) to the last one kept are dropped (`MIN_SEG_M`). T-4187: `track`, a kept
+  /** `minSeg`: points closer than this (plane m) to the last one kept are dropped (`MIN_SEG_M`; on a cable `CABLE_MIN_SEG_M`). T-4187: `track`, a kept
    * piece of track, whose colour, edge and flags are one value each, and `oneColour`, a kept line's piece, whose colour is:
    * kept by the piece, not per segment (`TrackStrokes`, `LineStrokes`) */
   constructor(private withStretch = false, private minSeg = 0, private track = false, private oneColour = track) {
@@ -96,7 +98,7 @@ export class StrokeBuilder {
     // (the segments added before the first band have none, 0)
     if (across && !this.banded) (this.banded = true), (this.band = newBand(this.cap));
     if (stretch !== undefined && this.withStretch) this.stretch.fill(stretch, this.count, this.count + Math.max(0, n - 1));
-    const first = this.count, ms = this.minSeg;
+    const first = this.count, ms = (flags & F_LOOK) === F_CABLE ? Math.min(this.minSeg, CABLE_MIN_SEG_M) : this.minSeg;
     // i: the point the next segment starts from; s: where the last one added started
     let i = reverse ? n - 1 : 0, s = i;
     for (let k = 1; k < n; k++) {
@@ -432,7 +434,7 @@ export function previewMarks(pts: ArrayLike<number> | readonly ArrayLike<number>
   if (Array.isArray(pts)) {
     for (const p of pts) rampMarks(p, 1, m);
   } else rampMarks(pts as ArrayLike<number>, 1, m);
-  if (sim) for (let k = 0; k + 2 < sim.length; k += 3) m.push(sim[k], sim[k + 1], sim[k + 2] === 1 ? M_JUNCTION : M_CROSSING, 0, 1, sim[k + 2] === 1 ? 0 : sim[k + 2], 0);
+  if (sim) for (let k = 0; k + 2 < sim.length; k += 3) m.push(sim[k], sim[k + 1], sim[k + 2] === 1 ? M_JUNCTION : M_CROSSING, 0, 1, sim[k + 2] === 1 ? 0 : sim[k + 2], 0, 0);
   return m.length ? new Float32Array(m) : undefined;
 }
 

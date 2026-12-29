@@ -24,7 +24,7 @@ pub(super) fn narrow_set_radii(net: &Network, d: &mut EdgeData, moved: &[(u32, f
 /// the kind's own top speed. A later fit caps an auto corner at `R_CAP`, so high-speed track edited
 /// while the tool is on ordinary track would otherwise come back held to 160 km/h at its corners.
 pub(crate) fn edit_cap(route_cap: f64, tool: TrackKind, kind: TrackKind) -> f64 {
-    if kind == tool || (kind.is_tram() && tool.is_tram()) { route_cap } else { design_radius(kind.spec().v_cap_kmh) }
+    kind.lay_radius(if kind == tool || (kind.is_tram() && tool.is_tram()) { route_cap } else { design_radius(kind.spec().v_cap_kmh) })
 }
 
 /// T-1898: the auto corners of `d` at `(pi index, pre-edit radius)` in `made` (ones an edit placed
@@ -50,6 +50,32 @@ pub(super) fn design_corners(net: &Network, d: &mut EdgeData, moved: &[(u32, f64
     for &i in &at {
         d.pis[i - 1].radius = verts[i].radius;
     }
+}
+
+/// How many corners of piece `e`, fitted as `f`, turn off the joint at each of its ends, one curve after the other from the
+/// shortest lead-in on. A kind with a corner radius of its own turns at its joints wherever they are, so an edit lays them again
+/// (`fresh_leads`). A corner by a free end is the player's own.
+pub(super) fn joint_corners(net: &Network, e: u32, f: &geom::Fit) -> [usize; 2] {
+    let run = |pieces: &mut dyn Iterator<Item = (&geom::Piece, &u32)>| {
+        let short = |p: &geom::Piece| p.k == 0.0 && p.len < MIN_LEAD + 0.1;
+        let mut at: Vec<u32> = pieces.take_while(|(p, _)| p.k != 0.0 || short(p)).filter(|(p, _)| p.k != 0.0).map(|(_, &v)| v).collect();
+        at.dedup();
+        at.len()
+    };
+    let joint = |n: u32, corners: usize| if net.port_count(n) >= 2 { corners } else { 0 };
+    let a = joint(net.edge_a[e as usize], run(&mut f.pieces.iter().zip(&f.piece_at_vertex)));
+    let b = joint(net.edge_b[e as usize], run(&mut f.pieces.iter().zip(&f.piece_at_vertex).rev()));
+    [a, b.min((f.radius.len() - 2).saturating_sub(a))]
+}
+
+/// Lead-ins of `cap` for an edited piece of `d` with the corners `v` between: one at each of `ends` (place, level, heading it
+/// leaves on, which end of `d`) that `gets` one.
+pub(super) fn fresh_leads(d: &EdgeData, ends: [((f64, f64), Lv, f64, u32); 2], v: &[Corner], gets: [bool; 2], scaled: bool, cap: f64) -> [Option<Corner>; 2] {
+    let ends = ends.map(|(at, level, dir, w)| RailEnd::of_end(at, level, dir, d.shift[w as usize], w, scaled));
+    let between: Vec<Pi> = v.iter().map(|p| p.at(Lv::GROUND)).collect();
+    let [near_dir, far_dir] = [0, 1].map(|i| gets[i].then_some(ends[i].dirs[0]));
+    let how = LeadHow { scaled, cap, full: true, street: None, between: R_CAP };
+    end_leads([&|_| near_dir, &|_| far_dir], [0, 1].map(|i| Pi::new(ends[i].x, ends[i].y, 0.0, ends[i].level)), &between, &how).map(|l| l.map(|l| l.p.corner()))
 }
 
 /// Per vertex of a fitted alignment: x, y (the middle of its curve, or the vertex where it has
@@ -954,7 +980,7 @@ pub fn ghost_tangent(x: f64, y: f64, dir: f64, tx: f64, ty: f64, level: f64, sca
     // Without an explicit rail pick the worker can carry on more tracks than the tool requests.
     let eased = !start_rows.is_empty();
     let tracks = if eased { (start_rows.len() / START_ROW) as u8 } else { tracks };
-    let cap = design_radius(design_kmh(kmh)).max(route_min_radius(kind, tracks, pitch));
+    let cap = kind.lay_radius(design_radius(design_kmh(kmh))).max(route_min_radius(kind, tracks, pitch));
     // a free end is placed on the millimetre grid (`resolve`)
     let to = Pi::new(tx, ty, 0.0, level).quantised();
     let (pis, circle) = tangent_arc(x, y, level, level, dir, (to.x, to.y), scaled, cap);

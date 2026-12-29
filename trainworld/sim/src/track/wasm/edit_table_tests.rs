@@ -1395,7 +1395,8 @@ fn t7883_what_a_cable_refuses() {
         assert_eq!(a.save(), before, "{name}");
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    let allowed = [
+    let allowed: [(&str, Try); 6] = [
+        ("a cable with a 3 m corner", Box::new(|a| { a.set_route_kind(TrackKind::Cable as u8); a.add_route(&ends(at(0.0, 6000.0, 1.0), at(300.0, 6300.0, 1.0)), &[300.0, 6000.0, 3.0, 1.0], 2, false) })),
         ("train track a level over it", rail(at(500.0, -600.0, 2.0), at(500.0, 600.0, 2.0))),
         ("a second cable at Mid", cable(at(2600.0, 0.0, 2.0), at(2600.0, 800.0, 2.0), 2)),
         ("a cable a level over train track", cable(at(500.0, -3600.0, 2.0), at(500.0, -2400.0, 2.0), 2)),
