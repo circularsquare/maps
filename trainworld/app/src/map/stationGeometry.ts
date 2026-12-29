@@ -12,6 +12,7 @@
 // player's links are drawn as thin bridges between two platforms (T-217, `bridgeEnds`,
 // `bridgeShape`).
 
+import { isTram, specOf, TRACK_SPECS } from "../game/trackKinds";
 import { unitPerPxAt } from "./geo";
 import { interp } from "./gl";
 import { LINE_PX } from "./strokeWidth";
@@ -569,6 +570,8 @@ export interface StationShape {
   ny: number;
   halfLength: number;
   halfWidth: number;
+  /** how far its corners are rounded, 0 square (`cornerOf`) */
+  corner: number;
   /** Across offset baked into pts, so strips can still follow the tracks. */
   shift: number;
   /** > 0: drawn as a dot of this radius at (x, y) */
@@ -651,7 +654,7 @@ export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth:
   return {
     x: cx, y: cy, ux, uy, nx, ny,
     halfLength,
-    halfWidth: hw, shift,
+    halfWidth: hw, corner: cornerOf(kind.flags, hw), shift,
     dot: st.boxes ? 0 : Math.max(st.radius[transfer ? 1 : 0] * (kind.flags & ST_TRAM ? TRAM_DOT : 1), dotCoverPx(st)),
     ...(st.boxes ? { pts } : {}),
     ...(st.boxes && kind.flags & ST_ROOM ? { room: roomSize(perLoc, mPx, st) } : {}),
@@ -689,12 +692,12 @@ export function stationCoords(s: StationShape, px: number, py: number): [number,
 export function stationDistance(s: StationShape, px: number, py: number): number {
   if (s.dot > 0) return Math.hypot(px - s.x, py - s.y) - s.dot;
   const [a, b] = stationCoords(s, px, py);
-  const box = (hl: number, hw: number, cy: number) => {
-    const dx = Math.abs(a) - hl, dy = Math.abs(b - cy) - hw;
-    return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0);
+  const box = (hl: number, hw: number, cy: number, r: number) => {
+    const dx = Math.abs(a) - hl + r, dy = Math.abs(b - cy) - hw + r;
+    return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - r;
   };
-  const d = box(s.halfLength, s.halfWidth, 0);
-  return s.bulge ? Math.min(d, box(s.bulge.hl, s.bulge.hw, s.bulge.cy)) : d;
+  const d = box(s.halfLength, s.halfWidth, 0, s.corner);
+  return s.bulge ? Math.min(d, box(s.bulge.hl, s.bulge.hw, s.bulge.cy, 0)) : d;
 }
 
 export function insideStation(s: StationShape, x: number, y: number, padding = 0) {
@@ -730,6 +733,16 @@ export const ST_ROOM = 32, ST_FLIP = 64, ST_PARK = 128, ST_TERMINAL = 256, ST_BU
 export const ST_BUILDING = 2048;
 /** a tram stop (T-2926): its dot is smaller */
 export const ST_TRAM = 4096;
+/** a cable station (T-8213): its box has round corners and no gray platforms */
+export const ST_CABLE = 32768;
+/** The look a station gets from its own track, one of its flags; 0 for the plain one. */
+export const ST_LOOK = ST_TRAM | ST_CABLE;
+export const stationLook = (n: { kind?: number }, brt?: unknown): number =>
+  brt || isTram(n) ? ST_TRAM : specOf(n) === TRACK_SPECS.cable ? ST_CABLE : 0;
+/** A cable station's corners, as a share of its box's half width. */
+const CABLE_CORNER = 0.42;
+export const cornerOf = (flags: number, halfWidth: number): number => (flags & ST_CABLE ? CABLE_CORNER * halfWidth : 0);
+export const CORNER_GLSL = `float cornerOf(int flags, float halfWidth) { return (flags & ${ST_CABLE}) != 0 ? ${CABLE_CORNER.toFixed(2)} * halfWidth : 0.0; }`;
 /** T-3332, T-5891: a one-platform station (`oneBox`), its platform on the + side of its box's axis, or with ST_ONE_NEG
  * the other: its bulge on that side, its riders filling the whole box */
 export const ST_ONE = 8192, ST_ONE_NEG = 16384;
@@ -836,7 +849,7 @@ export function stationAnnexes(s: StationShape, flags: number, ring: number): { 
   return [{ kind: ANNEX_ROOM, shape: {
     x: s.x + fx * s.ux + fy * s.nx, y: s.y + fx * s.uy + fy * s.ny,
     ux: dx * s.ux + dy * s.nx, uy: dx * s.uy + dy * s.ny, nx: nx * s.ux + ny * s.nx, ny: nx * s.uy + ny * s.ny,
-    halfLength: hl, halfWidth: hw, shift: 0, dot: 0,
+    halfLength: hl, halfWidth: hw, corner: 0, shift: 0, dot: 0,
   } }];
 }
 
@@ -975,7 +988,7 @@ export function bridgeShape(px: number, py: number, qx: number, qy: number, proj
   if (len < 1e-3) return null;
   const ux = (bx - ax) / len, uy = (by - ay) / len;
   const perLoc = Math.hypot(ox - ax, oy - ay);
-  return { x: (ax + bx) / 2, y: (ay + by) / 2, ux, uy, nx: -uy, ny: ux, halfLength: len / 2, halfWidth: BRIDGE_HALF_PX * BOX_UNIT * perLoc + st.ringPx, shift: 0, dot: 0 };
+  return { x: (ax + bx) / 2, y: (ay + by) / 2, ux, uy, nx: -uy, ny: ux, halfLength: len / 2, halfWidth: BRIDGE_HALF_PX * BOX_UNIT * perLoc + st.ringPx, corner: 0, shift: 0, dot: 0 };
 }
 
 /** An SVG path of a station's outline grown by `grow` px, relative to its middle (the placement
@@ -1019,6 +1032,20 @@ export function stationPath(s: StationShape, grow = 0): string {
       left.push(xy(cx + n[0] * hl2, cy + n[1] * hl2));
       right.unshift(xy(cx - n[0] * hr2, cy - n[1] * hr2));
     };
+    if (s.corner > 0) {
+      // (a cable station: each side comes in to the flat ends round a quarter circle)
+      const r = Math.max(0, s.corner + grow), step = total / (P - 1);
+      const turn = Array.from({ length: 9 }, (_, j) => (j * Math.PI) / 16).map((a) => [hl - r + r * Math.sin(a), r - r * Math.cos(a)]);
+      const inner = Array.from({ length: P }, (_, i) => [arc(i), 0]).filter(([a]) => Math.abs(a) < hl - r);
+      for (const [a, less] of [...turn.map(([x, y]) => [-x, y]).reverse(), ...inner, ...turn]) {
+        const i = Math.max(0, Math.min(P - 2, Math.floor((a + total / 2) / step))), t = (a - arc(i)) / step, tn = Math.max(0, Math.min(1, t));
+        const n = [0, 1].map((k) => side[i][k] + (side[i + 1][k] - side[i][k]) * tn);
+        const [cx, cy] = [0, 1].map((k) => q[i * 2 + k] + (q[i * 2 + 2 + k] - q[i * 2 + k]) * t);
+        left.push(xy(cx + n[0] * (hw - less), cy + n[1] * (hw - less)));
+        right.unshift(xy(cx - n[0] * (hw - less), cy - n[1] * (hw - less)));
+      }
+      return `M${left.concat(right).join("L")}Z`;
+    }
     for (let i = 0; i < P; i++) {
       const [cx, cy] = place(i);
       if (bg) {
@@ -1086,10 +1113,10 @@ vec2 arc(vec2 p, float k) {
   vec2 q = p - vec2(0.0, R);
   return vec2(atan(q.x, -sg * q.y) * abs(R), R - sg * length(q));
 }
-// Signed distance from a box of half size b centred on the origin.
-float boxSdf(vec2 p, vec2 b) {
-  vec2 d = abs(p) - b;
-  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+// Signed distance from a box of half size b centred on the origin, its corners rounded by r.
+float boxSdf(vec2 p, vec2 b, float r) {
+  vec2 d = abs(p) - b + r;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
 }
 // A point p in a platform's frame as arc length along its centre line q (${PLATFORM_POINTS} points in
 // the same frame) from the line's middle, and signed distance across it; the end stretches run

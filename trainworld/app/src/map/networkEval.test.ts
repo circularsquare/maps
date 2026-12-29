@@ -272,11 +272,12 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
       const next = tau > 60 + way, p = tripAt(net, ways[next ? 1 : 0], next ? 60 + way : 0, tau, 1e9)!, f = next ? -v : v;
       return { x: p.x / K, y: p.y / K, heading: Math.atan2(f * p.dy, f * p.dx), row: p.row };
     };
-    for (let tau = 40; tau < 70 + way; tau += 0.25) {
-      const a = cabin(tau), b = cabin(tau + 0.25), where = `at ${tau} s, run ${r}${bent ? ", bent" : ""}`;
+    // (0.15 m a step: a quarter second at the 0.6 m/s cabins go round at)
+    for (let tau = 40; tau < 70 + way; tau += 0.15) {
+      const a = cabin(tau), b = cabin(tau + 0.15), where = `at ${tau} s, run ${r}${bent ? ", bent" : ""}`;
       const step = Math.hypot(b.x - a.x, b.y - a.y), turn = Math.abs(Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading)));
       // (1 m/s round the end, then off at 4.5 m/s)
-      assert(step < (tau + 0.25 < 60 + way ? 0.3 : 1.2) && turn < 0.15, `a cabin jumps ${step} m and turns ${turn} ${where}`);
+      assert(step < (tau + 0.15 < 60 + way ? 0.3 : 1.2) && turn < 0.15, `a cabin jumps ${step} m and turns ${turn} ${where}`);
       if (tau < 50 + straightM || tau > turned) continue;
       const off = [a.x - mid[0] / K, a.y - mid[1] / K], out = (off[0] * on[0] + off[1] * on[1]) / K, d = Math.hypot(off[0], off[1]);
       assert(near(d, radiusM, 0.05) && out > -0.05, `a cabin is ${d} m from the half circle's middle and ${out} m past it ${where}`);

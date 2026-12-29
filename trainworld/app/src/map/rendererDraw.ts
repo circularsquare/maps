@@ -1274,7 +1274,10 @@ export function drawGlow(rnd: NetworkRenderer, shapes: StationShape[], dpr: numb
     const o = i * SEL_STRIDE * 4;
     d.fill(0, o, o + SEL_STRIDE * 4);
     d.set([s.x, s.y, s.ux, s.uy, s.nx, s.ny, s.halfLength, s.halfWidth, s.dot, ...(s.bulge ? [s.bulge.cy, s.bulge.hl, s.bulge.hw] : [])], o);
-    if (!(s.dot > 0)) d.set(shapePoints(s), o + 12);
+    if (!(s.dot > 0)) {
+      d.set(shapePoints(s), o + 12);
+      d[o + 12 + 2 * PLATFORM_POINTS] = s.corner;
+    }
     // every point of a shape is within its half length plus half width of its middle
     const r = (s.dot > 0 ? s.dot : Math.max(s.halfLength, s.bulge?.hl ?? 0) + s.halfWidth + (s.bulge ? s.bulge.hw + Math.abs(s.bulge.cy) : 0)) + reach;
     x0 = Math.min(x0, s.x - r); y0 = Math.min(y0, s.y - r); x1 = Math.max(x1, s.x + r); y1 = Math.max(y1, s.y + r);

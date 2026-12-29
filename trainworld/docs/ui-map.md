@@ -712,8 +712,12 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   A click on any car selects the train unless a higher layer such as a station takes it (see [Picking](#picking)).
 - **Cable cars** [T-7883]: a cabin is a rounded square, 0.7 of a train's width (3 m once that is wider), filled by its
   share of the 10 seats in one band (3 riders fill 30%, full has a red edge). Cabins are drawn only from zoom 14, where trains show their cars; further out they would run together. A
-  cabin creeps through each station and, at the last one, goes round to the other cable in a half circle. It turns at the
-  platform's middle, where the line's color ends on both cables. Zooming out past 14 ends following a cabin.
+  cabin creeps through each station. At a line's last one it runs 5 m past the platform's middle, goes round to the other
+  cable in a half circle and comes back (`CABLE_ROUND`; `round_end` in the simulation, `roundEnd` in `map/trainEval.ts`),
+  and the line's color goes round with it. The bare cable does the same at a station with nothing beyond it. The half circle
+  shows once the two cables are drawn apart. Where a line ends at a station the cable turns in, its color and cabins go
+  straight on off the cable for it. Zooming out past 14 ends following a cabin.
+  A cable station's box has round corners, 0.42 of its half width, and no gray platforms (`stationLook`, `cornerOf`).
 - **On its own track** [T-6201]. Each sample and bend point gives the train's rail position. On paired tracks
   it gives the middle and signed distance to the rail instead, so a mirrored return can use the same row
   with the opposite sign. At a reversal on the same rail the path stays on that rail.

@@ -11,7 +11,7 @@ use crate::track::geom::render_chainages;
 use crate::track::lateral::LineOff;
 use crate::track::net::{path_dir, path_key, with_part, LoopKind, PathEntry};
 use crate::track::net::END_PAD;
-use crate::track::params::{CABIN_ROUND_M, PAIR_COVER_M};
+use crate::track::params::{CABIN_ROUND_M, PAIR_COVER_M, TRACK_PITCH_M};
 use crate::track::service::LineSvc;
 
 /// Numbers per rail row, line entry row, stand row, platform way row, and per point (`polyline_strides`).
@@ -107,24 +107,31 @@ fn lead_into(net: &Network, l: &Lead, out: &mut Vec<f64>) -> usize {
     ds.len()
 }
 
-/// The half circle a cable's wire goes round on past its last stop, from chainage `s` of rail `a` to the same of rail `b`, bulging
-/// the way the piece runs (`dir` 0) or against it: `LINE_PT_STRIDE` numbers a point, the pair's gap that it closes among them.
-pub(super) fn round_end(a: &Rail, b: &Rail, s: f64, dir: u32) -> Vec<[f64; LINE_PT_STRIDE]> {
-    const STEPS: usize = 16;
+/// Halfway between a cable's two wires at chainage `s`, and the way across to wire `a`, half their gap long.
+fn between(a: &Rail, b: &Rail, s: f64) -> ([f64; 3], [f64; 2]) {
     let (p, q) = (a.point(s), b.point(s));
-    let mid = [0, 1, 2].map(|k| (p[k] + q[k]) / 2.0);
-    let side = [(p[0] - q[0]) / 2.0, (p[1] - q[1]) / 2.0];
-    let on = a.tangent(s, if dir == 0 { 1.0 } else { -1.0 });
+    ([0, 1, 2].map(|k| (p[k] + q[k]) / 2.0), [(p[0] - q[0]) / 2.0, (p[1] - q[1]) / 2.0])
+}
+
+/// The half circle a cable's wire goes round on past its last stop, from `mid` and `side` (`between`) over to the other wire,
+/// bulging the way `on` points, and `straight` m on before it and back after it: `LINE_PT_STRIDE` numbers a point, the pair's
+/// gap that it closes among them.
+pub(super) fn round_end(mid: [f64; 3], side: [f64; 2], on: [f64; 2], straight: f64) -> Vec<[f64; LINE_PT_STRIDE]> {
+    const STEPS: usize = 16;
     let turn = if side[0] * on[1] - side[1] * on[0] > 0.0 { 1.0 } else { -1.0 };
     let ahead = [-side[1] * turn, side[0] * turn];
-    let r = side[0].hypot(side[1]).max(1e-9);
-    (0..=STEPS)
-        .map(|j| {
-            let (sin, cos) = (PI * j as f64 / STEPS as f64).sin_cos();
-            let [dx, dy] = [0, 1].map(|k| (ahead[k] * cos - side[k] * sin) / r);
-            [mid[0] + side[0] * cos + ahead[0] * sin, mid[1] + side[1] * cos + ahead[1] * sin, mid[2], 1.0, -dy, dx]
-        })
-        .collect()
+    let (r, far) = (side[0].hypot(side[1]).max(1e-9), straight / (TRACK_PITCH_M / 2.0));
+    let at = |sin: f64, cos: f64, far: f64| {
+        let [x, y] = [0, 1].map(|k| mid[k] + side[k] * cos + ahead[k] * (sin + far));
+        let [dx, dy] = [0, 1].map(|k| (ahead[k] * cos - side[k] * sin) / r);
+        [x, y, mid[2], 1.0, -dy, dx]
+    };
+    let mut out: Vec<_> = (0..=STEPS).map(|j| (PI * j as f64 / STEPS as f64).sin_cos()).map(|(sin, cos)| at(sin, cos, far)).collect();
+    if far > 0.0 {
+        out.insert(0, at(0.0, 1.0, 0.0));
+        out.push(at(0.0, -1.0, 0.0));
+    }
+    out
 }
 
 /// Where cable `e`'s bare wire goes round at each of its ends, a then b: past the station there, with nothing beyond it.
@@ -177,7 +184,8 @@ pub(super) fn rail_polylines_in(net: &Network, pieces: &[u32]) -> Vec<f64> {
             let (a, b) = (rails.next().unwrap(), rails.next().unwrap());
             for (end, s) in wire_ends(net, e).into_iter().enumerate().filter_map(|(end, s)| Some((end, s?))) {
                 let first = (pts.len() / PT_STRIDE) as f64;
-                let round = round_end(&a, &b, s, 1 - end as u32);
+                let (mid, side) = between(&a, &b, s);
+                let round = round_end(mid, side, a.tangent(s, if end == 0 { -1.0 } else { 1.0 }), 0.0);
                 pts.extend(round.iter().flat_map(|p| &p[..PT_STRIDE]));
                 rows.extend([e as f64, -1.0, -1.0, -1.0, end as f64, RAIL_ROUND, n, built, kind, first, round.len() as f64]);
             }
@@ -1170,10 +1178,27 @@ pub(super) fn line_polylines_by<'a>(
                         Some(LineRow { rail: net.track_rail(t), dir: 1 - q.dir, branch: next_branch as i32, ..q.clone() })
                     }).collect();
                     next_branch += 1;
-                    if let (Some(out), Some(home)) = (routed.last().filter(|_| routed.len() > first_row), back.last()) {
-                        rounds.push((out.clone(), round_end(&out.rail, &home.rail, out.ends().1, out.dir)));
+                    if let (Some(out), Some(home)) = (routed.last().filter(|_| routed.len() > first_row).cloned(), back.last()) {
+                        // its cabins go on the way its run ends, where a cable that turns at the stop does not
+                        let (a, b) = end_window[r];
+                        let (s, back_s) = if path_dir(last) == 0 { (b, (b - CABIN_ROUND_M).max(a)) } else { (a, (a + CABIN_ROUND_M).min(b)) };
+                        let mut rails = net.piece_tracks(path_edge(last)).map(|t| net.track_rail(t));
+                        let (one, two) = (rails.next().unwrap(), rails.next().unwrap());
+                        let (stop_mid, from) = (between(&one, &two, s).0, between(&one, &two, back_s).0);
+                        let len = (stop_mid[0] - from[0]).hypot(stop_mid[1] - from[1]).max(1e-9);
+                        let on = [0, 1].map(|k| (stop_mid[k] - from[k]) / len);
+                        let end = out.ends().1;
+                        let (mid, side) = between(&out.rail, &home.rail, end);
+                        let way = out.rail.tangent(end, if out.dir == 0 { 1.0 } else { -1.0 });
+                        if (on[0] * way[1] - on[1] * way[0]).abs() < 0.02 {
+                            rounds.push((out, round_end(mid, side, on, 0.0)));
+                            routed.extend(back);
+                        } else {
+                            let r = side[0].hypot(side[1]).copysign(on[1] * side[0] - on[0] * side[1]);
+                            rounds.push((out, round_end(stop_mid, [on[1] * r, -on[0] * r], on, CABIN_ROUND_M)));
+                            routed.truncate(first_row);
+                        }
                     }
-                    routed.extend(back);
                 }
             }
         }

@@ -209,6 +209,10 @@ impl TrackApi {
         let track_of = |p: PathEntry| net.entry_track(p).or_else(|| net.piece_tracks(path_edge(p)).find(|&t| net.track(t).key == path_key(p)));
         let flip = |p: PathEntry| track_of(p).map(|t| net.track_entry(t, 1 - path_dir(p)));
         let mut push_walk = |run: usize, end: u8, place: u8, entry: PathEntry, win: (f64, f64), stop: u32, base_s: f64| {
+            // (a cabin goes round past its last stop, on no track)
+            if net.edge_kind[path_edge(entry) as usize].spec().ring {
+                return;
+            }
             let walk_entry = if end == 1 {
                 entry
             } else {

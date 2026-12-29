@@ -620,6 +620,24 @@ fn t7883_cabins_go_round_at_both_ends() {
     }
     assert_eq!(a.phases().len() / 4, meta_phases(&a.profile_meta()));
 
+    // a line that ends where the cable turns: its color goes on the way its run came, as its cabins do, and not round the turn
+    let mut a = api();
+    a.set_cash(1e6);
+    a.set_route_kind(TrackKind::Cable as u8);
+    a.set_route_tangent(true);
+    assert_eq!(a.add_route(&[up(0.0, 0.0), up(400.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let n = a.route_end();
+    assert_eq!(a.add_route(&[[1.0, n as f64, 400.0, 0.0, 1.0], up(700.0, 300.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let west = a.w.net.edge_a[live_edges(&a)[0] as usize];
+    let stops = [(west, "West"), (n, "Bend")].map(|(n, name)| tool_station(&mut a, n, 20, name));
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 0, 0xd7263d, "Short".into()), 0, "{}", a.issues());
+    let buf = a.line_polylines();
+    let (rows, pts) = buf[1..].split_at(buf[0] as usize * LINE_STRIDE);
+    let far: Vec<_> = rows.chunks_exact(LINE_STRIDE).filter(|r| r[8] as u32 & LINE_ROUND != 0)
+        .map(|r| &pts[(r[15] + (r[16] - 1.0) / 2.0) as usize * LINE_PT_STRIDE..][..2]).collect();
+    assert!(far.len() == 2 && far.iter().any(|p| (p[0] - 400.0 - CABIN_ROUND_M - 2.0).hypot(p[1]) < 0.5), "{far:?}");
+
     // it runs straight from one tower or station to the next: all its turns are on 3 m and right at them, and the tower
     // stands in the middle of the whole turn
     let turns_at_towers = |a: &TrackApi, what: &str| {

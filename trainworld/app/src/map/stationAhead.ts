@@ -11,7 +11,7 @@ import { edgesWithoutEnd } from "./lineAhead";
 import { stationIndexOf } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { oneBox, stationSpans } from "./trackStrokes";
-import { reversed, waysThrough, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM } from "./stationGeometry";
+import { reversed, waysThrough, ST_ONE, ST_LOOK, ST_ONE_NEG, ST_SPAN, ST_TRAM } from "./stationGeometry";
 
 /** the network's station flag for a blueprint station */
 const ST_BLUEPRINT = 2;
@@ -60,10 +60,10 @@ export function drawnBox(n: NetworkBuffers, node: number, changes: { plat?: numb
   const slotPts = slotPiece !== undefined ? n.edgePts.get(slotPiece) : undefined;
   const end = !piece && ae && slotPts ? { first: ways[0], pts: slotPts, atA: ae.a === node } : undefined;
   // (T-5891: one box where the map draws one, or on the side `changes` holds, from the drawn side where no face says)
-  const want = changes.side ?? side, tram = (f & ST_TRAM) !== 0;
+  const want = changes.side ?? side, look = f & ST_LOOK, tram = look === ST_TRAM;
   const one = want ? oneBox(changes.side !== undefined ? { ...nd, faces: undefined } : nd, () => want, tram, end) : null;
   const spans = one ? [one.span] : stationSpans(nd.slotOffs, nd.slots, (f & ST_SPAN) !== 0, end, nd.lineOffs, nd.faces, { lat: nd.lat, beside: nd.beside, tram });
-  return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat: changes.plat ?? nd.platform, side: one?.side ?? 0, tram, built: changes.built ?? ((f & ST_BLUEPRINT) === 0), ...(spans.length ? { spans } : {}) };
+  return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat: changes.plat ?? nd.platform, side: one?.side ?? 0, look, built: changes.built ?? ((f & ST_BLUEPRINT) === 0), ...(spans.length ? { spans } : {}) };
 }
 
 /** T-5159: blueprint preview box for a constructed station with held platform edges (`PlatformPicture` `right`, `edges`). */

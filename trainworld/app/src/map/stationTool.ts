@@ -1,6 +1,6 @@
 // The station tool (T-023): the name, the trips near, the ghost and its verdict, and the click that places a station (T-2374, moved out of tools.ts).
 
-import { isTram, TRACK_SPECS } from "../game/trackKinds";
+import { TRACK_SPECS } from "../game/trackKinds";
 import { t as tr, tNumber } from "../i18n";
 import { type MapMouseEvent } from "maplibre-gl";
 import { M_PER_DEG, metresBetween } from "../game/frame";
@@ -26,7 +26,7 @@ import { drawnEach, oneBox, standardLayout, stationSpans } from "./trackStrokes"
 import { type TrackEdge, type TrackNode } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
-import { boxKind, spanFlags, ST_TRAM, boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, runFaces, shapeFromPoints, shiftedPlatform, islandOutline, spanBox, spanForRun, spanLine, stationPath, stationShape, waysThrough, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
+import { boxKind, spanFlags, ST_CABLE, ST_TRAM, stationLook, boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, runFaces, shapeFromPoints, shiftedPlatform, islandOutline, spanBox, spanForRun, spanLine, stationPath, stationShape, waysThrough, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { keepKids, placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, rampSpans, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -35,7 +35,7 @@ import { SNAP_EDGE_PX, type Snap, type Spot, type Verdict, HOLD_AT, KNOWN_PX, PI
 import { whenIdle } from "./cellIndex";
 import { portClick } from "./stationPort";
 import { ahead } from "../game/pending";
-import { freeClick, freeStart, freeStarted } from "./stationFree";
+import { freeClick, freeStart, freeStarted, newLook } from "./stationFree";
 import type { Tools } from "./tools";
 
 export function nameKey(tk: Tools, px: number, py: number) {
@@ -184,7 +184,7 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
     }
     playBuild("station");
     // T-4146: drawn at the click, gone again if refused
-    const shown = ahead({ stations: [{ lx: b.lx, ly: b.ly, ways: b.ways, perM: b.perM, plat: BRT_STATION_PLATFORM, side: 0, tram: false }] });
+    const shown = ahead({ stations: [{ lx: b.lx, ly: b.ly, ways: b.ways, perM: b.perM, plat: BRT_STATION_PLATFORM, side: 0, look: 0 }] });
     const hover = hoverName(tk, e), px = e.point.x, py = e.point.y;
     const naming = nameLater(tk, () => hover ?? nameFor(tk, px, py));
     const r = await shown.send(() => edit({ op: "addBrtStation", x: b.x, y: b.y, heading: b.heading, name: "", ticket: naming.ticket }, true, true, "click"));
@@ -378,11 +378,11 @@ export function svgMark(tk: Tools, kids: string[], back: boolean): SVGSVGElement
  * stationShapeAt), so the ghost, the pending mark and the station keep one width: always the full
  * box at its true length, whatever the zoom (T-311), the map's own style drawing dots below STATION_BOX_ZOOM; `span`: over
  * which tracks of a piece of 3 or more (T-4857); `side`: a one-platform box's platform side (`oneBox`), 0 none */
-export function ghostShape(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, plat: number, side: number, tram: boolean, span: PlatformSpan | null = null, way?: ArrayLike<number>) {
+export function ghostShape(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, plat: number, side: number, look: number, span: PlatformSpan | null = null, way?: ArrayLike<number>) {
   const style = { ...tk.overlay.renderer.stationStyle, boxes: true };
   const halfM = plat / 2 * perM;
   const { sh, half } = spanBox(boxLineShape(way, ways, halfM), perM, span);
-  return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, side, boxKind(spanFlags(span) | (tram ? ST_TRAM : 0), perM));
+  return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, side, boxKind(spanFlags(span) | look, perM));
 }
 
 /** A ghost's outline, as wide as a built station's rim and inside the box's edge as that is (a stroke is
@@ -428,13 +428,13 @@ export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
   const whole = drawn.length > 0 && drawn.length === spots.length;
   tk.lastBoxAt = whole ? h : null;
   if (!whole) return;
-  const [first] = drawn, tram = stationOnTram.peek();
-  const shape = boxGhost(tk, first.at.lx, first.at.ly, first.b.ways, first.b.perM, v?.ok === false, first.plat, first.side, false, first.span, first.way);
-  tk.lastBox = drawn.map((d) => ({ lx: d.at.lx, ly: d.at.ly, ways: d.b.ways, perM: d.b.perM, plat: d.plat, side: d.side, tram, span: d.span, ...(d.multi ? { spans: d.runs.map((r) => r.span) } : {}), ...(d.way ? { way: d.way } : {}) }));
+  const [first] = drawn, look = newLook();
+  const shape = boxGhost(tk, first.at.lx, first.at.ly, first.b.ways, first.b.perM, v?.ok === false, first.plat, first.side, look, first.span, first.way);
+  tk.lastBox = drawn.map((d) => ({ lx: d.at.lx, ly: d.at.ly, ways: d.b.ways, perM: d.b.perM, plat: d.plat, side: d.side, look, span: d.span, ...(d.multi ? { spans: d.runs.map((r) => r.span) } : {}), ...(d.way ? { way: d.way } : {}) }));
   const split = drawn.length > 1 || first.multi;
   const paths: SVGElement[] = [], strips: SVGElement[] = [], lines: SVGElement[] = [];
   for (const d of drawn) {
-    const own = d === first ? shape : ghostShape(tk, d.at.lx, d.at.ly, d.b.ways, d.b.perM, d.plat, d.side, tram, d.span, d.way);
+    const own = d === first ? shape : ghostShape(tk, d.at.lx, d.at.ly, d.b.ways, d.b.perM, d.plat, d.side, look, d.span, d.way);
     if (split) paths.push(...boxPaths(tk, d, own, shape));
     strips.push(...ghostPlatforms(tk, d, own, shape));
     lines.push(...pickPreview(tk, pick, d, shape));
@@ -545,8 +545,8 @@ function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[]
 /** T-5069, T-5063: one box's outlines where they are not the ghost's main path (two legs' boxes, or a box per contiguous
  * run of picked tracks: blue for new platforms, lighter blue for existing merged ones), placed from the ghost's `from`. */
 function boxPaths(tk: Tools, d: Drawn, own: StationShape, from: StationShape): SVGElement[] {
-  const tram = stationOnTram.peek();
-  const boxes = d.multi ? d.runs.map(({ span, have }) => ({ rs: ghostShape(tk, d.at.lx, d.at.ly, d.b.ways, d.b.perM, d.plat, 0, tram, span, d.way), have })) : [{ rs: own, have: false }];
+  const look = newLook();
+  const boxes = d.multi ? d.runs.map(({ span, have }) => ({ rs: ghostShape(tk, d.at.lx, d.at.ly, d.b.ways, d.b.perM, d.plat, 0, look, span, d.way), have })) : [{ rs: own, have: false }];
   return boxes.map(({ rs, have }) => {
     const p = document.createElementNS(SVG_NS, "path");
     ghostPath(tk, p, rs);
@@ -560,7 +560,8 @@ function boxPaths(tk: Tools, d: Drawn, own: StationShape, from: StationShape): S
  * matching `networkStations.ts` + `PLATFORM_VS` (T-5092) so ghosts show exact side/island placement. */
 function ghostPlatforms(tk: Tools, d: Drawn, own: StationShape, from: StationShape): SVGElement[] {
   const { at: h, b, runs, offs, faces, each, multi, plat, way } = d;
-  if (!faces.length) return [];
+  const look = newLook();
+  if (!faces.length || look === ST_CABLE) return [];
   const baseSh = boxLineShape(way, b.ways, plat / 2 * b.perM);
   const [cx, cy] = tk.screen(h.lx + baseSh.mx, h.ly + baseSh.my);
   const [ex, ey] = tk.screen(h.lx + baseSh.mx + baseSh.ax, h.ly + baseSh.my + baseSh.ay);
@@ -569,7 +570,6 @@ function ghostPlatforms(tk: Tools, d: Drawn, own: StationShape, from: StationSha
   const ring = st.ringPx, rimGap = ring * 0.75, gap = 0.5, endInset = ring + 2.5;
   const singleH = Math.min(st.trackHalfPx ?? (0.5 * Math.min(st.linePx, 3)), 1.0);
   const dblOut = st.doubleOuterPx ?? singleH;
-  const tram = stationOnTram.peek();
   const faceOf = (sl: number) => {
     const f = faces[sl] ?? 0;
     if (faces.length === 1 && f === 0) {
@@ -581,7 +581,7 @@ function ghostPlatforms(tk: Tools, d: Drawn, own: StationShape, from: StationSha
   const boxes: { span: PlatformSpan | null; lo: number; hi: number }[] = runs.length ? runs : [{ span: null, lo: 0, hi: faces.length - 1 }];
   const kids: SVGElement[] = [];
   for (const box of boxes) {
-    const rs = multi && box.span ? ghostShape(tk, h.lx, h.ly, b.ways, b.perM, plat, 0, tram, box.span, way) : own;
+    const rs = multi && box.span ? ghostShape(tk, h.lx, h.ly, b.ways, b.perM, plat, 0, look, box.span, way) : own;
     const hw = rs.halfWidth;
     const boxOff = box.span ? box.span.off : 0;
     const yAt = (sl: number) => -(offs[sl] - boxOff) * pxPerM - rs.shift;
@@ -708,10 +708,10 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
   const ae=slotPiece!==undefined?w.edges.find((e)=>e.id===slotPiece):undefined;
   const slotPts=slotPiece!==undefined?tk.pickNet?.edgePts.get(slotPiece):undefined;
   const end=node.anchor===undefined&&ae&&slotPts?{first:b.ways[0],pts:slotPts,atA:ae.a===node.id}:undefined;
-  const tram = isTram(node) || !!node.brtStation;
+  const look = stationLook(node, node.brtStation), tram = look === ST_TRAM;
   const one=oneBox(node,()=>b.outside?.(sh)??0,tram,end);
   const spans=one?[one.span]:stationSpans(node.slotOffs,node.slots,false,end,node.lineOffs,node.faces,{lat:node.lat,beside:node.beside,tram});
-  return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side:one?.side??0,tram,...(spans.length?{spans}:{}),...(way?{way}:{})};
+  return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side:one?.side??0,look,...(spans.length?{spans}:{}),...(way?{way}:{})};
 }
 
 /** How far from its spot a station placed on an edge may be found on the tools' map, m */
@@ -790,10 +790,9 @@ export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: Tra
 /** The plain-rectangle platform ghost at (lx, ly) along `ways` (the track from the spot each way);
  * `span`: over which tracks of a piece of 3 or more / subset / spread (T-4857, T-5253); `side`: a one-platform box's
  * platform side (T-5891), 0 none. */
-export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, plat = tk.platFor(tk.stationSpot()), side = 0, tramLook = false, span: PlatformSpan | null = null, way?: ArrayLike<number>) {
-  const tram=tramLook||stationOnTram.peek();
-  tk.lastBox=[{lx,ly,ways,perM,plat,side,tram,span,...(way?{way}:{})}];
-  const shape=ghostShape(tk, lx,ly,ways,perM,plat,side,tram,span,way);
+export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, plat = tk.platFor(tk.stationSpot()), side = 0, look = newLook(), span: PlatformSpan | null = null, way?: ArrayLike<number>) {
+  tk.lastBox=[{lx,ly,ways,perM,plat,side,look,span,...(way?{way}:{})}];
+  const shape=ghostShape(tk, lx,ly,ways,perM,plat,side,look,span,way);
   if (!tk.ghost) {
     tk.ghost = svgMark(tk, ["path"], false);
     for (const name of GHOST_LAYERS) tk.ghost.appendChild(document.createElementNS(SVG_NS, "g")).setAttribute("class", name);
