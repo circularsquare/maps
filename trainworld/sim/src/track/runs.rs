@@ -1434,26 +1434,27 @@ impl LineData {
         }
     }
 
-    fn asymmetric(&self, net: &Network) -> bool {
-        asymmetric(net, self.circuit.runs(), self.exact, &self.stops, &self.path, crate::track::net::line_runs_once(self))
-    }
-
     /// Exact and asymmetric returns have their own order. A simple return shares the
     /// line's station rows in reverse, including stations served only on the way out.
     pub(crate) fn return_rows(&self, net: &Network) -> (Vec<u32>, Vec<Range<usize>>) {
-        let back = &self.circuit.runs()[1];
-        if back.is_empty() {
-            let [_, nodes] = crate::track::net::run_stop_nodes(self);
-            return own_rows(&nodes, |&n| n, |&n| n);
-        }
-        if self.exact || self.path.is_empty() || self.stops.is_empty() || self.asymmetric(net) {
-            own_rows(back, |s| s.serves, |s| s.node)
-        } else {
-            let (mut nodes, mut rows) = service_rows(back, &self.stops, true);
-            nodes.reverse();
-            rows.reverse();
-            (nodes, rows)
-        }
+        return_rows(net, self.circuit.runs(), &self.stops, &self.path, self.exact, self.one_way)
+    }
+}
+
+/// `LineData::return_rows` of a line's fields.
+fn return_rows(net: &Network, runs: &Runs, stops: &[u32], path: &[PathEntry], exact: bool, one_way: bool) -> (Vec<u32>, Vec<Range<usize>>) {
+    let back = &runs[1];
+    if back.is_empty() {
+        let [_, nodes] = crate::track::net::stop_nodes_of(runs, one_way);
+        return own_rows(&nodes, |&n| n, |&n| n);
+    }
+    if exact || path.is_empty() || stops.is_empty() || asymmetric(net, runs, exact, stops, path, exact_closed(&runs[0]) && one_way) {
+        own_rows(back, |s| s.serves, |s| s.node)
+    } else {
+        let (mut nodes, mut rows) = service_rows(back, stops, true);
+        nodes.reverse();
+        rows.reverse();
+        (nodes, rows)
     }
 }
 
@@ -1491,7 +1492,11 @@ fn own_rows<T>(run: &[T], station: impl Fn(&T) -> u32, node: impl Fn(&T) -> u32)
 impl Network {
     /// `return_rows`' stops of live line `l`.
     pub(crate) fn back_rows(&self, l: u32) -> Vec<u32> {
-        self.line_data(l).map_or_else(Vec::new, |d| d.return_rows(self).0)
+        if !self.line_ok(l) {
+            return vec![];
+        }
+        let i = l as usize;
+        return_rows(self, self.line_runs(l), self.line_stops(l), self.line_path(l), self.line_exact[i], self.line_one_way[i]).0
     }
 
     /// The `plats` view of `used`: `(node, side, place)` at stations with 2 or more platforms on that side.

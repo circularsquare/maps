@@ -1952,7 +1952,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `LineData::cut_at_turns` puts them at the stops nearest the middle of its turns, whatever order the stops were clicked
   in. No stop, order or way changes. A line saved with a route that holds keeps its ends on opening, until its next edit.
   A click on a circle that shows several numbers takes off the stop with the highest (`exactRows.ts` `lastRowAt`). Zoomed out, a click on a station adds a stop each way, or
-  one as the new end past an end (`StopPlaces::choose`), or takes off all its stops.
+  one as the new end past an end (`StopPlaces::choose`), or takes off all its stops. On the stem of an end loop run both
+  ways the first lap gets the stop on the way out and the second the one on the way home, whichever is quicker (`stem_hops`).
   Demand packs two runs that share no order as two one-way lines and keeps their figures per
   run. Riders pay on their own run's stretches (T-4897, T-6879), and the boarding account runs each on its own
   stops (T-6957), with per-stop counts listing the line's stops followed by any stations only the way back stops at

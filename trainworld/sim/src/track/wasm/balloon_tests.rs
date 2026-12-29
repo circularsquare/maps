@@ -805,6 +805,7 @@ fn an_old_list_is_put_right_on_load(a: &mut TrackApi, l: u32, old: [u32; 6]) {
 /// T-8232: on an exact end loop a click puts the stop in each lap at that lap's own quickest place, and a shift-click takes
 /// it off one lap: every other stop and waypoint stays where it is.
 fn clicks_on_an_exact_end_loop() {
+    use crate::track::runs::RunStop;
     use super::test_util::scenes::{piece_near, station_named, teardrop, TeardropShape, TEMPLATE_SIDE};
     let mut s = teardrop(TeardropShape::default());
     let a = &mut s.a;
@@ -829,10 +830,17 @@ fn clicks_on_an_exact_end_loop() {
         assert!(!a.line_broken(l), "{}", a.issues());
         a.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<_>>())
     };
-    // the loop starts at X, with nothing between it and K on the way out
-    let l = exact_line(a, &[s.first, b, s.k, b, s.first]);
-    for stop in [b, x, b] { assert_eq!(a.toggle_stop(l, stop), 0, "{}", a.issues()); }
-    assert_eq!(runs(a, l), [vec![x, s.k, b, s.first, x], vec![x, s.k, b, s.first, x]], "B clicked again");
+    // the loop starts at X in both laps, with nothing between it and K on the way out
+    let l = exact_line(a, &[s.first, s.k, s.first]);
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.circuit.update_runs(&a.w.net, |laps| for lap in laps {
+        let stop = RunStop::pinned(x, 0, a.w.net.side_places(x, 0).first().copied());
+        *lap = vec![stop, lap[1], lap[0], stop];
+    });
+    assert_eq!(a.commit_line(l, d, vec![], super::crossovers::EditKind::Add, true).unwrap_or(0), 0, "{}", a.issues());
+    assert_eq!(runs(a, l), [vec![x, s.k, s.first, x], vec![x, s.k, s.first, x]], "premise");
+    assert_eq!(a.toggle_stop(l, b), 0, "{}", a.issues());
+    assert_eq!(runs(a, l), [vec![x, b, s.k, s.first, x], vec![x, s.k, b, s.first, x]], "B clicked again");
     // a stop only one lap makes stays when another becomes one way
     let l = exact_line(a, &[s.first, b, c, s.k, c, b, s.first]);
     assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
@@ -849,6 +857,34 @@ fn clicks_on_an_exact_end_loop() {
     assert_eq!(a.toggle_stop(l, x), 0, "{}", a.issues());
     assert_eq!(runs(a, l), [vec![x, s.k, b, x], vec![x, s.k, b, x]], "X past the end");
     assert_eq!(hop(a), [(0, (x, s.k))]);
+    // a station on the stem gets a stop on the way out and one on the way home, one in each lap, and a click off takes both;
+    // a platform of it gets the one stop
+    let past_middle = TeardropShape { stem_len: 1200.0, loop_scale: 4.0, ..Default::default() };
+    let short = TeardropShape { stem_len: 2100.0, ..Default::default() };
+    for (shape, at) in [(TeardropShape::default(), 800.0), (TeardropShape::default(), 3000.0), (past_middle, 1200.0), (short, 1900.0)] {
+        let mut t = teardrop(shape);
+        let a = &mut t.a;
+        let e = piece_near(a, at, 0.0);
+        assert_eq!(a.add_station_as(3, e, at, 0.0, 60, "B".into(), TEMPLATE_SIDE, 2, at, 0.0), 0, "{}", a.issues());
+        let b = station_named(a, "B");
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = exact_line(a, &[t.first, t.k, t.first]);
+        let was = runs(a, l);
+        assert_eq!(was, [vec![t.first, t.k, t.first], vec![t.first, t.k, t.first]]);
+        let case = format!("stem {}, B at {at}", shape.stem_len);
+        assert_eq!(a.toggle_stop(l, b), 0, "{case}: {}", a.issues());
+        assert_eq!(runs(a, l), [vec![t.first, b, t.k, t.first], vec![t.first, t.k, b, t.first]], "{case}");
+        assert_eq!(a.toggle_stop(l, b), 0, "{case}: {}", a.issues());
+        assert_eq!(runs(a, l), was, "{case}: off again");
+        for side in [0, 1] {
+            let place = a.w.net.side_places(b, side)[0];
+            assert_eq!(a.platform_stop(l, b, side as u32, place as u32), 0, "{case}: {}", a.issues());
+            let one = runs(a, l);
+            assert_eq!(one.iter().flatten().filter(|&&n| n == b).count(), 1, "{case}, platform {side}: {one:?}");
+            assert_eq!(a.platform_stop(l, b, side as u32, place as u32), 0, "{case}: {}", a.issues());
+            assert_eq!(runs(a, l), was, "{case}, platform {side}: off again");
+        }
+    }
 }
 
 fn load_loop(bytes: &[u8], level: u32) -> TrackApi {

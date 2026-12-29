@@ -1471,7 +1471,8 @@ impl TrackApi {
         }
         // On a balloon, grow the stem with `new_stop` as both ends; the old end stays a stop where trains arrive at it.
         let mut all: Vec<LineData> = vec![];
-        if !on_line && was_closed && balloon {
+        // (not at a station already on the stem: the loop would only start elsewhere)
+        if !on_line && was_closed && balloon && super::stop_places::stem_hops(&self.w.net, &d, station).is_none() {
             all.push(LineData { circuit: d.circuit.grow_stem(new_stop), ..d.clone() });
         }
         all.extend(cands.into_iter().map(|runs| with_runs(&self.w.net, &d, runs)));
