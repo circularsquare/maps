@@ -25,7 +25,9 @@ const HAN_COUNTRIES = new Set(["JP", "CN", "TW", "HK", "MO", "KR"]);
 /** Matches set by hand, where the rule picks a bigger unit of the same name over the city: Puebla's state (the city's
  * label is "Heroica Puebla de Zaragoza"), Puducherry's union territory, Siwan's district. */
 // seo is the city (ソウル): the zone's own name, Seoul Capital Area, gives 首都圏, which a Japanese reader takes for Tokyo's
-export const PINNED = { pue: "Q125293", pud: "Q639421", maj: "Q2234098", xxx: "Q1363262", paj: "Q14613", ssm: "Q463165", cfm: "Q191651", bah: "Q336966", buh: "Q670226", seo: "Q8684" };
+// jad, ngx, dig: the search takes a constituency for Tarn Taran and Aska (the town is labelled "Asika"), and a village
+// still carrying its old name for Rasra (T-8039)
+export const PINNED = { pue: "Q125293", pud: "Q639421", maj: "Q2234098", xxx: "Q1363262", paj: "Q14613", ssm: "Q463165", cfm: "Q191651", bah: "Q336966", buh: "Q670226", seo: "Q8684", jad: "Q2341728", ngx: "Q2718120", dig: "Q588678" };
 
 /** Names set by hand where the metro's name is a region, not the city its centre lies in (the registry's "Osaka" is
  * Keihanshin, four prefectures, shown as Kansai; Hyogo's players read 大阪 as another prefecture). Wins over Wikidata. */
@@ -50,6 +52,10 @@ export const HAND_LABELS = {
   tvr: { "zh-Hans": "塔夫里切斯科耶", "zh-TW": "塔夫里切斯科耶" }, // zh.wikipedia's title; the label has a stray "_"
   // Wikidata's zh-hant label is left simplified
   rdd: { "zh-TW": "紅鹿" }, // zh.wikipedia's title, less 市
+  ksl: { ja: undefined, "zh-Hans": undefined, "zh-TW": undefined }, // Wikidata still uses the old name, Hoshangabad
+  mdr: { ja: "プーンチ", "zh-Hans": "旁切", "zh-TW": "旁切" }, // Chinese Wikipedia's title for the Indian district
+  sop: { "zh-TW": "沙赫多爾" }, // Wikidata leaves the last character simplified
+  lwa: { "zh-Hans": "林梦", "zh-TW": "林夢" }, // Wikidata's simplified Chinese label names the airport
 };
 
 const UA = "trainworld-l10n/1.0 (rail game city names; batch label fetch)";
