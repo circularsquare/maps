@@ -487,8 +487,9 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const n = axis.stops.length;
   const shift = st.shift ?? 0;
   const country = lineCountry(axis.stops);
-  /** whether a departure is one of the weekends' own: a line that runs the same trains every day has none */
-  const isWeekendAt = (gameSec: number) => ownWeekends && rowIn(country, Math.floor((gameSec + shift) / DAY)) === 1;
+  /** whether a departure is one of the weekends' own: a line that runs the same trains every day has none. A new one when that
+   * changes, as the chart keeps what it works out by it */
+  const isWeekendAt = useMemo(() => (gameSec: number) => ownWeekends && rowIn(country, Math.floor((gameSec + shift) / DAY)) === 1, [ownWeekends, country, shift]);
   const dark = uiShade.value === "dark";
   const now = clock.minute.value * 60;
   // from the hour before this one, a day on: what is coming, with the last hour for context
