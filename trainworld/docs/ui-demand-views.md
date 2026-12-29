@@ -52,6 +52,25 @@ length graph, a selection's rows and the trip explorer. No legend entry.
 social/leisure purple, shopping/errands red, airport olive, medical pink, attractions orange, Holidays yellow, Long trips dark green [T-7841] (CIEDE2000 16 apart at the
 closest pair, airport and Holidays), the same in the pie, bars, filter swatch and purpose split.
 
+## Travel time to here
+
+The simulation measures journeys **toward** the pin on the whole connected network
+using midday service (10:00–16:00). For each pair of distinct stations, use the
+passenger route's expected real minutes, including ordinary waits, rides, changes
+and platform walks. The pin city's fares, including its transfer fare, and
+perceived penalties influence which departures to take. They add no minutes
+to the result. Ignore crowding and waits for room. Use the current network
+even when intercity trips are off or a regional refresh is pending.
+
+Use the demand subzone's walks at both ends, including bus access. Where a
+cell has no commute subzone, use its own station walks. Take the
+shortest total over station pairs and walking the whole way. A direct walk
+can serve a cell without stations. It must stay on connected land and within
+the walking model's 10 km reach, including detours around water within a pack.
+Across packs use straight distance. The places must share a road landmass.
+When both regional zones are open, their land parts must agree too.
+No journey includes driving. A cell with neither option is unreachable.
+
 ## The demand selector and purpose filter
 
 - **None / Homes / Destinations / Total** [T-132, T-1903, `ui/DemandSelector.tsx`], always at the map's upper left,

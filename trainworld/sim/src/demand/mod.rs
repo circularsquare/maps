@@ -59,6 +59,7 @@ pub mod routes;
 pub mod synth;
 /// T-195: the trip explorer's query (one trip's route, costs and mode chances).
 pub mod trip;
+mod travel_time;
 #[cfg(test)]
 mod t720;
 /// T-173: the everyday warm-up a demand worker runs at startup.

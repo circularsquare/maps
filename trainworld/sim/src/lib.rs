@@ -29,6 +29,9 @@ pub mod diagram;
 #[cfg(feature = "track-api")]
 pub mod track;
 
+#[cfg(all(feature = "track-api", any(test, not(target_arch = "wasm32"))))]
+pub mod real_finish;
+
 /// T-8193: naming a real network's joined stations by their main trains (`realsave`).
 #[cfg(feature = "track-api")]
 pub mod joined_names;

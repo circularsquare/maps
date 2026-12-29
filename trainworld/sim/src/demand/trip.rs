@@ -575,43 +575,45 @@ impl DemandApi {
         best.1
     }
 
+    pub(crate) fn cell_walks(&self, p: &Params, sz: &Subzones, svc: &super::api::Service, c: usize) -> Vec<(f32, u32, f32)> {
+        let city = &self.city;
+        let cut = p.walk_cutoff_m;
+        let (x, y) = (city.x[c], city.y[c]);
+        let mut w: Vec<(f32, u32, f32)> = vec![];
+        // T-2214: stations on the cell's own land part only
+        let cp = p.parts.as_ref().map(|pp| pp.cell[c]);
+        for s in 0..svc.st_x.len() {
+            if svc.st_bus.get(s).copied().unwrap_or(false) || cp.is_some_and(|q| sz.st_part.get(s).is_some_and(|&sp| sp != q)) {
+                continue;
+            }
+            let (sx, sy) = (svc.st_x[s], svc.st_y[s]);
+            let straight = ((sx - x).powi(2) + (sy - y).powi(2)).sqrt();
+            if straight > cut {
+                continue;
+            }
+            let m = p.routes.as_ref().map_or(straight, |r| r.walk_to_cell(sx, sy, cut, c as u32, x, y));
+            if m <= cut {
+                w.push((p.access_cost(m), s as u32, m));
+            }
+        }
+        w.sort_by(|a, b| a.2.total_cmp(&b.2));
+        w.truncate(K);
+        // T-1464: and the bus stops whose route passes near
+        for (s, m) in super::kernel::bus_walks(&svc.catches, x, y) {
+            if cp.is_some_and(|q| sz.st_part.get(s as usize).is_some_and(|&sp| sp != q)) {
+                continue;
+            }
+            w.push((p.access_cost(m), s, m));
+        }
+        w
+    }
+
     /// T-720: cells `o` (home, in subzone `u`) and `d` (in `v`) as subzones 0 and 1 of their own,
     /// as one subzone per cell (`Params::band_min` -1) builds them: each cell's own walk to its
     /// `K` nearest stations, and the home's rides those of `u`. Drives go between the cells.
     fn cell_subzones(&self, p: &Params, o: usize, u: usize, d: usize, v: usize) -> Subzones {
         let (sz, city) = (self.sz.as_ref().unwrap(), &self.city);
         let svc = self.svc.as_ref().unwrap();
-        let cut = p.walk_cutoff_m;
-        let walks = |c: usize| {
-            let (x, y) = (city.x[c], city.y[c]);
-            let mut w: Vec<(f32, u32, f32)> = vec![];
-            // T-2214: stations on the cell's own land part only
-            let cp = p.parts.as_ref().map(|pp| pp.cell[c]);
-            for s in 0..svc.st_x.len() {
-                if svc.st_bus.get(s).copied().unwrap_or(false) || cp.is_some_and(|q| sz.st_part.get(s).is_some_and(|&sp| sp != q)) {
-                    continue;
-                }
-                let (sx, sy) = (svc.st_x[s], svc.st_y[s]);
-                let straight = ((sx - x).powi(2) + (sy - y).powi(2)).sqrt();
-                if straight > cut {
-                    continue;
-                }
-                let m = p.routes.as_ref().map_or(straight, |r| r.walk_to_cell(sx, sy, cut, c as u32, x, y));
-                if m <= cut {
-                    w.push((p.access_cost(m), s as u32, m));
-                }
-            }
-            w.sort_by(|a, b| a.2.total_cmp(&b.2));
-            w.truncate(K);
-            // T-1464: and the bus stops whose route passes near
-            for (s, m) in super::kernel::bus_walks(&svc.catches, x, y) {
-                if cp.is_some_and(|q| sz.st_part.get(s as usize).is_some_and(|&sp| sp != q)) {
-                    continue;
-                }
-                w.push((p.access_cost(m), s, m));
-            }
-            w
-        };
         let home = self.pop()[o];
         let mut cz = Subzones {
             n: 2,
@@ -641,7 +643,7 @@ impl DemandApi {
             st_part: vec![],
         };
         for (c, rides) in [(o, sz.ride(u)), (d, 0..0)] {
-            for (w, st, m) in walks(c) {
+            for (w, st, m) in self.cell_walks(p, sz, svc, c) {
                 cz.acc_st.push(st);
                 cz.acc_w.push(w);
                 cz.acc_d.push(m);
@@ -659,6 +661,17 @@ impl DemandApi {
         cz
     }
 
+    pub(crate) fn cell_distance(&self, o: usize, x: f32, y: f32) -> f32 {
+        ((self.city.x[o] - x).powi(2) + (self.city.y[o] - y).powi(2)).sqrt()
+    }
+
+    pub(crate) fn cell_walk(&self, p: &Params, o: usize, d: usize) -> (f32, f32, bool) {
+        let distance = self.cell_distance(o, self.city.x[d], self.city.y[d]);
+        let factor = self.gr.walk_factor_cells(&self.z, o, d);
+        let apart = p.parts.as_ref().is_some_and(|pp| pp.cell[o] != pp.cell[d]);
+        (distance, factor, apart)
+    }
+
     /// The answer for cells `o` and `d` on period graph `g` with parameters `p` (`trip`'s layout),
     /// as the commutes choose or as an everyday purpose does (`m`).
     fn explain(&self, g: &Graph, p: &Params, round: usize, o: usize, d: usize, m: &Model) -> Vec<f64> {
@@ -669,9 +682,10 @@ impl DemandApi {
         h[1] = round as f64;
         h[2] = o as f64;
         h[3] = d as f64;
-        h[6] = ((city.x[o] - city.x[d]).powi(2) + (city.y[o] - city.y[d]).powi(2)).sqrt() as f64;
+        let (distance, factor, apart) = self.cell_walk(p, o, d);
+        h[6] = distance as f64;
         // walking the whole way, real minutes (T-628: the explorer's walk row)
-        h[33] = h[6] / 1000.0 * (p.walk_detour * 1000.0 / p.walk_mps / 60.0 * self.gr.walk_factor_cells(&self.z, o, d)) as f64;
+        h[33] = h[6] / 1000.0 * (p.walk_detour * 1000.0 / p.walk_mps / 60.0 * factor) as f64;
         h[36] = p.walk_trip_w as f64;
         if let Model::Everyday(ev) = m {
             h[34] = ev.pair.map_or(0.0, |x| x.1 as f64);
@@ -690,7 +704,6 @@ impl DemandApi {
         h[4] = if u == NONE { -1.0 } else { u as f64 };
         h[5] = if v == NONE { -1.0 } else { v as f64 };
         // T-2214: on two land parts, no car and no walk
-        let apart = p.parts.as_ref().is_some_and(|pp| pp.cell[o] != pp.cell[d]);
         h[47] = apart as u32 as f64;
         if u == NONE || v == NONE {
             // no rail: the drive between the two cells, as the model would price it

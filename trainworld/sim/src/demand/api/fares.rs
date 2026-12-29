@@ -114,6 +114,15 @@ impl FareInputs {
         service_graph(net, p, self.per_stop != 0.0, svc.fold.as_ref())
     }
 
+    pub(crate) fn free_flow(&self, svc: &Service, p: &Params, base: &Params) -> (Network, Graph, Vec<f32>) {
+        let net = DemandApi::period_net(svc, p.period);
+        let mut g = self.graph(&net, p, svc);
+        self.put(&mut g, base);
+        let fac = vec![1.0; g.rn_ride.len()];
+        set_crowding(&mut g, &fac);
+        (net, g, fac)
+    }
+
     pub(crate) fn set_limit(&mut self, usd: f32, usd_per_km: f32) -> bool {
         let limit = Some((usd, usd_per_km));
         let new = self.limit != limit;

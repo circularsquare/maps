@@ -781,6 +781,19 @@ thread_local! {
 fn islands() -> bool {
     !(cfg!(test) && ISLANDS_OFF.with(|c| c.get()))
 }
+
+fn same_land(a: i64, b: i64) -> bool {
+    !islands() || a == b
+}
+
+/// Registry places' road ids when no market packs are open.
+#[wasm_bindgen]
+pub fn travel_walkable(roads: &[f64], pin: f64) -> Vec<u8> {
+    if !pin.is_finite() || roads.iter().any(|r| !r.is_finite()) {
+        return vec![];
+    }
+    roads.iter().map(|&r| same_land(r as i64, pin as i64) as u8).collect()
+}
 /// T-2216 stage 2: whether a zone off its pack's main land has no car to the rest (always, but in a
 /// test that turned it or the island rule off).
 #[inline]
@@ -1225,6 +1238,7 @@ mod borders;
 use corridor_file::*;
 use borders::*;
 use logsum::*;
+pub(crate) use logsum::WINDOW_PERIOD as MIDDAY;
 pub use costs::*;
 pub use build::*;
 pub use api::*;

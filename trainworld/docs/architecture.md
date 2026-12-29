@@ -1138,6 +1138,18 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   colour a name. An automatic city keeps to the side its metro's two directions are mapped on (without
   a metro, its light rail and trams', then its trains'; `realauto.running_side`); `left` in `realauto.json` wins, and a
   city whose tracks give no majority does not build until it has one.
+  After all turnbacks are in place, each line takes a quicker, shorter valid round trip if one is
+  available on existing track. The detour report compares both runs between stops with the corridor
+  model, flagging a hop more than 300 m longer and over 1.5 times as long.
+  At each demand level, lines share room at a bottleneck in proportion to their settled rates,
+  aiming for at most 90% use. A reduced rate gets whole trains rounded down at the new round trip,
+  at least one (pairs on a two-way ring), with medium capped at high and low at medium. The report
+  lists remaining capacity issues at each level. Lines with a stored symbol keep their names and
+  symbols, including rings finished earlier. After colours, other repeated line names without " - "
+  gain the first and last station names up to " / " (once for equal ends), keeping their original
+  bullets. Among names still alike, shorter stopping lists get " express". Ties stay alike.
+  For cities without build inputs, `realsave --resave` with `--finish` applies the same routing,
+  train and naming rules, keeping the stored colours.
   A route whose line the track model cannot run (a terminal
   with more tracks than a node takes) is left out. A line of either kind with no room to turn back at its real last stop
   ends at the station `pipeline/realnet_ends.json` names, and a row that no longer fits its network stops the

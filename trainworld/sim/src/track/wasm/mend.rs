@@ -357,6 +357,13 @@ impl TrackApi {
     }
 }
 
+#[cfg(any(test, not(target_arch = "wasm32")))]
+impl TrackApi {
+    pub fn reroute_on_track(&mut self) {
+        self.relay_load_lines(self.rail_lines().collect(), None);
+    }
+}
+
 /// Test fixtures, the synthetic network (`bench::synth`), and `realsave`: line `id` as `d`, with the crossovers its
 /// cycle needs laid as the game's line-add lays them (built like their hosts) and its runs written as that cycle: one
 /// op, so one undo. A crossover that makes a fault gives way to the next place for it; also given, why the line was left

@@ -1,12 +1,15 @@
 """A stop's name is its place's, a line's colour and side the map's (docs/architecture.md "Real networks"): the next
 city's data can break them unseen."""
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
 
 import realauto
 import realcolour
@@ -23,6 +26,24 @@ def named(rows, routes=()):
 
 
 class Places(unittest.TestCase):
+    def test_detour_only_on_the_return(self):
+        model = {"nodes": [{"xy": [x, 0]} for x in (0, 250, 2000)], "edges": [{"a": 0, "b": 2}],
+                 "lines": [None, {"stops": [0, 1, 2], "path": [0]}]}
+        track = {"stations": [{"name": n} for n in "ABC"], "demand": {"line_n": [3], "stops": [0, 1, 2]},
+                 "lines": [{"index": 1, "name": "72", "hop_m": [[527, 1750], [1750, 1100]]}]}
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(realauto, "OUT", root):
+            Path(root, "x_real_corridors.json").write_text(json.dumps({"model": model}))
+            self.assertEqual(realauto.detours("x", track), [
+                {"line": "72", "direction": "back", "from": "B", "to": "A", "save_m": 1100, "model_m": 250}])
+
+    def test_route_codes_from_the_lines_own_ends(self):
+        data = {"nodes": [{"name": n} for n in ("Cannon Street / Bank", "Dartford", "Detkovo", "Povarovo")],
+                "lines": [{"name": "Southeastern Cannon Street - Dartford", "stops": [0, 1]},
+                          {"name": "Southeastern Cannon Street - Dartford express", "stops": [0, 1]},
+                          {"name": "Detkovo - Povarovo", "stops": [2, 3]}]}
+        with mock.patch("readsave.read", return_value=data):
+            self.assertEqual(realauto.save_service("x")[0], {"Southeastern", "Detkovo - Povarovo"})
+
     def test_route_labels(self):
         tags = {"ref": "A ↔ B", "name": "Tram: A → B"}
         self.assertEqual(realauto.pick_ref(tags), "")
