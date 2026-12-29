@@ -20,7 +20,7 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 **The 1.2 is on master too** (b4fbb1707, rows 3559e5fa3; mult_check PASS: only domestic long trips changed). Start tiers recalculated, no change. **Newest freeze: 20261228-221533** (publishable), given to orchestrator 11 with "synced" at 22:17, so no hold is left. Changelog c139 covers both. Backup started 22:17: log S/backup-after.log (once it says ok, this line may go).
 
 **Now**
-- T-8110 (airport counts) and T-8162 (Malaysia, Brunei): both trees in review since 22:22, logs S/review-t8110.log and S/review-t8162.log. Then `agent-tree.mjs finish <tree> "<sentence>" --left T-x "<what is done, what is left>" --change <kind>`: the data runs are left.
+- T-8110 (airport counts) and T-8162 (Malaysia, Brunei): reviewed 22:19, both builders resumed 22:22 with the fixes (S/note-t8110.txt: a row for Yogyakarta's old airport, WARJ 126,812, else the city counts twice, so 15 rows; S/note-t8162.txt: `plan_units` for MYS, else Limbang's zone is built holding most of Sabah, and plan_edit.py refuses land another row holds). Their reports go to orchestrator 11, which passes them on. T-8162: read the table of six zones against notes/T-8162.md before landing. Then `agent-tree.mjs finish <tree> "<sentence>" --left T-x "<what is done, what is left>" --change <kind>`: the data runs are left.
 - After T-8110 lands: one `--airports` pass naming each zone with a new row and Dublin's, cross_everyday, market step, freeze, sync (item 4a).
 - After T-8162 lands: live `world_plan.py zones --countries MY` (no --replan), both hand edits, four names, one queue job MY+BN (item under "Her standing words"). Sibu's airport row before it or with it.
 - Then the campus cleanup.
