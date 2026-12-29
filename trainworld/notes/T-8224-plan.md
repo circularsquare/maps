@@ -1,41 +1,83 @@
-# T-8224 · Arrival sounds for cable cars, ferries and buses: a page to pick from
+# Interface sounds
 
-**Call made mid-build, 12-29 11:22 (orchestrator, answering t8224's question 1):** Yes: deliver index.html in artifacts/trainworld/scratch/t8224, I copy it to where Anita opens it. Question: "The requested main artifacts/trainworld/t8224-sounds folder is absent and outside my sandbox write roots. Can I deliver index.html in artifacts/trainworld/scratch/t8224 for you to place in the main folder, or do you prefer a different handoff? I recommend scratch so the tree contains only the note."
+**What to build (12-29, after Neon's check; where the table or "Routing" below differ, this holds).**
 
-**Call made mid-build, 12-29 11:53 (orchestrator, to t8224):** Anita listened: 'cable car: i like muted string, maybe a bit quieter. ferry: i like still water, maybe a tad louder. bus: i like wood tap, but maybe a bit more percussive and less tonal?' Change the page (scratch/t8224/index.html): cable car shows only Muted string, about 1.5 dB quieter than now (near -5 dB against the train); ferry only Still water, about 1 dB louder (near +0.6 dB). Bus: keep today's Wood tap for comparison and add four new takes that go from slightly to clearly more percussive: a short knock of filtered noise or a fast pitch drop as the attack, the line's note only a faint, quickly damped body under it, 0.12 to 0.3 s, dry, no click at the end, about as loud as today's Wood tap (judge by measured loudness over the first 0.2 s too, since shorter sounds measure lower over the whole). They should still sound like one family with the train's sound and its pops, and differ a little between lines. A crowded stop: a bit lower and duller. Preselect the one you find best and say why in a line. The same checks as before, the new table in the report, notes/T-8224.md updated.
+Anita: "most ui things should have a sound response"; "generally click sound for changing stuff in the world, pop for changing trains and how stuff runs in the world, new little tick mostly for changing settings. our existing soudns prob dont follow that perfectly, no need to conform super strictly"; "adjusting fares myabe use the tick"; "making a new line should have a pop sound. and enabling/disabling a mode of transport"; delete is the track click 4 semitones lower.
 
-**Call made mid-build, 12-29 11:53 (orchestrator, to t8224):** One more for the same page, Anita's words: 'also please give me a tiny tick sound for like selecting things / adjusting max speed // stuff like that. not super high pitched/bright. just a tick'. Her picture shows the track settings: Target max speed, Flyover speed, Tracks and Track spacing, each with - and + buttons. Add a section Tick with five takes: very short (about 15 to 40 ms), dry, soft, no ringing note, nothing bright (most of its energy below about 2 kHz), clearly quieter than the train's arrival and than the game's present button sounds, fine when pressed ten times fast or held down (no build-up, no clipping). Say how each sits beside the sounds the interface already has. On the page: a mock stepper with - and + that plays the chosen take, so she can press it fast, and a button for today's sound of placing a piece for comparison. Preselect the one you find best. In the report also list from the code which controls make a sound today and which make none (steppers, icon pickers, tabs, checkboxes, dropdowns, selecting a thing on the map), so the tick can go in at one shared place; build nothing in the game yet.
+1. No listener on the document and no state for a pending sound. The sound is played where the change is already decided:
+   - the shared controls in `ui/widgets.tsx` (Stepper, Segmented, Check, the pickers, toggles, SortHead, Chip) tick when the value really changed (they know `v !== p.value` and a refused step);
+   - `setDisplay` in `game/ui.ts` ticks for view settings, unless the control that called it already did: one of the two owns it, never both;
+   - the player's own pick on the map in `main.ts` ticks when the selection changes to another object;
+   - `ui/ModesSheet.tsx` pops once for a mode or a group;
+   - edits: the one table in `map/buildSound.ts` (`soundOf`, `afterEditSound`) says click, pop, tick or delete per kind of edit. A new line pops, also when `addLine` in `game/lineActions.ts` retries (once). Fares tick, also in FareGraph and AdvancedFares.
+2. From the table below, not built: opening and closing panels, pause, speed, camera and follow, borrow and repay, bind and unbind, undo and redo. They stay as they are today.
+3. Changing the edit table's `addTrack`, `addPoint`, `edgesKind`, `edgesLevel`, `flying`, `stationProps` and `joinStation`/`separateStation` from pop to click is part of it (one word each in the table).
+4. Tools that sound at once when a piece is placed keep doing so (drawing must feel immediate); a refusal then adds its knock, as today. Construction sounds stay as today, nothing is suppressed.
+5. A tick at most every 40 ms. Ticks are not written to `soundLog` (its 100 entries are read for knocks by checks/lib/reads.mjs).
+6. The tick is **"Higher"** (Anita's pick, 12-29) from artifacts/trainworld/t8224-sounds/index.html, moved over as it is: Tiny tap 5 dB louder, about 4 semitones up, a third shorter.
+7. Done: one unit test, "Interface sounds" in ui-map.md: every kind of edit has a sound in the table, and a control whose value didn't change is silent. `npm run check --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/map/buildSound.test.ts`, gates. No game run by the builder; the look (soundLog reads and a list of what sounded) is ours. Budget row: App logic. No strings; changelog: "more buttons and settings have sounds".
+8. After T-8330 (buildVoices.ts).
 
-**Call made mid-build, 12-29 11:57 (orchestrator, to t8224):** Anita's rule for the interface sounds, which decides your list of controls: 'also making a new line should have a pop sound. and enabling/disabling a mode of transport. also deleting track/stations maybe use the click sound for placing track, but pitched down a bit. i guess like generally click sound for changing stuff in the world, pop for changing trains and how stuff runs in the world, new little tick mostly for changing settings. our existing sounds prob dont follow that perfectly, no need to conform super strictly but yeah. so for instance like adjusting fares maybe use the tick.' So: 1) on the page add a section Delete: the sound of placing track beside three takes of it pitched down (about 2, 4 and 6 semitones), preselect one. 2) Instead of the plain list, write trainworld/notes/T-8224-ui-sounds-plan.md: a table of every control or action, its sound today, its sound by her rule (click, click pitched down, pop, tick, none), changes marked; where one shared place can give the tick to all steppers, pickers, checkboxes and dropdowns; what must stay silent (typing, dragging a slider except per step, anything the game does by itself, undo of nothing, a refused edit, which keeps its own sound if it has one); one sound per action, never two at once; the sound setting still mutes all. Production files under a heading exactly '## Production files', one per line with the full path from trainworld/, as - `path`. Under 70 lines. Still nothing built in the game.
+## The first table, for reference
 
-**Call made mid-build, 12-29 12:44 (orchestrator, to t8224):** Anita listened again: 'for the tick i like the tiny tap a tad louder. for delete i like 4 semitones lower. for bus.. actually i downloaded a marimba sound we can try? also i feel like the cable car and ferry sounds are actually a bit ai-y. idrk if you have any ideas for how to get these sounding more realistic and less characteristic of ai generated projects. maybe have astra web search for ideas.' So: 1) Settled: Tiny tap about 1.5 dB louder, delete 4 semitones lower; show only those on the page. 2) Bus: takes from her file C:/Users/anita/Downloads/668344__jaymanbeats__marimba.wav (from freesound; read its page on the web for the licence and the credit it asks for, and quote both). Copy it into scratch/t8224, never change the original. Find the single strokes in it, tune one to the line's note by resampling only a few semitones at most (more than one stroke if the range needs it), trim and damp to about 0.25 to 0.5 s, about as loud as Wood tap: three takes, e.g. a dry stroke, a softer one, one with today's little pops. 3) Cable car and ferry: find out why they sound synthetic (pure sines, perfectly even decay, the same every time, no attack noise, no room) and search the web for how game and transit sound designers get small, warm, realistic cues: layering a real recorded attack over a tone, a physical string model (Karplus-Strong with a pick position and body), slight detune and drift, two or three takes picked at random, a short real room, and real sources (a plucked guitar, kalimba or harp string; a ferry's horn, a buoy bell, an accordion or harmonium reed). Write the best ideas with their links in notes/T-8224-realism.md, under 50 lines. Then make three new takes each with what we have (her marimba recording and the four sounds in app/public/sounds may serve as layers), and beside them keep today's Muted string and Still water for comparison. Don't download anything: list up to six recordings worth trying (public domain CC0 first), each with name, page, licence, length and size, so she can fetch them herself. Vary each arrival a little, as an instrument would. Same family as the train sound: short, on the line's note, not loud. Update the page and T-8224.md; the same clipping checks.
+| Control or action | Today | Proposed |
+| --- | --- | --- |
+| Target max speed, flyover speed, tracks, track spacing, platform and other build steppers | none | **tick** |
+| Tool and icon pickers, track type, direction, level, template, shape, colour, flag, line and group appearance | none | **tick** |
+| Build toggles, checkboxes, radio groups, dropdowns, language, units, theme, volume and other settings | none | **tick** |
+| Tabs, opening or closing a panel, sort, filters, map layers, level and mode visibility | none | **tick** |
+| Select a different object on the map or in a list, change selection scope | none | **tick** |
+| Enable or disable a transport mode in ModesSheet, including a group | none | **pop** |
+| Pause, resume, simulation speed, camera buttons, follow, view switches | none | **tick** |
+| Fare graph point edits and AdvancedFares rescale | pop directly | **tick** |
+| Other fares, scales, zones, station fares, transfer, border, reference, per-mode and per-line prices | none | **tick** |
+| Borrow or repay | none | **tick** |
+| New rail, bus or ferry line | none on creation | **pop** |
+| Copy or remove a line, change group members, type, cars, one-way, exact stops or line limit | pop | pop |
+| Train count, headway, row nudge, reset moves, move a train or daily train, automatic spacing | pop | pop |
+| Periods, hours, weekend shares, row settings, daily mode, count, add or remove departure, match weekends | none unless folded into a sounding intent | **pop** |
+| Stops and waypoints, platform, boarding, disembarking, direction, end, loop and pass changes | pop for linePlace, setStops, toggleStop, oneWayStop, platformStop, stopOnly, dropStop, endLineAt, stopPassed, turnEnd, openLoop | pop, **extend to toggleStops and stopPick** |
+| Bus spacing, side, stop side, BRT and size | pop | pop |
+| Ferry boat, track speed limit, attach or detach a bus stop | none | **pop** |
+| Bus or ferry route drawing, point or port placement, route adjustment | tool click or pop, no generic route sound | click for placement, pop for route change |
+| Place track, station, BRT station or port | click, stations down 3 semitones | click as today |
+| Delete track, station, selected pieces or individual tracks | none | **click pitched down** once for the whole deletion |
+| Place or reshape a building, paste pieces, commit a move or change track geometry | none for building, paste, move or edgePis | **click** |
+| Remove a building, discard a move group | none, pop respectively | **click pitched down** |
+| Add track or point, change track kind, level, flying junction, platform length, join or separate stations | pop | **click** |
+| Track directions, stop directions, remove crossover | pop | pop |
+| Construct, rebuild, paid upgrade or passage, built station tracks, ways, platform edges and legacy upgrade | construction | construction |
+| Blueprint station changes, upgrades or passages, remove upgrade or passage | pop | pop |
+| Bind or unbind stations, turn off a blueprint or move plan | none | **click** on physical change, **tick** for a setting |
+| Successful undo or redo | none | **tick** once |
+| Typing, names, search, hover, focus, pan, zoom gesture, drag previews, cancelled actions, unchanged values, disabled controls, empty undo or redo | none | none |
+| Save, load, account and external navigation, background work, automatic follow-up edits | no general click, long load has a chime, automatic crossover construction can sound | none for UI feedback, keep load chime, **suppress duplicate construction** |
+| Refusal | knock where reported, sometimes after a pop | **no action sound**, keep only the existing refusal sound if any |
 
-**Call made mid-build, 12-29 12:48 (orchestrator, answering t8224's question 1):** Fold the octave: keep the real recording whole and play the line's note an octave lower than the train, so it is resampled by about 4 semitones down to 7 up from its E4. Realness is what she is after, so a rebuilt body is the wrong way round for the main takes. A bus a register below the train is also a good difference. Two takes that way (dry and damped short; softer, a bit longer), and as the third, for comparison only, your idea of the recorded attack with a rebuilt body at the train's octave. Say on the page in a few words which is which. Question: "The marimba file has only one stroke at about E4 (330 Hz), then silence. Reaching C5 to B5 by resampling takes 8 to 19 semitones. I recommend keeping the recorded attack within 3 semitones and rebuilding its ringing body at the exact line pitch from measured partials and decay. Alternatives are octave-folding to the nearest note (up to 6 semitones) or allowing full-range resampling. Which approach?"
+## From the plan check (12-29; wins over the text above)
 
-Anita, 12-29: "could u have an astra try to come up with sounds for cable cars and ferries and buses arriving? the ones for cable cars and buses should be a little quieter cuz theyre rarer. i was thinking cable car could be some sort of string sound, maybe pluck. and ferry a slightly more sustained sound. tho generally wanna keep these tight and tonic and quite simialr to the current train sound in many ways."
+- The section "Routing" is void: no listener on the whole page, no waiting sounds.
+- **One sound per action.** The controls in widgets.tsx (Stepper, Segmented, Check, LevelButtons, ModeIcons) tick, unless their user passes `quiet`. Every control whose
+  change is an edit of the network passes `quiet`: its sound comes from the edit table, once the edit is accepted. A refused step makes no tick, only the knock.
+- **The edit table** maps every `Intent["op"]` to a sound or to null, and the typecheck holds it complete (undo, redo, borrow, repay, renaming: null; what a drawing tool
+  has already sounded: null).
+- **The ferry bell**: made once per pitch after the marimba sample is decoded, in an idle moment; how full the stop is and the length are done with gain and stop time when it plays,
+  never by making it again. Add audioOut.ts to the files if that is where decoding ends.
+- Docs: the rules go under "Life at stations" in ui-map.md, no new heading.
 
-**This step makes only a page she listens to.** No game file changes. The game gets the sounds she picks, in a second step.
+## Also here (from T-8330's game look, 12-29)
 
-## Today
+The ferry bell is worked out anew at each arrival, about 20 ms on the main thread. Work it out once per pitch, off the main thread or in idle time before the first ferry
+arrives, and keep it, as the marimba recording is kept. Count: no bell worked out after the first of its pitch.
 
-`app/src/map/stationSound.ts`: an arrival is one soft sine note, the line's own (`chime`: 12 semitones from C5, first five lines C E G D A), 15 ms attack, 0.7 s long, peak 0.32 of the level, then small pops as riders get off and on. At a crowded platform the note is a minor third lower and sags. All WebAudio, no files. `map/buildVoices.ts` already has a plucked string.
-
-## The sounds
-
-Each keeps what makes the train sound itself: one clear note at the line's own pitch, dry, quick to start, soft, the same pops after it, a crowded form, and the short, medium and full lengths. Only the note's voice changes.
-
-- **Cable car:** a plucked string, short and round. A little quieter than the train.
-- **Ferry:** a slightly more sustained note, still tight: longer hold and a softer start, about 1 to 1.3 s, no foghorn. As loud as the train.
-- **Bus:** Astra's own idea in the same family, a little quieter than the train.
-
-Three takes per mode, clearly different from each other, each named in a few plain words. Louder is judged on measured loudness (rendered with OfflineAudioContext, RMS and peak beside the train's), not on gain numbers. No take may clip, click at its start or end, or clash when two arrivals sound together.
-
-## The page
-
-`artifacts/trainworld/t8224-sounds/index.html`, one file, no network. The train's sound first, for comparison, then each mode with its takes. A button plays one arrival. Per take also: the five first lines' notes in a row, and the crowded form. One button plays a mixed minute: trains often, buses and cable cars now and then, a ferry sometimes, with the takes picked on the page. A volume slider. Plain labels, sentence case, by `docs/text-style.md`.
-
-The voices stand in the page as functions with the same arguments as `chime`, so that the second step copies them over unchanged. Reuse the game's own code for the train and the pops, copied exactly.
-
-## Done when
-
-The page opens without an error in a headless browser, every button makes a sound (checked by rendering, not by ear), and the report has a table: take, length, loudness against the train in dB, a line on how it is made. Register nothing on 8800; the orchestrator does.
+## Production files
+- `trainworld/app/src/map/buildSound.ts`
+- `trainworld/app/src/map/buildVoices.ts`
+- `trainworld/app/src/ui/widgets.tsx`
+- `trainworld/app/src/ui/ModesSheet.tsx`
+- `trainworld/app/src/ui/FareGraph.tsx`
+- `trainworld/app/src/ui/AdvancedFares.tsx`
+- `trainworld/app/src/game/ui.ts`
+- `trainworld/app/src/game/lineActions.ts`
+- `trainworld/app/src/main.ts`
+- `trainworld/app/src/map/audioOut.ts`

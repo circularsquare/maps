@@ -31,6 +31,10 @@
 From the builder's tree, `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t6348 --nocapture`, then `test t6124`, `test --full` and `wasm` with the same runner.
 From master, `node trainworld/checks/edit-work.mjs t8021 --saves typical,big` and `node trainworld/checks/gates.mjs --change fix` in the builder's tree for gates. Record the two prices before and after and the held-save differences.
 
+VERDICT: simplest
+
+**After the check (T-8021-check.md):** keep each entry's extra seconds on `st.slow` when it is derived, never `edge_limits` inside the search. R73's code column names `wrong_cost`: change it. Step 7 also covers the start entry at `order_table.rs` line 156. `edit-work.mjs` runs from the tree.
+
 ## Production files
 - `trainworld/sim/src/track/stubturn.rs#*`
 - `trainworld/sim/src/track/shunt.rs#*`
@@ -43,7 +47,3 @@ From master, `node trainworld/checks/edit-work.mjs t8021 --saves typical,big` an
 - `trainworld/sim/src/track/wasm/wrongway_tests.rs#*`
 - `trainworld/sim/src/track/wasm/mend_tests.rs#t6299_old_save_end_without_room_runs`
 - `trainworld/sim/src/track/wasm/turns_tests.rs#check_junction_turn`
-
-VERDICT: simplest
-
-**After the check (T-8021-check.md):** keep each entry's extra seconds on `st.slow` when it is derived, never `edge_limits` inside the search. R73's code column names `wrong_cost`: change it. Step 7 also covers the start entry at `order_table.rs` line 156. `edit-work.mjs` runs from the tree.
