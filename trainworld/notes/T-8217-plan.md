@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-29 05:59 (orchestrator, answering t8217's question 1):** My slip: there is no check file, so no fixes apply; the plan stands as written, counting only. Keep the counters in the tree, use the scratch baseline and a diagnostic WASM. No stop for a code review: nothing of this lands. Go on to the counts yourself after the filtered test and check. Question: "T-8217 decision requires fixes from the check, but master notes has only T-8217-plan.md and no T-8217-check.md. What fixes apply? I would keep temporary counters in-tree per decision, use scratch big-save baseline and diagnostic WASM, and stop after one filtered counter test and check for code review before counting unless directed otherwise."
 
+**Call made mid-build, 12-29 06:31 (orchestrator, answering t8217's question 2):** Yes: request counts apart, compare final answers, line hashes and trip figures. Pauses depend on the clock, so their number says nothing. Question: "T-8217 scratch comparator included number of requests until pointer_paused cleared. Line 89 required 1 vs 2 requests because pauses use clock time (hover.rs time_up). Final answer length and hash, broken flag, line hash and trip figures identical. I propose logging request counts separately, comparing all final answers and figures unchanged and resuming diagnostic replay. OK?"
+
 **Recommendation: diagnosis only for this landing.** I don't see a simple change yet that is likely to bring the click down to a few seconds without making everyday hovers dearer. Keep T-8217 open.
 
 Read against master `312c5bc9c`. Nothing changed or run. Paths below are relative to the repository root.
