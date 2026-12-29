@@ -71,3 +71,15 @@ Suggested refusal: **“Track can’t go all the way round the Earth, but riders
 This gives the alternative without an instruction, following `trainworld/docs/text-style.md:126,130–136`. Use the game's formatted distance. Draft only, no text pass run.
 
 **VERDICT: NOT SMALL — later landings after plan 2.** The walk is the simplest model. The market's missing walk at 180 is the strongest reason to keep it separate.
+
+## For whoever plans it (track lead, 12-29; a guess at the size, recount with the plan)
+
+1. The short gap is never at 180 itself, so demand sees both stations as ordinary neighbours and the walk needs no work for the ring. Two stations
+   a walk apart over 180 get no walk, with or without a ring: accepted for plan 2 (orchestrator: hardly anyone builds that; write it in world.md).
+2. The opening between everything on both sides is at least 60 m on the ground: over the complexes' 50 m between platforms, and platforms of 40 m or
+   more put the centres over 100 m apart. So no pair is a complex wherever the cut is. The planner checks each reach of parallel track, strokes and platform clearance against it.
+3. Left: choosing the gap with its refusals; passages, snapping and the gap report not offered across the cut.
+4. The pair laid by itself: end to end the centres are the opening plus one platform length apart, so 60 m and a 300 m walk allow platforms up to
+   240 m. Longer ones need another answer, such as the two stations side by side.
+
+Order: T-4248's landings 1 to 8 with the 6 km rule, then this gap, then the pair laid by itself (T-4248-auto-gap.md).
