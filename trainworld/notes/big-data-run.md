@@ -1,5 +1,7 @@
 # The big data run: denser city centers (T-791), with T-6033 and T-1258
 
+**Settled (world data, 12-29):** world data fetches the ten files itself, before the run, into data/undo/keep-osm/ (scratch/bigrun/fetch_ten.py; the sizes on the site match, 1.67 GB). Straight before a batch is queued its files are hard-linked into data/raw/osm/, then `to_build` runs, and `waiting` must not name one of them. Zones whose file happens to be on disk (Pakistan, Uzbekistan, Tajikistan, the Gulf, Ireland: 47 zones, about 20 minutes) come along. With Malaysia and the ten files the run is about 29 h at 4 cores.
+
 **Anita's yes, 12-29, typed to world data:** these ten files from Geofabrik (download.geofabrik.de), about 1.67 GB in all, for this run: Bangladesh 356 MB; India's eastern and central zones, 602 MB together; China's Anhui, Jiangsu, Shandong, Hebei, Henan and Tianjin, 375 MB together; Vietnam 336 MB. Nothing beyond these. The run fetches them. Before queuing, compare the sizes on the site: ask again if the total passes 2 GB. Malaysia's and Kyrgyzstan's files are on disk, with a second link in data/undo/keep-osm/ (delete it after the run).
 
 **What changed (12-29, after `T-791-check.md`):** 33 zones without a joint solve are out, the undo copy left `data/work`, the first test expects no drift, and T-6033 is cut to files on disk plus a short list. Still to do once T-8259 has landed: the dry runs of batches 1 and 2.
@@ -26,8 +28,7 @@ Every batch also pays about 1-1.4 hours once for market rows, fit board, outline
 | 8. Canada, South and Central America, Australia, small islands | 423 | 2.6 | 4.0 | 3.2 |
 | **Total** | **4,352** | **15.9** | **26.7** | **21.4** |
 
-- The 6-core column is 0.8 of the 4-core one. Solves gain little from more cores: Spain took 671 s at 4 and 664 s at 5. Turkey, Saudi Arabia, India, Pakistan, Canada and Chile have no separate solve times in the logs, so theirs come from the length of their whole jobs or from their size.
-- Not in the table: start tiers (`start_difficulty.py --fresh`, 14 minutes) and the riders check (45 minutes at 4 cores) before each publish.
+- The 6-core column is 0.8 of the 4-core one. Solves gain little from more cores: Spain took 671 s at 4 and 664 s at 5. Turkey, Saudi Arabia, India, Pakistan, Canada and Chile have no separate solve times in the logs, so theirs come from the length of their whole jobs or from their size. Not in the table: start tiers (`start_difficulty.py --fresh`, 14 minutes) and the riders check (45 minutes at 4 cores) before each publish.
 - **The routed-drives change in T-791-plan.md, code item 6, must be in.** Without it add about 8 hours, and batch 2 ends "not done" at the 60-minute limit. Nights at 6 and days at 4: about three days in calendar time if nothing else needs the world cores.
 ## 3. AWS: no
 Anita paused all AWS use on 11-30 until she says otherwise. The account also gets only one virtual core at a time and no cheap spot machines, so it would be slower than her computer. Nothing to cost or ask now.
@@ -47,36 +48,35 @@ Anita paused all AWS use on 11-30 until she says otherwise. The account also get
 4. **South Korea, whole solve** (24 zones, 174 s measured): every step in order, the routed drives finding 0 places to route, Korea's fit held or not. Go on only if all four match. If Korea's average commute moves out of its fit range, stop: that is a question about the rule.
 - **Still to do, after T-8259 lands:** `solve T-791 <places> --dry` for batches 1 and 2. Expect 353 zones solved (363 minus nine remote Indonesian ones and Mapun) and 739 plus Shanghai, whose jobs stay. The lists in section 10 are unchecked until then. An earlier try gave no answer in 110 seconds. Also the count of places that move 1 km.
 ## 8. T-6033: borders, coast, reclaimed land
-Decided by the orchestrator: no 171 files. A full build only where the file is on disk, plus the short list if Anita says yes. All other zones wait for their next rebuild. MB = as last downloaded (our logs); hours are estimates, 89 s more a zone and 148 s a file.
+Settled with its author (`T-6033-plan.md` section 5): no 171 files. A zone is built in full only when its border changes and its map files are on disk, and the short list with Vietnam is downloaded (Anita's yes, top of this note). All others wait for their next rebuild. MB = as last downloaded (our logs); hours are estimates, 89 s more a zone and 148 s a file. Once a country's file is there, its zones that only gain coast or strips are built too, so "Zones" counts them.
 
 | Files (Geofabrik) | MB | Pieces | People in them | Zones | Core-hours extra |
 |---|---|---|---|---|---|
-| On disk: malaysia-singapore-brunei | 0 | 7, and the coast | 17,342 | 29 | 0.7 |
-| On disk: kyrgyzstan (Kara-Suu to Leilek) | 0 | 1 | 67,586 | 2 | 0.1 |
-| **Short list:** bangladesh | 356 | 18 | 253,771 | 26 | 0.7 |
-| **Short list:** india eastern-zone, central-zone | 248 + 354 | 56 | 167,651 | 75 | 1.9 |
-| **Short list:** china anhui, jiangsu, shandong, hebei, henan, tianjin | 44, 81, 73, 110, 52, 15 | 16 | 102,707 | 26 | 0.9 |
-| Left out: every other Indian and Chinese piece with people | 2,192 | 119 | 109,845 | about 148 | about 4.7 |
+| On disk: malaysia-singapore-brunei | 0 | 7 | 17,342 | 29 | 0.8 |
+| On disk on 12-29 too: pakistan 27 zones, uzbekistan 6, kyrgyzstan 3, tajikistan 2, gcc-states 10, ireland 2 | 0 | 10 | 77,988 | 50 | 1.5 |
+| **Short list:** bangladesh | 356 | 18 | 253,771 | 35 | 0.9 |
+| **Short list:** india eastern-zone, central-zone | 248 + 354 | 56 | 167,651 | 179 | 4.5 |
+| **Short list:** china anhui, jiangsu, shandong, hebei, henan, tianjin | 44, 81, 73, 110, 52, 15 | 16 | 102,707 | 40 | 1.2 |
+| Left out: every other Indian and Chinese piece with people | 2,192 | 119 | 109,845 | about 325 | about 9 |
 
-- **The short list is 9 files, 1.33 GB, and fixes 524,129 of the 816,684 people in misplaced pieces** for 3.5 core-hours, about 0.9 h at 4 cores. Smaller still: Bangladesh with eastern India, 604 MB, 354,681 people.
+- **The short list is 9 files, 1.33 GB, and fixes 524,129 of the 816,684 people in misplaced pieces** for 6.7 core-hours, about 1.7 h at 4 cores. Smaller still: Bangladesh with eastern India, 604 MB, 354,681 people, 0.7 h.
 - Pieces over 5,000 people elsewhere, one file each: Vietnam (336 MB; Thuy Nguyen to Ha Long, 26,139), Egypt (179 MB; Ismailia to Al-Arbiin, 6,622), the Philippines (617 MB; Dalaguete to Cebu, 8,024). I'd add Vietnam only. Mexico's (Ixtlahuaca, 5,574) has published job counts and isn't in this run.
-- Keep the Malaysia and Kyrgyzstan files from the sweep until batches 4 and 6. T-6033's own code must have landed first.
-- **One solve, not two:** `world_run.py rebuild T-6033 <zones>` solves the rebuilt zones' whole units, and the rule goes in there too. The batch's `solve` after it names only the units not yet done.
-- `Ask Anita:` may we download these map files from Geofabrik, 1.67 GB in all: Bangladesh 356 MB; eastern and central India 602 MB; Anhui, Jiangsu, Shandong, Hebei, Henan and Tianjin in China 375 MB; Vietnam 336 MB? They put about 550,000 people's towns back in the right zone. I'd say yes.
+- **Expected on today's files: 29 Malaysian zones, about 11 minutes more at 4 cores.** Kyrgyzstan's 3 zones are kept too. Pakistan, Uzbekistan, Tajikistan, the Gulf and Ireland (47 zones, about 20 minutes) come along only if the sweep hasn't deleted their files by then. **With the ten downloads: 262 more zones, 6.9 core-hours, about 1.7 h at 4 cores**, most of it in batch 5 (India's two files, 179 zones). Section 2's hours don't include any of this. T-6033's own code must have landed first.
+- **How a batch runs it:** first the batch's downloads, since `to_build` only looks at what is on disk and never fetches; they need a second link in `data/undo/keep-osm/` like the two there, or the sweep may take them. Then `zone_borders.to_build(ids)` splits the batch's zones into `build` (border changes and map files on disk; for a piece, both zones' files) and `jobs` (all the rest; together exactly `ids`). `waiting` names those in `jobs` that lack a file, and which. Next `world_run.py build T-6033 <build>`, which builds and gates but doesn't solve, then one `world_run.py solve T-791 <ids>` over all. Zones built in full get T-791's rule from the build itself. No freeze or publish between the two.
 ## 9. T-1258: do the 114 medical zones here
 Yes. All 114 (89 in China, 25 in North Korea) are solved again here, and a solve redraws trips across zones. Doing medical just before saves the smaller run about 20 minutes of redraw and the market files of 18 Chinese regions.
 - **The smaller run shrinks to the US:** 228 zones changed, 236 redrawn, about an hour at 4 cores (estimate, was 1.5-2). Drop `t1258-med`, take the medical zones and `near7.txt` out of `cross.txt`, rename the last two jobs.
 - `t1258-med` becomes two jobs of a few minutes, straight before batch 1 (North Korea) and batch 2 (China). No freeze may fall between it and its solve.
 - The cost: China's medical trips stay wrong until batch 2. If T-791's code is not in within a few days, keep the smaller run as it was planned.
 ## 10. Queue
-One job per batch, each `after` the one before, `"min":4`, `"locks":"own"`, `"backup":true`, `"writes":["packs","registry"]`, command `{py} -I trainworld/pipeline/world_run.py solve T-791 <places> --jobs {cores}`. Batch 1: `KR,KP,PH,ID,TL`. Batch 2: `CN,MO,TW,MN`. `start_difficulty.py --fresh` after batches 2 and 8, or before any publish.
+One solve job per batch, each `after` the one before (and after its `build T-6033` job, if `to_build` names any zone), `"min":4`, `"locks":"own"`, `"backup":true`, `"writes":["packs","registry"]`, command `{py} -I trainworld/pipeline/world_run.py solve T-791 <places> --jobs {cores}`. Batch 1: `KR,KP,PH,ID,TL`. Batch 2: `CN,MO,TW,MN`. `start_difficulty.py --fresh` after batches 2 and 8, or before any publish.
 ## 11. Checks after each batch
 - Every zone asked for is `shipped`, and its jobs text names the rule. Total jobs, people and commuters within 0.1% of before. Fit board: no country held that wasn't before. Mean commute by country, before and after.
 - `freeze.py moved`: list zones over 20%. Expect few outside the largest cities; look at each one that is under 1M people.
 - One big city per batch by its center's share of jobs: Seoul, Beijing, Madrid, Bangkok, Mumbai, Moscow, Istanbul, Buenos Aires. Beijing's two central districts: 10.7 to about 12.9%. Routed drives: only places that moved 1 km, and their neighbours. Airports at or above their staff figures.
 - Before publishing: `tools/release/riders_check.py`. Up to 16% on one line is expected in Seoul, 12% in Moscow.
 ## 12. What Anita is told
-- **Before:** the hours, that Japan doesn't change, that saves keep working but riders on lines into big centers go up and outer lines go down, by up to 16% on one line in Seoul (estimate), and the download question in section 8.
+- **Before:** the hours, that Japan doesn't change, that saves keep working but riders on lines into big centers go up and outer lines go down, by up to 16% on one line in Seoul (estimate).
 - **After batches 1 and 2, then at the end:** what is in, one city's before and after, and that it is ready to publish. Publishing waits for her word.
 
 VERDICT: simplest
