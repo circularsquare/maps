@@ -634,8 +634,16 @@ fn t8186_a_ramp_beside_a_junction_clears_what_it_crosses() {
             assert_eq!(a.add_track(&[east], -1), 0, "a third track beside it: {}", a.issue_kinds());
             assert_eq!(a.construct_all(), 0, "the third track built: {}", a.issue_kinds());
         } else {
+            let before = a.save();
+            let east = piece_near(&a, 400.0, 0.0);
             assert_ne!(a.construct(&[e], &[]), 0, "a blueprint with one is constructed");
             assert_eq!(a.issue_kinds(), "Crossing");
+            let mut expected = [e, east].map(|id| [a.w.net.end_node(id, 0), a.w.net.end_node(id, 1)]).concat();
+            let mut actual = a.issue_nodes();
+            expected.sort_unstable();
+            actual.sort_unstable();
+            assert_eq!(actual, expected);
+            assert_eq!(a.save(), before);
         }
     }
 
@@ -669,6 +677,11 @@ fn t8186_a_ramp_beside_a_junction_clears_what_it_crosses() {
                 let before = a.save();
                 assert_ne!(a.construct_all(), 0, "constructed {fault}");
                 assert!(a.issue_kinds().contains(fault), "{fault}: {}", a.issue_kinds());
+                let expected = match station {
+                    Some(node) => vec![node],
+                    None => vec![a.w.net.end_node(e, 0), a.w.net.end_node(e, 1)],
+                };
+                assert_eq!(a.issue_nodes(), expected, "{fault}");
                 assert_eq!(a.save(), before, "{fault}");
             }
         }

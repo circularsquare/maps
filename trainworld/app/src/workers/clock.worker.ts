@@ -762,6 +762,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   const op = msg.op, seq = msg.seq;
   // Capture refusal issues synchronously before `later()` yields so a preview in between cannot clobber them.
   const editIssues = why ?? (r === 0 ? [] : issues());
+  const issueNodes = r !== 0 && TRAITS[op.op].constructionNotice ? Array.from(a.issue_nodes()) : undefined;
   for (const v of editViolations(msg.op.op, msg.seq, r, editIssues)) invariants.event(v);
   // The first read can search for a shorter route. Post the line first, but read before yielding to another edit.
   const readOffer = () => {
@@ -772,7 +773,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     return { line: info[0], count: info[1], price: info[2], verts: Array.from(a.crossover_offer_verts()), ...(savedS > 0 ? { savedS } : {}) };
   };
   let crossoverOffer: ReturnType<typeof readOffer>;
-  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, purchase, line, node, stations, paid: paidFor(op), skipped, pasted, crossovers, crossoverOffer, autoSpaceWhy, clickTier, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
+  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, issueNodes, charge, purchase, line, node, stations, paid: paidFor(op), skipped, pasted, crossovers, crossoverOffer, autoSpaceWhy, clickTier, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
   if (r !== 0 && !dirty) {
     crossoverOffer = readOffer();
     return answer();

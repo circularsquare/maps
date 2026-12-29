@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { edit, lineById, linesById, queueStopEdit, refusalText, say, stationsById, stationsByNum, world } from "./world";
+import { edit, lineById, linesById, queueStopEdit, say, stationsById, stationsByNum, world } from "./world";
 import { gameStamp, type EditAnswer } from "../workers/clockClient";
 import type { EditOp } from "../workers/protocol";
 import { closeNetworkView, inClickOrder, lineDraft, newLine, renameLinePrompt, selection, tool } from "./ui";
@@ -273,16 +273,12 @@ export async function constructPick({ edges, stations }: ConstructSelection) {
 export async function constructBlueprints() {
   if (!world.peek()) return;
   const hadFree = freeStarted();
-  const op = { op: "constructAll" } as const;
-  // Pass quiet=true so NothingToConstruct stays silent; any other refusal still shows.
-  const a = await edit(op, true, false, "click");
+  const a = await edit({ op: "constructAll" }, false, false, "click");
   if (a.ok) {
     if (hadFree) live.tools?.cancelFreeStation();
     live.overlay?.renderer.clearHeldStations();
     live.overlay?.invalidate();
     refreshBlueprintQuote();
     sayConstructed(a);
-  } else if (a.issues.length && !(a.issues.length === 1 && a.issues[0] === "NothingToConstruct")) {
-    say(refusalText(op, a.issues), true);
   }
 }

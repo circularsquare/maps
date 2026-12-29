@@ -819,6 +819,7 @@ export type FromClock =
       seq: number;
       ok: boolean;
       issues: string[];
+      issueNodes?: number[];
       charge: number;
       purchase?: VehiclePurchase;
       line?: number;

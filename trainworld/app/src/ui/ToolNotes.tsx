@@ -23,6 +23,7 @@ import { ringsArmed } from "../game/fareZonePaint";
 import { touchInput } from "../map/touch";
 import { useModalDialog, useOutsideClose } from "./Modal";
 import { Chip, Icon } from "./widgets";
+import { locateNodes } from "./locate";
 import { AchievementToasts } from "./Achievements";
 import { BasemapNote } from "./BasemapNote";
 import { InstallBanner, installBannerApplies } from "./InstallBanner";
@@ -136,6 +137,7 @@ const NOTICE_MS = 7000;
 
 function Notice() {
   const n = notice.value;
+  const nodes = n?.issueNodes;
   const [, tick] = useState(0);
   useEffect(() => {
     if (!n) return;
@@ -246,7 +248,10 @@ function Notice() {
       )}
       {hint && <p class="muted">{hint}</p>}
       {(pinned.value || answer.value) && <ReachScale />}
-      {show && n.bad ? <p class="bad">{n.text}</p>
+      {show && n.bad ? <p class="bad">
+        {!!nodes?.length && <button class="btn icon mini fault-locate" data-tip={t("lineTitle.show")} aria-label={t("lineTitle.show")} onClick={() => locateNodes(nodes)}><Icon.locate /></button>}
+        {n.text}
+      </p>
         : ghostBad ? <p class="bad">{ghostBad}</p>
         : show ? <p>{n.text}</p>
         : null}

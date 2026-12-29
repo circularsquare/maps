@@ -4135,6 +4135,7 @@ fn t7261_construct_refuses_a_tight_blueprint() {
     let before_save = a.save();
     assert_ne!(a.construct(&[tight], &[]), 0, "construct must refuse tight blueprint");
     assert!(a.issue_kinds().contains("Geom:RadiusTooSmall"), "{}", a.issue_kinds());
+    assert_eq!(a.issue_nodes(), [a.w.net.end_node(tight, 0), a.w.net.end_node(tight, 1)]);
     assert_eq!(a.w.net.built_tracks(tight), 0);
     assert_eq!(a.save(), before_save, "refused construct must change nothing");
 

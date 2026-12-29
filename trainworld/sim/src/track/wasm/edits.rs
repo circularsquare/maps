@@ -1435,6 +1435,37 @@ impl TrackApi {
         v.join("\n")
     }
 
+    /// The first fault with a place still on the map after the refused edit rolled back.
+    pub fn issue_nodes(&self) -> Vec<u32> {
+        use Issue::*;
+        let net = &self.w.net;
+        let mut nodes = Vec::new();
+        if self.money_short.is_some() {
+            return nodes;
+        }
+        for issue in &self.issues {
+            let target = issue.named();
+            match *issue {
+                StopTwice { node, .. } | StopNotStation { node, .. } | NoTrackStop { node, .. }
+                | OneTrackStop { node, .. } => nodes.push(node),
+                NoRoomForCrossovers { from, to, .. } => nodes.extend([from, to]),
+                _ if !target.nodes().is_empty() => nodes.extend_from_slice(target.nodes()),
+                _ => {
+                    for &e in target.pieces() {
+                        if net.edge_ok(e) {
+                            nodes.extend([net.end_node(e, 0), net.end_node(e, 1)]);
+                        }
+                    }
+                }
+            }
+            nodes.retain(|&n| net.node_ok(n));
+            if !nodes.is_empty() {
+                break;
+            }
+        }
+        nodes
+    }
+
     /// A question that changes nothing begins, or the settle piece of `settle_owed_step`: until `end_question` the page may
     /// call it off (`Hover::called_off`).
     pub fn begin_question(&self) {
