@@ -443,6 +443,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8220 [P2] {L:track-rework} A one-way ring with a waypoint survives losing a stop
   - Context: A one-way simple ring of 4 stations with a waypoint: taking one station off leaves the same list of stops working from the line panel and broken from the map. From T-7783's comparison (notes/T-7783-plan.md section 6). Has to be right before T-7783 part B. Read by cloud builder B.
   - Goal: Taking a stop off a ring gives a working line where one exists, the same from the panel, the map and the group view
+- T-8221 [P2] {L:track-rework} Automatic flyovers go toward the level the branch ends on
+  - Context: Anita 12-28: a branch from 0 to -1 flies over (0, +1, -1); it should fly under and stay there. One going to +1 shouldn't go up, down and up again. Cause (flyover.rs, read only): ramp_leg never looks at the end level; lay_flyover only joins the legs on the main's level. Her words and an idea: notes/T-8221.md. After T-8192.
+  - Goal: A crossing leg ramps once, toward the level the drawn route ends on, and stays there where it fits
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
