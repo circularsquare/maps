@@ -8,7 +8,10 @@ The full version touches 15 files and the server for a message few players ever 
 2. **Sharing with a copy.** When only the copy is refused, new `community.errCopyTooBig`: "This game is too big for others to open a copy. You can still share the diagram." When the drawing itself is refused, `community.errTooBig` stays as it is.
 3. **Nothing on the server**, no measured excess, no new field in a save or an answer. An unknown refusal keeps the general text.
 4. Tests: the copy refusal and the drawing refusal give their own text; the dot's hover is translated. One screenshot of each new text.
-5. After T-8270 is on master (it changes the same limit). Both texts go on Anita's review list.
+5. T-8270 is on master (6 MiB). Both texts go on Anita's review list.
+6. After the check (12-29): the account text gets a new key, `cloud.tooBigLimit`, and `cloud.tooBig` is dropped with `node trainworld/checks/l10n.mjs drop cloud.tooBig`, so no translation lacks {limit}. {limit} is `t("accountPanel.megabytes", { size: tNumber(MAX_SAVE / 1048576) })`.
+7. The cards in SavesPanel.tsx show it beside `WHY_DAMAGED` and `WHY_NEWER`. The two hovers call `whyText()`; so an unreachable server reads "The server seems to be down" there too, as elsewhere: `checks/t2614-cloud-fail.mjs` and `checks/t988-cloud.mjs` expect the old raw English, their expected text changes with it (approved). `savesPanel.notSyncedWhy` in context.json no longer says it stays in English.
+8. A server refusal of a shared upload (413) keeps the general text. Done when: typecheck, i18n.mjs, the unit tests, one screenshot of each new text.
 
 **Simplest model:** Keep the existing checks. Where a check fails, carry its limit, measured value and what was measured to the message. No second measurement, new save format or change to what gets shared.
 
@@ -58,12 +61,13 @@ Give `{part}` localized names for each measured field. For counts use the game's
 ## Production files
 
 - `trainworld/app/src/game/community.ts`
-- `trainworld/app/src/game/keepNudge.ts`
 - `trainworld/app/src/workers/cloud.ts`
 - `trainworld/app/src/ui/KeepDot.tsx`
 - `trainworld/app/src/ui/SavesPanel.tsx`
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/context.json`
+- `trainworld/checks/t2614-cloud-fail.mjs`
+- `trainworld/checks/t988-cloud.mjs`
 
 ## Of the full version, not built
 
