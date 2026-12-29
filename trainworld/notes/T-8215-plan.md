@@ -1,0 +1,103 @@
+# T-8215 plan: all of Taiwan as one real-network start
+
+One more entry in the list of real networks, built by today's steps in one go. Its entry names a country instead of a zone; that alone switches on high speed trains, long-distance trains and made-up locals. No zone picking, no cut, no save format change, no sim change. Tokyo and the other city starts stay as they are.
+
+**Tried 12-29** in `artifacts/trainworld/scratch/t8215/plan/` (`proto.py`, `part2.py`, `part3.py`), on today's code plus T-8256's `realsave`, without T-8257 and T-8248: 54 lines, all running, 507 stations in 10 of the 12 zones, save 94 KB. 69 s for net, geom and corridors, 24 s for `realsave`, on one core. The trial ran Hsinchu - Keelung at 1 an hour, not the 5 and 4 below.
+
+## Rules
+A player's sentence: **Every rail line in Taiwan with passenger trains is there, with a local train on all of it.** Exceptions: tourist railways (Alishan, Zhushan), as in every start.
+
+1. **Area.** A country entry covers every registry zone of that country. The map frame is its `start` zone's (Taipei).
+2. **What gets in.** For a country entry `cut` skips three filters: `high_speed` and `long_distance` service, high-speed track, and stops over 15 km apart. `night`, `tourism` and preserved track stay out. City entries keep all of today's filters.
+3. **Made-up locals.** Source: noritetsu's register lines (`dist/data/<cc>/lines.json`: `service` false, `src` not `osm`), left out where over half the track is high-speed or tourist track in OSM.
+   - A route is a **local on a register line** when it calls at 80% or more of that line's stations between its first and last call there (stops matched to the nearest station of the same mode within 500 m). It then serves that whole stretch, also for other register lines with the same stations.
+   - 80%, not all: asking for every station doubled mapped lines elsewhere (Hong Kong's trams, Istanbul's Marmaray). In Taiwan both give the same 12 lines; the nearest train under the line calls at 67% (Taroko 402).
+   - An express passing through serves nothing.
+   - Each unbroken run of unserved hops becomes one all-stops line. It starts and ends where the register line ends or a local takes over, and shares that station. So it never repeats a hop a local has.
+   - This differs from `realtracks` today, where any route running over the track covers it. Osaka and Nagoya keep that rule.
+4. **How often, main line or metro.** From the stored `kind` of the register line: `subway`, `light_rail`, `monorail`, `tram` get 2 trains an hour; `rail`, `narrow_gauge` get 1. Never from length, size or noritetsu's `types.json`, which is worked out from length.
+5. **How often, mapped trains in a country entry.** First that applies:
+   1. OSM's `interval`, or a rate stated in `realauto.json` `tph`.
+   2. High speed: one line per stopping pattern, either direction. Trains an hour each way = numbered trains mapped / 2 / 17 hours. No numbers: 0.5.
+   3. A train that is a local on no register line (Tze-Chiang, Taroko, Puyuma): 0.5, one every two hours.
+   4. Any other train on `rail`: rule 4's floor, 1. Metro, light rail and tram keep today's defaults.
+
+   The same rate at high and medium demand, a twelfth of it at low. T-8248 gives every line at least 1 train. Patterns of one route share its rate.
+6. **High speed is a class of its own** in the corridor step, so it never shares track with the main line where they run side by side (Nangang - Banqiao). `realsave` already gives such lines high-speed track and trains when `hsr` is set: 9 of 9 in the trial.
+7. **Names.** A high speed pattern takes its lowest train number ("603", "802"), as intercity trains here already do. End stations can't tell them apart: six run Nangang - Zuoying. Made-up locals take the register line's name.
+
+## The present cities
+The new rules hang on `country`, so none of the present entries change. If they were general:
+- 32 of the 35 automatic cities would gain **322 made-up locals**: Berlin 101, Melbourne 58, Osaka 20, Nagoya 17, Delhi 16. Osaka and Nagoya were counted without the track lines they already have, so theirs are too high. The 7 hand-made starts don't use this step.
+- 15 would gain **40 high speed patterns**, cut off at the zone's edge. Taipei: 4 patterns and one local (Shen'ao).
+- Many of the 322 are pieces of 2 or 3 stations, and some follow freight links (Moscow's sorting yards). So the register doesn't prove passenger trains in every country. Before a second country gets an entry, check that its register does. Counts: `cities2.txt` in the scratch folder.
+
+## Landing A: the build (world data, about 85 minutes)
+After T-8256, T-8257 and T-8248 have landed (same files).
+- `pipeline/realauto.json`: `{"id": "tw", "name": "Taiwan", "country": "TW", "start": "tai", "left": true}`, `ship` added in landing C. `left`: `runningSide.ts` has Taiwan's railways on the left; the metro alone would measure right. No zone id has two letters, so ids can't clash.
+- `pipeline/realauto.py`: new `entry(id)`; `region_of` reads its country; `cut` (rules 2, 5, 7); `cmd_extract` and `cmd_tracklines` go through `region_of`; `stated` also matches a route with no ref by name. `cut` writes `rates`: route key -> trains an hour, `hsr`, cars (12 for high speed).
+- `pipeline/realtracks.py`: new `register_locals(cc, routes, nodes)` beside `infra_candidates`, returning what `elements` takes. Correct the docstring: it says coverage goes by stops, the code goes by track.
+- `pipeline/realnet.py`: `boundary(id)` gives the union for a country entry; `auto_city` takes frame `pack` = `start`; `_register_auto` uses `region_of`; `load_osm` passes `rates` on and `cmd_net` applies them after `build_lines`, where `plan` is applied now. The rates can't go through the `interval` tag: at high demand it keeps the kind's default ratio.
+- `pipeline/realcorridors.py`: `line_class` and `line_key` return `"hsr"` when `l["hsr"]`. No shipped city sets it.
+- `tools/release/riders_check.py`: `before[z]` fails with a KeyError on a start that is no zone. Take those from the entry's country and name.
+- Tests, all under `docs/architecture.md` "Real networks". `test_realauto_places.py`: an express over a register line leaves its hops unserved, a local missing one station in ten serves them all, a partly served line gives one run with shared ends, a tourist line gives none, a city entry gives none. `test_realauto_rates.py`: 4 numbered trains of one pattern make one line at 4/2/17; `subway` 2 and `rail` 1; an intercity train 0.5; a city entry's rates are unchanged. `test_realcorridors.py`: a high speed line and a main line side by side get separate corridors.
+- Done command: `venv/Scripts/python.exe -m unittest trainworld/pipeline/test_realauto_places.py trainworld/pipeline/test_realauto_rates.py trainworld/pipeline/test_realcorridors.py` (allowed for both kinds of worker). `realauto.py build` is refused to workers, so the build is landing C.
+- Budget row: Trip figures, sim, but no Rust changes, so the Python tests only. No game run.
+- Docs: `docs/architecture.md` "Real networks", `docs/code-map.md`.
+
+## Landing B: the game (trainworld's orchestrator, about 45 minutes, any time before C)
+- `app/src/game/realNetworks.json` and `realauto.write_app_list`: rows `{id, start, country?}` in place of bare ids. For a city, `start` is its id. Readers: `NewGame.tsx`, `checks/t3225-real-load.mjs`; no others.
+- `app/src/ui/NewGame.tsx`: the choice in the Real world network list is kept as the row's id. For a country row the zone picked is `start`, the name shown is `tCountry(country)`, the file `real/<id>.save`. Picking another place clears it, as today.
+- `app/src/workers/saveFile.ts` `NewGameSpec`: `realId`. `clockSaveOpen.ts` `putLineage`: `real: fresh.realId ?? fresh.start`.
+- Needs no change: **zones** (stations and built track open theirs, 10 of 12 here), **camera** (opens on Taipei, the start zone with the most stations), **money** (a new sandbox game sets its own cash, not the file's), **difficulty** (only search results show it).
+- Magong and Jincheng (islands, no rail) stay closed dots until the player builds there.
+- Strings: none new. Reused with "Taiwan" for {city}: "Start in {city}", "Start with {city}'s real rail lines already built.", "{city}'s real network could not be downloaded."
+- Done command: `npx --prefix trainworld/app tsc --noEmit` (allowed for a Claude worker, refused for a Gemini one). Budget row: UI, 1 screenshot of the sheet with Taiwan picked.
+
+## Landing C: build, judge, ship (world data's orchestrator, about 40 minutes)
+Add `ship`, run `realauto.py extract tw`, `build tw`, judge by the table, `ship tw`. Then one load with `t3225-real-load.mjs tw`. Changelog, area `other`: "All of Taiwan is a real world network to start from, high speed trains included."
+
+## Size and time
+- Build about 2 minutes with the later steps. Save 94 KB.
+- Loading to final trip figures, last sweep (November): Taipei 253 stations 31 s, Nagoya 747 in 37 s, Osaka 1,567 in 142 s. Taiwan has 507 but 10 zones to open, so I expect 40-90 s. Not measured; landing C measures it.
+- Edit time: nothing here runs in the game.
+
+## Judging: Taiwan's lines by name
+Trains an hour each way, at high and medium demand. Metro and light rail as today (Taipei, Taoyuan, New Taipei, Taichung, Kaohsiung: all mapped, no made-up line).
+
+| Line | Stops | An hour | From |
+|---|---|---|---|
+| High speed, 9 patterns, together | 12 stations | 5.1 | train numbers |
+| - 603: Hsinchu, Taichung, Chiayi, Tainan | 9 | 1.8 | 62 trains |
+| - 108: Banqiao, Taichung, Zuoying | 5 | 1.3 | 43 |
+| - 802: all stops | 12 | 0.9 | 32 |
+| - six more, 1 to 11 trains each | 6-9 | 0.03-0.3 | 36 |
+| Western Trunk, Changhua - Kaohsiung | 46 | 1 | made up |
+| Taitung Line, Hualien - Taitung | 27 | 1 | made up |
+| Taichung Line, Zhunan - Changhua | 23 | 1 | made up |
+| Yilan Line, Sandiaoling - Su'ao | 22 | 1 | made up |
+| Pingtung Line, Kaohsiung - Fangliao | 21 | 1 | made up |
+| West Coast Line, Zhunan - Changhua | 18 | 1 | made up |
+| North-link Line, Su'aoxin - Hualien | 13 | 1 | made up |
+| South-link Line, Fangliao - Taitung | 12 | 1 | made up |
+| Western Trunk, Zhunan - Hsinchu | 5 | 1 | made up |
+| Shalun, Shen'ao, Chengzhui branches | 3, 3, 2 | 1 | made up |
+| Hsinchu - Keelung local | 32 | 5 / 4 | `tph`, see below |
+| Pingxi (Badu - Jingtong), Jiji (Changhua - Checheng) | 12, 10 | 1 | floor |
+| Neiwan Line's three patterns from Hsinchu; a second Hsinchu - Liujia train | 13, 8, 6; 6 | 1 together; 1 | floor |
+| Tze-Chiang 103, 108, 139; Taroko 402; Puyuma 406; local express Hsinchu - Changhua | 10-27 | 0.5 each | rule 5.3 |
+
+Pass: every row there with these ends; no main-line station without a line (157 of 246 today); Yilan, Luodong, Hualien, Taitung and Yongkang have trains; no line stopped. Nangang - Zuoying, all stops, took 142 minutes in the trial.
+
+## Still needs a run (landing C)
+- The build with T-8248 and T-8257 in, and with Hsinchu - Keelung at 5 an hour: do all 54 lines still run, and does the capacity list stay empty?
+- Seconds to the first and final trip figures, and riders on the made-up locals.
+
+## Not settled
+- **Hsinchu - Keelung** is the busiest local. The floor would give it 1. The row keeps today's default (5, 4, 0.5 at low) and has no source yet. Check it against the railway's timetable in landing C.
+- The high speed counts include trains numbered 1000 and up, which look like extra trains on busy days, so they may be a little high.
+- The two rarest high speed patterns (1 and 2 trains) still get one train each, so they run more often than in reality.
+- Expresses wait behind locals: up to 20 minutes over the whole trip for train 108 in the trial.
+- Japan later: private suburban railways are `rail` too and would get 1 an hour. They need a second stored fact, such as the operator class in the national register. Shinkansen services aren't numbered one by one, so they need stated rates.
+
+VERDICT: simplest

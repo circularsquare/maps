@@ -1,5 +1,7 @@
 # Next world data run: US students (T-315) and medical visits (T-1258)
 
+**Changed 12-29 11:20 (world data):** this run is the US only (T-315, 228 zones, about an hour at 4 cores) plus the airport pass for the five new rows. T-1258's 114 zones in China and North Korea go into notes/big-data-run.md, which solves them again anyway: drop `t1258-med`, and take the medical zones and near7.txt out of cross.txt. If T-791's code hasn't landed by 2027-01-02, run them here after all. The small test in section 6 keeps its medical zones: it proves T-8259.
+
 Planned 2026-12-29, read-only. Scripts and lists: `../artifacts/trainworld/scratch/nextrun/`. "Measured" = from data or a log; "estimate" says so.
 
 **Recommendation: one small code landing first, then run at once, without waiting for T-791. About 1.5-2 h at 4 cores, 1-1.5 h at 6 (estimates).**
