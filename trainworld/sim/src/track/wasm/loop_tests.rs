@@ -357,6 +357,11 @@ fn degrees_at(a: &TrackApi, l: u32, x: f64, y: f64) -> Vec<Option<i64>> {
     near.map(|c| w.iter().find(|w| w.0 == c[0] as u32).map(|w| ((w.1.to_degrees() / 5.0).round() as i64 * 5).rem_euclid(360))).collect()
 }
 
+/// The ids of a line's stops within 1 m of `x`, whichever road they are on.
+fn bus_stop_ids(a: &TrackApi, l: u32, x: f64) -> Vec<u32> {
+    stops(a, l).into_iter().filter(|c| (c[1] - x).abs() < 1.0 && c[2].abs() < 30.0).map(|c| c[0] as u32).collect()
+}
+
 /// T-8198: shift click puts a stop on for one direction, then on that stop goes the way out, the way back, both.
 #[test]
 fn shift_click_makes_a_bus_stop_serve_one_direction() {
@@ -394,6 +399,17 @@ fn shift_click_makes_a_bus_stop_serve_one_direction() {
         let mut pair = there(&a);
         pair.sort();
         assert_eq!(pair, vec![Some(0), Some(180)]);
+        // boarding only at the one for the way back is that stop's alone, saved too, and goes with it
+        let marks = |a: &TrackApi| a.line_stop_only(b).chunks_exact(2).map(|m| m[0]).collect::<Vec<_>>();
+        let beside = bus_stop_ids(&a, b, 1020.0);
+        let back_way = ways(&a, b).iter().find(|w| w.1.cos() < -0.9 && beside.contains(&w.0)).unwrap().0;
+        assert_eq!(a.set_stop_only(b, back_way, 0, crate::track::net::BOARD_ONLY), 0, "{}", a.issues());
+        assert_eq!(marks(&a), vec![back_way], "{apart} m apart");
+        assert!(back.load(&a.save()), "{}", back.issues());
+        assert_eq!(marks(&back), vec![back_way], "loaded");
+        assert_eq!(back.set_bus_stop(b, 1020.0, apart, false), 0, "{}", back.issues());
+        assert_eq!((there(&back), marks(&back)), (east.clone(), vec![]), "{apart} m apart");
+        a.undo();
         let full = places(&a, b);
         assert_eq!(a.bus_stop_shift_try(b, 1010.0, 0.0, false, NO)[0], 2.0, "a third is too close to one or the other");
         assert_eq!(a.shift_bus_stop(b, 1010.0, 0.0, false, NO), 0, "{}", a.issues());
@@ -406,8 +422,21 @@ fn shift_click_makes_a_bus_stop_serve_one_direction() {
         assert_eq!(there(&a), vec![Some(180)], "the way back alone");
         turn(&mut a, b, 1000.0, apart, 3);
         assert_eq!(there(&a), vec![None, None], "both");
+        // a line of stops both ways, as every older save's: the mark is on both passes, and saved as it was before T-8198
+        let mark = bus_stop_ids(&a, b, 1000.0);
+        assert_eq!(a.set_stop_only(b, mark[1], 0, crate::track::net::BOARD_ONLY), 0, "{}", a.issues());
+        assert_eq!(marks(&a), mark);
+        let older = a.save();
+        assert!(!older.windows(4).any(|w| w == b"LBW1"), "nothing one way, no block");
+        assert!(back.load(&older), "{}", back.issues());
+        assert_eq!((marks(&back), back.save() == older), (mark, true));
+        a.undo();
         turn(&mut a, b, 1000.0, 0.0, 1);
         assert_eq!(there(&a), east);
+        let marked = bus_stop_ids(&a, b, 1000.0);
+        assert_eq!(a.set_stop_only(b, marked[0], 0, crate::track::net::BOARD_ONLY), 0, "{}", a.issues());
+        turn(&mut a, b, 1000.0, 0.0, 2);
+        assert_eq!(marks(&a), bus_stop_ids(&a, b, 1000.0), "turned, it stays boarding only");
         // a click takes it out; where the buses come by one way only, and at the line's end, a shift click is a click
         assert_eq!(a.set_bus_stop(b, 1000.0, 0.0, false), 0, "{}", a.issues());
         assert!(there(&a).is_empty());

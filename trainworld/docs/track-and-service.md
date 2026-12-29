@@ -2033,8 +2033,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   per direction (`pack_only(run0, run1)`, 2 bits per run); `set_stop_only(line, station, run, kind)` edits one line in
   one direction and changes no other line; vehicles still stop and stand the dwell there. A direction whose trains do not stop there (`LineSvc::runs_at`) has no setting in force, and a stored setting applies again once they do (T-5892). Keyed by
   station node in `LineData::only` (rail and bus station stops) and by route point `[x, y]` in `BusRoute::only`
-  (non-station bus stops, matched within `ONLY_MATCH_M` ground metres onto every matching plan stop so circles and
-  looping-back routes restrict all visits alike), one undoable edit, free; stop edits, station builds, BRT toggles and
+  (non-station bus stops, with the one direction the stop serves if it is one way: `bus::marked` puts the mark on the nearest
+  stop within `ONLY_MATCH_M` ground metres that serves that direction, at each of its passes, so circles and looping-back
+  routes restrict all visits alike and one of two one way stops side by side leaves the other alone), one undoable edit, free; stop edits, station builds, BRT toggles and
   route redraws keep it on stops that remain (projecting bus points onto a redrawn route), removed stops lose it,
   and copies keep it. Demand reads each run's bits through
   the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-kernel.md step 4), where

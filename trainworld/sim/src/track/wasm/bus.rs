@@ -135,7 +135,7 @@ impl TrackApi {
         r.hand = hand.map(|h| h.iter().filter_map(placed).collect());
         r.hand_kept = kept.iter().filter_map(placed).collect();
         // T-4333: street-stop boarding/disembarking restrictions follow their stop onto the new route
-        r.only = only.into_iter().filter_map(|(p, k)| onto(&p).map(|q| (q, k))).collect();
+        r.only = only.into_iter().filter_map(|(p, k, way)| onto(&p).map(|q| (q, k, way))).collect();
         let now = bus::end_stations(net, r, false);
         r.ends = [0, 1].map(|k| ends[k].unwrap_or(now[k]));
         if built { self.commit(Op::Line { id, data: Some(d) }, EditMode::charged()) } else { self.run(Op::Line { id, data: Some(d) }) }
@@ -398,6 +398,9 @@ impl TrackApi {
             let after = bus::hand_stops(&on, &turned).0;
             let stands = |p: &bus::HandPlace| has(&after, p) || after.iter().any(|q| bus::same_pass(&p.at, &q.at, len, closed));
             if all_kept(&kept, &after) && on.places(&HandStop { way, ..stop }).iter().all(stands) {
+                // its boarding-only or disembarking-only mark turns with it
+                let on_it: Vec<bool> = r.only.iter().map(|m| bus::marked(net, &plan, m).contains(&k)).collect();
+                r.only.iter_mut().zip(on_it).filter(|x| x.1).for_each(|(m, _)| m.2 = way);
                 r.hand = Some(turned);
                 return Ok((turn, Some(d)));
             }
@@ -438,7 +441,7 @@ impl TrackApi {
         if let Some(n) = gone.station {
             d.only.retain(|x| x.0 != n);
         } else {
-            r.only.retain(|&(pt, _)| !bus::matches_street_stop(net, pt, gone));
+            r.only.retain(|m| !bus::marked(net, &plan, m).contains(&k));
         }
         r.hand = Some(hand);
         let next = bus::plan_route(net, id, r, r.built);

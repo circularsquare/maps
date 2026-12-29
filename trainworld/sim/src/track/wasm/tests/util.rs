@@ -812,7 +812,7 @@ fn append_copy(net: &mut Network, base: &Copy0, k: usize, step: f64) {
                     *n += n_off;
                 }
             }
-            for (p, _) in &mut br.only {
+            for (p, ..) in &mut br.only {
                 p[0] += dx;
             }
         }

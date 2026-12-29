@@ -34,14 +34,15 @@ wherever a bus comes by in that direction; the 50 m count only between stops tha
 | `BusInspector.tsx` | half dot and its hover; the standing time counts the runs that stop |
 | `line_stop_runs`, `runs_at`, `line_span`, `gap_pass`, `span/gaps`, `busmerge`, `overtake` | nothing, they read `pass` |
 | `waiting_cap`, `stop_node`, crowding, `inactive`, `links`, `saves`, `keeps`, `bus_catches`, `LBO2` | nothing |
-| **`resolve_only`** (boarding-only and disembarking-only marks) | **more than `pass`: left as it is, see below** |
+| `resolve_only`, `edit_stop_only`, removing and turning a stop (boarding-only and disembarking-only marks) | more than `pass`: see below |
 
-## Left, for a decision
-`resolve_only` and `edit_stop_only` match a street stop's mark to every stop within 25 m of its point. That was safe while no two
-stops stood closer than 50 m. On a one-way loop, two one way stops within 25 m of each other are both made by the same run, so
-"boarding only" set on one also shows on, and works at, the other. On a line run both ways each run has its own half of the mark, so
-nothing shows. The fix I would make: a mark is its nearest stop's, and goes to others within 25 m only where neither is one way. The
-plan says to stop at a reader that needs more than a check of `pass`, so it is not made.
+## Boarding-only and disembarking-only marks (decided 12-29)
+A street stop's mark was matched to every stop within 25 m of its point, which was safe while no two stops stood closer than
+50 m. Now a mark is one stop's: the nearest within 25 m that serves the direction the mark was set on, at each of that stop's passes
+(`bus::marked`). The mark keeps that direction in memory (`StreetMark`). The save needs nothing new, as `LBO2` has always stored
+a mark by its stop's number, so the direction is read from the stop. With two one way stops at the very same point, "the nearest"
+alone would have put a mark set on the way back on the way out. A stop that is turned takes its mark along. A line with no one way
+stop comes out as before: there every stop within 25 m is a pass of the same one.
 
 ## Stops and waypoints
 A bus route has no waypoints; the road is the drawing itself. Train waypoints already belong to one direction. Nothing to match.

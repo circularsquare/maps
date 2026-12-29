@@ -831,8 +831,8 @@ pub(crate) fn read_lbo2(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let i = r.ux()?;
         let m = r.u()?;
-        let bus_stops: Option<Vec<(Option<u32>, [f64; 2])>> = c.net.line_bus.get(i).and_then(|b| b.as_ref()).filter(|_| i < c.n_lines).map(|route| {
-            bus::plan_route(c.net, i as u32, route, route.built).stops.iter().map(|s| (s.station, [quant(s.x), quant(s.y)])).collect()
+        let bus_stops: Option<Vec<(Option<u32>, [f64; 2], Option<f64>)>> = c.net.line_bus.get(i).and_then(|b| b.as_ref()).filter(|_| i < c.n_lines).map(|route| {
+            bus::plan_route(c.net, i as u32, route, route.built).stops.iter().map(|s| (s.station, [quant(s.x), quant(s.y)], s.serves.way)).collect()
         });
         for _ in 0..m {
             let (j, k) = (r.ux()?, r.u()?);
@@ -841,13 +841,13 @@ pub(crate) fn read_lbo2(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
             }
             let stop = match &bus_stops {
                 Some(stops) => stops.get(j).copied(),
-                None => c.net.line_stops(i as u32).get(j).map(|&s| (Some(s), [0.0; 2])),
+                None => c.net.line_stops(i as u32).get(j).map(|&s| (Some(s), [0.0; 2], None)),
             };
             match stop {
-                Some((Some(s), _)) => c.add_only(i, s, k as u8),
-                Some((None, pt)) => {
-                    if let Some(b) = c.net.line_bus[i].as_mut().filter(|b| !b.only.iter().any(|x| x.0 == pt)) {
-                        b.only.push((pt, k as u8));
+                Some((Some(s), ..)) => c.add_only(i, s, k as u8),
+                Some((None, pt, way)) => {
+                    if let Some(b) = c.net.line_bus[i].as_mut().filter(|b| !b.only.iter().any(|x| x.0 == pt && x.2 == way)) {
+                        b.only.push((pt, k as u8, way));
                     }
                 }
                 None => {}

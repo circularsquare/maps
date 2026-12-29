@@ -164,32 +164,40 @@ pub fn is_stop_id(id: u32) -> bool {
     id >= STOP_ID_BASE
 }
 
-/// T-4333: whether a stored street-stop point `pt` is within `ONLY_MATCH_M` ground metres of non-station `stop`.
-pub fn matches_street_stop(net: &Network, pt: [f64; 2], stop: &BusStop) -> bool {
-    if stop.station.is_some() {
-        return false;
-    }
+/// A boarding-only or disembarking-only mark of a stop at no station: the stop's point on the route, both runs' kinds
+/// (`pack_only`), and the one direction the stop served when it was marked (`Serves::way`), None for a stop both ways.
+pub type StreetMark = ([f64; 2], u8, Option<f64>);
+
+/// The stop of `plan` a street stop's `mark` is on (T-4333), by index, at every pass that serves what it serves: the nearest
+/// within `ONLY_MATCH_M` ground metres that is no station's and serves the mark's direction; of two as near, the first.
+pub fn marked(net: &Network, plan: &Plan, mark: &StreetMark) -> Vec<usize> {
+    let &(pt, _, way) = mark;
     let k = net.k_at(pt[1]);
-    crate::track::frame::wrap_dx(stop.x - pt[0]).hypot(stop.y - pt[1]) / k <= ONLY_MATCH_M
+    let off = |s: &BusStop| crate::track::frame::wrap_dx(s.x - pt[0]).hypot(s.y - pt[1]) / k;
+    let of = Serves { way, ..Serves::BOTH };
+    let near: Vec<usize> = (0..plan.stops.len()).filter(|&i| {
+        let s = &plan.stops[i];
+        s.station.is_none() && off(s) <= ONLY_MATCH_M && s.serves.meets(&of)
+    }).collect();
+    let nearest = near.iter().copied().min_by(|&i, &j| off(&plan.stops[i]).total_cmp(&off(&plan.stops[j])));
+    near.into_iter().filter(|&i| nearest.is_some_and(|n| plan.stops[n].serves.way == plan.stops[i].serves.way)).collect()
 }
 
 /// T-4333: match a bus line's station restrictions (`station_only`, by node id) and street-stop restrictions
 /// (`street_only`, by route point `[x, y]`) onto `plan`'s current stop ids, one `(stop_id, packed_kind)` per stop.
-/// Applies a street-stop mark to every matching street stop so circles and looping-back routes restrict all visits alike.
-pub fn resolve_only(net: &Network, plan: &Plan, station_only: &[(u32, u8)], street_only: &[([f64; 2], u8)]) -> Vec<(u32, u8)> {
+/// A street stop's mark is on all its passes, so circles and looping-back routes restrict all visits alike.
+pub fn resolve_only(net: &Network, plan: &Plan, station_only: &[(u32, u8)], street_only: &[StreetMark]) -> Vec<(u32, u8)> {
     let mut out: Vec<(u32, u8)> = Vec::with_capacity(station_only.len() + street_only.len());
     for &(node, k) in station_only {
         if crate::track::net::only_valid(k) && !is_stop_id(node) && plan.stops.iter().any(|s| s.station == Some(node)) && !out.iter().any(|x| x.0 == node) {
             out.push((node, k));
         }
     }
-    for &(pt, k) in street_only {
-        if !crate::track::net::only_valid(k) {
-            continue;
-        }
-        for s in &plan.stops {
-            if matches_street_stop(net, pt, s) && !out.iter().any(|x| x.0 == s.id) {
-                out.push((s.id, k));
+    for mark in street_only.iter().filter(|m| crate::track::net::only_valid(m.1)) {
+        for i in marked(net, plan, mark) {
+            let id = plan.stops[i].id;
+            if !out.iter().any(|x| x.0 == id) {
+                out.push((id, mark.1));
             }
         }
     }
@@ -290,7 +298,7 @@ pub struct BusRoute {
     /// T-4333: per-direction boarding-only / disembarking-only marks on non-station stops, keyed by the
     /// stop's route point `[x, y]` so they survive stop-list shifts (station edits, BRT toggles, route redraws,
     /// line copies). Station stops live in `LineData::only` by node id.
-    pub only: Vec<([f64; 2], u8)>,
+    pub only: Vec<StreetMark>,
     /// T-5565: its buses' size. Saved, in its own block.
     pub size: BusSize,
 }

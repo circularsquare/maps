@@ -912,9 +912,10 @@ impl TrackApi {
         }
         if let Some(r) = d.bus.as_mut() {
             let plan = crate::track::bus::plan_route(&self.w.net, id, r, r.built);
-            let Some(stop) = plan.stops.iter().find(|s| s.id == station) else {
+            let Some(k) = plan.stops.iter().position(|s| s.id == station) else {
                 return self.refuse(Issue::LinePath { line: id });
             };
+            let stop = &plan.stops[k];
             let cur = crate::track::bus::resolve_only(&self.w.net, &plan, &d.only, &r.only).iter().find(|x| x.0 == station).map_or(0, |x| x.1);
             let kind = next(cur);
             if kind != 0 && !crate::track::net::only_valid(kind) {
@@ -931,9 +932,9 @@ impl TrackApi {
                     d.only.push((station, kind));
                 }
             } else {
-                r.only.retain(|&(pt, _)| !crate::track::bus::matches_street_stop(&self.w.net, pt, stop));
+                r.only.retain(|m| !crate::track::bus::marked(&self.w.net, &plan, m).contains(&k));
                 if kind != 0 {
-                    r.only.push(([quant(stop.x), quant(stop.y)], kind));
+                    r.only.push(([quant(stop.x), quant(stop.y)], kind, stop.serves.way));
                 }
             }
             return self.run(Op::Line { id, data: Some(d) });
