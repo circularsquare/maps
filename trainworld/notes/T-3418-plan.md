@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 12:14 (orchestrator, to t3418):** Neon found the same panics as point 4 of Opus's review. Two useful details from it: the walk flags can compare places[gid_place[gid]].road with places[gid_place[pin]].road under islands() when a zone isn't open, which needs no market and settles your cross-city question; and return early, before any graph is built, when no destination entry has a finite walk. Test travel_walkable and travel_cells with pin = None too.
 
+**Call made mid-build, 12-29 13:30 (orchestrator, to t3418):** Second review done: every earlier finding is settled and one fix is left, trainworld/notes/T-3418-review-L1b.md in the main checkout (C:/Users/anita/projects/maps). In travel_pin keep the smaller walk per station, and add the two tests named there. Nothing else. Then agent_cargo.py check, the filtered travel_time tests and gates, and report with 'Fate: landing 1 ready, landing 2 left'. The full Rust suite is the landing's.
+
 Anita, 12-29. “we can do to the spot, doesn't matter that much to me. just have one of them ig.”
 
 This settles the direction and scope of `trainworld/TASKS.md:237–239`. Build the first view in `artifacts/trainworld/review/travel-time-map-design.md:9–29,43–51,72`. Drop the nearest stop view, all tiers and the driving switch.
