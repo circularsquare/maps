@@ -1,5 +1,7 @@
 # T-8312: a shorter wait after an edit on big saves
 
+**Call made mid-build, 12-29 15:02 (orchestrator, answering t8312's question 1):** Leave the run to our checker: report now, with the exact steps and the two counts to read (buildBlocks, and whole builds of the search grid) on the big save, tree and master. Question: "T-8312 close check asks for big-save counts and wait reduction. The game is still waiting for cores past the explicit ten-minute cutoff for handing the run to the checker. Should I now wait for cores and run the approved call counts only, or leave the run with the checker as originally directed? I recommend counts only once cores become available, no benchmark per plan."
+
 Third version, 12-29, after T-8312-check.md. Every point below was read in master. Final. No game run is needed to find anything out.
 
 ## What her recording shows (measured)
