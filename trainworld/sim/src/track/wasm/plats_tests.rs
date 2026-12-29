@@ -1068,6 +1068,21 @@ fn t7152_exact_unrouted_add_after_side2_fills_one_platform() {
         .map(|c| (c[0] as u32, c[1] as u8, c[2] as u32, c[3] as usize, c[4] as usize))
         .collect();
     assert_eq!(visits, vec![(s.mid, st.side, st.place.unwrap() as u32, 0, 0)]);
+
+    // "+ after" that stop, a station no track joins to it: the line has no route, and the stop fills one platform too.
+    use crate::track::wasm::test_util::{ends, free, scenes::{piece_near, station_named}};
+    let mut a = s.a;
+    assert_eq!(a.add_route(&ends(free(0.0, 9000.0), free(3000.0, 9000.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = piece_near(&a, 1500.0, 9000.0);
+    assert_eq!(a.add_station(2, e, 1500.0, 9000.0, 120, "Apart".into()), 0, "{}", a.issues());
+    let apart = station_named(&a, "Apart");
+    assert_eq!(a.put_stop_by(l, 0, false, apart, 2, 255), 0, "{}", a.issues());
+    assert!(a.line_broken(l));
+    let st = *a.w.net.line_runs(l)[0].last().unwrap();
+    assert_eq!((st.node, st.pin), (apart, Pin::Auto));
+    assert!(st.side < 2 && st.place.is_some(), "exact stop has side and place: {st:?}");
+    let lit = a.line_platforms(l).chunks_exact(7).filter(|c| c[0] as u32 == apart && c[3] == 1.0).count();
+    assert_eq!(lit, 1, "one platform lit");
 }
 
 /// T-7152: her 11:26 Tashkent save (`tashkent-1126.save`, whose unrouted Line 2 had a blank Mirabad St in run 1)

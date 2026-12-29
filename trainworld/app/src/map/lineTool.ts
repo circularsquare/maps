@@ -130,8 +130,9 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
     if (row) sendPlace(tk, row.by, (line, by) => viaBy(line, row, by, spot));
     else addVia(tk, spot);
   } else if ("via" in aim) {
+    const via = tk.stops!.viaRef(aim.via);
     tk.stops!.viaGone(aim.via);
-    sendPlace(tk, aim.via, (line, out) => ({ op: "linePlace", line, out }), { undo: () => tk.stops?.resetVias() });
+    sendPlace(tk, via, (line, out) => ({ op: "linePlace", line, out }), { undo: () => tk.stops?.resetVias() });
   } else if ("xo" in aim) {
     clearXoHover(tk, true);
     dropCrossover(tk, aim.xo.at);
@@ -238,7 +239,7 @@ function dropCrossover(tk: Tools, at: [number, number]) {
   void sendLineEdit(tk, (line) => ({ op: "dropCrossover", line, at }));
 }
 
-export function moveVia(tk: Tools, via: LineVia, to: TrackSpot) {
+export function moveVia(tk: Tools, via: PlaceRef, to: TrackSpot) {
   sendPlace(tk, via, (line, out) => ({ op: "linePlace", line, out, ...to }), { undo: () => tk.stops?.resetVias() });
 }
 
