@@ -45,6 +45,7 @@ import { namedBusStops, rightHand, stationsById } from "../game/world";
 import { lineNameRow } from "./trackTagRows";
 import type { TipLine } from "./networkTips";
 import { ARROW_SPREAD, ARROW_ZOOM, ONE_WAY_STEP_M, oneWayEvery } from "./oneWayMarks";
+import { twoWayIntervals } from "./busWay";
 import { brtJoins, busPlaceOf, busPlaces, busStopLinks } from "../game/busLinks";
 import { drawnConnections } from "../game/busConnections";
 import { dotGroups } from "../game/complexView";
@@ -839,7 +840,6 @@ export class BusLayer {
         }
       }
     }
-    // T-2991: a one-way loop's arrows, one every ONE_WAY_STEP_M * ARROW_SPREAD along its route
     const arrows: number[] = [];
     for (const l of this.lines) {
       const r = range.get(l.id);
@@ -849,8 +849,12 @@ export class BusLayer {
       const near: [number, number][] = [];
       for (let i = 0; i + 1 < l.marks.length; i += 2) near.push(toLocal(l.marks[i], l.marks[i + 1], a));
       for (let i = 0; i + 1 < l.street.length; i += 2) near.push(toLocal(l.street[i], l.street[i + 1], a));
+      const both = twoWayIntervals(l.route);
+      let interval = 0;
       for (let m = 0; (m + 0.5) * step < len; m++) {
         const s = (m + 0.5) * step;
+        while (interval < both.length && both[interval][1] < s) interval++;
+        if (interval < both.length && both[interval][0] <= s) continue;
         const [x, y] = pointAlong(seg, cum, r, s), [x0, y0] = pointAlong(seg, cum, r, s - ARROW_TURN_M * kl), [x1, y1] = pointAlong(seg, cum, r, s + ARROW_TURN_M * kl);
         const d = Math.hypot(x1 - x0, y1 - y0);
         if (!(d > 0)) continue;

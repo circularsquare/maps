@@ -1,0 +1,69 @@
+import { THIN_M } from "./busRoads";
+import { kAtY, toLocal, WORLD_ANCHOR } from "./geo";
+import { ShapeGrid } from "./shapeGrid";
+
+interface Segment {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  length: number;
+  start: number;
+}
+
+type Interval = [number, number];
+const cache = new WeakMap<number[], Interval[]>();
+
+// Project the shorter pass onto the longer so extra vertices on the return are
+// harmless. Lateral separation varies linearly, so the two ends suffice.
+function overlap(a: Segment, b: Segment, tolerance: number, spans: Interval[]) {
+  // Keep dot products unnormalised until clipping so a reversed segment's
+  // projection cancels exactly at its shared endpoints.
+  const back = -(a.dx * b.dx + a.dy * b.dy);
+  const across = a.dx * b.dy - a.dy * b.dx;
+  if (back <= Math.abs(across)) return;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const along = dx * a.dx + dy * a.dy, length2 = a.dx * a.dx + a.dy * a.dy;
+  const from = Math.max(0, (along - length2) / back), to = Math.min(1, along / back);
+  if (from >= to) return;
+  const offset = a.dx * dy - a.dy * dx;
+  if (Math.max(Math.abs(offset + across * from), Math.abs(offset + across * to)) > tolerance * a.length) return;
+  const onA = (t: number) => a.start + ((along - back * t) / length2) * a.length;
+  spans.push([onA(to), onA(from)], [b.start + from * b.length, b.start + to * b.length]);
+}
+
+/** Both passes of a retrace, in BusLayer's cumulative Mercator metres. The
+ * world anchor keeps the calculation independent of the current camera. */
+export function twoWayIntervals(route: number[]): readonly Interval[] {
+  const known = cache.get(route);
+  if (known) return known;
+  const grid = new ShapeGrid<Segment>(128);
+  const spans: Interval[] = [];
+  let start = 0;
+  let [x, y] = toLocal(route[0], route[1], WORLD_ANCHOR);
+  for (let i = 2; i < route.length; i += 2) {
+    const [ex, ey] = toLocal(route[i], route[i + 1], WORLD_ANCHOR);
+    const length = Math.hypot(ex - x, ey - y);
+    if (!length) continue;
+    const seg = { x, y, dx: ex - x, dy: ey - y, length, start };
+    const left = Math.min(x, ex), right = Math.max(x, ex), top = Math.min(y, ey), bottom = Math.max(y, ey);
+    const tolerance = THIN_M * kAtY((y + ey) / 2, WORLD_ANCHOR);
+    for (const other of grid.box(left - tolerance, top - tolerance, right + tolerance, bottom + tolerance)) {
+      if (length >= other.length) overlap(seg, other, tolerance, spans);
+      else overlap(other, seg, tolerance, spans);
+    }
+    grid.add(seg, left, top, right, bottom);
+    start += length;
+    x = ex;
+    y = ey;
+  }
+  const merged: Interval[] = [];
+  for (const span of spans.sort((a, b) => a[0] - b[0])) {
+    const last = merged[merged.length - 1];
+    // Projection roundoff at a shared vertex must not leave a sliver between passes.
+    if (last && span[0] <= last[1] + 1e-7) last[1] = Math.max(last[1], span[1]);
+    else merged.push(span);
+  }
+  cache.set(route, merged);
+  return merged;
+}

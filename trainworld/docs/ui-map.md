@@ -521,13 +521,17 @@ other, one place for demand, by the shortest joins of the place (none between tw
 places within the change walk (150 m where either has no train station, else 300 m) from their nearest stops,
 where either has a line the other has not and no bus line stops at both (its route joins them already). A bus
 station's joins by the complex distance rule with no passage are dashed the same way (`brtJoins`), from zoom
-13, in place of the stations' white connector and bridge. A bus or ferry loop run one way has small arrowheads in its colour from zoom 13, pointing the way
-its vehicles go and sticking out both sides of the route, twice as wide as they are long (their casing only
-off the route), none in the Speed and Profit displays (T-2991, `oneWayMarks.ts`). Its stop rings are half filled, the half on the right of the way the buses go, where the sim serves the stop one way (`line_stop_ways`, T-3147), and the bus stop hover has the line's chevron after its bullet. In stop editing, the hover over a stop served one way has "One way stop" above "Click to remove the stop" (T-3211). A train loop run one way
+13, in place of the stations' white connector and bridge. In Line view from zoom 12, a one-way bus, BRT or ferry loop has
+arrowheads in its colour only where it runs one way. Skip an arrow if its centre falls on a stretch the same line
+follows in reverse within 2.5 ground metres throughout the overlap, regardless of zoom or level. This is the
+router's simplification tolerance (`THIN_M`, `busRoads.ts`). The arrows stick out on both sides of the route,
+with casing only off the route. The first is 62.5 m along the route and the rest follow every 125 m. At each zoom
+keep every 2^n-th position for a gap of at least 62.5 px (50 px × 1.25), clearing stops and keeping the original
+numbering across two-way stretches (`busWay.ts`, `busLayer.ts`, `oneWayMarks.ts`).
+Its stop rings are half filled, the half on the right of the way the buses go, where the sim serves the stop one way (`line_stop_ways`, T-3147), and the bus stop hover has the line's chevron after its bullet. In stop editing, the hover over a stop served one way has "One way stop" above "Click to remove the stop" (T-3211). A train loop run one way
 has a tiny white chevron on the line instead, on the edges its path runs once (a balloon's tail runs both
-ways), from zoom 13 where the line or its band is at least 4.5 px wide, in the Line view only. Both are
-placed every 100 m along the route (bus and ferry arrows 125 m); at each zoom every 2^n-th is drawn so they are at least 300 px apart (arrows 190 px),
-and none closer to a stop than its mark (14 px from a station). Selecting the line draws its 500 m
+ways), from zoom 13 where the line or its band is at least 4.5 px wide, in the Line view only.
+Train chevrons are spaced about 300 m apart. Selecting the line draws its 500 m
 corridor as a 1 px outline in the line's colour at 75% (the outline of the union of its segments, made
 with the stencil; `busLayer.ts`, T-1490); hovering draws nothing, and nothing is shaded. Hovering the route gives a rail line's tag: the line's
 badge and name, "Bus line", then "Not running yet" while planned or, in any track display [T-1907],

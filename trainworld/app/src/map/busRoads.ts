@@ -56,7 +56,7 @@ const MAX_ALTS = 400;
 /** A tram end's streets tried (T-2927), nearest first. */
 const TRAM_ALTS = 12;
 /** The route is thinned to within this (ground metres) of the road. */
-const THIN_M = 2.5;
+export const THIN_M = 2.5;
 /** Tiles beyond which a leg is not searched (refused as `long`). */
 const MAX_TILES = 100;
 /** Tiles the graph holds at most; past it the graph is rebuilt from the decoded tiles. */
