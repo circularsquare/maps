@@ -5,7 +5,7 @@ use super::super::super::ferry::{self, FerryRoute};
 use super::super::super::frame::{self, fold};
 use super::super::super::net::{GroupLook, Network, StationData, Weekend, DAY_UNKNOWN};
 use super::super::super::params::*;
-use super::super::{one_way_default, saved_stops, NEWER_FORMAT, OLD_BUS_ROWS, R, W};
+use super::super::{one_way_default, saved_stops, NEWER_FORMAT, OLD_BUS_ROWS, SHORT_WAY_LEVEL, R, W};
 use super::{picked, DecodeCtx, EncodeCtx};
 
 // --- LUI1 ---
@@ -318,23 +318,6 @@ pub(crate) fn read_lsp1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     Ok(())
 }
 
-// --- LFS1 ---
-
-pub(crate) fn write_lfs1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
-    let over = |l: u32| c.net.line_ferry[l as usize].as_ref().filter(|r| r.points.windows(2).any(|p| round_the_world(fold(p[0][0]), fold(p[1][0]))));
-    w.list(tag, picked(c.lines, over), |w, (i, _)| w.u(i));
-}
-
-pub(crate) fn read_lfs1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
-    c.ferries_over_180 = r.list(|r| r.ux())?;
-    Ok(())
-}
-
-/// Whether the plain way from one folded x to another is over half the world long.
-fn round_the_world(a: f64, b: f64) -> bool {
-    (b - a).abs() > frame::WORLD_W / 2.0
-}
-
 // --- LFR1 / LFR2 / LFR3 ---
 
 pub(crate) fn write_lfr3(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
@@ -384,11 +367,11 @@ pub(crate) fn read_lfr<const VERSION: u8>(r: &mut R, c: &mut DecodeCtx) -> Resul
                 _ => mps,
             });
         }
-        if !c.ferries_over_180.contains(&i) {
+        if c.level < SHORT_WAY_LEVEL {
             // a point in the middle of each leg that went round the world keeps it on that way
             for k in (1..points.len()).rev() {
                 let (a, b) = (points[k - 1], points[k]);
-                if round_the_world(a[0], b[0]) {
+                if (b[0] - a[0]).abs() > frame::WORLD_W / 2.0 {
                     points.insert(k, [quant(0.5 * (a[0] + b[0])), quant(0.5 * (a[1] + b[1]))]);
                     kinds.insert(k, ferry::K_ROUTE);
                     v.insert(k, v[k - 1].min(v[k]));

@@ -311,7 +311,6 @@ fn scenes_are_the_same() {
 fn ferries_lie_over_180() {
     use super::ferry::{K_PORT, K_WAYPOINT};
     let at = |lon: f64| quant(frame::EARTH_R * lon.to_radians());
-    let has = |b: &[u8], tag: &[u8]| b.windows(4).any(|w| w == tag);
     // each point `dx`, `dy` from the middle and its kind; a port's landing lies 40 m on to the east and 90 m to the south
     let sail = |lon: f64, pts: &[(f64, f64, u8)]| -> Vec<Vec<f64>> {
         let mut s = Scene { a: api_rich(), x0: at(lon) };
@@ -345,17 +344,15 @@ fn ferries_lie_over_180() {
         assert_eq!(s.a.undo(), 0);
         assert_eq!(figures(&s.a), was, "after undo at {lon}");
         let saved = s.a.save();
-        assert_eq!(has(&saved, b"LFS1"), lon == 180.0, "at {lon}");
         let mut b = api_rich();
         assert!(b.load(&saved), "the save at {lon} opens");
         assert!(b.save() == saved, "the save at {lon} loads as it was");
         assert_eq!(figures(&b), was, "loaded at {lon}");
         if lon == 180.0 {
             // a save from before: its line keeps going the long way
-            let from = saved.windows(4).position(|w| w == b"LFS1").unwrap();
-            let to = saved.windows(4).position(|w| w == b"LFR3").unwrap();
             let mut old = api_rich();
-            assert!(old.load(&[&saved[..from], &saved[to..]].concat()));
+            old.set_load_level(crate::track::save::SHORT_WAY_LEVEL - 1);
+            assert!(old.load(&saved));
             assert!(pts.len() > 2 || old.ferry_m(l) > 1e7 && old.ferry_m(l) + was[0][0] < 4.1e7, "{} m the long way", old.ferry_m(l));
         }
         [vec![quote], was].concat()
