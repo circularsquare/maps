@@ -4,6 +4,14 @@
 
 Order step 1 of `notes/platforms-per-line-design.md`. Read-only plan, 2026-12-28; nothing was run. [R] = read in the code, [I] = inferred, so check it first. Rust paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. T-8157 is read as built in `.tw-trees/t8157`. It hasn't landed; landing 2 needs it first (`Run::stands`, `rail_line`, `station_rows`).
 
+## Calls by the track lead, 12-29, on landing 5 (6bd8b2682)
+- **Four tracks side by side with no crossover to the free pair: a second line shares the first one's platforms, and that is final.** It isn't left to landing 6. The design says a free pair "if trains can get there", so the game
+  buys no crossovers unasked to reach another pair of tracks. The player clicks a free platform and sees the price.
+- **Landing 6 adds one case.** As planned it lays only for platforms already picked, and the pick needs a round trip first, so a free pair that trains can get into but not out of is never picked. An older fan has this, with its
+  crossover beside the first line's platforms and none on the double. For the best such pair: sketch the list, lay the missing way out with `lay_lit_turns`, then judge the round trip by the same 60 s. One try per new end. With automatic
+  crossovers off: not tried. Test: her fan, the first line's crossover beside its platforms, a second line gets a free pair and one crossover. If this needs more than a small addition to `move_end`, stop and ask me.
+- **60 s, two side by side at a Terminal, one elsewhere:** as designed. **Nothing with Exact stops:** agreed. The player sets each stop there and clicks the second platform.
+
 ## Calls by the track lead, 12-29, on landing 4 (868a49351)
 - **Between its ends a normal line keeps the plain stop marker**, as built. Choosing a platform there takes Exact stops; platforms already picked stay. Circles everywhere would let one ordinary click make a stop one way. Counted
   on 36 players' saves (`e218.mjs` in the lead's scratch folder): of 690 normal lines one has a platform picked partway along, 2 stops of the 485 where the station had another platform to choose.
