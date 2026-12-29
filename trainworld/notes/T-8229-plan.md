@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 10:50 (orchestrator, to t8229):** Neon's review (artifacts/trainworld/review/t8229-T-8229-code-written-20261229104647791947-neon.md) finds the core right, two mends: 1. take out the hover pause (the hovered state, both pointer handlers and the sentence in ui-building.md): a notice keeps its 7 seconds as today. 2. Extend the Crossing refusal's row in edit_table_tests.rs (about 636) with its destination, both pieces' ends, and the unchanged save. Then finish: WASM, typecheck, app tests, gates, the Rust tests near the change, and one game run: a refused Construct, the button takes you to the right spot for a piece, a station and a crossing, also from Construct all, and nothing moves until you click. One picture of the notice with its button in artifacts/trainworld/scratch/t8229. Report with Fate: done.
 
+**Call made mid-build, 12-29 11:53 (orchestrator, to t8229):** Neon's second look: FIX 1 and 2. 1) Remove the hover pause of the notice (the hovered state and onPointerEnter/onPointerLeave in ToolNotes.tsx, and its sentence in docs/ui-building.md): the plan says the lifetime stays, and it fails when a second notice replaces the first. 2) edit_table_tests.rs near 636-639: the Crossing refusal (a.construct(&[e], &[])) gets the destination and unchanged-save assertions too, for both crossing pieces. Expected results of existing tests stay as they are. Then that test file, the ToolNotes test, typecheck and gates; no full suite, no new game run. Report in a few lines.
+
 Orchestrator, 12-29. `trainworld/TASKS.md:350–352`. Anita wants the player to choose when to move the map.
 
 **Rule.** When Construct refuses and knows where, click the link beside the reason to see that place. The map stays still until clicked.
