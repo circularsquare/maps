@@ -248,7 +248,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8214 [P3] {L:other-modes} {waits:T-8212 on master} A cable car counts as crowded only when full
   - Context: The simulation rates a cabin at 6.7 of 10 riders, so the crowding dots, the Traffic view and Average load call a cable crowded from 7 a cabin, though everyone in a cabin sits. One figure in params.rs; a very busy cable's trips move a little. Also the trip crowding tooltip, left from T-8117: "Once a train is 70% full..." shows for a ride by cable only (tripInspector.crowdingTip, trip.ts:523, TripInspector.tsx:201). From New modes, 12-28.
   - Goal: Crowding dots, Traffic view and Average load on a cable agree with its cabins' gauge, and the crowding tooltip says what is true for a cable car
-- T-8219 [P2] {L:other-modes} A second cable shares an existing cable car station
+- T-8219 [P2] {L:other-modes} A second cable shares an existing cable car station (taking, 2026-12-28, agent t8219)
   - Context: Anita ran into it on her first cable (12-28). A click on a middle cable station joins the old cable and is refused with 'A cable can't branch.' Hers on levels: 'they'd have to be at different levels, stations at a point. since they can't intersect.' App only; three things to check first are in the plan.
   - Goal: A new cable can start or end at a station that has one, at the same point on the nearest free level, with its own station and line
 - T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks
@@ -407,7 +407,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
 - T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
-  - Context: T-7617's exception for a junction's own crossing skipped the height check too, so track under a level apart went live. Look at every place that skips a track check whole. Anita 12-28: never stop refusing by overriding all refusals.
+  - Context: Scan of 59 saves done 12-28 (notes/T-8190-scan.md). The track lead's plan: one landing, notes/T-8190-plan.md: Construct refuses every kind of fault that drawing refuses, stations included, and one arm of same_fault goes (world/reroute.rs). The rest is closed there with its reasons; rails that jump 3 m at two New York stations are looked at in T-8179.
   - Goal: Each exception names the one case it allows; everything else is still refused.
 - T-8192 [P2] {L:track-rework} {waits:cloud builder A, branch claude/t-8192} Ramps are laid clear of crossings wherever there is room
   - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
@@ -443,7 +443,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
   - Context: A traced end track over 6 m off the real line is refused and the real points kept; San Francisco's L runs. Left: Milan's line 3 can't turn back, since its end bends at 13.5 m and the game's minimum is 15 m; the 40 city build shows what else is left. notes/T-8141.md
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
-- T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out
+- T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out (taking, 2026-12-28, agent t8191)
   - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
   - Goal: Boston and Bucharest run all their lines, and no other city's ends move
 - T-8193 [P2] {L:real-networks} Real networks' stations have their own right names
