@@ -460,7 +460,13 @@ fn t7883_cabins_go_round_at_both_ends() {
         };
         let id = a.new_line_id();
         assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xd7263d, "Cable".into()), 0, "{shape}: {}", a.issues());
+        let quote = a.blueprint_quote();
+        let rows: Vec<_> = quote[1..].chunks_exact(7).collect();
+        assert!(rows.iter().any(|r| r[0] == 19.0 && r[5] == 2.0) && !rows.iter().any(|r| r[0] == 5.0), "{shape}: {rows:?}");
         assert_eq!(a.construct_all(), 0, "{shape}: {}", a.issues());
+        a.fleet[10] -= 1;
+        a.buy_missing(true);
+        assert_eq!(a.take_bought_vehicle(), 5, "{shape}: cabins bought");
         // (the switch to headways keeps the trains it has, the next one sets its own)
         for h in [60, 12] {
             assert_eq!(a.set_auto_headway(id, h, h, h), 0, "{shape}: {}", a.issues());

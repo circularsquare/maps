@@ -322,7 +322,7 @@ impl TrackApi {
     }
 
     /// T-4272: what the cars bought for owed services since the last call were, for the notice's noun: 1 trains (ordinary
-    /// or high-speed cars), 2 trams, 3 buses, 4 boats; 1 when of more than one of those, 0 when none were bought.
+    /// or high-speed cars), 2 trams, 3 buses, 4 boats, 5 cabins; 1 when of more than one of those, 0 when none were bought.
     pub fn take_bought_vehicle(&mut self) -> u32 {
         let f = std::mem::take(&mut self.bought_fleets);
         let mut v = (0..FLEETS).filter(|&k| f & 1 << k != 0).map(|k| FLEET_ROWS[k].vehicle);

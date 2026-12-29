@@ -11,7 +11,7 @@ import { MODE_ICON_COLOURS } from "./palette";
 import { TRACK_TYPES } from "./trackKinds";
 import type { LineType, TransitMode } from "./transitModes";
 import { autoKind, buildModes, setTrackType, STATION_TRACKS, stationChoice, trackType, type StationKind, type TrackType } from "./ui";
-import type { Vehicle } from "./vehicle";
+import type { ShapeMode } from "./lineShape";
 
 /** Icon key in `map/icons.tsx` `Icon` for a transit mode. */
 export type ModeIconKey = "train" | "highSpeed" | "tram" | "monorail" | "rubberTyred" | "maglev" | "cable" | "bus" | "ferry";
@@ -42,8 +42,8 @@ export interface ModeSpec {
   keyHelp?: MessageKey;
   /** Diagram mode toggle entry; omitted for modes folded into another diagram mode (hsr, monorail and rubber-tyred into train). */
   diagram?: { mode: DiagramMode; tip: MessageKey };
-  /** Vehicle key for Settings' Line shapes row; omitted for modes sharing another mode's shape (hsr, monorail, rubber-tyred). */
-  vehicle?: Vehicle;
+  /** Vehicle key for Settings' Line shapes row; omitted for modes sharing another mode's shape (hsr, monorail, rubber-tyred, cable). */
+  vehicle?: ShapeMode;
 }
 
 export const MODE_BY_ID: { readonly [K in TransitMode]: ModeSpec & { id: K } } = {
@@ -93,8 +93,8 @@ export const ROUTE_MODE_KEYS: readonly string[] =
   MODES.filter((m) => m.key).map((m) => m.key!);
 
 /** Settings' Line shapes rows, one per vehicle, in mode order. */
-export const SHAPE_MODES: readonly { mode: TransitMode; vehicle: Vehicle; name: MessageKey }[] =
-  MODES.filter((m): m is ModeSpec & { vehicle: Vehicle } => m.vehicle !== undefined)
+export const SHAPE_MODES: readonly { mode: TransitMode; vehicle: ShapeMode; name: MessageKey }[] =
+  MODES.filter((m): m is ModeSpec & { vehicle: ShapeMode } => m.vehicle !== undefined)
     .map((m) => ({ mode: m.id, vehicle: m.vehicle, name: m.name }));
 
 /** Whether mode `m`'s box is ticked in this browser. */

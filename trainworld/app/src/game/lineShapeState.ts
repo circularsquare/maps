@@ -3,9 +3,9 @@
 // line takes its mode's shape from Settings (`display.modeShapes`, per browser).
 
 import { computed, signal } from "@preact/signals";
-import { MODE_SHAPES, type LineShape } from "./lineShape";
+import { MODE_SHAPES, type LineShape, type ShapeMode } from "./lineShape";
 import { display } from "./ui";
-import { vehicleOf, type Vehicle } from "./vehicle";
+import { vehicleOf } from "./vehicle";
 import { world } from "./world";
 
 /** The shapes lines were given, by line id; a line not in it has its mode's. */
@@ -21,12 +21,13 @@ export function takeLineShapes(shapes: Record<string, LineShape>) { lineShapes.v
 // a computed, so a bullet redraws for a change of shapes only, not for every other setting
 const modeShapes = computed(() => display.value.modeShapes);
 /** A mode's shape now, as Settings has it. */
-export const modeShape = (v: Vehicle): LineShape => modeShapes.value?.[v] ?? MODE_SHAPES[v];
+export const modeShape = (v: ShapeMode): LineShape => modeShapes.value?.[v] ?? MODE_SHAPES[v];
 
-/** Line `id`'s mode, read as the world stands now (train until its figures come). */
-export function lineMode(id: string): Vehicle {
+/** Line `id`'s mode, read as the world stands now (train until its figures come; cable cars share the train's shape). */
+export function lineMode(id: string): ShapeMode {
   const st = world.peek()?.lineStats[id];
-  return st ? vehicleOf(st) : "train";
+  const v = st ? vehicleOf(st) : "train";
+  return v === "cabin" ? "train" : v;
 }
 
 /** Line `id`'s bullet shape: its own, else its mode's. Read while rendering, so a bullet redraws on a change. */

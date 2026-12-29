@@ -152,7 +152,7 @@ export const tripsAmount = (amount: string, n: number, f: PurposeFilter): string
  * is the wait for a train with room (T-842), `late` the extra felt wait of trips starting when no train is due for
  * hours; both 0 where the panel gives neither. */
 export function rideTip(l: TripLeg, full = 0, late = 0): string {
-  const vehicle = lineVehicle(l.line), bus = vehicle === "bus" || vehicle;
-  const v = { bus, wait: minFix1(l.waitMin - full), full: full >= 0.05, fullMin: minFix1(full), ride: minFix1(l.min), stops: l.stops };
-  return t(l.plannedFrom ? "tripText.rideTipPlanned" : "tripText.rideTip", v) + (late >= 0.05 ? t("tripText.rideTipLate", { bus, min: minFix1(late) }) : "");
+  const vehicle = lineVehicle(l.line);
+  const v = { vehicle, wait: minFix1(l.waitMin - full), full: full >= 0.05, fullMin: minFix1(full), ride: minFix1(l.min), stops: l.stops };
+  return t(l.plannedFrom ? "tripText.rideTipPlanned" : "tripText.rideTip", v) + (late >= 0.05 ? t("tripText.rideTipLate", { vehicle, min: minFix1(late) }) : "");
 }

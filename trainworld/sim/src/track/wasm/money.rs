@@ -494,7 +494,7 @@ impl TrackApi {
         let mut rows = bill.finish(&self.w.net, &r);
         // A crossover laid again costs money without reducing the unbuilt value.
         rows.insert(0, (r.cost_after - r.built_after).max(0.0));
-        for (row_kind, vehicle) in [(5.0, 1), (11.0, 3), (15.0, 2), (13.0, 4)] {
+        for (row_kind, vehicle) in [(5.0, 1), (11.0, 3), (15.0, 2), (13.0, 4), (19.0, 5)] {
             let mut qty = 0u32;
             let mut cost = 0.0;
             for (k, r) in FLEET_ROWS.iter().enumerate() {
@@ -605,7 +605,7 @@ pub(super) fn cars_needed(w: &TrackWorld) -> [u32; FLEETS] {
 }
 
 /// One fleet: price per car/vehicle (US$M), a bus's running cost per km (real US$; None for cars and boats, whose
-/// type's row has it), and vehicle noun (1 trains, 2 trams, 3 buses, 4 boats).
+/// type's row has it), and vehicle noun (1 trains, 2 trams, 3 buses, 4 boats, 5 cabins).
 pub(crate) struct FleetRow {
     pub price: f64,
     pub run_km: Option<f64>,
@@ -626,7 +626,7 @@ pub(crate) const FLEET_ROWS: [FleetRow; 12] = [
     FleetRow { price: ART_BUS_PRICE, run_km: Some(ART_RUN_COST_BUS_KM), vehicle: 3 },
     FleetRow { price: MONORAIL_CAR_PRICE, run_km: None, vehicle: 1 },
     FleetRow { price: RUBBER_CAR_PRICE, run_km: None, vehicle: 1 },
-    FleetRow { price: CABIN_PRICE, run_km: None, vehicle: 1 },
+    FleetRow { price: CABIN_PRICE, run_km: None, vehicle: 5 },
     FleetRow { price: MAGLEV_CAR_PRICE, run_km: None, vehicle: 1 },
 ];
 

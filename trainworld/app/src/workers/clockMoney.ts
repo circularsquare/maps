@@ -61,7 +61,7 @@ export function bookTrains(bought: ArrayLike<number>, handBack = false): Vehicle
   return undefined;
 }
 /** `TrackApi::take_bought_vehicle`'s codes */
-const BOUGHT_VEHICLE: readonly (Vehicle | undefined)[] = [undefined, "train", "tram", "bus", "boat"];
+const BOUGHT_VEHICLE: readonly (Vehicle | undefined)[] = [undefined, "train", "tram", "bus", "boat", "cabin"];
 
 /** T-2787: each line's recent days of money, US$M: [day, fares, running cost] per day, oldest first,
  * the day now last. A forecast is not kept, these are what settling paid. Saved in `SaveHeader.lineDays`. */

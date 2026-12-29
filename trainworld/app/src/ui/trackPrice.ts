@@ -80,6 +80,7 @@ export function trackUpkeepLines(edges: readonly TrackEdge[], m: MoneyState, add
 /** The upkeep hover's lines about the lines on a piece of track: how they share it and what their trains pay on top. */
 export function lineUpkeepLines(e: TrackEdge, m: MoneyState): string[] {
   const mode = trackMode(e);
+  if (mode === "cable") return [];
   if (mode === "bus") return [t("trackInspector.buswayUpkeepShare")];
   const kind = mode === "tram" ? "tram" : "train", price = wearRate(trainForMode(mode), m);
   return [t("trackInspector.upkeepShare"), ...(price ? [t("trackInspector.upkeepWear", { price, unit: distUnit(), kind })] : [])];

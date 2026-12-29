@@ -53,10 +53,10 @@ const LENGTH_ROW: Record<TrackSpec["name"], MessageKey> = {
 const TRAM_CARS = 15;
 // Zero in a station row's track column denotes a flat price (net/costs.rs).
 const FLAT_STATION = 0;
-/** T-3907: and of bus routes' BRT, road metres; T-3378: and of BRT stations, a count; T-4864: pending built moves */
-const BRT = 16, BRT_STATIONS = 17, TRACK_MOVES = 18;
+/** T-3907: and of bus routes' BRT, road metres; T-3378: and of BRT stations, a count; T-4864: pending built moves; T-8117: cable cabins */
+const BRT = 16, BRT_STATIONS = 17, TRACK_MOVES = 18, CABINS = 19;
 
-const NOUN = ["track", "station", "junction", "flyover", "flatCrossing", "car", "ground", "roadCrossing", "stationUpgrade", "passage", "route", "bus", "port", "boat", "ferryRoute", "tram car"]; // i18n-ignore: noun id
+const NOUN = ["track", "station", "junction", "flyover", "flatCrossing", "car", "ground", "roadCrossing", "stationUpgrade", "passage", "route", "bus", "port", "boat", "ferryRoute", "tram car", "", "", "", "cabin"]; // i18n-ignore: noun id
 /** "3 stations", "2 new cars": a counted noun by its id, the plural chosen in the message */
 const counted = (noun: string, count: number) => t("blueprint.count", { noun, count });
 const levelWords = (r: BlueprintItem) => `${lowerWord(levelName(r.level))} (${levelLabel(r.level)})`;
@@ -72,6 +72,7 @@ function rowName(r: BlueprintItem) {
   if (r.kind === 13) return counted("newBoat", r.quantity);
   if (r.kind === 14) return t("blueprint.ferryRoute", { distance: distance(r.quantity) });
   if (r.kind === TRAM_CARS) return t("blueprint.newTramCars", { count: r.quantity });
+  if (r.kind === CABINS) return t("blueprint.newCabins", { count: r.quantity });
   if (r.kind === TRACK_MOVES) return t("blueprint.trackMoves", { count: r.quantity });
   if (r.kind === 9) return counted("passage", r.quantity);
   if (r.kind === 7) return counted("roadCrossing", r.quantity);
@@ -368,7 +369,7 @@ export function watchSelectionHeight(bar: HTMLDivElement | null) {
 function KindRows({ items, only }: { items: BlueprintItem[]; only?: Set<number> }) {
   return (
     <>
-      {[...KINDS.map((kind, k): [MessageKey, number] => [kind, k]), ["blueprint.kindTramCars", TRAM_CARS] as [MessageKey, number], ["blueprint.kindBrt", BRT] as [MessageKey, number], ["blueprint.kindTrackMoves", TRACK_MOVES] as [MessageKey, number]].map(([kind, k]) => {
+      {[...KINDS.map((kind, k): [MessageKey, number] => [kind, k]), ["blueprint.kindTramCars", TRAM_CARS] as [MessageKey, number], ["blueprint.kindCabins", CABINS] as [MessageKey, number], ["blueprint.kindBrt", BRT] as [MessageKey, number], ["blueprint.kindTrackMoves", TRACK_MOVES] as [MessageKey, number]].map(([kind, k]) => {
         const rows = items.filter((r) => r.kind === k && (!only || only.has(k)));
         if (!rows.length) return null;
         return (
@@ -389,8 +390,8 @@ function KindRows({ items, only }: { items: BlueprintItem[]; only?: Set<number> 
   );
 }
 
-/** the quote's kinds that are no piece of track or station: trains, bus routes and buses, ports, boats, ferry routes */
-const NOT_TRACK = new Set([5, 10, 11, 12, 13, 14, TRAM_CARS, BRT]);
+/** the quote's kinds that are no piece of track or station: trains, bus routes and buses, ports, boats, ferry routes, cabins */
+const NOT_TRACK = new Set([5, 10, 11, 12, 13, 14, TRAM_CARS, BRT, CABINS]);
 
 const levelsText = (r: { levelMin: Level; levelMax: Level }) =>
   r.levelMin === r.levelMax ? `${levelName(r.levelMin)} (${levelLabel(r.levelMin)})` : t("blueprint.levels", { from: levelLabel(r.levelMin), to: levelLabel(r.levelMax) });

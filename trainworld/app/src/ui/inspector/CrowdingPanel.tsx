@@ -21,7 +21,7 @@ import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import type { LineInput, LineStats, StationInput, WorldView } from "../../game/types";
 import { display, selection, uiScale } from "../../game/ui";
 import { sortLines } from "../../game/placeLineOrder";
-import { vehicleCars, vehicleOf } from "../../game/vehicle";
+import { onRails, vehicleCars, vehicleOf } from "../../game/vehicle";
 import { linesByNum, namedBusStops, stationNames, stationsById, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
 import { tipKeys } from "../tip";
@@ -34,7 +34,7 @@ import { placeLines } from "./BusConnections";
 import { useEndNames } from "./BusInspector";
 import { CrowdingUpgrades } from "./CrowdingUpgrades";
 import { transferLines } from "./LineInspector";
-import { carsText } from "./schedule";
+import { carsText, vehiclesText } from "./schedule";
 import { scheduleShown } from "./SchedulePanel";
 
 export type DayChoice = "current" | "weekday" | "weekend";
@@ -713,7 +713,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     "--c": l.colour,
   };
 
-  const capSummary = (!st.bus && st.cars ? `${carsText(st.cars)} · ` : "") + t("crowdingPanel.capSummary", { rated: tNumber(Math.round(cap.rated)), crush: tNumber(Math.round(cap.crush)) });
+  const capSummary = (!st.bus && st.cars ? `${onRails(vehicle) ? carsText(st.cars) : vehiclesText(vehicle, st.cars)} · ` : "") + t("crowdingPanel.capSummary", { rated: tNumber(Math.round(cap.rated)), crush: tNumber(Math.round(cap.crush)) });
 
   return (
     <div class="cp-body">

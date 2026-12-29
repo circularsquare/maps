@@ -546,7 +546,7 @@ export function BusInspector({ id }: { id: string }) {
   return (
     <>
       <LineTitle l={l} t={title} />
-      <LineSub construct={idleWhy(l.id)?.kind === "notBuilt" ? { num: l.num, build, kind: ferry ? "boat" : "bus" } : null}>
+      <LineSub construct={idleWhy(l.id)?.kind === "notBuilt" ? { num: l.num, build, vehicle: vehicleOf(st) } : null}>
         {t("busInspector.sub", { count: stopCount(bus, !!st.loop), ferry, distance: distance(bus.roadM) })}
       </LineSub>
       {st.status === "inactive" && <div class="sub muted">{inactiveText(w, l)}</div>}

@@ -17,9 +17,8 @@ import { BASE_LEVELS, BASE_REACH, fifths, LEVEL_CAP, LEVEL_MAX, LEVELS, type Bub
 import { TRACK_SPECS, TRACK_TYPES, type TrackSpec, type TrackType } from "./trackKinds";
 export type { TrackType } from "./trackKinds";
 import { stepPlatform } from "./boarding";
-import { isLineShape, MODE_SHAPES, type LineShape } from "./lineShape";
+import { isLineShape, MODE_SHAPES, type LineShape, type ShapeMode } from "./lineShape";
 import type { GearMode } from "./modes";
-import type { Vehicle } from "./vehicle";
 import type { VehiclePurchase } from "../workers/protocol";
 import type { SnapMode } from "./realFollow";
 
@@ -172,7 +171,7 @@ export interface DisplaySettings {
    * phone or tablet. A change applies at once: each open zone opens again at its new level. */
   coarseDemand: boolean;
   /** T-3319: the bullet shape of each mode's lines that have none of their own (game/lineShapeState.ts) */
-  modeShapes: Record<Vehicle, LineShape>;
+  modeShapes: Record<ShapeMode, LineShape>;
   /** T-5054: automatically build needed crossovers when leaving Edit stops (temporary blueprint previews while editing); default ON */
   autoCrossovers: boolean;
   quadByDirection: boolean;
@@ -375,8 +374,8 @@ const VIDEO_DISPLAY: Partial<DisplaySettings> = {
 };
 
 // T-3319: each mode's stored shape kept where it is one, the rest from the defaults
-const storedShapes = (migratedDisplay.modeShapes ?? {}) as Partial<Record<Vehicle, unknown>>;
-const modeShapes = Object.fromEntries(Object.entries(MODE_SHAPES).map(([m, s]) => [m, isLineShape(storedShapes[m as Vehicle]) ? storedShapes[m as Vehicle] : s])) as Record<Vehicle, LineShape>;
+const storedShapes = (migratedDisplay.modeShapes ?? {}) as Partial<Record<ShapeMode, unknown>>;
+const modeShapes = Object.fromEntries(Object.entries(MODE_SHAPES).map(([m, s]) => [m, isLineShape(storedShapes[m as ShapeMode]) ? storedShapes[m as ShapeMode] : s])) as Record<ShapeMode, LineShape>;
 // T-3329: Map detail is gone, High for everyone; a stored Low is dropped
 delete (migratedDisplay as Record<string, unknown>).lighterMap;
 export const display = signal<DisplaySettings>({ ...DEFAULT_DISPLAY, ...migratedDisplay, modeShapes, trackColour, ...(VIDEO ? VIDEO_DISPLAY : {}) });
