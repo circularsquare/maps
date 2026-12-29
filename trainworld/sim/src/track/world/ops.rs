@@ -1,5 +1,5 @@
 use super::*;
-use super::net::{split_parts, StationEdit};
+use super::net::{split_parts, StationEdit, Turns};
 
 impl Network {
     pub(crate) fn planned_splits(&self, nodes: impl IntoIterator<Item = u32>) -> Vec<Op> {
@@ -312,7 +312,7 @@ impl TrackWorld {
             let nodes = net.station_of(sn).map_or(std::slice::from_ref(&sn), |s| net.station_nodes(s));
             let start = covered.moves.len();
             for &m in nodes {
-                covered.moves.extend(net.covered_shift_ends(m).moves);
+                covered.moves.extend(net.covered_shift_ends(m, false).moves);
             }
             if net.station_built(sn) || !net.station_faced(sn) || net.fully_held(sn) { continue; }
             let moves_end = covered.moves[start..].iter().any(|&(c, key, _)|
@@ -353,9 +353,7 @@ impl TrackWorld {
         let waiting = |n| net.node_ok(n) && laid.contains(&net.spread_node(n)) && net.fully_held(n);
         was.retain(|w| !w.nodes.iter().copied().any(waiting));
         laid.retain(|&n| !net.fully_held(n));
-        let plats: Vec<_> = laid.iter().flat_map(|&n| net.platform_spans(n, false)).collect();
         let mut done = std::collections::BTreeSet::new();
-        let mut met = vec![];
         let mut spread_ops = vec![];
         let record_result = |net: &Network, sn, cluster: &[u32], res: Result<Vec<super::net::Push>, Issue>,
                                  strict, done: &mut std::collections::BTreeSet<u32>, ops: &mut Vec<Op>, spread_issues: &mut Vec<Issue>| {
@@ -382,13 +380,19 @@ impl TrackWorld {
             }
         };
         let net = &self.net;
-        // Stations laid together get the track they get laid one by one, built ones first: a planned one would be held
-        // against a push this edit replaces.
-        let mut turns = (laid.len() > 1).then(|| Turns::new(net, &roots_of(net, &edited), &was));
-        let mut order: Vec<u32> = laid.iter().copied().collect();
-        if let Some(t) = &turns {
-            order.sort_by_key(|n| t.is_new(*n));
+        let edited = roots_of(net, &edited);
+        let mut had: std::collections::BTreeMap<u32, super::net::Had> = edited.iter().map(|&n| (n, Default::default())).collect();
+        for w in &was {
+            for n in roots_of(net, &w.nodes) {
+                let had = had.entry(n).or_default();
+                had.plats.extend_from_slice(&w.plats);
+                had.pushes.extend(w.spread.pushes());
+            }
         }
+        let was_built = |n: u32| !edited.contains(&n) || was.iter().any(|w| w.built && roots_of(net, &w.nodes).contains(&n));
+        let mut order: Vec<u32> = laid.iter().copied().collect();
+        order.sort_by_key(|&n| Turns::order(was_built(n), n));
+        let mut turns = Turns::new(net.spread_all(), false, laid.clone(), had);
         for sn in order.into_iter().chain(followed.iter().copied()).chain(surviving) {
             if done.contains(&sn) || !net.node_ok(sn) {
                 continue;
@@ -397,7 +401,7 @@ impl TrackWorld {
                 if !net.stored_spread(sn).is_empty() {
                     spread_ops.push(Op::Spread { node: sn, pushes: vec![] });
                 }
-                if let Some(t) = &mut turns { t.lay(net, &[sn], &Ok(vec![]), vec![]); }
+                turns.lay(net, vec![sn], Some(vec![]), vec![]);
                 done.insert(sn);
                 continue;
             }
@@ -409,10 +413,8 @@ impl TrackWorld {
             } else {
                 (SpreadBefore::prior(&was, net, sn), None, None)
             };
-            let room = if laid.contains(&sn) { super::net::Room::Laid(&laid) } else { super::net::Room::Others(&[]) };
-            let ask = super::net::SpreadAsk { before: before.as_deref(), added, relaid, room, ..Default::default() };
-            let (cluster, res, seamed) = Turns::solve(&mut turns, net, sn, ask);
-            met.extend(seamed);
+            let ask = super::net::SpreadAsk { node: sn, before: before.as_deref(), added, relaid, ..Default::default() };
+            let (cluster, res) = turns.solve(net, net.station_group(sn, ask), ask);
             record_result(net, sn, &cluster, res, validate && laid.contains(&sn), &mut done, &mut spread_ops, &mut spread_issues);
         }
 
@@ -423,6 +425,7 @@ impl TrackWorld {
                 let mut pushes = net.stored_spread(node).to_vec();
                 pushes.extend(extra);
                 spread_ops.push(Op::Spread { node, pushes });
+                turns.gone(vec![], net.stored_spread(node).to_vec());
             }
         }
 
@@ -435,9 +438,8 @@ impl TrackWorld {
                 if done.contains(&sm) || !net.station_faced(sm) {
                     continue;
                 }
-                let ask = super::net::SpreadAsk { before: Some(&prev.spread), allowed: Some(covered), ..Default::default() };
-                let (cluster, res, seamed) = Turns::solve(&mut turns, net, sm, ask);
-                met.extend(seamed);
+                let ask = super::net::SpreadAsk { node: sm, before: Some(&prev.spread), allowed: Some(covered), ..Default::default() };
+                let (cluster, res) = turns.solve(net, net.station_group(sm, ask), ask);
                 record_result(net, sm, &cluster, res, false, &mut done, &mut spread_ops, &mut spread_issues);
             }
         }
@@ -449,7 +451,6 @@ impl TrackWorld {
                 let _ = self.apply_and_derive_raw(undo, note);
             }
         }
-        let net = &self.net;
         let mut meetings = plan.meetings;
         let mut apply_batch = |world: &mut Self, ops: Vec<Op>| {
             if ops.is_empty() { return; }
@@ -463,42 +464,28 @@ impl TrackWorld {
                 *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
             }
         };
-        // Following a track or applying a move plan can replace a spread without a platform edit.
-        let mut pushes = vec![];
-        for op in &spread_ops {
-            if let Op::Spread { node, .. } = op {
-                if !was.iter().any(|w| w.owner == *node) {
-                    pushes.extend_from_slice(net.stored_spread(*node));
-                }
-            }
-        }
         apply_batch(self, spread_ops);
         // Freeze the neighbours before any refresh so a newly met seam cannot propagate the edit.
         if spread_issues.is_empty() && (!done.is_empty() || !was.is_empty()) {
             let net = &self.net;
-            let mut now = plats;
-            now.extend(done.difference(&laid).flat_map(|&n| net.platform_spans(n, false)));
-            pushes.extend(done.iter().flat_map(|&n| net.stored_spread(n)).copied());
-            let mut old = vec![];
-            for prev in &was {
-                old.extend_from_slice(&prev.plats);
-                pushes.extend(prev.spread.pushes().copied());
+            for w in &was {
+                if !roots_of(net, &w.nodes).iter().any(|&n| turns.has(n)) {
+                    turns.gone(w.plats.clone(), w.spread.pushes().copied().collect());
+                }
             }
-            let mut neighbours = net.edit_neighbours(&net.spread_all(), &now, &old, &pushes, &Default::default(), &met);
-            neighbours.retain(|(n, _)| !done.contains(n));
-            let near = neighbours.len();
-            neighbours.extend(turns.iter().flat_map(|t| t.met_later(net)));
+            turns.stored(net);
             let mut adj_ops = vec![];
             let mut refreshed = vec![];
-            for (i, (sn, under)) in neighbours.into_iter().enumerate() {
-                if i < near && done.contains(&sn) {
+            for (sn, under) in turns.all_meets(net) {
+                let own = turns.has(sn);
+                if !own && done.contains(&sn) {
                     continue;
                 }
-                let (cluster, res, _) = net.refresh_stored_spread_s(sn, false);
+                let (cluster, res) = turns.lay_again(net, sn, None);
                 let count = adj_ops.len();
                 record_result(net, sn, &cluster, res, validate && under, &mut done, &mut adj_ops, &mut spread_issues);
                 // (a station laid now pays for its own)
-                if i < near && adj_ops.len() != count {
+                if !own && adj_ops.len() != count {
                     refreshed.extend(cluster.into_iter().filter(|&m| net.station_built(m)));
                 }
             }
@@ -1140,7 +1127,6 @@ impl TrackWorld {
 #[derive(Clone)]
 struct SpreadBefore {
     built: bool,
-    owner: u32,
     plats: Vec<(u32, u8, f64, f64)>,
     nodes: Vec<u32>,
     spread: super::net::Before,
@@ -1174,81 +1160,6 @@ impl SpreadBefore {
 
 fn roots_of(net: &Network, nodes: &[u32]) -> std::collections::BTreeSet<u32> {
     nodes.iter().filter(|&&n| net.node_ok(n)).map(|&n| net.spread_node(n)).collect()
-}
-
-type Spans = Vec<(u32, u8, f64, f64)>;
-
-/// A station group laid in its turn, with the platforms and pushes it had before.
-struct Turn {
-    stations: Vec<u32>,
-    plats: Spans,
-    pushes: Vec<super::net::Push>,
-    /// The stations it keeps the tracks out to (`compute_station_spread`).
-    met: Vec<u32>,
-}
-
-/// Several stations laid by one edit: each is solved against the pushes laid so far, and one whose turn hasn't come still
-/// has the platforms it had before.
-struct Turns {
-    so_far: std::sync::Arc<super::net::Spreads>,
-    waiting: std::collections::BTreeMap<u32, std::rc::Rc<[(u32, u8, f64, f64)]>>,
-    /// Planned before the edit.
-    new: std::collections::BTreeSet<u32>,
-    laid: Vec<Turn>,
-}
-
-impl Turns {
-    fn new(net: &Network, edited: &std::collections::BTreeSet<u32>, was: &[SpreadBefore]) -> Self {
-        let mut waiting: std::collections::BTreeMap<u32, Spans> = edited.iter().map(|&n| (n, vec![])).collect();
-        let mut new = edited.clone();
-        for w in was {
-            for n in roots_of(net, &w.nodes) {
-                if w.built { new.remove(&n); }
-                if let Some(plats) = waiting.get_mut(&n) { plats.extend_from_slice(&w.plats); }
-            }
-        }
-        Self { so_far: net.spread_all(), waiting: waiting.into_iter().map(|(n, plats)| (n, plats.into())).collect(), new, laid: vec![] }
-    }
-
-    fn is_new(&self, n: u32) -> bool {
-        self.new.contains(&n)
-    }
-
-    /// `compute_station_spread`, in the station's turn where there are several.
-    fn solve(turns: &mut Option<Self>, net: &Network, n: u32, ask: super::net::SpreadAsk<'_>) -> (Vec<u32>, Result<Vec<super::net::Push>, Issue>, Vec<u32>) {
-        use super::net::Sides;
-        let Some(t) = turns else { return net.compute_station_spread(n, ask) };
-        let there = |m: u32| t.waiting.get(&net.spread_node(m)).map_or(Sides::Laid, |plats| Sides::Before(plats.clone()));
-        let (cluster, res, met) = net.in_layout(t.so_far.clone(), |net| net.compute_station_spread(n, super::net::SpreadAsk { there: Some(&there), ..ask }));
-        t.lay(net, &cluster, &res, met.clone());
-        (cluster, res, met)
-    }
-
-    fn lay(&mut self, net: &Network, stations: &[u32], res: &Result<Vec<super::net::Push>, Issue>, met: Vec<u32>) {
-        let plats = stations.iter().flat_map(|m| self.waiting.remove(m)).flat_map(|plats| plats.to_vec()).collect();
-        if let Ok(pushes) = res {
-            net.lay_over(&mut self.so_far, stations, pushes);
-        }
-        let pushes = stations.iter().flat_map(|&m| net.stored_spread(m)).copied().collect();
-        self.laid.push(Turn { stations: stations.to_vec(), plats, pushes, met });
-    }
-
-    /// The stations laid here that one laid after them meets, as `edit_neighbours` gives them, once all are stored.
-    fn met_later(&self, net: &Network) -> Vec<(u32, bool)> {
-        let turn_of: std::collections::BTreeMap<u32, usize> = self.laid.iter().enumerate().flat_map(|(i, t)| t.stations.iter().map(move |&m| (m, i))).collect();
-        let mut out: std::collections::BTreeMap<u32, bool> = Default::default();
-        for (i, t) in self.laid.iter().enumerate().skip(1) {
-            let now: Spans = t.stations.iter().flat_map(|&m| net.platform_spans(m, false)).collect();
-            let mut pushes = t.pushes.clone();
-            pushes.extend(t.stations.iter().flat_map(|&m| net.stored_spread(m)).copied());
-            for (n, under) in net.edit_neighbours(&net.spread_all(), &now, &t.plats, &pushes, &Default::default(), &t.met) {
-                if turn_of.get(&n).is_some_and(|&j| j < i) {
-                    *out.entry(n).or_default() |= under;
-                }
-            }
-        }
-        out.into_iter().collect()
-    }
 }
 
 #[derive(Clone, Default)]
@@ -1393,7 +1304,7 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
                 }
             }
             let nodes = net.station_nodes(net.station_of(node).unwrap()).to_vec();
-            SpreadBefore { built: net.station_built(node), owner, nodes, plats: net.platform_spans(sn, false), spread: net.spread_before(sn, owner), partners }
+            SpreadBefore { built: net.station_built(node), nodes, plats: net.platform_spans(sn, false), spread: net.spread_before(sn, owner), partners }
         };
         // A join can leave every platform at the destination untouched, with no Station op for it.
         if matches!(edit, StationEdit::Place | StationEdit::Reassign) {
