@@ -17,7 +17,7 @@
 - It is about ten lines. If it goes past an hour, land T-8221 without it and file it; I tell Anita only once both are in.
 
 **2. The ramp positions in `t8192`'s rows: later is right, and the numbers may change** for "a moved end" at 500 and 600. I worked out where the branch crosses the other track for a curve of radius R from (2400, 0): the old ramps (901, 1006) start right at the crossing for R = 708 m, the new ones (966, 1073) right at it for R = 833 m, both rows with the same R. So the wider curve reaches the other track 65 m later and the ramp still starts within a meter past it.
-- The planned move (121 to 123) I could not work out by hand. Before changing it, print where that piece crosses the other track in the planned view (`passes`): right if the ramp starts within 1 m past a crossing or ends within 1 m short of one, else stop and report.
+- **The planned move, 123 to 323 for 121 to 321: right, the number may change** (12-29, after the builder's measurement). Nothing crosses near it, so my 1 m rule was the wrong test. A change of level puts its ramp on a straight, 1 m past the end of a curve (`rebuild.rs#ramp_in_at`, `q.s0 + 1.0`). With the design speed's 1,796 m (`R_CAP`) the first curve ends 122.03 m along, so the ramp starts at 123. The same curve puts the other track at (3528.436, 168.193), 529.470 m along, which is what the builder measured. The old 121 fits a curve of about 1,768 m, ending at 120.
 
 By the track lead, 12-28. [R] = read on master (after T-8186), nothing run. **After T-8192**, which it uses. Checked (`T-8221-check.md`, pass with fixes, worked in).
 
