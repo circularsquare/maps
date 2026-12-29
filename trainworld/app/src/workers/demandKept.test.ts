@@ -163,7 +163,14 @@ function page(finalShown: boolean) {
   return { h, solves, went, did, asked: () => solves.length, result, done, quiet };
 }
 const HOLE = { hole: "commute period missing" };
-const settled = () => new Promise((r) => setTimeout(r, 50));
+async function settled({ pub }: ReturnType<typeof page>["h"]) {
+  // A round can queue a zone refinement while it publishes.
+  let tail: Promise<void>;
+  do {
+    tail = pub["dayQueue"];
+    await tail;
+  } while (tail !== pub["dayQueue"]);
+}
 const { gameLoadSeq, graphicsLossPlace, watchGraphics } = await import("../game/loading");
 gameLoadSeq.value = 1;
 const canvas: Record<string, () => void> = {};
@@ -178,7 +185,7 @@ const lossPlace = () => { canvas.webglcontextlost(); canvas.webglcontextrestored
   result(0, HOLE);
   h.waiting = { svc: later, arrivedAt: 0 };
   result(0, HOLE);
-  await settled();
+  await settled(h);
   assert(asked() === 3 && h.cur!.svc === later && !h.waiting, "a waiting edit goes at once");
   assert(lossPlace() === "calculating", "the game's first whole solve is still to come");
 }
@@ -201,7 +208,7 @@ const lossPlace = () => { canvas.webglcontextlost(); canvas.webglcontextrestored
   result(0, HOLE);
   assert(asked() === 2 && !h.failed, "a second hole asks no more");
   assert(!h.solver.firm(), "and holds no edit back");
-  await settled();
+  await settled(h);
   assert(!demandUpdating.peek() && finalWorld.peek() === 7, "nothing waits for its figures");
   assert(lossPlace() === "game", "the game's first calculation is over");
   assert(h.pub.days === shown, "the last finished ones stay");
@@ -226,7 +233,7 @@ const lossPlace = () => { canvas.webglcontextlost(); canvas.webglcontextrestored
   result(0, HOLE);
   assert(!h.memCtrl.solving() && quiet(), "a solve refused twice is over before its workers are done");
   assert(went.length === 1 && went[0].version === h.version && went[0].round === ROUNDS, "its workers wait for no round");
-  await settled();
+  await settled(h);
   assert(h.pub.days === shown && !h.failed && !demandUpdating.peek(), "the last finished figures stay");
   assert(kept.localEdits === 1 && kept.refreshTimer, "and their refresh is still to come");
   done();
@@ -337,7 +344,7 @@ const clockAt = await import("../game/clock");
       const row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
       for (let r = 0; r <= ROUNDS; r++) for (const q of DAY) result(q, { summary: row(r), citySummary: Object.fromEntries(all.map((id) => [id, row(r)])) });
       h.solver.receive(0, { kind: "done", version: h.version, memBytes: 5, localHeld } as unknown as FromDemand);
-      await settled();
+      await settled(h);
     };
     h.solver.dispatch(network(), 0);
     await solved(false);
@@ -442,7 +449,7 @@ const clockAt = await import("../game/clock");
   result(0, HOLE);
   pub.refreshTimer = 0;
   result(0, HOLE);
-  await settled();
+  await settled(h);
   assert(h.pub.days === shown && !h.failed && !demandUpdating.peek(), "the last finished figures stay");
   assert(pub.localEdits === 0 && !!pub.refreshTimer, "with no local edit, a twice-refused solve still owes a refresh");
   pub.refreshNow();
@@ -451,7 +458,7 @@ const clockAt = await import("../game/clock");
   result(0, HOLE);
   assert(asked() === 4 && !!solves[3].refresh && !!solves[3].fresh, "a hole in the refresh retries once as a refresh");
   result(0, HOLE);
-  await settled();
+  await settled(h);
   assert(!pub.refreshTimer && asked() === 4, "refused twice again, the refresh owes no other");
   pub.refreshNow();
   assert(asked() === 4, "and running refreshNow dispatches nothing");
@@ -460,7 +467,7 @@ const clockAt = await import("../game/clock");
   h.cur!.rough = true;
   pub.refreshTimer = 0;
   result(0, HOLE);
-  await settled();
+  await settled(h);
   assert(!pub.refreshTimer && asked() === 5, "a refused rough solve owes no refresh");
 }
 
@@ -556,7 +563,7 @@ const clockAt = await import("../game/clock");
   const row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   for (let r = 0; r <= ROUNDS; r++) for (const q of DAY) result(q, { summary: row(r), citySummary: { [zone]: row(r) } });
   done();
-  await settled();
+  await settled(h);
   assert(h.cur!.published === ROUNDS, "the network in hand is solved");
   Object.assign(h.packs, { ahead, netOnItsWay, solveNeed: () => new Set([zone, CITIES[1].id]) });
   h.packs.opened.add(CITIES[1].id); // (so the network in hand would be solved again)
@@ -605,14 +612,14 @@ const clockAt = await import("../game/clock");
     return { ...p, passes, edit, ran, cardGoes: () => real.holdDone.call(h) };
   };
   {
-    const { h, solves, passes, cardGoes, edit, result } = running();
+    const { h, solves, passes, cardGoes, edit, ran, result } = running();
     const look = (city = zone, version = h.version) => h.solver.receive(0, {
       kind: "look", version, city, figures: { summary: DAY.map(() => row(0)), parts: DAY.map(() => [10, 5, 1, 0]), keys: ["work"] },
       days: [{ day: 0, mask: ALL, sums: new Float32Array(1), everyday: null }],
     });
     assert(solves[0].looks, "the load asks for mornings");
     look();
-    await settled();
+    await settled(h);
     const day = () => h.pub.days[0];
     assert(day().cities.get(zone)?.railTripsPerDay === 25 && day().view?.round === -1 && !day().view?.lines.size && !cardGoes(), "only a city's trips, with the card still up");
     const { query } = await import("./demandWorkerQuery");
@@ -648,20 +655,22 @@ const clockAt = await import("../game/clock");
       Object.assign(state, { current, mine });
       roundsHeld.length = 0;
     }
+    ran(0.2);
     edit();
+    assert(solves.length === 2 && solves[1].barrier, "the morning edit restarts the load");
     look(zone, solves[0].version);
     look();
-    await settled();
+    await settled(h);
     assert(day().cities.get(zone)?.version === h.version && h.version !== solves[0].version, "the edit's morning replaces the previous one");
     const other = CITIES[1].id;
     look(other);
-    await settled();
+    await settled(h);
     Object.assign(h.asides, { refineOver: (days: unknown) => days });
     for (const q of DAY) result(q, { ...sums(0), cluster: { cities: [zone], market: false, lines: new Uint32Array() } });
-    await settled();
+    await settled(h);
     assert(day().cities.get(zone)?.round === 0 && day().cities.get(other)?.round === -1 && h.pub.pushed.size === 1, "a cluster replaces only its own morning");
     passes(0);
-    await settled();
+    await settled(h);
     assert(day().view?.round === 0 && !h.cur!.got.looks && !h.pub.pushed.size, "the whole round releases all looks and sums");
     const solved = running(true);
     assert(!solved.solves[0].looks, "a solve after the game has figures skips mornings");
@@ -676,7 +685,7 @@ const clockAt = await import("../game/clock");
     passes(2);
     assert(cardGoes(), "the card goes at the load's own figures, the edit still waiting");
     passes(3);
-    await settled();
+    await settled(h);
     assert(asked() === 2 && h.cur!.svc === later && !h.waiting && !solves[1].barrier, "the edit goes once, after the final, not in step");
   }
   {
@@ -685,7 +694,7 @@ const clockAt = await import("../game/clock");
     passes(0, 3);
     edit();
     assert(h.pub.days[0].view === null && asked() === 2 && !solves[1].barrier, "one made after the last pass, its final not shown yet, does not run the load again");
-    await settled();
+    await settled(h);
     assert(h.pub.days[0].view!.version === 1 && h.pub.days[0].view!.final && !h.pub.unsettled, "the load's final shows all the same, and its zones wait no more");
   }
   {
@@ -693,7 +702,7 @@ const clockAt = await import("../game/clock");
     passes(0, 1);
     edit(Object.assign(network(), { borders: "new" }));
     assert(asked() === 2 && !h.waiting, "a new border table goes at once");
-    await settled(); // (the figures on screen are every page's)
+    await settled(h); // (the figures on screen are every page's)
   }
   {
     const { h, asked, passes, edit } = running();
@@ -703,7 +712,7 @@ const clockAt = await import("../game/clock");
     assert(!h.gameSolved, "the last pass of the game before says nothing of this one");
     edit();
     assert(asked() === 2 && !h.waiting, "and this one's network does not wait for it");
-    await settled();
+    await settled(h);
   }
   for (const solved of [false, true]) {
     const early = running(solved), what = solved ? "a zone just reached" : "a load";
@@ -745,7 +754,7 @@ const clockAt = await import("../game/clock");
     h.solver.flush();
     assert(asked() === 2 && h.cur!.svc === later && !h.waiting && h.solver.firm(), "then the edit goes, with nothing left to wait for");
     passes(0, ROUNDS);
-    await settled();
+    await settled(h);
     assert(h.gameSolved && cardGoes() && h.pub.days[0].view!.final, "and the load ends");
   }
   // its zone refined aside before the load has shown anything
@@ -763,17 +772,17 @@ const clockAt = await import("../game/clock");
     asides.fpool = { alive: true, end: none } as unknown as typeof asides.fpool;
     asides.frefine = zone;
     asides.fsolve = aside();
-    const load = h.cur!.version, pass = async (r: number) => { for (const q of DAY) result(q, sums(r), load); await settled(); };
+    const load = h.cur!.version, pass = async (r: number) => { for (const q of DAY) result(q, sums(r), load); await settled(h); };
     const estimate = () => (h.pub.days as { view: { lines: Map<string, object> } | null }[])[0].view!.lines.get("new");
     asides.refineShown();
-    await settled();
+    await settled(h);
     assert(!asides.fshown.size && h.pub.days[0].view === null, "its figures wait while nothing is shown");
     await pass(0);
     assert((h.pub.days as { view: { version: number } | null }[])[0].view?.version === load && asides.fshown.has(zone), "and go in with the load's first");
     const first = estimate();
     asides.fshown.clear(); // (as a newer edit does: its zone is refined aside again)
     asides.refineShown();
-    await settled();
+    await settled(h);
     assert(first && estimate() && estimate() !== first, "a later estimate of the new line replaces an earlier one");
     await pass(1);
     const kept = estimate();
@@ -784,10 +793,10 @@ const clockAt = await import("../game/clock");
     asides.fshown.clear();
     asides.refineShown();
     asides.fsolve = aside();
-    await settled();
+    await settled(h);
     assert(!worked && !asides.fshown.size && estimate() === kept, `${late}: replaced before their turn`);
     asides.refineShown();
-    await settled();
+    await settled(h);
     assert(worked === 1 && !asides.fshown.size && estimate() === kept, `${late}: and while they were worked out`);
     asides.endFocus();
   }
@@ -803,8 +812,6 @@ const clockAt = await import("../game/clock");
   const row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   const { submitNetwork, send, setAlone, linesNumbered } = DemandClient.prototype as unknown as { submitNetwork(s: Snap): void; send: unknown; setAlone: unknown; linesNumbered(repair: boolean): void };
   const empty = () => demandByDay.peek().every((d) => !d.view && !d.cities.size);
-  /** (a busy machine takes longer than one `settled`) */
-  const until = async (done: () => boolean) => { for (let k = 0; k < 100 && !done(); k++) await settled(); };
   /** a page showing the finished figures of `snap(1)`, one solve sent */
   const opened = async () => {
     const p = page(false), { h, result } = p;
@@ -815,7 +822,7 @@ const clockAt = await import("../game/clock");
     const rounds = (from: number, to: number, version = h.version) => { for (let r = from; r <= to; r++) for (const q of DAY) result(q, { summary: row(r), citySummary: { [zone]: row(r) } }, version); };
     submit(1);
     rounds(0, ROUNDS);
-    await until(() => !!h.pub.settled);
+    await settled(h);
     assert(h.pub.days[0].view!.final && h.pub.settled, "the game's figures are finished");
     return { ...p, submit, number, rounds, shown: demandByDay.peek() };
   };
@@ -832,7 +839,7 @@ const clockAt = await import("../game/clock");
     const { version } = h;
     number();
     rounds(0, ROUNDS);
-    await until(() => h.pub.settled?.version === version);
+    await settled(h);
     assert(empty(), "nor does what their solve ends with meanwhile");
     submit(2);
     assert(demandByDay.peek()[0].view?.version === version && asked() === 2, "which shows once that network comes");
@@ -849,26 +856,27 @@ const clockAt = await import("../game/clock");
     assert(asked() === 4 && solves[2].only?.length === 0 && !solves[3].only, "the workers stop the solve before it and start its own");
     result(0, HOLE, old);
     rounds(2, ROUNDS, old);
-    await settled();
+    await settled(h);
     assert(empty() && asked() === 4, "what the solve before it sends late shows nothing and starts nothing");
     rounds(0, ROUNDS);
-    await until(() => !!h.pub.settled);
+    await settled(h);
     assert(demandByDay.peek()[0].view?.version === h.version,"the new network's own figures show");
   }
   {
     // a publish under way as the new network comes: its days are being worked out
     const { h, submit, number, rounds } = await opened(), { inSums } = h.queries as unknown as { inSums: (...a: unknown[]) => Promise<unknown> };
     submit(2);
-    let go!: () => void, begun = false;
+    let go!: () => void, started!: () => void, begun = false;
     const wait = new Promise<void>((r) => { go = r; });
-    Object.assign(h.queries, { inSums: async (...a: unknown[]) => { begun = true; await wait; return inSums(...a); } });
+    const start = new Promise<void>((r) => { started = r; });
+    Object.assign(h.queries, { inSums: async (...a: unknown[]) => { begun = true; started(); await wait; return inSums(...a); } });
     rounds(0, ROUNDS);
-    await until(() => begun);
+    await Promise.race([start, settled(h)]);
     assert(begun, "the last solve's days are being worked out");
     number();
     submit(3);
     go();
-    await settled();
+    await settled(h);
     assert(empty(), "they are not shown once done");
   }
   {
@@ -891,7 +899,7 @@ const clockAt = await import("../game/clock");
       rounds(0, ROUNDS);
       const kept = await ahead(p, 3), sent = asked();
       assert(h.cache.cacheShown() && demandUpdating.peek(), `it shows, still to be solved (${h.cache.cacheLog?.miss})`);
-      await settled();
+      await settled(h);
       assert(demandByDay.peek() === kept, "the last game's solve puts nothing in it");
       number();
       assert(demandByDay.peek() === kept, "it stays as its lines are numbered");
