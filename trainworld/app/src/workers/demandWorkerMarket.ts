@@ -8,7 +8,8 @@ import { PURPOSE_KEYS } from "../game/purposeTable";
 import type { CorridorBook, CorridorRows } from "../game/demand";
 import type { Cluster } from "./demandClusters";
 import { dropSpareParts, forget } from "./demandWorkerPacks";
-import { cities, composedOf, everyday, inOrder, isEveryday, kindOf, marketParts, newSum, spareParts, state, termOf, viewOf, type JobCluster, type PartSum, type Population } from "./demandWorkerState";
+import { stepOf } from "./exactSum";
+import { cities, composedOf, everyday, isEveryday, kindOf, marketParts, spareParts, state, viewOf, type JobCluster, type PartSum, type Population } from "./demandWorkerState";
 import { marketOn } from "./demandWorkerNet";
 
 /**
@@ -34,7 +35,7 @@ export function askCorridorsAgain() {
   sentTables.clear();
   tableAsked = true;
 }
-const sendsTable = (q: number) => tableAsked || (q === 0 && state.mkt.includes(0));
+const sendsTable = (q: number) => tableAsked || (q === 0 && state.mine.includes(0));
 function corridorBook(p: IntercityApi): Book {
   const id = p.corridors_id(), comp = composedOf.get(p);
   if (madeBook?.id === id && madeBook.comp === comp) return madeBook;
@@ -209,20 +210,20 @@ export function purposeParts(q: number, nr: number, clusters: readonly JobCluste
   const kinds = Math.min(EVERYDAY_KEYS.length, Math.max(0, ...days.map((e) => e.purpose_count()), ...elsewhere));
   const keys: string[] = ["work", ...EVERYDAY_KEYS.slice(0, kinds)];
   if (regional) keys.push("longer");
-  const seg = newSum(keys.length * nr), board = newSum(keys.length * nr), alight = newSum(keys.length * nr);
+  const seg = new Float64Array(keys.length * nr), board = new Float64Array(keys.length * nr), alight = new Float64Array(keys.length * nr);
   // T-1373: the market's longer trips times their lean (`IntercityApi.lean_loads`), seg, board and
   // alight one after another; then (T-5958) the same three times their touristiness, and (T-7842) times their holiday share
   let lean: PartSum | undefined;
-  for (const c of inOrder(clusters)) {
+  for (const c of clusters) {
     // T-756: each population's route nodes go through its own view
     let map = c.nodeGlobal, m = map.length;
     const to = (p: Population) => { map = viewOf(c, p).nodeGlobal; m = map.length; };
     const add = (out: PartSum, at: number, v: ArrayLike<number>, from = 0) => {
       if (v.length < from + m) return; // nothing solved for this population (no network)
-      for (let r = 0; r < m; r++) out[at * nr + map[r]] += termOf(v[from + r]);
+      for (let r = 0; r < m; r++) out[at * nr + map[r]] += stepOf(v[from + r]);
     };
-    for (const a of inOrder(c.pops)) if (kindOf(a) === "commute" && pick(a)) { to(a); add(seg, 0, a.seg(q)); add(board, 0, a.board(q)); add(alight, 0, a.alight(q)); }
-    for (const e of inOrder(c.pops)) {
+    for (const a of c.pops) if (kindOf(a) === "commute" && pick(a)) { to(a); add(seg, 0, a.seg(q)); add(board, 0, a.board(q)); add(alight, 0, a.alight(q)); }
+    for (const e of c.pops) {
       if (!isEveryday(e) || !pick(e)) continue;
       to(e);
       const v = e.part_loads(q), k1 = Math.min(kinds, e.purpose_count());
@@ -237,7 +238,7 @@ export function purposeParts(q: number, nr: number, clusters: readonly JobCluste
       const v = part.commute_loads(q);
       const move = (v: Float32Array, from: number, to: number) => {
         for (let r = 0; r < m; r++) {
-          const g = map[r], s = termOf(v[from + r]), b = termOf(v[from + m + r]), a = termOf(v[from + 2 * m + r]);
+          const g = map[r], s = stepOf(v[from + r]), b = stepOf(v[from + m + r]), a = stepOf(v[from + 2 * m + r]);
           seg[to * nr + g] += s; seg[at * nr + g] -= s;
           board[to * nr + g] += b; board[at * nr + g] -= b;
           alight[to * nr + g] += a; alight[at * nr + g] -= a;
@@ -249,8 +250,8 @@ export function purposeParts(q: number, nr: number, clusters: readonly JobCluste
       if (e.length && e.length % (3 * m) === 0) for (let k = 0; k < Math.min(kinds, e.length / (3 * m)); k++) move(e, 3 * k * m, 1 + k);
       const l = part.lean_loads(q);
       if (l.length === 9 * m) {
-        lean ??= newSum(9 * nr);
-        for (let k = 0; k < 9; k++) for (let r = 0; r < m; r++) lean[k * nr + map[r]] += termOf(l[k * m + r]);
+        lean ??= new Float64Array(9 * nr);
+        for (let k = 0; k < 9; k++) for (let r = 0; r < m; r++) lean[k * nr + map[r]] += stepOf(l[k * m + r]);
       }
     }
   }

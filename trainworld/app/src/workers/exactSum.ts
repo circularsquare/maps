@@ -1,31 +1,11 @@
 /**
- * T-3373 B stage 2 (`?exactSum=1`, notes/T-3373-B-plan.md "Exact sums"): sums across populations that come out
+ * T-3373 B (notes/T-3373-B-plan.md "Exact sums"): sums across populations that come out
  * the same in any order. Each term is rounded to a whole number of steps (`LOAD_SCALE` or `FARE_SCALE` steps a
  * rider or a dollar) and held in an f64, where such numbers add exactly while a total stays under 2^53 steps
  * (2^33 riders, 2^29 dollars); the total is rounded to f32 once, where the kernel or a result takes it. So a
  * network's figures do not depend on which worker added which population, or in what order. No imports, so a
  * check loads it in Node (`checks/t3373-sums.mjs`).
  */
-
-/** T-3373 B (on by default from stage 9): each zone and the market go to their solving holders (`Holding`,
- * demandPlan.ts). `?split=0` keeps the old unsplit pool; `?split=all` holds everything in
- * every worker through the same code. */
-export const SPLIT: "off" | "all" | "plan" = (() => {
-  if (typeof location === "undefined") return "off";
-  const q = new URLSearchParams(location.search);
-  const v = q.get("split");
-  if (v === "0") return "off";
-  if (v === "all") return "all";
-  return "plan";
-})();
-
-/** What a solving worker's `init` carries: exact whole-step sums on by default with the split pool (and with
- * `?exactSum=1` when `?split=0`); dev `?sumOrder=reverse` takes every such sum's populations in reverse order */
-export const SUM_FLAGS: { exactSum?: true; reverseSums?: true } = (() => {
-  if (typeof location === "undefined") return {};
-  const q = new URLSearchParams(location.search), dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;
-  return { ...(q.get("exactSum") === "1" || SPLIT === "plan" ? { exactSum: true as const } : {}), ...(dev && q.get("sumOrder") === "reverse" ? { reverseSums: true as const } : {}) };
-})();
 
 /** steps a rider: a load's term is off by at most 2^-21 of a rider */
 export const LOAD_SCALE = 2 ** 20;

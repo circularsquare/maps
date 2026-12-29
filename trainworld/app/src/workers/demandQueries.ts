@@ -10,7 +10,6 @@ import { PERIODS } from "../game/periods";
 import { AIRPORT_KIND, EVERYDAY_KEYS, isLong, membersOf, type PurposeFilter } from "../game/purposes";
 import { ALL_PERIODS, isKeptSelection, MARKET_POP, MARKET_QUERIES, ZONE_QUERIES, type Answer, type SelSquares, type FromDemand, type QueryKind, type ToDemand } from "./demandProtocol";
 import { flowsBody, selectionFlows, signature, stationFlows, sumParts, type FlowsAnswer, type FromSums, type PurposePart, type SumsAsk, type SumsCtx, type ToSums } from "./demandSums";
-import { SUM_FLAGS } from "./exactSum";
 import { MARKET_UNIT } from "./demandPlan";
 import { primeDealt } from "../game/farChunks";
 import { tripLengthsOf, type TripLengths } from "../game/tripLengths";
@@ -307,7 +306,7 @@ export class DemandQueries {
   }
 
   /**
-   * T-3373 B (`?split=1`): the workers a question about a split solve goes to, by its plan (demandProtocol
+   * T-3373 B: the workers a question about a split solve goes to, by its plan (demandProtocol
    * `ZONE_QUERIES`), and the populations their answers must cover between them; null as without the split (no
    * split, the aux worker named, or a question of another kind). Each zone and the market have one solving holder.
    */
@@ -1013,8 +1012,8 @@ export class DemandQueries {
 
   /** Every solving worker's transfers with either end at one of `nodes` (`transfers`' answer), in
    * worker (period) order; null unless every period answered. */
-  private async transferParts(t: Target, nodes: number[]): Promise<(Float32Array | Float64Array)[] | null> {
-    const ids = Uint32Array.from(nodes), parts: (Float32Array | Float64Array)[] = [];
+  private async transferParts(t: Target, nodes: number[]): Promise<Float64Array[] | null> {
+    const ids = Uint32Array.from(nodes), parts: Float64Array[] = [];
     let mask = 0;
     // T-1816: a zone the network's solve does not cover (panned away) answers nothing, and any zone it covers
     // answers for every line, so a covered one is asked then
@@ -1066,7 +1065,7 @@ export class DemandQueries {
       out[i++] = Number(station);
     };
     // (T-3373 B: with exact sums in the pair order, whichever worker added which pair first)
-    for (const [key, riders] of SUM_FLAGS.exactSum ? [...sum].sort((x, y) => x[0] - y[0]) : sum) {
+    for (const [key, riders] of [...sum].sort((x, y) => x[0] - y[0])) {
       write(at[Math.floor(key / at.length)]);
       write(at[key % at.length]);
       out[i++] = riders;

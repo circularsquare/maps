@@ -4,7 +4,7 @@ import { IntercityApi } from "../wasm/demand/sim";
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
 import type { DemandNetwork } from "./demandProtocol";
 import { VIEW_TOLERANCE } from "./demandView";
-import { cityOn, held, heldOn, marketFare, marketNet, marketSt, state, trail, type FareOf, type NetIds, type PartSum, type Population } from "./demandWorkerState";
+import { cityOn, held, heldOn, marketFare, marketNet, marketSt, state, trail, type FareOf, type NetIds, type Population } from "./demandWorkerState";
 
 /** T-1862: the settle moves lines no edit touched by float noise (0.12 s and 0.08% seen, T-1850);
  * one train on a line of under 500 an hour is past 0.2%. Span is compared exactly */
@@ -254,18 +254,8 @@ class Kept<K, T> {
     while (this.at.size > this.max) this.delete(this.at.keys().next().value!);
   }
 }
-const moveSum = (t: PartSum, map: Int32Array, N1: number): PartSum => {
-  const N0 = map.length, out = t instanceof Float64Array ? new Float64Array(3 * N1) : new Float32Array(3 * N1);
-  for (let k = 0; k < N0; k++) { const m = map[k]; if (m >= 0) for (let b = 0; b < 3; b++) out[b * N1 + m] = t[b * N0 + k]; }
-  return out;
-};
 /** T-1733: a market part's route nodes, for the network it holds solved, untouched since (one figure, no periods) */
 export const marketOn = new Kept<IntercityApi, Uint32Array>((g, map) => g.map((v) => (v === NONE || map[v] < 0 ? NONE : map[v])));
-/** T-1607, T-1733: the cities' side of a shared period keeps the market's last loads there (the other
- * worker's), whole-network route nodes */
-export const sharedMkt = new Kept<IntercityApi, PartSum>(moveSum);
-/** T-1733: the same per round as each was priced on (`trail`), round 0 to the last */
-export const sharedTrail = new Kept<IntercityApi, PartSum[]>((rounds, map, N1) => rounds.map((t) => moveSum(t, map, N1)));
 /** T-1609: per cluster `sig` and period, the last whole solve's loads before the capacity fit over
  * those after it, where they differ (route nodes of the whole network, the three blocks as `step`'s
  * totals): the frozen loads a local refine crowds on are the populations' capped loads times this */
@@ -289,8 +279,8 @@ export function remapKept(next: NetIds | null) {
   lastNet = same ? { ...next, stops: layout!.stops } : next;
   if (!same) layout = next && { lines: next.lines, stations: next.stations, lineN: next.lineN, stops: next.stops };
   maps.clear();
-  if (!netBefore || !next) { marketOn.clear(); marketSt.clear(); sharedMkt.clear(); sharedTrail.clear(); capRatio.clear(); marketNet.clear(); return; }
-  for (const t of [marketOn, sharedMkt, sharedTrail, capRatio]) t.turn();
+  if (!netBefore || !next) { marketOn.clear(); marketSt.clear(); capRatio.clear(); marketNet.clear(); return; }
+  for (const t of [marketOn, capRatio]) t.turn();
   // (a ratio is read only by a cluster its populations hold, or that the last solve had; one left behind would hold on to
   // its network)
   capRatio.only(new Set([...held.values(), ...state.jobClusters.map((c) => c.sig)]));
@@ -303,5 +293,5 @@ export function disturbed(p: Population) {
   trail.delete(p);
   marketNet.delete(p);
   marketFare.delete(p);
-  if (p instanceof IntercityApi) { marketOn.delete(p); marketSt.delete(p); sharedMkt.delete(p); sharedTrail.delete(p); }
+  if (p instanceof IntercityApi) { marketOn.delete(p); marketSt.delete(p); }
 }

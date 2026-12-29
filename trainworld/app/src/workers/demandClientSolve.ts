@@ -211,7 +211,7 @@ export class DemandClientSolve {
    */
   private roughSoon(svc: Service, need: Set<CityId> | null) {
     const id = activeCity.peek();
-    // (T-3373 B: under `?split=1` the zone in view's holder solves it alone; `postSolve`)
+    // (T-3373 B: the zone in view's holder solves it alone; `postSolve`)
     if (this.h.asides.fpool?.alive || !need?.has(id) || !this.h.packs.viewedSet().has(id) || !this.h.memCtrl.allReady() || !this.h.packs.opened.has(id)) return;
     if (this.rough?.svc === svc && this.rough.id === id) return;
     // a zone with figures is solved rough only for lines new since them, which take its free-flow
@@ -365,12 +365,11 @@ export class DemandClientSolve {
     for (const w of this.h.workers) w.postMessage({ kind: "solve", version, net, ids, rounds: ROUNDS, only: [] } satisfies ToDemand);
   }
 
-  /** A solve to every worker, each solving worker told its part of the origins (T-1543). */
+  /** Only solving workers receive the holding plan. */
   private postSolve(job: Extract<ToDemand, { kind: "solve" }>) {
     const msg = { ...job, onScreen: this.h.pub.onScreen() };
     const n = this.h.computeN;
-    // T-3373 B: under `?split=1` each solving worker its holding plan (no T-1543 parts: every solve is whole)
-    const plan = this.h.holding && this.splitPlan(msg.version);
+    const plan = this.splitPlan(msg.version);
     if (plan) {
       // (a rough solve: its zone's holder alone solves it, and says what it solves; the other solving workers leave
       // what they were solving and wait, never ready for it, until the whole solve supersedes it)
@@ -379,7 +378,7 @@ export class DemandClientSolve {
       if (s && msg.only) s.lead = plan.active[0];
       return this.h.workers.forEach((w, i) => w.postMessage(i < n ? { ...msg, split: { ...plan, me: i } } : msg));
     }
-    this.h.workers.forEach((w, i) => w.postMessage(n > 1 && i < n ? { ...msg, part: [i, n] } : msg));
+    this.h.workers.forEach((w) => w.postMessage(msg));
   }
 
   /** T-3373 B: the solve's holding plan: its zones (the solve's, in the registry's order) with their boxes, holders, and per-period solvers */
@@ -439,9 +438,9 @@ export class DemandClientSolve {
       if (u) { this.unitMsMax = Math.max(this.unitMsMax, performance.now() - u.at); this.unitTimedIn = u.version; }
       this.inUnit[i] = null;
     }
-    if (msg.kind === "loads" && msg.to) {
+    if (msg.kind === "loads") {
       // T-3373 B: on to the cluster's other holders
-      msg.to.forEach((j, k) => { if (j !== i && j < this.h.computeN) this.h.workers[j].postMessage(msg, k === msg.to!.length - 1 ? [msg.loads.buffer] : []); });
+      msg.to.forEach((j, k) => { if (j !== i && j < this.h.computeN) this.h.workers[j].postMessage(msg, k === msg.to.length - 1 ? [msg.loads.buffer] : []); });
       return;
     }
     if (msg.kind === "zones") {
@@ -451,12 +450,6 @@ export class DemandClientSolve {
     if (msg.kind === "facts") {
       // T-3373 B stage 6: on to the cluster's other holders, or every other solving worker
       for (const j of msg.to ?? Array.from({ length: this.h.computeN }, (_, k) => k)) if (j !== i && j < this.h.computeN) this.h.workers[j].postMessage(msg);
-      return;
-    }
-    if (msg.kind === "loads") {
-      // T-1607: on to the worker solving the period's other side
-      const to = msg.side === "cities" ? this.h.memCtrl.marketsOf.findIndex((qs) => qs.includes(msg.period)) : this.h.memCtrl.periodsOf.findIndex((qs, j) => j < this.h.computeN && qs.includes(msg.period));
-      if (to >= 0 && to !== i) this.h.workers[to].postMessage(msg, [msg.loads.buffer]);
       return;
     }
     if (msg.kind === "look") {

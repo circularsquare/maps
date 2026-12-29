@@ -118,7 +118,7 @@ export const serviceSizes = (h: DemandClient, svc: Service, zones: Iterable<City
  * solve `s`, or with null one not sent yet. `only`: just the cluster solved ahead is waited for. */
 export function wholeLeft(h: DemandClient, s: Solve | null, sizes: Sizes, to: number, now: number, only = false): number {
   const n = Math.max(1, h.computeN), tally = s?.tally ?? newTally(), sent = Array.from({ length: n }, (_, w) => tally.plans[w]);
-  const worker = (id: string | null, q: number) => h.holding?.solver(id ?? MARKET_UNIT)?.[q] ?? (id === null ? h.memCtrl.marketsOf : h.memCtrl.periodsOf).findIndex((qs, j) => j < n && qs.includes(q));
+  const worker = (id: string | null, q: number) => h.holding?.solver(id ?? MARKET_UNIT)?.[q] ?? 0;
   const guess = sent.every(Boolean) ? [] : dealt(sizes, n, worker);
   const inAt = (r?: { published?: number; roundAt?: number[] } | null) => Array.from({ length: ROUNDS + 1 }, (_, k) => (r && k <= (r.published ?? -1) ? r.roundAt?.[k] ?? s!.sentAt : undefined));
   return loadLeft(sizes, sent.map((p, w) => p ?? guess[w]), tally, startSpeed(), to, now, { at: inAt(s), ahead: inAt(s?.ahead && s.got.clusterRes?.get(s.ahead.key)), only });

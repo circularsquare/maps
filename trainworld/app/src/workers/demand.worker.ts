@@ -59,10 +59,6 @@ onmessage = (e: MessageEvent<ToDemand>) => {
         state.aux = !!msg.aux;
         state.bareToo = !!msg.bareToo;
         state.mine = msg.periods;
-        state.mkt = msg.markets ?? state.mine;
-        state.shareMarkets = !!msg.share;
-        state.exactSums = !!msg.exactSum;
-        state.reverseSums = !!msg.reverseSums;
         state.groupMasks = (msg.groups ?? []).map((g) => g.reduce((m, q) => m | (1 << q), 0));
         // T-173: one worker opens a small synthetic everyday layer first, so the browser has
         // optimised that code before the real cities open in every worker at once
@@ -140,7 +136,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     state.dealt = msg;
     if (!state.busy) deal();
   } else if (msg.kind === "loads") {
-    inbox.set(`${msg.version}:${msg.cluster}:${msg.period}:${msg.round}${msg.from === undefined ? "" : `:${msg.from}`}${msg.tag ? `:${msg.tag}` : ""}`, msg.loads);
+    inbox.set(`${msg.version}:${msg.cluster}:${msg.period}:${msg.round}:${msg.from}${msg.tag ? `:${msg.tag}` : ""}`, msg.loads);
     state.wake?.();
   } else if (msg.kind === "facts") {
     factsIn.set(`${msg.version}:${msg.key}:${msg.from}`, msg.data);

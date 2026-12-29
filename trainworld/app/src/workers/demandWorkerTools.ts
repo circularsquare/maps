@@ -9,15 +9,15 @@ import { faresIn } from "../game/fareDefault";
 import { fareScale, fareWeight, marketFareWeight } from "../game/income";
 import { popFares } from "./popFares";
 import { allNamed, comeMax, LineKind, type DemandNetwork, type ExactParts } from "./demandProtocol";
-import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf } from "./exactSum";
+import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf, toF32 } from "./exactSum";
 import { clusterView } from "./demandClusters";
 import { applyWindow } from "./marketWindow";
-import { capRatio, disturbed, NONE, sharedTrail } from "./demandWorkerNet";
+import { capRatio, disturbed, NONE } from "./demandWorkerNet";
 import { cityRows } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
 import { layoutAt } from "./demandLayoutSpan";
 import { capOr, crowdOr, isBadLoad, solveCrowdedOr, type RefusalInfo } from "./crowdRefusal";
-import { addPass, asF32, boardsOf, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, holeIn, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, noteRecovered, onSide, ready, sendMessage, setOn, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Side } from "./demandWorkerState";
+import { addPass, boardsOf, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, holeIn, inbox, isEveryday, keepTrail, keepTrails, kindOf, noteRecovered, ready, sendMessage, setOn, state, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population } from "./demandWorkerState";
 
 const NO_STOP_SCALES = new Float32Array(0);
 let dayTable: ReturnType<typeof day_factors> | null = null;
@@ -48,7 +48,6 @@ export interface LocalBooks {
 /** `localSolve`'s options (its comment) */
 export interface LocalOpts {
   ratioSig?: string;
-  shared?: (PartSum | undefined)[];
   win?: { sub: IntercityApi; less: (q: number) => Float32Array | null };
   stage?: 0 | 1;
   done?: (q: number, last: boolean) => void;
@@ -137,13 +136,12 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
 }
 
 // the clusters' loads, all their populations', per route node of the whole network
-// (`pick`: only those populations, T-1607)
-function sumAll(ctx: JobCtx, cs: JobCluster[], read: (a: Population) => Float32Array, out: PartSum = newSum(ctx.nodes), at = 0, pick?: (a: Population) => boolean, step = LOAD_SCALE): PartSum {
-  for (const c of inOrder(cs)) {
-    for (const a of inOrder(c.pops)) {
+function sumAll(ctx: JobCtx, cs: JobCluster[], read: (a: Population) => Float32Array, out: PartSum = new Float64Array(ctx.nodes), at = 0, pick?: (a: Population) => boolean, step = LOAD_SCALE): PartSum {
+  for (const c of cs) {
+    for (const a of c.pops) {
       if (pick && !pick(a)) continue;
       const map = viewOf(c, a).nodeGlobal, v = read(a);
-      for (let k = 0; k < map.length; k++) out[at + map[k]] += termOf(v[k] ?? 0, step);
+      for (let k = 0; k < map.length; k++) out[at + map[k]] += stepOf(v[k] ?? 0, step);
     }
   }
   return out;
@@ -151,7 +149,7 @@ function sumAll(ctx: JobCtx, cs: JobCluster[], read: (a: Population) => Float32A
 
 // the cluster's loads on a population's own route nodes; at a pad, the riders aboard as
 // its boardings (`PopView.pads`)
-function ownOfIn(ctx: JobCtx, c: JobCluster, a: Population, total: PartSum) {
+function ownOfIn(ctx: JobCtx, c: JobCluster, a: Population, total: Float32Array | Float64Array) {
   const N = ctx.nodes, { nodeGlobal: map, pads } = viewOf(c, a), nr = map.length, own = new Float32Array(3 * nr);
   for (let k = 0; k < nr; k++) { const g = map[k]; own[k] = total[g]; own[nr + k] = total[N + g]; own[2 * nr + k] = total[2 * N + g]; }
   for (const k of pads) { own[nr + k] = own[k]; own[2 * nr + k] = 0; }
@@ -170,17 +168,17 @@ function comeRaw(ctx: JobCtx, cs: JobCluster[], q: number, pick?: (a: Population
 
 function comeOf(ctx: JobCtx, cs: JobCluster[], q: number, pick?: (a: Population) => boolean): Float32Array {
   const [f, r] = comeRaw(ctx, cs, q, pick);
-  return comeMax(asF32(f), asF32(r));
+  return comeMax(toF32(f), toF32(r));
 }
 
 // T-1530: the transfers in at each route node of the whole network, every kind of day: a
 // population's weekday figures times the factor its `transfers_day` scales its pairs by
 function xferDays(ctx: JobCtx, cs: JobCluster[], q: number, pick?: (a: Population) => boolean): PartSum {
-  const N = ctx.nodes, D = DEMAND_DAYS.length, out = newSum(D * N);
+  const N = ctx.nodes, D = DEMAND_DAYS.length, out = new Float64Array(D * N);
   const table = dayTable ??= day_factors(), K = PURPOSE_KEYS.length, P = PERIODS.length;
   const f = (day: number, p: number) => (day === 0 ? 1 : table[(day * K + p) * P + q] ?? 1);
-  for (const c of inOrder(cs))
-    for (const a of inOrder(c.pops)) {
+  for (const c of cs)
+    for (const a of c.pops) {
       if (pick && !pick(a)) continue;
       const v = a.transfers_in(q);
       if (!v.length) continue;
@@ -196,7 +194,7 @@ function xferDays(ctx: JobCtx, cs: JobCluster[], q: number, pick?: (a: Populatio
           for (let i = 0; 4 * i < kinds.length; i++) { rail += kinds[4 * i + 1]; weighted += kinds[4 * i + 1] * f(day, 1 + i); }
           k = rail > 0 ? weighted / rail : 0;
         }
-        for (let j = 0, o = day * N; j < map.length; j++) out[o + map[j]] += termOf(v[j] * k);
+        for (let j = 0, o = day * N; j < map.length; j++) out[o + map[j]] += stepOf(v[j] * k);
       }
     }
   return out;
@@ -205,39 +203,30 @@ function xferDays(ctx: JobCtx, cs: JobCluster[], q: number, pick?: (a: Populatio
 // period q's figures over the clusters `cs` (all of them for a result), as the state stands.
 // `part` (T-1543): this worker's part of the period's origins, its market left out of a period
 // it does not hold (`noMarket`)
-// (T-1607 `part.side`: one side of a shared period, its populations alone)
-// (T-1733 `extra`: loads to add, three blocks as `step`'s totals: a shared period's market loads,
-// which the other worker holds, all counted as longer trips)
 // (T-1735 `delta`: loads to add by purpose, `marketBlocks`' blocks: a window's pairs' new loads
 // less their old)
-function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobCluster[], part?: { at: [number, number]; noMarket: boolean; side?: Side }, extra?: PartSum, delta?: Float32Array[]) {
+function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobCluster[], part?: { at: [number, number]; noMarket: boolean }, delta?: Float32Array[]) {
   const { n } = ctx, jobNodes = ctx.nodes;
-  const side = part?.side, basePick = side ? (a: Population) => onSide(side, a) : undefined;
-  const pick = ctx.solvesQ ? (a: Population) => (!basePick || basePick(a)) && ctx.solvesQ!(a, q) : basePick;
+  const pick = ctx.solvesQ ? (a: Population) => ctx.solvesQ!(a, q) : undefined;
   const zp = zonePops(cs);
   // in the job's order (the registry's): the summary adds the cities up in it
-  const ids = side === "market" ? [] : [...zp].filter(([, z]) => z.a && (!pick || pick(z.a))).map(([id]) => id).sort((x, y) => CITY_ORDER.get(x)! - CITY_ORDER.get(y)!);
+  const ids = [...zp].filter(([, z]) => z.a && (!pick || pick(z.a))).map(([id]) => id).sort((x, y) => CITY_ORDER.get(x)! - CITY_ORDER.get(y)!);
   // the market's figures are all its parts' as they stand, whichever clusters are asked for
   const hasMarket = cs.some((c) => !!c.part && (!pick || pick(c.part)));
   const market = hasMarket && !part?.noMarket ? marketFigures(state.jobClusters.flatMap((c) => c.part ? [c.part] : []), q) : null;
   const seg = sumAll(ctx, cs, a => a.seg(q), undefined, 0, pick), board = sumAll(ctx, cs, a => a.board(q), undefined, 0, pick), alight = sumAll(ctx, cs, a => a.alight(q), undefined, 0, pick), loadOfCrush = sumAll(ctx, cs, a => a.load_of_crush(q), undefined, 0, pick, CRUSH_SCALE), fareX = sumAll(ctx, cs, a => a.fare_extra(q), undefined, 0, pick, FARE_SCALE), baseX = sumAll(ctx, cs, a => a.base_extra(q), undefined, 0, pick, FARE_SCALE), xferIn = xferDays(ctx, cs, q, pick);
   // T-5901: the riders the hold turned away from each stop, its trains full: its boardings before the hold less after.
-  // A plain sum, so parts add; the loads added below (`extra`, `delta`) carry no such riders
+  // A plain sum, so parts add; the loads added below (`delta`) carry no such riders
   const arriveSum = beforeHold(ctx, cs, q, pick);
   for (let k = 0; k < jobNodes; k++) arriveSum[k] = Math.max(0, arriveSum[k] - board[k]);
   const parts = purposeParts(q, jobNodes, cs, hasMarket, pick);
-  if (extra) {
-    const at = hasMarket ? (parts.keys.length - 1) * jobNodes : -1;
-    for (const [b, [all, of]] of ([[seg, parts.seg], [board, parts.board], [alight, parts.alight]] as const).entries())
-      for (let k = 0; k < jobNodes; k++) { const x = extra[b * jobNodes + k]; all[k] += x; if (at >= 0) of[at + k] += x; }
-  }
   if (delta?.[0]) {
     const own = (read: (a: Population) => Float32Array, step?: number) => sumAll(ctx, cs, read, undefined, 0, (a) => kindOf(a) === "market" && (!pick || pick(a)), step);
     const market = { seg: own((a) => a.seg(q)), loadOfCrush: own((a) => a.load_of_crush(q), CRUSH_SCALE), fareX: own((a) => a.fare_extra(q), FARE_SCALE), baseX: own((a) => a.base_extra(q), FARE_SCALE) };
     applyWindow({ seg, board, alight, loadOfCrush, fareX, baseX, parts }, market, delta);
   }
   for (let k = 0; k < jobNodes; k++) arriveSum[k] += board[k];
-  const board32 = asF32(board), arrive = asF32(arriveSum);
+  const board32 = toF32(board), arrive = toF32(arriveSum);
   const citySummary = {} as Record<CityId, number[]>, cityParts = {} as Record<CityId, number[]>;
   for (const id of ids) {
     const { a, e } = zp.get(id)!;
@@ -247,39 +236,39 @@ function figures(ctx: JobCtx, q: number, round: number, ms: number, cs: JobClust
   }
   const intercitySummary = market ? market.summary : [];
   const summary = [round, 0, 0, 0, ms, 0, 0, 0, 0, 0];
-  for (const v of inOrder([...ids.map((id) => citySummary[id]), intercitySummary])) for (const k of [1, 2, 3, 5]) summary[k] += termOf(v[k] ?? 0);
+  for (const v of [...ids.map((id) => citySummary[id]), intercitySummary]) for (const k of [1, 2, 3, 5]) summary[k] += stepOf(v[k] ?? 0);
   // T-1300: rail trips per curve dollar dearer on every fare, local and the market's (each
   // population's per perceived minute, summary slot 10, times its minutes a curve dollar), and
   // how far the trips' sensitivity reaches as against their riders: the sensitivity-weighted
   // mean km over the rider-weighted one (slots 11 and 12)
   const perDollar = (id: CityId) => { const c = cityById(id).country; return fareWeight(c) * fareScale(c, faresIn(n.fare, id).scales); };
   const reach = (d: number, dKm: number, rail: number, km: number) => (d < 0 && km > 0 && rail > 0 ? (dKm / d) / (km / rail) : 1);
-  const ls = inOrder(ids).reduce((a, id) => {
+  const ls = ids.reduce((a, id) => {
     const v = citySummary[id], w = perDollar(id);
-    return [a[0] + termOf((v[10] ?? 0) * w), a[1] + termOf((v[11] ?? 0) * w), a[2] + termOf(v[2] ?? 0), a[3] + termOf(v[12] ?? 0)];
+    return [a[0] + stepOf((v[10] ?? 0) * w), a[1] + stepOf((v[11] ?? 0) * w), a[2] + stepOf(v[2] ?? 0), a[3] + stepOf(v[12] ?? 0)];
   }, [0, 0, 0, 0]);
   const im = intercitySummary;
   const fareSense: [number, number, number, number] = [ls[0], (im[10] ?? 0) * marketFareWeight(n.fare.scales), reach(ls[0], ls[1], ls[2], ls[3]), reach(im[10] ?? 0, im[11] ?? 0, im[2] ?? 0, im[12] ?? 0)];
   // T-3373 B stage 2: a part (added to the others' on the page) carries its sums unrounded as well
-  const exact: ExactParts | undefined = part && seg instanceof Float64Array ? {
-    seg, board: board as Float64Array, alight: alight as Float64Array, loadOfCrush: loadOfCrush as Float64Array, fareX: fareX as Float64Array, baseX: baseX as Float64Array, xferIn: xferIn as Float64Array, arrive: arriveSum as Float64Array,
-    parts: { seg: parts.seg as Float64Array, board: parts.board as Float64Array, alight: parts.alight as Float64Array, ...(parts.lean ? { lean: parts.lean as Float64Array } : {}) },
-  } : undefined;
-  const parts32 = { keys: parts.keys, seg: asF32(parts.seg), board: asF32(parts.board), alight: asF32(parts.alight), ...(parts.lean ? { lean: asF32(parts.lean) } : {}) };
-  const [seg32, alight32, crush32, fareX32, baseX32, xferIn32] = [seg, alight, loadOfCrush, fareX, baseX, xferIn].map(asF32);
-  const hole = holeIn(cs, q, pick, !!extra || !!part?.noMarket, [summary, fareSense, seg32, board32, alight32, arrive, crush32, fareX32, baseX32, xferIn32, parts32.seg, parts32.board, parts32.alight]);
-  const msg = { version: ctx.version, period: q, ...(hole ? { hole } : {}), summary, fareSense, citySummary, cityParts, intercitySummary, intercityParts: market ? market.parts : [], corridorKey: market?.corridorKey, corridorBook: market?.corridorBook, corridorShares: market?.corridorShares, corridorRail: market?.corridorRail, everydayPlaces: market?.everydayPlaces, seg: seg32, board: board32, alight: alight32, arrive, loadOfCrush: crush32, fareX: fareX32, baseX: baseX32, xferIn: xferIn32, parts: parts32, ms, setupMs: ctx.setupMs, memBytes: wasm_memory_bytes(), ...(part ? { part: part.at, fareRaw: ls as [number, number, number, number] } : {}), ...(exact ? { exact } : {}) };
+  const partial = part ? { part: part.at, fareRaw: ls as [number, number, number, number], exact: {
+    seg, board, alight, loadOfCrush, fareX, baseX, xferIn, arrive: arriveSum,
+    parts: { seg: parts.seg, board: parts.board, alight: parts.alight, ...(parts.lean ? { lean: parts.lean } : {}) },
+  } satisfies ExactParts } : undefined;
+  const exact = partial?.exact;
+  const parts32 = { keys: parts.keys, seg: toF32(parts.seg), board: toF32(parts.board), alight: toF32(parts.alight), ...(parts.lean ? { lean: toF32(parts.lean) } : {}) };
+  const [seg32, alight32, crush32, fareX32, baseX32, xferIn32] = [seg, alight, loadOfCrush, fareX, baseX, xferIn].map(toF32);
+  const hole = holeIn(cs, q, pick, !!part?.noMarket, [summary, fareSense, seg32, board32, alight32, arrive, crush32, fareX32, baseX32, xferIn32, parts32.seg, parts32.board, parts32.alight]);
+  const base = { version: ctx.version, period: q, ...(hole ? { hole } : {}), summary, fareSense, citySummary, cityParts, intercitySummary, intercityParts: market ? market.parts : [], corridorKey: market?.corridorKey, corridorBook: market?.corridorBook, corridorShares: market?.corridorShares, corridorRail: market?.corridorRail, everydayPlaces: market?.everydayPlaces, seg: seg32, board: board32, alight: alight32, arrive, loadOfCrush: crush32, fareX: fareX32, baseX: baseX32, xferIn: xferIn32, parts: parts32, ms, setupMs: ctx.setupMs, memBytes: wasm_memory_bytes() };
+  const msg = partial ? { ...base, ...partial } : base;
   const ex = exact ? [exact.seg, exact.board, exact.alight, exact.loadOfCrush, exact.fareX, exact.baseX, exact.xferIn, exact.arrive, exact.parts.seg, exact.parts.board, exact.parts.alight, ...(exact.parts.lean ? [exact.parts.lean] : [])].map((a) => a.buffer as ArrayBuffer) : [];
   const big = [market?.corridorRail?.buffer, market?.corridorBook?.totals.buffer, market?.corridorBook?.own.buffer, market?.corridorBook?.apart.buffer, ...ex].filter((b): b is ArrayBuffer => !!b);
   return { msg, transfer: [seg32.buffer, board32.buffer, alight32.buffer, arrive.buffer, crush32.buffer, fareX32.buffer, baseX32.buffer, xferIn32.buffer, parts32.seg.buffer, parts32.board.buffer, parts32.alight.buffer, ...(parts32.lean ? [parts32.lean.buffer] : []), ...big] };
 }
 
-const sharedOf = (c: JobCluster, q: number, shared?: (PartSum | undefined)[]) => (c.part && !(c.part.solved_mask() & (1 << q)) ? shared?.[q] : undefined);
-
 // T-1735: population a's period-q loads added to `out` (three blocks per route node of the whole network)
-function addOwn(ctx: JobCtx, c: JobCluster, a: Population, q: number, out: PartSum) {
+function addOwn(ctx: JobCtx, c: JobCluster, a: Population, q: number, out: Float32Array | Float64Array) {
   const N = ctx.nodes, map = viewOf(c, a).nodeGlobal, s = a.seg(q), b = a.board(q), l = a.alight(q);
-  const t = out instanceof Float64Array ? termOf : (x: number) => x;
+  const t = out instanceof Float64Array ? stepOf : (x: number) => x;
   for (let k = 0; k < map.length; k++) { const g = map[k]; out[g] += t(s[k]); out[N + g] += t(b[k]); out[2 * N + g] += t(l[k]); }
 }
 
@@ -288,8 +277,6 @@ function addOwn(ctx: JobCtx, c: JobCluster, a: Population, q: number, out: PartS
 // their last solve was priced, `trail`) plus their own, then held to the trains' room
 // as `step` holds them. The others keep their figures: the result is theirs with the fresh
 // populations' in place of the ones they replace. False if a newer network came.
-// (T-1733: `ratioSig` the cluster the frozen populations last solved; `shared` a shared period's
-// market loads, for a period the market part here does not hold)
 /**
  * T-7173: single owner for a frozen population set's round loads. Reads every trail through
  * `fullTrail`, falling back to ended loads with `capRatio` when any population lacks a full trail.
@@ -302,19 +289,19 @@ function frozenLoads(ctx: JobCtx, c: JobCluster, pops: readonly Population[], q:
   if (!onTrail) {
     const popSet = new Set(pops);
     const pick = (a: Population) => popSet.has(a);
-    const frozen = newSum(3 * N);
+    const frozen = new Float64Array(3 * N);
     sumAll(ctx, [c], (a) => a.seg(q), frozen, 0, pick);
     sumAll(ctx, [c], (a) => a.board(q), frozen, N, pick);
     sumAll(ctx, [c], (a) => a.alight(q), frozen, 2 * N, pick);
     const r = ratioSig === undefined ? undefined : capRatio.get(ratioSig)?.[q];
-    if (r) for (let i = 0; i < r.idx.length; i++) frozen[r.idx[i]] = state.exactSums ? stepOf(frozen[r.idx[i]] * r.v[i]) : frozen[r.idx[i]] * r.v[i];
+    if (r) for (let i = 0; i < r.idx.length; i++) frozen[r.idx[i]] = stepOf(frozen[r.idx[i]] * r.v[i]);
     ended = frozen;
   }
   const at = (round: number): PartSum => {
-    const out = ended ? ended.slice() : newSum(3 * N);
-    if (!ended) inOrder(pops.map((a, i) => [a, i] as const)).forEach(([a, i]) => {
+    const out = ended ? ended.slice() : new Float64Array(3 * N);
+    if (!ended) pops.forEach((a, i) => {
       const v = trails[i]![round]!, map = viewOf(c, a).nodeGlobal, nr = map.length;
-      for (let b = 0; b < 3; b++) for (let k = 0; k < nr; k++) if (map[k] !== NONE) out[b * N + map[k]] += termOf(v[b * nr + k]);
+      for (let b = 0; b < 3; b++) for (let k = 0; k < nr; k++) if (map[k] !== NONE) out[b * N + map[k]] += stepOf(v[b * nr + k]);
     });
     return out;
   };
@@ -332,7 +319,7 @@ function frozenLoads(ctx: JobCtx, c: JobCluster, pops: readonly Population[], q:
 // (`locals`) send theirs each round as they solve, the frozen ones theirs at once (`sendFrozen`); and the
 // market's holder sends the window's final, whose loads it alone holds)
 async function localSolve(ctx: JobCtx, c: JobCluster, fresh: Population[], o: LocalOpts): Promise<boolean | null> {
-  const { ratioSig = c.sig, shared, win, stage = 1, done, periods = state.mine, books, hl } = o;
+  const { ratioSig = c.sig, win, stage = 1, done, periods = state.mine, books, hl } = o;
   const N = ctx.nodes, isFresh = (a: Population) => fresh.includes(a), order = c.solveOrder.filter(isFresh);
   const trails = new Map(order.map((p) => [p, trail.get(p)]));
   setUpPops(ctx, c, setUpOrder(win ? [...order, win.sub] : order), win && c.part && win.sub.same_market(c.part) ? { sub: win.sub, part: c.part } : undefined);
@@ -351,7 +338,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster, fresh: Population[], o: Lo
   const lastQ = activePeriods[activePeriods.length - 1];
   const tell = (q: number, round: number, t: PartSum, tag: "local" | "refine" | "come" | "window") => {
     const peers = hl ? hl.localsQ(q).filter((w) => w !== hl.me) : [];
-    if (peers.length) sendMessage({ kind: "loads", version: ctx.version, cluster: hl!.idx, period: q, round, side: "held", loads: t, from: hl!.me, to: peers, tag }, [t.buffer]);
+    if (peers.length) sendMessage({ kind: "loads", version: ctx.version, cluster: hl!.idx, period: q, round, loads: t, from: hl!.me, to: peers, tag }, [t.buffer]);
   };
   const stopped = () => !!state.pending || (stage === 0 && state.wholeGo >= ctx.version);
   // every other holder's (null: stopped)
@@ -387,7 +374,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster, fresh: Population[], o: Lo
       if (round > 0) release_skims();
       const tt = round > 0 ? await total(round - 1) : null;
       if (round > 0 && !tt) return halt();
-      const t = tt && asF32(tt);
+      const t = tt && toF32(tt);
       if (t) for (const a of freshQ) keepTrail(a, q, round - 1);
       for (const a of orderQ) {
         const t1 = performance.now();
@@ -417,23 +404,16 @@ async function localSolve(ctx: JobCtx, c: JobCluster, fresh: Population[], o: Lo
     const isFreshQ = (a: Population) => isFresh(a) && hereQ(a);
     const orderQ = order.filter(hereQ);
     const freshQ = fresh.filter(hereQ);
-    const sh = sharedOf(c, q, shared), shTrail = sh && c.part ? sharedTrail.get(c.part)?.[q] : undefined;
     // the others' loads as each round was priced on (`trail`), when every one holds them;
     // else as they ended, before the cap (`capRatio`)
-    const others = c.pops.filter((a) => hereQ(a) && !isFresh(a) && !(sh && a === c.part));
+    const others = c.pops.filter((a) => hereQ(a) && !isFresh(a));
     const frozen = frozenLoads(ctx, c, others, q, ratioSig);
     const onTrail = frozen.onTrail;
     if (import.meta.env.DEV) console.info(`T3512 v${ctx.version} local period ${q}: ${onTrail ? "on the trail" : "no full trail, the ended loads"}`); // i18n-ignore
     // (T-3373 B: under the split the holders agreed only where every one is on the trail, `trailMask`)
     if (import.meta.env.DEV && hl) console.assert(onTrail, "split local solve off the trail");
-    const frozenAt = (round: number): PartSum => {
-      const out = frozen.at(round);
-      const m = sh && (shTrail?.[round] ?? sh);
-      if (m) for (let k = 0; k < out.length; k++) out[k] += m[k];
-      return out;
-    };
     const ownAt = (round: number) => {
-      const t = frozenAt(round);
+      const t = frozen.at(round);
       sumAll(ctx, [c], (a) => a.seg(q), t, 0, isFreshQ); sumAll(ctx, [c], (a) => a.board(q), t, N, isFreshQ); sumAll(ctx, [c], (a) => a.alight(q), t, 2 * N, isFreshQ);
       return t;
     };
@@ -443,7 +423,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster, fresh: Population[], o: Lo
       if (!hl) return t;
       const o = await heard(q, round, hl.tag);
       if (!o) return null;
-      for (const v of o) addInto(t as Float64Array, v as Float64Array);
+      for (const v of o) addInto(t, v);
       return t;
     };
     // Refusal-only diagnostic: locate which input carried a bad entry at local index `k` of `a`.
@@ -455,8 +435,6 @@ async function localSolve(ctx: JobCtx, c: JobCluster, fresh: Population[], o: Lo
       const effB = b === 1 && pads.includes(loc) ? 0 : b;
       const gIdx = effB * N + g;
       if (isBadLoad(frozen.at(round)[gIdx])) return `${onTrail ? "frozen trail" : "frozen ended loads"}${suffix}`;
-      const m = sh && (shTrail?.[round] ?? sh);
-      if (m && isBadLoad(m[gIdx])) return `${shTrail?.[round] ? "shared market trail" : "shared market"}${suffix}`;
       if (hl) {
         for (const j of hl.holdersQ(q)) {
           if (j === hl.me) continue;
@@ -515,7 +493,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster, fresh: Population[], o: Lo
       if (final) {
         const base = final.slice();
         // (the window's old loads, from one pass at the last crowding, can pass a node's frozen ones)
-        for (let k = 0; k < base.length; k++) { base[k] -= termOf(less![k]); if (base[k] < 0) base[k] = 0; }
+        for (let k = 0; k < base.length; k++) { base[k] -= stepOf(less![k]); if (base[k] < 0) base[k] = 0; }
         {
           const subView = viewOf(c, sub), subNr = subView.nodeGlobal.length;
           let info: RefusalInfo | undefined;
@@ -568,7 +546,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster, fresh: Population[], o: Lo
     // (T-3373 B: the market's holder sends the window's final to the others solving, or none for this period)
     if (hl?.window && final) {
       const mAt = hl.marketAt(q);
-      if (mAt === hl.me) tell(q, ctx.rounds, sub ? final.slice() : newSum(0), "window");
+      if (mAt === hl.me) tell(q, ctx.rounds, sub ? final.slice() : new Float64Array(0), "window");
       else if (mAt !== null && hl.holdersQ(q).includes(mAt)) {
         const m = await heard(q, ctx.rounds, "window", [mAt]);
         if (!m) return halt();
@@ -581,7 +559,7 @@ async function localSolve(ctx: JobCtx, c: JobCluster, fresh: Population[], o: Lo
       if (!hl) come = comeOf(ctx, [c], q);
       else {
         // (every holder's riders coming, free flow then the last round, as `step`'s held side adds them)
-        const [f, r] = comeRaw(ctx, [c], q, hereQ), both = newSum(2 * N);
+        const [f, r] = comeRaw(ctx, [c], q, hereQ), both = new Float64Array(2 * N);
         both.set(f); both.set(r, N);
         tell(q, ctx.rounds, both, "come");
         const o = await heard(q, ctx.rounds, "come");
@@ -629,13 +607,12 @@ export function jobTools(ctx: JobCtx) {
     setUpOrder,
     setUpPops: (c: JobCluster, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) => setUpPops(ctx, c, pops, beside),
     sumAll: (cs: JobCluster[], read: (a: Population) => Float32Array, out?: PartSum, at?: number, pick?: (a: Population) => boolean, step?: number) => sumAll(ctx, cs, read, out, at, pick, step),
-    ownOfIn: (c: JobCluster, a: Population, total: PartSum) => ownOfIn(ctx, c, a, total),
+    ownOfIn: (c: JobCluster, a: Population, total: Float32Array | Float64Array) => ownOfIn(ctx, c, a, total),
     comeRaw: (cs: JobCluster[], q: number, pick?: (a: Population) => boolean) => comeRaw(ctx, cs, q, pick),
     comeOf: (cs: JobCluster[], q: number, pick?: (a: Population) => boolean) => comeOf(ctx, cs, q, pick),
     xferDays: (cs: JobCluster[], q: number, pick?: (a: Population) => boolean) => xferDays(ctx, cs, q, pick),
-    figures: (q: number, round: number, ms: number, cs: JobCluster[], part?: { at: [number, number]; noMarket: boolean; side?: Side }, extra?: PartSum, delta?: Float32Array[]) => figures(ctx, q, round, ms, cs, part, extra, delta),
-    sharedOf,
-    addOwn: (c: JobCluster, a: Population, q: number, out: PartSum) => addOwn(ctx, c, a, q, out),
+    figures: (q: number, round: number, ms: number, cs: JobCluster[], part?: { at: [number, number]; noMarket: boolean }, delta?: Float32Array[]) => figures(ctx, q, round, ms, cs, part, delta),
+    addOwn: (c: JobCluster, a: Population, q: number, out: Float32Array | Float64Array) => addOwn(ctx, c, a, q, out),
     frozenLoads: (c: JobCluster, pops: readonly Population[], q: number, ratioSig: string | undefined) => frozenLoads(ctx, c, pops, q, ratioSig),
     localSolve: (c: JobCluster, fresh: Population[], o: LocalOpts) => localSolve(ctx, c, fresh, o),
   };

@@ -79,7 +79,6 @@ import { DemandLod } from "./demandLodState";
 import { world } from "../game/world";
 import { trackZones } from "../game/trackZones";
 import type { ToDemand } from "./demandProtocol";
-import { SPLIT } from "./exactSum";
 import { Holding, MARKET_UNIT, type SavedCosts } from "./demandPlan";
 import { setMarketTripQuery, setTripQuery } from "../game/trip";
 import type { NetworkSnapshot } from "./protocol";
@@ -95,7 +94,6 @@ import {
   coresMax,
   coresPicked,
   keyOf,
-  marketsOfWorkers,
   missingStationFootprints,
   poolBytes,
   poolSize,
@@ -120,7 +118,6 @@ import { replaceSolve } from "./solveGot";
 export {
   coresMax,
   coresPicked,
-  marketsOfWorkers,
   poolBytes,
   poolSize,
   workersFor,
@@ -139,23 +136,22 @@ export class DemandClient {
   computeN = 0;
   readonly newGame = NEW_GAME;
   /** T-4103: a phone's pool of one solving worker has no aux worker: worker 0 holds the zones open bare and answers
-   * the aux worker's questions between its populations (65-80 MB less; never with `?split=1`) */
-  auxShared = false;
+   * the aux worker's questions between its populations (65-80 MB less) */
+  get auxShared(): boolean { return this.holding === null; }
   /** the worker that holds the zones open bare and answers the aux worker's questions */
   get auxAt(): number { return this.auxShared ? 0 : this.computeN; }
 
-  // --- T-3373 B stage 3/8: who holds what (`?split=1`; `?split=all` and off: every worker) ---
-  /** each unit's solving holders and per-period solvers under `?split=1`; null otherwise */
-  holding: Holding | null = SPLIT === "plan" ? new Holding(1) : null;
+  /** Null only when the phone's single solver also answers auxiliary queries. */
+  readonly holding: Holding | null;
   /** the solving workers holding `item` (a zone, or "market:<id>"), placing it if it has no holder yet */
   solvingHolders(item: string): number[] {
-    if (!this.holding) return Array.from({ length: this.computeN }, (_, i) => i);
+    if (!this.holding) return [0];
     const unit = isMarket(item) ? MARKET_UNIT : item;
     return this.holding.holders(unit, isMarket(item) ? () => 1 : () => this.packs.guessTrips(item as CityId, this.latest()), this.packs.estUnitMem(unit));
   }
   /** solving workers already holding `item` (read-only; never places an unplaced/bare unit in `holding`) */
   placedHolders(item: string): readonly number[] {
-    if (!this.holding) return Array.from({ length: this.computeN }, (_, i) => i);
+    if (!this.holding) return [0];
     return this.holding.placedHolders(isMarket(item) ? MARKET_UNIT : item) ?? [];
   }
   holds(i: number, item: string): boolean {
@@ -243,6 +239,7 @@ export class DemandClient {
     effect(() => { activeCity.value; this.queries.syncFocus(); });
     effect(() => { activeCity.value; viewedZone.value; zonesLoadForView.value; this.asides.focusSoon(); });
     const n = (this.computeN = this.memCtrl.poolN = poolSize(this.memCtrl.picked));
+    this.holding = n === 1 && phoneLoad() ? null : new Holding(n);
     // the memory floor is recorded by an estimate, which only runs once Settings is open: also when the page goes
     const noteMem = () => { if (this.computeN > 0) this.memCtrl.coresEstimate(this.computeN); };
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && noteMem());
@@ -252,11 +249,8 @@ export class DemandClient {
     addEventListener("pagehide", noteMem);
     // i18n-ignore: a stored name or a developer diagnostic
     if (new URLSearchParams(location.search).has("debug")) console.info(`demand workers: ${n} (threads ${navigator.hardwareConcurrency}, memory ${(navigator as { deviceMemory?: number }).deviceMemory ?? "not reported"})`);
-    // (phones run 1 solving worker with a shared aux worker, T-4103: no split needed there)
-    this.holding = this.holding && !(n === 1 && phoneLoad()) ? new Holding(n) : null;
     this.memCtrl.dealPeriods(n);
     // (a pool of one stays one: `growTo` grows to `poolN` at most)
-    this.auxShared = n === 1 && phoneLoad() && !this.holding;
     for (let i = 0; i < n + (this.auxShared ? 0 : 1); i++) this.workers.push(this.memCtrl.spawn(i, i === 0 && n > 1));
     if (this.packs.viewHeld) setTimeout(() => this.packs.releaseView(), 10_000);
     const openRest = () => { if (!this.packs.stateHold) return; this.packs.stateHold = false; this.packs.aheadHold.release(); this.packs.releaseHeld(); this.packs.postMarkets(); };

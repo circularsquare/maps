@@ -6,7 +6,6 @@ import { demandView } from "../game/demand";
 import { demandNote } from "./demandTrace";
 import { postAttractions } from "./demandAttractions";
 import { demandMaxMemory, heapStep, memBudget } from "./deviceMemory";
-import { SUM_FLAGS } from "./exactSum";
 import { liveBytes, outsideWasmBytes } from "./liveMemory";
 import { isMemoryFailure } from "../game/loadText";
 import { AWAY_MAX_WAIT_MS, AWAY_PAST_BUDGET, AWAY_SMALL_BUDGET, awayIn } from "../game/playerAway";
@@ -32,7 +31,6 @@ import {
   lastCoresMem,
   LOAD_SERIAL,
   MARKET_ROWS,
-  marketsOfWorkers,
   MAX_RESPAWNS,
   mb,
   MEM_BASE,
@@ -48,7 +46,7 @@ import {
   rememberCoresMem,
   shareCapped,
   SHARED_AUX_BYTES,
-  solvingShare,
+  SPLIT_SHARE,
   SPLIT_EXTRA,
   waitOn,
   workersAsked,
@@ -99,8 +97,6 @@ export class DemandClientMemory {
    * whatever the slider says meanwhile */
   readonly picked = coresPicked();
   periodsOf: number[][] = [];
-  /** T-1607: the periods whose market each solving worker solves in a solve with the barrier */
-  marketsOf: number[][] = [];
   /** T-3373 B stage 8: closes from a between-solve re-deal held until a newer solve's final is on screen,
    * so questions about the solve on screen still reach its old holders (value = version of the solve before the re-deal) */
   pendingCloses: ({ ids: Map<CityId, number>; markets: Map<CityId, number> } | undefined)[] = [];
@@ -116,19 +112,15 @@ export class DemandClientMemory {
 
   constructor(private readonly h: DemandClient) {}
 
-  marketsMsg(i: number) { const m = this.marketsOf[i] ?? []; return { markets: m, share: this.marketsOf.some((qs, j) => qs.join() !== this.periodsOf[j]?.join()) }; }
-  /** each worker's periods for `n` solving workers (the aux worker none). T-3373 B (`?split=1`): every solving
-   * worker solves every period of what it holds, the market with its cities (no T-1607 sharing) */
+  /** Solvers receive all periods. The dedicated auxiliary worker receives none. */
   dealPeriods(n: number) {
     const all = PERIODS.map((_, q) => q);
-    this.periodsOf = [...Array.from({ length: n }, (_, i) => (this.h.holding ? all : periodsOfWorker(i, n))), []];
-    this.marketsOf = this.h.holding ? this.periodsOf.slice(0, n) : marketsOfWorkers(n);
+    this.periodsOf = [...Array<number[]>(n).fill(all), []];
     // (T-7916: what each worker said it would calculate is by the old deal)
     if (this.h.cur?.tally) this.h.cur.tally.plans = [];
   }
-  /** the aux worker's groups: each solving worker's periods (T-325); under the split one group of all */
   auxGroups(): number[][] {
-    return this.h.holding ? [PERIODS.map((_, q) => q)] : this.periodsOf.slice(0, this.h.computeN);
+    return [this.periodsOf[0]];
   }
   /** per-worker and total-pool WASM room for `planHolding` on `n` solving workers */
   planRoom(n: number): { room: number; totalRoom: number } {
@@ -136,7 +128,7 @@ export class DemandClientMemory {
     const budget = memBudget();
     this.h.holding!.capped =shareCapped(this.picked);
     const totalRoom = shareCapped(this.picked)
-      ? Math.max(0, solvingShare() * budget - n * (MEM_WORKER + MEM_BASE))
+      ? Math.max(0, SPLIT_SHARE * budget - n * (MEM_WORKER + MEM_BASE))
       : Math.max(2 * 2 ** 30, budget - MEM_OTHER - n * (MEM_WORKER + MEM_BASE));
     return { room, totalRoom };
   }
@@ -163,7 +155,7 @@ export class DemandClientMemory {
     };
     w.onmessageerror = () => { const j = at(); if (j >= 0) this.h.fail(`worker ${j}: a message could not be read`); }; // i18n-ignore
     // T-325: the aux worker is told every solving worker's periods, for the zones it holds bare
-    const msg: ToDemand = { kind: "init", packs: [], periods: this.periodsOf[i], ...(i < n ? this.marketsMsg(i) : {}), aux: i === n, warmEveryday, ...(i === n ? { groups: this.auxGroups() } : {}), ...(this.h.auxShared && i === 0 ? { bareToo: true, groups: this.auxGroups() } : {}), heapStep: heapStep(), maxMemory: demandMaxMemory(i === n), attractionsFollow: true, ...SUM_FLAGS };
+    const msg: ToDemand = { kind: "init", packs: [], periods: this.periodsOf[i], aux: i === n, warmEveryday, ...(i === n ? { groups: this.auxGroups() } : {}), ...(this.h.auxShared && i === 0 ? { bareToo: true, groups: this.auxGroups() } : {}), heapStep: heapStep(), maxMemory: demandMaxMemory(i === n), attractionsFollow: true };
     w.postMessage(msg);
     postAttractions(w);
     // T-3781, dev server only: `?debugStall=i` has worker i's first solve wait forever (a replacement does not)
@@ -417,7 +409,7 @@ export class DemandClientMemory {
   }
 
   /** T-4204: what the workers hold now (their WASM, not their need) with the rest of the page passes GROW_ROOM of the
-   * budget, the line the pool grows to. The share of the solving workers (`SOLVING_SHARE`) is not asked: it sizes the
+   * budget, the line the pool grows to. The share of the solving workers (`SPLIT_SHARE`) is not asked: it sizes the
    * pool by need, which a restart does not change. */
   memShort(): boolean {
     return this.memHeld() > GROW_ROOM * memBudget();
@@ -510,14 +502,13 @@ export class DemandClientMemory {
     return Math.min(awayIn(), left);
   }
 
-  /** what the solving workers may take together: `SOLVING_SHARE` of the budget, or all of it with the share off */
+  /** what the solving workers may take together: `SPLIT_SHARE` of the budget, or all of it with the share off */
   private solvingRoom(): number {
-    return shareCapped(this.picked) ? solvingShare() * memBudget() : memBudget();
+    return shareCapped(this.picked) ? SPLIT_SHARE * memBudget() : memBudget();
   }
 
   /** T-1366: the solving workers the pool may have now, `computeN` or more, up to its size at the start
-   * (`poolN`). Each counts as the most any of them holds now (its WASM)
-   * or needs, a new worker opening all they hold; `restarting`, about to restart, as its need. Room: GROW_ROOM
+   * (`poolN`). Count the larger of current WASM and need, or just need for restarting workers. Allow GROW_ROOM
    * of `capPool`'s two limits. Once solved, even a grown pool shrinks only on an out-of-memory failure. */
   private growTo(restarting: Set<number>): number {
     const n0 = this.h.computeN, max = Math.min(this.poolN, poolSize(this.picked));
@@ -528,18 +519,16 @@ export class DemandClientMemory {
     this.growPer = per;
     const js = this.pageOther === null ? MEM_WORKER : 0, other = this.pageOther ?? this.otherGuess();
     const aux = (held(n0) ?? 0) + js, budget = memBudget();
-    const share = shareCapped(this.picked) ? solvingShare() * budget : Infinity;
-    // (T-3373 B, `?split=1`: existing workers hold `sum` of WASM; each new worker adds its WASM floor and JS)
-    const pool = (k: number, perJs: number) => (this.h.holding ? sum + (k - n0) * (SPLIT_EXTRA - MEM_WORKER) + k * perJs : k * (per + perJs));
+    const share = SPLIT_SHARE * budget;
+    // Existing workers already hold the packs. New ones add their WASM floor and JS.
+    const pool = (k: number, perJs: number) => sum + (k - n0) * (SPLIT_EXTRA - MEM_WORKER) + k * perJs;
     let n = n0;
     while (n < max && other + pool(n + 1, js) + aux <= GROW_ROOM * budget && pool(n + 1, MEM_WORKER) <= GROW_ROOM * share) n++;
     return n;
   }
 
-  /** T-1366: `shrink` in reverse: solving workers `computeN` to `n` - 1 start, open what the pool holds as a
-   * replacement does (`reopen`), and the periods are dealt again among all; the aux worker moves up to index `n`.
-   * Under `?split=1` (T-3373 B), units are dealt afresh across all `n` workers so each new worker opens only its
-   * share. Once every new worker holds its share, the network is solved again (`solveAgain`). */
+  /** Each new worker opens only its assigned packs. Solve again once all are ready.
+   * The dedicated auxiliary worker moves to index `n`. */
   private grow(n: number, why: string, restarting: ReadonlySet<number> = new Set()) {
     const old = this.h.computeN, add = n - old;
     console.info(`demand: ${old} solving workers to ${n}: ${why}`);
@@ -550,7 +539,7 @@ export class DemandClientMemory {
     if (this.isReady.delete(old)) this.isReady.add(n);
     this.h.computeN = n;
     this.dealPeriods(n);
-    this.periodsOf.forEach((periods, i) => { if (i < old || i === n) this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.marketsMsg(i) : {}), ...(i === n ? { groups: this.auxGroups() } : {}) } satisfies ToDemand); });
+    this.periodsOf.forEach((periods, i) => { if (i < old || i === n) this.h.workers[i].postMessage({ kind: "periods", periods, ...(i === n ? { groups: this.auxGroups() } : {}) } satisfies ToDemand); });
     for (let i = old; i < n; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
       this.h.workers[i] = this.spawn(i, false);
@@ -582,10 +571,9 @@ export class DemandClientMemory {
     const js = this.pageOther === null ? MEM_WORKER : 0, other = this.pageOther ?? this.otherGuess();
     const aux = (this.needOf(this.h.computeN) ?? 0) + js, budget = memBudget();
     let n = this.h.computeN;
-    const share = shareCapped(this.picked) ? solvingShare() * budget : Infinity;
-    // (T-3373 B, `?split=1`: a cut moves the stopped workers' units to the rest, which then hold what all held: a
-    // worker less saves only its JS heap)
-    const pool = (k: number, perJs: number) => (this.h.holding ? sum + k * perJs : k * (per + perJs));
+    const share = SPLIT_SHARE * budget;
+    // A cut redistributes the stopped workers' packs, saving only their JS heaps.
+    const pool = (k: number, perJs: number) => sum + k * perJs;
     while (n > 1 && (other + pool(n, js) + aux > budget || pool(n, MEM_WORKER) > share)) n--;
     // i18n-ignore
     if (n < this.h.computeN) { this.shrink(n, `about ${mb(per + js)} MB a solving worker, ${mb(aux)} MB the aux worker, ${mb(other)} MB the rest of the page, against ${mb(budget)} MB`); noteLoadWorkers(n); }
@@ -699,7 +687,7 @@ export class DemandClientMemory {
     // (T-2867: in a load, what only the stopped workers were still opening is now open everywhere)
     for (const [item, count] of this.h.packs.acks) if (count >= this.h.solvingHolders(item).length && !this.h.packs.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
     this.dealPeriods(n);
-    this.periodsOf.forEach((periods, i) => this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.marketsMsg(i) : {}), ...(i === n ? { groups: this.auxGroups() } : {}) } satisfies ToDemand));
+    this.periodsOf.forEach((periods, i) => this.h.workers[i].postMessage({ kind: "periods", periods, ...(i === n ? { groups: this.auxGroups() } : {}) } satisfies ToDemand));
     this.h.queries.endQueries();
     this.refreshing = true;
     // The survivor needs the stopped workers' packs before the load's copies can be released.
@@ -736,13 +724,13 @@ export class DemandClientMemory {
     if (this.picked === null) return this.h.computeN;
     let per = 0, sum = 0;
     for (let i = 0; i < this.h.computeN; i++) { const n = this.needOf(i) ?? 0; per = Math.max(per, n); sum += n; }
-    const one = this.h.holding ? Math.max(per, sum - (this.h.computeN - 1) * MEM_BASE) : per;
+    const one = Math.max(per, sum - (this.h.computeN - 1) * MEM_BASE);
     return one ? workersFor(one + MEM_WORKER, null) : poolSize(null);
   }
 
   /** The game's memory and waits on `n` solving workers, from its own on the workers it runs (null before they have
    * said their memory and nothing is remembered). Memory: the Memory row's reading (`liveBytes`) with `n` solving
-   * workers (under the split pool each extra worker adds `SPLIT_EXTRA`; unsplit, the largest stands in for any added),
+   * workers (each extra worker adds `SPLIT_EXTRA` unless estimating from a shared phone worker),
    * floored at this game's last full reading (`lastCoresMem`) until the live reading passes it so numbers never start
    * low and creep up after a reload. A wait: this game's last cold load (`lastWait`, the network no more than a fifth
    * bigger or smaller since) and this page's last edit, each times r(n) / r(the workers it ran on), r(k) = f + (1 - f)
@@ -761,7 +749,7 @@ export class DemandClientMemory {
       : liveBytes(workers, aux);
     const liveAux = this.h.auxShared ? 0 : (this.mem[n0]?.wasm ?? 0);
     const sum = solving.reduce((a, b) => a + b, 0);
-    const one = this.h.holding ? Math.max(solving[0] ?? 0, sum - (n0 - 1) * MEM_BASE) : (solving[0] ?? 0);
+    const one = Math.max(solving[0] ?? 0, sum - (n0 - 1) * MEM_BASE);
     const live = hasLive
       ? (this.h.holding
         ? Math.max(0, liveBytes(solving, liveAux) + (n - n0) * SPLIT_EXTRA)

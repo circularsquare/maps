@@ -13,7 +13,7 @@ import { GAME_NAVIGATION, launchChrome, importSave, ANGLE, ARTIFACTS } from './l
 const SAVE = process.argv[2];
 const BASE = process.argv[3] ?? 'http://localhost:6103/';
 const ONLY = process.argv[4]?.split(',') ?? ['headwayFast', 'headwayLong', 'trains', 'dropStop', 'headwayCity', 'twoEdits', 'zone', 'openZone'];
-const WORKERS = process.env.TW_WORKERS ?? '3'; // as on a 16-thread desktop, where the market periods are shared between workers (T-1607)
+const WORKERS = process.env.TW_WORKERS ?? '3'; // as on a 16-thread desktop
 const OUT = ARTIFACTS + `t2793/${process.env.TW_TAG ?? 'run'}-`;
 await mkdir(OUT, { recursive: true });
 

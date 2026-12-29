@@ -870,7 +870,7 @@ export class DemandClientPacks {
     if (rows) this.rowsSent = true;
     const fp = this.h.asides.fpool;
     if (open.pack && fp?.alive && open.pack.id === activeCity.peek() && !fp.holds(open.pack.id)) fp.post({ ...open.pack, bin: open.pack.bin.slice(0) });
-    // T-3373 B: to the item's holders and the aux worker (every worker unless `?split=1`); skip holders that already acked it (re-deal adding a copy)
+    // T-3373 B: to the item's holders and the aux worker; skip holders that already acked it (re-deal adding a copy)
     const rawTo = this.h.solvingHolders(open.pack ? open.pack.id : MARKET);
     const need = (i: number) => {
       if (open.pack) return !this.ackedBy[i]?.has(open.pack.id);
@@ -1343,7 +1343,7 @@ export class DemandClientPacks {
     if (n >= this.h.solvingHolders(item).length) this.openEverywhere(item);
   }
 
-  /** Every worker that should holds `item` (T-3373 B: its holders and the aux worker under `?split=1`). */
+  /** Every worker that should hold `item`, including the auxiliary worker. */
   openEverywhere(item: string) {
     this.opened.add(item);
     // T-4051: a market pack opened after the load, from its download to every worker holding it (on a big save

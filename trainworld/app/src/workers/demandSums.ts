@@ -11,7 +11,7 @@ import { splitOf } from "../game/types";
 import { DEMAND_DAYS, type DemandDay } from "../game/days";
 import type { Corridors, DemandView, FarEnd, Flows, IntercityDemand, IntercitySelection, IntercityStation, LineDemand, PlaceFlows, PlaceTrips, PurposeDemand, PurposeLine, StationDemand, ZoneTrips } from "../game/demand";
 import type { DealtCells } from "../game/farChunks";
-import { type BareFigures, type ExactParts, type FromDemand } from "./demandProtocol";
+import { type BareFigures, type ExactParts, type FromDemand, type ResultPart } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
 import { mergeEveryday } from "./selectionMerge";
 
@@ -294,7 +294,7 @@ type PeriodResult = Extract<FromDemand, { kind: "result" }>;
  * as one worker holding every population gives them: the purposes a prefix of the commutes and `EVERYDAY_KEYS`,
  * then the longer trips; each city's `cityParts` padded to as many purposes. Parts that agree are returned as they came.
  */
-function alignParts(list: readonly PeriodResult[]): readonly PeriodResult[] {
+function alignParts(list: readonly ResultPart[]): readonly ResultPart[] {
   if (list.some((r) => !r.parts)) return list;
   const keys = list.map((r) => r.parts!.keys);
   if (keys.every((k) => k.join() === keys[0].join())) return list;
@@ -312,7 +312,7 @@ function alignParts(list: readonly PeriodResult[]): readonly PeriodResult[] {
     const p = r.parts!, e = r.exact;
     const cityParts = r.cityParts && Object.fromEntries(Object.entries(r.cityParts).map(([id, v]) => [id, [...v, ...new Array(Math.max(0, 4 * local.length - v.length)).fill(0)]])) as Record<CityId, number[]>;
     return { ...r, cityParts, parts: { ...p, keys: all, seg: lay(p.seg, from), board: lay(p.board, from), alight: lay(p.alight, from) },
-      ...(e ? { exact: { ...e, parts: { ...e.parts, seg: lay(e.parts.seg, from), board: lay(e.parts.board, from), alight: lay(e.parts.alight, from) } } } : {}) };
+      exact: { ...e, parts: { ...e.parts, seg: lay(e.parts.seg, from), board: lay(e.parts.board, from), alight: lay(e.parts.alight, from) } } };
   });
 }
 
@@ -331,28 +331,15 @@ export function holeAsZero({ corridorBook: _, ...r }: PeriodResult) {
 
 /** (`order`, T-3373 B: the zones' order a solving worker adds them in, the registry's, so a kind of day's totals, which
  * add the zones in their keys' order, come out the same as from one worker's result) */
-export function addParts(parts: readonly PeriodResult[], order?: ReadonlyMap<CityId, number>): PeriodResult {
+export function addParts(parts: readonly ResultPart[], order?: ReadonlyMap<CityId, number>): PeriodResult {
   const list = alignParts(parts);
   const [first] = list;
   const market = list.find((r) => r.intercitySummary.length) ?? first;
-  // T-3373 B stage 2: parts summed in whole steps (`exactSum`) carry their sums unrounded, which add exactly
-  // here and are rounded to f32 once, so the parts' figures are those of one worker adding every population
-  const exact = list.every((r) => r.exact) ? list.map((r) => r.exact!) : null;
-  const sum64 = (get: (e: ExactParts) => Float64Array | undefined): Float32Array | undefined => {
+  // Round once after adding whole steps so the figures match one worker adding every population.
+  const sum = (get: (e: ExactParts) => Float64Array | undefined): Float32Array | undefined => {
     let out: Float64Array | undefined;
-    for (const e of exact!) { const v = get(e); if (v) out = out ? addInto(out, v) : v.slice(); }
+    for (const r of list) { const v = get(r.exact); if (v) out = out ? addInto(out, v) : v.slice(); }
     return out && toF32(out);
-  };
-  const sum = <T extends Float32Array>(get: (r: PeriodResult) => T | undefined, ex?: (e: ExactParts) => Float64Array | undefined): T | undefined => {
-    if (exact && ex) return sum64(ex) as T | undefined;
-    let out: T | undefined;
-    for (const r of list) {
-      const v = get(r);
-      if (!v) continue;
-      if (!out) out = v.slice() as T;
-      else for (let k = 0; k < out.length; k++) out[k] += v[k] ?? 0;
-    }
-    return out;
   };
   // per zone: everything added but the round (0) and the time (4)
   const byZone = (get: (r: PeriodResult) => Record<CityId, number[]> | undefined, times: boolean) => {
@@ -371,15 +358,15 @@ export function addParts(parts: readonly PeriodResult[], order?: ReadonlyMap<Cit
   for (const k of [1, 2, 3, 5]) summary[k] = list.reduce((s, r) => s + (r.summary[k] ?? 0), 0);
   summary[4] = most((r) => r.summary[4] ?? 0);
   let fareSense = first.fareSense;
-  if (list.every((r) => r.fareRaw) && market.fareSense) {
-    const [d, dKm, rail, km] = [0, 1, 2, 3].map((k) => list.reduce((s, r) => s + r.fareRaw![k], 0));
+  if (market.fareSense) {
+    const [d, dKm, rail, km] = [0, 1, 2, 3].map((k) => list.reduce((s, r) => s + r.fareRaw[k], 0));
     // demand.worker.ts `figures`: the sensitivity-weighted mean km over the rider-weighted one
     const reach = d < 0 && km > 0 && rail > 0 ? dKm / d / (km / rail) : 1;
     fareSense = [d, market.fareSense[1], reach, market.fareSense[3]];
   }
   const { part: _p, fareRaw: _f, exact: _e, ...base } = first;
-  const board = sum((r) => r.board, (e) => e.board)!;
-  const arrive = sum((r) => r.arrive, (e) => e.arrive);
+  const board = sum((e) => e.board)!;
+  const arrive = sum((e) => e.arrive);
   return {
     ...base,
     summary,
@@ -393,15 +380,15 @@ export function addParts(parts: readonly PeriodResult[], order?: ReadonlyMap<Cit
     corridorShares: market.corridorShares,
     corridorRail: market.corridorRail,
     everydayPlaces: market.everydayPlaces,
-    seg: sum((r) => r.seg, (e) => e.seg)!,
+    seg: sum((e) => e.seg)!,
     board,
-    alight: sum((r) => r.alight, (e) => e.alight)!,
+    alight: sum((e) => e.alight)!,
     arrive,
-    loadOfCrush: sum((r) => r.loadOfCrush, (e) => e.loadOfCrush)!,
-    fareX: sum((r) => r.fareX, (e) => e.fareX),
-    baseX: sum((r) => r.baseX, (e) => e.baseX),
-    xferIn: sum((r) => r.xferIn, (e) => e.xferIn),
-    parts: first.parts && { keys: first.parts.keys, seg: sum((r) => r.parts?.seg, (e) => e.parts.seg)!, board: sum((r) => r.parts?.board, (e) => e.parts.board)!, alight: sum((r) => r.parts?.alight, (e) => e.parts.alight)!, ...(list.some((r) => r.parts?.lean) ? { lean: sum((r) => r.parts?.lean, (e) => e.parts.lean) } : {}) },
+    loadOfCrush: sum((e) => e.loadOfCrush)!,
+    fareX: sum((e) => e.fareX),
+    baseX: sum((e) => e.baseX),
+    xferIn: sum((e) => e.xferIn),
+    parts: first.parts && { keys: first.parts.keys, seg: sum((e) => e.parts.seg)!, board: sum((e) => e.parts.board)!, alight: sum((e) => e.parts.alight)!, ...(list.some((r) => r.parts?.lean) ? { lean: sum((e) => e.parts.lean) } : {}) },
     ms: most((r) => r.ms),
     setupMs: most((r) => r.setupMs),
     memBytes: most((r) => r.memBytes),

@@ -5,7 +5,6 @@ import { DEMAND_DAYS } from "../game/days";
 import { marketOff } from "../game/ui";
 import { demandUpdating, heldRows, INTERCITY_PLACES, noDays, seedRows, type CorridorBook, type Corridors } from "../game/demand";
 import { gameLoadArmed, gameLoadSeq } from "../game/loading";
-import { SPLIT } from "./exactSum";
 import { loadFootprints } from "./cityReach";
 import { flushZonesIn } from "../game/zonePlace";
 import { LOD_COARSE } from "./demandLod";
@@ -135,8 +134,7 @@ export class DemandClientCache {
     return { ...this.keyBase(), packs: Object.fromEntries(ids.map((id, i) => [id, c.has(id) ? `${hashes[i]}:coarse` : hashes[i]])) };
   }
   private keyBase(): Omit<CacheKey, "packs"> {
-    const off = new URLSearchParams(location.search).get("perfOff") ?? "";
-    const flags = SPLIT === "plan" ? off : `${off}${off ? ";" : ""}split=${SPLIT}`;
+    const flags = new URLSearchParams(location.search).get("perfOff") ?? "";
     return { format: CACHE_FORMAT, demand: DEMAND_KEY, workers: this.h.memCtrl.poolN, flags };
   }
 

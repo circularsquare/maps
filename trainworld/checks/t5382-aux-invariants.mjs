@@ -84,11 +84,11 @@ if (process.argv.includes('--game')) {
     const page = await chrome.ctx.newPage();
     collectErrors(page, errors);
 
-    await page.goto(`${vite.url}?debug=1&split=1&demandWorkers=2&lang=en&paused=1&new=1&city=bos&v=${Date.now()}`, GAME_NAVIGATION);
+    await page.goto(`${vite.url}?debug=1&demandWorkers=2&lang=en&paused=1&new=1&city=bos&v=${Date.now()}`, GAME_NAVIGATION);
     await page.waitForFunction(STATE.ready, undefined, { timeout: 60_000 });
     await demandFinal(page, { timeout: 60_000, strict: false });
 
-    // Build a quick 2-station line in Boston so bos becomes a solved city under ?split=1
+    // Build a quick 2-station line in Boston so bos becomes a solved city
     await acrossLine(page, [-71.0589, 42.3601], 2);
     await demandFinal(page, { timeout: 120_000, lines: 0, held: true, polling: 300 });
 
@@ -151,7 +151,7 @@ if (process.argv.includes('--game')) {
 
     console.log('t5382-aux-invariants (game):', JSON.stringify(res));
     assert.equal(res.auxShared, false, 'desktop uses dedicated aux worker');
-    assert.equal(res.hasHolding, true, 'split=1 uses Holding');
+    assert.equal(res.hasHolding, true, 'two solvers use Holding');
     assert.ok(res.solvedCities.includes('bos'), 'bos is solved');
     assert.ok(res.bosPlaced !== undefined, 'solved city bos is placed in Holding');
     assert.ok(res.activeCellsN > 0 && res.activeModesLen > 0, 'active solved city cells & bubbles loaded');

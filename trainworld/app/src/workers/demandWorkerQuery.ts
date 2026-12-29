@@ -157,7 +157,7 @@ export function query(msg: Query) {
   const byRound = BY_ROUND.has(msg.kind) || msg.kind === "purposeModes" || (msg.kind === "subSums" && ((msg as { day?: number }).day ?? 0) !== 0) || (msg.kind === "bareSquares" && !bare.has(msg.city));
   // A morning look has round -1, also the sentinel for a period with no result yet.
   const realRound = msg.kind !== "cells" && msg.round >= 0;
-  const holdsRound = realRound && msg.version === state.current && state.units.length > 0 && state.units.every(q => roundsHeld[q] === msg.round);
+  const holdsRound = realRound && msg.version === state.current && state.mine.length > 0 && state.mine.every(q => roundsHeld[q] === msg.round);
   if ((msg as { wait?: boolean }).wait && realRound && byRound && !state.aux) {
     const { version, round } = msg;
     // T-402: a zone in a later group of the solve in hand waits for that group's round
@@ -502,11 +502,11 @@ export function answerWaiting() {
 /**
  * Transfers with either end at one of `nodes` (T-176): every population of the job, every period
  * this worker holds, each (arriving, leaving) route node pair once. Asked for one station complex
- * on selection, so the answer is a few thousand numbers, never the whole network's. T-3373 B, with `exactSums`:
+ * on selection, so the answer is a few thousand numbers, never the whole network's. The totals are
  * in whole steps in an f64, by route node pair, so the page's sum over workers is the same however they hold the
  * populations (the clock's platform crowds read it).
  */
-function transfersAt(at: Version, allLive: boolean, nodes: Uint32Array, day: number, covers?: { pops: Set<string>; of: Set<string>; masks: Map<string, number>; mask: number }): Float32Array | Float64Array {
+function transfersAt(at: Version, allLive: boolean, nodes: Uint32Array, day: number, covers?: { pops: Set<string>; of: Set<string>; masks: Map<string, number>; mask: number }): Float64Array {
   const sum = new Map<number, number>(), jobNodes = at.nodes;
   // (T-3373 B `covers`: the populations added here, and every one of the clusters holding an asked node, added here
   // or not; a cluster's market part as `market:k`, the clusters split alike in every worker)
@@ -535,13 +535,13 @@ function transfersAt(at: Version, allLive: boolean, nodes: Uint32Array, day: num
       const v = p.transfers_day(sel, day);
       for (let k = 0; k + 2 < v.length; k += 3) {
         const key = view.nodeGlobal[v[k]] * jobNodes + view.nodeGlobal[v[k + 1]];
-        sum.set(key, (sum.get(key) ?? 0) + (state.exactSums ? stepOf(v[k + 2]) : v[k + 2]));
+        sum.set(key, (sum.get(key) ?? 0) + stepOf(v[k + 2]));
       }
     }
   });
-  const out = state.exactSums ? new Float64Array(3 * sum.size) : new Float32Array(3 * sum.size);
+  const out = new Float64Array(3 * sum.size);
   let o = 0;
-  for (const [key, riders] of state.exactSums ? [...sum].sort((x, y) => x[0] - y[0]) : sum) {
+  for (const [key, riders] of [...sum].sort((x, y) => x[0] - y[0])) {
     out[o++] = Math.floor(key / jobNodes); out[o++] = key % jobNodes; out[o++] = riders;
   }
   return out;

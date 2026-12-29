@@ -439,7 +439,7 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `?opened=all`, `?logo=0`, `?rawdem=1` for realm, logo and terrain checks.
 - `?demandWorkers=N` overrides Settings for integers from 1 through the number of periods. Other values including `auto` leave the normal choice in force.
   See `app/src/workers/demandClientCores.ts`. Also `?focusWorkers=N`, `?memFree=MB` and `?lod=fine|coarse`.
-- `?patch=check` compares patched and whole results. See also `?perfOff=...` and `?exactSum=1` (already on for the plan split).
+- `?patch=check` compares patched and whole results. See also `?perfOff=...`.
 - `?acct=local|live|off` sets or clears the saved local account server choice. On anita.garden the server is always live.
   `?share=<id>` opens a share. `?lang=<code>|pseudo` overrides language. `?notrack` saves the opt-out from play pings. `?track` clears it.
 - Timing overrides for checks are `?backupMs=N`, `?quietMs=N`, `?keepMs=N` and `?awayMs=N`.

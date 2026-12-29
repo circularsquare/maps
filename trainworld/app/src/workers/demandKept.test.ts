@@ -618,9 +618,9 @@ const clockAt = await import("../game/clock");
     const { query } = await import("./demandWorkerQuery");
     const { cities, roundsHeld, state, versions } = await import("./demandWorkerState");
     const { version, round } = day().view!;
-    const { current, units } = state, post = globalThis.postMessage;
+    const { current, mine } = state, post = globalThis.postMessage;
     const transfers = (round: number) => {
-      let answer: { stale: boolean; pairs: Float32Array | null } | undefined;
+      let answer: { stale: boolean; pairs: Float64Array | null } | undefined;
       globalThis.postMessage = reply => { answer = reply; };
       query({ kind: "transfers", version, round, city: zone, id: 1, nodes: new Uint32Array() });
       return answer;
@@ -631,13 +631,13 @@ const clockAt = await import("../game/clock");
       cities.set(zone, pop(DemandApi, 1) as InstanceType<typeof DemandApi>);
       for (const split of [undefined, { market: false }]) {
         versions.set(version, { clusters: [], stations: 0, railed: true, nodes: 0, rounds: ROUNDS, markets: [], split });
-        state.units = [0];
+        state.mine = [0];
         roundsHeld[0] = -1;
         const early = transfers(round);
         assert(early?.stale && early.pairs === null, "a morning look cannot read transfers during a yield");
         roundsHeld[0] = 0;
-        assert(transfers(0)?.pairs instanceof Float32Array, "a held round answers transfers");
-        state.units = [];
+        assert(transfers(0)?.pairs instanceof Float64Array, "a held round answers transfers");
+        state.mine = [];
         assert(transfers(0)?.stale, "a worker with no periods holds no round");
       }
     } finally {
@@ -645,7 +645,7 @@ const clockAt = await import("../game/clock");
       versions.delete(version);
       cities.delete(zone);
       state.jobCities.delete(zone);
-      Object.assign(state, { current, units });
+      Object.assign(state, { current, mine });
       roundsHeld.length = 0;
     }
     edit();
@@ -875,12 +875,11 @@ const clockAt = await import("../game/clock");
     // a load's kept result ahead of its network
     const { CACHE_FORMAT, canonical, DEMAND_KEY, toStored } = await import("./demandCache");
     const { holdForGameLoad, loadComplete } = await import("../game/loading");
-    const { SPLIT } = await import("./exactSum");
     /** a load begins over the game of `opened`, the kept result of `snap(base)` found; what then shows */
     const ahead = async (p: Awaited<ReturnType<typeof opened>>, base: number) => {
       const { h, shown } = p, svc = serviceFromSnapshot(snap(base));
       Object.assign(h.packs, { nearOf: () => ({ near: [] }), wantsMarket: () => [], aheadHold: { release: none } });
-      const stored = { format: CACHE_FORMAT, demand: DEMAND_KEY, workers: 1, flags: SPLIT === "plan" ? "" : `split=${SPLIT}`, packs: {}, at: 0, round: ROUNDS, days: toStored(shown, [], canonical(svc)) };
+      const stored = { format: CACHE_FORMAT, demand: DEMAND_KEY, workers: 1, flags: "", packs: {}, at: 0, round: ROUNDS, days: toStored(shown, [], canonical(svc)) };
       holdForGameLoad();
       Object.assign(h.cache, { early: { svc, key: keyOf(svc) }, aheadDue: true });
       await h.cache.tryCache(svc, stored as unknown as Parameters<typeof h.cache.tryCache>[1]);
