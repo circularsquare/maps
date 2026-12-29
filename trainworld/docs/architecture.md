@@ -1107,6 +1107,13 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   serve at least a quarter of the line's stations. Exact names precede suffix matches, then the
   route serving more stations wins. Shipping regenerates the file. A freeze keeps it if present
   and resaving checks every row against the new save before copying it.
+  A language needs names for at least 80% of the city's named stations to appear in either list.
+  English and the city's own language always qualify.
+- A new real network game downloads both files. A missing names file (404) leaves the saved names
+  in place. Other download errors stop the start. Only the selected language reaches the next
+  network load, which consumes the rows even on failure. After cleanup and before deriving the
+  network, stations match by saved name and position, lines by index and saved name. A line
+  without a symbol keeps the bullet from its old name. The results are ordinary saved names.
 - `packs/real/<id>.save` for New York, London, Paris, Tokyo, Seoul,
   Toronto and Sendai, made by hand from timetables, and the cities in `pipeline/realauto.json`
   (big metros that have a pack), made with no hand work from noritetsu's OSM

@@ -389,7 +389,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   }
   if (import.meta.env.DEV && panicState.panicOnLoad) { panicState.panicOnLoad = false; panicNow(); }
   // The network bytes determine which repairs apply, even when a new game resets the clock and finances.
-  await openNetwork(net, decoded.header.level ?? 0);
+  await openNetwork(net, decoded.header.level ?? 0, fresh?.names);
   const a = cs.api!;
   a.set_fleets(Uint32Array.from(FLEET_FIELDS, key => h[key] ?? 0));
   cs.fares = fresh ? startFares(fresh) : loadFares(h.fares);

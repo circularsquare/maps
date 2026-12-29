@@ -33,11 +33,26 @@ class RealNamesTest(unittest.TestCase):
         return names.build(self.save, self.stops, self.rels, "jp")
 
     def test_nearest_per_language_and_keeps_existing_script(self):
-        self.assertEqual(self.build()["stations"], [
+        nodes = self.save["nodes"]
+        stations, _ = names.match_stations(nodes, self.stops, "jp", ["en", "ja", "ko"])
+        self.assertEqual(names.station_rows(nodes, stations), [
             ["Shoji", 1, -2, {"ja": "小路", "ko": "쇼지"}],
             ["Shoji", 1112000, 0, {"ja": "少路"}],
             ["大阪", 2224000, 0, {"en": "Osaka"}],
         ])
+
+    def test_city_coverage_applies_to_stations_and_lines(self):
+        nodes = [{"name": "駅", "x": i * 1112, "y": 0} for i in range(5)]
+        save = {"nodes": [*nodes, {}], "lines": [{"name": "Line 1", "stops": [0, 1]}]}
+        stops = {i: ({"name": "駅", "name:ko": "역"}, i * .01, 0) for i in range(4)}
+        stops[0][0].update({"name:en": "Station", "name:ru": "Станция"})
+        data = names.build(save, stops, {}, "ru")
+        self.assertEqual(data["stations"][0][3], {"en": "Station", "ru": "Станция", "ko": "역"})
+        self.assertIn("ko", data["lines"][0][2])
+        del stops[3]
+        data = names.build(save, stops, {}, "ru")
+        self.assertEqual(data["stations"], [["駅", 0, 0, {"en": "Station", "ru": "Станция"}]])
+        self.assertNotIn("ko", data["lines"][0][2])
 
     def test_same_label_different_routes(self):
         self.assertEqual(self.build()["lines"], [
@@ -84,6 +99,8 @@ class RealNamesTest(unittest.TestCase):
             self.assertEqual(freeze.build_files(tmp)[0], ["real/city.names.json", "real/city.save"])
 
     def test_labels_ends_and_suffixes(self):
+        self.stops[11][0]["name:ko"] = "쇼지"
+        self.stops[12][0]["name:ko"] = "오사카"
         self.save["lines"] = [{"name": label, "stops": [0, 2]} for label in
                               ("Main Line Shoji - 大阪 express（1）", "JC Shoji", "Line 2 Shoji", "U2")]
         lines = self.build()["lines"]

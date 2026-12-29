@@ -6,7 +6,7 @@ import { blockFile, indexHas, parseBlockIndex, type BlockIndex } from "../game/t
 import { M_PER_DEG } from "../game/frame";
 import { fetchRange, packHeader } from "./rangeFetch";
 import { groundFetch } from "./patientFetch";
-import { isMercTrack, SAVE_DAMAGED } from "./saveFile";
+import { isMercTrack, SAVE_DAMAGED, type RealNames } from "./saveFile";
 import { RoadFeed } from "./roadFeed";
 import { scheduleSnapshot } from "./clockDemand";
 import { sendStateOutside, stale } from "./clockFollowUp";
@@ -832,7 +832,7 @@ export async function masksForClip(net: Uint8Array) {
 
 /** Put a network (in the world frame) in the track model, with the masks of the zones it meets. `level`: the
  * save level a player's game was written at (T-3647, `TrackApi.set_load_level`), absent for this build's. */
-export async function openNetwork(net: Uint8Array, level?: number) {
+export async function openNetwork(net: Uint8Array, level?: number, names?: RealNames) {
   // installed in the last game's network, the world's water and the masks would rework its track and time its buses again
   cs.api!.load(cs.emptyTrack!);
   forgetTrackGround();
@@ -842,6 +842,12 @@ export async function openNetwork(net: Uint8Array, level?: number) {
   await Promise.all([worldWaterBeforeLoad(), Promise.race([terrainIndexIntoModel(), new Promise((r) => setTimeout(r, LOAD_TERRAIN_WAIT_MS))]), masksBeforeLoad(net)]);
   loadStep("network into the track model"); // i18n-ignore
   if (level !== undefined) cs.api!.set_load_level(level);
+  if (names) cs.api!.set_load_names(
+    Float64Array.from(names.stations.flatMap(([, x, y]) => [x, y])),
+    names.stations.flatMap(([old, , , name]) => [old, name]),
+    Uint32Array.from(names.lines, ([id]) => id),
+    names.lines.flatMap(([, old, name, bullet]) => [old, name, bullet]),
+  );
   if (!cs.api!.load(net)) throw new Error(SAVE_DAMAGED);
   await masksForLoaded();
   loadStep("terrain under the network"); // i18n-ignore

@@ -2,6 +2,39 @@
 
 use super::*;
 
+pub(super) struct LoadNames {
+    xy_mm: Vec<f64>,
+    stations: Vec<String>,
+    ids: Vec<u32>,
+    lines: Vec<String>,
+}
+
+impl LoadNames {
+    fn apply(self, net: &mut Network) {
+        // A resave can renumber nodes. A city can have two stations with the same name.
+        let stations: HashMap<_, _> = self.xy_mm.chunks_exact(2).zip(self.stations.chunks_exact(2))
+            .map(|(xy, names)| ((names[0].as_str(), xy[0] as i64, xy[1] as i64), &names[1]))
+            .collect();
+        let mm = |v: f64| (v / QUANT).round() as i64;
+        for station in net.stations.iter_mut().flatten() {
+            let n = station.nodes[0] as usize;
+            let key = (station.name.as_str(), mm(net.node_x[n]), mm(net.node_y[n]));
+            if let Some(name) = stations.get(&key) {
+                station.name.clone_from(name);
+            }
+        }
+        for (id, row) in self.ids.into_iter().zip(self.lines.chunks_exact(3)) {
+            let i = id as usize;
+            if net.line_ok(id) && net.line_name[i] == row[0] {
+                net.line_name[i].clone_from(&row[1]);
+                if net.line_symbol[i].is_empty() {
+                    net.line_symbol[i].clone_from(&row[2]);
+                }
+            }
+        }
+    }
+}
+
 /// T-2871: the stored build days as the game days `edge_built_days` documents.
 fn built_days(days: &[u32]) -> Vec<i32> {
     days.iter().map(|&d| match d {
@@ -235,6 +268,7 @@ impl TrackApi {
     pub(super) fn open_save(&mut self, bytes: &[u8]) -> bool {
         crate::progress::step("decoding the network");
         let level = std::mem::replace(&mut self.load_level, save::LEVEL);
+        let names = self.load_names.take();
         let (bytes, eras) = split_eras(bytes);
         // One conversion path (`save::convert_frame`): legacy equirect/conic saves convert to Mercator before decoding.
         let converted;
@@ -249,6 +283,9 @@ impl TrackApi {
             Ok(mut net) => {
                 // saves made from a real network before T-1442 carry its untidy names
                 super::super::names::tidy_network(&mut net);
+                if let Some(names) = names {
+                    names.apply(&mut net);
+                }
                 // T-3234: set the masks before the one derive (set after it, they would derive and settle again)
                 let water = !self.rasters.is_empty() || self.world_water.is_some();
                 if water {
@@ -433,6 +470,11 @@ impl TrackApi {
     /// saved before 0.4 keeps the way its single track ran then (`Network::pin_station_runs`). Taken by that load.
     pub fn set_load_level(&mut self, level: u32) {
         self.load_level = level;
+    }
+
+    /// Only the next load gets these names. Each xy pair has old and new names, each line id also its old bullet.
+    pub fn set_load_names(&mut self, xy_mm: Vec<f64>, stations: Vec<String>, ids: Vec<u32>, lines: Vec<String>) {
+        self.load_names = Some(LoadNames { xy_mm, stations, ids, lines });
     }
 
     /// Replace the network with a saved one. False if the bytes are not a save.

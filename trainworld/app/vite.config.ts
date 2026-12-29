@@ -34,7 +34,7 @@ const MARKET_DRIVES = process.env.TW_MARKET_DRIVES ? resolve(process.env.TW_MARK
 const MARKET_ZONES = join(dirname(MARKET_DRIVES), "market-zones.bin");
 /** T-3958: TW_PACKS_REAL, the real network starts (`packs/real/<id>.save`) from another folder, served and built: a release's,
  * converted to its own format (pipeline/freeze.py build), or rebuilt ones tried before they replace data/packs/real. */
-const PACKS_REAL = process.env.TW_PACKS_REAL ? resolve(process.env.TW_PACKS_REAL) : null;
+const PACKS_REAL = process.env.TW_PACKS_REAL ? resolve(process.env.TW_PACKS_REAL) : join(PACKS, "real");
 /** TW_CHECK_BUILD, set only by `pipeline/freeze.py build --check`, names its out folder: that build compares figures
  * with an older freeze, so data lacking only what the map draws doesn't stop it. A build into any other folder still
  * stops, whatever its environment holds. */
@@ -114,27 +114,20 @@ function packs(): Plugin {
         res.statusCode = 404;
         res.end();
       });
-      if (PACKS_REAL) {
-        server.middlewares.use("/packs/real", (req, res, next) => {
-          const file = join(PACKS_REAL, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
-          if (!file.startsWith(PACKS_REAL) || !existsSync(file)) return next();
+      for (const [path, root] of [["real", PACKS_REAL], ["terrain-world", TERRAIN_WORLD]]) {
+        server.middlewares.use(`/packs/${path}`, (req, res) => {
+          const file = join(root, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
+          // Missing packs must not fall through to the HTML page.
+          if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
+            res.statusCode = 404;
+            res.end();
+            return;
+          }
           res.setHeader("Content-Type", "application/octet-stream");
           res.setHeader("Content-Length", statSync(file).size);
           sendFile(res, file);
         });
       }
-      server.middlewares.use("/packs/terrain-world", (req, res) => {
-        const file = join(TERRAIN_WORLD, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
-        // never a 200 with the page for a file that is not there: the clock worker reads a failure as a failure
-        if (!file.startsWith(TERRAIN_WORLD) || !existsSync(file) || !statSync(file).isFile()) {
-          res.statusCode = 404;
-          res.end();
-          return;
-        }
-        res.setHeader("Content-Type", "application/octet-stream");
-        res.setHeader("Content-Length", statSync(file).size);
-        sendFile(res, file);
-      });
       server.middlewares.use("/packs", (req, res, next) => {
         const file = join(PACKS, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
         if (!file.startsWith(PACKS) || !existsSync(file)) return next();
@@ -200,10 +193,10 @@ function packs(): Plugin {
         }
       } else this.warn("per-realm outlines missing: run pipeline/zone_outlines.py");
       // T-731: the real networks a sandbox can start from (pipeline/realnet.py ship)
-      const real = PACKS_REAL ?? join(PACKS, "real");
+      const real = PACKS_REAL;
       if (existsSync(real)) {
         mkdirSync(join(out, "real"), { recursive: true });
-        for (const f of readdirSync(real)) if (f.endsWith(".save")) put(join(real, f), join(out, "real", f));
+        for (const f of readdirSync(real)) if (f.endsWith(".save") || f.endsWith(".names.json")) put(join(real, f), join(out, "real", f));
       } else this.warn("real networks missing: run pipeline/realnet.py ship");
       // T-727: the real network's routing graphs the track tool snaps along (pipeline/realgraph.py)
       const graphs = join(PACKS, "realgraph");

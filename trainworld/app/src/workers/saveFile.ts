@@ -422,7 +422,12 @@ export type GameMode = "normal" | "sandbox";
 /** How a new game starts (T-728): its mode, its start zone (none for the world map), and for a
  * sandbox the start zone's real network as save bytes (T-731). */
 /** `rightHand` defaults to true for empty starts. Real networks carry their side in the save. */
-export interface NewGameSpec { mode: GameMode; start?: string; real?: ArrayBuffer; rightHand?: boolean }
+export interface NewGameSpec { mode: GameMode; start?: string; real?: ArrayBuffer; names?: RealNames; rightHand?: boolean }
+
+export interface RealNames {
+  stations: [old: string, xMm: number, yMm: number, name: string][];
+  lines: [id: number, old: string, name: string, bullet: string][];
+}
 
 /**
  * Whether this build can open the save: it names the registry's world (or none, as legacy NYC

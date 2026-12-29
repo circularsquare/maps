@@ -182,17 +182,24 @@ def line_names(line, nodes, stations, routes, cc, langs):
     return result
 
 
+def station_rows(nodes, stations):
+    return [[*station_key(nodes[i]), names] for i, names in sorted(stations.items()) if names]
+
+
 def build(save, stops, rels, cc):
     langs = sorted({"en", "ja", "ko", LOCAL.get(cc)} - {None})
     nodes = save["nodes"]
     stations, called = match_stations(nodes, stops, cc, langs)
+    named = sum(bool(node.get("name")) for node in nodes)
+    counts = Counter(lang for names in stations.values() for lang in names)
+    langs = [lang for lang in langs if lang in ("en", LOCAL.get(cc)) or counts[lang] >= 0.8 * named]
+    stations = {i: {lang: name for lang, name in names.items() if lang in langs} for i, names in stations.items()}
     routes = route_index(rels, called)
     lines = []
     for i, line in enumerate(save["lines"]):
         if names := line_names(line, nodes, stations, routes, cc, langs):
             lines.append([i, line["name"], names])
-    return {"stations": [[*station_key(nodes[i]), names] for i, names in sorted(stations.items()) if names],
-            "lines": lines}
+    return {"stations": station_rows(nodes, stations), "lines": lines}
 
 
 def write(city, save, out):
