@@ -5,6 +5,7 @@ import { linesById, world } from "../game/world";
 import type { WorldView } from "../game/types";
 import { placeRefs } from "./bandConstants";
 import { compile, uniforms } from "./gl";
+import { anchor, anchorPsi } from "./geo";
 import { backBaseOf, sameRefs, strokeSpans } from "./networkEval";
 import type { NetPatch, NetworkBuffers } from "./networkTypes";
 import { BEND_LIMIT, PHASE_ROOM, bendRows, blankSlots, checkSlots, phaseRows, planSlots, putSlots, sampleRows, slottedLineTable, slottedMeta, trainNamesTest, type SlotLayout, type SlotNames, type SlotSrc } from "./trainSlots";
@@ -412,7 +413,7 @@ export function probe(rnd: NetworkRenderer, time: number): Float32Array {
   const gl = rnd.gl;
   if (!rnd.probeProg) {
     rnd.probeProg = compile(gl, PROBE_VS, PROBE_FS, ["v_pos"]);
-    rnd.probeU = uniforms(gl, rnd.probeProg, ["u_time", "u_phases", "u_meta", "u_samples", "u_lane_tex", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_tail", "u_tail_rows"]);
+    rnd.probeU = uniforms(gl, rnd.probeProg, ["u_time", "u_phases", "u_meta", "u_samples", "u_lane_tex", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_tail", "u_tail_rows", "u_psi0"]);
   }
   releaseStaged(rnd, time);
   const uTime = rnd.sync(time);
@@ -430,6 +431,7 @@ export function probe(rnd: NetworkRenderer, time: number): Float32Array {
   const out = buffer(rnd, new Float32Array(Math.max(1, n) * 3), []);
   gl.useProgram(rnd.probeProg);
   gl.uniform1f(rnd.probeU.u_time, uTime);
+  gl.uniform1f(rnd.probeU.u_psi0, anchorPsi(rnd.net!.anchor ?? anchor()));
   bindTrainTextures(rnd, rnd.probeU);
   gl.bindVertexArray(rnd.probeVao);
   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, out);

@@ -300,6 +300,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **A cable** (T-7883) is a kind of track, always double, one track each way (R115, R116,
   `TrackSpec::ring`). It runs at +1 or higher at 21.6 km/h, cannot cross track at its own level and joins
   only cable, never branches and carries one line, however many pieces it is drawn in. It costs US$10M a km including towers.
+  Its tracks end straight in a station; that the wire goes round there is drawn only (`ui-map.md` "Cable cars").
   A station costs US$10M at any level, even over water. It has two 20 m side platforms and takes neither Terminal nor Passing tracks.
   At a middle station you can start or end another cable on the nearest free level. Place a separate station
   on it and give it its own line. The new end station stands 13 m along its cable from the old station's middle.

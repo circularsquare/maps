@@ -11,7 +11,7 @@ import { edgesWithoutEnd } from "./lineAhead";
 import { stationIndexOf } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { oneBox, stationSpans } from "./trackStrokes";
-import { reversed, waysThrough, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM } from "./stationGeometry";
+import { reversed, waysThrough, ST_ONE, ST_LOOK, ST_ONE_NEG, ST_SPAN, ST_TRAM } from "./stationGeometry";
 
 /** the network's station flag for a blueprint station */
 const ST_BLUEPRINT = 2;
@@ -56,10 +56,10 @@ function drawnBox(n: NetworkBuffers, node: number, plat: number): StationBox | n
   const ae = slotPiece !== undefined ? w.edges.find((e) => e.id === slotPiece) : undefined;
   const slotPts = slotPiece !== undefined ? n.edgePts.get(slotPiece) : undefined;
   const end = !piece && ae && slotPts ? { first: ways[0], pts: slotPts, atA: ae.a === node } : undefined;
-  const tram = (f & ST_TRAM) !== 0;
+  const look = f & ST_LOOK, tram = look === ST_TRAM;
   const one = side ? oneBox(nd, () => side, tram, end) : null;
   const spans = one ? [one.span] : stationSpans(nd.slotOffs, nd.slots, (f & ST_SPAN) !== 0, end, nd.lineOffs, nd.faces, { lat: nd.lat, beside: nd.beside, tram });
-  return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat, side: one?.side ?? 0, tram, built: ((f & ST_BLUEPRINT) === 0), ...(spans.length ? { spans } : {}) };
+  return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat, side: one?.side ?? 0, look, built: ((f & ST_BLUEPRINT) === 0), ...(spans.length ? { spans } : {}) };
 }
 
 /** Station `node`'s platform set to `platform` m for `cost` (US$M): the panel's figure, and its box drawn at that length

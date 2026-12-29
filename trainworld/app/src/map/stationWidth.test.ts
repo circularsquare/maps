@@ -1,6 +1,6 @@
 // The reference is the drawn double. Run the shader's own side calculation alongside the CPU's.
 import "./testLocation";
-import { ANNEX_GLSL, BOX_HW_GLSL, BOX_WIDTH_ZOOM, CENTRE_AT_GLSL, DOT_GLSL, ONE_BULGE_SHARE, PLATFORM_HALF_M, PLATFORM_POINTS, SPAN_MIN_EXTRA_PX, SPAN_RIM_M, ST_FLIP, ST_OPEN_NEG, ST_OPEN_POS, ST_ROOM, ST_TRAM, TRAM_BOX, boxHalfPxAtBoxZoom, boxKind, boxSidePx, centreAt, dotRing, fullReachM, offAlong, platformSpans, platformWayLine, shapePoints, spanBox, spanFlags, stationAnnexes, stationRadii, stationRing, stationShape, type PlatformSpan, type StationStyle } from "./stationGeometry";
+import { ANNEX_GLSL, BOX_HW_GLSL, BOX_WIDTH_ZOOM, CENTRE_AT_GLSL, DOT_GLSL, ONE_BULGE_SHARE, PLATFORM_HALF_M, PLATFORM_POINTS, SPAN_MIN_EXTRA_PX, SPAN_RIM_M, ST_CABLE, ST_FLIP, ST_OPEN_NEG, ST_OPEN_POS, ST_ROOM, ST_TRAM, TRAM_BOX, boxHalfPxAtBoxZoom, boxKind, boxSidePx, centreAt, dotRing, fullReachM, offAlong, platformPoints, platformSpans, platformWayLine, shapeFromPoints, shapePoints, spanBox, spanFlags, stationAnnexes, stationRadii, stationRing, stationShape, type PlatformSpan, type StationStyle } from "./stationGeometry";
 import { STATION_VS } from "./rendererShaders";
 import { anchorSpans, oneBox, stationSpans } from "./trackStrokes";
 import { interp } from "./gl";
@@ -52,7 +52,7 @@ function checkSides(span: PlatformSpan, left: number, right: number, tram: boole
     const perM = 1 / Math.cos(lat * Math.PI / 180), perLoc = 1 / unitPerPxAt(zoom), mPx = perM * perLoc;
     const st = style(zoom, 2 * mPx), truePx = span.half * mPx;
     const normal = boxSidePx(PLATFORM_HALF_M * mPx, perLoc, mPx, st, tram ? ST_TRAM : 0, ST_OPEN_NEG);
-    const { sh, half } = spanBox({ mx: 0, my: 0, ax: 100, ay: 0, phi: 0 }, perM, span);
+    const { sh, half } = spanBox({ mx: 0, my: 0, ax: 100, ay: 0, phi: 0 }, perM, span, 0);
     const shape = stationShape(0, 0, sh, half, (x, y) => [x * perLoc, y * perLoc], st, false, 0, boxKind(flags, perM));
     for (const side of [ST_OPEN_NEG, ST_OPEN_POS]) {
       const neg = side === ST_OPEN_NEG, where = `${at} z${zoom} lat${lat} ${neg ? "left" : "right"}`;
@@ -175,7 +175,7 @@ for (const p of pieces()) {
 // the bulge: the same share of the box's true width, per local unit, at every zoom
 {
   const b = oneBox({ slotOffs: [2, -2], slots: [1], faces: [1, 2] }, () => 0, false)!;
-  const { sh, half } = spanBox({ mx: 0, my: 0, ax: 100, ay: 0, phi: 0 }, 1, b.span);
+  const { sh, half } = spanBox({ mx: 0, my: 0, ax: 100, ay: 0, phi: 0 }, 1, b.span, 0);
   for (const zoom of [14, 16, 18]) {
     const perLoc = 1 / unitPerPxAt(zoom);
     const s = stationShape(0, 0, sh, half, (x, y) => [x * perLoc, y * perLoc], style(zoom), false, b.side, boxKind(spanFlags(b.span), 1));
@@ -188,6 +188,13 @@ console.log(`one-platform boxes: ${ones} piece/track/side cases hold`);
 // the normal box itself: never under the fixed width on screen, a tram stop's TRAM_BOX of it
 assert(Math.abs(boxSidePx(0, 1 / unitPerPxAt(14), 0, style(14), 0, ST_OPEN_NEG) - fixed) < 1e-9, "normal box under its fixed width at zoom 14");
 assert(Math.abs(boxSidePx(0, 1 / unitPerPxAt(14), 0, style(14), ST_TRAM, ST_OPEN_NEG) - TRAM_BOX * fixed) < 1e-9, "tram box not TRAM_BOX of the normal box");
+// a cable station's box is straight where its cable turns in it: from end to end, through the platform's middle
+{
+  const pts = Array.from({ length: PLATFORM_POINTS }, (_, i) => (i - 6) * 20).flatMap((s) => (s < 0 ? [s, 0] : [0, s])), bent = shapeFromPoints(pts, 100);
+  const { sh } = spanBox(bent, 1, null, ST_CABLE), q = platformPoints(sh), d = Math.SQRT1_2 * 100;
+  assert(sh.phi === 0 && [-d, -d, 0, 0, d, d].every((v, i) => Math.abs(q[[0, 1, 12, 13, 24, 25][i]] - v) < 1e-9), `cable box laid along ${Array.from(q)}`);
+  assert(spanBox(bent, 1, null, 0).sh === bent, "another station's box no longer follows its track");
+}
 console.log(`station width: ${checked} box/zoom/latitude cases hold`);
 
 // stationTwins: DOT_GLSL, CENTRE_AT_GLSL and ANNEX_GLSL run as JS match stationGeometry.ts

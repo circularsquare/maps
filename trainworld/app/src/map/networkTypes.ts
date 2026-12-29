@@ -22,11 +22,12 @@ export const BOAT_CAR = [-1.25, -1.75, -4.5] as const;
 export const CABIN_CAR = 0.15;
 /** Between a cabin and the shortest bus. */
 export const CABIN_BELOW = 0.3;
+export const isCabin = (raw: number) => raw >= 0 && raw < CABIN_BELOW;
 /** Whether line `line`'s trains are drawn at this zoom, as TRAIN_VS has it: cabins only where trains show their cars
  * (`detailed`, the renderer's `detailedTrains`). */
 export const trainsDrawn = (n: Pick<NetworkBuffers, "lineCars">, line: number, detailed: boolean) => {
   const raw = n.lineCars?.[line] ?? 8;
-  return detailed || raw < 0 || raw >= CABIN_BELOW;
+  return detailed || !isCabin(raw);
 };
 
 /** One 4 m pitch in a stroke byte. A double spread around an island needs up to 26 m. */
@@ -49,7 +50,7 @@ export const F_PLACEMENT = 32;
 export const F_WAY_BACK = 512;
 /** High-speed track (T-817), and lines over it: a thin centre line along the stroke. */
 export const F_HSR = 256;
-/** A crossover drawn over its pair, shown as the pair's middle opens (T-7087). */
+/** A crossover drawn over its pair, or the half circle a cable's two wires end in, shown as the pair's middle opens (T-7087). */
 export const F_PAIR_XO = 1024;
 /** Tram track (T-2926), both kinds alike, and lines over it: thinner than rail, with two wires along it (T-2927). */
 export const F_TRAM = 4096;

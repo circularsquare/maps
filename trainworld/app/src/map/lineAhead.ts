@@ -12,7 +12,7 @@ import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, line
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
 import { PLACE_STRIDE } from "./linePlace";
 import { fractionAlong } from "./stationSnap";
-import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_ONE, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
+import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_ONE, ST_ONE_NEG } from "./stationGeometry";
 import type { EdgeLook, StationBox } from "../workers/protocol";
 import type { TrainType } from "../game/trainTypes";
 
@@ -306,9 +306,9 @@ export function standInStations(boxes: readonly StationBox[]): RawStations {
   flat.forEach(({ b, span }, i) => {
     const halfM = b.plat / 2 * b.perM;
     const sh0 = boxLineShape(b.way, b.ways, halfM);
-    const { sh, half } = spanBox(sh0, b.perM, span);
+    const { sh, half } = spanBox(sh0, b.perM, span, b.look);
     // as network.ts flags a station: 2 blueprint, 4 a line through it
-    st.set([b.lx, b.ly, (b.built ? 0 : 2) | 4 | (b.side ? ST_ONE | (b.side < 0 ? ST_ONE_NEG : 0) : 0) | (b.tram ? ST_TRAM : 0) | spanFlags(span)], i * 3);
+    st.set([b.lx, b.ly, (b.built ? 0 : 2) | 4 | (b.side ? ST_ONE | (b.side < 0 ? ST_ONE_NEG : 0) : 0) | b.look | spanFlags(span)], i * 3);
     axis.set([sh.ax, sh.ay], i * 2);
     shape.set([sh.mx, sh.my, sh.phi, half], i * 4);
     line.set(platformPoints(sh), i * P2);

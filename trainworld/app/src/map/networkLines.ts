@@ -8,7 +8,7 @@ import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
-import { consecutiveRows, drawnRows, pairCrossovers, run0StretchOf, runsAgainstStroke, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_TURN } from "../workers/railPolylines";
+import { consecutiveRows, drawnRows, pairCrossovers, run0StretchOf, runsAgainstStroke, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_ROUND, LINE_TURN } from "../workers/railPolylines";
 import { mixAxis, writeAcross, sampleOnStroke, strokeWalk, type StrokeSpan } from "./bandConstants";
 import { WORLD_ANCHOR } from "./geo";
 import {
@@ -885,7 +885,7 @@ export function buildLines(
       if (q.run * 4096 + q.branch !== chain) (chain = q.run * 4096 + q.branch), (d = 0);
       // (only where the way out covers all of it: past a line's end a piece may hold the way back alone)
       const beside = q.run === 1 && q.drawnBy < 0 && unplaced(q) && !!wayOut.get(q.piece)?.some((o) => o.key !== q.key && o.from <= q.from + 0.5 && o.to >= q.to - 0.5);
-      const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0) | (beside ? F_WAY_BACK : 0), first = lines.count;
+      const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0) | (beside ? F_WAY_BACK : 0) | (q.flags & LINE_ROUND ? F_PAIR_XO : 0), first = lines.count;
       d = lines.add(q.pts, l.id, e, flags, s.rev, d, s.stretch, q.lane, undefined, q.across, q.places);
       return { first, end: lines.count, from: s.w0, to: s.w1, rev: s.rev };
     };
