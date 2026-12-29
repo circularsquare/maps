@@ -29,6 +29,9 @@ Read before filing or splitting a task, and for tasks, asks and bookkeeping. Bot
 10. **Post-release ideas are P3 with a release tag such as `{after:v0.6}`** (no multi-task chains).
 11. **One `## Deletes` spec file per landing or stage** (`notes/T-x-s1.md`..`-sk.md` checked against the previous stage commit; union block in
     `notes/T-x.md`, which finish takes as `--deletes` by itself).
+12. **Keep a task a player would notice, even a small, rare or hard one** (Anita 12-29: "we should probably ease up on that and be more willing to keep tasks
+   around"). It goes to P4 with its reason, not to the archive. Without her word, close without code only what is already done, merged into an open task
+   that says so, untrue by now, or invisible to players. "Not worth it" is hers to say. A fix's rare leftovers still go in the note (Task fields).
 
 Size and estimates: `agents.md` "Size".
 
