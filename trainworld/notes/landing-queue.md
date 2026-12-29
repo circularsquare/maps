@@ -10,7 +10,7 @@ Look at `handoff.py status` for a live run before rebasing a tree. A note's `## 
 
 ## Landing now
 
-**t8179b** (T-8179 landing 1, `feature --left`) waits only for Anita's answer to a-2026-12-29-24. The tree is rebased and clean (178fe4a99), its sim/ 02fbe394d522 is the tested one of stack53: full run green, held saves 0 failures, edit-work read, network the same as master's. If master's sim/ moves first, it needs a rebase, a new full run and held saves. It adds rules R118 and R119 and rewords none. No update goes out with landing 1 and without landing 2 (t8179c).
+**t8179b** (T-8179 landing 1, `feature --left`) waits only for Anita's answer to a-2026-12-29-24. Whatever is ready before her yes goes first; t8179b is then rebased and run again. The tree is rebased and clean (178fe4a99), its sim/ 02fbe394d522 is the tested one of stack53: full run green, held saves 0 failures, edit-work read, network the same as master's. If master's sim/ moves first, it needs a rebase, a new full run and held saves. It adds rules R118 and R119 and rewords none. No update goes out with landing 1 and without landing 2 (t8179c).
 
 Master is green at 7b168fa03 (sim/ 3b98baaf5e6e).
 
@@ -19,8 +19,9 @@ Master is green at 7b168fa03 (sim/ 3b98baaf5e6e).
 
 ## Next
 
-- **t8065** (T-7783 B, T-8147, T-8216, T-8232, T-8065), when its builder has reported.
-- **t3744** (Fare per stop) is back with a builder: four faults with an amount set (review t3744-opus3.md). At zero its riders must equal master exactly, typical and big.
+- **t8065** (T-7783 B, T-8147, T-8216, T-8232, T-8065), on the orchestrator's word, which names for each task whether it closes.
+- **t3744** (Fare per stop, `feature`, closes), on the orchestrator's word; its builder runs the full checks. With the fare at zero its riders must equal master exactly, typical and big, on the same packs. If t3744 and t8065 come together, they are one round.
+- **t8242**, page only, on the orchestrator's word.
 - edit-work refuses a stack whose app/ is older than master's: rebase the stack first (the stamp stays valid while sim/ is the same).
 - Riders: at 7b168fa03 one line of the big save differs from the T-8046 baseline, by 0.0001%, from the fares of T-7690. New baseline files: the landing agent's scratch folder base-t7690/. The runs read the live `data/packs`, not a freeze, so a rebuilt city in the save voids the baseline: compare with master on the same packs then. A round that only changes track is quicker to judge by packing both networks (`checks/figure-net.mjs <save> <out.json>` with master and with the stack): the same file means the same riders.
 - A sim/ round needs one full run: freeze the stack, push it once (`git push origin tw/stackN`, 20 GitHub runs a day, New York; about 6 minutes), and let `agent_cargo.py --tree stackN test --full` record it before landing.

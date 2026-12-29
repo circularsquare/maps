@@ -319,8 +319,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A circle's first stop lists the platform a starting train would leave from as well. With four tracks that hides the real one: another line's automatic platforms count the empty one as used and share a platform while one stands empty. Master too. Opus, artifacts/trainworld/review/t8055-cloud2-opus.md finding 1.
   - Goal: The list, the Edit stops hint and automatic platforms count only platforms trains stop at
 - T-8232 [P3] {L:track-simplify} {waits:cloud builder B has it} An Exact loop's click keeps the way back's stop
-  - Context: Built with T-7783 B, T-8147 and T-8216 in tree t8232, all checks green. Two sightings in play are being compared with 8800, and the last mends get one more read by Opus. Lands with T-8065's first part.
-  - Goal: Clicking a station on an Exact loop never drops another stop
+  - Context: Built on claude/t-8232-stem and lands with T-8065 (tree t8065). Left: on an Exact A C A loop without a stop on the loop itself, a click on D between C and the loop stops both laps on the way out, since trains pass D twice within one hop. Older than this work. notes/T-8232-long-stem.md, end. Cloud builder B after T-8181.
+  - Goal: D gets one stop on the way out and one on the way home
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
   - Context: Built on claude/t-8239 and lands with T-8232 and T-8065 (tree t8065). Left after that: the tests' click guard (only_clicked_changed, rule R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes; then one test makes the real click.
   - Goal: The new end's arriving stop keeps its own platform

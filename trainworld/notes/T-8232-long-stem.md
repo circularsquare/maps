@@ -184,3 +184,13 @@ index cbf09c6d7..c20e055d6 100644
          assert_eq!(a.construct_all(), 0, "{}", a.issues());
          let l = exact_line(a, &[t.first, t.k, t.first]);
 ```
+
+## Left after 0b97f51ad (Opus, 12-29)
+
+**1. FIX: a stem station between the last stop and the loop still gets the way out only, in both laps.**
+- **Shape:** Exact `A C A` both ways, with C on the stem and no stop on the loop itself. The game makes this when a line's end is right-clicked round a loop (`docs/track-and-service.md:2131`, `:2155-2156`). The player then clicks D, between C and the loop.
+- **Why:** trains pass D out and home within the single hop C to A. `passing_hops` counts hops, not passes (t8232-stem.diff:473-474), so each lap gives one hop. `stem_hops` needs two (`:481`) and answers None.
+- **What happens then:** the old choice by times runs. Each lap can only take `A C D A` or `A D C A`, and an unpinned stop is made at the first pass in its hop (`runs.rs:292-300`). That is the way out in both.
+- **What a player sees:** both laps stop at D's outbound platform and the homebound one stays unlit. Riders from D to A go round the loop first. This is the same symptom as the game report. It isn't new with this commit, but it breaks the rule "one out, one home, whatever the times are".
+- **Fix:** have the walk return passes (hop and arrival side) and take the first pass of lap 0 and the last of lap 1. Where both passes share a hop, the second lap's stop must also store its arrival side, because its place in the order can't say which pass is meant. Add an `A C A` row with D past C.
+
