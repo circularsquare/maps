@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7377 [P2] {L:checks} Paused world runs start again when the landing ends (2026-12-28): closed without code: not needed: since T-7301 (12-20) a sim landing no longer pauses a world run; 4 pauses for a landing since 12-10, none in the last 6 days, and 'landed' was never recorded as forgotten (notes/T-7377-check.md)
+- T-6450 [P3] {L:track-drawing} Type platform count and track count when placing (2026-12-28): Both counts in the tool bar take a typed number when placing track or stations. A check finds its new pieces by their ids, no longer by their place in the list. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops (2026-12-28): One simulation function answers both the hover and the click for a bus stop, so what is shown is what gets built, also across a wide road. Close check (Astra): done.
 - T-8117 [P2] {L:other-modes} A cable car line's texts say cabins (2026-12-28): closed without code: on master as 610ecef1d; the trip crowding tooltip is in T-8214.
 - T-8201 [P2] {L:track-rework} A line with an end loop shows its real headway (2026-12-28): On a line that runs an end loop both ways, the schedule panel shows and takes the headway on the part both ways share. Trains, counts and riders are unchanged. Close check (Astra): done.
