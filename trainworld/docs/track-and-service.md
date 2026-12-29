@@ -694,9 +694,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   between the main and the plain leg to J3. **Where the route ends a level or more from the main** (T-8221), both legs go to
   the first level that way and meet there: the crossing leg ramps once, over or under the main, and stays at that level to
   J3. The route's ramp moves toward J onto the plain leg: it starts where the route is 12 m off the main, or where it was
-  drawn if that is nearer, or past that where it clears all other track with no flat crossing (`early_ramp`), at the drawn
-  length or else a shorter one of `ramp_tries`. Of a ramp of more levels only the first moves; the rest stays where it was
-  drawn, past J3. Where that doesn't fit, or the route is laid as several pieces, the legs meet on the main's level and the
+  drawn if that is nearer, or past that where it clears other track, never ending later or with more flat crossings than
+  drawn (`early_ramp`), at the drawn length or else a shorter one of `ramp_tries`. Of a ramp of more levels only the
+  first moves; the rest stays where it was drawn, past J3. Where that doesn't fit, or the route is laid as several pieces, the legs meet on the main's level and the
   route keeps its ramp as drawn. Into J3 the crossing leg runs along the route, 12 m from the plain leg
   before it, in an S of two equal curves (T-3117, T-3120). On a high-speed route both legs are
   one-way single high-speed track, the only single high-speed track there is (T-3170). Its

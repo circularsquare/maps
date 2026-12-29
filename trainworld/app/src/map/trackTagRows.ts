@@ -17,8 +17,9 @@ import { BASE_M_PER_KM, TRACK_SPECS } from "../game/trackSpecs";
 import type { TrackSpec } from "../game/trackKinds";
 import { TERRAIN_COLOURS, TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
 import { guideVerbose, trackType, type TrackType } from "../game/ui";
-import { fifths, LEVEL_CAP, LEVEL_M, type Level, type LineInput } from "../game/types";
+import { fifths, LEVEL_CAP, type Level, type LineInput } from "../game/types";
 import type { PreviewAnswer } from "../workers/clockClient";
+import { placedLevels } from "./placedLevels";
 import { onScreen, placeAt } from "./screenPlace";
 
 const WATER_COLOUR = "#7fb3e0";
@@ -311,30 +312,11 @@ export function placementTag(pv: PreviewAnswer, level: number, share: TrackSpec)
     out.push(div(...kids(tRich("trackTagRows.lengthCost", { length: distance(pv.lengthM), mult: chip(`${pv.mult.toFixed(2)}x`, tint?.[0] ?? null, tint?.[1]) as unknown as ComponentChild, cost: moneyShort(pv.cost * 1e6) }))));
   }
   if (pv.ok && pv.noFlyover) out.push(div(t("trackTagRows.noFlyover")));
-  const [first, ...more] = placedLevels(pv.pts, level);
+  const [first, ...more] = placedLevels(pv.pts, pv.verts, level);
   out.push(factRow(trackCountIcon(), elevationFact(first, ...more), speedFact(top)));
   const ground = [terrainFact(pv.ground, share.terrain), waterFact(pv.ground, share.water), roadFact(pv.ground, (pv.lengthM / 1000) * groundShare(pv.pts))].filter((f) => f !== null);
   if (ground.length) out.push(factRow(...ground));
   return out;
-}
-
-/** The elevations a segment passes, in order and each once: where it starts, the top of a
- * bridge (T-656) or the bottom of a dip, where it ends (T-707: a ramp names both its levels).
- * `pts` x, y, height (m) triples; `level` when there are none. */
-function placedLevels(pts: ArrayLike<number>, level: number): number[] {
-  const n = pts.length / 3;
-  if (n < 1) return [level];
-  const a = pts[2] / LEVEL_M, b = pts[(n - 1) * 3 + 2] / LEVEL_M;
-  let hi = -Infinity, lo = Infinity;
-  for (let i = 2; i < pts.length; i += 3) {
-    hi = Math.max(hi, pts[i] / LEVEL_M);
-    lo = Math.min(lo, pts[i] / LEVEL_M);
-  }
-  const seq = [a];
-  if (hi > Math.max(a, b) + 0.25) seq.push(hi);
-  if (lo < Math.min(a, b) - 0.25) seq.push(lo);
-  seq.push(b);
-  return [...new Set(seq.map(Math.round))];
 }
 
 /** A curve of at least this radius, m, is too gentle to slow a train and gets no label. */
