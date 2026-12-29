@@ -1095,9 +1095,15 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   Leave out unopened services, museum, zoo and national park operators, and routes missing all their
   listed track. A train with at most three stops inside on each run is left out above 150 km of
   mapped track on any run or with under half its listed ways present, counting each way once.
-  Light rail and monorails entirely within 3.3 km of one scheduled large or medium airport with an
-  IATA code are internal shuttles. An airport link with every stop inside and either end that close
+  Anything but a tram entirely within 3.3 km of one scheduled large or medium airport with an
+  IATA code is an internal shuttle. An airport link with every stop inside and either end that close
   keeps running even above the usual 15 km mean stop spacing.
+  A route calls at every station OSM lists for it, whatever role the node has (a bus platform beside
+  the track is none), in the order they lie along its own track, twice where it passes twice
+  [T-8194, `realauto.read_roles`, `route_line`]; a ring keeps to the ring, and a stop off a fully
+  mapped track goes. A train or metro runs to the station where its track ends (an express only to
+  one its relation names), and calls only at rail stops. An unnamed stop takes a neighbour's name
+  or goes (`name_unnamed`), so no station is blank [T-8193].
   A route master with no colour takes its members' commonest (a tie to the longest pattern), pure blue
   is dropped as a mapper's default only in Japan, and lines still without a colour share one palette
   colour a name. An automatic city keeps to the side its metro's two directions are mapped on (without
