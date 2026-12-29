@@ -67,7 +67,7 @@ import { ACTION_KEYS, TOOL_KEYS, MAP_KEYS } from "../ui/toolKeys";
 import { hiddenLevels, hiddenLines, hiddenModes } from "../game/lineVisibility";
 import { hidden } from "../map/visibility";
 import type { ThinIn } from "./thin";
-import { goesOver, mergeBuses, nearBox, ranOn, type BusLineIn } from "./busGraph";
+import { besideRegion, mergeBuses, nearBox, type BusLineIn } from "./busGraph";
 import { busPlaces } from "../game/busLinks";
 import { busRuns } from "./cut";
 import { stationsById, stopsById } from "../game/world";
@@ -398,10 +398,8 @@ function thinInputs(parts: readonly LaidOut[], inside: Inside | null): ThinIn[][
       });
       if (best < 0) continue;
       const [fx, fy, k] = parts[best].frame;
-      if (goesOver(b)) {
-        const home = b.stops.findIndex((s) => (s.station >= 0 && nodeOf[best].has(String(s.station))) || nearBox(s, parts[best].box));
-        b = { ...b, ...ranOn(b, home, parts[best].graph.origin[0]) };
-      }
+      const home = b.stops.findIndex((s) => (s.station >= 0 && nodeOf[best].has(String(s.station))) || nearBox(s, parts[best].box));
+      b = { ...b, ...besideRegion(b, home, parts[best].graph.origin[0]) };
       const xy = (lng: number, lat: number): [number, number] => { const [mx, my] = toMerc01(lng, lat); return [(mx - fx) * k, -(my - fy) * k]; };
       const route = new Float64Array(b.routeLL.length);
       for (let i = 0; i + 1 < b.routeLL.length; i += 2) [route[i], route[i + 1]] = xy(b.routeLL[i], b.routeLL[i + 1]);
@@ -473,9 +471,11 @@ function mergeBusesIntoGraphs(graphs: DiagramGraph[], inside: Inside | null): Di
         if (sc > score) (score = sc), (best = gi);
       });
       if (best < 0) continue;
+      const home = r.stops.findIndex((s) => (s.station >= 0 && nodeOf[best].has(String(s.station))) || nearBox(s, boxes[best]));
+      const { stops, routeLL } = besideRegion(r, home, graphs[best].origin[0]);
       assigned[best].push({
         id: l.num, colour: l.colour,
-        bus: { routeLL: r.routeLL, stops: r.stops },
+        bus: { routeLL, stops },
         ...("from" in r && r.from !== undefined ? { from: r.from } : {}),
         ...("cutA" in r && r.cutA ? { cutA: r.cutA } : {}),
         ...("cutB" in r && r.cutB ? { cutB: r.cutB } : {}),

@@ -6,9 +6,10 @@ import type { WaterTile } from "./waterTiles";
 const { assembleLine, KIND_PORT, KIND_WAYPOINT, probe, routeLeg, runOn, snapPort } = await import("./route");
 const { lonGap, lonHome, metresBetween } = await import("../game/frame");
 const { EARTH_C, makeAnchor, toLocal, tornAt, WORLD_ANCHOR } = await import("../map/geo");
-const { busFrame, busGraph, nearBox, ranOn } = await import("../diagram/busGraph");
+const { besideRegion, busFrame, busGraph, nearBox, ranOn } = await import("../diagram/busGraph");
 const { nodeLngLat, regionGroups } = await import("../diagram/regions");
 const { busRuns } = await import("../diagram/cut");
+const { maskPixel } = await import("../diagram/waterReal");
 
 function ok(yes: boolean, msg: string) { if (!yes) throw new Error(msg); }
 const close = (got: number, want: number, by: number, msg: string) => ok(Math.abs(got - want) <= by, `${msg}: got ${got}, want ${want}`);
@@ -108,7 +109,30 @@ flat.hop.forEach((h, l) => h.forEach((v, i) => close(round.hop[l][i], v, 2, `lin
   const west = ranOn(b, 0, 140), east = ranOn(b, 2, -123);
   ok(west.stops.map((s) => Math.round(s.lng)).join() === "140,190,237" && east.stops.map((s) => Math.round(s.lng)).join() === "-220,-170,-123", "a ferry on a region's sheet goes out from it the short way");
   ok(west.routeLL.filter((_, i) => i % 2 === 0).map(Math.round).join() === "140,190,237", "and its route");
+  // a line wholly across 180 from its region is moved to it whole, and one on its side is left as it is
+  const bus = { stops: [{ lng: -179.99, lat: -17 }, { lng: -179.95, lat: -17 }], routeLL: [-179.99, -17, -179.97, -17.01, -179.95, -17] };
+  const moved = besideRegion(bus, 0, 179.9), end = moved.routeLL.filter((_, i) => i % 2 === 0);
+  close(moved.stops[1].lng, 180.05, 1e-9, "a bus across 180 from its region"), close(end[0], 180.01, 1e-9, "its route's start"), close(end[2], 180.05, 1e-9, "its route's end");
+  ok(besideRegion(bus, 0, -179.9) === bus, "a bus on its region's side");
   const cut = busRuns(b, (s) => s.id !== 22);
   ok(cut !== "all" && cut.length === 1 && cut[0].cutB![0] > 0.9, "a cut ferry goes on the short way");
+}
+{
+  // a water mask 10 by 10 km, its west half water, read from sheets on either side of its middle
+  const rows = new Uint32Array(101), runs = new Uint32Array(200);
+  for (let r = 0; r <= 100; r++) rows[r] = 2 * r;
+  for (let r = 0; r < 100; r++) runs[2 * r + 1] = 50;
+  const EARTH = 2 * Math.PI * 6371008.8, k = EARTH;
+  const read = (lon: number, from: number) => {
+    const mask = { cell: 100, x0: -5000, y0: -5000, w: 100, h: 100, rows, runs, lon, lat: 0 };
+    // (another mask, 30 km north, is asked first)
+    const at = maskPixel([{ ...mask, lat: 0.3 }, mask] as unknown as Parameters<typeof maskPixel>[0], [(from + 180) / 360, 0.5, k]);
+    // 6 km west of the middle of the mask to 6 km east of it, in the sheet's metres
+    const middle = (lonGap(from, lon) / 360) * k;
+    return [-6000, -4000, -1000, 1000, 4000, 6000].map((dx) => at(middle + dx, 0)).join();
+  };
+  const flat = read(0.05, -0.2);
+  ok(flat === "-1,1,1,0,0,-1", `the water at 0: ${flat}`);
+  for (const [lon, from] of [[-179.95, 179.8], [179.95, -179.8], [180, 179.8], [-180, 179.8]]) ok(read(lon, from) === flat, `the water at ${lon} from ${from}: ${read(lon, from)}`);
 }
 console.log("PASS over180");

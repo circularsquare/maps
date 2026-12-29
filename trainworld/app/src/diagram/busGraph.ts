@@ -34,7 +34,7 @@ export function stopsIn(l: BusLineIn, boxes: readonly number[][]): boolean {
 export const nearBox = (s: { lng: number; lat: number }, [w, so, e, n]: readonly number[]): boolean =>
   boxHolds([w - THIN_BOX_PAD, so - THIN_BOX_PAD, e + THIN_BOX_PAD, n + THIN_BOX_PAD], s.lng, s.lat);
 
-/** A ferry's stops and route for a region's sheet, each longitude the short way from the one before, the whole on the side of
+/** A line's stops and route for a region's sheet, each longitude the short way from the one before, the whole on the side of
  * the world where its stop `home` is nearest `lng0`. Anything that does not go over 180 stays as it is. */
 export function ranOn<S extends { lng: number; lat: number }>(b: { stops: S[]; routeLL: number[] }, home: number, lng0: number): { stops: S[]; routeLL: number[] } {
   const ll = b.routeLL.slice();
@@ -51,6 +51,11 @@ export function ranOn<S extends { lng: number; lat: number }>(b: { stops: S[]; r
   const by = 360 * Math.round((lng0 - lng[home]) / 360);
   return { stops: b.stops.map((s, i) => ({ ...s, lng: lng[i] + by })), routeLL: ll.map((v, i) => (i % 2 ? v : v + by)) };
 }
+
+/** A line for a region's sheet, `ranOn` where its own longitudes leave it a world away from the region: it goes over 180, or lies
+ * wholly across it. Every other line stays as it is, to the bit. */
+export const besideRegion = <S extends { lng: number; lat: number }>(b: { stops: S[]; routeLL: number[]; ferry?: unknown }, home: number, lng0: number): { stops: S[]; routeLL: number[] } =>
+  goesOver(b) || Math.abs(b.stops[home].lng - lng0) > 180 ? ranOn(b, home, lng0) : b;
 
 /** whether a ferry's route goes over 180 */
 export const goesOver = (b: { ferry?: unknown; routeLL: readonly number[] }): boolean =>
