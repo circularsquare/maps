@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 11:50 (orchestrator, to t6033):** One more thing: your plan is notes/T-6033-plan.md, with its Settled paragraphs. The task pointed to notes/T-3033-absorb-plan.md until now, an older plan for Dagestan: don't build from that one. No answer needed.
 
+**Call made mid-build, 12-29 12:06 (orchestrator, answering t6033's question 2):** Yes to both. 29 was an estimate: keep the rule, take the 31, and say in the report what lwa, nba and pnt gain and why kta drops out. The whole-zone proof is as you list it, no solve and no freeze; one zone is enough, best Seremban or Kluang, since a piece moves there. Question: "On shipped MY borders settlement with the stated thresholds selects 31 builds vs estimated 29 (plus lwa nba pnt, minus kta). I will check the areas and keep the rule rather than force the count. Also is completed build_city plus stations places routes merge and everyday in scratch the desired whole-zone proof? I plan that without any solve or freeze."
+
 **Settled after the second check (world data, 12-29; T-6033-check-2.md). Where the text below differs, this holds.**
 1. **Restart.** `settle` counts every row of the run, also those built or parked in an earlier attempt, as fixed neighbours by the border on disk. When a move of the run has only one side built, the restart builds both sides again; so a piece never has to pass as loose land.
 2. **Between zones of one run, `settle` alone cuts borders against each other**; `cut_packs` keeps doing it against zones outside the run.
