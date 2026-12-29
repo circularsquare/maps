@@ -100,7 +100,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8249 [P3] {L:small-fixes} A new line's calculating trips text ends while paused
   - Context: Seen on 8800 12-29 with the clock paused: a new line's row says calculating trips after its figures arrived, until the clock runs. pendingOf (app/src/game/today.ts:250) takes riders today below 1 as not ready, and a paused clock has no departures yet. Finding: artifacts/trainworld/review/calculating-paused.md.
   - Goal: The text goes as soon as the line's figures are in, clock running or not
-- T-8250 [P3] {L:small-fixes} Bus stops keep their names after a save is loaded
+- T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
