@@ -14,9 +14,9 @@ Good freeze: **20261229-083719** (8800 builds only from it; tell orchestrator 11
 
 Running (Astra, `--pool world`; briefs in artifacts/trainworld/scratch/orchestrator/<name>-brief.md, plans in notes/T-*-plan.md):
 - **t8248** (T-8248 + T-8257): proved on copies of Melbourne, Hiroshima, Moscow (artifacts/trainworld/scratch/t8248m: run.py, cmp.py, names.py, det.py), handed to orchestrator 11 at 14:12. When it is on master: rebuild all 42 cities once, same comparison, ship, names files again.
-- **t6033** (T-6033, exclaves and coast): Malaysia right (pictures sent to Anita 12-29), but Neon found seven faults, first that land could cross the India-Pakistan, Ukraine-Russia and Syria-Israel borders (artifacts/trainworld/review/t6033-T-6033-final-20261229124846019682-neon.md). Fixing; second review with `close_check.py T-6033 --review --tree t6033 --hold`, then it lands **before** t791 (same files: tier0.py, world_run.py).
-- **t791** (T-791, jobs rule at full strength): done, both review fixes in (r-08189dcf, r-094c2acb, notes/T-791.md). Waits for t6033 to land; then resume it to rebase and settle tier0.py and world_run.py, tests again, and hand it to orchestrator 11.
-- **t8271** (T-8271, airport trips by car): a trial. Anita sees the train shares before anything goes into the game.
+- T-6033 landed (3c22e3661, 14:29); stays open for the big data run.
+- T-791 landed (8699f00f0, 15:05); stays open for the big data run. T-8341 (weekend trips between cities) changes longtrip_fit.py day_factors() and lands today, before the big run.
+- **t8271** (T-8271): **Anita picked 1.5 times** (12-29), no flat fee. Landing written in its tree; left: Tokyo, London, full Rust tests, Seoul if time. Lands BEFORE T-8341 (which waits for it): review, then orchestrator 11. Seoul dropped for now. Anita gets the last cities' shares.
 - US run (T-315): not in rebuildq (it never gets a turn there, T-8332). `artifacts/trainworld/scratch/nextrun/run_part.py first 2 --first` runs since 14:03, log part-first.log. When it is right: `run_part.py rest 4` in the background (no --first), log part-rest.log; it ends in the freeze. Orchestrator 11 wants one line when both have ended. Undo copies in data/undo/T-315 (hand copies in more/).
 
 Next, in this order:

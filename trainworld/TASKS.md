@@ -103,7 +103,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8311 [P2] {L:edit-speed} No freeze when the day's period turns on big saves
   - Context: T-8267, cause 2: at 16x one freeze of 67-117 ms every 15 to 22 s, exactly at the five period turns. Likely the colour layers rebuilt at once (setLayers, putSlots); the quiet run with them left out proves it first.
   - Goal: A game day on the North America save has no frame over 33 ms at a period turn
-- T-8312 [P2] {L:edit-speed} No graphics wait after an edit on big saves (taking, 2026-12-29, agent t8312)
+- T-8312 [P2] {L:edit-speed} No graphics wait after an edit on big saves
   - Context: T-8267, causes 1 and 3: 100-167 ms with the page idle after 5 of 6 placed pieces and each undo, rows of 50-150 ms after line edits. Whole network drawn while the copy is made, or the uploads: the quiet run tells.
   - Goal: An edit that moves no line rebuilds no line boxes and no whole search grid; about half the wait after a placed piece goes
 - T-8313 [P3] {L:edit-speed} {waits:after T-8310, which takes most of its frames} Traffic view and trip results don't stall the map
@@ -426,6 +426,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8256 [P3] {L:real-networks} Real networks store their track joins when built
   - Context: The cities in the game are still the old builds; they are rebuilt once, together with T-8257 and T-8248.
   - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops.
+- T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
+  - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
+  - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
 
 ## Held features
 - T-8317 [P3] {L:buses} {waits:0.6 released, then the bus update with her} A clearer rule for how fast buses run
