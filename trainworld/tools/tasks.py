@@ -427,7 +427,7 @@ def built_tasks(r, ids):
 
 PLAN_CALL = "**Call made mid-build, "
 PLAN_VERDICT = re.compile(r"\A(?!.*simpler\s+exists).*VERDICT:\s*simplest", re.S | re.I)
-PLAN_FIELD = re.compile(r"\bPlan: *(\S+?)[.,;)]*(?=\s|$)")
+PLAN_FIELD = re.compile(r"\bPlan: *(?!:)(\S+?)[.,;)]*(?=\s|$)")
 PLAN_BLOCK = re.compile(r"^#+ [^\n]*production files[^\n]*\n(.*?)(?=^#|\Z)", re.S | re.M | re.I)
 PLAN_PATH = re.compile(
     r"(?<![\w./#-])(?:(?:[A-Za-z]:)?/)?"
@@ -449,9 +449,12 @@ def plan_path(r, tid, block=None):
             raise PlanError(f"{tid}: keep one Plan: <path> in the task: {', '.join(sorted(named))}")
         name = named.pop()
         for base in (root, root.parent):
-            path = base / name
-            if path.exists() and path.resolve().is_relative_to(root.parent.resolve()):
-                return str(path)
+            try:
+                path = base / name
+                if path.exists() and path.resolve().is_relative_to(root.parent.resolve()):
+                    return str(path)
+            except (OSError, ValueError, RuntimeError):
+                continue
         raise PlanError(f"{tid}: Plan: {name} not found in the project, correct the task's Plan: <path>")
     notes = root / "notes"
     candidates = sorted(p for p in notes.glob(f"{tid}-*")

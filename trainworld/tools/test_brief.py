@@ -50,6 +50,14 @@ class FiledUnderTheId(unittest.TestCase):
             out = brief.build(a, str(self.root))
         return out, err.getvalue()
 
+    def test_rust_plan_name_is_ignored_and_refused_path_is_missing(self):
+        root = tasks.Root(str(self.root))
+        plan = self.write("notes/T-100-plan.md", "")
+        self.assertEqual(tasks.plan_path(root, "T-100", "Context: Plan::new()"), str(plan))
+        with mock.patch.object(tasks.Path, "exists", side_effect=OSError("invalid path")):
+            with self.assertRaisesRegex(tasks.PlanError, "not found in the project"):
+                tasks.plan_path(root, "T-100", "Plan: notes/bad?.md")
+
     def test_resume_and_brief_share_the_closing_steps(self):
         rows = [{"label": "gates", "when": "always", "why": "every landing", "worker": ["node gates"]},
                 {"label": "rust tests", "when": "sim changed", "why": "", "worker": ["python test"]}]
