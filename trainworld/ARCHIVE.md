@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too (2026-12-29): Selecting blueprints with a box takes the stations in it at every zoom, so Construct builds them with the track. Close check (Neon): done.
+- T-8323 [P1] {L:map-look} The map's loading card shows percent and step again (2026-12-29): While a game loads over the map, the card names the step and shows its percent. Close check (Neon): done.
+- T-8325 [P2] {L:checks} Resuming a builder counts against the limit too (2026-12-29): A resumed builder counts toward the agent limit and is refused over it, the same as a new one. Close check (Neon): done.
+- T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings (2026-12-29): Placing a bus stop by hand on a line shows the 0.5 and 1 km rings around the spot, as the station tool does. Close check (Neon): done.
 - T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out (2026-12-29): closed without code: Lines stay on their own tracks twice as far out, at normal width, her pick; on master deac315d7.
 - T-8229 [P3] {L:track-rework} A refused Construct says which piece is at fault (2026-12-29): When Construct is refused, the notice has a link that goes to the piece or station at fault. Close check (Neon): done.
 - T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such (2026-12-29): A stop only one direction makes is marked as such, on load for older saves and when Exact stops goes off, so an edit elsewhere keeps it, and the notice names a stop that is lost. Close check (Astra): done.
