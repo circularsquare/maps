@@ -1,5 +1,7 @@
 # T-8214: A cable car counts as crowded only when full
 
+**New modes, 12-28 (overrides step 2's 1.0):** the Traffic view and the stops diagram mark a cabin as full from 0.95, 9.5 of 10, the same mark T-8212's gauge uses (crush - 0.5). They read a mean over the hour, and one cabin with 9 riders in 300 would keep a cable that turns riders away under 1.0. One more test case: a stretch averaging 9.6 is marked, 9 isn't. Capacity and riders left behind stay as they are.
+
 **After the check (T-8214-check.md):** Nobody stands in a cabin, so after this a ride by cable only has no crowding minutes and the trip panel never shows `tripInspector.crowdingTip` for it: say so in the report, change no wording (a full cable keeps `waitForRoom` and `fullWaitTip`). No extra penalty for a full cabin. Step 6's figures go into `a_boat_is_two_cars_and_no_bus` (demand/api/tests.rs), the test that calls `period_net`, not `every_network_input_reaches_its_field`. The game look uses a cable scene from docs/test-scenes.md; no figure diff in the tree, the landing runs it. If something doesn't reproduce in 2 runs, stop and report the shape you need.
 
 ## Now
