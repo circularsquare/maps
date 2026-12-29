@@ -1,11 +1,32 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 9de1da2b-d82e-4d9b-8207-cfddfb0077f1, name world data orch 11, account 1 (app), since 2026-12-28 11:13
-Updated: 2026-12-29 10:25. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
+Updated: 2026-12-29 13:35. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 11, local_0704de1e-5690-4050-9be8-4f618595b97e since 12-28 11:12; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
 Successor: `reports.py register <your session id>` at takeover, else builders' reports aren't recorded (a missed one: `reports.py sweep --session <id> --since <UTC time>`).
+
+## State 12-29 13:35 (read this first; it overrides the sections below)
+
+Good freeze: **20261229-083719** (8800 builds only from it; tell orchestrator 11 when the US run starts and ends, it takes no freeze until then).
+**Agent limit 8 for now** (Anita 12-29 through orchestrator 11: "maybe lets lower cap to 8 fornow"). It counts all agents of both orchestrators; a resume isn't refused by the tool, so look at `codex_agent.py list` first. Ten ran at 13:30: start or resume nothing until it is under 8.
+
+Running (Astra, `--pool world`; briefs in artifacts/trainworld/scratch/orchestrator/<name>-brief.md, plans in notes/T-*-plan.md):
+- **t8248** (T-8248 + T-8257, line names and long turnbacks of the real networks): rebased onto T-8256, full Rust suite running; its rerouting test was dropped, so **Melbourne is the proof**: line 72 1,096 -> 291 m, Cranbourne/Pakenham 68 -> 8.4 km past Dandenong. Then hand to orchestrator 11.
+- **t6033** (T-6033, exclaves and coast): Malaysia right (pictures sent to Anita 12-29), but Neon found seven faults, first that land could cross the India-Pakistan, Ukraine-Russia and Syria-Israel borders (artifacts/trainworld/review/t6033-T-6033-final-20261229124846019682-neon.md). Fixing; second review with `close_check.py T-6033 --review --tree t6033 --hold`, then it lands **before** t791 (same files: tier0.py, world_run.py).
+- **t791** (T-791, jobs rule at full strength): proof zone by zone, Moscow first; new file pipeline/job_density.py approved. Lands rebased on t6033.
+- **t8271** (T-8271, airport trips by car): a trial. Anita sees the train shares before anything goes into the game.
+- Agent-tool helper acbefbcaf304b5b1d: small test of light_pass, the airport pass and the queue entries for the US run (T-315).
+
+Next, in this order:
+1. US run (about an hour, notes/next-data-run.md): copy the lists to data/work/nextrun, undo copies, tell orchestrator 11, queue, check, freeze, sync, changelog.
+2. Real networks, all cities rebuilt **once**, after T-8248/8257 land: compare, look in the game, ship, freeze. Undo copy data/work/pre-T8240 until then.
+3. **T-3836** names: A landed (042f98bb4), 42 names files written. Landing B is orchestrator 11's, with the rule "a city gets a language only if 80% of its stations have it" (Anita: no Paris in Korean). Write the 42 files again when it says B is on master: `venv/Scripts/python.exe trainworld/pipeline/real_names.py` (3 min, 1 core).
+4. T-8215 Taiwan, landing A: brief ready, starts after T-8248/8257.
+5. Big data run (notes/big-data-run.md, about 29 h): jobs rule, exclaves with ten Geofabrik files (in data/undo/keep-osm, downloaded), medical sites; the other countries' map files with the later batches if the first go well (Anita: "up to you. we should do it eventually tho"). Tell her before it starts.
+
+Open with Anita: only a look at the three Malaysia pictures (nothing waits for it).
 
 ## Done 12-28: Europe (T-7559) and the 1.2 (T-8086); now airports and Malaysia
 
@@ -19,7 +40,7 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 
 **The 1.2 is on master too** (b4fbb1707, rows 3559e5fa3; mult_check PASS: only domestic long trips changed). Start tiers recalculated, no change. **Newest freeze: 20261228-221533** (publishable), given to orchestrator 11 with "synced" at 22:17, so no hold is left. Changelog c139 covers both. Backed up 22:17, disk and Drive.
 
-**Now** (K = artifacts/trainworld/scratch/orchestrator/t8162, P = artifacts/trainworld/scratch/orchestrator/t8110/prep)
+**Earlier on 12-29** (K = artifacts/trainworld/scratch/orchestrator/t8162, P = artifacts/trainworld/scratch/orchestrator/t8110/prep)
 - **T-8162, Malaysia and Brunei: built** (two runs, 23:05 and 00:52, ended 02:09). All eight zones shipped (huk jea lwa nba skz tbb new, kuh gad grown). Kapit's `water_points_in_water` is relaxed in
   its plan row with the reason (T-8228 is the general fix). Fits: Malaysia's far share 17.6% -> 17.8%; Brunei 13.0% before and after, approved by me under the 9% rule. The four names are in zone-names.json
   with the guard's exception, used once and removed. Changelog c157. **Don't build on freeze 20261229-004418 (half-solved Borneo).** Good freeze: **20261229-021047** (publishable, has the names, synced to master); 20261228-221533 is gone.
