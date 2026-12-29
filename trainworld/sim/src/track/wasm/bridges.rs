@@ -168,14 +168,20 @@ impl TrackApi {
         }
         let net = &self.w.net;
         let mut f = net.fit(shape);
-        let mut levels = if n > 2 { vec![shape[n / 2].level] } else { vec![shape[0].level, shape[1].level] };
-        levels.dedup();
-        if !f.issues.is_empty() || levels.len() == 2 && (levels[0] - levels[1]).fifths().abs() != Lv::STEP {
+        let mut levels = [shape[0].level, shape[n - 1].level];
+        if !f.issues.is_empty() || levels[0] != levels[1] && (levels[0] - levels[1]).fifths().abs() != Lv::STEP
+            || shape.windows(2).filter(|w| w[0].level != w[1].level).nth(1).is_some()
+        {
             return self.bridged(shape, lift, full);
         }
-        let crossed = levels.into_iter().map(|l| (l, flat_spans(net, &f, l, on, false))).find(|c| !c.1.is_empty());
+        // If both levels have crossings, the same physical level wins in either drawing direction.
+        levels.sort_unstable();
+        let spans = flat_spans(net, &f, levels, on, false);
+        let crossed = levels.into_iter().zip(spans).find(|c| !c.1.is_empty());
         let Some((base, crossed)) = crossed else { return self.bridged(shape, lift, full) };
-        let up = (base >= Lv::GROUND) == (self.ramp_try == Ramp::First);
+        let changing = levels[0] != levels[1];
+        let prefer_up = if changing { base == levels[0] } else { base >= Lv::GROUND };
+        let up = prefer_up == (self.ramp_try == Ramp::First);
         let to = base.up(if up { 1 } else { -1 });
         // street tram track stays on its street: neither raised over water nor left off the ground at an end
         let street = self.route_kind == TrackKind::StreetTram;
@@ -186,7 +192,10 @@ impl TrackApi {
             bridge::water(net.water_mask.as_ref(), &f, n > LONG_ROUTE_VERTS)
         } else { vec![] };
         let wet = if bridge_water { &water[..] } else { &[] };
-        let lift = if street { [false; 2] } else { lift };
+        // A crossing on land must not take away the level chosen for an open end.
+        let lift = if street { [false; 2] } else if changing {
+            [lift[0] && wet.first().is_some_and(|w| w[0] == 0.0), lift[1] && wet.last().is_some_and(|w| w[1] == f.len)]
+        } else { lift };
         // T-1708: full length with room for a station beside each crossed track's station, then without;
         // then down to 200 m with that room, then down to the floor without
         let line = if to.out_of_reach(base, self.level_reach) {
@@ -214,7 +223,9 @@ impl TrackApi {
                     .or_else(|_| try_over(plain, r.floor))
                     .ok()??;
                 f.vert = heights::vert(line.from, &line.ramps, f.len);
-                ((!joined || geom::low_wet(&f.vert, &water).is_none()) && flat_spans(net, &f, to, on, joined).is_empty()).then_some(line)
+                // Separate spans can also expose a new crossing back on the original level.
+                ((!joined || geom::low_wet(&f.vert, &water).is_none())
+                    && flat_spans(net, &f, [base, to], on, joined).iter().all(Vec::is_empty)).then_some(line)
             };
             let joined = if near != far {
                 let span = |s: &[[f64; 2]]| if far { [s[0][0], len] } else { [0.0, s.iter().map(|w| w[1]).fold(0.0, f64::max)] };
@@ -232,7 +243,7 @@ impl TrackApi {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Ramp {
     Flat,
-    /// up from level 0 or above, down from -1 or below
+    /// Toward the other end's level, else up from level 0 or above, down from -1 or below.
     First,
     Second,
 }
@@ -422,29 +433,34 @@ impl TrackApi {
     }
 }
 
-/// Where alignment `f`, at level `base` there, crosses other track within `LEVEL_H` of that level
+/// Where alignment `f`, at each requested level, crosses other track within `LEVEL_H` of that level
 /// (flat, fractional or on a ramp, T-5118), as spans of no length; none within `SHARED_NODE_CLEAR`
 /// of its ends, where it meets the track it leaves, or at that junction's own crossing (`junctions_own`).
 /// `on`: the pieces it meets at each end.
-pub(super) fn flat_spans(net: &Network, f: &geom::Fit, base: Lv, on: [&[u32]; 2], overlaps: bool) -> Vec<[f64; 2]> {
-    let mut out = vec![];
+pub(super) fn flat_spans<const N: usize>(net: &Network, f: &geom::Fit, levels: [Lv; N], on: [&[u32]; 2], overlaps: bool) -> [Vec<[f64; 2]>; N] {
+    let mut out = levels.map(|_| vec![]);
     for (e, s, t, overlap) in crossed(net, f, overlaps) {
         let v = net.edge_vert(e);
         if overlap {
-            if CrossKind::at(&f.vert, s, v, t).is_some() { out.push([s, s]); }
+            if CrossKind::at(&f.vert, s, v, t).is_some() { out[0].push([s, s]); }
             continue;
         }
-        if s < SHARED_NODE_CLEAR || s > f.len - SHARED_NODE_CLEAR || (geom::height_at(&f.vert, s) - base.m()).abs() >= 1e-6
-            || (geom::height_at(v, t) - base.m()).abs() >= LEVEL_H - 1e-6
-        {
+        if s < SHARED_NODE_CLEAR || s > f.len - SHARED_NODE_CLEAR {
+            continue;
+        }
+        let h = geom::height_at(&f.vert, s);
+        let Some(i) = levels.iter().position(|l| (h - l.m()).abs() < 1e-6) else { continue };
+        if (geom::height_at(v, t) - levels[i].m()).abs() >= LEVEL_H - 1e-6 {
             continue;
         }
         let kind = CrossKind::at(&f.vert, s, v, t);
         if !(0..2).any(|w| on[w].contains(&e) && kind.is_some_and(|k| crate::track::net::junctions_own(k, &f.pieces, w, s, net.edge_pieces(e)))) {
-            out.push([s, s]);
+            out[i].push([s, s]);
         }
     }
-    out.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    for spans in &mut out {
+        spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    }
     out
 }
 
@@ -455,14 +471,23 @@ fn station_room(net: &Network, x: f64, y: f64) -> f64 {
     let k = net.k_at(y);
     let reach = STATION_ROOM_REACH * k;
     let mut h: f64 = 0.0;
-    for m in 0..net.node_count() {
-        let p = net.platform_len(m as u32);
-        if p == 0 || !net.node_ok(m as u32) || crate::track::frame::wrap_dx(net.node_x[m] - x).abs() > reach || (net.node_y[m] - y).abs() > reach {
-            continue;
+    let mut consider = |n: u32| {
+        let m = n as usize;
+        let p = net.platform_len(n);
+        if p == 0 || !net.node_ok(n) || crate::track::frame::wrap_dx(net.node_x[m] - x).abs() > reach || (net.node_y[m] - y).abs() > reach {
+            return;
         }
         if crate::track::frame::wrap_dx(net.node_x[m] - x).hypot(net.node_y[m] - y) <= reach {
             h = h.max(p as f64 / 2.0 + 10.0);
         }
+    };
+    if let Some(edges) = net.grid.in_box([x - reach, y - reach, x + reach, y + reach]) {
+        for e in edges.into_iter().filter(|&e| net.edge_ok(e)) {
+            let i = e as usize;
+            net.stops_cut_on(e).chain([net.edge_a[i], net.edge_b[i]]).for_each(&mut consider);
+        }
+    } else {
+        (0..net.node_count() as u32).for_each(consider);
     }
     h
 }
