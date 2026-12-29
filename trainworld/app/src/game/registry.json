@@ -46910,6 +46910,10 @@
       {
         "name": "Lawas",
         "regionName": "Lawas region"
+      },
+      {
+        "name": "Tatau",
+        "regionName": "Tatau region"
       }
     ],
     "rule": {
@@ -57953,7 +57957,7 @@
       ],
       "place": 4035,
       "country": "MY",
-      "localTrips": 3177818.0,
+      "localTrips": 3158034.0,
       "realm": "borneo"
     },
     {
@@ -58083,7 +58087,7 @@
       ],
       "place": 4042,
       "country": "MY",
-      "localTrips": 2254623.0,
+      "localTrips": 2267621.0,
       "realm": "borneo"
     },
     {
@@ -58109,7 +58113,7 @@
       ],
       "place": 4043,
       "country": "MY",
-      "localTrips": 1503196.0,
+      "localTrips": 1527772.0,
       "realm": "borneo"
     },
     {
@@ -58213,7 +58217,7 @@
       ],
       "place": 4047,
       "country": "MY",
-      "localTrips": 1323447.0,
+      "localTrips": 1324452.0,
       "realm": "borneo"
     },
     {
@@ -58265,7 +58269,7 @@
       ],
       "place": 4049,
       "country": "MY",
-      "localTrips": 1131321.0,
+      "localTrips": 1158513.0,
       "realm": "borneo"
     },
     {
@@ -58291,7 +58295,7 @@
       ],
       "place": 4050,
       "country": "MY",
-      "localTrips": 972629.0,
+      "localTrips": 1026176.0,
       "realm": "borneo"
     },
     {
@@ -58343,7 +58347,7 @@
       ],
       "place": 4053,
       "country": "MY",
-      "localTrips": 753875.0,
+      "localTrips": 745332.0,
       "realm": "borneo"
     },
     {
@@ -58395,7 +58399,7 @@
       ],
       "place": 4055,
       "country": "MY",
-      "localTrips": 493694.0,
+      "localTrips": 468979.0,
       "realm": "borneo"
     },
     {
@@ -175247,7 +175251,7 @@
         2.1
       ],
       "place": 11715,
-      "localTrips": 3017102.0,
+      "localTrips": 3006918.0,
       "realm": "borneo"
     },
     {
@@ -175273,7 +175277,7 @@
         5.065
       ],
       "place": 11716,
-      "localTrips": 1229573.0,
+      "localTrips": 1230907.0,
       "realm": "borneo"
     },
     {
@@ -175325,7 +175329,7 @@
         6.776
       ],
       "place": 11719,
-      "localTrips": 388536.0,
+      "localTrips": 352254.0,
       "realm": "borneo"
     },
     {
@@ -175377,7 +175381,7 @@
         4.549
       ],
       "place": 11721,
-      "localTrips": 272332.0,
+      "localTrips": 260009.0,
       "realm": "borneo"
     },
     {
@@ -175403,7 +175407,33 @@
         5.173
       ],
       "place": 11722,
-      "localTrips": 288287.0,
+      "localTrips": 271387.0,
+      "realm": "borneo"
+    },
+    {
+      "id": "tbb",
+      "name": "Tatau",
+      "country": "MY",
+      "kind": "zone",
+      "origin": {
+        "lon": 112.8515,
+        "lat": 2.8756
+      },
+      "center": [
+        112.8515,
+        2.8756
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        111.437,
+        0.968,
+        115.253,
+        3.376
+      ],
+      "place": 11723,
+      "localTrips": 679906.0,
       "realm": "borneo"
     }
   ]
