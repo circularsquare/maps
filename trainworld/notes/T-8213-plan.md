@@ -72,7 +72,7 @@ radius is 2 m, its far point is 7 m past the middle, and a 3 m cabin on it stays
   trip (under 0.3 m between two steps of 0.25 s). So the cabin is on its wire, each side held to the same two constants.
 
 ## Done when
-Budget row: App logic, with the Rust tests for the drawing rows; no benchmarks. `agent_cargo.py test --full`; `agent_cargo.py test write_track_specs --ignored`; `agent_cargo.py wasm`; `npm run check --prefix trainworld/app`;
+Budget row: App logic, with the Rust tests for the drawing rows; no benchmarks. `agent_cargo.py test --full`; `agent_cargo.py test write_track_specs --ignored`; `agent_cargo.py wasm`; `npm --prefix trainworld/app run check`;
 `npm run test:ts --prefix trainworld/app src/map/networkEval.test.ts`, the same for `src/map/stationWidth.test.ts`; `node trainworld/checks/gates.mjs --change feature`.
 One game run on a new game, a cable of 3 stops with a line on it and one without, drawn the player's way: an end station at zoom 14, 15, 17 and 19 with cabins on the loop, a middle station, a planned one, one selected, dark theme, the ghost (no gray platforms in any), and `checkPrecision`'s figure.
 If it doesn't show in 2 runs, stop and report the shape you need.

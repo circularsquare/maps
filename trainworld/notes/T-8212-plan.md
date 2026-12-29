@@ -76,7 +76,7 @@ the walk color and all the ther transit modes so i think its fine. maybe just a 
 - `trainFollow.test.ts` calls `trainStands` and stays as it is. Any other expected value that changes: stop and ask, with the test's name.
 
 ## Done when
-`npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app src/game/newHeadway.test.ts`, the same for `src/game/boarding.test.ts` and `src/map/trainFollow.test.ts`;
+`npm --prefix trainworld/app run check`; `npm run test:ts --prefix trainworld/app src/game/newHeadway.test.ts`, the same for `src/game/boarding.test.ts` and `src/map/trainFollow.test.ts`;
 `node trainworld/checks/gates.mjs --change feature`. No benchmarks.
 One game run, on a new game with trips on: a cable car line of 3 stops and a train line, both drawn the player's way, the cable partly over hills. If trips or cabins don't show in 2 runs, stop and report the shape you need.
 Pictures: cabins at zoom 17 with different fills, one hover and the train panel open on the same cabin with the same number; the cable's ghost over hills with no hills row; a cable station's ghost with its 0.5 km ring; the schedule panel
