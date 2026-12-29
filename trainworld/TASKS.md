@@ -315,7 +315,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
 - T-3836 [P3] {L:real-networks} Real network names in the player's language
-  - Context: Anita's yes 12-29: chosen once when a new game starts. Plan: notes/T-3836-plan.md. A small names file beside each city's save (being built, t3836), then the app and sim swap the names in (after T-8252). From in-game feedback 1795147183-e2778951 (Japanese).
+  - Context: The names files are built by pipeline/real_names.py. Left: world data writes them for the 42 shipped cities, then landing B in app and sim (notes/T-3836-plan.md).
   - Goal: A new game on a real network has station and line names in the game's language where the map has them; codes and later language changes leave names alone.
 - T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
@@ -400,7 +400,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-29: tiny lakes shouldn't need ramps; thin rivers may go the same way, still at water's price. Any mapped water refuses ground track today. Up to 100 m of unbroken water, rail and off-street tram; stations stay off water. Her yes to design and rule: 'ok soudns good. lets do it'.
   - Goal: Flat track crosses up to 100 m of water without ramps, at water's price; wider water still gets a bridge.
   - Other: Plan: notes/T-8272-plan.md
-- T-8273 [P3] {L:track-rework} An Exact line names a stop lost one way
+- T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
   - Context: From T-8252's review (Opus, 12-29): an edit can take a station's call away in one direction of an Exact line while the other keeps it, and nothing is said unless the route changes too (world/impact.rs, runs.rs stops_moved).
   - Goal: The note after an edit names a stop lost in one direction
 - T-8274 [P3] {L:track-rework} Filing a P4 task on an empty line works
@@ -459,7 +459,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too
+- T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too (taking, 2026-12-29, agent t8324)
   - Context: Anita 12-29: 'when i select a big track area and then construct the selection it doesnt construct the stations. i feel like itd make more sense if it did.' ui-building.md line 1064 says Construct already takes selected blueprint stations and track.
   - Goal: Construct on a selected area builds the blueprint track and the blueprint stations inside it, at the price shown before the click
 
@@ -535,7 +535,7 @@ T-1345's LODES lumps (T-043).
 - T-5721 [P2] {L:region-redraws} {waits:world data's run synced: it changes pack_gate.py} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
-- T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first
+- T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first (taking, 2026-12-29, agent t6033)
   - Context: Her 12-29: fix exclaves within one country generally, no confirmation; the whole world eventually ("we should do it eventually tho"). The rule is being built (t6033). The big data run does Malaysia, Kyrgyzstan and ten files' worth first, then each later batch's countries if that goes well (notes/big-data-run.md).
   - Goal: Every rebuild puts small cut-off pieces, coast and reclaimed land into the right zone; checks/split_zones.py --waiting then lists only rows with a known cause, anywhere in the world.
   - Other: Plan: notes/T-6033-plan.md
