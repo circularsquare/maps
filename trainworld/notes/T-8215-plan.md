@@ -1,5 +1,14 @@
 # T-8215 plan: all of Taiwan as one real-network start
 
+**Settled after the check (world data, 12-29; T-8215-check.md). Where the text below differs, this holds.**
+- **A: id and frame stay apart.** `auto_city` and `cmd_net` use `tw` for every file they write (`tw_real.json`, `osm_tw.json`) and for the boundary, and `tai` only for the map frame. A test shows that building `tw` writes no `tai` file.
+- **A before B, one after the other**: both change `write_app_list`. A writes the new rows `{id, start, country?}` only once B can read them, so B owns the change of shape and A leaves `realNetworks.json` as it is.
+- **A:** the new test in `test_realcorridors.py` cites `docs/architecture.md` "Real networks".
+- **B:** a new Taiwan game's slot is "Taiwan sandbox", not "Taipei sandbox" (`newGameName` gets the name the button shows). The "Find a city" box doesn't fill with "Taipei" when Taiwan is picked. `checks/t3225-real-load.mjs` reads the new rows. Done command: `npm run check --prefix trainworld/app`.
+- **C:** the load check is `node trainworld/checks/t3225-real-load.mjs <url> tw`.
+- T-3836 comes in between: `ship` writes a names file for `tw` too, from Taiwan's country file. C checks that it does.
+
+
 One more entry in the list of real networks, built by today's steps in one go. Its entry names a country instead of a zone; that alone switches on high speed trains, long-distance trains and made-up locals. No zone picking, no cut, no save format change, no sim change. Tokyo and the other city starts stay as they are.
 
 **Tried 12-29** in `artifacts/trainworld/scratch/t8215/plan/` (`proto.py`, `part2.py`, `part3.py`), on today's code plus T-8256's `realsave`, without T-8257 and T-8248: 54 lines, all running, 507 stations in 10 of the 12 zones, save 94 KB. 69 s for net, geom and corridors, 24 s for `realsave`, on one core. The trial ran Hsinchu - Keelung at 1 an hour, not the 5 and 4 below.
