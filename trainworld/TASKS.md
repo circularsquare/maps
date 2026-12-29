@@ -97,7 +97,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
   - Goal: A long delete on a big save answers quickly, and the reported hang is fixed or ruled out
   - Other: notes/T-7184-diagnosis.md
-- T-8310 [P2] {L:edit-speed} Three small causes of uneven frames on big saves (taking, 2026-12-29, agent t8310)
+- T-8310 [P2] {L:edit-speed} Three small causes of uneven frames on big saves
   - Context: T-8267 measured Anita's North America save (notes/T-8267.md, causes 4, 8 and 6): the simplified track copies are made in 30-80 ms steps, trains are placed by the moment of drawing, and the first pointer moves after loading freeze about 2 s in all.
   - Goal: None of the three shows in the same recording: steps near 8 ms, even train steps, no freeze at the first hover
 - T-8311 [P2] {L:edit-speed} No freeze when the day's period turns on big saves
@@ -221,7 +221,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8213 [P3] {L:other-modes} {waits:reviewed, pictures clean (claude/t-8213 23acadb7a); goes in with T-8181 after T-8179} Cable cars go round at the end station
   - Context: Anita 12-28, after building her first cable cars: a rounded station, and the wire goes round in a half circle past the station's middle with the cabins on it. Drawing only. notes/T-8213-plan.md.
   - Goal: At an end station the wire and the cabins go round a half circle
-- T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks
+- T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks (taking, 2026-12-29, agent t8224)
   - Context: Anita 12-28: trains keep their sound; ferries, trams, cable cars and buses get their own. Also a UI sound for settings like the track count: 'most ui things should have a sound response.' She finds or makes the sounds herself on 12-29; remind her then. map/stationSound.ts, public/sounds. T-8204 touches the same sound files.
   - Goal: Each of the four modes arrives with its own sound, and most controls answer a click with one
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -283,7 +283,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8262 [P2] {L:map-look} {waits:T-8261 on master, it builds on it} The Direction map view shows buses and ferries
   - Context: Anita 12-29: we should probably get the track direction map mode working for buses, and maybe ferries.
   - Goal: In the Direction view a player sees which way each bus route and one way ferry runs
-- T-8315 [P2] {L:map-look} A small portrait of the train panel's random rider
+- T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
 
@@ -384,7 +384,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8218 [P3] {L:track-rework} {waits:T-8179 part 1 on master, whose code it uses} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
-- T-8229 [P3] {L:track-rework} A refused Construct says which piece is at fault
+- T-8229 [P3] {L:track-rework} A refused Construct says which piece is at fault (taking, 2026-12-29, agent t8229)
   - Context: Constructing many blueprints at once builds nothing when one has a fault, and the message names no place (T-8190's review, 12-29). The sim knows the piece or station. A player with 40 blueprint pieces in two cities has to search for it.
   - Goal: The refusal shows or names the piece or station at fault
 - T-8235 [P2] {L:track-rework} {waits:reviewed, both saves pass (claude/t-8235 95c39f3cd); goes in after T-8179} Joined track beside a station meets after an edit
