@@ -463,7 +463,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
   - Context: T-7791's look, 12-29: dragging a train in the timetable can put it a minute behind another of its own line, and 'trains needed' went from 5 to 6, with no word about either while dragging. After T-7791 lands.
   - Goal: While dragging, the hint says when the new time needs another train
-- T-8352 [P3] {L:small-fixes} {waits:Anita's answer to a-2026-12-29-62 on the price coming back; then T-7911 on master first} Undo survives a crossover built after stop editing
+- T-8352 [P3] {L:small-fixes} {waits:T-7911's last part on master: both change what Stop editing does. Anita said yes 12-29 (a-2026-12-29-62)} Undo survives a crossover built after stop editing
   - Context: Found 12-29, same before: remove a line's end stop, Stop editing: the game builds the crossover the new end needs ($40.1M in the look) and the whole undo list empties, as Construct does. The player only edited stops. The track lead decides how.
   - Goal: After Stop editing, Ctrl+Z still brings back the line as it was
 - T-8353 [P2] {L:cleanup} Remove what today's planned track change left unused
@@ -490,6 +490,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8360 [P3] {L:cleanup} One function decides when an edit is answered
   - Context: Code health 12-29, game 3 and 4 (notes/code-health-2026-12-29-game.md): handleEdit steers by 7 flags; saveFile.ts, 1,865 lines, mixes the format with the storage. The second after T-8343.
   - Goal: The choice has its own tests, and the save format its own file
+- T-8361 [P2] {L:small-fixes} Star points, a shop button and smiling faces under Achievements
+  - Context: Anita 12-29, with two pictures (artifacts/trainworld/scratch/achievements-panel): a star as the points icon, 'Total 41 [star]', 'Unspent 31 [star]'; the shop's faces all smiling in three colors, one long hair, one short; a small square shop button right of the total; a tad more space under the title.
+  - Goal: The achievements window looks as she described it
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
