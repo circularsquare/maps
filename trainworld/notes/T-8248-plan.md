@@ -1,5 +1,7 @@
 # T-8248 plan: real networks open without capacity alerts or repeated line names
 
+**Call made mid-build, 12-29 10:11 (orchestrator, answering t8248's question 1):** Agreed: don't rebase. Run the full test on your present base and report; I arrange the rebase on T-8256 and a second full run before the landing. Name in your report the lines in realsave.rs where T-8256's store call and its two checks have to end up relative to yours. Question: "agent-tree rebase commits dirty work as WIP contrary to no commits, and rebase is absent from trusted list. Please arrange rebase from orchestrator before full test or confirm leave rebase to landing and run full on current base. I prefer landing handles rebase."
+
 VERDICT: simplest. One pass sets the trains of the lines that stand at a full place, one rule names lines. No list of cities, no save format change.
 
 **Changed since the check (2026-12-29):**
