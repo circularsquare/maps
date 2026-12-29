@@ -39,16 +39,19 @@ impl Spreads {
         }
     }
 
-    /// Adds a push of station `owner`, and says whether its track is there.
-    pub(super) fn add(&mut self, net: &Network, owner: u32, p: Push) -> bool {
-        if !net.edge_ok(p.piece) || net.edge_recs[p.piece as usize].slot_of(p.key).is_none() {
-            return false;
+    /// Adds the pushes held at station `owner` whose tracks are there.
+    pub(super) fn add(&mut self, net: &Network, owner: u32, pushes: &[Push]) {
+        let (mut first, mut many) = (None, false);
+        for p in pushes.iter().filter(|p| net.edge_ok(p.piece) && net.edge_recs[p.piece as usize].slot_of(p.key).is_some()) {
+            many |= *first.get_or_insert(p.piece) != p.piece;
+            self.pieces.insert(p.piece);
+            self.add_slow(net, p);
+            self.by_piece.entry(p.piece).or_default().push(self.pushes.len());
+            self.pushes.push((owner, *p));
         }
-        self.pieces.insert(p.piece);
-        self.add_slow(net, &p);
-        self.by_piece.entry(p.piece).or_default().push(self.pushes.len());
-        self.pushes.push((owner, p));
-        true
+        if many {
+            self.multi_piece_owners.push(owner);
+        }
     }
 
     fn lay(&mut self, net: &Network, stations: &[u32], pushes: &[Push]) {
@@ -78,10 +81,8 @@ impl Spreads {
         if old.len() > 1 {
             self.multi_piece_owners.retain(|o| !stations.contains(o));
         }
-        let pieces: BTreeSet<u32> = pushes.iter().filter(|&&p| self.add(net, owner, p)).map(|p| p.piece).collect();
-        if pieces.len() > 1 {
-            self.multi_piece_owners.push(owner);
-        }
+        self.add(net, owner, pushes);
+        let pieces: BTreeSet<u32> = pushes.iter().map(|p| p.piece).collect();
         self.relaid.insert(owner, (owner, pieces.into_iter().collect()));
     }
 }
