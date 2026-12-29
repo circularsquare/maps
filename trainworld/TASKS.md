@@ -106,7 +106,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8313 [P3] {L:edit-speed} {waits:after T-8310, which takes most of its frames} Traffic view and trip results don't stall the map
   - Context: T-8267, causes 5, 7 and the rest of 6: fresh riders bring a whole new network in the Traffic view (seen once), trip results are added up on the main thread in 40-117 ms bursts, and four readers each pick under the pointer (6 ms a move).
   - Goal: No frame over 50 ms from these on the North America save
-- T-8326 [P2] {L:edit-speed} {waits:after T-8252 is on master; plan checked} Hovering with the track tool lists only the touched lines
+- T-8326 [P2] {L:edit-speed} Hovering with the track tool lists only the touched lines (taking, 2026-12-29, agent t8326)
   - Context: T-8252's world/impact.rs served_stations lists every line's stops before each hover, about 2.8M instructions (a millisecond) more on the big save: open, crossing, busway and delete hover up to +13%. Anita feels big saves are choppy. T-8273 changes the same function.
   - Goal: The hover steps of edit-work are back at their figures from before T-8252, with the same notices
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -117,9 +117,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8227 [P2] {L:small-fixes} Settings for how new stations get their names
-  - Context: Anita 12-28: 'think about how to offer more settings for automatic station naming since its something players spend a lot of time doing lol. so would be a substantial quality of life. idrk how people name stations, there seem to be a lot of systems.' Start with evidence from player saves and requests, then a design for her.
-  - Goal: A player who names stations by a system gets most names right without typing them
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
@@ -271,9 +268,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out
-  - Context: Anita 12-28: 'we should move the zoom level at which we start bundling out by 2x. so like keep lines drawing on their track for 2x more zoomed out. might actually want 4x tbh but lets do 2 for now.' One zoom level; keep it one figure, so 4x is a one-number change.
-  - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
 - T-8262 [P2] {L:map-look} The Direction map view shows buses and ferries (taking, 2026-12-29, agent t8262)
   - Context: Anita 12-29: we should probably get the track direction map mode working for buses, and maybe ferries.
   - Goal: In the Direction view a player sees which way each bus route and one way ferry runs
@@ -283,7 +277,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings
   - Context: Anita 12-29: 'while placing bus stops we should show the like distance reference rings, 500m and 1km like tram.' The tram stop tool draws them today; ports and other stations as they are.
   - Goal: The bus stop tool shows the same 500 m and 1 km rings as the tram stop tool
-- T-8323 [P1] {L:map-look} The map's loading card shows percent and step again (taking, 2026-12-29, agent t8323)
+- T-8323 [P1] {L:map-look} The map's loading card shows percent and step again
   - Context: Anita 12-29, on the card over the map: 'i only wanted it removed for the one that shows while opening the page and waiting to enter the main menu', and 'undo the change to just say Loading... rather than showing a more specific step'. From T-8226 (338535498).
   - Goal: The card over the map shows its percent and names its step; the one before the main menu shows only the bar
 - T-8327 [P2] {L:map-look} {waits:after T-8323 is on master; plan checked, Anita's answers in} The small trips bar fills evenly and keeps one text
@@ -388,18 +382,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8218 [P3] {L:track-rework} {waits:T-8179 part 1 on master, whose code it uses} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
-- T-8229 [P3] {L:track-rework} A refused Construct says which piece is at fault
-  - Context: Constructing many blueprints at once builds nothing when one has a fault, and the message names no place (T-8190's review, 12-29). The sim knows the piece or station. A player with 40 blueprint pieces in two cities has to search for it.
-  - Goal: The refusal shows or names the piece or station at fault
 - T-8235 [P2] {L:track-rework} {waits:reviewed, both saves pass (claude/t-8235 95c39f3cd); goes in after T-8179} Joined track beside a station meets after an edit
   - Context: Seven joins between doubles or wider stand 3 or 6 m apart, all beside a station, in two players' games: six in the New York save, one in a big Italian one. Plan T-8235-plan.md (track lead): mend at nodes where the edit changes a push; I8 compares partners after an edit; one run tells why 200 m is refused.
   - Goal: Joined track meets after its station is edited, and why 200 m is refused is known
 - T-8251 [P2] {L:track-rework} {after:T-8179 and T-8181 and T-8235} A planned station stays put when its track is reshaped
   - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
   - Goal: You drag a corner and the station stays where you put it; only the bend moves
-- T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such
-  - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
-  - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
 - T-8272 [P2] {L:track-rework} {waits:starts after the T-8179 stack (T-8235, T-8183) is on master; its rule becomes R120} Flat track crosses small water without a bridge
   - Context: Anita 12-29: tiny lakes shouldn't need ramps; thin rivers may go the same way, still at water's price. Any mapped water refuses ground track today. Up to 100 m of unbroken water, rail and off-street tram; stations stay off water. Her yes to design and rule: 'ok soudns good. lets do it'.
   - Goal: Flat track crosses up to 100 m of water without ramps, at water's price; wider water still gets a bridge.
