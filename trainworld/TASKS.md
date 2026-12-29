@@ -272,7 +272,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:landings 1 to 3 built (claude/t-4248-l3), go in after T-8179 part 1; the rest on her answer} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} {waits:landings 1 to 3 go in after T-8179; 4 to 8 by the 6 km rule (settled with her 12-29)} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 were paused 11-29; Anita 12-28: "also maybe something we could work on". Two players asked (an Aleutian line, ferries US to Japan). Read again 12-28: 21-33 builder hours in five landings, ferries and buses 6-9 more (notes/T-4248-scope-2026-12-28.md). Landing 1's plan, not checked yet: notes/T-4248-L1-plan.md; it touches about 50 sim files, so it goes when little track work is in flight. Also the refusal within 5 degrees of a pole.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
@@ -280,6 +280,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
+- T-8265 [P3] {L:track-drawing} A network can go all the way round the Earth
+  - Context: Anita 12-29: one line doesn't have to, the network should; riders change on foot between two stations at the gap. Not small, 300 to 600 lines in three landings after T-4248 (notes/T-4248-walk-gap.md, with the track lead's two rules).
+  - Goal: Track ends at a station on each side of a gap of at most a 300 m walk, and riders cross it
+- T-8266 [P3] {L:track-drawing} Drawing the last piece round the Earth adds both stations
+  - Context: Anita 12-29: ideally players just draw a track across and it builds this setup by itself. After the walkable gap; 450 to 800 lines, or the middle size, when the piece ends on existing track (notes/T-4248-auto-gap.md).
+  - Goal: Closing the ring takes one drawn piece
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
