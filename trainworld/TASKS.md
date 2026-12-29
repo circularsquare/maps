@@ -24,7 +24,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} Mode choice, long trips and borders in the demand rules
+- T-6852 [P2] {L:world-tooling} Mode choice, long trips and borders in the demand rules (taking, 2026-12-29, agent t6852c)
   - Context: Landings 3a and 3b are on master. Left: the comments in Rust and in six pipeline files that still name the old docs (list in notes/T-6852.md), after world data's rebuild; landing 4, long trips, borders and visitors; landing 5, the checker that counts rules.
   - Goal: Each demand rule is written once, and a session finds it in one read.
   - Other: Plan: notes/T-6852-plan4.md (landing 4)
@@ -381,7 +381,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8229 [P3] {L:track-rework} {waits:Anita's yes (the map would jump to the fault)} A refused Construct says which piece is at fault
   - Context: Constructing many blueprints at once builds nothing when one has a fault, and the message names no place (T-8190's review, 12-29). The sim knows the piece or station. A player with 40 blueprint pieces in two cities has to search for it.
   - Goal: The refusal shows or names the piece or station at fault
-- T-8235 [P2] {L:track-rework} {waits:built (claude/t-8235), in review; goes in after T-8179} Joined track beside a station meets after an edit
+- T-8235 [P2] {L:track-rework} {waits:reviewed, both saves pass (claude/t-8235 95c39f3cd); goes in after T-8179} Joined track beside a station meets after an edit
   - Context: Seven joins between doubles or wider stand 3 or 6 m apart, all beside a station, in two players' games: six in the New York save, one in a big Italian one. Plan T-8235-plan.md (track lead): mend at nodes where the edit changes a push; I8 compares partners after an edit; one run tells why 200 m is refused.
   - Goal: Joined track meets after its station is edited, and why 200 m is refused is known
 - T-8251 [P2] {L:track-rework} {after:T-8179 and T-8181 and T-8235} A planned station stays put when its track is reshaped
@@ -390,6 +390,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such
   - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
   - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
+- T-8255 [P3] {L:track-rework} Boston save opens with drawn gaps on line 233
+  - Context: The shared Boston save (day 1287) shows a red banner on 8800 e255df950: I5 drawn gap, 7 places, worst 9.96 px, line 233 E. T-7764 saw it too, on master of then. T-8230 mended only the check's other banner. First find out whether the line is really drawn with a gap or the check is wrong.
+  - Goal: The save opens without a banner, and line 233 is drawn without gaps
 - T-7791 [P3] {L:timetables} {waits:her answer on the design (asks.py)} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
