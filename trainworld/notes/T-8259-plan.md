@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 10:04 (orchestrator, to t8259):** One more airport row for airport_passengers.csv, same terms as the other two: BO,SLVR,VVI,SLVR,Viru Viru,4000000,2025,"Bolivia's public works ministry, 2026-02-19: about 4 million a year (https://www.oopp.gob.bo/nota_prensa/viru-viru-moviliza-4-millones-de-pasajeros-por-ano-naabol-apuesta-por-el-hub-para-dinamizar-la-economia/); fits the civil aviation authority's 2025 totals". Check the ident and the name against OurAirports as the file does for others.
 
+**Call made mid-build, 12-29 10:08 (orchestrator, to t8259):** For your last rebase: T-6852 (tree t6852e) lands before you and shortens three comments in tier0.py and enrich_universities.py. Take its wording in tier0.py. In the enrich_universities.py header keep its pointer to docs/data-register.md, and make sure header and doc state the new rule (a two-year college's count is shared over its same-named campuses). No answer needed.
+
 ## Settled by world data (2026-12-29), wins over the text below
 
 - A college's count is shared over its campuses only when the official file classes it as two-year or mostly two-year (321 colleges, about 563,000 students moved). A university keeps its count at its address: its outlying land (RELLIS, Sugar Land, South Boulder) holds far fewer students than its area says.
