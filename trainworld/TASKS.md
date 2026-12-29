@@ -316,7 +316,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A circle's first stop lists the platform a starting train would leave from as well. With four tracks that hides the real one: another line's automatic platforms count the empty one as used and share a platform while one stands empty. Master too. Opus, artifacts/trainworld/review/t8055-cloud2-opus.md finding 1.
   - Goal: The list, the Edit stops hint and automatic platforms count only platforms trains stop at
 - T-8232 [P3] {L:track-simplify} {waits:cloud builder B has it} An Exact loop's click keeps the way back's stop
-  - Context: Clicking a station on an Exact loop fills both laps from a list that holds only the way out's stops, so a one-way stop only the way back makes is lost without a word. A platform click keeps it. Cause and a fix of about 30 lines: notes/T-8147.md on claude/t-8147 (cloud builder B, 12-29).
+  - Context: Built with T-7783 B, T-8147 and T-8216 in tree t8232, all checks green. Two sightings in play are being compared with 8800, and the last mends get one more read by Opus. Lands with T-8065's first part.
   - Goal: Clicking a station on an Exact loop never drops another stop
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
@@ -456,7 +456,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8110 [P2] {L:airports} {waits:world data's word tonight, 12-28 (its big run)} Dublin and 24 other airports get airport trips
   - Context: The code is on master. Left: one airports pass over 13 zones and Sibu, the market step over all zones, freeze and sync. Eleven airports still have no row: UBN, AVV and VVI have a rough figure, the other eight none (notes/T-8110.md).
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
-- T-8236 [P3] {L:airports} Airport and school steps use the zone's own shipped outline
+- T-8236 [P3] {L:airports} {waits:world data's jobs, which use these files; plan checked} Airport and school steps use the zone's own shipped outline
   - Context: On a zone without an outline work file, tier0 --airports and --education build the outline again: they download the country's Geofabrik file, overwrite the live outline, and collide when two zones share a file. The 12-29 pass did this for nine zones (put back by hand). See notes/T-8110.md.
   - Goal: The steps read data/packs' outline, download nothing and write no outline.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".

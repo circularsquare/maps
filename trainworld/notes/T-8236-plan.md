@@ -121,3 +121,10 @@ All three returned allowed for Gemini and Claude using `worker_allowlist.verdict
 **On the edge:** the four direct download gateways make this larger than the boundary fix alone. They are necessary for the literal offline Goal. A general network framework, a new preparation stage or an atomic multi-step update would exceed this landing’s scope.
 
 VERDICT: simplest
+
+## After the check (orchestrator, 12-29)
+
+PASS WITH FIXES (`T-8236-check.md`); all three go in:
+- `japan.py#mesh_table` downloads directly: the guard goes after its cache check too; add the file to Production files and a row to the test.
+- In `routes.download` the guard stands right after the "path exists" return, before `geofabrik.url`.
+- `pipeline/test_netget.py` is one of the done commands.

@@ -163,3 +163,7 @@ T-7912 took 51.8 minutes for a small bridge-placement change. T-8186 took 144.7 
 **75–85 minutes, Gemini Neon.** One landing. The main uncertainty is preserving every station candidate with the local lookup. The height model itself needs no new system.
 
 VERDICT: simplest
+
+## After the check (orchestrator, 12-29)
+
+PASS WITH FIXES (`T-8237-check.md`): `station_room` reads `net.stops_cut_on(f)` with the edge's two ends, not `platforms_on`, and falls back to all nodes when `in_box` gives None. The changelog item is raw lowercase text. Built by Astra with an Opus review (it changes track laying), after T-8221.
