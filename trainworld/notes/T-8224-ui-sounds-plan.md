@@ -14,7 +14,7 @@ Anita: "most ui things should have a sound response"; "generally click sound for
 3. Changing the edit table's `addTrack`, `addPoint`, `edgesKind`, `edgesLevel`, `flying`, `stationProps` and `joinStation`/`separateStation` from pop to click is part of it (one word each in the table).
 4. Tools that sound at once when a piece is placed keep doing so (drawing must feel immediate); a refusal then adds its knock, as today. Construction sounds stay as today, nothing is suppressed.
 5. A tick at most every 40 ms. Ticks are not written to `soundLog` (its 100 entries are read for knocks by checks/lib/reads.mjs).
-6. The tick is the one Anita picks on the sounds page; until then Tiny tap, its values in one place.
+6. The tick is **"Higher"** (Anita's pick, 12-29) from artifacts/trainworld/t8224-sounds/index.html, moved over as it is: Tiny tap 5 dB louder, about 4 semitones up, a third shorter.
 7. Done: one unit test, "Interface sounds" in ui-map.md: every kind of edit has a sound in the table, and a control whose value didn't change is silent. `npm run typecheck --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/map/buildSound.test.ts`, gates. No game run by the builder; the look (soundLog reads and a list of what sounded) is ours. Budget row: App logic. No strings; changelog: "more buttons and settings have sounds".
 8. After T-8330 (buildVoices.ts).
 
