@@ -90,7 +90,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
-- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute
+- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute (taking, 2026-12-29, agent t8217)
   - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
 - T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md); after T-8311's run} Deleting a long track on a big save doesn't hang
@@ -430,22 +430,22 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8336 [P2] {L:edit-speed} Handles and snapping look only near the pointer
   - Context: T-8333 package B, 12-29: with a build tool out, pointer moves go through every station and track piece (stationEnds, NodeDrag.hit, snap's lists).
   - Goal: A pointer move's work stays the same with 2,000 more pieces far away; a unit test guards it
-- T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer
+- T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer (taking, 2026-12-29, agent t8337)
   - Context: T-8333 package C, 12-29: what T-8310 leaves of the pointer's 20% of long frames; its first step measures. After T-8310 and T-8181.
   - Goal: Marks, trains and junctions under the pointer come from an index, none from a walk of all
 - T-8339 [P2] {L:edit-speed} {after:T-3418} No freeze when the map stops with a build tool
   - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
   - Goal: Stopping the map redraws only shading that is new on the screen, in slices
-- T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen (taking, 2026-12-29, agent t8340)
+- T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen
   - Context: T-8267, 12-29: a recording lacks the coloring, globe or flat, focus and visibility, and a slow map frame isn't split into its parts, so shares had to be inferred.
   - Goal: A recording names coloring, projection, focus and the slow frame's parts
-- T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains (taking, 2026-12-29, agent t8341)
+- T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains
   - Context: Anita 12-29: 'some people have been noting occasionally that their revenues are weirdly high on saturdays... i feel like saturdays should usually be lower.' Long trips run at 1.69 of a weekday on Saturday, from a US survey of mostly car trips.
   - Goal: Trips between cities at 1.40 of a weekday on Saturday and 1.30 on Sunday (Anita 12-29: 'sat 140 sun 130'), the average day unchanged
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8345 [P2] {L:achievements} Thirteen new achievements (taking, 2026-12-29, agent t8345)
+- T-8345 [P2] {L:achievements} Thirteen new achievements
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
   - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
 - T-8346 [P3] {L:achievements} Pale medals for achievements from your other games
@@ -475,7 +475,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once
   - Context: Code health 12-29, track 2 and 4 (notes/code-health-2026-12-29-track.md): nine wrappers with true/false in a row, and ten fields copied by hand. After T-7911 and T-8272.
   - Goal: One options struct and one shared station struct
-- T-8356 [P2] {L:cleanup} The shader file gets room for the next change (taking, 2026-12-29, agent t8356)
+- T-8356 [P2] {L:cleanup} The shader file gets room for the next change
   - Context: Code health 12-29, drawing 1: rendererShaders.ts is one line under the 2,000 line limit, so the next change to it fails. Plan notes/T-8356-plan.md. The markers half was dropped: T-8169 and T-8209 change that code anyway.
   - Goal: The line shaders have their own file, nothing looks different
 - T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names
@@ -490,7 +490,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8360 [P3] {L:cleanup} One function decides when an edit is answered
   - Context: Code health 12-29, game 3 and 4 (notes/code-health-2026-12-29-game.md): handleEdit steers by 7 flags; saveFile.ts, 1,865 lines, mixes the format with the storage. The second after T-8343.
   - Goal: The choice has its own tests, and the save format its own file
-- T-8361 [P2] {L:small-fixes} Star points, a shop button and smiling faces under Achievements
+- T-8361 [P2] {L:small-fixes} Star points, a shop button and smiling faces under Achievements (taking, 2026-12-29, agent t8361)
   - Context: Anita 12-29, with two pictures (artifacts/trainworld/scratch/achievements-panel): a star as the points icon, 'Total 41 [star]', 'Unspent 31 [star]'; the shop's faces all smiling in three colors, one long hair, one short; a small square shop button right of the total; a tad more space under the title.
   - Goal: The achievements window looks as she described it
 
