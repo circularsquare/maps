@@ -1,5 +1,19 @@
 # T-6195 — Add passing tracks lays the crossovers locals need
 
+## Track lead's calls, 12-28 (they win over what follows; read against the code, nothing run)
+
+**Not built yet.** On 12-16 Anita put this task by name among the new track features that wait until the track goals have no holding tasks (`DECISIONS.md`, ask a-2026-12-16-50). It also comes after T-7911's landing 3, which rewrites what steps 3 and 8 stand on (`Pin`, `RunStop.place`, the list of platforms). Read the plan against the code again then.
+
+1. **R117's new line:** the wish is settled, hers of 12-11 ("i do want actual crossovers to be laid"). The wording goes to her when this is next to build, with old and new text.
+2. **D1:** yes, the round trip through the new platforms. A picked platform works that way today. R117's line says it, so D1 keeps its words.
+3. **Auto-build off:** tracks, no crossovers.
+4. **A line that can't reach them:** tracks stay, the line stays as it is, no half set, no warning.
+5. **Station by station.** Today `outer_plat_ops` changes all of a line's stops at once and drops them all when no route is found. That hardly ever fails while a platform is only a preference. Once the platforms are required, one station out of reach would keep the line off the passing tracks at every other. So: each station on its own, both directions together.
+6. **The price is worked out often.** `passing_cost` runs again for every station listed under Crowding upgrades each time the map changes. Search for crossovers in the price only where a line that would move can't reach the outer track. By reading that is wide track such as four tracks; on a double the tracks outside join by themselves. The builder counts the searches for that list on the big save, before and after.
+7. **One more test:** after Construct, an edit elsewhere that routes the line again leaves it on the passing track. The place is only a preference again by then, so nothing else guards this.
+
+The correction to the old diagnosis is right: `RunStop::stand` asks for the platform only when it is picked, so the search can succeed on the inner track.
+
 ## Diagnosis
 
 **Worth doing.** Anita explicitly wants real crossovers (`trainworld/TASKS.md:373–375`). The simplest model is to ask the existing crossover proposer for the local's round trip through the new platforms. The tracks, their joins and the line's route already have representations.

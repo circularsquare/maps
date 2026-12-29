@@ -1,5 +1,16 @@
 # T-7961 — Crossovers where trains must turn away from a stop
 
+## Track lead's calls, 12-28 (they win over what follows; read against the code, nothing run)
+
+**It waits for T-7229,** which comes after T-7911. Both rewrite how turns and junctions are searched, so a case traced now would have to be traced again. The diagnosis is accepted, and its one focused case is the first step when this resumes.
+
+1. **The open point, by reading:** a train may turn past a junction only where the track it comes back on leads somewhere other than where it came from (`shunt_ok`). So it depends on the junction. Where that way out exists, only the rule against crossovers on a wrong-way leg stops the game (`Pass::search`, `cut_off.rs`). Where it doesn't, the crossover itself has to make the move.
+   Both can be among the seven lines. Trace two cases: C16 L27, and one where the way out exists already.
+2. **Ordinary search, not only the detour offer.** One proposer, with today's Auto-build and offers. No second search that tries crossovers around a detour.
+3. **The 450 m** is measured from a platform and doesn't apply here: the nearest fitting spot past the junction, with R27's clearance.
+4. **If it makes ordinary edits slower or needs a second kind of move in the search,** take the other half of the task's goal: the message says where to draw the crossover. Seven lines in old saves don't justify more.
+5. R80's wording goes to Anita only when the plan is ready.
+
 ## Diagnosis
 
 **Worth doing. The missing movement is clear. The proposed implementation is on the edge.** There is a distinction between permitting a crossover on a reachable wrong-way leg and proposing the crossover that makes the reversal reachable in the first place.
