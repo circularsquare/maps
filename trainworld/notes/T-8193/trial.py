@@ -63,13 +63,19 @@ def same_kind(tg, route):
     if not m: return route != "tram"
     return route in m or (route in ("tram", "light_rail") and bool(m & {"tram", "light_rail"}))
 
+NOT_TRACK = re.compile(r"^platform|inactive|depot|yard|siding", re.I)
 def roles(rels, stops):
     """1a: a route's stops are every station it lists, once, whatever the role: the stop-role node where there is one."""
     out = {}; served = set(); spots = collections.defaultdict(list)
-    fixed = {}
+    fixed = {}; rail = collections.defaultdict(list)
+    for tg, *ll in stops.values():
+        if tg.get("name") and tg.get("railway") in RAIL and active(tg): rail[fold(tg["name"])].append((tg, ll[:2]))
+    def rail_platform(tg, nm, ll, route):  # the node is a rail one, or its station is
+        if tg.get("railway") == "platform" or tg.get("railway") in RAIL or modes(tg): return True
+        return any(same_kind(x, route) and R.metres(ll, p) < R.PLACE_M for x, p in rail[nm])
     for rid, (t, ms) in rels.items():
         if t.get("type") == "route" and t.get("route") in R.KINDS and any(ty == "w" and role not in ("", "forward", "backward") for ty, _, role in ms):
-            m2 = [(ty, q, "" if ty == "w" and role not in ("", "forward", "backward", "inactive") and not role.startswith("platform") and q in WAYS else role) for ty, q, role in ms]
+            m2 = [(ty, q, "" if ty == "w" and role not in ("", "forward", "backward") and not NOT_TRACK.search(role) and q in WAYS else role) for ty, q, role in ms]
             if m2 != ms: fixed[rid] = (t, m2); LOG.append(("track role", rid, dict(collections.Counter(r for ty, q, r in ms if ty == "w" and r not in ("", "forward", "backward") and q in WAYS))))
     rels = {**rels, **fixed}
     for rid, (t, ms) in rels.items():
@@ -88,7 +94,8 @@ def roles(rels, stops):
             blank = role in ("", "station"); extra = bool(has) and role.startswith("platform")
             if ty == "n" and (blank or extra) and q in stops:
                 tg = stops[q][0]; nm = fold(tg.get("name")); ll = stops[q][1:3]
-                ok = bool(nm) and active(tg) and (extra or tg.get("railway") in RAIL)
+                ok = bool(nm) and active(tg) and (rail_platform(tg, nm, ll, t["route"]) if extra else tg.get("railway") in RAIL)
+                if extra and bool(nm) and active(tg) and not ok: LOG.append(("1a not rail", rid, tg.get("name"), {k: v for k, v in tg.items() if not k.startswith("name")}))
                 twin = any((R.metres(ll, p) < R.PLACE_M and (n == nm or not n or n in nm or nm in n)) or (extra and R.metres(ll, p) < 60) for n, p in at)
                 if ok and not twin: at.append((nm, ll)); (gp if extra else got).append(q); role = give
                 elif extra: role = ""
@@ -207,6 +214,7 @@ def serves(t, mts, tg):
     mine = {x.get(a) for x in [t, *mts] for a in ("network", "operator", "name", "name:en")} - {None, ""}; own = {tg.get("network"), tg.get("operator")} - {None, ""}
     return not (own and mine and not own & mine) and not (tg.get("railway") == "station" and not m and t.get("route") == "subway")
 
+LINE = [None]
 def add_ends(rid, t, mts, wl, q, sts, gaps, stops, arr, k, inside, xy_of):
     """1d."""
     if t.get("route") not in R.ADD_KINDS or len(sts) < 2: return sts, False
@@ -214,6 +222,9 @@ def add_ends(rid, t, mts, wl, q, sts, gaps, stops, arr, k, inside, xy_of):
     else:
         al = collections.Counter(int(x) for w in wl for x in set(map(int, w))); tips = [p for w in wl for x in (int(w[0]), int(w[-1])) if al[x] == 1 and (p := xy_of(x))]
     A, B = sts[0][1], sts[-1][1]; best = {}; ids, ll = arr
+    label = " ".join(str(x) for x in [t.get("name:en") or t.get("name"), t.get("ref"), t.get("service"), *(m.get("name:en") or m.get("name") for m in mts)])
+    said = fold(" ".join(str(t.get(a, "")) for a in ("name", "name:en", "from", "from:en", "to", "to:en"))); g = [R.metres(a[1], b[1]) for a, b in zip(sts, sts[1:])]
+    express = bool(R.SKIPS_STOPS.search(label)) or (sum(g) / len(g) > 10000 and t.get("service") not in ("commuter", "regional"))
     for p in tips:
         if min(R.metres(p, s[1]) for s in sts) < 1000: continue
         near = min(sts, key=lambda s: R.metres(p, s[1])); e = 0 if near is sts[0] else 1 if near is sts[-1] else None
@@ -221,6 +232,7 @@ def add_ends(rid, t, mts, wl, q, sts, gaps, stops, arr, k, inside, xy_of):
         d = np.hypot((ll[:, 0] - p[0]) * k, ll[:, 1] - p[1]) * M
         for i in np.where(d <= 400)[0][np.argsort(d[d <= 400])]:
             r = int(ids[i]); tg = stops[r][0]
+            if express and not any(fold(tg.get(a)) and fold(tg.get(a)) in said for a in ("name", "name:en")): LOG.append(("1d express", rid, tg.get("name"))) if serves(t, mts, tg) else None; continue
             if serves(t, mts, tg) and inside(stops[r][1:3]) and min(R.metres(stops[r][1:3], s[1]) for s in sts) > 1000:
                 g = R.metres(p, (A, B)[e])
                 if e not in best or g > best[e][0]: best[e] = (g, r, tg["name"], round(float(d[i])))
@@ -228,6 +240,9 @@ def add_ends(rid, t, mts, wl, q, sts, gaps, stops, arr, k, inside, xy_of):
     for e, (g, r, n, dd) in best.items():
         x = (r, tuple(stops[r][1:3])); sts = [x, *sts] if e == 0 else [*sts, x]; LOG.append(("1d", rid, n, round(g), dd))
     if not best and tips: LOG.append(("1d none", rid, [round(min(R.metres(p, s[1]) for s in sts)) for p in tips][:4]))
+    if best and gaps:  # the walked line goes on to the added end
+        f = np.array([k * M, M]); W2 = Walk(wl, [np.array(p) * f for _, p in sts], {x: np.array(v) * f for x in {int(x) for w in wl for x in w} if (v := xy_of(x))})
+        if W2.ok: LINE[0] = [tuple(p / f) for p in W2.line(list(range(len(sts))))]
     return sts, bool(best)
 
 def new_tidy(stops, q, k, cands=(), stop_tags=None, inside=lambda ll: True, train=False, limit=True):
@@ -249,20 +264,21 @@ def sub(a, b):
 sub("    boundary = realnet.boundary(pack)\n", "    boundary = realnet.boundary(pack)\n    rels = X.roles(rels, stops)\n")
 sub("    stops = {**stops, **renamed}\n", "    stops = {**stops, **renamed}\n    _new, _gone = X.names(rels, keep, stops, nodes, cc)\n    stops = {**stops, **_new}\n    rels = {**rels, **{r: (rels[r][0], [m for m in rels[r][1] if not (m[0] == 'n' and m[1] in _gone)]) for r in keep}}\n")
 sub("    stop_ids = np.array(sorted(stops), dtype=np.int64)\n", "    stop_ids = np.array(sorted(stops), dtype=np.int64)\n    _arr = (np.array(list(stops)), np.array([stops[r][1:3] for r in stops], float))\n    rings = {}\n")
-sub("        q = chain(wl, xy_of, k)\n", "        listed_stops = [(r, nodes[r]) for ty, r, role in ms if ty == 'n' and r in nodes and role.startswith('stop')]\n        q, listed_stops, _ch, rings[rid], _g = X.route_line(rid, t, wl, track_ways(ms), listed_stops, xy_of, k, stop_tags)\n        if len(q) >= 2 and not rings[rid]:\n            listed_stops, _e = X.add_ends(rid, t, [rels[m][0] for m in masters.get(rid, [])], wl, q, listed_stops, _g, stops, _arr, k, in_pack, xy_of)\n            _ch = _ch or _e\n            for _r, _ll in listed_stops:\n                nodes.setdefault(_r, _ll)\n")
+sub("        q = chain(wl, xy_of, k)\n", "        listed_stops = [(r, nodes[r]) for ty, r, role in ms if ty == 'n' and r in nodes and role.startswith('stop')]\n        q, listed_stops, _ch, rings[rid], _g = X.route_line(rid, t, wl, track_ways(ms), listed_stops, xy_of, k, stop_tags)\n        if len(q) >= 2 and not rings[rid]:\n            listed_stops, _e = X.add_ends(rid, t, [rels[m][0] for m in masters.get(rid, [])], wl, q, listed_stops, _g, stops, _arr, k, in_pack, xy_of)\n            _ch = _ch or _e\n            q, X.LINE[0] = X.LINE[0] or q, None\n            for _r, _ll in listed_stops:\n                nodes.setdefault(_r, _ll)\n")
 i = cs.index("            listed_stops = [(r, nodes[r]) for ty, r, role in ms"); j = cs.index("\n", i); cs = cs[:i] + "            X.RING[0] = rings[rid]" + cs[j:]
 sub("            pending[rid] = (q, cands, listed_stops, fixed, n_add)\n", "            if _ch and not fixed:\n                fixed = [r for r, _ in listed_stops]\n            pending[rid] = (q, cands, listed_stops, fixed, n_add)\n")
 sub("        if more:\n", "        X.RING[0] = rings[rid]\n        if more:\n")
 env3 = dict(env); env3["X"] = sys.modules[__name__]; env3["tidy_stops"] = tidy2; exec(cs, env3); new_cut = env3["cut"]
 
-def lines(d):
-    el = d["elements"]; node = {e["id"]: e["tags"].get("name") or "?" for e in el if e["type"] == "node"}; out = {}
+def lines(d, places=None):
+    el = d["elements"]; node = {e["id"]: e["tags"].get("name") or "?" for e in el if e["type"] == "node"}; at = {e["id"]: (e["lon"], e["lat"]) for e in el if e["type"] == "node"}; out = {}
     for e in el:
         if e["type"] == "relation" and e["tags"].get("type") != "route_master":
-            o = []
+            o = []; p = []
             for m in [m for m in e["members"] if m["role"].startswith("stop")] or e["members"]:
                 n = node[m["ref"]]
-                if not (o and o[-1] == n and n != "?"): o.append(n)
+                if not (o and o[-1] == n and n != "?"): o.append(n); p.append(at[m["ref"]])
+            if places is not None: places[e["id"]] = p
             out[e["id"]] = [e["tags"].get("route"), e["tags"].get("ref"), e["tags"].get("name"), o]
     return out
 def old_of(c, *a):
@@ -288,7 +304,7 @@ def main():
         for c in cs_:
             if os.path.exists(f"{D}/c74/{c}.json"): continue
             WAYS.clear(); WAYS.update(dict.fromkeys(ways))
-            old = old_of(c, rels, stops, ways, xy); LOG.clear(); new = new_cut(c, rels, stops, ways, xy); a, b = {int(x): y for x, y in old['lines'].items()}, lines(new)
-            json.dump({"city": c, "old": a, "new": b, "log": LOG, "drop_old": old["drop"], "drop_new": new["realauto"]["dropped_routes"], "side": [old["side"], R.running_side(new)]}, open(f"{D}/c74/{c}.json", "w", encoding="utf-8"), ensure_ascii=False, default=str)
+            old = old_of(c, rels, stops, ways, xy); LOG.clear(); new = new_cut(c, rels, stops, ways, xy); a, b = {int(x): y for x, y in old['lines'].items()}, lines(new, pl := {})
+            json.dump({"city": c, "old": a, "new": b, "xy": pl, "log": LOG, "drop_old": old["drop"], "drop_new": new["realauto"]["dropped_routes"], "side": [old["side"], R.running_side(new)]}, open(f"{D}/c74/{c}.json", "w", encoding="utf-8"), ensure_ascii=False, default=str)
             n += 1; print(f"{c}: {len(a)} -> {len(b)} relations, {sum(a[r][3] != b[r][3] for r in a if r in b)} changed; {n}/{tot}, {time.time() - t0:.0f} s", flush=True)
 if __name__ == "__main__": sys.modules["X"] = sys.modules["__main__"]; main()

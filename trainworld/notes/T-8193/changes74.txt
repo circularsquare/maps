@@ -1,4 +1,4 @@
-T-8193's trial over 74 cities: every line whose stops or order change. City, relation, kind, ref, name, stops old->new; ORDER: the order changes; REV: only the direction; after the bars, the stretch that changes, old => new.
+T-8193's trial over 74 cities (second run, 2026-12-28, with the plan check's points): every line whose stops or order change. City, relation, kind, ref, name, stops old->new; ORDER: the order changes; REV: only the direction; after the bars, the stretch that changes, old => new.
 
 ban 15806897 monorail MRT Yellow Yellow Line (Lat Phrao - Samrong) 20->23   got ['Hua Mak', 'Suan Luang Rama IX', 'Si Udom']  | 
 ban 15806898 monorail MRT Yellow Yellow Line (Samrong - Lat Phrao) 20->23   got ['Si Udom', 'Suan Luang Rama IX', 'Hua Mak']  | 
@@ -23,16 +23,16 @@ ber 20982798 light_rail S15 S15 3->3  lost ['?'] got ['Berlin Hauptbahnhof Tunne
 ber 20982799 light_rail S15 S15 3->3  lost ['?'] got ['Berlin Hauptbahnhof Tunnel (S-Bahn)']  | 
 ber 2609909 train RE5 RE5 14->14  lost ['?', '?'] got ['Güstrow', 'Rostock Hauptbahnhof']  | 
 ber 373292 train RE5 RE5 23->23  lost ['?'] got ['Altentreptow']  | 
-ber 2609908 train RE5 RE5 23->23  lost ['?'] got ['Altentreptow']  | 
 ber 164793 train RE5 RE5 14->14  lost ['?', '?'] got ['Rostock Hauptbahnhof', 'Güstrow']  | 
+ber 2609908 train RE5 RE5 23->23  lost ['?'] got ['Altentreptow']  | 
 bos 16330305 train CR-Franklin Foxboro - Endicott - South Station 14->11 ORDER lost ['Boston Back Bay', 'Norfolk', 'Franklin/Dean', 'Forge Park/495'] got ['Foxboro'] | Boston South Station > Boston Back Bay > Readville > Endicott > Dedham Corporate Center > Norwood Depot > Norwood Central > Windsor Gardens > Plimptonville > Walpole > Islington > Norfolk > Franklin/Dean > Forge Park/495  =>  Boston South Station > Readville > Endicott > Dedham Corporate Center > Islington > Norwood Depot > Norwood Central > Windsor Gardens > Plimptonville > Walpole > Foxboro | walked[['off', [['Boston Back Bay', 1194], ['Norfolk', 5004], ['Franklin/Dean', 11113], ['Forge Park/495', 14527]]], [44528, 33774]]
 bos 1353696 train CR-Franklin Foxboro - Forest Hills - South Sta 15->11  lost ['Franklin/Dean', 'Forge Park/495', 'Boston Back Bay', 'Norfolk']   | along the line[['off', [['Franklin/Dean', 11113], ['Forge Park/495', 14527], ['Boston Back Bay', 1194], ['Norfolk', 5004]]]]
 bos 16330306 train CR-Franklin Foxboro - Readville - South Statio 15->11 ORDER lost ['Boston Back Bay', 'Norfolk', 'Franklin/Dean', 'Forge Park/495']  | Foxboro > Walpole > Boston Back Bay > Readville > Endicott > Dedham Corporate Center > Norwood Depot > Norwood Central > Windsor Gardens > Plimptonville > Islington > Norfolk > Franklin/Dean > Forge Park/495 > Boston South Station  =>  Boston South Station > Readville > Endicott > Dedham Corporate Center > Islington > Norwood Depot > Norwood Central > Windsor Gardens > Plimptonville > Walpole > Foxboro | walked[['off', [['Boston Back Bay', 1194], ['Norfolk', 5004], ['Franklin/Dean', 11113], ['Forge Park/495', 14527]]], [66003, 39532]]
 bos 16330430 train CR-Franklin South Station - Fairmount - Forge  9->11   got ['Plimptonville', 'Forge Park/495']  | 
 bos 16330287 train CR-Franklin South Station - Forest Hills - Fox 14->11 ORDER lost ['Boston Back Bay', 'Norfolk', 'Franklin/Dean', 'Forge Park/495'] got ['Foxboro'] | Boston South Station > Boston Back Bay > Readville > Endicott > Dedham Corporate Center > Norwood Depot > Norwood Central > Windsor Gardens > Plimptonville > Walpole > Islington > Norfolk > Franklin/Dean > Forge Park/495  =>  Boston South Station > Readville > Endicott > Dedham Corporate Center > Islington > Norwood Depot > Norwood Central > Windsor Gardens > Plimptonville > Walpole > Foxboro | walked[['off', [['Boston Back Bay', 1194], ['Norfolk', 5004], ['Franklin/Dean', 11113], ['Forge Park/495', 14527]]], [44528, 33774]]
-bos 16330286 train CR-Franklin South Station - Hyde Park - Forge  3->5   got ['Ruggles', 'Forge Park/495']  | walked[]
+bos 16330286 train CR-Franklin South Station - Hyde Park - Forge  3->6   got ['Ruggles', 'Plimptonville', 'Forge Park/495']  | walked[]
 bos 16330432 train CR-Franklin South Station - Norwood Central -  14->11 ORDER lost ['Boston Back Bay', 'Norfolk', 'Franklin/Dean', 'Forge Park/495'] got ['Foxboro'] | Boston South Station > Boston Back Bay > Readville > Endicott > Dedham Corporate Center > Norwood Depot > Norwood Central > Windsor Gardens > Plimptonville > Walpole > Islington > Norfolk > Franklin/Dean > Forge Park/495  =>  Boston South Station > Readville > Endicott > Dedham Corporate Center > Islington > Norwood Depot > Norwood Central > Windsor Gardens > Plimptonville > Walpole > Foxboro | walked[['off', [['Boston Back Bay', 1194], ['Norfolk', 5004], ['Franklin/Dean', 11113], ['Forge Park/495', 14527]]], [44528, 33774]]
-bos 16330431 train CR-Franklin South Station - Readville - Forge  3->5   got ['Ruggles', 'Forge Park/495']  | walked[]
+bos 16330431 train CR-Franklin South Station - Readville - Forge  3->6   got ['Ruggles', 'Plimptonville', 'Forge Park/495']  | walked[]
 bos 16330433 train CR-Franklin South Station - Readville - Foxbor 14->11 ORDER lost ['Boston Back Bay', 'Norfolk', 'Franklin/Dean', 'Forge Park/495'] got ['Foxboro'] | Boston South Station > Boston Back Bay > Readville > Endicott > Dedham Corporate Center > Norwood Depot > Norwood Central > Windsor Gardens > Plimptonville > Walpole > Islington > Norfolk > Franklin/Dean > Forge Park/495  =>  Boston South Station > Readville > Endicott > Dedham Corporate Center > Islington > Norwood Depot > Norwood Central > Windsor Gardens > Plimptonville > Walpole > Foxboro | walked[['off', [['Boston Back Bay', 1194], ['Norfolk', 5004], ['Franklin/Dean', 11113], ['Forge Park/495', 14527]]], [44528, 33774]]
 bos 1353697 train CR-NewBedfor South Station - Fall River/New Bed 8->7  lost ['Lakeville']   | walked[['off', [['Lakeville', 1138]]]]
 bos 1354955 train CR-Newburypo Boston North - Newburyport 2->3   got ['Newburyport']  | walked[]
@@ -42,11 +42,11 @@ buc 12440300 train  București Obor - Gara de Nord 3->4   got ['Pantelimon Vest 
 buc 12440299 train  Gara de Nord - București Obor 3->4   got ['Pantelimon Vest PO']  | 
 buc 1274386 tram 1 Tram 1 43->46 ORDER  got ['Lunca Bârzești', 'Savinesti', 'Șos. Vitan Bârzești'] | Piața Sudului > Pridvorului > Pasaj Mihai Bravu > Pod Mihai Bravu > Peneș Curcanul > Calea Vitan > Laborator > Calea Dudești > Baba Novac > Gheorghe Petrașcu > Piața Hurmuzachi > Vatra Luminoasă > Piața Iancului > Bd. Ferdinand > Bucur Obor  =>  Piața Sudului > Lunca Bârzești > Savinesti > Romprim > Șos. Vitan Bârzești > Pridvorului > Pasaj Mihai Bravu > Pod Mihai Bravu > Peneș Curcanul > Calea Vitan > Laborator > Calea Dudești > Baba Novac > Gheorghe Petrașcu > Piața Hurmuzachi >  | ring reordered[]
 buc 2212351 tram 10 Tram 10 43->46 ORDER  got ['Lunca Bârzești', 'Șos. Vitan Bârzești', 'Savinesti'] | Pridvorului > Piața Sudului > Huși > Bd. Constantin Brâncoveanu > Opriș Ilie > Cimitirul Șerban Vodă > Romprim  =>  Pridvorului > Lunca Bârzești > Romprim > Șos. Vitan Bârzești > Savinesti > Piața Sudului > Huși > Bd. Constantin Brâncoveanu > Opriș Ilie > Cimitirul Șerban Vodă | ring reordered[]
-buc 2206780 tram 14 Tram 14 15->15 ORDER   | Bd. Pache Protopopescu > Hala Traian > Piața Sfântul Ștefan > Piața Corneliu Coposu > Piața Sfânta Vineri > Mecet  =>  Bd. Pache Protopopescu > Mecet > Hala Traian > Piața Sfântul Ștefan > Piața Corneliu Coposu > Piața Sfânta Vineri | not forward[[9920, 8270]]
 buc 1278220 tram 14 Tram 14 14->14 ORDER   | Hala Traian > Bd. Pache Protopopescu > Horei > Șoseaua Mihai Bravu > Șos. Pantelimon > Cimitirul Armenesc > Șoseaua Iancului > Bd. Chișinău > Șoseaua Morarilor > Spitalul Sf. Pantelimon > Pantelimon > Mecet  =>  Hala Traian > Mecet > Bd. Pache Protopopescu > Horei > Șoseaua Mihai Bravu > Șos. Pantelimon > Cimitirul Armenesc > Șoseaua Iancului > Bd. Chișinău > Șoseaua Morarilor > Spitalul Sf. Pantelimon > Pantelimon | not forward[[14583, 8205]]
+buc 2206780 tram 14 Tram 14 15->15 ORDER   | Bd. Pache Protopopescu > Hala Traian > Piața Sfântul Ștefan > Piața Corneliu Coposu > Piața Sfânta Vineri > Mecet  =>  Bd. Pache Protopopescu > Mecet > Hala Traian > Piața Sfântul Ștefan > Piața Corneliu Coposu > Piața Sfânta Vineri | not forward[[9920, 8270]]
 buc 412304 tram 41 Tram 41 12->13   got ['Ghencea']  | along the line[]
-buc 2205365 tram 46 Tram 46 26->25 ORDER   | Dr. Constantin Caracaș > Piața Victoriei > Doctor Felix  =>  Dr. Constantin Caracaș > Doctor Felix | not forward[]
 buc 12222275 tram 46 Tram 46 27->26 ORDER   | Dr. Constantin Caracaș > Piața Victoriei > Spitalul Grigore Alexandrescu  =>  Dr. Constantin Caracaș > Spitalul Grigore Alexandrescu | not forward[]
+buc 2205365 tram 46 Tram 46 26->25 ORDER   | Dr. Constantin Caracaș > Piața Victoriei > Doctor Felix  =>  Dr. Constantin Caracaș > Doctor Felix | not forward[]
 buc 12229164 tram 55 Tram 55 14->14 ORDER   | Hala Traian > Bd. Pache Protopopescu > Școala Iancului > Mătăsari > Piața Iancului > Lt. Victor Manu > Bd. Pierre de Coubertin > Bd. Chișinău > Șoseaua Morarilor > Spitalul Sf. Pantelimon > Pantelimon > Mecet  =>  Hala Traian > Mecet > Bd. Pache Protopopescu > Școala Iancului > Mătăsari > Piața Iancului > Lt. Victor Manu > Bd. Pierre de Coubertin > Bd. Chișinău > Șoseaua Morarilor > Spitalul Sf. Pantelimon > Pantelimon | not forward[[14147, 7770]]
 buc 12229163 tram 55 Tram 55 14->14 ORDER   | Școala Iancului > Hala Traian > Piața Sfântul Ștefan > Piața Corneliu Coposu > Piața Sfânta Vineri > Mecet  =>  Școala Iancului > Mecet > Hala Traian > Piața Sfântul Ștefan > Piața Corneliu Coposu > Piața Sfânta Vineri | not forward[[9256, 7596]]
 bud 6682078 train 318 Bezina-völgyi Erdei Vasút 2->2  lost ['?'] got ['Nagyirtáspuszta']  | 
@@ -57,8 +57,8 @@ chg 19970753 subway 30 Chengdu Metro Line 30 18->24   got ['Fucheng Bridge', 'Fi
 chg 19970754 subway 30 Chengdu Metro Line 30 18->24   got ['Datong', 'Shiyangdong', 'Xinyuan Avenue', 'Yizhou Avenue', 'Financial City North', 'Fucheng Bridge']  | 
 chg 9321938 tram T2 Chengdu Tram Line 2 22->22 REV ORDER   | Pixian West Railway Station > Liyuan Road > Wangcong Temple > Hegong Road > Chenguang > Huashi > Dayu East Road > Hongzhan East Road > Hongqi Avenue > Defu Avenue > Tianyuan Road > Tianying Road > Anbu > Tianxin Road > Hezuo Road > Hexin Ro  =>  Chengdu West Railway Station > Liangong > Tulong Road > Xinye Road > Chengdu Jincheng College > University of Electronic Science and Technology of China > Hexin Road > Hezuo Road > Tianxin Road > Anbu > Tianying Road > Tianyuan Road > Defu  | along the line[]
 cho 17259488 subway 15 Line 15 19->18  lost ['Lyumeng Square']   | 
-dal 383432 tram 201  17->17 ORDER   | Dalian Railway Station > Dongguan Street > Shichang Street > Beijing Street > Datong Street > Wuyi Square > Zhenggong Street > Xinggong Street > Shengli Bridge > Minsheng Street > Minzhu Square > Shiji Street > Sanba Square > Erqi Square >   =>  Huale Square > Chunhai Street > Siergou > Erqi Square > Sanba Square > Shiji Street > Minzhu Square > Minsheng Street > Shengli Bridge > Dalian Railway Station > Dongguan Street > Shichang Street > Beijing Street > Datong Street > Wuyi Squa | walked[[17577, 8288]]
 dal 383433 tram 201  17->17 ORDER   | Minsheng Street > Shiji Street > Sanba Square > Erqi Square > Siergou > Chunhai Street > Huale Square > Minzhu Square  =>  Minsheng Street > Minzhu Square > Shiji Street > Sanba Square > Erqi Square > Siergou > Chunhai Street > Huale Square | walked[[12054, 8643]]
+dal 383432 tram 201  17->17 ORDER   | Dalian Railway Station > Dongguan Street > Shichang Street > Beijing Street > Datong Street > Wuyi Square > Zhenggong Street > Xinggong Street > Shengli Bridge > Minsheng Street > Minzhu Square > Shiji Street > Sanba Square > Erqi Square >   =>  Huale Square > Chunhai Street > Siergou > Erqi Square > Sanba Square > Shiji Street > Minzhu Square > Minsheng Street > Shengli Bridge > Dalian Railway Station > Dongguan Street > Shichang Street > Beijing Street > Datong Street > Wuyi Squa | walked[[17577, 8288]]
 dal 383717 tram 202  19->19 ORDER   | Xinggong Street > Jinhui Department Store > Liberation Square > Heishijiao > Xinghai Park > Dayieryuan > Huawusuo > Xinghaiyanchang > Exhibition Center > Hepingyanchang > Gongchengjie > Haishidaxue > Modayanchang > Qixianlingditiezhan > Zho  =>  Xiaopingdaoqian > Hekou > Qixianling > Zhongguo Hualu Stop > Qixianlingditiezhan > Modayanchang > Haishidaxue > Xueyuanyanchangditiezhan > Heishijiao > Xinghai Park > Dayieryuan > Huawusuo > Xinghaiyanchang > Exhibition Center > Hepingyanch | walked[[32468, 12092]]
 fuk 15853466 train  JR Kyūdai Main Line 36->37   got ['Bungo-Mori']  | 
 fuk 11919407 train  JR Nippō Line (Yukuhashi - Nobeoka 57->58   got ['Kita-Nobeoka']  | 
@@ -67,8 +67,8 @@ fuk 12623714 train JA Hakata - Mojikō 31->32   got ['Mojikō']  |
 fuk 11534538 train JA JR鹿児島本線 33->32 ORDER   | Hakata > Mojikō  =>  Hakata | walked[]
 fuk 11506971 train JC JR Fukuhoku Yutaka Line 30->29 ORDER   | Hakata > Kurosaki  =>  Hakata | walked[]
 fuk 11543271 train JI JR Hitahikosan Line 15->14 ORDER   | Kawara > Yobuno > Ishiharamachi > Shii > Shii-Kōen > Ishida > Jōno > Minami-Kokura > Nishi-Kokura > Kokura > Tagawa-Gotōji > Saidōsho  =>  Kawara > Saidōsho > Yobuno > Ishiharamachi > Shii > Shii-Kōen > Ishida > Jōno > Minami-Kokura > Nishi-Kokura > Kokura | walked[[60128, 35979]]
-fuk 11507643 train JJ JR Gotōji Line 5->6   got ['Shin-Iizuka']  | 
 fuk 11507621 train JJ JR Gotōji Line 5->6   got ['Shin-Iizuka']  | walked[]
+fuk 11507643 train JJ JR Gotōji Line 5->6   got ['Shin-Iizuka']  | 
 fuk 11509342 train JK JR Chikuhi Line 22->21 ORDER   | 唐津 > Watada > Higashi-Karatsu > Nijinomatsubura > Hamasaki > Shikaka > Fukuyoshi > Dainyū > Chikuzen-Fukae > Ikisan > Kafuri > Misakigaoka > Chikuzen-Maebaru > Itoshimakōkō-mae > Hatae > Susenji > Kyūdai-Gakkentoshi > Imajuku > Shimoyamato   =>  西唐津 > 唐津 > Watada > Higashi-Karatsu > Nijinomatsubura > Hamasaki > Shikaka > Fukuyoshi > Dainyū > Chikuzen-Fukae > Ikisan > Kafuri > Misakigaoka > Chikuzen-Maebaru > Itoshimakōkō-mae > Hatae > Susenji > Kyūdai-Gakkentoshi > Imajuku > Shimoy | walked[[87047, 44618]]
 fuk 9436788 train NK Kaizuka Line 11->10 ORDER   | Nishitetsu Shingu > Kaizuka  =>  Nishitetsu Shingu | walked[]
 fuk 11485954 train T Nishitetsu Tenjin Omuta Line (Nish 51->50 ORDER   | Omuta > Fukuoka (Tenjin)  =>  Omuta | walked[]
@@ -100,12 +100,12 @@ kol 2575601 tram 4  3->3 ORDER   | Belgachia > Esplanade > Shyambazar  =>  Belga
 kyi 18775067 train 6041 Poyizd №6041 10->13   got ['Maliutianka', 'Shlyakhova', 'Danylivka']  | 
 kyi 1798798 tram 12 Tramvay 12 41->41  lost ['?'] got ['Dorm']  | 
 kyi 300003 tram 22 Tramvay 22 29->29  lost ['?'] got ['prov. Nadiyi Svitlichnoyi']  | 
-kyi 4153862 tram 23 Tramvay №23 15->16   got ['Darnitska TETs']  | along the line[]
 kyi 4153861 tram 23 Tramvay №23 16->17   got ['Darnitska TETs']  | along the line[]
+kyi 4153862 tram 23 Tramvay №23 15->16   got ['Darnitska TETs']  | along the line[]
 kyi 2561858 tram 29 Tramvay №29 22->23  lost ['?'] got ['Darnitska TETs', 'st. m. «Borispilska»']  | along the line[]
 kyi 1622358 tram 29 Tramvay №29 23->24   got ['Darnitska TETs']  | along the line[]
-kyi 337992 tram 8 Tramvay №8 24->25   got ['Darnitska TETs']  | along the line[]
 kyi 2560434 tram 8 Tramvay №8 24->25   got ['Darnitska TETs']  | along the line[]
+kyi 337992 tram 8 Tramvay №8 24->25   got ['Darnitska TETs']  | along the line[]
 lis 6549265 tram 15E Tram 15E 23->23 ORDER   | Hospital de Egas Moniz > Estação de Santo Amaro > Rua da Junqueira (Centro de Congressos) > Calvário  =>  Hospital de Egas Moniz > Rua da Junqueira (Centro de Congressos) > Estação de Santo Amaro > Calvário | along the line[]
 man 17928078 train 79 (NT) Hadfield/Glossop - Manchester 14->14  lost ['?'] got ['Manchester Piccadilly']  | 
 man 3074625 train 79 (NT) Manchester-Glossop/Hadfield 14->14  lost ['?'] got ['Manchester Piccadilly']  | 
@@ -121,26 +121,26 @@ mel 20252293 train WVL Southern Cross - Wyndham Vale 7->7  lost ['?'] got ['Wynd
 mel 20252294 train WVL Wyndham Vale - Southern Cross 7->7  lost ['?'] got ['Wyndham Vale']  | 
 mel 5892809 tram 30 Tram 30d 7->6  lost ['?', '?'] got ['Stop 119: La Trobe Street']  | 
 mel 6655792 tram 57 Tram 57 36->36  lost ['?'] got ['Stop 41: Maribyrnong Park']  | 
-mel 6663099 tram 57 Tram 57a 12->11  lost ['?']   | 
 mel 19476980 tram 57 Tram 57a 20->19  lost ['?']   | 
-mel 6462639 tram 59 Tram 59 48->42  lost ['?', '?', '?', '?', '?', '?']   | 
+mel 6663099 tram 57 Tram 57a 12->11  lost ['?']   | 
 mel 6462638 tram 59 Tram 59 46->43  lost ['?', '?', '?', '?'] got ['Stop 40: Forbes Street']  | 
+mel 6462639 tram 59 Tram 59 48->42  lost ['?', '?', '?', '?', '?', '?']   | 
 mel 6663102 tram 59 Tram 59a 7->6  lost ['?']   | 
 mel 6663101 tram 59 Tram 59a 5->4  lost ['?']   | 
-mel 6663103 tram 59 Tram 59d 30->28  lost ['?', '?', '?'] got ['Stop 40: Forbes Street']  | 
 mel 6663104 tram 59 Tram 59d 15->14  lost ['?']   | 
+mel 6663103 tram 59 Tram 59d 30->28  lost ['?', '?', '?'] got ['Stop 40: Forbes Street']  | 
 mel 6602799 tram 82 Tram 82 30->30  lost ['?'] got ['Stop 41: Maribyrnong Park']  | 
 mel 6386784 tram 86 Tram 86 71->70  lost ['?', '?'] got ['Stop 119: La Trobe Street']  | 
 mel 6430224 tram 86 Tram 86d 43->42  lost ['?', '?'] got ['Stop 119: La Trobe Street']  | 
 mex 7935440 subway 9 Línea 9 (Pantitlán - Tacubaya) 8->12   got ['Pantitlán', 'Puebla', 'Ciudad Deportiva', 'Velódromo']  | 
-mil 919312 subway M3 Metropolitana M3 22->21  lost ['Via Imbonati - Via Bovio']   | 
 mil 919311 subway M3 Metropolitana M3 22->21  lost ['Porta Romana FS']   | 
+mil 919312 subway M3 Metropolitana M3 22->21  lost ['Via Imbonati - Via Bovio']   | 
 mil 3150579 tram  Tram 31/ 23->24   got ['Monte Ortigara (Cinisello Balsamo)']  | 
 mil 920090 tram 31 Tram 31 16->17 ORDER   | Viale Testi - Via Santa Marcellina  =>  Viale Testi - Via Santa Marcellina > Bicocca M5 | 
 mon 9288758 train Ligne 11 Ligne 11 Lucien-L'Allier 17->18   got ["Lucien-L'Allier"]  | 
 mon 2183946 train Ligne 11 Ligne 11 Vaudreuil--Hudson 17->18   got ["Lucien-L'Allier"]  | walked[[106835, 52388]]
-mon 9326127 train Ligne 12 Ligne 12 Saint-Jérôme 14->14  lost ['?'] got ["Lucien-L'Allier"]  | 
 mon 3140019 train Ligne 12 Ligne 12 Saint-Jérôme 13->14   got ["Lucien-L'Allier"]  | 
+mon 9326127 train Ligne 12 Ligne 12 Saint-Jérôme 14->14  lost ['?'] got ["Lucien-L'Allier"]  | 
 mon 9298214 train Ligne 14 Ligne 14 Lucien-L'Allier 8->9   got ["Lucien-L'Allier"]  | 
 mon 2710827 train Ligne 14 Ligne 14 Candiac 8->9   got ["Lucien-L'Allier"]  | walked[[42298, 26844]]
 mos 1835763 train  Detkovo - Povarovo-2 44->45 ORDER   | Manikhino I > 159 km  =>  Manikhino I > Manikhino II > 159 km | 
@@ -163,20 +163,18 @@ nan 16159339 light_rail QILIN Nan Jing Qi Lin You Gui Dian Che S 3->13   got ['Z
 nan 1529760 subway 10 Nanjing Metro Line 10 24->24  lost ['?'] got ['Linjiang*qingaotiyugongyuan']  | 
 nan 3400215 subway 10 Nanjing Metro Line 10 24->24  lost ['?'] got ['Linjiang*qingaotiyugongyuan']  | 
 nan 7885542 subway 3 Nanjing Metro Line 3 32->31  lost ['Daxinggongbeizhan']   | 
-nan 21457471 subway 6 Nanjing Metro Line 6 20->19  lost ['?']   | 
 nan 21457468 subway 6 Nanjing Metro Line 6 20->19  lost ['?']   | 
+nan 21457471 subway 6 Nanjing Metro Line 6 20->19  lost ['?']   | 
 ned 8242437 subway 7 Pink Line (Maujpur - Babarpur - Sh 46->47 ORDER   | Jaffrabad > Gokulpuri  =>  Jaffrabad > Maujpur-Babarpur > Gokulpuri | 
 ned 8241298 subway 7 Pink Line (Shiv Vihar - Maujpur -  46->47 ORDER   | Yamuna Vihar  =>  Yamuna Vihar > Maujpur-Babarpur | 
 ned 4481323 subway RMGL S55 - Sikandarpur 10->13 ORDER  got ['Phase 3 Station'] | Moulsari Avenue Station  =>  Moulsari Avenue Station > Phase 3 Station > DLF Phase 2 > Sikanderpur | 
 ned 2536069 train  Delhi Ring Railway 14->15  lost ['?', '?', '?', '?', '?', '?', '?', '?', '?', '?'] got ['Patel Nagar', 'Dayabasti', 'Vivekanand Puri', 'Delhi Kishanganj', 'Shivaji Bridge', 'Tilak Bridge', 'Pragati Maidan', 'Chanakyapuri', 'Naraina Vihar', 'Kirti Nagar', 'Sadar Bazar']  | 
 ngo 12014848 train  Akechi Railway Akechi Line 11->11  lost ['?', '?', '?', '?', '?', '?', '?', '?', '?'] got ['Akechi', 'Noshi', 'Yamaoka', 'Hanashiro Onsen', 'Iwamura', 'Gokuraku', 'Agi', 'Iinuma', 'Higashino']  | 
 ngo 1860851 train  Akechi Railway Akechi Line 11->11  lost ['?', '?', '?', '?', '?', '?', '?', '?', '?'] got ['Higashino', 'Iinuma', 'Agi', 'Gokuraku', 'Iwamura', 'Hanashiro Onsen', 'Yamaoka', 'Noshi', 'Akechi']  | 
-ngo 1952692 train  Hida 14->15  lost ['?'] got ['Inazawa', 'Toyama']  | walked[]
+ngo 1952692 train  Hida 14->14  lost ['?'] got ['Toyama']  | walked[]
 ngo 11680902 train  JR Tōkaidō Main Line (Motomachi -  105->111 ORDER  got ['Higashi-Shizuoka', 'Toyodacho', 'Hamamatsu', 'Takatsuka', 'Maisaka', 'Washizu'] | Motomachi > Sannomiya > Rokkōmichi > Ibaraki > Kyoto > Zeze > 石山 > Seta > Minami-Kusatsu > Minami-Hikone > Maibara > Samegai > Ōmi-Nagaoka > Kashiwabara > Sekigahara > Tarui > Ōgaki > Hozumi > Nishi-Gifu > Gifu > Kisogawa > Owari-Ichinomiya  =>  Tokyo > Shimbashi > Kawasaki > Yokohama > Totsuka > Ofuna > Fujisawa > Tsujidō > Chigasaki > Hiratsuka > Ōiso > Ninomiya > Kōzu > Kamonomiya > Odawara > Hayakawa > Nebukawa > Manazuru > Yugawara > Atami > Kannami > Mishima > Numazu > Kataha | walked[[3406098, 592637]]
 ngo 11680903 train  JR Tōkaidō Main Line (Tokyo - Moto 114->124   got ['Aimi', 'Nishi-Okazaki', 'Anjō', 'Mikawa-Anjō', 'Higashi-Kariya', 'Noda-Shinmachi', 'Kariya', 'Aizuma', 'Kyōwa', 'Inazawa']  | walked[[4237722, 589155]]
 ngo 11963404 train  Sangi Railway Sangi Line 14->15   got ['Nishifujiwara']  | 
-ngo 9813651 train  μSKY Limited Express (ミュースカイ) 2->3   got ['Sakō']  | 
-ngo 9813408 train  μSKY Limited Express (ミュースカイ) 2->3   got ['Sakō']  | 
 ngo 9830265 train  敦賀 - 名古屋 8->7  lost ['Kanazawa']   | along the line[['off', [['金沢', 115891]]]]
 ngo 9069256 train CF JR Chuo West Line (outbound) 40->40 ORDER   | Junikane > Okuwa > Nojiri > Suhara  =>  Junikane > Nojiri > Okuwa > Suhara | walked[[274554, 173684]]
 ngo 11949996 train E Kintetsu Nagoya Line Local (Ise-Na 17->44  lost ['?'] got ['Takadahonzan', 'Shiratsuka', 'Toyotsuueno', 'Chisato', 'Isoyama', 'Tsuzumigaura', 'Shiroko', 'Chiyozaki', 'Mida', 'Nagonoura', 'Kusu', 'Kitakusu', 'Shiohama', 'Miyamado', 'Shinshyo', 'Kawaramachi', 'Akuragawa', 'Kasumigaura', 'Kawagoe Tomisuhara', 'Iseasahi', 'Masuo', 'Kintetsu Nagashima', 'Kintetsu-Yatomi', 'Tomiyoshi', 'Kintetsu-Kanie', 'Fushiya', 'Kintetsu Hatta', 'Kintetsu-Nagoya']  | walked[[251841, 78755]]
@@ -190,18 +188,18 @@ osa 18943760 subway C Osaka Municipal Subway Chūō Line ( 11->15   got ['Nagata
 osa NEW 21371798 ['subway', 'M', 'KitaKyu Nanboku Line (Esaka - Minoh-Kayano)'] 6 Esaka > Ryokuchi-kōen > Momoyamadai > Senri-Chūō > Minoh-semba handai-mae > Minoh-kayano
 osa NEW 21371799 ['subway', 'M', 'KitaKyu Nanboku Line (Minoh-Kayano - Esaka)'] 6 Minoh-kayano > Minoh-semba handai-mae > Senri-Chūō > Momoyamadai > Ryokuchi-kōen > Esaka
 osa 536803 subway T Tōzai Line (Rokujizo - Uzumasa-Ten 18->17  lost ['Kyoto Sentankagaku Daigaku-mae (Kyoto Univ. of advanced Science)']   | 
-osa 10152316 train   - 京都 7->6  lost ['?', 'Nishi-Maizuru'] got ['Takeno']  | walked[['off', [['東舞鶴', 20200], ['西舞鶴', 16220]]]]
+osa 10152316 train   - 京都 7->5  lost ['?', 'Nishi-Maizuru']   | walked[['off', [['東舞鶴', 20200], ['西舞鶴', 16220]]]]
 osa 12095843 train  Hamakaze 20->20  lost ['?', '?', '?'] got ['Takeno', 'Hamasaka', 'Iwami']  | forward[]
 osa 1933218 train  Hamakaze 20->20  lost ['?', '?', '?'] got ['Iwami', 'Hamasaka', 'Takeno']  | 
 osa 1983244 train  Hankyū Imazu Line 3->4 ORDER  got ['Takarazuka'] | Imazu > Nishinomiya-Kitaguchi > Hanshin-Kokudō  =>  Imazu > Hanshin-Kokudō > Nishinomiya-Kitaguchi > Takarazuka | walked[[2514, 1589]]
 osa 1872146 train  Hankyū Kobe Main Line 4->6   got ['Ojikoen', 'Rokko']  | walked[[61210, 32138]]
 osa 10151039 train  まいづる 7->7  lost ['?'] got ['Higashi-Maizuru']  | 
-osa 10152317 train  京都 -  7->6  lost ['Nishi-Maizuru', 'Higashi-Maizuru'] got ['Takeno']  | walked[['off', [['西舞鶴', 16220], ['東舞鶴', 20248]]]]
+osa 10152317 train  京都 -  7->5  lost ['Nishi-Maizuru', 'Higashi-Maizuru']   | walked[['off', [['西舞鶴', 16220], ['東舞鶴', 20248]]]]
 osa 11594590 train E Kurama Line 10->10  lost ['?'] got ['Kino']  | 
 osa 12098457 train J JR Bantan Line 11->12   got ['Himeji']  | forward[]
-osa 12097761 train J JR Bantan Line 4->7   got ['Teramae', 'Hase', 'Wadayama']  | along the line[]
 osa 12101748 train J JR Bantan Line 4->7   got ['Wadayama', 'Hase', 'Teramae']  | along the line[]
 osa 12097760 train J JR Bantan Line 11->12   got ['Himeji']  | forward[]
+osa 12097761 train J JR Bantan Line 4->7   got ['Teramae', 'Hase', 'Wadayama']  | along the line[]
 osa 12023936 train M Kyoto Tango Railway Miyamai Line 6->7   got ['Nishi-Maizuru']  | 
 osa 6015173 train M Kyoto Tango Railway Miyamai Line 6->7   got ['Nishi-Maizuru']  | 
 osa 11810048 train Q JR Yamatoji Line (JR Namba - Kamo) 18->22   got ['Nara', 'Narayama', 'Kizu', 'Kamo']  | 
@@ -216,10 +214,10 @@ osa 9603732 tram HN Hankai Tramway Hankai Line (Hamade 30->30  lost ['?', '?'] g
 pra 8062372 tram 94 Tram 94 43->43 ORDER   | U Elektry > Kabešova > Podkovářská > Nádraží Libeň  =>  U Elektry > Podkovářská > Kabešova > Nádraží Libeň | along the line[]
 rio 4292975 subway 2 Metrô Linha 2 26->26  lost ['?'] got ['Engenheiro Rubens Paiva']  | 
 rio 285324 subway 2 Metrô Linha 2 26->26  lost ['?'] got ['Engenheiro Rubens Paiva']  | 
-riy 18360763 subway 6 المسار البنفسجي 11->11  lost ['?'] got ['Al Yarmuk']  | 
 riy 8857388 subway 6 المسار البنفسجي 11->11  lost ['?'] got ['Al Yarmuk']  | 
-rom 11780981 train  Ferrovia Roma Firenze 19->41 ORDER lost ['?'] got ['Firenze Santa Maria Novella', 'Compiobbi', 'Sieci', 'Pontassieve', "Sant'Ellero", "Rignano sull'Arno-Reggello", 'Incisa', 'San Giovanni Valdarno', 'Bucine', 'Laterina', 'Ponticino', 'Arezzo', 'Castiglion Fiorentino', 'Camucia-Cortona', 'Terontola-Cortona', 'Castiglion del Lago', 'Orvieto', 'Castiglione in Teverina', 'Alviano', 'Gallese Teverina', 'Fara Sabina-Montelibretti', 'Monterotondo-Mentana', 'Roma Termini'] | Roma Tiburtina > Nuovo Salario > Fidene > Piana bella Di Montelibretti > Poggio Mirteto > Gavignano Sabino > Stimigliano > Collevecchio-Poggio Sommavilla > Civita Castellana-Magliano > Orte > Attigliano-Bomarzo > ? > Allerona-Castel Viscard  =>  Firenze Santa Maria Novella > Firenze Campo di Marte > Firenze Rovezzano > Compiobbi > Sieci > Pontassieve > Sant'Ellero > Rignano sull'Arno-Reggello > Incisa > Figline Valdarno > San Giovanni Valdarno > Montevarchi-Terranuova > Bucine > La | walked[[554705, 321104]]
+riy 18360763 subway 6 المسار البنفسجي 11->11  lost ['?'] got ['Al Yarmuk']  | 
 rom 11780982 train  Ferrovia Roma Firenze 24->43 ORDER  got ['Settebagni', 'Monterotondo-Mentana', 'Terontola-Cortona', 'Camucia-Cortona', 'Castiglion Fiorentino', 'Arezzo', 'Ponticino', 'Laterina', 'Bucine', 'Montevarchi-Terranuova', 'San Giovanni Valdarno', 'Incisa', "Rignano sull'Arno-Reggello", "Sant'Ellero", 'Pontassieve', 'Sieci', 'Compiobbi', 'Firenze Campo di Marte', 'Firenze Santa Maria Novella'] | Firenze Rovezzano > Figline Valdarno > Castiglion del Lago > Chiusi-Chianciano Terme > Fabro-Ficulle > Allerona-Castel Viscardo > Orvieto > Castiglione in Teverina > Alviano > Attigliano-Bomarzo > Orte > Gallese Teverina > Civita Castellana  =>  Roma Termini > Roma Tiburtina > Roma Nomentana > Nuovo Salario > Fidene > Settebagni > Monterotondo-Mentana > Piana bella Di Montelibretti > Fara Sabina-Montelibretti > Poggio Mirteto > Gavignano Sabino > Stimigliano > Collevecchio-Poggio S | walked[[564986, 318613]]
+rom 11780981 train  Ferrovia Roma Firenze 19->41 ORDER lost ['?'] got ['Firenze Santa Maria Novella', 'Compiobbi', 'Sieci', 'Pontassieve', "Sant'Ellero", "Rignano sull'Arno-Reggello", 'Incisa', 'San Giovanni Valdarno', 'Bucine', 'Laterina', 'Ponticino', 'Arezzo', 'Castiglion Fiorentino', 'Camucia-Cortona', 'Terontola-Cortona', 'Castiglion del Lago', 'Orvieto', 'Castiglione in Teverina', 'Alviano', 'Gallese Teverina', 'Fara Sabina-Montelibretti', 'Monterotondo-Mentana', 'Roma Termini'] | Roma Tiburtina > Nuovo Salario > Fidene > Piana bella Di Montelibretti > Poggio Mirteto > Gavignano Sabino > Stimigliano > Collevecchio-Poggio Sommavilla > Civita Castellana-Magliano > Orte > Attigliano-Bomarzo > ? > Allerona-Castel Viscard  =>  Firenze Santa Maria Novella > Firenze Campo di Marte > Firenze Rovezzano > Compiobbi > Sieci > Pontassieve > Sant'Ellero > Rignano sull'Arno-Reggello > Incisa > Figline Valdarno > San Giovanni Valdarno > Montevarchi-Terranuova > Bucine > La | walked[[554705, 321104]]
 rom 2197545 train FL1 Treno FL1 15->16 ORDER  got ['Muratella'] | Settebagni > Nuovo Salario > Fidene > Roma Tiburtina > Roma Tuscolana > Roma Ostiense > Roma Trastevere > Villa Bonelli > Ponte Galeria  =>  Settebagni > Fidene > Nuovo Salario > Roma Tiburtina > Roma Tuscolana > Roma Ostiense > Roma Trastevere > Villa Bonelli > Muratella > Ponte Galeria | along the line[]
 rom 2142956 train FL3 FL3 (Roma Tiburtina - Cesano di Ro 17->17 ORDER   | Roma Tiburtina > Roma Ostiense > Quattro Venti > Roma San Pietro > Valle Aurelia > Appiano > Roma Balduina > Gemelli > Roma Monte Mario > Roma San Filippo Neri > Ottavia > Ipogeo degli Ottavi > La Giustiniana > La Storta > Olgiata > Cesano   =>  Roma Tiburtina > Roma Tuscolana > Roma Ostiense > Quattro Venti > Roma San Pietro > Valle Aurelia > Appiano > Roma Balduina > Gemelli > Roma Monte Mario > Roma San Filippo Neri > Ottavia > Ipogeo degli Ottavi > La Giustiniana > La Storta >  | along the line[]
 rom 1722601 train FL4 FL4 (Albano Laziale) 10->10  lost ['?'] got ['Albano Laziale']  | 
@@ -230,11 +228,10 @@ rom 1736444 train FL5 Treno FL5 11->12 ORDER  got ['Roma Aurelia'] | Maccarese -
 rom 1674754 tram 19 19 (Gerani) 22->23   got ['Risorgimento/S. Pietro']  | not forward[[27220, 15068]]
 rom 385217 tram 19 19 (Risorgimento/San Pietro) 20->20 ORDER   | Ministero Marina > Risorgimento/S. Pietro > P.za Cinque Giornate > Milizie/Angelico > Milizie/Distretto Militare  =>  Ministero Marina > P.za Cinque Giornate > Milizie/Distretto Militare > Milizie/Angelico > Risorgimento/S. Pietro | not forward[[17109, 14556]]
 sai 21294795 train  Ladozhskiy vokzal - Tosno 8->9   got ['Obukhovo']  | 
-sai 16620944 train  Tosno - Moskovskiy vokzal 6->7   got ['Vagonnoe Depo']  | 
 sai 948884 tram 61 Tramvay № 61 24->25 ORDER   | Bolshoy Sampsonievskiy prospekt > Litovskaya ulitsa  =>  Bolshoy Sampsonievskiy prospekt > stantsiya metro «Vyborgskaya» > Litovskaya ulitsa | 
 san 17627012 train  Dirección San Fernando 11->12   got ['San Fernando']  | 
-sao 17624759 train 10 Expresso Linha 10 2->3   got ['Tamanduateí']  | 
 sao 17624758 train 10 Expresso Linha 10 2->3   got ['Tamanduateí']  | 
+sao 17624759 train 10 Expresso Linha 10 2->3   got ['Tamanduateí']  | 
 sao 419297 train 8 Linha 8 - Diamante 19->20   got ['Júlio Prestes']  | 
 sha 14251681 tram T1 Song Jiang You Gui Dian Che 1Hao X 4->23   got ['Sanxinbeilu', 'Canghuilu', 'Yushulu', 'Rongleluxilinbeilu', 'Renminbeilu', 'Ronglelutongbotang', 'Fangtabeilu', 'Songdonglu', 'Songweigonglu', 'Baoshenglu', 'Dongxinglu', 'Lianyanglu', 'Jinxilu', 'Caononglu', 'Xinmiaosanlu', 'Caohelu', 'Xinchegonglu', 'Xinzhenjie', 'Xinzhanlu']  | 
 sha 14251884 tram T1 Song Jiang You Gui Dian Che 1Hao X 4->23   got ['Xinzhanlu', 'Xinzhenjie', 'Xinchegonglu', 'Caohelu', 'Xinmiaosanlu', 'Caononglu', 'Jinxilu', 'Lianyanglu', 'Dongxinglu', 'Baoshenglu', 'Songweigonglu', 'Songdonglu', 'Fangtabeilu', 'Ronglelutongbotang', 'Renminbeilu', 'Rongleluxilinbeilu', 'Yushulu', 'Canghuilu', 'Sanxinbeilu']  | 
@@ -246,19 +243,17 @@ snf 18087450 train 1XX Local 22->23   got ['Tamien']  |
 spk 14989005 train  Rapid Airport 11->12   got ['Teine']  | walked[[103812, 80738]]
 sto 6286475 subway 14 Tunnelbana 14 17->18   got ['Tekniska högskolan']  | 
 sto 6286476 subway 14 Tunnelbana 14 18->19   got ['Tekniska högskolan']  | 
-sto 3293018 train 46 Tåg 46 2->2  lost ['?'] got ['Arlanda central']  | 
 sto 3293016 train 46 Tåg 46 2->2  lost ['?'] got ['Arlanda central']  | 
-sto 3293017 train 46 Tåg 46 2->2  lost ['?'] got ['Arlanda central']  | 
+sto 3293018 train 46 Tåg 46 2->2  lost ['?'] got ['Arlanda central']  | 
 sto 3293015 train 46 Tåg 46 2->2  lost ['?'] got ['Arlanda central']  | 
+sto 3293017 train 46 Tåg 46 2->2  lost ['?'] got ['Arlanda central']  | 
 sto 14672297 tram  Spårvagn 7N 11->12 ORDER   | Bellmansro > Skansenslingan  =>  Bellmansro > Djurgårdsskolan > Skansenslingan | 
-suz 16879715 subway 11 11Hao Xian Da Zhan Kuai Che :Dong  7->8   got ['Jinsheqiao']  | 
-suz 16879714 subway 11 11Hao Xian Da Zhan Kuai Che :Hua Q 7->8   got ['Jinsheqiao']  | 
 suz NEW 5161881 ['tram', '', 'Gao Xin You Gui Dian Che 1Hao Xian'] 15 Shizishan > Xinqugongyuan > Baimajianshengtaiyuan > Majianlu > Suzhouleyuan > Gaoxinquguanweihui > Jiaxianlu > Longshanlu > Jialingjianglu > Longkanglu > Nanjingdaxuenan > Xiuan > Xiupinjiebei > Shifan > Xiyangshan
 suz NEW 13334262 ['tram', '', 'Gao Xin You Gui Dian Che 2Hao Xian'] 15 Nanjingdaxuedong > Longtangganglu > Longkanglu > Lijianglu > Engushan > Bailongqiao > Shushan > Tongan > Huatonghuayuannan > Jiantongqiao > Huliulu > Xingxianqiaobei > Hongfulu > Wenchanglu > Suzhouxinquhuochezhan
 tai 15443525 light_rail K Ankeng Light Rail (Eastbound) 10->10  lost ['?'] got ['Ankengjichang']  | 
 tai 15443526 light_rail K Ankeng Light Rail (Westbound) 10->10  lost ['?'] got ['Ankengjichang']  | 
-tai NEW 13611116 ['light_rail', 'V', 'Dan Hai Qing Gui Lan Hai Xian'] 12 Tamsui Fisherman's Wharf > Shalun Station > Taipei University of Marine Technology > Binhai Shalun > Binhai Yishan > Tamsui District Office > Xinshi 1st Rd. > Danjin Beixin > Tamkang University > Danjin Denggong > Ganzhenlin > Hongshulin
 tai NEW 5990742 ['light_rail', 'V', 'Dan Hai Qing Gui Lan Hai Xian'] 12 Hongshulin > Ganzhenlin > Danjin Denggong > Tamkang University > Danjin Beixin > Xinshi 1st Rd. > Tamsui District Office > Binhai Yishan > Binhai Shalun > Taipei University of Marine Technology > Shalun Station > Tamsui Fisherman's Wharf
+tai NEW 13611116 ['light_rail', 'V', 'Dan Hai Qing Gui Lan Hai Xian'] 12 Tamsui Fisherman's Wharf > Shalun Station > Taipei University of Marine Technology > Binhai Shalun > Binhai Yishan > Tamsui District Office > Xinshi 1st Rd. > Danjin Beixin > Tamkang University > Danjin Denggong > Ganzhenlin > Hongshulin
 tai 9437776 subway BL Nangang-Banqiao-Tucheng Line 4->23   got ['Nangang', 'Kunyang', 'Houshanpi', 'Yongchun', 'Taipei City Hall', 'Sun Yat-Sen Memorial Hall', 'Zhongxiao Dunhua', 'Zhongxiao Xinsheng', 'Shandao Temple', 'Taipei main station', 'Ximen', 'Longshan Temple', 'Jiangzicui', 'Xinpu', 'Fuzhong', 'Far Eastern Hospital', 'Haishan', 'Tucheng', 'Yongning']  | 
 tai 2721950 train  Keelung - Zhubei 31->32 ORDER lost ['?'] got ['North Hsinchu', 'Hsinchu'] | South Shulin > Taoyuan > Fong Ming > Yingge > Shanjia > Neili > Zhongli > Puxin > Yangmei > Fugang > Xinfu > Beihu > Hukou > Xinfeng > Zhubei > ?  =>  South Shulin > Shanjia > Yingge > Fong Ming > Taoyuan > Neili > Zhongli > Puxin > Yangmei > Fugang > Xinfu > Beihu > Hukou > Xinfeng > Zhubei > North Hsinchu > Hsinchu | walked[[305194, 109708]]
 tai 2719741 train  Zhubei - Keelung 31->32  lost ['?'] got ['Hsinchu', 'North Hsinchu']  | walked[[222631, 109976]]
@@ -311,13 +306,13 @@ mum - changed 3 order 2 new 0 gone 0 blank 1->0
 mun - changed 2 order 2 new 0 gone 0 blank 0->0
 nan S changed 9 order 0 new 0 gone 0 blank 4->0
 ned S changed 4 order 3 new 0 gone 0 blank 10->0
-ngo S changed 17 order 2 new 0 gone 0 blank 23->0
+ngo S changed 15 order 2 new 0 gone 0 blank 23->0
 osa S changed 25 order 1 new 2 gone 0 blank 13->0 track read 2
 pra - changed 1 order 1 new 0 gone 0 blank 0->0
 rio - changed 2 order 0 new 0 gone 0 blank 2->0
 riy - changed 2 order 0 new 0 gone 0 blank 2->0
 rom - changed 11 order 5 new 0 gone 0 blank 5->0
-sai S changed 3 order 1 new 0 gone 0 blank 0->0
+sai S changed 2 order 1 new 0 gone 0 blank 0->0
 san S changed 1 order 0 new 0 gone 0 blank 0->0
 sao S changed 3 order 0 new 0 gone 0 blank 0->0
 sha S changed 4 order 0 new 0 gone 0 blank 0->0
@@ -325,7 +320,7 @@ shz S changed 2 order 0 new 0 gone 0 blank 0->0
 snf - changed 1 order 0 new 0 gone 0 blank 0->0
 spk S changed 1 order 0 new 0 gone 0 blank 0->0
 sto - changed 7 order 1 new 0 gone 0 blank 4->0
-suz S changed 2 order 0 new 2 gone 0 blank 0->0
+suz S changed 0 order 0 new 2 gone 0 blank 0->0
 tai S changed 5 order 0 new 2 gone 0 blank 4->0
 tas - changed 1 order 0 new 0 gone 0 blank 0->0
 vie - changed 4 order 2 new 0 gone 0 blank 0->0
@@ -334,7 +329,7 @@ wuh S changed 1 order 1 new 0 gone 0 blank 0->0
 xia S changed 0 order 0 new 0 gone 1 blank 0->0 track read 10
 zhe S changed 2 order 0 new 0 gone 0 blank 2->0
 NONE ['ams', 'ath', 'bar', 'bue', 'bus', 'cai*', 'chs*', 'cic', 'dua', 'hag*', 'jak', 'kao', 'kua', 'kun', 'mad*', 'nin', 'qin*', 'shy*', 'sin*', 'syd', 'tia*', 'war']
-Counter({'rel': 5145, 'ch': 270, 'blank': 164, 'ship_ch': 159, 'order': 70, 'rings as listed': 22, 'with closing stop': 17, 'track': 16, 'new': 8, 'gone': 1, 'blank_after': 0})
+Counter({'rel': 5145, 'ch': 265, 'blank': 164, 'ship_ch': 154, 'order': 70, 'rings as listed': 22, 'with closing stop': 17, 'track': 16, 'new': 8, 'gone': 1, 'blank_after': 0})
 buc REORDERED 1274386 ['tram', '1', 'Tram 1']
 buc REORDERED 2212351 ['tram', '10', 'Tram 10']
 hij REORDERED 20297847 ['tram', 'L', '広島電鉄循環線外回り']

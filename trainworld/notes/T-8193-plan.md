@@ -1,5 +1,13 @@
 # T-8193 and T-8194 plan: real networks' station names and stop order
 
+All of the check's points are folded in (2026-12-28, `T-8193-plan-check.md`).
+
+**Order of work**
+1. **Landing 2** (`sim/src/bin/realsave.rs`, joined names) is built and lands now, during tonight's world run: that hold covers `pipeline/` and the commute solver, not this file.
+2. **Landing 1** (the extract) is built meanwhile in its tree, with its unit tests, and lands after world data writes "synced". Then the orchestrator's 74-city extract and `compare.py`.
+3. **Landing 3** (T-8191) after landing 1: same file, and also under the hold.
+4. **One rebuild of every city below**, after all three. No city is rebuilt before that. Saves players already have don't change; only new games get the fixes.
+
 **Players see these now**, in shipped cities. The missing stations and the bus stops were looked up in the shipped saves; order and track come from today's extract.
 
 | City | Fault |
@@ -24,7 +32,7 @@
 
 **How it was counted.** `notes/T-8193/trial.py` ran today's `cut` and the same `cut` with landing 1's rules patched in, over all 74 OSM cities (the 40, and the 34 others shipped), on noritetsu's local
 tables. No downloads, no builds. All 74 had tables. Added stops, blank roles and single ones are in it, and dead or unopened stations are out.
-- **5,145 lines and directions; 270 change their stops** (159 of them in shipped cities), 42 of those in a truly different order. 8 are newly admitted, 1 goes (Xi'an's sightseeing tram). 22 cities don't change.
+- **5,145 lines and directions; 265 change their stops** (154 of them in shipped cities), 42 of those in a truly different order. 8 are newly admitted, 1 goes (Xi'an's sightseeing tram). 22 cities don't change.
 - 29 loops: 22 closed ones stay as listed, 17 of them with their closing stop, 4 with a gap stay as listed, and 3 are put in order (1b).
 - **Every changed line, old and new, is in `notes/T-8193/changes74.txt`.** I read them for the track's own order and length, not against timetables. They are right except the five under "Still wrong".
 
@@ -36,18 +44,21 @@ tables. No downloads, no builds. All 74 had tables. Added stops, blank roles and
 ## Landing 1: the extract (T-8194, T-8195, and T-8193's blank names)
 
 **The pattern is `notes/T-8193/trial.py`**: `roles` (1a), `names` (1e), `route_line` with `Walk` and `improve` (1b, 1c), `add_ends` (1d). The `sub(...)` lines show where each goes in `cut`. The rules below are settled.
+The trial patches `cut` with globals and `exec`; write plain functions in `realauto.py` instead.
 
 **1a. Roles are read once, at the top of `cut`, and written out as `stop`, so every later reader (`cut`, `finish_routes`, `realnet.load_osm`) sees the same thing.**
 - **A listed station counts once, whatever its role.** Blank and `station` roles count when the node's `railway` is stop, station, halt or tram_stop. A platform counts when the route lists stops
-  too but none of them is that station (the same name within `PLACE_M`, accents and case ignored, or any stop within 60 m).
+  too but none of them is that station (the same name within `PLACE_M`, accents and case ignored, or any stop within 60 m), **and it is a rail one**: its node has a rail `railway` tag or a yes for a kind of
+  train, or a rail station of the same name and kind lies within `PLACE_M`. A bus platform near the track fails both, unless it carries the name of the rail station there, which is then the station meant.
 - Left out: no name, or tagged disused, proposed, construction or abandoned, or `UNOPENED`.
 - **A route with fewer than two stops by role**, which today never gets in, comes in when it has 3 or more stations, at least one that no other route serves (none stops there by name, and none of its own kind
   within 200 m), and its name, ref and service don't match `SKIPS_STOPS`. For the name use `name:en` first: company names in Japanese match by accident. New: Bangkok's Light Red Line, Osaka's subway to Minoh-Kayano, Suzhou trams 1 and 2, Taipei's Danhai coast branch. Kept out: airport people movers, Kolkata 12 and 17, and repeats of lines already there.
-- **A way counts as track whatever its role**, except platform roles and `inactive`. Xi'an's metro ways have the role `route`, so five lines have no track and run straight between stations.
+- **A way counts as track whatever its role**, except platforms and roles naming a depot, yard or siding, or `inactive` (`NOT_TRACK`). Xi'an's metro ways have the role `route`, so five lines have no track and run straight between stations.
   This also lets the heritage rule see Melbourne's Puffing Billy and Xi'an's sightseeing tram: the first stays out, the second goes.
 - `route_drop`'s airport shuttle rule covers every kind but tram (today light rail and monorail). No line in the 74 is lost by it.
 
-**1b. One function gives a route its track and its stop order** (`route_line`), in place of `chain` followed by the sort in `tidy_stops`. In this order:
+**1b. One function gives a route its track and its stop order** (`route_line`), in place of the sort in `tidy_stops`. **`chain` stays exactly as it is**: `route_line` calls it for the joined line of a whole route, for the first guess at a gapped one, and as the answer when no graph can
+be made. In this order:
 1. **Ways joining end to end:** `retrace_half` first (only if every stop is on the half), so an out-and-back isn't taken for a ring. If the stops already run forward along the line, 300 m of slack, nothing changes.
 2. **A closed ring** keeps its list, closing stop included. If its stops don't run round it in order, they are sorted by place around it, starting at the first. That happens to three: Bucharest
    trams 1 and 10 (their blank-role stops are listed last) and Hiroshima's outer loop (Matoba-cho).
@@ -64,7 +75,10 @@ tables. No downloads, no builds. All 74 had tables. Added stops, blank roles and
 1.5 km, stays. Otherwise all stay (Bengaluru Yellow, one Caltrain relation: half-mapped track).
 
 **1d. A train or metro line runs to the end of its track.** A named, open station within 400 m of the track's end, over 1 km from every listed stop and beyond the last one, is added. It must pass the
-network and kind test `track_stops` uses. The farthest wins (Southern Cross, not North Melbourne).
+network and kind test `track_stops` uses. The farthest wins (Southern Cross, not North Melbourne), and a walked line is drawn on to it.
+- **Not for an express**, unless the relation's own name, `from` or `to` names that station (São Paulo's Expresso Linha 10 ends at Tamanduateí). An express is a line that matches `SKIPS_STOPS` (μSKY, Suzhou's
+  11 fast train), or, when its name says nothing, one whose listed stops are over 10 km apart on average and whose `service` isn't commuter or regional (Hida 13.5 km, Kinosaki 14 to 16).
+- **Not caught:** an express with no telling name and stops closer than 10 km, or one tagged regional. None of the ends added in the 74 is such a line.
 
 **1e. An unnamed stop** takes the nearest name of its own kind within 250 m (100 m for tram and light rail); train and metro then take any kind within 250 m. With no name it goes, and the build report
 lists it with its place. If the line already calls at the station found, it goes too. After this none of the 74 has a blank (today 164 calls, 108 in shipped cities). Gone without a name: Melbourne trams 9,
@@ -73,7 +87,8 @@ Nanjing metro 6 one, Nagoya's Mikawa Line one. Those are the lie: a player sees 
 **1f. The pass that adds stops from the track takes rail stops only.** Today `track_stops` accepts any `stop_position`, so Beijing metro 6 and 16, Shenzhen 5 and 11, Nanjing 3, Milan M3, Tashkent 3 and Kyoto's Tozai Line call at bus stops. A stop without a `railway` tag now needs a yes for
 the route's own kind (`train=yes`). Barcelona, Boston, Vienna and Bangkok keep theirs.
 
-**The four that flagged:** Kolkata 4 and 11 and Boston CR-Franklin were real faults. Milan RE2 is right as it is.
+**Lines that still double back** (a stop whose neighbours are nearer each other than to it), after the rule, over all 74: Milan RE2, Berlin RB22 at Golm, Madrid C-10 at Méndez Álvaro, Nagoya's Yoro Line at
+Ogaki and Moscow's four Povarovo-2 trains at Manikhino I. OSM lists each that way on its track, so they stay. Kolkata 4 and 11 and Boston CR-Franklin were real faults and are gone.
 
 **Still wrong, left so**
 - Melbourne V300 and V304: OSM puts two branches, Eaglehawk and Epsom, in one relation, so the train doubles back near Bendigo. V300 passes Sunbury and Footscray, listed only as areas.
@@ -87,7 +102,8 @@ the route's own kind (`train=yes`). Barcelona, Boston, Vienna and Bangkok keep t
 **Why Flinders Street is "Stop 11: Collins Street".** Its own name is in our network file. The game joins stations within 100 m, or with platforms within 50 m, and names the whole by
 its oldest typed name, else its oldest station. A tram stop was laid first.
 
-**Rule.** After all lines are placed, `realsave` asks the game's own `complexes` which stations are joined. In each group with more than one kind of train, the station to name it by
+**Rule.** Right after `w.merge_old_stations()` (and its `reload`), when station numbers are final, `realsave` asks the game's own `complexes` which stations are joined. A station's trains come from the
+lines that stop there (`line_ids` pairs each network line with its number in the game): `lines[li]["kind"]` is `commuter`, `metro`, `light_rail`, `monorail` or `tram`, in that order of importance, light rail and monorail equal. In each group with more than one kind of train, the station to name it by
 is the one with the most important trains, then the most lines, then the oldest; blank names never win. That station is saved with `named: true`, which the game already puts first.
 - The app and the game's rule stay as they are, so players' own networks keep their names. No change to the save format. A player can still rename it (`renameComplex`).
 - Groups with one kind of train keep today's rule.
@@ -104,7 +120,7 @@ Bucharest 12, Budapest 11, Moscow 8, Vienna 8. Shipped ones: Berlin, Moscow, Mel
 
 ## Places
 - Hand-made cities and Japan's own adapters don't pass through `cut`, so landing 1 doesn't touch them. Landing 2 covers every city `realsave` writes, by both its paths.
-- `chain` has one caller; `test_realauto_places.py` calls `oriented`.
+- `chain` keeps one caller, now `route_line`; `test_realauto_places.py` calls `oriented`.
 
 ## Readers
 - Roles: `cut`, `finish_routes`, `realnet.py` `load_osm`. The last two ignore a blank or `station` role, hence 1a writes `stop`.
@@ -114,7 +130,7 @@ Bucharest 12, Budapest 11, Moscow 8, Vienna 8. Shipped ones: Berlin, Moscow, Mel
 - The refused-ends file: `realcorridors.py` `build` only.
 
 ## Deletes
-`chain`'s joining across breaks; in `tidy_stops` the 4-stop, 90% and `ORDER_RATIO` limits, its loop test, its removal of a second call and the ends-only nameless rule. `notes/T-8193/` once landing 1 is in.
+In `tidy_stops` the 4-stop, 90% and `ORDER_RATIO` limits, its loop test, its removal of a second call and the ends-only nameless rule. `notes/T-8193/` once landing 1 is in.
 
 ## What the player will see
 Stations named for their trains, no blank stations, whole lines where stops were missing, no metro calling at a bus stop, and no zigzags. No new in-game strings. One changelog item for the shipped cities.
@@ -124,7 +140,6 @@ Stations named for their trains, no blank stations, whole lines where stops were
 ## Production files
 - `trainworld/pipeline/realauto.py#cut`
 - `trainworld/pipeline/realauto.py#tidy_stops`
-- `trainworld/pipeline/realauto.py#chain`
 - `trainworld/pipeline/realauto.py#oriented`
 - `trainworld/pipeline/realauto.py#track_ways`
 - `trainworld/pipeline/realauto.py#track_stops`
@@ -139,7 +154,7 @@ Stations named for their trains, no blank stations, whole lines where stops were
 ## Tests and done
 - `test_realauto_places.py`, small made-up routes, one per rule: ways out of order; an out-and-back; a ring with its closing stop; a ring with a stop listed last; a ring with a gap; a small saving that
   must not reorder; a stop off a whole track goes and off a half-mapped one stays; a blank-role stop, a lone platform and a disused station; a second call kept; the track's end adds its station and a break
-  mid-line doesn't; an unnamed stop is named, merged or dropped; a bus stop on the track is refused.
+  mid-line doesn't; an unnamed stop is named, merged or dropped; a bus stop on the track is refused; a bus platform near the track is refused; an express doesn't gain an end station; a depot way isn't track.
 - **The extract check is the orchestrator's**: workers may only run `realauto.py report` (`tools/worker_allowlist.py`). Extract all 74 into a scratch folder with the landed code, then
   `venv/Scripts/python.exe trainworld/notes/T-8193/compare.py <folder>`. It prints every line that differs from the trial, which should be none; read any it prints before building.
 - The build report gains the unnamed stops that went.
