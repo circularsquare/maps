@@ -9,6 +9,8 @@ use crate::track::world::{Op, TrackRemap};
 mod held;
 pub(crate) use held::{HeldMoved, HeldSpreads, Reads, Shown};
 mod lanes;
+mod layout;
+pub(crate) use layout::Sides;
 pub(crate) use lanes::platform_gap_need;
 mod parting;
 mod push;
@@ -65,7 +67,13 @@ impl Covered {
 pub(super) struct SpreadScope<'a> { pub(super) allowed: Option<&'a Covered>, pub(super) gone: &'a [u32] }
 
 #[derive(Clone, Copy)]
-pub(crate) enum Room<'a> { Others(&'a [u32]), Own, Squeeze }
+pub(crate) enum Room<'a> {
+    Others(&'a [u32]),
+    /// `Others` but those with a push under a platform of these stations, laid now.
+    Laid(&'a std::collections::BTreeSet<u32>),
+    Own,
+    Squeeze,
+}
 
 #[derive(Clone)]
 pub(crate) struct Before { by_owner: Vec<(u32, Vec<Push>)>, plats: Vec<SpreadPlatform> }
@@ -115,26 +123,6 @@ pub(crate) struct Beside {
     shifts: std::collections::HashMap<(u32, u32, u8), f64>,
 }
 
-/// The other stations Construct lays with the ones being solved. Their pushes aren't stored yet, so they are worked out
-/// from their platforms.
-#[derive(Clone, Copy)]
-pub(crate) enum LaidWith<'a> {
-    /// These (`spread_node`s), whose platforms are laid already.
-    These(&'a [u32]),
-    /// Every one with planned sides.
-    Planned,
-    /// Every one with planned sides that isn't switched off. Those given, the ones switched off in the group being
-    /// solved, count as not there.
-    Held(&'a [u32]),
-    /// None, and unbuilt stations count as not there.
-    Built,
-}
-
-impl LaidWith<'_> {
-    /// Whether platforms are read with their planned sides.
-    fn planned(self) -> bool { matches!(self, Self::Planned | Self::Held(_)) }
-}
-
 #[derive(Clone, Copy)]
 pub(crate) struct SpreadAsk<'a> {
     pub(crate) added: Option<&'a [(u32, u8)]>,
@@ -142,7 +130,11 @@ pub(crate) struct SpreadAsk<'a> {
     pub(crate) relaid: Option<(u32, &'a PlatformsAt)>,
     pub(crate) before: Option<&'a Before>,
     pub(crate) node: u32,
-    pub(crate) with: LaidWith<'a>,
+    /// Platforms are read with their planned sides.
+    pub(crate) planned: bool,
+    /// What another station's solve finds of a stop node's station where stations are laid one after the other. None: its
+    /// laid sides, or with `planned` all of them, its push then worked out from its platforms as nothing has laid it.
+    pub(crate) there: Option<&'a (dyn Fn(u32) -> Sides + 'a)>,
     pub(crate) allowed: Option<&'a Covered>,
     pub(crate) room: Room<'a>,
     /// Filled with what the solve reads along the track.
@@ -151,7 +143,7 @@ pub(crate) struct SpreadAsk<'a> {
 
 impl Default for SpreadAsk<'_> {
     fn default() -> Self {
-        Self { before: None, added: None, beside: None, relaid: None, node: u32::MAX, with: LaidWith::These(&[]), allowed: None, room: Room::Others(&[]), reads: None }
+        Self { before: None, added: None, beside: None, relaid: None, node: u32::MAX, planned: false, there: None, allowed: None, room: Room::Others(&[]), reads: None }
     }
 }
 
@@ -241,7 +233,7 @@ impl Stop {
 
 /// T-4828, T-5170: flat index over every station's stored spread (`Network::spread_all`): each moved track with its
 /// station's first stop node, the pieces they are on (`Network::drawn_by_track`), and S-curve speed caps.
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub struct Spreads {
     pub pushes: Vec<(u32, Push)>,
     pub pieces: std::collections::HashSet<u32>,
@@ -251,6 +243,9 @@ pub struct Spreads {
     pub multi_piece_owners: Vec<u32>,
     /// T-4940: per track (piece, key), the stretches of it its S hold trains to: chainage from, to, m/s.
     pub slow: std::collections::HashMap<(u32, u8), Vec<(f64, f64, f64)>>,
+    /// In a layout that isn't today's: each station laid in it (`Network::lay_over`), the one holding its pushes, and at that
+    /// one their pieces.
+    relaid: std::collections::HashMap<u32, (u32, Vec<u32>)>,
 }
 
 impl Spreads {
@@ -656,7 +651,7 @@ impl Network {
 
     pub(crate) fn planned_spread(&self, n: u32) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
         let before = self.spread_before(n, self.stored_spread_group(n).0);
-        self.compute_station_spread(n, SpreadAsk { node: n, with: LaidWith::Planned, before: Some(&before), ..Default::default() })
+        self.compute_station_spread(n, SpreadAsk { node: n, planned: true, before: Some(&before), ..Default::default() })
     }
 
     /// On a constructed station, lay the planned sides of blueprint platforms in `indices` when doing so in the
@@ -718,16 +713,21 @@ impl Network {
     /// T-5170: compute station `n`'s spread from its platforms for a platform edit (or held-plan validation /
     /// `MovePlan` preview): returns `(cluster spread_nodes, pushes or NoRoomToSpread, seamed neighbor spread_nodes)`.
     pub(crate) fn compute_station_spread(&self, n: u32, ask: SpreadAsk<'_>) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
-        let (nodes, plats) = self.station_plats_with(n, ask.with.planned(), None, ask.relaid);
-        let (all_nodes, all_plats, cluster) = self.expand_cluster(&nodes, plats, ask.with.planned(), ask.allowed);
-        self.solve_cluster(&all_nodes, &all_plats, cluster, SpreadAsk { node: n, ..ask })
+        let (nodes, plats) = self.station_plats_with(n, ask.planned, None, ask.relaid);
+        let (all_nodes, all_plats, cluster) = self.expand_cluster(&nodes, plats, ask.planned, ask.allowed);
+        let Room::Laid(laid) = ask.room else {
+            return self.solve_cluster(&all_nodes, &all_plats, cluster, SpreadAsk { node: n, ..ask });
+        };
+        let spans: Vec<_> = cluster.iter().filter(|m| laid.contains(m)).flat_map(|&m| self.platform_spans(m, ask.planned)).collect();
+        let under = self.pushes_under(&spans);
+        self.solve_cluster(&all_nodes, &all_plats, cluster, SpreadAsk { node: n, room: Room::Others(&under), ..ask })
     }
 
     fn solve_cluster(&self, nodes: &[u32], plats: &[SpreadPlatform], cluster: Vec<u32>, ask: SpreadAsk<'_>)
         -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>)
     {
         // The piece may have been built on its own with the station's previous curve already in place.
-        if !ask.with.planned() && plats.is_empty() && self.fully_held(ask.node) {
+        if !ask.planned && plats.is_empty() && self.fully_held(ask.node) {
             return (cluster, Ok(self.live_stored_spread(ask.node)), vec![]);
         }
         match self.spread_groups(nodes, plats, ask) {
@@ -753,14 +753,17 @@ impl Network {
     /// cluster members) on their existing stored pieces, never pulling in newly drawn parallel lanes or cluster partners.
     pub(crate) fn refresh_stored_spread_s(&self, n: u32, planned: bool) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
         let (owner, members) = self.stored_spread_group(n);
-        let stored = self.live_stored_spread(owner);
-        let allowed = self.covered(&stored, &members, &[], planned);
-        let (all_nodes, all_plats) = gather_members(&members, |m| self.station_plats(m, planned));
-        let laid_plats = if planned { gather_members(&members, |m| self.station_plats(m, false)).1 } else { all_plats.clone() };
-        let before = Before { by_owner: vec![(owner, stored)], plats: laid_plats };
-        let with = if planned { LaidWith::Planned } else { LaidWith::These(&[]) };
-        let ask = SpreadAsk { node: owner, with, before: Some(&before), allowed: Some(&allowed), ..Default::default() };
-        self.solve_cluster(&all_nodes, &all_plats, members, ask)
+        self.refresh_spread_s(owner, members, self.live_stored_spread(owner), false, SpreadAsk { planned, ..Default::default() })
+    }
+
+    /// `refresh_stored_spread_s` of `members` with the pushes `laid` held at `owner`, laid for their planned sides too
+    /// (`laid_planned`) or not.
+    fn refresh_spread_s(&self, owner: u32, members: Vec<u32>, laid: Vec<Push>, laid_planned: bool, ask: SpreadAsk<'_>) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
+        let allowed = self.covered(&laid, &members, &[], ask.planned);
+        let (all_nodes, all_plats) = gather_members(&members, |m| self.station_plats(m, ask.planned));
+        let laid_plats = if laid_planned == ask.planned { all_plats.clone() } else { gather_members(&members, |m| self.station_plats(m, laid_planned)).1 };
+        let before = Before { by_owner: vec![(owner, laid)], plats: laid_plats };
+        self.solve_cluster(&all_nodes, &all_plats, members, SpreadAsk { node: owner, before: Some(&before), allowed: Some(&allowed), ..ask })
     }
 
     pub(crate) fn platform_spans(&self, node: u32, held: bool) -> Vec<(u32, u8, f64, f64)> {
@@ -835,12 +838,9 @@ impl Network {
         owners.extend(met.iter().copied());
         owners.extend(before.iter().filter(|(_, ps)| ps.iter().any(|p| pieces.contains(&p.piece))).map(|(&o, _)| o));
         owners.into_iter().filter_map(|owner| {
-            let current = self.stored_spread(owner);
-            let under = current.iter().any(|q| {
-                let (qlo, qhi) = q.throat();
-                now.iter().any(|&(pe, pk, lo, hi)| q.piece == pe && q.key == pk && hi > qlo + 1e-6 && lo < qhi - 1e-6)
-            });
-            (under || met.contains(&owner) || self.spread_affected_by(current, &plats, pushes)
+            let current = self.pushes_in(spreads, owner);
+            let under = current.iter().any(|q| now.iter().any(|&(pe, pk, lo, hi)| q.piece == pe && q.key == pk && q.is_under(lo, hi)));
+            (under || met.contains(&owner) || self.spread_affected_by(&current, &plats, pushes)
                 || before.get(&owner).is_some_and(|old| self.spread_affected_by(old, &plats, pushes)))
                 .then_some((owner, under))
         }).collect()
@@ -1077,7 +1077,8 @@ impl Network {
         }
         let allowed = self.covered(stored, members, &[], false);
         let (nodes, plats) = gather_members(subset, |m| self.station_plats(m, false));
-        let ask = SpreadAsk { node: subset[0], with: LaidWith::Built, allowed: Some(&allowed), room: Room::Squeeze, ..Default::default() };
+        let there = |m: u32| if self.station_built(m) { Sides::Laid } else { Sides::Gone };
+        let ask = SpreadAsk { node: subset[0], there: Some(&there), allowed: Some(&allowed), room: Room::Squeeze, ..Default::default() };
         self.spread_groups(&nodes, &plats, ask).map_or_else(|_| vec![], |(p, _)| p)
     }
 
@@ -1115,6 +1116,7 @@ impl Network {
         if !matches!(ask.room, Room::Squeeze) {
             let (all, mut skip) = match ask.room {
                 Room::Others(skip_clear) => (self.spread_all(), skip_clear.to_vec()),
+                Room::Laid(_) => unreachable!("compute_station_spread names those under the platforms"),
                 Room::Own | Room::Squeeze => Default::default(),
             };
             skip.extend(nodes.iter().map(|&m| self.spread_node(m)));
@@ -1181,12 +1183,13 @@ impl Network {
             // across that overlapping platform too instead of starting an S through it
             let mut span = if l.turned { [c - rel_hi, c - rel_lo] } else { [c + rel_lo, c + rel_hi] };
             if faces[i].is_none() {
-                for po in self.platforms_on(p, 0.0).into_iter().filter(|po| !nodes.contains(&po.node) && self.is_there(ask.with, po.node)) {
+                for po in self.platforms_on(p, 0.0).into_iter().filter(|po| !nodes.contains(&po.node)) {
+                    let sides = self.sides_there(ask, po.node);
                     let hm = self.platform_len(po.node) as f64 / 2.0;
                     let ap = self.anchor_of(po.node).map(|(ae, _)| ae);
                     for (_, plat) in self.node_platforms(po.node) {
                         if let Some(PlatformAt::On { piece: pp, key: pk, face, .. }) = plat.at() {
-                            if ap == Some(pp) && Self::key_on(&po.own, &po.keys, pk) == Some(l.key) && (face_laid(face) || self.is_laid_with(ask.with, po.node)) && po.mid - hm < span[1] - 1e-6 && po.mid + hm > span[0] + 1e-6 {
+                            if ap == Some(pp) && Self::key_on(&po.own, &po.keys, pk) == Some(l.key) && sides.has(pp, pk, face) && po.mid - hm < span[1] - 1e-6 && po.mid + hm > span[0] + 1e-6 {
                                 span[0] = span[0].min(po.mid - hm);
                                 span[1] = span[1].max(po.mid + hm);
                             }
@@ -1582,28 +1585,26 @@ impl Network {
             // quad, moves with them; one on other tracks of the piece that doesn't push this track is not in the way)
             let key = self.edge_recs[g.piece as usize].recs()[g.slot].key;
             let spreads = ask.beside.is_none().then(|| self.spread_all());
-            for po in self.platforms_on(g.piece, 0.0).into_iter().filter(|po| !own.contains(&po.node) && self.is_there(ask.with, po.node)) {
+            for po in self.platforms_on(g.piece, 0.0).into_iter().filter(|po| !own.contains(&po.node)) {
                 let h = self.platform_len(po.node) as f64 / 2.0;
                 if !(po.mid + h > lo + 1e-6 && po.mid - h < hi - 1e-6) {
                     continue;
                 }
                 let ap = self.anchor_of(po.node).map(|(ae, _)| ae);
-                let laid_with = self.is_laid_with(ask.with, po.node);
+                let sides = self.sides_there(ask, po.node);
+                if matches!(sides, Sides::Gone) {
+                    continue;
+                }
                 let has_plat = self.node_platforms(po.node).into_iter().any(|(_, p)| {
-                    matches!(p.at(), Some(PlatformAt::On { piece: pp, key: k, face, .. }) if ap == Some(pp) && Self::key_on(&po.own, &po.keys, k) == Some(key) && (face_laid(face) || laid_with))
+                    matches!(p.at(), Some(PlatformAt::On { piece: pp, key: k, face, .. }) if ap == Some(pp) && Self::key_on(&po.own, &po.keys, k) == Some(key) && sides.has(pp, k, face))
                 });
                 let (owner, dp_g) = (self.spread_node(po.node), g.signed(shift.0, shift.1));
                 let even = |d: f64| (d - dp_g).abs() < parting::EVEN_M;
                 let has_push = || ask.beside.and_then(|b| b.shifts.get(&(owner, g.piece, key))).is_some_and(|&d| even(d))
-                    || spreads.as_ref().is_some_and(|all| if laid_with {
-                        let d = self.station_track_shift(po.node, g.piece, key, ask.with);
-                        d.abs() > 1e-6 && even(d)
-                    } else {
-                        all.on(g.piece).iter().any(|&i| {
-                            let (m, p) = all.pushes[i];
-                            m == owner && p.key == key && even(p.d.own_line_m())
-                        })
-                    });
+                    || spreads.as_ref().is_some_and(|all| all.on(g.piece).iter().any(|&i| {
+                        let (m, p) = all.pushes[i];
+                        m == owner && p.key == key && even(p.d.own_line_m())
+                    }));
                 if has_plat || has_push() {
                     let d_st = first(po.mid - h, po.mid + h);
                     if d_st < soft.dist() {
@@ -1635,21 +1636,11 @@ impl Network {
         }
     }
 
-    /// Whether station `n` is laid with the ones being solved (`LaidWith`).
-    fn is_laid_with(&self, with: LaidWith<'_>, n: u32) -> bool {
-        match with {
-            LaidWith::These(laid) => laid.contains(&self.spread_node(n)),
-            LaidWith::Planned => self.station_planned(n),
-            LaidWith::Held(_) => self.is_held(n),
-            LaidWith::Built => false,
-        }
-    }
-
-    fn is_there(&self, with: LaidWith<'_>, n: u32) -> bool {
-        match with {
-            LaidWith::Held(off) => !off.contains(&self.spread_node(n)),
-            LaidWith::Built => self.station_built(n),
-            LaidWith::These(_) | LaidWith::Planned => true,
+    fn sides_there(&self, ask: SpreadAsk<'_>, n: u32) -> Sides {
+        match ask.there {
+            Some(there) => there(n),
+            None if ask.planned && self.station_planned(n) => Sides::Planned,
+            None => Sides::Laid,
         }
     }
 
@@ -1719,7 +1710,7 @@ impl Network {
         let mut out = Spreads::default();
         let mut first: Option<(u32, u32)> = None;
         for (leader, p) in pushes {
-            if !self.edge_ok(p.piece) || self.edge_recs[p.piece as usize].slot_of(p.key).is_none() {
+            if !out.add(self, leader, p) {
                 continue;
             }
             match first {
@@ -1730,16 +1721,6 @@ impl Network {
                 }
                 _ => first = Some((leader, p.piece)),
             }
-            out.pieces.insert(p.piece);
-            let len = self.edge_len[p.piece as usize];
-            for (a, b, v) in [(p.s[0] - p.l[0], p.s[0], p.v[0]), (p.s[1], p.s[1] + p.l[1], p.v[1])] {
-                let (a, b) = (a.max(0.0), b.min(len));
-                if b > a {
-                    out.slow.entry((p.piece, p.key)).or_default().push((a, b, v));
-                }
-            }
-            out.by_piece.entry(p.piece).or_default().push(out.pushes.len());
-            out.pushes.push((leader, p));
         }
         out
     }
@@ -1844,17 +1825,31 @@ impl Network {
         (active, off)
     }
 
-    /// Planned spread pushes for the active (not switched-off) members of `n`'s held group, shared by `held_price` and `solve_held`.
-    fn active_held_pushes(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>, reads: Option<&std::cell::RefCell<Reads>>) -> Option<Vec<Push>> {
-        if active.is_empty() { return Some(vec![]); }
+    /// Planned spread pushes for the active (not switched-off) members of `n`'s held group, laid over `layout`, with the
+    /// stations its tracks stay out to (`compute_station_spread`). Of the other held stations only those `is_up` names
+    /// have their planned sides. Shared by `held_price` and `solve_held`.
+    #[allow(clippy::too_many_arguments)]
+    fn active_held_pushes(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>, layout: std::sync::Arc<Spreads>, is_up: &dyn Fn(u32) -> bool,
+        reads: Option<&std::cell::RefCell<Reads>>) -> Option<(Vec<Push>, Vec<u32>)> {
+        if active.is_empty() { return Some(Default::default()); }
         let before = self.spread_before(n, self.stored_spread_group(n).0);
-        let ask = SpreadAsk { node: n, with: LaidWith::Held(off), before: Some(&before), room: Room::Others(off), reads, ..Default::default() };
         let (nodes, plats) = gather_members(active, |m| self.station_plats_with(m, true, (m == n).then_some(widen).flatten(), None));
-        self.solve_cluster(&nodes, &plats, active.to_vec(), ask).1.ok()
+        let there = |m: u32| match self.spread_node(m) {
+            m if off.contains(&m) => Sides::Gone,
+            m if self.is_held(m) && is_up(m) => Sides::Planned,
+            _ => Sides::Laid,
+        };
+        let laid: Vec<_> = active.iter().filter(|&&m| self.is_held(m)).flat_map(|&m| self.platform_spans(m, true)).collect();
+        self.in_layout(layout, |net| {
+            let skip: Vec<u32> = net.pushes_under(&laid).into_iter().chain(off.iter().copied()).collect();
+            let ask = SpreadAsk { node: n, planned: true, there: Some(&there), before: Some(&before), room: Room::Others(&skip), reads, ..Default::default() };
+            let (_, res, seamed) = net.solve_cluster(&nodes, &plats, active.to_vec(), ask);
+            res.ok().map(|p| (p, seamed))
+        })
     }
 
     fn held_price(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>) -> Option<(f64, f64)> {
-        Some(self.pushes_price(&self.active_held_pushes(active, off, n, widen, None)?))
+        Some(self.pushes_price(&self.active_held_pushes(active, off, n, widen, self.others_laid(), &|_| true, None)?.0))
     }
 
     /// Active members and full planned spread price (US$M) for a built station with held sides (or a hovered edge add).
