@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8196 [P3] {L:loading} Find why the big Korea save takes minutes to open (2026-12-29): closed without code: Cause named: laying passing tracks is half of the opening, once per converted 0.4 save (notes/T-8196.md); not worth a fix.
 - T-8226 [P2] {L:loading} Loading card shows a bar without the percent (2026-12-29): The card shows the bunny car, Loading... and the bar, with no percent under it, in every language. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders (2026-12-29): Every train type but maglev costs 0.50 dollars more per car-km. A monorail car holds 130 riders, 195 at crush. Close check (Neon): done.
 - T-8182 [P2] {L:other-modes} Trains cost 50 cents more per car-km to run (2026-12-29): Every train type but maglev costs 0.50 dollars more per car-km. A monorail car holds 130 riders, 195 at crush. Close check (Astra): done. (on the worker's report; tree unchanged).

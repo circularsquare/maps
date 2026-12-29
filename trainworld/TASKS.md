@@ -52,9 +52,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
-- T-8196 [P3] {L:loading} Find why the big Korea save takes minutes to open (taking, 2026-12-29, agent t8196)
-  - Context: a-realistic-united-korea day 1737 takes about 450 s to open in Node on a busy computer. Read 12-28 (notes/T-8196.md): it is the conversion of a 0.4 save (level 41), so once per old save. Three suspects, each with a counter: next, one counting run when the computer has room, then fix the one that dominates. The browser isn't timed yet.
-  - Goal: The Korea save opens about as fast for its size as the other big saves, or the cause is named
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -94,7 +91,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8170 [P3] {L:small-fixes} {waits:the track lead's plan} Sao Paulo's line 6 doesn't step sideways
+- T-8170 [P3] {L:small-fixes} Sao Paulo's line 6 doesn't step sideways (taking, 2026-12-29, agent t8170)
   - Context: Found by T-8019, 12-28: trainsworld-sao-paulo-day-925 opens with 'I5 parted rails' (5 places, 2.00 m) and 'I5 drawn gap' (3) on line 6, pieces 364 to 443: the drawn pair jumps from the middle onto its rails, a square notch. App side. Picture: artifacts/trainworld/scratch/t8019/saopaulo-tree.png.
   - Goal: The line is drawn without a notch there, and the banner is gone
 - T-8227 [P2] {L:small-fixes} {waits:its design (agent running), then Anita's pick} Settings for how new stations get their names
