@@ -1,5 +1,22 @@
 # T-8221 plan: a flyover goes once, to the level the branch ends on
 
+**Two calls by the track lead, 12-29 evening, from the pictures and tree t8221 (read, nothing run).**
+
+**1. The climb between two doubles is part of T-8221, and its cause is the drawing, not the flyover.** `bridge::over` raises or lowers only the stretch over each crossing and comes back wherever two ramps fit before the next one; the route's own end at the new level counts as one more such stretch. So a route from 0 to -1 that crosses a double at 0 dips, comes back and dips again, with no flyover in it at all. `early_ramp` then moves the first dip and keeps the rest.
+- **Rule: a drawn route whose ends are one level apart, and that has to clear track on the first of them, changes level once.** It goes to its end's level before the first such crossing and stays there (drawn the other way: it leaves that level after the last one).
+- **Change:** `wasm/bridges.rs#ramped` only. Where exactly one end of `shape` is at `to`, give `bridge::over` one span in place of the crossings: from the first crossing's start to `f.len` if the far end is at `to`, or from 0 to the last crossing's end if the near end is. `ramp_leg` does the same with its spans. Water in the same pass (`wet`) is in that span.
+- **Fallback:** if that one span has no room at any of the four lengths, or the line then crosses track flat at `to`, try today's separate spans as now. So nothing that can be laid today is refused.
+- **Not changed:** `bridge::over` and `bridged` (water alone). Track drawn on from a high bridge still comes down soon after it, and doesn't stay up to the next river far off.
+- **`flyover.rs` needs nothing:** the route it gets has one ramp, which `early_ramp` moves as it does for one double.
+- **Price:** +1 and -1 cost the same per km as the ground (docs, 2582), so staying down costs no more by itself. Under water it does, as today.
+- **Tests:** two rows. No flyover: a double drawn from 0 to -1 across two doubles 40 m apart and across two 900 m apart, both ways round, has one ramp and no flat crossing; the same to +1. Flyover: her case with the second double, one ramp on each leg and none past J3. One fallback row: other track at -1 past the crossing, laid as today.
+- **Expected results that may change:** only rows where a route with its ends a level apart loses a climb. List them old and new. Anything else: stop and report.
+- Docs: "Ramping over track" (814) gets the rule in one sentence. No track rule row. The changelog item covers drawn track too, not only flyovers.
+- It is about ten lines. If it goes past an hour, land T-8221 without it and file it; I tell Anita only once both are in.
+
+**2. The ramp positions in `t8192`'s rows: later is right, and the numbers may change** for "a moved end" at 500 and 600. I worked out where the branch crosses the other track for a curve of radius R from (2400, 0): the old ramps (901, 1006) start right at the crossing for R = 708 m, the new ones (966, 1073) right at it for R = 833 m, both rows with the same R. So the wider curve reaches the other track 65 m later and the ramp still starts within a meter past it.
+- The planned move (121 to 123) I could not work out by hand. Before changing it, print where that piece crosses the other track in the planned view (`passes`): right if the ramp starts within 1 m past a crossing or ends within 1 m short of one, else stop and report.
+
 By the track lead, 12-28. [R] = read on master (after T-8186), nothing run. **After T-8192**, which it uses. Checked (`T-8221-check.md`, pass with fixes, worked in).
 
 **Call by the track lead, 12-29, on the builder's question (read on c52108f24, nothing run): the moved ramp may leave no more flat crossings than the route had as drawn.** This replaces "only one without a flat crossing" in step 2.
