@@ -7,7 +7,7 @@
 
 import { CITIES, worldToCity, worldToLonLat, zoneBox, zonesNearBox, type CityId } from "../game/cities";
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
-import { curveKnots, transferFare } from "../game/fareCurve";
+import { curveKnots, perStopFare, transferFare } from "../game/fareCurve";
 import { chargedPrices } from "../game/fareZones";
 import { M_PER_DEG } from "../game/frame";
 import type { DemandNetwork } from "./demandProtocol";
@@ -467,7 +467,8 @@ function perPeriodNode(v: Float32Array | undefined, n: DemandNetwork, nodeGlobal
 
 /** everything of a network's fares its riders pay by, as a key */
 function fareKey({ fare, fz }: DemandNetwork): string {
-  return `${fare.base}|${fare.perKm}|${curveKnots(fare).join(",")}|${JSON.stringify(fare.scales ?? {})}${fare.byCity ? `|c${JSON.stringify(fare.cityScales ?? {})}` : ""}${transferFare(fare) ? `|x${transferFare(fare)}` : ""}${fz && fare.zones?.length ? `|z${JSON.stringify(fare.zones.map((a) => [a.id, chargedPrices(fare, a)]))}` : ""}`;
+  const stop = perStopFare(fare);
+  return `${fare.base}|${fare.perKm}|${curveKnots(fare).join(",")}|${JSON.stringify(fare.scales ?? {})}${fare.byCity ? `|c${JSON.stringify(fare.cityScales ?? {})}` : ""}${transferFare(fare) ? `|x${transferFare(fare)}` : ""}${stop ? `|s${stop}` : ""}${fz && fare.zones?.length ? `|z${JSON.stringify(fare.zones.map((a) => [a.id, chargedPrices(fare, a)]))}` : ""}`;
 }
 
 /** the optional parts only where there are any, each after its name: two of one shape (passages and separated

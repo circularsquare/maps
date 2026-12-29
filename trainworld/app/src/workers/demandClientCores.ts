@@ -161,7 +161,7 @@ export interface CoresEstimate { bytes: number; loadMs: number | null; editMs: n
 
 /** The service demand reads, with the UI's ids. */
 export interface Service {
-  fare: { base: number; perKm: number; nodes?: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; hsr?: number; maglev?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; lines?: Record<string, number>; zones?: FareArea[] };
+  fare: { base: number; perKm: number; nodes?: [number, number][]; scales?: Record<string, number>; byCity?: boolean; cityScales?: Record<string, number>; hsr?: number; maglev?: number; ferry?: number; ferrySmall?: number; ferryLarge?: number; bus?: number; brt?: number; transfer?: number; perStop?: number; lines?: Record<string, number>; zones?: FareArea[] };
   /** `complex`: the station's complex (T-161); absent = a complex of its own; `fare`: its fare zone's code (T-3740) */
   /** `level`: T-3888, the station's level where not at grade (0); `street`: T-4041, a tram stop on the street;
    * `zone`: T-6525, the city whose fares the stop charges (its own zone, else nearest city), settled once boundaries load */

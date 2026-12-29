@@ -73,6 +73,12 @@ impl IntercityApi {
                 }
             });
         }
+        if g.fare_curve.per_stop != 0.0 {
+            ZONE_WORK.with(|zw| trip_stops(g, st, dst, &mut zw.borrow_mut(), kw, dep));
+            for (v, &stops) in col.iter_mut().zip(kw.iter()) {
+                *v = g.fare_curve.with_stops(*v, stops);
+            }
+        }
         // T-3578: and the base times the boarding station's and trip's base multipliers less the base `FareX` adds
         let based = !g.rn_base_mul.is_empty();
         let base_at = !g.st_base_at.is_empty();

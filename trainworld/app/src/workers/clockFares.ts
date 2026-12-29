@@ -5,7 +5,7 @@ import { cityById, cityWithin, isCity } from "../game/cities";
 import { baseFareIn } from "../game/fareDefault";
 import { stationFareCity } from "../game/moneyRules";
 import { areaOfCode, zonesOf } from "../game/fareZones";
-import { capTransfer, FARE_MAX, faresOf, kindFares, simpleNodes, START_FARE, START_NODES, tidyLineFare, tidyTransfer, type Fares } from "../game/fareCurve";
+import { capTransfer, FARE_MAX, faresOf, kindFares, simpleNodes, START_FARE, START_NODES, tidyLineFare, perStopFare, tidyTransfer, type Fares } from "../game/fareCurve";
 import { EVERY, FARE_BASELINE, FARE_E, keepOwn, OLD_FARE_E, oldCurveFactor, oldIncomeScale, scaleFromOld, START, startFromOld, tidyOwn } from "../game/income";
 import { LEGACY_SAVE_CITY, type SaveHeader } from "./saveFile";
 import { cs, startFares } from "./clockState";
@@ -35,6 +35,7 @@ export function loadFares(f: SaveHeader["fares"] | undefined): Fares {
   // one ferry multiple is Medium's, Small and Large starting at their defaults; T-3915: BRT at its default
   const kinds = kindFares(f);
   // T-1801: a save from before has none: changes are free
+  const perStop = perStopFare(f);
   const transfer = tidyTransfer(f.transfer ?? 0);
   // T-3567: lines' own multiples; a save from before has none, every line at 1
   const own: Record<string, number> = {};
@@ -45,7 +46,7 @@ export function loadFares(f: SaveHeader["fares"] | undefined): Fares {
   const curve = faresOf(old && g.nodes ? { ...g, nodes: simpleNodes(g.nodes) } : g, START_FARES);
   const fare = old || !f.nodes ? faresOf({ nodes: curve.nodes }, START_FARES) : curve;
   // T-3740: fare areas; a save from before has none
-  return capTransfer({ ...fare, scales, baseline: FARE_BASELINE, basis: "usd", income: FARE_E, ...kinds, ...(transfer > 0 ? { transfer } : {}), ...ref, ...lines, ...zonesOf(f), ...cityFares(f) });
+  return capTransfer({ ...fare, scales, baseline: FARE_BASELINE, basis: "usd", income: FARE_E, ...kinds, ...(perStop ? { perStop } : {}), ...(transfer > 0 ? { transfer } : {}), ...ref, ...lines, ...zonesOf(f), ...cityFares(f) });
 }
 /** T-3766: `f` without the list of multiples it does not charge by: by country no city's, by city no country's own
  * (`faresIn` reads only the start and every-country keys then). */

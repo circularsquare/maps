@@ -3067,7 +3067,17 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   A deleted line's is kept in hand, not saved, until an undo brings the line
   back [T-3581] (the clock's `tidyLineFares`). So a trip pays base x M + (curve(km) - base) x
   (1 + (m - 1) x its share of km on high-speed lines), M its lines' largest own multiple.
-  **Trip limit** [T-6532]: after all multiples and fare zones, riders weigh and pay at most US$500 plus US$5 per
+  **Fare per stop** [T-3744] adds a signed amount for each intermediate stop where a rider stays aboard,
+  on all modes and in fare zones. A stop where riders may only board or only disembark counts. A transfer,
+  a waypoint or a station passed without stopping adds nothing. A through train's joining stop counts once.
+  `Fares.perStop` ranges from −US$1,000 to US$1,000 in curve units and is absent at zero. It takes the
+  station's fare scale without line or mode multiples. A discount at a stop can use only the distance
+  fare of the hop into it at the curve's average slope from first to last point. The estimate uses
+  the line's mean hop length and fare multiple. A lower zone price or a bend in the curve can further limit the discount
+  to what the rest of the trip pays above the base, so on a curve that starts flat, stops near the end of a trip may take
+  nothing off. A completely flat curve gives no hop a distance fare, so a discount does nothing, in fare zones too.
+  Transfer fares are separate.
+  **Trip limit** [T-6532]: after all multiples, fare zones and the fare per stop, riders weigh and pay at most US$500 plus US$5 per
   fare km for the whole trip, with the base and distance or zone charges reduced by the same percentage.
   Transfer fares are added separately.
   **Fare zones** [T-3740, `game/fareZones.ts`]: a station may carry a fare area and zone number (`StationData::fare`,

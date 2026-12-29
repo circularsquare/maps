@@ -510,6 +510,10 @@ mod population {
         pub(super) curve: Vec<f32>,
         pub(super) zones: Zones,
         pub(super) transfer: f32,
+        #[serde(default)]
+        pub(super) per_stop: f32,
+        #[serde(default)]
+        pub(super) stop_at: Vec<f32>,
         pub(super) factors: Option<BTreeMap<String, f32>>,
     }
 
@@ -528,6 +532,7 @@ mod population {
                     $p.set_base_mul(&$f.base_mul)?;
                     $p.set_base_at(&$f.base_at)?;
                     $p.set_fare_curve(&$f.curve)?;
+                    $p.set_per_stop($f.per_stop, &$f.stop_at)?;
                     let z = &$f.zones;
                     $p.set_fare_zones(&z.st, &z.off, &z.usd, &z.dist, &z.pass_off, &z.pass)?;
                     $specific
@@ -737,6 +742,7 @@ mod game_net_tests {
         assert_eq!((&f.mul, &f.base_mul, &f.base_at), (&vec![26.], &vec![27.], &vec![28.]));
         assert_eq!(f.curve, [29., 30.]);
         assert_eq!(f.transfer, 31.);
+        assert_eq!(f.per_stop, 0.);
         let z = &f.zones;
         assert_eq!(z.st, [32]);
         assert_eq!(z.off, [33]);
@@ -746,6 +752,12 @@ mod game_net_tests {
         assert_eq!(z.pass, [37]);
         assert_eq!(fares["market"].factors.as_ref().unwrap()["US"], 38.);
         assert_eq!(g.inputs.len(), 20 + 16);
+        let mut priced = file.clone();
+        priced["fares"]["market"]["perStop"] = json!(-0.25);
+        priced["fares"]["market"]["stopAt"] = json!([1., 2.]);
+        let fares = GameNet::from_json(priced).unwrap().fares.unwrap();
+        assert_eq!(fares["market"].per_stop, -0.25);
+        assert_eq!(fares["market"].stop_at, [1., 2.]);
         assert_eq!(g.unused, ["borders"]);
 
         let mut changed = file.clone();

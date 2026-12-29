@@ -10,6 +10,8 @@ use super::*;
 pub(crate) struct FareInputs {
     /// Perceived minutes a fare km.
     pub(crate) per_km: f32,
+    pub(crate) per_stop: f32,
+    pub(crate) stop_at: Vec<f32>,
     /// Each route node's fare km to the next stop.
     pub(crate) km: Vec<f32>,
     /// T-1626: each route node's fare multiplier; empty: all 1.
@@ -40,11 +42,16 @@ fn route_mul(svc: Option<&Service>, mul: &[f32]) -> Result<Vec<f32>, String> {
     Ok(if mul.iter().all(|&v| v == 1.0) { vec![] } else { mul })
 }
 
+fn station_mul(svc: Option<&Service>, mul: &[f32]) -> Result<Vec<f32>, String> {
+    check_fare_mul(mul, svc.map_or(0, |s| s.st_map.len()))?;
+    Ok(svc.map_or_else(Vec::new, |s| demand_base_at(&s.st_map, s.st_x.len(), mul)))
+}
+
 impl FareInputs {
     /// Empties what is numbered by the network's route nodes and stations, for a network of another layout: the
     /// caller sets them again after it.
     pub(crate) fn clear_layout(&mut self) {
-        *self = FareInputs { per_km: self.per_km, curve: std::mem::take(&mut self.curve), limit: self.limit, ..FareInputs::default() };
+        *self = FareInputs { per_km: self.per_km, per_stop: self.per_stop, curve: std::mem::take(&mut self.curve), limit: self.limit, ..FareInputs::default() };
     }
 
     pub(crate) fn set_fares(&mut self, p: &mut Params, svc: Option<&Service>, base_usd: f32, per_km_usd: f32, hop_km: &[f32]) -> Result<bool, String> {
@@ -67,8 +74,7 @@ impl FareInputs {
     }
 
     pub(crate) fn set_base_at(&mut self, svc: Option<&Service>, mul: &[f32]) -> Result<bool, String> {
-        check_fare_mul(mul, svc.map_or(0, |s| s.st_map.len()))?;
-        Ok(put_new(&mut self.base_at, svc.map_or_else(Vec::new, |s| demand_base_at(&s.st_map, s.st_x.len(), mul))))
+        Ok(put_new(&mut self.base_at, station_mul(svc, mul)?))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -97,6 +103,17 @@ impl FareInputs {
         Ok(put_new(&mut self.curve, knots.to_vec()))
     }
 
+    pub(crate) fn set_per_stop(&mut self, svc: Option<&Service>, usd: f32, at: &[f32]) -> Result<bool, String> {
+        let mul = station_mul(svc, at)?;
+        let changed = self.per_stop != usd;
+        self.per_stop = usd;
+        Ok(put_new(&mut self.stop_at, mul) || changed)
+    }
+
+    pub(crate) fn graph(&self, net: &Network, p: &Params, svc: &Service) -> Graph {
+        service_graph(net, p, self.per_stop != 0.0, svc.fold.as_ref())
+    }
+
     pub(crate) fn set_limit(&mut self, usd: f32, usd_per_km: f32) -> bool {
         let limit = Some((usd, usd_per_km));
         let new = self.limit != limit;
@@ -113,8 +130,16 @@ impl FareInputs {
         let m = |r: usize| self.mul.get(r).copied().unwrap_or(1.0);
         g.rn_fare = (0..n).map(|r| km(r) * per_km * m(r)).collect();
         let knots = if self.curve.len() < 4 { &[][..] } else { &self.curve[..] };
-        if !knots.is_empty() || !self.zones.is_empty() {
+        if !knots.is_empty() || !self.zones.is_empty() || self.per_stop != 0.0 {
             g.fare_curve = FareCurve {
+                per_stop: self.per_stop * fare_w,
+                discount_rate: (self.per_stop < 0.0 && !knots.is_empty()).then(|| {
+                    let i = knots.len() - 2;
+                    crate::shared::stop_discount_rate(knots[0], knots[1], knots[i], knots[i + 1]) * fare_w
+                }),
+                stop_at: self.stop_at.clone().into(),
+                calls: std::mem::take(&mut g.fare_curve.calls),
+                folded: std::mem::take(&mut g.fare_curve.folded),
                 km: knots.iter().step_by(2).copied().collect(),
                 min: knots.iter().skip(1).step_by(2).map(|v| v * fare_w).collect(),
                 base: fare_min,
@@ -223,7 +248,10 @@ fn limit_on(g: &Graph, hops: &[f32], base: f32, rate: f32, (at, slope): (f32, f3
         return true;
     }
     let highest = |v: &[f32]| v.iter().copied().fold(1.0, f32::max);
-    let fixed = base * highest(&g.st_base_at) * highest(&g.rn_base_mul);
+    let mut fixed = base * highest(&g.st_base_at) * highest(&g.rn_base_mul);
+    if c.per_stop > 0.0 {
+        fixed += (0..g.rn_next.len()).filter(|&r| g.rn_next[r] != u32::MAX).map(|r| g.stop_charge(r, true)).sum::<f32>();
+    }
     let mul = highest(&g.rn_fare_mul);
     let end = hops.iter().sum::<f32>();
     let passes = |k| fixed + mul * (rate * k + c.extra(k)) > at + slope * k;

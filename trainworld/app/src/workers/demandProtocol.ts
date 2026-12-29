@@ -82,6 +82,7 @@ export interface DemandNetwork {
     bus?: number;
     brt?: number;
     transfer?: number;
+    perStop?: number;
     lines?: Record<string, number>;
     zones?: FareArea[];
   };

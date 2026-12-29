@@ -127,6 +127,7 @@ export interface MoneyState {
     bus?: number;
     brt?: number;
     transfer?: number;
+    perStop?: number;
     lines?: Record<string, number>;
     zones?: FareArea[];
     zoneNext?: number;

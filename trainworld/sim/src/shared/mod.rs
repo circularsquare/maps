@@ -5,6 +5,16 @@
 
 pub mod frame;
 
+#[cfg_attr(feature = "track-api", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn stop_discount_rate(first_km: f32, base: f32, last_km: f32, last: f32) -> f32 {
+    (last - base) / (last_km - first_km)
+}
+
+#[cfg_attr(feature = "track-api", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn stop_charge(amount: f32, distance_fare: f32) -> f32 {
+    amount.max(-distance_fare)
+}
+
 // ---- periods and vehicle capacities (re-exported by track::params and track::boarding) ----
 
 /// The five periods of SPEC 4.2 in the demand kernel's order (morning peak, midday, evening

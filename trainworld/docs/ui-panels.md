@@ -1009,8 +1009,9 @@ click outside. Esc in a typed value's box cancels the typing and keeps the panel
   three points, a button back to the simple curve, which asks first, drops the other points and keeps the fares at 0, 20 and 100 km;
 - the high-speed, bus, BRT and boat size rows
   as the Money tab shows them (each only while one of its lines exists, but Medium's with any ferry line)
-  and the transfer fare: where the panel is wide enough and a ferry line exists, in two columns, the boat sizes on the right, else one
-  column, the transfer fare last;
+  followed by Transfer fare and Fare per stop. Where the panel is wide enough and a ferry line exists,
+  the boat sizes are in a second column on the right. Fare per stop starts at zero and accepts either sign,
+  one price step of the displayed currency per click (US$0.01). A change can be undone like a curve edit.
 - the estimate rows while a change is unsolved;
 - the fare zones (below);
 - fares by country or by city (a switch): the

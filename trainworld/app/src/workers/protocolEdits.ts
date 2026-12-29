@@ -328,7 +328,7 @@ export type EditOp =
   /** T-1813: a group's bullet text ("" for its name's) and colour (null for its lines') */
   | { op: "groupLook"; group: number; symbol: string; colour: string | null }
   /** the fare curve (T-883, game/fareCurve.ts): its nodes, or a base and rate as two nodes; not undoable, a setting */
-  | { op: "fares"; base?: number; perKm?: number; nodes?: [number, number][] }
+  | { op: "fares"; perStop?: number; base?: number; perKm?: number; nodes?: [number, number][] }
   /** T-1277: a country's fare scale (ISO alpha-2), null for its income's again; not undoable, a setting */
   | { op: "fareScale"; country: string; scale: number | null }
   /** T-3766: a city's fare scale (zone id), kept as a country's; null for its default again */

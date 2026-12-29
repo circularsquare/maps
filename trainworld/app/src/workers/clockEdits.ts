@@ -9,7 +9,7 @@ import { applyModeDefault, headwaysFor, NEW_LINE } from "../game/newLine";
 import { zonesOf } from "../game/fareZones";
 import { letterOf } from "../game/lineLetter";
 import { cloneName, cloneSymbol, editedSymbol } from "../game/cloneNames";
-import { capTransfer, faresOf, FERRY_FARE_KEYS, kindFares, MEDIUM, tidyHsr, tidyTransfer } from "../game/fareCurve";
+import { capTransfer, faresOf, FERRY_FARE_KEYS, MEDIUM, tidyHsr, tidyPerStop, tidyTransfer } from "../game/fareCurve";
 import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
 import { hexInt } from "../game/palette";
 import { type Clip, type SaveHeader } from "./saveFile";
@@ -19,7 +19,7 @@ import { MAX_TRACKS, type CornerInput, type CrossoverFinalize, type EditOp, type
  * anchor, the edge left whole (T-4037); 4 would split the edge, as stations were placed before. */
 export const STATION_KIND = 2;
 import { saves } from "./slots";import { addPorts, connectBusStop, newLineRows, newLineWeekends, nextBusName, renameBusStop, renameComplex, renameStation, renameStations } from "./clockDemand";
-import { cityFares, goneLineFares, setLineFare } from "./clockFares";
+import { goneLineFares, setLineFare } from "./clockFares";
 import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
 import { gameNow, renumberLineDays } from "./clockMoney";
@@ -601,7 +601,13 @@ function applyInner(op: EditOp): Applied {
     case "groupLook":
       return { r: a.set_line_group_look(op.group, op.symbol.trim(), op.colour === null ? -1 : hexInt(op.colour)) };
     case "fares":
-      cs.fares = capTransfer({ ...(op.nodes ? faresOf({ nodes: op.nodes }, cs.fares) : faresOf({ base: op.base, perKm: op.perKm }, cs.fares)), scales: cs.fares.scales, baseline: FARE_BASELINE, basis: "usd", income: FARE_E, ...kindFares(cs.fares), ...(cs.fares.transfer !== undefined ? { transfer: cs.fares.transfer } : {}), ...(cs.fares.ref ? { ref: cs.fares.ref } : {}), ...(cs.fares.lines ? { lines: cs.fares.lines } : {}), ...zonesOf(cs.fares), ...cityFares(cs.fares) });
+      if (op.perStop !== undefined) {
+        const { perStop: _, ...rest } = cs.fares, perStop = tidyPerStop(op.perStop);
+        cs.fares = perStop ? { ...rest, perStop } : rest;
+      } else {
+        const curve = faresOf(op.nodes ? { nodes: op.nodes } : op, cs.fares);
+        cs.fares = capTransfer({ ...cs.fares, ...curve, baseline: FARE_BASELINE, basis: "usd", income: FARE_E });
+      }
       return { r: 0 };
     case "fareZones": {
       // T-3740: the fare areas as a whole; an id is never used twice

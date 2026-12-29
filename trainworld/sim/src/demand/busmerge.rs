@@ -614,12 +614,18 @@ impl Fold {
     /// A route's legs (`trip::Leg`) from demand route nodes to real ones: each ride boards at its run's stop
     /// nearest where the rider is (`from` at first) and leaves at the one nearest where they go next (the
     /// next boarding, or `to`); a walk starts where the ride left.
-    pub(crate) fn map_legs(&self, legs: &mut [super::trip::Leg], from: (f32, f32), to: (f32, f32)) {
+    pub(crate) fn map_legs(&self, legs: &mut [super::trip::Leg], from: (f32, f32), to: (f32, f32), mut price: impl FnMut(&mut super::trip::Leg, u32, f32, f32)) {
+        // Replace the two half runs in in_hop with the actual places the rider boards and leaves.
+        let offset = |d: u32, r: u32| {
+            let run = self.run(d as usize);
+            run.iter().position(|&v| v == r).unwrap() as f32 - (run.len() - 1) as f32 * 0.5
+        };
         let mut at = from;
         for i in 0..legs.len() {
             let next = legs[i + 1..].iter().find(|l| l.kind == 1 && l.rn_from != NONE).map(|l| self.rn_pos(self.nearest(l.rn_from as usize, at.0, at.1) as usize));
             let goal = next.unwrap_or(to);
             let l = &mut legs[i];
+            let (a, b) = (l.rn_from, l.rn_to);
             if l.rn_from != NONE {
                 l.rn_from = self.nearest(l.rn_from as usize, at.0, at.1);
             }
@@ -627,6 +633,9 @@ impl Fold {
                 let aim = if l.kind == 1 { goal } else { at };
                 l.rn_to = self.nearest(l.rn_to as usize, aim.0, aim.1);
                 at = self.rn_pos(l.rn_to as usize);
+            }
+            if l.kind == 1 {
+                price(l, a, offset(a, l.rn_from), offset(b, l.rn_to));
             }
         }
     }
@@ -756,6 +765,9 @@ impl Fold {
             }
         }
         out
+    }
+    pub(crate) fn half_runs(&self) -> Vec<f32> {
+        (0..self.nd).map(|d| (self.run(d).len() - 1) as f32 * 0.5).collect()
     }
     /// A value on the hop leaving each route node (run times, fare km): a run's own hops go half to the hop
     /// before it and half to the hop after (riders boarding at a run board on average at its middle); 0 at

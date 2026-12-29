@@ -1,5 +1,5 @@
 import { cityById, type CityId } from "../game/cities";
-import { curveKnots, FARE_LIMIT, scaledKnots, transferFare } from "../game/fareCurve";
+import { curveKnots, FARE_LIMIT, scaledKnots, perStopFare, transferFare } from "../game/fareCurve";
 import { countryFareScales, faresIn, meanScale, roundedDefault } from "../game/fareDefault";
 import { demandZones } from "../game/fareZones";
 import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/income";
@@ -66,8 +66,11 @@ export function popFares(m: DemandNetwork, city: CityId | null) {
       baseAt[s] = Math.fround(sb) === ownBaseF ? 1 : sb / own.base;
     }
   }
+  const perStop = perStopFare(m.fare) * scale;
+  const stopAt = perStop && anyRate ? Float32Array.from({ length: nSt }, (_, s) => (m.fareS?.[s] ?? 1) / own.rate) : undefined;
   const base = rounded ? rounded.base : m.fare.base * scale;
   return {
+    ...(perStop ? { perStop, stopAt } : {}),
     weight, factors, limit: [FARE_LIMIT.base, FARE_LIMIT.perKm] as const,
     base, perKm: rounded ? rounded.perKm : m.fare.perKm * scale,
     mul, baseMul: m.baseW ?? new Float32Array(0), baseAt,

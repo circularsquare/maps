@@ -1801,4 +1801,16 @@ fn fare_limit_skips_ordinary_networks() {
         api.solve(0);
         assert_eq!(api.per[0].as_ref().unwrap().g.fare_curve.limit.is_some(), base == 600.);
     }
+    api.set_fares(2.5, 0.2, &vec![1.; len]).unwrap();
+    api.set_per_stop(0.01, &[]).unwrap();
+    assert!(api.solve(0));
+    assert!(api.per[0].as_ref().unwrap().g.fare_curve.limit.is_none());
+    for usd in [1000., -1., 0.] {
+        api.set_per_stop(usd, &[]).unwrap();
+        assert!(api.solve(0));
+        let c = &api.per[0].as_ref().unwrap().g.fare_curve;
+        assert_eq!(c.limit.is_some(), usd > 0.);
+        assert_eq!(c.calls.is_empty(), usd == 0.);
+        assert_eq!(c.per_stop, usd * api.base.fare_w);
+    }
 }

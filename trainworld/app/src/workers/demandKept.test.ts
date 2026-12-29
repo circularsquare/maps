@@ -34,6 +34,21 @@ const zoneView = (): PopView => ({
   } as unknown as DemandNetwork,
   stLocal: new Int32Array(0), nodeGlobal: new Uint32Array(NODES), pads: Uint32Array.of(0),
 });
+{
+  const { periodSigs } = await import("./demandClusters");
+  const { net } = zoneView();
+  const { popFares } = await import("./popFares");
+  for (const majority of [1, 2]) {
+    const fareS = Float32Array.of(1, 2, ...Array(6).fill(majority));
+    const market = popFares({ ...net, fareS, fare: { ...net.fare, perStop: -0.25 } }, null);
+    assert(market.stopAt?.every((m, s) => m * market.perStop! === -0.25 * fareS[s]), "each call keeps its own fare as the majority changes");
+  }
+  const before = periodSigs(net);
+  for (const perStop of [-0.1, 0.25, 0]) {
+    const after = periodSigs({ ...net, fare: { ...net.fare, perStop } });
+    assert(after.every((sig, q) => (sig === before[q]) === (perStop === 0)), "stop fare invalidates all periods and resets exactly");
+  }
+}
 /** that view with line `l`'s `key` doubled in period `q` */
 type Timed = "tph" | "times" | "span" | "gaps";
 const moved = (key: Timed, l: number, q: number): PopView => {

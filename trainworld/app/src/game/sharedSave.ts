@@ -60,7 +60,7 @@ const FIELDS: Record<keyof SaveHeader, (v: unknown) => boolean> = {
   ...fleetFields(opt(num)),
   fares: (v) => plain(v) && num(v.base) && num(v.perKm) && opt(arr((p) => Array.isArray(p) && p.length === 2 && p.every(num)))(v.nodes)
     && opt(rec(num))(v.scales) && opt(rec(num))(v.cityScales) && opt((b) => typeof b === "boolean")(v.byCity) && opt(rec(num))(v.lines) && opt(str)(v.baseline) && opt(str)(v.ref) && opt((b) => b === "usd")(v.basis)
-    && ["income", ...KIND_FARE_KEYS, "transfer"].every((k) => opt(num)(v[k])),
+    && ["income", ...KIND_FARE_KEYS, "transfer", "perStop"].every((k) => opt(num)(v[k])),
   ledger: entries, hours: opt(entries),
   regions: opt(rec((r) => plain(r) && opt(entries)(r.ledger) && opt(entries)(r.hours))),
   lineDays: opt(rec(arr(num))),

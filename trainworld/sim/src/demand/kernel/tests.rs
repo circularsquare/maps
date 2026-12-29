@@ -1,5 +1,6 @@
 use super::*;
 use crate::demand::{network, network::LineKind, synth};
+mod stop_fares;
 
 impl Skims {
     /// `r` and `walk` for every pair of stations, S x S.
@@ -22,7 +23,7 @@ fn crowding_rounds_stop_once_settled() {
     assert!(!settled(&mut seen, &[100.0, 80.0]));
 }
 
-fn common_test_net(lines: &[&[u32]], tph: &[f32], ride: &[f32]) -> Network {
+pub(crate) fn common_test_net(lines: &[&[u32]], tph: &[f32], ride: &[f32]) -> Network {
     let mut net = Network {
         st_x: vec![0.0, 2000.0, 4000.0, 4000.0], st_y: vec![0.0, 0.0, 0.0, 2000.0],
         line_name: vec![String::new(); lines.len()], line_off: vec![0], line_stops: vec![],
@@ -913,6 +914,11 @@ fn a_circle_rides_the_short_way_through_its_first_stop() {
             st_group: vec![], stop_x: vec![], stop_y: vec![], line_on: if wrap { vec![[0, 1]] } else { vec![] }, span: vec![], gap_f: vec![], rn_island: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_kind: vec![], stop_street: vec![], bus_walks: None,
         }
     };
+    let mut discount = service_graph(&ring(true), &p, true, None);
+    let km = [1., 1., 1., 1., 1., 1., 0.].repeat(2);
+    crate::demand::api::FareInputs { per_stop: -100., per_km: p.fare_w, km, ..Default::default() }.put(&mut discount, &p);
+    set_crowding(&mut discount, &[1.; 14]);
+    let discounted = skims(&discount, &p);
     let g = build_graph(&ring(true), &p);
     let s = g.n_st;
     assert_eq!(g.n - s, 14, "two route nodes a stop a direction, as for any line");
@@ -931,6 +937,19 @@ fn a_circle_rides_the_short_way_through_its_first_stop() {
     // route nodes: run 0 = 0..7 (stations 0,1,2,3,4,5,0), run 1 = 7..14 (0,5,4,3,2,1,0)
     let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
     let k = 1.0 - long_share;
+    let rides = assign(&discount, &discounted, &od);
+    assert!(near(rides.seg[6], 100. * k) && near(rides.seg[13], 40. * k));
+    assert!(near(discounted.cost(5, 1), short + p.fare_w));
+    for from in [1, 5] {
+        assert!(near(discounted.cost(from, 0), sk.cost(from, 0) + p.fare_w));
+        let routes = crate::demand::trip::routes(&discount, &discounted, &p, from, 0, 0.01);
+        assert_eq!(routes[0].1[0].stops, 1);
+        assert!(near(routes[0].1[0].fare, p.fare_w));
+    }
+    let ports = Places::of(&[true; 6]);
+    let fans = FanCosts::new(&discount, &p, &discounted, &[true], &ports, |_| true).expect("ferry loop");
+    assert_eq!(fans.ride[5 * 6], (5, 6));
+    assert_eq!(fans.stop_fare[5 * 6], 0.);
     assert!(near(loads.seg[6], 100.0 * k), "riders stay aboard through 0 on run 0: {}", loads.seg[6]);
     assert!(near(loads.seg[13], 40.0 * k), "and on run 1");
     assert!(near(loads.rn_board.iter().sum::<f32>(), 140.0), "one boarding each");
@@ -987,6 +1006,9 @@ fn split_line_rides_through_carry_on_end() {
     let g = build_graph(&make(true), &p);
     let s = g.n_st;
     let sk = skims(&g, &p);
+    let mut priced = service_graph(&make(true), &p, true, None);
+    priced.fare_curve.per_stop = 1.0;
+    assert!((skims(&priced, &p).table_r()[s + 4] - sk.table_r()[s + 4] - 1.0).abs() < 1e-4);
     // 1 to 4: wait 2.5, ride 1->2 (2.0), stand at 2 (0.5), ride 2->4 (2.0) = 7.0
     let through = 2.5 + 2.0 + 0.5 + 2.0;
     assert!((sk.table_r()[1 * s + 4] - through).abs() < 1e-4, "{} against {through}", sk.table_r()[1 * s + 4]);
@@ -3147,7 +3169,7 @@ fn trip_limit_agrees_in_choice_income_and_routes() {
             let zones = if zoned {
                 FareZones { st: vec![257, 258, 257, 258], off: vec![0, 2], min: vec![base + 1., base + 3.], ..Default::default() }
             } else { FareZones::default() };
-            crate::demand::api::FareInputs { per_km: 0.2 * w, km: km.to_vec(), mul: mul.clone(), base_mul: mul, base_at: vec![1., 2., 2., 1.], zones, curve: vec![0., base, 5., base + 1., 45., base + 4.], limit: None }
+            crate::demand::api::FareInputs { per_km: 0.2 * w, km: km.to_vec(), mul: mul.clone(), base_mul: mul, base_at: vec![1., 2., 2., 1.], zones, curve: vec![0., base, 5., base + 1., 45., base + 4.], ..Default::default() }
                 .put(&mut g, &Params { fare_min: base * w, ..p.clone() });
             set_crowding(&mut g, &[1.; 10]);
             let off = skims(&g, &p);

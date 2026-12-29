@@ -204,49 +204,75 @@ pub(crate) struct FareWork {
     fx: Vec<f32>,
     mb: Vec<f32>,
     zw: ZoneWork,
+    stops: Vec<f32>,
 }
 
 impl FareWork {
     pub fn needed(g: &Graph) -> bool {
-        !g.fare_curve.flat() || !g.rn_base_mul.is_empty() || g.fare_curve.limit.is_some()
+        g.fare_curve.per_stop != 0.0 || !g.fare_curve.flat() || !g.rn_base_mul.is_empty() || g.fare_curve.limit.is_some()
     }
 
     #[allow(clippy::too_many_arguments)]
     pub fn spread(&mut self, g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f32 + Copy, counting: bool, dep: &mut Vec<(u32, f32)>, fare: &mut [f32], base: &mut [f32]) {
-        let Self { km, kmw, mb, fx, zw } = self;
+        let Self { km, kmw, mb, fx, zw, stops } = self;
         let curve = &g.fare_curve;
         let zoned = !curve.zones.is_empty();
         let weighed = !g.rn_kmw.is_empty();
         let hops = if weighed { &g.rn_kmw } else { &g.rn_km };
-        trip_km(g, st, dst, km, dep);
-        if zoned {
+        let based = !g.rn_base_mul.is_empty();
+        let settle = curve.settles();
+        let reduced = curve.floor_needed();
+        if zoned || reduced {
             zw.run(g, st, dst, &g.rn_km, &g.rn_kmw, dep);
-            // Counted transfers charge even changes inside a zone run, so refund those here.
-            zw.spread(g, st, dst, col, hops, if counting { g.xfer_fare } else { 0.0 }, dep, fare);
-        } else if !curve.flat() {
+        }
+        if reduced {
+            zw.trips(g.n_st, km, kmw, stops);
+        } else if !curve.flat() || based || settle {
+            trip_km(g, st, dst, km, dep);
+        }
+        if !zoned && !reduced && !curve.flat() {
             board_extra(g, st, dst, col, km, dep, fx, fare);
         }
-        let based = !g.rn_base_mul.is_empty();
         if based {
             trip_base_mul(g, st, dst, mb, dep);
             board_base(g, st, dst, col, km, mb, dep, fx, base);
         }
-        if curve.limit.is_some() {
-            if weighed {
-                trip_km_on(g, st, dst, hops, kmw, dep);
-            }
-            let weighted = if weighed { &*kmw } else { &*km };
-            let board_cut = |src: usize| {
-                let (k, w) = (km[src], weighted[src]);
-                let m = g.base_pair(src, dst) * if based { mb[src] } else { 1.0 };
-                let extra = if zoned { zw.extra(src) } else { curve.extra(k) * fare_mul_of(k, w) };
-                curve.cuts(m, k, w, extra)
-            };
-            with_ids!(st, |next, order| {
-                board_extra_in(g, st, dst, next, order, col, weighted, |src| board_cut(src).1, hops, dep, fx, fare);
-                board_extra_in(g, st, dst, next, order, col, km, |src| board_cut(src).0, &g.rn_km, dep, fx, base);
-            });
+        if settle && weighed && !reduced {
+            trip_km_on(g, st, dst, hops, kmw, dep);
         }
+        if settle && curve.per_stop != 0.0 && !reduced {
+            trip_stops(g, st, dst, zw, stops, dep);
+        }
+        let weighted = if weighed { &*kmw } else { &*km };
+        let price = |src: usize, zones: &ZoneWork| {
+            let (k, w) = (km[src], weighted[src]);
+            let m = g.base_pair(src, dst) * if based { mb[src] } else { 1.0 };
+            let extra = if zoned { zones.extra(src) } else { curve.extra(k) * fare_mul_of(k, w) };
+            curve.price(m, k, w, extra, stops.get(src).copied().unwrap_or_default())
+        };
+        if zoned || reduced {
+            zw.spread(g, st, dst, col, hops, if counting { g.xfer_fare } else { 0.0 }, dep, fare, |src, zones| { let p = price(src, zones); p.net * p.hold });
+        }
+        with_ids!(st, |next, order| {
+            if curve.per_stop != 0.0 && !reduced {
+                let riders = |src| {
+                    let f = col(src);
+                    if settle && f != 0.0 { f * price(src, zw).hold } else { f }
+                };
+                board_hops(g, st, dst, next, order, riders, |r| g.strategy_charge(r, next), dep, fx, fare);
+            }
+            if settle && !reduced {
+                let delta = |src| {
+                    let p = price(src, zw);
+                    p.rest * (p.hold - 1.0)
+                };
+                board_extra_in(g, st, dst, next, order, col, weighted, delta, hops, dep, fx, fare);
+            }
+            if curve.limit.is_some() {
+                let fixed = |src| price(src, zw).base_cut;
+                board_extra_in(g, st, dst, next, order, col, km, fixed, &g.rn_km, dep, fx, base);
+            }
+        });
     }
 }
 
@@ -272,27 +298,30 @@ pub fn board_base(g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f3
 /// Each trip's `extra(src)` spread along its strategy by `hops` a km of its `km`.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn board_extra_in<I: Id>(g: &Graph, st: Strategy, dst: usize, next: &[I], order: &[I], col: impl Fn(usize) -> f32, km: &[f32], extra: impl Fn(usize) -> f32, hops: &[f32], dep: &mut Vec<(u32, f32)>, q: &mut Vec<f32>, out: &mut [f32]) {
+    let amount = |src: usize| {
+        let f = col(src);
+        if f == 0.0 || !(km[src] > 0.0) { 0.0 } else { f * extra(src) / km[src] }
+    };
+    board_hops(g, st, dst, next, order, amount, |r| hops.get(r).copied().unwrap_or(0.0), dep, q, out);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn board_hops<I: Id>(g: &Graph, st: Strategy, dst: usize, next: &[I], order: &[I], amount: impl Fn(usize) -> f32, hop: impl Fn(usize) -> f32, dep: &mut Vec<(u32, f32)>, q: &mut Vec<f32>, out: &mut [f32]) {
     let (s, n) = (g.n_st, g.n);
     let end = n + st.change.len();
     q.clear();
     q.resize(end, 0.0);
     let mut any = false;
     for src in 0..s {
-        let f = col(src);
-        if f == 0.0 || src == dst || !(km[src] > 0.0) {
-            continue;
-        }
-        let x = f * extra(src);
-        if x != 0.0 {
-            q[src] = x / km[src];
-            any = true;
+        if src != dst {
+            q[src] = amount(src);
+            any |= q[src] != 0.0;
         }
     }
     if !any {
         return;
     }
     let on_train = |v: usize| (s..n).contains(&next[v].ix());
-    let hop = |r: usize| hops.get(r).copied().unwrap_or(0.0);
     // the reverse of the settle order: every node is reached after all that feed it
     for &id in order.iter().rev() {
         let id = id.ix();

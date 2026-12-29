@@ -290,6 +290,7 @@ pub(super) fn add_fan_rides(g: &Graph, fc: &FanCosts, rides: &[[f32; 3]], l: &mu
         let (k, ij) = (at / (np * np), at % (np * np));
         let (p, q) = (fc.ports[ij / np] as usize, fc.ports[ij % np] as usize);
         let (rb, ra) = (fc.ride[ij].0 as usize, fc.ride[ij].1 as usize);
+        fc.add_fare(ij, x, &mut l.rn_fare_x);
         l.board[p][k] += x;
         l.rn_board[rb][k] += x;
         let mut r = rb;
@@ -304,6 +305,39 @@ pub(super) fn add_fan_rides(g: &Graph, fc: &FanCosts, rides: &[[f32; 3]], l: &mu
         l.exit[p][k] = (l.exit[p][k] - (x - from)).max(0.0);
         l.exit[q][k] += to;
         l.entry[q][k] = (l.entry[q][k] - (x - to)).max(0.0);
+    }
+}
+
+// docs/demand-mode.md "Cost and the rail-against-car curve"
+#[test]
+fn stop_fares_on_fans_sailings() {
+    use crate::demand::api::FareInputs;
+    let mut net = common_test_net(&[&[0, 1, 2]], &[12.], &[30.]);
+    net.line_kind = vec![crate::demand::network::LineKind::Ferry];
+    let p = Params { xfer_walk_m: 0., fare_w: 1., fare_min: 2., ..Params::default() };
+    let pl = Places::of(&[true; 4]);
+    for (rate, first, last, change) in [
+        (0., 1., 1., 0.), (-0.25, 1., 1., -0.25), (0.5, 1., 1., 0.5),
+        (-10., 2., 0., -2.), (-10., 1., 1., -1.), (-10., 1., 10., -1.),
+    ] {
+        let mut g = service_graph(&net, &p, rate != 0., None);
+        let zones = FareZones { st: vec![257; 4], off: vec![0, 0], ..Default::default() };
+        FareInputs { per_stop: rate, per_km: 1., km: vec![first, last, 0., last, first, 0.], base_mul: vec![2.; 6],
+            curve: vec![0., 2., 1., 3., 2., 3., 3., 5.], zones, ..Default::default() }.put(&mut g, &p);
+        set_crowding(&mut g, &[1.; 6]);
+        let sk = skims(&g, &p);
+        let fans = CommuteFans::new(&g, &p, &sk, &[true], &pl, |_| true).expect("fans");
+        let fc = &fans.fc;
+        let mut rides = vec![[0.; 3]; fc.np() * fc.np()];
+        rides[2] = [1.; 3];
+        let mut work = Loads::zero(4, 6);
+        fans.add_rides(&g, &rides, &mut work);
+        let mut other = LaneLoads::zero(4, 6);
+        add_fan_rides(&g, fc, &rides, &mut other);
+        assert!((fc.cost[2] - (2.5 + 60. * FAN_RIDE_W + first + last + change)).abs() < 0.001, "{}", fc.cost[2]);
+        for paid in [work.rn_fare_x, other.rn_fare_x] {
+            assert_eq!(paid.iter().sum::<f32>(), change);
+        }
     }
 }
 

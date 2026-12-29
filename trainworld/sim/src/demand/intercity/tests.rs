@@ -3247,6 +3247,16 @@ fn income_groups_weigh_the_limited_fare() {
     let mut fares = vec![];
     a.fare_col(g, sk.strategy(sk.slot[4] as usize), 4, &mut fares, &mut vec![], &mut vec![]);
     assert!(((fares[0] + per.p.fare_min) / per.p.fare_w - 520.).abs() < 0.001);
+    a.set_fares(2., 0.2, &[1.; 14]).unwrap();
+    for rate in [-0.1, 0.25, 0.] {
+        a.set_per_stop(rate, &[]).unwrap();
+        assert!(a.solve(0));
+        let per = a.per(0).unwrap();
+        let g = &per.g;
+        let sk = skims_for(g, &per.p, &[true; 5]);
+        a.fare_col(g, sk.strategy(sk.slot[4] as usize), 4, &mut fares, &mut vec![], &mut vec![]);
+        assert!((fares[0] / per.p.fare_w - (0.8 + rate)).abs() < 0.001);
+    }
 }
 
 // docs/regional.md "Sites, pairs and what is solved"

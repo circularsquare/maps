@@ -47,7 +47,7 @@ impl DemandApi {
         let trips = self.gr.total * p.period_share as f64;
         let walk0 = self.walk_all * p.period_share as f64;
         let net = Self::period_net(svc, q);
-        let mut g = build_graph(&net, &p);
+        let mut g = self.fares.graph(&net, &p, svc);
         self.fares.put(&mut g, &self.base);
         let no_crowding = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &no_crowding);
@@ -79,7 +79,7 @@ impl DemandApi {
         let trips = self.gr.total * p.period_share as f64;
         let k = if src.trips > 0.0 { trips / src.trips } else { 0.0 };
         let net = Self::period_net(svc, to);
-        let mut g = build_graph(&net, &p);
+        let mut g = self.fares.graph(&net, &p, svc);
         if g.rn_ride.len() != src.g.rn_ride.len() || g.n != src.g.n {
             return false;
         }
