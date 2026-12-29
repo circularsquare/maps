@@ -88,7 +88,7 @@ lines; an edit re-solves only the clusters it touched, the others keep their fig
 - **What is covered**: over 4,000 zones worldwide (`app/src/game/registry.json`; per-country
   sources and status in [docs/data-register.md](docs/data-register.md)). Every place outside the
   US is tier 0, a low-fidelity first pass on global sources with a country's own inputs where it
-  has a module; the rules are in [docs/demand-worldwide.md](docs/demand-worldwide.md). New rows
+  has a module; the rules are in [docs/country-data.md](docs/country-data.md). New rows
   come from the world plan (`pipeline/world_plan.json`) through the unattended runner
   (`pipeline/world_run.py`, [docs/world-run.md](docs/world-run.md)).
 - **Cells** are H3 resolution 9 (about 0.1 km²); sparse ones merge [T-044, T-466, T-510]: a res-8
@@ -102,7 +102,7 @@ lines; an edit re-solves only the clusters it touched, the others keep their fig
 
 Each zone's local layer models eight purposes from the same national and global sources [T-066,
 T-140, T-142, T-150, T-152, T-181] (the US sources are named here; elsewhere tier 0's equivalents,
-[docs/demand-worldwide.md](docs/demand-worldwide.md)): **commutes** (a doubly constrained gravity
+[docs/country-data.md](docs/country-data.md#tier-0)): **commutes** (a doubly constrained gravity
 from LODES homes to jobs), **shopping and errands** and **social and leisure** outings (retail,
 food and recreation jobs, population, and OSM parks for 8% of leisure, T-196; outside the US the
 same sectors' jobs by small area where published, else each 2 km zone's jobs blended with OSM's

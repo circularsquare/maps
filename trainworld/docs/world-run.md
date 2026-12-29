@@ -761,7 +761,7 @@ sources. Each field comes from the row or a rule:
 - **Jobs blend**: the population share is ILO's modelled vulnerable employment share (World Bank
   `SL.EMP.VULN.ZS`, cached per country), held to 0.2-0.5; the other two shares move with it from
   tier 0's `JOB_BLEND` (population 0.2) to Mumbai's and Lagos's (0.2, 0.3, 0.5).
-- **Commute reach** the country's in `borders.json`; **work from home** the country's share in `work_from_home.json` (0 with no entry; docs/demand-worldwide.md "Work from home"); airports from Wikidata, O&D share 1; hospitals
+- **Commute reach** the country's in `borders.json`; **work from home** the country's share in `work_from_home.json` (0 with no entry; [country-data.md](country-data.md#work-from-home)); airports from Wikidata, O&D share 1; hospitals
   and the land-use cap tier 0's defaults; **Latin place names** when most of the units' OSM names
   are not in Latin script.
 - **Country keys** (T-555): when the row names a `module`, that module's `plan_hooks(row)` returns
