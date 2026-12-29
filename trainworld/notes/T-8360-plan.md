@@ -54,6 +54,11 @@ Docs: architecture.md's line on the message table gains "and when an edit is ans
 **Waits for nothing.** clockMain.ts isn't touched. T-7911's landings 3 to 5 change clockMain.ts at most, T-8334 neither file. T-4248's landing 5 changes four lines of
 `handleEdit` above this block (`skipPatch` among them), so either order merges; T-8352 edits `bookCharge` and `saves.due` beside it: not at the same time.
 
+## After the check (this wins over the steps)
+
+- `t4170-one-path.mjs` has no recorded result on master: run it in the tree, and on master only if a case fails.
+- The new `t5495` test's comment names `docs/architecture.md` "Order of answers". The `TRAITS` import in `clockWordLines.ts` goes, nothing uses it then.
+
 ## Production files
 - `trainworld/app/src/workers/clock.worker.ts`
 - `trainworld/app/src/workers/clockFollowUpOrder.ts`
