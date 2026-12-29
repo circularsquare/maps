@@ -615,6 +615,27 @@ fn facility_fixture_of(x: &[f32], airport: Option<&[f32]>, medical: Option<&[f32
     (h.to_string(), b)
 }
 
+/// docs/demand-rules.md "Roads, water and parking" M84. The two purposes share a route and differ only in car weight.
+#[test]
+fn airport_trips_favor_rail_over_identical_medical_trips() {
+    // A cell needs jobs or residents to enter a station's subzone.
+    let (h, b) = fixture(4000.0);
+    let (h, b) = with_array(&h, b, "airport_trips", &[0.0, 50.0]);
+    let (h, b) = with_array(&h, b, "medical_visits", &[0.0, 10.0]);
+    let mut a = EverydayApi::new(&h, &b).unwrap();
+    network(&mut a, 4000.0, [2.0; 3]);
+    assert!(a.solve(0));
+    let probability = |kind: usize| {
+        let i = a.pairs.iter().position(|pair| pair.kind() as usize == kind).unwrap();
+        a.per[0].as_ref().unwrap().probability[i]
+    };
+    let medical = crate::demand::purpose::MEDICAL;
+    for direction in 0..2 {
+        assert!(probability(AIRPORT)[direction] > probability(medical)[direction]);
+    }
+    assert_eq!((ev(AIRPORT).car_mul, ev(medical).car_mul), (1.5, 1.0));
+}
+
 #[test]
 fn airport_and_medical_purposes_conserve_and_stay_optional() {
     let x = [0.0, 4000.0];

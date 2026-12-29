@@ -219,7 +219,8 @@ impl IntercityApi {
                 continue;
             }
             let (zh, za) = (&m.zones[h], &m.zones[a]);
-            // the pack's share was made against the purpose's weighted car (`cross.rs` `no_rail`)
+            // Recover walking cost against today's car weight. The pack keeps cross.rs's no-rail
+            // share from when it was built, even if the purpose's weight has changed since.
             let car_mul = crate::demand::purpose::ev(ep.kind as usize).car_mul;
             let trip = LineTrip::new(&pc, &m, zh, za, za.streets.visit, |_, car| pc.walk_for_no_rail(ep.walk, car * car_mul));
             self.epairs.push(EPairOn { e: e as u32, trip });

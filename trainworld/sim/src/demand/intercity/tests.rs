@@ -1087,10 +1087,9 @@ fn everyday_pairs_across_a_zone_line() {
     bad[0] = with_everyday(&packs[0], [1000., 100.], false);
     assert!(IntercityApi::new(&composition(&bad, Some(&rows))).is_err());
 }
-/// T-3624: a school outing across a zone line weighs its car twice in the choice: rail takes more of
-/// it than of the same outing as an errand, and the medical visits beside it do not move.
+/// docs/demand-rules.md "Roads, water and parking" M84. The same outing across a zone line has a different car cost for each purpose.
 #[test]
-fn school_outings_weigh_the_car_twice() {
+fn school_and_airport_outings_weigh_the_car_more() {
     let packs = world_packs();
     let rows = rows_json(&packs);
     let solved = |kinds: [usize; 2]| {
@@ -1104,14 +1103,21 @@ fn school_outings_weigh_the_car_twice() {
         a
     };
     let (errands, school) = (solved([0, 5]), solved([crate::demand::purpose::SCHOOL, 5]));
+    let airport = solved([E_AIRPORT, 5]);
     let mut more = false;
+    let mut airport_more = false;
     for q in 0..PERIODS {
         let (e, s) = (&errands.per(q).unwrap().e_frac, &school.per(q).unwrap().e_frac);
+        let a = &airport.per(q).unwrap().e_frac;
+        assert_eq!(e[1].to_bits(), a[1].to_bits(), "period {q}: the medical visits do not move");
+        assert!(e[0] <= a[0] && a[0] <= s[0], "period {q}: {} {} {}", e[0], a[0], s[0]);
+        airport_more |= a[0] > e[0] && e[0] > 0.;
         assert_eq!(e[1].to_bits(), s[1].to_bits(), "period {q}: the medical visits do not move");
         assert!(s[0] >= e[0], "period {q}: {} {}", s[0], e[0]);
         more |= s[0] > e[0] && e[0] > 0.;
     }
     assert!(more, "rail takes more of the school outing");
+    assert!(airport_more, "rail takes more of the airport outing");
 }
 /// T-1229: the everyday pairs by purpose: in `part_summary`, in a selection's blocks (all modes from the market alone, rail and the walkers rail takes from the
 /// network), and in the trip explorer between the two places.
@@ -1205,7 +1211,8 @@ fn airport_pairs_across_a_zone_line() {
     let mut e_packs = packs.clone();
     e_packs[0] = v.to_string();
     let mut a = IntercityApi::new(&composition(&e_packs, Some(&rows))).unwrap();
-    world_lines(&mut a, true, true);
+    // A fast train wins every airport trip, so use a slower line to exercise both modes.
+    world_lines_timed(&mut a, true, true, 14400.);
     solve_all(&mut a);
     let (all_q, day) = ((1u32 << PERIODS) - 1, WEEKDAY as u32);
     let ki = E_CROSS.iter().position(|&k| k == E_AIRPORT).unwrap();
@@ -1235,6 +1242,7 @@ fn airport_pairs_across_a_zone_line() {
     let rail = a.unpack_rail(&a.selection_rail_day(1, &xy, &share, &air, day));
     assert!((base[o] - 200.).abs() < 1e-3, "legs {}", base[o]);
     assert!(rail[o + 1] > 0. && rail[o + 1] < base[o], "rail {}", rail[o + 1]);
+    assert!((0.2..=0.9).contains(&(rail[o + 1] / base[o])), "rail {} of {}", rail[o + 1], base[o]);
     let half: Vec<f32> = airport.iter().flat_map(|s| [s[0], s[1], 2., 1.]).collect();
     let h = a.unpack_selection(&a.selection_all_day(1, &[], &[], &half, day, all_q));
     assert!((h[o] - 100.).abs() < 1e-3, "half {}", h[o]);
@@ -1614,6 +1622,8 @@ fn air_flies_far_pairs_by_place_and_rail_takes_its_share_by_the_curve() {
     let m = a.m.clone();
     // far with airports at both ends: some fly, the rest drive; near or with no airport: none fly
     let r02 = m.pr(0, 2);
+    let access = m.places[0].air[0].0 + m.places[2].air[0].0;
+    assert_eq!(r02.fl.min, air_cost(r02.km, access, true).min);
     assert!(r02.car && r02.air > 0.5 && r02.air < 1., "{}", r02.air);
     let alt = |r: &PairRule, i: usize, j: usize| {
         let split = r.split_car(&m.places[i], &m.places[j]);

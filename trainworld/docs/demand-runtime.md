@@ -196,8 +196,8 @@ sampled cell distances and the pair mean for grouped choice. An outing crossing 
 recovers the walk from the pack share already reduced for M63. Sum no-transit walking once by
 commute zone pair or outing sample. Subtract the share taken by transit using the pair's
 no-transit walking proportion. Both parking groups use the damping scale of the free driver's
-door-to-door cost including fixed charges. Apply M84 before damping, including paid parking
-in the doubled money comparison. University trips and station rides retain ordinary costs.
+door-to-door cost including fixed charges. Apply the purpose's M84 weight before damping,
+including paid parking in the weighted cost. University trips and station rides retain ordinary costs.
 
 **Access groups.** Scatter stations over nearby cells, ranking by routed walk. Bus-only stops
 enter only through their corridors, appended after stations. An automatic stop covers the route
@@ -361,8 +361,8 @@ and converts charged amounts by origin and income group for mode choice ([Fares 
 **Station pairs.** For M86 take the midpoint of each straight-distance band (18 km for the
 open band), using zone centres for commutes and mean sample distance for outings.
 With T = 25 + 3 × km, use 20 / min(T, 60), multiplied beyond 60 by sqrt(60 / T).
-Regional trips use the unsoftened band scale then soften by car minutes. For school outings
-across zone lines, use undoubled car minutes for this scale. M84 doubles them only for
+Regional trips use the unsoftened band scale then soften by car minutes. For school and airport
+trips across zone lines, use ordinary car minutes for this scale. Apply M84 only for
 the final choice. Transit costs
 −ln(sum of pair weights) / scale. Offset station costs by 60 / scale before exponentiation,
 restoring it afterwards to keep roughly 0 to 129 / scale minutes representable in single

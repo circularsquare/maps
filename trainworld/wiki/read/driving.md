@@ -17,6 +17,8 @@ So a short trip in the city crawls and a long one is quick. Each minute behind t
 
 **School trips** weigh the car 2 times as heavily. Pupils don't drive. A parent drives them and makes the trip too, so more school trips walk or take the train.
 
+**Trips to and from the airport.** People weigh the time and cost of driving 1.5 times as heavily as on a trip to work. When people choose whether to fly between cities, they count the drive to each airport at its usual cost.
+
 "The car" also stands for taxis. "Walking" also stands for cycling. There's no separate count for those.
 
 Exact rule: `docs/demand-rules.md` "Mode choice". This page is commutes and everyday trips. Between cities the drive runs over a world road map with fuel and tolls, and pays no ownership cost: `docs/demand-rules.md` "Between cities".

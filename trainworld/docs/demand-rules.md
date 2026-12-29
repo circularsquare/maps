@@ -197,7 +197,7 @@ For the calculations see [demand-runtime.md](demand-runtime.md#gravity-between-z
 | M81 | Home parking costs every local driver 40% of the paid space price using residents per land km², in both directions. | Anita T-854 | `kernel.rs` `home_park_at` | `kernel/tests.rs` `home_parking_and_the_ratio_curve` |
 | M82 | Below US$35,000 GDP per person, multiply both space prices by the square root of income divided by US$35,000. | T-2278 | `kernel.rs` `park_income_of` | none yet |
 | M83 | Congestion adds 13.5 minutes south of Manhattan's 60th Street and 35.1 in central London, weighted by the fraction of destination jobs inside. | T-380 | `kernel/gravity.rs` `CORDONS`, `cordon_by_zone` | none yet |
-| M84 | Going to school doubles the entire car cost before choosing how to travel, leaving station access unchanged. | Anita T-3624 | `purpose.rs` `SCHOOL_ROW`, `car_mul` | none yet |
+| M84 | Before choosing how to travel, people weigh the entire car cost twice as heavily for school and 1.5 times as heavily for trips to and from an airport. Station access and the drives in M199 stay unchanged. | Anita T-3624, T-8271 | `purpose.rs` `SCHOOL_ROW`, `AIRPORT_ROW`, `car_mul` | `everyday/tests.rs` `airport_trips_favor_rail_over_identical_medical_trips`, `intercity/tests.rs` `school_and_airport_outings_weigh_the_car_more` |
 
 #### Getting to a station
 

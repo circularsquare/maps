@@ -3245,6 +3245,7 @@
   "tripText.termCrowding": "crowding",
   "tripText.termDrive": "drive",
   "tripText.termDrivenByParent": "driven by a parent",
+  "tripText.termAirportParkingOrDropOff": "airport parking or drop-off",
   "tripText.termDropOff": "drop-off",
   "tripText.termFare": "fare",
   "tripText.termFirstToCome": "first {vehicle, select, train {train} tram {tram} bus {bus} boat {boat} cabin {cabin} other {ride}} to come",
