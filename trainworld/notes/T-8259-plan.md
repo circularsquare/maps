@@ -1,5 +1,7 @@
 # T-8259 plan: university and hospital updates work on every zone
 
+**Call made mid-build, 12-29 10:03 (orchestrator, answering t8259's question 1):** Yes to both. (1) Mark that fixture's row relaxed through the plan config, so its expected 500 stays, and test the cap on its own: one zone held at the limit, one relaxed row kept above it. Name the changed setup in your report. (2) Yes, use worker_copy.copy inside the guarded copies script for the pack files, writing only to your scratch folder, never to the main folder's data. Question: "Existing test_official_destinations_keep_planned_origins_and_schools expects 500 students for 1000 residents, exceeding the cap (100). I propose marking that fixture relaxed via the plan config so the expectation remains unchanged and testing the cap separately. Is that OK? Also confirm using worker_copy.copy in the guarded copies script for each pack file instead of individual shell invocations."
+
 ## Settled by world data (2026-12-29), wins over the text below
 
 - A college's count is shared over its campuses only when the official file classes it as two-year or mostly two-year (321 colleges, about 563,000 students moved). A university keeps its count at its address: its outlying land (RELLIS, Sugar Land, South Boulder) holds far fewer students than its area says.
