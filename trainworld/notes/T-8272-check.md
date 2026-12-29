@@ -1,0 +1,36 @@
+VERDICT: simplest
+
+1. **Simplest model and rule**
+   One constant (`SMALL_WATER_M = 100` in [params.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/params.rs)), filtering interior spans in [bridge.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/bridge.rs#L31-L41), and reusing `bridged_water_through`/`bridged_water_beyond` in [net/validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L395-L438) is the simplest model: no second model, no saved field, no old-save fallback. (Moving item 4's station check from `check_edge` into `check_anchor`/`check_station` is a fix within this same model, listed under gaps.)
+   rule: Track at ground level can cross up to 100 m of unbroken water without a bridge (still priced as water), while stations at ground level stay off water; exceptions: street tram track crosses any water at ground level (keep: streets cross on their own bridges, without it street trams couldn't cross rivers); water touching a drawn segment's end still lifts that end (keep: the water may continue past the end, without it a click into a wide lake would drop to ground level).
+
+2. **edit time ok** (with the item 4 fix below)
+   `bridge::water` filters spans it already read; `bridged_water_through` in [net/validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L395-L438) only runs when `geom::low_wet` hits and stops once past 125 m. However, calling `platforms_on(e, 0.0)` ([net/stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1521-L1546)) inside `check_edge` would run an `anchors_near_within` Dijkstra per edge with small water; moving that check into `check_anchor`/`check_station` reuses `PlatformIndex` and avoids it.
+
+3. **derived state: none**
+   No cache, table, copy, saved field, or load step is added. Drawing and preview share `bridge::water` + `bridge::over` and dry-run `validate`; prices still read `cost::water_spans` / `edge_water` directly ([world/ops.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/ops.rs#L1078-L1126)), and `preview_fit`'s unused third `bool` is deleted.
+
+4. **visible: as asked**
+   Anita's 12-29 messages approved 100 m flat crossings (rail and off-street tram, lakes and thin rivers alike at water's price), stations staying off water, and the track rule; the updated `issues.groundOverWater` text ([en.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/i18n/messages/en.json#L1306)) reflects that rule.
+
+5. **limits: ok**
+   No fixed speed or memory stop rules. Loosening `GroundOverWater` in [net/validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L295-L299) to `> SMALL_WATER_M + 2 * WATER_STEP` (125 m; `WATER_STEP = 12.5` at [params.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/params.rs#L215)) names what it lets through and tests neighboring refusals (200 m raised, 200 m split across a joint laid flat refused, 60 m at a free end lifted, station over 60 m refused). R118 ("Track at ground level, other than street tram track, is refused over more than 100 m of unbroken water.") is 19 words (max 30 in [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L10)), one sentence, 0 conditions, kind `rule`.
+
+6. **gaps: 3 fixes needed before launch**
+   - **Station-over-water check in `check_edge` misses placing stations and misses node stations (item 4).** `world/reroute.rs` calls `self.net.validate(&alive, &der.nodes, &[])` ([world/reroute.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/reroute.rs#L471-L472)). Placing a side-platform station on existing flat track over 60 m of water touches `der.nodes` with `alive` empty, so `check_edge` does not run; also `platforms_on` ([net/stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1521-L1546)) returns only anchor stations, never ported node stations (`node_platform_span`, [net/stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1049-L1056)). **Fix:** check platform spans against `edge_water` + `geom::low_wet` (skipping `TrackKind::StreetTram`) inside `check_anchor` ([net/stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1187-L1204), iterating `covers`) and `check_station` ([net/stations.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/stations.rs#L1110-L1126), iterating `node_platform_span`). `validate` already calls `check_node_with` for all `near` anchors touching `scope` ([net/validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L215-L221)).
+   - **Six existing tests with water `<= 100 m` are missing from the plan's approved setup list:**
+     - [edit_table_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edit_table_tests.rs#L662): `a.set_water(100.0, ...)` asserts `GroundOverWater` (will not fire under 125 m).
+     - [edit_table_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edit_table_tests.rs#L1094): `x > second && x < second + 100.0` (100 m second river; note also that widening `500..600` in lines 1072–1123 shifts the hardcoded ramp/label coordinates in those assertions).
+     - [bridge_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bridge_tests.rs#L317): `each_crossing_gets_its_own_bridge_and_close_ones_share` part `b` has two 100 m bands (`1000..1100`, `1300..1400`; plan only named the first band in part `a`).
+     - [bridge_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bridge_tests.rs#L345): `a_new_end_near_water_stays_up` part `c` has `(300.0, 400.0)` and calls `bridge_ok`.
+     - [bridge_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bridge_tests.rs#L621): `a_design_speed_curve_bridges_a_river` loops `width in [40.0, 120.0]` and calls `bridge_ok`.
+     - [bridge_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bridge_tests.rs#L660): `bridges_on_curves_hold_the_shape_wherever_the_water_is` loops `width in [60.0, 200.0, 420.0]` and calls `bridge_ok`.
+   - **Rule row count in master:** [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md) currently has **109** rows, not 105; adding R118 brings it to **110** (at the Track 8 cap, still within it).
+   - **Verified ok:** all readers of `bridge::water`, `geom::low_wet`, `preview_fit`, `bridged_water_through`, and `GroundOverWater` match master; all worker commands are allowed in [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py); `t8272_small_water_is_crossed_flat` is named by R118 (1 <= 5 tests, so unnamed track tests do not rise); the 2-run reproduction stop rule is in [T-8272-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8272-plan.md#L64).
+
+## Goals
+
+- T-8272 has no goal head tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L384-L387).
+- **goals: none further away** (Track 4 is loosened, Track 8 stays at 110/110, Track 9 still refuses ground stations over water).
+
+CHECK: PASS WITH FIXES
