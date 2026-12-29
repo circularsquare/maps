@@ -68,3 +68,16 @@ Approximately **600–1,200 additional production lines, 4–6 landings**, plus 
 A round-the-world railway would be lovely, but this shortcut makes ordinary track joints behave differently whenever the map's invisible cut passes through a piece. Even a station hundreds of kilometres away can be affected. I'd keep the gap for this release and treat unrestricted rings as a separate design decision. The existing empty-gap rule removes that entire class of problems.
 
 VERDICT: FAIL - redo simpler: keep one continuous plane per network and put its seam only in an empty gap.
+
+## A changed rule for the later task (track lead, 12-29; by reading, not counted)
+
+Split the piece at the cut with a hidden plain joint in the middle of the clear 12 km. Every piece then lies on one side of the cut and every
+real joint has one place, however far away or complicated. The only joint with two places is the hidden one: straight through, two ends, nothing within 6 km.
+
+- The split exists: `add_point` puts a plain node on built track, shape unchanged, lines still running.
+- One new rule for shapes: a piece ending at the cut takes its other end's copy.
+- The joint is stored, so a load knows where the cut was (reader 38). Moving the cut joins the two halves again.
+- Probably smaller or gone: readers 17 to 20, 29 to 34, 37. Still there: 22 to 25, 34 to 36 (strokes, paired rails, trains passing the joint), 27 and 28 (choosing the place), and moving it.
+
+First step of the later task: recount with this rule. Before it ships: a line all the way round the Earth, run with the cut in two different places,
+has the same riders (Anita asked on 12-29 whether passengers can cross the cut).
