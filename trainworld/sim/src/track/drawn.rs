@@ -8,7 +8,7 @@ use std::sync::Arc;
 use super::compile::TrackId;
 use super::cross;
 use super::geom;
-use super::lateral::{ease_sum, ease_value, old_ramp, LineOff, Shape};
+use super::lateral::{ease_sum, ease_value, old_ramp, LineOff, Shape, TrackEase};
 use super::net::{push_at, Network, Spreads};
 use super::params::{outer_offset_at, OFFSET_STEP_M, TAPER_M};
 
@@ -46,14 +46,6 @@ pub(crate) fn end_ramp(len: f64, ends: [Option<LineOff>; 2], base: impl Fn(usize
     ease_value(Shape::Linear, d, [0.0, len], [lead_len(len); 2], s)
 }
 
-/// Own offset + stored profile (`TrackEase`) for track `key` on piece `e` at chainage `s` (clamped).
-fn laid_off(net: &Network, e: u32, key: u8, own: LineOff, s: f64) -> LineOff {
-    if !net.edge_ok(e) {
-        return LineOff::ZERO;
-    }
-    own + ease_sum(net.edge_recs[e as usize].eases(), key, s.clamp(0.0, net.edge_len[e as usize]))
-}
-
 /// Along a rail from a point, m, to read its tangent.
 const TANGENT_M: f64 = 1.0;
 
@@ -67,6 +59,8 @@ pub struct Rail<'a> {
     pub(crate) own: LineOff,
     /// Where it is drawn at its piece's a and b instead of its own profile's ends (a lead's moved end).
     ends: [Option<LineOff>; 2],
+    /// In place of its piece's (`Network::eases_laid`).
+    eases: Option<Arc<[TrackEase]>>,
     spreads: Option<Arc<Spreads>>,
     pushes: Vec<usize>,
     /// Drawn at `own` all along: nothing eases or pushes it.
@@ -131,10 +125,11 @@ impl<'a> Rail<'a> {
 
     /// Own offset + stored profile (without station pushes or end ramp) at chainage `s`, m left looking a to b.
     pub fn laid_at(&self, s: f64) -> LineOff {
-        if self.plain {
+        if self.plain || !self.net.edge_ok(self.e) {
             return self.own;
         }
-        laid_off(self.net, self.e, self.key, self.own, s)
+        let eases = self.eases.as_deref().unwrap_or_else(|| self.net.edge_recs[self.e as usize].eases());
+        self.own + ease_sum(eases, self.key, s.clamp(0.0, self.len()))
     }
 
     /// Station spread pushes (other than `exclude`) at chainage `s`, m left looking a to b.
@@ -288,7 +283,7 @@ impl Network {
 
     fn new_rail(&self, e: u32, key: u8, own: LineOff) -> Rail<'_> {
         if !self.edge_ok(e) {
-            return Rail { net: self, e, key, own: LineOff::ZERO, ends: [None; 2], spreads: None, pushes: vec![], plain: true };
+            return Rail { net: self, e, key, own: LineOff::ZERO, ends: [None; 2], eases: None, spreads: None, pushes: vec![], plain: true };
         }
         let spreads = self.spread_all();
         let pushes: Vec<usize> = if spreads.pieces.contains(&e) {
@@ -328,7 +323,7 @@ impl Network {
         if !self.edge_ok(e) {
             return LineOff::ZERO;
         }
-        laid_off(self, e, key, self.track_own(e, key), s)
+        self.rail_without_pushes(e, key, self.track_own(e, key)).laid_at(s)
     }
 
     pub(super) fn linked_rail_source(&self, c: u32) -> Option<(u32, u8)> {
@@ -400,8 +395,9 @@ impl Network {
     }
 
     fn rail_without_pushes(&self, e: u32, key: u8, own: LineOff) -> Rail<'_> {
-        let plain = !self.edge_recs[e as usize].has_ease(key);
-        Rail { net: self, e, key, own, ends: [None; 2], spreads: None, pushes: vec![], plain }
+        let eases = self.eases_laid(e);
+        let plain = !eases.as_deref().unwrap_or_else(|| self.edge_recs[e as usize].eases()).iter().any(|r| r.key == key);
+        Rail { net: self, e, key, own, ends: [None; 2], eases, spreads: None, pushes: vec![], plain }
     }
 
     /// Compiled track `t`'s unpushed end offsets at its piece's a and b; None for an id no live piece holds.

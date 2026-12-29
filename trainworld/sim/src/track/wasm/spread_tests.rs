@@ -1803,7 +1803,7 @@ fn t6443_tracks_between_two_stations_curve_in_all_or_none() {
     assert_eq!(uneven(false), uneven(true));
 
     // T-8179: planned on built track and constructed together, two stations are laid as one by one, a built one first.
-    use super::polylines::rail_polylines_in;
+    use super::tests::offset_tests::constructs_as_drawn;
     use crate::track::net::Push;
     type Plan<'p> = &'p dyn Fn(&mut TrackApi) -> u32;
     type Laid = (TrackApi, [u32; 2], Vec<Push>);
@@ -1876,14 +1876,8 @@ fn t6443_tracks_between_two_stations_curve_in_all_or_none() {
     for (tag, held, lay) in scenes {
         // the drawing and the price before Construct are what it lays and takes
         let construct = |a: &mut TrackApi, what: &str| {
-            let all: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
-            let drawn = a.w.net.in_construct_layout(|net| rail_polylines_in(net, &all));
             let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
-            assert_eq!(a.construct_all(), 0, "{tag}, {what}: {}", a.issues());
-            let laid = rail_polylines_in(&a.w.net, &all);
-            assert_eq!(drawn.len(), laid.len(), "{tag}, {what}");
-            let off = drawn.iter().zip(&laid).map(|(p, q)| (p - q).abs()).fold(0.0, f64::max);
-            assert!(off < 1e-3, "{tag}, {what}: laid {off} m from the drawing");
+            constructs_as_drawn(&format!("{tag}, {what}"), a);
             assert!((quote - a.last_charge()).abs() < 1e-6, "{tag}, {what}: quote {quote}, charge {}", a.last_charge());
         };
         let same = |p: &[Push], q: &[Push], what: &str| {
@@ -1910,6 +1904,60 @@ fn t6443_tracks_between_two_stations_curve_in_all_or_none() {
         assert_eq!(a.set_blueprint_off(&[], &[ids[1]], false), 0, "{tag}: {}", a.issues());
         construct(&mut a, "the other after it");
         as_one_by_one(&a, ids, "the other after it");
+    }
+
+    // three in a row, the middle one built first
+    let three = |one_by_one: bool| {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        build(&mut a);
+        let ids = [1200.0 + short, 1000.0, 1400.0 + 2.0 * short].map(|x| {
+            let n = island(&mut a, e, x, 2);
+            if one_by_one { build(&mut a); }
+            n
+        });
+        (a, ids)
+    };
+    let (one, was) = three(true);
+    let (mut a, ids) = three(false);
+    assert_eq!(a.set_blueprint_off(&[], &ids[1..], true), 0, "{}", a.issues());
+    constructs_as_drawn("the middle one", &mut a);
+    assert_eq!(a.set_blueprint_off(&[], &ids[1..], false), 0, "{}", a.issues());
+    constructs_as_drawn("those beside it", &mut a);
+    for (n, m) in ids.into_iter().zip(was) {
+        assert!(!Network::pushes_differ(a.w.net.stored_spread(n), one.w.net.stored_spread(m)), "three in a row");
+    }
+
+    // tracks run on from the platforms, and their ends follow the wider push
+    let mut a = api();
+    let e = route(&mut a, 4);
+    let (len, end) = (a.w.net.edge_len[e as usize], a.w.net.edge_b[e as usize]);
+    assert_eq!(a.add_station_as(1, end, 0.0, 0.0, 200, "End".into(), TEMPLATE_ISLAND, 2, len, 0.0), 0, "{}", a.issues());
+    let n = a.last_stations()[0];
+    let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
+    assert_eq!(a.add_route(&[1.0, end as f64, x, y, 0.0, 0.0, 0.0, x + 600.0, y, 0.0], &[], 4, false), 0, "{}", a.issues());
+    build(&mut a);
+    faces(&mut a, n, [(0, 1), (1, 1), (1, 1), (1, 0)]);
+    assert!(a.w.net.station_planned(n));
+    constructs_as_drawn("tracks run on", &mut a);
+
+    // a switched-off station on a blueprint double beside stays out of the group
+    for apart in [12.0, 10.0] {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        build(&mut a);
+        let y = apart * a.w.net.k_at(0.0);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let beside = a.route_pieces[0];
+        let [off, n] = [(beside, 1000.0, y), (e, 1030.0, 0.0)].map(|(e, x, y)| {
+            assert_eq!(a.add_station_as(3, e, x, y, 200, "S".into(), TEMPLATE_ISLAND, 2, x, y), 0, "{}", a.issues());
+            a.last_stations()[0]
+        });
+        assert!(!a.w.net.fully_held(off) && a.w.net.fully_held(n));
+        assert_eq!(a.set_blueprint_off(&[], &[off], true), 0, "{}", a.issues());
+        constructs_as_drawn(&format!("beside one switched off, {apart} m"), &mut a);
+        let laid = a.w.net.stored_spread(n);
+        assert!(!laid.is_empty() && laid.iter().all(|p| near(p.d.out(), 3.0)), "{apart} m: {laid:?}");
     }
 }
 

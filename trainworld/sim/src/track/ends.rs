@@ -597,7 +597,8 @@ impl Network {
         for e in pieces {
             let (len, n) = (self.edge_len[e as usize], self.edge_tracks[e as usize] as usize);
             let tracks = &self.edge_recs[e as usize];
-            let mut recs = tracks.eases().to_vec();
+            let was = self.eases_laid(e).map_or_else(|| tracks.eases().to_vec(), |r| r.to_vec());
+            let mut recs = was.clone();
             for &(_, at, side) in laid.joints.iter().filter(|j| j.0 == e) {
                 recs.iter_mut().filter(|r| (r.win_m()[side] - at).abs() <= MEET_M).for_each(|r| r.drop_end(side));
             }
@@ -652,7 +653,7 @@ impl Network {
                 }
             }
             recs.retain(TrackEase::has_ramp);
-            if recs != self.edge_recs[e as usize].eases() {
+            if recs != was {
                 out.push((e, recs));
             }
         }

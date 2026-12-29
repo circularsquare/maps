@@ -1,10 +1,15 @@
 //! A layout is an index of every station's pushes (`Spreads`). Reading in another one than today's asks where the tracks
-//! are once some stations are laid, without storing their pushes.
+//! are once some stations are laid, without storing their pushes or the piece ends laid again for them.
 
 use super::*;
+use crate::track::ends::LaidEnds;
+use crate::track::lateral::TrackEase;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::sync::Arc;
+
+/// A platform's piece and key, from and to, m.
+pub(super) type Span = (u32, u8, f64, f64);
 
 /// Which platform sides of a station another station's solve counts.
 pub(crate) enum Sides {
@@ -14,7 +19,7 @@ pub(crate) enum Sides {
     /// The planned ones too.
     Planned,
     /// Laid later in the same edit: those on the tracks it had platforms on before.
-    Before(std::rc::Rc<[(u32, u8, f64, f64)]>),
+    Before(Vec<Span>),
 }
 
 impl Sides {
@@ -105,6 +110,20 @@ impl Network {
         Arc::make_mut(layout).lay(self, stations, pushes);
     }
 
+    /// Lays the ends `laid` again in `layout`, as Construct does (`TrackWorld::end_ops`).
+    pub(super) fn ease_over(&self, layout: &mut Arc<Spreads>, laid: &LaidEnds) {
+        if laid.is_empty() { return; }
+        let eases = self.in_layout(layout.clone(), |net| net.end_eases(laid));
+        if !eases.is_empty() {
+            Arc::make_mut(layout).eases.extend(eases.into_iter().map(|(e, eases)| (e, eases.into())));
+        }
+    }
+
+    /// Piece `e`'s eases where the layout being read has laid its ends again. Never builds the index (`node_rail`).
+    pub(crate) fn eases_laid(&self, e: u32) -> Option<Arc<[TrackEase]>> {
+        self.spread_index.borrow().as_ref()?.eases.get(&e).cloned()
+    }
+
     /// The pushes held at station `owner` in `layout`.
     pub(super) fn pushes_in<'a>(&'a self, layout: &Spreads, owner: u32) -> Cow<'a, [Push]> {
         match layout.relaid.get(&owner) {
@@ -123,7 +142,7 @@ impl Network {
     }
 
     /// The stations with a push under one of the platforms `plats`. They give way: their curves are laid again after.
-    pub(super) fn pushes_under(&self, plats: &[(u32, u8, f64, f64)]) -> Vec<u32> {
+    pub(super) fn pushes_under(&self, plats: &[Span]) -> Vec<u32> {
         let all = self.spread_all();
         let mut out: Vec<u32> = plats.iter().flat_map(|&(e, key, lo, hi)| {
             all.on(e).iter().map(|&i| all.pushes[i]).filter(move |(_, q)| q.key == key && q.is_under(lo, hi)).map(|x| x.0)

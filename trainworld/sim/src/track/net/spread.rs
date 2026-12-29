@@ -16,6 +16,9 @@ mod parting;
 mod push;
 pub use push::{push_at, Push};
 mod readers;
+mod turns;
+pub(crate) use turns::{Had, Turns};
+use turns::Group;
 mod upgrade;
 
 const LANE_REACH_M: f64 = MAX_TRACKS as f64 * LANE_GAP_M;
@@ -69,8 +72,6 @@ pub(super) struct SpreadScope<'a> { pub(super) allowed: Option<&'a Covered>, pub
 #[derive(Clone, Copy)]
 pub(crate) enum Room<'a> {
     Others(&'a [u32]),
-    /// `Others` but those with a push under a platform of these stations, laid now.
-    Laid(&'a std::collections::BTreeSet<u32>),
     Own,
     Squeeze,
 }
@@ -132,9 +133,11 @@ pub(crate) struct SpreadAsk<'a> {
     pub(crate) node: u32,
     /// Platforms are read with their planned sides.
     pub(crate) planned: bool,
-    /// What another station's solve finds of a stop node's station where stations are laid one after the other. None: its
-    /// laid sides, or with `planned` all of them, its push then worked out from its platforms as nothing has laid it.
+    /// What a solve finds of another stop node's station where stations are laid in turn (`Turns`). None: its laid sides, or
+    /// with `planned` all of them.
     pub(crate) there: Option<&'a (dyn Fn(u32) -> Sides + 'a)>,
+    /// Stations (`spread_node`s) that aren't there, nor their pushes.
+    pub(crate) off: &'a [u32],
     pub(crate) allowed: Option<&'a Covered>,
     pub(crate) room: Room<'a>,
     /// Filled with what the solve reads along the track.
@@ -143,7 +146,7 @@ pub(crate) struct SpreadAsk<'a> {
 
 impl Default for SpreadAsk<'_> {
     fn default() -> Self {
-        Self { before: None, added: None, beside: None, relaid: None, node: u32::MAX, planned: false, there: None, allowed: None, room: Room::Others(&[]), reads: None }
+        Self { before: None, added: None, beside: None, relaid: None, node: u32::MAX, planned: false, there: None, off: &[], allowed: None, room: Room::Others(&[]), reads: None }
     }
 }
 
@@ -246,6 +249,8 @@ pub struct Spreads {
     /// In a layout that isn't today's: each station laid in it (`Network::lay_over`), the one holding its pushes, and at that
     /// one their pieces.
     relaid: std::collections::HashMap<u32, (u32, Vec<u32>)>,
+    /// The eases of the pieces whose ends are laid again in it (`Network::ease_over`).
+    eases: std::collections::HashMap<u32, std::sync::Arc<[crate::track::lateral::TrackEase]>>,
 }
 
 impl Spreads {
@@ -713,26 +718,34 @@ impl Network {
     /// T-5170: compute station `n`'s spread from its platforms for a platform edit (or held-plan validation /
     /// `MovePlan` preview): returns `(cluster spread_nodes, pushes or NoRoomToSpread, seamed neighbor spread_nodes)`.
     pub(crate) fn compute_station_spread(&self, n: u32, ask: SpreadAsk<'_>) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
-        let (nodes, plats) = self.station_plats_with(n, ask.planned, None, ask.relaid);
-        let (all_nodes, all_plats, cluster) = self.expand_cluster(&nodes, plats, ask.planned, ask.allowed);
-        let Room::Laid(laid) = ask.room else {
-            return self.solve_cluster(&all_nodes, &all_plats, cluster, SpreadAsk { node: n, ..ask });
-        };
-        let spans: Vec<_> = cluster.iter().filter(|m| laid.contains(m)).flat_map(|&m| self.platform_spans(m, ask.planned)).collect();
-        let under = self.pushes_under(&spans);
-        self.solve_cluster(&all_nodes, &all_plats, cluster, SpreadAsk { node: n, room: Room::Others(&under), ..ask })
+        self.solve_cluster(self.station_group(n, ask), SpreadAsk { node: n, ..ask })
     }
 
-    fn solve_cluster(&self, nodes: &[u32], plats: &[SpreadPlatform], cluster: Vec<u32>, ask: SpreadAsk<'_>)
-        -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>)
-    {
-        // The piece may have been built on its own with the station's previous curve already in place.
-        if !ask.planned && plats.is_empty() && self.fully_held(ask.node) {
-            return (cluster, Ok(self.live_stored_spread(ask.node)), vec![]);
+    /// The stations solved together with `n`. Construct lays none that is switched off, so a built one's leaves them out.
+    pub(crate) fn station_group(&self, n: u32, ask: SpreadAsk<'_>) -> Group {
+        let plats_of = |m: u32| self.station_plats_with(m, ask.planned, None, ask.relaid);
+        let (nodes, plats) = plats_of(n);
+        let (mut nodes, mut plats, cluster) = self.expand_cluster(&nodes, plats, ask.planned, ask.allowed);
+        let (off, stations) = if self.station_built(n) { self.without_off(cluster) } else { (vec![], cluster) };
+        if !off.is_empty() {
+            (nodes, plats) = gather_members(&stations, plats_of);
         }
-        match self.spread_groups(nodes, plats, ask) {
-            Ok((pushes, seamed)) => (cluster, Ok(pushes), seamed),
-            Err(e) => (cluster, Err(e), vec![]),
+        Group { stations, off, nodes, plats }
+    }
+
+    /// `members` in two: the switched-off ones Construct won't build, and the rest.
+    fn without_off(&self, members: Vec<u32>) -> (Vec<u32>, Vec<u32>) {
+        members.into_iter().partition(|&m| !self.station_built(m) && self.station_off(m))
+    }
+
+    fn solve_cluster(&self, group: Group, ask: SpreadAsk<'_>) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
+        // The piece may have been built on its own with the station's previous curve already in place.
+        if !ask.planned && group.plats.is_empty() && self.fully_held(ask.node) {
+            return (group.stations, Ok(self.live_stored_spread(ask.node)), vec![]);
+        }
+        match self.spread_groups(&group.nodes, &group.plats, SpreadAsk { off: &group.off, ..ask }) {
+            Ok((pushes, seamed)) => (group.stations, Ok(pushes), seamed),
+            Err(e) => (group.stations, Err(e), vec![]),
         }
     }
 
@@ -759,11 +772,16 @@ impl Network {
     /// `refresh_stored_spread_s` of `members` with the pushes `laid` held at `owner`, laid for their planned sides too
     /// (`laid_planned`) or not.
     fn refresh_spread_s(&self, owner: u32, members: Vec<u32>, laid: Vec<Push>, laid_planned: bool, ask: SpreadAsk<'_>) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
+        if let Some(reads) = ask.reads {
+            let mut reads = reads.borrow_mut();
+            reads.pieces.extend(laid.iter().map(|p| p.piece));
+            reads.stations.extend(&members);
+        }
         let allowed = self.covered(&laid, &members, &[], ask.planned);
-        let (all_nodes, all_plats) = gather_members(&members, |m| self.station_plats(m, ask.planned));
-        let laid_plats = if laid_planned == ask.planned { all_plats.clone() } else { gather_members(&members, |m| self.station_plats(m, laid_planned)).1 };
+        let (nodes, plats) = gather_members(&members, |m| self.station_plats(m, ask.planned));
+        let laid_plats = if laid_planned == ask.planned { plats.clone() } else { gather_members(&members, |m| self.station_plats(m, laid_planned)).1 };
         let before = Before { by_owner: vec![(owner, laid)], plats: laid_plats };
-        self.solve_cluster(&all_nodes, &all_plats, members, SpreadAsk { node: owner, before: Some(&before), allowed: Some(&allowed), ..ask })
+        self.solve_cluster(Group { stations: members, off: vec![], nodes, plats }, SpreadAsk { node: owner, before: Some(&before), allowed: Some(&allowed), ..ask })
     }
 
     pub(crate) fn platform_spans(&self, node: u32, held: bool) -> Vec<(u32, u8, f64, f64)> {
@@ -1116,11 +1134,11 @@ impl Network {
         if !matches!(ask.room, Room::Squeeze) {
             let (all, mut skip) = match ask.room {
                 Room::Others(skip_clear) => (self.spread_all(), skip_clear.to_vec()),
-                Room::Laid(_) => unreachable!("compute_station_spread names those under the platforms"),
                 Room::Own | Room::Squeeze => Default::default(),
             };
             skip.extend(nodes.iter().map(|&m| self.spread_node(m)));
             skip.extend_from_slice(&seamed);
+            skip.extend_from_slice(ask.off);
             let others = |e| all.on(e).iter().filter_map(|&i| {
                 let (owner, p) = &all.pushes[i];
                 (!skip.contains(owner)).then_some(p)
@@ -1638,6 +1656,7 @@ impl Network {
 
     fn sides_there(&self, ask: SpreadAsk<'_>, n: u32) -> Sides {
         match ask.there {
+            _ if ask.off.contains(&self.spread_node(n)) => Sides::Gone,
             Some(there) => there(n),
             None if ask.planned && self.station_planned(n) => Sides::Planned,
             None => Sides::Laid,
@@ -1806,35 +1825,24 @@ impl Network {
                 break;
             }
         }
-        let (off, active): (Vec<u32>, Vec<u32>) = all_m.into_iter().partition(|&m| !self.station_built(m) && self.station_off(m));
+        let (off, active) = self.without_off(all_m);
         (active, off)
     }
 
-    /// Planned spread pushes for the active (not switched-off) members of `n`'s held group, laid over `layout`, with the
-    /// stations its tracks stay out to (`compute_station_spread`). Of the other held stations only those `is_up` names
-    /// have their planned sides. Shared by `held_price` and `solve_held`.
-    #[allow(clippy::too_many_arguments)]
-    fn active_held_pushes(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>, layout: std::sync::Arc<Spreads>, is_up: &dyn Fn(u32) -> bool,
-        reads: Option<&std::cell::RefCell<Reads>>) -> Option<(Vec<Push>, Vec<u32>)> {
-        if active.is_empty() { return Some(Default::default()); }
+    /// The planned spread of the active (not switched-off) members of `n`'s held group in its turn, None without room.
+    /// Shared by `held_price` and `solve_held`.
+    fn lay_held(&self, turns: &mut Turns, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>, reads: Option<&std::cell::RefCell<Reads>>) -> Option<Vec<Push>> {
         let before = self.spread_before(n, self.stored_spread_group(n).0);
         let (nodes, plats) = gather_members(active, |m| self.station_plats_with(m, true, (m == n).then_some(widen).flatten(), None));
-        let there = |m: u32| match self.spread_node(m) {
-            m if off.contains(&m) => Sides::Gone,
-            m if self.is_held(m) && is_up(m) => Sides::Planned,
-            _ => Sides::Laid,
-        };
-        let laid: Vec<_> = active.iter().filter(|&&m| self.is_held(m)).flat_map(|&m| self.platform_spans(m, true)).collect();
-        self.in_layout(layout, |net| {
-            let skip: Vec<u32> = net.pushes_under(&laid).into_iter().chain(off.iter().copied()).collect();
-            let ask = SpreadAsk { node: n, planned: true, there: Some(&there), before: Some(&before), room: Room::Others(&skip), reads, ..Default::default() };
-            let (_, res, seamed) = net.solve_cluster(&nodes, &plats, active.to_vec(), ask);
-            res.ok().map(|p| (p, seamed))
-        })
+        let group = Group { stations: active.to_vec(), off: off.to_vec(), nodes, plats };
+        turns.solve(self, group, SpreadAsk { node: n, before: Some(&before), reads, ..Default::default() }).1.ok()
     }
 
+    /// Priced as if it came last: the other held ones laid.
     fn held_price(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>) -> Option<(f64, f64)> {
-        Some(self.pushes_price(&self.active_held_pushes(active, off, n, widen, self.others_laid(), &|_| true, None)?.0))
+        let laying = active.iter().copied().filter(|&m| self.is_held(m)).collect();
+        let mut turns = Turns::new(self.others_laid(), true, laying, Default::default());
+        Some(self.pushes_price(&self.lay_held(&mut turns, active, off, n, widen, None)?))
     }
 
     /// Active members and full planned spread price (US$M) for a built station with held sides (or a hovered edge add).
