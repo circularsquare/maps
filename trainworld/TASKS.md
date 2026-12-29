@@ -78,7 +78,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8021 [P3] {L:edit-speed} Stored route price differs from its search
+- T-8021 [P3] {L:edit-speed} {waits:T-8125, T-8055 and T-8179 part 1 on master, same files} Stored route price differs from its search
   - Context: A stored route costs 1 to 5 s more than its search says (Sao Paulo day 925 line 17, Warsaw line 5). Read 12-28, notes/T-8021.md: only the stored price charges slow wrong-way running inside a shunt. One probe confirms it, then one function prices a piece for all. Needs a plan; same files as T-8125.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8125 [P2] {L:edit-speed} The route estimate reverses a train only where it could
@@ -218,7 +218,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8117 [P2] {L:other-modes} A cable car line's texts say cabins
   - Context: Texts about a cable car line say trains where it has cabins. 122 texts choose between four vehicle nouns in 16 languages, and most use boat for whatever is left over, so a fifth noun can't just be added. Needed before 0.6 is published; after the cable button (stage 4).
   - Goal: Every text about a cable car line says cabins, and every other kind keeps its word, in all languages
-- T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
+- T-8123 [P3] {L:other-modes} {waits:T-8117 on master, same language files} Exact schedules say trams on tram lines
   - Context: The Exact schedules panel, its train table and Use exact stops say train on tram lines too, while the rest of a tram line's texts say tram. Found planning T-8117.
   - Goal: A tram line's exact schedule says trams, in every language
 - T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders

@@ -35,7 +35,7 @@ No new message keys. All reused from `app/src/i18n/messages/en.json:2751–2752,
 - In the touch case tap the count and commit a number. Check both bars at phone width and the station hover on desktop. No existing expected result needs replacing.
 
 ## Done when
-From repo root run `npm --prefix trainworld/app run check`, `npm --prefix trainworld/app run test:ts`, `node trainworld/checks/i18n.mjs` and `node trainworld/checks/gates.mjs --change feature`.
+From repo root run `npm run check --prefix trainworld/app`, `node trainworld/checks/i18n.mjs` and `node trainworld/checks/gates.mjs --change feature`.
 Run `node trainworld/checks/dev-nowatch.mjs 6139` and in another shell `node trainworld/checks/t3556-play.mjs http://localhost:6139/` (`checks/t3556-play.mjs:9–10`). All pass. Verify a typed count reaches the placement preview and the placed piece.
 
 ## Production files
@@ -44,3 +44,5 @@ Run `node trainworld/checks/dev-nowatch.mjs 6139` and in another shell `node tra
 - trainworld/docs/ui-building.md#*
 
 VERDICT: simplest
+
+**After the check (T-6450-check.md):** the typed setter returns undefined, never false, so committing the count that is shown does nothing (false shakes the field). Run `t3556-play.mjs` with SAVE=0, once, and give the minutes your steps add to it.

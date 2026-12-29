@@ -14,7 +14,7 @@ Every one of those texts takes the line's vehicle. Keep all train wording and ev
 - Extend `app/src/game/trainPicks.test.ts:5–13,30–34`. Format the ten English messages with IntlMessageFormat for tram and train, with wait and count supplied. Assert the full expected texts. Master gives Daily trains, Add train, Remove train, Trains use any platform here. Expect Daily trams, Add tram, Remove tram, Trams use any platform here. Fleet 0/1/2 gives No trams needed, 1 tram needed, 2 trams needed. Train expectations stay.
 - In game check both line kinds, line summary, Exact hover and count, add, selected departure removal, leave confirmation, shared-stretch wait hover and an unrestricted exact end. Keep the specific end reason where present.
 ## Done when
-From repo root run `npm --prefix trainworld/app run check`, `npm --prefix trainworld/app run test:ts -- src/game/trainPicks.test.ts`, `node trainworld/checks/i18n.mjs --vehicles`, `node trainworld/checks/i18n.mjs`, `node trainworld/checks/gates.mjs --change fix`. All pass and all ten keys are current in every language.
+From repo root run `npm run check --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/game/trainPicks.test.ts`, `node trainworld/checks/i18n.mjs --vehicles`, `node trainworld/checks/i18n.mjs`, `node trainworld/checks/gates.mjs --change fix`. All pass and all ten keys are current in every language.
 ## Production files
 - trainworld/app/src/ui/inspector/SchedulePanel.tsx#*
 - trainworld/app/src/ui/inspector/schedule.tsx#Schedule
@@ -55,3 +55,5 @@ From repo root run `npm --prefix trainworld/app run check`, `npm --prefix trainw
 - trainworld/app/src/i18n/sources/zh-Hans.json#*
 - trainworld/app/src/i18n/sources/zh-TW.json#*
 VERDICT: simplest
+
+**After the check (T-8123-check.md):** the game check uses a tram scene from docs/test-scenes.md; if a text doesn't show in 2 runs, stop and report the shape you need.

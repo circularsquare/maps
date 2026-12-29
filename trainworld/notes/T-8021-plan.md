@@ -45,3 +45,5 @@ From master, `node trainworld/checks/edit-work.mjs t8021 --saves typical,big` an
 - `trainworld/sim/src/track/wasm/turns_tests.rs#check_junction_turn`
 
 VERDICT: simplest
+
+**After the check (T-8021-check.md):** keep each entry's extra seconds on `st.slow` when it is derived, never `edge_limits` inside the search. R73's code column names `wrong_cost`: change it. Step 7 also covers the start entry at `order_table.rs` line 156. `edit-work.mjs` runs from the tree.
