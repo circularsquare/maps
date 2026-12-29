@@ -1227,7 +1227,8 @@ impl Network {
                     let n_e = self.edge_recs[e as usize].recs().len();
                     for slot in 0..n_e {
                         for fwd in [false, true] {
-                            v.extend(self.way_out(e, slot, mid, fwd, reach, None).main.legs.iter().skip(1).map(|g| g.piece));
+                            let out = self.way_out(e, slot, mid, fwd, reach, None);
+                            v.extend(std::iter::once(&out.main).chain(&out.branches).flat_map(|w| &w.legs).map(|g| g.piece));
                         }
                     }
                     v.sort_unstable();
@@ -1391,12 +1392,13 @@ impl Network {
             }
         }
         let mut out = vec![];
-        let mut written = std::collections::HashSet::new();
+        let mut written = std::collections::HashMap::new();
         for (l, m) in lanes.iter().zip(&moved) {
             let Some(m) = m.as_ref() else { continue };
             let d = if l.turned { -m.d } else { m.d };
             let s = [m.span[0] - m.hold[0], m.span[1] + m.hold[1]];
             let push = Push { piece: l.piece, key: l.key, s, d: LineOff::left(d), l: m.ls, v: m.vs };
+            let first = out.len();
             out.push(push);
             for (side, way) in m.ways.iter().enumerate() {
                 for (arm, skip) in std::iter::once((&way.main, 1)).chain(way.branches.iter().filter(|b| b.admitted).map(|b| (b, 0))) {
@@ -1406,8 +1408,16 @@ impl Network {
                     p.l[side] = length;
                     p.v[side] = speed;
                     for g in self.pushed_legs(&arm.legs, hold + length, skip) {
-                        if written.insert((g.piece, g.slot, g.fwd)) {
-                            out.push(self.on_leg(p, g, side, m.span[side]));
+                        let (id, q) = ((g.piece, g.slot, g.fwd), self.on_leg(p, g, side, m.span[side]));
+                        if g.joints[0].is_some() {
+                            // Past a planned joint the piece is the same one: its push goes on as this arm does.
+                            let (w, own) = (g.fwd as usize, (id == (l.piece, l.slot, side == 1)).then_some(first));
+                            if let Some(i) = written.get(&id).copied().or(own) {
+                                (out[i].s[w], out[i].l[w], out[i].v[w]) = (q.s[w], q.l[w], q.v[w]);
+                            }
+                        } else if let std::collections::hash_map::Entry::Vacant(x) = written.entry(id) {
+                            x.insert(out.len());
+                            out.push(q);
                         }
                     }
                 }

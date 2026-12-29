@@ -1459,6 +1459,58 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         assert_eq!(c.delete_pieces(&[], &[st]), 0, "to {to}: {}", c.issues());
         assert!(start(&c) < 0.001, "to {to}: starts at {} with the station gone", start(&c));
     }
+
+    // The station constructed alone, then the branch: each leaves the track beside as the station pushes it with no branch.
+    let alone = |c: &mut TrackApi, st: u32, branch: Option<[f64; 5]>, look: &dyn Fn(&Network, &[u32]) -> Vec<f64>, was: &[f64], what: &str| {
+        let mut new = vec![];
+        if let Some([e, x, y, to, side]) = branch {
+            assert_eq!(c.add_route(&ends([2.0, e, x, y, 0.0], free(to, y + side)), &[], 2, false), 0, "{what}: {}", c.issues());
+            new = c.route_pieces.clone();
+        }
+        let now = c.w.net.in_construct_layout(|net| look(net, &new));
+        assert!(was.is_empty() || far(&now, was) < 0.001, "{what}: clicked {now:?}, with no branch {was:?}");
+        assert_eq!(c.construct(&[], &[st]), 0, "{what}: {}", c.issues());
+        assert!(far(&look(&c.w.net, &new), &now) < 0.001, "{what}: station alone {:?}, clicked {now:?}", look(&c.w.net, &new));
+        if branch.is_some() { assert_eq!(c.construct_all(), 0, "{what}: {}", c.issues()); }
+        assert!(far(&look(&c.w.net, &new), &now) < 0.001, "{what}: all built {:?}, clicked {now:?}", look(&c.w.net, &new));
+        now
+    };
+    // A double off four tracks, held wide past the branch.
+    let mut was = vec![];
+    for branch in [None, Some(1600.0), Some(800.0)] {
+        let mut c = api();
+        assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(1035.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
+        let e = c.route_pieces[0];
+        let j = at_node(&c, c.w.net.edge_b[e as usize]);
+        let y = [0, 1].map(|i| c.w.net.track_pos_at(e, c.w.net.edge_recs[e as usize].recs()[i].key, 1035.0).1).iter().sum::<f64>() / 2.0;
+        c.set_route_join(&[1035.0, y, f64::NAN, f64::NAN]);
+        assert_eq!(c.add_route(&ends(j, free(2035.0, y)), &[], 2, false), 0, "{}", c.issues());
+        let double = c.route_pieces[0] as f64;
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        assert_eq!(c.add_station_as(3, e, 900.0, 0.0, 200, "Side".into(), TEMPLATE_SIDE, 4, 900.0, 0.0), 0, "{}", c.issues());
+        let st = station_named(&c, "Side");
+        let look = |net: &Network, new: &[u32]| rails(net, new, &[1040.0, 1199.0, 1201.0, 1400.0, 1560.0, 2000.0]).0;
+        was = alone(&mut c, st, branch.map(|to| [double, 1200.0, y, to, 120.0]), &look, &was, &format!("double off four tracks, branch to {branch:?}"));
+        assert!((was[0] - was[3]).abs() < 0.001 && was[3] - was[5] > 2.9, "held wide past the branch: {was:?}");
+    }
+    // A second double beside the station's.
+    let mut was = vec![];
+    for branch in [None, Some([1020.0, 1420.0, -120.0]), Some([1050.0, 650.0, -120.0]), Some([1100.0, 1500.0, 120.0])] {
+        let mut c = straight(2, 1800.0, &[]).a;
+        let y = 8.0 * c.w.net.k_at(0.0);
+        assert_eq!(c.add_route(&ends(free(0.0, y), free(1800.0, y)), &[], 2, false), 0, "{}", c.issues());
+        let beside = c.route_pieces[0];
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        let e = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e) && e != beside).unwrap();
+        assert_eq!(c.add_station_as(3, e, 900.0, 0.0, 200, "Isle".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", c.issues());
+        let st = station_named(&c, "Isle");
+        let look = |net: &Network, _: &[u32]| [700.0, 760.0, 900.0, 1010.0, 1040.0, 1080.0, 1120.0]
+            .map(|x| net.track_off_at(beside, net.edge_recs[beside as usize].recs()[0].key, x).own_line_m()).to_vec();
+        // (a branch across that double shortens its curve)
+        if branch.is_some_and(|b| b[2] > 0.0) { was = vec![]; }
+        was = alone(&mut c, st, branch.map(|[x, to, side]| [e as f64, x, 0.0, to, side]), &look, &was, &format!("double beside, branch {branch:?}"));
+        assert!(was[2] - was[0] > 0.9, "the double beside is pushed: {was:?}");
+    }
 }
 
 /// A blueprint piece drawn on from built track, the joint between them dragged to `to`: the api, the built piece, the

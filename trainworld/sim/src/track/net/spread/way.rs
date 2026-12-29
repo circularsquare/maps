@@ -298,10 +298,9 @@ impl Network {
 
     /// The legs after any already emitted that a push moving its track `reach` m beyond the platforms' end runs on
     /// into: each whose piece the moved stretch enters, so one the platforms themselves run onto (entered before the
-    /// way starts, across an inline node) even with no S beyond (T-5418). Past a planned joint the piece is the same one,
-    /// which its first leg's push covers.
+    /// way starts, across an inline node) even with no S beyond (T-5418).
     pub(super) fn pushed_legs<'a>(&'a self, way: &'a [Leg], reach: f64, skip: usize) -> impl Iterator<Item = &'a Leg> {
-        way.iter().skip(skip).filter(move |g| g.joints[0].is_none() && g.along(if g.fwd { 0.0 } else { self.edge_len[g.piece as usize] }) < reach)
+        way.iter().skip(skip).filter(move |g| g.along(if g.fwd { 0.0 } else { self.edge_len[g.piece as usize] }) < reach)
     }
 
     /// The pieces `pushed_legs` gives on the way out from `s` along track `slot` of `e`, to test it.
