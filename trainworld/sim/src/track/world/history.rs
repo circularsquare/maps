@@ -531,36 +531,10 @@ impl TrackWorld {
         let (mut edges, mut nodes, mut lines) = (vec![], vec![], vec![]);
         for f in &faults {
             edges.extend(f.on.iter().flat_map(|p| &p.was));
-            match f.issue {
-                Issue::NodeHeading { node, .. }
-                | Issue::JoinsOwnOnly { node, .. }
-                | Issue::BuswayStation { node }
-                | Issue::StationFamily { node }
-                | Issue::NodeOneSided { node }
-                | Issue::NotAtPort { node }
-                | Issue::PortBerth { node }
-                | Issue::NotAtBrtStation { node }
-                | Issue::PlatformLength { node }
-                | Issue::StationJunction { node }
-                | Issue::PlatformRoom { node, .. }
-                | Issue::PlatformNotLevel { node }
-                | Issue::PlatformCrossing { node }
-                | Issue::TrackPlatformBlock { node }
-                | Issue::StationGroundOverWater { node }
-                | Issue::PlatformOffTrack { node } => nodes.push(node),
-                Issue::LinePath { line }
-                | Issue::PlatformTwice { line }
-                | Issue::LineStops { line }
-                | Issue::StopNotStation { line, .. }
-                | Issue::StopTwice { line, .. }
-                | Issue::StopsOffPath { line }
-                | Issue::NoWayBack { line }
-                | Issue::NoLapBack { line }
-                | Issue::OneTrackStop { line, .. }
-                | Issue::TurnsBackHere { line }
-                | Issue::TramTrack { line }
-                | Issue::NoTrackStop { line, .. } => lines.push(line),
-                _ => {}
+            let named = f.issue.named();
+            nodes.extend(named.nodes());
+            if let super::net::IssueTarget::Line(line) = named {
+                lines.push(line);
             }
         }
         for v in [&mut edges, &mut nodes, &mut lines] {

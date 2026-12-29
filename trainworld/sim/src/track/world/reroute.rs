@@ -732,8 +732,8 @@ pub(super) fn writes_move_plan(op: &Op) -> bool {
 /// A fault an edit leaves, to compare with what was there before it.
 pub(super) struct Fault {
     pub(super) issue: Issue,
-    /// Of each piece it names (`faulty_pieces`).
     pub(super) on: Vec<Faulty>,
+    built: usize,
     /// Where a `Geom` one is on the ground.
     at: Option<[f64; 2]>,
 }
@@ -751,12 +751,15 @@ fn is_too_close(issue: &Issue) -> bool {
     matches!(issue, Issue::Crossing { overlap: false, .. } | Issue::FlatCrossing { .. })
 }
 
-/// The pieces a fault names, in its order.
-fn faulty_pieces(issue: &Issue) -> Vec<u32> {
-    match *issue {
-        Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } | Issue::Cable { edge, .. } => vec![edge],
-        Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2, .. } => vec![e1, e2],
-        _ => vec![],
+impl super::net::IssueTarget {
+    // Pieces can be cut or joined, so their construction is compared through their predecessors.
+    fn built(&self, net: &Network) -> usize {
+        match *self {
+            Self::Joint { node, edge: None } => net.built_ports(node),
+            Self::Station(node) => usize::from(net.station_built(node)),
+            Self::Passage(nodes) => nodes.iter().filter(|&&n| net.station_built(n)).count(),
+            Self::Joint { edge: Some(_), .. } | Self::Piece(_) | Self::Pair(_) | Self::Line(_) | Self::Other => 0,
+        }
     }
 }
 
@@ -788,9 +791,10 @@ impl TrackWorld {
         };
         issues.into_iter().map(|issue| {
             let joins = if is_too_close(&issue) { &t.joins[..] } else { &[] };
-            let on = faulty_pieces(&issue).into_iter().map(|e| Faulty { was: made_of(e, joins), built: self.net.built_tracks(e) }).collect();
+            let named = issue.named();
+            let on = named.pieces().iter().map(|&e| Faulty { was: made_of(e, joins), built: self.net.built_tracks(e) }).collect();
             let at = if let Issue::Geom { edge, issue } = issue { Some(self.net.fault_place(edge, issue)) } else { None };
-            Fault { issue, on, at }
+            Fault { issue, on, at, built: named.built(&self.net) }
         }).collect()
     }
 
@@ -818,20 +822,19 @@ impl TrackWorld {
             (Issue::PlatformCrossing { node: a } | Issue::TrackPlatformBlock { node: a }, Issue::PlatformCrossing { node: b } | Issue::TrackPlatformBlock { node: b }) => a == b,
             (a, b) => a == b,
         };
-        if !same {
+        let named = b.named();
+        if !same || f.built > named.built(net) {
             return false;
         }
-        // R108: track being constructed keeps no fault a blueprint had. More tracks on a constructed piece change its
-        // curves, but not what crosses it.
+        // R108: adding tracks to a constructed piece can change its curves.
         let kept = |now: &Faulty, p: u32| {
             let was = net.built_tracks(p);
             now.was.contains(&p) && match b {
                 Issue::Geom { .. } => now.built <= was,
-                b if is_too_close(b) => now.built == 0 || was > 0,
-                _ => true,
+                _ => now.built == 0 || was > 0,
             }
         };
-        match (&f.on[..], &faulty_pieces(b)[..]) {
+        match (&f.on[..], named.pieces()) {
             ([], []) => true,
             ([a], &[p]) => kept(a, p),
             ([a, c], &[p, q]) => kept(a, p) && kept(c, q) || kept(a, q) && kept(c, p),
