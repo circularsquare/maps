@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 12:04 (orchestrator, answering t791's question 2):** Yes, pipeline/job_density.py, with those four. Move them, leave no second copy in tier0.py, and add the file to docs/code-map.md if its neighbours are listed there. Question: "tier0.py reaches 2061 lines over the 2000 line gate. I propose pipeline/job_density.py for nearby_jobs, signal_targets, job_xy and the jobs source marker helpers. This also lets pack_gate and world_run check sources without importing all tier0. Alternative is moving an unrelated part of tier0 out. OK?"
 
+**Call made mid-build, 12-29 12:30 (orchestrator, answering t791's question 3):** One core now, zone by zone, in this order: Moscow, the four without the factor, Lleida, Quanzhou, Istanbul, Mumbai. Start with the zones that can prove the rule wrong. Take more cores only if they become free without waiting. Question: "The three core claim timed out after 30 minutes and was renewed. World pool now has one free of six, with t6033 and nextrun-test holding five. I can wait on three for parallel proof or retry on one when this claim ends. Which do you prefer?"
+
 **Settled after the second check (world data, 12-29; T-791-check-2.md).** All four fixes go in:
 1. `pack_gate.py#joint_figures` works out the top cell and top zone figures that the joint gate now checks (production file).
 2. `read_pack --unsolved` skips every test of balance, pull, kept share and rates in `check_gravity`, not one of them; the structural tests stay. `tier0 --jobs` brings the header's commute total along.
