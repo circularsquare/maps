@@ -10,9 +10,11 @@
       "task": "T-8039",
       "by": "t8039",
       "at": "2026-12-29T13:43:20Z",
-      "rev": 1,
-      "area": "schematic",
-      "fix": false
+      "rev": 3,
+      "area": "other",
+      "fix": false,
+      "changed": "2026-12-29T13:43:54Z",
+      "reworded": "renamed 124 zones in India after their main town or district, such as Barpeta (was Chamaria)"
     },
     {
       "id": "c181",
