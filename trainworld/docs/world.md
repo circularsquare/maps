@@ -133,14 +133,14 @@ from its origin (`fromLonLatNear`, sim `Frame::from_lonlat_near`); the market's 
 the market has no walk between two stations on either side of it. A stop outside every zone charges the fares of the nearest
 one, whichever side it is on: New Zealand's in Tonga and Samoa, Petropavlovsk's in the western Aleutians (Adak, Atka).
 
-On the flat map, which MapLibre repeats east and west, everything of ours is drawn once for each copy of the world in view
-(`Camera.copies` in `map/gl.ts`); away from 180 that is one, until the view is about as wide as the world. A label, a mark or a
-click takes a place in the copy nearest the view's middle (`copyOf` in `map/geo.ts`), so in a view wider than the world a place
-seen twice is named and clicked in one of them. `mapView.ts` `followCopies` gives MapLibre's own `project` and `unproject` the
-same rule, and `unproject` answers in -180 to 180. What a map shows runs on past 180: compare it with `boxHolds` or
-`boxesMeet` (`viewBox`). The draw anchor stays on the side of the view's middle; track on the other side is then placed to about
-4 m, which shows close in. A line drawn from separate points tears where it passes the far side of the world from a view over 180.
-The complex map and thumbnails draw one copy.
+The network is drawn once. For a flat view that nears 180 and is narrower than the world, the draw anchor becomes a round one
+(`Anchor.round`, `anchorWanted` in `map/geo.ts`): every place is held the short way round from it, a piece of track whole by its
+first point, so both sides of 180 are one piece, as exact as anywhere, and drawing and picking know nothing of 180. It is asked
+for ahead, while the map still moves. Any other anchor holds places at their longitude, so a view as wide as the world shows the
+network as it lies, once. The camera is turned by whole worlds to where a round anchor's network is (`heldWorlds` in `map/gl.ts`).
+A label or a mark, given by longitude, goes to the side nearest the middle of a view over 180 (`worldsEast`), and `mapView.ts`
+`followOver180` gives MapLibre's own `project` the same rule; `unproject` answers in -180 to 180. What a map shows runs on past
+180: compare it with `boxHolds` or `boxesMeet` (`viewBox`).
 
 App code that compares world metres with a metre figure goes through `groundScale` or
 `groundDist` (`game/coords.ts`, T-306): station complexes (`Network::near_shapes` takes the scale),
