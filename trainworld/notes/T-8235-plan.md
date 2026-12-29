@@ -1,5 +1,13 @@
 # T-8235 plan: two tracks joined at a node meet there again after the next station edit
 
+**Call by the track lead, 12-29, on Queens Plaza (node 1118; 200 -> 180 m is refused with "Crossing", master allows it).** From the code and the runs in `artifacts/trainworld/scratch/t8235/`; not run by me.
+- **Rule: a mend stays only if the edit's own checks find nothing with it that they don't find without it.** `laid_tight` asks that about bends alone, so a mend that makes two rails cross at a bad height gets through and the edit is refused for it. Widen that one question to crossings too; no second check beside it, no retry of the whole edit.
+- **Where:** in `stale_ends`, as now, since the edit (`world/ops.rs`) and Construct's layout (`spread/held.rs`) both ask there and have to agree. `find_crossings` writes as it searches: split it into a read that returns the crossings of two pieces in the layout at hand and the part that stores them, and compare the crossings of the laid pieces with and without the mend. Only for joins that were apart, so ordinary edits do none of it.
+- **What a left-out mend leaves:** what master gives, here 6 m at 180 m. The join does not "keep its gap": the station's own track moves and the old bend stays. Fine for one join of seven; no third way of laying it.
+- **First make sure it is the mend.** If the branch's parent refuses 180 m too, this rule doesn't help and the fault is T-8179's: stop and send me the two rails and their heights where they cross.
+- **Test:** the run on the save again, 180 m allowed there and the other six still at 0. No new unit test unless a small scene for it turns up by itself.
+- Node 612's 8 m in the run's lists is no join: that script pairs rails by where they end, and the stored joins (my count, `e155.txt`) have none apart there.
+
 By the track lead, 12-29. [R] = read in tree t8179b, [M] = counted on saves, [I] = inferred. Cause: `T-8235-cause.md` (Astra). Checked (`T-8235-check.md`, pass with fixes, worked in). One landing, **after T-8179's landing 1 is on master** (it moves `meeting_pairs`' readers into `net/spread/held.rs`). Paths under `trainworld/sim/src/track/` unless whole.
 
 ## Cause [R]
