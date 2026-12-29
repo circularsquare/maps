@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c168",
+      "text": "fixed accidental track removal when clicking in the gap between widely spaced tracks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8245",
+      "by": "t8245",
+      "at": "2026-12-29T11:07:13Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c167",
       "text": "You can set a fare per stop in Advanced fares. Set it below zero to make rides with more stops cheaper.",
       "edited": null,

@@ -46,5 +46,116 @@
     "since": "2026-12-29",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-11",
+    "title": "Slower lines use the passing tracks, whichever was drawn first?",
+    "text": "T-7193, on hold since 12-19. Where an express and a local both stop at a station with passing tracks, may adding or changing one line move the other line's stop, if she didn't pick its platform? New R117: 'At a station with passing tracks, lines stopping there with no platform picked use them, except the fastest of several, even if that moves a line drawn earlier.' Old: 'When passing tracks are built, lines stopping there with no platform picked move onto them, except the fastest of several.' Recommended: yes.",
+    "since": "2026-12-29",
+    "by": "track lead"
+  },
+  {
+    "id": "a-2026-12-29-12",
+    "title": "Trips from work to the shops: leave them out?",
+    "text": "Today every shopping or social trip starts at home, so a line between offices and shops, with few homes at either end, gets few riders. We could start one in ten of those trips at a workplace or a shop instead. It makes such lines fuller, takes a few riders from lines serving homes, and adds some calculating time. Most players wouldn't notice across a whole network, and no player has asked. I'd leave it out for now. Fine to drop it? Design: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\trips-between-places-design.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-13",
+    "title": "Downloadable game first with internet, offline later?",
+    "text": "For the offline version players would pick cities to download: city data is small (Toronto 3.4 MB, New York 10.9 MB), against 7.4 GB for the whole world. What's hard is the background map (roads, water, buildings): we need our own copy, since the one we use can't be downloaded in bulk. So I'd release the downloadable game first while it still needs internet, and add offline cities later. Is that order fine, or should it wait until it works offline? No hurry. Design: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\offline-version-design.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-14",
+    "title": "Intercity only mode: build it, as long trips alone?",
+    "text": "Your idea of a mode with only intercity trains, where each city already has its own transit. The simple way: a choice when you start a new game. Riders get to your stations from up to 15 km by the ride the game already gives them to lone intercity stations, and all daily trips (work, shops, school) are left out, so only long trips fill trains. About three pieces of work, no new city data. The catch: on a big Japanese network about half the regional rail riders were commuters, so money would be much tighter, and that needs trying out. If you only want people to be able to start with intercity rail, the game does that already. Do you want it, and with long trips alone? I'd do it after 0.6, not before. Design: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\intercity-only-mode-design.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-15",
+    "title": "Errands already go farther since October: close the idea?",
+    "text": "Your old idea: better errands than sending people to shops nearby. Since October 24 one errand in five already goes farther, to big shopping centres, and in New York errands over 5 km went from 13 to 22 of 100. What is still missing: a fast new train doesn't make people choose a farther shopping centre, they pick the shop first and then how to get there. Adding that lets a line create its own riders, makes ridership harder to explain and slows down edits. Did you want longer errands (then it's done and I'd close this), or that a good line changes where people shop? I'd close it.",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-16",
+    "title": "Read lge4343's saves for the 'too big to share' message?",
+    "text": "On 12-06 you said yes to reading the player lge4343's saves on our server, to see why their network is 'too big to share'. Nobody did it then, and tonight auto mode blocked an agent from it, since your yes was only in our notes. It would copy up to 3 saves of that one account from our own server to your computer, measure them against the sharing limits (the drawing at 1 MB, the save at 4 MB) and delete the copies after. Without a real case we can only guess which limit players hit. Is that still fine?",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-17",
+    "title": "Download 45 MB of Australian census files?",
+    "text": "To see whether real job locations make commuting in Sydney and Melbourne better than the game's guess, we need two free files from the Australian statistics office (abs.gov.au, Census DataPacks page): the 2016 Working Population Profile by small area, 23 MB, and the 2016 boundaries for those areas, 22 MB. First only a comparison; rebuilding Australia comes later and only if it's clearly better. May we download them?",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-18",
+    "title": "Hats for riders: cat ears alone or all eight?",
+    "text": "Your idea of costly hats for the little faces at stations. You buy them under Finances, once per game, and riders in every city can wear them: about one face in four. Eight hats from cat ears at 15 billion dollars to a gold crown at 400 billion; the biggest save earns 3.4 billion a day, so cat ears are four days of profit there and the whole set about 280. They do nothing but look cute, and can be switched off. Start with cat ears alone, or all eight? I'd do all eight at once, since most of the work is the same. Prices and texts are in the design: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\hats-for-riders-design.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-19",
+    "title": "Travel time map: time to a pin, and time to the nearest stop?",
+    "text": "Your idea of a map colored by travel time. A clock button opens two views. One: click anywhere and the map colors in by how long it takes to get to that spot from everywhere on your network. You asked for the time from a spot; the other way round is almost instant even on the biggest save (from would take about 15 seconds), and for two-way lines the two look much alike: on the big save 279 of 322 lines differ by under a minute. One-way circles differ a lot. Two: a player asked for the time to the nearest train, tram or bus stop. Is 'to' instead of 'from' fine, and should we build the second view as well? I'd say yes to both. The design: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\travel-time-map-design.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-20",
+    "title": "Mods: start with settings files, never with other people's code?",
+    "text": "A first step for mods, besides hosting your own copy of the game. A mod is a small file of settings that a player loads when starting a new game: to begin with, how often new buses, trams and ferries run at each time of day (for example Night buses, every 10 minutes). It runs no code. A mod that runs someone's code in the game page could read a player's saves and sign-in, so the design says never offer that. Two questions. Is a settings file worth building, or is it too small to be interesting? And would such a game lose its place on the leaderboards, as modded games do today, though a player could type the same settings in by hand? I'd wait with building it until someone asks for a mod like this, and let such games stay on the leaderboards. The design: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\mods-design.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-21",
+    "title": "Real networks: station names in the player's language, chosen at the start?",
+    "text": "A Japanese player asked for this: starting Osaka's real network, they see station names in English letters even where the map has the Japanese name. The design: when a real network starts, each station and line gets its name in the game's language where the map has one, and today's name where it doesn't. Names then stay, also when the player changes the language later, so typed names are never touched. Of the stations in 35 built cities, 7,769 of 13,340 have a name marked with a game language, today only English, Japanese or Korean; the other languages can come when we next collect the map data. It adds about 15 KB at most to a city's download. Is choosing once at the start enough? I'd say yes. It would come with a later rebuild of the cities, not tonight's. The design: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\names-in-your-language-design.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-22",
+    "title": "Track across the date line: fine that track can't circle the Earth?",
+    "text": "You said track across the date line is something we could work on. The plan works for track, stations, cable cars, buildings, ferries and in the end buses. One limit: one network's track can't go all the way round the Earth. At least one gap has to stay somewhere, about 6 km wide; an ocean is plenty, and ferries don't count, so New York to Lisbon by ferry, track across Europe and Asia and a ferry from Japan to the US all work together. Only the piece that would close the ring is refused, with the text: Track can't go all the way round the Earth. Today everyone is refused at the date line, so nobody loses anything. Is that limit fine, and the text? I'd say yes: lifting it would mean changing about 50 more places in the code.",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-23",
+    "title": "Timetables on single track: snap a train to a meeting at a station?",
+    "text": "Your idea from December 24: a timetable where trains going opposite ways on single track meet at stations with room to pass. The design adds one thing to the Exact schedule that is there today: when you drag a train on the chart, it snaps to a departure where it meets the other train at a station with two tracks, so neither waits. The game finds which stations have room and the nearest such time. You set each train yourself; the game never moves your other trains. It doesn't yet change how riders count a wait on single track. Is that the right first step, or did you want the game to work out the whole timetable by itself? I'd start with the snapping. The design: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\timetables-with-passing-design.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-24",
+    "title": "Two track rules for planned stations: are both right?",
+    "text": "You saw 4 planned tracks where you had drawn 2, and said blueprint track should show once. The fix is built, and about ten other track tasks wait for it, your bus stops with one direction among them. It writes two rules down, and rule changes need your yes. 1 (new, what you asked for): Planned track, stations and lines are drawn where Construct will lay them past planned platforms, and built ones where they are now. 2 (added to the rule on switching blueprints off): The stations beside one that is switched off are laid without it; switched on again, it is laid then, and waits for Construct where built track has to move. So when you switch a planned station off, its neighbours are drawn and built as if it weren't there, with no gap kept for it. Are both right? I'd say yes to both.",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
   }
 ]

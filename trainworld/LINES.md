@@ -87,7 +87,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 - board | Anita's board | This board, and her answers reaching the orchestrator. | done:2026-12-26
 - landings | Landings and worker tools | How trees land on master, and what the orchestrator's and workers' tools commit on the way.
-- code-health | Code health | Findings of the fortnightly code health review (docs/code-health.md) worth fixing.
+- code-health | Code health | Findings of the fortnightly code health review (docs/code-health.md) worth fixing. | done:2026-12-29
 - cleanup | Code and docs cleanup | Splitting big files, removing old paths, shorter agent docs.
 - checks | Checks and agent tools | Standing checks that fail or test the wrong thing, and agent tool fixes.
 - workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs. | done:2026-12-05
