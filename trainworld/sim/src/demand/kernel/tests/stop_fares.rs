@@ -19,6 +19,21 @@ fn line(lines: &[&[u32]]) -> Network {
     net
 }
 
+// docs/track-and-service.md "Trains and lines"
+#[test]
+fn boarding_only_in_one_direction_at_any_stop_fare() {
+    let p = common_test_params();
+    let mut net = line(&[&[0, 1, 2]]);
+    net.span = [1., crate::shared::SPAN_NO_ALIGHT + 1., 1., 1., 1., 1.].repeat(network::PERIODS);
+    for rate in [0., 0.5, -0.25] {
+        let g = priced(&net, &p, rate, 1., FareZones::default());
+        let sk = skims(&g, &p);
+        let routes = crate::demand::trip::routes(&g, &sk, &p, 1, 2, 0.);
+        assert!(sk.cost(1, 2).is_finite() && !routes.is_empty(), "no trip 1 to 2 at {rate}");
+        assert!(!sk.cost(0, 1).is_finite(), "disembarked at 1 at {rate}");
+    }
+}
+
 // docs/track-and-service.md "Fares and the ledgers"
 #[test]
 fn fare_per_stop() {

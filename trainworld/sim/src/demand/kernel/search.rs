@@ -1921,12 +1921,10 @@ impl Search<'_> {
                 if leaf {
                     leaf_ix[u] = leaves.len() as u32;
                     leaves.push(u as u32);
-                    lf_rn.extend(g.rev_from[j0..j1].iter().map(|&from| from - s as u32));
-                    // stop fares leave a joining stop's second node no way off, but riders board there
-                    if g.fare_curve.per_stop != 0.0 {
-                        let boards = &g.adj_to[g.adj_off[u] as usize..g.adj_off[u + 1] as usize];
-                        lf_rn.extend(boards.iter().filter(|v| !g.rev_from[j0..j1].contains(v)).map(|&v| v - s as u32));
-                    }
+                    let arrivals = &g.rev_from[j0..j1];
+                    let boards = &g.adj_to[g.adj_off[u] as usize..g.adj_off[u + 1] as usize];
+                    // Riders can board without an arrival at a boarding-only stop or where runs join.
+                    lf_rn.extend(arrivals.iter().chain(boards.iter().filter(|v| !arrivals.contains(v))).map(|&v| v - s as u32));
                     lf_off.push(lf_rn.len() as u32);
                 }
             }
