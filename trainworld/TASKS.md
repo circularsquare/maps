@@ -230,6 +230,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-7193 [P2] {L:passing-tracks} {waits:Anita's word} Where both stop, the slower line takes the passing track
   - Context: On hold (her 12-19 ~21:00: "okay we can hodl the assing track thing i guess", after her doubt "it seems hard"): no plan; look again after T-7185 lands, if players still report expresses stuck where both stop. Her 12-19 yes (a-2026-12-19-63): at a passing station where the express and the local both stop, the slower line takes the passing track and the express keeps the through platform, so it can pass. From notes/passing-tracks-sweep-2026-12-19.md and T-7119's plan 'Not asked for'.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
+- T-8234 [P3] {L:passing-tracks} Trains wait too long before a shared dead end stub
+  - Context: Three single branches meeting at J, two trains by the game's own timetable: one stood 1,109 s just before J on its way back, on the map only. Seen by t8170 in a made-up New York network. notes/T-8170.md, last lines. First see whether a real save shows it.
+  - Goal: On single track a drawn train waits about as long as its timetable says
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
@@ -250,7 +253,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5520 [P3] {L:community} {waits:her yes to read one player's saves (asks.py)} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
-- T-3418 [P3] {L:map-look} {waits:design being written, then her answer} Isochrone map mode
+- T-3418 [P3] {L:map-look} {waits:her answer on the design (asks.py)} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
 - T-5266 [P3] {L:map-look} {waits:her answer: one hat or eight} Add expensive late-game cosmetic passenger emoji upgrades
@@ -383,7 +386,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8202 [P2] {L:track-rework} {waits:T-8201 and T-7911's change to the stop list; the track lead plans it then, from section T-8202 of notes/T-8200-plan.md} Exact stops look like the normal stop list
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
-- T-8218 [P3] {L:track-rework} Overlay shows the built neighbour's new curve
+- T-8218 [P3] {L:track-rework} {waits:T-8179 part 1 on master, whose code it uses} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
 - T-8221 [P2] {L:track-rework} {waits:T-8192 on master, whose search it uses} Automatic flyovers go toward the level the branch ends on
@@ -435,7 +438,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search (taking, 2026-12-29, agent t7697e)
+- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
   - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc) and track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
