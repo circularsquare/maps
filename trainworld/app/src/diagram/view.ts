@@ -1531,9 +1531,9 @@ async function picture(s: Shown, t: { bg: string; ink: string; pill: string; sel
 /** T-5139: lookup of a rail/tram line's bullet fields (letter, colour, shape, order) by its numeric id */
 function terminalLineInfo(): (lineNum: number) => TerminalLineInfo | undefined {
   const byNum = new Map<number, TerminalLineInfo>();
-  const lines = world.peek()?.save.lines ?? [];
-  sortLines(lines).forEach((l, order) => {
-    byNum.set(l.num, { letter: l.letter, colour: l.colour, shape: shapeOf(l.id), order });
+  const w = world.peek();
+  sortLines(w?.save.lines ?? []).forEach((l, order) => {
+    byNum.set(l.num, { letter: l.letter, colour: l.colour, shape: shapeOf(l.id), order, ring: w?.lineStats[l.id]?.loop === "circle" });
   });
   return (num) => byNum.get(num);
 }

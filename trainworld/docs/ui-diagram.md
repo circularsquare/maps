@@ -55,7 +55,10 @@ zoom-out limit all of it stays in view; T-3825). A drawing that fits in the view
 - **Terminal line bullets** (T-5139): an optional toggle (`diagramBullets`, off by default, kept in localStorage as
   `anitabuilder-diagram-bullets`) with a circled-1 icon and hover "Show line bullets". When on, `diagram/terminalBullets.ts`
   paints small line bullets (`game/bullet.ts`, matching each line's colour and shape) near the terminal stations (and cut-city
-  stubs) of visible non-loop rail and tram lines at pitches of at least 2.5 CSS px. Lines ending at the same terminal are
+  stubs) of visible rail and tram lines at pitches of at least 2.5 CSS px. A circle line gets one bullet across all its
+  drawn segments, even when cut by the chosen cities. After placing terminal bullets, the diagram tries the outside of
+  the longest straight stretch with a station-free midpoint, breaking ties from top to bottom then left to right.
+  Lines ending at the same terminal are
   grouped into a compact row (at most 4 per row, deduplicated by letter, colour and shape), placed off the pill along the
   line's outward direction first or at the clearest octilinear spot off pills, station names, ribbons and other bullets;
   unselected lines' bullets fade with the focus, clicking selects the line and hovering shows its tag. Drawn at paint time
