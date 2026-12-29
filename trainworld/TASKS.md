@@ -13,7 +13,7 @@ tasks (except those an open task or the handoff cites) live in `notes/archive/` 
 **Orchestrator handoff: start with `notes/handoff.md`** (live; older ones in notes/archive/).
 
 ## World and countries
-Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pipeline: notes/T-535.md "Stages".
+Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. The unattended city pipeline: notes/T-535.md "Stages".
 - T-5712 [P2] {L:world-tooling} Keep a zone registered until its rebuild passes
   - Context: From the T-5705 Fable review: a run takes its rows out of the registry when it starts, so a failed or slow rebuild leaves the zone missing everywhere. Building under other names and swapping on a passed gate would keep the old zone live until then, and could make carrying unneeded. Weigh against T-5705 S3 before building.
   - Goal: A zone being rebuilt stays playable until its rebuild ships
@@ -149,7 +149,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
 - T-7965 [P3] {L:demand-ideas} {waits:after 0.6 (plan: notes/T-7965-plan.md, count first)} Nearby trips between islands count the sea
   - Context: Trips between nearby islands come out about 4 times real: Honolulu to Hawaii County 45.8 thousand a day against about 12.4 by air, Honolulu to Kauai 15.5 against 3.8 (live already 33.5 and 11.4). The nearby rule doesn't know there is sea between. Only Hawaii was looked at (domestic session, 12-26).
   - Goal: First a count of how many island pairs are this far off, then trips across water near the real counts
-  - Other: notes/T-7600-list.md (its end); docs/demand-worldwide.md 'Islands no road reaches' (T-2214). Not before 0.6; after the switch's rows are settled.
+  - Other: notes/T-7600-list.md (its end); notes/demand-checks.md (islands no road reaches) (T-2214). Not before 0.6; after the switch's rows are settled.
 - T-8075 [P3] {L:demand-ideas} {waits:set aside by Anita; plan: a survey comparison first (notes/T-8075-plan.md)} Fit walking to surveys and add bikes as a mode
   - Context: Anita 12-27, for later: more walks, fewer cars, bikes as a mostly cosmetic mode, train use about as now. On 41 real networks (no buses) trains are near or above real in most cities, but cars are far above (Paris 54% against 34%) and walks far below (22% against 40%). Bikes were T-634, closed 12-21.
   - Goal: Walking and car shares near published surveys, bikes shown apart from walks, train totals on the 41 real networks about as before
