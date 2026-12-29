@@ -46,16 +46,23 @@ export function boxChanges(n: ClockNode, box: HeldBox): boolean {
     s.open !== after[i].open || moved(s.off, after[i].off) || moved(s.half, after[i].half));
 }
 
-/** Stations sharing a piece share its rails until the next edit reaches them. */
+/** Each station keeps its references even if another station moving the same track goes away. */
 export function parseHeldRails(rows: Float64Array, node: (id: number) => ClockNode) {
   const entries = new Map<number, HeldOverlay | null>();
-  const changed = new Map<number, HeldBox | null>();
+  const changed = new Map<number, HeldBox>();
   const pieces = new Map<number, PlaneRails>();
   let k = 2;
   for (let i = 0; i < rows[1]; i++) {
     const id = rows[k++], len = rows[k++];
     const r = railsByPiece(rows.subarray(k, k + len)).get(id)!;
     pieces.set(id, r);
+    k += len;
+  }
+  const frames = rows[k++];
+  for (let i = 0; i < frames; i++) {
+    const id = rows[k++], len = rows[k++];
+    const { station } = heldBox(rows, k);
+    if (boxChanges(node(id), station)) changed.set(id, station);
     k += len;
   }
   while (k < rows.length) {
@@ -65,14 +72,10 @@ export function parseHeldRails(rows: Float64Array, node: (id: number) => ClockNo
       const piece = rows[k++];
       rails.set(piece, pieces.get(piece)!);
     }
-    const length = rows[k++], end = k + length;
-    while (k < end) {
-      const { station, next } = heldBox(rows, k);
-      const id = station.id;
-      if (!changed.has(id)) changed.set(id, boxChanges(node(id), station) ? station : null);
-      const box = changed.get(id);
+    const refs = rows[k++];
+    for (let i = 0; i < refs; i++) {
+      const box = changed.get(rows[k++]);
       if (box) boxes.push(box);
-      k = next;
     }
     entries.set(id, count || boxes.length ? { rails, boxes } : null);
   }

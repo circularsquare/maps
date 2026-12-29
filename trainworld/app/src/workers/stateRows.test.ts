@@ -98,10 +98,11 @@ console.log("stateRows: edits after a water mask keep their quick reply; ok");
     return api.held_rails_rows(Uint32Array.from(change.ids[0]), Uint32Array.from(change.ids[1]));
   };
   const patch = overlay();
-  assert(patch[1] === 0 && patch[2] === station && patch[4] > 0, "box without rails");
+  const waiting = parseHeldRails(patch, id => rows.nodeRow(id)!).entries.get(station);
+  assert(patch[1] === 0 && waiting?.boxes[0]?.id === station, "box without rails");
   assert(api.undo() === 0, "undo waiting side");
   const drop = overlay();
-  assert(drop[2] === station && drop[4] === 0, "undo drops the box");
+  assert(parseHeldRails(drop, id => rows.nodeRow(id)!).entries.get(station) === null, "undo drops the box");
 
   const single: ClockNode = { ...rows.nodeRow(station)!, slots: [0], slotOffs: [0], faces: [0, 3] };
   const box: HeldBox = { id: station, root: station, off: false, x: single.x, y: single.y, level: 0,
