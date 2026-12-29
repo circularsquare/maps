@@ -72,7 +72,8 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   not open.
 - **The seam** [T-4248]. The plane is the round world cut open along one line, `Network::seam`: at 180, until the map can draw
   a network cut elsewhere. Every stored x lies in the one world's width east of it, so a plain difference between two points is
-  right; only a ferry's points run on over it. A save, and everything that asks for longitude and latitude, gets -180 to 180
+  right; only a ferry's points run on over it, each the short way from the one before, and a port's berth from its landing, in the
+  game too: a ferry is never refused at 180. A save, and everything that asks for longitude and latitude, gets -180 to 180
   (`frame::fold`). The model can cut any network anywhere without changing it, and moves the cut out of the way of what is laid
   over it (`net/seam.rs`, `wasm/seam.rs`): on in the Rust tests, off in the game (`frame::SEAM_OPEN`).
 - **Running side** [T-3297]. One side per save, for trains, trams and buses alike: `right_hand`, one flag per
@@ -141,6 +142,10 @@ network as it lies, once. The camera is turned by whole worlds to where a round 
 A label or a mark, given by longitude, goes to the side nearest the middle of a view over 180 (`worldsEast`), and `mapView.ts`
 `followOver180` gives MapLibre's own `project` the same rule; `unproject` answers in -180 to 180. What a map shows runs on past
 180: compare it with `boxHolds` or `boxesMeet` (`viewBox`).
+
+A ferry's points are held one by one, so a leg over the edge of the world as the anchor holds it (180, or a round one's far side)
+is drawn in two pieces, out at one edge and in at the other (`tornAt` in `map/geo.ts`), as one line with its dashes and distances
+running on. The page has its route in -180 to 180; the water search gets it running on (`runOn` in `ferry/route.ts`).
 
 App code that compares world metres with a metre figure goes through `groundScale` or
 `groundDist` (`game/coords.ts`, T-306): station complexes (`Network::near_shapes` takes the scale),

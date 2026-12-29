@@ -135,6 +135,8 @@ networks"). The rail lines alone make the graph, so a network's rail layout is t
   ferry dashed (1.6 pitches on, 1.1 off); each stop off a station a small white dot with the ink outline (0.36 and 0.14 of
   a stroke), no name. Muted with the rail lines while something else is picked; a click selects the line, a hover shows
   its bullet and name.
+- **Over 180** [T-4248]. A ferry's sheet runs on past 180 (`busFrame` with a round anchor, `ranOn` for one drawn thin), so its
+  ports lie as near each other as on the ground, and `regions.ts` runs a region's box on the same way.
 - **No rail near** (no stop within 0.05 degrees of any rail region's stations' box): those lines make a graph of their own
   (`busGraph`: their stops the nodes, a station's one per complex; each hop's route kept to 15 m), split into regions as
   rail is and laid out the same way, so they pull on their own layout; drawn as thin, their stops as the dots above, no
