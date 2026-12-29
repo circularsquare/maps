@@ -20,6 +20,8 @@ notes/T-7581.md is the working-out behind the numbers. The old chat is not neede
 - T-8158 with T-8159, maglev's ramps (notes/T-8158-plan.md): coded, not reviewed. Its one failing test is settled in the plan, point 8 of "What changes": the test is right, `station_room` on master scales a ground length by the map's stretch. The fix is one line.
 - T-8151, cable stage 5, is finished and in the 17:15 landing (12-28). Central Park: 35,570 rides a day as a bus, 37,217 as a cable car; the
   wait 120 to 19.6 s; about 920 riders an hour each way with 12 cabins; the middle stop turns some away in the evening.
+- New from Anita's first cable cars (12-28), both need a task id and an outside check: notes/T-7581-cable-small-plan.md (default headways per mode, gauge, uneven
+  riders, rings, raspberry; can start any time) and notes/T-7581-cable-end-plan.md (round station, wire loop; after T-8181).
 - Order now: T-8180 (being built), T-8182 with T-8137 once T-8144 is on master, then T-8181. T-8152, the wiki (notes/T-7883-wiki-plan.md, file
   list ready), after T-8151 and T-8137, never beside T-8181 (both change CABLE_TRACK). T-8117, cable car texts, after T-8171.
 
