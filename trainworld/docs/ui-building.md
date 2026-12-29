@@ -45,6 +45,8 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   and redo, and "Construct blueprints", which builds every blueprint that is not disabled
   ([below](#the-select-tool)). The total is red when it is more than the cash on hand. It includes the new
   train cars that constructing starts, after spare cars.
+  When Construct refuses and identifies a place, click "Show on the map" beside the reason to see it.
+  The map stays put until then.
   Under the total and its upkeep line, above Construct, is the **Cost breakdown**, collapsed
   by default. The breakdown scrolls within the pane.
   Open, it lists the blueprint by **part**: track joined by

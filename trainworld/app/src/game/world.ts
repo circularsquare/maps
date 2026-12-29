@@ -34,7 +34,8 @@ export const wideTrack = signal(false);
  * as `FLIP_*`, `id` the edge, line or node); null in a game not switched since it opened */
 export const flipSites = signal<{ right: boolean; sites: { kind: number; id: number }[] } | null>(null);
 /** A short message for the player: why an edit was refused, what a construct cost. */
-export const notice = signal<{ text: string; bad: boolean; at: number } | null>(null);
+type Notice = { text: string; bad: boolean; at: number; issueNodes?: number[] };
+export const notice = signal<Notice | null>(null);
 
 let sink: ((op: EditOp, early?: boolean | "rows" | "click", game?: number) => Promise<EditAnswer>) | null = null;
 /** workers/clockClient.ts hands over its edit function. */
@@ -69,11 +70,11 @@ export function knock() {
 
 /** T-5237: every notice said, newest last, as checks read it (`tw.noticeLog`): a probe that looks after a notice's
  * 7 s still finds it */
-export const noticeLog: { text: string; bad: boolean; at: number }[] = [];
+export const noticeLog: Notice[] = [];
 
-export function say(text: string, bad = false) {
+export function say(text: string, bad = false, issueNodes?: number[]) {
   if (bad) onRefuse?.();
-  notice.value = { text, bad, at: performance.now() };
+  notice.value = { text, bad, at: performance.now(), issueNodes };
   noticeLog.push(notice.value);
   if (noticeLog.length > 50) noticeLog.shift();
 }
@@ -254,8 +255,10 @@ async function sendEdit(op: EditOp, quiet: boolean, silent: boolean, early: bool
       else if (a.ok) clearBadNotice();
     }
     if (a.ok && !silent) afterEdit?.(op, a);
-  } else if (!a.ok && !quiet && a.issues.length) say(refusalText(op, a.issues), true);
-  else if (a.ok) {
+  } else if (!a.ok && !quiet && a.issues.length) {
+    const empty = op.op === "constructAll" && a.issues.length === 1 && a.issues[0] === "NothingToConstruct";
+    if (!empty) say(refusalText(op, a.issues), true, a.issueNodes);
+  } else if (a.ok) {
     if (TRAITS[op.op].lineStops || CLEAR_BAD_OPS.has(op.op)) clearBadNotice();
     if (!silent) afterEdit?.(op, a);
   }
