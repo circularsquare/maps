@@ -189,5 +189,13 @@
     "since": "2026-12-29",
     "by": "t8255",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-29",
+    "title": "Download three small files with airport passenger counts?",
+    "text": "OK to download three small files (about 2.3 MB together) with passenger counts for airports that still bring no airport trips? (1) Australia's transport statistics office, bitre.gov.au: airport traffic 1985 to 2025, an Excel file, about 1.1 MB, for Avalon near Melbourne. (2) Bolivia's civil aviation authority, dgac.gob.bo: December 2025 statistics, PDF, 0.8 MB, for Santa Cruz (Viru Viru). (3) The Bahamas tourism office, tourismtoday.com: visitor arrivals 2025, PDF, 0.4 MB, for Freeport. My pick: yes. They may turn out not to list the airport; then nothing changes.",
+    "since": "2026-12-29",
+    "by": "world",
+    "role": "world"
   }
 ]
