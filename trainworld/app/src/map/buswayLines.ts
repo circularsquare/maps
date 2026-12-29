@@ -1,3 +1,4 @@
+import { lonNear } from "../game/frame";
 import { world } from "../game/world";
 import { toLngLat } from "./geo";
 import type { Overlay } from "./overlay";
@@ -20,7 +21,10 @@ export function buswaysOf(overlay: Overlay, visibleOnly = false): { key: string;
     const pts = n.edgePts.get(e.id);
     if (!pts || pts.length < 6) continue;
     const ll: number[] = [];
-    for (let k = 0; k + 2 < pts.length; k += 3) ll.push(...toLngLat(pts[k], pts[k + 1]));
+    for (let k = 0; k + 2 < pts.length; k += 3) {
+      const [lng, lat] = toLngLat(pts[k], pts[k + 1]);
+      ll.push(k ? lonNear(lng, ll[ll.length - 2]) : lng, lat);
+    }
     lines.push(ll);
     keys.push(`${e.id}:${e.lengthM}:${ll[0]},${ll[1]}`);
   }

@@ -133,10 +133,7 @@ function zonesOfLines(lines: Float32Array[], a: ReturnType<typeof anchor>): City
   }
   /** node k's box in degrees: longitude follows x and latitude y alone, so the corners bound every
    * point tested */
-  const boxOf = (k: number): Box => {
-    const [w, latA] = toLngLat(t[4 * k], t[4 * k + 1], a), [e, latB] = toLngLat(t[4 * k + 2], t[4 * k + 3], a);
-    return [w - BOX_PAD, Math.min(latA, latB) - BOX_PAD, e + BOX_PAD, Math.max(latA, latB) + BOX_PAD];
-  };
+  const boxOf = (k: number): Box => boxFrom(t[4 * k], t[4 * k + 1], t[4 * k + 2], t[4 * k + 3], a);
   /** node k, which holds lines lo to hi (not included) */
   const visit = (k: number, lo: number, hi: number) => {
     if (lo >= n) return;
@@ -193,6 +190,12 @@ function crossed(pts: Float32Array, a: ReturnType<typeof anchor>, box: Box): Cit
   return [...out];
 }
 
+/** The padded box in degrees of one in local units of `a`; over 180 its east side runs on past it. */
+function boxFrom(x0: number, y0: number, x1: number, y1: number, a: ReturnType<typeof anchor>): Box {
+  const [w, latA] = toLngLat(x0, y0, a), [e, latB] = toLngLat(x1, y1, a);
+  return [w - BOX_PAD, Math.min(latA, latB) - BOX_PAD, (e < w ? e + 360 : e) + BOX_PAD, Math.max(latA, latB) + BOX_PAD];
+}
+
 /** Whether a drawn line's points from index `from` (of x, y, z triples) on lie, by their box, in cells
  * of zone `id`'s outline wholly inside it; false for a point not a number. */
 function restIn(id: CityId, pts: Float32Array, from: number, a: ReturnType<typeof anchor>): boolean {
@@ -205,8 +208,7 @@ function restIn(id: CityId, pts: Float32Array, from: number, a: ReturnType<typeo
     if (y < y0) y0 = y;
     if (y > y1) y1 = y;
   }
-  const [w, latA] = toLngLat(x0, y0, a), [e, latB] = toLngLat(x1, y1, a);
-  return inOutlineBox(id, outlines!.get(id)!, w - BOX_PAD, Math.min(latA, latB) - BOX_PAD, e + BOX_PAD, Math.max(latA, latB) + BOX_PAD);
+  return inOutlineBox(id, outlines!.get(id)!, ...boxFrom(x0, y0, x1, y1, a));
 }
 
 /** the zone `firstHolding` last found, tried first next time */
