@@ -456,17 +456,10 @@ impl Network {
     /// shared pushes, returns the owner's stored pushes.
     pub fn station_spread(&self, n: u32) -> Result<Vec<Push>, Issue> {
         let own = self.live_stored_spread(n);
-        if !own.is_empty() {
+        if !own.is_empty() || !self.station_faced(n) {
             return Ok(own);
         }
-        if self.station_faced(n) {
-            let sn = self.spread_node(n);
-            let (owner, _) = self.stored_spread_group(sn);
-            if owner != sn {
-                return Ok(self.live_stored_spread(owner));
-            }
-        }
-        Ok(vec![])
+        Ok(self.live_stored_spread(self.stored_spread_group(n).0))
     }
 
     /// Chainage inside `e` at `mid` when on-piece, else the middle of `[mid - half, mid + half]` clamped to `e`, and `sample - mid`.
@@ -1045,11 +1038,6 @@ impl Network {
         self.node_ok(n) && (self.port_count(n) <= 1 || !self.has_track_partner(piece, end, slot))
     }
 
-    fn expand_ghost(&self, nodes: &[u32], plats: &[SpreadPlatform]) -> (Vec<u32>, Vec<SpreadPlatform>) {
-        let (all_nodes, all_plats, _) = self.expand_cluster(nodes, plats.to_vec(), false, None);
-        (all_nodes, all_plats)
-    }
-
     pub(super) fn spread_clear_m(&self) -> f64 {
         if self.spreads_known { SPREAD_CLEAR_M } else { SPREAD_OPEN_CLEAR_M }
     }
@@ -1088,19 +1076,15 @@ impl Network {
     /// T-4941: `station_spread` for the platforms a ghost click would add, returning every stop node coordinated
     /// into the cluster so previews exclude those stations' existing stored pushes instead of double-counting them.
     pub(crate) fn spread_of_with_nodes(&self, nodes: &[u32], plats: &[(u32, u8, f64, f64, u8)], before: Option<&Before>) -> (Vec<u32>, Result<Vec<Push>, Issue>) {
-        let (all_nodes, all_plats) = self.expand_ghost(nodes, plats);
+        let (all_nodes, all_plats, _) = self.expand_cluster(nodes, plats.to_vec(), false, None);
         let res = self.spread_groups(&all_nodes, &all_plats, SpreadAsk { before, ..Default::default() }).map(|(p, _)| p);
         (all_nodes, res)
     }
 
-    /// T-5170: derive pushes for an active subset `subset` of a stored spread cluster (`stored` on `members`),
-    /// restricted to the stored cluster's pieces and never failing on later turnouts or clearances (so mixed-cluster
+    /// T-5170: derive pushes for some stations (their nodes and platforms) of a spread cluster (`stored` on `members`),
+    /// restricted to the cluster's pieces and never failing on later turnouts or clearances (so mixed-cluster
     /// and switched-off-partner pricing never drifts when unrelated track is drawn or constructed beside the cluster).
-    fn stored_subset_pushes(&self, stored: &[Push], members: &[u32], subset: &[u32]) -> Vec<Push> {
-        self.subset_pushes(stored, members, gather_members(subset, |m| self.station_plats(m, false)), false)
-    }
-
-    /// `stored_subset_pushes` of the subset's nodes and platforms, with its held ones as Construct lays them if `planned`.
+    /// `planned`: the held ones as Construct lays them.
     fn subset_pushes(&self, stored: &[Push], members: &[u32], (nodes, plats): (Vec<u32>, Vec<SpreadPlatform>), planned: bool) -> Vec<Push> {
         if stored.is_empty() || nodes.is_empty() {
             return vec![];
@@ -1711,9 +1695,7 @@ impl Network {
                 if !pushes.is_empty() {
                     computed.push((leader, pushes));
                 }
-                for &m in &cluster {
-                    done.insert(m);
-                }
+                done.extend(cluster);
             }
         }
         for (leader, pushes) in computed {
@@ -1775,11 +1757,8 @@ impl Network {
     }
 
     fn station_faces_any(&self, n: u32, hit: impl Fn(u16) -> bool) -> bool {
-        let any = |m: u32| self.node_platforms(m).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { face, .. }) if hit(face)));
-        match self.station_of(n) {
-            Some(s) => self.station_nodes(s).iter().any(|&m| any(m)),
-            None => any(n),
-        }
+        let nodes = self.station_of(n).map_or(std::slice::from_ref(&n), |s| self.station_nodes(s));
+        nodes.iter().any(|&m| self.node_platforms(m).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { face, .. }) if hit(face))))
     }
 
     pub(crate) fn store_split(&self, n: u32) -> (f64, f64) {
@@ -1788,36 +1767,23 @@ impl Network {
         if members.len() <= 1 {
             return self.pushes_price(&stored);
         }
-        let built_m: Vec<u32> = members.iter().copied().filter(|&m| self.station_built(m)).collect();
-        let bp_m: Vec<u32> = members.iter().copied().filter(|&m| !self.station_built(m) && !self.station_off(m)).collect();
-        let has_off = built_m.len() + bp_m.len() < members.len();
-        if built_m.is_empty() {
-            if bp_m.first() != Some(&n) {
-                return (0.0, 0.0);
+        let price = |of: &[u32]| {
+            if of.len() == members.len() {
+                return self.pushes_price(&stored);
             }
-            return if !has_off { self.pushes_price(&stored) } else { self.pushes_price(&self.stored_subset_pushes(&stored, &members, &bp_m)) };
-        }
-        if bp_m.is_empty() {
-            if built_m.first() != Some(&n) {
-                return (0.0, 0.0);
-            }
-            return if !has_off { self.pushes_price(&stored) } else { self.pushes_price(&self.stored_subset_pushes(&stored, &members, &built_m)) };
-        }
-        if built_m.first() == Some(&n) {
-            self.pushes_price(&self.stored_subset_pushes(&stored, &members, &built_m))
-        } else if bp_m.first() == Some(&n) {
-            let b_all = self.pushes_price(&self.stored_subset_pushes(&stored, &members, &built_m)).0;
-            let f_all = if !has_off {
-                self.pushes_price(&stored).0
-            } else {
-                let mut active = built_m;
-                active.extend(bp_m);
-                active.sort_unstable();
-                self.pushes_price(&self.stored_subset_pushes(&stored, &members, &active)).0
-            };
-            ((f_all - b_all).max(0.0), 0.0)
-        } else {
+            let plats = gather_members(of, |m| self.station_plats(m, false));
+            self.pushes_price(&self.subset_pushes(&stored, &members, plats, false))
+        };
+        let on: Vec<u32> = members.iter().copied().filter(|&m| !self.switched_off(m)).collect();
+        let (built, blueprint): (Vec<u32>, Vec<u32>) = on.iter().copied().partition(|&m| self.station_built(m));
+        if built.first() == Some(&n) {
+            price(&built)
+        } else if blueprint.first() != Some(&n) {
             (0.0, 0.0)
+        } else if built.is_empty() {
+            price(&blueprint)
+        } else {
+            ((price(&on).0 - price(&built).0).max(0.0), 0.0)
         }
     }
 
