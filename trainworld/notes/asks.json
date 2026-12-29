@@ -1,16 +1,8 @@
 [
   {
-    "id": "a-2026-12-29-37",
-    "title": "Download three files in your browser?",
-    "text": "Two sites refuse our downloads, so these three need your browser; leave them in Downloads. (1) https://www.bitre.gov.au/publications/ongoing/airport_traffic_data : the Excel file 'Airport traffic data 1985 to 2025 (calendar years)', 1.1 MB. (2) https://www.abs.gov.au/census/find-census-data/datapacks : 2016, Working Population Profile, SA2, Australia, short headers, 23 MB. (3) the same page: 2016 boundaries, SA2, ESRI shapefile, 22 MB.",
-    "since": "2026-12-29",
-    "by": "orch11",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-29-38",
-    "title": "Hats: good as drawn, and how often each?",
-    "text": "Eight hats, drawn at the size in the game. One rider in four would wear a hat you bought: of those, cat ears 25%, flower crown 20%, bunny ears 20%, conductor's hat 15%, cowboy hat 10%, frog hat 5%, wizard hat 3%, gold crown 2%. Good as drawn, and good shares? The gold crown is also the dearest (400 billion dollars), at 1 rider in 200. Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\rider-hats.png",
+    "id": "a-2026-12-29-49",
+    "title": "Track rule: a longer stop time counts at an end too",
+    "text": "For the stop times you approved, one track rule needs a few more words. New: At an end where trains carry on without reversing, they wait the normal stop time, or the longer one you set, and the platform counts them as stopping there. Old: At an end where trains carry on without reversing, they wait the normal stop time and the platform counts them as stopping there. For a player: if you set a longer stop time at such an end, trains wait that long there.",
     "since": "2026-12-29",
     "by": "orch11",
     "role": "main"

@@ -120,9 +120,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
-- T-8316 [P3] {L:small-fixes} The demandKept test sometimes fails on a busy computer
-  - Context: app/src/workers/demandKept.test.ts failed at lines 617, 655 and 749 on 12-29 in different trees, each after settled(), and passed with the same code on other runs. Find what settled() doesn't wait for, or whether a real race in the demand workers shows here.
-  - Goal: The cause is named and mended; the test passes 20 times in a row on a loaded computer
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -286,7 +283,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings (taking, 2026-12-29, agent t8322)
   - Context: Anita 12-29: 'while placing bus stops we should show the like distance reference rings, 500m and 1km like tram.' The tram stop tool draws them today; ports and other stations as they are.
   - Goal: The bus stop tool shows the same 500 m and 1 km rings as the tram stop tool
-- T-8323 [P1] {L:map-look} The map's loading card shows percent and step again
+- T-8323 [P1] {L:map-look} The map's loading card shows percent and step again (taking, 2026-12-29, agent t8323)
   - Context: Anita 12-29, on the card over the map: 'i only wanted it removed for the one that shows while opening the page and waiting to enter the main menu', and 'undo the change to just say Loading... rather than showing a more specific step'. From T-8226 (338535498).
   - Goal: The card over the map shows its percent and names its step; the one before the main menu shows only the bar
 
@@ -317,7 +314,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
-- T-3836 [P3] {L:real-networks} Real network names in the player's language (taking, 2026-12-29, agent t3836)
+- T-3836 [P3] {L:real-networks} Real network names in the player's language
   - Context: Anita's yes 12-29: chosen once when a new game starts. Plan: notes/T-3836-plan.md. A small names file beside each city's save (being built, t3836), then the app and sim swap the names in (after T-8252). From in-game feedback 1795147183-e2778951 (Japanese).
   - Goal: A new game on a real network has station and line names in the game's language where the map has them; codes and later language changes leave names alone.
 - T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
@@ -427,7 +424,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says
-- T-8314 [P2] {L:timetables} {waits:after T-7791 on master, same schedule window; then a plan from its design} Set how long trains stand at each stop, in Exact
+- T-8314 [P2] {L:timetables} {waits:after T-7791 and T-8203's stored mode are on master; the plan is settled} Set how long trains stand at each stop, in Exact
   - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Design: notes/T-8314-design.md; after T-7791, same schedule window.
   - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
 - T-8073 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} Offer the 23 trial cities as real networks
@@ -462,6 +459,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
+- T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too
+  - Context: Anita 12-29: 'when i select a big track area and then construct the selection it doesnt construct the stations. i feel like itd make more sense if it did.' ui-building.md line 1064 says Construct already takes selected blueprint stations and track.
+  - Goal: Construct on a selected area builds the blueprint track and the blueprint stations inside it, at the price shown before the click
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -535,7 +535,7 @@ T-1345's LODES lumps (T-043).
 - T-5721 [P2] {L:region-redraws} {waits:world data's run synced: it changes pack_gate.py} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
-- T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first (taking, 2026-12-29, agent t6033)
+- T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first
   - Context: Her 12-29: fix exclaves within one country generally, no confirmation; the whole world eventually ("we should do it eventually tho"). The rule is being built (t6033). The big data run does Malaysia, Kyrgyzstan and ten files' worth first, then each later batch's countries if that goes well (notes/big-data-run.md).
   - Goal: Every rebuild puts small cut-off pieces, coast and reclaimed land into the right zone; checks/split_zones.py --waiting then lists only rows with a known cause, anywhere in the world.
   - Other: Plan: notes/T-6033-plan.md

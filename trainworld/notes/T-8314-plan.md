@@ -44,7 +44,7 @@ A train stands for the longer of its normal stop time and the player's time. Pas
 
 R95 old → new, `trainworld/docs/track-rules.md:145,191`, landing with `--rules-ok`.
 
-“At an end where trains carry on without reversing, they wait the normal stop time and the platform counts them as stopping there.” → “At a continuing end, trains wait the longer of their normal stop time and the player's time, and the platform counts them as stopping there.”
+“At an end where trains carry on without reversing, they wait the normal stop time and the platform counts them as stopping there.” → “At an end where trains carry on without reversing, they wait the normal stop time, or the longer one you set, and the platform counts them as stopping there.” (the orchestrator's wording: the old row with only the changed words added)
 
 Keep R18, R49, R44, R24, R25, R67, R71, R28, R35 and R102. Preserve R21, R100, R61 and R117. `trainworld/docs/track-rules.md:78,103–115,128–129,140,144–145,163,173`.
 
