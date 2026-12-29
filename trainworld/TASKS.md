@@ -280,7 +280,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
-- T-3377 [P3] {L:open-source} Mod support beyond forks (taking, 2026-12-29, agent t3377)
+- T-3377 [P3] {L:open-source} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
@@ -470,8 +470,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health 12-29, track 1 (notes/code-health-2026-12-29-track.md): several entry points set up the same route, and a hover does the work twice. Before the bus update.
   - Goal: Hover and click share one path, with half the hover work
 - T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once
-  - Context: Code health 12-29, track 2 and 4 (notes/code-health-2026-12-29-track.md): nine wrappers with true/false in a row, and ten fields copied by hand. After T-7911 and T-8272.
-  - Goal: One options struct and one shared station struct
+  - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
+  - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
 - T-8356 [P2] {L:cleanup} The shader file gets room for the next change
   - Context: Code health 12-29, drawing 1: rendererShaders.ts is one line under the 2,000 line limit, so the next change to it fails. Plan notes/T-8356-plan.md. The markers half was dropped: T-8169 and T-8209 change that code anyway.
   - Goal: The line shaders have their own file, nothing looks different
@@ -482,8 +482,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health 12-29, game 1 (notes/code-health-2026-12-29-game.md): four tables list the kinds of price, and four kinds the game sends (12, 13, 14, 17) aren't shown by Blueprint.tsx. Check first what a player misses.
   - Goal: Every price kind is shown, and a new mode adds one row
 - T-8359 [P3] {L:cleanup} A setting reaches the simulation through one message
-  - Context: Code health 12-29, game 2 (notes/code-health-2026-12-29-game.md), open since 11-28: every setting is passed on by hand in 8 files. After T-8334.
-  - Goal: A new setting is one row in one table
+  - Context: Code health 12-29 (notes/code-health-2026-12-29-game.md), plan notes/T-8359-plan.md: the four building settings go in one message; today any display setting posts two needless ones. One table for the saved settings is dropped.
+  - Goal: A new building setting is sent in one place
 - T-8360 [P3] {L:cleanup} One function decides when an edit is answered
   - Context: Code health 12-29, game 3 (notes/code-health-2026-12-29-game.md): handleEdit steers by 7 flags. The split of saveFile.ts is dropped: it only moves code. Not beside T-8352.
   - Goal: handleEdit picks one of six answers from one function with its own tests
