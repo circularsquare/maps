@@ -44,7 +44,7 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   on its own packs, `work_from_home.scale_pack(id, stem=<root>/data/packs/<id>)` with `<root>` the scratch root: without `stem` it
   rewrites the live pack). Only where farming is at least 7% of jobs (World Bank SL.AGR.EMPL.ZS):
   China and the Philippines in; Japan, the US, Europe, Korea and Canada off. Shipped countries stay off until that solve.
-- Small exclaves and missing bits of coast are fixed without asking her (12-29); other redraws still need her look at a map.
+- Small exclaves, peninsulas and reclaimed land the borders leave out are fixed at each place's rebuild, without asking her (12-29); other redraws still need her look at a map.
 - Settled no's: Wroclaw's car times are ignored; no car speed 0.75x or population 1.25x. Airports and tourist spots fold
   into T-3270.
 - A country whose fit can't get near its census goes to her; no automatic local exception.

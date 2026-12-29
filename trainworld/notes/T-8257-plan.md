@@ -1,63 +1,66 @@
 # T-8257 plan: lines that overshoot a stop and come back
 
-VERDICT: simplest. Run the build's turnback step a second time, and let the check read the lengths trains really run. It mends the two real faults, both in Melbourne. The other listed hops are normal turns or were overstated by the check.
+VERDICT: simplest. Route every line again on the finished network, over the track that is there, with the function that already does it for old saves. It mends the two real faults, both in Melbourne.
+
+**Changed since the check (2026-12-29):** no second `cycle_line`, so no new crossovers, and the old way stays unless the new one is better. The claim that the way out is kept was wrong: routing again writes both directions. Tried on all 42 shipped files and in a real build. Done command, budget row and docs heading added.
 
 ## Rule
-**Each line of a real network takes its quickest round trip on the finished network, not on the part laid before it.** This is track rule R21 (one router, quickest full round trip) applied to the build. No new rule row.
+**Each line of a real network runs its quickest round trip on the finished network.** This is track rule R21 applied to the build. No new row.
 
 ## Cause
-- `sim/src/bin/realsave.rs`, the loop calling `cycle_line` ("Lay each line's turnback crossovers"): lines get their turns one after another. A line laid early can only use the crossovers there at that moment, plus its own. A later line's nearer crossover is never offered to it.
-- Shown by running the same loop again on the finished shipped files: in Melbourne two lines take a shorter way with no new crossover, and in the 32 other files built the current way nothing changes at all (9 older files not tried).
+- `sim/src/bin/realsave.rs`, the loop calling `cycle_line`: lines get their turns one after another. A line laid early can't use a nearer crossover a later line lays.
 
-| Melbourne line | Now | After a second pass |
+| Melbourne line | Now | After |
 |---|---|---|
-| 72, leaving Stop 57 High Street | 1,096 m to Stop 58 | 291 m |
-| CBE, leaving Dandenong | **68,150 m to Lynbrook** (map 8,420): on past Dandenong for 30 km, then back | 8,409 m |
+| 72, Stop 57 High Street to Stop 58 Bell Street | 1,096 m | 291 m |
+| CBE, Dandenong to Lynbrook | **68,150 m** (map 8,420): on past Dandenong for 30 km, then back | 8,409 m |
 
-- **CBE is new and the worst case.** A train's round trip takes 130 minutes at the busiest hour, and the line has 14 trains. Nobody listed it because `detours` (`pipeline/realauto.py:1651`) reads only the way out, and this is the way back.
-- Not known: why CBE's first pass did not lay its own crossover near Dandenong. The second pass answers it either way.
+- CBE is the worst case: a train's round trip takes 130 minutes at the busiest hour, 32 after. Nobody listed it because `detours` reads only the way out, and this is the way back.
+- Not known: why CBE's own pass laid no crossover near Dandenong.
 
-## The check overstates
-`hop_metres` adds up whole pieces of track from the save's path. Where a train turns just past a station, the piece it turns on is counted out and back in full, though the train uses only the part up to the crossover. The game's own lengths (`svc.lines[l].runs[r].stop_s`, metres along the run):
+## Changes
+1. `sim/src/track/wasm/mend.rs`: a small public function beside `cycle_line`, under the same `cfg`, that takes the world, calls `relay_load_lines(<all rail lines>, None)` and gives the world back. That call lays nothing. It keeps a new round trip only where the line still passes its check and the trip is both quicker and shorter; otherwise the line keeps what it had.
+2. `realsave.rs`: call it once, after the turnback loop and before trains are given out. Print each line whose length changed.
+3. `realsave.rs`, `_real_track.json`: write per line the metres between stops in both directions, from the game's own `runs[r].stop_s`.
+4. `realauto.py` `detours`: compare those with the model, both directions. Its walk over the save's edges goes; `hop_metres` stays for the model side. Limits stay (300 m more and 1.5 times).
+
+## Proof
+A scratch probe made the same choice with the sim's public calls (`CycleInput::on_track`, `cycle_rank`, the line check, the length). It did not call `relay_load_lines` itself.
+- All 42 shipped files, 1,840 lines: **only 72 and CBE change.** 1,823 lines come out on the same route. 13 come out on another route that is no quicker, so they keep theirs. 2 seconds at most a city.
+- In a real build of Melbourne from its inputs: the same two lines, all 108 running. Ten other cities built the same way: no line rerouted.
+
+## The check overstates the rest
+`hop_metres` adds up whole pieces of the save's path. Where a train turns just past a station, that piece is counted out and back in full, though the train goes only to the crossover.
 
 | Hop | Check | Real | Map | What it is |
 |---|---|---|---|---|
-| Melbourne 72, High Street to Bell Street | 1,524 | 1,096 | 291 | real fault, mended by the second pass |
+| Melbourne 72, High Street to Bell Street | 1,524 | 1,096 | 291 | real fault, mended |
 | St Petersburg T1, museum to Vasileostrovskaya | 1,726 | 1,435 | 1,017 | turns about 200 m past its first stop, normal |
-| Munich N20, Hauptbahnhof to Hauptbahnhof Nord | 7,121 | 527 | 241 | the map's line reverses here too, normal |
-| Munich S3, Ostbahnhof to Rosenheimer Platz | 2,352 | 1,817 | 1,090 | the map's line reverses here too, about 360 m past |
+| Munich N20, Hauptbahnhof to Hauptbahnhof Nord | 7,121 | 527 | 241 | the map's line reverses here too |
+| Munich S3, Ostbahnhof to Rosenheimer Platz | 2,352 | 1,817 | 1,090 | the same, about 360 m past |
 | Munich S5, Ostbahnhof to Sankt-Martin-Strasse | 2,543 | 2,014 | 1,286 | the same |
 | Prague 23, Kralovka to Malovanka | 4,948 | 322 | 72 | turns about 125 m past its first stop, normal |
-| Budapest N19, Szent Gellert ter to Rudas | 1,579 | 1,188 | 960 | the map's line reverses here too, normal |
+| Budapest N19, Szent Gellert ter to Rudas | 1,579 | 1,188 | 960 | the map's line reverses here too |
 
-So T1 does not pass Vasileostrovskaya and return, as the task says. It runs a little past the museum stop and comes back through it.
-
-## Changes
-1. `realsave.rs`: run the turnback loop once more over all lines, each with its stored way back cleared (`d.back = None`) and its way out kept. Take the new way only if the line still runs. One function called twice. On the second pass print the lines whose length changed.
-2. `realsave.rs` `_real_track.json`: write per line the metres between stops for both directions, from `stop_s`.
-3. `realauto.py` `detours`: compare those with the model, both directions. The walk over the save's edges goes; `hop_metres` stays for the model side. Limits stay (300 m more and 1.5 times).
-
-Cost: 0.1 to 21 s a city (Osaka), in the build only. No change for players' edits, loading or speed.
-
-## What the new check lists
-Tried on 39 builds. Besides 72 and CBE: Munich S3 and S5, two Moscow trams (23 and 30) at one place by Voykovskaya (936 m, map 588), Osaka KB at Suzurandai (1,436 m, map 730). Each turns at the nearest crossover, 170 to 370 m past its stop. Over 400 m longer one way than the other, but not on that list: Melbourne WIL, Osaka Wakayama Line, a Guangzhou line at Zhuliao, and New York G (no map figure to compare).
-**Leave these.** They are few, trains do turn beyond the platform there, and each costs under a kilometre.
+T1 does not pass Vasileostrovskaya and return, as the task says.
+After the fix the new check lists, on 39 builds: S3, S5, Moscow trams 23 and 30 at Voykovskaya (936 m, map 588) and Osaka KB at Suzurandai (1,436 m, map 730). Each turns at the nearest crossover, under 400 m past its stop. **Leave these.**
 
 ## Readers
-- The way back a line runs: train counts, round trips and capacity all follow in the build, since trains are given out after the loop. So the second pass goes before T-8248's fitting of trains. CBE will need fewer trains or run more often.
-- `detours` in `auto_<city>.json`: `print_detours` and `cmd_ship`. Same shape, plus the direction.
-- A crossover the first pass laid and nobody now uses may stay (72). It costs nothing to leave. Not checked.
+- Train counts, round trips and capacity: worked out after this step, so they follow. CBE goes from 14 trains to 3 once T-8248's step has run too.
+- `detours` in `auto_<city>.json`: read by `print_detours` and `cmd_ship`. Same shape, plus the direction.
+- `relay_load_lines` itself does not change, so loading old saves is untouched.
+- The crossover 72 used before may now be spare. It stays. Not checked.
 
-## Tests
-- Rust, on a small network: a line ending at a through station, then a second line whose crossover lies nearer. After both passes the first turns at the nearer one, and a third pass changes nothing.
-- Python, `detours`: a hop long only on the way back is listed; a normal turn on a long piece is not.
-- After the rebuild: Melbourne's CBE from Dandenong to Lynbrook under 9 km, 72 at 291 m, and no line lost in any city.
+## Tests and done
+- Rust, `sim/src/track/wasm/mend_tests.rs`, under rule R21: a line ends at a through station and turns far beyond it; a second line lays a nearer crossover. After the call the first turns there, a line already on its quickest trip keeps its route, no piece is added, and a second call changes nothing.
+- Python, `pipeline/test_realauto_places.py`: `detours` lists a hop long only on the way back, and not a normal turn on a long piece.
+- Done command, together with T-8248: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, then `venv/Scripts/python.exe -m unittest trainworld/pipeline/test_realauto_places.py`. Both allowed for a Gemini and a Claude worker.
+- Budget row: **Trip figures, sim** (`--full`, as routes move). No benchmark, no game run.
+- Docs: `docs/architecture.md` "Real networks", one sentence.
+- World data, after the rebuild: CBE from Dandenong to Lynbrook under 9 km, 72 at 291 m, no line lost.
 
 ## What the player sees
-In a new Melbourne game, CBE trains turn at Dandenong and no longer run 30 km on towards Pakenham, and tram 72 leaves High Street straight away. Games already started keep the long way until the line is edited. A mend on load for one line in one city is not worth it.
+In a new Melbourne game CBE trains turn at Dandenong, and tram 72 leaves High Street straight away. Games already started keep the long way until the line is edited. A mend on load for one line in one city isn't worth it.
 
 ## Rebuild and shared files
-- Only Melbourne changes. It comes with the joint rebuild for T-8248 and T-8256. If that waits long, Melbourne alone is worth shipping for CBE.
-- Moscow: two lines get no way back on the second pass and keep what they had, as step 1 says. All 103 still run.
-- Shared with T-8248 and T-8256: `realsave.rs` (T-8256 before the first pass, this right after it, T-8248 after trains are given out), `pipeline/realauto.py`, `docs/architecture.md` "Real networks".
-- None of T-8252's files. `cycle_line` (`wasm/mend.rs`) is called, not changed.
+Only Melbourne changes. One worker builds this and T-8248 on top of T-8256, in `realsave.rs`, `realauto.py`, `docs/architecture.md`. None of T-8252's files (`save.rs`, `runs.rs`, `wasm/saves.rs`, `wasm/lines.rs`).

@@ -1,45 +1,54 @@
 # T-8248 plan: real networks open without capacity alerts or repeated line names
 
-VERDICT: simplest. Two steps at the end of the real-network build, in one new file. No list of cities, no change to the game, no save format change.
-Measured 2026-12-29 on the 42 files in `data/packs/real` with a scratch probe (`artifacts/trainworld/scratch/t8248`). No browser.
+VERDICT: simplest. One pass sets the trains of the lines that stand at a full place, one rule names lines. No list of cities, no save format change.
+
+**Changed since the check (2026-12-29):**
+- Trains: no loop. One pass with `Capacity::fill`, equal shares, never fewer trains at high demand than at medium. City Circle keeps 3 trains of 5.
+- `pass` no longer needs 0 rows: the report lists them.
+- Names: every renamed line's bullet is stored as it shows today. Routes are compared by code, read back from the name. Readers checked.
+- Train-km was counted on whole track pieces before. The figures here use the lengths trains really run.
+- Done command, budget row and docs heading added.
 
 ## Rules
-1. **A city opens with no place in the Issues list.** After its trains are set, the build takes trains off, one at a time, until nothing a line waits at is over 90% full.
-2. **Lines that share a name in a city are told apart by their two end stations.** The code stays on the bullet.
+1. **Each line gets the trains for the rate it can run with no place over 90% full.** Lines sharing a full place give up the same share.
+2. **Lines that share a name in a city are told apart by their two end stations.** The bullet does not change.
 
-## What an alert means
-- `app/src/ui/TroubleList.tsx` `itemsOf`: a row is a place over 100% or holding a whole train (red), or from 90% with a wait of 2 s or more (orange). One row per kind and nearest station.
-- The places come from `TrackApi.markers(level)` (`sim/src/track/wasm/service.rs`), so `markers` plus those two tests lists the rows without a browser.
-- The settle (`world/settle.rs`, `capacity/fill.rs`) already cuts a line's trains an hour until its fullest place is exactly full. The trains stay, and wait. That is why places stand at 100% with waits of 2 to 10 minutes.
-- `held_high` and `derive_s` in `realauto.py` are only read from the log for the report. Nothing acts on them.
+## Cause of the alerts
+133 rows in 18 of 42 cities at opening (07:00, high demand); medium 6 cities, low none.
+- 99 merges: lines sharing a track are given more trains than fit. `trim_lines` (`realcorridors.py:1268`) trims on an estimate that misses merges, turning and one-track stretches.
+- 23 turning: one platform turns 15 trains an hour. 11 one-track stretches: the crossover is over 450 m from the end platform (`throat.rs` `THROAT_MAX_M`).
+- The settle cuts each line's rate until its fullest place is exactly full. The trains that no longer fit stay and wait.
+- Against 8800: Moscow 26 and Hiroshima 6 agree. Hong Kong 16, here 4: the rest are probably crowded-line rows, which come from riders. This plan doesn't remove those, and fewer trains can add some. Berlin 13, here 15: not explained.
 
-## Counts at the opening hour (07:00, high demand)
-133 rows in 18 of 42 cities: mos 26, sai 19, ber 15, lon 14, osa 10, mel 9, sha 9, hij 6, cho hon nyc par tyo 4 or fewer, chs 3, gua hag ist ngo 1. At medium demand 6 cities, at low none. Only 2 rows are red (London: Aldgate, Vauxhall).
+## Fix 1: trains
+New `sim/src/real_finish.rs`, called in `realsave.rs` after `allocate_unallocated()`:
+1. For each demand level, rate = 0.9 x `fill`(settled rate / 0.9), all lines level. `fill` is used as it is.
+2. Set those rates with no train counts, to read the round trips at that load.
+3. A line the fill cut gets rate x round trip, rounded down, at least 1 (2, and even, on a ring run both ways), never more than it had. Medium is capped at high, low at medium. Every other line keeps its count.
 
-| Rows | Cause | Example |
+It has to follow `allocate_unallocated`: before the rates settle, round trips include huge waits (City Circle 282 minutes) and the shares come out wrong. Tried: City Circle fell to 1 train.
+
+**Result, all 42 finished files:** 133 rows to 0, at every level. Real builds of 11 cities (hij ngo hon mel ist chs gua sha ber mos osa) also give 0, with every line running. 7 s at most a city.
+- Over the 18 cities: trains 13,928 to 13,203 (-5.2%), train-km an hour at high demand -2.4%. Most lost: Melbourne -8.0%, London -5.9%, Moscow -3.8%, New York -3.6%. Riders not measured.
+- **City Circle now:** 5, 3, 1 trains become 3, 2, 1. A tram every 12 minutes at high demand (10 before), 15 at medium (14), 24 at low (the same).
+- 354 lines lose trains. The five that lose most run 2 or 3 trains, and rounding down leaves 1:
+
+| Line | Trains | Every (minutes, high demand) |
 |---|---|---|
-| 99 | Merges: lines sharing a track are given, together, all the trains it can carry. Trains an hour come from the map's `interval` or a default by kind of line. `trim_lines` (`realcorridors.py:1268`) already trims to 90%, but on an estimate that misses merges, turning and one-track stretches. | Moscow, Lobnya 26.7 an hour |
-| 23 | Turning: one platform turns 15 trains an hour. `realsave.rs` gives a terminal only to dead ends, so a line ending mid-network turns on one. The rest are two-platform ends at about 28 an hour. | Hiroden-honsha-mae; Schoeneweide |
-| 11 | One-track stretch at an end: the crossover is over 450 m from the platform (`throat.rs` `THROAT_MAX_M`), so the stretch between counts as single track, about 11 trains an hour each way. | Centrair |
+| Osaka NS | 2 to 1 | 6 to 11 |
+| Melbourne HBE, one pattern | 3 to 1 | 63 to 121 |
+| Moscow Leningradskiy vokzal - Zelenograd-Kryukovo | 3 to 1 | 36 to 69 |
+| Moscow Leningradskiy vokzal - Klin | 3 to 1 | 36 to 68 |
+| London Southern, one pattern | 3 to 1 | 35 to 66 |
 
-**Against the counts seen on 8800:** Moscow 26 and Hiroshima 6 agree. Hong Kong 16 against 4: in the picture its trips are nearly worked out, so the other 12 are most likely crowded-line rows, which come from riders and not from the build. Not checked. This plan does not remove those. Berlin 13 against 15: not explained. Its file copied from 8800 also gives 15. Two pairs of rows are "S X" beside "X" (Greifswalder Strasse, Landsberger Allee), which may be one row each in the game.
-
-## Fix 1: trains that fit
-New `sim/src/real_finish.rs`, beside `joined_names.rs`; called in `realsave.rs` after `w.allocate_unallocated()`, before `save::encode`.
-- For each demand level, take the places that limit a line, are over 90% and make trains wait 2 s or more, fullest first. Take one train from the capped line with the most trains an hour there (two from a ring run both ways, never the last), until the place's load is 90%. Apply all as one batch of `Op::TrainCounts`. Repeat until none is left.
-- Tried on all 42 files: 133 rows to 0, in 1 to 8 rounds, under 25 s a city (London 67 s with loading). Stop with an error after 40 rounds.
-- **Cost over the 18 cities:** trains 13,928 to 13,427 (-3.6%), train-km an hour -0.7%. It is small because the removed trains were mostly waiting. All lines still run. Riders not measured.
-- **Worst cases:** 186 lines lose trains. Melbourne's City Circle loses 71% of its trains an hour, one London Southeastern pattern 55%, Osaka's S 51%. Taking from the line that keeps the largest share instead spreads this but costs more train-km (Melbourne -4.0% against -1.0%).
-- **Not chosen:** a terminal at every line end. Hiroshima still has 4 rows, Nagoya its 1, and it adds $402M and $885M of building.
-- The build prints the rows left at each level, and `realauto.py` `report` puts them in `auto_<city>.json`. `pass` needs 0. This is the standing list of alerts per city.
+- 26 lines lose over 40%. Two softer ways of rounding leave too many rows, so rounding down stays. Up instead where down takes over a third of a line's trains: none loses over 40% (worst 29%), trains -4.5%, train-km -1.9%, but 33 rows stay in 8 cities (27 at high, 6 at medium, all orange, up to 99.5% at Clapham Junction). To the nearest: 56 rows in 12 cities.
+- The build prints the rows left, by the Issues list's own test (`TroubleList.tsx` `itemsOf`: over 100% or holding a train, or 90% with a wait of 2 s), from `TrackApi::markers`. `report` puts them in `auto_<city>.json`.
 
 ## Fix 2: names
-309 names are shared by 935 of 1,840 lines, in 39 of 42 cities.
-- 206 are patterns of one line: 115 with a short run inside another, 80 branches, 11 with the same stops.
-- 103 (26 cities) hold lines with no stretch in common: another operator's same code, or separate parts of one line.
-- 59 of the names have lines in different colours. Nothing else in the Lines tab tells them apart (`LinesTab.tsx:415` shows bullet and name).
-
-Rule, for a name two or more lines share: name = code, first station - last station (each up to any " / "); `symbol` = the code, so the bullet is unchanged. A name that already holds " - " stays. Where names are still equal, those with fewer stops than the longest get " express".
+309 names are shared by 935 of 1,840 lines, in 39 cities: 206 are patterns of one line, 103 are other operators' same code or separate parts of a line.
+- **Name** = code, first station - last station (each up to any " / "). A name that already holds " - " stays (21 lines). Where names are still equal, those with fewer stops than the longest get " express". 59 lines still share one: leave them.
+- **Bullet:** store as the symbol what `letterOf` (`lineLetter.ts`) gives for the old name: the number of "Line N" or "Bus N"; up to 5 capitals or digits, or 5 letters with a digit ("T3a", "c2c"), whole; else the first letter. Set it on every renamed line. The Rust copy of those three tests and `letterOf` share one list of cases in their tests.
+- **Order:** after colours are picked (`line_colour`, `palette_names`) and stations have their final names.
 
 | Now | Then |
 |---|---|
@@ -49,23 +58,21 @@ Rule, for a name two or more lines share: name = code, first station - last stat
 | EAL, EAL (Hong Kong) | EAL Lok Ma Chau - Admiralty; EAL Lo Wu - Admiralty |
 | 6, 6 (Berlin) | 6 Hauptbahnhof - Hohenstuecken Nord; the same with " express" |
 
-- Left: 59 lines in 29 sets keep an equal name (true doubles such as Chengdu 19, or three patterns between the same ends). Leave them.
-- Half the new names are over 33 characters, one in ten over 53, so the Lines tab cuts them. The start shows, and the bullet has the code.
-- Set `symbol` only where the bullet would show the old name whole (`lineLetter.ts`: up to 5 capitals or digits). Other names keep their first letter.
+The code stays in the stored name: the Lines tab's search and sort, group hovers and train tables use the name alone. Leaving the code out of the tab's row, beside the bullet, is a separate task in `app/`, not in this landing.
 
-## Readers of what changes
-- Names: `line_colour` and `palette_names` (`realsave.rs`) must see the code, so rename after colours are picked. `save_service` (`realauto.py:1787`) compares names with the shipped file and would call every renamed route lost: read the symbol where there is one. `readsave.py` already gives it. `routes_lost` and `line_key` read the net file, unchanged. `detours` prints the new name.
-- Train counts: `_real_track.json`, `<city>_holds.json` and the "slow" figures are written after this step, so they follow. `real_start_tests.rs` counts running lines, not trains.
+## Readers of names
+- `save_service` (`realauto.py:1787`): reads the code back by taking the line's own " first - last" (and " express") off the end, since the file holds its stops. It works on old and new files, at any length. Tried: all 914 renamed lines read back to their code, and no name of today is cut.
+- `realsave --resave`: also compare the symbol. Otherwise unchanged.
+- `TrainTable.tsx`: another line's row shows its name after the bullet, since the two now differ. "JC" alone becomes the bullet and the full name.
+- `cloneNames.ts`: a copy is "JC Nakatsugawa - Nagoya clone 1" (today "JC clone 1"), bullet J1 as today. A rename no longer changes the bullet, because the symbol counts as chosen. The player can still type one.
+- `lineGroups.ts`: a new game has no groups. A group a player makes takes its oldest line's long name on its pill until named.
 
-## Tests
-- Rust, in `real_finish.rs`: a small network given too many trains ends with no row at any level and every line with a train; the name rule on the five examples and one equal-ends set.
-- Python: `save_service` treats "JC Nakatsugawa - Nagoya" with symbol JC as route JC.
-- After the rebuild: old against new per city for lines running, trains, train-km and rows.
-
-## What the player sees
-A new game with a real network has no capacity rows on opening. Some busy lines have fewer trains, and trains don't queue. Lines with one code show where they run. Games already started don't change.
+## Tests and done
+- Rust, in `real_finish.rs`: two lines given too many trains at a merge end under 90%, with equal shares, whole trains, high never under medium; a line elsewhere keeps its count. Names: the five examples, an equal-ends set, and the bullet cases.
+- Python, `pipeline/test_realauto_places.py`: `save_service` reads "Southeastern Cannon Street - Dartford" as Southeastern, and leaves "Detkovo - Povarovo" alone.
+- Done command, together with T-8257: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`, then `venv/Scripts/python.exe -m unittest trainworld/pipeline/test_realauto_places.py`. Both allowed for a Gemini and a Claude worker.
+- Budget row: **Trip figures, sim**.
+- Docs: `docs/architecture.md` "Real networks".
 
 ## Rebuild and shared files
-- All cities with build inputs, once, with T-8256 and T-8257. 14 files have no inputs in `t8193/out`: cai cho hag lon nyc par qin sdj seo shy sin tia tor tyo. Rows in 6 of them (cho hag lon nyc par tyo). Both steps work on a finished file, as the probe did, so `realsave --resave` can call them behind a flag. Its check that trains and names stay the same then compares after the step.
-- Shared with T-8256 and T-8257: `realsave.rs` (T-8256 before the turnback loop, T-8257 right after it, this after trains are given out), `pipeline/realauto.py`, `docs/architecture.md` "Real networks".
-- None of T-8252's files (`save.rs`, `runs.rs`, `wasm/saves.rs`, `wasm/lines.rs`).
+All cities with inputs, once, with T-8256 and T-8257. 14 have none; 6 of those have rows (cho hag lon nyc par tyo). Both steps work on a finished file, so `--resave` calls them behind a flag. One worker builds this and T-8257 on top of T-8256. None of T-8252's files.
