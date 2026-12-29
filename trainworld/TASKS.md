@@ -196,7 +196,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8181 [P2] {L:other-modes} {waits:T-8221, which holds draw.rs and route.rs} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
-- T-8198 [P2] {L:other-modes} {waits:T-8117, T-8055, T-8129 and T-8179 part 1 on master, same files} Shift click makes a bus stop serve one direction
+- T-8198 [P2] {L:other-modes} {waits:T-3744, whose files it shares; tree t8198 is ready} Shift click makes a bus stop serve one direction
   - Context: Anita 12-28: where a one-way loop uses a road both ways, shift click could add a stop for one direction, and again to flip it. Discord players also find one-way loops clunky, and can't give the way back another road. Her words, the design and the later part: notes/T-8198.md. Related: requests g030, g238.
   - Goal: A bus stop can serve either direction or both, by shift click. What else players find clunky is read and planned.
 - T-8203 [P2] {L:other-modes} {waits:T-8129, T-8055 and T-8179 part 1 on master: it touches 35 files they change} Each line stores its own mode
@@ -359,7 +359,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} {waits:her yes to two rule rows (asks.py)} Blueprint track pushed by a planned station shows once
+- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once (taking, 2026-12-29, agent t8179c)
   - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
@@ -410,7 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8215 [P3] {L:real-networks} {waits:T-8193's city rebuild; then world data counts} Real networks built by country, players pick the zones
   - Context: Anita 12-28 wonders about building whole countries at a time toward a whole world network, players choosing which zones to include; today each of 42 cities is its own start. First step, world data: count lines, stations and lines left out for Taiwan, then Japan. No building before she has seen the counts.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
-- T-8240 [P2] {L:real-networks} Rebuilt trams don't take kilometres of detour between neighbouring stops
+- T-8240 [P2] {L:real-networks} {waits:world data, who takes it itself} Rebuilt trams don't take kilometres of detour between neighbouring stops
   - Context: 12-29: rebuilt Berlin, Moscow, Hong Kong and Hiroshima gained 15 tram hops of 1.4 to 8 km between stops 230-830 m apart; their old files are back. Hiroshima's 5 and 8 kept their stops, so it's the routing over the track. Six cities not in the game show long hops too. Details: end of notes/T-8193-plan.md.
   - Goal: The four ship with no new detour, and a build that gains one isn't shipped.
 
