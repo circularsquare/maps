@@ -1193,7 +1193,7 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         const SAME_MM: f64 = 0.01;
         let line = |c: &mut TrackApi, name: &str, stops: &[u32]| {
             let l = c.new_line_id();
-            assert_eq!(c.set_line_with_trains(l, stops, 4, 2, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{}", c.issues());
+            assert_eq!(c.set_line_with_trains(l, stops, 4, 2, 1, 0, 0, name.into()), 0, "{}", c.issues());
             l
         };
         let runs = line(&mut c, "Runs", &[west, east]);
