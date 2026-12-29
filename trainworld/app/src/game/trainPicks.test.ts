@@ -37,7 +37,6 @@ for (const vehicle of ["train", "tram"]) {
   const capital = vehicle === "tram" ? "Trams" : "Trains";
   const check = (key: keyof typeof en, expected: string, count = 2) =>
     same(new IntlMessageFormat(en[key], "en").format({ vehicle, count, wait: "2.5 min", station: "Park", time: "8:15", lines: count === 1 ? "Red" : "Red and Blue" }), expected, `${key} for ${vehicle}`);
-  check("exactStops.anyTip", `${capital} use any platform here`);
   check("schedulePanel.exactTip", `Move, add and remove single ${plural}`);
   check("schedulePanel.dailyTrains", `Daily ${plural}`);
   check("schedulePanel.dailyTrainsTip", `${capital} each way per day`);
@@ -50,9 +49,8 @@ for (const vehicle of ["train", "tram"]) {
   check("schedulePanel.dropTrainChanges", `Drop ${vehicle} changes`);
   check("schedulePanel.waitEven", `2.5 min if the ${plural} were evenly spaced`);
   check("endWhy.noTerminal", `${capital} turn on one platform. Build a terminal to use both.`);
-  check("endWhy.noRoom", `No room to fit a crossover, so ${plural} turn back on one platform.`);
-  check("endWhy.set", `${capital} turn on one platform. Click A in Edit stops to use both.`);
-  check("upgrades.terminalMissingCrossover", `A crossover is missing, so ${plural} turn back on one platform.`);
+  check("endWhy.noRoom", `No room to fit a crossover, so ${plural} turn back on fewer platforms.`);
+  check("upgrades.terminalMissingCrossover", `A crossover is missing, so ${plural} turn back on fewer platforms.`);
   check("trainMove.autoSpace", `Space ${plural} evenly with other lines`);
   check("trainMove.autoSpaceTip", `Moves this line's ${plural} to minimize the longest rider wait time. Manually adjusted ${plural} don't move.`);
   check("trainMove.autoSpaceAllFixed", `All ${plural} on this line were manually adjusted, so none were moved.`);

@@ -853,8 +853,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 .plat-btn.reverse { border: var(--ring) dashed var(--mk-reroute-ring); opacity: 0.85; }
 .plat-btn.discouraged { --mk-base: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.62; }
 .plat-btn.discouraged > .heading-chevron { color: var(--mk-reroute-ring); }
-.plat-btn.via { opacity: 0.7; }
-.plat-btn.discouraged.hot, .plat-btn.via.hot { opacity: 0.92; }
+.plat-btn.discouraged.hot { opacity: 0.92; }
 .plat-btn.cut { --mk-base: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.5; }
 .plat-btn.cut > .heading-chevron { color: var(--mk-cut-ring); }
 .plat-btn.cut.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--mk-cut-ring); opacity: 0.85; }
@@ -867,9 +866,6 @@ html.no-blueprints .stn-label.plan { display: none; }
 /* --chev-unit: screen px per unit of the chevron's drawing (stopMarkers.ts) */
 .plat-btn:not(.numbered) > .heading-chevron path { stroke-width: calc(var(--ring) / var(--chev-unit, 1)); }
 .plat-btn.on > .heading-chevron { color: var(--ct, #fff); }
-.plat-btn.any > .heading-chevron { display: none; }
-.plat-btn.any > .visit-num { text-box: trim-both cap alphabetic; letter-spacing: normal; }
-.plat-btn.any:not(.on) > .visit-num { color: var(--mk-route-ring); }
 .plat-btn.on.numbered > .heading-chevron { color: var(--c); filter: drop-shadow(0 0 1.5px var(--map-casing, #fff)); }
 /* T-5140: small gray line symbols + direction arrow on occupied exact-stop platforms */
 .plat-hint { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); display: inline-flex;

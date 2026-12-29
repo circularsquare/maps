@@ -251,6 +251,12 @@ impl RunStop {
             self.side = EXACT_ONLY;
         }
     }
+    /// The player's choice of the platforms `keys`, at least one, for a line's end.
+    pub(crate) fn pick(&mut self, keys: u16) {
+        let place = self.place.filter(|&p| keys & bit(p) != 0).unwrap_or(keys.trailing_zeros() as u8);
+        self.pin_to(self.node, self.side, Some(place));
+        self.light(keys);
+    }
     fn drop_list_of_one(&mut self) {
         if self.lit.count_ones() == 1 {
             self.lit = 0;
@@ -276,8 +282,6 @@ impl RunStop {
     pub(crate) fn any_place(&self, ok: impl Fn(u8) -> bool) -> bool {
         self.keys() == 0 || (0..u16::BITS as u8).any(|p| self.keys() & bit(p) != 0 && ok(p))
     }
-    /// How the app reads who chose the platform: 0 the game, 1 the player, 2 a list.
-    pub(crate) fn pin_code(&self) -> u8 { if self.lit != 0 { 2 } else { self.pin as u8 } }
     #[cfg(test)]
     pub(crate) fn check_list(&self) {
         let fits = self.place.map_or(self.side == EXACT_ONLY, |p| self.lights(p));
@@ -1017,6 +1021,11 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
         .map(|(idx, &(n, st))| pick_from(1, &mut used1, n, st, idx, r1_picks.len()))
         .collect();
     [r0, r1]
+}
+
+/// The run a train goes on with at the end of run `r`: the same lap again on a loop, else the way back.
+pub fn run_after(is_loop: bool, r: usize) -> usize {
+    if is_loop { r } else { 1 - r }
 }
 
 /// The run and hop a train on run `r` comes in on at its first stop (`Network::start_stand`): the other run's last

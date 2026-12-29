@@ -68,7 +68,7 @@ fn place(p: PathEntry) -> (u32, u8, u32) {
     (path_edge(p), path_key(p), part_field(p))
 }
 
-/// Why a turning end at a station with a second platform uses one. The numbers go to the app (`END_WHY` in `app/src/game/endWhy.ts`),
+/// Why a turning end at a station with several platforms uses one, or fewer than its list. The numbers go to the app (`END_WHY` in `app/src/game/endWhy.ts`),
 /// which shows the highest where a station's ends differ.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EndWhy {
@@ -97,8 +97,8 @@ pub struct EndTurn {
     /// The other platforms its trains use, each with a way in and out. Empty without a Terminal (E30), or without a list
     /// (`RunStop::lit`) at a station whose platforms name their tracks.
     pub alts: Vec<EndAlt>,
-    /// Why its trains use one platform; `None` where they use more, the end has no list or no second platform, or
-    /// neither a Terminal nor a crossover would open one.
+    /// Why its trains use fewer platforms than they could; `None` where they use all of its list, the end has no list or
+    /// no second platform, or neither a Terminal nor a crossover would open one.
     pub why: Option<EndWhy>,
 }
 
@@ -127,6 +127,12 @@ pub(in crate::track) fn other_platform_slot(net: &Network, station: u32, edge: u
         .filter(|&s| s != s_in && net.slot_has_platform(station, edge, s, false))
         .min_by_key(|&s| s.abs_diff(s_in))
         .or(partner)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The stations `turn_ways` was asked about.
+    pub(in crate::track) static WAYS_ASKED: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(vec![]) };
 }
 
 impl Network {
@@ -178,11 +184,28 @@ impl Network {
     /// For each of `tracks` at `station`, a line's way in from `line[0]`, which ends at the station, and its way out to
     /// `line[1]`, which starts there: over the fewest crossovers, then the shortest, on the side trains arrive.
     pub(in crate::track) fn turn_ways(&self, station: u32, tracks: &[TrackId], line: [&[PathEntry]; 2], view: View) -> Vec<[Option<AltWay>; 2]> {
+        #[cfg(test)]
+        WAYS_ASKED.with_borrow_mut(|at| at.push(station));
         let start = line[0].last().and_then(|&a| self.arrival_side(station, path_edge(a), path_dir(a)));
         let Some((start_s, fwd)) = start else { return vec![[None, None]; tracks.len()] };
         let runs = line.map(|path| self.stretches(path));
-        let limit = THROAT_MAX_M.max(self.own_turn_end(start_s, &runs));
+        let limit = self.turn_reach_m(start_s, &runs);
         tracks.iter().map(|&t| self.track_ways(station, t, start_s, fwd, &runs, limit, view)).collect()
+    }
+
+    /// How far out from `start_s` a line's ways to its platforms may take a crossover, m.
+    fn turn_reach_m(&self, start_s: f64, runs: &[Vec<PathStretch>; 2]) -> f64 {
+        THROAT_MAX_M.max(self.own_turn_end(start_s, runs))
+    }
+
+    /// Whether a way of `turn_ways` for a line ending with `line[0]`, or a leg of its throat, could take one of the crossovers
+    /// `xos`. Can say yes of one too far along the track, never no of one it takes.
+    pub(in crate::track) fn turn_ways_reach(&self, line: [&[PathEntry]; 2], xos: &[u32]) -> bool {
+        let Some(&arrive) = line[0].last() else { return false };
+        let station = self.path_nodes(arrive).1;
+        let Some((start_s, _)) = self.arrival_side(station, path_edge(arrive), path_dir(arrive)) else { return false };
+        let reach = self.turn_reach_m(start_s, &line.map(|path| self.stretches(path))) + self.platform_len(station) as f64;
+        xos.iter().any(|&x| [self.edge_a[x as usize], self.edge_b[x as usize]].into_iter().any(|n| self.passage_m(station, n) <= reach))
     }
 
     /// How far out from `start_s` the crossover a line turns back over ends, m: 0 where its runs part over none.
@@ -343,7 +366,7 @@ impl Network {
                     _ => None,
                 })
                 .collect();
-            if alts.is_empty() {
+            if alts.len() < listed.len() {
                 // (a way once blueprint track is built needs no reason: the platform waits for construction)
                 let planned = self.turn_ways(station, &tracks, line, View::Planned);
                 let mut cut_off = listed.iter().zip(&planned).filter(|(_, ways)| ways.iter().any(Option::is_none)).map(|(x, _)| x.0).peekable();

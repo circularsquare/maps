@@ -1313,7 +1313,7 @@ fn stands_by(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                 let tg = x.rail.tangent(cs, if flip { -ahead } else { ahead });
                 let st = kept.then(|| stored[r][i]);
                 let (side, place, pin) = st.map_or((-1.0, -1.0, -1.0), |q| {
-                    let pin = net.circuit(l).arriving(r, i).pin_code() == 1;
+                    let pin = net.circuit(l).arriving(r, i).is_pinned();
                     (q.side as f64, q.place.map_or(-1.0, |p| p as f64), pin as u8 as f64)
                 });
                 let seg = ls.runs[via_run].segs[j];

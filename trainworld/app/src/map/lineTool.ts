@@ -17,7 +17,6 @@ import type { LineVia } from "../game/types";
 import { gameStamp, queryClock } from "../workers/clockClient";
 import type { EditOp, PlaceOut, PlaceStop, PlaceVia } from "../workers/protocol";
 import { slotLines } from "./trackStrokes";
-import { ANY_PLACE } from "./stopCircleLayout";
 import { spotOf, type StopHit, type StopTier } from "./stopMarkers";
 import { nearestOn } from "./stationSnap";
 import { touchInput } from "./touch";
@@ -76,12 +75,13 @@ export function aimAt(tk: Tools, px: number, py: number, shiftKey: boolean): Aim
     const op = placeOp(line, row.by, (by) => stopBy(line, row, by, mark));
     return op ? { op, mark } : rowGone();
   }
-  if (shift && onMark?.place === ANY_PLACE) return { hint: null, bad: false };
   // T-3981, T-5203
   if (shift && stops.isExact()) return waypoint();
   const station = (mark: StopHit): Aim =>
     stops.isRefused(mark.id) ? { refused: mark } : { op: { op: shift ? "oneWayStop" : "toggleStop", line, station: Number(mark.id) }, mark };
-  if (onMark) return onMark.side === null ? station(onMark) : { op: stops.circleOp(line, onMark), mark: onMark };
+  // (a shift-click is about the station, whichever circle of it is under the pointer)
+  if (onMark && (shift || onMark.side === null)) return station({ id: onMark.id, side: null, place: 0 });
+  if (onMark) return { op: stops.circleOp(line, onMark), mark: onMark };
   const dot = stops.viaAt(px, py);
   if (dot) return { op: { op: "linePlace", line, out: dot.via.n }, via: dot.via };
   const xo = shift ? null : xoAt(tk, px, py);

@@ -177,7 +177,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().position(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([0.0, place, rs.node as f64, n(0, k), rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(0, k).pin_code() as f64]);
+            out.extend([0.0, place, rs.node as f64, n(0, k), rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(0, k).pin as u8 as f64]);
         }
         for (k, rs) in r1.iter().enumerate() {
             let place = if crate::track::runs::exact_closed(r0) && d.stops.first() == Some(&rs.serves) {
@@ -189,7 +189,7 @@ impl TrackApi {
             } else {
                 d.stops.iter().rposition(|&x| x == rs.serves).map_or(-1.0, |i| i as f64)
             };
-            out.extend([1.0, place, rs.node as f64, n(1, k), rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(1, k).pin_code() as f64]);
+            out.extend([1.0, place, rs.node as f64, n(1, k), rs.side as f64, rs.place.map_or(255.0, |p| p as f64), d.circuit.arriving(1, k).pin as u8 as f64]);
         }
         out
     }
