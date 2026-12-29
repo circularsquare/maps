@@ -67,7 +67,7 @@ fn t7165_removal_keeps_two_platforms_of_one_station() {
         assert_eq!(ring[0], [a]);
     }
     let mut ring = [vec![a, other, b, c], vec![]];
-    reclose_exact_loop(&mut ring[0], 0, true);
+    reclose_exact_loop(&mut ring[0], None, true);
     let leave = ring[0][0];
     assert!(drop_b(&mut ring));
     assert_eq!(ring[0], [leave, other, c, a]);

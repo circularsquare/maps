@@ -244,8 +244,8 @@ export type EditOp =
   /** T-3962, the track chip: the line's stop `station`, for its run heading `heading` (radians, world frame), stops at
    * station `at` (its own platform or one beside serving that way) */
   | { op: "stopPick"; line: number; station: NodeId; heading: number; at: NodeId }
-  /** T-1791, the group view's stop edits, all keeping the line's path: stop `index` out (an end's removal cuts the path back), the line ended at stop `index` (the stops past it toward the nearer end go), a station the line passes made a stop; refused with "LinePath" */
-  | { op: "dropStop"; line: number; index: number }
+  /** T-1791, the group view's stop edits, all keeping the line's path: every visit of `station` out (an end's removal cuts the path back), the line ended at stop `index` (the stops past it toward the nearer end go), a station the line passes made a stop; refused with "LinePath" */
+  | { op: "dropStop"; line: number; station: NodeId }
   | { op: "endLineAt"; line: number; index: number }
   | { op: "stopPassed"; line: number; station: NodeId }
   /** T-4896: the line on exact stops or back on simple stops (`TrackApi::set_line_exact`): one edit, no run or figure moves */

@@ -104,7 +104,7 @@ fn ring_compares_against_arrival() {
     let new = RunStop::pinned(t, old.side, Some(to));
     d.circuit.update_runs(&a.w.net, |runs| {
         *runs = [vec![old, runs[1][1]], vec![]];
-        reclose_exact_loop(&mut runs[0], 0, true);
+        reclose_exact_loop(&mut runs[0], None, true);
     });
     d.loop_kind = crate::track::net::LoopKind::Circle;
     assert!(super::platforms::slot_fits(&d, 0, 1, &new));

@@ -2045,12 +2045,13 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   The Lines and Stations tabs' hand order is a rank per line
   and per node on the network (`set_list_order`, `list_order`), outside the undo history, saved in
   `LOR1`; a deleted line's rank stays with its id, so an undo puts it back in its place.
-  The group view edits stops (`wasm/lines.rs`): `drop_stop(line, i)` takes a stop out of both
-  directions, an exact line's too, and routes the line again via `commit_line`. `end_line_at(line,
+  The group view edits stops (`wasm/lines.rs`): `take_stop(line, station)`, which the map's click and the line
+  panel's × ask for too, takes every visit of a station off both ways, an exact line's too, and routes the line again. A
+  loop's two ways close again at the new first station, or at its next stop where the way back doesn't stop there. `end_line_at(line,
   i)` drops the stops past `i` toward the nearer end (the later end when level) the same way.
   `stop_passed(line, station)` makes a station the path passes a stop. Each is
-  one ordinary service edit and one undo. Per `docs/track-rules.md` R35, `drop_stop` never refuses for a
-  rail line even if a train turned back there or the line stops running (`drop_stop` and `end_line_at` do
+  one ordinary service edit and one undo. Per `docs/track-rules.md` R35, `take_stop` never refuses for a
+  rail line even if a train turned back there or the line stops running (`take_stop` and `end_line_at` do
   not apply to bus or ferry lines; `end_line_at` requires an interior stop on a 3+ stop rail line).
   A line with one stop or none is inactive: no route, no trains, nothing refused (T-1242).
 

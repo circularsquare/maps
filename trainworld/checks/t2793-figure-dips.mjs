@@ -134,7 +134,7 @@ try {
       };
       let ops = [], note;
       if (name === 'trains') { const t = w().lineStats[pick.id].trainsNeeded; ops = [{ op: 'setTrainCount', line: Number(pick.num), trains: t.map((n) => (n > 0 ? n + 1 : 0)) }]; note = `${pick.name} ${w().lineStats[pick.id].km | 0} km`; }
-      else if (name === 'dropStop') { ops = [{ op: 'dropStop', line: Number(pick.num), index: pick.stops.length >> 1 }]; note = `${pick.name} ${w().lineStats[pick.id].km | 0} km, stops ${pick.stops.length}`; }
+      else if (name === 'dropStop') { ops = [{ op: 'dropStop', line: Number(pick.num), station: Number(pick.stops[pick.stops.length >> 1]) }]; note = `${pick.name} ${w().lineStats[pick.id].km | 0} km, stops ${pick.stops.length}`; }
       else if (name === 'twoEdits') { ops = [headwayOp(byKm[2]), headwayOp(byKm[4])]; note = `${byKm[2].name}, ${byKm[4].name}`; }
       else if (!['zone', 'openZone', 'roughView', 'forceRough', 'restart', 'restartEdit', 'editDuring', 'stopThenSchedule', 'lod', 'lodEdit', 'fast', 'lineKind', 'lineCars'].includes(name) && !name.startsWith('burst')) { ops = [headwayOp(pick)]; note = `${pick.name} ${w().lineStats[pick.id].km | 0} km type=${w().lineStats[pick.id].type}`; }
       const base = R.snap(), samples = [];
@@ -202,7 +202,7 @@ try {
         // a stop dropped, the timetable of the same line changed while its riders are worked out
         const l = byKm.find((x) => x.stops.length > 6) ?? byKm[0];
         out.note = `${l.name} ${w().lineStats[l.id].km | 0} km`;
-        out.answers = [(await tw.client.edit({ op: 'dropStop', line: Number(l.num), index: l.stops.length >> 1 }))?.ok];
+        out.answers = [(await tw.client.edit({ op: 'dropStop', line: Number(l.num), station: Number(l.stops[l.stops.length >> 1]) }))?.ok];
         await sleep(4000);
         out.answers.push((await tw.client.edit(headwayOp(w().save.lines.find((x) => x.id === l.id), 1.1)))?.ok);
       } else if (name === 'lod') {
@@ -224,7 +224,7 @@ try {
           const id = l.stops[Math.floor(k * l.stops.length)];
           views.push(stations.get(id));
         }
-        out.answers = [(await tw.client.edit({ op: 'dropStop', line: Number(l.num), index: l.stops.length >> 1 }))?.ok];
+        out.answers = [(await tw.client.edit({ op: 'dropStop', line: Number(l.num), station: Number(l.stops[l.stops.length >> 1]) }))?.ok];
         if (!out.answers[0]) throw Error('lodEdit: stop removal failed');
         out.note = `${l.name} ${w().lineStats[l.id].km | 0} km, then zoomed to its stops`;
       } else if (name === 'fast') {

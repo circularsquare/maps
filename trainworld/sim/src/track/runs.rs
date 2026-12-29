@@ -338,16 +338,13 @@ pub fn exact_closed(stops: &[RunStop]) -> bool {
     stops.len() >= 3 && stops[0].node == stops[stops.len() - 1].node
 }
 
-/// Re-close the lap of way `r` after its first and closing stop went: the way out at the next one, and the way back at the
-/// one before, so that a loop's two ways still start at one station.
-pub fn reclose_exact_loop(run: &mut Vec<RunStop>, r: usize, was_closed: bool) {
-    if !was_closed || run.len() < 2 || run[0].node == run[run.len() - 1].node {
-        return;
-    }
-    if r == 0 {
+/// Re-close a loop's lap after its first and closing stop went: at station `start` where it still stops there, else at its
+/// next stop. The way back asks for the way out's first station, so that both start at one.
+pub fn reclose_exact_loop(run: &mut Vec<RunStop>, start: Option<u32>, was_closed: bool) {
+    if was_closed && run.len() >= 2 && run[0].node != run[run.len() - 1].node {
+        let at = run.iter().rposition(|s| Some(s.serves) == start).unwrap_or(0);
+        run.rotate_left(at);
         run.push(run[0]);
-    } else {
-        run.insert(0, run[run.len() - 1]);
     }
 }
 
@@ -509,15 +506,16 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
         return false;
     }
     let was_closed = exact_closed(&runs[r]);
+    let start = if r == 1 { runs[0].first().map(|s| s.serves) } else { None };
     runs[r].remove(idx);
     if was_closed && idx == 0 {
         runs[r].pop();
-        reclose_exact_loop(&mut runs[r], r, true);
+        reclose_exact_loop(&mut runs[r], start, true);
     } else if was_closed && idx == runs[r].len() {
         if !runs[r].is_empty() {
             runs[r].remove(0);
         }
-        reclose_exact_loop(&mut runs[r], r, true);
+        reclose_exact_loop(&mut runs[r], start, true);
     }
     // run 0 is the one stops are added to: a run 1 left alone would be a dead end for the next click
     if runs[0].is_empty() {
@@ -529,7 +527,7 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
 /// Take off every stop `keep(run_idx, stop_idx, stop)` refuses.
 pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
     let was_closed = [exact_closed(&runs[0]), exact_closed(&runs[1])];
-    let mut changed = false;
+    let (mut changed, mut start) = (false, None);
     for (r, run) in runs.iter_mut().enumerate() {
         let before = run.len();
         let mut i = 0;
@@ -551,7 +549,8 @@ pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize
         if run.len() != before {
             changed = true;
         }
-        reclose_exact_loop(run, r, was_closed[r]);
+        reclose_exact_loop(run, start, was_closed[r]);
+        start = run.first().map(|s| s.serves);
     }
     changed
 }

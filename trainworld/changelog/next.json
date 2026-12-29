@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t7783-1",
+      "text": "quickly clicking several stops in a line group's view now takes off all of them, not only the first",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7783",
+      "by": "cloud1",
+      "at": "2026-12-29T03:16:22Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "t8220-1",
       "text": "a one-way loop with a waypoint no longer stops running when you remove one of its stops",
       "edited": null,

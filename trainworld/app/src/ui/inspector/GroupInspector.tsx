@@ -4,7 +4,7 @@
 // key stops named in full rows, the rest as ticks; crossing lines as bars and bullets as the related
 // lines view draws them; each line's bullet at its ends, floating at the top while its top is
 // scrolled away. A click on a stop takes it out (Shift-click ends the line there); a click where it
-// passes adds one. All keep the line's path (sim `drop_stop`, `end_line_at`, `stop_passed`).
+// passes adds one. All keep the line's path (sim `take_stop`, `end_line_at`, `stop_passed`).
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { demandAt, lineSeconds } from "../../game/clock";
@@ -25,10 +25,10 @@ import { count } from "../../game/format";
 import type { LineInput, WorldView } from "../../game/types";
 import { selection } from "../../game/ui";
 import { linesStoppingAt } from "../../game/placeLineOrder";
+import { queueLineStopEdit } from "../../game/lineActions";
 import { busStopsById, edit, lineIndicesAt, stationNames, stopsById, world } from "../../game/world";
 import { drawnReversed } from "../../game/northUp";
 import { scrollerOf } from "../scroller";
-import type { EditOp } from "../../workers/protocol";
 import { locateLine } from "../locate";
 import { RENAME_KEY } from "../toolKeys";
 import { tipBullet } from "../tip";
@@ -36,6 +36,7 @@ import { Chip, Icon } from "../widgets";
 import { NameEdit } from "./NameEdit";
 import { useTitleEditor } from "./titleEditor";
 import { TwoRows } from "./LineInspector";
+import { dotEdit, indexOfRef, refAt, stopDot } from "./stopEdits";
 import { GroupChartButton } from "./SchedulePanel";
 import { t, tSeries } from "../../i18n";
 import { mobileDevice } from "../../workers/deviceMemory";
@@ -53,14 +54,6 @@ function trainsNow(w: WorldView, l: LineInput) {
   const st = w.lineStats[l.id];
   const lev = demandAt(lineSeconds(st));
   return { n: st?.status === "running" ? trainsNowAt(l.id) : 0, lev };
-}
-
-/** One stop edit at a time: a second click before the world has the first would count from stale indices. */
-let editing = false;
-async function change(op: EditOp) {
-  if (editing) return;
-  editing = true;
-  try { await edit(op); } finally { editing = false; }
 }
 
 /** The last layout, kept while its inputs are the same (ordering tries every arrangement per row). */
@@ -258,7 +251,6 @@ export function GroupInspector({ group }: { group: number }) {
                   const c = row.cells[k];
                   if (!c) return null;
                   const st = w.lineStats[l.id];
-                  const n = l.stops.length;
                   const rail = !!st && !st.bus;
                   const B = tipBullet(l.letter, l.colour, shapeOf(l.id));
                   const [x0, x1] = hitOf(k, r), x = lay.xs[k][r];
@@ -267,9 +259,11 @@ export function GroupInspector({ group }: { group: number }) {
                     ? <circle class="dot" cx={x} cy={row.y} r={PILL / 2 - 1.5} fill={l.colour} />
                     : <rect class="dot" x={x - BAR / 2 - 1} y={row.y - TICK / 2 - 1} width={BAR + 2} height={TICK + 2} fill={l.colour} />;
                   if (c.index < 0) {
+                    // (the visit the click adds: a second click finds it there)
+                    const more = refAt([...l.stops, c.station], l.stops.length);
                     const tip = rail ? t("groupInspector.addStop", { line: B, station: nm(c.station) }) : t("groupInspector.passesStation", { line: B, station: nm(c.station) });
                     return (
-                      <g class={"group-cell" + (rail ? " edit" : "")} data-tip={tip} onClick={rail ? () => void change({ op: "stopPassed", line: l.num, station: Number(c.station) }) : undefined}>
+                      <g class={"group-cell" + (rail ? " edit" : "")} data-tip={tip} onClick={rail ? () => void queueLineStopEdit(l.id, (cur) => (indexOfRef(cur, more) < 0 ? { op: "stopPassed", line: l.num, station: Number(c.station) } : null)) : undefined}>
                         {hit}
                         {c.stop ? dot : row.named
                           ? <rect class="pill pass" x={x - PILL / 2} y={row.y - PILL / 2} width={PILL} height={PILL} rx={PILL / 2} />
@@ -277,24 +271,16 @@ export function GroupInspector({ group }: { group: number }) {
                       </g>
                     );
                   }
-                  // a stop comes out unless the line needs it: a bus line, a line of two stops, a loop's
-                  // ends (and a loop of three), or where its trains turn back
                   const turns = !!st?.reversals.includes(c.index);
-                  const loop = !!st?.loop;
-                  const keep = !rail || n <= 2 || turns || (loop && (c.index === 0 || c.index === n - 1 || n <= 3));
+                  const stop = rail ? stopDot(l.stops, st, [c.index]) : null;
                   const here = nm(c.station);
-                  const end = c.index === 0 || c.index === n - 1;
                   const day = today.value.get(l.id);
                   const boards = day ? "\n" + t("stationInspector.boardings24", { count: count(day.stops[c.index] ?? 0) }) : "";
-                  const tip = (keep
+                  const tip = (!stop
                     ? (turns ? t("groupInspector.turnsBack", { line: B, station: here }) : t("groupInspector.stopsAt", { line: B, station: here }))
-                    : t("groupInspector.removeStop", { line: B, station: here }) + (end || loop || n < 3 || mobileDevice() ? "" : "\n" + t("groupInspector.shiftEnd", { line: B }))) + boards;
-                  const click = (e: MouseEvent) => {
-                    if (e.shiftKey && !end && !loop) void change({ op: "endLineAt", line: l.num, index: c.index });
-                    else void change({ op: "dropStop", line: l.num, index: c.index });
-                  };
+                    : t("groupInspector.removeStop", { line: B, station: here }) + (stop.ends && !mobileDevice() ? "\n" + t("groupInspector.shiftEnd", { line: B }) : "")) + boards;
                   return (
-                    <g class={"group-cell" + (keep ? "" : " edit")} data-tip={tip} onClick={keep ? undefined : click}>
+                    <g class={"group-cell" + (stop ? " edit" : "")} data-tip={tip} onClick={stop ? (e) => void queueLineStopEdit(l.id, dotEdit(l.num, refAt(l.stops, c.index), e.shiftKey && stop.ends)) : undefined}>
                       {hit}
                       {dot}
                     </g>

@@ -1365,7 +1365,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   nothing else (T-3109, trains and trams alike): on a station that is no stop it is one edit (`toggleStop`): the
   worker fits the station in where `TrackApi::add_stop` puts it, among the stops it holds then, and never turns
   the line around a loop (`TrackApi::add_stop`, T-3140, track-and-service.md "Only the right click turns an end"); on a stop it
-  takes out every visit of it (`toggleStop`), and a loop that loses its first stop closes again on its new first stop.
+  takes out every visit of it (`toggleStop`), and a loop that loses its first stop closes again on its new first stop, both ways.
   A **shift-click** (T-3711, mouse only; `oneWayStop`, `TrackApi::one_way_stop`) adds the station as a stop served
   one way only, or makes a stop one way, or serves a stop so made both ways again (track-and-service.md "One-way
   stops the player sets"); its stop list row and marker show it as any stop served one way. On a one-way station

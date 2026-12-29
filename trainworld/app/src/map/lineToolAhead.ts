@@ -109,6 +109,11 @@ function stopPath(lineNum: number, station: number): Iterable<number> | null {
   const data = readFor({ what: "editPath", op: { op: "toggleStop", line: lineNum, station } })?.data;
   const edges = data ? pathTail(data, 3)?.edges : null;
   if (edges && edges.length) return edges;
+  return withoutEnd(lineNum, station);
+}
+
+/** The strokes left once the line's end stop `station` goes (T-4114, T-4147); null for a stop between two, which keeps every stroke. */
+function withoutEnd(lineNum: number, station: number): Iterable<number> | null {
   const r = live.overlay?.renderer, n = r?.net, w = world.peek();
   const line = w?.save.lines.find((l) => Number(l.id) === lineNum);
   // (a network older than the world has an earlier click's stops: its stretches are not these stops')
@@ -118,16 +123,14 @@ function stopPath(lineNum: number, station: number): Iterable<number> | null {
   return edgesWithoutEnd(n, lineNum, k, stops.length);
 }
 
-/** T-4147: the group panel's stop edits, which keep the line's path: an end stop dropped (or the line ended at a stop) cuts the
- * strokes back to the stretches left, from the network drawn; a stop dropped between two keeps every stroke (null). Only a
- * network that holds the world's stops, as for a stop click. */
-function cutBack(lineNum: number, index: number, drop: boolean): Set<number> | null {
+/** T-4147: the line ended at stop `index` cuts the strokes back to the stretches left, from the network drawn: only one that
+ * holds the world's stops, as for a stop click. */
+function cutBack(lineNum: number, index: number): Set<number> | null {
   const r = live.overlay?.renderer, n = r?.net, w = world.peek();
   const line = w?.save.lines.find((l) => Number(l.id) === lineNum);
   if (!r || !n || !w || !line || r.netVersion !== w.version || stopsQueued.peek() > 1) return null;
   const len = line.stops.length;
   if (len < 3 || line.stops[0] === line.stops[len - 1] || index < 0 || index >= len) return null;
-  if (drop) return index === 0 || index === len - 1 ? edgesWithoutEnd(n, lineNum, index, len) : null;
   // the stops past the new end, toward the nearer end of the line, go (at least two stops stay)
   return index * 2 >= len - 1 ? (index >= 1 ? edgesInStretches(n, lineNum, 0, index) : null) : (index <= len - 2 ? edgesInStretches(n, lineNum, index, len - 1) : null);
 }
@@ -146,7 +149,7 @@ export function lineGuess(op: EditOp): Show | null {
     case "dropStop":
     case "endLineAt": {
       if (!LINE_PATH_AHEAD || bus(op.line)) return null;
-      const edges = cutBack(op.line, op.index, op.op === "dropStop");
+      const edges = op.op === "dropStop" ? withoutEnd(op.line, op.station) : cutBack(op.line, op.index);
       return edges ? { lines: new Map([[op.line, edges]]) } : null;
     }
     // (a bus or ferry line has no strokes)

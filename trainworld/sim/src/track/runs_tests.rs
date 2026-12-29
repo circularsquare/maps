@@ -1176,6 +1176,11 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
             } else {
                 assert_eq!(ring.a.toggle_stop(rl, rm), 0, "{}", ring.a.issue_text());
                 check_loop(&ring.a, "add RM first", false, true, false, 5, 6);
+                // its first stop off: the way back starts at B too, though RM comes after it there
+                assert_eq!(ring.a.take_stop(rl, ring.st_a), 0, "{}", ring.a.issue_text());
+                check_loop(&ring.a, "first stop off", false, true, false, 4, 5);
+                assert_eq!(ring.a.w.net.line_runs(rl).each_ref().map(|r| r[0].serves), [ring.st_b; 2], "rh={right_hand}: both ways start at B");
+                assert_eq!(ring.a.undo(), 0);
                 assert_eq!(ring.a.toggle_stop(rl, re), 0, "{}", ring.a.issue_text());
                 check_loop(&ring.a, "add RE second", true, true, false, 6, 6);
             }
