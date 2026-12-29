@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-29 10:58 (orchestrator, answering t8248's question 1):** Confirmed: no full suite until T-8256 has landed and I have rebased you; the real_finish tests and the other listed checks now; 8 lines plus the end. Question: "The resumed brief says no full Rust tests and 8 lines, automated tail says test --full and 10-30 lines. I propose no full suite until after T-8256, filtered real_finish tests and all other listed checks now, 8 lines plus END. Confirm?"
 
+**Call made mid-build, 12-29 11:21 (orchestrator, answering t8248's question 2):** The ledger works again at 11:21; the computer was at 99% load and the lock timed out for everyone, nothing is stuck. Yes: retry the Rust tests and the other checks, one claim at a time (the compile check can wait until the tests are done). If a claim fails a second time, report with what has run and I finish the rest. Question: "Both the manual claim and Rust test failed after 19 min waiting with cores.json.lock held for 45 s. I retried manual claim and started compile check. Can you check the ledger lock from the orchestrator side? I propose retrying the Rust tests and other outstanding checks once claims work."
+
 VERDICT: simplest. One pass sets the trains of the lines that stand at a full place, one rule names lines. No list of cities, no save format change.
 
 **Changed since the check (2026-12-29):**
