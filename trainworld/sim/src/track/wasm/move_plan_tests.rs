@@ -176,7 +176,7 @@ fn planned_joint(a: &mut TrackApi, j: u32, branch: u32) -> (f64, f64, [f64; 2]) 
 
 #[test]
 fn t7546_a_branch_follows_its_moved_track() {
-    use crate::track::{frame::FrameKind, geom, save};
+    use crate::track::{frame::FrameKind, geom, heights, save};
     let (mut a, e, _, _, l) = built_straight_line();
     assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0]), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -333,6 +333,71 @@ fn t7546_a_branch_follows_its_moved_track() {
     t7546_a_loaded_joint_is_on_its_planned_track();
     t7546_a_bridge_drawn_on_from_a_raised_end_is_over_the_same_water();
     t8057_a_level_or_type_change_is_kept_in_both_places();
+
+    // T-8108: on track that climbs, a branch climbs to where its joint stands: dragged up the track, and staying put while
+    // the ramp passes under it. Read: the joint's level, its track's height there, and what is wrong with the branch's ramps.
+    let climbs = |net: &Network, [e, j, branch]: [u32; 3]| {
+        let (x, y) = (net.node_x[j as usize], net.node_y[j as usize]);
+        let height = geom::height_at(net.edge_vert(e), net.project(e, x, y).0);
+        let line = net.edge_line(branch);
+        let end = net.node_level[net.edge_b[branch as usize] as usize];
+        (net.node_level[j as usize], crate::track::cost::level_of(height), heights::broken(line.from, &line.ramps, end, net.edge_len[branch as usize]))
+    };
+    let (ground, up) = ((Lv::of(0), Lv::of(0), None), (Lv::of(1), Lv::of(1), None));
+    for dragged in [true, false] {
+        let mut a = api();
+        assert_eq!(a.add_route(&[free(0.0, 0.0), [0.0, 0.0, 4000.0, 0.0, 1.0]].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&[[2.0, e as f64, 1000.0, 0.0, 0.0], free(2400.0, 1500.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let j = a.w.net.joints_on(e).next().unwrap();
+        let on = [e, j, a.w.net.node_ports[j as usize].ends()[0] >> 1];
+        assert_eq!(climbs(&a.w.net, on), ground);
+        let start = a.save();
+        if dragged {
+            let (low, high) = a.w.net.ramp_spans(e)[0];
+            let refused = |a: &TrackApi, by: &str| {
+                assert!(matches!(a.issues[..], [Issue::SplitRamp { edge, what: Placing::Junction }] if edge == e), "{by}: {}", a.issues());
+            };
+            for on_ramp in [low + 1.0, (low + high) / 2.0, high + 0.5] {
+                assert_eq!(a.preview_move_node(j, on_ramp, 0.0)[0], 0.0, "the hover puts a joint on the ramp at {on_ramp}");
+                refused(&a, "hover");
+                assert_ne!(a.move_node(j, on_ramp, 0.0), 0, "a joint goes on the ramp at {on_ramp}");
+                refused(&a, "drop");
+                assert_eq!(a.save(), start);
+                // Construct, with the joint put there past the drop's check.
+                let mut plan = a.w.net.move_plan.clone();
+                plan.anchors.insert(j, on_ramp);
+                a.w.apply(Op::MovePlan(plan)).unwrap();
+                assert_ne!(a.construct_all(), 0, "Construct cuts the ramp at {on_ramp}");
+                refused(&a, "Construct");
+                assert_eq!((a.undo(), a.save() == start), (0, true));
+            }
+            assert_eq!(a.preview_move_node(j, 3600.0, 0.0)[0], 1.0, "{}", a.issues());
+            assert_eq!(a.move_node(j, 3600.0, 0.0), 0, "{}", a.issues());
+        } else {
+            let ramp_at = |a: &TrackApi, from: f64| {
+                let mut d = a.w.net.edge_data(e).unwrap();
+                d.ramps = vec![heights::LaidRamp::new(from, from + 200.0, Lv::of(1))];
+                crate::track::wasm::test_util::lay_piece(&a.w.net, e, d)
+            };
+            // (the joint stays at the level it had)
+            let under = ramp_at(&a, 990.0);
+            assert!(matches!(a.merge_op_into_plan(&under, &[]), Err(Issue::SplitRamp { edge, what: Placing::Junction }) if edge == e));
+            let op = ramp_at(&a, 400.0);
+            let next = a.merge_op_into_plan(&op, &[]).unwrap();
+            a.w.apply(Op::MovePlan(next)).unwrap();
+        }
+        let moved = a.save();
+        assert_eq!(a.try_with_planned_view(false, |this| Ok(climbs(&this.w.net, on))).unwrap(), up, "dragged: {dragged}");
+        assert_eq!(a.discard_move_plan(), 0, "{}", a.issues());
+        assert_eq!(a.save(), start);
+        assert_eq!((a.undo(), a.save() == moved), (0, true));
+        assert_eq!((a.undo(), a.save() == start), (0, true));
+        assert_eq!(a.redo(), 0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_eq!(climbs(&a.w.net, on), up, "dragged: {dragged}");
+    }
 }
 
 /// `built_straight_line`'s track built as a curve, then with a wider curve planned on it. Its line is running.

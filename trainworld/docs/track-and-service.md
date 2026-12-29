@@ -660,7 +660,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   after split-point snapping) overlaps the target track's own platform or any crossed intermediate track's platform (+5 m
   clearance, `PLAT_TURNOUT_CLEAR`, `CrossoverOnPlatform` — including when an end snaps to the station node or lands
   within 1 m of a non-platformed track's piece anchor), is on a ramp (`SplitRamp`) or on a stretch between junctions too short to be
-  5 m from both (`SplitPoint`; elsewhere an end near a junction moves along as a branch's does), or is tighter than the track kind's minimum curve radius (`NoRoomForCrossover`); spread S-zones carry
+  5 m from both (`SplitPoint`; elsewhere an end near a junction moves along as a branch's does), or is tighter than the minimum curve radius of the kind it is laid as, the slower where it runs over two (`NoRoomForCrossover`); spread S-zones carry
   no blanket ban (`T-5173`). Its speed is its S's, the highest it allows up to its kind's cap: two equal curves from the
   one track to the other, `d` apart as drawn (`Rail`: eases and spreads), `s_cap` over its length L,
   radius (L^2 + d^2) / 4d (160 km/h from about 170 m), which a piece's limit never raises. The ghost draws that S (the preview's vertices are its two curves) and its curves'

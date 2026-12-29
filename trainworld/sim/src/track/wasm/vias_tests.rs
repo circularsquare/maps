@@ -1083,6 +1083,13 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     assert_eq!((v.run as usize, v.hop, v.hop_idx as usize), (r, (from, to), hop));
     assert_eq!(a.w.net.line_data(l).unwrap(), free, "the same trip as a free click there");
 
+    // A one-way loop has no other run to try a row's waypoint on, so one on the rail it doesn't use is unreachable.
+    let (mut t, l, [_, nb, nc], _) = make_loop(true);
+    let used = t.w.net.line_path(l).iter().copied().find(|&p| t.w.net.path_nodes(p) == (nb, nc)).expect("premise: one piece from B to C");
+    let slot = t.w.net.edge_recs[path_edge(used) as usize].slot_of(crate::track::net::path_key(used)).unwrap() as u32;
+    assert_eq!(t.add_line_via_at(l, path_edge(used), 1 - slot, 0.5, 0, 1, nb as i32, nc as i32, None), 0, "{}", t.issues());
+    assert!(t.line_broken(l) && t.w.net.line_vias(l).len() == 2, "the waypoint stays, and the line has no route");
+
     // A loop that loses its first stop keeps the waypoint on its stretch, the closing hop now.
     let (mut t, l, [na, nb, nc], _) = make_loop(true);
     assert_eq!(t.drop_stop(l, 0), 0, "{}", t.issues());

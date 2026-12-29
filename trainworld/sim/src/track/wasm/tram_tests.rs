@@ -2983,4 +2983,5 @@ fn t7694_a_tram_curve_goes_down_to_15_m() {
     assert_ne!(a.add_route(&corner_from(14.0), &corner, 1, false), 0);
     assert_eq!(a.issue_kinds(), "Geom:RadiusTooSmall");
     assert_eq!(a.add_route(&corner_from(15.0), &corner, 1, false), 0, "{}", a.issues());
+    super::crossover_tests::t8090_a_drawn_crossover_fits_the_kind_it_is_laid_as();
 }

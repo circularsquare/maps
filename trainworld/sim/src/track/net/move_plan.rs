@@ -176,60 +176,20 @@ impl MovePlan {
     /// Subset of `self` containing only groups that are active (not `off`), or if `only_roots` is
     /// `Some`, only those groups whose `root` is in `only_roots`.
     pub fn subset(&self, net: &Network, only_roots: Option<&[u32]>, include_off: bool) -> MovePlan {
-        let mut out = MovePlan::default();
-        for g in self.groups(net) {
-            if !include_off && g.off {
-                continue;
-            }
-            if let Some(roots) = only_roots {
-                if !roots.contains(&g.root) {
-                    continue;
-                }
-            }
-            for n in g.nodes {
-                if let Some(&v) = self.nodes.get(&n) {
-                    out.nodes.insert(n, v);
-                }
-            }
-            for e in g.edges {
-                if let Some(v) = self.edges.get(&e) {
-                    out.edges.insert(e, v.clone());
-                }
-            }
-            for m in g.anchors {
-                if let Some(&v) = self.anchors.get(&m) {
-                    out.anchors.insert(m, v);
-                }
-            }
-            if g.off {
-                out.off.insert(g.root);
-            }
-        }
-        out
+        self.groups_where(net, |g| (include_off || !g.off) && only_roots.is_none_or(|roots| roots.contains(&g.root)))
     }
 
     /// Copy of `self` with every group whose `root` is in `roots` removed.
     pub fn without_roots(&self, net: &Network, roots: &[u32]) -> MovePlan {
+        self.groups_where(net, |g| !roots.contains(&g.root))
+    }
+
+    fn groups_where(&self, net: &Network, keep: impl Fn(&MoveGroup) -> bool) -> MovePlan {
         let mut out = MovePlan::default();
-        for g in self.groups(net) {
-            if roots.contains(&g.root) {
-                continue;
-            }
-            for n in g.nodes {
-                if let Some(&v) = self.nodes.get(&n) {
-                    out.nodes.insert(n, v);
-                }
-            }
-            for e in g.edges {
-                if let Some(v) = self.edges.get(&e) {
-                    out.edges.insert(e, v.clone());
-                }
-            }
-            for m in g.anchors {
-                if let Some(&v) = self.anchors.get(&m) {
-                    out.anchors.insert(m, v);
-                }
-            }
+        for g in self.groups(net).into_iter().filter(keep) {
+            out.nodes.extend(g.nodes.iter().map(|n| (*n, self.nodes[n])));
+            out.edges.extend(g.edges.iter().map(|e| (*e, self.edges[e].clone())));
+            out.anchors.extend(g.anchors.iter().map(|m| (*m, self.anchors[m])));
             if g.off {
                 out.off.insert(g.root);
             }

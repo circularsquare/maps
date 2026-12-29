@@ -1656,3 +1656,50 @@ fn seven_platforms_off_a_double_share_an_x() {
     assert!(a.w.net.is_station(joint) && !a.w.net.station_built(joint));
     assert_eq!(running(&a), built);
 }
+
+/// T-8090: a crossover drawn where the track changes kind has to fit the slower kind, which it is laid as.
+pub(super) fn t8090_a_drawn_crossover_fits_the_kind_it_is_laid_as() {
+    use crate::track::params::TRACK_PITCH_M;
+    use crate::track::throat::min_radius_s_len;
+    use TrackKind::{HighSpeed, Regular};
+    let least = |kind: TrackKind| min_radius_s_len(TRACK_PITCH_M, kind.spec().min_radius);
+    let between = (least(Regular) + least(HighSpeed)) * 0.5;
+    for (west, east, len, laid) in [
+        (Regular, HighSpeed, between, Some(Regular)),
+        (HighSpeed, Regular, between, Some(Regular)),
+        (HighSpeed, HighSpeed, between, None),
+        (HighSpeed, HighSpeed, least(HighSpeed) + 1.0, Some(HighSpeed)),
+        (Regular, HighSpeed, least(Regular) - 1.0, None),
+    ] {
+        let what = format!("{west:?} to {east:?}, {len:.1} m");
+        let mut a = double_road(false, &[]);
+        let e = piece_on(&a, [2000.0, 0.0]);
+        assert_eq!(a.add_point(e, 2000.0, 0.0), 0, "{}", a.issues());
+        for (x, kind) in [(1000.0, west), (3000.0, east)] {
+            let e = piece_on(&a, [x, 0.0]);
+            if a.w.net.edge_kind[e as usize] != kind {
+                assert_eq!(a.set_edges_kind(&[e], if kind == HighSpeed { 2 } else { 1 }), 0, "{what}: {}", a.issues());
+            }
+        }
+        let [(from, p), (to, q)] = [(-0.5, 0), (0.5, 1)].map(|(k, slot)| pick_at(&a, [2000.0 + k * len, 0.0], slot));
+        a.set_route_pick(&[p, q].concat());
+        let refused = a.add_route(&[from, to].concat(), &[], 1, false) != 0;
+        let Some(laid) = laid else {
+            assert!(refused && matches!(a.issues[..], [Issue::NoRoomForCrossover { .. }]), "{what}: {}", a.issues());
+            continue;
+        };
+        assert!(!refused, "{what}: {}", a.issues());
+        let net = &a.w.net;
+        let single = a.route_pieces[0];
+        assert_eq!((net.edge_tracks[single as usize], net.edge_kind[single as usize]), (1, laid), "{what}");
+        // The circle through three points of the rail on each of its two curves.
+        let (key, half) = (net.edge_recs[single as usize].recs()[0].key, net.edge_len[single as usize] * 0.5);
+        for from in [0.0, half] {
+            let [a, b, c] = [0.0, 0.5, 1.0].map(|f| net.track_pos_at(single, key, from + f * half));
+            let gap = |p: (f64, f64, f64), q: (f64, f64, f64)| (p.0 - q.0).hypot(p.1 - q.1);
+            let area = ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)).abs() * 0.5;
+            let radius = gap(a, b) * gap(b, c) * gap(a, c) / (4.0 * area);
+            assert!(radius >= laid.spec().min_radius && radius < 2.0 * laid.spec().min_radius, "{what}: {radius} m");
+        }
+    }
+}

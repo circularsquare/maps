@@ -383,6 +383,7 @@ fn via_trip_ok(net: &Network, id: u32, d: &LineData, run: usize, runs: &[Vec<Pat
 /// (`auto_xo`) only a near one is (`near_limit`, one limit for all the places), and a longer one only where they give none
 /// quicker. None too where the hover pauses.
 fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[ViaPlace], auto_xo: bool) -> Option<ViaPick> {
+    if places.is_empty() { return None; }
     let is_loop = closed(&d.stops);
     let one_way_loop = crate::track::net::line_runs_once(d);
     #[derive(Clone)]
