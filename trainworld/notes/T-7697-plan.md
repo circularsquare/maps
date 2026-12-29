@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-28 23:03 (orchestrator, to t7697c):** A good, shorter map, with the evidence written down. Opus checked it against the old one and the scripts: artifacts/trainworld/review/t7697c-opus.md. Mend each numbered fault with its right text after checking it against the code yourself (where you think the reviewer is wrong, say so with the line), and bring back the old lines it quotes that a grep wouldn't give, in as few words as they need. Gates, then five lines, Fate: done.
 
+**Call made mid-build, 12-28 23:32 (orchestrator, to t7697d):** Opus checked the new demand-runtime.md against the old one and the code: artifacts/trainworld/review/t7697d-opus.md. Check each numbered fault against the code yourself, then mend it with its right text (where the reviewer is wrong, say so with the line), and bring back the old lines it quotes that a grep wouldn't give, in as few words as they need. Gates, then five lines, Fate: done.
+
 The cut plans are in notes/docs-review/ (12-24). Each row there is one agent and one sitting; this file says which go now and how.
 
 **Rule:** no rule, number that decides something, or reason a reader needs is lost. What goes: history, measurements, second copies, quoted
