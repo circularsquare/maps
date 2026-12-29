@@ -1077,8 +1077,12 @@ impl<'a> HandRoute<'a> {
         for p in &list {
             if !list.iter().any(|q| facing(p, q)) {
                 out.push(*p);
-            } else if !out.iter().any(|o| o.serves == Serves::BOTH && o.at.2 == p.at.2 && (p.at.0 - o.at.0).abs() <= SAME_POINT_M) {
-                out.push(HandPlace::both(p.at));
+                continue;
+            }
+            match out.iter_mut().find(|o| o.serves == Serves::BOTH && same_point(&o.at, &p.at)) {
+                Some(o) if o.at.2.is_none() => o.at = p.at,
+                Some(_) => {}
+                None => out.push(HandPlace::both(p.at)),
             }
         }
         out
@@ -1138,6 +1142,11 @@ impl<'a> HandRoute<'a> {
 
 /// Ground metres within which two places are one point of the road.
 pub(crate) const SAME_POINT_M: f64 = 1.0;
+
+/// Whether two places on a route are one point of the road on one pass over it, and not two stations.
+pub(crate) fn same_point(a: &Place, b: &Place) -> bool {
+    (a.0 - b.0).abs() <= SAME_POINT_M * ROAD_FACTOR && (a.2 == b.2 || a.2.is_none() || b.2.is_none())
+}
 
 /// Whether line `l`'s buses all go one way round its loop.
 pub(crate) fn runs_one_way(net: &Network, l: u32, closed: bool) -> bool {

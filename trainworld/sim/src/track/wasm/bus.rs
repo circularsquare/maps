@@ -45,7 +45,7 @@ fn same_place(a: &bus::Place, b: &bus::Place) -> bool {
 
 /// The stop of `list` that `p` is: itself, or the one for both ways it was joined into (`bus::hand_stops`).
 fn as_stop<'a>(list: &'a [bus::HandPlace], p: &bus::HandPlace) -> Option<&'a bus::HandPlace> {
-    let joined = |q: &bus::HandPlace| p.serves.way.is_some() && q.serves.way.is_none() && q.at.2 == p.at.2 && (q.at.0 - p.at.0).abs() <= bus::SAME_POINT_M;
+    let joined = |q: &bus::HandPlace| p.serves.way.is_some() && q.serves.way.is_none() && bus::same_point(&q.at, &p.at);
     list.iter().find(|q| (same_place(&q.at, &p.at) && q.serves.way == p.serves.way) || joined(q))
 }
 
@@ -393,9 +393,10 @@ impl TrackApi {
         let net = &self.w.net;
         let plan = bus::plan_route(net, id, r, r.built);
         let Some(k) = stop_near(&plan, x, y).filter(|&k| k > 0 && k + 1 < plan.stops.len()) else { return Ok((BusStopTurn::None, None)) };
-        let mine: Vec<bool> = bus::placed_as(net, id, r, &plan).iter().map(|m| m.contains(&k)).collect();
+        let made = bus::placed_as(net, id, r, &plan);
+        let mine: Vec<bool> = made.iter().map(|m| m.contains(&k)).collect();
         let hand = r.hand.clone().unwrap_or_default();
-        let Some(&stop) = mine.iter().position(|&m| m).and_then(|i| hand.get(i)) else { return Ok((BusStopTurn::None, None)) };
+        let Some((&stop, stops)) = mine.iter().position(|&m| m).and_then(|i| hand.get(i).zip(made.get(i))) else { return Ok((BusStopTurn::None, None)) };
         let poly = bus::Poly::new(net, &r.points, &r.kinds);
         let (len, closed) = (poly.road_len(), bus::is_closed(&r.points));
         let served = bus::served_stations(net, &poly, r.built, bus::REPASS_M, &r.ends);
@@ -417,24 +418,27 @@ impl TrackApi {
             let after = bus::hand_stops(&on, &turned).0;
             let stands = |p: &bus::HandPlace| has(&after, p) || after.iter().any(|q| bus::same_pass(&p.at, &q.at, len, closed));
             if all_kept(&kept, &after) && on.places(&HandStop { way, ..stop }).iter().all(stands) {
-                // its boarding-only or disembarking-only mark turns with it, to the runs that now stop there
-                let runs = |on_it: &[bus::HandPlace]| on_it.iter().fold(0, |runs, p| runs | p.serves.runs);
-                let (was, now) = (runs(&own), runs(&on.places(&HandStop { way, ..stop })));
+                // its boarding-only or disembarking-only mark turns with it, to the runs that now stop there and no other
+                let was = bus::runs_at(&plan, stops.iter().copied());
+                let now = on.places(&HandStop { way, ..stop }).iter().fold(0, |runs, p| runs | p.serves.runs);
                 let other_way = plan.stops[k].serves.way.is_some() && way.is_some() && !on.one_way;
                 let kinds = |kinds: u8| {
                     let (k0, k1) = crate::track::net::unpack_only(kinds);
                     // (made to serve both ways, it is boarding only both ways)
-                    match (was, now, k0, k1) {
-                        (1, 3, k, 0) | (2, 3, 0, k) => crate::track::net::pack_only(k, k),
-                        _ => bus::moved_only(kinds, was, now, other_way),
-                    }
+                    let (k0, k1) = match (was, now, k0, k1) {
+                        (1, 3, k, 0) | (2, 3, 0, k) => (k, k),
+                        _ => crate::track::net::unpack_only(bus::moved_only(kinds, was, now, other_way)),
+                    };
+                    crate::track::net::pack_only(if now & 1 != 0 { k0 } else { 0 }, if now & 2 != 0 { k1 } else { 0 })
                 };
                 let on_it: Vec<bool> = r.only.iter().map(|m| bus::marked(net, &plan, m).contains(&k)).collect();
                 r.only.iter_mut().zip(on_it).filter(|x| x.1).for_each(|(m, _)| (m.1, m.2) = (kinds(m.1), way));
+                r.only.retain(|m| m.1 != 0);
                 // (a station's is for all the line's stops there, so it stays where the line has another)
                 let at = |p: &bus::HandPlace| p.at.2.is_some() && p.at.2 == plan.stops[k].station;
                 if !kept.iter().any(at) {
                     d.only.iter_mut().filter(|x| Some(x.0) == plan.stops[k].station).for_each(|x| x.1 = kinds(x.1));
+                    d.only.retain(|x| x.1 != 0);
                 }
                 r.hand = Some(turned);
                 return Ok((turn, Some(d)));

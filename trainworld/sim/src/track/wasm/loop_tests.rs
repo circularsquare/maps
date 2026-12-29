@@ -598,6 +598,13 @@ fn shift_click_makes_a_bus_stop_serve_one_direction() {
     a.undo();
     assert_eq!(a.set_bus_stop(b, 1000.0, 0.0, false), 0, "{}", a.issues());
     assert!(degrees_at(&a, b, 1000.0, 0.0).is_empty(), "and one click takes it out");
+    // 0.9 m apart, on a line drawn again to run out and back over that street
+    let b = by_hand(&mut a, &loop_of(20.0));
+    for (x, y, toward) in [(1000.0, 0.0, 0.0), (1000.9, 20.0, west)] {
+        assert_eq!(a.shift_bus_stop(b, x, y, false, NO, toward), 0, "{}", a.issues());
+    }
+    assert_eq!(a.set_bus_route(b, &[0.0, 0.0, 1.0, 4000.0, 0.0, 1.0]), 0, "{}", a.issues());
+    assert_eq!(degrees_at(&a, b, 1000.0, 0.0), vec![None], "one stop");
 
     // 50 m apart on one street, and a station built between them
     let mut a = api();
@@ -657,6 +664,14 @@ fn shift_click_makes_a_bus_stop_serve_one_direction() {
         }
         assert_eq!(a.set_bus_route(b, &ahead), 0, "{}", a.issues());
         assert_eq!(only(&a), [(true, pack_only(ALIGHT_ONLY, BOARD_ONLY))], "each way keeps its own");
+        // turned to one way it has that way's alone, and with that cleared none comes back
+        assert_eq!(a.turn_bus_stop(b, 1000.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(only(&a), [(true, pack_only(ALIGHT_ONLY, 0))]);
+        assert_eq!(a.set_stop_only(b, id(&a), 0, 0), 0, "{}", a.issues());
+        for _ in 0..2 {
+            assert_eq!(a.turn_bus_stop(b, 1000.0, 0.0), 0, "{}", a.issues());
+            assert_eq!(only(&a), [], "station: {station}");
+        }
     }
 }
 

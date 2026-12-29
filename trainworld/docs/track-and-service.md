@@ -2038,7 +2038,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   routes restrict all visits alike and one of two one way stops side by side leaves the other alone), one undoable edit, free; stop edits, station builds, BRT toggles and
   route redraws keep it on stops that remain (projecting bus points onto a redrawn route), and where a bus stop's buses are then the
   other run's, a one way stop turned round or a route drawn again from its other end, its setting goes to that run
-  (`bus::moved_only`); a one way stop made to serve both ways has its setting both ways. Removed stops lose it,
+  (`bus::moved_only`); a one way stop made to serve both ways has its setting both ways, and one made one way keeps none for the other way. Removed stops lose it,
   and copies keep it. Demand reads each run's bits through
   the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-kernel.md step 4), where
   the stopped platform's edges (`face_only`, T-7180) add to the line's own setting and a stop both rule out takes no
