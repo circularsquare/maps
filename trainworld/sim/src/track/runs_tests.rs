@@ -1471,9 +1471,7 @@ fn t7155_turn_stop_removal_keeps_runs_joined() {
     let a0 = RunStop::pinned(1, 0, Some(0));
     let a1 = RunStop::pinned(1, 1, Some(0));
     for (run, expected) in [(0, a1), (1, a0)] {
-        let mut one = [vec![a0], vec![a1]];
-        assert!(remove_at(&mut one, run, 0));
-        assert_eq!(one, [vec![expected], vec![]], "removing ({run}, 0) from 1-stop other-side leaves the other");
+        assert_eq!(without([vec![a0], vec![a1]], run, 0), [vec![expected], vec![]], "removing ({run}, 0) from 1-stop other-side leaves the other");
     }
 
     // Pinned one-way stop promoted to shared end keeps side/place/pin and clears `one`.

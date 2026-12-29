@@ -593,7 +593,39 @@ fn t6544_end_loop_runs_both_ways() {
         }
     }
     end_loop_with_stops_past_one_laps_end();
+    an_exact_end_loop_without_its_first_station();
     clicks_on_an_exact_end_loop();
+}
+
+/// An exact end loop whose first station goes ends at the next one's platform for trains coming home, whichever of its two
+/// the player picked: at the other, trains would pass it and turn round to stop (T-8239). The stops come off by the two
+/// calls clicks make, not by a click: `only_clicked_changed` holds that no click drops another station's stop.
+fn an_exact_end_loop_without_its_first_station() {
+    use crate::track::runs::Pin;
+    for (one_way, picked_out, by_visits) in (0..8).map(|k| (k & 1 > 0, k & 2 > 0, k & 4 > 0)) {
+        let case = format!("one way {one_way}, picked out {picked_out}, by visits {by_visits}");
+        let (mut s, l) = end_loop();
+        let a = &mut s.a;
+        if one_way { assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues()); }
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        let mut d = a.w.net.line_data(l).unwrap();
+        let home = d.circuit.runs()[0][3];
+        let laps = if one_way { 1 } else { 2 };
+        for r in 0..laps {
+            for (i, picked) in [(1, picked_out), (3, !picked_out)] {
+                d.circuit.change_stop(r, i, |s| s.pin = if picked { Pin::Pinned } else { Pin::Auto });
+            }
+        }
+        let ends: Vec<_> = (0..laps).flat_map(|r| [(r, 0), (r, 4)]).collect();
+        assert!(if by_visits { d.drop_visits(&a.w.net, &ends) } else { d.drop_stops(&a.w.net, |_, _, x| x.serves != s.first) });
+        assert_eq!(a.commit_line(l, d, vec![], super::crossovers::EditKind::Removal, true).unwrap_or(0), 0, "{case}: {}", a.issues());
+        for run in &a.w.net.line_runs(l)[..laps] {
+            assert_eq!(run.iter().map(|x| x.node).collect::<Vec<_>>(), [s.mid, s.k, s.mid], "{case}");
+            assert!(run[0].same_plat(&home) && run[2].same_plat(&home), "{case}: {run:?}");
+        }
+        assert!(!a.w.net.line_path(l).is_empty() && !a.line_broken(l), "{case}: {}", a.issues());
+        assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "{case}: no turn on the way");
+    }
 }
 
 /// `stem`: the stations before the loop, two or with one between, which on "stop out" and "stop back" has a platform for that

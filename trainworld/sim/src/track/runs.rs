@@ -542,36 +542,15 @@ pub fn has_plat(net: &Network, runs: &Runs, station: u32, side: u8, place: u32, 
     runs[0].iter().chain(&runs[1]).any(|s| matches_plat(net, s, station, side, place, first_place))
 }
 
-/// Remove stop `(run, idx)` of a loop, with its closing twin, or of a line without a way back. Returns false if out of
-/// bounds.
-pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
-    let r = run.min(1);
-    if idx >= runs[r].len() {
-        return false;
-    }
-    let was_closed = exact_closed(&runs[r]);
-    runs[r].remove(idx);
-    if was_closed && (idx == 0 || idx == runs[r].len()) {
-        if idx == 0 {
-            runs[r].pop();
-        } else if !runs[r].is_empty() {
-            runs[r].remove(0);
-        }
-        reclose_laps(runs, [r == 0, r == 1]);
-    }
-    // run 0 is the one stops are added to: a run 1 left alone would be a dead end for the next click
-    if runs[0].is_empty() {
-        runs.swap(0, 1);
-    }
-    true
-}
-
-/// Take off every stop `keep(run_idx, stop_idx, stop)` refuses.
+/// Take off every stop `keep(run_idx, stop_idx, stop)` refuses, all at once: a loop whose laps lose their first stop one after
+/// the other would close at another station in between. A lap whose first stop goes ends at the next one where trains
+/// arrive there, on that stop's own platform.
 pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
     let was_closed = [exact_closed(&runs[0]), exact_closed(&runs[1])];
     let mut changed = false;
     for (r, run) in runs.iter_mut().enumerate() {
         let before = run.len();
+        let starts_there = run.first().is_some_and(|s| keep(r, 0, s));
         let mut i = 0;
         run.retain(|s| {
             i += 1;
@@ -584,7 +563,7 @@ pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize
             }
             merge
         });
-        if exact && exact_closed(run) {
+        if exact && starts_there && exact_closed(run) {
             let last = run.len() - 1;
             run[last] = run[last].prefer_pinned(run[0]);
         }

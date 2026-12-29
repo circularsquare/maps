@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c164",
+      "text": "fixed removing the first station's platform from an end loop set to Both ways removing it in one direction only",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8239",
+      "by": "t8239",
+      "at": "2026-12-29T09:24:17Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c163",
+      "text": "fixed trains having to turn around to reach the new last stop after you remove the first station of an end loop with Exact stops",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8239",
+      "by": "t8239",
+      "at": "2026-12-29T09:24:16Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c162",
       "text": "fixed removing the last station of a line's end loop sometimes also removing a stop that only one direction makes",
       "edited": null,
