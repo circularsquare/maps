@@ -1,5 +1,7 @@
 # T-8354 plan: one way to place a bus stop by hand
 
+**After the check (12-29):** follow section 6 of notes/T-8354-check.md, its three points win over the text below: docs/track-and-service.md names `bus_stop_edit` and gets `put_bus_stop`; `bus_stop_try` takes `Option` types; the tests' helper sits in a `#[cfg(test)] impl TrackApi`.
+
 Read from master 031b352c6 on 12-29; nothing was built or run. Source: notes/code-health-2026-12-29-track.md, finding 1.
 
 **Worth doing**, before the bus update (T-8320 would add to it). Four functions put a stop on, each added for one more kind

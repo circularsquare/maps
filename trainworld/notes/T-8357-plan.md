@@ -1,5 +1,7 @@
 # T-8357 plan: stations are drawn by one loop, flags have names
 
+**After the check (12-29):** follow section 6 of notes/T-8357-check.md, its points win over the text below: the flag constants also replace the copies in lineAhead.ts, pieceAhead.ts and logoNetwork.ts; the unused `fault` import goes; run t4153-net.mjs on master first and give both results; if a planned station move or a wedge isn't found in 2 runs, stop and say which shape you need.
+
 Read from master on 12-29 (031b352c6); nothing was run. Source: notes/code-health-2026-12-29-drawing.md, findings 2, 4 and 6.
 
 **Worth doing**, about 75 lines fewer. Checking the flags turned up a dead one, the best part of it: step 1.
@@ -58,3 +60,6 @@ Lines, my estimate: networkStations.ts and network.ts -30, rendererDraw.ts -30, 
 - `trainworld/app/src/map/rendererShaders.ts`
 - `trainworld/app/src/map/renderer.ts`
 - `trainworld/app/src/map/overlay.ts`
+- `trainworld/app/src/map/lineAhead.ts`
+- `trainworld/app/src/game/pieceAhead.ts`
+- `trainworld/app/src/map/logoNetwork.ts`

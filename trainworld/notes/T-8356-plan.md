@@ -1,5 +1,7 @@
 # T-8356 plan: the shader file gets room for the next change
 
+**After the check (12-29):** follow section 6 of notes/T-8356-check.md, its points win over the text below: `HOT_LINE_MIX` moves too, `CROWD_LOAD_FROM` and `CROWD_LOAD_STRONG` are imported, test commands end in .test.ts.
+
 Read from master on 12-29 (031b352c6); nothing was run. Source: notes/code-health-2026-12-29-drawing.md, findings 1 and 3.
 
 **Shaders: worth doing.** rendererShaders.ts stands at 1,999 of 2,000 lines, so the next shader change that adds two lines
