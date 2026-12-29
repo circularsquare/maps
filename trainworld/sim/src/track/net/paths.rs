@@ -415,17 +415,17 @@ impl Network {
         }
         let rules = self.line_rules(l);
         let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
-        let fwd_stops = crate::track::runs::run_nodes(self.line_runs(l), stops, 0);
+        let [fwd, ret] = [0, 1].map(|r| crate::track::runs::way_rows(self.line_runs(l), stops, r));
         let (own, stands) = (self.line_run_stops(l), self.line_stands(l));
         let turns = self.stop_reversals(&own[0], path);
-        let Some(at) = self.match_rows(&nodes, &fwd_stops, &stands, &turns, rules, path) else { return true };
-        let back = self.back_run(l).filter(|(_, b)| !b.is_empty()).and_then(|(rs, b)| {
+        let Some(at) = self.match_rows(&nodes, &fwd.nodes, &stands, &turns, rules, path) else { return true };
+        let back = self.back_path(l).filter(|b| !b.is_empty()).and_then(|b| {
             let rnodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
-            let at = self.match_rows(&rnodes, &rs, &stands, &self.stop_reversals(&own[1], &b), rules.for_run(1), &b)?;
-            Some((rs, b, at))
+            let at = self.match_rows(&rnodes, &ret.nodes, &stands, &self.stop_reversals(&own[1], &b), rules.for_run(1), &b)?;
+            Some((b, at))
         });
-        let back = back.as_ref().map(|(rs, b, at)| (&rs[..], &b[..], at));
-        !self.missed_stops(l, stops, path, &at, back, true).contains(&s)
+        let back = back.as_ref().map(|(b, at)| (&ret.stations[..], &b[..], at));
+        !self.missed_stops(l, stops, (&fwd.stations, path, &at), back, true).contains(&s)
     }
 
     /// Whether rail line `l`'s two runs share no common stop order (`runs::asymmetric`).

@@ -1417,13 +1417,14 @@ impl LineData {
             }
             // Each stop's place on the path; all 0 where the path doesn't match, which leaves no room to look in.
             let mut at = matched.map_or_else(|| vec![0; stops.len()], |m| m.0);
-            // From the far end, each at the last pass before its next stop: the place that leaves the most room.
-            for &idx in back_only.iter().rev() {
-                let st = r1_rev[idx];
-                let next = r1_rev[idx + 1..]
-                    .iter()
-                    .find_map(|&next| stops[start..].iter().position(|&x| x == next).map(|p| p + start))
-                    .unwrap_or_else(|| if closed0 { stops.len().saturating_sub(1) } else { stops.len() });
+            // From the far end, each at the last pass before its next stop: the place that leaves the most room. A station
+            // the lap comes by twice is that stop at the visit run 1 makes next, counted from the end too.
+            let mut next = stops.len().saturating_sub(start);
+            for (idx, &st) in r1_rev.iter().enumerate().rev() {
+                if !back_only.contains(&idx) {
+                    next = stops[start..next.max(start)].iter().rposition(|&x| x == st).map_or(next, |p| p + start);
+                    continue;
+                }
                 let prev = r1_rev[..idx].iter().rev()
                     .find_map(|&prev| stops[..next].iter().rposition(|&x| x == prev))
                     .unwrap_or(next);
@@ -1435,6 +1436,7 @@ impl LineData {
                 };
                 stops.insert(ins, st);
                 at.insert(ins, k);
+                next = ins;
             }
             if fits && stops != self.stops {
                 // The runs are as they were, so nothing need route the line again: the return's list moves with
@@ -1499,6 +1501,28 @@ impl LineData {
             (nodes, rows)
         }
     }
+}
+
+/// The stops one way of a line makes, in its order: the station each serves and where its trains stand there, platforms in
+/// a row at one station once.
+pub(crate) struct WayRows {
+    pub stations: Vec<u32>,
+    pub nodes: Vec<u32>,
+}
+
+/// `WayRows` of run `r`; a run not worked out yet makes every stop of the line's list `stops`.
+pub(crate) fn way_rows(runs: &Runs, stops: &[u32], r: usize) -> WayRows {
+    if !runs[r].is_empty() {
+        let (nodes, rows) = own_rows(&runs[r], |s| s.serves, |s| s.node);
+        return WayRows { stations: rows.iter().map(|row| runs[r][row.start].serves).collect(), nodes };
+    }
+    if r == 0 {
+        return WayRows { stations: stops.to_vec(), nodes: stops.to_vec() };
+    }
+    let mut out = way_rows(runs, stops, 0);
+    out.stations.reverse();
+    out.nodes.reverse();
+    out
 }
 
 fn own_rows<T>(run: &[T], station: impl Fn(&T) -> u32, node: impl Fn(&T) -> u32) -> (Vec<u32>, Vec<Range<usize>>) {

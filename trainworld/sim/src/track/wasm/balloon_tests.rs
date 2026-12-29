@@ -669,6 +669,7 @@ fn end_loop_with_stops_past_one_laps_end() {
     // whether a station both ways serve comes before them, the way each of `H` and `G` is served, and the runs left
     for (both, sides, left) in [
         (false, [None, Some(back), Some(out)], ["A G A", "A H A"]),
+        (false, [Some(out), None, Some(back)], ["A F A", "A G A"]),
         (true, [None, None, Some(back)], ["A B G", "G B A"]),
         (true, [None, None, Some(out)], ["A B G", "G B A"]),
         (true, [None, Some(out), Some(back)], ["A B H B A", "A B G B A"]),
@@ -701,6 +702,13 @@ fn end_loop_with_stops_past_one_laps_end() {
         let name = |n: u32| if n == s.first { "A".to_string() } else { a.w.net.station_name(n).to_string() };
         let runs = a.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| name(s.node)).collect::<Vec<_>>().join(" "));
         assert_eq!(runs, left);
+        // (each stop of either way has its own place in the line's list)
+        for r in 0..2 {
+            let mut list = a.w.net.line_stops(l).to_vec();
+            if r == 1 { list.reverse(); }
+            let mut rows = list.iter();
+            assert!(a.w.net.line_runs(l)[r].iter().all(|s| rows.any(|&x| x == s.serves)), "{runs:?}: way {r} in {:?}", a.w.net.line_stops(l).iter().map(|&n| name(n)).collect::<Vec<_>>());
+        }
         assert!(!a.line_broken(l), "{runs:?}: {}", a.issues());
     }
 }

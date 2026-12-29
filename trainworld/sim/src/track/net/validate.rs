@@ -8,6 +8,8 @@ use crate::track::tracks::LineOff;
 
 /// `match_rows`' answer for a run: each row's place among its path's nodes, and whether the run stops there.
 pub(super) type Placed = (Vec<usize>, Vec<bool>);
+/// One way of a line for `missed_stops`.
+pub(super) type Way<'a> = (&'a [u32], &'a [PathEntry], &'a Placed);
 
 pub(crate) struct FarEnd<'a> {
     pub approach: &'a [PathEntry],
@@ -715,12 +717,12 @@ impl Network {
             }
             return Ok(stops.to_vec());
         }
-        let fwd = crate::track::runs::run_nodes(runs, stops, 0);
-        let tram = self.stops_tram(stops) || self.stops_tram(&fwd) || back.is_some_and(|k| self.stops_tram(&k.stops));
+        let [fwd, ret] = [0, 1].map(|r| crate::track::runs::way_rows(runs, stops, r));
+        let tram = self.stops_tram(stops) || self.stops_tram(&fwd.nodes) || !once && self.stops_tram(&ret.nodes);
         let own = super::cycle::stop_nodes_of(runs, once);
         let stands = both_stands(runs, once);
         let e = self.shunt_m(&own);
-        let (nodes, at) = self.check_run(l, &fwd, &stands, path, rules, tram, e)?;
+        let (nodes, at) = self.check_run(l, &fwd.nodes, &stands, path, rules, tram, e)?;
         // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
         if stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
             return Err(Issue::LinePath { line: l });
@@ -732,19 +734,24 @@ impl Network {
             let Some(k) = back else {
                 return Err(if closed { Issue::NoLapBack { line: l } } else { Issue::NoWayBack { line: l } });
             };
-            let back_at = match self.check_run(l, &k.stops, &stands, &k.path, rules.for_run(1), tram, e) {
+            let back_at = match self.check_run(l, &ret.nodes, &stands, &k.path, rules.for_run(1), tram, e) {
                 Ok((_, back_at)) => back_at,
                 Err(err) => return Err(if closed { Issue::NoLapBack { line: l } } else { err }),
             };
             if crate::track::runs::has_unserved(runs, stops) {
                 return Err(Issue::StopsOffPath { line: l });
             }
+            // (the line's one list has no row for the first stop of a lap that starts at another station)
+            let starts = runs.each_ref().map(|run| run.first().map(|s| s.serves));
+            if closed && !runs[1].is_empty() && starts[0] != starts[1] && !crate::track::runs::asymmetric(self, runs, self.line_exact.get(l as usize) == Some(&true), stops, path, once) {
+                return Err(Issue::NoLapBack { line: l });
+            }
             Some((k, back_at))
         };
         let one = |s: &[u32]| s.iter().any(|&s| self.one_side(s).is_some() || self.by_track(s));
-        if one(stops) || one(&fwd) || back.as_ref().is_some_and(|(k, _)| one(&k.stops)) {
-            let back = back.as_ref().map(|(k, at)| (&k.stops[..], &k.path[..], at));
-            if let Some(&node) = self.missed_stops(l, stops, path, &at, back, false).first() {
+        if one(stops) || one(&fwd.nodes) || back.is_some() && one(&ret.nodes) {
+            let back = back.as_ref().map(|(k, at)| (&ret.stations[..], &k.path[..], at));
+            if let Some(&node) = self.missed_stops(l, stops, (&fwd.stations, path, &at), back, false).first() {
                 return Err(Issue::OneTrackStop { line: l, node });
             }
         }
@@ -758,31 +765,27 @@ impl Network {
         Ok(nodes)
     }
 
-    /// T-3332: the stops of a line where a run stops on a track with no platform (none built yet, with `built_only`) and
-    /// that is no help: at an end (a loop's first stop too), or where its other run stops at no platform there either.
-    /// `at` places run 0's stop nodes on `path`; `back` is run 1: its stop nodes in its order (T-3348), its path and
-    /// their places on it.
-    pub(super) fn missed_stops(&self, l: u32, stops: &[u32], path: &[PathEntry], at: &Placed, back: Option<(&[u32], &[PathEntry], &Placed)>, built_only: bool) -> Vec<u32> {
-        const STOPS: Option<bool> = Some(true);
-        const MISSES: Option<bool> = Some(false);
+    /// T-3332: the stations where a way of the line stops on a track with no platform (none built yet, with `built_only`)
+    /// and that is no help: at its ends (a loop's first stop too) and where it turns back, or where the other way stops at
+    /// no platform of the station either. Each way is the stations its stops serve in its order, its path, and their
+    /// places on it.
+    pub(super) fn missed_stops(&self, l: u32, stops: &[u32], out: Way, back: Option<Way>, built_only: bool) -> Vec<u32> {
         let circle = stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle;
-        let fwd = self.row_platforms(path, at, circle, built_only);
-        let back = back.map(|(rows, path, at)| (rows, self.row_platforms(path, at, circle, built_only)));
-        let n = stops.len();
-        let turns = self.path_reversals(path);
-        // a turn back partway arrives on the same track both ways
-        let end = |j: usize| j == 0 || j + 1 == n || turns.contains(&at.0[j]);
-        if back.as_ref().is_some_and(|(rows, _)| rows.len() != n) || self.exact_asymmetric(l) {
-            let (rows, rev) = back.unwrap_or_default();
-            let stops_at = |rows: &[u32], run: &[Option<bool>], s: u32| rows.iter().zip(run).any(|(&x, &p)| x == s && p == STOPS);
-            let out = (0..n).filter(|&j| fwd[j] == MISSES && (end(j) || !stops_at(rows, &rev, stops[j]))).map(|j| stops[j]);
-            let ret = (0..rows.len()).filter(|&k| rev[k] == MISSES && (k == 0 || k + 1 == rows.len() || !stops_at(stops, &fwd, rows[k])));
-            return out.chain(ret.map(|k| rows[k])).collect();
+        let ways: Vec<Way> = std::iter::once(out).chain(back).collect();
+        let platforms: Vec<_> = ways.iter().map(|&(_, path, at)| self.row_platforms(path, at, circle, built_only)).collect();
+        let mut missed = vec![];
+        for (r, &(stations, path, at)) in ways.iter().enumerate() {
+            let turns = self.path_reversals(path);
+            for (j, &s) in stations.iter().enumerate() {
+                // (a turn back partway arrives on the same track both ways)
+                let end = j == 0 || j + 1 == stations.len() || turns.contains(&at.0[j]);
+                let other = || ways.get(1 - r).is_some_and(|x| x.0.iter().zip(&platforms[1 - r]).any(|(&x, &p)| x == s && p == Some(true)));
+                if platforms[r][j] == Some(false) && (end || !other()) {
+                    missed.push(s);
+                }
+            }
         }
-        (0..n).filter(|&j| {
-            let ways = [fwd[j], back.as_ref().and_then(|(_, rev)| rev[n - 1 - j])];
-            ways.contains(&MISSES) && (end(j) || !ways.contains(&STOPS))
-        }).map(|j| stops[j]).collect()
+        missed
     }
 
     /// Whether a path turns back between entries `a` and `b`: it arrives at their node and leaves
