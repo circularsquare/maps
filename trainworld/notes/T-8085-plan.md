@@ -137,10 +137,10 @@ The three individual array cuts in `trainworld/notes/T-8085.md:15–19` do not c
 
 Keep the original line keys and traffic widths once. Let the completed worker reply die immediately after `settlePass` has built the independent drawing rows. No eviction policy, new cache or repair step.
 
+In `settlePass`, replace `settled = pass` with `settled = { keys: pass.keys, traffic: pass.traffic }`.
+
 ## Production files
 - `trainworld/app/src/workers/linePlaces.ts#settlePass`
-
-Replace `settled = pass` with `settled = { keys: pass.keys, traffic: pass.traffic }`.
 
 ## Proof
 
