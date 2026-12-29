@@ -1,10 +1,17 @@
 """A stop's name is its place's, a line's colour and side the map's (docs/architecture.md "Real networks"): the next
 city's data can break them unseen."""
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
+
+import numpy as np
 
 import realauto
 import realcolour
+import realcorridors
+import realshared
 
 
 def named(rows, routes=()):
@@ -97,6 +104,232 @@ class Places(unittest.TestCase):
                       ["Getafe Sector 3", "Esplanade (Line 1)"]):
             rows = [(n, 1000 * i if "Noida" in n else 200 * i) for i, n in enumerate(names)]
             self.assertEqual(named(rows, [set(names)]), names)
+
+
+def at(east, north=0.0):
+    """(lon, lat) that many metres from the origin, on the equator."""
+    return east / 111195.0, north / 111195.0
+
+
+def track(*ways):
+    """(ways' node lists, xy_of) for ways given as their points in metres; equal points are one node."""
+    ids = {}
+    wl = [[ids.setdefault(at(*p), len(ids) + 1) for p in w] for w in ways]
+    return wl, {i: p for p, i in ids.items()}.get
+
+
+def every(a, b, step=500):
+    return [(x, 0) for x in range(a, b + (1 if b > a else -1), step if b > a else -step)]
+
+
+def calls(places):
+    """The listed stops [(id, (lon, lat))] and their names, for (name, east, north)."""
+    stops = [(100 + i, at(e, n)) for i, (_, e, n) in enumerate(places)]
+    names = {100 + i: {"name": name} for i, (name, _, _) in enumerate(places)}
+    return stops, lambda r: names.get(r, {})
+
+
+def ordered(places, *ways, full=True):
+    """The names `route_line` gives, in its order."""
+    stops, tags = calls(places)
+    wl, xy = track(*ways)
+    return [tags(r)["name"] for r, _ in realauto.route_line(stops, wl, full, xy, 1.0, tags)[1]]
+
+
+def row(names, east, north=0):
+    return [(n, e, north) for n, e in zip(names, east)]
+
+
+class Order(unittest.TestCase):
+    def test_ways_listed_out_of_order(self):
+        places = row("ADBCE", (0, 6000, 2000, 4000, 8000))
+        self.assertEqual(ordered(places, every(0, 2000), every(4000, 6000), every(2000, 4000), every(6000, 8000)), list("ABCDE"))
+
+    def test_an_out_and_back_is_no_ring(self):
+        way = every(0, 4000)
+        self.assertEqual(ordered(row("ABC", (0, 2000, 4000)), way, way[::-1]), list("ABC"))
+
+    def test_rings(self):
+        ring = [(0, 0), (2000, 0), (2000, 2000), (0, 2000), (0, 0)]
+        closing = [("A", 0, 0), ("B", 2000, 0), ("C", 2000, 2000), ("D", 0, 2000), ("A", 0, 0)]
+        self.assertEqual(ordered(closing, ring), list("ABCDA"))
+        last = [("A", 0, 0), ("B", 2000, 0), ("D", 0, 2000), ("E", 1000, 0), ("C", 2000, 2000)]
+        self.assertEqual(ordered(last, ring), list("AEBCD"))
+        # a square with a gap at its west and a break in its east side keeps its list, C listed last and all
+        gapped = [(0, 300), (0, 2000), (2000, 2000), (2000, 1100)], [(2000, 900), (2000, 0), (0, 0)]
+        places = [("A", 0, 300), ("B", 0, 1200), ("D", 1000, 2000), ("E", 2000, 2000), ("F", 2000, 1100),
+                  ("G", 2000, 600), ("H", 1000, 0), ("I", 0, 0), ("C", 0, 2000)]
+        self.assertEqual(ordered(places, *gapped), list("ABDEFGHIC"))
+
+    def test_a_small_saving_keeps_the_list(self):
+        places = row("ABCDE", (0, 2000, 4000, 8000, 7750))
+        self.assertEqual(ordered(places, every(0, 4000), every(4500, 8000)), list("ABCDE"))
+
+    def test_a_station_passed_twice_is_called_at_twice(self):
+        lollipop = [(0, 0), (1000, 0), (2000, 0), (2000, 1000), (1000, 1000), (1000, 0), (1000, -1000)]
+        places = [("A", 0, 0), ("B", 1000, 0), ("C", 2000, 1000), ("B", 1000, 0), ("D", 1000, -1000)]
+        self.assertEqual(ordered(places, lollipop), list("ABCBD"))
+        self.assertEqual(ordered(places, lollipop[::-1]), list("ABCBD"))
+
+    def test_a_terminus_past_the_end_of_the_track_says_nothing_of_the_order(self):
+        # out to C and back through B: listed A C B D is forward, though B's nearest place on the track is before C
+        way = [(0, 0), (4000, 0), (4000, -4000), (4000, 0), (4000, -5000)]
+        places = [("A", 0, 0), ("C", 4000, -4000), ("B", 4000, 0), ("D", 4000, -5000), ("E", 4000, -5800)]
+        self.assertEqual(ordered(places, way), list("ACBDE"))
+
+    def test_a_stop_off_the_track(self):
+        places = row("ABCDEFGHI", range(0, 9000, 1000)) + [("Depot", 4500, 700)]
+        self.assertEqual(ordered(places, every(0, 9000)), list("ABCDEFGHI"))
+        half = row("ABC", (0, 1000, 2000)) + row("DEF", (6000, 7000, 8000))
+        self.assertEqual(ordered(half, every(0, 2000)), list("ABCDEF"))
+
+
+    def test_a_loose_end_beside_a_gap_is_no_end_of_the_track(self):
+        places = [("A", 0, 0), ("B", 2000, 0), ("Off", 4000, 1200), ("C", 6000, 0), ("D", 8000, 0)]
+        self.assertEqual(ordered(places, every(0, 4000), every(4500, 8000)), list("ABCD"))
+
+    def test_a_stop_near_a_gapped_line_stays(self):
+        # 20 stops on track and 2 off it, few enough for the 300 m step of a whole line
+        east = [*range(0, 4001, 500), *range(4500, 9501, 500)]
+        places = [(str(e), e, 0) for e in east]
+        places[3:3] = [("Near", 1250, 400)]
+        places[10:10] = [("Far", 4000, 1200)]
+        got = ordered(places, every(0, 4000), every(4500, 9500))
+        self.assertEqual(("Near" in got, "Far" in got, len(got)), (True, False, len(places) - 1))
+
+    def test_the_line_over_a_gap_follows_the_track(self):
+        stops, tags = calls([("A", 0, 0), ("B", 3000, 0)])
+        wl, xy = track([(0, 0), (1000, 0), (1000, 1000)], [(1200, 1000), (3000, 1000), (3000, 0)])
+        line = realauto.route_line(stops, wl, True, xy, 1.0, tags)[0]
+        for corner in ((1000, 1000), (1200, 1000), (3000, 1000)):
+            self.assertTrue(any(realauto.metres(p, at(*corner)) < 1 for p in line), corner)
+
+
+class Roles(unittest.TestCase):
+    def test_every_station_listed_counts_once(self):
+        stops = {1: ({"name": "A", "railway": "stop"}, *at(0)), 2: ({"name": "B", "railway": "station"}, *at(1000)),
+                 3: ({"name": "C", "railway": "stop"}, *at(2000)), 4: ({"name": "D", "railway": "platform"}, *at(3000)),
+                 5: ({"name": "E", "railway": "station", "disused": "yes"}, *at(4000)),
+                 6: ({"name": "Bus Road", "public_transport": "platform"}, *at(5000)),
+                 7: ({"name": "A", "railway": "platform"}, *at(10))}
+        roles = {1: "stop", 2: "", 3: "stop", 4: "platform", 5: "station", 6: "platform", 7: "platform"}
+        rels = {9: ({"type": "route", "route": "train"}, [("n", r, role) for r, role in roles.items()])}
+        out = realauto.read_roles(rels, stops)[9][1]
+        self.assertEqual([r for _, r, role in out if role == "stop"], [1, 2, 3, 4])
+
+    def test_a_route_with_one_stop_by_role(self):
+        def admitted(listed, name="Line 1", other=()):
+            """Whether a route with its first stop under "stop" and the rest blank comes in, beside a route
+            listing `other`: stops as (name, metres east)."""
+            stops, rels = {}, {}
+            for rid, rows, title in ((9, listed, name), (8, other, "Other")):
+                members = []
+                for i, (n, east) in enumerate(rows):
+                    r = rid * 100 + i
+                    stops[r] = ({"name": n, "railway": "stop"}, *at(east))
+                    members.append(("n", r, "stop" if rid == 8 or not i else ""))
+                rels[rid] = ({"type": "route", "route": "subway", "name": title}, members)
+            return sum(role == "stop" for _, _, role in realauto.read_roles(rels, stops)[9][1]) > 1
+        three = [("A", 0), ("B", 1000), ("C", 2000)]
+        self.assertTrue(admitted(three))
+        self.assertFalse(admitted(three, other=[("A", 5000), ("B", 6000), ("C", 7000)]))  # served by name
+        self.assertFalse(admitted(three, other=[("X", 100), ("Y", 1100), ("Z", 2100)]))  # served within 200 m
+        self.assertFalse(admitted(three[:2]))
+        self.assertFalse(admitted(three, name="Express"))
+        # a stop with no name is no station: neither one of the 3 nor one that nothing else serves
+        self.assertFalse(admitted([("", 9000), *three[:2]]))
+        self.assertFalse(admitted([("", 9000), *three], other=[("A", 5000), ("B", 6000), ("C", 7000)]))
+
+    def test_a_depot_way_is_no_track(self):
+        ms = [("w", 1, ""), ("w", 2, "route"), ("w", 3, "depot"), ("w", 4, "platform"), ("w", 5, "route")]
+        self.assertEqual(realauto.track_ways(ms, {1, 2, 3, 4}), [1, 2])
+
+    def test_unnamed_stops(self):
+        stops = {1: ({"name": "A", "railway": "stop"}, *at(0)), 2: ({"railway": "stop"}, *at(3000)),
+                 3: ({"name": "B", "railway": "station"}, *at(3100)), 4: ({"railway": "stop"}, *at(6000)),
+                 5: ({"railway": "stop"}, *at(150))}
+        rels = {9: ({"type": "route", "route": "subway"}, [("n", r, "stop") for r in (1, 2, 4, 5)])}
+        nodes = {r: s[1:] for r, s in stops.items()}
+        named, going, nameless = realauto.name_unnamed(rels, [9], stops, nodes)
+        self.assertEqual({r: s[0]["name"] for r, s in named.items()}, {2: "B"})
+        self.assertEqual((dict(going), nameless), ({9: {4, 5}}, {4}))
+
+    def test_a_bus_stop_on_the_track_is_no_station(self):
+        stops = {1: ({"name": "Bus", "public_transport": "stop_position"}, *at(0)),
+                 2: ({"name": "Rail", "public_transport": "stop_position", "train": "yes"}, *at(500))}
+        got = realauto.track_stops({"route": "train"}, None, {}, [[1, 2]], stops, [1, 2])
+        self.assertEqual([r for r, _ in got], [2])
+
+
+class Ends(unittest.TestCase):
+    def ends(self, tags, spacing=1000):
+        stops = {i: ({"name": n, "railway": "stop"}, *at(e)) for i, n, e in
+                 ((1, "A", 0), (2, "B", spacing), (3, "Middle", spacing + 1500), (4, "End", spacing + 4000))}
+        order = [(r, stops[r][1:]) for r in (1, 2)]
+        wl, xy = track(every(0, spacing + 4000))
+        line, got = realauto.add_ends({"route": "train", **tags}, [], [at(0), at(spacing + 4000)], wl, order, 0, stops,
+                                      np.array(list(stops)), np.array([s[1:] for s in stops.values()]), 1.0, lambda ll: True, xy)
+        return [stops[r][0]["name"] for r, _ in got]
+
+    def test_the_line_runs_to_the_end_of_its_track(self):
+        self.assertEqual(self.ends({"name": "Line 1"}), ["A", "B", "End"])
+
+    def test_a_break_in_mid_line_adds_nothing(self):
+        stops = {i: ({"name": n, "railway": "stop"}, *at(e)) for i, n, e in ((1, "A", 0), (2, "B", 8000), (3, "Gapside", 2100))}
+        wl, xy = track(every(0, 2000), every(2500, 8000))
+        line = [at(0), at(8000)]
+        _, got = realauto.add_ends({"route": "train"}, [], line, wl, [(r, stops[r][1:]) for r in (1, 2)], 1, stops,
+                                   np.array(list(stops)), np.array([s[1:] for s in stops.values()]), 1.0, lambda ll: True, xy)
+        self.assertEqual([r for r, _ in got], [1, 2])
+
+    def test_an_express_stops_short_unless_it_says_where(self):
+        self.assertEqual(self.ends({"name": "Express"}), ["A", "B"])
+        self.assertEqual(self.ends({"name": "Line 1"}, spacing=12000), ["A", "B"])
+        self.assertEqual(self.ends({"name": "Express", "to": "End"}), ["A", "B", "End"])
+
+
+class Turnbacks(unittest.TestCase):
+    def test_only_the_refused_end_moves_once(self):
+        line = {"kind": "tram", "cars": 2, "stops": [0, 1], "feed": "osm", "route": "r", "name": "11"}
+        net = {"lines": [line], "stations": [{"name": c, "key": c} for c in "ab"]}
+        doc = {"pieces": [{"id": 0, "pairs": 1, "ends": [0, 1]}],
+               "lines": [{"path": [[0, 1, 0]], "stops": [0, 1], "tph": [6, 6, 6]}]}
+        key = realauto.line_key(net, line)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(realauto, "OUT", tmp), \
+                mock.patch.object(realauto, "side", return_value={"left": False}), mock.patch.object(realauto, "report"):
+            root = Path(tmp)
+            (root / "osm_x.json").write_text("{}")
+            (root / "x_real.json").write_text(json.dumps(net))
+            moves = []
+
+            def step(cmd, stdout, **kwargs):
+                if cmd[0] == "realsave":
+                    farther = realcorridors.farther_stops("x", tmp, net)
+                    model = realshared.track_model(doc, [[[0, 0], [73, 0]]], net, farther)
+                    moves.append([model["nodes"][n]["xy"][0] for n in model["lines"][0]["stops"]])
+                    (root / "x_real_corridors.json").write_text(json.dumps({"model": model}))
+                    running = [{"index": 0}]
+                    if not realauto.dropped("x") and len(moves) <= refusals:
+                        running = []
+                        n = model["lines"][0]["stops"][-1]
+                        stdout.write(f"line 0 (11) turnbacks refused: NoRoomForCrossovers {{ line: 0, from: {n}, to: {n} }} b to b\n")
+                    (root / "x_real_track.json").write_text(json.dumps({"lines": running}))
+                return mock.Mock(returncode=0)
+
+            for refusals in (2, 1, 0):
+                with self.subTest(refusals=refusals), mock.patch.object(realauto.subprocess, "run", side_effect=step):
+                    moves.clear()
+                    realauto.build_one("x", "realsave")
+                    self.assertEqual(len(moves), refusals + 1)
+                    self.assertEqual(moves[0], [-18.5, 91.5])
+                    if refusals:
+                        self.assertEqual(moves[1], [-18.5, 121.5])
+                    self.assertEqual(key in realauto.dropped("x"), refusals == 2)
+
+    def test_other_refusals_do_not_retry(self):
+        room = "NoRoomForCrossovers { line: 0, from: 1, to: 1 } A to A"
+        for refusal in (None, "LinePath", room + ", LinePath", room.replace("to: 1", "to: 2")):
+            self.assertEqual(realauto.retry_ends("x", {"r": {"refused": refusal}}, {}), {})
 
 
 if __name__ == "__main__":

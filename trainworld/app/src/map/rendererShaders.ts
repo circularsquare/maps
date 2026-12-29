@@ -439,23 +439,18 @@ void main() {
   bpLine = blueprint && !placement && u_kind == 1 && !u_places;
   // double track (T-658, track-rules R38): each of its two tracks lies 2 m off its middle (G / 2) at every zoom, drawn as
   // a single track is; while they touch, one stroke a single's width plus G covers both. \`t\` and \`u_lanes.z\` only ease widths
-  // a single-lead crossover (T-3161, F_TURNBACK) goes from one track to the other: drawn once, as a track
-  bool turnback = (flags & 128) != 0;
   bool pairXo = (flags & ${F_PAIR_XO}) != 0;
-  if (turnback && (u_lane_mode != 2 || u_casing > 0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   const float laneScale = 255.0 / ${LANE_ONE}.0;
   float pairLane0 = a_lane.x * laneScale, pairLane1 = a_lane.y * laneScale;
-  float lane0 = turnback ? 2.0 * a_lane.x - 1.0 : pairXo ? 0.0 : pairLane0;
-  float lane1 = turnback ? 2.0 * a_lane.y - 1.0 : pairXo ? 0.0 : pairLane1;
-  lfm = turnback ? 1.0 : max(lane0, lane1);
+  float lane0 = pairXo ? 0.0 : pairLane0;
+  float lane1 = pairXo ? 0.0 : pairLane1;
+  lfm = max(lane0, lane1);
   G = u_lanes.x;
   t = u_lanes.y;
-  // (a station's split on single track, T-3212, is drawn as a double where it has parted, \`a_lane\`)
   bpShape = bpTrack || bpLine || ghost;
-  // T-6112 (track-rules R38): every stroke of rails, built or blueprint track, a split and the ghost, is drawn by one
-  // rule, track by track once its tracks no longer touch (\`u_lane_off\`); a built busway (a road) and a turn-back (one
-  // track crossing between two) keep the lines' shapes
-  bareOpen = (u_kind == 0 || ghost) && !turnback && !road;
+  // T-6112 (track-rules R38): every stroke of rails, built or blueprint track and the ghost, is drawn by one
+  // rule, track by track once its tracks no longer touch (\`u_lane_off\`); a built busway (a road) keeps the lines' shapes
+  bareOpen = (u_kind == 0 || ghost) && !road;
   trafficLine = u_kind == 1 && u_band_traffic == 1; // view: ridersWidth
   builtLine = u_kind == 1 && !bpLine;
   // (networkTypes.ts \`lookWidth\`)
@@ -464,8 +459,7 @@ void main() {
   // count: blueprint's and the ghost's middle eases from built track's share to all of it as double's stroke grows
   // (\`u_lanes.z\`); a preview stroke (picked track's band, a delete or drag preview) takes a line's, so it covers the
   // lines under it
-  tk = turnback ? 1.0
-    : bpShape ? mix(${TRACK_K.toFixed(2)}, 1.0, u_lanes.z)
+  tk = bpShape ? mix(${TRACK_K.toFixed(2)}, 1.0, u_lanes.z)
     : u_kind == 0 ? ${TRACK_K.toFixed(2)} : ${LINE_K.toFixed(2)};
   lineK = tw * tk;
   lt = bpShape ? u_lanes.w : u_width.z * tw;
@@ -513,7 +507,7 @@ void main() {
   if ((flags & ${F_WAY_BACK}) != 0 && growth < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   const float STRIPE_SHARE = 0.18;
   // A road stays one stroke even when its rails pass draws both lanes.
-  bool closed = road && u_kind == 0 && !turnback && t <= 0.0 && u_lane_mode != 0;
+  bool closed = road && u_kind == 0 && t <= 0.0 && u_lane_mode != 0;
   if (closed && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   lm = closed ? 0 : u_lane_mode;
   bool fillGap = maglev && u_kind != 1 && lm == 1 && lfm > 0.0;
@@ -1810,7 +1804,7 @@ void main() {
     }
     float seats = ${SEATS_PER_CAR.toFixed(1)} * held, rated = ${RATED_PER_CAR.toFixed(1)} * held, crush = ${CRUSH_PER_CAR.toFixed(1)} * held;
     // T-2186: half full at seats, 1 at rated, then a second band to 2 at crush (red rim, T-207)
-    v_fill = aboard <= seats ? (seats > 0.0 ? 0.5 * max(0.0, aboard) / seats : 0.0) : aboard <= rated ? 0.5 + 0.5 * (aboard - seats) / (rated - seats) : aboard < crush - 0.5 && crush > rated ? min(1.99, 1.0 + (aboard - rated) / (crush - rated)) : 2.0;
+    v_fill = aboard >= crush - 0.5 ? 2.0 : cabin ? aboard / crush : aboard <= seats ? (seats > 0.0 ? 0.5 * max(0.0, aboard) / seats : 0.0) : aboard <= rated ? 0.5 + 0.5 * (aboard - seats) / (rated - seats) : crush > rated ? min(1.99, 1.0 + (aboard - rated) / (crush - rated)) : 2.0;
   } else {
     // no account for this train (its line's stops just changed, or demand is not in yet): no
     // gauge, rather than the forecast's average train in its place (T-230, Anita); striped as

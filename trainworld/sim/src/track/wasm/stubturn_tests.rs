@@ -151,7 +151,7 @@ fn t5415_stub_turn_arrival_side() {
     assert!(cy.runs[1].iter().any(|&p| wrong_way(&a.w.net, p)), "run 1 starts back down E's stub");
     assert!(cy.runs[0].iter().any(|&p| wrong_way(&a.w.net, p)), "run 0 starts back down W's stub");
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{:?}", a.w.net.check_line(l));
     assert_eq!(all_ways(&a), ways, "no track set two-way");
     // (the line's own return run is still the partner lookup until T-5415b writes the cycle's runs)
@@ -203,7 +203,7 @@ fn t5800_short_turn_beside_through_line() {
 
     let mut s = double_line();
     let t = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(t, &[s.west, s.mid], 4, 2, 1, 30.0, 180.0, 0, 0, "T".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(t, &[s.west, s.mid], 4, 2, 1, 0, 0, "T".into()), 0, "{}", s.a.issues());
     s.a.finalize_line_crossovers(t);
     s.a.w.settle_owed();
     assert!(!s.a.line_broken(t) && !s.a.line_broken(s.line));
@@ -281,7 +281,7 @@ fn t6018_platform_edit_keeps_stub_turn_pinned_stop() {
     draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
     draw_xo(&mut a, 2600.0, -2.0, 2750.0, 2.0);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
     let pinned = a.w.net.line_runs(l)[0].iter().find(|s| s.node == es).expect("pinned stop at E");
     let (side, place) = (pinned.side, pinned.place.expect("pinned place at E"));

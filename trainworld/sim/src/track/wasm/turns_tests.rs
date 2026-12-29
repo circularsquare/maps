@@ -1,5 +1,5 @@
 use crate::track::stubturn::Passed;
-use crate::track::wasm::test_util::lay_piece;
+use crate::track::wasm::test_util::{lay_piece, lay_ramp_at};
 use super::*;
 use crate::track::wasm::test_util::{api_rich as api, draw_xo, edge_at, free, scenes};
 
@@ -22,7 +22,7 @@ fn double(auto: bool) -> (TrackApi, u32, u32) {
 }
 
 fn add_line(a: &mut TrackApi, l: u32, w: u32, es: u32) {
-    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
 }
 
 /// `double` with line `l` between W and E; without `auto`, as a save from before full cycles holds it (T-5414: no
@@ -83,7 +83,7 @@ fn t7639_the_nearest_spot_on_each_side_decides() {
         let (was, before) = (singles(&a), quote.cycle.cost_s - crate::track::params::XO_TIE_S);
         a.set_auto_crossovers(true);
         FAR_ENDS_JUDGED.take();
-        assert_eq!(a.set_line_with_trains(0, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(0, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         let judged = FAR_ENDS_JUDGED.take();
         let new: Vec<f64> = singles(&a).into_iter().filter(|s| !was.contains(s)).map(|s| mid_x(&a, s)).filter(|&x| x > 3000.0).collect();
         let saved = before - cycle(&a, &stops).unwrap().cost_s;
@@ -275,6 +275,8 @@ fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
         for &x in &ramps {
             let (op, ..) = a.route_op(&[0.0, 0.0, x, -400.0, 0.0, 0.0, 0.0, x, 400.0, 1.0], &[], 1, false).unwrap();
             a.w.sketch(op, false).unwrap();
+            let over = scenes::piece_near(&a, x, 300.0);
+            lay_ramp_at(&mut a, over, 300.0, 500.0);
         }
         let had = singles(&a);
         let id = a.w.net.alloc_line();
@@ -344,14 +346,14 @@ fn t7404_leans_do_not_choose_the_crossover_laid() {
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let (express, local) = (0, 1);
-    assert_eq!(a.set_line_with_trains(express, &[stations[0], stations[8]], 4, 2, 0, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(express, &[stations[0], stations[8]], 4, 2, 0, 0, 0, "X".into()), 0, "{}", a.issues());
     assert!(a.runs_join(express));
     let stops = &stations[1..8];
     let (quick, xo) = turn_quote(&a, stops, &[]);
     let (slow, other) = turn_quote(&a, stops, &[xo]);
     let b = stations[7];
     a.set_auto_crossovers(true);
-    assert_eq!(a.set_line_with_trains(local, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(local, stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(local) && a.runs_join(local));
     let net = &a.w.net;
     let into_b = |l: u32| net.line_path(l).iter().find(|&&p| net.path_nodes(p).1 == b).map(|&p| net.entry_track(p));
@@ -1120,7 +1122,7 @@ fn t6889_turnback_laid_across_split_singles() {
 
     a.set_auto_crossovers(true);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, es), 0, "{}", a.issues());
     assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{:?}", a.w.net.check_line(l));
@@ -1164,7 +1166,7 @@ fn t6889_turnback_laid_across_split_singles() {
 /// the constructed crossover, takes it out at Construct and the line keeps running.
 fn t7760_longer_platform_moves_a_crossover_across_singles(mut a: TrackApi, w: u32, es: u32) {
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, es), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -1213,7 +1215,7 @@ fn t6889_offer_accepted_across_split_singles() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
     assert_ne!(a.toggle_stop(l, es), 0, "offer pending with auto crossovers off");
     let info = a.crossover_offer_info();
@@ -1285,7 +1287,7 @@ fn t7112_crossover_keeps_automatic_leg_ways() {
 
     a.set_auto_crossovers(true);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, es), 0, "{}", a.issues());
     let net = &a.w.net;
@@ -1306,7 +1308,7 @@ fn t7112_two_way_legs_turn_at_the_end() {
 
     a.set_auto_crossovers(true);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, es), 0, "{}", a.issues());
     let net = &a.w.net;
@@ -1333,7 +1335,7 @@ fn t7112_arrival_turn_over_a_two_way_single() {
     assert_eq!(a.w.net.edge_way(lower), 1, "premise: lower leg is one-way eastbound");
 
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, w), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, es), 0, "{}", a.issues());
     let net = &a.w.net;
@@ -1731,7 +1733,7 @@ fn t7438_only_the_way_back_stops_at_the_shortest_platform() {
         draw_xo(&mut a, 1940.0, 2.0, 1830.0, -2.0);
         draw_xo(&mut a, 4060.0, -2.0, 4170.0, 2.0);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
-        let refused = a.set_line_with_trains(0, &[w, m, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()) != 0;
+        let refused = a.set_line_with_trains(0, &[w, m, es], 4, 2, 0, 0, 0, "L".into()) != 0;
         if refused || a.line_broken(0) || !a.w.svc.lines[0].running {
             return None;
         }

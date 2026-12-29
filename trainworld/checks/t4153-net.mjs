@@ -15,14 +15,14 @@
 //     or phases changed), and a speed limit on the longest running rail line must fail the check (stage 11)
 //   --self-test=stations: a station's numbers are kept unless its own node's row changed, and a copy of the line sharing
 //     the most track (its stops then served by one more line) must fail the check
-//   --self-test=<pass> (a patched pass with one input left out, each with its own edits: splits, legs, lined, facilities,
+//   --self-test=<pass> (a patched pass with one input left out, each with its own edits: legs, lined, facilities,
 //     buildings, and st-lined, one input of the stations' dirty set; stage 10's inner (the stations a line
 //     stopped at before its stops changed), pass-moved (the lines through a station that became a passing station),
 //     pass-reads (what a passing station's way out read off the line's path) and tables (a slot's stroke base kept with
 //     its samples when a line before it in drawing order changed its stroke count); stage 12's tables-drop (a slot written
 //     in place by a build dropped part way, then undone, not marked to be compared again) and posted (the post takes a
 //     samples' table written in place for the one it posted, as the same array); the check must fail. Not planted: the
-//     dirty set's other inputs (the edges' ends, the removed edges, the nodes whose ways were sorted again, the splits,
+//     dirty set's other inputs (the edges' ends, the removed edges, the nodes whose ways were sorted again,
 //     the outside records), which cover one another or a station's own row, which carries its heading)
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -59,7 +59,7 @@ globalThis.__TW_SAVE_LEVEL__ ??= 0;
 const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { isMercTrack } from '@app/src/workers/saveFile.ts'; export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { cs } from '@app/src/workers/clockState.ts'; export { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE } from '@app/src/workers/infoRows.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { drawingRows, UNDRAWN_M } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { netWork, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, sampleValue, tripAt } from '@app/src/map/networkEval.ts'; export { metaAt, profileLine, profileRun, tripSeconds } from '@app/src/map/profiles.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
-const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
+const FAULTS = ['legs', 'lined', 'facilities', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
 const faultArg = process.argv.find((a) => a.startsWith('--self-test=') && FAULTS.includes(a.slice(12)))?.slice(12) ?? '';
 const SELF = faultArg ? 'fault' : process.argv.includes('--self-test=speeds') ? 'speeds' : process.argv.includes('--self-test=stations') ? 'stations' : '';
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -371,7 +371,7 @@ function owedStopScenes() {
         || api.add_station(2, e2.id, (p2[0] + p3[0]) / 2, (p2[1] + p3[1]) / 2, 120, 'MidB') !== 0) continue;
       const mid = o.model().stations.find((s) => s.id !== st1 && s.id !== st3 && Math.hypot(s.x - (p2[0] + p3[0]) / 2, s.y - (p2[1] + p3[1]) / 2) < 50);
       const id = api.new_line_id();
-      if (!mid || api.set_line_with_trains(id, Uint32Array.from([st1, mid.id, st3]), 4, 4, 4, 30, 60, 4, 0x2266cc, 'MidLine') !== 0
+      if (!mid || api.set_line_with_trains(id, Uint32Array.from([st1, mid.id, st3]), 4, 4, 4, 4, 0x2266cc, 'MidLine') !== 0
         || api.construct_line(id) !== 0) continue;
       app.forget();
       state();
@@ -399,7 +399,7 @@ function owedStopScenes() {
       const id = api.new_line_id();
       if (s0 === null || s1 === null || s2 === null
         || api.set_station_upgrade(Uint32Array.from([s1]), 8, true) !== 0
-        || api.set_line_with_trains(id, Uint32Array.from([s0, s1, s2]), 4, 4, 4, 30, 60, 4, 0xcc4422, 'PassLine') !== 0
+        || api.set_line_with_trains(id, Uint32Array.from([s0, s1, s2]), 4, 4, 4, 4, 0xcc4422, 'PassLine') !== 0
         || api.construct_line(id) !== 0) continue;
       app.forget();
       state();
@@ -631,19 +631,6 @@ function lay(api, o, rnd, n, len, tracks, from, heading) {
   return ids.every((i) => i !== undefined) ? { ids, at, h } : null;
 }
 const SCENES = {
-  // a short station on a plain node of single track, then a branch from the plain node two nodes along its track (its walk
-  // reads it, its own row and edges do not change), and that undone
-  splits: (api, o, rnd) => {
-    const [x, y] = o.near(o.model()), h = rnd() * 2 * Math.PI, at = (k) => [x + Math.cos(h) * 45 * k, y + Math.sin(h) * 45 * k];
-    if (api.add_route(new Float64Array([...F(at(0)), ...F(at(1))]), new Float64Array(), 1, false) !== 0) return null;
-    for (let k = 1; k < 5; k++) {
-      const n = o.nodeAt(...at(k));
-      if (!n || api.add_route(new Float64Array([...Nn(n.id), ...F(at(k + 1))]), new Float64Array(), 1, false) !== 0) return null;
-    }
-    const mid = o.nodeAt(...at(3)), next = o.nodeAt(...at(1));
-    if (!mid || !next || placeNodeStation(api, o, mid.id, 80, 'Pine') === null) return null;
-    return [() => api.add_route(new Float64Array([...Nn(next.id), ...F([next.x + Math.cos(h + 1.2) * 300, next.y + Math.sin(h + 1.2) * 300])]), new Float64Array(), 1, false), () => api.undo(), () => api.undo()];
-  },
   // a station on single track that a line runs through without stopping, the line removed (the station's line through it
   // goes, its stops do not change), and that undone
   'st-lined': (api, o, rnd) => {
@@ -652,7 +639,7 @@ const SCENES = {
     const sts = [c.ids[1], c.ids[2], c.ids[3]].map((n) => placeNodeStation(api, o, n, 120, 'Birch')), id = api.new_line_id();
     if (sts.some((x) => x === null)) return null;
     const [a, , b] = sts;
-    if (api.set_line_with_trains(id, Uint32Array.from([a, b]), 2, 2, 2, 30, 60, 8, 0xff0000, 'Pass') !== 0) return null;
+    if (api.set_line_with_trains(id, Uint32Array.from([a, b]), 2, 2, 2, 8, 0xff0000, 'Pass') !== 0) return null;
     return [() => api.remove_line(id), () => api.undo()];
   },
   // a station with a waiting room and a car park, then a track laid across the ground beside it, and that undone
@@ -691,7 +678,7 @@ function plannedStation(api, o, rnd) {
   if (!c) return -1;
   const sts = [1, 3].map((k) => placeNodeStation(api, o, c.ids[k], 120, 'Birch'));
   if (sts.some((x) => x === null)) return -1;
-  if (api.set_line_with_trains(api.new_line_id(), Uint32Array.from(sts), 2, 2, 2, 30, 60, 8, 0xff0000, 'Plan') !== 0) return -1;
+  if (api.set_line_with_trains(api.new_line_id(), Uint32Array.from(sts), 2, 2, 2, 8, 0xff0000, 'Plan') !== 0) return -1;
   app.forget();
   state();
   const m = o.model(), [a, b] = [1, 2].map((k) => m.nodes.find((n) => n.id === c.ids[k]));
@@ -719,8 +706,8 @@ SCENES.inner = (api, o, rnd) => {
   if (sts.some((x) => x === null)) return null;
   if (api.set_station_upgrade(Uint32Array.from(sts.slice(1, 4)), 8, true) !== 0) return null;
   const slow = api.new_line_id();
-  if (api.set_line_with_trains(slow, Uint32Array.from(sts), 2, 2, 2, 30, 60, 8, 0xff0000, 'Slow') !== 0) return null;
-  if (api.set_line_with_trains(api.new_line_id(), Uint32Array.from([sts[0], sts[2], sts[4]]), 2, 2, 2, 30, 60, 8, 0x0000ff, 'Fast') !== 0) return null;
+  if (api.set_line_with_trains(slow, Uint32Array.from(sts), 2, 2, 2, 8, 0xff0000, 'Slow') !== 0) return null;
+  if (api.set_line_with_trains(api.new_line_id(), Uint32Array.from([sts[0], sts[2], sts[4]]), 2, 2, 2, 8, 0x0000ff, 'Fast') !== 0) return null;
   // (built, as a passing station's places are only for built stations: the first line's track and stops are all of it)
   if (api.construct_line(slow) !== 0) return null;
   return [() => api.set_stops(slow, Uint32Array.from([sts[0], sts[1], sts[3], sts[4]])), () => api.undo()];
@@ -735,7 +722,7 @@ SCENES['pass-moved'] = (api, o, rnd) => {
   // (passing tracks at its first stop too, so the line has passing places kept before the edit)
   if (api.set_station_upgrade(Uint32Array.from([sts[0]]), 8, true) !== 0) return null;
   const id = api.new_line_id();
-  if (api.set_line_with_trains(id, Uint32Array.from([sts[0], sts[2]]), 2, 2, 2, 30, 60, 8, 0xff0000, 'L') !== 0 || api.construct_line(id) !== 0) return null;
+  if (api.set_line_with_trains(id, Uint32Array.from([sts[0], sts[2]]), 2, 2, 2, 8, 0xff0000, 'L') !== 0 || api.construct_line(id) !== 0) return null;
   // (the station it runs through built too: a passing station's places are only for built ones)
   if (api.construct(new Uint32Array(), Uint32Array.from([sts[1]])) !== 0) return null;
   return [() => api.set_station_upgrade(Uint32Array.from([sts[1]]), 8, true), () => api.undo()];
@@ -757,7 +744,7 @@ SCENES['pass-reads'] = (api, o, rnd) => {
   if (sts.some((x) => x === null)) return null;
   if (api.set_station_upgrade(Uint32Array.from([sts[1]]), 8, true) !== 0) return null;
   const id = api.new_line_id();
-  if (api.set_line_with_trains(id, Uint32Array.from(sts), 2, 2, 2, 30, 60, 8, 0xff0000, 'L') !== 0 || api.construct_line(id) !== 0) return null;
+  if (api.set_line_with_trains(id, Uint32Array.from(sts), 2, 2, 2, 8, 0xff0000, 'L') !== 0 || api.construct_line(id) !== 0) return null;
   const [bx, by] = at(pts[4]);
   return [() => api.add_route(new Float64Array([...Nn(ids[4]), ...F([bx + Math.cos(h + 1.2) * 400, by + Math.sin(h + 1.2) * 400])]), new Float64Array(), 1, false), () => api.undo()];
 };

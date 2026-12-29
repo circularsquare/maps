@@ -1,5 +1,5 @@
-// T-3543, T-3588: the headways every new line starts with, one set per kind of line (normal train, tram,
-// high speed, bus, ferry; T-3703), set from the timetables window. Saved with the game (the header's `newHeadway`,
+// T-3543, T-3588: the headways every new line starts with, one set per mode,
+// set from the timetables window. Saved with the game (the header's `newHeadway`,
 // kept by the clock worker, outside the undo history). A new game has none: a new rail line starts on train counts
 // until the player sets a default for its kind, and a new bus or ferry line on its tool's headways (`NEW_LINE`).
 // T-3767: a default set from a line of four or five rows keeps one headway per period; each line reads it at its own
@@ -8,8 +8,9 @@
 import { signal } from "@preact/signals";
 import type { NewHeadways, Headways } from "../workers/saveFile";
 import { headwaysFor, headwaysOfRows } from "./newLine";
-import { headwayKind } from "./trainTypes";
-import { world, rowCount, rowHeadwayShown, rowHeadwaysOfTrains, setRowAuto, setRowHeadways } from "./world";
+import { HEADWAY_KEYS } from "./trainTypes";
+import { modeOf } from "./vehicle";
+import { world, lineById, rowCount, rowHeadwayShown, rowHeadwaysOfTrains, setRowAuto, setRowHeadways } from "./world";
 
 export type { Headways, NewHeadways };
 export { headwaysFor };
@@ -28,9 +29,8 @@ export function takeNewHeadway(seconds: NewHeadways) { newHeadway.value = second
 /** The kind of default line `id` takes. */
 export function lineKind(id: string): LineKind | null {
   const st = world.value?.lineStats[id];
-  if (!st) return null;
-  if (st.bus) return st.bus.ferry ? "ferry" : "bus";
-  return headwayKind(st.type);
+  if (!st || !lineById(id)?.stops.length) return null;
+  return HEADWAY_KEYS[modeOf(st)];
 }
 
 /** Make line `id`'s headways the default for new lines of its kind. A line on counts is switched to

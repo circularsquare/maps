@@ -28,7 +28,7 @@ fn picks_survive_stop_list_edits() {
     t.set_route_join(&[]);
     assert_eq!(t.construct_all(), 0, "{}", t.issues());
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[a, c, d], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_with_trains(l, &[a, c, d], 4, 2, 0, 0, 0, "L".into()), 0, "{}", t.issues());
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
     let passed = t.passed_stations(l);
     assert!(passed.chunks_exact(2).any(|pair| pair == [0.0, b as f64]), "{passed:?}, B={b}");
@@ -136,7 +136,7 @@ fn t7508_a_blueprint_platform_the_other_way_does_without_stops_no_line() {
     let m = scenes::station_named(t, "M");
     let exact_line = |t: &mut TrackApi, out: &[u32], back: &[u32]| {
         let l = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l, out, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+        assert_eq!(t.set_line_with_trains(l, out, 4, 2, 0, 0, 0, "L".into()), 0, "{}", t.issue_text());
         assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
         assert_eq!(set_exact_runs(t, l, out, back), 0, "{}", t.issue_text());
         assert!(t.w.net.exact_asymmetric(l) && t.w.net.line_run_stops(l)[0] == out, "premise: its ways list other stops");
@@ -191,7 +191,7 @@ fn t7508_a_blueprint_platform_the_other_way_does_without_stops_no_line() {
     let net = &a.w.net;
     assert!(net.has_blueprint_platforms(n) && net.way_limited(n) && !net.one_way_station(n), "premise: one way constructed, one planned, and the station's other track serves both");
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[p, n, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l, &[p, n, q], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_text());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issue_text());
     assert_eq!(set_exact_runs(&mut a, l, &[p, n, q], &[q, n, p]), 0, "{}", a.issue_text());
     assert_eq!(a.set_line_exact(l, false), 0, "{}", a.issue_text());
@@ -223,7 +223,7 @@ fn a_way_back_turning_at_a_platform_to_build_runs_on() {
     a.set_station_one(&[]);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[west, side, stem, end], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[west, side, stem, end], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
     let index = |a: &TrackApi, r: usize, n: u32| a.w.net.line_runs(l)[r].iter().position(|x| x.serves == n).unwrap() as u32;
     let at = index(&a, 0, side);
@@ -278,7 +278,7 @@ fn t5249_remove_platform_with_stopping_lines() {
         t.set_cash(1e9);
         t.w = w;
         let l = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l, &[a, m, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_with_trains(l, &[a, m, b], 6, 4, 2, 0, 0, "L".into()), 0, "{}", t.issues());
         if exact {
             assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
         }
@@ -313,7 +313,7 @@ fn t5249_remove_platform_with_stopping_lines() {
         t.set_cash(1e9);
         t.w = w;
         let l = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l, &[b, m], 6, 4, 2, 30.0, 180.0, 0, 0, "End".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_with_trains(l, &[b, m], 6, 4, 2, 0, 0, "End".into()), 0, "{}", t.issues());
         assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
         let before = t.save();
         assert_eq!(t.set_station_way(m, 0.0), 0, "{}", t.issue_kinds());
@@ -342,7 +342,7 @@ fn t5249_remove_platform_with_stopping_lines() {
         t.set_cash(1e9);
         t.w = w;
         let l = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l, &[a, m, c, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Asym".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_with_trains(l, &[a, m, c, b], 6, 4, 2, 0, 0, "Asym".into()), 0, "{}", t.issues());
         assert_eq!(t.construct_all(), 0, "{}", t.issues());
         assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
         assert_eq!(set_exact_back_stops(&mut t, l, &[b, m, a]), 0, "{}", t.issues());
@@ -381,7 +381,7 @@ fn t5249_remove_platform_with_stopping_lines() {
         assert_eq!(b.add_station_as(3, e4, 2000.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", b.issues());
         let sb = st_near(&b, 2000.0);
         let l = b.new_line_id();
-        assert_eq!(b.set_line_with_trains(l, &[sa, sb, sc], 6, 4, 2, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", b.issues());
+        assert_eq!(b.set_line_with_trains(l, &[sa, sb, sc], 6, 4, 2, 0, 0, "Q".into()), 0, "{}", b.issues());
         assert_eq!(b.set_line_exact(l, true), 0, "{}", b.issues());
         // Find an occupied platform at sb and an empty track key on the same piece
         let pic = b.station_picture(sb);
@@ -452,7 +452,7 @@ fn t5249_remove_platform_with_stopping_lines() {
         t.set_cash(1e9);
         t.w = w;
         let l = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l, &[a, m, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Rev".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_with_trains(l, &[a, m, b], 6, 4, 2, 0, 0, "Rev".into()), 0, "{}", t.issues());
         assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
         let before = t.save();
         // M is a reversal stop arriving eastbound: keep westbound platform (PI), removing eastbound platform.
@@ -484,9 +484,9 @@ pub(super) fn t5348_corridor(exact: bool) -> (TrackApi, u32, [u32; 5]) {
     };
     let (na, nb, nc, nd, ne) = (st(&t, "A"), st(&t, "B"), st(&t, "C"), st(&t, "D"), st(&t, "E"));
     let l1 = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "exact={exact}: {}", t.issues());
+    assert_eq!(t.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 0, 0, "L1".into()), 0, "exact={exact}: {}", t.issues());
     let l2 = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "exact={exact}: {}", t.issues());
+    assert_eq!(t.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 0, 0, "L2".into()), 0, "exact={exact}: {}", t.issues());
     if exact {
         assert_eq!(t.set_line_exact(l2, true), 0, "{}", t.issues());
     }
@@ -569,7 +569,7 @@ fn a_part_built_asymmetric_exact_line_waits_for_construct() {
     assert_eq!(s.a.add_station_as(3, ext, 4200.0, 0.0, 120, "Far".into(), TEMPLATE_SIDE, 2, 4200.0, 0.0), 0, "{}", s.a.issues());
     let far = station_named(&s.a, "Far");
     let l = s.line;
-    assert_eq!(s.a.set_line_with_trains(l, &[s.west, s.mid, s.east, far], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[s.west, s.mid, s.east, far], 4, 2, 1, 0, 0, "L".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
     assert_eq!(set_exact_back_stops(&mut s.a, l, &[far, s.east, s.west]), 0, "{}", s.a.issues());
 
@@ -605,12 +605,12 @@ fn t6017_exact_station_click_pins_and_breaks() {
     let (mut t, a, b, c) = (s.a, s.stations[0], s.stations[1], s.stations[2]);
 
     let exact_id = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(exact_id, &[a, c], 4, 2, 0, 30.0, 180.0, 0, 0, "E".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_with_trains(exact_id, &[a, c], 4, 2, 0, 0, 0, "E".into()), 0, "{}", t.issue_text());
     assert_eq!(t.set_line_exact(exact_id, true), 0, "{}", t.issue_text());
     assert_eq!(t.add_stop(exact_id, b), 0, "{}", t.issue_text());
 
     let ne_id = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(ne_id, &[a, c], 4, 2, 0, 30.0, 180.0, 0, 0, "N".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_with_trains(ne_id, &[a, c], 4, 2, 0, 0, 0, "N".into()), 0, "{}", t.issue_text());
     assert_eq!(t.add_stop(ne_id, b), 0, "{}", t.issue_text());
 
     // After add_stop on the exact line, B is pinned in both runs with side and platform set.
@@ -680,7 +680,7 @@ fn t6019_exact_end_click_keeps_far_end() {
         assert_eq!(s.a.set_tracks_way(&[e, e], &[0, 1], &[crate::track::compile::WAY_AB | crate::track::compile::WAY_BA; 2]), 0, "{}", s.a.issues());
     }
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[west, east], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[west, east], 4, 2, 1, 0, 0, "L".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
 
     let before = s.a.w.net.line_runs(l).clone();
@@ -708,7 +708,7 @@ fn t6030_shared_end_pin_stored_once() {
         assert_eq!(s.a.set_tracks_way(&[e, e], &[0, 1], &[crate::track::compile::WAY_AB | crate::track::compile::WAY_BA; 2]), 0, "{}", s.a.issues());
     }
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[west, mid], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[west, mid], 4, 2, 1, 0, 0, "L".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
 
     let mid_before = *s.a.w.net.line_runs(l)[0].last().expect("Mid is run 0's end");
@@ -741,7 +741,7 @@ fn t6019_exact_platform_click_allows_partway_reversal() {
     draw_xo(&mut s.a, 900.0, -2.0, 1050.0, 2.0);
 
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[west, mid, east], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[west, mid, east], 4, 2, 1, 0, 0, "L".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
 
     let before = s.a.w.net.line_runs(l).clone();
@@ -823,7 +823,7 @@ fn circle_on_ring() {
         let nf = crate::track::wasm::test_util::scenes::station_named(&a, "Mid2");
 
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[na, nb, nc, nd, na], 6, 4, 2, 30.0, 180.0, 0, 0, "Loop".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[na, nb, nc, nd, na], 6, 4, 2, 0, 0, "Loop".into()), 0, "{}", a.issues());
         if exact {
             assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
         }
@@ -927,7 +927,7 @@ fn t7863_a_stop_is_where_the_train_can_stand() {
         assert!(a.load(&snap));
         a.set_cash(1e9);
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
         for (i, &(n, side)) in clicks.iter().enumerate() {
             let place = a.w.net.side_places(n, side as u8).first().map_or(super::platforms::NO_PLACE as u32, |&p| p as u32);
@@ -969,7 +969,7 @@ fn t7863_a_stop_is_where_the_train_can_stand() {
     assert!(a.load(&snap));
     a.set_cash(1e9);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[k, d], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[k, d], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
     let net = &a.w.net;
     let mut line = net.line_data(l).unwrap();
@@ -997,7 +997,7 @@ fn last_stop_is_the_runs_end() {
         assert_eq!(s.a.set_tracks_way(&[e, e], &[0, 1], &[crate::track::compile::WAY_AB | crate::track::compile::WAY_BA; 2]), 0, "{}", s.a.issues());
     }
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[west, east], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[west, east], 4, 2, 1, 0, 0, "L".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
     let end = *s.a.w.net.line_runs(l)[0].last().unwrap();
     let other = s.a.w.net.side_places(east, end.side).into_iter().find(|&p| Some(p) != end.place).expect("second platform");
@@ -1043,7 +1043,7 @@ fn t6080_reversed_double_keeps_its_way() {
     assert_ne!(orig[0], orig[1], "double starts with opposite ways");
 
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Exact".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "Exact".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
 
     let k0 = a.w.net.edge_recs[main as usize].recs()[0].key;
@@ -1091,7 +1091,7 @@ fn t6834_dim_circles_mark_one_way_platforms() {
     let scenes::Straight { mut a, stations } = scenes::straight(2, 3000.0, &[(300.0, "West"), (1500.0, "Mid"), (2700.0, "East")]);
     auto_off(&mut a);
     let (mid_station, main, line) = (stations[1], edge_at(&a, 1500.0), a.new_line_id());
-    assert_eq!(a.set_line_with_trains(line, &stations[..1], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(line, &stations[..1], 4, 2, 1, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(a.line_platforms_against(line).is_empty());
     assert_eq!(a.set_line_exact(line, true), 0, "{}", a.issues());
     let check = |a: &TrackApi| {
@@ -1205,7 +1205,7 @@ fn t7152_exact_toggle_unrouted_and_stop_passed() {
 
     // `stop_passed` on a routed exact line pins the passed station where the route stands.
     let l2 = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l2, &[s.west, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "P".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l2, &[s.west, s.east], 4, 2, 1, 0, 0, "P".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l2, true), 0, "{}", s.a.issues());
     assert_eq!(s.a.stop_passed(l2, s.mid), 0, "{}", s.a.issues());
     let mid_r0 = s.a.w.net.line_runs(l2)[0].iter().find(|rs| rs.node == s.mid).copied().expect("Mid in run 0");
@@ -1285,7 +1285,7 @@ fn t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way() {
 
     // 1. `+ after` on a 1-stop exact line pairs both runs `[A, B]` and `[B, A]`, and commits broken when unroutable.
     let l1 = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l1, &[], 4, 2, 1, 30.0, 180.0, 0, 0, "Exact1".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l1, &[], 4, 2, 1, 0, 0, "Exact1".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l1, true), 0, "{}", s.a.issues());
     let (w_side, w_place) = first_plat(&s.a, l1, s.west);
     assert_eq!(s.a.platform_stop(l1, s.west, w_side, w_place), 0, "{}", s.a.issues());
@@ -1304,7 +1304,7 @@ fn t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way() {
 
     // 3. Plain exact platform click with no route commits at the nearest slot, line broken.
     let l2 = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l2, &[s.west, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "Exact2".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l2, &[s.west, s.east], 4, 2, 1, 0, 0, "Exact2".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l2, true), 0, "{}", s.a.issues());
     assert_eq!(s.a.platform_stop(l2, iso_a, ia_side, ia_place), 0, "{}", s.a.issues());
     assert!(s.a.line_broken(l2), "unroutable exact platform click commits broken");
@@ -1312,7 +1312,7 @@ fn t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way() {
 
     // 4. Normal line marker click with no route commits broken.
     let l3 = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l3, &[s.west, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "Normal".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l3, &[s.west, s.east], 4, 2, 1, 0, 0, "Normal".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.toggle_stop(l3, iso_a), 0, "{}", s.a.issues());
     assert!(s.a.line_broken(l3), "unroutable normal click commits broken");
     assert!(s.a.line_stops(l3).contains(&iso_a), "iso_a kept on normal line");
@@ -1345,7 +1345,7 @@ fn t7198_duplicate_platform_names_its_reason() {
     // direction adds a stop, and a second stop at a platform it stops at is refused, with a route or without
     let crate::track::wasm::test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } = crate::track::wasm::test_util::scenes::double_ring();
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[st_a, st_b, st_c, st_d, st_a], 4, 2, 1, 30.0, 180.0, 0, 0, "Ring".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[st_a, st_b, st_c, st_d, st_a], 4, 2, 1, 0, 0, "Ring".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
     let lap = a.w.net.line_runs(l)[0].clone();
@@ -1380,7 +1380,7 @@ fn assert_a_circle_lists_only_where_its_trains_stop() {
     let crate::track::wasm::test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, .. } = crate::track::wasm::test_util::scenes::ring_of_tracks(4);
     let mut add = |stops: &[u32], name: &str| {
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 1, 0, 0, name.into()), 0, "{}", a.issues());
         l
     };
     let (ring, other) = (add(&[st_a, st_b, st_c, st_a], "Ring"), add(&[st_b, st_c], "Other"));
@@ -1451,9 +1451,9 @@ fn t7210_broken_line_reads_no_service_while_owed() {
     s.a.construct_all();
 
     let l_brk = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l_brk, &[s.west, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "Break".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l_brk, &[s.west, s.east], 4, 2, 1, 0, 0, "Break".into()), 0, "{}", s.a.issues());
     let l_ctrl = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l_ctrl, &[s.west, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "Ctrl".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l_ctrl, &[s.west, s.east], 4, 2, 1, 0, 0, "Ctrl".into()), 0, "{}", s.a.issues());
 
     let info_row = |a: &TrackApi, id: u32| -> Vec<f64> {
         a.lines_info()
@@ -1564,7 +1564,7 @@ fn t7864_a_click_changes_one_stop() {
         assert!(a.load(&snap));
         a.set_cash(1e9);
         let line = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(line, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(line, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert_eq!(a.set_line_exact(line, true), 0, "{}", a.issues());
         for (i, &(n, side)) in clicks.iter().enumerate() {
             let place = a.w.net.side_places(n, side).first().map_or(super::platforms::NO_PLACE as u32, |&p| p as u32);
@@ -1625,7 +1625,7 @@ fn waypoints_keep_their_order_without_a_stop() {
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
     let [a, b, c] = s.stations[..] else { panic!() };
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[a, b, c], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[a, b, c], 4, 2, 0, 0, 0, "L".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
     let e = crate::track::wasm::test_util::scenes::piece_near(&s.a, 1500.0, 0.0);
     let key = crate::track::net::path_key(s.a.w.net.line_path(l)[0]);
@@ -1658,7 +1658,7 @@ fn waypoints_keep_their_order_without_a_stop() {
 fn a_station_off_the_way_is_served_both_ways() {
     let mut s = crate::track::wasm::test_util::scenes::split_doubles(api());
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[s.w[1], s.south[0]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[s.w[1], s.south[0]], 4, 2, 0, 0, 0, "L".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
     let count = |a: &TrackApi, n: u32| a.w.net.line_data(l).unwrap().ring().unwrap().stops.iter().filter(|x| x.node == n).count();
     assert_eq!(s.a.toggle_stop(l, s.east), 0, "{}", s.a.issues());
@@ -1684,7 +1684,7 @@ fn a_station_off_the_way_is_served_both_ways() {
     assert_eq!(s.a.add_station_as(3, e, 5000.0, 4000.0, 120, "Long".into(), scenes::TEMPLATE_SIDE, 2, 5000.0, 4000.0), 0, "{}", s.a.issues());
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
     let long = scenes::station_named(&s.a, "Long");
-    assert_eq!(s.a.set_line_with_trains(l, &s.stations, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &s.stations, 4, 2, 0, 0, 0, "L".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
     assert_eq!(s.a.toggle_stop(l, long), 0, "{}", s.a.issues());
     assert_eq!(count(&s.a, long), 2, "runs {:?}", s.a.w.net.line_runs(l));
@@ -1708,7 +1708,7 @@ fn t7864_ends_are_where_trains_turn() {
     let same = |got: [u32; 2], want: [u32; 2], tag: &str| assert!(got == want || got == [want[1], want[0]], "{tag}: ends {got:?}, want {want:?}");
     let exact_line = |a: &mut TrackApi| {
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
         l
     };
@@ -1849,7 +1849,7 @@ fn a_switch_keeps_the_line_running() {
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
     let stops = ["A", "B", "C", "D"].map(|n| station_named(&s.a, n));
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", s.a.issues());
     assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
     let e = piece_near(&s.a, 7200.0, 0.0);
     for slot in [0, 1] {

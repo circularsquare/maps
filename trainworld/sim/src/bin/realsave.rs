@@ -19,6 +19,7 @@
 //!
 //! Station and line names are tidied as they go in (T-1442, `track::names`): the lines lose their
 //! feed ("subway 6X" is "6X"), the stations their capitals and "STATION".
+//! Of stations the game joins into one, the one with the most important trains gives the name (T-8193, `joined_names`).
 //!
 //! Writes `nyc_real.twt2` (the network part of a save, uncompressed, in the game's Mercator frame
 //! with its settled rates, T-3233; each line's turnbacks are laid as a player's line-add lays them,
@@ -31,6 +32,7 @@
 
 use serde_json::{json, Value};
 use trainworld_sim::track::geom::{self, Lv, Pi};
+use trainworld_sim::joined_names;
 use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
 use trainworld_sim::track::net::{EdgeData, Issue, LineData, Network, NodeData, PathEntry, StationData};
@@ -138,17 +140,26 @@ impl TraceStats {
                 verts.extend_from_slice(&kept);
                 verts.push(Pi::new(lb.0, lb.1, 0.0, level).quantised());
                 let min_r = kind.spec().min_radius;
-                let fit = geom::fit_min(&verts, true, R_CAP, min_r);
-                let tight = fit
-                    .issues
-                    .iter()
-                    .filter_map(|g| match *g {
-                        geom::GeomIssue::RadiusTooSmall(j) => Some(fit.radius[j]),
-                        _ => None,
-                    })
-                    .min_by(|a, b| a.total_cmp(b));
+                let mut fit = geom::fit_min(&verts, true, R_CAP, min_r);
+                let mut tight: Option<f64> = None;
+                for &issue in &fit.issues {
+                    if let geom::GeomIssue::RadiusTooSmall(j) = issue {
+                        let r = fit.radius[j];
+                        tight = Some(tight.map_or(r, |old| old.min(r)));
+                        // An automatic neighbour reserves half the shared leg even when it needs less.
+                        for p in &mut verts[(j - 1).max(1)..=(j + 1).min(kept.len())] {
+                            p.radius = min_r;
+                        }
+                    }
+                }
                 if let Some(r) = tight {
-                    eprintln!("fallback curve too tight on {label}: radius {r:.1} m < {min_r:.1} m");
+                    let retry = geom::fit_min(&verts, true, R_CAP, min_r);
+                    if retry.issues.is_empty() {
+                        kept.copy_from_slice(&verts[1..verts.len() - 1]);
+                        fit = retry;
+                    } else {
+                        eprintln!("fallback curve too tight on {label}: radius {r:.1} m < {min_r:.1} m");
+                    }
                 }
                 let worst = max_off_m(line, &fit.pieces);
                 (kept, worst, fit.len)
@@ -610,6 +621,8 @@ fn main() {
         w.reload();
     }
     eprintln!("stations made anchors: {merged}");
+    let line_kinds: Vec<_> = line_ids.iter().map(|&(li, id)| (id, lines[li]["kind"].as_str().unwrap_or(""))).collect();
+    joined_names::name_joined(&mut w.net, &line_kinds);
     // Lay each line's turnback crossovers and stored return as the game's line-add does.
     let (mut laid, mut refused) = (0usize, 0usize);
     for &(li, id) in &line_ids {

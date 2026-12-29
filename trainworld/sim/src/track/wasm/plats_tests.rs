@@ -338,7 +338,7 @@ fn station(a: &mut TrackApi, n: u32) -> u32 {
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     l
 }
 
@@ -496,7 +496,7 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
     for (exact, two_way) in [(false, false), (true, false), (false, true), (true, true)] {
         let (mut a, [na, nb, nc], e_tail) = platform_corridor(two_way);
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
         if exact {
             assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
         }
@@ -845,7 +845,7 @@ fn t6205_reopened_one_way_loop_pairs_second_stop_both_ways() {
     let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
     a.set_auto_crossovers(true);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[a0, b, m, k, a0], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[a0, b, m, k, a0], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }

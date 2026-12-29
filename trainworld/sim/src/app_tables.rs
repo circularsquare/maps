@@ -105,6 +105,8 @@ fn render_ts() -> String {
         export const WATER_COST = {WATER_COST};\n\
         export const WATER_SURCHARGE = {WATER_SURCHARGE};").unwrap();
     writeln!(out, "export const HAND_STATION_REACH_M = {};", crate::track::bus::HAND_STATION_REACH_M).unwrap();
+    writeln!(out, "export const HAND_TRY_STOP_M = {};\nexport const HAND_TRY_START_M = {};\nexport const HAND_TRY_STATION_M = {};",
+        crate::track::bus::HAND_TRY_STOP_M, crate::track::bus::HAND_TRY_START_M, crate::track::bus::HAND_TRY_STATION_M).unwrap();
     writeln!(out, "export const PLATFORM_M = {PLATFORM_M};\nexport const STOP_SPACING = {{ km: {KM:?}, mi: {MI:?} }} as const;").unwrap();
     bus_figures(&mut out);
     out

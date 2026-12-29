@@ -9,7 +9,7 @@ import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { allocFailed } from "./deviceMemory";
 import { letGoSlot, saves } from "./slots";
 import { TRAITS } from "./editTraits";
-import { PROFILE_VARS, SLOTS } from "../map/profiles";
+import { LATE_MAX_S, PROFILE_VARS, SLOTS } from "../map/profiles";
 import { demandState } from "./clockDemand";
 import { dropFollowUp, followUp, settleOwedNow } from "./clockFollowUp";
 import { blocksIn, forgetTrackGround, groundState, masksIn, openNetwork, roadFeed, streetsIn } from "./clockGround";
@@ -210,6 +210,7 @@ export function newModel(): TrackApi {
   cs.api = a;
   // T-3542: trips name profiles by map/profiles.ts's stride, the sim's `params::SLOTS`
   if (a.profile_slots() !== SLOTS) console.error("clock: map/profiles.ts SLOTS disagrees with sim/src/track/params.rs SLOTS", a.profile_slots()); // i18n-ignore
+  if (a.late_max_s() !== LATE_MAX_S) console.error("clock: map/profiles.ts LATE_MAX_S disagrees with sim/src/track/service.rs LATE_MAX_S", a.late_max_s()); // i18n-ignore
   const fleets = a.fleets().length;
   if (fleets !== FLEET_FIELDS.length) console.error("clock: saveFile.ts FLEET_FIELDS disagrees with money.rs FLEET_ROWS", fleets); // i18n-ignore
   // T-3346 stage 2: and each slot's train-by-train variants, the sim's `timing::PROFILE_VARS`

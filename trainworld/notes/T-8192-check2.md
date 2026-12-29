@@ -1,0 +1,39 @@
+VERDICT: simplest
+1. One [clear_of](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/heights.rs#L150-L181) (extended with forbidden stretches, clear-first ordering, and `own`) plus one shared sketch search helper in [bridges.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bridges.rs#L133-L147) for all four acts; no old-save fallback or second model.
+rule: When an edit lays a ramp that would cross other track less than a full level apart, the ramp moves along its piece to the nearest spot with no flat crossing, else the nearest spot with a flat crossing, without entering platforms, planned junctions, or water; exceptions: type changes never move a ramp across an existing crossing (keep: avoids turning a bridge into a flat crossing or vice versa), reshapes keep ramps on the ground (keep: R114), automatic ramps over crossed track (`ramped`/`flyover`/`raise_end`) do not slide (keep: own fallback, `t4484_monorail_ramps_over_rail_and_never_under`), ramps reaching under a platform stay refused (keep: R42), delete tool (`heights::off_cuts`) stays separate (keep: moves ramps onto track being deleted).
+
+2. edit time ok
+All four new acts only run the search after a refusal (Call 3), using `net.grid.near` ([bridges.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bridges.rs#L221-L229)); no whole-world scan in a loop. [edit-work.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/edit-work.mjs) runs on `--saves typical` then `--saves big` (per [CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L120)).
+
+3. derived state: none
+Ramps stay stored once in `EdgeData::ramps`; `clear_of` reuses `CrossKind::at`, `to_clear`, and `heights::issues`, and `beyond` pricing recomputes `changed_to` ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L112-L121)) while `ramp_in` replays with the move ([rebuild.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/rebuild.rs#L186)).
+
+4. visible: as asked
+Call 1 records Anita's 12-28 T-8166 approval for flat crossings on level changes; Call 2 puts clear crossings first; Call 7 confirms no new confirm-dialog wording, with the crossing priced as since T-8166.
+
+5. limits: ok
+No fixed speed or memory numbers; no track rule row rewritten (R11, R114, R42 keep their text); no refusal loosened (`Issue::Crossing` still fires when no room, with neighboring tight/blocked rows in [edit_table_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edit_table_tests.rs#L545-L641)).
+
+6. gaps:
+- **`Crossed` drops `own` (extra Q2):** [to_clear](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bridges.rs#L242-L252) computes `own` locally to add `rails` hits, then discards it when building [heights::Crossed](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/heights.rs#L141-L146). Add `pub own: bool` to `Crossed` (true for `own` center-line hits and their `rails` hits) so `clear_of` treats a junction's own crossing on one level as clear rather than a real flat crossing.
+- **Clicked-piece middle guard (extra Q4):** Call 7's middle guard refuses the plan's own 260 m case ([T-8192-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8192-plan.md#L28)) and misses pieces under `2 * ramp_len`. Replace it with requiring a non-zero flat stretch at the asked level on the clicked piece (details below).
+- **Bridge hand-off to the one search (extra Q3):** [route_op](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L93-L96) skips `w.sketch` on `self.ramp_last`; it must check `w.sketch` on `ramp_last` when `bridged` laid ramps, pass water + `SHORE` as forbidden stretches, and update `d.ramp` if the helper succeeds at a longer length than `ramp_last`.
+- **Per-ramp clear preference in flat-allowed pass (extra Q3):** When the flat-allowed pass runs (e.g. a piece already has an unrelated flat crossing, or one ramp of a bridge/edit can only be flat), `clear_of` should still prefer clear-first per ramp in `[lo, hi]` so other ramps don't pick flat over clear.
+- **Minor:** Add `--area track` to the changelog command; run `edit-work.mjs` with `--saves typical` before `--saves big` ([worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L293-L305) allows both).
+
+### Extra questions
+1. **Clear-first in `heights::clear_of` vs existing expected results:** No existing assertion fails by reading the code. The only master caller is [shaped](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bridges.rs#L133-L147). In [t8186_a_ramp_beside_a_junction_clears_what_it_crosses](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edit_table_tests.rs#L578-L583), the `(400.0, false)` row crosses at its exact midpoint `s = 400`, where `past` (flat) and `short` (clear at `-1`) tie at 101 m shift; clear-first will flip it from 1 flat crossing to 0, and line 582 (`crossings.iter().all(...)`) still passes vacuously. All other `t8186` rows and [ramp_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/ramp_tests.rs#L58-L247) are unchanged.
+2. **Junction's own crossing vs real flat crossing:** Not kept apart on master. [to_clear](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/bridges.rs#L242-L252) drops `own` when creating `heights::Crossed { s, vert, t, flat }`. Without `Crossed::own: bool` (true on `own` center-line hits and their `rails` hits, false on real crossings including a later crossing with the same piece where [parts_across](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/rail_end.rs#L112-L120) is false), every branch off multi-track would fail the clear-first pass and fall back to flat-allowed even when a real crossing farther along has a clear side.
+3. **One search for bridge and type change:** Holds with two small details:
+   - **Bridge:** [route_op](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/route.rs#L85-L107) already tries every length as placed first; checking `w.sketch` on `ramp_last` (for `bridged`, not `ramped`), passing water + `SHORE` as forbidden stretches, and updating `d.ramp` when a longer length fits lets the shared helper own the search without a bridge-specific loop.
+   - **Type change:** Passing existing crossings' `[s - 1, s + 1]` as forbidden stretches (or preserving each crossing's flat/clear state) keeps the ramp between its current crossings inside the same helper; preferring clear per-ramp inside the flat-allowed pass prevents an unrelated pre-existing flat crossing on the piece from making another ramp pick flat over clear.
+4. **Clicked piece's middle guard:** Not enough, and contradicts the plan's 260 m case:
+   - **Too tight:** On the 260 m piece (`mid = 130 m`, [T-8192-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8192-plan.md#L28)), the unmoved 120 m ramp `[0, 120]` leaves `130 m` flat on `-1`, whereas the moved ramp `[100, 220]` puts `130 m` on the ramp (closer to 0 than `-1`, so both `height_at` and `level_at` are off `-1`), refusing a valid piece that has `[220, 260]` at `-1`.
+   - **Too loose:** On pieces shorter than `2 * ramp_len` (under 400 m for a 200 m ramp), `[0, 200]` already covers `len / 2`, so a "was flat on asked level before the move" check wouldn't fire and `clear_of` could still slide the ramp to `s1 == end` (0 m flat at the asked level).
+   - **Simpler fix:** Require a non-zero flat stretch at the asked level on the clicked piece (`r.s1 < end` for `stay_a`, `r.s0 > 0` for `stay_b`, `r0.s1 < r1.s0` for both-stay).
+
+## Goals
+No `{goal:...}` tag on T-8192 ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L428-L430)).
+goals: none further away (no new refusal; Track 1, 2, 4, 6, 8 all hold).
+
+CHECK: PASS WITH FIXES

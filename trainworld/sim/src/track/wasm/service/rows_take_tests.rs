@@ -12,7 +12,7 @@ fn a_rows_take_leaves_the_lines_train_work_moved() {
     let (stops, stop2) = (a.line_stops(big), a.line_stops(small)[1]);
     // a line on big's track, whose trains big's stops move
     let mate = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(mate, &stops, 5, 3, 2, 30.0, 180.0, 0, 0, "Mate".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(mate, &stops, 5, 3, 2, 0, 0, "Mate".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let click = |a: &mut TrackApi, l: u32, s: u32| {
         assert_eq!(a.toggle_stop(l, s), 0, "{}", a.issues());

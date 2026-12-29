@@ -88,7 +88,7 @@ lines; an edit re-solves only the clusters it touched, the others keep their fig
 - **What is covered**: over 4,000 zones worldwide (`app/src/game/registry.json`; per-country
   sources and status in [docs/data-register.md](docs/data-register.md)). Every place outside the
   US is tier 0, a low-fidelity first pass on global sources with a country's own inputs where it
-  has a module; the rules are in [docs/demand-worldwide.md](docs/demand-worldwide.md). New rows
+  has a module; the rules are in [docs/country-data.md](docs/country-data.md). New rows
   come from the world plan (`pipeline/world_plan.json`) through the unattended runner
   (`pipeline/world_run.py`, [docs/world-run.md](docs/world-run.md)).
 - **Cells** are H3 resolution 9 (about 0.1 km²); sparse ones merge [T-044, T-466, T-510]: a res-8
@@ -102,7 +102,7 @@ lines; an edit re-solves only the clusters it touched, the others keep their fig
 
 Each zone's local layer models eight purposes from the same national and global sources [T-066,
 T-140, T-142, T-150, T-152, T-181] (the US sources are named here; elsewhere tier 0's equivalents,
-[docs/demand-worldwide.md](docs/demand-worldwide.md)): **commutes** (a doubly constrained gravity
+[docs/country-data.md](docs/country-data.md#tier-0)): **commutes** (a doubly constrained gravity
 from LODES homes to jobs), **shopping and errands** and **social and leisure** outings (retail,
 food and recreation jobs, population, and OSM parks for 8% of leisure, T-196; outside the US the
 same sectors' jobs by small area where published, else each 2 km zone's jobs blended with OSM's
@@ -152,7 +152,8 @@ line** is counted inside a pack, commute or outing [T-5980].
   the rest on the ratio of their costs [T-918]: rail's share is 1 / (1 + (rail / car)^3), so twice
   as dear gets 1 in 9, symmetric for the car, fading to nothing from 3 to 4 times either way; no
   rail constant (time and money alone), car ownership $2.10 a trip plus $0.1365 a km and 7 minutes to
-  park [T-636, T-637, T-938]; a school trip's car counts twice, pupils being driven [T-3624]. A fare dollar costs 4.4 x (GDP per head / $90,000)^-0.5 perceived
+  park [T-636, T-637, T-938]; a school trip's car counts twice, pupils being driven [T-3624]. National income per head counts as at least 2% of the US figure for all purposes [T-7690].
+  A fare dollar costs 4.4 x (GDP per head / $90,000)^-0.5 perceived
   minutes in the trip's country, GDP at market rates (the US 4.4, Japan 7.0, China 11.2, India 25),
   the car's money 3 everywhere [T-1277, T-1166, T-1521, T-2670]. The regional market's longer trips
   split among rail, car and plane by 1 / cost^8 [T-5573] and come from three income groups per country, each
@@ -279,7 +280,7 @@ multiplier per elevation (US$37.5M at grade, 75 at +1 and -1, 120 at -2) [T-805,
 every elevation but the bored -2 and -3, so in mountains a tunnel is the cheaper way; a viaduct or cut and cover tunnel over more than 30 km of unbroken water is refused [T-1930]; Settings can
 shade the hills on the map [T-1270], a 200 m station a fixed US$50M plus a part by level (US$75M at grade, US$90M at +1,
 US$150M at -2) [T-1267], a 20 m car costs US$2.5M, bought as a line's fleet grows and kept in the depot for any line
-when it shrinks [T-028, T-631], and running costs are US$4 a train-km plus US$2 a car-km [T-807]. Constructed
+when it shrinks [T-028, T-631], and running costs are US$4 a train-km plus US$2.50 a car-km [T-807, T-8182]. Constructed
 track and stations cost upkeep whether trains run or not, US$15k a km of double track on the ground (US$30k on a viaduct, 80k in cut and cover, 110k in a bored tunnel) and US$50 a train-km on it [T-7997], US$10k a station a game
 day, US$40k for one underground (-1 to -3), and US$10 a rider boarding or disembarking [T-7996], all at the country's prices [T-7983], and what is bought on a station 0.2% of its price a day [T-3922], draining evenly; a line's profit takes off its share, each piece's split by the trains a day of the lines
 using it [T-867]. The fare is a curve of trip length through three points, never falling with distance: in the Money tab the player drags the points on a graph to set fares, or sets a base fare at 0 km and, for each of the two stretches after it, its end distance and its rate per km (at least $0) [T-626, T-1112, T-1143, T-1201]. The Advanced fares panel, opened from the Money tab, sets 1 to 12 points instead, added with Add point and a click on its graph, so a curve can be a flat fare or a staircase of fare bands [T-3739]. Each country charges the curve times its fare scale: by default its income's, (its GDP per head at market rates over the start country's)^0.5, or the player's own, set in the Money tab as a multiple of the reference country's fares (the first country built in, or one the player picks; switching it changes no fare); a trip pays its starting country's [T-2021, T-1277, T-1554, T-1906, T-2670, T-2679]. Advanced fares can set multiples by city instead, never both: each city charges its own where its country's would stand, a city not set its country's default [T-3766]. A new game's curve is set once for the country it starts in: $2.50, $6.50 and $22.50 at 0, 20 and 100 km in the US, those times the country's scale elsewhere (Japan $1.55, $4.10 and $14). Rides on a line with high-speed trains pay the curve's part above the base times a multiplier, 1.25 unless the player sets another in the Money tab; ferry lines do the same with their own by boat size (Small 1.50, Medium and Large 1.00), bus lines with 0.80 and BRT lines with 1.00 by default, each row shown while such a line exists [T-1626, T-2194, T-2195, T-3028, T-3892, T-3915]. Each line has its own fare multiple too (0 to 10, in its panel, refused when its base fare times it is over US$1,000), which also scales the base: a trip pays the base times the highest multiple among the lines it rides [T-3567, T-3578, T-4253]. A fare change shows in the Money tab at once, but a line's income keeps the fares its riders were solved with until riders solved with the new ones show [T-2266]. Each line's fare income takes a share of the network's base fares, half by its boardings and half by its passenger-km, at most one base a boarding [T-2104]. The player may take one loan at a time, of $1B, $5B or $10B, repaid in 60 equal daily payments at 1% interest a game day ($22.2M a day for $1B), and refused while a payment is more than the recent daily profit [T-1661, T-2022, T-1906]. Prices and fares in full: track-and-service.md 6.4.

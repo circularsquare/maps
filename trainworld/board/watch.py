@@ -42,6 +42,7 @@ import re
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 HOME = Path(os.path.abspath(__file__)).parents[1]
@@ -495,73 +496,96 @@ def tick(now=None):
     def send(line, roles, backlog=True):
         return inbox.send(f"[watch, automatic] {line}", tw=root, roles=roles, backlog=backlog)
 
+    errors = state.setdefault("errors", {})
+
+    @contextmanager
+    def look(key):
+        try:
+            yield
+        except Exception as exc:
+            line = f"{key} failed: {type(exc).__name__}: {exc}"
+            print(line, file=sys.stderr)
+            if errors.get(key) != line:
+                send(line, ("main", "world"))
+                errors[key] = line
+        else:
+            errors.pop(key, None)
+
     if now >= due.get("busy", 0.0):
         due["busy"] = now + BUSY_POLL
-        prev_told = busy.get("told")
-        l = busy_line(busy, now)
-        if l and not send(l, ("main", "world"), backlog=False):
-            if prev_told is None:
-                busy.pop("told", None)
-            else:
-                busy["told"] = prev_told
+        with look("busy"):
+            prev_told = busy.get("told")
+            l = busy_line(busy, now)
+            if l and not send(l, ("main", "world"), backlog=False):
+                if prev_told is None:
+                    busy.pop("told", None)
+                else:
+                    busy["told"] = prev_told
 
     if now >= due.get("disk", 0.0):
         due["disk"] = now + DISK_EVERY
-        dw = disk.Watch()
-        dw.last = int(state.get("disk_last", 0))
-        l = disk_check(dw)
-        state["disk_last"] = dw.last
-        if l:
-            send(l, ("main", "world"))
+        with look("disk"):
+            dw = disk.Watch()
+            dw.last = int(state.get("disk_last", 0))
+            l = disk_check(dw)
+            state["disk_last"] = dw.last
+            if l:
+                send(l, ("main", "world"))
 
     if now >= due.setdefault("park", now + PARK_EVERY):
         due["park"] = now + PARK_EVERY
-        l = park_check(state)
-        if l and not send(l, ("main",), backlog=False) and state.get("park_failures"):
-            state["park_failures"] -= 1
+        with look("park"):
+            l = park_check(state)
+            if l and not send(l, ("main",), backlog=False) and state.get("park_failures"):
+                state["park_failures"] -= 1
 
     for key, every, check in (("prune", PRUNE_EVERY, prune_check), ("standing", STANDING_EVERY, standing_check)):
         if now >= due.setdefault(key, now + every):
             due[key] = now + every
-            l = check()
-            if l:
-                send(l, ("main",), backlog=False)
+            with look(key):
+                l = check()
+                if l:
+                    send(l, ("main",), backlog=False)
 
     if now >= due.setdefault("trees", now + TREES_EVERY):
         due["trees"] = now + TREES_EVERY
-        prev = dict(trees)
-        l = trees_check(trees, now)
-        if l and not send(l, ("main",), backlog=False):
-            trees.clear()
-            trees.update(prev)
+        with look("trees"):
+            prev = dict(trees)
+            l = trees_check(trees, now)
+            if l and not send(l, ("main",), backlog=False):
+                trees.clear()
+                trees.update(prev)
 
     if now >= due.get("quiet", 0.0):
         due["quiet"] = now + QUIET_EVERY
         for key, fn in (("quiet", quiet_lines), ("clash", clash_lines), ("land", land_lines)):
-            seen = set(told.get(key) or ())
-            for l, tids in fn(seen):
-                send(l, actions.task_roles(root, ",".join(tids)))
-            told[key] = sorted(seen)
+            with look(key):
+                seen = set(told.get(key) or ())
+                for l, tids in fn(seen):
+                    send(l, actions.task_roles(root, ",".join(tids)))
+                told[key] = sorted(seen)
 
     if now >= due.get("shared", 0.0):
         due["shared"] = now + SHARED_EVERY
-        for l in shared_check():
-            send(l, ("main", "world"))
+        with look("shared"):
+            for l in shared_check():
+                send(l, ("main", "world"))
 
     for key, poll_key, last_key, every, fn in (
         ("idle", "floor", "last_idle", IDLE_EVERY, idle_line),
         ("upnext", "upnext_poll", "last_upnext", UPNEXT_EVERY, upnext_line),
     ):
         if now >= due.setdefault(key, now + every) or now >= due.get(poll_key, 0.0):
-            if now >= due[key]:
-                state[last_key] = None
-                due[key] = now + every
-            l = fn()
-            names = named(l) if l else None
-            # Only store last_* and advance the poll when delivered (or nothing to say), so a new session gets it on its first tick.
-            if not l or names == state.get(last_key) or send(l, ("main",), backlog=False):
-                due[poll_key] = now + FLOOR_EVERY
-                state[last_key] = names
+            with look(key):
+                if now >= due[key]:
+                    state[last_key] = None
+                    due[key] = now + every
+                l = fn()
+                names = named(l) if l else None
+                # Only store last_* and advance the poll when delivered (or nothing to say), so a new session gets it on its first tick.
+                if not l or names == state.get(last_key) or send(l, ("main",), backlog=False):
+                    due[poll_key] = now + FLOOR_EVERY
+                    state[last_key] = names
 
     _save_state(path, state)
     return state

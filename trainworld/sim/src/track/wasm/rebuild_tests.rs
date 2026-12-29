@@ -33,7 +33,7 @@ fn run() -> (TrackApi, [u32; 2], u32) {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let st: [u32; 2] = stations_at(&mut a, &[1000.0, 7000.0]).try_into().unwrap();
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 0, 0, "Test".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.svc.lines[line as usize].running);
     (a, st, line)
@@ -433,7 +433,7 @@ fn ramps_beyond_a_rebuilt_piece() {
         let nodes = drawn(&mut a, &[0.0, 1000.0, 7000.0, 8000.0]);
         let st = [joint_station(&mut a, nodes[1], "S0"), joint_station(&mut a, nodes[2], "S1")];
         let line = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 0, 0, "Test".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let mid = piece_at(&a, 4000.0, 0.0);
         let q = a.rebuild_quote(&[mid], &[], level as f64, 0);
@@ -572,7 +572,7 @@ fn ramps_beyond_a_rebuilt_piece() {
     let nodes = drawn(&mut a, &[0.0, 1000.0, 7000.0, 8000.0]);
     let st = [joint_station(&mut a, nodes[1], "S0"), joint_station(&mut a, nodes[2], "S1")];
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 0, 0, "Test".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let tail = piece_at(&a, 7500.0, 0.0);
     let ends = [2.0, tail as f64, 7300.0, 0.0, 0.0, 0.0, 0.0, 9500.0, 1500.0, 0.0];
@@ -617,7 +617,7 @@ fn ramps_beyond_a_rebuilt_piece() {
     let s1 = node_at(&a, 500.0);
     assert_eq!(a.set_tracks_way(&[e0, e0], &[0, 1], &[3, 3]), 0, "{}", a.issue_kinds());
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &[s1, s0], 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(line, &[s1, s0], 2, 1, 0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     assert_eq!(a.w.net.node_ports[joint as usize].n, 2, "a plain joint");
     let short = *live(&a).iter().find(|&&e| ends_of(&a, e).contains(&n3000) && ends_of(&a, e).contains(&joint)).unwrap();
@@ -646,7 +646,7 @@ fn ramps_beyond_a_rebuilt_piece() {
             both_ways(&mut a);
             let st = [joint_station(&mut a, nodes[1], "S0"), joint_station(&mut a, nodes[2], "S1")];
             let line = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
+            assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
             assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
             let p = piece_at(&a, 700.0, 0.0);
             let far = node_near(&a, 3000.0, 1777.0);
@@ -701,7 +701,7 @@ fn ramps_beyond_a_rebuilt_piece() {
     let st_t = tool_station(&mut a, t, 200, "T");
     joint_station(&mut a, s, "S");
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &[st_t, s], 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(line, &[st_t, s], 2, 1, 0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     // past S, 50 m to the loose end
     let mid = piece_at(&a, 2000.0, 0.0);
@@ -896,7 +896,7 @@ fn wet_run(cross: Option<(f64, f64)>) -> (TrackApi, Vec<u32>, u32) {
         st.push((0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && (a.w.net.node_x[n as usize] - x).abs() < 1.0).unwrap());
     }
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     let all: Vec<i8> = live(&a).iter().flat_map(|&e| levels(&a, e)).collect();
     assert!(all.contains(&0) && all.contains(&1), "drawn at 0 with bridges at +1: {all:?}");
@@ -1061,7 +1061,7 @@ fn run_with_joints() -> (TrackApi, [u32; 2], u32) {
     }
     let st: [u32; 2] = stations_at(&mut a, &[1000.0, 7000.0]).try_into().unwrap();
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 0, 0, "Test".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     (a, st, line)
 }
@@ -1157,7 +1157,7 @@ fn rebuilds_between_rail_and_tram() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let st = stations_at(&mut a, &[1000.0, 7000.0]);
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 0, 0, "Test".into()), 0, "{}", a.issues());
     let edges = live(&a);
     let kinds = |a: &TrackApi, k: TrackKind| edges.iter().all(|&e| a.w.net.edge_kind[e as usize] == k);
     let cash = a.cash();
@@ -1191,10 +1191,10 @@ fn rebuilds_between_rail_and_tram() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let st = stations_at(&mut a, &[1000.0, 7000.0]);
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 0, 0, "Test".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_type(line, TrainType::HighSpeed as u8), 0, "{}", a.issues());
     let one = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(one, &st[..1], 2, 1, 0, 30.0, 180.0, 0, 0, "One".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(one, &st[..1], 2, 1, 0, 0, 0, "One".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_type(one, TrainType::Metro as u8), 0, "{}", a.issues());
     let edges = live(&a);
     let now = |a: &TrackApi| (edges.iter().map(|&e| a.w.net.edge_kind[e as usize]).collect::<Vec<_>>(), [line, one].map(|l| a.w.net.line_data(l)));

@@ -5,10 +5,9 @@ import { cityById, worldToCity, worldToLonLat, type CityId } from "../game/citie
 import { PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
 import { DEMAND_DAYS } from "../game/days";
-import { curveKnots, FARE_LIMIT, scaledKnots, transferFare } from "../game/fareCurve";
-import { countryFareScales, faresIn, meanScale, roundedDefault } from "../game/fareDefault";
-import { demandZones } from "../game/fareZones";
-import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/income";
+import { faresIn } from "../game/fareDefault";
+import { fareScale, fareWeight, marketFareWeight } from "../game/income";
+import { popFares } from "./popFares";
 import { allNamed, comeMax, LineKind, type DemandNetwork, type ExactParts } from "./demandProtocol";
 import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf } from "./exactSum";
 import { clusterView } from "./demandClusters";
@@ -99,24 +98,11 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
     if (sig !== undefined) p.keep_shown(sig);
     held.delete(p);
     disturbed(p);
-    // T-1277, T-6525: riders weigh each km and boarding at the fare charged at its stop (`fareS`, `baseS`)
-    // relative to this population's own multiple (`own`), so one-multiple networks send all 1s.
-    let scale = 1, rounded: ReturnType<typeof roundedDefault> = null, own = { base: 1, rate: 1 };
+    let fares: ReturnType<typeof popFares>;
     if (p instanceof IntercityApi) {
-      // Pick the rate multiple with the most stops in this part of the network (ties by smaller value)
-      if (m.fareS) {
-        const counts = new Map<number, number>();
-        for (let k = 0; k < m.stops.length; k++) {
-          const r = m.fareS[m.stops[k]];
-          counts.set(r, (counts.get(r) ?? 0) + 1);
-        }
-        let best = 1, bestN = -1;
-        for (const [r, n] of counts) if (n > bestN || (n === bestN && r < best)) { best = r; bestN = n; }
-        own = { base: best, rate: best };
-        scale = best;
-      }
-      p.set_fare_weight(marketFareWeight(m.fare.scales) / own.rate);
-      p.set_fare_factors(JSON.stringify(fareFactors(m.fare.scales, own.rate)));
+      fares = popFares(m, null);
+      p.set_fare_weight(fares.weight);
+      p.set_fare_factors(JSON.stringify(fares.factors));
       // T-377: the market takes stations as longitude and latitude, each zone in its own frame
       const ll = mapPairs(m.stXY, worldToLonLat);
       // T-1464: the bus corridors' stretches, as the stations
@@ -124,13 +110,8 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
       ctx.setupMs += beside && p === beside.sub ? p.set_network_ll_beside(beside.part, ll, m.lineN, m.stops, m.times, m.tph, m.cars, net) : p.set_network_ll(ll, m.lineN, m.stops, m.times, m.tph, m.cars, net);
     } else {
       const city = c.cities.find((id) => cities.get(id) === p || everyday.get(id) === p)!;
-      const country = cityById(city).country;
-      p.set_fare_weight(fareWeight(country));
-      // T-3766: its own city's multiple with fares by city (`faresIn`), else its country's
-      const here = faresIn(m.fare, city);
-      scale = fareScale(country, here.scales);
-      rounded = roundedDefault(here, country); // T-1662
-      own = countryFareScales(country, here);
+      fares = popFares(m, city);
+      p.set_fare_weight(fares.weight);
       const xy = m.stXY.slice();
       for (let k = 0; k < xy.length; k += 2) {
         const w = worldToCity(xy[k], xy[k + 1], city);
@@ -141,45 +122,15 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
       if (p instanceof DemandApi) layoutAt(p, ctx.version, ctx.exactLayout);
       p.set_ferry(m.kind?.includes(LineKind.Ferry) ? m.kind.map((k) => Number(k === LineKind.Ferry)) : new Uint8Array(0)); // T-2196, T-3892: the outings' fans and the commute's
     }
-    p.set_fare_limit(FARE_LIMIT.base, FARE_LIMIT.perKm);
-    p.set_fares(rounded ? rounded.base : m.fare.base * scale, rounded ? rounded.perKm : m.fare.perKm * scale, m.hopKm);
-    const nSt = m.stXY.length / 2, ownRateF = Math.fround(own.rate), ownBaseF = Math.fround(own.base);
-    let anyRate = false, anyBase = false;
-    for (let s = 0; s < nSt; s++) {
-      if (Math.fround(m.fareS ? m.fareS[s] : 1) !== ownRateF) anyRate = true;
-      if (Math.fround(m.baseS ? m.baseS[s] : 1) !== ownBaseF) anyBase = true;
-    }
-    if (anyRate) {
-      const mul = new Float32Array(2 * m.stops.length), bk = m.back ?? m.stops;
-      let o = 0;
-      for (let l = 0; l < m.lineN.length; l++) {
-        const n = m.lineN[l];
-        for (let k = 0; k < n; k++) {
-          const s0 = m.stops[o + k], s0Next = k + 1 < n ? m.stops[o + k + 1] : s0, r0 = 2 * o + k;
-          const f0 = meanScale(m.fareS ? m.fareS[s0] : 1, m.fareS ? m.fareS[s0Next] : 1), w0 = m.fareW ? m.fareW[r0] : 1;
-          mul[r0] = Math.fround(f0) === ownRateF ? w0 : w0 * (f0 / own.rate);
-          const s1 = bk[o + n - 1 - k], s1Next = k + 1 < n ? bk[o + n - 2 - k] : s1, r1 = 2 * o + n + k;
-          const f1 = meanScale(m.fareS ? m.fareS[s1] : 1, m.fareS ? m.fareS[s1Next] : 1), w1 = m.fareW ? m.fareW[r1] : 1;
-          mul[r1] = Math.fround(f1) === ownRateF ? w1 : w1 * (f1 / own.rate);
-        }
-        o += n;
-      }
-      p.set_fare_mul(mul);
-    } else p.set_fare_mul(m.fareW ?? new Float32Array(0));
-    p.set_base_mul(m.baseW ?? new Float32Array(0)); // T-3578
-    if (anyBase) {
-      const baseAt = new Float32Array(nSt);
-      for (let s = 0; s < nSt; s++) {
-        const sb = m.baseS ? m.baseS[s] : 1;
-        baseAt[s] = Math.fround(sb) === ownBaseF ? 1 : sb / own.base;
-      }
-      p.set_base_at(baseAt);
-    } else p.set_base_at(new Float32Array(0));
-    p.set_fare_curve(rounded ? curveKnots(rounded) : scaledKnots(m.fare, scale));
-    const fz = demandZones(m.fare, m.fz, own.rate, { dist: m.fzDist, passOff: m.fzPassOff, pass: m.fzPass });
+    p.set_fare_limit(...fares.limit);
+    p.set_fares(fares.base, fares.perKm, m.hopKm);
+    p.set_fare_mul(fares.mul);
+    p.set_base_mul(fares.baseMul);
+    p.set_base_at(fares.baseAt);
+    p.set_fare_curve(fares.curve);
+    const fz = fares.zones;
     p.set_fare_zones(fz.st, fz.off, fz.usd, fz.dist, fz.passOff, fz.pass);
-    // T-1801: the market's trips change lines free (its fares weigh by income group)
-    if (!(p instanceof IntercityApi)) p.set_transfer_fare(Math.min(transferFare(m.fare) * scale, rounded ? rounded.base : m.fare.base * scale)); // T-3689: never above the base fare charged
+    if (!(p instanceof IntercityApi)) p.set_transfer_fare(fares.transfer);
   }
 }
 

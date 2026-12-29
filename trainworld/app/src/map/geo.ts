@@ -151,6 +151,12 @@ export function toMerc01(lng: number, lat: number): [number, number] {
   return [(lng + 180) / 360, mercY(lat)];
 }
 
+// Use the same conversion as placedAt, including when a run continues from an unanswered edit.
+export function samePosition(start: { lng: number; lat: number }, point: { lx: number; ly: number }): boolean {
+  const [lng, lat] = toLngLat(point.lx, point.ly);
+  return start.lng === lng && start.lat === lat;
+}
+
 /** local units -> mercator 0..1 (the input space of MapLibre's mainMatrix) */
 export function localToMerc(x: number, y: number, a: Anchor = current): [number, number] {
   return [a.merc[0] + x / EARTH_C, a.merc[1] + y / EARTH_C];

@@ -1,5 +1,7 @@
 # T-8193 and T-8194 plan: real networks' station names and stop order
 
+**Call made mid-build, 12-28 21:28 (orchestrator, answering t8193b's question 1):** Option 1: keep without_bracket as staged. It came from the Berlin run after the plan was written, is in notes/T-8193-landing2.md, and was reviewed. Name it in the report as intentional, so the close check's reader sees why. Then finish: check, the two tests, gates, Fate: done. Question: "Close check (Astra) flagged without_bracket as unplanned removal of trailing parenthetical qualifiers from joined station names because T-8193-plan.md does not mention it, though without_bracket was already in the staged Landing 2 code (notes/T-8193-landing2.md says brackets came off after the orchestrator ran Berlin) and our Decision said nothing they do changes. Options: (1) keep without_bracket as staged and note in the report that it was intentional from the Berlin run, or (2) remove without_bracket to match T-8193-plan.md. I would pick (1) because it was already in the staged Landing 2 co"
+
 All of the check's points are folded in (2026-12-28, `T-8193-plan-check.md`).
 
 **Order of work**
@@ -66,6 +68,7 @@ be made. In this order:
 4. **A gap or a missing way:** a graph of the ways, each stop on its nearest way within 300 m. Distance is along the track, but 1.3 times the straight line where the track is over 2.5 times the straight
    line and over 2 km, or doesn't connect (parallel tracks that meet far away scrambled the Tokaido Main Line). Shortest order by reversing runs and moving runs of 1 to 3 stops. Used if it saves over
    600 m and over 8%: Montreal's 12 was put wrong for 6%, and the smallest right one saves 10%. The line drawn is the walk between those stops, so geometry and the measured side stop being scrambled.
+   Between two stops the ways don't join, the walk goes over the ways with their loose ends linked (a link costs 3 times its length), not straight: one gap of 1.7 km drew 13 km straight on Rome's Viterbo line (the 74-city proof).
 5. **A ring with a gap** keeps its list: the found order's ends are nearer than half its length by track, or 0.28 of it in a straight line. Kept: Kyiv's urban ring, Delhi Ring Railway, Sapporo's outer
    loop, Riyadh's campus line (0.24). The next is Taipei's Pingxi line at 0.32, which isn't a ring.
 - Direction is the one the relation lists more often. Chengdu tram T2 comes out reversed; both ways run, so nobody sees it.
@@ -73,6 +76,8 @@ be made. In this order:
 
 **1c. A stop off the line's track goes**, only when every way is in our tables: over 300 m if at most a tenth of its stops are, over 1 km if under a third are. A terminus just past the track's end, up to
 1.5 km, stays. Otherwise all stay (Bengaluru Yellow, one Caltrain relation: half-mapped track).
+**On a line with gaps only the 1 km step holds, and no terminus is spared.** A stop 300 m to 1 km off is there beside a missing piece of track: Yahata and Mojiko (Fukuoka JA), Zhongli (Taipei 1112, 1121)
+and Orvieto are real calls. Every loose way end looks like the track's end there, so Boston's Foxboro trains, laid on the Fairmount Line, kept Back Bay 1.2 km away.
 
 **1d. A train or metro line runs to the end of its track.** A named, open station within 400 m of the track's end, over 1 km from every listed stop and beyond the last one, is added. It must pass the
 network and kind test `track_stops` uses. The farthest wins (Southern Cross, not North Melbourne), and a walked line is drawn on to it.
@@ -170,6 +175,11 @@ Stations named for their trains, no blank stations, whole lines where stops were
 
 - Melbourne is in both groups and counted in the first. Osaka, Hong Kong and Moscow are already queued in T-8135: build them once, after landing 1.
 - **The ship gate will refuse the shipped cities that lose a stop** (the bus stops, blank stations, Xi'an's sightseeing tram). Read its list against `changes74.txt`, then `--force`.
+- **Before any `--force`: served stations against the shipped save, counted by name** (`save_service`, what the gate already prints). A city that loses more than 3% of them, or a whole line that `changes74.txt` doesn't name, is looked at
+  before it ships. Not by save node: Moscow's shipped save has several nodes on one tram stop, so its nodes fell from 1,668 to 1,138 while its names went from 793 to 787.
+- **Moscow doesn't ship without tram 43.** The build of 12-28, 06:51 left the line out (`NoWayBack`, a curve too tight at the turn), and six stops only it serves went with it: Bolshaya Andronevskaya ulitsa,
+  Malyy Rogozhskiy pereulok, Yuzhnoportovaya ulitsa, Gorodskoy sbornyy punkt, Ugreshskiy pereezd, MTsK Ugreshskaya. That build is older than T-8132 and T-8135, made for such ends; 43 hasn't been tried with them, so the rebuild must start from a fresh network, not from that one with 43 taken out. The other two names the gate lists are no loss: Semyonovskaya ploshchad is joined
+  with the metro station 50 m away, and 3-ya ulitsa Sokolinoy Gory is now written Tretya.
 
 ## Estimate
 - **Landing 1: Sonnet**, about 70 minutes. The rules are settled, `trial.py` is working code to copy, and the compare script says exactly what is off. It becomes an Opus job only if the compare differs and the
@@ -177,3 +187,11 @@ Stations named for their trains, no blank stations, whole lines where stops were
 - Extracting 74 cities: about 15 minutes on 2 cores. Building 51: about an hour at T-8135's rate (16 cities in 17 minutes). Looking at six cities: about 45 minutes.
 
 VERDICT: simplest. If less is wanted, landings 1 and 2 without T-8191; Boston, Bucharest and one Milan pattern then still fail.
+
+## Built and shipped, 2026-12-29 (world data orch 11)
+
+- All 61 pass (scratch/t8193/out). Milan runs 58 of 59: tram 14 from P.le Cimitero Maggiore finds no way back, also with its end 30 m farther out. San Francisco's L, Boston, Bucharest, Montreal and Moscow's tram 43 run.
+- Shipped with `--force` after reading every loss: the 25 rebuilt ones plus Melbourne, Madrid and the third name-only city, chs. Undo copy: data/work/pre-T8193/real. Not looked at in the game yet.
+- Over 3% of station names gone, all explained: Istanbul (the unopened Üsküdar to Cevizli tram), Xi'an (the sightseeing tram; the others are one station under another name), St Petersburg and Melbourne (one direction's
+  stop names go since T-8145 lists a service once, and Melbourne's renamed stops).
+- Fukuoka's NK row in realnet_ends.json matched no line end any more and was taken out.

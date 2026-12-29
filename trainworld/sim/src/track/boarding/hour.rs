@@ -187,15 +187,14 @@ impl Boarding {
     fn line_hour(&self, net: &Network, svc: &Service, game: f64, l: usize) -> LineHour {
         let (queues, events, arrive, pulses) = self.line_platforms(net, svc, game, l);
         let mut b = LineHour { queues, events, arrive, pulses, ..Default::default() };
-        // T-2236: the crowded stretches, in run 0's numbering: those whose busiest hour's trains
-        // run at `CROWDED_FROM` of the rated load or more, either way; that load as a share of the
-        // rated, and the hour of the day it is in (the line's local time)
         let day = self.kind_at(game + svc.lines.get(l).map_or(0.0, |ls| ls.shift), l);
         if let (Some(Some(acc)), Some(ls)) = (self.accounts[day].get(l), svc.lines.get(l)) {
+            // The hour's mean rounds to a full ten-seat cabin from 9.5 riders.
+            let crowded_from = if ls.train == Some(TrainType::Cabin) { 0.95 } else { CROWDED_FROM };
             let sh = Self::stretch_hours(acc, ls);
             for (s, by_hour) in sh.chunks(24).enumerate() {
                 let (h, &v) = by_hour.iter().enumerate().fold((0, &0.0), |b, x| if *x.1 > *b.1 { x } else { b });
-                if v >= CROWDED_FROM {
+                if v >= crowded_from {
                     b.full.extend([l as f32, s as f32]);
                     b.peaks.push(v as f32);
                     b.hours.push(h as f32);

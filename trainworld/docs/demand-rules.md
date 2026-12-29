@@ -86,7 +86,7 @@ comes from, or whose call it was and when. **Code** is the file and the name tha
 | M39 | A day has five periods, by local time at the line's first stop: morning peak 6-10, midday 10-16, evening peak 16-20, evening 20-24 and night 0-6. | judgement | `sim/src/shared/mod.rs` `PERIOD_HOURS` | `sim/src/track/boarding/tests.rs` `a_london_line_runs_on_londons_hours` |
 | M40 | A weekday's trips start in each period by the shares in "Weekday shares by period". | judgement on US surveys | `purpose.rs` `TABLE` (`out`, `ret`) | `days.rs` `day_shares_sum_to_one_and_weekday_is_the_tables` |
 | M41 | Commuters go home between the stations of their morning trip; on other outings the way out and the way home are chosen separately. | judgement | `api.rs` `TO_HOME`; `everyday.rs` | `everyday/tests.rs` `schedules_and_directional_service_are_independent` |
-| M42 | Crowding goes by each period's busiest hour: 1.4 times its average hour in the peaks, 1.15 at midday, 1.3 in the evening, 1.5 at night. | judgement | `sim/src/shared/mod.rs` `PEAK_HOUR_FACTOR` | `sim/src/track/boarding/tests.rs` `shapes_keep_the_period_total_and_reach_the_busiest_hour` |
+| M42 | Everyone sits in a cable car, so riders only pay for crowding in time spent waiting for room. For other vehicles crowding goes by each period's busiest hour: 1.4 times its average hour in the peaks, 1.15 at midday, 1.3 in the evening, 1.5 at night. | judgement | `sim/src/shared/mod.rs` `PEAK_HOUR_FACTOR` | `sim/src/track/boarding/tests.rs` `shapes_keep_the_period_total_and_reach_the_busiest_hour` |
 | M43 | A new game starts on a Monday, and days 6 and 7 are a Saturday and a Sunday where the country says nothing else. | judgement | `sim/src/track/params.rs` `day_kind_at` | none yet |
 | M44 | Each country's own weekend and public holidays set the kind of day, and a public holiday runs as a Sunday unless most people work through it. | [world.md](world.md) "Calendar" | `app/src/game/holidayCalendar.ts` `kindOfIn` | `sim/src/track/boarding/tests.rs` `a_holiday_hour_reads_the_sunday_account_on_its_line_only` |
 | M45 | A Saturday or Sunday has a weekday's trips times the rates in "Day rates by purpose". | NHTS 2017; US airport checkpoints 2025 | `purpose.rs` `TABLE` (`day_rate`); `days.rs` `day_rate` | `days.rs` `day_shares_sum_to_one_and_weekday_is_the_tables` |
@@ -165,7 +165,8 @@ Saturday / Sunday. School, university, airport and medical trips keep their week
 | [demand-runtime.md](demand-runtime.md) | How the page runs it: the cells, which zones are open, kinds of day, warm-up, clusters |
 | [demand-market.md](demand-market.md) | Longer trips in the sim: the world market, a superholiday's lean, the holiday share |
 | [demand-views.md](demand-views.md) | Loads by purpose, transfers, the trip explorer |
-| [demand-worldwide.md](demand-worldwide.md) | Each rule's basis country by country, and why it may not hold somewhere |
+| [country-data.md](country-data.md) | How tier 0 and each country's own inputs become demand packs |
+| [demand-worldwide.md](demand-worldwide.md) | Why a demand rule may not hold somewhere and how to check it |
 | [regional.md](regional.md) | Longer trips: how many, between which places, over which borders |
 | [zones.md](zones.md) | Commutes and outings across a zone line |
 | [data-register.md](data-register.md) | Which data each country uses |

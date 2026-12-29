@@ -152,8 +152,8 @@ date moves nothing.
   before that), and over dead space. The zone named is the focused zone ([ui-demand-views.md](ui-demand-views.md)).
 - **Transit by mode** (`game/transitModes.ts`): with Settings' "Show transit by mode" (off
   by default) every such bar (this one and the World's, the Cities tab's, the city view's two, the far-zoomed city's
-  hover, both trip explorers') draws its transit part as ferry, monorail, cable car, tram, rubber-tired metro, maglev, metro, train, high speed,
-  intercity and bus (high speed: a line of high-speed trains), teal to blueish purple, the same in both themes and every
+  hover, both trip explorers') draws its transit part as cable car, ferry, monorail, tram, rubber-tired metro, maglev, metro, train, high speed,
+  intercity and bus (high speed: a line of high-speed trains), raspberry then teal to blueish purple, the same in both themes and every
   bubble scheme. Metro and intercity take their icon colors, close to train's and high speed's, so every hoverable bar
   names the types (Anita, 12-27: "nearly identical colors is fine. like people can just mosue over it to see the
   breakdown"); the two bars inside the far-zoomed city's hover have no names, and that city's panel has them. The hovers
@@ -1198,10 +1198,10 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   "Status and busy tags"); the clock is not capped for it. Zones still solving then show their own loading bar and grey ("A zone
   still loading is grey" in [ui-demand-views.md](ui-demand-views.md)) until their final lands. The time is greyed, the play and
   speed buttons are dimmed, and their hovers say "The clock starts when demand has loaded". Meanwhile a card in the middle of
-  the map names the stage in hand over a filling bar: "Loading" (the game itself, until its network reaches demand), "Loading
+  the map names the stage in hand over a filling bar: "Loading..." (the game itself, until its network reaches demand), "Loading
   city data" (the packs downloading and opening in the workers that hold them) and "Calculating trips" (the solve to the round
   the clock waits for), naming no cities and counting nothing (the packs open in one batch per worker, so no count could move).
-  **Opening a v0.4 save** shows "Converting save from v0.4" in place of "Loading" while the track model converts it: the bar
+  **Opening a v0.4 save** shows "Converting save from v0.4" in place of "Loading..." while the track model converts it: the bar
   follows the sim's counted steps (`progress::step_of`, one per unit: "N/M stations", then "N/M lines" under the bar), each
   count its own bar from empty, and the time left is the pace so far (none before the first unit is done, and it may go up when
   the lines start). The network's arrival ends it; the normal card then starts from an empty bar. A save with nothing to convert

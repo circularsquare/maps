@@ -76,8 +76,9 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # Regina and Saskatoon, Rimouski and Fredericton)
               "KOR": {"min_density": 0.0, "contiguous": True, "group_level": 1,
                       "module": "korea", "task": "T-1191"},
-              # Malaysia's mukim (1,859) by their district, as Korea's (T-1738: zones of up to 288 mukim)
-              "MYS": {"contiguous": True, "group_level": 1, "task": "T-1738"},
+              # Malaysia's mukim (1,859) by their district, as Korea's (T-1738: zones of up to 288 mukim);
+              # no density floor for empty interior gaps; plan_units keeps plan and build on the same stored units (T-8162)
+              "MYS": {"min_density": 0.0, "contiguous": True, "group_level": 1, "plan_units": True, "task": "T-1738"},
               # Indonesia's kabupaten as they are, zones held to their island; at the default 20 a km2 the river
               # and coast towns of Kalimantan and Papua were dead space (Sintang, Berau, Bulungan, Sentani; T-1738)
               # people scaled to the 2020 census by kabupaten (`admin_totals`, T-2038)

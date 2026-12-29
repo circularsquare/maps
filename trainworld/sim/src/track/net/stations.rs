@@ -784,10 +784,9 @@ impl Network {
             && self.platform_len(n) > 0
             && (self.one_track(n) || self.node_tracks(n) == 1 || crate::track::loops::on_loop(self, n, self.station_built(n)))
     }
-    /// T-3332: a one-track station where trains cannot pass: on single track. A tram stop is the
-    /// same (T-3563): one placed as a passing station is a loop its trams meet at.
+    /// Extra platforms on the same track give opposing trains no room to pass.
     pub fn no_passing(&self, n: u32) -> bool {
-        self.node_ok(n) && self.node_tracks(n) == 1 && self.one_track(n)
+        self.node_ok(n) && self.node_tracks(n) == 1
     }
     /// Whether the node's heading points along the axis a one-track station's way is stored against
     /// (`one_for_travel`).
@@ -1023,14 +1022,17 @@ impl Network {
         }
     }
 
-    /// How far a station's platform reaches along each of its edges.
+    /// How far past an anchor's platform end a joint that stops the platform walk has to be, m.
+    pub const PLATFORM_CLEAR_M: f64 = 1.0;
+
     /// How near an anchor's middle, along its platform tracks, a joint that stops the platform walk may not lie, m:
     /// half its platform and 1 m. `check_anchor` refuses one nearer (`PlatformRoom`); a joint at this distance or
     /// farther stays as the player left it.
     pub fn platform_clear(platform: u16) -> f64 {
-        platform as f64 / 2.0 + 1.0
+        platform as f64 / 2.0 + Self::PLATFORM_CLEAR_M
     }
 
+    /// How far a station's platform reaches along each of its edges.
     pub fn platform_reach(&self, n: u32) -> f64 {
         let i = n as usize;
         let plat = self.platform_len(i as u32) as f64;

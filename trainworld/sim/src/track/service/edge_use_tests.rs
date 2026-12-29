@@ -93,7 +93,7 @@ fn t8157_end_turn_stands_combine_both_platforms() {
     let a = &mut s.a;
     crate::track::wasm::test_util::auto_off(a);
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &[s.first, s.mid], 4, 2, 2, 30.0, 180.0, 0, 0, "Tail".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(line, &[s.first, s.mid], 4, 2, 2, 0, 0, "Tail".into()), 0, "{}", a.issue_text());
     let l = line as usize;
 
     // Premise: run 0 turns past First and stands again (`end_back`) on a different platform.

@@ -1,9 +1,10 @@
 use super::offset_tests::snapshot_rails;
-use crate::track::net::{face_plan, Network, PlatformAt, FACE_LEFT, FACE_RIGHT};
-use crate::track::params::{PLATFORM_STRIP_MIN_M, TRACK_PITCH_M};
+use crate::track::net::{face_plan, CrossKind, Network, PlatformAt, FACE_LEFT, FACE_RIGHT};
+use crate::track::params::{LEVEL_H, PLATFORM_STRIP_MIN_M, TRACK_PITCH_M};
+use crate::track::world::Op;
 use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE};
 use crate::track::wasm::polylines::polylines_tests::i5_breaks;
-use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, node_near, scenes::piece_near};
+use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, from_old_save, lay_ramp_at, node_near, scenes::piece_near, unlisted_crossings};
 use crate::track::wasm::TrackApi;
 use Edit::*;
 
@@ -232,6 +233,7 @@ fn run_rows(group: &str, rows: Vec<Row>) {
             if let Some(gap) = overlap(&a.w.net, &before) {
                 faults.push(format!("{label}: {gap}"));
             }
+            faults.extend(unlisted_crossings(&a.w.net).iter().map(|x| format!("{label}: {x}")));
         }
         let (_, breaks) = TrackApi::collect_breaks(|| drop(layout));
         faults.extend(breaks.iter().map(|b| format!("on drop: {b:?}")));
@@ -501,6 +503,221 @@ fn near_a_junction() -> Vec<Row> {
     rows
 }
 
+/// A double along y = 0 with a joint at (0, 0), built or planned.
+fn double_with_a_joint(built: bool) -> TrackApi {
+    let mut a = api_rich();
+    a.set_auto_crossovers(false);
+    let west = route(&mut a, free(-900.0, 0.0), free(0.0, 0.0), 2);
+    extend(&mut a, west, 900.0, 0.0, 2);
+    if built { assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds()); }
+    a
+}
+
+/// Draws a single off the far rail of `double_with_a_joint` at its joint: a curve of radius `r` to the left (`side` 1) or
+/// right (-1), `len` m long, ending at `level`.
+fn over_the_near_rail(a: &mut TrackApi, r: f64, side: f64, len: f64, level: f64) -> u32 {
+    let (west, node) = (piece_near(a, -400.0, 0.0), node_near(a, 0.0, 0.0));
+    let slot = if side > 0.0 { 1.0 } else { 0.0 };
+    a.set_route_pick(&[west as f64, slot, a.w.net.edge_len[west as usize], -1.0, -1.0, 0.0, 0.0, -1.0]);
+    a.set_route_tangent(true);
+    let turn = len / r;
+    let to = [0.0, 0.0, r * turn.sin(), side * (r * (1.0 - turn.cos()) - TRACK_PITCH_M / 2.0), level];
+    let code = a.add_route(&ends(at_node(a, node), to), &[], 1, false);
+    a.set_route_tangent(false);
+    code
+}
+
+/// Where the center lines of pieces `e` and `f` cross, their heights there and whether either is on a ramp there.
+fn passes(net: &Network, e: u32, f: u32) -> Vec<([f64; 2], [f64; 2], bool)> {
+    use crate::track::{cross, geom};
+    let mut hits = vec![];
+    cross::intersect_alignments(net.edge_pieces(e), net.edge_pieces(f), false, &mut hits);
+    hits.iter().map(|&(s, t, _)| {
+        let (x, y, _) = geom::pos_at(net.edge_pieces(e), s);
+        let (v, w) = (net.edge_vert(e), net.edge_vert(f));
+        ([x, y], [geom::height_at(v, s), geom::height_at(w, t)], geom::on_ramp(v, s - 1.0, s + 1.0) || geom::on_ramp(w, t - 1.0, t + 1.0))
+    }).collect()
+}
+
+/// T-8186, R11: a crossing beside a junction is the junction's own only on one level. Less than a level apart it is refused
+/// as anywhere else, and a drawing's ramp is laid clear of what it crosses where there is room.
+#[test]
+fn t8186_a_ramp_beside_a_junction_clears_what_it_crosses() {
+    let mut wrong = vec![];
+    // Off the junction's own track, with room past the crossing and without.
+    for (r, crosses_at, near_rail) in [(300.0, 35.0, 49.0), (1000.0, 63.0, 89.0)] {
+        for side in [1.0, -1.0] {
+            // The shortest ramp, 120 m, fits past where the center lines cross but not past the near rail.
+            let tight = (crosses_at + near_rail) / 2.0 + 121.0;
+            for (level, len, refused) in [(0.0, 400.0, false), (-1.0, 400.0, false), (1.0, 400.0, false), (-1.0, tight, true), (1.0, tight, true), (-1.0, 140.0, true)] {
+                let mut a = double_with_a_joint(true);
+                let id = format!("radius {r}, side {side}, to level {level} in {len} m");
+                let code = over_the_near_rail(&mut a, r, side, len, level);
+                if refused {
+                    if code == 0 || a.issue_kinds() != "Crossing" { wrong.push(format!("{id}: {code} {}, not refused as a crossing", a.issue_kinds())); }
+                    continue;
+                }
+                if code != 0 {
+                    wrong.push(format!("{id}: refused, {}", a.issue_kinds()));
+                    continue;
+                }
+                let (e, east) = (a.route_pieces[0], piece_near(&a, 400.0, 0.0));
+                let at = passes(&a.w.net, e, east);
+                let own = at.iter().any(|p| (p.0[0] - crosses_at).abs() < 5.0 && p.1[0] == p.1[1] && !p.2);
+                let ramp = a.w.net.laid_ramps(e).first().map(|r| r.span().0);
+                if !own || ramp.is_some_and(|s| s < near_rail) || !a.w.net.crossings.is_empty() || !unlisted_crossings(&a.w.net).is_empty() {
+                    wrong.push(format!("{id}: {at:?}, {:?}, {:?}", a.w.net.crossings, a.w.net.laid_ramps(e)));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+
+    // Over track that isn't the junction's: by itself, and after the junction's own.
+    let to = |x: f64, y: f64, level: f64| [0.0, 0.0, x, y, level];
+    for (half, refused) in [(400.0, false), (100.0, true)] {
+        let mut a = double_with_a_joint(true);
+        let code = a.add_route(&ends(free(450.0, -half), to(450.0, half, -1.0)), &[], 2, false);
+        assert_eq!((code != 0, a.issue_kinds() == "Crossing"), (refused, refused), "across, {half} m either side: {}", a.issue_kinds());
+        assert!(a.w.net.crossings.iter().all(|c| matches!(c.kind, CrossKind::Flat(_))), "{:?}", a.w.net.crossings);
+    }
+    // A cable crosses nothing on its level, so its ramp goes the longer way, to a full level apart.
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&ends(to(42.0, -300.0, 1.0), to(42.0, 300.0, 1.0)), &[], 2, false), 0, "{}", a.issue_kinds());
+    let other = a.route_pieces[0];
+    a.set_route_kind(crate::track::params::TrackKind::Cable as u8);
+    assert_eq!(a.add_route(&ends(to(0.0, 0.0, 1.0), to(100.0, 0.0, 2.0)), &[], 2, false), 0, "a cable up a level: {}", a.issue_kinds());
+    let at = passes(&a.w.net, a.route_pieces[0], other);
+    assert!(at.len() == 1 && at[0].1 == [2.0 * LEVEL_H, LEVEL_H], "a cable over track: {at:?}");
+
+    let mut a = double_with_a_joint(true);
+    route(&mut a, free(250.0, 15.0), free(250.0, 400.0), 2);
+    let other = a.route_pieces[0];
+    assert_eq!(over_the_near_rail(&mut a, 1000.0, 1.0, 400.0, -1.0), 0, "{}", a.issue_kinds());
+    let at = passes(&a.w.net, a.route_pieces[0], other);
+    assert!(at.len() == 1 && at[0].1 == [-LEVEL_H, 0.0], "between its junction's crossing and another: {at:?}");
+    assert!(unlisted_crossings(&a.w.net).is_empty() && a.w.net.crossings.is_empty());
+
+    // Laid over the crossing, as 0.5.2 did: it stays, and nothing done beside it is refused for it.
+    for built in [true, false] {
+        let mut a = double_with_a_joint(true);
+        assert_eq!(over_the_near_rail(&mut a, 300.0, 1.0, 400.0, -1.0), 0, "{}", a.issue_kinds());
+        let e = a.route_pieces[0];
+        if built { assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds()); }
+        lay_ramp_at(&mut a, e, 10.0, 210.0);
+        let save = a.save();
+        let mut a = api_rich();
+        a.set_auto_crossovers(false);
+        assert!(a.load(&save), "it loads");
+        a.set_cash(1e9);
+        let marked = |a: &TrackApi| a.w.net.crossings.iter().filter(|c| c.kind == CrossKind::Bad && (c.e1 == e || c.e2 == e)).count();
+        assert_eq!(marked(&a), 1, "{:?}", a.w.net.crossings);
+        // A joint either side of the crossing, so that it falls on each half of the piece in turn.
+        for x in [15.0, 200.0] {
+            let at = [2.0, piece_near(&a, x, 0.0) as f64, x, 0.0, 0.0];
+            let beside = route(&mut a, at, free(x + 400.0, -300.0), 1);
+            assert_eq!(a.construct(&[beside], &[]), 0, "a branch at {x} m built: {}", a.issue_kinds());
+            assert_ne!(piece_near(&a, x - 5.0, 0.0), piece_near(&a, x + 5.0, 0.0), "a joint at {x} m");
+            assert_eq!(a.delete_pieces(&[beside], &[]), 0, "the branch at {x} m deleted: {}", a.issue_kinds());
+            // Its joint stays until a platform needs the room, which then joins the pieces like this.
+            let onto = piece_near(&a, x - 5.0, 0.0);
+            let (ops, _) = a.w.unjoin_near(onto, a.w.net.project(onto, x, 0.0).0, 1e-3).expect("a plain joint");
+            let joined = a.w.apply(Op::Batch(ops));
+            assert!(joined.is_ok(), "the joint at {x} m taken out: {:?}", joined.err());
+            assert_eq!(piece_near(&a, x - 5.0, 0.0), piece_near(&a, x + 5.0, 0.0), "no joint at {x} m");
+            assert_eq!(marked(&a), 1, "{:?}", a.w.net.crossings);
+        }
+        assert_ne!(a.add_route(&ends(free(35.0, -300.0), free(35.0, 300.0)), &[], 1, false), 0, "new track across the same spot");
+        assert_eq!(a.issue_kinds(), "Crossing");
+        if built {
+            let east = piece_near(&a, 400.0, 0.0);
+            assert_eq!(a.add_track(&[east], -1), 0, "a third track beside it: {}", a.issue_kinds());
+            assert_eq!(a.construct_all(), 0, "the third track built: {}", a.issue_kinds());
+        } else {
+            assert_ne!(a.construct(&[e], &[]), 0, "a blueprint with one is constructed");
+            assert_eq!(a.issue_kinds(), "Crossing");
+        }
+    }
+
+    for built in [false, true] {
+        for fault in ["GroundOverWater", "PlatformCrossing"] {
+            let mut a = api_rich();
+            a.set_auto_crossovers(false);
+            let e = route(&mut a, free(0.0, 900.0), free(0.0, -900.0), 2);
+            let station = if fault == "PlatformCrossing" {
+                route(&mut a, free(-400.0, 80.0), free(400.0, 80.0), 2);
+                assert_eq!(a.add_station_as(2, e, 0.0, 0.0, 80, "S".into(), TEMPLATE_SIDE, 2, 0.0, 0.0), 0, "{}", a.issue_kinds());
+                Some(node_near(&a, 0.0, 0.0))
+            } else {
+                None
+            };
+            if built { assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds()); }
+            if let Some(node) = station {
+                let mut data = a.w.net.station_data(node).unwrap();
+                data.platform = 200;
+                a.w.apply_and_derive(Op::Station { node, data: Some(data) }).unwrap();
+                // The unchecked length change bypasses the API's price updates.
+                a.reset_kept();
+            } else {
+                a.set_water(100.0, -50.0, -50.0, 1, 1, &[0, 2], &[0, 1]);
+            }
+            if built {
+                let issues = a.w.net.validate(&[e], station.as_slice(), &[]);
+                assert!(issues.iter().any(|i| super::super::issue_kind(&a.w.net, i) == fault), "{fault}: {issues:?}");
+                assert_eq!(a.add_track(&[e], -1), 0, "beside {fault}: {}", a.issue_kinds());
+            } else {
+                let before = a.save();
+                assert_ne!(a.construct_all(), 0, "constructed {fault}");
+                assert!(a.issue_kinds().contains(fault), "{fault}: {}", a.issue_kinds());
+                assert_eq!(a.save(), before, "{fault}");
+            }
+        }
+    }
+
+    let mut a = double_with_a_joint(false);
+    let west = piece_near(&a, -400.0, 0.0);
+    let east = piece_near(&a, 400.0, 0.0);
+    assert_eq!(a.construct(&[west], &[]), 0, "{}", a.issue_kinds());
+    let mut data = a.w.net.edge_data(east).unwrap();
+    data.kind = crate::track::params::TrackKind::Monorail;
+    a.w.apply_and_derive(from_old_save(east, data)).unwrap();
+    a.reset_kept();
+    let joint = node_near(&a, 0.0, 0.0);
+    assert_eq!(a.w.net.built_ports(joint), 1);
+    assert!(matches!(a.w.net.validate(&[east], &[joint], &[]).as_slice(), [crate::track::net::Issue::JoinsOwnOnly { .. }]));
+    let before = a.save();
+    assert_ne!(a.construct(&[east], &[]), 0, "constructed a monorail joined to train track");
+    assert_eq!(a.issue_kinds(), "JoinsOwnOnly:Monorail");
+    assert_eq!(a.save(), before);
+
+    let mut a = double_with_a_joint(true);
+    assert_eq!(over_the_near_rail(&mut a, 300.0, 1.0, 400.0, 0.0), 0, "{}", a.issue_kinds());
+    let branch = a.route_pieces[0];
+    let joint = node_near(&a, 0.0, 0.0);
+    let west = piece_near(&a, -400.0, 0.0);
+    let mut data = a.w.net.edge_data(west).unwrap();
+    // Only the west piece leaves the joint outside its heading tolerance.
+    data.pis.push(crate::track::geom::Corner { x: -450.0, y: 3.0, radius: 200.0 });
+    a.w.apply_and_derive(from_old_save(west, data)).unwrap();
+    a.reset_kept();
+    let issues = a.w.net.validate(&[branch], &[joint], &[]);
+    assert!(matches!(issues[..], [crate::track::net::Issue::NodeHeading { edge, .. }] if edge == west), "{issues:?}");
+    assert_eq!(a.construct(&[branch], &[]), 0, "{}", a.issue_kinds());
+    assert_eq!(a.w.net.built_ports(joint), 3);
+
+    let scene = crate::track::wasm::test_util::scenes::straight(1, 3000.0, &[(300.0, "A"), (2700.0, "B")]);
+    let mut a = scene.a;
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &scene.stations, 4, 2, 1, 0, 0, "AB".into()), 0, "{}", a.issue_kinds());
+    let e = piece_near(&a, 1500.0, 0.0);
+    assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issue_kinds());
+    assert!(a.line_broken(line) && !a.w.net.line_path(line).is_empty());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    assert_eq!(a.w.net.built_tracks(e), 1);
+    assert!(scene.stations.iter().all(|&n| a.w.net.station_built(n)));
+    assert!(a.line_broken(line));
+}
+
 /// A blueprint station lengthened to reach over a built crossover 80 to 160 m south of its middle.
 fn over_a_crossover() -> Layout {
     let mut a = api_rich();
@@ -560,7 +777,7 @@ fn plain_pieces(n: u8) -> Layout {
 
 fn three_lines(a: &mut TrackApi, stops: &[u32]) {
     for l in 0..3 {
-        assert_eq!(a.set_line_with_trains(l, stops, 3, 2, 1, 30.0, 120.0, 6, 0xff0000 + l, format!("L{l}")),
+        assert_eq!(a.set_line_with_trains(l, stops, 3, 2, 1, 6, 0xff0000 + l, format!("L{l}")),
             0, "{}", a.issue_kinds());
     }
     assert!((0..3).all(|l| a.line_running(l)));
@@ -688,17 +905,17 @@ fn t7883_what_a_cable_refuses() {
     let other = [tool_station(&mut a, apart[0], 20, "Other West"), tool_station(&mut a, apart[1], 20, "Other East")];
     let line = |a: &mut TrackApi, stops: [u32; 2]| {
         let id = a.new_line_id();
-        a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xff0000, format!("L{id}"))
+        a.set_line_with_trains(id, &stops, 2, 2, 2, 0, 0xff0000, format!("L{id}"))
     };
     let bill = a.w.net.blueprint_cost_items();
     let stations: Vec<_> = bill.chunks_exact(7).filter(|r| r[0] == 1.0 && r[1] == 1.0).collect();
     assert_eq!(stations.len(), 2, "{stations:?}");
     assert!(stations.iter().any(|r| r[5] == 6.0 && r[6] == 60.0), "{stations:?}");
     let cable_line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(cable_line, &stops[..1], 2, 2, 2, 30.0, 60.0, 0, 0xff0000, "West".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(cable_line, &stops[..1], 2, 2, 2, 0, 0xff0000, "West".into()), 0, "{}", a.issue_kinds());
     assert!(a.w.net.line_path(cable_line).is_empty());
     assert_ne!(a.set_line_exact(cable_line, true), 0);
-    assert_eq!(a.set_line_with_trains(cable_line, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xff0000, "West".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(cable_line, &stops, 2, 2, 2, 0, 0xff0000, "West".into()), 0, "{}", a.issue_kinds());
     for s in [other, rail_stops, rail_stops] {
         assert_eq!(line(&mut a, s), 0, "{}", a.issue_kinds());
     }
@@ -750,6 +967,7 @@ fn t7883_what_a_cable_refuses() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     let allowed = [
         ("train track a level over it", rail(at(500.0, -600.0, 2.0), at(500.0, 600.0, 2.0))),
+        ("a second cable at Mid", cable(at(2600.0, 0.0, 2.0), at(2600.0, 800.0, 2.0), 2)),
         ("a cable a level over train track", cable(at(500.0, -3600.0, 2.0), at(500.0, -2400.0, 2.0), 2)),
         ("1.2 km of water", cable(at(4500.0, 0.0, 1.0), at(6700.0, 0.0, 1.0), 2)),
         ("900 m of water", cable(at(7500.0, 0.0, 1.0), at(9400.0, 0.0, 1.0), 2)),
@@ -757,6 +975,17 @@ fn t7883_what_a_cable_refuses() {
     for (name, go) in &allowed {
         assert_eq!(go(&mut a), 0, "{name}: {}", a.issue_kinds());
     }
+    let upper = piece_near(&a, 2600.0, 400.0) as usize;
+    let ends = [a.w.net.edge_a[upper], a.w.net.edge_b[upper]];
+    let upper_stops = [tool_station(&mut a, ends[0], 20, "Upper Mid"), tool_station(&mut a, ends[1], 20, "Hill")];
+    let id = a.new_line_id();
+    let set = |a: &mut TrackApi, stops: &[u32]| a.set_line_with_trains(id, stops, 2, 2, 2, 0, 0xff0000, "Hill".into());
+    assert_eq!(set(&mut a, &upper_stops[1..]), 0, "{}", a.issue_kinds());
+    let tiers = a.marker_tiers(id);
+    let tier = |n: u32| tiers.chunks_exact(3).find(|row| row[0] == n as f64).unwrap()[1];
+    assert_eq!(tier(mid), 2.0);
+    assert_eq!(tier(upper_stops[0]), 1.0);
+    assert_eq!(set(&mut a, &upper_stops), 0, "{}", a.issue_kinds());
     // other track may be lowered into a flat crossing, but not onto a cable
     let (over, before) = (piece_near(&a, 500.0, 300.0), a.save());
     assert_ne!(a.set_edges_level(&[over], 1.0), 0);

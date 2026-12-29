@@ -2,6 +2,7 @@
 
     python trainworld/board/test_watch.py
 """
+import io
 import json
 import os
 import shutil
@@ -746,6 +747,26 @@ class ClashAndTickTest(unittest.TestCase):
         self.assertEqual(sh_mock.call_count, 1)
         self.assertEqual(dk_mock.call_count, 1)
         self.assertEqual(json.loads((root / "notes" / "watch-state.json").read_text(encoding="utf-8"))["at"], 1060.0)
+
+    def test_failed_look_preserves_deliveries_and_warns_once_until_recovery(self):
+        testroot.make(self)
+        watch._save_state(watch.state_path(), {"due": dict.fromkeys(("busy", "disk", "quiet", "shared"), 1e9)})
+        error = ValueError("bad task")
+        with mock.patch.object(watch.inbox, "send") as send, \
+                mock.patch.object(watch, "idle_line", return_value="idle: T-1"), \
+                mock.patch.object(watch, "upnext_line", side_effect=[error, error, None, error]), \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
+            watch.tick(now=100)
+            self.assertEqual(watch._load_state(watch.state_path())["last_idle"], ["T-1"])
+            watch.tick(now=100 + watch.FLOOR_EVERY)
+            failure = "upnext failed: ValueError: bad task"
+            self.assertEqual(stderr.getvalue().splitlines(), [failure, failure])
+            self.assertEqual([call.args[0] for call in send.call_args_list],
+                             ["[watch, automatic] idle: T-1", "[watch, automatic] " + failure])
+            watch.tick(now=500)
+            watch.tick(now=500 + watch.FLOOR_EVERY)
+            self.assertEqual(send.call_count, 3)
+            self.assertEqual(send.call_args.args[0], "[watch, automatic] " + failure)
 
     def test_dropped_idle_send_leaves_last_idle_unset_and_retries_next_tick(self):
         root = testroot.make(self)

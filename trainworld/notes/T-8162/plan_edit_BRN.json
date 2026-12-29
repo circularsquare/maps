@@ -1,0 +1,15 @@
+{
+ "task": "T-8162",
+ "iso": "BRN",
+ "moves": [
+  ["61948251B53229815406537", "Amo", null, "gad"],
+  ["61948251B45112766204024", "Bangar", null, "gad"],
+  ["61948251B1597109499272", "Batu Apoi", null, "gad"],
+  ["61948251B95137919607383", "Bunkok", null, "gad"],
+  ["61948251B75204442156496", "Labu", null, "gad"],
+  ["61948251B89864279297653", "Rambai", null, "gad"],
+  ["61948251B26721653634836", "Ukong", null, "gad"]
+ ],
+ "water_ok": ["gad"],
+ "why": "Temburong's 5 mukims (4.9 km across water from Brunei-Muara, 13,905 people) plus Tutong's Ukong and Rambai (2,906 people) fold into Bandar Seri Begawan (gad); Brunei's ZONE_RULES entry stays unchanged (T-8162)"
+}

@@ -919,6 +919,20 @@ pub enum CrossKind {
     Overlap,
 }
 
+impl CrossKind {
+    /// How two tracks pass at chainages `s1` and `s2`, where their lines cross, by their heights `v1` and `v2`
+    /// (`Fit::vert`): None a full level apart (R11).
+    pub(crate) fn at(v1: &[[f64; 2]], s1: f64, v2: &[[f64; 2]], s2: f64) -> Option<CrossKind> {
+        let z = geom::height_at(v1, s1);
+        let dz = (z - geom::height_at(v2, s2)).abs();
+        if dz >= LEVEL_H - 1e-6 {
+            return None;
+        }
+        let level = dz < 1e-6 && !geom::on_ramp(v1, s1 - 1.0, s1 + 1.0) && !geom::on_ramp(v2, s2 - 1.0, s2 + 1.0);
+        Some(if level { CrossKind::Flat(cost::level_of(z)) } else { CrossKind::Bad })
+    }
+}
+
 /// Where two edges cross without being separated by a level. Derived from geometry, never saved.
 #[derive(Clone, Copy, Debug)]
 pub struct Crossing {
@@ -1109,6 +1123,40 @@ pub enum Issue {
     CrossoverOnPlatform { edge: u32 },
 }
 
+pub(crate) enum IssueTarget {
+    Piece(u32),
+    Pair([u32; 2]),
+    Joint { node: u32, edge: Option<u32> },
+    Station(u32),
+    Passage([u32; 2]),
+    Line(u32),
+    Other,
+}
+
+impl IssueTarget {
+    pub(crate) fn pieces(&self) -> &[u32] {
+        match self {
+            Self::Piece(e) | Self::Joint { edge: Some(e), .. } => std::slice::from_ref(e),
+            Self::Pair(pair) => pair,
+            Self::Joint { edge: None, .. } | Self::Station(_) | Self::Passage(_) | Self::Line(_) | Self::Other => &[],
+        }
+    }
+
+    pub(crate) fn nodes(&self) -> &[u32] {
+        match self {
+            Self::Station(n) | Self::Joint { node: n, .. } => std::slice::from_ref(n),
+            Self::Passage(pair) => pair,
+            Self::Piece(_) | Self::Pair(_) | Self::Line(_) | Self::Other => &[],
+        }
+    }
+
+    // Copy and rebuild can leave out the piece with a bad heading without losing the rest of its joint.
+    #[cfg(feature = "track-api")]
+    pub(crate) fn blamed_nodes(&self) -> &[u32] {
+        if self.pieces().is_empty() { self.nodes() } else { &[] }
+    }
+}
+
 /// What a refused cut was placing (`Issue::SplitPoint`, `Issue::SplitRamp`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Placing {
@@ -1120,6 +1168,35 @@ pub enum Placing {
 }
 
 impl Issue {
+    pub(crate) fn named(&self) -> IssueTarget {
+        use Issue::*;
+        use IssueTarget as Target;
+        match *self {
+            Geom { edge, .. } | GroundOverWater { edge, .. } | WaterTooLong { edge } | NoSuchEdge { edge }
+            | StationTrack { edge } | EdgeLoop { edge } | Tracks { edge } | Cable { edge, .. } | KeepsKind { edge, .. }
+            | BuiltStationLevel { edge } | SplitPoint { edge, .. } | PointOnCrossover { edge } | NoRoomForCrossover { edge }
+            | CrossoverOnPlatform { edge } | SplitRamp { edge, .. } | AddTrack { edge, .. } => Target::Piece(edge),
+            Crossing { e1, e2, .. } | FlatCrossing { e1, e2, .. } => Target::Pair([e1, e2]),
+            NodeHeading { node, edge } => Target::Joint { node, edge: Some(edge) },
+            JoinsOwnOnly { node, .. } | NoSuchNode { node } | NodeLevel { node } | NodeInUse { node } => Target::Joint { node, edge: None },
+            NodeOneSided { node } | StationPorts { node } | StationFamily { node } | BuswayStation { node }
+            | StationJunction { node } | PlatformLength { node } | PlatformRoom { node, .. } | PlatformNotLevel { node }
+            | PlatformCrossing { node } | TrackPlatformBlock { node } | StationGroundOverWater { node } | OneTrackHere { node }
+            | PassingHere { node } | NotAtPort { node } | PortBerth { node } | NotAtBrtStation { node } | PlatformOffTrack { node }
+            | NoRoomToSpread { node, .. } | PlatformsThere { node } | IslandHere { node } | IslandTooFar { node }
+            | JoinFar { node } | JoinBuilt { node } | JoinKind { node } | OneTrackJoined { node } => Target::Station(node),
+            PassageTooLong { a, b } => Target::Passage([a, b]),
+            NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line }
+            | LinePath { line } | TramTrack { line } | NoTrackStop { line, .. } | NoWayBack { line } | NoLapBack { line }
+            | OneWayReach { line } | PlatformTwice { line } | OneTrackStop { line, .. } | TurnsBackHere { line } | LineSchedule { line }
+            | NeedCrossovers { line } | NoRoomForCrossovers { line, .. } => Target::Line(line),
+            BridgeNoRoom | BridgeNoRoomStation | BridgeNoRoomJunction | BridgeNoRoomBuilt | NoSuchKeep { .. }
+            | OutsideWorld { .. } | NothingToConstruct | BuildingCorners | BuildingEdgesCross | BuildingTooWide
+            | BuildingTooSmall | BuildingOverlap { .. } | BuildingNoStation | NoSuchBuilding { .. }
+            | PendingMove | MoveKeepsTrack => Target::Other,
+        }
+    }
+
     /// Name what was being placed on a refused cut (`SplitPoint` or `SplitRamp`).
     pub(crate) fn placing(mut self, w: Placing) -> Self {
         match &mut self {
@@ -1172,6 +1249,8 @@ pub struct Touch {
     pub(crate) cuts: Vec<crate::track::world::TrackRemap>,
     /// The splits in the op itself, made before those: for a note that hasn't counted them by reading the op.
     pub(crate) op_cuts: Vec<crate::track::world::TrackRemap>,
+    /// The pieces this edit joined into one, each with the pieces that went into it (`Op::JoinSpread`).
+    pub(crate) joins: Vec<(u32, Vec<u32>)>,
 }
 
 /// What `derive` rebuilt.
@@ -1790,7 +1869,7 @@ pub(crate) use service::{kept_slice, LineAsk, LineSchedule, LineTables};
 mod store;
 pub(crate) mod rail_end;
 pub use rail_end::{EndShift, NodePlace};
-pub(crate) use rail_end::{parts_across, RailEnd, StraightJoint};
+pub(crate) use rail_end::{junctions_own, parts_across, RailEnd, StraightJoint};
 mod beside;
 mod stations;
 pub(crate) use stations::PlatformOn;

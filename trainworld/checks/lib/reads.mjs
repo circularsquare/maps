@@ -291,7 +291,8 @@ export const STATE = {
       const p = m.project([lng, lat]), x = r.left + p.x, y = r.top + p.y;
       const inView = p.x >= 0 && p.y >= 0 && p.x <= r.width && p.y <= r.height;
       const top = inView ? document.elementFromPoint(x, y) : null;
-      const onMap = !!top && (top === m.getCanvas() || box.contains(top) || top.closest('.maplibregl-canvas-container, .tool-marks, .maplibregl-marker') !== null);
+      // Capacity dots handle map picks too. A track aim still avoids them because a junction can win.
+      const onMap = !!top && (top === m.getCanvas() || box.contains(top) || top.closest('.maplibregl-canvas-container, .tool-marks, .maplibregl-marker, .cap-mark') !== null);
       const cover = onMap ? null : !inView ? 'outside the view' : top ? (top.id ? '#' + top.id : top.tagName.toLowerCase() + '.' + [...top.classList].join('.')) + ' ' + (top.closest('[aria-label], [id]')?.getAttribute('aria-label') ?? top.closest('[id]')?.id ?? '') : 'nothing';
       return { x, y, onMap, cover };
     });
@@ -353,16 +354,22 @@ export const STATE = {
     const w = window.tw.world.value;
     return { lines: w.save.lines.length, stations: w.save.stations.length, edges: w.edges.length, nodes: w.nodes.size, trackKm: Math.round(w.edges.reduce((a, e) => a + e.lengthM, 0) / 100) / 10 };
   },
-  /** the edges from index `from` on: id, ends, tracks, kind, built or blueprint, plus 0.5 track-rework fields */
-  edgesFrom: ({ from = 0 }) => window.tw.world.value.edges.slice(from).map((e) => ({
-    id: e.id, a: e.a, b: e.b, tracks: e.tracks, kind: e.kind, built: e.built ?? null,
-    join: e.join ?? 0, way: e.autoWay ?? e.oneWay ?? 0,
-    hsr: !!e.hsr, level: e.level ?? null, spacing: e.spacing ?? null,
-    lengthM: e.lengthM != null ? Math.round(e.lengthM * 10) / 10 : null,
-    oneWay: e.oneWay ?? 0, setWay: e.setWay ?? 0,
-    offsets: e.offsets ? [...e.offsets] : null,
-    plannedSlots: e.plannedSlots ?? null,
-  })),
+  edgeIds: () => window.tw.world.value.edges.map((e) => e.id),
+  /** A new edge can reuse an ID in a gap, so only an explicit index request can use a slice. */
+  edgesFrom: ({ from = 0, before }) => {
+    const edges = window.tw.world.value.edges;
+    const old = before && new Set(before);
+    const rows = old ? edges.filter((e) => !old.has(e.id)) : edges.slice(from);
+    return rows.map((e) => ({
+      id: e.id, a: e.a, b: e.b, tracks: e.tracks, kind: e.kind, built: e.built ?? null,
+      join: e.join ?? 0, way: e.autoWay ?? e.oneWay ?? 0,
+      hsr: !!e.hsr, level: e.level ?? null, spacing: e.spacing ?? null,
+      lengthM: e.lengthM != null ? Math.round(e.lengthM * 10) / 10 : null,
+      oneWay: e.oneWay ?? 0, setWay: e.setWay ?? 0,
+      offsets: e.offsets ? [...e.offsets] : null,
+      plannedSlots: e.plannedSlots ?? null,
+    }));
+  },
   /** stations: id (num), name, lon/lat; `near` [lng, lat] sorts them by distance from it, `limit` caps the list */
   stations: ({ near = null, limit = 1e9 } = {}) => {
     const all = window.tw.world.value.save.stations.map((s) => ({ id: s.num, name: s.name, lng: s.lng, lat: s.lat, built: !!s.built, length: s.length ?? null, upgrades: s.upgrades ?? 0 }));
@@ -433,10 +440,11 @@ export const STATE = {
    * counts only when a press there reaches the map, the game's own hit-tests find no station, and what the tool in hand
    * takes there is this piece (and track): its snap for a build tool (which knows its reach and levels: track drawn over
    * an underground piece), the map's pick with Select. The passing point nearest `frac`, within 0.3 of it, is returned
-   * with the `frac` it is at. When none passes: the point at `frac` with `onMap` false and `cover` naming what is there
+   * with its actual fraction and, if moved, the requested fraction, cover and distance along the piece.
+   * When none passes or an exact aim is covered: the point at `frac` with `onMap` false and `cover` naming what is there
    * (lib/actions pans to it). */
   trackPoint: (arg) => {
-    const { edge, slot = null, frac = 0.5 } = arg ?? {};
+    const { edge, slot = null, frac = 0.5, exact = false } = arg ?? {};
     const { slotLines, pointAlong, trackAt, SLOP_PX, trackUnder, tool } = window.tw;
     const tw = window.tw, ov = tw.overlay, m = tw.map, w = tw.world.value, tk = tw.tools, n = tk?.pickNet ?? tw.renderer?.net;
     // (snap sets the tool's alternatives as a pointer move would; a read leaves them as they were)
@@ -466,15 +474,18 @@ export const STATE = {
         : null;
       return { edge, slot, frac: f, tracks: e.tracks, lngLat, screen: { x, y, onMap: cover === null, cover } };
     };
-    const f0 = Math.max(0, Math.min(1, frac));
-    for (let k = 0; k <= 15; k++) {
-      for (const f of k ? [f0 - k * 0.02, f0 + k * 0.02] : [f0]) {
+    if (!Number.isFinite(frac) || frac < 0 || frac > 1) throw new Error(`trackPoint: fraction ${frac} outside 0..1`);
+    const requested = aim(frac);
+    if (exact || requested.screen.onMap) return requested;
+    for (let k = 1; k <= 15; k++) {
+      const delta = k * 0.02;
+      for (const f of [frac - delta, frac + delta]) {
         if (f < 0 || f > 1) continue;
         const p = aim(f);
-        if (p.screen.onMap) return p;
+        if (p.screen.onMap) return { ...p, moved: { from: frac, cover: requested.screen.cover }, metres: Math.round(delta * e.lengthM) };
       }
     }
-    return aim(f0);
+    return requested;
   },
   /** T-5151: read-only snap-target lngLat aim hints for nodes and edges (including per-slot coordinates for multi-track
    * bundles, 2-click crossovers, rail waypoints, and splits), on track as drawn (as trackPoint, without its hit-tests). */

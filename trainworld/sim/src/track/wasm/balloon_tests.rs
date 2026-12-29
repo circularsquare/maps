@@ -17,7 +17,7 @@ fn oval_line(closed: bool) -> (TrackApi, u32, [u32; 3]) {
     let l = a.new_line_id();
     let lap = [first, second, third, first];
     let stops = if closed { &lap[..] } else { &lap[..2] };
-    assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 2, 30.0, 180.0, 0, 0, "Oval".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 2, 0, 0, "Oval".into()), 0, "{}", a.issues());
     if closed {
         assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
     } else {
@@ -60,7 +60,7 @@ fn t6537_turn_again_and_undo() {
     let (mut a, l, [first, second, _]) = oval_line(false);
     a.set_auto_crossovers(true);
     a.auto_turnbacks = true;
-    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 2, 30.0, 180.0, 0, 0, "Oval".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 2, 0, 0, "Oval".into()), 0, "{}", a.issues());
     a.settle_owed();
     let stands = |a: &TrackApi| a.w.svc.lines[l as usize].close_stands();
     assert_eq!(stands(&a), [180.0, 180.0]);
@@ -74,7 +74,7 @@ fn t6537_only_the_tail_uses_a_turnaround() {
     let mut s = super::test_util::scenes::teardrop_tail();
     super::test_util::auto_off(&mut s.a);
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid], 4, 2, 2, 30.0, 180.0, 0, 0, "Tail".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid], 4, 2, 2, 0, 0, "Tail".into()), 0, "{}", s.a.issues());
     let ls = &s.a.w.svc.lines[l as usize];
     assert_eq!(ls.close_stands(), [30.0, 180.0]);
     let plain = super::test_util::scenes::double_line();
@@ -226,7 +226,7 @@ fn t5695_run_end_turnaround_counted_once() {
     // Punane lends its turnaround to Suur-Paala. Peterburi tee continues around the loop.
     let (mut a, [p, pu, sp, _]) = tallinn(true, Some(1500.0), 5000.0);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[p, pu], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[p, pu], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     let cy = cycle(&a, &[p, pu]).expect("lent turn at Suur-Paala");
     let mut d = a.w.net.line_data(l).unwrap();
     d.back = Some(RoutedBack { path: cy.runs[1].clone() });
@@ -342,7 +342,7 @@ fn t7671_a_tail_turn_before_the_stop_is_the_ends_own() {
     let mut s = teardrop(TeardropShape::default().short_tail());
     super::test_util::auto_off(&mut s.a);
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid], 4, 2, 2, 30.0, 180.0, 0, 0, "Tail".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid], 4, 2, 2, 0, 0, "Tail".into()), 0, "{}", s.a.issues());
     let after_stop = s.a.w.svc.lines[l as usize].round_trip[0];
     stop_after_turning(&mut s.a, l, 1);
     let ls = &s.a.w.svc.lines[l as usize];
@@ -367,7 +367,7 @@ fn t7671_a_tail_turn_before_the_stop_is_the_ends_own() {
     // A second line stops at First's other platform and turns on the tail after: the two share one turning place, and a
     // Terminal counts both platforms, so the station's limit asks for one until it is there.
     let l2 = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l2, &[s.first, s.mid], 4, 2, 2, 30.0, 180.0, 0, 0, "Both".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l2, &[s.first, s.mid], 4, 2, 2, 0, 0, "Both".into()), 0, "{}", s.a.issues());
     s.a.settle_owed();
     let whole = |a: &TrackApi| {
         let cap = &a.w.svc.cap;
@@ -398,7 +398,7 @@ fn t7671_a_switchback_before_an_end_keeps_its_turnaround() {
     a.w = w;
     super::test_util::auto_off(&mut a);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[a_st, c], 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[a_st, c], 4, 2, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     stop_after_turning(&mut a, l, 0);
     let ls = &a.w.svc.lines[l as usize];
     let ends = [0, 1].map(|r| ls.runs[r].ends.iter().map(|e| (ls.runs[r].nodes[e.0 as usize], e.3)).collect::<Vec<_>>());
@@ -534,7 +534,7 @@ pub(crate) fn end_loop() -> (super::test_util::scenes::TeardropTail, u32) {
     let id = s.a.new_line_id();
     let stops = [s.first, s.mid, s.k, s.mid, s.first];
     assert_eq!(
-        s.a.set_line_with_trains(id, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()),
+        s.a.set_line_with_trains(id, &stops, 6, 4, 2, 0, 0, "B".into()),
         0,
         "{}",
         s.a.issues()
@@ -624,7 +624,7 @@ fn end_loop_without_its_station(stem: &str, picked: bool, crossover: bool, one_w
     let there_and_back: Vec<u32> = out.iter().copied().chain([s.k]).chain(back.iter().copied()).collect();
     let clicked = stem.starts_with("stop") && !one_way;
     let list = if clicked { vec![s.first, s.mid, s.k, s.mid, s.first] } else { there_and_back };
-    assert_eq!(a.set_line_with_trains(l, &list, 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &list, 6, 4, 2, 0, 0, "B".into()), 0, "{}", a.issues());
     if clicked { let near = station_named(a, "Near"); assert_eq!(a.add_stop(l, near), 0, "{}", a.issues()); }
     if one_way { assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues()); }
     if picked {
@@ -700,7 +700,7 @@ fn end_loop_with_stops_past_one_laps_end() {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let l = a.new_line_id();
         let list: Vec<u32> = stops.iter().copied().chain([s.k]).chain(stops.iter().rev().copied()).collect();
-        assert_eq!(a.set_line_with_trains(l, &list, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &list, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
         for &one in &ones { assert_eq!(a.add_stop(l, one), 0, "{}", a.issues()); }
         let name = |a: &TrackApi, n: u32| if n == s.first { "A".to_string() } else { a.w.net.station_name(n).to_string() };
         let named = |a: &TrackApi| a.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| name(a, s.node)).collect::<Vec<_>>().join(" "));
@@ -789,7 +789,7 @@ fn clicks_on_an_exact_end_loop() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let exact_line = |a: &mut TrackApi, stops: &[u32]| {
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, stops, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
         assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
         l
     };
@@ -834,7 +834,7 @@ fn t6544_end_loop_one_way_track() {
     let stops = [s.first, s.mid, s.k, s.mid, s.first];
     assert_eq!(a.set_edge_oneway(s.loop_out, 1), 0, "{}", a.issues());
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &stops, 6, 4, 2, 0, 0, "B".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
@@ -864,6 +864,7 @@ fn t6545_end_loop_even_spacing_periods_daily_weekend() {
     let check_even = |a: &TrackApi, what: &str| {
         let ls = &a.w.svc.lines[id as usize];
         assert!(ls.loop_meet.is_some(), "{what}: expected loop_meet");
+        assert!(a.line_loop_meet(id), "{what}: expected line_loop_meet");
         let lat = a.w.svc.lattice(&a.w.net, id as usize).unwrap();
         // Check every worked slot on weekdays and weekends.
         for (day_kind, tph, off) in [("weekday", lat.tph, lat.off), ("weekend", lat.rest_tph, lat.rest_off)] {
@@ -910,6 +911,8 @@ fn t6545_end_loop_even_spacing_periods_daily_weekend() {
             assert!((gap - 3600.0).abs() < 60.0, "daily stop {k} dep {i}: gap={gap:.1}s");
         }
     }
+    assert_eq!(s.a.set_line_one_way(id, true), 0, "{}", s.a.issues());
+    assert!(!s.a.line_loop_meet(id), "one-way end loop has only one set");
 }
 
 #[test]
@@ -918,7 +921,7 @@ fn t6545_double_ring_both_ways_keeps_zero_offset() {
     let mut s = super::test_util::scenes::double_ring();
     let id = s.a.new_line_id();
     assert_eq!(
-        s.a.set_line_with_trains(id, &[s.st_a, s.st_b, s.st_c, s.st_d, s.st_a], 6, 4, 2, 30.0, 180.0, 0, 0, "C".into()),
+        s.a.set_line_with_trains(id, &[s.st_a, s.st_b, s.st_c, s.st_d, s.st_a], 6, 4, 2, 0, 0, "C".into()),
         0,
         "{}",
         s.a.issues()
@@ -926,6 +929,7 @@ fn t6545_double_ring_both_ways_keeps_zero_offset() {
     let ls = &s.a.w.svc.lines[id as usize];
     assert!(ls.running && ls.paired());
     assert_eq!(ls.loop_meet, None, "a circle has no shared same-direction track");
+    assert!(!s.a.line_loop_meet(id), "a circle has no loop_meet");
     let lat = s.a.w.svc.lattice(&s.a.w.net, id as usize).unwrap();
     assert_eq!(lat.off, [0.0; SLOTS]);
     assert_eq!(lat.rest_off, [0.0; SLOTS]);
@@ -957,7 +961,7 @@ fn t6545_barbell_both_ways_even_at_first_middle_stop() {
     let mut a = crate::track::wasm::test_util::api_rich();
     a.w = w;
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[x], 8, 6, 4, 30.0, 180.0, 0, 0, "BB".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[x], 8, 6, 4, 0, 0, "BB".into()), 0, "{}", a.issues());
     for st in [a0, b, m, k] {
         assert_eq!(a.add_stop(id, st), 0, "{}", a.issues());
     }
@@ -972,6 +976,7 @@ fn t6545_barbell_both_ways_even_at_first_middle_stop() {
     let ls = &a.w.svc.lines[id as usize];
     assert!(ls.running && ls.paired(), "barbell must be a two-way loop");
     assert!(ls.loop_meet.is_some(), "barbell shares middle track in the same direction");
+    assert!(a.line_loop_meet(id), "barbell exposes line_loop_meet");
     let lat = a.w.svc.lattice(&a.w.net, id as usize).unwrap();
     // First stop in the middle going east: a0 followed by b.
     let find_east = |r: usize| {
@@ -1012,7 +1017,7 @@ fn t6545_end_loop_gaps_group_and_circle_gap_pass() {
     let mut ring = super::test_util::scenes::double_ring();
     let cid = ring.a.new_line_id();
     assert_eq!(
-        ring.a.set_line_with_trains(cid, &[ring.st_a, ring.st_b, ring.st_c, ring.st_d, ring.st_a], 6, 4, 2, 30.0, 180.0, 0, 0, "C".into()),
+        ring.a.set_line_with_trains(cid, &[ring.st_a, ring.st_b, ring.st_c, ring.st_d, ring.st_a], 6, 4, 2, 0, 0, "C".into()),
         0,
         "{}",
         ring.a.issues()

@@ -554,7 +554,7 @@ def run(a):
     plans = plan_files(Root(live), a.task, task_block(live, a.task))
     got = production_files(live, a.task, plans, a.files)
     files = got["files"]
-    a.model = worker_models.worker_model(a.model or worker_models.code_model(files, got["tests"]))
+    a.model = worker_models.worker_model(a.model or worker_models.CODE_MODEL)
     areas = {p.split("/")[1] for p in files}
     a.kind = a.kind or ("sim" if "sim" in areas else "logic" if "app" in areas else "tooling")
     brief = build(a, a.root)

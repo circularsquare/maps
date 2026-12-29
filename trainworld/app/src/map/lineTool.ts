@@ -95,7 +95,7 @@ export function aimAt(tk: Tools, px: number, py: number, shiftKey: boolean): Aim
   return shift ? waypoint() : null;
 }
 
-export function lineClick(tk: Tools, e: MapMouseEvent) {
+export function lineClick(tk: Tools, e: MapMouseEvent): Promise<void> | void {
   hoverPath(null);
   const { x, y } = e.point;
   if (tk.busStops?.active) return tk.busStops.click(x, y, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
@@ -104,7 +104,10 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
   if (viaTap.peek()) {
     viaTap.value = false;
     const via = tk.viaTrack(x, y);
-    if (via) return tk.addVia(via);
+    if (via) {
+      tk.addVia(via);
+      return;
+    }
     say(tr("toolNotes.viaTap"), true);
     return;
   }

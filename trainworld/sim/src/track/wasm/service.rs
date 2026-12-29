@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::track::net::EndWhy;
+use crate::track::service::{hour_window, LATE_MAX_S};
 use crate::track::timing::PROFILE_VARS;
 
 #[cfg(test)]
@@ -132,8 +133,8 @@ impl TrackApi {
         self.kept_now();
         self.kept.meta()
     }
-    /// Trips drawn in `[epoch, epoch + 3600)`: per trip, profile index, departure relative to
-    /// `epoch` (may be negative: still running from before) and when it stops being drawn,
+    /// The trips of the hour at `epoch` (`hour_window`): per trip, profile index, departure relative to
+    /// `epoch` (may be negative: from before) and when it stops being drawn by the timetable,
     /// relative to `epoch` (its train leaves service or takes its next departure, T-206), and the
     /// profile index of the trip its train runs next, which leaves at that end (NaN when it leaves
     /// service there, T-245). Running lines only.
@@ -154,7 +155,12 @@ impl TrackApi {
     }
     /// `trips` worked out whole, with nothing kept, for `?patch=check` and the tests.
     pub fn trips_whole(&self, epoch: f64) -> Vec<f32> {
-        self.w.svc.trips(&self.w.net, epoch, epoch + 3600.0).iter().flat_map(|t| trip_row(t, epoch)).collect()
+        let (t0, t1) = hour_window(epoch);
+        self.w.svc.trips(&self.w.net, t0, t1).iter().flat_map(|t| trip_row(t, epoch)).collect()
+    }
+    /// The latest a train is drawn behind its timetable (`LATE_MAX_S`), which the page's train guard must match.
+    pub fn late_max_s(&self) -> f64 {
+        LATE_MAX_S
     }
     /// T-2603: line `line`'s trips (all shares, T-3335) drawn in `[t0, t1)`, game seconds, in absolute time, `line_trip_stride` numbers a trip: the
     /// profile index, departure and end as `trips` gives them, and the time of its train's next departure (NaN for none); T-4597: its departure in the line's
@@ -1236,9 +1242,9 @@ mod station_timetable_tests {
         let ns: Vec<u32> = ns.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 200, &format!("NS{i}"))).collect();
 
         let l_ew = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l_ew, &ew, 2, 2, 1, 30.0, 120.0, 0, 0, "EW".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l_ew, &ew, 2, 2, 1, 0, 0, "EW".into()), 0, "{}", a.issues());
         let l_ns = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l_ns, &ns, 2, 2, 1, 30.0, 120.0, 0, 0, "NS".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l_ns, &ns, 2, 2, 1, 0, 0, "NS".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         let t0 = 4.0 * 3600.0;
@@ -1286,7 +1292,7 @@ mod station_timetable_tests {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         let bus = a.new_line_id();
-        assert_eq!(a.set_bus_line(bus, &[0.0, 0.0, 1.0, 2000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Bus1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(bus, &[0.0, 0.0, 1.0, 2000.0, 0.0, 1.0], 480, 600, 1200, 0, "Bus1".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         let t0 = 4.0 * 3600.0;
@@ -1325,7 +1331,7 @@ mod station_timetable_tests {
 
         let ferry = a.new_line_id();
         let route = [0.0, 0.0, K_PORT as f64, 3.0, 0.0, 2000.0, K_PORT as f64, 3.0];
-        assert_eq!(a.set_ferry_line(ferry, &[p0, p1], &route, 1200, 1200, 1200, 10.0, 300.0, 0x1f77b4, "F1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_ferry_line(ferry, &[p0, p1], &route, 1200, 1200, 1200, 0x1f77b4, "F1".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         let t0 = 4.0 * 3600.0;
@@ -1349,7 +1355,7 @@ mod station_timetable_tests {
         let n_start = tool_station(&mut a, n_start, 100, "TramTerm");
         let n_end = tool_station(&mut a, n_end, 100, "TramSouth");
         let tram = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(tram, &[n_start, n_end], 2, 2, 1, 15.0, 120.0, 1, 0, "T1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(tram, &[n_start, n_end], 2, 2, 1, 1, 0, "T1".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         // Complex [p0, n_start]: ferry goes north (dir 0 = Northbound), tram departs SSW (dir 1 = Southbound).

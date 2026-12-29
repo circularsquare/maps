@@ -504,7 +504,7 @@ function StationDetails({ s, lines, props, pic }: {
     <>
       <Built built={s.built} />
       <ul class="rows">
-        {!s.port && !s.brt && <li>
+        {!s.port && !s.brt && specOf(s).platform[0] < specOf(s).platform[1] && <li>
           <span class="grow">{tr("stationInspector.platforms")}</span>
           <Stepper value={carsText(Math.round(s.length / CAR_M))} wide label={tr("stationInspector.platformLength")} onStep={(d) => {
             const to = stepPlatform(specOf(s), s.length, d);

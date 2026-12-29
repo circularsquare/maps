@@ -2,13 +2,12 @@
 
 import { t } from "../i18n";
 import { BUS_XFER_M } from "../game/busLinks";
-import { HAND_STATION_REACH_M } from "../game/trackSpecs";
+import { HAND_STATION_REACH_M, HAND_TRY_START_M, HAND_TRY_STATION_M, HAND_TRY_STOP_M } from "../game/trackSpecs";
 import { metresBetween } from "../game/frame";
 import type { ClockBus } from "../workers/protocol";
 import { toMerc01 } from "./geo";
 
 export const STOP_SNAP_M = 60;
-export const HAND_GAP_M = 50;
 
 /** A point of a route, in the network's plane and in longitude and latitude. */
 export interface RoutePoint { x: number; y: number; lng: number; lat: number }
@@ -17,6 +16,8 @@ export interface RouteHit {
   kind: "route";
   x: number;
   y: number;
+  lng: number;
+  lat: number;
   mx: number;
   my: number;
   name?: string;
@@ -27,34 +28,42 @@ export interface RouteHit {
   exact?: true;
 }
 
-/** A place on the route that takes no stop because of one there: `station`, the station it would join has it already;
- * `close`, another stop is within `HAND_GAP_M`. */
+/** A place on the route that takes no stop because of one there (decided by the sim's `bus_stop_try`). */
 export type BlockedHit = { kind: "blocked"; why: "station"; name: string } | { kind: "blocked"; why: "close" };
 
 const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) => metresBetween(a.lng, a.lat, b.lng, b.lat);
 
-type Pass = { p: RoutePoint; node: number; unbuilt: boolean };
+export type StationPass = { p: RoutePoint; node: number; unbuilt: boolean };
 export interface Meeting { p: RoutePosition; stop: ClockBus["stops"][number]; name: string }
 
 /** Segment index plus fraction distinguishes nearby stretches on a winding route. */
 export interface RoutePosition extends RoutePoint { along: number }
 export interface StopSpan { first: number; last: number }
 
-const canStop = (s: Pass) => !s.unbuilt;
+const canStop = (s: StationPass) => !s.unbuilt;
+
+/** Whether the sim's `bus_stop_try` could refuse or move this pick: station pick, near an existing stop,
+ * near a removed route start, or (unless exact) near a served station pass that another pass could snap to. */
+export function needsSimTry(bus: Pick<ClockBus, "stops" | "firstOff" | "routeLL">, reachOn: StationPass[], hit: RouteHit): boolean {
+  if (hit.station !== undefined) return true;
+  if (bus.stops.some((s) => metres(s, hit) <= HAND_TRY_STOP_M)) return true;
+  if (bus.firstOff && !hit.exact && bus.routeLL.length >= 2 && metres(hit, { lng: bus.routeLL[0], lat: bus.routeLL[1] }) <= HAND_TRY_START_M) return true;
+  if (!hit.exact && reachOn.some((s) => canStop(s) && metres(s.p, hit) <= HAND_TRY_STATION_M)) return true;
+  return false;
+}
 
 export function pickOnRoute(
-  stops: ClockBus["stops"],
-  reachOn: Pass[],
+  reachOn: StationPass[],
   meetOn: Meeting[],
   names: ReadonlyMap<string, string>,
   here: RoutePosition,
   span: StopSpan,
   exact = false,
-): RouteHit | BlockedHit | null {
+): RouteHit | null {
   const outside = (p: RoutePosition) => p.along < span.first || p.along > span.last;
   if (outside(here)) return null;
-  let station: Pass | undefined, nearM = HAND_STATION_REACH_M;
-  let skipped: Pass | undefined, skipM = HAND_STATION_REACH_M;
+  let station: StationPass | undefined, nearM = HAND_STATION_REACH_M;
+  let skipped: StationPass | undefined, skipM = HAND_STATION_REACH_M;
   if (!exact) for (const s of reachOn) {
     const d = metres(s.p, here);
     if (canStop(s)) {
@@ -78,16 +87,10 @@ export function pickOnRoute(
   const target = meet?.p;
   if (target && reachOn.some((s) => canStop(s) && metres(s.p, target) <= HAND_STATION_REACH_M)) meet = undefined;
   const p = station?.p ?? meet?.p ?? here;
-  const stationName = (s: Pass) => names.get(String(s.node)) ?? t("stopMarkers.station");
-  for (const s of stops) {
-    if (s.station >= 0 && station) {
-      // Two passes of the same station can be close on the ground.
-      if (s.station === station.node && metres(s, p) < 1) return { kind: "blocked", why: "station", name: stationName(station) };
-    } else if (metres(s, p) < HAND_GAP_M) return { kind: "blocked", why: "close" };
-  }
+  const stationName = (s: StationPass) => names.get(String(s.node)) ?? t("stopMarkers.station");
 
   const [mx, my] = toMerc01(p.lng, p.lat);
   const pass = station ?? skipped;
   const name = pass ? stationName(pass) : (meet ?? join)?.name;
-  return { kind: "route", x: p.x, y: p.y, mx, my, ...(name ? { name } : {}), ...(pass ? { station: pass.node } : {}), ...(pass?.unbuilt ? { unbuilt: true } : {}), snapped: p !== here, ...(exact ? { exact } : {}) };
+  return { kind: "route", x: p.x, y: p.y, lng: p.lng, lat: p.lat, mx, my, ...(name ? { name } : {}), ...(pass ? { station: pass.node } : {}), ...(pass?.unbuilt ? { unbuilt: true } : {}), snapped: p !== here, ...(exact ? { exact } : {}) };
 }

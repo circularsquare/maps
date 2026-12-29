@@ -4,7 +4,7 @@
 //! the terminals look back an hour) and the next.
 
 use super::*;
-use crate::track::service::{Service, Trip};
+use crate::track::service::{hour_window, Service, Trip};
 
 /// hours kept (the hour before the clock's, its own and the next)
 const KEEP_HOURS: usize = 3;
@@ -63,7 +63,7 @@ impl TripMemo {
         self.vers.clone()
     }
 
-    /// The trips drawn in `[epoch, epoch + 3600)`, as `Service::trips` gives them.
+    /// The trips of `hour_window(epoch)`, as `Service::trips` gives them.
     pub(super) fn hour(&mut self, net: &Network, svc: &Service, epoch: f64) -> &[Trip] {
         self.hour_with_versions(net, svc, epoch).0
     }
@@ -87,11 +87,12 @@ impl TripMemo {
         let h = &mut self.hours[at];
         h.used = self.clock;
         if h.merged.is_none() {
+            let (t0, t1) = hour_window(epoch);
             let mut buf = vec![];
             for l in 0..n {
                 if h.lines[l].is_none() {
                     let mut out = vec![];
-                    svc.line_window(net, l, epoch, epoch + 3600.0, &mut buf, &mut out);
+                    svc.line_window(net, l, t0, t1, &mut buf, &mut out);
                     h.lines[l] = Some(out);
                     self.worked += 1;
                 }
@@ -132,7 +133,7 @@ mod tests {
         let mut ids = vec![];
         for _ in 0..2 {
             let id = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(id, &[w, e], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            assert_eq!(a.set_line_with_trains(id, &[w, e], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
             assert_eq!(a.set_train_counts(id, 2, 2, 2), 0, "{}", a.issues());
             ids.push(id);
         }

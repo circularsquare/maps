@@ -25,7 +25,7 @@ fn straight(xs: &[f64], ports: &[usize], kmh: f64) -> Vec<f64> {
 
 fn ferry_line(a: &mut TrackApi, ports: &[u32], route: &[f64]) -> u32 {
     let l = a.new_line_id();
-    assert_eq!(a.set_ferry_line(l, ports, route, 900, 1200, 1800, 60.0, 300.0, 0x1f77b4, "Ferry 1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_ferry_line(l, ports, route, 900, 1200, 1800, 0x1f77b4, "Ferry 1".into()), 0, "{}", a.issues());
     l
 }
 
@@ -153,7 +153,7 @@ fn a_port_is_a_station_off_the_track() {
     assert!(a.brt_stations().is_empty());
     // a bus along the shore stops there as at a train station
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[-3000.0, -250.0, 1.0, 3000.0, -250.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[-3000.0, -250.0, 1.0, 3000.0, -250.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     assert!(a.bus_stops(b).chunks_exact(8).any(|c| c[5] == p as f64), "{:?}", a.bus_stops(b));
     // a passage to a station near it
     let q = port(&mut a, 250.0, "Pier 2");
@@ -308,7 +308,7 @@ fn ferries_save_and_load_and_saves_without_them_are_unchanged() {
     let ends = [0.0, 0.0, 0.0, 2000.0, 0.0, 0.0, 0.0, 6000.0, 2000.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 1000.0, 1.0, 3000.0, 1000.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 1000.0, 1.0, 3000.0, 1000.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     let plain = a.save();
     assert!(!plain.windows(4).any(|w| w == b"LFR3") && plain.windows(4).any(|w| w == b"LBS2"));
     assert!(a.load(&plain));
@@ -482,7 +482,7 @@ fn a_train_line_refuses_a_ferry_port_as_a_stop() {
     let mut a = api();
     let p = port(&mut a, 0.0, "Whitehall");
     let l = a.new_line_id();
-    assert_ne!(a.set_line_with_trains(l, &[p], 2, 1, 0, 30.0, 180.0, 0, 0, "Train".into()), 0);
+    assert_ne!(a.set_line_with_trains(l, &[p], 2, 1, 0, 0, 0, "Train".into()), 0);
     assert!(a.issue_kinds().contains("PortStop"), "{}", a.issue_kinds());
 }
 
@@ -522,6 +522,6 @@ fn ferry_and_bus_lines_sample_their_own_routes() {
     };
     endpoints(a.run_samples(f, 0, 50.0, 0.25, 0, usize::MAX), 1000.0, 5000.0);
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[2000.0, 500.0, 1.0, 6000.0, 500.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[2000.0, 500.0, 1.0, 6000.0, 500.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     endpoints(a.run_samples(b, 0, 50.0, 0.25, 0, usize::MAX), 2000.0, 6000.0);
 }

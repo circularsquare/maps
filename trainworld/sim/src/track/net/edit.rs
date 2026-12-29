@@ -210,17 +210,11 @@ impl Network {
         boat.map_or_else(|| self.run_type(runs, pick), |b| b.kind()).stands()
     }
 
-    /// The times a line's setter is handed count in tests alone, where they aren't those line `id` has with `d`.
-    pub(crate) fn keep_odd_stands(&mut self, id: u32, d: &LineData, times: (f32, f32)) {
-        #[cfg(test)]
-        {
-            self.odd_stands.remove(&id);
-            if self.stands(id, d, &d.stops) != times {
-                self.odd_stands.insert(id, times);
-            }
-        }
-        #[cfg(not(test))]
-        let _ = (id, d, times);
+    /// Line `id` stands `s` seconds at a stop and where it turns back from now on, whatever its type, also where it is still
+    /// to be made.
+    #[cfg(test)]
+    pub(crate) fn set_odd_stands(&mut self, id: u32, s: (f32, f32)) {
+        self.odd_stands.insert(id, s);
     }
 
     /// Line `id` given other times than its type's; its data, for the edit that works its service out with them (in
@@ -229,7 +223,7 @@ impl Network {
     pub(crate) fn odd_stand(&mut self, id: u32, change: impl FnOnce(&mut (f32, f32))) -> LineData {
         let mut s = self.line_stand_s(id);
         change(&mut s);
-        self.odd_stands.insert(id, s);
+        self.set_odd_stands(id, s);
         let mut d = self.line_data(id).unwrap();
         d.colour ^= 1;
         d

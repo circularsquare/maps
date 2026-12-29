@@ -2,7 +2,7 @@
 //!
 //! It takes `RailEnd`s and no `Network`, so no node's position can get into the fit.
 
-use super::stroke::{end_leads, lead_in_capped, tangent_arc, tighten_leads};
+use super::stroke::{end_leads, tangent_arc, tighten_leads, Lead, LeadHow};
 use super::*;
 
 /// How a stroke is laid between its ends.
@@ -31,71 +31,55 @@ pub(super) struct Stroke {
 
 pub(super) fn fit_stroke(a: &RailEnd, b: &RailEnd, pis: Vec<Pi>, how: &StrokeHow) -> Result<Stroke, Issue> {
     let &StrokeHow { scaled, cap, .. } = how;
-    let (pis, lead_a, lead_b) = match how.street.filter(|_| !pis.is_empty()) {
+    let (pis, [lead_a, lead_b]) = match how.street.filter(|_| !pis.is_empty()) {
         Some(r_min) => tram_ends(a, b, pis, scaled, r_min, cap),
         None => {
-            let plain = |r: &RailEnd, toward| lead_in(r, toward, scaled, cap).filter(|_| !how.beside || r.is_aside());
-            let (la, lb) = end_leads(|t| plain(a, t), |t| plain(b, t), (a.x, a.y), (b.x, b.y), &pis);
-            (pis, la, lb)
+            let leads = rail_leads(a, b, &pis, |r| !how.beside || r.is_aside(), &LeadHow { scaled, cap, full: true, street: None, between: cap });
+            (pis, leads)
         }
     };
     let next = pis.first().map_or((b.x, b.y), |p| (p.x, p.y));
-    let (mut corners, mut arc, mut has_lead_a) = (vec![], vec![], false);
+    let (mut corners, mut arc, mut loose_a) = (vec![], vec![], false);
     if let (true, Some(dir)) = (how.through, a.nearer_dir(next)) {
         let (got, circle) = tangent_arc(a.x, a.y, a.level, b.level, dir, next, scaled, cap);
         arc.extend(circle.into_iter().flatten());
         corners = got.map_err(|()| Issue::Geom { edge: u32::MAX, issue: GeomIssue::Reversal(1) })?;
-    } else if let Some(p) = lead_a {
-        corners.push(p);
-        has_lead_a = true;
+    } else if let Some(l) = lead_a {
+        corners.push(l.p);
+        loose_a = !l.full;
     }
     let first_click = corners.len() + 1;
     corners.extend_from_slice(&pis);
-    corners.extend(lead_b);
+    corners.extend(lead_b.map(|l| l.p));
     let line = |corners: &[Pi]| RailEnd::line(a, b, corners, scaled);
     let (_, mut verts) = line(&corners);
-    tighten_leads(&mut verts, has_lead_a, lead_b.is_some(), cap, scaled);
+    tighten_leads(&mut verts, loose_a, lead_b.is_some_and(|l| !l.full), cap, scaled);
     let made: Vec<usize> = (1..verts.len() - 1).collect();
     design_radii(&mut verts, &made, cap, scaled);
     let (shift, verts) = line(&verts[1..verts.len() - 1]);
     Ok(Stroke { verts, shift, clicks: pis.len(), first_click, arc })
 }
 
-/// A PI along a node's heading, so a new edge leaves the node the way its track runs (like a
-/// turnout) and its first arc starts right at the node: on the main line's heading, a straight
-/// would run on top of the main line (an overlap). `toward` is the next vertex of the route; of
-/// the directions the node allows, the one nearer to it. None where the node has no track yet
-/// or the route already leaves along the heading.
-fn lead_in(r: &RailEnd, toward: (f64, f64), scaled: bool, cap: f64) -> Option<Pi> {
-    lead_in_capped(r.x, r.y, r.level, r.nearer_dir(toward)?, toward, scaled, cap)
+/// The lead-ins of a stroke from `a` to `b` through `pis` (`end_leads`): a PI along a node's heading, so a new edge leaves
+/// the node the way its track runs (like a turnout) and its first arc starts right at the node: on the main line's
+/// heading, a straight would run on top of the main line (an overlap). Of the directions the node allows, the one nearer
+/// to the next vertex of the route. None where the node has no track yet, where `gets` says so, or where the route
+/// already leaves along the heading.
+fn rail_leads(a: &RailEnd, b: &RailEnd, pis: &[Pi], gets: impl Fn(&RailEnd) -> bool, how: &LeadHow) -> [Option<Lead>; 2] {
+    let dir = |r: &RailEnd, toward| r.nearer_dir(toward).filter(|_| gets(r));
+    end_leads([&|t| dir(a, t), &|t| dir(b, t)], [a, b].map(|r| Pi::new(r.x, r.y, 0.0, r.level)), pis, how)
 }
 
 /// Street corners `tram_ends` may drop at each end of a route.
 const TRAM_DROP: usize = 3;
 
-/// T-2997: a street tram route's ends at track with a heading (`lead_in`): each lead-in at least long
+/// T-2997: a street tram route's ends at track with a heading (`rail_leads`): each lead-in at least long
 /// enough for a curve of `r_min` from the heading onto the street, and the street corners next to an
 /// end dropped where that curve has no room before them (the track then leaves the street there and
 /// is priced as off it, `street_pieces`). The fewest corners dropped whose alignment fits; if none
 /// does, the plain lead-ins, refused as before.
-fn tram_ends(ra: &RailEnd, rb: &RailEnd, pis: Vec<Pi>, scaled: bool, r_min: f64, cap: f64) -> (Vec<Pi>, Option<Pi>, Option<Pi>) {
-    let lead = |r: &RailEnd, toward: (f64, f64)| {
-        let dir = r.nearer_dir(toward)?;
-        let p = lead_in_capped(r.x, r.y, r.level, dir, toward, scaled, cap)?;
-        // the shortest lead that leaves room for the smallest curve, a hair over: the curve at the
-        // lead's end turns by more than the way to `toward` does from the node, so a few rounds
-        let (r_k, d0) = (1.02 * r_min * kk(scaled, r.y), (p.x - r.x).hypot(p.y - r.y));
-        let mut need = 0.0;
-        for _ in 0..6 {
-            let (lx, ly) = (r.x + dir.cos() * need, r.y + dir.sin() * need);
-            let turn = geom::wrap((toward.1 - ly).atan2(toward.0 - lx) - dir).abs();
-            need = r_k * (turn / 2.0).tan();
-            if !need.is_finite() || need > (toward.0 - r.x).hypot(toward.1 - r.y) {
-                return Some(p);
-            }
-        }
-        Some(if need > d0 { Pi::new(r.x + dir.cos() * need, r.y + dir.sin() * need, 0.0, r.level).quantised() } else { p })
-    };
+fn tram_ends(ra: &RailEnd, rb: &RailEnd, pis: Vec<Pi>, scaled: bool, r_min: f64, cap: f64) -> (Vec<Pi>, [Option<Lead>; 2]) {
+    let leads = |pis: &[Pi], street, full| rail_leads(ra, rb, pis, |_| true, &LeadHow { scaled, cap, full, street, between: cap });
     let n = pis.len();
     let (ha, hb) = (!ra.dirs.is_empty(), !rb.dirs.is_empty());
     for total in 0..=2 * TRAM_DROP {
@@ -105,13 +89,14 @@ fn tram_ends(ra: &RailEnd, rb: &RailEnd, pis: Vec<Pi>, scaled: bool, r_min: f64,
                 continue;
             }
             let rest = &pis[da..n - db];
-            let (la, lb) = end_leads(|t| lead(ra, t), |t| lead(rb, t), (ra.x, ra.y), (rb.x, rb.y), rest);
-            let corners: Vec<Pi> = la.into_iter().chain(rest.iter().copied()).chain(lb).collect();
+            let [la, lb] = leads(rest, Some(r_min), false);
+            let corners: Vec<Pi> = la.map(|l| l.p).into_iter().chain(rest.iter().copied()).chain(lb.map(|l| l.p)).collect();
             if geom::fit_min(&RailEnd::line(ra, rb, &corners, scaled).1, scaled, R_CAP, r_min).issues.is_empty() {
-                return (rest.to_vec(), la, lb);
+                // (a full curve doesn't decide which corners stay: with it, a tight one dropped otherwise could)
+                return (rest.to_vec(), leads(rest, Some(r_min), true));
             }
         }
     }
-    let (la, lb) = end_leads(|t| lead_in(ra, t, scaled, cap), |t| lead_in(rb, t, scaled, cap), (ra.x, ra.y), (rb.x, rb.y), &pis);
-    (pis, la, lb)
+    let plain = leads(&pis, None, true);
+    (pis, plain)
 }

@@ -206,8 +206,8 @@ so its zones take them **by si, gun and gu** (`group_level`, geoBoundaries ADM2)
 one parent that touch or lie within 10 km across water are one unit for the merge rule, so a zone is
 whole si, gun and gu less what a metro or Seoul's pack holds. Ulleung and Ongjin's islands, small
 with no zone within 10 km, are dead space. **Malaysia** (T-1738) zones its mukim the same way, by
-district, with the floor, cap and no-exclaves rule but the usual density floor (the interiors of Pahang,
-Sabah and Sarawak dead space); its geoBoundaries ADM3 joins same-named mukim of different states into one
+district, with the floor, cap and no-exclaves rule and no density floor (T-8162: the interiors of Pahang, Perak,
+Sabah and Sarawak are zones of their own, some under 200,000 people; 478 km2 of islets and slivers are left out); its geoBoundaries ADM3 joins same-named mukim of different states into one
 feature, so `world_plan.GB_SPLIT_FAR` makes each part over 50 km away a unit of its own. **Norway** (T-4364):
 GISCO's NUTS file draws Hvaler's islets into Buskerud and Færder's into Telemark, so `world_plan.NUTS_STRAY` gives a
 listed unit's parts over 20 km from its biggest part to the unit named (Østfold, Vestfold); a distance rule alone would

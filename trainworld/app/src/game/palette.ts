@@ -373,7 +373,7 @@ export const fareZoneColour = (zone: number): string => FARE_ZONE_COLOURS[(Math.
 /** T-4205, T-4207: each mode's colour for the tools' own marks: the station tool (the kind choice, the placing tag's icon and
  * its trips-near bar) and the track tool (aura, descriptor square, bar edge, track count icon, by `TRACK_TYPE_COLOURS`).
  * The same in both themes (an interface icon's ink on the dark shade: `iconInk`). A BRT station is a step more
- * magenta than the bus. */
+ * magenta than the bus. Cable cars use raspberry to stand apart from the blue and teal tools. */
 export const MODE_ICON_COLOURS = {
   rail: "#3a66ac",
   metro: "#5b8fd6",
@@ -383,7 +383,7 @@ export const MODE_ICON_COLOURS = {
   monorail: "#2f9a8f",
   rubberTyred: "#2d7f96",
   maglev: "#7481d6",
-  cable: "#2186a4",
+  cable: "#b15994",
   bus: "#7c55b0",
   brt: "#9158ad",
   ferry: "#1f736d",

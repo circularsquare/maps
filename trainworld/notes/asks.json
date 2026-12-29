@@ -1,9 +1,49 @@
 [
   {
-    "id": "a-2026-12-28-61",
-    "title": "Train type picker on lines that lost their tram, monorail, maglev or cable stops?",
-    "text": "Lines will keep their mode when you remove their stops. So a tram line whose last tram stop is gone, with only train stations left, stays a tram line, and today nothing lets a player turn it back into a train line. May the train type picker (Train, Metro, Intercity, High speed) also show on such a line, with nothing selected? The same for a line with no stops left. No new text. I'd say yes.",
+    "id": "a-2026-12-28-76",
+    "title": "Mode icons: is set D good to go in?",
+    "text": "Your last changes are drawn: tram, train and bus as narrow as today, their middle line lower, shorter intercity and bus wheels, filled lights. Good to put in the game, or still something to change? Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\mode-icons-d.png",
     "since": "2026-12-28",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-3",
+    "title": "Lines on their tracks farther out: overlap or narrower?",
+    "text": "You asked for lines to stay on their tracks 2x farther out. At that zoom neighbouring lines overlap into one thick band (second column); today that already happens around zoom 16.7. On 12-21 you said lines should not get very thin and should keep their normal width, which means the second column. The third column narrows them so each still shows. Is the overlap fine, or do you want the narrower lines here after all? Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\lines-farther-out.png",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-7",
+    "title": "Station names: a list to pick from, instead of more settings?",
+    "text": "Players' saves show more settings would help little (28 of 100 typed names right), while a list of about 8 names in the name field would have the right one for about half. OK to build the list, and no new setting? Page: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\station-names-design.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-8",
+    "title": "Station names: real station's name from farther away, and twice side by side?",
+    "text": "OK that a new train or metro station takes a real station's name from up to 300 m away (150 now), and that it may have the same name as your station beside it when both are at the same real station? Some players who like street names would get a station name more often. Page: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\station-names-design.md",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-9",
+    "title": "Construct refused: jump to the place at fault?",
+    "text": "When Construct refuses a plan, nothing says where the fault is, and one bad piece stops everything. OK if the map jumps to the station or piece at fault? The message stays as it is.",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-10",
+    "title": "A complex's panel: a button for separate station names?",
+    "text": "Three players want joined stations to keep their own names. The link button for that is in each station's panel, but not in the panel of the whole complex. OK to put the same button there?",
+    "since": "2026-12-29",
     "by": "orch11",
     "role": "main"
   }

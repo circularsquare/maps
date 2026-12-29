@@ -85,8 +85,6 @@ export class NetworkRenderer {
   previewRes: { del: () => void }[] = [];
   track: StrokeVao | null = null;
   lines: StrokeVao | null = null;
-  /** single-lead junction crossovers (T-3161), drawn close in only */
-  turnback: StrokeVao | null = null;
   preview: StrokeVao | null = null;
   highlightRes: { del: () => void }[] = [];
   refusedRes: { del: () => void }[] = [];
@@ -131,6 +129,7 @@ export class NetworkRenderer {
   tex: Record<TexName, WebGLTexture | null> = { phases: null, meta: null, samples: null, bendAt: null, bends: null, lines: null, colours: null, fill: null, cars: null, stretch: null, stationLine: null, platformOffsets: null, lane: null, curve: null, slevel: null, tail: null };
   /** The boarding account's hour the trip buffer holds (T-164), or null before demand has riders. */
   board: BoardHour | null = null;
+  drawn: BoardHour | null = null;
   crowds = new PlatformCrowds(0);
   crowdBuf: WebGLBuffer | null = null;
   dotCrowdBuf: WebGLBuffer | null = null;
@@ -813,7 +812,6 @@ export class NetworkRenderer {
     }
     // (the picture changed, whatever was uploaded)
     this.uploads++;
-    this.turnback = n.turnbacks?.count ? strokes(this, n.turnbacks) : null;
     // blueprint track sorts last (network.ts)
     this.hasBlueprint = n.track.count > 0 && (n.track.flags[n.track.count - 1] & F_BLUEPRINT) !== 0;
     // and built busways first

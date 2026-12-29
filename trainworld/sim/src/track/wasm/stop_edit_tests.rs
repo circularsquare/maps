@@ -166,7 +166,7 @@ fn t7618_a_bound_drops_no_winner() {
         assert_eq!(a.add_station(3, e, 3500.0, 700.0, 120, "P".into()), 0, "{}", a.issues());
         let p = scenes::station_named(&a, "P");
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[st_a, c], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[st_a, c], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
         assert_eq!(a.one_way_stop(l, p), 0, "{}", a.issues());
         assert_eq!(a.line_one_stops(l), [p]);
         with_bound(mode, || assert_eq!(a.toggle_stop(l, q), 0, "{}", a.issues()));
@@ -185,7 +185,7 @@ fn t7618_a_bound_drops_no_winner() {
         let e = scenes::piece_near(&a, 3000.0, -400.0);
         assert_eq!(a.add_station_as(3, e, 3000.0, -400.0, 120, "D".into(), scenes::TEMPLATE_SINGLE, 1, 3000.0, -400.0), 0, "{}", a.issues());
         let d = scenes::station_named(&a, "D");
-        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 30.0, 60.0, 4, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 4, 0, "L".into()), 0, "{}", a.issues());
         (a, d)
     };
     let click = |mode, auto: bool| {
@@ -529,7 +529,7 @@ struct OneWayStop {
 
 fn one_way_line(mut a: TrackApi, stops: &[u32], stop: u32) -> OneWayStop {
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(line, stops, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     a.settle_owed();
     OneWayStop { a, line, stop }
 }
@@ -664,7 +664,7 @@ fn t7618_a_click_takes_a_place_it_can_build() {
     let line = || {
         let (mut a, mid, b) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
         let w = add_west_feeder_station(&mut a);
-        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 30.0, 60.0, 4, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 4, 0, "L".into()), 0, "{}", a.issues());
         (a, [w, mid, b])
     };
     let secs = |a: &TrackApi| route_search::line_cycle_cost(&a.w.net, 1, &a.w.net.line_data(1).unwrap()).unwrap();
@@ -776,7 +776,7 @@ fn t6972_refused_click_after_hover_reuses_its_answer() {
         ways(&mut a, &[(0, 1), (1, 1)]);
         ways(&mut a, &[(0, 3)]);
         let l_spur = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l_spur, &[st_c, st_b], 4, 2, 1, 30.0, 180.0, 0, 0, "Spur".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l_spur, &[st_c, st_b], 4, 2, 1, 0, 0, "Spur".into()), 0, "{}", a.issues());
         ways(&mut a, &[(0, 1)]);
         let b_side = a.w.net.line_runs(l_spur)[0].last().unwrap().side;
         let cur_place = a.w.net.line_runs(l_spur)[0].last().unwrap().place;
@@ -804,11 +804,11 @@ fn t6972_refused_click_after_hover_reuses_its_answer() {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let l2 = a.new_line_id();
         a.set_cash(0.0);
-        assert_ne!(a.set_line_with_trains(l2, &[st_a, st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Priced".into()), 0);
+        assert_ne!(a.set_line_with_trains(l2, &[st_a, st_c], 4, 2, 1, 0, 0, "Priced".into()), 0);
         assert!(a.issue_kinds().starts_with("Money:"), "expected Money refusal, got {}", a.issue_kinds());
         assert!(a.w.stop_memo.outcome.is_none(), "money refusal must not populate stop_memo.outcome");
         a.set_cash(1e9);
-        assert_eq!(a.set_line_with_trains(l2, &[st_a, st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Priced".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l2, &[st_a, st_c], 4, 2, 1, 0, 0, "Priced".into()), 0, "{}", a.issues());
     });
 }
 
@@ -880,13 +880,13 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
             assert_eq!(twin.a.construct_all(), 0, "{}", twin.a.issues());
             let l_new = s.a.new_line_id();
             s.a.set_cash(0.0);
-            let dry_out = s.a.dry(false, |api| api.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "Priced".into()));
+            let dry_out = s.a.dry(false, |api| api.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 0, 0, "Priced".into()));
             assert_eq!(dry_out.value, 0, "dry priced edit must succeed");
             assert!(
                 matches!(s.a.w.stop_memo.outcome, Some((_, super::platforms::CommitOutcome::Accepted { .. }))),
                 "dry priced edit must store Accepted outcome"
             );
-            assert_ne!(s.a.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "Priced".into()), 0);
+            assert_ne!(s.a.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 0, 0, "Priced".into()), 0);
             assert!(s.a.issue_kinds().starts_with("Money:"), "expected Money refusal, got {}", s.a.issue_kinds());
             assert!(!s.a.w.net.line_ok(l_new), "money-refused replay must not commit the line");
             assert_eq!(s.a.cash(), 0.0);
@@ -894,10 +894,10 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
             s.a.set_cash(1e9);
             twin.a.set_cash(1e9);
             let l_new2 = twin.a.new_line_id();
-            let dry_out2 = s.a.dry(false, |api| api.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "Priced".into()));
+            let dry_out2 = s.a.dry(false, |api| api.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 0, 0, "Priced".into()));
             assert_eq!(dry_out2.value, 0);
-            assert_eq!(s.a.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "Priced".into()), 0, "{}", s.a.issues());
-            assert_eq!(twin.a.set_line_with_trains(l_new2, &[a2, b2, c2, d2], 6, 4, 2, 30.0, 180.0, 0, 0, "Priced".into()), 0, "{}", twin.a.issues());
+            assert_eq!(s.a.set_line_with_trains(l_new, &[a, b, c, d], 6, 4, 2, 0, 0, "Priced".into()), 0, "{}", s.a.issues());
+            assert_eq!(twin.a.set_line_with_trains(l_new2, &[a2, b2, c2, d2], 6, 4, 2, 0, 0, "Priced".into()), 0, "{}", twin.a.issues());
             assert!(s.a.cash() < 1e9, "priced replay must charge for bought trains");
             assert_eq!(s.a.cash(), twin.a.cash(), "cash after priced replay must match no-hover twin");
         });
@@ -1134,7 +1134,7 @@ fn t5685_click_path_is_the_commit() {
         let mut a = api();
         a.w = w;
         let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
         for s in [b3, b1, b2, s1] {
             check_click(&mut a, id, s, &format!("y_fixture simple s={s}"));
         }
@@ -1145,7 +1145,7 @@ fn t5685_click_path_is_the_commit() {
         let mut a = api();
         a.w = w;
         let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 30.0, 180.0, 0, 0, "LE".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(id, &[s0, t], 6, 4, 2, 0, 0, "LE".into()), 0, "{}", a.issues());
         assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
         let t_r0_before = *a.w.net.line_runs(id)[0].last().unwrap();
         assert!(t_r0_before.is_pinned());
@@ -1169,7 +1169,7 @@ fn t5685_click_path_is_the_commit() {
         let mut a = api();
         a.w = w;
         let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(id, &[sa, sb], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
         for s in [x1, x2] {
             assert!(check_click(&mut a, id, s, &format!("detour s={s}")), "detour s={s}: non-empty hover");
         }
@@ -1184,7 +1184,7 @@ fn t5685_click_path_is_the_commit() {
     {
         let (mut s, b) = super::turn_tests::teardrop();
         let id = s.a.new_line_id();
-        assert_eq!(s.a.set_line_with_trains(id, &[s.first, s.mid], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+        assert_eq!(s.a.set_line_with_trains(id, &[s.first, s.mid], 6, 4, 2, 0, 0, "L".into()), 0, "{}", s.a.issues());
         assert!(check_click(&mut s.a, id, b, "teardrop B"), "teardrop B: non-empty hover");
         assert!(s.a.w.net.line_stops(id).contains(&b), "teardrop stops include B");
     }
@@ -1302,7 +1302,7 @@ fn t5916_one_way_double_line() -> (crate::track::wasm::test_util::scenes::Straig
     assert_eq!(s.a.set_tracks_way(&[e, e], &[0, 1], &[WAY_AB, WAY_BA]), 0, "{}", s.a.issues());
     s.a.set_auto_crossovers(true);
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[a, b, c, d], 6, 4, 2, 0, 0, "L".into()), 0, "{}", s.a.issues());
     // Premise: runs A-B-C close no cycle on existing track before C gets its own turnback.
     let mut cand = s.a.w.net.line_data(l).unwrap();
     cand = super::lines::line_without(&s.a.w.net, l, &cand, |rs| rs.node != d && rs.serves != d);
@@ -1358,7 +1358,7 @@ fn t6094_removing_a_stop_takes_it_out_of_both_runs() {
         let mut s = scenes::straight(2, 4000.0, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
         let [a, b, c, d]: [u32; 4] = s.stations.try_into().unwrap();
         let l = s.a.new_line_id();
-        assert_eq!(s.a.set_line_with_trains(l, &[a, b, c, d], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+        assert_eq!(s.a.set_line_with_trains(l, &[a, b, c, d], 6, 4, 2, 0, 0, "L".into()), 0, "{}", s.a.issues());
         if s.a.blueprint_cost() > 0.0 {
             assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
         }
@@ -1524,7 +1524,7 @@ fn t7163_stop_click_reports_new_reversal_tier() {
     let st_z = place_st(&mut a, 3100.0, -825.0, "Z");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[st_a, st_b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[st_a, st_b], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
 
     // Dry run (`click_path`) reports tier 4 at B and leaves `last_click_tier` untouched.
     let hover = a.click_path(l, st_z);

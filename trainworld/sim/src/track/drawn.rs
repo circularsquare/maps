@@ -10,7 +10,7 @@ use super::cross;
 use super::geom;
 use super::lateral::{ease_sum, ease_value, old_ramp, LineOff, Shape};
 use super::net::{push_at, Network, Spreads};
-use super::params::{OFFSET_STEP_M, TAPER_M};
+use super::params::{outer_offset_at, OFFSET_STEP_M, TAPER_M};
 
 /// Offsets closer than this, m, are the same (a grid point inside a stretch where nothing moves is left out).
 const SAME_M: f64 = 1e-6;
@@ -87,6 +87,18 @@ pub(super) fn offset_chainages(a: f64, b: f64, mut ss: Vec<f64>, off: impl Fn(f6
     spaced(a, b, ss)
 }
 
+/// The straight pieces through points given with their chainages, two at least.
+fn chords_through(mut points: impl Iterator<Item = (f64, (f64, f64, f64))>) -> Vec<geom::Piece> {
+    let mut prev = points.next().unwrap();
+    points.map(|next| {
+        let (s0, (x0, y0, _)) = std::mem::replace(&mut prev, next);
+        let (s, (x, y, _)) = next;
+        let (dx, dy) = (x - x0, y - y0);
+        let (len, plen) = (s - s0, dx.hypot(dy));
+        geom::Piece { s0, len, x0, y0, th0: dy.atan2(dx), k: 0.0, plen, g: plen / len, rhumb: false, lat0: 0.0 }
+    }).collect()
+}
+
 impl<'a> Rail<'a> {
     /// Chainages to draw `[a, b]` at, ascending: the centre line's (`geom::render_chainages`) and, where the offset moves, every
     /// `OFFSET_STEP_M` of the piece's grid (so a line's slice of a rail lands on the rail's own points).
@@ -102,15 +114,7 @@ impl<'a> Rail<'a> {
         if b - a <= SAME_S {
             return vec![];
         }
-        let mut points = self.chainages(a, b).into_iter().map(|s| (s, self.pos_at(s)));
-        let mut prev = points.next().unwrap();
-        points.map(|next| {
-            let (s0, (x0, y0, _)) = std::mem::replace(&mut prev, next);
-            let (s, (x, y, _)) = next;
-            let (dx, dy) = (x - x0, y - y0);
-            let (len, plen) = (s - s0, dx.hypot(dy));
-            geom::Piece { s0, len, x0, y0, th0: dy.atan2(dx), k: 0.0, plen, g: plen / len, rhumb: false, lat0: 0.0 }
-        }).collect()
+        chords_through(self.chainages(a, b).into_iter().map(|s| (s, self.pos_at(s))))
     }
 
     /// Drawn to meet `v` (m, as drawn: its pushes included) at its piece's end `k` instead, ramped in as the piece's
@@ -225,13 +229,14 @@ impl RailCentre {
 
 /// A drawn lead link: along `piece`, from its end `end` (0 a, 1 b) at `node`, from the track at offset `from`
 /// at the node to the one at `to` (metres, `Track::off`); `single` the piece across it serves (a single, or one of a
-/// multi-track junction's pieces), `track` that piece's track it leaves from.
+/// multi-track junction's pieces), `track` that piece's track it leaves from, `to_track` the track on `piece` it reaches.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lead {
     pub node: u32,
     pub piece: u32,
     pub single: u32,
     pub track: TrackId,
+    pub to_track: TrackId,
     pub end: u8,
     pub from: LineOff,
     pub to: LineOff,
@@ -244,6 +249,20 @@ impl Network {
         let left = rails(e);
         let other = (e != f).then(|| rails(f));
         Self::chord_hits(&left, other.as_ref().unwrap_or(&left), e == f)
+    }
+
+    /// `rail_hits` of a drawing of `tracks` tracks `pitch` m apart, not laid yet, with piece `e`.
+    pub(super) fn drawing_hits(&self, f: &geom::Fit, tracks: u8, pitch: f64, e: u32) -> Vec<(f64, f64, bool, f64, f64)> {
+        let ss = spaced(0.0, f.len, geom::render_chainages(&f.pieces, &f.vert));
+        let left: Vec<_> = (0..tracks).map(|slot| {
+            let off = LineOff::left(outer_offset_at(tracks as usize, pitch) - slot as f64 * pitch);
+            chords_through(ss.iter().map(|&s| {
+                let (x, y, th) = geom::pos_at(&f.pieces, s);
+                (s, RailCentre { x, y, th, sin: th.sin(), cos: th.cos(), k: self.k_at(y) }.at_off(off))
+            }))
+        }).collect();
+        let right: Vec<_> = self.edge_recs[e as usize].recs().iter().map(|r| self.rail(e, r.key).chords(0.0, self.edge_len[e as usize])).collect();
+        Self::chord_hits(&left, &right, false)
     }
 
     pub(super) fn chord_hits(left: &[Vec<geom::Piece>], right: &[Vec<geom::Piece>], same: bool) -> Vec<(f64, f64, bool, f64, f64)> {

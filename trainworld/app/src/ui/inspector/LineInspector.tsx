@@ -13,7 +13,7 @@ import { t as tr, tList, tListRich, tNumber, tRich, tSeries, type MessageKey } f
 import { tipKeys } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
-import { accountCars, capacity, CAR_M, type CrowdedStretch } from "../../game/boarding";
+import { vehicleRoom, CAR_M, type CrowdedStretch } from "../../game/boarding";
 import { specOf } from "../../game/trackKinds";
 import { holdsTrack, pickable } from "../../game/trainTypes";
 import { carsAs, carsCap, picksFor, TRAIN_PICKS, type TrainPick } from "../../game/trainPicks";
@@ -411,7 +411,7 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   const m = moneyState.value;
   // T-2669: a line priced off the world list says by how much
   const rf = lineRunFactor(l.num), rfText = Math.abs(rf - 1) >= 0.005 ? "\n" + runCostLineFactor(rf) : "";
-  const { rated, crush } = capacity(accountCars({ ...st, cars }));
+  const { rated, crush } = vehicleRoom({ ...st, cars });
   const tip = tr("lineInspector.carry", { cars: carsText(cars), rated: tNumber(rated), crush: tNumber(crush) }) + (m && st.type ? "\n" + trainCostLine(trainKind(m, st.type)) + rfText : "");
   // T-751: a + at the cap offers to lengthen the platforms that stop it
   const step = (d: number) => {
@@ -534,7 +534,7 @@ function trainPickTip(type: TrainPick): string {
     tr(TRAIN_PICKS[type].name),
     tr("lineInspector.typeSpeed", { speed: speed(topKmh), dwell: tNumber(dwellS) }),
     ...(type === "highSpeed" ? [tr("lineInspector.typeNormalTrack", { speed: speed(TRACK_SPECS.regular.vCapKmh) })] : []),
-    tr("lineInspector.typeRiders", { riders: tNumber(capacity(accountCars({ type, cars: 1 })).rated) }),
+    tr("lineInspector.typeRiders", { riders: tNumber(vehicleRoom({ type, cars: 1 }).rated) }),
   ].join("\n");
 }
 
@@ -550,7 +550,7 @@ function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number })
     return need > 0 ? "\n" + carsBought(trainKind(m, type), need) : "";
   };
   const pick = (type: LineStats["type"]) => { if (type && type !== st.type) void edit({ op: "lineType", line: l.num, type }); };
-  const label = tr("lineInspector.trains", { vehicle: vehicleOf(st) }), picks = picksFor(st.type);
+  const label = pickable(st.type) ? tr("lineInspector.trains", { vehicle: vehicleOf(st) }) : "", picks = picksFor(st.type);
   return (
     <ul class="rows">
       {pickable(st.type) && (
@@ -566,12 +566,11 @@ function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number })
 }
 
 /** The hover on a stop's time: how fast the trains run from the stop before, and what holds them. */
-function stretchTip(s: { reached: number; limit: number; why: number } | undefined, tram = false): string | undefined {
-  const vehicle: Vehicle = tram ? "tram" : "train";
+function stretchTip(s: { reached: number; limit: number; why: number } | undefined, vehicle: Vehicle): string | undefined {
   if (!s) return undefined;
   const lim = speed(s.limit);
   // T-2927: on a tram line the track's cap is street tram track's 60 km/h or tram track's 80
-  const track = !tram ? "track" : s.limit <= TRACK_SPECS.streetTram.vCapKmh + 0.5 ? "street" : "tram";
+  const track = vehicle !== "tram" ? "track" : s.limit <= TRACK_SPECS.streetTram.vCapKmh + 0.5 ? "street" : "tram";
   // i18n-ignore: select option names; T-3405: 4 is a piece's own speed limit
   // T-3027: 5 is a ramp
   const why = s.why === 4 ? tr("lineInspector.whyLimit", { speed: lim, vehicle }) : s.why === 5 ? tr("lineInspector.whyRamp", { speed: lim, vehicle }) : tr("lineInspector.why", { why: s.why === 0 ? "top" : s.why === 1 ? track : "curve", speed: lim, vehicle }); // i18n-ignore: select option ids
@@ -775,7 +774,7 @@ function RailLineInspector({ id }: { id: string }) {
             {name.get(s)}
           </span>
           {picks && <StopChip p={picks} stop={s} colour={shown} name={chipName} byId={(m) => byId.get(m)} open={chipAt === i} onOpen={(o) => setChipAt(o ? i : null)} />}
-          {t !== undefined && <span class="t muted num" data-tip={stretchTip(hops[above], st.tram)}>{duration(t)}</span>}
+          {t !== undefined && <span class="t muted num" data-tip={stretchTip(hops[above], vehicleOf(st))}>{duration(t)}</span>}
           {revTph !== undefined && (
             <span class="rev-stop" data-tip={tr("lineInspector.reverseTip", { time: duration(st.turnaroundS), vehicle: vehicleOf(st), n: Math.floor(revTph * 10) / 10 })}>
               <Icon.uturn />
@@ -899,7 +898,7 @@ function RailLineInspector({ id }: { id: string }) {
         <RenameStops colour={shown} onClose={() => setRenaming(false)}
           order={(turned ? turned.rows.map((row) => row.i) : flip ? l.stops.map((_, k) => nStops - 1 - k) : l.stops.map((_, i) => i)).map((i) => l.stops[i])} />
       ) : exact ? (
-        <ExactStops line={l.id} lineNum={l.num} visits={exact} flip={exactFlip} colour={shown} name={name} editing={editingStops} vias={st.vias} onDrop={dropPlace} />
+        <ExactStops line={l.id} lineNum={l.num} vehicle={rv} visits={exact} flip={exactFlip} colour={shown} name={name} editing={editingStops} vias={st.vias} onDrop={dropPlace} />
       ) : related ? (
         <div class={turned ? "turned-rel" : ""} onDblClick={onListDblClick}>
           <RelatedStops l={l} stopS={st.stopS[0]} colour={shown} loop={loopOnce && !turned} flip={flip} rows={turned?.rows}
@@ -930,13 +929,13 @@ function RailLineInspector({ id }: { id: string }) {
   return (
     <>
       <LineTitle l={l} t={title} />
-      <LineSub flush construct={why?.kind === "notBuilt" ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
+      <LineSub flush construct={why?.kind === "notBuilt" ? { num: l.num, build, vehicle: vehicleOf(st) } : null}>
         <span class="line-summary">{tr(hasFigures ? "lineInspector.sub" : "lineInspector.brokenSub", { kind: st.type, count:displayedStopCount(l, st), distance: distance(st.km * 1000) })}</span>
       </LineSub>
       {!broken && detours?.line === l.num && detours.rows.map(d => (
         <div class="sub muted flush">
           <button class="btn icon mini fault-locate" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => locatePoints(d.points, 15)}><Icon.locate /></button>
-          {detourText(w, d, st.tram)}
+          {detourText(w, d, vehicleOf(st))}
         </div>
       ))}
       {why?.kind === "inactive" && <div class="sub muted">{inactiveText(w, l)}</div>}

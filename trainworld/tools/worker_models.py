@@ -11,6 +11,9 @@ MODELS = {
     "claude": {"opus": "claude-opus-5-6", "sonnet": "sonnet", "fable": "claude-fable-5-2"},
 }
 
+# Who builds when the launch names no model: docs/orchestrator.md "Which model does what".
+CODE_MODEL = "astra"
+
 # Anita, 12-22: "lets do everything on medium since we do have fallbacks / reviews". A flag on the run overrides it.
 CLAUDE_EFFORT = {"opus": "medium"}
 
@@ -37,11 +40,6 @@ def is_builder(name):
 
 def display_name(model):
     return next((name.title() for models in MODELS.values() for name, value in models.items() if value == model), model)
-
-
-def code_model(files, tests):
-    production = {entry.partition("#")[0] for entry in files if not entry.startswith("trainworld/checks/")} - set(tests)
-    return "neon" if production and all(p.startswith("trainworld/sim/") for p in production) else "astra"
 
 
 def checker(builder_model):

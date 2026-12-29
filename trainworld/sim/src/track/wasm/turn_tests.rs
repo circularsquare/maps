@@ -72,7 +72,7 @@ fn open_between_loops() -> (TrackApi, u32, [u32; 3]) {
     let mut a = api(w);
     a.set_auto_crossovers(true);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
@@ -101,7 +101,7 @@ fn t6677_second_turn_keeps_one_way() {
     let (leg, arc) = (scenes::piece_near(&a, x - 100.0, y + 40.0), scenes::piece_near(&a, 3870.0, 180.0));
     let north = scenes::station_named(&a, "North");
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s.first, b, m, north, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[s.first, b, m, north, k], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     let before = a.save();
     assert_eq!(a.set_tracks_way(&[leg, leg], &[0, 1], &[2, 2]), 0, "{}", a.issues());
     assert_eq!(tier_of(&a, id, m), 7, "premise: a turn, which only goes round one way");
@@ -147,7 +147,7 @@ fn a_slower_end_loop_is_not_offered() {
     terminals_at_dead_ends(&mut w);
     let mut a = api(w);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[a0, b, m], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(tier_of(&a, id, m), 0);
     assert_ne!(a.turn_end(id, m), 0);
 }
@@ -159,7 +159,7 @@ fn t6017_exact_loop_turn_keeps_return_pins() {
     let (s, b) = teardrop();
     let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
@@ -191,7 +191,7 @@ fn t7554_a_loop_whose_laps_order_their_stops_differently_keeps_both() {
     let p = scenes::station_named(&a, "Side");
     let lap = [a0, b, m, k, m, p, b, a0];
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &lap, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &lap, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_run_stops(id), [lap; 2].map(|l| l.to_vec()), "premise: both laps stop at Side on their way back");
 
@@ -224,7 +224,7 @@ fn t7661_a_turn_keeps_the_stops_of_the_way_back_only() {
     let legs = ["North", "South"].map(|n| scenes::station_named(&s.a, n));
     let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
     let out = nodes_of(&a.w.net, a.w.net.line_path(id));
     let p = legs.into_iter().find(|n| !out.contains(n)).expect("the way out takes one leg of the loop");
@@ -273,7 +273,7 @@ fn turn_with_a_one_sided_stop(exact: bool) {
     let p = scenes::station_named(&a, "Side");
     let id = a.new_line_id();
     let drawn = if exact { vec![a0, b, m, k] } else { vec![a0, b, p, m, k] };
-    assert_eq!(a.set_line_with_trains(id, &drawn, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &drawn, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     if exact {
         assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
         let rows = a.line_platforms(id);
@@ -313,7 +313,7 @@ fn t7661_a_turn_keeps_a_stop_only_the_other_lap_can_make() {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
             let side = scenes::station_named(&a, "Side");
             let id = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(id, &[s.first, b, s.mid, s.k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            assert_eq!(a.set_line_with_trains(id, &[s.first, b, s.mid, s.k], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
             if a.blueprint_cost() > 0.0 {
                 assert_eq!(a.construct_all(), 0, "{}", a.issues());
             }
@@ -366,7 +366,7 @@ fn t7661_a_lap_that_misses_the_loops_only_stop_is_no_lap() {
     a.set_auto_crossovers(true);
     let mut turned = |stops: &[u32]| {
         let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(id, stops, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
         if a.blueprint_cost() > 0.0 {
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
         }
@@ -417,7 +417,7 @@ fn t7661_the_other_lap_stops_at_any_platform_facing_its_way() {
     let side = scenes::station_named(&a, "Side");
     a.set_auto_crossovers(true);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, side], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, side], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
@@ -460,7 +460,7 @@ fn t7661_the_other_lap_closes_at_a_platform_it_can_stop_at() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let [out, back] = ["Out", "Back"].map(|n| scenes::station_named(&a, n));
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[out, s.st_b, s.st_c, s.st_d, out], 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[out, s.st_b, s.st_c, s.st_d, out], 4, 2, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     let net = &a.w.net;
     let mut lap0 = net.line_runs(id)[0].clone();
     assert_eq!(lap0.iter().map(|s| s.node).collect::<Vec<_>>(), [out, s.st_b, s.st_c, s.st_d, out]);
@@ -493,7 +493,7 @@ fn t6030_open_loop_keeps_return_pins() {
     a.set_route_join(&[]);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }

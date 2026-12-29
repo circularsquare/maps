@@ -949,7 +949,7 @@ impl Boarding {
         std::mem::take(&mut self.redone)
     }
 
-    /// The trips drawn in `[epoch, epoch + 3600)` (`Service::trips`, in its order) with their
+    /// The hour's trips (`Service::trips`, in its order) with their
     /// loads, and the platforms' crowds that hour. One flat array:
     ///
     /// `[trips, loads, queues, events, pulses, then per trip the index of its first load or -1 and

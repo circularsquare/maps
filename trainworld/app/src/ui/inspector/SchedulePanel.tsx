@@ -33,7 +33,7 @@ import { dayViewRow, dayViewStart, TrainTable, useRelated } from "./TrainTable";
 import { AutoSpace, ResetMoves } from "./TrainMove";
 import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
-import { dailyCount, NO_LIMITS, oneCount, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
+import { dailyCount, headwaySets, NO_LIMITS, oneCount, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
 import { depDirection, hasRunningAt, StationTimetableBody } from "./StationTimetable";
 import { runsOf } from "../../game/lineRuns";
 import { crowdingShown } from "./CrowdingPanel";
@@ -137,7 +137,7 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const alike = waits.every((x) => x.text === waits[0].text && x.lines.map((q) => q.name).join() === waits[0].lines.map((q) => q.name).join());
   const waitRows = (alike ? waits.slice(0, 1) : waits).map((x) => {
     const lines = <span class="sp-chips">{x.lines.map((q) => <Chip line={q} size="sm" />)}</span>, wait = x.text, k = shown?.find((d) => d.run === x.run)?.k;
-    return { key: x.run, text: !alike && k !== undefined ? tRich("schedulePanel.waitDir", { direction: label(x.run, k), lines, wait }) : tRich("schedulePanel.wait", { lines, wait }), even: x.even !== x.text ? t("schedulePanel.waitEven", { wait: x.even }) : undefined };
+    return { key: x.run, text: !alike && k !== undefined ? tRich("schedulePanel.waitDir", { direction: label(x.run, k), lines, wait }) : tRich("schedulePanel.wait", { lines, wait }), even: x.even !== x.text ? t("schedulePanel.waitEven", { wait: x.even, vehicle: vehicleOf(st) }) : undefined };
   });
   const hourNow = other !== null ? -1 : Math.floor((((now + shift) % DAY) + DAY) % DAY / HOUR);
   const body = useRef<HTMLDivElement>(null);
@@ -222,10 +222,11 @@ function switchPeriods(l: LineInput, to: number, line: boolean, from: number, af
   let text: string;
   if (!line) text = t("schedulePanel.joinAskGame", { rows, count });
   else {
+    const st = world.value!.lineStats[l.id];
     const auto = rowHeadwayShown(l.id), trains = rowTrainsShown(l.id) ?? [];
     const h = auto ? Math.min(...join.map((r) => auto[r]).filter((x) => x > 0)) : 0;
-    text = auto && Number.isFinite(h) && h > 0 ? t("schedulePanel.joinAskHeadway", { rows, count, headway: headwaySet(h) })
-      : t("schedulePanel.joinAskTrains", { rows, count, trains: vehiclesText(vehicleOf(world.value!.lineStats[l.id]), Math.max(0, ...join.map((r) => trains[r] ?? 0))) });
+    text = auto && Number.isFinite(h) && h > 0 ? t("schedulePanel.joinAskHeadway", { rows, count, headway: headwaySet(h / headwaySets(st)) })
+      : t("schedulePanel.joinAskTrains", { rows, count, trains: vehiclesText(vehicleOf(st), Math.max(0, ...join.map((r) => trains[r] ?? 0))) });
   }
   ask.value = { text, yes: t("schedulePanel.usePeriods", { n: after }), no: t("schedulePanel.keepPeriods", { n: from }), run: send };
 }
@@ -270,6 +271,8 @@ function decodeDaily(d: Float64Array | null | undefined): DailyState {
 function ExactControls({ l, st, daily, viewingWeekend }: {
   l: LineInput; st: LineStats; daily: DailyState; viewingWeekend: boolean;
 }) {
+  const vehicle = vehicleOf(st);
+  const label = t("schedulePanel.dailyTrains", { vehicle });
   const weekend = viewingWeekend && daily.hasWeekend;
   const counts = [daily.run0.length, daily.run1.length] as const;
   const one = oneCount(counts, st) ? counts[0] : null;
@@ -286,11 +289,11 @@ function ExactControls({ l, st, daily, viewingWeekend }: {
   return (
     <div class="sp-exact">
       <div class="sp-exact-row">
-        <span class="sp-periods-label" data-tip={t("schedulePanel.dailyTrainsTip")}>{t("schedulePanel.dailyTrains")}</span>
-        <Stepper value={dailyCount(counts, st)} label={t("schedulePanel.dailyTrains")} jump
+        <span class="sp-periods-label" data-tip={t("schedulePanel.dailyTrainsTip", { vehicle })}>{label}</span>
+        <Stepper value={dailyCount(counts, st)} label={label} jump
           onStep={step}
           type={{ text: one === null ? "" : String(one), set: setCount }} />
-        <span class="muted sp-exact-fleet">{t("schedulePanel.dailyFleet", { count: daily.fleet })}</span>
+        <span class="muted sp-exact-fleet">{t("schedulePanel.dailyFleet", { count: daily.fleet, vehicle })}</span>
       </div>
       <div class="sp-exact-row">
         <span class="sp-periods-label">{t("schedule.weekends")}</span>
@@ -340,8 +343,8 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
           onDragMove={daily.isDaily ? (run, fromSec, toSec, weekend) => { void edit({ op: "moveDailyTrain", line: l.num, run, fromSec, toSec, weekend: weekend && daily.hasWeekend }); } : undefined}
           onRemove={daily.isDaily ? (run, sec, weekend) => { void edit({ op: "removeDailyTrain", line: l.num, run, sec, weekend: weekend && daily.hasWeekend }); } : undefined}
           tools={daily.isDaily
-            ? <><button type="button" class={"btn text mini" + (adding ? " on" : "")} aria-pressed={adding} onClick={() => setAdding(!adding)}>{adding ? t("schedulePanel.addingTrain") : t("schedulePanel.addTrain")}</button><OthersToggle any={any} /></>
-            : <><AutoSpace l={l} shares={any} onAlert={setAutoSpaceAlert} /><ResetMoves l={l} /><OthersToggle any={any} /></>} />
+            ? <><button type="button" class={"btn text mini" + (adding ? " on" : "")} aria-pressed={adding} onClick={() => setAdding(!adding)}>{adding ? t("schedulePanel.addingTrain") : t("schedulePanel.addTrain", { vehicle: rv })}</button><OthersToggle any={any} /></>
+            : <><AutoSpace l={l} vehicle={rv} shares={any} onAlert={setAutoSpaceAlert} /><ResetMoves l={l} vehicle={rv} /><OthersToggle any={any} /></>} />
       </div>
     </div>
   );
@@ -423,14 +426,15 @@ export function SchedulePanel() {
   if (s && w && s.kind === "line") {
     const l = line, st = lineSt;
     if (l && scheduled(st, l)) {
+      const vehicle = vehicleOf(st);
       const switchMode = (to: string) => {
         if (to === "exact" && !daily.isDaily) {
           pickedTrain.value = null;
           void edit({ op: "setDailyMode", line: l.num, on: true });
         } else if (to === "simple" && daily.isDaily) {
           ask.value = {
-            text: t("schedulePanel.leaveExactAsk"),
-            yes: t("schedulePanel.dropTrainChanges"),
+            text: t("schedulePanel.leaveExactAsk", { vehicle }),
+            yes: t("schedulePanel.dropTrainChanges", { vehicle }),
             no: t("schedulePanel.stay"),
             run: () => { pickedTrain.value = null; void edit({ op: "setDailyMode", line: l.num, on: false }); },
           };
@@ -438,7 +442,7 @@ export function SchedulePanel() {
       };
       body = (
         <Frame label={t("schedulePanel.label", { line: l.name })} title={<><Chip line={l} plain /><span class="sp-name">{l.name}</span></>}
-          mode={holdsTrack(st.type) ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip")}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
+          mode={holdsTrack(st.type) ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip", { vehicle })}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
           actions={
             <button
               type="button"

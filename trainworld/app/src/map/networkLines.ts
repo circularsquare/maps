@@ -1,4 +1,3 @@
-import { placeLooks, PLACE_STRIDE } from "./linePlace";
 // Worker-only line strokes, train sample tables, and per-segment train speed
 // builders. Extracted from `network.ts`.
 
@@ -34,15 +33,14 @@ import {
   F_MAGLEV,
   F_OFF,
   F_PAIR_XO,
-  F_SPLIT,
   F_TRAM,
   F_WAY_BACK,
   MIN_SEG_M,
   railOf,
   SPEED_LEVEL,
   TRAM_MARK,
-  LANE_HALF_M,
   lineDrawOrder,
+  strokeSpan,
   type LineStrokes,
   type TrackStrokes,
 } from "./networkTypes";
@@ -269,7 +267,7 @@ function lineTrainSpeeds(l: ClockState["lines"][number], path: readonly number[]
     if (st && kept[k] < 0) {
       const n = st.count, o = idx[k * 2];
       const segLen = (j: number) => Math.hypot(st.seg[j * 4 + 2] - st.seg[j * 4], st.seg[j * 4 + 3] - st.seg[j * 4 + 1]);
-      const total = n ? st.dist[n - 1] + segLen(n - 1) : 0;
+      const total = strokeSpan(st);
       const on = byPiece?.get(p >> 1)?.runs, bothWays = passes.has(p ^ 1);
       // (over a piece the line passes both ways, a run's track belongs to the pass going its way)
       const uses = (run: 0 | 1, rail: number, f: number) => {
@@ -367,37 +365,6 @@ function speedPhases(id: number, r: ClockState["render"]): Float32Array {
   return out;
 }
 
-/** Station-split singles draw on the piece. Sample the row by length over its share of the destination. */
-function sampleAlong<T extends Float32Array | Int16Array>(dst: Float64Array, src: Float64Array, values: T, w0: number, w1: number, stride = 1): T {
-  const dn = dst.length / 3, sn = src.length / 3;
-  const out = new (values.constructor as new (n: number) => T)(dn * stride);
-  if (dn === 0 || sn === 0) return out;
-  if (sn === 1) {
-    for (let i = 0; i < dn; i++) out.set(values, i * stride);
-    return out;
-  }
-  const sat = new Float64Array(sn);
-  for (let k = 1; k < sn; k++) sat[k] = sat[k - 1] + Math.hypot(src[k * 3] - src[k * 3 - 3], src[k * 3 + 1] - src[k * 3 - 2]);
-  const dat = new Float64Array(dn);
-  for (let k = 1; k < dn; k++) dat[k] = dat[k - 1] + Math.hypot(dst[k * 3] - dst[k * 3 - 3], dst[k * 3 + 1] - dst[k * 3 - 2]);
-  const slen = sat[sn - 1], dlen = dat[dn - 1], ws = w1 - w0;
-  let j = 0;
-  for (let i = 0; i < dn; i++) {
-    const f = dlen > 0 ? dat[i] / dlen : 0;
-    const u = ws > 0 ? Math.max(0, Math.min(1, (f - w0) / ws)) : 0;
-    const target = u * slen;
-    while (j < sn - 2 && sat[j + 1] < target) j++;
-    const span = sat[j + 1] - sat[j];
-    const t = span > 0 ? Math.max(0, Math.min(1, (target - sat[j]) / span)) : 0;
-    for (let c = 0; c < stride; c++) {
-      const k = j * stride + c;
-      const v = values[k] + (values[k + stride] - values[k]) * t;
-      out[i * stride + c] = values instanceof Int16Array ? Math.round(v) : v;
-    }
-  }
-  return out;
-}
-
 /** Sample a pair stroke's track-pitch lanes onto an absorbed crossover's points by arc length. */
 function samplePairLane(dst: Float64Array, src: Float64Array, lane: number | Uint8Array, flip: boolean): number | Uint8Array {
   if (typeof lane === "number") return lane;
@@ -418,34 +385,6 @@ function samplePairLane(dst: Float64Array, src: Float64Array, lane: number | Uin
     out[i] = Math.round(lane[j] + (lane[j + 1] - lane[j]) * t);
   }
   return out;
-}
-
-/**
- * T-4037: a line's points on a piece (x, y, z triples, a to b), with their lanes (per point, or one value), cut to the
- * stretch from `w0` to `w1` of the way along (`ClockLine.windows`): a line that ends or turns at a station placed on the
- * piece runs only to it. As given where that is all of it.
- */
-function windowPoints(pts: Float64Array, lane: number | Uint8Array, w0: number, w1: number, across?: Float32Array): { pts: Float64Array; across?: Float32Array; lane: number | Uint8Array } {
-  const n = pts.length / 3;
-  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane, across };
-  const at = new Float64Array(n);
-  for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
-  const s0 = Math.max(0, w0) * at[n - 1], s1 = Math.max(s0, Math.min(1, w1) * at[n - 1]);
-  const out: number[] = [], ln: number[] = [], axes: number[] = [];
-  /** the point `f` of the way along segment `k` */
-  const put = (k: number, f: number) => {
-    const j = k + 1;
-    for (let c = 0; c < 3; c++) out.push(pts[k * 3 + c] + (pts[j * 3 + c] - pts[k * 3 + c]) * f);
-    if (typeof lane !== "number") ln.push(Math.round(lane[k] + (lane[j] - lane[k]) * f));
-    if (across) axes.push(mixAxis(across[k], across[j], f));
-  };
-  const fOn = (k: number, s: number) => (at[k + 1] > at[k] ? Math.min(1, Math.max(0, (s - at[k]) / (at[k + 1] - at[k]))) : 0);
-  let k = 0;
-  while (k < n - 2 && at[k + 1] <= s0) k++;
-  put(k, fOn(k, s0));
-  for (; k < n - 2 && at[k + 1] < s1; k++) put(k, 1);
-  put(k, fOn(k, s1));
-  return { pts: Float64Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln), across: across && Float32Array.from(axes) };
 }
 
 /** T-4153: per drawn points of a piece of track whose lanes change along it, the points' distances along (`laneAlong`) */
@@ -786,7 +725,6 @@ export interface LinesBuildResult {
   lanesNew: Set<number>;
   lineIds: string[];
   touched: Set<number>;
-  sampleSide?: Float32Array;
   countsWas: Map<number, number> | undefined;
   counted: LineCounts & { edges: Set<number> | null; stops: Set<number> | null };
   laid: boolean;
@@ -812,7 +750,7 @@ export function buildLines(
 ): LinesBuildResult {
   const r = s.render;
   const { edgeEnds } = side;
-  const { loopSame, splitEdge, fresh, gone, rowsNew, edgesSeen, keptEdge, sameEdge } = eb;
+  const { loopSame, fresh, gone, rowsNew, edgesSeen, keptEdge, sameEdge } = eb;
   const drawn: ReadonlyMap<number, LanePoints<Float64Array>> = edgesSeen;
   const edgeLen = { get: (id: number) => edgeEnds.get(id)?.lengthM };
   const builtEdge = { get: (id: number) => edgeEnds.get(id)?.built };
@@ -886,15 +824,7 @@ export function buildLines(
     | (l.type === "highSpeed" && hsrEdge.has(e) ? F_HSR : 0)
     | (l.tram && tramEdge.has(e) ? F_TRAM : 0)
     | (l.type === "cabin" ? F_CABLE : 0)
-    | (l.type === "maglev" ? F_MAGLEV : 0)
-    | (splitEdge.has(e) ? F_SPLIT : 0);
-  /** one stroke of line `id` along `dr` on piece `e`: the window `w0`..`w1` of the piece (`whole`: `dr` is that window, else
-   * it is cut to it); the next distance along */
-  const addAlong = (lines: StrokeBuilder, id: number, e: number, dr: LanePoints<Float64Array>, rev: boolean, w0: number, w1: number, flags: number, at: number, stretchOf: number, whole = false, row?: DrawnLineRow): number => {
-    const wp = whole ? { pts: dr.lpts, lane: dr.lane, across: dr.across } : windowPoints(dr.lpts, dr.lane, w0, w1, dr.across);
-    const places = row?.places && (whole ? row.places : sampleAlong(wp.pts, row.pts, row.places, 0, 1, placeLooks(row.places, row.pts.length / 3) * PLACE_STRIDE));
-    return lines.add(wp.pts, id, e, flags, rev, at, stretchOf, wp.lane, undefined, wp.across, places);
-  };
+    | (l.type === "maglev" ? F_MAGLEV : 0);
   /** shares of a piece `len` m long `m` m from a, its ends exact */
   const shareOf = (m: number, len: number) => { const f = len > 0 ? Math.max(0, Math.min(1, m / len)) : 0; return f < 1e-6 ? 0 : f > 1 - 1e-6 ? 1 : f; };
   /** T-6077: line `l`'s strokes in the order it draws them (`rowStrokes`: its rows that draw themselves, then its stroke
@@ -956,12 +886,7 @@ export function buildLines(
       // (only where the way out covers all of it: past a line's end a piece may hold the way back alone)
       const beside = q.run === 1 && q.drawnBy < 0 && unplaced(q) && !!wayOut.get(q.piece)?.some((o) => o.key !== q.key && o.from <= q.from + 0.5 && o.to >= q.to - 0.5);
       const flags = strokeFlags(l, e, (q.flags & LINE_FADED) !== 0, (q.flags & LINE_BLUEPRINT) !== 0) | (beside ? F_WAY_BACK : 0), first = lines.count;
-      // (T-3212: single track split at a station has its lanes on its piece's own points, which are its rail)
-      if (ec.rails.length === 1 && typeof ec.lane !== "number") {
-        d = addAlong(lines, l.id, e, ec, s.rev, s.w0, s.w1, flags, d, s.stretch, false, q);
-      } else {
-        d = addAlong(lines, l.id, e, { lpts: q.pts, lane: q.lane, across: q.across, src: null }, s.rev, s.w0, s.w1, flags, d, s.stretch, true, q);
-      }
+      d = lines.add(q.pts, l.id, e, flags, s.rev, d, s.stretch, q.lane, undefined, q.across, q.places);
       return { first, end: lines.count, from: s.w0, to: s.w1, rev: s.rev };
     };
     const rowStroke: EntryStroke[] = lr.rows.map((q) => (q.drawnBy < 0 ? draw(q, next++) : null));
@@ -991,7 +916,7 @@ export function buildLines(
         const flags = strokeFlags(l, e, (row.flags & LINE_FADED) !== 0, (row.flags & LINE_BLUEPRINT) !== 0) | F_PAIR_XO;
         // Carry the pair's lane pitch in `a_lane` so widened pairs open the crossover in step with their middle.
         const pairLane = samplePairLane(row.pts, pair.pts, pair.lane, flip);
-        addAlong(lines, l.id, e, { lpts: row.pts, lane: pairLane, across: row.across, src: null }, s.rev !== flip, 0, 1, flags, 0, s.stretch, true, row);
+        lines.add(row.pts, l.id, e, flags, s.rev !== flip, 0, s.stretch, pairLane, undefined, row.across, row.places);
       }
     });
     /** a matched entry's rows: its window of its piece (from `rrWins` whenever the run has rows), its first row's track,
@@ -1050,13 +975,12 @@ export function buildLines(
       const e = p >> 1, ec = edgesSeen.get(e), s = plan[k];
       if (!ec || s === NO_STROKE) return;
       const first = lines.count;
-      d = addAlong(lines, l.id, e, ec, s.rev, 0, 1, strokeFlags(l, e, !l.running, !builtEdge.get(e)), d, s.stretch);
+      d = lines.add(ec.lpts, l.id, e, strokeFlags(l, e, !l.running, !builtEdge.get(e)), s.rev, d, s.stretch, ec.lane, undefined, ec.across);
       strokeOf[k] = { first, end: lines.count, from: 0, to: 1, rev: s.rev };
     });
     const none = l.path.map(() => null);
     return { strokes: lines.keepLine(), rowSegs: new Int32Array(), strokeOf, keys: l.path.map(() => -1), cuts: none, windows: NO_WINDOWS, backStroke: [], backKeys: [], backCut: [], backWins: NO_WINDOWS };
   };
-  let sampleSide = r.sampleSide;
   for (const l of lineDrawOrder(allLines)) {
     if (!l.ok) continue;
     const drawId = l.id;
@@ -1122,13 +1046,6 @@ export function buildLines(
         putRange(sampleCurve, first * 2, count * 2, sm!.curve.length ? sm!.curve : null, 0, laid);
         putRange(sampleBand, first, count, sm!.band.length ? sm!.band : null, 0, laid);
       }
-      // Only the map splits single track at a station. Its simulation side is zero.
-      if (splitEdge.size && sampleSide) for (let j = 0; j < path.length; j++) {
-        if (!splitEdge.has(path[j] >> 1)) continue;
-        if (sampleSide === r.sampleSide) sampleSide = sampleSide.slice();
-        const left = s.rightHand === false ? LANE_HALF_M : -LANE_HALF_M;
-        for (let k = sm!.ks[j]; k < sm!.ks[j + 1]; k++) sampleSide[first + k] = left * sm!.lane[k];
-      }
       if (!(at && w!.sm === sm && w!.stretchOf === stretchOf)) {
         touch();
         putEntries(sampleStretch, first, sm!, (f) => stretchOf[f], laid);
@@ -1159,7 +1076,7 @@ export function buildLines(
     allLines, maxLine, lineColours, lineCars, lineCapacity, lineTail,
     lineParts, lineCount, linesSeen, samplesSeen, stretchesNew, lanesNew, lineIds, touched,
     countsWas, counted, laid, sampleStroke, sampleLane, sampleBand, sampleCurve, sampleStretch, sampleStrokeBase,
-    slotsSeen, sampleSide,
+    slotsSeen,
   };
 }
 
@@ -1223,7 +1140,7 @@ export function buildSpeeds(
     const phSame = !!sp && (sp.ph !== null) === runs && (!runs || samePhasesOf(sp.ph!, l.id, r, phaseBits));
     const tracksOf = () => {
       const byPiece = runs ? runTracks(l.runRows) : undefined;
-      return byPiece ? path.map((p) => (edgesSeen.get(p >> 1)?.more?.length && byPiece.get(p >> 1)?.key) || "") : [];
+      return byPiece ? path.map((p) => (edgesSeen.get(p >> 1)?.trackByTrack && byPiece.get(p >> 1)?.key) || "") : [];
     };
     let same = phSame && sameNumbers(sp!.path, path) && (sp!.windows === lw || sameNumbers(sp!.windows, lw));
     let tracks: string[] | undefined, lens: number[] | undefined, strokes: (TrackStrokes | undefined)[] | undefined, built: boolean[] | undefined;

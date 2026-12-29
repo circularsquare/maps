@@ -18,7 +18,7 @@ stops (T-7998), hidden behind the next rules. Four timing rules (T-8024), stops 
 | Task | For players | State 12-28 13:10 |
 |---|---|---|
 | T-7997 | Track upkeep follows trains | done |
-| T-7883, T-8181 | Cable cars | stage 4 lands today; then cables straight between towers (hers, 12-28): not published before that |
+| T-7883 (closed), T-8181 | Cable cars | all six stages on master, its changelog item still to write; cables straight between towers (hers, 12-28): not published before that |
 | T-7999 | Maglev | done |
 | T-8002 | The Modes window shows every mode's figures | ready, in the landing line |
 | T-8016 | An old game short of cars buys them when it opens | done |

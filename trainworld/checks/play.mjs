@@ -25,9 +25,10 @@
 // `do` runs JS in the open game; a lone expression is its answer, else end with `return`. In scope:
 //   act, see, state      the harness (lib/play.mjs, lib/actions.mjs): act.camera(lngLat, zoom), act.click(name),
 //                        act.press(p), act.hover(p), act.drag(a, b), act.key(k), act.tool(...) (1-16 tracks,
-//                        a point p is [lng, lat] or { edge, slot?, frac? }: the latter aimed by state.trackPoint on
-//                        the drawn track, clear of stations, the camera panned to it when off screen),
 //                        spacing, station kind/template/tracks, select/delete modes), drawTrack, drawCrossover,
+//                        a point p is [lng, lat] or { edge, slot?, frac?, exact? } on drawn track. An exact press
+//                        fails if still covered after a pan. Supplying frac makes placeStation and addWaypoint
+//                        exact unless exact: false. Nearby substitutions print the cover and distance to stderr.
 //                        placeStation, construct, newLine, pickTrack, pickSlot, addTrack, setDirection,
 //                        splitTrack, moveNode, editStops, setExactStops, addWaypoint, removeWaypoint,
 //                        addExactStop, platformEdge, stationUpgrade; see.panel(), see.blueprintBar(),
@@ -294,6 +295,8 @@ async function client(cmd, { pos, opt }) {
       : ('banner-task' in opt ? { bannerTask } : {});
   } else fail(`unknown command ${cmd}`);
   const r = await call(s, cmd, { ...body, timeout }, timeout);
+  for (const line of r.aimMoves ?? []) console.error(line);
+  delete r.aimMoves;
   emit(r, full);
   if (!r.ok) process.exit(1);
 }
@@ -328,6 +331,7 @@ async function serve(conf) {
     const t0 = Date.now();
     const city = savePath ? null : what;
     g = await gamesOf.open({ url: conf.url, city, save: savePath, saveVia: conf.via, mode: conf.mode, paused: !conf.run, query: conf.query, failOnInvariant: false });
+    g.driver.onAimMove = (line) => busy?.aimMoves.push(line);
     lastErr = 0;
     g.page.on('crash', () => { log('page crashed'); shutdown(1); });
     save({ what, bannerTask, openingBanners: await g.checkInvariants() });
@@ -373,7 +377,7 @@ async function serve(conf) {
         await Promise.race([busy.p, new Promise((r) => setTimeout(r, 250))]);
       }
       let done;
-      const mine = { what, at: Date.now(), p: new Promise((r) => { done = r; }) };
+      const mine = { what, at: Date.now(), aimMoves: [], p: new Promise((r) => { done = r; }) };
       busy = mine;
       let out;
       try {
@@ -412,6 +416,7 @@ async function serve(conf) {
         const { ok: _ok, error: prevErr, ...rest } = out;
         out = { ok: false, error: prevErr ? `${prevErr}; ${msg}` : msg, invariants: inv, ...rest };
       }
+      if (mine.aimMoves.length) out.aimMoves = mine.aimMoves;
       reply(out);
     });
   });

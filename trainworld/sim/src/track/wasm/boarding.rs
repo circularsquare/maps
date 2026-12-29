@@ -1,6 +1,7 @@
 //! Boarding account exports (T-164): riders, arrivals, transfers, holidays, per-hour loads and stepping.
 
 use super::*;
+use crate::track::service::hour_window;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -85,7 +86,7 @@ impl TrackApi {
     pub fn has_riders(&self) -> bool {
         self.boarding.has_riders()
     }
-    /// The hour `[epoch, epoch + 3600)` of the boarding account, lined up with `trips(epoch)`
+    /// The hour at `epoch` of the boarding account, lined up with `trips(epoch)`
     /// (`Boarding::hour` has the layout). Brings the account up to date first.
     pub fn boarding_hour(&mut self, epoch: f64) -> Vec<f32> {
         let (trips, vers) = self.trip_memo.get_mut().hour_with_versions(&self.w.net, &self.w.svc, epoch);
@@ -93,7 +94,8 @@ impl TrackApi {
     }
     /// T-4456: `boarding_hour_kept` in one walk with nothing kept per line, for `?patch=check`.
     pub fn boarding_hour_whole(&self, epoch: f64) -> Vec<f32> {
-        self.boarding.hour_whole(&self.w.net, &self.w.svc, epoch, &self.w.svc.trips(&self.w.net, epoch, epoch + 3600.0))
+        let (t0, t1) = hour_window(epoch);
+        self.boarding.hour_whole(&self.w.net, &self.w.svc, epoch, &self.w.svc.trips(&self.w.net, t0, t1))
     }
     /// Work out at most `max_lines` out-of-date lines of the account; true if more remain. The
     /// clock worker steps through new riders this way between messages (T-164).

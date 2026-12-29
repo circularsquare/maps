@@ -9,6 +9,7 @@
 // DOM, no fetch.
 
 import type { DiagramGraph } from "./graph";
+import { diagramWasm } from "./carryWasm";
 import { layoutDiagram, type DiagramLayout } from "./layout";
 import { latticeFit, massAt, massCoasts, pastEdge, sheetFinest, sheetWarp, type Sheet, type SheetRaster } from "./sheet";
 import { filleted, fitOcti, rounded, segD, stationZones, type DiagramBorders, type ZoneShape } from "./borders";
@@ -225,7 +226,8 @@ export function sheetLines(g: DiagramGraph, sheet: Sheet, o: SheetLinesOptions =
   const A = carryMatrix(gw, gh, lamH, lamV, bn, bw, ws);
   // the multigrid made once; a later round changes only a few stations' weights, and is made again only where its
   // solve does not settle in MG_STALE iterations
-  const solver = (carrySolverMaker ?? jsCarrySolver)(gw, gh, A);
+  const solver = new (diagramWasm().CarrySolver)(gw, gh, A);
+  solver.multigrid();
   let fresh = true;
   const touched: number[] = [];
   tm[0] += performance.now() - tl;
@@ -238,15 +240,15 @@ export function sheetLines(g: DiagramGraph, sheet: Sheet, o: SheetLinesOptions =
       // the axes as if solved one after the other: x first; where x does not settle under the old multigrid, it is made
       // again and y solved from where it was with the new one, else y goes on under the old one as far as it can
       if (!fresh) for (let v = 0; v < N; v++) U0y[v] = U[2 * v + 1];
-      const it = solver.solve(rhs, U, tol, fresh ? 60 : MG_STALE, [true, true]);
+      const it = solver.solve(rhs, U, tol, fresh ? 60 : MG_STALE, true, true);
       if (!fresh && (it[0] >= MG_STALE || it[1] >= MG_STALE)) {
         const tb = performance.now(), redoY = it[0] >= MG_STALE;
-        solver.remake(), (fresh = true), (tm[0] += performance.now() - tb);
+        solver.multigrid(), (fresh = true), (tm[0] += performance.now() - tb);
         if (redoY) {
           for (let v = 0; v < N; v++) U[2 * v + 1] = U0y[v];
           it[1] = 0;
         }
-        const more = solver.solve(rhs, U, tol, 60, [it[0] >= MG_STALE, redoY || it[1] >= MG_STALE]);
+        const more = solver.solve(rhs, U, tol, 60, it[0] >= MG_STALE, redoY || it[1] >= MG_STALE);
         (it[0] += more[0]), (it[1] += more[1]);
       }
       its.push(it[0], it[1]);
@@ -265,7 +267,7 @@ export function sheetLines(g: DiagramGraph, sheet: Sheet, o: SheetLinesOptions =
         }
         bad++;
       }
-      if (touched.length) solver.changed(touched), (touched.length = 0);
+      if (touched.length) solver.set(Uint32Array.from(touched), Float64Array.from(touched, (i) => A[i])), (touched.length = 0);
       bads.push(bad);
       progress?.(0.6 + (0.4 * (round + 1)) / (rounds + 1));
       fresh = false;
@@ -408,51 +410,15 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
   // says water or land, so a river or strait narrower than the raster's cell is drawn; a land cell covering more than
   // FINE_SUB_M near water reads four more pixels round its middle, water if any is (so a river about a cell wide on the
   // ground is not drawn as dashes)
-  const rx0 = R.x0, ry0 = R.y0, rr = R.rr, rx1 = rx0 + R.w * rr, ry1 = ry0 + R.h * rr;
+  const rx0 = R.x0, ry0 = R.y0, rr = R.rr;
   const subLand = fineAt ? new Uint8Array(NC) : null;
-  if (gridWasm) {
-    if (D instanceof Uint8Array) {
-      gridWasm.rasterizeU8(gw, gh, x0, y0, h, RXn, RYn, qx0, qy0, hd, GW, GH, OUT, NOZ, rx0, ry0, rr, R.w, R.h, R.rowStart, R.runA, R.runB, R.mass, dropped, zs.at, zs.a, zs.b, zs.z, TW, TH, tc, tLim, dT, D, DM, nearT);
-    } else {
-      gridWasm.rasterizeU16(gw, gh, x0, y0, h, RXn, RYn, qx0, qy0, hd, GW, GH, OUT, NOZ, rx0, ry0, rr, R.w, R.h, R.rowStart, R.runA, R.runB, R.mass, dropped, zs.at, zs.a, zs.b, zs.z, TW, TH, tc, tLim, dT, D, DM, nearT);
-    }
-    if (fineAt) {
-      for (let j = 0; j + 1 < gh; j++) {
-        const py0 = y0 + j * h, py1 = py0 + h;
-        for (let i = 0; i + 1 < gw; i++) {
-          const a = j * gw + i, px0 = x0 + i * h, px1 = px0 + h;
-          for (let t = 0; t < 2; t++) {
-            const p = a, q = t ? a + gw + 1 : a + 1, r = t ? a + gw : a + gw + 1;
-            const x1 = RXn[p], y1 = RYn[p], x2 = RXn[q], y2 = RYn[q], x3 = RXn[r], y3 = RYn[r];
-            const det = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3);
-            if (Math.abs(det) < 1e-12) continue;
-            const pxr = px0, pyr = py0, qxr = px1, qyr = t ? py1 : py0, sxr = t ? px0 : px1, syr = py1;
-            const foot = hd * Math.sqrt(Math.abs((qxr - pxr) * (syr - pyr) - (sxr - pxr) * (qyr - pyr)) / Math.abs(det));
-            if (!(foot < FINE_SHARE * rr)) continue;
-            const sub = foot > FINE_SUB_M;
-            const c0 = Math.max(0, Math.floor((Math.min(x1, x2, x3) - qx0) / hd)), c1 = Math.min(GW - 1, Math.ceil((Math.max(x1, x2, x3) - qx0) / hd));
-            const r0 = Math.max(0, Math.floor((Math.min(y1, y2, y3) - qy0) / hd)), r1 = Math.min(GH - 1, Math.ceil((Math.max(y1, y2, y3) - qy0) / hd));
-            const invDet = 1 / det;
-            const l1x = (y2 - y3) * invDet, l2x = (y3 - y1) * invDet, l1y = (x3 - x2) * invDet, l2y = (x1 - x3) * invDet;
-            for (let gj = r0; gj <= r1; gj++) {
-              const Y = qy0 + (gj + 0.5) * hd, dy3 = Y - y3, b1 = l1y * dy3, b2 = l2y * dy3, row = gj * GW;
-              for (let gi = c0; gi <= c1; gi++) {
-                const dx3 = qx0 + (gi + 0.5) * hd - x3;
-                const l1 = l1x * dx3 + b1, l2 = l2x * dx3 + b2, l3 = 1 - l1 - l2;
-                if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
-                const c = row + gi, m = DM[c], dc0 = D[c];
-                if (dc0 === OUT || (m && dropped[m - 1])) continue;
-                const ux = l1 * pxr + l2 * qxr + l3 * sxr, uy = l1 * pyr + l2 * qyr + l3 * syr;
-                const w = fineAt(ux, uy);
-                if (w === 1) D[c] = 0;
-                else if (w === 0) { if (dc0 === 0) D[c] = zoneLab(ux, uy); if (sub) subLand![c] = 1; }
-              }
-            }
-          }
-        }
-      }
-    }
+  const wasm = diagramWasm();
+  if (D instanceof Uint8Array) {
+    wasm.rasterize_grid_u8(gw, gh, x0, y0, h, RXn, RYn, qx0, qy0, hd, GW, GH, OUT, NOZ, rx0, ry0, rr, R.w, R.h, R.rowStart, R.runA, R.runB, R.mass, dropped, zs.at, zs.a, zs.b, zs.z, TW, TH, tc, tLim, dT, D, DM, nearT);
   } else {
+    wasm.rasterize_grid_u16(gw, gh, x0, y0, h, RXn, RYn, qx0, qy0, hd, GW, GH, OUT, NOZ, rx0, ry0, rr, R.w, R.h, R.rowStart, R.runA, R.runB, R.mass, dropped, zs.at, zs.a, zs.b, zs.z, TW, TH, tc, tLim, dT, D, DM, nearT);
+  }
+  if (fineAt) {
     for (let j = 0; j + 1 < gh; j++) {
       const py0 = y0 + j * h, py1 = py0 + h;
       for (let i = 0; i + 1 < gw; i++) {
@@ -462,11 +428,12 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
           const x1 = RXn[p], y1 = RYn[p], x2 = RXn[q], y2 = RYn[q], x3 = RXn[r], y3 = RYn[r];
           const det = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3);
           if (Math.abs(det) < 1e-12) continue;
+          const pxr = px0, pyr = py0, qxr = px1, qyr = t ? py1 : py0, sxr = t ? px0 : px1, syr = py1;
+          const foot = hd * Math.sqrt(Math.abs((qxr - pxr) * (syr - pyr) - (sxr - pxr) * (qyr - pyr)) / Math.abs(det));
+          if (!(foot < FINE_SHARE * rr)) continue;
+          const sub = foot > FINE_SUB_M;
           const c0 = Math.max(0, Math.floor((Math.min(x1, x2, x3) - qx0) / hd)), c1 = Math.min(GW - 1, Math.ceil((Math.max(x1, x2, x3) - qx0) / hd));
           const r0 = Math.max(0, Math.floor((Math.min(y1, y2, y3) - qy0) / hd)), r1 = Math.min(GH - 1, Math.ceil((Math.max(y1, y2, y3) - qy0) / hd));
-          const pxr = px0, pyr = py0, qxr = px1, qyr = t ? py1 : py0, sxr = t ? px0 : px1, syr = py1;
-          const foot = fineAt ? hd * Math.sqrt(Math.abs((qxr - pxr) * (syr - pyr) - (sxr - pxr) * (qyr - pyr)) / Math.abs(det)) : Infinity;
-          const fine = foot < FINE_SHARE * rr, sub = fine && foot > FINE_SUB_M;
           const invDet = 1 / det;
           const l1x = (y2 - y3) * invDet, l2x = (y3 - y1) * invDet, l1y = (x3 - x2) * invDet, l2y = (x1 - x3) * invDet;
           for (let gj = r0; gj <= r1; gj++) {
@@ -475,22 +442,12 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
               const dx3 = qx0 + (gi + 0.5) * hd - x3;
               const l1 = l1x * dx3 + b1, l2 = l2x * dx3 + b2, l3 = 1 - l1 - l2;
               if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
-              const c = row + gi;
+              const c = row + gi, m = DM[c], dc0 = D[c];
+              if (dc0 === OUT || (m && dropped[m - 1])) continue;
               const ux = l1 * pxr + l2 * qxr + l3 * sxr, uy = l1 * pyr + l2 * qyr + l3 * syr;
-              const m = massAt(R, ux, uy);
-              DM[c] = m;
-              let dc: number;
-              if (ux < rx0 || uy < ry0 || ux >= rx1 || uy >= ry1) dc = OUT;
-              else if (!m || dropped[m - 1]) dc = 0;
-              else dc = zoneLab(ux, uy);
-              if (fine && dc !== OUT && !(m && dropped[m - 1])) {
-                const w = fineAt!(ux, uy);
-                if (w === 1) dc = 0;
-                else if (w === 0) { if (dc === 0) dc = zoneLab(ux, uy); if (sub) subLand![c] = 1; }
-              }
-              D[c] = dc;
-              const ti = Math.floor((ux - x0) / tc), tj = Math.floor((uy - y0) / tc);
-              nearT[c] = ti >= 0 && tj >= 0 && ti < TW && tj < TH && dT[tj * TW + ti] <= tLim ? 1 : 0;
+              const w = fineAt(ux, uy);
+              if (w === 1) D[c] = 0;
+              else if (w === 0) { if (dc0 === 0) D[c] = zoneLab(ux, uy); if (sub) subLand![c] = 1; }
             }
           }
         }
@@ -558,133 +515,12 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
   // past the carried map's edge (T-3364): a cell takes the nearest cell on it, water only from a piece of water of at
   // least seaOutArea square pitches (the sea, a bay, a big lake), so a network far from the sea is not drawn ringed by
   // sea while a coast runs on past the edge
-  const qqBuf = gridWasm ? null : new Int32Array(NC);
   if (withWater) {
     const bigN = Math.max(1, Math.ceil(o.seaOutArea / (hd * hd)));
     const edgeR = Math.max(1, Math.round(o.edgeR / hd));
     const Wd = o.outLand * Math.max(GW, GH), bs = Math.max(1, Math.floor(Wd / 8)), rB = Math.round((3 * Wd) / 2 / bs);
-    if (gridWasm) {
-      if (D instanceof Uint8Array) gridWasm.pastEdgeFillU8(D, GW, GH, OUT, NOZ, bigN, edgeR, bs, rB);
-      else gridWasm.pastEdgeFillU16(D, GW, GH, OUT, NOZ, bigN, edgeR, bs, rB);
-    } else {
-    // each water cell on the map's edge: in a big piece (2) or not (1), a search from it stopping at bigN cells or at a
-    // cell already known big
-    const qq = qqBuf!, kind = new Uint8Array(NC);
-    const isEdge = new Uint8Array(NC);
-    for (let j = 0; j < GH; j++) {
-      const row = j * GW;
-      for (let i = 0; i < GW; i++) {
-        const c = row + i;
-        if (D[c] !== OUT && ((i > 0 && D[c - 1] === OUT) || (i + 1 < GW && D[c + 1] === OUT) || (j > 0 && D[c - GW] === OUT) || (j + 1 < GH && D[c + GW] === OUT))) isEdge[c] = 1;
-      }
-    }
-    for (let s0 = 0; s0 < NC; s0++) {
-      if (D[s0] !== 0 || kind[s0] || !isEdge[s0]) continue;
-      let head = 0, tail = 0, big = false;
-      (qq[tail++] = s0), (kind[s0] = 3);
-      while (head < tail && !big && tail < bigN) {
-        const v = qq[head++], i = v % GW;
-        if (i > 0) { const u = v - 1; if (D[u] === 0) { if (kind[u] === 2) big = true; else if (!kind[u]) (kind[u] = 3), (qq[tail++] = u); } }
-        if (i + 1 < GW) { const u = v + 1; if (D[u] === 0) { if (kind[u] === 2) big = true; else if (!kind[u]) (kind[u] = 3), (qq[tail++] = u); } }
-        if (v >= GW) { const u = v - GW; if (D[u] === 0) { if (kind[u] === 2) big = true; else if (!kind[u]) (kind[u] = 3), (qq[tail++] = u); } }
-        if (v + GW < NC) { const u = v + GW; if (D[u] === 0) { if (kind[u] === 2) big = true; else if (!kind[u]) (kind[u] = 3), (qq[tail++] = u); } }
-      }
-      const k = big || tail >= bigN ? 2 : 1;
-      for (let t = 0; t < tail; t++) kind[qq[t]] = k;
-    }
-    // the nearest cell on the map by a chamfer sweep (3 a side, 4 a diagonal: within 8% of straight-line, so a diagonal
-    // edge of the map is not outweighed by a straight one, as stepping cell by cell would)
-    // an edge cell's wetness is the majority of the edge cells within edgeR pitches of it, so a point of land or a
-    // river meeting the edge between stretches of the other kind does not run on as a strip
-    const wetO = new Uint8Array(NC), dd = qq, W1 = GW + 1, sW = new Int32Array(W1 * (GH + 1)), sA = new Int32Array(W1 * (GH + 1));
-    for (let j = 0; j < GH; j++) {
-      let rw = 0, ra = 0;
-      const row = j * GW, p0 = j * W1, p1 = p0 + W1;
-      for (let i = 0; i < GW; i++) {
-        const c = row + i;
-        if (isEdge[c]) { ra++; if (D[c] === 0 && kind[c] === 2) rw++; }
-        sW[p1 + i + 1] = sW[p0 + i + 1] + rw;
-        sA[p1 + i + 1] = sA[p0 + i + 1] + ra;
-      }
-    }
-    const R = Math.max(1, Math.round(o.edgeR / hd));
-    for (let j = 0; j < GH; j++) {
-      const row = j * GW, j0 = j > R ? j - R : 0, j1 = j + R + 1 < GH ? j + R + 1 : GH, r0 = j0 * W1, r1 = j1 * W1;
-      for (let i = 0; i < GW; i++) {
-        const c = row + i;
-        if (D[c] === OUT) { dd[c] = 0x3fffffff; continue; }
-        dd[c] = 0;
-        if (!isEdge[c]) { wetO[c] = D[c] === 0 && kind[c] === 2 ? 1 : 0; continue; }
-        const i0 = i > R ? i - R : 0, i1 = i + R + 1 < GW ? i + R + 1 : GW;
-        const bw = sW[r1 + i1] - sW[r0 + i1] - sW[r1 + i0] + sW[r0 + i0];
-        const ba = sA[r1 + i1] - sA[r0 + i1] - sA[r1 + i0] + sA[r0 + i0];
-        wetO[c] = 2 * bw > ba ? 1 : 0;
-      }
-    }
-    for (let j = 0; j < GH; j++) {
-      const row = j * GW;
-      for (let i = 0; i < GW; i++) {
-        const c = row + i;
-        let dc = dd[c];
-        if (!dc) continue;
-        let w = wetO[c];
-        if (i > 0) { const t = dd[c - 1] + 3; if (t < dc) (dc = t), (w = wetO[c - 1]); }
-        if (j > 0) {
-          let t = dd[c - GW] + 3; if (t < dc) (dc = t), (w = wetO[c - GW]);
-          if (i > 0) { t = dd[c - GW - 1] + 4; if (t < dc) (dc = t), (w = wetO[c - GW - 1]); }
-          if (i + 1 < GW) { t = dd[c - GW + 1] + 4; if (t < dc) (dc = t), (w = wetO[c - GW + 1]); }
-        }
-        (dd[c] = dc), (wetO[c] = w);
-      }
-    }
-    for (let j = GH - 1; j >= 0; j--) {
-      const row = j * GW;
-      for (let i = GW - 1; i >= 0; i--) {
-        const c = row + i;
-        let dc = dd[c];
-        if (!dc) continue;
-        let w = wetO[c];
-        if (i + 1 < GW) { const t = dd[c + 1] + 3; if (t < dc) (dc = t), (w = wetO[c + 1]); }
-        if (j + 1 < GH) {
-          let t = dd[c + GW] + 3; if (t < dc) (dc = t), (w = wetO[c + GW]);
-          if (i + 1 < GW) { t = dd[c + GW + 1] + 4; if (t < dc) (dc = t), (w = wetO[c + GW + 1]); }
-          if (i > 0) { t = dd[c + GW - 1] + 4; if (t < dc) (dc = t), (w = wetO[c + GW - 1]); }
-        }
-        (dd[c] = dc), (wetO[c] = w);
-      }
-    }
-    // land so placed narrower than outLand of the grid's longer side, beside water so placed, is water: a stretch of
-    // land on the edge between seas would otherwise run on as a straight strip into open sea. On blocks of cells,
-    // eight blocks or more to that width (an opening; chamfer units 3 a block)
-    {
-      const Wd = o.outLand * Math.max(GW, GH), bs = Math.max(1, Math.floor(Wd / 8)), BW = Math.ceil(GW / bs), BH = Math.ceil(GH / bs), NB = BW * BH;
-      const landN = new Int32Array(NB), allN = new Int32Array(NB), seaB = new Uint8Array(NB);
-      for (let j = 0; j < GH; j++) {
-        const row = j * GW, brow = Math.floor(j / bs) * BW;
-        for (let i = 0; i < GW; i++) {
-          const c = row + i, b = brow + Math.floor(i / bs), dc = D[c], wet = dc === OUT ? wetO[c] : +(dc === 0);
-          allN[b]++;
-          if (!wet) landN[b]++;
-          else if (dc === OUT) seaB[b] = 1;
-        }
-      }
-      const landB = new Uint8Array(NB);
-      for (let b = 0; b < NB; b++) landB[b] = 2 * landN[b] > allN[b] ? 1 : 0;
-      const rB = Math.round((3 * Wd) / 2 / bs), dIn = chamfer(landB, BW, BH, false, 60000), core = new Uint8Array(NB);
-      for (let b = 0; b < NB; b++) core[b] = landB[b] && dIn[b] > rB ? 1 : 0;
-      const dOut = chamfer(core, BW, BH, true, 60000), dSea = chamfer(seaB, BW, BH, true, 60000);
-      for (let j = 0; j < GH; j++) {
-        const row = j * GW, brow = Math.floor(j / bs) * BW;
-        for (let i = 0; i < GW; i++) {
-          const c = row + i;
-          if (D[c] !== OUT || wetO[c]) continue;
-          const b = brow + Math.floor(i / bs);
-          if (dOut[b] > rB && dSea[b] <= rB) wetO[c] = 1;
-        }
-      }
-    }
-    for (let c = 0; c < NC; c++) if (D[c] === OUT) D[c] = wetO[c] ? 0 : NOZ;
-    }
+    if (D instanceof Uint8Array) wasm.past_edge_fill_u8(D, GW, GH, OUT, NOZ, bigN, edgeR, bs, rB);
+    else wasm.past_edge_fill_u16(D, GW, GH, OUT, NOZ, bigN, edgeR, bs, rB);
   }
   const t1 = performance.now();
   // the water as carried, before the pills and the cleaning: what is one water here stays one (T-3839)
@@ -751,46 +587,8 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
     }
   }
   // cleaned: a 3 by 3 majority; water joining water round it (a river a cell wide) is kept (T-3839)
-  if (gridWasm) {
-    if (D instanceof Uint8Array) gridWasm.majorityCleanU8(D, pill, GW, GH, OUT);
-    else gridWasm.majorityCleanU16(D, pill, GW, GH, OUT);
-  } else {
-    const old = D.slice(), RING = [-GW - 1, -GW, -GW + 1, 1, GW + 1, GW, GW - 1, -1];
-    // the labels round a cell in the order first met, with their counts (the first of the most wins)
-    const lab = new Int32Array(9), cnt = new Int32Array(9);
-    for (let j = 1; j + 1 < GH; j++) {
-      const row = j * GW;
-      for (let i = 1; i + 1 < GW; i++) {
-        const c = row + i, o0 = old[c];
-        if (o0 === OUT || pill[c]) continue;
-        // fast-skip interior cells whose 4 cardinals already rule out a flip
-        if (o0 === 0) {
-          if (old[c - 1] === 0 && old[c + 1] === 0 && old[c - GW] === 0 && old[c + GW] === 0) continue;
-        } else {
-          const nonZero = +(old[c - 1] !== 0) + +(old[c + 1] !== 0) + +(old[c - GW] !== 0) + +(old[c + GW] !== 0);
-          if (nonZero >= 3) continue;
-        }
-        let w = 0;
-        for (let b = -GW; b <= GW; b += GW) for (let a = -1; a <= 1; a++) if (old[c + b + a] === 0) w++;
-        if ((o0 === 0 && w <= 3) || (o0 !== 0 && w >= 6)) {
-          let runs = 0;
-          for (let q = 0; q < 8; q++) if ((old[c + RING[q]] === 0) !== (old[c + RING[(q + 1) % 8]] === 0)) runs++;
-          if (runs >= 4) continue;
-          if (o0 !== 0) { D[c] = 0; continue; }
-          let m = 0;
-          for (let b = -GW; b <= GW; b += GW) for (let a = -1; a <= 1; a++) {
-            const v = old[c + b + a];
-            if (v === 0 || v === OUT) continue;
-            let k = 0;
-            while (k < m && lab[k] !== v) k++;
-            if (k === m) (lab[m] = v), (cnt[m++] = 0);
-            cnt[k]++;
-          }
-          if (m) { let bv = 0, bc = -1; for (let k = 0; k < m; k++) if (cnt[k] > bc) (bc = cnt[k]), (bv = lab[k]); D[c] = bv; }
-        }
-      }
-    }
-  }
+  if (D instanceof Uint8Array) wasm.majority_clean_u8(D, pill, GW, GH, OUT);
+  else wasm.majority_clean_u16(D, pill, GW, GH, OUT);
   // narrow rivers a hop crosses routed as bands (with the water; riverRoute.ts), the grid's own water under them taken
   // out; thin water and thin land drawn again as bands; nibs and notches smoothed (sheetThin.ts)
   const G: MapGrid = { D, w: GW, h: GH, cell: hd, x0: qx0, y0: qy0, OUT, NOZ, pill, band: new Uint8Array(NC) };
@@ -800,45 +598,9 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
   // on a coarse grid (a country's) a band is at least a cell and a half wide, and thin is four cells
   const thG: ThinOptions = { ...th, thinW: Math.max(th.thinW, 4 * hd), minW: Math.max(th.minW, 1.5 * hd), tolMax: Math.max(th.tolMax, 2 * hd) };
   // water under 40 square pitches and land with no station under 30 dropped, before the bands and after
-  const compBuf = gridWasm ? null : new Int32Array(NC);
   const dropSmall = () => {
-    if (gridWasm) {
-      if (D instanceof Uint8Array) gridWasm.dropSmallU8(D, pill, GW, GH, OUT, NOZ, hd * hd);
-      else gridWasm.dropSmallU16(D, pill, GW, GH, OUT, NOZ, hd * hd);
-      return;
-    }
-    const comp = compBuf!.fill(-1), area: number[] = [], hasSt: number[] = [], wetK: boolean[] = [], qq = qqBuf!;
-    for (let s0 = 0; s0 < NC; s0++) {
-      if (comp[s0] >= 0 || D[s0] === OUT) continue;
-      const wet = D[s0] === 0, id = area.length;
-      let head = 0, tail = 0, st = 0;
-      (qq[tail++] = s0), (comp[s0] = id);
-      while (head < tail) {
-        const v = qq[head++], i = v % GW;
-        if (pill[v]) st = 1;
-        if (i > 0) { const u = v - 1; if (comp[u] < 0 && D[u] !== OUT && (D[u] === 0) === wet) (comp[u] = id), (qq[tail++] = u); }
-        if (i + 1 < GW) { const u = v + 1; if (comp[u] < 0 && D[u] !== OUT && (D[u] === 0) === wet) (comp[u] = id), (qq[tail++] = u); }
-        if (v >= GW) { const u = v - GW; if (comp[u] < 0 && D[u] !== OUT && (D[u] === 0) === wet) (comp[u] = id), (qq[tail++] = u); }
-        if (v + GW < NC) { const u = v + GW; if (comp[u] < 0 && D[u] !== OUT && (D[u] === 0) === wet) (comp[u] = id), (qq[tail++] = u); }
-      }
-      area.push(tail * hd * hd), hasSt.push(st), wetK.push(wet);
-    }
-    for (let c = 0; c < NC; c++) { const k = comp[c]; if (k < 0) continue; if (wetK[k] && area[k] < 40) D[c] = NOZ; else if (!wetK[k] && !hasSt[k] && area[k] < 30) D[c] = 0; }
-    for (let pass = 0; pass < 3; pass++) {
-      let moved = false;
-      for (let j = 0; j < GH; j++) {
-        const row = j * GW;
-        for (let i = 0; i < GW; i++) {
-          const c = row + i;
-          if (D[c] !== NOZ) continue;
-          if (i > 0 && D[c - 1] > 0 && D[c - 1] < OUT) (D[c] = D[c - 1]), (moved = true);
-          else if (i + 1 < GW && D[c + 1] > 0 && D[c + 1] < OUT) (D[c] = D[c + 1]), (moved = true);
-          else if (j > 0 && D[c - GW] > 0 && D[c - GW] < OUT) (D[c] = D[c - GW]), (moved = true);
-          else if (j + 1 < GH && D[c + GW] > 0 && D[c + GW] < OUT) (D[c] = D[c + GW]), (moved = true);
-        }
-      }
-      if (!moved) break;
-    }
+    if (D instanceof Uint8Array) wasm.drop_small_u8(D, pill, GW, GH, OUT, NOZ, hd * hd);
+    else wasm.drop_small_u16(D, pill, GW, GH, OUT, NOZ, hd * hd);
   };
   dropSmall();
   thinPass(G, true, thG, thinStats);
@@ -900,40 +662,14 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
   const seaRings: Float64Array[] = [];
   if (withWater) {
     const wm = new Uint8Array(NC);
-    let coastEdges: Int32Array | null = null;
-    if (gridWasm) {
-      coastEdges = D instanceof Uint8Array ? gridWasm.extractCoastEdgesU8(D, wm, GW, GH, OUT) : gridWasm.extractCoastEdgesU16(D, wm, GW, GH, OUT);
-    } else {
-      for (let c = 0; c < NC; c++) wm[c] = +(D[c] === 0 || D[c] === OUT);
-    }
+    const coastEdges = D instanceof Uint8Array ? wasm.extract_coast_edges_u8(D, wm, GW, GH, OUT) : wasm.extract_coast_edges_u16(D, wm, GW, GH, OUT);
     const stm = new Uint8Array(NC);
     for (let s = 0; s < n; s++) { const c = cellOf(SX[s], SY[s]); if (c >= 0) stm[c] = 1; }
     const dS = chamfer(stm, GW, GH, true, 60000);
     // the coast's edges, water on the left, by vertex
     const eA: number[] = [], eB: number[] = [], outs = new Map<number, number[]>();
     const add = (a: number, b: number) => { let l = outs.get(a); if (!l) outs.set(a, (l = [])); l.push(eA.length); eA.push(a), eB.push(b); };
-    if (coastEdges) {
-      for (let k = 0; k < coastEdges.length; k += 2) add(coastEdges[k], coastEdges[k + 1]);
-    } else {
-      for (let j = 0; j < GH; j++) {
-        const row = j * GW, v0 = j * VW, v1 = v0 + VW;
-        if (wm[row] === 1) add(v1, v0);
-        for (let i = 0; i + 1 < GW; i++) {
-          const l = wm[row + i], r = wm[row + i + 1];
-          if (l !== r) (l ? add(v0 + i + 1, v1 + i + 1) : add(v1 + i + 1, v0 + i + 1));
-        }
-        if (wm[row + GW - 1] === 1) add(v0 + GW, v1 + GW);
-      }
-      for (let i = 0; i < GW; i++) if (wm[i] === 1) add(i, i + 1);
-      for (let j = 0; j + 1 < GH; j++) {
-        const row = j * GW, row1 = row + GW, v1 = (j + 1) * VW;
-        for (let i = 0; i < GW; i++) {
-          const d = wm[row + i], u = wm[row1 + i];
-          if (d !== u) (u ? add(v1 + i, v1 + i + 1) : add(v1 + i + 1, v1 + i));
-        }
-      }
-      { const row = (GH - 1) * GW, v1 = GH * VW; for (let i = 0; i < GW; i++) if (wm[row + i] === 1) add(v1 + i + 1, v1 + i); }
-    }
+    for (let k = 0; k < coastEdges.length; k += 2) add(coastEdges[k], coastEdges[k + 1]);
     const used = new Uint8Array(eA.length);
     const run = (x: number, y: number, ux: number, uy: number, wetW: boolean) => { let t = 0; for (;;) { if (t >= 40) break; const c = cellOf(x + ux * t, y + uy * t); if (!(c >= 0 && (wm[c] === 1) === wetW)) break; t += 0.5 * hd; } return t; };
     for (let e0 = 0; e0 < eA.length; e0++) {
@@ -981,59 +717,13 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
     // a border between cells c and d: between two zones, one a line passes through, and either cell within trackKm of
     // track; or anywhere on a zone a line passes through more than wholeShare of whose borders that draws (T-2639)
     const whole = new Uint8Array(OUT + 1), allZ = o.allZones;
-    if (gridWasm) {
-      const tot = new Float64Array(OUT + 1), got = new Float64Array(OUT + 1);
-      const bEdges = D instanceof Uint8Array
-        ? gridWasm.extractBorderEdgesU8(D, nearT, held, GW, GH, OUT, allZ, o.wholeShare, tot, got, whole)
-        : gridWasm.extractBorderEdgesU16(D, nearT, held, GW, GH, OUT, allZ, o.wholeShare, tot, got, whole);
-      for (let z = 1; z < OUT; z++) if (whole[z] === 1) wholeZones++;
-      if (detail) for (let z = 1; z < OUT && z <= shapes.length; z++) if (got[z] > 0) zoneShares.push([shapes[z - 1].id, got[z] / tot[z]]);
-      for (let k = 0; k < bEdges.length; k += 2) link(bEdges[k], bEdges[k + 1]);
-    } else {
-      {
-        const tot = new Float64Array(OUT + 1), got = new Float64Array(OUT + 1);
-        for (let j = 0; j < GH; j++) {
-          const row = j * GW;
-          for (let i = 0; i + 1 < GW; i++) {
-            const c = row + i, p = D[c], q = D[c + 1];
-            if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT) {
-              tot[p]++, tot[q]++;
-              if ((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[c + 1] === 1)) got[p]++, got[q]++;
-            }
-          }
-        }
-        for (let j = 0; j + 1 < GH; j++) {
-          const row = j * GW;
-          for (let i = 0; i < GW; i++) {
-            const c = row + i, d = c + GW, p = D[c], q = D[d];
-            if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT) {
-              tot[p]++, tot[q]++;
-              if ((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[d] === 1)) got[p]++, got[q]++;
-            }
-          }
-        }
-        for (let z = 1; z < OUT; z++) if (held[z] === 1 && tot[z] > 0 && got[z] > o.wholeShare * tot[z]) (whole[z] = 1), wholeZones++;
-        if (detail) for (let z = 1; z < OUT && z <= shapes.length; z++) if (got[z] > 0) zoneShares.push([shapes[z - 1].id, got[z] / tot[z]]);
-      }
-      for (let j = 0; j < GH; j++) {
-        const row = j * GW, v0 = j * VW, v1 = v0 + VW;
-        for (let i = 0; i + 1 < GW; i++) {
-          const c = row + i, p = D[c], q = D[c + 1];
-          if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT && (((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[c + 1] === 1)) || whole[p] === 1 || whole[q] === 1)) {
-            link(v0 + i + 1, v1 + i + 1);
-          }
-        }
-      }
-      for (let j = 0; j + 1 < GH; j++) {
-        const row = j * GW, v1 = (j + 1) * VW;
-        for (let i = 0; i < GW; i++) {
-          const c = row + i, d = c + GW, p = D[c], q = D[d];
-          if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT && (((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[d] === 1)) || whole[p] === 1 || whole[q] === 1)) {
-            link(v1 + i, v1 + i + 1);
-          }
-        }
-      }
-    }
+    const tot = new Float64Array(OUT + 1), got = new Float64Array(OUT + 1);
+    const bEdges = D instanceof Uint8Array
+      ? wasm.extract_border_edges_u8(D, nearT, held, GW, GH, OUT, allZ, o.wholeShare, tot, got, whole)
+      : wasm.extract_border_edges_u16(D, nearT, held, GW, GH, OUT, allZ, o.wholeShare, tot, got, whole);
+    for (let z = 1; z < OUT; z++) if (whole[z] === 1) wholeZones++;
+    if (detail) for (let z = 1; z < OUT && z <= shapes.length; z++) if (got[z] > 0) zoneShares.push([shapes[z - 1].id, got[z] / tot[z]]);
+    for (let k = 0; k < bEdges.length; k += 2) link(bEdges[k], bEdges[k + 1]);
     const coastal = (v: number) => { const i = v % VW, j = Math.floor(v / VW); return !isZ(zl(i - 1, j - 1)) || !isZ(zl(i, j - 1)) || !isZ(zl(i - 1, j)) || !isZ(zl(i, j)); };
     const isEnd = (v: number) => adj.get(v)!.length !== 2 || coastal(v);
     const used = new Set<number>(), NV = VW * (GH + 1), ek = (a: number, b: number) => (a < b ? a * NV + b : b * NV + a);
@@ -1227,65 +917,7 @@ export function drawnMass(C: Carry, s: number, wn: number): number {
   return found;
 }
 
-/** the carry's solver over the matrix A it was made with (its multigrid made with it): `changed` after the caller
- * changed A's entries `at`, `remake` its multigrid from A as it is, `solve` as pcg9 below */
-export interface CarrySolver {
-  changed(at: number[]): void;
-  remake(): void;
-  solve(b: Float64Array, x: Float64Array, tol: number, maxIt: number, on: [boolean, boolean]): [number, number];
-  free(): void;
-}
-export type CarrySolverMaker = (gw: number, gh: number, A: Float64Array) => CarrySolver;
-
-function jsCarrySolver(gw: number, gh: number, A: Float64Array): CarrySolver {
-  // the reweighting only scales the stations' stencils, so which nodes have corner terms stays as it is
-  const corner = cornersOf(A);
-  let mg = multigrid(gw, gh, A);
-  return { changed() {}, remake: () => void (mg = multigrid(gw, gh, A)), solve: (b, x, tol, maxIt, on) => pcg9(gw, gh, A, corner, b, x, mg, tol, maxIt, on), free() {} };
-}
-/** the solver sheetLines uses: the JavaScript's below unless the diagram worker sets the WASM one (carryWasm.ts,
- * sim/src/diagram.rs), which gives the same bits faster (T-2589) */
-let carrySolverMaker: CarrySolverMaker | null = null;
-export const setCarrySolver = (make: CarrySolverMaker | null) => void (carrySolverMaker = make);
-
-export interface GridWasm {
-  rasterizeU8: (
-    gw: number, gh: number, x0: number, y0: number, h: number, rx: Float64Array, ry: Float64Array,
-    qx0: number, qy0: number, hd: number, gwD: number, ghD: number, outVal: number, nozVal: number,
-    rx0: number, ry0: number, rr: number, rw: number, rh: number,
-    rowStart: Int32Array, runA: Int32Array, runB: Int32Array, mass: Int32Array, dropped: Uint8Array,
-    zsAt: Int32Array, zsA: Float64Array, zsB: Float64Array, zsZ: Int32Array,
-    tw: number, th: number, tc: number, tLim: number, dT: Uint16Array,
-    d: Uint8Array, dm: Int32Array, nearT: Uint8Array,
-  ) => void;
-  rasterizeU16: (
-    gw: number, gh: number, x0: number, y0: number, h: number, rx: Float64Array, ry: Float64Array,
-    qx0: number, qy0: number, hd: number, gwD: number, ghD: number, outVal: number, nozVal: number,
-    rx0: number, ry0: number, rr: number, rw: number, rh: number,
-    rowStart: Int32Array, runA: Int32Array, runB: Int32Array, mass: Int32Array, dropped: Uint8Array,
-    zsAt: Int32Array, zsA: Float64Array, zsB: Float64Array, zsZ: Int32Array,
-    tw: number, th: number, tc: number, tLim: number, dT: Uint16Array,
-    d: Uint16Array, dm: Int32Array, nearT: Uint8Array,
-  ) => void;
-  pastEdgeFillU8: (d: Uint8Array, gw: number, gh: number, outVal: number, nozVal: number, bigN: number, edgeR: number, bs: number, rB: number) => void;
-  pastEdgeFillU16: (d: Uint16Array, gw: number, gh: number, outVal: number, nozVal: number, bigN: number, edgeR: number, bs: number, rB: number) => void;
-  majorityCleanU8: (d: Uint8Array, pill: Uint8Array, gw: number, gh: number, outVal: number) => void;
-  majorityCleanU16: (d: Uint16Array, pill: Uint8Array, gw: number, gh: number, outVal: number) => void;
-  dropSmallU8: (d: Uint8Array, pill: Uint8Array, gw: number, gh: number, outVal: number, nozVal: number, hd2: number) => void;
-  dropSmallU16: (d: Uint16Array, pill: Uint8Array, gw: number, gh: number, outVal: number, nozVal: number, hd2: number) => void;
-  extractCoastEdgesU8: (d: Uint8Array, wm: Uint8Array, gw: number, gh: number, outVal: number) => Int32Array;
-  extractCoastEdgesU16: (d: Uint16Array, wm: Uint8Array, gw: number, gh: number, outVal: number) => Int32Array;
-  extractBorderEdgesU8: (d: Uint8Array, nearT: Uint8Array, held: Uint8Array, gw: number, gh: number, outVal: number, allZ: boolean, wholeShare: number, tot: Float64Array, got: Float64Array, whole: Uint8Array) => Int32Array;
-  extractBorderEdgesU16: (d: Uint16Array, nearT: Uint8Array, held: Uint8Array, gw: number, gh: number, outVal: number, allZ: boolean, wholeShare: number, tot: Float64Array, got: Float64Array, whole: Uint8Array) => Int32Array;
-}
-let gridWasm: GridWasm | null = null;
-export const setGridWasm = (w: GridWasm | null) => void (gridWasm = w);
-
-// ---- the carry's least squares: a 9-point matrix on the lattice (slot (dj + 1) * 3 + di + 1 per node), solved by
-// conjugate gradients with a multigrid V-cycle (operator-dependent prolongation, Galerkin coarse levels, Gauss-Seidel),
-// both axes at once: vectors hold x and y per node, interleaved. A node's terms are summed in one fixed order (itself,
-// west, east, the row below, the row above), the same on the lattice's edges with the terms off it left out; inside it
-// the loops need no tests.
+// ---- the carry's 9-point matrix on the lattice (slot (dj + 1) * 3 + di + 1 per node), solved by CarrySolver in WASM
 function carryMatrix(gw: number, gh: number, lamH: Float64Array, lamV: Float64Array, bn: Int32Array, bw: Float64Array, ws: Float64Array): Float64Array {
   const N = gw * gh, A = new Float64Array(N * 9);
   for (let v = 0; v < N; v++) {
@@ -1298,260 +930,4 @@ function carryMatrix(gw: number, gh: number, lamH: Float64Array, lamV: Float64Ar
     A[u * 9 + (dj + 1) * 3 + di + 1] += ws[s] * bw[k + p] * bw[k + q];
   }
   return A;
-}
-/** y = A x at node (i, j) on the lattice's edge, or from - A x */
-function mulEdge(nx: number, ny: number, A: Float64Array, x: Float64Array, y: Float64Array, i: number, j: number, from: Float64Array | null) {
-  const v = j * nx + i, b = v * 9, p = 2 * v, q = 2 * nx;
-  let sx = A[b + 4] * x[p], sy = A[b + 4] * x[p + 1];
-  if (i > 0) (sx += A[b + 3] * x[p - 2]), (sy += A[b + 3] * x[p - 1]);
-  if (i + 1 < nx) (sx += A[b + 5] * x[p + 2]), (sy += A[b + 5] * x[p + 3]);
-  if (j > 0) {
-    (sx += A[b + 1] * x[p - q]), (sy += A[b + 1] * x[p - q + 1]);
-    if (i > 0) (sx += A[b] * x[p - q - 2]), (sy += A[b] * x[p - q - 1]);
-    if (i + 1 < nx) (sx += A[b + 2] * x[p - q + 2]), (sy += A[b + 2] * x[p - q + 3]);
-  }
-  if (j + 1 < ny) {
-    (sx += A[b + 7] * x[p + q]), (sy += A[b + 7] * x[p + q + 1]);
-    if (i > 0) (sx += A[b + 6] * x[p + q - 2]), (sy += A[b + 6] * x[p + q - 1]);
-    if (i + 1 < nx) (sx += A[b + 8] * x[p + q + 2]), (sy += A[b + 8] * x[p + q + 3]);
-  }
-  if (from) (y[p] = from[p] - sx), (y[p + 1] = from[p + 1] - sy);
-  else (y[p] = sx), (y[p + 1] = sy);
-}
-/** per node whether any of its corner terms is not 0 (on the finest level only stations' nodes have them: a term of 0
- * left out adds nothing) */
-function cornersOf(A: Float64Array): Uint8Array {
-  const N = A.length / 9, f = new Uint8Array(N);
-  for (let v = 0, b = 0; v < N; v++, b += 9) f[v] = +(A[b] !== 0 || A[b + 2] !== 0 || A[b + 6] !== 0 || A[b + 8] !== 0);
-  return f;
-}
-function mul9(nx: number, ny: number, A: Float64Array, x: Float64Array, y: Float64Array, corner: Uint8Array, from: Float64Array | null = null) {
-  const q = 2 * nx;
-  for (let j = 0; j < ny; j++) {
-    if (j === 0 || j + 1 === ny || nx < 3) {
-      for (let i = 0; i < nx; i++) mulEdge(nx, ny, A, x, y, i, j, from);
-      continue;
-    }
-    mulEdge(nx, ny, A, x, y, 0, j, from);
-    for (let v = j * nx + 1, b = v * 9, p = 2 * v, end = j * nx + nx - 1; v < end; v++, b += 9, p += 2) {
-      const a1 = A[b + 1], a3 = A[b + 3], a4 = A[b + 4], a5 = A[b + 5], a7 = A[b + 7];
-      let sx = a4 * x[p], sy = a4 * x[p + 1];
-      (sx += a3 * x[p - 2]), (sy += a3 * x[p - 1]);
-      (sx += a5 * x[p + 2]), (sy += a5 * x[p + 3]);
-      (sx += a1 * x[p - q]), (sy += a1 * x[p - q + 1]);
-      if (corner[v]) {
-        const a0 = A[b], a2 = A[b + 2], a6 = A[b + 6], a8 = A[b + 8];
-        (sx += a0 * x[p - q - 2]), (sy += a0 * x[p - q - 1]);
-        (sx += a2 * x[p - q + 2]), (sy += a2 * x[p - q + 3]);
-        (sx += a7 * x[p + q]), (sy += a7 * x[p + q + 1]);
-        (sx += a6 * x[p + q - 2]), (sy += a6 * x[p + q - 1]);
-        (sx += a8 * x[p + q + 2]), (sy += a8 * x[p + q + 3]);
-      } else (sx += a7 * x[p + q]), (sy += a7 * x[p + q + 1]);
-      if (from) (y[p] = from[p] - sx), (y[p + 1] = from[p + 1] - sy);
-      else (y[p] = sx), (y[p + 1] = sy);
-    }
-    mulEdge(nx, ny, A, x, y, nx - 1, j, from);
-  }
-}
-/** one Gauss-Seidel step at node (i, j) on the lattice's edge */
-function gsEdge(nx: number, ny: number, A: Float64Array, x: Float64Array, r: Float64Array, i: number, j: number) {
-  const v = j * nx + i, b = v * 9, p = 2 * v, q = 2 * nx;
-  let sx = r[p], sy = r[p + 1];
-  if (i > 0) (sx -= A[b + 3] * x[p - 2]), (sy -= A[b + 3] * x[p - 1]);
-  if (i + 1 < nx) (sx -= A[b + 5] * x[p + 2]), (sy -= A[b + 5] * x[p + 3]);
-  if (j > 0) {
-    (sx -= A[b + 1] * x[p - q]), (sy -= A[b + 1] * x[p - q + 1]);
-    if (i > 0) (sx -= A[b] * x[p - q - 2]), (sy -= A[b] * x[p - q - 1]);
-    if (i + 1 < nx) (sx -= A[b + 2] * x[p - q + 2]), (sy -= A[b + 2] * x[p - q + 3]);
-  }
-  if (j + 1 < ny) {
-    (sx -= A[b + 7] * x[p + q]), (sy -= A[b + 7] * x[p + q + 1]);
-    if (i > 0) (sx -= A[b + 6] * x[p + q - 2]), (sy -= A[b + 6] * x[p + q - 1]);
-    if (i + 1 < nx) (sx -= A[b + 8] * x[p + q + 2]), (sy -= A[b + 8] * x[p + q + 3]);
-  }
-  const d = A[b + 4];
-  (x[p] = d > 0 ? sx / d : 0), (x[p + 1] = d > 0 ? sy / d : 0);
-}
-function gs9(nx: number, ny: number, A: Float64Array, x: Float64Array, r: Float64Array, fwd: boolean, corner: Uint8Array) {
-  const q = 2 * nx;
-  for (let jj = 0; jj < ny; jj++) {
-    const j = fwd ? jj : ny - 1 - jj;
-    if (j === 0 || j + 1 === ny || nx < 3) {
-      for (let ii = 0; ii < nx; ii++) gsEdge(nx, ny, A, x, r, fwd ? ii : nx - 1 - ii, j);
-      continue;
-    }
-    // inside the row (first to last, or back) the terms off the lattice need no tests, and a node with no corner terms
-    // skips them
-    const v0 = fwd ? j * nx + 1 : j * nx + nx - 2, dv = fwd ? 1 : -1;
-    gsEdge(nx, ny, A, x, r, fwd ? 0 : nx - 1, j);
-    for (let k = 0, v = v0; k < nx - 2; k++, v += dv) {
-      const b = v * 9, p = 2 * v;
-      const a1 = A[b + 1], a3 = A[b + 3], a5 = A[b + 5], a7 = A[b + 7], d = A[b + 4];
-      let sx = r[p], sy = r[p + 1];
-      (sx -= a3 * x[p - 2]), (sy -= a3 * x[p - 1]);
-      (sx -= a5 * x[p + 2]), (sy -= a5 * x[p + 3]);
-      (sx -= a1 * x[p - q]), (sy -= a1 * x[p - q + 1]);
-      if (corner[v]) {
-        const a0 = A[b], a2 = A[b + 2], a6 = A[b + 6], a8 = A[b + 8];
-        (sx -= a0 * x[p - q - 2]), (sy -= a0 * x[p - q - 1]);
-        (sx -= a2 * x[p - q + 2]), (sy -= a2 * x[p - q + 3]);
-        (sx -= a7 * x[p + q]), (sy -= a7 * x[p + q + 1]);
-        (sx -= a6 * x[p + q - 2]), (sy -= a6 * x[p + q - 1]);
-        (sx -= a8 * x[p + q + 2]), (sy -= a8 * x[p + q + 3]);
-      } else (sx -= a7 * x[p + q]), (sy -= a7 * x[p + q + 1]);
-      (x[p] = d > 0 ? sx / d : 0), (x[p + 1] = d > 0 ? sy / d : 0);
-    }
-    gsEdge(nx, ny, A, x, r, fwd ? nx - 1 : 0, j);
-  }
-}
-/** one V-cycle of the levels from (nx, ny, A) as a preconditioner: z from r */
-function multigrid(nx0: number, ny0: number, A0: Float64Array): (r: Float64Array, z: Float64Array) => void {
-  // per level its matrix, and (but the coarsest) each node's 4 coarse parents and weights (pc, pw; unused slots weight 0,
-  // after the node's pn used ones)
-  const lev: { nx: number; ny: number; A: Float64Array; corner: Uint8Array; x: Float64Array; b: Float64Array; r: Float64Array; pc: Int32Array; pw: Float64Array; pn: Uint8Array }[] = [];
-  let nx = nx0, ny = ny0, A = A0;
-  for (;;) {
-    const N = nx * ny, L = { nx, ny, A, corner: cornersOf(A), x: new Float64Array(2 * N), b: new Float64Array(2 * N), r: new Float64Array(2 * N), pc: new Int32Array(0), pw: new Float64Array(0), pn: new Uint8Array(0) };
-    lev.push(L);
-    if (nx <= 5 && ny <= 5) break;
-    const cx = (nx >> 1) + 1, cy = (ny >> 1) + 1, C = new Float64Array(cx * cy * 9), pc = new Int32Array(4 * N), pw = new Float64Array(4 * N);
-    // the prolongation follows the matrix (black box multigrid, Dendy 1982): a node between two coarse ones takes them by
-    // its stencil's couplings toward each, collapsed across; a node between four, by its own stencil over its
-    // neighbours as they are taken. So a land mass coupled to its neighbours only through water is moved as one.
-    const at = (i: number, j: number, k: number) => A[(j * nx + i) * 9 + k];
-    const line = (i: number, j: number, horiz: boolean): [number, number] => {
-      // past the lattice's last node (an even count: the coarse level's last node has no fine one)
-      if (i >= nx || j >= ny) return [0, 0];
-      const c = horiz ? at(i, j, 1) + at(i, j, 4) + at(i, j, 7) : at(i, j, 3) + at(i, j, 4) + at(i, j, 5);
-      const lo = horiz ? at(i, j, 0) + at(i, j, 3) + at(i, j, 6) : at(i, j, 0) + at(i, j, 1) + at(i, j, 2);
-      const hi = horiz ? at(i, j, 2) + at(i, j, 5) + at(i, j, 8) : at(i, j, 6) + at(i, j, 7) + at(i, j, 8);
-      return c > 1e-300 ? [-lo / c, -hi / c] : [0.5, 0.5];
-    };
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const v = j * nx + i, b = 4 * v, I = i >> 1, J = j >> 1, oi = i & 1, oj = j & 1;
-      if (!oi && !oj) (pc[b] = J * cx + I), (pw[b] = 1);
-      else if (oi && !oj) { const [w0, w1] = line(i, j, true); (pc[b] = J * cx + I), (pw[b] = w0), (pc[b + 1] = J * cx + I + 1), (pw[b + 1] = w1); }
-      else if (!oi && oj) { const [w0, w1] = line(i, j, false); (pc[b] = J * cx + I), (pw[b] = w0), (pc[b + 1] = (J + 1) * cx + I), (pw[b + 1] = w1); }
-      else {
-        // corners SW, SE, NW, NE; the edge neighbours W, E (vertical lines), S, N (horizontal) by their own weights
-        const c = at(i, j, 4), [wS, wN] = line(i - 1, j, false), [eS, eN] = line(i + 1, j, false), [sW, sE] = line(i, j - 1, true), [nW, nE] = line(i, j + 1, true);
-        const aW = at(i, j, 3), aE = at(i, j, 5), aS = at(i, j, 1), aN = at(i, j, 7);
-        const k = c > 1e-300 ? -1 / c : 0;
-        (pc[b] = J * cx + I), (pw[b] = k * (at(i, j, 0) + aW * wS + aS * sW));
-        (pc[b + 1] = J * cx + I + 1), (pw[b + 1] = k * (at(i, j, 2) + aE * eS + aS * sE));
-        (pc[b + 2] = (J + 1) * cx + I), (pw[b + 2] = k * (at(i, j, 6) + aW * wN + aN * nW));
-        (pc[b + 3] = (J + 1) * cx + I + 1), (pw[b + 3] = k * (at(i, j, 8) + aE * eN + aN * nE));
-        if (c <= 1e-300) for (let q = 0; q < 4; q++) pw[b + q] = 0.25;
-      }
-    }
-    // C = P^T A P
-    for (let v = 0; v < N; v++) {
-      for (let k = 0; k < 9; k++) {
-        const a = A[v * 9 + k];
-        if (!a) continue;
-        const w = v + (Math.floor(k / 3) - 1) * nx + (k % 3) - 1;
-        for (let p = 0; p < 4; p++) {
-          const wu = pw[4 * v + p] * a;
-          if (!wu) continue;
-          const U = pc[4 * v + p], UI = U % cx, UJ = (U - UI) / cx;
-          for (let p2 = 0; p2 < 4; p2++) {
-            const ww = pw[4 * w + p2];
-            if (!ww) continue;
-            const U2 = pc[4 * w + p2], I2 = U2 % cx, J2 = (U2 - I2) / cx;
-            C[U * 9 + (J2 - UJ + 1) * 3 + (I2 - UI + 1)] += wu * ww;
-          }
-        }
-      }
-    }
-    const pn = new Uint8Array(N);
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) pn[j * nx + i] = (i & 1 ? 2 : 1) * (j & 1 ? 2 : 1);
-    (L.pc = pc), (L.pw = pw), (L.pn = pn);
-    (nx = cx), (ny = cy), (A = C);
-  }
-  // the coarsest by a dense Cholesky factor
-  const L = lev[lev.length - 1], m = L.nx * L.ny, M = new Float64Array(m * m);
-  for (let v = 0; v < m; v++) for (let k = 0; k < 9; k++) {
-    const i2 = (v % L.nx) + (k % 3) - 1, j2 = Math.floor(v / L.nx) + Math.floor(k / 3) - 1;
-    if (i2 >= 0 && j2 >= 0 && i2 < L.nx && j2 < L.ny) M[v * m + j2 * L.nx + i2] += L.A[v * 9 + k];
-  }
-  let tr = 0;
-  for (let i = 0; i < m; i++) tr += M[i * m + i];
-  for (let i = 0; i < m; i++) M[i * m + i] += (1e-9 * tr) / m + 1e-300;
-  for (let i = 0; i < m; i++) for (let j = 0; j <= i; j++) {
-    let s = M[i * m + j];
-    for (let k = 0; k < j; k++) s -= M[i * m + k] * M[j * m + k];
-    M[i * m + j] = i === j ? Math.sqrt(Math.max(s, 1e-300)) : s / M[j * m + j];
-  }
-  const yv = new Float64Array(m);
-  const dense = (b: Float64Array, x: Float64Array) => {
-    for (let a = 0; a < 2; a++) {
-      for (let i = 0; i < m; i++) { let s = b[2 * i + a]; for (let k = 0; k < i; k++) s -= M[i * m + k] * yv[k]; yv[i] = s / M[i * m + i]; }
-      for (let i = m - 1; i >= 0; i--) { let s = yv[i]; for (let k = i + 1; k < m; k++) s -= M[k * m + i] * x[2 * k + a]; x[2 * i + a] = s / M[i * m + i]; }
-    }
-  };
-  const cycle = (d: number) => {
-    const F = lev[d];
-    if (d === lev.length - 1) return dense(F.b, F.x);
-    F.x.fill(0);
-    gs9(F.nx, F.ny, F.A, F.x, F.b, true, F.corner);
-    mul9(F.nx, F.ny, F.A, F.x, F.r, F.corner, F.b);
-    const C = lev[d + 1];
-    C.b.fill(0);
-    const { pc, pw, pn } = F, N = F.nx * F.ny, Cb = C.b, Cx = C.x, Fr = F.r, Fx = F.x;
-    // a parent of weight 0 (the unused slots) adds nothing either way, so only the node's pn are read
-    for (let v = 0; v < N; v++) {
-      const rx = Fr[2 * v], ry = Fr[2 * v + 1];
-      if (rx || ry) for (let p = 4 * v, e = p + pn[v]; p < e; p++) { const c = 2 * pc[p], w = pw[p]; (Cb[c] += w * rx), (Cb[c + 1] += w * ry); }
-    }
-    cycle(d + 1);
-    for (let v = 0; v < N; v++) {
-      let sx = 0, sy = 0;
-      for (let p = 4 * v, e = p + pn[v]; p < e; p++) { const c = 2 * pc[p], w = pw[p]; (sx += w * Cx[c]), (sy += w * Cx[c + 1]); }
-      (Fx[2 * v] += sx), (Fx[2 * v + 1] += sy);
-    }
-    gs9(F.nx, F.ny, F.A, F.x, F.b, false, F.corner);
-  };
-  return (r, z) => { lev[0].b.set(r); cycle(0); z.set(lev[0].x); };
-}
-/** conjugate gradients on A x = b from x for each axis `on` (x and y interleaved), preconditioned by `prec`; each
- * axis's iterations. An axis settled or off is left as it is while the other goes on. */
-function pcg9(nx: number, ny: number, A: Float64Array, corner: Uint8Array, b: Float64Array, x: Float64Array, prec: (r: Float64Array, z: Float64Array) => void, tol: number, maxIt: number, on: [boolean, boolean]): [number, number] {
-  const m = x.length, r = new Float64Array(m), z = new Float64Array(m), p = new Float64Array(m), q = new Float64Array(m);
-  const it: [number, number] = [0, 0], go = [on[0] && maxIt > 0, on[1] && maxIt > 0];
-  mul9(nx, ny, A, x, q, corner);
-  let bn0 = 0, bn1 = 0;
-  for (let i = 0; i < m; i += 2) (r[i] = b[i] - q[i]), (bn0 += b[i] * b[i]), (r[i + 1] = b[i + 1] - q[i + 1]), (bn1 += b[i + 1] * b[i + 1]);
-  const bn = [Math.sqrt(bn0) || 1, Math.sqrt(bn1) || 1];
-  prec(r, z);
-  p.set(z);
-  let rz0 = 0, rz1 = 0;
-  for (let i = 0; i < m; i += 2) (rz0 += r[i] * z[i]), (rz1 += r[i + 1] * z[i + 1]);
-  const rz = [rz0, rz1];
-  while (go[0] || go[1]) {
-    mul9(nx, ny, A, p, q, corner);
-    let pq0 = 0, pq1 = 0;
-    for (let i = 0; i < m; i += 2) (pq0 += p[i] * q[i]), (pq1 += p[i + 1] * q[i + 1]);
-    const pq = [pq0, pq1];
-    for (let a = 0; a < 2; a++) {
-      if (!go[a]) continue;
-      if (!(pq[a] > 0)) { go[a] = false; continue; }
-      const al = rz[a] / pq[a];
-      let rn = 0;
-      for (let i = a; i < m; i += 2) (x[i] += al * p[i]), (r[i] -= al * q[i]), (rn += r[i] * r[i]);
-      if (Math.sqrt(rn) / bn[a] < tol) (it[a]++, (go[a] = false));
-    }
-    if (!go[0] && !go[1]) break;
-    prec(r, z);
-    let rz20 = 0, rz21 = 0;
-    for (let i = 0; i < m; i += 2) (rz20 += r[i] * z[i]), (rz21 += r[i + 1] * z[i + 1]);
-    const rz2 = [rz20, rz21];
-    for (let a = 0; a < 2; a++) {
-      if (!go[a]) continue;
-      const be = rz2[a] / rz[a];
-      rz[a] = rz2[a];
-      for (let i = a; i < m; i += 2) p[i] = z[i] + be * p[i];
-      if (++it[a] >= maxIt) go[a] = false;
-    }
-  }
-  return it;
 }

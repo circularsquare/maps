@@ -555,7 +555,7 @@ notes/T-3817.md]
   force is bold in today's section only; each section's dots are its
   own kind of day's (today's, else a weekday's or a Saturday's). A stepper's hover counts the fleet over both
   kinds of day.
-- **Headways for new lines**, under the table (the heading names the selected line's kind: regular, tram, high-speed, bus or ferry): the
+- **Headways for new lines**, under the table once the line has a stop (the heading names its mode): the
   headways every new line of that kind starts with, not set until the player sets one (a new game has none, so a first rail line runs on
   train counts, which give no fixed headway to show; a bus or ferry line shows its tool's headways until one is set, 8, 15 and 30 min for
   a bus, 20, 30 and 60 for a boat, `NEW_LINE`). Set as default makes this line's headways the default for its kind (a line on counts is
@@ -564,9 +564,10 @@ notes/T-3817.md]
   selected line; a default set from a line of three rows is high, medium and low, and read at four or five rows runs high's in the
   morning, at midday and in the afternoon; one set from a line of four or five rows keeps a headway per period, and a line of fewer rows
   reads each row as the shortest of its periods'; a new line takes one for each of the game's rows. Saved with the game
-  (`SaveHeader.newHeadway` {rail, tram, fast, bus, ferry}); the clock worker applies them to each new rail line after it is
-  made, as a second edit, a line that cannot pay for the trains they ask staying on its counts, and makes a new bus or ferry line at them;
-  a new bus or ferry line takes the weekend percent for new lines as a rail line does. Then the departures board.
+  (`SaveHeader.newHeadway`, one key per mode). At a first stop, zero counts, zero headways and any saved default take the mode's default.
+  Without one, zero headways stay on Headway and other inherited defaults revert to zero counts. Later mode changes replace only the old default. Manual schedules stay,
+  as do counts if the trains cost too much. Bus and ferry lines start with their headways and the same weekend
+  percent as rail. Then the departures board.
 - **A bus or ferry line's**: the same two-column layout in buses or boats: on the left the
   periods, the table with its Weekdays and Weekends sections and its hours, the default headways, and the departures
   board (for every stop, street stops included); on the right the timetable over the chart, with no track limits,

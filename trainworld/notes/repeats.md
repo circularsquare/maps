@@ -238,7 +238,8 @@ meanwhile.
 
 ## Fake crossovers and tracks stepping sideways at a joint
 
-- **Status 12-25:** not reported by her since 12-15.
+- **Status 12-28:** not reported by her since 12-15. T-8190's count over 59 saves: 2 places in one game (New York, 0.5.2) where the rails jump 3 m
+  between or at stations, one of two neighbours holding its tracks apart and the other closing. With T-8179's landing 1.
 - Her words: 12-11: every crossover mark should be one she can select and delete (R13). 12-14, Berlin: "i made a 6 track and
   then deleted two of them. it made a diagonal fake crossover that i cant select! this is bad, we tried to get rid of these
   and i thought we completely got rid of these." Then "this blue line ... gets forced along these fake crossovers", and

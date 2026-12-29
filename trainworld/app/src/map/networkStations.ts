@@ -11,21 +11,17 @@ import { placeFacilities, type FacilityCache } from "./facilityPlace";
 import { toLocal, WORLD_ANCHOR } from "./geo";
 import { sameNumbers } from "../same";
 import {
-  StrokeLog,
-  leadStrokes,
   netWork,
-  sameCalls,
   stationTrust,
   type EdgeDiff,
   type EdgeSide,
   type EdgesBuildResult,
   type LoopKept,
   type NodeEnds,
-  type StrokeAdd,
 } from "./networkEdges";
 import { platformShapeAt } from "./networkEval";
 import type { LinesBuildResult } from "./networkLines";
-import type { ExtraStationBoxes, NetPatch, Strokes, WedgeDraw } from "./networkTypes";
+import type { ExtraStationBoxes, NetPatch, WedgeDraw } from "./networkTypes";
 import { fault } from "./selfTest";
 import {
   PLATFORM_POINTS,
@@ -53,9 +49,7 @@ import {
   type PlatformSpan,
 } from "./stationGeometry";
 import { stationOutside } from "./stationSide";
-import type { singleSplitEnds } from "./terminalBays";
 import {
-  StrokeBuilder,
   drawnEach,
   oneBox,
   oneTrack,
@@ -255,7 +249,6 @@ export interface StationsCacheView {
   ways: { side: EdgeSide; counts: Map<number, number>; ways: Map<number, number[]> } | null;
   lined: { side: EdgeSide; counts: Map<number, number>; lined: Set<number> } | null;
   bldBoxes: EdgeBoxes;
-  turnStrokes: { calls: StrokeAdd[]; strokes: Strokes<Float64Array> } | null;
   outside: Map<number, StationOutsideCache>;
   stArr: StationArrCache | null;
   nodes: { rows: readonly ClockState["nodes"][number][]; idx?: Int32Array; st?: ClockState["nodes"][number][]; jn?: ClockState["nodes"][number][]; stationIds?: string[] } | null;
@@ -276,8 +269,6 @@ export interface StationsBuildResult {
   stationWedges: WedgeDraw<Float64Array>[];
   plannedStations?: { count: number; st: Float64Array; axis: Float32Array; shape: Float32Array; line: Float32Array };
   extraBoxes?: ExtraStationBoxes<Float64Array>;
-  turnStrokes: { calls: StrokeAdd[]; strokes: Strokes<Float64Array> };
-  turnbacks: Strokes<Float64Array>;
   stIndex: Map<number, number>;
   stationsSeen: Map<number, StationCacheEntry>;
   outsideSeen: Map<number, StationOutsideCache>;
@@ -287,7 +278,7 @@ export interface StationsBuildResult {
   nodeWorld: { get: (id: number, plan?: boolean) => readonly [number, number] | undefined };
 }
 
-/** Build or incrementally patch station shapes, boxes, wedges, planned platforms, and turnback leads (`networkSteps` stations stage). */
+/** Build or incrementally patch station shapes, boxes, wedges, and planned platforms (`networkSteps` stations stage). */
 export function buildStations(
   s: ClockState,
   cache: StationsCacheView,
@@ -297,7 +288,6 @@ export function buildStations(
   diff: EdgeDiff | null,
   nodeDiff: Set<number> | null,
   nodesSame: boolean,
-  splits: ReturnType<typeof singleSplitEnds>,
   eb: EdgesBuildResult,
   lb: Pick<LinesBuildResult, "countsWas" | "counted">,
   lap: (k: string) => void,
@@ -387,16 +377,6 @@ export function buildStations(
     const p = edgePts.get(id), e = edgeEnds.get(id);
     return !p || !e ? new Float64Array(0) : e.a === node ? p : reversed(p);
   };
-  // T-3955, T-5052: single-lead links alone (turnback crossovers are real track); drawn again each build (they are
-  // few), keeping the last build's strokes when the calls match
-  const leadLog = new StrokeLog();
-  leadStrokes(leadLog as unknown as StrokeBuilder, s.edges, s.render.edgeRails);
-  let turnStrokes = cache.turnStrokes;
-  if (!turnStrokes || !sameCalls(turnStrokes.calls, leadLog.calls)) {
-    turnStrokes = { calls: leadLog.calls, strokes: StrokeBuilder.worldStrokes(leadLog.calls) };
-  }
-  const turnbacks = turnStrokes.strokes;
-  lap("stations.turnbacks");
   // The station dot sits on the track: its node position, from the world polyline of an edge
   // that ends there (exact), else converted from lng/lat by the label code.
   const xy = cache.stArr?.xy ?? new WeakMap<NodeEnds, readonly [number, number]>();
@@ -416,7 +396,7 @@ export function buildStations(
   };
   const edgesOf = (node: number) => (waysAt.get(node) ?? []).map((id) => edgeEnds.get(id)!);
   // T-4153: the stations whose numbers may differ from the last finished build's (`NetCache.stArr`): those at a node whose
-  // row, edges, ways, lines through it or stops changed, at an end of a piece of track made again, whose split changed,
+  // row, edges, ways, lines through it or stops changed, at an end of a piece of track made again,
   // and single-track ones whose way out to a join read an edge or node that changed; null: every one
   const ka = cache.stArr;
   let stDirty: Set<number> | null = null;
@@ -430,10 +410,6 @@ export function buildStations(
     for (const n of waysNew) d.add(n);
     if (fault !== "st-lined") for (const n of linedNew) d.add(n);
     if (!stationTrust) for (const n of counted.stops) d.add(n);
-    if (splits !== kept0.splits) {
-      for (const n of splits.stations) if (!kept0.splits.stations.has(n)) d.add(n);
-      for (const n of kept0.splits.stations) if (!splits.stations.has(n)) d.add(n);
-    }
     const rowMoved = (e: number) => rowsNew.has(e) || gone.has(e);
     // (a station inside a piece is drawn along it; T-5429: any station's box spans the piece its slots count on)
     for (const n of st) {
@@ -462,10 +438,8 @@ export function buildStations(
     const slotPts = slotPiece !== undefined ? edgePts.get(slotPiece) : undefined;
     const end = piece === undefined && ids.length && slotEdge && slotPts ? { first: way(n.id, ids[first]), pts: slotPts, atA: slotEdge.a === n.id } : undefined;
     const slotted = slotPiece !== undefined && (piece !== undefined || ids.length > 0);
-    // T-5891: a station whose platforms are on one track, edges laid on at most one side of it, and whose track doesn't
-    // split round a loop there (T-3564) has one box over that track (`oneBox`), laid over the base box below
-    const split = splits.stations.has(n.id);
-    const isOne = slotted && !split && !!oneTrack(n);
+    // A platform on just one side gets an asymmetric box over its track.
+    const isOne = slotted && !!oneTrack(n);
     const tram = !!(isTram(n) || n.brtStation);
     const spans = slotted && !isOne ? stationSpans(n.slotOffs, n.slots, !!n.plannedSlots?.length, end, n.lineOffs, n.faces, { lat: n.lat, beside: n.beside, tram }) : [];
     const sameSpans = (a: readonly PlatformSpan[] | undefined, b: readonly PlatformSpan[]) => {
@@ -539,7 +513,7 @@ export function buildStations(
     stationLine.set(box.line, i * 2 * PLATFORM_POINTS);
     const drawnSpan = boxSpans(c)[0];
     stationTracks[i] = drawnSpan ? (drawnSpan.off - drawnSpan.mid) / Math.cos(n.lat * Math.PI / 180) : 0;
-    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !one) || split ? 16 : 0) | (one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0) | spanFlags(drawnSpan) | (tram ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
+    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | (pe?.tracks === 2 && !one ? 16 : 0) | (one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0) | spanFlags(drawnSpan) | (tram ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
     return c !== prevC;
   };
   let stPatch: NetPatch["stations"];
@@ -733,7 +707,7 @@ export function buildStations(
 
   return {
     lined, waysAt, st, stationIds, stations, stationAxis, stationShape, stationLine, stationTracks,
-    stationPlatforms, ...(offsets.length ? { platformOffsets: new Float32Array(offsets) } : {}), stationWedges, plannedStations, extraBoxes, turnStrokes, turnbacks, stIndex,
+    stationPlatforms, ...(offsets.length ? { platformOffsets: new Float32Array(offsets) } : {}), stationWedges, plannedStations, extraBoxes, stIndex,
     stationsSeen, outsideSeen, stArr, stPatch, nodeWorld,
   };
 }

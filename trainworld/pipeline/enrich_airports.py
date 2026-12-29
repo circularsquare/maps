@@ -300,6 +300,7 @@ HUB_OD_SHARE = {
     "OTHH": 0.25,  # Doha: 74% transfer (OAG via Gulf Times, 2025)
     "OMDB": 0.5,   # Dubai: 47% connecting (OAG via Gulf Times, 2025)
     "WSSS": 0.7,   # Singapore: no published share found; judgement as Heathrow's
+    "EIDW": 0.95,  # Dublin: 1.7 of 36.43 million transfer (2025, Dublin Airport)
 }
 
 
@@ -464,20 +465,87 @@ def boardings_of(ap, faa, statcan=None):
     return boardings, source
 
 
+def cell_index(header, buf, cells):
+    """Map each H3 id to its cell row, or for a merged pack's split res-8 parent (one id in two
+    zones) to [(row, lat, lon, box), ...] so cell_of picks the zone the point stands in, else the
+    nearest by x_m/y_m."""
+    index = {}
+    dups = {}
+    for i, c in enumerate(cells):
+        k = int(c)
+        if k in index:
+            dups.setdefault(k, [index[k]]).append(i)
+        else:
+            index[k] = i
+    if not dups:
+        return index
+    by_name = {a["name"]: a for a in header.get("arrays", [])}
+    xm = np.frombuffer(buf, "<f4", by_name["x_m"]["count"], by_name["x_m"]["offset"])
+    ym = np.frombuffer(buf, "<f4", by_name["y_m"]["count"], by_name["y_m"]["offset"])
+    origin = header["origin"]
+    lat0, lon0 = float(origin["lat"]), float(origin["lon"])
+    kx = b.R_EARTH * np.cos(np.radians(lat0))
+    to_lat = lambda y: lat0 + float(np.degrees(float(y) / b.R_EARTH))  # noqa: E731
+    to_lon = lambda x: lon0 + float(np.degrees(float(x) / kx))  # noqa: E731
+    g = header.get("gravity")
+    has_zones = bool(g) and all(n in by_name for n in ("zone", "zone_gx", "zone_gy"))
+    if has_zones:
+        zm, (x0, y0) = float(g["zone_m"]), g["grid_origin_m"]
+        dt = {"u8": "u1", "u16": "<u2", "u32": "<u4", "i32": "<i4"}
+        read = lambda n: np.frombuffer(buf, dt[by_name[n]["dtype"]], by_name[n]["count"], by_name[n]["offset"])  # noqa: E731
+        zone, gx, gy = read("zone"), read("zone_gx"), read("zone_gy")
+        side = read("zone_size") if "zone_size" in by_name else np.ones(len(gx), np.int64)
+    for k, idxs in dups.items():
+        entries = []
+        for i in idxs:
+            box = None
+            if has_zones:
+                z = int(zone[i])
+                x1 = x0 + float(gx[z]) * zm
+                y1 = y0 + float(gy[z]) * zm
+                s = float(side[z]) * zm
+                box = (to_lat(y1), to_lat(y1 + s), to_lon(x1), to_lon(x1 + s))
+            entries.append((i, to_lat(ym[i]), to_lon(xm[i]), box))
+        index[k] = entries
+    return index
+
+
+def _pick_cell(entry, lat, lon, holding):
+    if not isinstance(entry, list):
+        return entry, 0.0
+    if holding:
+        inside = [e for e in entry if e[3] is not None and e[3][0] <= lat < e[3][1] and e[3][2] <= lon < e[3][3]]
+        pool = inside or entry
+    else:
+        pool = entry
+    best = min(pool, key=lambda e: (float(metres(lat, lon, e[1], e[2])), e[0]))
+    return best[0], (0.0 if holding else float(metres(lat, lon, best[1], best[2])))
+
+
 def cell_of(index, lat, lon, limit):
-    hid = h3.latlng_to_cell(lat, lon, 9)
-    cell = index.get(h3.str_to_int(hid))
-    if cell is not None:
-        return cell, 0.0
-    def dist(c):
-        la, lo = h3.cell_to_latlng(c)
-        return float(metres(lat, lon, la, lo))
-    # res-9 centres are about 300 m apart: ring k reaches at least 0.26k km
-    candidates = [c for c in h3.grid_disk(hid, max(6, int(limit / 260.0) + 1)) if h3.str_to_int(c) in index]
+    hid9 = h3.latlng_to_cell(lat, lon, 9)
+    entry = index.get(h3.str_to_int(hid9))
+    if entry is not None:
+        return _pick_cell(entry, lat, lon, holding=True)
+    hid8 = h3.cell_to_parent(hid9, 8)
+    entry = index.get(h3.str_to_int(hid8))
+    if entry is not None:
+        return _pick_cell(entry, lat, lon, holding=True)
+    # res-9 centres are about 300 m apart (ring k reaches >= 0.26k km);
+    # res-8 centres are about 800 m apart (ring k reaches >= 0.60k km).
+    # An unmerged pack's index holds only res-9 keys, so the res-8 disk adds nothing there.
+    candidates = [c for c in h3.grid_disk(hid9, max(6, int(limit / 260.0) + 1)) if h3.str_to_int(c) in index]
+    candidates += [c for c in h3.grid_disk(hid8, max(3, int(limit / 600.0) + 1)) if h3.str_to_int(c) in index]
     if not candidates:
         return None, None
-    nearest = min(candidates, key=dist)
-    return (index[h3.str_to_int(nearest)], dist(nearest)) if dist(nearest) <= limit else (None, None)
+    def best_of(c):
+        entry = index[h3.str_to_int(c)]
+        if not isinstance(entry, list):
+            la, lo = h3.cell_to_latlng(c)
+            return entry, float(metres(lat, lon, la, lo))
+        return _pick_cell(entry, lat, lon, holding=False)
+    cell, d = min((best_of(c) for c in candidates), key=lambda cd: cd[1])
+    return (cell, d) if d <= limit else (None, None)
 
 
 NEAR_M = 1000.0  # coastlines are cut from land data: an airport on reclaimed land can sit a few hundred metres outside

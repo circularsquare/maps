@@ -45,6 +45,15 @@ pub(crate) use lattice::level_stretches;
 use eras::{era_var, ERA_LOOKBACK_S};
 use lattice::{DAY_S, MIN_GAP_SHARE};
 
+/// The latest a train is drawn behind its timetable (s): the page's train guard holds none later.
+pub(crate) const LATE_MAX_S: f64 = 1200.0;
+
+/// The `trips` window of the hour's list at `epoch`: every train that can still be on the map in the hour, one
+/// running late included.
+pub(crate) fn hour_window(epoch: f64) -> (f64, f64) {
+    (epoch - LATE_MAX_S, epoch + 3600.0)
+}
+
 /// A physical stop on the path. Several visits can share a timetable row.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Visit {
@@ -490,10 +499,13 @@ impl LineSvc {
     pub fn crush(&self) -> f64 {
         self.car_crush * self.cars.max(1) as f64
     }
-    /// Riders a train, bus or boat takes at its rated load (100%, T-2186): two thirds of its crush
-    /// for all three (T-2919).
+    /// A cabin has a seat for every rider, so its rated load is also its limit.
     pub fn rated(&self) -> f64 {
-        self.crush() * super::boarding::RATED_PER_CAR / super::boarding::CRUSH_PER_CAR
+        if self.train == Some(TrainType::Cabin) {
+            self.crush()
+        } else {
+            self.crush() * super::boarding::RATED_PER_CAR / super::boarding::CRUSH_PER_CAR
+        }
     }
     /// The station node of stop `k` of run `run`, where its riders wait: a rail line's or a ferry line's
     /// (a port); None for a bus line, whose stops have no platform.

@@ -12,7 +12,7 @@ import { useEffect } from "preact/hooks";
 import { clock, lineSeconds } from "./clock";
 import { stationsById, world } from "./world";
 import { queryClock } from "../workers/clockClient";
-import { accountVersion, type CrowdedStretch } from "./boarding";
+import { accountVersion, CABIN_FULL_SHARE, type CrowdedStretch } from "./boarding";
 import { demandView, type DemandView } from "./demand";
 import { linesCalculating, linesPending, type PendingKind } from "./lineFigures";
 import { sameNumbers } from "../same";
@@ -167,7 +167,8 @@ export function crowdIn(v: ArrayLike<number>, periods: readonly number[], stops:
     lines.push(t("today.periodLoad", { span: hourSpan(p.from, p.to), load: loadText(most) }));
   }
   if (!(trains > 0)) return null;
-  const over = per.filter((x) => x >= CROWD_GRADES[0]).length;
+  const crowdedFrom = vehicle === "cabin" ? CABIN_FULL_SHARE : CROWD_GRADES[0];
+  const over = per.filter((x) => x >= crowdedFrom).length;
   // T-2263: the tutorial warns where only a short stretch is full
   const short = guideVerbose.value && over > 0 && over * 2 <= s;
   const tip = `${t("today.peak", { load: loadText(peak) })}\n${tipStrip((flip ? per.slice().reverse() : per).map(crowdColour), true)}`

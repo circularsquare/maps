@@ -477,7 +477,7 @@ fn path_to(a: &TrackApi, from: u32, p: u32, key: u8, dir: u32) -> Option<Vec<Pat
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     l
 }
 

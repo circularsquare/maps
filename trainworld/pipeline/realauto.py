@@ -25,11 +25,11 @@ rail, tram, monorail) with two or more stops in the pack's boundary (+1 km), les
   - routes whose stops inside lie over 15 km apart on average, except airport links inside the pack;
   - unopened routes, routes missing all their listed track, long-distance stubs, internal airport
     shuttles and museum, zoo or national park services (route_drop).
-A relation's stops are put right by its own ways (`tidy_stops`: sorted along the track when listed out of order,
-off-track and repeated stops out (and a train route's nameless end stop beside a named one), a shuttle's
-out-and-back relation read as its first half, and for train and
-subway routes a station the track passes that the relation leaves out added between its first and last stop,
-see notes/T-3782.md); the extract counts `reordered` and `stops_added`.
+A route lists a station whatever role OSM gave it (`read_roles`), an unnamed stop takes a neighbour's name or
+goes (`name_unnamed`, the extract's `unnamed_gone`), and its stops are put in the order they lie along its own
+track (`route_line`). Train and subway lines gain the station their track ends at (`add_ends`) and stations it
+passes (`add_stops`, notes/T-3782.md). The extract counts `reordered` (routes whose stop list changed) and
+`stops_added`.
 A stop's name is its place's: `place_names` takes a platform ending off where the stops are read
 ("Central, Platform 9" is "Central"; a bare number as in "Craigieburn 1" only where a route numbers
 its platforms), and everything after compares names exactly. A station is the stops of one name
@@ -53,7 +53,9 @@ track, terminals and pacing as for the hand-made ones (realcorridors.py, reallev
 in $REALNET_OUT/auto_<id>.log. A city with a keep list (`realauto_keep/<id>.json`, written by `keep`
 from a save: each line's name and stop names) is built from the lines it picks only (`kept`: each
 listed line picks the line of its name sharing the most stop names), so it keeps the size it had
-(T-3790: Moscow keeps v0.4.2's lines, not the extract's ~358). Lines the track model still cannot run go into auto_<id>_drop.json, `drop` takes them out of the network
+(T-3790: Moscow keeps v0.4.2's lines, not the extract's ~358). An end refused for lack of crossover
+room gets one retry farther out (auto_<id>_farther.json). Lines the track model still cannot run go into
+auto_<id>_drop.json, `drop` takes them out of the network
 JSON after `net` (with the lines the keep list does not pick), and the city is built again, until every line runs (at most BUILD_PASSES builds). The first build's network and
 corridors are kept (`<id>_first_real.json`, `<id>_first_real_corridors.json`) when another follows. It writes
 $REALNET_OUT/auto_<id>.json: stations, lines, the first build's lines (`lines_first`), those not running (`left_out`:
@@ -324,8 +326,155 @@ def airports_near(bounds):
     return [(x, y) for x, y in ports if w - dx <= x <= e + dx and s - dy <= y <= n + dy]
 
 
-def track_ways(ms):
-    return [r for ty, r, role in ms if ty == "w" and role in ("", "forward", "backward")]
+NOT_TRACK = re.compile(r"^platform|inactive|depot|yard|siding", re.I)
+
+
+def track_ways(ms, ways):
+    """A relation's ways that are its track. An unusual role (Xi'an's "route") counts when the way is in the rail
+    tables."""
+    return [r for ty, r, role in ms
+            if ty == "w" and (role in ("", "forward", "backward") or (r in ways and not NOT_TRACK.search(role)))]
+
+
+RAIL_STOP = ("stop", "station", "halt", "tram_stop")
+INACTIVE = ("disused", "proposed", "construction", "abandoned")
+
+
+def active(tg):
+    return not any(tg.get(f"{x}:railway") or tg.get(x) for x in INACTIVE) and tg.get("railway") not in INACTIVE \
+        and not UNOPENED.search(tg.get("name", "") + " " + tg.get("name:en", ""))
+
+
+def modes(tg):
+    """The kinds of train a stop node says it is for."""
+    m = {x for x in KINDS if tg.get(x) == "yes"}
+    if tg.get("station") in KINDS:
+        m.add(tg["station"])
+    if tg.get("railway") == "tram_stop":
+        m.add("tram")
+    return m
+
+
+def same_kind(tg, route):
+    """A rail stop node that a route of kind `route` can call at; untagged ones are taken for anything but trams."""
+    if tg.get("railway") not in RAIL_STOP:
+        return False
+    m = modes(tg)
+    if not m:
+        return route != "tram"
+    return route in m or (route in ("tram", "light_rail") and bool(m & {"tram", "light_rail"}))
+
+
+def fold(s):
+    """A name for matching: no case, accents or punctuation."""
+    s = "".join(c for c in unicodedata.normalize("NFKD", s or "").casefold() if not unicodedata.combining(c))
+    return re.sub(r"[^\w]+", " ", s).strip()
+
+
+def label_of(t):
+    # name:en first: Japanese company names match SKIPS_STOPS by accident
+    return " ".join(str(x) for x in (t.get("name:en") or t.get("name"), t.get("ref"), t.get("service")) if x)
+
+
+def read_roles(rels, stops):
+    """`rels` with each route's stops under one role, so that every later reader sees the same list: every station
+    listed, once, whatever role OSM gave it. A route with under two stops by role comes in only when it has 3 or
+    more stations, one that no other route serves, and no name of a stop-skipping service."""
+    rail = defaultdict(list)  # folded name -> [(tags, (lon, lat))] of the rail stations
+    for tg, lon, lat in stops.values():
+        if tg.get("name") and tg.get("railway") in RAIL_STOP and active(tg):
+            rail[fold(unplatformed(tg["name"]))].append((tg, (lon, lat)))
+    routes = {rid: v for rid, v in rels.items() if v[0].get("type") == "route" and v[0].get("route") in KINDS}
+    served = defaultdict(set)  # folded name -> routes listing it
+    spots = defaultdict(list)  # (kind, lon, lat to 0.01 degree) -> [((lon, lat), route)]
+    for rid, (t, ms) in routes.items():
+        for ty, q, role in ms:
+            if ty == "n" and role.startswith(("stop", "platform")) and q in stops:
+                tg, lon, lat = stops[q]
+                served[fold(unplatformed(tg.get("name", "")))].add(rid)
+                spots[t["route"], round(lon, 2), round(lat, 2)].append(((lon, lat), rid))
+
+    def calls(kind, ll, rid):  # another route of this kind stops within 200 m
+        return any(o != rid and metres(ll, p) < 200
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                   for p, o in spots.get((kind, round(round(ll[0], 2) + dx / 100, 2), round(round(ll[1], 2) + dy / 100, 2)), ()))
+
+    out = dict(rels)
+    for rid, (t, ms) in routes.items():
+        has = [q for ty, q, role in ms if ty == "n" and role.startswith("stop")]
+        plat = [q for ty, q, role in ms if ty == "n" and role.startswith("platform")]
+        first = has or plat
+        give = "platform" if plat and not has else "stop"
+        at = [(fold(unplatformed(stops[q][0].get("name", ""))), stops[q][1:3]) for q in first if q in stops]
+        new, admitted = [], False
+        for ty, q, role in ms:
+            extra = bool(has) and role.startswith("platform")
+            if ty == "n" and (role in ("", "station") or extra):
+                ok = False
+                if q in stops:
+                    tg, ll = stops[q][0], stops[q][1:3]
+                    nm = fold(unplatformed(tg.get("name", "")))
+                    ok = bool(nm) and active(tg)
+                    if extra:  # a bus platform beside the track is no stop, unless it carries the station's name
+                        ok = ok and (tg.get("railway") in (*RAIL_STOP, "platform") or bool(modes(tg))
+                                     or any(same_kind(x, t["route"]) and metres(ll, p) < PLACE_M for x, p in rail.get(nm, ())))
+                    else:
+                        ok = ok and tg.get("railway") in RAIL_STOP
+                    ok = ok and not any((n == nm and metres(ll, p) < PLACE_M) or (extra and metres(ll, p) < 60) for n, p in at)
+                if ok:
+                    at.append((nm, ll))
+                    admitted = True
+                    role = give
+                elif extra:
+                    role = ""
+            new.append((ty, q, role))
+        if len(first) < 2:
+            named = [(n, ll) for n, ll in at if n]
+            fresh = any(not served.get(n, set()) - {rid} and not calls(t["route"], ll, rid) for n, ll in named)
+            if not admitted or len({n for n, _ in named}) < 3 or SKIPS_STOPS.search(label_of(t)) or not fresh:
+                continue
+        out[rid] = (t, new)
+    return out
+
+
+def name_unnamed(rels, keep, stops, nodes):
+    """Names for the unnamed stops of the kept routes: the nearest name of the route's own kind within 250 m (100 m
+    for tram and light rail), then for train and metro any name within 250 m. Returns ({node id: its stop entry
+    with the name}, {route id: its stops that go: no name found, or the route calls at that station already}, the
+    ids with no name found)."""
+    import numpy as np
+    ids = np.array(list(stops), dtype=np.int64)
+    ll = np.array([stops[r][1:3] for r in ids.tolist()], float).reshape(-1, 2)
+    named, found, gone = {}, {}, defaultdict(set)
+    for rid in keep:
+        t, ms = rels[rid]
+        members = [q for ty, q, role in ms if ty == "n" and q in nodes and role.startswith(("stop", "platform"))]
+        called = [(q, stops[q][0]["name"], nodes[q]) for q in members if q in stops and stops[q][0].get("name")]
+        for q in members:
+            if q in stops and stops[q][0].get("name"):
+                continue
+            if q not in found:
+                lon, lat = nodes[q]
+                d = np.hypot((ll[:, 0] - lon) * math.cos(math.radians(lat)), ll[:, 1] - lat) * 111195.0
+                near = np.flatnonzero(d <= 250.0)
+                near = [(d[i], stops[int(ids[i])]) for i in near[np.argsort(d[near])] if stops[int(ids[i])][0].get("name")]
+                street = t["route"] in ("tram", "light_rail")
+                hit = next((s for m, s in near if same_kind(s[0], t["route"]) and m <= (100 if street else 250)), None)
+                if hit is None and not street and near:
+                    hit = near[0][1]
+                found[q] = hit
+            hit = found[q]
+            if hit is None:
+                gone[rid].add(q)
+                continue
+            name, place = hit[0]["name"], hit[1:3]
+            if any(o != q and n == name and metres(p, place) < PLACE_M for o, n, p in called):
+                gone[rid].add(q)
+                continue
+            called.append((q, name, place))
+            own = stops[q][0] if q in stops else {}
+            named[q] = ({**own, **{a: b for a, b in hit[0].items() if a.startswith("name")}}, *nodes[q])
+    return named, gone, {q for q, hit in found.items() if hit is None}
 
 
 def route_drop(tags, paths, tracks, ways, xy_of, inside, airports):
@@ -344,7 +493,7 @@ def route_drop(tags, paths, tracks, ways, xy_of, inside, airports):
             return "long-distance stub"
     if any(NON_TRANSIT.search(t.get(key, "")) for t in tags for key in ("operator", "network")):
         return "non-transit operator"
-    if kind in ("light_rail", "monorail") and any(all(metres(a, x) <= AIRPORT_M for p in paths for x in p) for a in airports):
+    if kind != "tram" and any(all(metres(a, x) <= AIRPORT_M for p in paths for x in p) for a in airports):
         return "airport shuttle"
 
 
@@ -391,7 +540,7 @@ def finish_routes(el, shapes, rels, ways, xy_of, inside, airports, drop, master,
         rows = [stops(j) for j in ids]
         paths = [[(x["lon"], x["lat"]) for x in row] for row in rows]
         raw = [rels[j][0] if j in rels else relations[j]["tags"] for j in dict.fromkeys([*ids, i])]
-        tracks = [track_ways(rels[j][1]) for j in ids if j in rels]
+        tracks = [track_ways(rels[j][1], ways) for j in ids if j in rels]
         reason = route_drop(raw, paths, tracks, ways, xy_of, inside, airports)
         if reason:
             drop(reason, tags)
@@ -444,6 +593,7 @@ def cut(pack, rels, stops, ways, xy_of):
     bnd = prepared.prep(boundary)
     w, s, e, n = boundary.bounds
     airports = airports_near(boundary.bounds)
+    rels = read_roles(rels, stops)
 
     def in_pack(ll):
         return w <= ll[0] <= e and s <= ll[1] <= n and bnd.contains(Point(ll))
@@ -487,7 +637,7 @@ def cut(pack, rels, stops, ways, xy_of):
         if t.get("state") in SKIP_STATE or any(t.get(f"{x}:route") for x in ("disused", "proposed")):
             drop("not running", t)
             continue
-        wt = [ways[r][0] for r in track_ways(ms) if r in ways]
+        wt = [ways[r][0] for r in track_ways(ms, ways) if r in ways]
         if wt and sum(x.get("highspeed") == "yes" for x in wt) > MOSTLY * len(wt):
             drop("high-speed track", t)
             continue
@@ -514,27 +664,45 @@ def cut(pack, rels, stops, ways, xy_of):
     as_mapped = stops
     renamed = place_names(stops, routes, k)
     stops = {**stops, **renamed}
+    named, going, nameless = name_unnamed(rels, keep, stops, nodes)
+    stops = {**stops, **named}
+    unnamed_gone = []
+    for rid, ids in going.items():
+        t, ms = rels[rid]
+        unnamed_gone += [f"{t.get('route')} {label_of(t)} at {nodes[r][1]:.4f}, {nodes[r][0]:.4f}" for r in ids & nameless]
+        rels = {**rels, rid: (t, [m for m in ms if not (m[0] == "n" and m[1] in ids)])}
     shapes = defaultdict(list)
     reordered, added = {}, Counter()
 
     import numpy as np
     stop_ids = np.array(sorted(stops), dtype=np.int64)
+    stop_ll = np.array([stops[r][1:3] for r in stop_ids.tolist()], float).reshape(-1, 2)
 
     def stop_tags(r):
         return stops[r][0] if r in stops else {}
     pending = {}
     for rid in keep:
         t, ms = rels[rid]
-        wl = [ways[r][1] for r in track_ways(ms) if r in ways]
-        q = chain(wl, xy_of, k)
+        track = track_ways(ms, ways)
+        wl = [ways[r][1] for r in track if r in ways]
+        listed_stops = [(r, nodes[r]) for ty, r, role in ms if ty == "n" and r in nodes and role.startswith("stop")]
+        q, order, ring, gaps = route_line(listed_stops, wl, len(wl) == len(track), xy_of, k, stop_tags)
         if len(q) >= 2:
             label = " ".join(str(x) for x in [t.get("name"), t.get("name:en"), t.get("ref"), t.get("service")] + [rels[m][0].get("name") for m in masters.get(rid, [])])
-            cands = [] if SKIPS_STOPS.search(label) or t.get("route") not in ADD_KINDS else track_stops(t, masters.get(rid), rels, wl, stops, stop_ids, nodes)
-            listed_stops = [(r, nodes[r]) for ty, r, role in ms if ty == "n" and r in nodes and role.startswith("stop")]
-            fixed, n_add = tidy_stops(listed_stops, q, k, cands, stop_tags=stop_tags, inside=in_pack, train=t.get("route") == "train")
-            pending[rid] = (q, cands, listed_stops, fixed, n_add)
+            cands, fixed, n_add, n_ends = [], None, 0, 0
+            if not ring:  # a ring's order is its own; nothing is added to it
+                if t.get("route") in ADD_KINDS and not SKIPS_STOPS.search(label):
+                    cands = track_stops(t, masters.get(rid), rels, wl, stops, stop_ids)
+                was = len(order)
+                q, order = add_ends(t, [rels[m][0] for m in masters.get(rid, [])], q, wl, order, gaps, stops, stop_ids, stop_ll, k, in_pack, xy_of)
+                n_ends = len(order) - was
+                nodes.update({r: ll for r, ll in order if r not in nodes})
+                fixed, n_add = add_stops(order, q, k, cands, stop_tags, in_pack, t.get("route") == "train")
+            if not fixed and order != listed_stops:
+                fixed = [r for r, _ in order]
+            pending[rid] = (q, cands, order, fixed, n_add + n_ends)
             platforms = [(r, nodes[r]) for ty, r, role in ms if ty == "n" and r in nodes and role.startswith("platform")]
-            shapes[route_key(rid)].append([[round(a, 6), round(b, 6)] for a, b in oriented(q, listed_stops or platforms, k)])
+            shapes[route_key(rid)].append([[round(float(a), 6), round(float(b), 6)] for a, b in oriented(q, order or platforms, k)])
     # the other direction of a route master was given a stop the relation lacks: this one gets it too
     # (JR Tokaido Main Line's two relations each miss different stations), with no count limit
     gave = defaultdict(set)
@@ -550,7 +718,7 @@ def cut(pack, rels, stops, ways, xy_of):
         have = {stop_tags(x).get("name") for x, _ in base}
         more = [c for c in cands if stop_tags(c[0]).get("name") in names - have]
         if more:
-            f2, n2 = tidy_stops(base, q, k, more, stop_tags=stop_tags, inside=in_pack, train=t.get("route") == "train", limit=False)
+            f2, n2 = add_stops(base, q, k, more, stop_tags, in_pack, t.get("route") == "train", limit=False)
             if f2:
                 fixed, n_add = f2, n_add + n2
         if fixed:
@@ -604,20 +772,22 @@ def cut(pack, rels, stops, ways, xy_of):
         lines.append([relations_re(heavy), {"train_m": realnet.OSM_TRAIN_M["commuter"], "kmh": realnet.OSM_KMH["commuter"]}])
     return {"elements": el, "shapes": shapes, "lines": lines,
             "realauto": {"kept": len(keep), "kinds": dict(kinds), "platform_names": platform_names, "heavy_light_rail": len(heavy), "reordered": len(reordered), "stops_added": sum(added.values()), "dropped": dict(why),
-                         "dropped_routes": {k: sorted(v) for k, v in gone.items()},
+                         "dropped_routes": {k: sorted(v) for k, v in gone.items()}, "unnamed_gone": sorted(unnamed_gone),
                          "track_lines": track_lines, "track_added": len(track_lines) if any(c["id"] == pack and c.get("tracks") for c in listed()) else 0,
                          "track_refused": Counter(x["why"] for x in refused), "track_refused_lines": refused,
                          "track_partly_covered": [x for x in refused if x["why"] == "routes run on it" and x["covered"] < 0.9]}}
 
 
-ORDER_RATIO = 1.1
 ORDER_NEAR_M = 300.0
+ORDER_BACK_M = 300.0  # how far a stop may lie behind the one before and still count as forward
+GAP_STRAIGHT = 1.3
+LINK_COST = 3.0
 ADD_FRAC = 0.15
 ADD_KINDS = ("train", "subway")
 SKIPS_STOPS = re.compile(r"express|rapid|limited|semi|\bexp\b|liner|rapide|expres|\bRE\d|\bICE?\b|快|急|特|準|экспресс|ekspres", re.I)
 ADD_TRAIN_SPACING_M = 5000.0
+EXPRESS_SPACING_M = 10000.0
 UNOPENED = re.compile(r"planned|opening soon|under construction|proposed|zaijian|future|closed|out of service|disused|abandoned|\bu/c\b", re.I)
-_ONTRACK_KINDS = ("train", "subway", "light_rail", "tram", "monorail")
 
 
 def _point_at(q, k, d):
@@ -750,129 +920,407 @@ def side(city, osm):
     return {"left": measured if stated is None else stated, "measured": measured, "votes": votes}
 
 
-def _span(stops, idx, k):
-    return sum(math.hypot((stops[a][1][0] - stops[b][1][0]) * k, stops[a][1][1] - stops[b][1][1]) for a, b in zip(idx, idx[1:])) * 111195.0
+def _passes(p, P):
+    """Every place along chain `P` that passes within ORDER_NEAR_M of `p` (both in metres), as (distance, arc), and
+    the nearest distance."""
+    import numpy as np
+    A, d = P[:-1], P[1:] - P[:-1]
+    L = np.hypot(*d.T)
+    t = np.clip(((p - A) * d).sum(1) / np.maximum(L * L, 1e-9), 0, 1)
+    dist = np.hypot(*(A + d * t[:, None] - p).T)
+    if dist.min() > ORDER_NEAR_M:
+        return [], float(dist.min())
+    arc = np.r_[0, np.cumsum(L)][:-1] + t * L
+    groups = []
+    for i in np.flatnonzero(dist <= min(ORDER_NEAR_M, dist.min() + 60)):
+        if groups and arc[i] - groups[-1][-1][1] < 400:
+            groups[-1].append((dist[i], arc[i]))
+        else:
+            groups.append([(dist[i], arc[i])])
+    return [min(g) for g in groups], float(dist.min())
 
 
-def tidy_stops(stops, q, k, cands=(), stop_tags=None, inside=lambda ll: True, train=False, limit=True):
-    """T-3777, T-3782: a relation's stop members put right by its own chained ways `q`. `stops` is
-    [(node id, (lon, lat))] in member order. Nothing changes unless the ways carry the stops (90% of
-    them within ORDER_NEAR_M of the chain: not a branching or broken chain). Then
-      - stops off the chain by more than ORDER_NEAR_M go (a depot's or yard's stop, a platform
-        mapped elsewhere), which made a train run out to it and back;
-      - stops listed out of line order (JR Tokaido Main Line's two relations list Tokyo, Mishima,
-        Bentenjima, Araimachi, Futagawa...) are sorted along the chain, when the member order is
-        ORDER_RATIO times longer than the sorted one;
-      - `cands`, [(node id, (lon, lat))] passenger stops lying on the relation's ways that the relation
-        does not list (JR Tokaido Main Line skips Nagoya), are added in track order when the relation
-        misses at most 3 stops or 15% as many as it lists, and the stop is not within 400 m of a
-        same-named listed one (150 m of any other). A train route also needs its listed stops under
-        ADD_TRAIN_SPACING_M apart on average, and the relation not to name itself an express or
-        rapid (SKIPS_STOPS): those skip stations on purpose. Only train and subway routes, and only
-        between the relation's own first and last stop (a tram's or light rail's shared track makes
-        added stops break junction turns);
-      - on a train route, a first or last stop with no name within PLACE_M of the named stop then beside it goes:
-        it is that station.
-    `limit` False (a stop the route master's other direction was given) skips the count and spacing limits.
-    Stops count only where `inside` (the pack): the line is cut to it anyway. Returns (node ids in order
-    or None when nothing changed, number added)."""
-    if len(stops) < 4:
-        return None, 0
-    back = retrace_half(q, k)
-    if back:
-        q = back
-    elif math.hypot((q[0][0] - q[-1][0]) * k, q[0][1] - q[-1][1]) * 111195.0 < 300.0:
-        return None, 0  # a loop (a circle line, a circular light rail): its order is the ring
-    ar, total = _arcs(stops, q, k)
-    if sum(d <= ORDER_NEAR_M for d, _ in ar) < 0.9 * len(stops):
-        return None, 0
-    # a terminus a little past the track's end (its building off the last way) stays
-    idx = [i for i in range(len(stops)) if ar[i][0] <= ORDER_NEAR_M or (ar[i][0] <= 1500.0 and (ar[i][1] < 1.0 or ar[i][1] > total - 1.0))]
-    changed = len(idx) != len(stops) or bool(back)
-    # a station listed again later (the return end of a shuttle, a depot stop, a platform listed twice) is
-    # listed once, unless the line is a loop that closes on its first station
-    loop = not back and len(idx) > 3 and stop_tags(stops[idx[0]][0]).get("name") and         stop_tags(stops[idx[0]][0]).get("name") == stop_tags(stops[idx[-1]][0]).get("name")
-    seen, once = [], []
-    for i in idx:
-        nm = stop_tags(stops[i][0]).get("name")
-        if nm and any(n == nm and math.hypot((stops[i][1][0] - p[0]) * k, stops[i][1][1] - p[1]) * 111195.0 < PLACE_M for n, p in seen) and not (loop and i == idx[-1]):
+def _forward(passes):
+    """The stops, each with its `_passes`, can be called at in this order running one way along the chain."""
+    at = -1e9
+    for q in passes:
+        nxt = [a for _, a in q if a >= at - ORDER_BACK_M]
+        if not nxt:
+            return False
+        at = max(at, min(nxt))
+    return True
+
+
+def _one_way(passes):
+    """`_forward` in either direction: a chain may start at either end of its line."""
+    return _forward(passes) or _forward(passes[::-1])
+
+
+def _improve(D, seed):
+    """The open path `seed` through the distances `D`, made shorter by reversing runs and moving runs of 1 to 3
+    stops till neither helps: (length, order)."""
+    import numpy as np
+    n = len(D)
+    Z = np.zeros((n + 1, n + 1))  # node n is the path's open ends, at no distance from any stop
+    Z[:n, :n] = D
+    s = np.array(seed)
+    while True:
+        e = np.r_[n, s, n]
+        i, j = np.triu_indices(n, 1)
+        i, j = i + 1, j + 1
+        gain = Z[e[i - 1], e[j]] + Z[e[i], e[j + 1]] - Z[e[i - 1], e[i]] - Z[e[j], e[j + 1]]
+        b = int(gain.argmin())
+        if gain[b] < -1:
+            s = np.r_[s[:i[b] - 1], s[i[b] - 1:j[b]][::-1], s[j[b]:]]
             continue
-        seen.append((nm, stops[i][1]))
-        once.append(i)
-    changed = changed or len(once) != len(idx)
-    idx = once
-    if len(idx) >= 4 and _span(stops, idx, k) >= ORDER_RATIO * _span(stops, sorted(idx, key=lambda i: ar[i][1]), k):
-        idx = sorted(idx, key=lambda i: ar[i][1])
-        changed = True
-    ids = [stops[i][0] for i in idx]
-    pos = {stops[i][0]: stops[i][1] for i in idx}
-    added = 0
-    if cands:
-        arc = {stops[i][0]: ar[i][1] for i in idx}
-        a0, a1 = arc[ids[0]], arc[ids[-1]]
-        mono = all((arc[b] - arc[a]) * (1 if a1 >= a0 else -1) >= -50.0 for a, b in zip(ids, ids[1:]))
-        names = [(stop_tags(r).get("name"), pos[r]) for r in ids]
-        new = []
-        for r, ll in cands:
-            nm = stop_tags(r).get("name")
-            if not nm or r in pos or not inside(ll):
-                continue
-            if any(math.hypot((ll[0] - p[0]) * k, ll[1] - p[1]) * 111195.0 < (PLACE_M if n == nm else 150.0) for n, p in names + [(stop_tags(x).get("name"), l) for x, l in new]):
-                continue
-            new.append((r, ll))
-        served = len({stop_tags(r).get("name") for r in ids if inside(pos[r])})
-        inner = [pos[r] for r in ids if inside(pos[r])]
-        gap = _span([(0, p) for p in inner], range(len(inner)), k) / max(1, len(inner) - 1)
-        if mono and new and (not limit or ((not train or gap <= ADD_TRAIN_SPACING_M) and len(new) <= max(3, ADD_FRAC * served))):
-            ar_new, _ = _arcs(new, q, k)
-            lo, hi = min(arc.values()), max(arc.values())
-            ok = [(a, r, ll) for (r, ll), (d, a) in zip(new, ar_new) if d <= ORDER_NEAR_M and lo < a < hi]
-            fwd = a1 >= a0
-            merged = sorted([(arc[r], r) for r in ids] + [(a, r) for a, r, _ in ok], reverse=not fwd)
-            if ok:
-                ids = [r for _, r in merged]
-                added = len(ok)
-                changed = True
-    # after the adding: the named stop beside OSM's nameless platform point may be one added from the track (Orio,
-    # Fukuoka JE). Ends only, as a nameless stop between is often a real one
-    if train:
-        where = {**dict(cands), **pos}
-        for end, beside in ((0, 1), (-1, -2)):
-            if len(ids) > 1 and not stop_tags(ids[end]).get("name") and stop_tags(ids[beside]).get("name") \
-                    and _span([(r, where[r]) for r in (ids[end], ids[beside])], (0, 1), k) < PLACE_M:
-                del ids[end]
-                changed = True
-    return (ids if changed else None), added
+        best = (-1.0, None)
+        for w in (1, 2, 3):
+            for a in range(n - w + 1):
+                r, x = np.r_[s[:a], s[a + w:]], s[a:a + w]
+                er = np.r_[n, r, n]
+                out = Z[e[a], x[0]] + Z[x[-1], e[a + w + 1]] - Z[e[a], e[a + w + 1]]
+                for y in (x, x[::-1]):
+                    v = Z[er[:-1], y[0]] + Z[y[-1], er[1:]] - Z[er[:-1], er[1:]] - out
+                    q = int(v.argmin())
+                    if v[q] < best[0]:
+                        best = (v[q], np.r_[r[:q], y, r[q:]])
+        if best[1] is None:
+            return float(D[s[:-1], s[1:]].sum()), [int(x) for x in s]
+        s = best[1]
 
 
-def track_stops(t, master_ids, rels, wl, stops, stop_ids, listed_nodes):
+def _shortest(D, seed):
+    """The shorter of the paths grown from `seed` and from one end of the two stops farthest apart."""
+    import numpy as np
+    far = np.unravel_index(np.argmax(D), D.shape)
+    return min((_improve(D, o) for o in (list(seed), list(np.argsort(D[far[0]])))), key=lambda x: x[0])
+
+
+class Walk:
+    """A route's ways as a graph, for a route with a gap or a missing way, each stop (`pts`, metres) tied to the ways
+    within ORDER_NEAR_M. `off` is each stop's distance from the ways, `along` the distances along the track between
+    stops and `d` the ones to order by: GAP_STRAIGHT times the straight line where the track does not connect them or
+    is far out of the way (parallel tracks that meet far off). `ok` is False with no way to make a graph of."""
+
+    def __init__(self, wl, pts, xy_of, f):
+        import numpy as np
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import dijkstra
+        ids, at, edges = {}, [], []
+        for w in wl:
+            known = [(int(x), p) for x in w if (p := xy_of(int(x))) is not None]
+            for x, p in known:
+                if x not in ids:
+                    ids[x] = len(at)
+                    at.append(p)
+            edges += [(ids[a], ids[b]) for (a, _), (b, _) in zip(known, known[1:])]
+        self.ok = bool(edges)
+        if not edges:
+            return
+        self.loose = [ids[x] for x in _loose_ends(wl) if x in ids]
+        self.nodes, self.pts = np.array(at) * f, np.array(pts)
+        E = np.array(edges)
+        A = self.nodes[E[:, 0]]
+        d = self.nodes[E[:, 1]] - A
+        L = np.maximum(np.hypot(*d.T), 0.01)
+        self.n = n = len(at)
+        I, J, W, self.off = list(E[:, 0]), list(E[:, 1]), list(L), []
+        for m, p in enumerate(self.pts):
+            t = np.clip(((p - A) * d).sum(1) / (L * L), 0, 1)
+            dist = np.hypot(*(A + d * t[:, None] - p).T)
+            best = dist.min()
+            self.off.append(float(best))
+            if best <= ORDER_NEAR_M:
+                for q in np.flatnonzero(dist <= best + 25):
+                    I += [n + m] * 2
+                    J += list(E[q])
+                    W += [t[q] * L[q] + 0.1, (1 - t[q]) * L[q] + 0.1]
+        self.edges = I, J, W
+        G = coo_matrix((W, (I, J)), shape=(n + len(pts),) * 2).tocsr()
+        dist, self.pred = dijkstra(G, directed=False, indices=np.arange(n, n + len(pts)), return_predecessors=True)
+        self.along = dist[:, n:]
+        self.straight = np.linalg.norm(self.pts[:, None] - self.pts[None], axis=2)
+        self.d = np.where(self._direct(self.along, self.straight), self.along, GAP_STRAIGHT * self.straight)
+
+    def _direct(self, along, straight):
+        import numpy as np
+        return along <= np.maximum(2.5 * straight, 2000)
+
+    def line(self, order):
+        """The walk through the stops in `order`, metres: along the track, and between two the ways don't join over
+        the ways with their loose ends linked. For drawing: `d` orders the stops."""
+        out = []
+        for a, b in zip(order, order[1:]):
+            direct = self._direct(self.along[a, b], self.straight[a, b])
+            pred = self.pred[a] if direct else self._linked(a, b)
+            path, v = [], self.n + b
+            while v != self.n + a:
+                path.append(v)
+                v = pred[v]
+            out += [self.pts[a]] * (not out) + [self.nodes[v] if v < self.n else self.pts[v - self.n] for v in path[::-1]]
+        return out
+
+    def _linked(self, a, b):
+        """The predecessors from stop `a` over the graph with the loose ends and stops `a` and `b` linked to each
+        other, a link costing LINK_COST times its length, and each of the two tied to its nearest two nodes."""
+        import numpy as np
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import dijkstra
+        at = np.vstack([self.nodes, self.pts])
+        stops = (self.n + a, self.n + b)
+        ends = np.array([*self.loose, *stops])
+        i, j = np.triu_indices(len(ends), 1)
+        ties = [(s, int(q)) for s in stops for q in np.argsort(np.hypot(*(self.nodes - at[s]).T))[:2]]
+        I, J = np.r_[ends[i], [s for s, _ in ties]], np.r_[ends[j], [q for _, q in ties]]
+        cost = np.r_[np.full(len(i), LINK_COST), np.ones(len(ties))]
+        weights = dict(zip(zip(*self.edges[:2]), self.edges[2]))
+        for u, v, w in zip(I.tolist(), J.tolist(), (cost * np.hypot(*(at[I] - at[J]).T) + 0.1).tolist()):
+            weights[u, v] = min(w, weights.get((u, v), w))  # a sparse matrix would add the two up
+        G = coo_matrix((list(weights.values()), tuple(zip(*weights))), shape=(len(at),) * 2).tocsr()
+        return dijkstra(G, directed=False, indices=stops[0], return_predecessors=True)[1]
+
+
+def _loose_ends(wl):
+    """The way ends that no other way shares."""
+    uses = Counter(int(x) for w in wl for x in set(map(int, w)))
+    return [x for w in wl for x in (int(w[0]), int(w[-1])) if uses[x] == 1]
+
+
+def _track_tips(wl, line, gaps, xy_of):
+    """Where the track ends, (lon, lat): the line's two ends, or with gaps every way end that no other way shares."""
+    if not gaps:
+        return [line[0], line[-1]] if line else []
+    return [p for x in _loose_ends(wl) if (p := xy_of(x)) is not None]
+
+
+def _off_track(idx, off, ends, gapped=False):
+    """The stops `idx` less those off the line's track: over ORDER_NEAR_M when at most a tenth are, then over 1 km
+    when under a third are; more than that is half-mapped track, and all stay. `ends` are termini just past it.
+    `gapped` holds only the 1 km step: a stop nearer than that is beside a missing piece of track."""
+    steps = (ORDER_NEAR_M, lambda n, of: n <= 0.1 * of), (1000.0, lambda n, of: n < of / 3)
+    for limit, few in steps[gapped:]:
+        far = {i for i in idx if off[i] > limit and i not in ends}
+        if far and few(len(far), len(idx)):
+            idx = [i for i in idx if i not in far]
+    return idx
+
+
+def route_line(stops, wl, full, xy_of, k, stop_tags):
+    """A route's line and its stops in the order they lie along its track: `stops` is [(node id, (lon, lat))] in
+    member order, `wl` the ways' node lists, `full` whether every way of the track is in the tables (else no stop is
+    taken for off it). Returns (line of (lon, lat), stops, whether it is a ring, gaps between the ways)."""
+    import numpy as np
+    q = chain(wl, xy_of, k)
+    gaps = sum(not {int(a[0]), int(a[-1])} & {int(b[0]), int(b[-1])} for a, b in zip(wl, wl[1:]))
+    n = len(stops)
+    if len(q) < 2 or n < 2:
+        return q, stops, False, gaps
+    f = np.array([k * 111195.0, 111195.0])
+    pts = [np.array(ll) * f for _, ll in stops]
+    names = [stop_tags(r).get("name") for r, _ in stops]
+    back = None
+    if not gaps:
+        back = retrace_half(q, k)
+        if back and all(_passes(p, np.array(back) * f)[0] for p in pts):
+            q = back
+        else:
+            back = None
+            at = [_passes(p, np.array(q) * f)[0] for p in pts]
+            if all(at) and _one_way(at):
+                return q, stops, metres(q[0], q[-1]) < 300, gaps
+    closed = not gaps and not back and metres(q[0], q[-1]) < 300
+    closing = not back and n > 4 and names[0] and names[0] == names[-1] and metres(stops[0][1], stops[-1][1]) < PLACE_M
+    once = []
+    for i in range(n - 1 if closing else n):
+        if not (names[i] and any(names[j] == names[i] and math.dist(pts[i], pts[j]) < PLACE_M for j in once)):
+            once.append(i)
+
+    def result(order, line=None, ring=False):
+        if closing and ring:
+            order = order + [n - 1]
+        return line or q, [stops[i] for i in order], ring, gaps
+
+    if not gaps:
+        P = np.array(q) * f
+        ps = {i: _passes(pts[i], P) for i in once}
+        off = {i: 0.0 if ps[i][0] else ps[i][1] for i in once}
+        if closed:
+            kept = _off_track(once, off, ()) if full else once
+            on = [ps[i][0] for i in kept if ps[i][0]]
+            total = float(np.hypot(*np.diff(P, axis=0).T).sum())
+
+            def turns(at):  # forward from some place round the ring
+                return any(_forward([[(d, a + total if a < cut else a) for d, a in g] for g in at])
+                           for cut in [g[0][1] - 1 for g in at] or [0])
+            if turns(on) or turns(on[::-1]):  # not `_one_way`: each direction turns the ring its own way
+                out = set(once) - set(kept)
+                return q, [s for i, s in enumerate(stops) if i not in out], True, gaps
+            arc = {i: a for i, (_, a) in zip(kept, _arcs([stops[i] for i in kept], q, k)[0])}
+            order = sorted(kept, key=lambda i: (arc[i] - arc[kept[0]]) % total)
+            if sum((arc[b] - arc[a]) % total > total / 2 for a, b in zip(kept, kept[1:])) > len(kept) / 2:
+                order = order[:1] + order[:0:-1]
+            return result(order, ring=True)
+        tips = (P[0], P[-1])  # a terminus a little past one stays; with gaps any loose end would pass for the end
+        end = {i for i in once if 0 < off[i] <= 1500 and min(math.dist(pts[i], p) for p in tips) <= off[i] + 5}
+        if full:
+            once = _off_track(once, off, end)
+        seq = [ps[i][0] for i in once if ps[i][0]]  # a stop off the track says nothing about the order
+        if len(once) < 3 or (all(ps[i][0] or i in end for i in once) and _one_way(seq)):
+            return result(once)
+        if full:
+            arc = {i: a for i, (_, a) in zip(once, _arcs([stops[i] for i in once], q, k)[0])}
+            along = sorted(once, key=arc.get)
+            if sum(arc[b] < arc[a] for a, b in zip(once, once[1:])) > (len(once) - 1) / 2:
+                along = along[::-1]
+
+            def span(order):
+                return sum(math.dist(pts[a], pts[b]) for a, b in zip(order, order[1:]))
+            return result(along if span(once) - span(along) > 600 and not _one_way(seq) else once)
+
+    walk = Walk(wl, [pts[i] for i in once], xy_of, f)
+    if not walk.ok:
+        return q, stops, False, gaps
+    kp = list(range(len(once)))
+    if full:
+        kp = _off_track(kp, walk.off, (), gapped=True)
+    D = walk.d[np.ix_(kp, kp)]
+    m = len(kp)
+    order = list(range(m))
+    listed = sum(D[i, i + 1] for i in range(m - 1))
+    ring = False
+    if m >= 3:
+        arc = [a for _, a in _arcs([stops[once[i]] for i in kp], q, k)[0]]
+        best, found = min(_shortest(D, range(m)), _shortest(D, sorted(range(m), key=arc.__getitem__)), key=lambda x: x[0])
+        a, b = kp[found[0]], kp[found[-1]]
+        ring = m > 3 and (walk.along[a, b] < 0.5 * best or walk.straight[a, b] < 0.28 * best)
+        if not ring and listed - best > 600 and listed > 1.08 * best:
+            order = found
+            pos = {x: i for i, x in enumerate(order)}
+            if sum(pos[i + 1] < pos[i] for i in range(m - 1)) > (m - 1) / 2:
+                order = order[::-1]
+    o = [kp[i] for i in order]
+    line = [tuple(float(v) for v in p / f) for p in walk.line(o)]
+    return result([once[i] for i in o], line if len(line) > 1 else None, ring)
+
+
+def _owners(t, master_tags):
+    return {x.get(a) for x in (t, *master_tags) for a in ("network", "operator", "name", "name:en")} - {None, ""}
+
+
+def _not_ours(tg, said, route, mine):
+    """A stop node for another kind of train (`said`: the kinds it names) or another network's or operator's."""
+    own = {tg.get("network"), tg.get("operator")} - {None, ""}
+    return bool((said and route not in said) or (own and mine and not own & mine))
+
+
+def add_ends(t, master_tags, line, wl, order, gaps, stops, stop_ids, stop_ll, k, inside, xy_of):
+    """A train or metro line runs to the end of its track: the farthest open station within 400 m of where the track
+    ends, over 1 km from every listed stop and past the last one, is added. An express gets only one its relation
+    names. Returns (line, stops), the line walked on to an added end where the ways have gaps."""
+    import numpy as np
+    route = t.get("route")
+    if route not in ADD_KINDS or len(order) < 2:
+        return line, order
+    first, last = order[0][1], order[-1][1]
+    label = " ".join([label_of(t), *(str(m.get("name:en") or m.get("name")) for m in master_tags)])
+    spacing = sum(metres(a[1], b[1]) for a, b in zip(order, order[1:])) / (len(order) - 1)
+    express = bool(SKIPS_STOPS.search(label)) or (spacing > EXPRESS_SPACING_M and t.get("service") not in ("commuter", "regional"))
+    said = fold(" ".join(str(t.get(a, "")) for a in ("name", "name:en", "from", "from:en", "to", "to:en")))
+    mine = _owners(t, master_tags)
+
+    def serves(tg):
+        m = modes(tg)
+        return tg.get("railway") in ("stop", "station", "halt") and bool(tg.get("name")) and active(tg) \
+            and not _not_ours(tg, m, route, mine) and not (route == "subway" and tg["railway"] == "station" and not m)
+    best = {}  # end of the list -> (distance past it, node id)
+    for p in _track_tips(wl, line, gaps, xy_of):
+        near = min(range(len(order)), key=lambda i: metres(p, order[i][1]))
+        if metres(p, order[near][1]) < 1000 or near not in (0, len(order) - 1):
+            continue
+        end = 0 if near == 0 else 1
+        if metres(p, (last, first)[end]) <= metres(first, last):
+            continue
+        d = np.hypot((stop_ll[:, 0] - p[0]) * k, stop_ll[:, 1] - p[1]) * 111195.0
+        close = np.flatnonzero(d <= 400.0)
+        for i in close[np.argsort(d[close])]:
+            r = int(stop_ids[i])
+            tg, ll = stops[r][0], stops[r][1:3]
+            if express and not any(fold(tg.get(a)) and fold(tg.get(a)) in said for a in ("name", "name:en")):
+                continue
+            if serves(tg) and inside(ll) and min(metres(ll, s[1]) for s in order) > 1000:
+                past = metres(p, (first, last)[end])
+                if end not in best or past > best[end][0]:
+                    best[end] = (past, r)
+                break
+    for end, (_, r) in best.items():
+        x = (r, tuple(stops[r][1:3]))
+        order = [x, *order] if end == 0 else [*order, x]
+    if best and gaps:
+        f = np.array([k * 111195.0, 111195.0])
+        walk = Walk(wl, [np.array(ll) * f for _, ll in order], xy_of, f)
+        if walk.ok:
+            line = [tuple(float(v) for v in p / f) for p in walk.line(list(range(len(order))))]
+    return line, order
+
+
+def add_stops(stops, q, k, cands, stop_tags, inside, train, limit=True):
+    """T-3782: `cands`, [(node id, (lon, lat))] passenger stops lying on the relation's ways that it does not list
+    (JR Tokaido Main Line skips Nagoya), added to its `stops` in track order, between its first and last, when it
+    misses at most 3 or 15% as many as it lists, the stop is not within 400 m of a same-named listed one (150 m of
+    any other), and a train route's listed stops lie under ADD_TRAIN_SPACING_M apart on average. `limit` False (a
+    stop the route master's other direction was given) skips the count and spacing limits. Stops count only where
+    `inside` (the pack): the line is cut to it anyway. Returns (node ids or None when none added, number added)."""
+    if len(stops) < 2 or not cands:
+        return None, 0
+    ids = [r for r, _ in stops]
+    pos = dict(stops)
+    arc = {r: a for r, (_, a) in zip(ids, _arcs(stops, q, k)[0])}
+    fwd = arc[ids[-1]] >= arc[ids[0]]
+    if any((arc[b] - arc[a]) * (1 if fwd else -1) < -50.0 for a, b in zip(ids, ids[1:])):
+        return None, 0
+    names = [(stop_tags(r).get("name"), pos[r]) for r in ids]
+    new = []
+    for r, ll in cands:
+        nm = stop_tags(r).get("name")
+        if not nm or r in pos or not inside(ll):
+            continue
+        if any(metres(ll, p) < (PLACE_M if n == nm else 150.0) for n, p in names + [(stop_tags(x).get("name"), l) for x, l in new]):
+            continue
+        new.append((r, ll))
+    served = len({stop_tags(r).get("name") for r in ids if inside(pos[r])})
+    inner = [pos[r] for r in ids if inside(pos[r])]
+    gap = sum(metres(a, b) for a, b in zip(inner, inner[1:])) / max(1, len(inner) - 1)
+    if not new or (limit and ((train and gap > ADD_TRAIN_SPACING_M) or len(new) > max(3, ADD_FRAC * served))):
+        return None, 0
+    lo, hi = min(arc.values()), max(arc.values())
+    ok = [(a, r) for (r, _), (d, a) in zip(new, _arcs(new, q, k)[0]) if d <= ORDER_NEAR_M and lo < a < hi]
+    if not ok:
+        return None, 0
+    merged = sorted([(arc[r], r) for r in ids] + ok, reverse=not fwd)
+    return [r for _, r in merged], len(ok)
+
+
+def track_stops(t, master_ids, rels, wl, stops, stop_ids):
     """Passenger stops (railway stop or halt) on the ways of a relation `t`, that its own network or
     operator allows: a stop tagged with a network (or operator) must carry the relation's own
     (`network`/`operator`, its name or its route master's); a stop for another kind of train
-    (`subway=yes` on a train route) is not this route's. [(node id, (lon, lat))]."""
+    (`subway=yes` on a train route) is not this route's, and a stop position with no `railway` tag (a bus's)
+    needs a yes for this kind. [(node id, (lon, lat))]."""
     import numpy as np
     if not wl:
         return []
     on = np.intersect1d(stop_ids, np.unique(np.concatenate([np.asarray(w, dtype=np.int64) for w in wl])))
-    mine = {t.get("network"), t.get("operator"), t.get("name"), t.get("name:en")}
-    for m in master_ids or []:
-        mt = rels[m][0]
-        mine |= {mt.get("network"), mt.get("operator"), mt.get("name"), mt.get("name:en")}
-    mine.discard(None)
-    mine.discard("")
+    mine = _owners(t, [rels[m][0] for m in master_ids or []])
     out = []
     for r in on:
         r = int(r)
         tg = stops[r][0]
         if tg.get("railway") not in ("stop", "halt") and tg.get("public_transport") != "stop_position":
             continue
-        modes = {m for m in _ONTRACK_KINDS if tg.get(m) == "yes"}
-        if modes and t.get("route") not in modes:
+        said = {m for m in KINDS if tg.get(m) == "yes"}
+        if not tg.get("railway") and t.get("route") not in said:
             continue
-        own = {tg.get("network"), tg.get("operator")} - {None, ""}
-        if own and mine and not own & mine:
-            continue
-        if not tg.get("name") or UNOPENED.search(tg.get("name", "") + " " + tg.get("name:en", "")) or                 any(tg.get(f"{x}:railway") or tg.get(x) for x in ("disused", "proposed", "construction", "abandoned")):
+        if _not_ours(tg, said, t.get("route"), mine) or not tg.get("name") or not active(tg):
             continue
         out.append((r, (stops[r][1], stops[r][2])))
     return out
@@ -1080,6 +1528,35 @@ def not_running(city):
     return out
 
 
+def farther_path(out_dir, city):
+    return os.path.join(out_dir, f"auto_{city}_farther.json")
+
+
+def retry_ends(city, bad, farther):
+    """Map each newly refused terminal to its stop index. Node ids, unlike names, distinguish
+    the two ends even when stations share a name or realsave tidies it."""
+    model = None
+    retry = {}
+    for key, failure in bad.items():
+        if key in farther:
+            continue
+        # A reversal at an end names the same node twice (turns.rs no_room_stops).
+        match = re.fullmatch(r"NoRoomForCrossovers \{ line: \d+, from: (\d+), to: \1 \} (.+) to \2", failure["refused"] or "")
+        if not match:
+            continue
+        if model is None:
+            with open(os.path.join(OUT, f"{city}_real.json"), encoding="utf-8") as f:
+                net = json.load(f)
+            with open(os.path.join(OUT, f"{city}_real_corridors.json"), encoding="utf-8") as f:
+                lines = json.load(f)["model"]["lines"]
+            model = {line_key(net, l): m["stops"] for l, m in zip(net["lines"], lines) if m}
+        stops = model[key]
+        node = int(match[1])
+        if stops[0] != stops[-1] and node in (stops[0], stops[-1]):
+            retry[key] = 0 if node == stops[0] else -1
+    return retry
+
+
 def first_path(city, name):
     """Where the first build's `<city>_<name>` is kept when the city is built again without some lines."""
     return os.path.join(OUT, f"{city}_first_{name}")
@@ -1108,8 +1585,10 @@ def build_one(city, exe):
              ("realsave", [str(exe), "--dir", OUT, "--city", city, "--out", OUT, "--shared", "--slow"] + (["--left"] if left else [])),
              ("gamesave", py(os.path.join(HERE, "realnet.py"), "gamesave", city))]
     times = {}
-    # a drop list from an earlier build would leave out lines this one could run
-    for p in (os.path.join(OUT, f"auto_{city}_drop.json"), *(first_path(city, n) for n in FIRST_KEPT)):
+    farther = {}
+    ends_path = farther_path(OUT, city)
+    drop_path = os.path.join(OUT, f"auto_{city}_drop.json")
+    for p in (drop_path, ends_path, *(first_path(city, n) for n in FIRST_KEPT)):
         if os.path.exists(p):
             os.remove(p)
     for attempt in range(BUILD_PASSES):
@@ -1129,10 +1608,21 @@ def build_one(city, exe):
         if not attempt:
             for n in FIRST_KEPT:
                 shutil.copyfile(os.path.join(OUT, f"{city}_{n}"), first_path(city, n))
-        drop = {**dropped(city), **bad}
-        json.dump(drop, open(os.path.join(OUT, f"auto_{city}_drop.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+        retry = retry_ends(city, bad, farther)
+        drop = {k: v for k, v in bad.items() if k not in retry}
+        if retry:
+            farther.update(retry)
+            with open(ends_path, "w", encoding="utf-8") as f:
+                json.dump(farther, f, indent=1, ensure_ascii=False)
+        if drop:
+            all_dropped = {**dropped(city), **drop}
+            with open(drop_path, "w", encoding="utf-8") as f:
+                json.dump(all_dropped, f, indent=1, ensure_ascii=False)
         with open(log, "a", encoding="utf-8") as f:
-            f.write(f"== again without {len(bad)} lines that did not run: {sorted(x['name'] for x in bad.values())}\n")
+            if retry:
+                f.write(f"== again with ends farther out: {sorted(bad[k]['name'] for k in retry)}\n")
+            if drop:
+                f.write(f"== again without {len(drop)} lines that did not run: {sorted(x['name'] for x in drop.values())}\n")
     return report(city, times)
 
 

@@ -29,7 +29,7 @@ export interface UpgradeText {
   /** what it does, one sentence for its hover */
   does: (vehicle: Vehicle) => string;
   /** the same, built for a whole complex (T-1528); absent: not offered there */
-  doesAll?: (tram?: boolean) => string;
+  doesAll?: (vehicle: Vehicle) => string;
 }
 
 export const UPGRADE_TEXT: UpgradeText[] = [
@@ -37,7 +37,7 @@ export const UPGRADE_TEXT: UpgradeText[] = [
   { bit: UPGRADE.parkRide, get name() { return t("upgrades.parking"); }, does: () => t("upgrades.parkingDoes"),
     doesAll: () => t("upgrades.parkingDoesAll") },
   { bit: UPGRADE.waitingRoom, get name() { return t("upgrades.waiting"); }, does: (vehicle) => t("upgrades.waitingDoes", { vehicle }),
-    doesAll: (tram) => t("upgrades.waitingDoesAll", { vehicle: tram ? "tram" : "train" }) },
+    doesAll: (vehicle) => t("upgrades.waitingDoesAll", { vehicle }) },
   // T-2232: Anita's wording
   { bit: UPGRADE.passing, get name() { return t("upgrades.passing"); }, does: () => t("upgrades.passingDoes") },
 ];

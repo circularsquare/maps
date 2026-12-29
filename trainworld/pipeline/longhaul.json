@@ -26,7 +26,7 @@
  "near_abroad": 0.3,
  "list_strength": 0.7,
  "domestic": 0.9993,
- "domestic_multiplier": 1,
+ "domestic_multiplier": 1.2,
  "domestic_fall": 1.4,
  "far_w": 0.00551,
  "rich_draw": ["CN"],

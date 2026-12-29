@@ -15,32 +15,10 @@
 // fetch.
 
 import { EARTH_R, M_PER_DEG } from "../game/frame";
+import type { SheetProbSolver } from "../wasm/track/sim";
+import { diagramWasm } from "./carryWasm";
 import type { DiagramGraph } from "./graph";
 import { maskPixel, type GroundSea, type WaterMask } from "./waterReal";
-
-export interface SheetProbWasm {
-  addCoarseLevel: (n: number, rs: Int32Array, col: Int32Array, dg: Int32Array, pRs: Int32Array, pCol: Int32Array, pW: Float64Array, pTs: Int32Array, pTcol: Int32Array, pTw: Float64Array) => void;
-  setSizeT: (sizeT: Float64Array) => void;
-  setGuard: (guard: Float64Array) => void;
-  getGuard: () => Float64Array;
-  tighten: (qx: Float64Array, qy: Float64Array) => boolean;
-  assemble: (qx: Float64Array, qy: Float64Array, keep: number, hasKeep: boolean, matrix: boolean) => number;
-  invDiagTop: () => void;
-  galerkin: () => void;
-  pcg: (x: Float64Array, tol: number, maxIt: number) => number;
-  free: () => void;
-}
-export interface SheetWasm {
-  boundField: (f: Float64Array, dirty: Uint8Array, gw: number, gh: number, h: number, dOpt: number, maxStep: number) => void;
-  makeProb: (
-    nF: number, nt: number, h: number, pinV: number, pinF: number, wFold: number, lo: number, tightFrom: number, holdTurn: boolean, turnHold: number,
-    tv: Int32Array, tside: Float64Array, cellA: Float64Array, cellS: Float64Array, cellK0: Float64Array, sizeT: Float64Array, kx: Float64Array, ky: Float64Array,
-    eS: Int32Array, eC: Int32Array, eF: Int32Array, eW: Float64Array, sS: Int32Array, sSlot: Int32Array, aRs: Int32Array, aCol: Int32Array, aDg: Int32Array,
-  ) => SheetProbWasm;
-}
-let sheetWasm: SheetWasm | null = null;
-/** use the WASM rubber-sheet solver (sim/src/diagram.rs, T-2589) when set, or JavaScript when null */
-export const setSheetWasm = (w: SheetWasm | null) => void (sheetWasm = w);
 
 export interface SheetOptions {
   /** the distortion dial, 0 to 1 (T-2556): 0 asks every hop its real length */
@@ -282,9 +260,9 @@ function quantile(v: ArrayLike<number>, f: number): number {
 }
 const median = (v: ArrayLike<number>) => quantile(v, 0.5);
 
-/** 2 by 2 blocks in compressed rows: row i's blocks at rs[i] .. rs[i + 1], columns `col` (sorted), values
- * val[4k .. 4k + 3] (xx, xy, yx, yy); `dg` the diagonal block's slot per row, `inv` its inverse */
-interface Bsr { n: number; rs: Int32Array; col: Int32Array; val: Float64Array; dg: Int32Array; inv: Float64Array }
+/** 2 by 2 block sparsity pattern in compressed rows: row i's blocks at rs[i] .. rs[i + 1], columns `col` (sorted),
+ * `dg` the diagonal block's slot per row */
+interface Bsr { n: number; rs: Int32Array; col: Int32Array; dg: Int32Array }
 
 /** a Bsr's pattern from rows held in a flat buffer, `cap` slots a row, `len` used */
 function bsrOf(n: number, buf: Int32Array, cap: number, len: Int32Array): Bsr {
@@ -296,46 +274,7 @@ function bsrOf(n: number, buf: Int32Array, cap: number, len: Int32Array): Bsr {
     col.set(r, rs[i]);
     for (let k = rs[i]; k < rs[i + 1]; k++) if (col[k] === i) dg[i] = k;
   }
-  return { n, rs, col, val: new Float64Array(rs[n] * 4), dg, inv: new Float64Array(n * 4) };
-}
-function mulBsr(A: Bsr, x: Float64Array, y: Float64Array) {
-  const { n, rs, col, val } = A;
-  for (let i = 0; i < n; i++) {
-    let a = 0, b = 0;
-    for (let k = rs[i], v = 4 * k; k < rs[i + 1]; k++, v += 4) {
-      const j = 2 * col[k], xj = x[j], yj = x[j + 1];
-      (a += val[v] * xj + val[v + 1] * yj), (b += val[v + 2] * xj + val[v + 3] * yj);
-    }
-    (y[2 * i] = a), (y[2 * i + 1] = b);
-  }
-}
-/** the diagonal blocks' inverses, for the smoother; a row with nothing in it gets a tiny ridge */
-function invDiag(A: Bsr) {
-  for (let i = 0; i < A.n; i++) {
-    const v = A.dg[i] * 4;
-    let a = A.val[v], b = A.val[v + 1], c = A.val[v + 2], d = A.val[v + 3];
-    if (Math.abs(a) + Math.abs(d) < 1e-300) (a = 1), (d = 1), (b = 0), (c = 0);
-    const det = a * d - b * c, k = i * 4;
-    (A.inv[k] = d / det), (A.inv[k + 1] = -b / det), (A.inv[k + 2] = -c / det), (A.inv[k + 3] = a / det);
-  }
-}
-/** block Gauss-Seidel on A x = r, forward or backward */
-function gs(A: Bsr, x: Float64Array, r: Float64Array, forward: boolean) {
-  const n = A.n, rs = A.rs, col = A.col, val = A.val, dg = A.dg, inv = A.inv;
-  const step = forward ? 1 : -1;
-  for (let i = forward ? 0 : n - 1; forward ? i < n : i >= 0; i += step) {
-    let a = r[2 * i], b = r[2 * i + 1];
-    const di = dg[i], e = rs[i + 1];
-    for (let k = rs[i]; k < e; k++) {
-      if (k === di) continue;
-      const j = 2 * col[k], v = 4 * k, xj = x[j], yj = x[j + 1];
-      a -= val[v] * xj + val[v + 1] * yj;
-      b -= val[v + 2] * xj + val[v + 3] * yj;
-    }
-    const q = i * 4;
-    x[2 * i] = inv[q] * a + inv[q + 1] * b;
-    x[2 * i + 1] = inv[q + 2] * a + inv[q + 3] * b;
-  }
+  return { n, rs, col, dg };
 }
 
 /** a prolongation from a level's free vertices to the next finer level's (scalar per vertex, the same for x and y):
@@ -368,43 +307,6 @@ function findKey(keys: Int32Array, k: number): number {
     else hi = m - 1;
   }
   return -1;
-}
-
-// a triangle's rows over its corners' x, y (6-vectors, over the cell's side): uneven1 = Jxx - Jyy, uneven2 = Jxy + Jyx,
-// even1 = (Jxx + Jyy) / 2, even2 = (Jyx - Jxy) / 2. Corners 0, 1, 2 are (a, b, c) in tri 0 and (a, c, d) in tri 1 of a
-// cell a b c d (counter-clockwise from its low corner), Jx. = (x[p0] - x[p1], x[q0] - x[q1]) / side
-const ROWS = [0, 1].map((tri) => {
-  const [p0, p1, q0, q1] = tri === 0 ? [1, 0, 2, 1] : [1, 2, 2, 0];
-  const r = Array.from({ length: 4 }, () => new Float64Array(6));
-  const add = (row: number, corner: number, xy: number, v: number) => (r[row][corner * 2 + xy] += v);
-  add(0, p0, 0, 1), add(0, p1, 0, -1), add(0, q0, 1, -1), add(0, q1, 1, 1);
-  add(1, q0, 0, 1), add(1, q1, 0, -1), add(1, p0, 1, 1), add(1, p1, 1, -1);
-  add(2, p0, 0, 0.5), add(2, p1, 0, -0.5), add(2, q0, 1, 0.5), add(2, q1, 1, -0.5);
-  add(3, p0, 1, 0.5), add(3, p1, 1, -0.5), add(3, q0, 0, -0.5), add(3, q1, 0, 0.5);
-  return r;
-});
-/** ROWS split into their parts along the cell's rows (the p pair) and its columns (the q pair), so a cell whose rest
- * shape is a rectangle kx by ky of its side (the cut, T-2609) has rows RP / kx + RQ / ky */
-const [RP, RQ] = [0, 1].map((part) => [0, 1].map((tri) => {
-  const [p0, p1, q0, q1] = tri === 0 ? [1, 0, 2, 1] : [1, 2, 2, 0];
-  const r = Array.from({ length: 4 }, () => new Float64Array(6));
-  const add = (row: number, corner: number, xy: number, v: number, along: number) => { if (along === part) r[row][corner * 2 + xy] += v; };
-  add(0, p0, 0, 1, 0), add(0, p1, 0, -1, 0), add(0, q0, 1, -1, 1), add(0, q1, 1, 1, 1);
-  add(1, q0, 0, 1, 1), add(1, q1, 0, -1, 1), add(1, p0, 1, 1, 0), add(1, p1, 1, -1, 0);
-  add(2, p0, 0, 0.5, 0), add(2, p1, 0, -0.5, 0), add(2, q0, 1, 0.5, 1), add(2, q1, 1, -0.5, 1);
-  add(3, p0, 1, 0.5, 0), add(3, p1, 1, -0.5, 0), add(3, q0, 0, -0.5, 1), add(3, q1, 0, 0.5, 1);
-  return r;
-}));
-const gram = (tri: number, rows: number[]) => { const M = new Float64Array(36); for (const k of rows) for (let p = 0; p < 6; p++) for (let q = 0; q < 6; q++) M[p * 6 + q] += ROWS[tri][k][p] * ROWS[tri][k][q]; return M; };
-const GA = [gram(0, [0, 1]), gram(1, [0, 1])], GS = [gram(0, [2, 3]), gram(1, [2, 3])];
-/** a triangle's rows for rest shape (kx, ky) into `R` (4 rows of 6), and its Gram matrices of rows 0-1 and 2-3 */
-function restRows(tri: number, kx: number, ky: number, R: Float64Array[], Ga: Float64Array, Gs: Float64Array) {
-  const ix = 1 / kx, iy = 1 / ky;
-  for (let k = 0; k < 4; k++) for (let p = 0; p < 6; p++) R[k][p] = RP[tri][k][p] * ix + RQ[tri][k][p] * iy;
-  for (let p = 0; p < 6; p++) for (let q = 0; q < 6; q++) {
-    Ga[p * 6 + q] = R[0][p] * R[0][q] + R[1][p] * R[1][q];
-    Gs[p * 6 + q] = R[2][p] * R[2][q] + R[3][p] * R[3][q];
-  }
 }
 
 /** The sheet of graph `g` on the ground `ground`, with options `o`. */
@@ -602,43 +504,7 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
   // between neighbouring nodes the field may fall at most to double every D drawn pitches and maxStep a cell: sweeps
   // forward and back raising the low side, as T-2566's prototype, each node looked at again only once a neighbour moved
   const dirty = new Uint8Array(GN);
-  const bound = (F: Float64Array) => {
-    if (sheetWasm) {
-      sheetWasm.boundField(F, dirty, GW, GH, h, o.D, o.maxStep);
-      return;
-    }
-    const c = Math.LN2 / o.D, lstep = Math.log(o.maxStep), cs = c * h, cd = c * h * Math.SQRT2, ld = lstep * Math.SQRT2;
-    for (let sweep = 0; sweep < 24; sweep++) {
-      const fwd = !(sweep & 1);
-      let any = 0;
-      for (let jj = 0; jj < GH; jj++) {
-        const j = fwd ? jj : GH - 1 - jj;
-        for (let ii = 0; ii < GW; ii++) {
-          const i = fwd ? ii : GW - 1 - ii, v = j * GW + i;
-          if (!dirty[v]) continue;
-          dirty[v] = 0;
-          let f = F[v], moved = false;
-          for (let q = 0; q < 8; q++) {
-            const di = q === 0 || q === 2 || q === 3 ? 1 : q === 4 || q === 6 || q === 7 ? -1 : 0;
-            const dj = q === 1 || q === 2 || q === 7 ? 1 : q === 3 || q === 5 || q === 6 ? -1 : 0;
-            const a = i + di, b = j + dj;
-            if (a < 0 || b < 0 || a >= GW || b >= GH) continue;
-            const fu = F[b * GW + a];
-            if (fu <= f) continue;
-            const diag = di !== 0 && dj !== 0;
-            const need = Math.max(fu - (diag ? cd : cs) * Math.exp((fu + f) / 2), fu - (diag ? ld : lstep));
-            if (need > f + 1e-9) (f = need), (moved = true);
-          }
-          if (!moved) continue;
-          F[v] = f;
-          any++;
-          for (let b = Math.max(0, j - 1); b <= Math.min(GY, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(GX, i + 1); a++) dirty[b * GW + a] = 1;
-          dirty[v] = 0;
-        }
-      }
-      if (!any) break;
-    }
-  };
+  const bound = (F: Float64Array) => diagramWasm().bound_field_wasm(F, dirty, GW, GH, h, o.D, o.maxStep);
   dirty.fill(1);
   bound(Lf);
   tick("field");
@@ -1136,11 +1002,10 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
   // ---- a problem on one level: its triangles, matrix and multigrid hierarchy, the places of its vertices
   interface Prob {
     d: number; L: Level; nV: number; nF: number; NL: number; NT: number;
-    tv: Int32Array; tside: Float64Array; cellA: Float64Array; cellS: Float64Array; cellK0: Float64Array; sizeT: Float64Array; kx: Float64Array; ky: Float64Array;
-    eS: Int32Array; eC: Int32Array; eF: Int32Array; eW: Float64Array; sS: Int32Array; sSlot: Int32Array; A: Bsr; AL: Bsr[]; bufs: { x: Float64Array; b: Float64Array; r: Float64Array }[];
-    dense: (b: Float64Array, x: Float64Array) => void; QX: Float64Array; QY: Float64Array; XY: Float64Array; rhs: Float64Array;
-    guard: Float64Array; stTri: Int32Array; stW: Float64Array; pin: number; built: boolean;
-    wasm: SheetProbWasm | null;
+    tv: Int32Array; tside: Float64Array; cellK0: Float64Array; sizeT: Float64Array; kx: Float64Array; ky: Float64Array;
+    AL: Bsr[]; QX: Float64Array; QY: Float64Array; XY: Float64Array;
+    guard: Float64Array; stTri: Int32Array; stW: Float64Array; built: boolean;
+    wasm: SheetProbSolver | null;
   }
   const cellOfTmp = new Int32Array(NFC);
   const makeProb = (d: number): Prob => {
@@ -1199,7 +1064,7 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
     }
     const col = colBuf.slice(0, nCol), dg = new Int32Array(nF);
     for (let f = 0; f < nF; f++) for (let k = rs[f]; k < rs[f + 1]; k++) if (col[k] === f) dg[f] = k;
-    const A: Bsr = { n: nF, rs, col, val: new Float64Array(nCol * 4), dg, inv: new Float64Array(nF * 4) };
+    const A: Bsr = { n: nF, rs, col, dg };
     // the coarser levels' patterns, P^T A P row by row
     const AL: Bsr[] = new Array(d + 1);
     AL[d] = A;
@@ -1249,22 +1114,18 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
       const k = L.key[v], dd = (k % GW - mi) ** 2 + (((k / GW) | 0) - mj) ** 2;
       if (dd < bd) (bd = dd), (pin = v);
     }
-    let wasm: SheetProbWasm | null = null;
-    if (sheetWasm) {
-      wasm = sheetWasm.makeProb(
-        nF, NT, h, pin, L.free[pin], o.wFold, o.lo, o.tightFrom, holdTurn, o.turnHold,
-        tv, tside, cellA, cellS, cellK0, sizeT, kx, ky, eS, eC, eF, eW, sS, sSlot, A.rs, A.col, A.dg,
-      );
-      for (let e = d - 1; e >= 0; e--) {
-        const C = AL[e], Pr = PR[e];
-        wasm.addCoarseLevel(C.n, C.rs, C.col, C.dg, Pr.rs, Pr.col, Pr.w, Pr.ts, Pr.tcol, Pr.tw);
-      }
+    const wasm = new (diagramWasm().SheetProbSolver)(
+      nF, NT, h, pin, L.free[pin], o.wFold, o.lo, o.tightFrom, holdTurn, o.turnHold,
+      tv, tside, cellA, cellS, cellK0, sizeT, kx, ky, eS, eC, eF, eW, sS, sSlot, A.rs, A.col, A.dg,
+    );
+    for (let e = d - 1; e >= 0; e--) {
+      const C = AL[e], Pr = PR[e];
+      wasm.add_coarse_level(C.n, C.rs, C.col, C.dg, Pr.rs, Pr.col, Pr.w, Pr.ts, Pr.tcol, Pr.tw);
     }
     const P: Prob = {
-      d, L, nV, nF, NL, NT, tv, tside, cellA, cellS, cellK0, sizeT, kx, ky, eS, eC, eF, eW, sS, sSlot, A, AL,
-      bufs: wasm ? [] : AL.map((C) => ({ x: new Float64Array(C.n * 2), b: new Float64Array(C.n * 2), r: new Float64Array(C.n * 2) })),
-      dense: () => {}, QX: new Float64Array(nV), QY: new Float64Array(nV), XY: new Float64Array(nF * 2), rhs: new Float64Array(nF * 2),
-      guard: new Float64Array(NT), stTri, stW, pin, built: false, wasm,
+      d, L, nV, nF, NL, NT, tv, tside, cellK0, sizeT, kx, ky, AL,
+      QX: new Float64Array(nV), QY: new Float64Array(nV), XY: new Float64Array(nF * 2),
+      guard: new Float64Array(NT), stTri, stW, built: false, wasm,
     };
     planOf(P);
     ms.prob = (ms.prob ?? 0) + Math.round(performance.now() - tp0);
@@ -1273,103 +1134,7 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
   const planOf = (P: Prob) => {
     const L = P.L;
     for (let c = 0; c < P.NL; c++) P.sizeT[c] = rect(SP, L.ci[c], L.cj[c], L.cs[c]) / rect(SS, L.ci[c], L.cj[c], L.cs[c]);
-    P.wasm?.setSizeT(P.sizeT);
-  };
-  const galerkin = (P: Prob) => {
-    if (P.wasm) { P.wasm.galerkin(); return; }
-    const { AL, d } = P;
-    let mark = new Int32Array(1);
-    for (let e = 0; e < d; e++) if (LV[e].nF + 1 > mark.length) mark = new Int32Array(LV[e].nF + 1);
-    for (let e = d - 1; e >= 0; e--) {
-      const Pr = PR[e], Fm = AL[e + 1], C = AL[e], val = C.val, fv = Fm.val;
-      val.fill(0);
-      for (let I = 0; I < C.n; I++) {
-        for (let k = C.rs[I]; k < C.rs[I + 1]; k++) mark[C.col[k]] = 4 * k;
-        for (let t = Pr.ts[I]; t < Pr.ts[I + 1]; t++) {
-          const i = Pr.tcol[t], pI = Pr.tw[t];
-          for (let k = Fm.rs[i], v = 4 * k; k < Fm.rs[i + 1]; k++, v += 4) {
-            const j = Fm.col[k], a0 = pI * fv[v], a1 = pI * fv[v + 1], a2 = pI * fv[v + 2], a3 = pI * fv[v + 3];
-            for (let u = Pr.rs[j]; u < Pr.rs[j + 1]; u++) {
-              const w = Pr.w[u], q = mark[Pr.col[u]];
-              (val[q] += w * a0), (val[q + 1] += w * a1), (val[q + 2] += w * a2), (val[q + 3] += w * a3);
-            }
-          }
-        }
-      }
-      invDiag(C);
-    }
-    invDiag(P.A);
-    // the coarsest level by a dense Cholesky factor
-    const C = AL[0], m = C.n * 2, M = new Float64Array(m * m);
-    for (let i = 0; i < C.n; i++) for (let k = C.rs[i]; k < C.rs[i + 1]; k++) {
-      const j = C.col[k], v = k * 4;
-      (M[2 * i * m + 2 * j] += C.val[v]), (M[2 * i * m + 2 * j + 1] += C.val[v + 1]), (M[(2 * i + 1) * m + 2 * j] += C.val[v + 2]), (M[(2 * i + 1) * m + 2 * j + 1] += C.val[v + 3]);
-    }
-    let tr = 0;
-    for (let i = 0; i < m; i++) tr += M[i * m + i];
-    for (let i = 0; i < m; i++) M[i * m + i] += (1e-9 * tr) / m + 1e-300;
-    for (let i = 0; i < m; i++) for (let j = 0; j <= i; j++) {
-      let s = M[i * m + j];
-      for (let k = 0; k < j; k++) s -= M[i * m + k] * M[j * m + k];
-      M[i * m + j] = i === j ? Math.sqrt(Math.max(s, 1e-300)) : s / M[j * m + j];
-    }
-    const y = new Float64Array(m);
-    P.dense = (b, x) => {
-      for (let i = 0; i < m; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= M[i * m + k] * y[k]; y[i] = s / M[i * m + i]; }
-      for (let i = m - 1; i >= 0; i--) { let s = y[i]; for (let k = i + 1; k < m; k++) s -= M[k * m + i] * x[k]; x[i] = s / M[i * m + i]; }
-    };
-  };
-  const vcycle = (P: Prob, d: number) => {
-    const C = P.AL[d], B = P.bufs[d];
-    if (d === 0) return P.dense(B.b, B.x);
-    B.x.fill(0);
-    gs(C, B.x, B.b, true);
-    mulBsr(C, B.x, B.r);
-    for (let u = 0; u < B.r.length; u++) B.r[u] = B.b[u] - B.r[u];
-    const Pr = PR[d - 1], D = P.bufs[d - 1];
-    for (let I = 0; I < P.AL[d - 1].n; I++) {
-      let a = 0, b = 0;
-      for (let t = Pr.ts[I]; t < Pr.ts[I + 1]; t++) { const i = 2 * Pr.tcol[t], w = Pr.tw[t]; (a += w * B.r[i]), (b += w * B.r[i + 1]); }
-      (D.b[2 * I] = a), (D.b[2 * I + 1] = b);
-    }
-    vcycle(P, d - 1);
-    for (let i = 0; i < C.n; i++) {
-      let a = 0, b = 0;
-      for (let u = Pr.rs[i]; u < Pr.rs[i + 1]; u++) { const J = 2 * Pr.col[u], w = Pr.w[u]; (a += w * D.x[J]), (b += w * D.x[J + 1]); }
-      (B.x[2 * i] += a), (B.x[2 * i + 1] += b);
-    }
-    gs(C, B.x, B.b, false);
-  };
-  /** conjugate gradients on A x = rhs from x, the V-cycle as preconditioner; its iterations */
-  const pcg = (P: Prob, tol: number, maxIt: number): number => {
-    if (P.wasm) return P.wasm.pcg(P.XY, tol, maxIt);
-    const { A, rhs, XY: x } = P, m = x.length, r = new Float64Array(m), z = new Float64Array(m), p = new Float64Array(m), qv = new Float64Array(m), top = P.bufs[P.d];
-    mulBsr(A, x, qv);
-    let bn = 0;
-    for (let i = 0; i < m; i++) (r[i] = rhs[i] - qv[i]), (bn += rhs[i] * rhs[i]);
-    bn = Math.sqrt(bn) || 1;
-    const prec = () => { top.b.set(r); vcycle(P, P.d); z.set(top.x); };
-    prec();
-    p.set(z);
-    let rz = 0;
-    for (let i = 0; i < m; i++) rz += r[i] * z[i];
-    let it = 0;
-    for (; it < maxIt; it++) {
-      mulBsr(A, p, qv);
-      let pq = 0;
-      for (let i = 0; i < m; i++) pq += p[i] * qv[i];
-      const al = rz / pq;
-      let rn = 0;
-      for (let i = 0; i < m; i++) (x[i] += al * p[i]), (r[i] -= al * qv[i]), (rn += r[i] * r[i]);
-      if (Math.sqrt(rn) / bn < tol) { it++; break; }
-      prec();
-      let rz2 = 0;
-      for (let i = 0; i < m; i++) rz2 += r[i] * z[i];
-      const be = rz2 / rz;
-      rz = rz2;
-      for (let i = 0; i < m; i++) p[i] = z[i] + be * p[i];
-    }
-    return it;
+    P.wasm!.set_size_t(P.sizeT);
   };
   const fromXY = (P: Prob) => {
     const { L, QX, QY, XY } = P;
@@ -1386,83 +1151,7 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
       (X[s] = W[k] * QX[T[k]] + W[k + 1] * QX[T[k + 1]] + W[k + 2] * QX[T[k + 2]]), (Y[s] = W[k] * QY[T[k]] + W[k + 1] * QY[T[k + 1]] + W[k + 2] * QY[T[k + 2]]);
     }
   };
-  const loc = new Float64Array(36), lb = new Float64Array(6), rR = Array.from({ length: 4 }, () => new Float64Array(6)), rGa = new Float64Array(36), rGs = new Float64Array(36);
   let nearFold = 0;
-  /** with the holds frozen, a hold may still tighten (never loosen), where a cell has come nearer folding than its
-   * hold allows; whether any did */
-  const tighten = (P: Prob): boolean => {
-    if (P.wasm) return P.wasm.tighten(P.QX, P.QY);
-    const { tv, QX, QY, guard } = P;
-    let any = false;
-    for (let t = 0; t < P.NT; t++) {
-      const s = P.tside[t] * h, a = tv[3 * t], b = tv[3 * t + 1], cc = tv[3 * t + 2], sz = P.sizeT[t >> 1];
-      let ja: number, jb: number, jc: number, jd: number;
-      if (t & 1) (ja = (QX[b] - QX[cc]) / s), (jb = (QX[cc] - QX[a]) / s), (jc = (QY[b] - QY[cc]) / s), (jd = (QY[cc] - QY[a]) / s);
-      else (ja = (QX[b] - QX[a]) / s), (jb = (QX[cc] - QX[b]) / s), (jc = (QY[b] - QY[a]) / s), (jd = (QY[cc] - QY[b]) / s);
-      { const kx = P.kx[t >> 1], ky = P.ky[t >> 1]; (ja /= kx), (jc /= kx), (jb /= ky), (jd /= ky); }
-      const Ee = (ja + jd) / 2, He = (jc - jb) / 2, ce = Math.sqrt(Ee * Ee + He * He), ua = (ja - jd) / 2, ub = (jb + jc) / 2, un = Math.sqrt(ua * ua + ub * ub);
-      const g1 = Math.min(1, Math.max(0, (un / Math.max(ce, 1e-12) - 0.4) / 0.5)), g2 = Math.min(1, Math.max(0, (o.lo * sz - ce) / (o.lo * sz))), gm = Math.max(g1, g2), w = o.wFold * gm * gm;
-      if (w > 1.1 * guard[t] + 0.01 * o.wFold && (un >= o.tightFrom * ce || ce < o.lo * sz)) (guard[t] = w), (any = true);
-    }
-    return any;
-  };
-  /** the next solve's right side, and with `keep` its matrix too: each triangle's even part to its planned size at its
-   * current turn; its hold the larger of what its stretch asks now and its last hold times `keep` (null: holds as they
-   * are) */
-  const assemble = (P: Prob, keep: number | null, matrix: boolean) => {
-    if (P.wasm) {
-      nearFold = P.wasm.assemble(P.QX, P.QY, keep ?? 0, keep !== null, matrix);
-      return;
-    }
-    const { A, rhs, tv, QX, QY, L, guard } = P;
-    if (matrix) A.val.fill(0);
-    rhs.fill(0);
-    nearFold = 0;
-    for (let t = 0; t < P.NT; t++) {
-      const c = t >> 1, sz = P.sizeT[c], s = P.tside[t] * h, a = tv[3 * t], b = tv[3 * t + 1], cc = tv[3 * t + 2], tri = t & 1;
-      let ja: number, jb: number, jc: number, jd: number;
-      if (tri) (ja = (QX[b] - QX[cc]) / s), (jb = (QX[cc] - QX[a]) / s), (jc = (QY[b] - QY[cc]) / s), (jd = (QY[cc] - QY[a]) / s);
-      else (ja = (QX[b] - QX[a]) / s), (jb = (QX[cc] - QX[b]) / s), (jc = (QY[b] - QY[a]) / s), (jd = (QY[cc] - QY[b]) / s);
-      const kx = P.kx[c], ky = P.ky[c], rest = kx !== 1 || ky !== 1;
-      if (rest) (ja /= kx), (jc /= kx), (jb /= ky), (jd /= ky);
-      const Ee = (ja + jd) / 2, He = (jc - jb) / 2, ce = Math.sqrt(Ee * Ee + He * He);
-      if (keep !== null) {
-        const ua = (ja - jd) / 2, ub = (jb + jc) / 2, un = Math.sqrt(ua * ua + ub * ub);
-        const g1 = Math.min(1, Math.max(0, (un / Math.max(ce, 1e-12) - 0.4) / 0.5)), g2 = Math.min(1, Math.max(0, (o.lo * sz - ce) / (o.lo * sz))), gm = Math.max(g1, g2);
-        guard[t] = keep >= 0 ? Math.max(o.wFold * gm * gm, keep * guard[t]) : (1 + keep) * guard[t] - keep * o.wFold * gm * gm;
-      }
-      const gd = guard[t];
-      if (gd > 0.1 * o.wFold) nearFold++;
-      if (rest) restRows(tri, kx, ky, rR, rGa, rGs);
-      const ws = (P.cellS[c] + gd) / (h * h), R2 = rest ? rR[2] : ROWS[tri][2], R3 = rest ? rR[3] : ROWS[tri][3];
-      const ct = ce > 1e-12 ? Ee / ce : 1, st = ce > 1e-12 ? He / ce : 0, side = P.tside[t] * h, f2 = ws * side * sz * ct, f3 = ws * side * sz * st;
-      for (let k = 0; k < 6; k++) lb[k] = f2 * R2[k] + f3 * R3[k];
-      if (matrix) {
-        const wa = (P.cellA[c] + gd) / (h * h), Ga = rest ? rGa : GA[tri], Gs = rest ? rGs : GS[tri];
-        for (let k = 0; k < 36; k++) loc[k] = wa * Ga[k] + ws * Gs[k];
-        // the size pull above is at the cell's own turn, so a turn costs nothing: on a country map the squeeze between
-        // far-apart cities would turn whole cities, and the octilinear stages then snap a grid onto the diagonals
-        // (T-3345). Row 3 is the even part's turn.
-        const wr = holdTurn ? (o.turnHold * P.cellK0[c]) / (h * h) : 0;
-        if (wr > 0) for (let p = 0; p < 6; p++) for (let q = 0; q < 6; q++) loc[p * 6 + q] += wr * R3[p] * R3[q];
-      }
-      // each corner's share to its free vertices, each pair's block to its slot
-      const e0 = P.eS[t], e1 = P.eS[t + 1], m = e1 - e0;
-      for (let kp = e0; kp < e1; kp++) {
-        const fp = 2 * P.eF[kp], wp = P.eW[kp], cp = P.eC[kp];
-        (rhs[fp] += wp * lb[2 * cp]), (rhs[fp + 1] += wp * lb[2 * cp + 1]);
-        if (!matrix) continue;
-        const base = P.sS[t] + (kp - e0) * m;
-        for (let kq = e0; kq < e1; kq++) {
-          const w = wp * P.eW[kq], sl = P.sSlot[base + kq - e0] * 4, r0 = 12 * cp + 2 * P.eC[kq], r1 = r0 + 6;
-          (A.val[sl] += w * loc[r0]), (A.val[sl + 1] += w * loc[r0 + 1]), (A.val[sl + 2] += w * loc[r1]), (A.val[sl + 3] += w * loc[r1 + 1]);
-        }
-      }
-    }
-    const PIN = 1e-4, fp = L.free[P.pin], v = P.pin;
-    if (matrix) { const sl = A.dg[fp] * 4; (A.val[sl] += PIN), (A.val[sl + 3] += PIN); }
-    (rhs[2 * fp] += PIN * QX[v]), (rhs[2 * fp + 1] += PIN * QY[v]);
-  };
   const SXa = new Float64Array(n), SYa = new Float64Array(n), BX = new Float64Array(n), BY = new Float64Array(n), mv = new Float64Array(n);
   let turned = 0, rounds = 0;
   const unturn = (P: Prob) => {
@@ -1503,22 +1192,22 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
     const xIn = new Float64Array(m2);
     for (let it = 0; it < k; it++) {
       let t0 = performance.now();
-      const tightened = keep === null && tight && tighten(P), matrix = keep !== null || tightened || !P.built;
+      const wasm = P.wasm!;
+      const tightened = keep === null && tight && wasm.tighten(P.QX, P.QY), matrix = keep !== null || tightened || !P.built;
       if (tightened && o.aaReset) (dF.length = 0), (dG.length = 0), (fPrev = null);
-      assemble(P, keep, matrix);
+      nearFold = wasm.assemble(P.QX, P.QY, keep ?? 0, keep !== null, matrix);
       tm[0] += performance.now() - t0, (t0 = performance.now());
       if (matrix) {
         // a tightened hold changes the finest matrix; the coarser levels keep up only every galEvery rounds
-        if (!tightened || !P.built || it % o.galEvery === 0) galerkin(P);
-        else if (P.wasm) P.wasm.invDiagTop();
-        else invDiag(P.A);
+        if (!tightened || !P.built || it % o.galEvery === 0) wasm.galerkin();
+        else wasm.inv_diag_top();
         P.built = keep === null;
       }
       tm[1] += performance.now() - t0, (t0 = performance.now());
       stationsOf(P, BX, BY);
       toXY(P);
       xIn.set(P.XY);
-      its.push(keep === null ? pcg(P, o.tol, o.maxIt) : pcg(P, o.tolMove, o.itMove));
+      its.push(keep === null ? wasm.pcg(P.XY, o.tol, o.maxIt) : wasm.pcg(P.XY, o.tolMove, o.itMove));
       tm[2] += performance.now() - t0;
       fromXY(P);
       unturn(P);
@@ -1581,7 +1270,7 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
     cellOfTmp.fill(-1);
     const L = P.L;
     for (let c = 0; c < P.NL; c++) for (let j = L.cj[c]; j < L.cj[c] + L.cs[c]; j++) cellOfTmp.fill(c, j * GX + L.ci[c], j * GX + L.ci[c] + L.cs[c]);
-    const pg = P.wasm ? P.wasm.getGuard() : P.guard;
+    const pg = P.wasm!.get_guard();
     for (let c = 0; c < Q.NL; c++) {
       const i0 = Q.L.ci[c], j0 = Q.L.cj[c], s = Q.L.cs[c], pc = cellOfTmp[j0 * GX + i0], pi = L.ci[pc], pj = L.cj[pc], ps = L.cs[pc];
       for (let tri = 0; tri < 2; tri++) {
@@ -1589,8 +1278,8 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
         Q.guard[2 * c + tri] = pg[2 * pc + (fi >= fj ? 0 : 1)];
       }
     }
-    Q.wasm?.setGuard(Q.guard);
-    P.wasm?.free();
+    Q.wasm!.set_guard(Q.guard);
+    P.wasm!.free();
     P.wasm = null;
     return Q;
   };
@@ -1654,7 +1343,7 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
       while (P.d < lev) P = finer(P);
       if (kind === "s") runRounds(P, parts[0], null);
       else if (kind === "f") runRounds(P, parts[1], null, false);
-      else if (kind === "h") { tighten(P), (P.built = false), runRounds(P, parts[1], null, false); }
+      else if (kind === "h") { P.wasm!.tighten(P.QX, P.QY), (P.built = false), runRounds(P, parts[1], null, false); }
       else if (kind === "u") {
         // where a cell folded: rounds with holds that may tighten (no mixing), until settled
         if (foldsOf(P)) (P.built = false), runRounds(P, parts[0], null, true, 0);

@@ -477,11 +477,120 @@ pub fn hash_words(words: impl IntoIterator<Item = u64>) -> u64 {
     words.into_iter().fold(0xcbf2_9ce4_8422_2325, |h, w| (h ^ w).wrapping_mul(0x100_0000_01b3))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+mod population {
+    use super::hash_words;
+    use crate::demand::{api::DemandApi, everyday::EverydayApi, intercity::IntercityApi};
+    use serde::Deserialize;
+    use serde_json::Value;
+    use std::collections::BTreeMap;
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    pub(super) struct Zones {
+        pub st: Vec<u32>,
+        pub off: Vec<u32>,
+        pub usd: Vec<f32>,
+        pub dist: Vec<u8>,
+        pub pass_off: Vec<u32>,
+        pub pass: Vec<u32>,
+    }
+
+    /// The inputs of one population, already scaled and rounded by the game's `popFares`.
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    pub struct PopFares {
+        pub(super) weight: f32,
+        pub(super) limit: [f32; 2],
+        pub(super) base: f32,
+        pub(super) per_km: f32,
+        pub(super) mul: Vec<f32>,
+        pub(super) base_mul: Vec<f32>,
+        pub(super) base_at: Vec<f32>,
+        pub(super) curve: Vec<f32>,
+        pub(super) zones: Zones,
+        pub(super) transfer: f32,
+        pub(super) factors: Option<BTreeMap<String, f32>>,
+    }
+
+    pub trait SetOn<T> {
+        fn set_on(&self, api: &mut T, km: &[f32]) -> Result<(), String>;
+    }
+
+    macro_rules! setters {
+        ($api:ty, $p:ident, $f:ident, $specific:expr) => {
+            impl SetOn<$api> for PopFares {
+                fn set_on(&$f, $p: &mut $api, km: &[f32]) -> Result<(), String> {
+                    $p.set_fare_weight($f.weight)?;
+                    $p.set_fare_limit($f.limit[0], $f.limit[1]);
+                    $p.set_fares($f.base, $f.per_km, km)?;
+                    $p.set_fare_mul(&$f.mul)?;
+                    $p.set_base_mul(&$f.base_mul)?;
+                    $p.set_base_at(&$f.base_at)?;
+                    $p.set_fare_curve(&$f.curve)?;
+                    let z = &$f.zones;
+                    $p.set_fare_zones(&z.st, &z.off, &z.usd, &z.dist, &z.pass_off, &z.pass)?;
+                    $specific
+                }
+            }
+
+            impl SetOn<$api> for Option<&PopFares> {
+                fn set_on(&self, api: &mut $api, km: &[f32]) -> Result<(), String> {
+                    match self {
+                        Some(fares) => fares.set_on(api, km),
+                        None => api.set_fares(1.5, 0.1, km),
+                    }
+                }
+            }
+        };
+    }
+    setters!(DemandApi, p, self, p.set_transfer_fare(self.transfer));
+    setters!(EverydayApi, p, self, p.set_transfer_fare(self.transfer));
+    setters!(IntercityApi, p, self, {
+        let factors = self.factors.as_ref().ok_or("no market fare factors")?;
+        p.set_fare_factors(&serde_json::to_string(factors).unwrap())
+    });
+
+    pub(super) fn read(value: Value, inputs: &mut Vec<(String, usize, u64)>) -> Result<BTreeMap<String, PopFares>, String> {
+        let rows: BTreeMap<String, Value> = serde_json::from_value(value).map_err(|e| format!("fares: {e}"))?;
+        let mut fields = BTreeMap::new();
+        let mut fares = BTreeMap::new();
+        for (id, row) in rows {
+            // Include the population and list boundaries so moving a price to another city changes the hash.
+            let mut record = |name: String, v: &Value| {
+                let (count, hashes) = fields.entry(name).or_insert((0, Vec::new()));
+                *count += match v {
+                    Value::Array(a) => a.len(),
+                    Value::Object(m) => m.len(),
+                    _ => 1,
+                };
+                hashes.push(hash_words(serde_json::to_vec(&(&id, v)).unwrap().into_iter().map(u64::from)));
+            };
+            if let Some(obj) = row.as_object() {
+                for (key, v) in obj {
+                    if let ("zones", Some(lists)) = (key.as_str(), v.as_object()) {
+                        for (list, a) in lists { record(format!("zones.{list}"), a); }
+                    } else {
+                        record(key.clone(), v);
+                    }
+                }
+            }
+            let f = serde_json::from_value(row).map_err(|e| format!("fares for {id}: {e}"))?;
+            fares.insert(id, f);
+        }
+        inputs.extend(fields.into_iter().map(|(key, (count, hashes))| (key, count, hash_words(hashes))));
+        Ok(fares)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use population::{PopFares, SetOn};
+
 /// A save's network as the game packs it for demand: the file `checks/figure-net.mjs` writes with the app's own code.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub struct GameNet {
-    /// The save's open cities, without its inactive ones.
+    /// The cities to solve, by default the save's open cities without its inactive ones.
     pub zones: Vec<String>,
     /// Each packed line's id in the game, a way back packed on its own as `<id>:back`.
     pub lines: Vec<String>,
@@ -496,22 +605,24 @@ pub struct GameNet {
     pub hop_km: Vec<f32>,
     /// Everything else `set_network` takes, but `bus_pts`, which are in each population's own units (`net_in`).
     pub extra: NetIn,
-    /// Each input's name in the app's `DemandNetwork`, its entries (0: not in this save) and their hash.
-    pub inputs: Vec<(&'static str, usize, u64)>,
+    /// Only a real track network without a save has no fare records.
+    pub fares: Option<std::collections::BTreeMap<String, PopFares>>,
+    /// Each input's name, its entries (0: not in this save) and their hash.
+    pub inputs: Vec<(String, usize, u64)>,
     /// The inputs the file holds that no field here takes.
     pub unused: Vec<&'static str>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl GameNet {
-    /// `DemandNetwork`'s keys that the figure comparison doesn't solve with yet: the fares, and a sandbox's borders.
-    const UNUSED: [&'static str; 10] = ["fare", "borders", "fz", "fzDist", "fzPassOff", "fzPass", "fareW", "baseW", "fareS", "baseS"];
+    const UNUSED: [&'static str; 1] = ["borders"];
 
     /// Takes every key out by name, so an input the app gains is an error here until it is passed on.
     pub fn from_json(mut j: serde_json::Value) -> Result<GameNet, String> {
         use serde_json::Value;
         let names = |v: &Value| v.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
-        let (zones, lines) = (names(&j["zones"]), names(&j["lines"]));
+        let (zones, lines): (Vec<String>, Vec<String>) = (names(&j["zones"]), names(&j["lines"]));
+        let raw_fares = j["fares"].take();
         let net = j["net"].as_object_mut().ok_or("no `net` in the network file")?;
         let mut inputs = vec![];
         let mut take = |key: &'static str| -> Result<Vec<f64>, String> {
@@ -520,7 +631,7 @@ impl GameNet {
                 Some(Value::Array(a)) => a.iter().map(|x| x.as_f64().ok_or_else(|| format!("{key}: {x} is not a number"))).collect::<Result<Vec<f64>, String>>()?,
                 Some(_) => return Err(format!("{key} is not a list")),
             };
-            inputs.push((key, v.len(), hash_words(v.iter().map(|x| x.to_bits()))));
+            inputs.push((key.to_owned(), v.len(), hash_words(v.iter().map(|x| x.to_bits()))));
             Ok(v)
         };
         let f32s = |v: Vec<f64>| v.into_iter().map(|x| x as f32).collect::<Vec<f32>>();
@@ -553,6 +664,7 @@ impl GameNet {
                 gaps: f32s(take("gaps")?),
                 islands: u32s(take("islands")?),
             },
+            fares: Some(population::read(raw_fares, &mut inputs)?),
             inputs: vec![],
             unused: vec![],
         };
@@ -562,7 +674,22 @@ impl GameNet {
             let left: Vec<&str> = net.keys().map(String::as_str).collect();
             return Err(format!("the game packs inputs the figure comparison doesn't know: {} (add them to GameNet)", left.join(", ")));
         }
+        out.require_fares(&out.zones)?;
         Ok(out)
+    }
+
+    pub fn require_fares(&self, zones: &[String]) -> Result<(), String> {
+        if let Some(fares) = &self.fares {
+            for id in zones.iter().map(String::as_str).chain(["market"]) {
+                if !fares.contains_key(id) { return Err(format!("no fares for {id}")); }
+            }
+        }
+        Ok(())
+    }
+
+    /// A missing city on a save is an error, never a request for the flat fare of a real track run.
+    pub fn fares_for(&self, id: &str) -> Option<&PopFares> {
+        self.fares.as_ref().map(|rows| &rows[id])
     }
 
     /// What `set_network` takes beside the stations, lines and trains, with the bus stretches' points as `bus_pts`.
@@ -576,17 +703,23 @@ mod game_net_tests {
     use super::GameNet;
     use serde_json::json;
 
-    /// Every input the game packs reaches the field `set_network` reads it from, and one it gains is refused by name
+    /// Every network and fare input the game packs reaches its field, and one it gains is refused by name
     /// (docs/demand-kernel.md "Access and station-to-station times" and "Loading and crowding").
     #[test]
     fn every_input_is_taken_or_refused() {
-        let file = json!({ "zones": ["nyc"], "lines": ["7", "7:back"], "net": {
+        let fare = json!({
+            "weight": 21, "limit": [22, 23], "base": 24, "perKm": 25, "mul": [26], "baseMul": [27],
+            "baseAt": [28], "curve": [29, 30], "transfer": 31,
+            "zones": {"st": [32], "off": [33], "usd": [34], "dist": [35], "passOff": [36], "pass": [37]}
+        });
+        let mut market = fare.clone();
+        market["factors"] = json!({"US": 38});
+        let file = json!({ "zones": ["nyc"], "lines": ["7", "7:back"], "fares": {"nyc": fare, "market": market}, "net": {
             "stLL": [-73.98, 40.75], "catchLL": [-73.97, 40.76], "lineN": [2], "stops": [3], "times": [4.5], "tph": [5.5],
             "cars": [6.5], "hopKm": [7.5], "complex": [8], "ups": [9], "passages": [10, 11], "apart": [12, 13], "catchN": [14],
             "kind": [15], "streetStops": [17], "back": [18], "on": [19, 4294967295u32], "span": [-1.0, 0.25],
             "gaps": [1.25], "islands": [20],
-            "fare": { "base": 2 }, "borders": "{}", "fz": [1], "fzDist": [1], "fzPassOff": [1], "fzPass": [1], "fareW": [1],
-            "baseW": [1], "fareS": [1], "baseS": [1],
+            "borders": "{}",
         } });
         let g = GameNet::from_json(file.clone()).unwrap();
         assert_eq!((g.zones, g.lines), (vec!["nyc".to_string()], vec!["7".to_string(), "7:back".to_string()]));
@@ -598,8 +731,34 @@ mod game_net_tests {
         assert_eq!((e.bus_n, e.kind, e.street), (vec![14], vec![15], vec![17]));
         assert_eq!((e.back, e.on, e.islands), (vec![18], vec![19, u32::MAX], vec![20]));
         assert_eq!((e.span, e.gaps), (vec![-1.0, 0.25], vec![1.25]));
-        assert_eq!(g.inputs.len(), 20);
-        assert_eq!(g.unused.len(), 10);
+        let fares = g.fares.unwrap();
+        let f = &fares["nyc"];
+        assert_eq!((f.weight, f.limit, f.base, f.per_km), (21., [22., 23.], 24., 25.));
+        assert_eq!((&f.mul, &f.base_mul, &f.base_at), (&vec![26.], &vec![27.], &vec![28.]));
+        assert_eq!(f.curve, [29., 30.]);
+        assert_eq!(f.transfer, 31.);
+        let z = &f.zones;
+        assert_eq!(z.st, [32]);
+        assert_eq!(z.off, [33]);
+        assert_eq!(z.usd, [34.]);
+        assert_eq!(z.dist, [35]);
+        assert_eq!(z.pass_off, [36]);
+        assert_eq!(z.pass, [37]);
+        assert_eq!(fares["market"].factors.as_ref().unwrap()["US"], 38.);
+        assert_eq!(g.inputs.len(), 20 + 16);
+        assert_eq!(g.unused, ["borders"]);
+
+        let mut changed = file.clone();
+        changed["fares"]["nyc"]["zones"]["usd"] = json!([39]);
+        let other = GameNet::from_json(changed).unwrap();
+        let diff: Vec<_> = g.inputs.iter().zip(&other.inputs).filter(|(a, b)| a != b).map(|(a, _)| a.0.as_str()).collect();
+        assert_eq!(diff, ["zones.usd"]);
+        let mut unknown = file.clone();
+        unknown["fares"]["nyc"]["weekend"] = json!(40);
+        assert!(GameNet::from_json(unknown).err().unwrap().contains("weekend"));
+        let mut missing = file.clone();
+        missing["zones"] = json!(["tyo"]);
+        assert!(GameNet::from_json(missing).err().unwrap().contains("tyo"));
 
         let mut more = file;
         more["net"]["stairs"] = json!([1]);

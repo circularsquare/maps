@@ -11,6 +11,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import type { WorldView } from "../game/types";
 import { selection, stopEditing, tool } from "../game/ui";
 import { partwayReversals } from "../game/turnedLine";
+import { vehicleOf, type Vehicle } from "../game/vehicle";
 import { stationsById, world } from "../game/world";
 import { anchorVersion } from "./anchorVersion";
 import { anchor, toLocal } from "./geo";
@@ -38,7 +39,7 @@ interface Item {
   off: boolean;
 }
 
-type Reversal = { station: string; name: string; lng: number; lat: number; lines: { id: string; name: string; tph: number; tram: boolean }[] };
+type Reversal = { station: string; name: string; lng: number; lat: number; lines: { id: string; name: string; tph: number; vehicle: Vehicle }[] };
 
 /** Where a line's turn partway limits it (T-4178): per station or bare track end (T-797 B3, keyed
  * `end:<node>`), its name, place and the lines it limits (id, name, the most trains an hour it lets
@@ -49,7 +50,7 @@ export function reversalsOf(w: WorldView): Reversal[] {
   const out = new Map<string, Reversal>();
   const add = (key: string, name: string, lng: number, lat: number, l: { id: string; name: string }, tph: number) => {
     const at = out.get(key) ?? { station: key, name, lng, lat, lines: [] };
-    if (!at.lines.some((x) => x.id === l.id)) at.lines.push({ id: l.id, name: l.name, tph, tram: !!w.lineStats[l.id]?.tram });
+    if (!at.lines.some((x) => x.id === l.id)) at.lines.push({ id: l.id, name: l.name, tph, vehicle: w.lineStats[l.id] ? vehicleOf(w.lineStats[l.id]) : "train" });
     out.set(key, at);
   };
   for (const l of w.save.lines) {
@@ -119,7 +120,7 @@ export class ReversalMarks {
       el.innerHTML = ICON;
       const words = [
         r.name,
-        ...r.lines.map((l) => t("reversalMarks.reverses", { name: l.name, n: Math.floor(l.tph * 10) / 10, vehicle: l.tram ? "tram" : "train" })),
+        ...r.lines.map((l) => t("reversalMarks.reverses", { name: l.name, n: Math.floor(l.tph * 10) / 10, vehicle: l.vehicle })),
       ];
       el.onmouseenter = el.onmousemove = () => tipBeside(this.tip, el, this.map.getContainer(), words, "right");
       el.onmouseleave = () => (this.tip.style.display = "none");

@@ -587,6 +587,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       loop: l.loopKind === 1 ? "circle" : l.loopKind === 2 ? "balloon" : null, // i18n-ignore
       ...(l.runsOn ? { runsOn: l.runsOn } : {}),
       oneWay: l.oneWay,
+      ...(l.loopMeet ? { loopMeet: true as const } : {}),
       limit: l.limit,
       ...(l.fareDist ? { fareDist: true as const } : {}),
       ...(l.weekend ? { weekend: l.weekend } : {}),

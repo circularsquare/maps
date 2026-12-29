@@ -2,11 +2,12 @@
 // In a text worded by {vehicle, select, ...}, `other` stands for exactly one kind, so a kind nobody worded is
 // a fault in the check and never reads as "train" (docs/localization.md).
 
-export const VEHICLES = ["train", "tram", "bus", "boat"] as const;
+export const VEHICLES = ["train", "tram", "bus", "boat", "cabin"] as const;
 
 /** The sets of kinds a text may be written for, besides all of them. */
 export const VEHICLE_GROUPS = {
   rail: ["train", "tram"],
+  track: ["train", "tram", "cabin"],
   busPanel: ["bus", "boat"],
 } as const satisfies Record<string, readonly (typeof VEHICLES)[number][]>;
 

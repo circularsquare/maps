@@ -43,7 +43,7 @@ impl TrackApi {
     /// What stands partway along a non-rigid reshaped edge and is not directly slid by `op` (a station, a planned
     /// branch's joint) goes to where its pre-edit planned `(x, y)` projects onto the new polyline, so it stays
     /// visually where the player put it; a joint takes its branch along (`joints_follow`).
-    fn merge_op_into_plan(&mut self, op: &Op, rigid_edges: &[u32]) -> Result<MovePlan, Issue> {
+    pub(super) fn merge_op_into_plan(&mut self, op: &Op, rigid_edges: &[u32]) -> Result<MovePlan, Issue> {
         let off_items = self.w.net.move_plan.off_items(&self.w.net);
         let mut next = self.w.net.move_plan.clone();
         let mut touched_edges: Vec<u32> = vec![];
@@ -126,10 +126,12 @@ impl TrackApi {
     }
 
     /// Each joint (node, piece, chainage and the piece's way there before the edit) put on its piece as sketched, at
-    /// the point nearest where it was, with its branch moved and turned as the piece did there. Writes both into
-    /// `next`, keeps the sketch up to date for the joints after it (`undo`), and returns the branches reshaped.
+    /// the point nearest where it was and at its height, with its branch moved and turned as the piece did there and
+    /// climbing to it. Writes both into `next`, keeps the sketch up to date for the joints after it (`undo`), and returns
+    /// the branches reshaped. Err: also where a joint is on a ramp, once every joint has followed (`joints_onto_track`
+    /// keeps them all).
     fn joints_follow(&mut self, joints: Vec<(u32, u32, f64, f64)>, next: &mut MovePlan, undo: &mut Vec<Op>) -> Result<Vec<u32>, Issue> {
-        let mut branches = vec![];
+        let (mut branches, mut on_ramp) = (vec![], Ok(()));
         let ends: BTreeSet<u32> = joints.iter().flat_map(|j| self.w.net.node_ports[j.0 as usize].ends()).map(|&c| c >> 1).collect();
         for (j, e, was, way) in joints {
             let net = &self.w.net;
@@ -138,9 +140,11 @@ impl TrackApi {
             let near = net.project(e, nx, ny).0;
             let near = if len > 2.0 * CUT_ROOM { near.clamp(CUT_ROOM, len - CUT_ROOM) } else { near.clamp(0.0, len) };
             let s = if (near - was).abs() <= 0.001 { was } else { (near * 1000.0).round() / 1000.0 };
+            on_ramp = on_ramp.and(Network::off_ramp(net.edge_vert(e), s, e));
             let (x, y, now) = geom::pos_at(net.edge_pieces(e), s);
             let (dx, dy, turn) = (quant(crate::track::frame::near_x(x, nx) - nx), quant(y - ny), geom::wrap(now - way));
-            let still = dx == 0.0 && dy == 0.0 && turn.abs() < 1e-6;
+            let (level, old) = (crate::track::cost::level_of(geom::height_at(net.edge_vert(e), s)), net.node_level[j as usize]);
+            let still = dx == 0.0 && dy == 0.0 && turn.abs() < 1e-6 && level == old;
             if still && s == was && !next.anchors.contains_key(&j) && !next.nodes.contains_key(&j) {
                 continue;
             }
@@ -158,16 +162,29 @@ impl TrackApi {
             if still {
                 continue;
             }
-            let op = self.moved_by_inner(&[j], dx, dy, Some((way, now)), true)?.0;
-            if let Op::Batch(v) = &op {
-                for o in v {
-                    if let Op::Edge { id, data: Some(d) } = o {
-                        next.shape(&self.w.net, *id, &d.pis, &d.ramps, d.kind);
-                        branches.push(*id);
-                    }
+            let (op, lines, _) = self.moved_by_inner(&[j], dx, dy, Some((way, now)), true)?;
+            let net = &self.w.net;
+            let mut ops = if let Op::Batch(v) = op { v } else { vec![op] };
+            if level != old {
+                ops.extend(net.node_data(j).map(|d| Op::Node { id: j, data: Some(NodeData { x: quant(d.x + dx), y: quant(d.y + dy), level, ..d }) }));
+                for (id, line, _, _, r) in lines {
+                    let moved = ops.iter().find_map(|o| match o {
+                        Op::Edge { id: f, data: Some(d) } if *f == id => Some(d.clone()),
+                        _ => None,
+                    });
+                    let Some(mut d) = moved.or_else(|| net.edge_data(id)) else { continue };
+                    let ends = [d.a, d.b].map(|n| if n == j { level } else { net.node_level[n as usize] });
+                    d.ramps = heights::between(line.from, &d.ramps, ends, net.fit_line(&line).len, r);
+                    ops.push(Op::Edge { id, data: Some(d) });
                 }
             }
-            if let Ok(inv) = self.w.sketch(op, false) {
+            for o in &ops {
+                if let Op::Edge { id, data: Some(d) } = o {
+                    next.shape(net, *id, &d.pis, &d.ramps, d.kind);
+                    branches.push(*id);
+                }
+            }
+            if let Ok(inv) = self.w.sketch(Op::Batch(ops), false) {
                 undo.push(inv);
             }
         }
@@ -180,7 +197,7 @@ impl TrackApi {
                 undo.push(inv);
             }
         }
-        Ok(branches)
+        on_ramp.map(|()| branches)
     }
 
     /// Crossover `x` with the corners its track has between its two joints, as the network has both now: dragging its

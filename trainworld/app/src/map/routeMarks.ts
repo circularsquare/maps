@@ -2,6 +2,7 @@ import { effect } from "@preact/signals";
 import { linking } from "../game/links";
 import { BAD_RED } from "../game/palette";
 import { dismissFault, faultText, missingTrack, REASON, visibleDetours, visibleFault } from "../game/routeFaults";
+import { vehicleOf } from "../game/vehicle";
 import { world } from "../game/world";
 import { shadeColours } from "../game/shades";
 import { stopEditing, tool, viaTap } from "../game/ui";
@@ -61,9 +62,9 @@ export class RouteMarks {
     const f = this.at(x, y);
     const mark = f ?? this.detourAt(x, y);
     if (!mark) return null;
-    const tram = world.peek()?.lineStats[String(mark.line)]?.tram;
-    if (!f) return [t("routeFault.noSwitch", { vehicle: tram ? "tram" : "train" })];
-    return faultText(f, tram);
+    const st = world.peek()?.lineStats[String(mark.line)], vehicle = st ? vehicleOf(st) : "train";
+    if (!f) return [t("routeFault.noSwitch", { vehicle })];
+    return faultText(f, vehicle);
   }
   private draw() {
     const { map, overlay } = this.tk;

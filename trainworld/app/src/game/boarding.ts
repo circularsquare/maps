@@ -241,7 +241,55 @@ export function capacity(cars: number): { seats: number; rated: number; crush: n
   return { seats: SEATS_PER_CAR * cars, rated: RATED_PER_CAR * cars, crush: CRUSH_PER_CAR * cars };
 }
 
-/** The platform lengths a player can set, m, a car apart. */
+/** Everyone in a cabin sits, so its rated load equals its limit. */
+export function vehicleRoom(st: VehicleSize) {
+  const room = capacity(accountCars(st));
+  return st.type === "cabin" ? { seats: room.crush, rated: room.crush, crush: room.crush } : room;
+}
+
+const fullAt = (crush: number) => crush - 0.5;
+const cabin = vehicleRoom({ type: "cabin", cars: 1 });
+export const CABIN_FULL_SHARE = fullAt(cabin.crush) / cabin.rated;
+
+export function loadShare(riders: number, trips: number, { rated, crush }: ReturnType<typeof vehicleRoom>): number | null {
+  return trips > 0 && rated > 0 ? Math.min(crush / rated, riders / (trips * rated)) : null;
+}
+
+/** Hour-relative float32 departures lose precision across slices. Round to whole seconds
+ * before hashing in centiseconds so whole-second departures keep their variation. */
+function tripVariation(way: number, departure: number): number {
+  let x = Math.imul(way, 0x9e3779b1) ^ Math.round(departure) * 100;
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+  return (x ^ (x >>> 16)) / 2 ** 31;
+}
+
+/** One variation per departure, bounded on each stretch so the displayed load stays in its crowding band. */
+export function shownLoads(h: Pick<BoardHour, "epoch" | "offs" | "loads">, trips: Float32Array, lineOf: (line: number) => { stops: string[]; st: VehicleSize } | null): Float32Array {
+  const loads = h.loads.slice();
+  for (let i = 0; i < trips.length; i += 2) {
+    const start = h.offs[i];
+    if (start < 0) continue;
+    const line = profileLine(trips[i]), l = lineOf(line);
+    if (!l) continue;
+    const { rated, crush } = vehicleRoom(l.st), full = fullAt(crush);
+    const z = tripVariation(line * 2 + profileRun(trips[i]), h.epoch + trips[i + 1]);
+    for (let j = start; j < start + l.stops.length - 1; j++) {
+      const load = loads[j];
+      if (load <= 0 || load >= full) continue;
+      // The second fill starts at rated, the panel says crowded half a rider later.
+      const crowded = rated + 0.5;
+      const lo = load > crowded ? crowded : load > rated ? rated : 0;
+      const hi = Math.min(full, load <= rated ? rated : load <= crowded ? crowded : full);
+      const a = Math.min(1.5 * Math.sqrt(load), load - lo, hi - load);
+      const shown = Math.fround(load + z * a);
+      // Float32 rounding can land on the open edge of the band.
+      if (shown > lo && shown <= hi && shown < full) loads[j] = shown;
+    }
+  }
+  return loads;
+}
+
 /** A platform length stepped `dir` cars longer (negative: shorter), kept within the limits. */
 export const stepPlatform = (track: { readonly platform: readonly [number, number] }, lengthM: number, dir: number): number =>
   Math.max(track.platform[0], Math.min(track.platform[1], lengthM + dir * CAR_M));

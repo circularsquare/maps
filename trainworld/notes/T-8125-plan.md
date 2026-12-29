@@ -1,5 +1,7 @@
 # T-8125: the route estimate lets a train reverse only where it could
 
+**Replaced on 12-28 by `T-8125-plan-2.md`.** This rule was built, counted and taken out (`T-8125.md`).
+
 **Counted 12-28 (T-8143, big save, tree of T-8115), two more scenes for this plan's measured cases:** a waypoint on a way round of six new pieces, line 227: 573 and 610 G with the pieces blueprint, 400 and 434 G with them built; line 35: 752 and 510 G blueprint, 664 and 661 G built (74 to 131 s each). Built or not, it stays far over what an edit may cost, so the wholly blueprint half of T-8142 is this task's. Script: artifacts/trainworld/scratch/t8142c/wait3.mjs, modes `bypass` and `built`; measure both again after the change.
 
 Written 2026-12-28 by the track lead, read in T-8115's tree (1e79b1ab0); nothing run. The check's fixes (`T-8125-check.md`) are in. One landing, Claude Opus, about 75 min, the measuring included. **Start when T-8115 and T-7805 are on master.** Paths are under `trainworld/sim/src/track/`.

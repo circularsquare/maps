@@ -38,7 +38,7 @@ fn a_previewed_add_track_leaves_the_runs_track_ids_alone() {
     assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
     let m = a.last_stations()[0];
     let l = a.w.net.alloc_line();
-    assert_eq!(a.set_line_with_trains(l, &[st[0], m, st[1]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[st[0], m, st[1]], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     let runs = |a: &TrackApi| {
         let ls = &a.w.svc.lines[l as usize];
         ls.runs.iter().take(ls.live_runs()).map(|r| (r.segs.clone(), r.piece_path(&a.w.net))).collect::<Vec<_>>()

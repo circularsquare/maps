@@ -32,27 +32,27 @@ export const TRACK_SPECS = {
 
 export const TRAIN_TYPES = {
   train: { topKmh: 140, dwellS: 30, turnaroundS: 180, ridersScale: 0.9375, maxCars: 20, newCars: null,
-    runTrainKm: 4, runCarKm: 2, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 2.5, fleet: 0, pick: true, holdsTrack: true,
+    runTrainKm: 4, runCarKm: 2.5, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 2.5, fleet: 0, pick: true, holdsTrack: true,
     accel: 1, stopAddsS: 77.39858906525615, perHour: 26.703296703296704,
     averageKmh: { km: [36.91769695253583, 87.39136019180546, 121.68651355500243], mi: [32.20259434275065, 86.23710796318592, 121.12216926339697] } },
   highSpeed: { topKmh: 320, dwellS: 60, turnaroundS: 180, ridersScale: 0.875, maxCars: 20, newCars: null,
-    runTrainKm: 5, runCarKm: 3, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 3.75, fleet: 1, pick: true, holdsTrack: true,
+    runTrainKm: 5, runCarKm: 3.5, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 3.75, fleet: 1, pick: true, holdsTrack: true,
     accel: 0.8, stopAddsS: 212.03028549382725, perHour: 16.502546689303905,
     averageKmh: { km: [27.432271540759167, 77.43038779861713, 164.7483078172553], mi: [23.50885521850875, 75.82398967636962, 161.94968752315185] } },
   tram: { topKmh: 75, dwellS: 30, turnaroundS: 120, ridersScale: 0.75, maxCars: 4, newCars: 2,
-    runTrainKm: 4, runCarKm: 2, runWorldPrices: false, wearTrainKm: 0.25, carPrice: 2, fleet: 4, pick: false, holdsTrack: true,
+    runTrainKm: 4, runCarKm: 2.5, runWorldPrices: false, wearTrainKm: 0.25, carPrice: 2, fleet: 4, pick: false, holdsTrack: true,
     accel: 1, stopAddsS: 52.407407407407845, perHour: 38.00586510263929,
     averageKmh: { km: [35.85392843969015, 61.557948068397714, 71.11761477958662], mi: [31.822105535251385, 61.16746492778687, 70.98672913152153] } },
-  monorail: { topKmh: 80, dwellS: 30, turnaroundS: 180, ridersScale: 1, maxCars: 6, newCars: null,
-    runTrainKm: 4, runCarKm: 2, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 3, fleet: 8, pick: false, holdsTrack: true,
+  monorail: { topKmh: 80, dwellS: 30, turnaroundS: 180, ridersScale: 0.8125, maxCars: 6, newCars: null,
+    runTrainKm: 4, runCarKm: 2.5, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 3, fleet: 8, pick: false, holdsTrack: true,
     accel: 1, stopAddsS: 54.15123456790025, perHour: 33.63321799307958,
     averageKmh: { km: [36.30817120622569, 64.48117640555034, 75.4597357227191], mi: [32.05812226783898, 64.0387013158875, 75.30750339210134] } },
   metro: { topKmh: 100, dwellS: 25, turnaroundS: 180, ridersScale: 1, maxCars: 12, newCars: null,
-    runTrainKm: 4, runCarKm: 2.5, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 2.5, fleet: 0, pick: true, holdsTrack: true,
+    runTrainKm: 4, runCarKm: 3, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 2.5, fleet: 0, pick: true, holdsTrack: true,
     accel: 1.2, stopAddsS: 53.85802469135797, perHour: 30.955414012738853,
     averageKmh: { km: [40.06319983513087, 76.96977695657912, 93.0403222590037], mi: [35.06230818570796, 76.34352677708485, 92.81025088941617] } },
   intercity: { topKmh: 160, dwellS: 60, turnaroundS: 180, ridersScale: 0.875, maxCars: 20, newCars: null,
-    runTrainKm: 4, runCarKm: 2, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 2.5, fleet: 0, pick: true, holdsTrack: true,
+    runTrainKm: 4, runCarKm: 2.5, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 2.5, fleet: 0, pick: true, holdsTrack: true,
     accel: 0.9, stopAddsS: 119.02777777777828, perHour: 24.98714652956298,
     averageKmh: { km: [27.862628076140393, 77.74445110977804, 126.53160849402003], mi: [23.854008973254498, 76.34643718402234, 125.59584172314393] } },
   smallBoat: { topKmh: 65, dwellS: 60, turnaroundS: 300, ridersScale: 1, maxCars: 1, newCars: null,
@@ -68,7 +68,7 @@ export const TRAIN_TYPES = {
     accel: 0.15, stopAddsS: 383.33333333333394, perHour: null,
     averageKmh: { km: [7.770354658926904, 22.978723404255323, 36.30252100840336], mi: [6.488051705001562, 22.585056718339338, 36.054313107878] } },
   rubberTyred: { topKmh: 80, dwellS: 25, turnaroundS: 180, ridersScale: 1, maxCars: 10, newCars: null,
-    runTrainKm: 4, runCarKm: 3.5, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 2.5, fleet: 9, pick: false, holdsTrack: true,
+    runTrainKm: 4, runCarKm: 4, runWorldPrices: false, wearTrainKm: 0.5, carPrice: 2.5, fleet: 9, pick: false, holdsTrack: true,
     accel: 1.4, stopAddsS: 45.778218694885254, perHour: 33.63321799307958,
     averageKmh: { km: [39.657090123126984, 66.47506615102789, 76.12778405846085], mi: [35.33203631477354, 66.0771660297853, 75.99676267688618] } },
   cabin: { topKmh: 21.6, dwellS: 30, turnaroundS: 60, ridersScale: 0.041666666666666664, maxCars: 1, newCars: null,
@@ -89,6 +89,9 @@ export const SINGLE_STATION_COST = 0.7;
 export const WATER_COST = 2;
 export const WATER_SURCHARGE = 2.5;
 export const HAND_STATION_REACH_M = 120;
+export const HAND_TRY_STOP_M = 75;
+export const HAND_TRY_START_M = 250;
+export const HAND_TRY_STATION_M = 145;
 export const PLATFORM_M = 200;
 export const STOP_SPACING = { km: [1.0, 5.0, 20.0], mi: [0.5, 3.0, 12.0] } as const;
 export const BUS_FIGURES = {

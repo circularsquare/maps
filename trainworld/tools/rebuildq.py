@@ -1485,8 +1485,7 @@ def main(argv):
         return status("--json" in argv)
     if cmd == "tables":
         for table in run_commit.OUTPUTS:
-            if table != COMPILED_TABLE:
-                print(table)
+            print(table)
         return 0
     if cmd == "busy":
         if reason := busy(sys.stdin.read().splitlines()):

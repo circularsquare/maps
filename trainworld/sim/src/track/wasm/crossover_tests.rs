@@ -126,7 +126,7 @@ fn w_e_line(hsr: bool) -> (TrackApi, u32, u32, u32) {
     assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
     let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l));
     (a, w, es, l)
 }
@@ -364,14 +364,14 @@ fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
     assert_eq!(a.add_station(3, e, 2500.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
     let (na, nc, ne) = (node_near(&a, 400.0), node_near(&a, 1130.0), node_near(&a, 2500.0));
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 0, 0, "L1".into()), 0, "{}", a.issues());
     assert_eq!(singles(&a).len(), 2, "L1 lays crossovers at A and E");
 
     // Line 2 terminates at C (sandwiched tightly between B and D): must succeed without cramming a crossover into the
     // 10 m gap at C. Under R27 (T-5348), L2 no longer turns at non-stop station E, and L1's arrival crossover at E is
     // < shunt_m from E, so L2 lays a crossover in the open stretch past D (never in 1000..1260).
     let l2 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 0, 0, "L2".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l2));
     assert_eq!(singles(&a).len(), 3, "A reuses its crossover; C lays one in open room past D");
     assert!(
@@ -419,10 +419,10 @@ fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
     assert_eq!(b.add_station(3, eb, 2500.0, 0.0, 120, "E".into()), 0, "{}", b.issues());
     let (na, nc, ne) = (node_near(&b, 400.0), node_near(&b, 1150.0), node_near(&b, 2500.0));
     let l1 = b.new_line_id();
-    assert_eq!(b.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 0, 0, "L1".into()), 0, "{}", b.issues());
     assert_eq!(singles(&b).len(), 2);
     let l2 = b.new_line_id();
-    assert_eq!(b.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 0, 0, "L2".into()), 0, "{}", b.issues());
     assert!(!b.line_broken(l2));
     assert_eq!(singles(&b).len(), 3, "aggressive short-turn crossover built in 30 m gap before C (T-5294 dropped)");
 }
@@ -455,7 +455,7 @@ fn t5233_terminus_crossover_beats_far_end_loop() {
         }
         let (na, nb) = (node_near(&a, 400.0), node_near(&a, 1400.0));
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "L4".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 0, 0, 0, "L4".into()), 0, "{}", a.issues());
         assert!(!a.line_broken(l), "with_mid={with_mid_station}: line must not be broken");
         assert_eq!(singles(&a).len(), 2, "with_mid={with_mid_station}: crossovers built at both termini");
         let fwd = a.w.net.line_path(l).to_vec();
@@ -527,7 +527,7 @@ fn t5348_nearby_crossover_turnback_invariant() {
         let existing_xo = singles(&a)[0];
 
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 0, 0, 0, "L".into()), 0, "{label}: {}", a.issues());
         assert!(!a.line_broken(l), "{label}");
         let xos = singles(&a);
         assert_eq!(xos.len(), 2, "{label}: should reuse existing crossover at B (+ 1 at A), got {xos:?}");
@@ -566,7 +566,7 @@ fn t5348_nearby_crossover_turnback_invariant() {
     assert_eq!(b.add_route(&[on(e_b, 1930.0, 0.0), free(1930.0, -400.0)].concat(), &[], 2, false), 0, "{}", b.issues());
 
     let l = b.new_line_id();
-    assert_eq!(b.set_line_with_trains(l, &[na, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_line_with_trains(l, &[na, nb], 4, 2, 0, 0, 0, "L".into()), 0, "{}", b.issues());
     assert!(!b.line_broken(l));
     let fwd = b.w.net.line_path(l).to_vec();
     let back = b.w.net.back_path(l).expect("return path");
@@ -600,7 +600,7 @@ fn t5830_deleting_turnback_crossover_breaks_or_reroutes_instead_of_refusing() {
 
     // Line 1 creates auto turnback crossovers at W and E.
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &[w, m, es], 4, 2, 0, 30.0, 180.0, 0, 0, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l1, &[w, m, es], 4, 2, 0, 0, 0, "A".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l1));
     let xs = singles(&a);
     assert_eq!(xs.len(), 2, "two turnback crossovers: {xs:?}");
@@ -624,7 +624,7 @@ fn t5830_deleting_turnback_crossover_breaks_or_reroutes_instead_of_refusing() {
     // other leg (`eff == 2`), while deleting both legs breaks both lines (`eff == 1`).
     assert_eq!(a.set_station_upgrade(&[w, es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l2 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l2, &[w, m, es], 4, 2, 0, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l2, &[w, m, es], 4, 2, 0, 0, 0, "B".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l2));
     let shared_xos = singles(&a);
     assert_eq!(shared_xos.len(), 4, "two X-scissors pairs (4 crossovers): {shared_xos:?}");
@@ -749,7 +749,7 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
 
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     let (w_piece, _) = a.w.net.anchor_of(w).unwrap();
     let inner_w = a.w.net.edge_recs[w_piece as usize].recs()[1].key;
     let last_back = *a.w.net.back_path(l).unwrap().last().unwrap();
@@ -984,7 +984,7 @@ fn t7400_crossover_and_branch_at_one_node_connect() {
         assert!(moves_at(&a).contains(&(CROSSOVER, BRANCH)), "{what}: {:?}", moves_at(&a));
         let l = a.new_line_id();
         let stops = [b, node_near(&a, 2500.0, 0.0), node_near(&a, 3500.0, 0.0)];
-        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{what}: {}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{what}: {}", a.issues());
         let runs = |a: &TrackApi| {
             assert!(!a.line_broken(l) && !a.issue_kinds().contains("LinePath"), "{what}: {}", a.issues());
             let back: Vec<u32> = a.w.net.back_path(l).unwrap().iter().map(|&p| path_edge(p)).collect();
@@ -1108,7 +1108,7 @@ fn stop_on(a: &mut TrackApi, at: [f64; 2]) -> u32 {
 }
 
 fn run_line(a: &mut TrackApi, l: u32, stops: &[u32]) -> u32 {
-    a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into())
+    a.set_line_with_trains(l, stops, 4, 2, 0, 0, 0, "L".into())
 }
 
 /// Whether line `l` runs from `x` straight onto `y`, or from `y` onto `x`, in either run.
@@ -1547,7 +1547,7 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
     // Part 1: Terminal on at E, line W-E runs outer scissors and turns on both platforms.
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.w.net.line_runs(l)[1].last().is_some_and(|s| s.place != Some(0)) {
         assert_eq!(a.platform_stop(l, w, 0, 0), 0, "{}", a.issues());
     }
@@ -1620,7 +1620,7 @@ fn seven_platforms_off_a_double_share_an_x() {
     assert_eq!(x_legs.len(), 2, "an X on the double");
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     a.w.settle_owed();
 
     let e = a.w.net.home_of(es).unwrap().0;
@@ -1655,4 +1655,51 @@ fn seven_platforms_off_a_double_share_an_x() {
     crate::track::tests::set_old_station(&mut a.w, joint, crate::track::tests::old_station(40, "Mid", false, 0));
     assert!(a.w.net.is_station(joint) && !a.w.net.station_built(joint));
     assert_eq!(running(&a), built);
+}
+
+/// T-8090: a crossover drawn where the track changes kind has to fit the slower kind, which it is laid as.
+pub(super) fn t8090_a_drawn_crossover_fits_the_kind_it_is_laid_as() {
+    use crate::track::params::TRACK_PITCH_M;
+    use crate::track::throat::min_radius_s_len;
+    use TrackKind::{HighSpeed, Regular};
+    let least = |kind: TrackKind| min_radius_s_len(TRACK_PITCH_M, kind.spec().min_radius);
+    let between = (least(Regular) + least(HighSpeed)) * 0.5;
+    for (west, east, len, laid) in [
+        (Regular, HighSpeed, between, Some(Regular)),
+        (HighSpeed, Regular, between, Some(Regular)),
+        (HighSpeed, HighSpeed, between, None),
+        (HighSpeed, HighSpeed, least(HighSpeed) + 1.0, Some(HighSpeed)),
+        (Regular, HighSpeed, least(Regular) - 1.0, None),
+    ] {
+        let what = format!("{west:?} to {east:?}, {len:.1} m");
+        let mut a = double_road(false, &[]);
+        let e = piece_on(&a, [2000.0, 0.0]);
+        assert_eq!(a.add_point(e, 2000.0, 0.0), 0, "{}", a.issues());
+        for (x, kind) in [(1000.0, west), (3000.0, east)] {
+            let e = piece_on(&a, [x, 0.0]);
+            if a.w.net.edge_kind[e as usize] != kind {
+                assert_eq!(a.set_edges_kind(&[e], if kind == HighSpeed { 2 } else { 1 }), 0, "{what}: {}", a.issues());
+            }
+        }
+        let [(from, p), (to, q)] = [(-0.5, 0), (0.5, 1)].map(|(k, slot)| pick_at(&a, [2000.0 + k * len, 0.0], slot));
+        a.set_route_pick(&[p, q].concat());
+        let refused = a.add_route(&[from, to].concat(), &[], 1, false) != 0;
+        let Some(laid) = laid else {
+            assert!(refused && matches!(a.issues[..], [Issue::NoRoomForCrossover { .. }]), "{what}: {}", a.issues());
+            continue;
+        };
+        assert!(!refused, "{what}: {}", a.issues());
+        let net = &a.w.net;
+        let single = a.route_pieces[0];
+        assert_eq!((net.edge_tracks[single as usize], net.edge_kind[single as usize]), (1, laid), "{what}");
+        // The circle through three points of the rail on each of its two curves.
+        let (key, half) = (net.edge_recs[single as usize].recs()[0].key, net.edge_len[single as usize] * 0.5);
+        for from in [0.0, half] {
+            let [a, b, c] = [0.0, 0.5, 1.0].map(|f| net.track_pos_at(single, key, from + f * half));
+            let gap = |p: (f64, f64, f64), q: (f64, f64, f64)| (p.0 - q.0).hypot(p.1 - q.1);
+            let area = ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)).abs() * 0.5;
+            let radius = gap(a, b) * gap(b, c) * gap(a, c) / (4.0 * area);
+            assert!(radius >= laid.spec().min_radius && radius < 2.0 * laid.spec().min_radius, "{what}: {radius} m");
+        }
+    }
 }

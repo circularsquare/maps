@@ -83,7 +83,7 @@ function scaleOf(api, edges, { EDGE_INFO_STRIDE, EDGE_COL, RAIL_TRACK }, [stride
   return 1;
 }
 
-function routes(api, { LINE_COL: col, LINE_INFO_STRIDE, LINE_STROKE }, [, stride, , , point]) {
+function routes(api, v, { LINE_COL: col, LINE_INFO_STRIDE, LINE_STROKE }, [, stride, , , point]) {
   const lines = {}, info = api.lines_info();
   for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
     const id = info[i + col.id];
@@ -91,7 +91,7 @@ function routes(api, { LINE_COL: col, LINE_INFO_STRIDE, LINE_STROKE }, [, stride
     if (!info[i + col.ok] || info[i + col.broken]) continue;
     lines[id] = { name: api.line_name(id), stops: api.line_stops(id).length, length: tenth(info[i + col.length]), runs: [[], []] };
   }
-  const v = api.line_polylines(), start = 1 + v[0] * stride;
+  const start = 1 + v[0] * stride;
   for (let i = 1; i < start; i += stride) {
     const line = lines[v[i]];
     if (!line || v[i + 13] !== -1 || (v[i + 8] & LINE_STROKE)) continue;
@@ -218,9 +218,15 @@ async function extract({ wasm, track, level, convert, layout, old, railOnly, det
     const seconds = (performance.now() - start) / 1000;
     const edges = api.edges_info(), railMetres = railLength(edges, layout);
     if (railOnly) return { railMetres };
-    const strides = TrackApi.polyline_strides(), lines = routes(api, layout, strides);
+    const strides = TrackApi.polyline_strides(), rows = api.line_polylines(), lines = routes(api, rows, layout, strides);
     const leads = diagonalLeads(api, edges, layout);
-    return old ? compare(old, lines, railMetres, leads, unjoinedMeets(api)) : { seconds, scale: scaleOf(api, edges, layout, strides), lines, railMetres };
+    if (!old) return { seconds, scale: scaleOf(api, edges, layout, strides), lines, railMetres };
+    const failures = compare(old, lines, railMetres, leads, unjoinedMeets(api));
+    appGlobals();
+    const { i5Breaks } = await import(layout.appUrl);
+    const breaks = i5Breaks(api, rows, api.stop_stand_points());
+    for (const b of breaks) failures.push({ reasons: [`I5 L${b.line} node ${b.node} ${b.cause}: ${b.detail}`] });
+    return failures;
   } catch (error) {
     return { error: String(error) };
   } finally { api.free(); }
@@ -237,15 +243,22 @@ function child(job) {
   });
 }
 
-export async function loadSaveLayout() {
-  const { loadApp } = await import('./lib.mjs');
-  // The app reads the view hash at import, as in t4153-net.mjs.
+// The app reads the view hash at import, in the parent and the save readers.
+function appGlobals() {
   globalThis.self ??= globalThis;
   globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
-  return loadApp(
+}
+
+export async function loadSaveLayout() {
+  const { loadApp } = await import('./lib.mjs');
+  appGlobals();
+  // The readers import this same bundle, so Vite only builds I5 once.
+  const { i5Breaks, ...layout } = await loadApp(
+    "export const appUrl = import.meta.url;" +
     "export { isMercTrack } from '@app/src/workers/saveFile.ts'; export { MERC_FRAME_KIND } from '@app/src/game/frame.ts';" +
-    "export { LINE_STROKE, RAIL_TRACK } from '@app/src/workers/railPolylines.ts';" +
+    "export { LINE_STROKE, RAIL_TRACK, i5Breaks } from '@app/src/workers/railPolylines.ts';" +
     "export { EDGE_INFO_STRIDE, EDGE_COL, LINE_INFO_STRIDE, LINE_COL } from '@app/src/workers/infoRows.ts';");
+  return layout;
 }
 
 // An approval cannot cover a stopped line or a change in another line, and a stop count changes only when it was named as one.
@@ -341,7 +354,8 @@ export const LANDING = [
 ];
 
 export function verdict(root, hash, bytes, check, set = 'all') {
-  const key = [hash, sha(bytes), sha(readFileSync(check))].join('-');
+  const i5 = join(dirname(check), '../app/src/workers/railPolylines.ts');
+  const key = [hash, sha(bytes), sha(Buffer.concat([readFileSync(check), readFileSync(i5)]))].join('-');
   return join(root, 'verdicts', key + (set === 'all' ? '' : '-' + set) + '.json');
 }
 

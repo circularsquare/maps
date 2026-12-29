@@ -1,0 +1,29 @@
+VERDICT: simplest
+
+1. Does a simpler model exist?
+Spreading leftover beds directly into the existing `medical_visits` array by `pop` and deleting the separate `by_jobs` no-facility branch ([enrich_medical.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/enrich_medical.py#L277-L283)) avoids synthetic hospital records, county-seat lookups, country switches, or a second draw, and keeps no old model beside it.
+rule: Medical visits go to mapped hospitals (scaled to the country's beds per 1,000 people up to each site's cap), clinics, doctors and dentists, with any beds left over after hospital caps spread across cells by population; exceptions: none.
+
+2. edit time ok
+Pipeline-only change in [enrich_medical.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/enrich_medical.py#L195-L303); no sim/app edit path, scan over stops/pairs/lines, cache bypass, or save pass is touched. Spreading draw over `pop` is smoother than concentrated hospitals when [merge_cells.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/merge_cells.py#L80-L97) runs at rebuild.
+
+3. derived state: none
+Only the existing `medical_visits` pack array and `header["medical"]` metadata are written; downstream products (`merge_cells`, `cross_everyday`) are rebuilt by the normal pipeline.
+
+4. visible: as asked
+No new UI, control, or unasked player-facing feature. (The plan's "What the player will see" claim that total medical outings stay the same is inaccurate—see item 6.)
+
+5. limits: ok
+No fixed speed/memory stop rule, no loosened refusal/penalty/test limit, and 0 track rule rows added/removed/rewritten. Proposed M30 ([T-1258-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-1258-plan.md#L106-L107)) is 24 words (under the 30-word limit in [demand-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/demand-rules.md#L34), though that line asks for "One plain sentence per row" while the draft uses two sentences).
+
+6. gaps:
+- **Caller crash in `hospital_beds.py`:** Changing `size_hospitals` ([enrich_medical.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/enrich_medical.py#L195-L221)) to return a non-empty dict when `hosp` is empty breaks [hospital_beds.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/hospital_beds.py#L171-L174): `if not s: continue` will no longer skip hospital-less packs, so `top = max(hosp, key=lambda r: r["beds_used"])` raises `ValueError: max() arg is an empty sequence`. `hospital_beds.py` is listed in Readers but missing from Production files. Also guard `target / raw.sum()` when `hosp` is empty (`raw.sum() == 0`) and `located_share` ([enrich_medical.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/enrich_medical.py#L290)) when `total == 0` (computing it before adding the spread).
+- **150 non-CN packs (110.93M residents) unexamined:** The plan's table ([T-1258-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-1258-plan.md#L31-L33)) shows 371 packs worldwide vs. 221 in CN—meaning **150 packs outside China (110.93M residents)** get the fallback—without listing which countries/packs they are or how large their leftover bed share is. In well-mapped countries, normal packs are untouched (all 63 surveyed packs in [T-387.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-387.md#L103-L118) hit 100% of target on mapped hospitals because leftover beds only arise when `len(hosp) == 0` or every hospital hits `site_cap` in [enrich_medical.py](file:///C:/Users/anita/projects/maps/trainworld/pipeline/enrich_medical.py#L191-L214)). However, any small 0-hospital pack in a well-mapped country (with mapped clinics/doctors or a nearby city pack's hospital) would get its entire `national_rate * pop` smeared onto every home cell—e.g. 268k visits for 100k US residents vs. 10k per clinic—swamping real clinics and pulling cross-pack hospital trips back onto houses. Audit the 150 non-CN packs by country and leftover share before rebuilding outside China.
+- **Medical trips shorten, flatten, and lose volume under 500 m (plan claim is wrong):** Medical uses a 2 km decay (1.4 km halving, `central: false`, `Draw::Homes` in [purpose.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/purpose.rs#L225-L235)). Putting `medical_visits` on every residential cell puts the highest `exp(-d / 2000 m)` weight on a resident's own cell (`d = 0`) and cells within 500 m, which [everyday.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/everyday.rs#L242-L243) and [everyday.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/everyday.rs#L298) drop without replacement (M11). This makes medical trips shorter and diffuse (no transit hub) in affected packs and **reduces** kept medical outings, contradicting [T-1258-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-1258-plan.md#L95) ("The number of medical outings people make stays the same"). Measure the kept-outing drop and trip-length shift on `xud`/`dnc` when verifying the rebuild.
+- **Verified OK:** Done command `venv/Scripts/python.exe trainworld/pipeline/test_enrich_medical.py` is permitted by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L136) and [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L282); `xud`, `dnc`, `gli` exist in `trainworld/data/built/res9/`; `townships.fgb` exists; [pack_gate.py](file:///C:/Users/anita/projects/maps/trainworld/checks/pack_gate.py#L513-L525) handles empty hospital lists safely; new tests cite [demand-worldwide.md](file:///C:/Users/anita/projects/maps/trainworld/docs/demand-worldwide.md#L372) and include the 2-run stop instruction.
+
+## Goals
+No `GOALS.md` goal id is in T-1258's head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L507)).
+goals: none further away
+
+CHECK: PASS WITH FIXES

@@ -6,16 +6,26 @@ import type { DemandView, LineDemand } from "./demand";
 import type { WorldView } from "./types";
 import type { Fares } from "./fareCurve";
 
+import table from "./countryIncome.json";
 import "./testBrowser";
 
-const { meanScale } = await import("./fareDefault");
-const { EVERY } = await import("./income");
+const { meanScale, roundedDefault, startNodesAt } = await import("./fareDefault");
+const { EVERY, START, fareScale, defaultScale } = await import("./income");
 const { fedLine } = await import("./demandFeed");
 const { baseTrips, incomeFor, lineBaseScale, lineGeo } = await import("./moneyRules");
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
+
+// track-and-service.md "Fares by country": a saved start scale fixes the curve units, not the national defaults.
+for (const key of ["usd", "gdp"] as const) {
+  const below = Object.entries(table[key]).filter(([, value]) => value < 0.02 * table[key].US);
+  assert(!below.length, `${key} below 2% of US income: ${below.map(([country]) => country)}`);
+}
+const saved = { nodes: startNodesAt(1.5), scales: { [START]: 1.5 } };
+assert(roundedDefault(saved, "PK")?.base === 0.35, "saved Pakistani default base");
+assert(fareScale("PK", { ...saved.scales, PK: 2 }) === 2 * defaultScale("PK", saved.scales), "saved Pakistani multiple");
 
 const scales = [1, 19.9];
 const want = meanScale(1, 19.9);
@@ -225,8 +235,8 @@ for (const [name, want] of Object.entries(kindRates)) [0, 1, -1, -2].forEach((le
   const shares: [string, number][] = [[india, 1]], country = () => "IN";
   assert(lineRunFactorOf("maglev", shares, country) === 1, "maglev uses world prices");
   assert(lineRunFactorOf("train", shares, country) === runFactorOf(shares, country), "ordinary trains use local prices");
-  // trains of 8 cars at $4 a km and $2 a car-km, day money, by the hour
-  const km = 100 * 10, anHour = km * (4 + 2 * 8) * 100 / 24;
+  // trains of 8 cars at $4 a km and $2.50 a car-km, day money, by the hour
+  const km = 100 * 10, anHour = km * (4 + 2.5 * 8) * 100 / 24;
   for (const [type, perKm] of [["train", 50], ["tram", 25], [undefined, 0]] as const) {
     const got = weekdayCost(Array(5).fill(anHour), upkeepFactorOver([[india, 1]])) * wearShare(type, 8);
     const want = km * perKm * upkeepScale("IN");

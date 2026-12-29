@@ -81,7 +81,7 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
         assert!(a.w.net.way_limited(n) && a.w.net.way_limited(s), "right hand {right_hand}: {:?} {:?}", wy(n), wy(s));
         for click in [n, s] {
             let l = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
             assert_eq!(a.add_stop(l, click), 0, "right hand {right_hand}: {}", a.issues());
             a.settle_owed();
             let net = &a.w.net;
@@ -140,7 +140,7 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
         let (mut a, p, q, n, s) = split_world(right_hand, 2);
         assert_eq!(a.link_stations(n, s), 0, "{}", a.issues());
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert_eq!(a.add_stop(l, n), 0, "{}", a.issues());
         a.settle_owed();
         let (th, at, _) = chip_row(&a, l);
@@ -188,13 +188,13 @@ fn t5686_shift_click_fresh_matches_add_then_one_way() {
             let (mut a, p, q, n, s) = split_world(right_hand, 1);
             let click = if pick_s { s } else { n };
             let l = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
             assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
 
             let (mut b, p2, q2, n2, s2) = split_world(right_hand, 1);
             let click2 = if pick_s { s2 } else { n2 };
             let l2 = b.new_line_id();
-            assert_eq!(b.set_line_with_trains(l2, &[p2, q2], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
+            assert_eq!(b.set_line_with_trains(l2, &[p2, q2], 4, 2, 0, 0, 0, "L".into()), 0, "{}", b.issues());
             assert_eq!(b.add_stop(l2, click2), 0, "{}", b.issues());
             assert_eq!(b.one_way_stop(l2, click2), 0, "{}", b.issues());
 
@@ -231,7 +231,7 @@ fn t3348_one_track_pair_on_double_stops_both_ways() {
         a.set_station_one(&[1500.0, -5.0]);
         let e = station_near(&mut a, 1500.0, 0.0);
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[p, e, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[p, e, q], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         let pass: Vec<bool> = a.w.svc.lines[l as usize].runs.iter().map(|r| r.passes(1)).collect();
         assert_eq!(pass.iter().filter(|&&x| x).count(), 1, "right hand {right_hand}: alone, it is passed one way, {pass:?}");
         a.set_station_one(&[1650.0, 5.0]);
@@ -300,7 +300,7 @@ fn t7496_shift_clicks_split_two_double_branches() {
     const ORDERS: [[usize; 3]; 6] = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
     let new_line = |a: &mut TrackApi, stops: &[u32]| {
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         l
     };
     let crossovers = |a: &TrackApi| {
@@ -430,7 +430,7 @@ fn t7496_shift_clicks_split_two_double_branches() {
     let [st_a, st_b, st_c] = [s.stations[0], s.stations[1], s.stations[2]];
     for stops in [vec![st_a, st_b, st_c, end], vec![st_a, st_b, st_c], vec![st_a, st_b]] {
         let l = s.a.new_line_id();
-        assert_eq!(s.a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+        assert_eq!(s.a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", s.a.issues());
         s.a.settle_owed();
         refused(&mut s.a, l, *stops.last().unwrap());
     }
@@ -454,7 +454,7 @@ fn shift_click_keeps_a_turn_at_a_track_end(right_hand: bool) {
     let drawn = test_util::draw_xo(&mut a, -420.0, 2.0, -300.0, -2.0);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[arm, w1, w2], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[arm, w1, w2], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     for st in [s1, s2, e, n] { assert_eq!(a.add_stop(l, st), 0, "{}", a.issues()); }
     a.settle_owed();
     for st in [s1, s2] { assert!(shift_only(&mut a, l, st), "{}", a.issues()); }
@@ -491,7 +491,7 @@ fn way_back_loads(planned_stop: bool) {
     assert_eq!(a.link_stations(n, s), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(free(1000.0, 2000.0), free(3000.0, 2000.0)), &[], 1, false), 0, "{}", a.issues());
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     a.settle_owed();
 
     let net = &a.w.net;

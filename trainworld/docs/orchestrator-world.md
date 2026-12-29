@@ -40,7 +40,7 @@ wherever docs/orchestrator.md, docs/orchestrator/ or `/handoff` say "handoff.md"
   (pipeline/fit_ranges.json) moves only with her yes.
 - Commute reach: a floor of about 5 km; rising with GDP per head is a pattern she expects, not a rule.
 - Farm and family workers (T-7041), only for countries moving forward: when preparing a country's next solve, list it in borders.json
-  `vulnerable_at_home` at 0.5 before its fit-board measure (docs/demand-worldwide.md; a scratch sweep first sets the share
+  `vulnerable_at_home` at 0.5 before its fit-board measure ([country-data.md](country-data.md#work-from-home); a scratch sweep first sets the share
   on its own packs, `work_from_home.scale_pack(id, stem=<root>/data/packs/<id>)` with `<root>` the scratch root: without `stem` it
   rewrites the live pack). Only where farming is at least 7% of jobs (World Bank SL.AGR.EMPL.ZS):
   China and the Philippines in; Japan, the US, Europe, Korea and Canada off. Shipped countries stay off until that solve.

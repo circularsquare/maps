@@ -734,6 +734,11 @@ impl TrackKind {
         self == TrackKind::HighSpeed
     }
 
+    /// Whether it and `other` may cross on one level: a ring's cabins wait for nothing, so nothing crosses one (R116).
+    pub fn crosses_flat(self, other: TrackKind) -> bool {
+        !self.spec().ring && !other.spec().ring
+    }
+
     /// T-3378: a busway (family 2), for buses only.
     pub fn is_busway(self) -> bool {
         self.spec().family == 2
@@ -832,8 +837,8 @@ pub struct TrainSpec {
     /// The cars a new line starts with; None: as many as the player set last.
     pub new_cars: Option<u8>,
     /// Running cost per train-km, US$, and per car-km on top: the crew and the trains. Track and
-    /// stations pay their own upkeep (`UPKEEP_*`, T-867), so a 9-car train costs 22 a train-km and a
-    /// 4-car one 12. Under real figures so fares can cover it at 100x (research/running-costs.md).
+    /// stations pay their own upkeep (`UPKEEP_*`, T-867), so a 9-car train costs 26.5 a train-km and a
+    /// 4-car one 14. Under real figures so fares can cover it at 100x (research/running-costs.md).
     pub run_train_km: f64,
     pub run_car_km: f64,
     pub run_world_prices: bool,
@@ -858,7 +863,7 @@ const TRAIN: TrainSpec = TrainSpec {
     max_cars: 20,
     new_cars: None,
     run_train_km: 4.0,
-    run_car_km: 2.0,
+    run_car_km: 2.5,
     run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 0,
@@ -876,7 +881,7 @@ const HIGH_SPEED: TrainSpec = TrainSpec {
     max_cars: 20,
     new_cars: None,
     run_train_km: 5.0,
-    run_car_km: 3.0,
+    run_car_km: 3.5,
     run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 1,
@@ -894,7 +899,7 @@ const TRAM: TrainSpec = TrainSpec {
     max_cars: 4,
     new_cars: Some(2),
     run_train_km: 4.0,
-    run_car_km: 2.0,
+    run_car_km: 2.5,
     run_world_prices: false,
     wear_train_km: 0.25,
     fleet: 4,
@@ -908,11 +913,11 @@ const MONORAIL: TrainSpec = TrainSpec {
     turnaround_s: DEFAULT_TURNAROUND_S,
     holds_track: true,
     min_gap_s: 0,
-    riders_scale: 1.0,
+    riders_scale: 0.8125,
     max_cars: 6,
     new_cars: None,
     run_train_km: 4.0,
-    run_car_km: 2.0,
+    run_car_km: 2.5,
     run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 8,
@@ -930,7 +935,7 @@ const METRO: TrainSpec = TrainSpec {
     max_cars: 12,
     new_cars: None,
     run_train_km: 4.0,
-    run_car_km: 2.5,
+    run_car_km: 3.0,
     run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 0,
@@ -948,7 +953,7 @@ const INTERCITY: TrainSpec = TrainSpec {
     max_cars: 20,
     new_cars: None,
     run_train_km: 4.0,
-    run_car_km: 2.0,
+    run_car_km: 2.5,
     run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 0,
@@ -966,7 +971,7 @@ const RUBBER_TYRED: TrainSpec = TrainSpec {
     max_cars: 10,
     new_cars: None,
     run_train_km: 4.0,
-    run_car_km: 3.5,
+    run_car_km: 4.0,
     run_world_prices: false,
     wear_train_km: 0.5,
     fleet: 9,

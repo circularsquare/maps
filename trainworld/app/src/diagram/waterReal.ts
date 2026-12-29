@@ -8,6 +8,7 @@
 import { EARTH_R } from "../game/frame";
 import type { DiagramGraph } from "./graph";
 import { simplifyLine } from "../map/geo";
+import { diagramWasm } from "./carryWasm";
 import { hyp } from "./fmath";
 
 /** a zone's water mask as its pack has it: row runs (pairs start, end) of water pixels, row 0 south, in the pack's
@@ -195,111 +196,9 @@ export function maskPixel(masks: WaterMask[], f: MercFrame): (x: number, y: numb
   };
 }
 
-export type ChamferSolver = (src: Uint8Array, w: number, h: number, from1: boolean, cap: number) => Uint16Array;
-let chamferSolver: ChamferSolver | null = null;
-/** use the WASM chamfer (sim/src/diagram.rs, T-2589) when set, or JavaScript when null */
-export const setChamferSolver = (s: ChamferSolver | null) => void (chamferSolver = s);
-
 /** chamfer distances (3 a side step, 4 a diagonal) from cells where `src` is 0 (or 1 with `from1`), w by h */
 export function chamfer(src: Uint8Array, w: number, h: number, from1: boolean, cap: number): Uint16Array {
-  if (chamferSolver && w * h >= 4096) return chamferSolver(src, w, h, from1, cap);
-  const n = w * h, d = new Uint16Array(n);
-  if (from1) {
-    for (let c = 0; c < n; c++) d[c] = src[c] !== 0 ? 0 : cap;
-  } else {
-    for (let c = 0; c < n; c++) d[c] = src[c] === 0 ? 0 : cap;
-  }
-  if (w === 0 || h === 0) return d;
-  for (let i = 1; i < w; i++) {
-    let v = d[i];
-    if (!v) continue;
-    const t = d[i - 1] + 3;
-    if (t < v) v = t;
-    d[i] = v < cap ? v : cap;
-  }
-  for (let j = 1; j < h; j++) {
-    const row = j * w, prev = row - w, end = row + w - 1;
-    {
-      let v = d[row];
-      if (v) {
-        let t = d[prev] + 3;
-        if (t < v) v = t;
-        if (w > 1) { t = d[prev + 1] + 4; if (t < v) v = t; }
-        d[row] = v < cap ? v : cap;
-      }
-    }
-    for (let c = row + 1; c < end; c++) {
-      let v = d[c];
-      if (!v) continue;
-      let t = d[c - 1] + 3;
-      if (t < v) v = t;
-      t = d[c - w] + 3;
-      if (t < v) v = t;
-      t = d[c - w - 1] + 4;
-      if (t < v) v = t;
-      t = d[c - w + 1] + 4;
-      if (t < v) v = t;
-      d[c] = v < cap ? v : cap;
-    }
-    if (w > 1) {
-      let v = d[end];
-      if (v) {
-        let t = d[end - 1] + 3;
-        if (t < v) v = t;
-        t = d[end - w] + 3;
-        if (t < v) v = t;
-        t = d[end - w - 1] + 4;
-        if (t < v) v = t;
-        d[end] = v < cap ? v : cap;
-      }
-    }
-  }
-  const lastRow = (h - 1) * w;
-  for (let i = w - 2; i >= 0; i--) {
-    const c = lastRow + i;
-    const v = d[c];
-    if (!v) continue;
-    const t = d[c + 1] + 3;
-    if (t < v) d[c] = t;
-  }
-  for (let j = h - 2; j >= 0; j--) {
-    const row = j * w, end = row + w - 1;
-    {
-      let v = d[end];
-      if (v) {
-        let t = d[end + w] + 3;
-        if (t < v) v = t;
-        if (w > 1) { t = d[end + w - 1] + 4; if (t < v) v = t; }
-        d[end] = v;
-      }
-    }
-    for (let c = end - 1; c > row; c--) {
-      let v = d[c];
-      if (!v) continue;
-      let t = d[c + 1] + 3;
-      if (t < v) v = t;
-      t = d[c + w] + 3;
-      if (t < v) v = t;
-      t = d[c + w + 1] + 4;
-      if (t < v) v = t;
-      t = d[c + w - 1] + 4;
-      if (t < v) v = t;
-      d[c] = v;
-    }
-    if (w > 1) {
-      let v = d[row];
-      if (v) {
-        let t = d[row + 1] + 3;
-        if (t < v) v = t;
-        t = d[row + w] + 3;
-        if (t < v) v = t;
-        t = d[row + w + 1] + 4;
-        if (t < v) v = t;
-        d[row] = v;
-      }
-    }
-  }
-  return d;
+  return diagramWasm().chamfer_wasm(src, w, h, from1, cap);
 }
 
 const tkey = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);

@@ -34,6 +34,16 @@ pub(crate) fn legacy_held_single(a: &mut TrackApi, e: u32) {
     a.w.apply(lay_piece(&a.w.net, e, d)).unwrap();
 }
 
+impl TrackApi {
+    /// `set_line_with_trains` for a test about how long a line stands: `times` are the seconds at a stop and where it turns
+    /// back, in place of its type's (`Network::stands`). They stay with the line's id.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn set_line_timed(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, times: (f32, f32), cars: u8, colour: u32, name: String) -> u32 {
+        self.w.net.set_odd_stands(id, times);
+        self.set_line_with_trains(id, stops, high, medium, low, cars, colour, name)
+    }
+}
+
 /// Sets ways, as (piece, slot, way), on those pieces alone. `set_tracks_way` carries each on past the crossovers at a
 /// terminal, which leaves no stretch between two terminals to set by itself.
 #[track_caller]
@@ -88,6 +98,16 @@ pub(crate) fn store_stand_in(a: &mut TrackApi, l: u32, serves: u32, stand_in: u3
 /// Only for an older save's shape or a break a rule check must catch, never for track the player's tools can lay.
 pub(crate) fn from_old_save(id: u32, data: EdgeData) -> Op {
     Op::Edge { id, data: Some(data) }
+}
+
+/// Lays the one ramp of piece `e` from `s0` to `s1` whatever it crosses, as an older save or imported track can have it: a
+/// drawing's ramp keeps clear.
+#[track_caller]
+pub(crate) fn lay_ramp_at(a: &mut TrackApi, e: u32, s0: f64, s1: f64) {
+    let mut d = a.w.net.edge_data(e).unwrap();
+    assert_eq!(d.ramps.len(), 1, "piece {e}");
+    d.ramps[0] = crate::track::heights::LaidRamp::new(s0, s1, d.ramps[0].to);
+    a.w.sketch(from_old_save(e, d), false).unwrap();
 }
 
 pub(crate) fn mid_of(a: &TrackApi, e: u32) -> (f64, f64) {
@@ -230,7 +250,7 @@ pub(crate) fn three_row_line() -> (TrackApi, u32) {
     let s0 = tool_station(&mut a, n0, 200, "West");
     let s1 = tool_station(&mut a, n1, 200, "East");
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 3, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 3, 1, 0, 0xd7263d, "Line".into()), 0);
     assert_eq!(a.construct_all(), 0);
     assert_eq!(a.line_period_count(id), 3);
     (a, id)
@@ -253,6 +273,46 @@ pub(crate) fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;
     let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
     (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+}
+
+/// R11 with no exceptions: each place more than `SHARED_NODE_CLEAR` from a node two pieces share where their center lines
+/// and rails cross less than a level apart, one of them not on one level, and `net.crossings` doesn't have it.
+pub(crate) fn unlisted_crossings(net: &Network) -> Vec<String> {
+    use crate::track::{cross, frame, geom, net::CrossKind, params::SHARED_NODE_CLEAR};
+    let mut out = vec![];
+    for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)) {
+        for f in net.grid.near(net.edge_pieces(e)).into_iter().filter(|&f| f > e && net.edge_ok(f)) {
+            let moved = cross::same_copy(net.edge_pieces(e), net.edge_pieces(f));
+            let mut hits = vec![];
+            cross::intersect_alignments(net.edge_pieces(e), moved.as_deref().unwrap_or(net.edge_pieces(f)), false, &mut hits);
+            let shared: Vec<u32> = net.piece_nodes(e).filter(|&n| net.piece_nodes(f).any(|m| m == n)).collect();
+            let far = |x: f64, y: f64| shared.iter().all(|&n| frame::wrap_dx(net.node_x[n as usize] - x).hypot(net.node_y[n as usize] - y) > SHARED_NODE_CLEAR * net.k_at(y));
+            let kind = |s: f64, t: f64| CrossKind::at(net.edge_vert(e), s, net.edge_vert(f), t);
+            let mut centers = hits.clone();
+            hits.retain(|&(s, t, _)| {
+                let (x, y, _) = geom::pos_at(net.edge_pieces(e), s);
+                far(x, y) && kind(s, t).is_some() && !net.crossings.iter().any(|c| (c.e1, c.e2) == (e, f) && (c.s1 - s).abs() < 1.0)
+            });
+            if hits.is_empty() {
+                continue;
+            }
+            // Each rail crossing belongs to the nearest one of the center lines.
+            centers.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let rails: Vec<_> = net.rail_hits(e, f).into_iter().filter(|r| far(r.3, r.4))
+                .map(|r| (r, centers.iter().map(|c| c.0).min_by(|a, b| (a - r.0).abs().total_cmp(&(b - r.0).abs())).unwrap())).collect();
+            for (s, t, _) in hits {
+                let mine: Vec<_> = rails.iter().filter(|r| r.1 == s).map(|r| (r.0.0, r.0.1)).collect();
+                for (s, t) in mine.iter().copied().chain((!mine.is_empty()).then_some((s, t))) {
+                    if matches!(kind(s, t), Some(CrossKind::Bad)) {
+                        let (x, y, _) = geom::pos_at(net.edge_pieces(e), s);
+                        let apart = (geom::height_at(net.edge_vert(e), s) - geom::height_at(net.edge_vert(f), t)).abs();
+                        out.push(format!("pieces {e} and {f} cross {apart:.2} m apart at ({x:.1}, {y:.1}), nodes {shared:?}"));
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Every live piece.
@@ -465,7 +525,7 @@ fn enrich_nyc(a: &mut TrackApi) {
         assert_eq!(a.add_station_as(2, e3, x0 + 1000.0, y, 200, format!("BrkB {i}"), TEMPLATE_SIDE, 2, x0 + 1000.0, y), 0, "brk stB {i}: {}", a.issues());
         let sb = a.last_stations()[0];
         let lid = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(lid, &[sa, sb], 2, 2, 1, 20.0, 120.0, 4, 0xcc3333, format!("Broken {i}")), 0, "brk line {i}: {}", a.issues());
+        assert_eq!(a.set_line_with_trains(lid, &[sa, sb], 2, 2, 1, 4, 0xcc3333, format!("Broken {i}")), 0, "brk line {i}: {}", a.issues());
         assert_eq!(a.delete_edge(mid), 0, "delete mid {i}: {}", a.issues());
         assert!(a.w.net.line_broken[lid as usize], "line {lid} should be broken");
     }
@@ -522,7 +582,7 @@ fn enrich_nyc(a: &mut TrackApi) {
         let y = by + i as f64 * 250.0;
         let lid = a.new_line_id();
         let pts = [x0, y, K_CORNER as f64, x0 + 1000.0, y, road_pt];
-        assert_eq!(a.set_bus_line(lid, &pts, 600, 900, 1200, 20.0, 120.0, 0x2288cc, format!("Bus {i}")), 0, "bus {i}: {}", a.issues());
+        assert_eq!(a.set_bus_line(lid, &pts, 600, 900, 1200, 0x2288cc, format!("Bus {i}")), 0, "bus {i}: {}", a.issues());
         bus_ids.push(lid);
         assert_eq!(a.name_keep(u32::MAX, x0 + 500.0, y, format!("Keep {i}")), 0, "keep {i}: {}", a.issues());
     }
@@ -541,7 +601,7 @@ fn enrich_nyc(a: &mut TrackApi) {
         a.set_route_kind(TrackKind::Regular as u8);
         let lid = a.new_line_id();
         let pts = [x0, y, K_CORNER as f64, x0 + 1000.0, y, busway_pt];
-        assert_eq!(a.set_bus_line(lid, &pts, 480, 720, 960, 20.0, 120.0, 0x22aa66, format!("Busway {i}")), 0, "busway line {i}: {}", a.issues());
+        assert_eq!(a.set_bus_line(lid, &pts, 480, 720, 960, 0x22aa66, format!("Busway {i}")), 0, "busway line {i}: {}", a.issues());
         busway_lines.push(lid);
     }
     assert_eq!(a.construct_with_buses(&busway_edges, &[], &busway_lines), 0, "construct busways: {}", a.issues());
@@ -558,7 +618,7 @@ fn enrich_nyc(a: &mut TrackApi) {
         let pb = a.last_port();
         let lid = a.new_line_id();
         let pts = [x0, y + 20.0, K_PORT as f64, 15.0, x0 + 1000.0, y + 20.0, K_PORT as f64, 15.0];
-        assert_eq!(a.set_ferry_line(lid, &[pa, pb], &pts, 900, 1200, 1800, 45.0, 180.0, 0x3366dd, format!("Ferry {i}")), 0, "ferry {i}: {}", a.issues());
+        assert_eq!(a.set_ferry_line(lid, &[pa, pb], &pts, 900, 1200, 1800, 0x3366dd, format!("Ferry {i}")), 0, "ferry {i}: {}", a.issues());
         ferry_ports.extend([pa, pb]);
         ferry_lines.push(lid);
     }

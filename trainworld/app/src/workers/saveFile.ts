@@ -15,6 +15,7 @@
 // Autosaves live in IndexedDB (database per channel, store "saves", one key per slot; the original game keeps key "autosave";
 // beside each slot its demand cache and backups under keys the saves list does not show).
 
+import { HEADWAY_KEYS, type HeadwayKind } from "../game/trainTypes";
 import { MERC_FRAME_KIND } from "../game/frame";
 import { registry } from "../game/registryData";
 import successors from "../game/zone-successors.json";
@@ -82,9 +83,9 @@ export function addEntry(to: Omit<DayLedger, "day">, e: Omit<DayLedger, "day">, 
 /** T-3543, T-3588: the headways new lines start with, by kind of line: seconds at high, medium and low demand, or
  * (T-3767, set from a line of four or five rows) one per period, morning to night (game/newLine.ts `headwaysIn`) */
 export type Headways = number[];
-export type NewHeadways = { rail?: Headways; tram?: Headways; fast?: Headways; bus?: Headways; ferry?: Headways };
+export type NewHeadways = Partial<Record<HeadwayKind, Headways>>;
 /** The kinds of line a default headway is kept for (T-3703: bus and ferry too) */
-export const NEW_HEADWAY_KINDS = ["rail", "tram", "fast", "bus", "ferry"] as const;
+export const NEW_HEADWAY_KINDS = Object.values(HEADWAY_KEYS);
 export const isHeadways = (v: unknown): v is Headways => Array.isArray(v) && (v.length === 3 || v.length === 5) && v.every((s) => typeof s === "number" && Number.isFinite(s) && s >= 0);
 /** A header's `newHeadway` read back: the kinds it holds well-formed, none from anything else. */
 export function cleanNewHeadways(v: unknown): NewHeadways {

@@ -1,0 +1,33 @@
+VERDICT: simplest
+
+1. Data model is simplest (no new station kind, shared platform, or save change; reuses 100 m complex merge).
+   rule: A cable only joins an open cable end; clicking anywhere else on a cable starts or ends a new cable at the nearest free level, where you place its own station and line; exceptions: none (waypoints act as wire, and the last station carries the cable on).
+
+2. edit time ok
+   `snap` and `danglingEndSnap` use spatial grids (`nodesNear`/`edgesNear`, [trackSnap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackSnap.ts#L65-L66), [trackSnap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackSnap.ts#L253)) and cached `layout(tk, w)` ([trackSnap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackSnap.ts#L259)), with no whole-world scan in a sim loop. Running `danglingEndSnap` on every station-tool pointer move adds one local `nodesNear` query per move (and in [stationAuto.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationAuto.ts#L32), a nearby dangling end of another family makes `clean` false and forces a second `snap`).
+
+3. derived state: none
+   No new cache or table; level occupancy is read from `w.nodes`/`w.edges` at snap time. (Note existing `servedFor` cache bug under (d).)
+
+4. visible: as asked
+   All unasked visible items from [T-8219-check.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8219-check.md#L12) (`buildLevel` mutation, `+4/+5` past `+3`, Ctrl shortcut) are removed.
+
+5. limits: ok
+   No fixed speed/memory stop rule, no loosened sim refusal (`Cable:Branch` and `ring_shared` stay), and no new or rewritten track rule row.
+
+6. gaps:
+   - **Prior [T-8219-check.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8219-check.md) gaps:** Met (Ctrl removed, `levelReach`/`lowestLevel` used, `buildLevel` unmutated, 13 m E14 anchor and offset stated, `trackDraw.ts`/`stopMarkers.ts`/`lines.rs`/`validate.rs` and `cableStart.test.ts` + `agent_cargo.py` command added), except the new/remaining issues below.
+   - **(a) `danglingEndSnap` for every track kind:** Appending `danglingEndSnap` to `tk.alts` for all modes changes rail/tram/monorail/busway clicks: when a clicked track refuses (`PlatformRoom`, `PlatformNotLevel`, existing station), `firstAccepted` ([stationTool.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationTool.ts#L231)) and `likelyFirst` ([stationTool.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationTool.ts#L904)) fall through to any loose end up to 30 m away and place/preview a station off the clicked track (violating R43). In [stationAuto.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stationAuto.ts#L28-L33), a dangling end of another family within 30 m can also switch the auto-picked kind or trigger a second `snap`. Scope this fallback to cable ends (or within the clicked station's half-platform).
+   - **(b) Loose-end rule (`half platform + 30 m` = 40 m):** An E14 cable end station sits 13 m from the loose end (`3 + 10 m`). A 40 m threshold catches a valid second station 35 m from the end (behind an E14 end station at 13 m, 22 m apart) and snaps across it to the loose end; blocks branching from a mid-piece station 25–39 m from a stub; and has no tie-breaker when a short piece (< 80 m) has two loose ends. Tighten to ~15–20 m (or E14's 13 m + small margin, with no other station between it and the loose end).
+   - **(c) `lines.rs` tier 2.0 & `ring_shared`:** Safe for other modes — only `Cable` has `ring: true` ([params.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/params.rs#L662)). Extracting the BFS from `ring_shared` ([validate.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/validate.rs#L577-L590)) gives the exact same rope and answer. Note: E14 stations are anchor nodes (`ports === 0`), so `lines.rs` must read a station's anchor edge as well as `node_ports`.
+   - **(d) `stopMarkers.ts` `served()`:** Works for `newLine` ([stopMarkers.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stopMarkers.ts#L1150)), but `this.servedFor` ([stopMarkers.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/stopMarkers.ts#L1178)) is keyed only on `w`, not `this.line?.num` (returns stale results after switching lines on the same `w`).
+   - **(e) Point's own level + undo/redo:** Undo, Redo, and Backspace (`takeBackSegment`, [trackDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackDraw.ts#L245-L274)) are clean since `buildLevel` never moves and `tk.start.end` / sim undo hold the level. **Gap:** `besideFor` ([trackDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackDraw.ts#L53-L54), [trackDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackDraw.ts#L112), [tools.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/tools.ts#L571), [trackSnap.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackSnap.ts#L558)) runs on `s.kind === "free"` when `besideOn` is true ([ui.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/ui.ts#L823), active for cables) and overwrites `s` with `{ kind: "free", lx: by.lx, ly: by.ly }` — dropping `s.level` and moving the start/end beside the old cable. Skip `besideFor` (and `straight`, [trackDraw.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackDraw.ts#L558)) when `s.level !== undefined`.
+   - **(f) Files & commands:** [toolMarks.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/toolMarks.ts#L360) passes `buildLevel.peek()` to `placementTag` (used as fallback when `pv.pts` is empty, [trackTagRows.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/trackTagRows.ts#L324-L326)) and is missing from Production files. Done when writes `npm run check --prefix trainworld/app`, which [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L850) refuses (must be `npm --prefix trainworld/app run check`). [track-and-service.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-and-service.md#L279) has `- **A cable**` under `#### Track settings`, not a heading `"A cable"`.
+
+## Goals
+
+T-8219 has no goal id in its head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L258)).
+
+goal Track 5 further away: (a) `danglingEndSnap` for all modes places stations on nearby loose ends when the clicked track refuses, and (b) the 40 m loose-end rule snaps a mid-piece cable station (25–39 m from a loose end, or behind an end station) to the loose end instead of starting at the clicked station.
+
+CHECK: FAIL

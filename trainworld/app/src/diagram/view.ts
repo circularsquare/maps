@@ -31,7 +31,6 @@ import { SHADES } from "../game/shadeTable";
 import { DATA_BASE } from "../game/dataBase";
 import { tPlace } from "../i18n/places";
 import { t } from "../i18n";
-import { perfOff } from "../perfFlags";
 import { FADE_ALPHA, paint, pickAt, WATER_SHARE, WIDTH_MAX, WIDTH_MIN, widened, type DiagramFocus, type Drawing } from "./draw";
 import { clock } from "../game/clock";
 import { mixOklab } from "../game/palette";
@@ -811,7 +810,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     if (!next) return void shareReady();
     busy = true;
     // the rubber sheet (T-2568, T-2580), from the water masks of the zones its box meets (T-2591)
-    const sheet = { packs: DATA_BASE, zones: zonesTouching(...sheetZoneBox(next.box)).map((c) => c.id), ...(perfOff("carryWasm") ? { carryJs: true } : {}) };
+    const sheet = { packs: DATA_BASE, zones: zonesTouching(...sheetZoneBox(next.box)).map((c) => c.id) };
     // T-3642: a share with the diagram down wants only the lines and names (the shared drawing has no water or borders)
     const lite = !diagramShown.peek() && forShare.length > 0, water = !lite && diagramWater.peek();
     sigOfSeq.set(++seq, { sig: next.sig, water, lite, frame: next.frame, box: next.box });
@@ -1010,6 +1009,18 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
       worker = new Worker(new URL("../workers/diagram.worker.ts", import.meta.url), { type: "module" });
       worker.addEventListener("error", (e) => { if (!e.message) noteStaleBuild(); giveShare(null); }); // no message: its script did not load
       worker.onmessage = (e: MessageEvent<FromDiagram>) => {
+        if (e.data.kind === "failed") {
+          busy = false;
+          layoutShare = 0;
+          queue = [];
+          sigOfSeq.delete(e.data.seq);
+          diagramProgress.value = null;
+          choice = null;
+          redrawRequested = false;
+          if (e.data.load) noteStaleBuild();
+          giveShare(null);
+          return;
+        }
         if (e.data.kind === "progress") {
           if (diagramShown.peek()) {
             if (!shown) diagramProgress.value = e.data.share;

@@ -29,7 +29,7 @@ fn rail(a: &mut TrackApi, km: usize, step: f64, y: f64, built: bool) -> (u32, Ve
     }
     let st: Vec<u32> = ns.iter().enumerate().map(|(i, &s)| tool_station(a, s, 120, &format!("S{y}-{i}"))).collect();
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, format!("L{y}")), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 0, 0xd7263d, format!("L{y}")), 0, "{}", a.issues());
     if built {
         assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     }
@@ -48,7 +48,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     same(&mut a, "a planned line");
     // a second line on the first's track: the shares split by trains a day
     let lc = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(lc, &sa[1..4], 4, 2, 1, 30.0, 180.0, 0, 0x2d7dd2, "C".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(lc, &sa[1..4], 4, 2, 1, 0, 0x2d7dd2, "C".into()), 0, "{}", a.issues());
     same(&mut a, "a line sharing track");
     assert_eq!(a.set_station_upgrade(&[sa[1]], upgrades::WAITING_ROOM, true), 0, "{}", a.issues());
     same(&mut a, "an upgrade");
@@ -57,7 +57,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     let _ = a.add_building(&[-60.0, -40.0, 60.0, -40.0, 60.0, 40.0, -60.0, 40.0], "Hall".into());
     same(&mut a, "a building");
     let bus = a.new_line_id();
-    assert_eq!(a.set_bus_line(bus, &[5000.0, 6100.0, 1.0, 5000.0, 100.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(bus, &[5000.0, 6100.0, 1.0, 5000.0, 100.0, 1.0], 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(bus), 0, "{}", a.issues());
     same(&mut a, "a constructed bus line");
     assert_eq!(a.set_line_one_way(lc, true), 0, "{}", a.issues());
@@ -401,7 +401,7 @@ fn t7310_line_turns_old_junction_platform_into_building() {
     let upkeep = a.kept.up_of(other);
     assert!(upkeep > 0.0);
     let line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(line, &[n, w], 6, 4, 2, 30.0, 180.0, 0, 0, "NW".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(line, &[n, w], 6, 4, 2, 0, 0, "NW".into()), 0, "{}", a.issues());
     assert_eq!(a.building_members(b), vec![j, other]);
     assert_eq!(a.building_first(b), Some(j));
     assert_eq!(a.kept.up_of(other), upkeep / 2.0);

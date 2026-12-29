@@ -1,6 +1,7 @@
 //! A period's parameters and kernel network, and one mode choice and assignment pass on it.
 
 use super::*;
+use crate::demand::network::LineKind;
 
 impl DemandApi {
     pub(super) fn params(&self, q: usize) -> Params {
@@ -29,9 +30,9 @@ impl DemandApi {
             hop_back: vec![0.0; svc.stops.len()],
             line_speed_kmh: vec![0.0; nl],
             line_headway_min: vec![],
-            line_seats: svc.cars.iter().map(|&c| c * SEATS_PER_CAR).collect(),
-            line_rated: svc.cars.iter().map(|&c| c * RATED_PER_CAR).collect(),
-            line_crush: svc.cars.iter().map(|&c| c * CRUSH_PER_CAR).collect(),
+            line_seats: Vec::with_capacity(nl),
+            line_rated: Vec::with_capacity(nl),
+            line_crush: Vec::with_capacity(nl),
             st_group: svc.group.clone(),
             stop_x: svc.stop_xy.iter().step_by(2).copied().collect(),
             stop_y: svc.stop_xy.iter().skip(1).step_by(2).copied().collect(),
@@ -51,6 +52,16 @@ impl DemandApi {
             bus_walks: svc.fold.as_ref().and_then(|f| f.walks.clone()),
         };
         for l in 0..nl {
+            let cars = svc.cars[l];
+            let crush = cars * CRUSH_PER_CAR;
+            let (seats, rated) = if net.line_kind.get(l) == Some(&LineKind::Cable) {
+                (crush, crush)
+            } else {
+                (cars * SEATS_PER_CAR, cars * RATED_PER_CAR)
+            };
+            net.line_seats.push(seats);
+            net.line_rated.push(rated);
+            net.line_crush.push(crush);
             let (a, b) = (svc.line_off[l] as usize, svc.line_off[l + 1] as usize);
             let n = b - a;
             let o = TIMES_PER_STOP * a;

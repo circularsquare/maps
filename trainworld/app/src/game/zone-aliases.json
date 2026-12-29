@@ -399,7 +399,6 @@
 "klu": ["Batu Pahat", "Bandar Penggaram", "Muar", "Bandar Maharani", "Segamat", "Segar Amat", "Tangkak", "Renggam"],
 "kta": ["KK", "Jesselton", "Donggongon", "Papar", "Ranau"],
 "kul": ["Sungai Petani", "SP", "S Petani", "Sg Petani", "Baling", "Bandar Baharu"],
-"kuh": ["Kota Padawan", "猫城", "Kota Samarahan", "Muara Tuang", "Serian"],
 "koe": ["Alor Setar", "Kangar", "Jitra", "Pendang", "Pokok Sena"],
 "sen": ["Port Dickson", "PD", "Bahau", "Kuala Pilah", "Tampin", "Rembau"],
 "mlk": ["Bandaraya Melaka", "满剌加市", "Melaka", "Bandar Raya Melaka", "Malacca City", "Alor Gajah", "ألور قاجاه", "ألور غاجاه", "ألور غاجه", "ألور كاجاه", "ألور كاجه", "Ayer Keroh", "Jasin"],
@@ -1530,7 +1529,6 @@
 "lve": ["El Tambo", "Cajibío", "Morales", "Bolívar", "El Bordo", "Timbío"],
 "seq": ["Cogua", "Chocontá"],
 "lna": ["Kuah"],
-"gad": ["Bandar Seri Begawan", "Tutong", "Pekan Tutong", "Kuala Belait", "Seria", "Seria Town", "Pekan Seria"],
 "alg": ["Alger ⴷⵣⴰⵢⴻⵔ الجزائر", "Al Djazâir", "El Djazaïr", "Burj Al Kifan", "Bordj El Kiffan ⵓⵣⵎⵉⵔ ⵏ ⴰⵎⴰⵏ برج الكيفان", "Fort-de-l'Eau", "Baraki", "Baraki ⴱⴰⵔⵔⴰⵇⵉ براقي", "Les Eucalyptus", "Les Eucalyptus ⴰⴽⴰⵍⵉⵜⵓⵙ الكاليتوس", "Kouba", "Kouba ⵟⴰⵇⵓⴱⴰ القبة", "Bab Ezzouar", "Bab Ezzouar ⴱⴰⴱ ⵣⵡⴰⵔ باب الزوار"],
 "ora": ["Oran ⵡⴰⵀⵔⴻⵏ وهران", "Bir El Djir", "Bir El Djir ⴱⵉⵔ ⵍⴵⵉⵔ بئر الجير", "آركل", "Sidi Chami", "Es-Senia", "Es-Senia ⵙⵙⴰⵏⵉⵢⴰ السانية", "Hassi Bounif", "Qudayyil", "Gdyel ⴳⴻⴷⵢⴻⵍ قديل", "سان كلو"],
 "tiz": ["Tizi Ouzou ⵝⵉⵣⵉ ⵡⴻⵣⵓ تيزي وزو", "Bordj Menaiel ⵍⴱⴻⵔⵊ ⵏ ⵉⵎⵏⴰⵢⴻⵏ برج منايل", "Bordj Menaiel", "Buɣni", "Boghni", "Draa El Mizan ⴸⵔⴰⵄ ⵍⵎⵉⵣⴰⵏ ذراع الميزان", "Draa El Mizan", "Iɛeẓẓugen Azazga ⵉⵄⴰⵣⵣⵓⴴⴻⵏ عزازقة", "Azazga", "Dellys ⴷⴻⵍⴻⵙ دلس", "Dellys"],
@@ -4098,5 +4096,10 @@
 "mun": ["München", "Freising", "Dachau", "Erding", "Germering", "Fürstenfeldbruck"],
 "dus": ["Wuppertal", "Solingen", "Neuss", "Ratingen", "Velbert"],
 "hon": ["香港 Hong Kong", "Discovery Bay", "愉景灣 Discovery Bay"],
-"sin": ["Republic of Singapore"]
+"sin": ["Republic of Singapore"],
+"kuh": ["Kota Padawan", "猫城", "Kota Samarahan", "Muara Tuang", "Serian"],
+"gad": ["Bandar Seri Begawan", "Tutong", "Pekan Tutong", "Kuala Belait", "Pekan Kuala Belait", "Seria", "Seria Town", "Pekan Seria"],
+"jea": ["Kuala Lipis", "Lipis"],
+"lwa": ["Limbang", "拉瓦斯"],
+"tbb": ["Kapit", "Mukah", "Lubok Antu"]
 }

@@ -6,23 +6,21 @@
 // with them (diagram/sheetLines.ts), whose water (with the page's `water`) and zone borders (diagram/borders.ts, T-2464)
 // go with the drawing. The city names far out (diagram/cityNames.ts, T-2438) are made after the names from the zone
 // outlines and names the page sends, each zone once; outlines arriving after a layout redo that layout's borders and city
-// names alone. The carry is solved in the track module's WASM (T-2589; the page's `?perfOff=carryWasm` the same in
-// JavaScript). The page sends one graph per region (diagram/regions.ts, T-3448); the layouts it still draws are kept here
-// by seq, each given its borders and city names as outlines arrive.
+// names alone. The carry, layout and map-grid solvers run in the track module's WASM (T-2589). The page sends one graph
+// per region (diagram/regions.ts, T-3448); the layouts it still draws are kept here by seq, each given its borders and
+// city names as outlines arrive.
 
 import type { DiagramGraph } from "../diagram/graph";
-import { setSepSolver, type DiagramLayout, type SepSolverMaker } from "../diagram/layout";
-import { setLsqrSolver, type LsqrSolver } from "../diagram/lsqr";
+import type { DiagramLayout } from "../diagram/layout";
 import { drawing, type Drawing } from "../diagram/draw";
 import { placeNames, type NamePlan } from "../diagram/names";
 import type { DiagramBorders, ZoneShape } from "../diagram/borders";
 import { placeCityNames, type CityNames, type ZoneLabel } from "../diagram/cityNames";
-import { groundSea, realWater, setChamferSolver, type ChamferSolver, type GroundSea, type RealWater, type WaterMask } from "../diagram/waterReal";
+import { groundSea, realWater, type GroundSea, type RealWater, type WaterMask } from "../diagram/waterReal";
 import type { DiagramWater } from "../diagram/water";
-import { rubberSheet, setSheetWasm, sheetWarp, type Sheet, type SheetWasm } from "../diagram/sheet";
-import { riverCellM, setCarrySolver, setGridWasm, SHEET_LINES, sheetLayout, sheetLines, sheetMap, type CarrySolverMaker, type GridWasm, type SheetLines } from "../diagram/sheetLines";
-import { setThinWasm, type ThinWasm } from "../diagram/sheetThin";
-import { wasmCarrySolver, wasmChamferSolver, wasmGridWasm, wasmLsqrSolver, wasmSepSolver, wasmSheetWasm, wasmThinWasm } from "../diagram/carryWasm";
+import { rubberSheet, sheetWarp, type Sheet } from "../diagram/sheet";
+import { riverCellM, SHEET_LINES, sheetLayout, sheetLines, sheetMap, type SheetLines } from "../diagram/sheetLines";
+import { loadDiagramWasm } from "../diagram/carryWasm";
 import { railMap, thinLines, type ThinDrawn, type ThinIn } from "../diagram/thin";
 import { fetchRange, packHeader } from "./rangeFetch";
 
@@ -43,7 +41,7 @@ export type ToDiagram =
       zones?: ZoneOutlines;
       frame: ZoneFrame;
       water: boolean;
-      sheet: { packs: string; zones: string[]; carryJs?: boolean };
+      sheet: { packs: string; zones: string[] };
       keep?: number[];
       lite?: boolean;
     }
@@ -57,6 +55,7 @@ export type FromDiagram =
   | { kind: "water"; seq: number; water: DiagramWater }
   | { kind: "thin"; seq: number; thin: ThinDrawn[]; ask: number; ms: number }
   | { kind: "progress"; seq: number; share: number }
+  | { kind: "failed"; seq: number; load?: boolean }
   | {
       kind: "sheet";
       seq: number;
@@ -142,54 +141,54 @@ self.onmessage = async (e: MessageEvent<ToDiagram>) => {
 /** The layout on the rubber sheet (T-2567, T-2580), its borders and
  * (with the page's `water`) its sea and narrow rivers from the map carried with the stations, posted with the layout; how
  * far it has got posted for the loading bar, in shares of the time (the lines and the carry most of it) */
-async function onSheet(m: Extract<ToDiagram, { kind: "graph" }>, at: { packs: string; zones: string[]; carryJs?: boolean }, frame: ZoneFrame) {
-  const t0 = performance.now();
-  const wasm = at.carryJs ? null : await diagramWasm();
-  setCarrySolver(wasm?.carry ?? null);
-  setLsqrSolver(wasm?.lsqr ?? null);
-  setSepSolver(wasm?.sep ?? null);
-  setChamferSolver(wasm?.chamfer ?? null);
-  setGridWasm(wasm?.grid ?? null);
-  setThinWasm(wasm?.thin ?? null);
-  setSheetWasm(wasm?.sheet ?? null);
-  let sent = -1;
-  const progress = (share: number) => {
-    if (share - sent < 0.01) return;
-    sent = share;
-    (self as unknown as Worker).postMessage({ kind: "progress", seq: m.seq, share } satisfies FromDiagram);
-  };
-  progress(0);
-  const got = await masksFor(at.packs, at.zones);
-  const t1 = performance.now(), key = groundKey(m.graph, frame, got.length);
-  const sea = kept(seaKnown, key, () => groundSea(m.graph, got, frame));
-  const t2 = performance.now();
-  const sheet = rubberSheet(m.graph, { masks: got, frame, sea });
-  const t3 = performance.now();
-  progress(0.1);
-  if (m.lite) return liteLayout(m, sheet, progress);
-  // the narrow rivers on the ground, with the water on (kept while the stations and tracks are the same)
-  let rivers: RealWater | null = null;
-  const cellM = riverCellM(m.graph);
-  if (m.water && cellM) {
-    rivers = kept(sheetRivers, key, () => realWater(m.graph, got, frame, sea, cellM));
+async function onSheet(m: Extract<ToDiagram, { kind: "graph" }>, at: { packs: string; zones: string[] }, frame: ZoneFrame) {
+  let loaded = false;
+  try {
+    const t0 = performance.now();
+    await loadDiagramWasm();
+    loaded = true;
+    let sent = -1;
+    const progress = (share: number) => {
+      if (share - sent < 0.01) return;
+      sent = share;
+      (self as unknown as Worker).postMessage({ kind: "progress", seq: m.seq, share } satisfies FromDiagram);
+    };
+    progress(0);
+    const got = await masksFor(at.packs, at.zones);
+    const t1 = performance.now(), key = groundKey(m.graph, frame, got.length);
+    const sea = kept(seaKnown, key, () => groundSea(m.graph, got, frame));
+    const t2 = performance.now();
+    const sheet = rubberSheet(m.graph, { masks: got, frame, sea });
+    const t3 = performance.now();
+    progress(0.1);
+    if (m.lite) return liteLayout(m, sheet, progress);
+    // the narrow rivers on the ground, with the water on (kept while the stations and tracks are the same)
+    let rivers: RealWater | null = null;
+    const cellM = riverCellM(m.graph);
+    if (m.water && cellM) {
+      rivers = kept(sheetRivers, key, () => realWater(m.graph, got, frame, sea, cellM));
+    }
+    const t3r = performance.now();
+    // the lines, the rivers routed after them (laid out again round stations a river finds on the wrong bank) and the map
+    const { lines, map } = sheetLayout(m.graph, sheet, shapesOf(frame), !!m.water, rivers, SHEET_LINES, (s) => progress(0.1 + 0.8 * s));
+    const g = lines.graph, layout = lines.layout, K = lines.k, warp = sheetWarp(sheet);
+    const t4 = performance.now();
+    const d = drawing(g, layout);
+    const names = placeNames(g, layout, d, m.names.text, m.names.width, m.names.width2, m.names.fontPx);
+    const t5 = performance.now();
+    progress(0.95);
+    const on: OnSheet = { lines, real: m.graph, water: !!m.water, rivers, toSheet: (x, y) => { const [a, b] = warp(x, y); return [a * K, b * K]; } };
+    if (map.water) d.water = map.water;
+    if (outlines.size) (d.borders = map.borders), (names.cities = cities(g, layout, map.borders, m.names.fontPx, frame, on));
+    const t6 = performance.now();
+    shown.set(m.seq, { seq: m.seq, graph: g, layout, d, fontPx: m.names.fontPx, frame, sheet: on });
+    const { raster: _, ...posted } = sheet;
+    (self as unknown as Worker).postMessage({ kind: "sheet", seq: m.seq, sheet: posted, ms: { masks: t1 - t0, ground: t2 - t1, sheet: t3 - t2, lines: t4 - t3r, rivers: t3r - t3, map: t6 - t5 }, lines: { ...lines.info, map: map.info } } satisfies FromDiagram);
+    (self as unknown as Worker).postMessage({ kind: "layout", seq: m.seq, graph: m.graph, layout, drawing: d, names, ms: { drawing: t5 - t4, names: 0, borders: t6 - t5, cities: 0 } } satisfies FromDiagram);
+  } catch (e) {
+    console.error("diagram layout failed:", e);
+    (self as unknown as Worker).postMessage({ kind: "failed", seq: m.seq, ...(!loaded ? { load: true } : {}) } satisfies FromDiagram);
   }
-  const t3r = performance.now();
-  // the lines, the rivers routed after them (laid out again round stations a river finds on the wrong bank) and the map
-  const { lines, map } = sheetLayout(m.graph, sheet, shapesOf(frame), !!m.water, rivers, SHEET_LINES, (s) => progress(0.1 + 0.8 * s));
-  const g = lines.graph, layout = lines.layout, K = lines.k, warp = sheetWarp(sheet);
-  const t4 = performance.now();
-  const d = drawing(g, layout);
-  const names = placeNames(g, layout, d, m.names.text, m.names.width, m.names.width2, m.names.fontPx);
-  const t5 = performance.now();
-  progress(0.95);
-  const on: OnSheet = { lines, real: m.graph, water: !!m.water, rivers, toSheet: (x, y) => { const [a, b] = warp(x, y); return [a * K, b * K]; } };
-  if (map.water) d.water = map.water;
-  if (outlines.size) (d.borders = map.borders), (names.cities = cities(g, layout, map.borders, m.names.fontPx, frame, on));
-  const t6 = performance.now();
-  shown.set(m.seq, { seq: m.seq, graph: g, layout, d, fontPx: m.names.fontPx, frame, sheet: on });
-  const { raster: _, ...posted } = sheet;
-  (self as unknown as Worker).postMessage({ kind: "sheet", seq: m.seq, sheet: posted, ms: { masks: t1 - t0, ground: t2 - t1, sheet: t3 - t2, lines: t4 - t3r, rivers: t3r - t3, map: t6 - t5 }, lines: { ...lines.info, map: map.info } } satisfies FromDiagram);
-  (self as unknown as Worker).postMessage({ kind: "layout", seq: m.seq, graph: m.graph, layout, drawing: d, names, ms: { drawing: t5 - t4, names: 0, borders: t6 - t5, cities: 0 } } satisfies FromDiagram);
 }
 
 /** T-3642: a layout for a share (the page's `lite`): the lines on the sheet, drawn and named, and nothing of the map. The shared
@@ -203,37 +202,6 @@ function liteLayout(m: Extract<ToDiagram, { kind: "graph" }>, sheet: Sheet, prog
   progress(0.95);
   (self as unknown as Worker).postMessage({ kind: "layout", seq: m.seq, graph: m.graph, layout, drawing: d, names, ms: { drawing: performance.now() - t0, names: 0, borders: 0, cities: 0 } } satisfies FromDiagram);
 }
-
-/** the diagram's solvers in WASM (T-2589), from the track module, loaded with the first sheet; null if it did not load
- * (the JavaScript ones give the same, slower) */
-type DiagramWasm = {
-  carry: CarrySolverMaker | null;
-  lsqr: LsqrSolver | null;
-  sep: SepSolverMaker | null;
-  chamfer: ChamferSolver | null;
-  grid: GridWasm | null;
-  thin: ThinWasm | null;
-  sheet: SheetWasm | null;
-};
-let wasmBundle: Promise<DiagramWasm | null> | null = null;
-const diagramWasm = () =>
-  (wasmBundle ??= import("../wasm/track/sim")
-    .then(async (w) => {
-      await w.default();
-      return {
-        carry: w.CarrySolver ? wasmCarrySolver(w.CarrySolver) : null,
-        lsqr: w.lsqr_solve ? wasmLsqrSolver(w.lsqr_solve) : null,
-        sep: w.SepSolver ? wasmSepSolver(w.SepSolver) : null,
-        chamfer: wasmChamferSolver(w),
-        grid: wasmGridWasm(w),
-        thin: wasmThinWasm(w),
-        sheet: wasmSheetWasm(w),
-      };
-    })
-    .catch((e) => {
-      console.warn("The diagram's solvers run in JavaScript: their WASM did not load", e);
-      return null;
-    }));
 
 // ---- the water (T-2169): each zone's mask fetched once, as the clock worker fetches it (a range of the pack's .bin)
 const masks = new Map<string, Promise<WaterMask | null>>();

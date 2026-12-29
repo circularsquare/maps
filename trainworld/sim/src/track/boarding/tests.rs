@@ -418,7 +418,7 @@ fn t6855_an_open_line_carries_riders_through_a_carry_on_end_only() {
     let mut s = crate::track::wasm::test_util::scenes::teardrop_tail();
     crate::track::wasm::test_util::auto_off(&mut s.a);
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid, s.k], 6, 4, 2, 30.0, 180.0, 0, 0, "Tail".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid, s.k], 6, 4, 2, 0, 0, "Tail".into()), 0, "{}", s.a.issue_text());
     let w = &s.a.w;
     let ls = &w.svc.lines[l as usize];
     assert_eq!(ls.carries_on, [true, false], "run 0 carries on, run 1 turns back");
@@ -1253,7 +1253,7 @@ fn riders_changing_lines_arrive_with_their_train() {
 
 #[test]
 fn the_hour_lines_up_with_the_drawn_trips() {
-    let (w, l) = setup(10.0);
+    let (mut w, l) = setup(10.0);
     let mut b = Boarding::default();
     b.set_riders(&riders(l, [20000.0 * X, 2000.0 * X, 2000.0 * X, 2000.0 * X, 100.0 * X]));
     let epoch = 3.0 * DAY + 8.0 * 3600.0;
@@ -1303,6 +1303,28 @@ fn the_hour_lines_up_with_the_drawn_trips() {
         assert!(e.chunks(2).all(|p| p[1] > 0.0)); // people left behind at every train
         assert!(q[5] > 0.0);
         assert!((q[7] - 20000.0 * X).abs() < 1.0); // flat shape: 30,000 this hour
+    }
+
+    let ls = w.svc.lines.make_mut(l as usize);
+    ls.train = Some(TrainType::Cabin);
+    ls.cars = 1;
+    ls.car_crush = 10.0;
+    let acc = b.accounts[0][l as usize].as_mut().unwrap();
+    acc.whole = None;
+    for run in Arc::make_mut(&mut acc.runs) {
+        run.hour_load.fill(0.0);
+    }
+    for (mean, marked) in [(7.0, false), (9.0, false), (9.5, true), (9.6, true), (10.0, true)] {
+        let acc = b.accounts[0][l as usize].as_mut().unwrap();
+        Arc::make_mut(&mut acc.runs)[0].hour_load[8] = mean;
+        let shares = Boarding::stretch_hours(acc, &w.svc.lines[l as usize]);
+        assert_eq!(shares[8], mean as f64 / 10.0);
+        let hour = b.hour_whole(&w.net, &w.svc, epoch, &[]);
+        if marked {
+            assert_eq!(&hour[hour.len() - 5..], &[1.0, l as f32, 0.0, mean / 10.0, 8.0]);
+        } else {
+            assert_eq!(hour.last(), Some(&0.0));
+        }
     }
 }
 
@@ -1849,7 +1871,7 @@ fn t6957_the_way_back_boards_on_its_own_stops() {
         let mut s = double_line();
         let l = s.line;
         assert_eq!(
-            s.a.set_line_with_trains(l, &[s.west, s.mid, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()),
+            s.a.set_line_with_trains(l, &[s.west, s.mid, s.east], 4, 2, 1, 0, 0, "L".into()),
             0,
             "{label}: {}",
             s.a.issue_text()
@@ -1947,7 +1969,7 @@ fn t6957_return_trip_loads_cover_skipped_and_split_stretches() {
         let mut s = double_line();
         let l = s.line;
         assert_eq!(
-            s.a.set_line_with_trains(l, &[s.west, s.mid, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()),
+            s.a.set_line_with_trains(l, &[s.west, s.mid, s.east], 4, 2, 1, 0, 0, "L".into()),
             0,
             "{label}: {}",
             s.a.issue_text()
@@ -1988,7 +2010,8 @@ fn t6957_return_trip_loads_cover_skipped_and_split_stretches() {
         while s.a.boarding_step(16) {}
 
         let epoch = 2.0 * DAY + 8.0 * 3600.0;
-        let trips = s.a.w.svc.trips(&s.a.w.net, epoch, epoch + 3600.0);
+        let (from, to) = crate::track::service::hour_window(epoch);
+        let trips = s.a.w.svc.trips(&s.a.w.net, from, to);
         let h = s.a.boarding_hour(epoch);
         let nt = h[0] as usize;
         assert_eq!(nt, trips.len(), "{label}: trip count matches");

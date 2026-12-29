@@ -124,8 +124,8 @@ for (const kind of protocolKinds) {
     for (const what of queryWhats) {
       const msg = sampleMsg('query', { what });
       checkInvariants(msg, `query:${what}`);
-      const isRemoval = what === 'removal' || what === 'deleteStretches';
-      assert.equal(clockMsgClass(msg), isRemoval ? 'preview' : 'wait', `query:${what} class`);
+      const isPreviewQuery = what === 'removal' || what === 'deleteStretches' || what === 'busStopTry';
+      assert.equal(clockMsgClass(msg), isPreviewQuery ? 'preview' : 'wait', `query:${what} class`);
     }
   } else {
     const msg = sampleMsg(kind);

@@ -16,7 +16,7 @@ fn t6362_station_over_built_and_planned_track() {
     let with_line = || {
         let (mut a, stops) = scene(TEMPLATE_SIDE);
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 1, 30.0, 180.0, 0, 0, "Line 1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 1, 0, 0, "Line 1".into()), 0, "{}", a.issues());
         (a, l, stops)
     };
 
@@ -138,7 +138,7 @@ fn t6362_station_over_built_and_planned_track() {
     let av = station_named(&a, "Av E");
     s.stations.push(av);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 1, 30.0, 180.0, 0, 0, "Line 1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 1, 0, 0, "Line 1".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     let past = edge_at(&a, 2050.0);
     assert!(!a.w.net.edge_built[past as usize]);
@@ -155,7 +155,7 @@ fn t6362_station_over_built_and_planned_track() {
     let joint = tool_station(&mut a, joint, 120, "Joint");
     s.stations.push(joint);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 1, 30.0, 180.0, 0, 0, "Line J".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 1, 0, 0, "Line J".into()), 0, "{}", a.issues());
     let j_quote = a.line_build_cost(l) + a.line_train_cost(l);
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     assert!(a.w.net.edge_built[edge_at(&a, 2500.0) as usize]);
@@ -173,9 +173,9 @@ fn t6362_station_over_built_and_planned_track() {
         assert_eq!(a.add_station_as(3, edge_at(&a, 2000.0), 2000.0, 0.0, 120, "Av E".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", a.issues());
         let (w2, east, av) = (s.stations[0], s.stations[1], station_named(&a, "Av E"));
         let stop_l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(stop_l, &[w2, av, east], 4, 2, 1, 30.0, 180.0, 0, 0, "Local".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(stop_l, &[w2, av, east], 4, 2, 1, 0, 0, "Local".into()), 0, "{}", a.issues());
         let thru_l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(thru_l, &[w2, east], 4, 2, 1, 30.0, 180.0, 0, 0, "Express".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(thru_l, &[w2, east], 4, 2, 1, 0, 0, "Express".into()), 0, "{}", a.issues());
         let (home, past) = (edge_at(&a, 2000.0), edge_at(&a, 2050.0));
         let mut to_build = vec![edge_at(&a, 300.0)];
         if build_home { to_build.push(home); }
@@ -536,7 +536,7 @@ fn blueprint_construct_run() {
     assert_eq!(a.add_station(2, e, 1500.0, 30.0, 200, "Middle".into()), 0, "{}", a.issues());
     let mid = a.nodes_info().chunks(10).find(|c| (c[1] - 1500.0).abs() < 1.0).unwrap()[0] as u32;
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, mid, s1], 0, 0, 0, 30.0, 180.0, 0, 0xd7263d, "Line 1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[s0, mid, s1], 0, 0, 0, 0, 0xd7263d, "Line 1".into()), 0, "{}", a.issues());
     // by headway, 12, 8 and 4 an hour, with the trains those take (T-849)
     assert_eq!(a.set_auto_headway(id, 300, 450, 900), 0, "{}", a.issues());
     // Planned over blueprint: times shown, no trips.
@@ -590,17 +590,17 @@ fn blueprint_construct_run() {
     assert_eq!(a.redo(), 0);
     assert_eq!(a.set_auto_headway(id, 120, 450, 900), 0);
     assert_eq!((a.fleet(), a.cash()), (fleet, cash));
-    // Running cost (T-807, T-867): 4 a train-km plus 2 a car-km, trains an hour both ways times length.
+    // Running cost (T-807, T-867, T-8182): 4 a train-km plus 2.50 a car-km, trains an hour both ways times length.
     let len_km = a.lines_info()[9] / 1000.0;
     let cars = a.lines_info()[21];
     // (a train every 2 minutes asked; one platform at each end turns 15 an hour, T-517)
     let train_km = a.lines_info()[5] * 2.0 * len_km;
     let train = TrainType::Train.spec();
-    assert_eq!((train.run_train_km, train.run_car_km), (4.0, 2.0));
+    assert_eq!((train.run_train_km, train.run_car_km), (4.0, 2.5));
     // (`upkeep_is_cheaper_for_track_that_stays_on_the_ground` has the station rates' figures)
     let r = crate::track::params::upkeep_rates();
-    assert_eq!(a.money_params(), vec![CAR_PRICE, 2.0, ECONOMY, 4.0, 3.75, 3.0, 5.0, 350.0, r.station, 0.6, 1.5, 0.6, 6.0, 30.0, BUS_ROUTE_COST_PER_KM, 500.0, 1000.0, 1300.0, 8.0, 30.0, r.port, 10.0, r.station_under, 0.6, 15.0, 30.0, 50.0, 75.0, BRT_COST_PER_KM, UPKEEP_BRT_KM, crate::track::streets::lane_kmh(true), 0.002, 0.9, 8.0, r.stop, r.bus_station, r.rider, r.rider_stop, r.rider_bus]);
-    assert!((run_hour(&a, 0) - (4.0 * train_km + 2.0 * train_km * cars) * ECONOMY / 1e6).abs() < 1e-9);
+    assert_eq!(a.money_params(), vec![CAR_PRICE, 2.5, ECONOMY, 4.0, 3.75, 3.5, 5.0, 350.0, r.station, 0.6, 1.5, 0.6, 6.0, 30.0, BUS_ROUTE_COST_PER_KM, 500.0, 1000.0, 1300.0, 8.0, 30.0, r.port, 10.0, r.station_under, 0.6, 15.0, 30.0, 50.0, 75.0, BRT_COST_PER_KM, UPKEEP_BRT_KM, crate::track::streets::lane_kmh(true), 0.002, 0.9, 8.0, r.stop, r.bus_station, r.rider, r.rider_stop, r.rider_bus]);
+    assert!((run_hour(&a, 0) - (4.0 * train_km + 2.5 * train_km * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // Upkeep (T-867, T-1931, T-7997): $15k a km of double track on the ground and a station's rate at
     // grade a game day, all on the one line; built track no line uses goes to the rest.
     let up = a.upkeep();
@@ -622,7 +622,8 @@ fn blueprint_construct_run() {
     assert!(!a.trips(8.0 * 3600.0).is_empty());
     // T-2603: one line's trips over a window are the drawn trips of each hour in it
     let t0 = 8.0 * 3600.0;
-    let one = a.line_trips(id, t0, t0 + 3600.0);
+    let (from, to) = crate::track::service::hour_window(t0);
+    let one = a.line_trips(id, from, to);
     let all = a.trips(t0);
     let stride = a.line_trip_stride() as usize;
     assert_eq!(one.len() / stride, all.len() / 4, "{one:?} {all:?}");
@@ -723,9 +724,9 @@ fn junction_inspector_and_delay_split() {
     let j = a.nodes_info().chunks(10).find(|c| c[4] == 3.0).unwrap()[0] as u32;
     let [w, east, branch] = [w, east, branch].map(|s| tool_station(&mut a, s, 200, "S"));
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &[w, east], 15, 8, 4, 30.0, 180.0, 0, 0xff0000, "Main".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l1, &[w, east], 15, 8, 4, 0, 0xff0000, "Main".into()), 0, "{}", a.issues());
     let l2 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l2, &[w, branch], 18, 8, 4, 30.0, 180.0, 0, 0x0000ff, "Branch".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l2, &[w, branch], 18, 8, 4, 0, 0x0000ff, "Branch".into()), 0, "{}", a.issues());
     // by headway, 15 an hour each asked at high (what each gets, 8 minutes, is a headway the box can show)
     assert_eq!(a.set_auto_headway(l1, 240, 450, 900), 0, "{}", a.issues());
     assert_eq!(a.set_auto_headway(l2, 240, 450, 900), 0, "{}", a.issues());
@@ -790,7 +791,7 @@ fn junction_inspector_and_delay_split() {
     let [w, east, branch] = [w, east, branch].map(|s| tool_station(&mut a, s, 200, "S"));
     let line = |a: &mut TrackApi, to: u32, name: &str| {
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[w, to], 2, 2, 2, 30.0, 180.0, 0, 0xff0000, name.into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[w, to], 2, 2, 2, 0, 0xff0000, name.into()), 0, "{}", a.issues());
         // 4 an hour each: the three together stay under the 15 their shared terminus takes
         assert_eq!(a.set_auto_headway(l, 900, 900, 900), 0, "{}", a.issues());
         l
@@ -849,7 +850,7 @@ fn t6522_train_at_line_end_stands_only_on_built_track() {
     let av = station_named(&a, "Av E");
     s.stations.push(av);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &s.stations, 6, 2, 1, 30.0, 180.0, 0, 0, "Line 1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &s.stations, 6, 2, 1, 0, 0, "Line 1".into()), 0, "{}", a.issues());
 
     // Planned line preview stands at the middle even with 6 cars.
     assert!(!a.w.svc.lines[l as usize].running);
@@ -919,7 +920,7 @@ fn t6522_train_at_line_end_stands_only_on_built_track() {
     assert_eq!(a.set_station_upgrade(&[av], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let (w2, av) = (station_named(&a, "W 2nd St"), station_named(&a, "Av E"));
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w2, av], 6, 2, 1, 30.0, 180.0, 0, 0, "Line T".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w2, av], 6, 2, 1, 0, 0, "Line T".into()), 0, "{}", a.issues());
     let past = piece_near(&a, 2050.0, 0.0);
     // The Terminal upgrade and the line lay blueprint turnback crossovers; build them, but keep `past`'s second track planned.
     let unbuilt: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize] && e != past).collect();
@@ -954,7 +955,7 @@ fn t6522_train_at_line_end_stands_only_on_built_track() {
     assert_eq!(a.w.net.anchor_keys(av, a.w.net.anchor_of(av).unwrap().0).len(), 3);
     assert_eq!(a.construct(&[], &[av]), 0, "{}", a.issues());
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[s0, s1, av], 6, 2, 1, 30.0, 180.0, 0, 0, "Line Past".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[s0, s1, av], 6, 2, 1, 0, 0, "Line Past".into()), 0, "{}", a.issues());
     let unbuilt: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize]).collect();
     if !unbuilt.is_empty() {
         assert_eq!(a.construct(&unbuilt, &[]), 0, "{}", a.issues());

@@ -348,7 +348,7 @@ export function requestPreview(tk: Tools): boolean {
   tk.wantKey = key;
   // T-4210: the ghost laid on the page for this request, to hold its answer against
   const held = laidFromStart(tk, h)?.a.verts;
-  const from = tk.start, tangent = tangentTo(tk, h), spec = JSON.stringify(tangentSpec(tk));
+  const from = tk.start, tangent = tangentTo(tk, h), spec = JSON.stringify(tangentSpec(tk, h));
   tk.client.preview(req, (a) => {
     // T-3260: a ghost from a start on track leaves along its heading (its lead-in or tangent corner); T-5443: and the
     // ghosts laid until the next answer leave as this one does, where it is a tangent route from a heading
@@ -370,9 +370,9 @@ export function requestPreview(tk: Tools): boolean {
 }
 
 /** T-4210, T-5443: the drawing tool's settings for a ghost laid on the page, as `routeReq` sends them */
-export function tangentSpec(tk: Tools): TangentSpec {
+export function tangentSpec(tk: Tools, h = tk.hover): TangentSpec {
   const { kind } = trackSettings.peek();
-  return { level: tk.freeLevel(), design: designSpeed.peek(), kind: kind.id, tracks: buildMode(true).count, spacing: drawingSpacing.peek() };
+  return { level: tk.freeLevel(h), design: designSpeed.peek(), kind: kind.id, tracks: buildMode(true).count, spacing: drawingSpacing.peek() };
 }
 
 /** T-5443: whether the worker lays the segment to `h` as the tangent route from its start, which the page can lay too:
@@ -384,7 +384,7 @@ export function tangentTo(tk: Tools, h: Snap | null): h is Snap & { kind: "free"
 /** T-4210, T-5443: the segment from `o` to `h` laid on the page; null where the worker lays another route
  * (`tangentTo`) or the code is not loaded yet */
 export function localGhost(tk: Tools, o: Leave, h: Snap | null) {
-  return tangentTo(tk, h) ? ghostTangent(o, h.lx, h.ly, heightOf(tk, tk.endOf(h), h.lx, h.ly), tangentSpec(tk)) : null;
+  return tangentTo(tk, h) ? ghostTangent(o, h.lx, h.ly, heightOf(tk, tk.endOf(h), h.lx, h.ly), tangentSpec(tk, h)) : null;
 }
 
 /** T-5443: `localGhost` from the start to `h`: leaving as the newest tangent answer from this start under these
@@ -400,7 +400,7 @@ function laidFromStart(tk: Tools, h: Snap | null) {
 /** how a ghost to `h` leaves start `st`: as its newest answer does, else from the rails drawn there */
 function leaveStart(tk: Tools, st: Placed, h: Snap): Leave {
   const [lx, ly] = toLocal(st.lng, st.lat), lv = tk.leave;
-  const known = lv?.st === st && lv.spec === JSON.stringify(tangentSpec(tk)) ? lv : null;
+  const known = lv?.st === st && lv.spec === JSON.stringify(tangentSpec(tk, h)) ? lv : null;
   const o = known ?? { lx, ly, dir: st.dir ?? trackHeading(tk, st, lx, ly, h), z: st.z ?? heightOf(tk, st.end, lx, ly) };
   const f = twoWay(st) ? facing(o, lx, ly, h.lx, h.ly) : o;
   return known ? f : onRails(tk, st, f, h);
@@ -542,7 +542,7 @@ export function heightOf(tk: Tools, e: RouteEnd, lx: number, ly: number): number
     }
     return z;
   }
-  return tk.freeLevel() * 8;
+  return (e.kind === "free" ? e.level : tk.freeLevel()) * 8;
 }
 
 /** T-3260: Ctrl held while a segment is drawn on from track: the segment runs straight on from its start.
@@ -557,7 +557,7 @@ export function straightOn(tk: Tools): boolean {
  * branch off the middle of track goes straight either way); anything else as it is */
 export function straight(tk: Tools, s: Snap): Snap {
   const st = tk.start;
-  if (!st?.dir || s.kind !== "free" || !straightOn(tk)) return s;
+  if (!st?.dir || s.kind !== "free" || s.level !== undefined || !straightOn(tk)) return s;
   const [sx, sy] = toLocal(st.lng, st.lat), [ux, uy] = st.dir;
   const t = (s.lx - sx) * ux + (s.ly - sy) * uy;
   return { kind: "free", lx: sx + t * ux, ly: sy + t * uy };

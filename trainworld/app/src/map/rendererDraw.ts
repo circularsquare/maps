@@ -413,8 +413,6 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       }
     }
     gl.uniform1i(u.u_bp_part, 0);
-    // single-lead junction crossovers (T-3161)
-    if (cap > 0 && bareApart) stroke(rnd.turnback, 0, wTrack, false, cap);
   };
   return { stroke, trackStrokes };
 }
@@ -475,12 +473,10 @@ function pickBand(rnd: NetworkRenderer, c: Ctx3) {
 }
 
 function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
-  const { zoom, dpr, opt, gl, lc, vp, wLine, wTrack, through, trackCap, cache, redraw, u, mute, lanes, bandOn, G, bareApart, stroke, trackStrokes } = c;
+  const { zoom, dpr, opt, gl, lc, vp, wLine, through, trackCap, cache, redraw, u, mute, lanes, bandOn, G, trackStrokes } = c;
   if (redraw) {
   pickBand(rnd, c);
   trackStrokes();
-  // single-lead junction crossovers, over their tracks once those are drawn apart (T-3161)
-  if (bareApart) stroke(rnd.turnback, 0, wTrack, false);
   const xo: [number, number, number, number] = [linePx(zoom, dpr, c.k), 1 - pairXoFade(wLine, G, lanes), pxPerUnitAt(zoom) * dpr, Math.max(rnd.stationStyle.radius[1], 0.5 * sizeAt(zoom) + 1) * dpr];
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, towerSizes(c), xo, "built"); // view: trackOverlay
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)

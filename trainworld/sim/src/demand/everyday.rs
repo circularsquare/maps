@@ -539,7 +539,7 @@ struct Shown {
 #[wasm_bindgen]
 pub struct EverydayApi {
     shown: Option<Shown>,
-    engine: DemandApi,
+    pub(crate) engine: DemandApi,
     destinations: Vec<u32>,
     edge_pair: Arc<Vec<u32>>,
     pairs: Vec<Pair>,

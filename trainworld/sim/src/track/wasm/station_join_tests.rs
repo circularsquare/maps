@@ -240,7 +240,7 @@ fn t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct() {
     assert_eq!(a.link_stations(m1, m2), 0, "{}", a.issues());
 
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &[sa, m1, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l1, &[sa, m1, sb], 4, 2, 0, 0, 0, "L1".into()), 0, "{}", a.issues());
     super::test_util::store_stand_in(&mut a, l1, m1, m2);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let one_side_before = a.w.net.one_side(m1);
@@ -398,9 +398,9 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
     let (ta, tb) = (find_at(train, 600.0), find_at(train, 3400.0));
     let (ma, mb) = (find_at(tram, 600.0), find_at(tram, 3400.0));
     let lt = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(lt, &[ta, train_mid, tb], 4, 2, 0, 30.0, 180.0, 0, 0, "Train".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(lt, &[ta, train_mid, tb], 4, 2, 0, 0, 0, "Train".into()), 0, "{}", a.issues());
     let lm = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(lm, &[ma, tram_mid, mb], 4, 2, 0, 20.0, 180.0, 0, 0, "Tram".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(lm, &[ma, tram_mid, mb], 4, 2, 0, 0, 0, "Tram".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(!a.line_tram(lt) && a.line_tram(lm));
 

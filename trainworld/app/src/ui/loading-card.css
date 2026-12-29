@@ -37,8 +37,8 @@ p { margin: 0; }
    percentage on the card would be of this box's own shrink-to-fit width (T-4440). */
 .loading-card-pos { pointer-events: none; min-width: min(calc(260px * var(--ui, 1)), 100%); max-width: 100%; }
 .loading-card { zoom: var(--ui, 1); position: relative; background: var(--bg); border: 1px solid var(--rule); padding: 14px 20px; text-align: center; }
-/* T-1479: the share done at the bar's left end, the time left at its right */
-.loading-card .load-left { display: flex; justify-content: space-between; gap: 12px; margin-top: 0; }
+/* Reserve the line even before there is a time estimate. */
+.loading-card .load-left { display: flex; justify-content: space-between; gap: 12px; min-height: 1lh; margin-top: 0; }
 /* T-243: the load's progress as a filling bar (its percentage on hover); the fill jumps, no transition */
 .load-bar { display: block; height: 8px; margin: 8px 0 6px; border: 1px solid var(--rule); background: var(--bg); pointer-events: auto; }
 .load-fill { display: block; height: 100%; background: var(--accent); }

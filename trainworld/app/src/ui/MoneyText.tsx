@@ -14,8 +14,7 @@ export const profitPercentRow = (fares: number, costs: number): string[] =>
   costs > 0 ? [t("moneyText.profitPercent", { percent: tNumber(fares / costs, { style: "percent", maximumFractionDigits: 0 }) })] : [];
 
 /** A money hover's running cost row, named for what the line runs: "Running buses -$900". */
-const RUNNING_KIND: Record<Vehicle, string> = { boat: "boats", bus: "buses", tram: "trams", train: "trains" };
-export const runningRow = (v: Vehicle, amount: string): string => t("moneyText.running", { kind: RUNNING_KIND[v], amount });
+export const runningRow = (vehicle: Vehicle, amount: string): string => t("moneyText.running", { vehicle, amount });
 
 export const lineMoneyTip = (fares: number, run: number, upkeep: number, v: Vehicle, dayNote?: string | null): string =>
   [t("moneyText.profit", { amount: money(fares - run - upkeep) }), t("moneyText.fares", { amount: money(fares) }),

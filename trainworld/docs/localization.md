@@ -217,7 +217,8 @@ trip over several kinds: they name every kind and their `other` is "ride". In de
 when a text is shown for a vehicle it wasn't worded for. A function that words a vehicle has no "train" default: the
 caller names the vehicle, or the typecheck fails.
 
-To add a kind of vehicle, add it to `VEHICLES`, and to the rail group if it runs on track. The check then lists
+To add a kind of vehicle, add it to `VEHICLES`, and to a group in `VEHICLE_GROUPS` only for texts it can show (not a
+group whose texts it never reaches, such as `rail` for a kind without capacity resources). The check then lists
 every text that needs words and the typecheck the tables. `--vehicles` prints the texts worded by vehicle, those
 under another placeholder name too, to read through.
 

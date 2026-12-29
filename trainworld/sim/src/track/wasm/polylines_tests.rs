@@ -6,8 +6,7 @@ use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::wasm::stations::TEMPLATE_ISLAND;
 use crate::track::wasm::test_util::{at_node, dist_to, ends, free, node_near, scenes::piece_near};
 
-/// Furthest apart, m, a line's polyline may be across one entry to the next.
-const JOIN_M: f64 = 0.5;
+use crate::track::ends::LEAD_M as JOIN_M;
 /// Furthest, m, a stand point may lie from its line's polyline.
 const STAND_M: f64 = 2.0;
 
@@ -42,7 +41,7 @@ fn station_at(a: &TrackApi, x: f64) -> u32 {
 /// A line over `stations`, running.
 fn line(a: &mut TrackApi, stations: &[u32]) -> u32 {
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, stations, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, stations, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l), "line routed");
     l
 }
@@ -83,10 +82,7 @@ fn routed<'a>(rows: &[&'a [f64]]) -> Vec<&'a [f64]> {
     rows.iter().copied().filter(|r| r[8] as u32 & LINE_STROKE == 0).collect()
 }
 
-/// I5 over every line of `a`, the same three checks as `railPolylines.ts`'s `i5Breaks`: consecutive entries of one
-/// chain (same line, run and branch) drawn more than `JOIN_M` apart, branches with neither end node on a spine of
-/// their line, and stand points more than `STAND_M` off their line's routed rows on their own piece. Returns the joins checked
-/// and every break as text.
+/// I5 over every line of `a`, as in `railPolylines.ts`'s `i5Breaks`. Returns the joins checked and every break as text.
 pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
     let lv = a.line_polylines();
     let (all, pts) = unpack(&lv, LINE_STRIDE);
@@ -96,24 +92,10 @@ pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
     let rows = routed(&all);
     let (mut joins, mut out) = (0, vec![]);
     let mut by_piece: std::collections::HashMap<(u32, u32), Vec<&[f64]>> = std::collections::HashMap::new();
-    let mut spine_nodes: std::collections::HashMap<u32, std::collections::HashSet<u32>> = std::collections::HashMap::new();
-    let mut branches: Vec<(u32, u32, u32, u32, u32)> = vec![];
     for (k, &q) in rows.iter().enumerate() {
         assert!(row_pts(q, &pts).len() >= 2, "entry {q:?}");
         let l = q[0] as u32;
         by_piece.entry((l, q[3] as u32)).or_default().push(q);
-        if q[13] == -1.0 {
-            let s = spine_nodes.entry(l).or_default();
-            s.insert(q[11] as u32);
-            s.insert(q[12] as u32);
-        } else {
-            let (run, br, na, nb) = (q[1] as u32, q[13] as u32, q[11] as u32, q[12] as u32);
-            if let Some(last) = branches.last_mut().filter(|b| b.0 == l && b.1 == run && b.2 == br) {
-                last.4 = nb;
-            } else {
-                branches.push((l, run, br, na, nb));
-            }
-        }
         if k > 0 {
             let p = rows[k - 1];
             if p[0] == q[0] && p[1] == q[1] && p[13] == q[13] {
@@ -127,11 +109,10 @@ pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
             }
         }
     }
-    for (l, run, br, first_a, last_b) in branches {
-        let on_spine = spine_nodes.get(&l).is_some_and(|nodes| nodes.contains(&first_a) || nodes.contains(&last_b));
-        if !on_spine {
-            out.push(format!("line {l} node {first_a}: run {run} branch {br} ends ({first_a}, {last_b}) not on spine"));
-        }
+    for b in a.i5_branch_breaks(&lv).chunks_exact(2) {
+        let q = all[b[0] as usize];
+        let why = if b[1] < 0.0 { "not on spine".into() } else { format!("{:.2} m off rail", b[1]) };
+        out.push(format!("line {} node {}: run {} branch {} piece {} {why}", q[0], q[11], q[1], q[13], q[3]));
     }
     let sv = a.stop_stand_points();
     for s in sv.chunks(STAND_STRIDE) {
@@ -144,6 +125,43 @@ pub(crate) fn i5_breaks(a: &TrackApi) -> (usize, Vec<String>) {
         }
     }
     (joins, out)
+}
+
+fn check_two_piece_terminal_way() {
+    let a = crate::track::wasm::test_util::scenes::double_line().a;
+    let lv = a.line_polylines();
+    assert!(a.i5_branch_breaks(&lv).is_empty());
+    let (all, _) = unpack(&lv, LINE_STRIDE);
+    // Keep the approach into the Terminal, with its last two pieces emitted
+    // separately as alt_ends_in does. Only the first touches the spine.
+    let mut approach: Vec<_> = routed(&all).into_iter().filter(|r| r[1] == 0.0 && r[13] < 0.0).collect();
+    approach.reverse();
+    approach.dedup_by_key(|q| q[3] as u32);
+    let mut rows = [approach[2], approach[1], approach[0]].concat();
+    for (k, row) in rows.chunks_exact_mut(LINE_STRIDE).enumerate().skip(1) {
+        row[8] = LINE_ALT as f64;
+        row[13] = k as f64;
+    }
+    let mut way = packed(rows, LINE_STRIDE, lv[1 + all.len() * LINE_STRIDE..].to_vec());
+    assert_eq!(way[1 + LINE_STRIDE + 12], way[1 + 2 * LINE_STRIDE + 11]);
+    assert!(a.i5_branch_breaks(&way).is_empty());
+    let mut detached = way.clone();
+    detached[1 + 11] = u32::MAX as f64;
+    detached[1 + 12] = u32::MAX as f64;
+    assert_eq!(a.i5_branch_breaks(&detached), [1.0, -1.0, 2.0, -1.0]);
+    let last = 1 + 2 * LINE_STRIDE;
+    let first = 1 + 3 * LINE_STRIDE + way[last + 15] as usize * LINE_PT_STRIDE;
+    let count = way[last + 16] as usize;
+    let mut invalid = way.clone();
+    invalid[first] = f64::NAN;
+    assert_eq!(a.i5_branch_breaks(&invalid), [2.0, f64::INFINITY]);
+    for p in way[first..].chunks_exact_mut(LINE_PT_STRIDE).take(count) {
+        p[1] += 3.0 * a.w.net.k_at(p[1]);
+    }
+    let faults = a.i5_branch_breaks(&way);
+    assert_eq!(faults.len(), 2);
+    assert_eq!(faults[0], 2.0);
+    assert!((faults[1] - 3.0).abs() < 1e-6);
 }
 
 fn stroke_points<'a>(raw: &'a [f64], s: &[f64]) -> std::slice::ChunksExact<'a, f64> {
@@ -368,8 +386,8 @@ fn check_strokes(net: &Network, all: &[&[f64]], pts: &[[f64; 2]], raw: &[f64], l
     }
 }
 
-/// I5 over every line of `a`: each chain's polyline joins within `JOIN_M` across consecutive entries; every branch has
-/// at least one end node on a spine of its line; every stop of every run has a stand point within `STAND_M` of its
+/// I5 over every line of `a`: each chain's polyline joins within `JOIN_M` across consecutive entries; every branch
+/// follows its rails and reaches its line's spine; every stop of every run has a stand point within `STAND_M` of its
 /// line's polyline and on a rail (`rail_polylines`); each track's rail passes through `track_pos_at`. Returns the
 /// entries joined and the stand points checked.
 pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
@@ -456,6 +474,15 @@ fn single_track_with_loops_joins_and_stands_on_its_rails() {
         a.w.net.derive(&t);
         let leads = a.w.net.leads_at(&pieces);
         assert!(leads.len() == moves.len() && leads.iter().all(|l| l.piece == on), "one lead a move: {leads:?}");
+        // T-8172: with one move or both, every lead names the track it reaches and its joint end.
+        let rv = a.rail_polylines();
+        let (rs, _) = unpack(&rv, RAIL_STRIDE);
+        let lead_rows: Vec<_> = rs.iter().filter(|r| r[5] == RAIL_LEAD && r[0] == on as f64).collect();
+        assert_eq!(lead_rows.len(), leads.len(), "lead rows on {on}: {lead_rows:?}");
+        for (l, r) in leads.iter().zip(&lead_rows) {
+            assert_eq!(r[2], a.w.net.track(l.to_track).key as f64, "closed key on {on}: {r:?}");
+            assert_eq!(r[4], l.end as f64, "closed end on {on}: {r:?}");
+        }
     }
     for (x, name) in [(500.0, "West"), (3500.0, "East")] {
         let e = edge_over(&a, x);
@@ -488,6 +515,41 @@ fn single_track_with_loops_joins_and_stands_on_its_rails() {
             }
         }
     }
+
+    // T-8172: a single joined to a double that carries on closes no track (both double tracks meet directly); once the
+    // continuing double is removed, the remaining lead closes the double's second track at its joint end.
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let mid = node_near(&b, 1000.0, 0.0);
+    let d1 = edge_over(&b, 500.0);
+    assert_eq!(b.add_route(&ends(at_node(&b, mid), free(2000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let d2 = edge_over(&b, 1500.0);
+    assert_eq!(b.add_route(&ends(at_node(&b, mid), free(1500.0, 100.0)), &[], 1, false), 0, "{}", b.issues());
+    let s_edge = piece_near(&b, 1250.0, 50.0);
+    let s_id = b.w.net.node_ends(mid).iter().find(|x| x.edge == s_edge).unwrap().at.id;
+    let d1_ids: Vec<u32> = b.w.net.node_ends(mid).iter().filter(|x| x.edge == d1).map(|x| x.at.id).collect();
+    let mut conns = b.w.net.conns_at(mid).to_vec();
+    for id in d1_ids {
+        let pair = if id < s_id { (id, s_id) } else { (s_id, id) };
+        if !conns.contains(&pair) {
+            conns.push(pair);
+        }
+    }
+    b.w.net.set_conns(mid, conns);
+    let t = b.w.net.take_touch();
+    b.w.net.derive(&t);
+    let bv = b.rail_polylines();
+    let (brs, _) = unpack(&bv, RAIL_STRIDE);
+    let branch_leads: Vec<_> = brs.iter().filter(|r| r[5] == RAIL_LEAD).collect();
+    assert!(!branch_leads.is_empty(), "single onto carrying double has a lead");
+    assert!(branch_leads.iter().all(|r| r[2] == -1.0), "lead onto carrying double closes none: {branch_leads:?}");
+
+    assert_eq!(b.delete_edge(d2), 0, "{}", b.issues());
+    let bv = b.rail_polylines();
+    let (brs, _) = unpack(&bv, RAIL_STRIDE);
+    let end_leads: Vec<_> = brs.iter().filter(|r| r[5] == RAIL_LEAD).collect();
+    assert_eq!(end_leads.len(), 1, "single onto double end has one lead: {end_leads:?}");
+    assert!(end_leads[0][2] >= 0.0 && end_leads[0][4] == 1.0, "lead closes double's second track: {:?}", end_leads[0]);
 }
 
 /// Double track with auto crossovers at its ends and island platforms pushing the tracks apart (station spreads).
@@ -517,6 +579,7 @@ fn double_track_with_islands_and_turnback_crossovers() {
     line(&mut s.a, &[s.stations[0], m]);
     line(&mut s.a, &[m, s.stations[1]]);
     check_i5(&s.a, "double terminating at node station from both sides");
+    check_two_piece_terminal_way();
 }
 
 /// Line `l`'s rows of `a` and points: its stroke rows, and per stroke row the routed rows naming it.
@@ -948,7 +1011,7 @@ fn t7008_double_cut_on_one_track_is_one_pair() {
     xs.a.set_auto_crossovers(true);
     let xo = draw_xo(&mut xs.a, 450.0, 2.0, 520.0, -2.0);
     let line = xs.a.new_line_id();
-    assert_eq!(xs.a.set_line_with_trains(line, &[xs.stations[0], xs.stations[1]], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", xs.a.issues());
+    assert_eq!(xs.a.set_line_with_trains(line, &[xs.stations[0], xs.stations[1]], 6, 4, 2, 0, 0, "L".into()), 0, "{}", xs.a.issues());
     {
         let lv = xs.a.line_polylines_of(&[line]);
         let (all, _) = unpack(&lv, LINE_STRIDE);

@@ -44,8 +44,6 @@ export const F_OFF = 64;
 export const F_BAD = 16;
 /** Live placement only: solid body/casing without changing its blueprint status. */
 export const F_PLACEMENT = 32;
-/** A single-lead crossover (T-3161; previously also turnback crossovers): its lane values are signed, drawn close in only. */
-export const F_TURNBACK = 128;
 /** A line's way back beside its way out on one piece, while the line has no places: not drawn until the map's bundles
  * are half open, so the line keeps one width. */
 export const F_WAY_BACK = 512;
@@ -55,9 +53,6 @@ export const F_HSR = 256;
 export const F_PAIR_XO = 1024;
 /** Tram track (T-2926), both kinds alike, and lines over it: thinner than rail, with two wires along it (T-2927). */
 export const F_TRAM = 4096;
-/** Single track splitting through a station (T-3212), and lines over it: its lanes widen the stroke
- * only as double track grows into two tracks, so zoomed out it stays single track's width. */
-export const F_SPLIT = 8192;
 // The three bits encode one look. A busway uses both the tram and busway bits.
 export const F_BUSWAY = 16384;
 export const F_MONORAIL = F_BUSWAY;
@@ -153,6 +148,16 @@ export interface Strokes<P extends Pts = Float32Array> {
  * edge and its flags at every segment (`EdgeEntry.colour`, `edge`, `flags`), filled in as it is posted; T-4085: `flags`
  * per segment where its tracks' differ (a track still in the blueprint on constructed track) */
 export type TrackStrokes = Omit<Strokes, "seg" | "colour" | "edge" | "flags"> & { seg: Float64Array; flags?: Float32Array };
+
+/** Total distance along a piece's strokes: max `dist + segLen` over all segments (handles multi-track and leads). */
+export function strokeSpan(s: { count: number; dist: Float32Array; seg: ArrayLike<number> }): number {
+  let max = 0;
+  for (let j = 0; j < s.count; j++) {
+    const end = s.dist[j] + Math.hypot(s.seg[j * 4 + 2] - s.seg[j * 4], s.seg[j * 4 + 3] - s.seg[j * 4 + 1]);
+    if (end > max) max = end;
+  }
+  return max;
+}
 /** T-4187: a kept line's strokes (`LineEntry.strokes`): no `colour` (all the line's id, `LineEntry.colour`) */
 export type LineStrokes = Omit<Strokes, "colour" | "seg"> & { seg: Float64Array; colour?: Uint32Array };
 
@@ -169,14 +174,14 @@ export interface WedgeDraw<P extends Pts = Float32Array> {
 }
 
 /** T-5146, T-5837: an edge's sim rails in slot order, slot-to-id `order`, and single-stroke `lane`, kept on
- * `NetworkBuffers.edgeDraw` for every piece with more than one track or with a rail off its centre line (shifted,
- * eased, or single-track split). Plain singles and busways use `edgePts` alone. */
+ * `NetworkBuffers.edgeDraw` for every piece with more than one track or with a rail off its centre line (shifted
+ * or eased). Plain singles and busways use `edgePts` alone. */
 export interface DrawnEdge<P extends Pts = Float32Array> {
-  /** Sim rail polylines (x, y, z triples) in slot order (left to right looking a->b), or `[lpts]` for a shifted/split single. */
+  /** Sim rail polylines (x, y, z triples) in slot order (left to right looking a->b), or `[lpts]` for a shifted single. */
   rails: P[];
   /** Per slot from the left looking a->b (the sim's), its track's index in `ClockEdge.offsets` / `loose` (id order). */
   order: number[];
-  /** Per-vertex or uniform lane width (0 single track, LANE_ONE per pitch) for a single-stroke double or split single; 0 when track-by-track or plain shifted single. */
+  /** Per-vertex or uniform lane width (0 single track, LANE_ONE per pitch) for a single-stroke double; 0 when track-by-track or plain shifted single. */
   lane: number | Uint8Array;
 }
 
@@ -284,7 +289,7 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   /** per line id: r, g, b, 255 */
   lineColours: Uint8Array;
   /** per station: x, y, flags (1 transfer, 2 blueprint, 4 a line runs through, 8 switched off, 16
-   * on double track or single track that splits there (T-3212): a platform each side close in, T-658; ST_ROOM and ST_FLIP the complex's waiting
+   * on double track: a platform each side close in, T-658; ST_ROOM and ST_FLIP the complex's waiting
    * room drawn on this box, T-1528; ST_PARK park and ride here; ST_TERMINAL, T-1416; ST_BUFFER a
    * terminal at a track end, T-1527) */
   stations: P;
@@ -365,8 +370,6 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   sampleCurve?: Float32Array;
   /** Ground metres left of the row to its rail, negated for a mirrored return. */
   sampleSide?: Float32Array;
-  /** single-lead junction crossovers, drawn close in only (T-3161, `leadStrokes`) */
-  turnbacks?: Strokes<P>;
   /** T-2991: one-way loops' chevrons, `CHEVRON_STRIDE` numbers each (map/oneWayMarks.ts) */
   oneWay?: P;
   /** T-3094: chevrons along one-way single track, the same layout */

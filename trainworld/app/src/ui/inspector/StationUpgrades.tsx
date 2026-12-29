@@ -22,7 +22,7 @@ import { moneyState } from "../../game/money";
 import { boughtUpkeep, upkeepScaleAt } from "../../game/regionRules";
 import { zoneCountry } from "../../game/cities";
 import { stationZone } from "../../game/zonePlace";
-import { stationVehicle } from "../../game/vehicle";
+import { stationVehicle, type Vehicle } from "../../game/vehicle";
 import { edit, linesAt, say, stationsById, world } from "../../game/world";
 import { useClockQuery } from "../useClockQuery";
 import { ahead } from "../../game/pending";
@@ -236,11 +236,12 @@ function ComplexUpgrade({ u, members }: { u: UpgradeText; members: string[] }) {
   const costs = useClockQuery({ what: "upgradeCosts", nodes: nums, bit: u.bit }, [nums.join(","), w?.version], (d) => Array.from(d));
   const priceOf = (x: StationInput) => costs?.[nums.indexOf(x.num)] ?? 0;
   const have = st.filter((x) => hasUpgrade(x.upgrades, u.bit)), missing = st.filter((x) => !hasUpgrade(x.upgrades, u.bit));
-  const all = missing.length === 0, built = st.some((x) => x.built), name = st[0]?.name ?? "", allTram = st.length > 0 && st.every((x) => x.tram);
+  const all = missing.length === 0, built = st.some((x) => x.built), name = st[0]?.name ?? "";
+  const vehicle: Vehicle = st.length > 0 && st.every((x) => stationVehicle(x) === "tram") ? "tram" : st.length > 0 && st.every((x) => stationVehicle(x) === "cabin") ? "cabin" : "train";
   const state = !all ? "" : have.some((x) => x.built) ? " on" : " planned";
   const Ic = UPGRADE_ICONS[u.bit];
   if (u.bit === UPGRADE.waitingRoom && !all && st.length && inBuilding(st.map((x) => x.id), true)) return (
-    <button class="btn icon upgrade" aria-label={u.name} disabled data-tip={`${u.name}\n${u.doesAll!(allTram)}\n${housedText()}`}>
+    <button class="btn icon upgrade" aria-label={u.name} disabled data-tip={`${u.name}\n${u.doesAll!(vehicle)}\n${housedText()}`}>
       <Ic />
     </button>
   );
@@ -256,7 +257,7 @@ function ComplexUpgrade({ u, members }: { u: UpgradeText; members: string[] }) {
   };
   return (
     <button class={"btn icon upgrade" + state} aria-label={u.name} aria-pressed={all}
-      data-tip={`${u.name}\n${u.doesAll!(allTram)}\n${priceLines(all ? st : missing, priceOf)}\n${act}`} onClick={() => void click()}>
+      data-tip={`${u.name}\n${u.doesAll!(vehicle)}\n${priceLines(all ? st : missing, priceOf)}\n${act}`} onClick={() => void click()}>
       <Ic />
     </button>
   );

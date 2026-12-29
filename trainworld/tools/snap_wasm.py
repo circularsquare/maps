@@ -49,9 +49,10 @@ DEMAND = ["wasm-pack", "build", "../sim", "--target", "web", "--profile", "wasm"
 
 
 MARK = os.path.join("src", "wasm", "full.json")
+DEMAND_TABLES = ("app/src/game/countryIncome.json",)
 INPUTS = ("sim/build.rs", "sim/Cargo.toml", "sim/Cargo.lock", "sim/.cargo/config.toml",
           "sim/src", "sim/save-levels", "app/src/game/maxVehicles.json",
-          "app/src/game/countryIncome.json")
+          *DEMAND_TABLES)
 
 
 def source_hash(sim):

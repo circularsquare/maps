@@ -1739,7 +1739,7 @@ def airports(city, boundary):
     bf = border_factors(lon, lat, ins, home)
     stem, header, buf, cells = canada.pack_cells(city)
     header.setdefault("country", home)  # packs built before headers carried one (lon, par, sao): cross_everyday's border
-    index = {int(c): i for i, c in enumerate(cells)}
+    index = air.cell_index(header, buf, cells)
     trips = np.zeros(len(cells), "<f4")
     audit, sites_out = [], []
     for ap in aps:
@@ -1772,7 +1772,8 @@ def airports(city, boundary):
                                placed=len(placed), max_snap_m=max((p[2] for p in placed), default=None)))
         print(f"  {ap['ident']} {ap['name']}: {boardings:,.0f} boardings ({source} {when}), O&D {od:.2f} ({od_from}), pack {share:.2f}, "
               f"{daily:,.0f} outings a day", flush=True)
-    buf = packio.replace_cell_arrays(header, buf, {"airport_trips": trips})
+    merged_ok = "merged" in header and packio.res9_copy(stem, header) is None
+    buf = packio.replace_cell_arrays(header, buf, {"airport_trips": trips}, merged_ok=merged_ok)
     header["airport"] = dict(
         coverage="tier 0: OurAirports scheduled-service airports in the boundary", year=None,
         airports=sum(1 for r in audit if r.get("placed")), outings=float(trips.sum(dtype=np.float64)), decay_m=air.DECAY_M,

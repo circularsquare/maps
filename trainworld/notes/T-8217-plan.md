@@ -1,0 +1,89 @@
+# T-8217 plan — Find where the waypoint estimate loses an hour
+
+**Recommendation: diagnosis only for this landing.** I don't see a simple change yet that is likely to bring the click down to a few seconds without making everyday hovers dearer. Keep T-8217 open.
+
+Read against master `312c5bc9c`. Nothing changed or run. Paths below are relative to the repository root.
+
+## Simplest model and invariant
+
+**One estimate of the remaining round trip, always at or below the price the train can actually achieve.**
+
+The route search already owns the rules for moving a train. The estimate can leave rules out where that saves work. It must never exclude a possible winner. Storing the last route's price cannot establish a minimum for a different waypoint placement.
+
+Keep the existing shared tables. No second estimate, preliminary search, restart, persistent cache or new track rule.
+
+## Why the estimate is so low
+
+- `trainworld/sim/src/track/net/aims.rs:19–29,55–82` remembers a node and arrival side. It can reverse at every node for the change-of-ends price.
+- `trainworld/sim/src/track/net/aims.rs:375–400` takes one representative track per piece, either way. It loses which track the train actually occupies and which moves connect it to the next piece.
+- `trainworld/sim/src/track/net/aims.rs:266–309` allows reaching any node of the waypoint's piece. The real train must pass the chosen position on the chosen track, including on shunt legs (`trainworld/sim/src/track/net/cycle.rs:879–891,1372–1377`).
+- **The estimate already carries arrival side through intermediate stops.** `trainworld/sim/src/track/net/aims.rs:281–308` combines the two departure prices with the cost of reversing. The suggestion in `trainworld/notes/T-8125.md:225–228` that it forgets the side needs narrowing. It forgets the track, and can turn illegitimately further along.
+- The actual search also charges for extra stands, braking and starting, and crossover moves (`trainworld/sim/src/track/net/cycle.rs:686–694,1313–1338`). I don't know how much each contributes here.
+
+The first experiment explains **4,122 of 7,506 missing seconds** on 227's planned slot 0. Restricting reversals raised 18,970 to 23,092 against 26,476. That still leaves 3,384 seconds unexplained (`trainworld/notes/T-8125.md:118–127`).
+
+It also made 35's ordinary hover cost 41.1 G against 8.2 G. Answering both sides in the backward search became expensive. Both attempts to avoid that expense missed their bars (`trainworld/notes/T-8125.md:132–177`).
+
+The second experiment left 1.4 million states on the waypoint stretch and 1.5 million elsewhere on existing track. Its isolated stretch price cannot account for the whole round trip (`trainworld/notes/T-8125.md:203–230`).
+
+The two searches that ran out of memory have already been removed for unbuilt waypoints (`trainworld/notes/T-8125.md:3–18`). Don't count that saving again.
+
+**On the edge:** carrying the actual incoming track could remove much of the remaining gap. It could also turn the estimate into another route search. The counts don't distinguish those possibilities.
+
+## One worker run
+
+1. Copy the big-save fixture from `artifacts/trainworld/scratch/t8125/count3.mjs:8–54` and `artifacts/trainworld/scratch/t8125/count.mjs:82–89,118–145` into this worker's scratch folder. Remove the old tree path, switches and removed exports.
+2. Count master first. Use both planned and built slots on 227, piece 5248, and ordinary hovers on 35, 227, 89 and 226. Preserve edit results, hover answers, line hashes and trip figures.
+3. In a temporary diagnostic build, record the floor, limit, placement, search kind, states settled and result for each attempt in `price_vias` and `Pass::search`. Separate repeated limits from distinct placements.
+4. On the winning existing-track path, walk the existing predecessor chain. At each step record the actual price increment plus the new remaining estimate minus the old remaining estimate. Include the initial choice and final closure. Their sum must reconcile to the winning price minus its floor, allowing the existing rounding slack.
+5. Group those seconds by stretch and actual move. At the largest losses inspect the cheapest continuation the existing table permits and identify its first impossible move against the real search. Distinguish an illegal reversal, wrong track or join, missed waypoint position, extra stand and other charges. Leave unexplained seconds labelled.
+6. For losing placements, count where the search spends its states before exceeding the limit. A failed search has no winning path to decompose. Don't attribute its work from the winner alone.
+7. Report whether the same missing fact explains both the expensive placements and the winning gap. If it doesn't, stop. If it does, describe the smallest single change and its likely effect on ordinary hovers for a separate landing.
+
+## Readers and owners
+
+Nothing moves or becomes shared. These are the existing owners and the readers the temporary measurement must cover.
+
+| Owner | Readers |
+|---|---|
+| `SideTable::arriving` | `trainworld/sim/src/track/net/aims.rs:99`, `trainworld/sim/src/track/net/cycle.rs:940` |
+| `Pass::rest` | `trainworld/sim/src/track/net/cycle.rs:1200,1234,1380` |
+| `Pass::search` | `trainworld/sim/src/track/net/cycle.rs:1465,1705`, `trainworld/sim/src/track/net/propose.rs:484` |
+| `price_vias` | `trainworld/sim/src/track/wasm/vias.rs:284` |
+
+`trainworld/sim/src/track/wasm/vias.rs:398–457,500–535` owns placement order, limits, ties and the crossover alternative. Leave all four unchanged.
+
+## Overlap
+
+- **T-8021** shares `net/cycle.rs` and the route pricing being measured. Its plan also edits `net/propose.rs`, `net/steps.rs`, shunts and stored prices (`trainworld/notes/T-8021-plan.md:34–45`). Measure on one revision throughout. Its reported 1–5 s discrepancy cannot explain thousands of seconds.
+- **T-8210** shares the cost of clicks laying crossovers. Its listed edits are in capacity and overtaking, with no direct production-file collision here (`trainworld/notes/T-8210-plan.md:36–39`). Separate its 15–17 G from routing work (`trainworld/TASKS.md:77–79`).
+
+## Deletes
+
+Remove every temporary counter, export and diagnostic branch before reporting. Neither rejected T-8125 design returns. No save conversion.
+
+## What the player will see
+
+Nothing changes in this landing. The minute-long click remains open. No new controls, strings or refusals.
+
+Track rules R25, R53 and R27 remain unchanged (`trainworld/docs/track-rules.md:115,117,143`). Zero rows added or removed. Stops and waypoints retain the same search.
+
+**Edit time and derived state.** No shipped work, scans, cache changes or additional state. Diagnostic records last one measurement only.
+
+## Production files
+
+- `trainworld/notes/T-8217.md` (new, findings and counts only)
+
+Temporary instrumentation only in `trainworld/sim/src/track/net/cycle.rs#search` and `trainworld/sim/src/track/wasm/vias.rs#price_vias` plus a temporary measurement export. Revert all before landing.
+
+## Done and tests
+
+- Build the diagnostic WASM with `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`. Run the adapted scratch counter under the worker's core claim. Count instructions, never judge elapsed time.
+- Master reference for planned 227 is 414.8/452.4 G (`trainworld/notes/T-8125.md:11–18`). The board's 10–40 G built figure conflicts with the earlier built bypass counts of 400/434 G (`trainworld/notes/T-8125-plan.md:5`). Verify the fixture before comparing.
+- If the scene doesn't reproduce in two runs, stop and report the shape needed. Stop on any changed answer or an unreconciled price decomposition.
+- Existing correctness checks for a later implementation are `t7735_the_estimate_counts_waypoints_and_is_never_too_high`, `t7727_a_waypoint_takes_a_place_it_can_build` and `t7618_a_waypoint_click_builds_what_its_hover_showed` (`trainworld/sim/src/track/wasm/vias_tests.rs:691,154,1516`). No new test for a notes-only landing.
+- Done command after removing probes: `git diff --exit-code -- trainworld/sim trainworld/app`. The report must identify the missing seconds or say explicitly what remains unknown.
+
+**Builder:** Gemini Neon, 75–90 minutes for diagnosis only. T-7735 and T-8125 landed at `trainworld/notes/landings.jsonl:1703,2139` and consumed 137 and 266 minutes respectively (`trainworld/notes/agent-tokens.jsonl:4139,4651`). A third speculative implementation doesn't fit this run.
+
+VERDICT: simplest

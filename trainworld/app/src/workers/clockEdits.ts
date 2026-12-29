@@ -5,7 +5,7 @@ import { TRAIN_TYPES } from "../game/trackSpecs";
 import { headwayKind, trainTypeCode, trainTypeOf, type HeadwayKind } from "../game/trainTypes";
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { isCity } from "../game/cities";
-import { headwaysFor, NEW_LINE } from "../game/newLine";
+import { applyModeDefault, headwaysFor, NEW_LINE } from "../game/newLine";
 import { zonesOf } from "../game/fareZones";
 import { letterOf } from "../game/lineLetter";
 import { cloneName, cloneSymbol, editedSymbol } from "../game/cloneNames";
@@ -200,23 +200,28 @@ function railKind(a: TrackApi, id: number): HeadwayKind | null {
   return headwayKind(trainTypeOf(a.line_type(id)));
 }
 
-/** T-4104: an edit that changes a rail line's kind (high-speed, tram) moves its headways to the new kind's
- * default when they are still the old kind's default; ones the player set stay. It is part of the edit for
- * undo and redo (`set_line_row_headways_with_edit`). */
+/** A stopless line has no mode yet. Its first stop and a new line created on track take the
+ * same default. Later mode changes follow it only while the player has kept the previous default. */
 function withKindHeadways(op: EditOp, run: () => Applied): Applied {
-  const a = cs.api!;
-  const line = "line" in op && typeof op.line === "number" ? op.line : null;
-  const was = line === null ? null : railKind(a, line);
-  if (line === null || !was) return run();
-  const rowsWas = a.line_period_count(line), had = [...a.line_row_headways(line)];
+  const a = cs.api!, defaults = cs.newLineHeadway;
+  const existing = "line" in op && typeof op.line === "number" ? op.line : null;
+  if (existing === null && op.op !== "addLine") return run();
+  if (!Object.keys(defaults).length) return run();
+  const kind = existing === null ? null : railKind(a, existing);
+  if (existing !== null && !kind) return run();
+  const had = existing === null ? null : a.line_row_headways(existing);
+  const was = existing !== null && a.line_stops(existing).length ? kind : null;
+  const rows = existing === null ? 0 : a.line_period_count(existing);
   const out = run();
-  if (out.r !== 0) return out;
-  const now = railKind(a, line), rows = a.line_period_count(line);  if (!now || now === was || rows !== rowsWas || !had.length) return out;
-  const old = headwaysFor(was, cs.newLineHeadway, rows), wanted = headwaysFor(now, cs.newLineHeadway, rows);
-  if (!old || !wanted || old.length !== had.length || old.some((s, i) => s !== had[i])) return out;
+  const line = existing ?? out.line;
+  if (out.r !== 0 || line === undefined) return out;
+  const n = a.line_period_count(line);
+  if (!n || (existing !== null && rows !== n)) return out;
+  const now = a.line_stops(line).length ? railKind(a, line) : null;
+  if (now === was) return out;
   const charge = out.charge ?? a.last_charge(), trainCharge = out.trainCharge ?? a.last_train_charge();
-  if (a.set_line_row_headways_with_edit(line, Uint32Array.from(wanted)) !== 0) return out;
-  return { ...out, charge: charge + a.last_charge(), trainCharge: trainCharge + a.last_train_charge() };
+  const applied = applyModeDefault(a, line, defaults, n, was, now, had);
+  return applied ? { ...out, charge: charge + a.last_charge(), trainCharge: trainCharge + a.last_train_charge() } : out;
 }
 
 /** T-4185: the edits after a player action's first one (a new line's headways) join it, so one undo takes
@@ -378,7 +383,7 @@ function applyInner(op: EditOp): Applied {
     case "addBusLine": {
       const id = a.new_line_id();
       const [h, m, l] = headwaysFor("bus", cs.newLineHeadway)!;
-      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_bus_line(id, Float64Array.from(op.route), h, m, l, 0, 0, hexInt(op.colour), op.name || nextBusName(a))), id, "bus"));
+      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_bus_line(id, Float64Array.from(op.route), h, m, l, hexInt(op.colour), op.name || nextBusName(a))), id, "bus"));
     }
     case "busRoute":
       return { r: a.set_bus_route(op.line, Float64Array.from(op.route)) };
@@ -401,7 +406,7 @@ function applyInner(op: EditOp): Applied {
       // T-3892: a long crossing starts at the long ferry's headways (its route's km, as the tool's quote has them)
       const route = Float64Array.from(op.route), km = a.ferry_quote(0xffffffff, ports, route, 0)[0] / 1000;
       const [h, m, l] = headwaysFor("ferry", cs.newLineHeadway, 3, km)!;
-      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_ferry_line(id, ports, route, h, m, l, 0, 0, hexInt(op.colour), op.name || nextBusName(a, "Ferry "))), id, "ferry", km)); // i18n-ignore: a line's saved name
+      return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_ferry_line(id, ports, route, h, m, l, hexInt(op.colour), op.name || nextBusName(a, "Ferry "))), id, "ferry", km)); // i18n-ignore: a line's saved name
     }
     case "ferryRoute": {
       const ports = addPorts(a, op.ports);
@@ -414,19 +419,11 @@ function applyInner(op: EditOp): Applied {
       const [h, m, l] = NEW_LINE.train.trains;
       const tram = a.stops_tram(new Uint32Array(op.stops)); // T-3889: any tram stop
       const type = tram ? TRAIN_TYPES.tram : TRAIN_TYPES.train;
-      // (the two 0s, here and for a bus or ferry line, are times only the sim's own tests read)
-      const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, 0, 0, type.newCars ?? cs.newLineCars, hexInt(op.colour), op.name || a.next_line_name()));
+      const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, type.newCars ?? cs.newLineCars, hexInt(op.colour), op.name || a.next_line_name()));
       if (r !== 0) return { r, line: id };
       // T-1899: a line started on high-speed track (a track's New line) runs high-speed trains
       let charge = a.last_charge(), trainCharge = a.last_train_charge();
       if (op.autoFast && hsrShare(a, id) > 0.5 && a.set_line_type(id, trainTypeCode("highSpeed")) === 0) {
-        charge += a.last_charge();
-        trainCharge += a.last_train_charge();
-      }
-      // T-3543, T-3588: the headways the player made the default for this kind of line; a refused edit (cash) leaves it on its counts
-      // T-3767: one for each of the line's rows
-      const wanted = headwaysFor(headwayKind(trainTypeOf(a.line_type(id))), cs.newLineHeadway, a.line_period_count(id));
-      if (wanted && a.set_line_row_headways(id, Uint32Array.from(wanted)) === 0) {
         charge += a.last_charge();
         trainCharge += a.last_train_charge();
       }

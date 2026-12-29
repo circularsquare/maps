@@ -360,7 +360,7 @@ fn i1_quiet_on_crossover_turnbacks() {
     super::wasm::test_util::draw_xo(&mut t, 420.0, -2.0, 350.0, 2.0);
     super::wasm::test_util::draw_xo(&mut t, 2580.0, 2.0, 2650.0, -2.0);
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 0, 0, "X".into()), 0, "{}", t.issue_text());
     assert_ne!(t.w.net.leave_side(t.w.net.back_path(l).unwrap()[0]), t.w.net.arrive_side(*t.w.net.line_path(l).last().unwrap()), "turns on the crossover past S2, not in place");
     let back = t.w.net.back_path(l).expect("a way back");
     assert!(t.w.net.runs_gap(false, [t.w.net.line_path(l), &back]).is_none());
@@ -576,7 +576,7 @@ fn t5540_no_i0_dead_derived_across_edits_and_previews() {
     assert_eq!(d.add_station_as(3, tail, 5000.0, 0.0, 120, "S3".into(), 0, 4, 5000.0, 0.0), 0, "{}", d.issue_text());
     let s3 = (0..d.w.net.node_count() as u32).find(|&n| d.w.net.is_station(n) && d.w.net.station_name(n) == "S3").unwrap();
     let l2 = d.new_line_id();
-    assert_eq!(d.set_line_with_trains(l2, &[st[0], s3], 4, 2, 1, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", d.issue_text());
+    assert_eq!(d.set_line_with_trains(l2, &[st[0], s3], 4, 2, 1, 0, 0, "L2".into()), 0, "{}", d.issue_text());
     d.w.gap_on = true;
     assert_eq!(d.delete_edge(tail), 0, "{}", d.issue_text());
     assert!(d.w.owes() && !d.w.owes_trains());
@@ -624,7 +624,7 @@ fn t5540_run1_only_piece_edit_rebuilds_line() {
     assert_eq!(t.set_station_upgrade(&[sa], super::upgrades::TERMINAL, true), 0, "{}", t.issue_text());
     assert_eq!(t.set_station_upgrade(&[sb], super::upgrades::TERMINAL, true), 0, "{}", t.issue_text());
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[sa, sn, sb], 4, 2, 1, 30.0, 180.0, 0, 0, "Asym".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_with_trains(l, &[sa, sn, sb], 4, 2, 1, 0, 0, "Asym".into()), 0, "{}", t.issue_text());
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
     // Run 1 pinned back via S; with its kept return dropped below, `back_run` routes it by those stops
     let mut d = t.w.net.line_data(l).unwrap();

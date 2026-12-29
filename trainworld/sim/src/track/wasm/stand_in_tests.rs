@@ -52,7 +52,7 @@ pub(super) fn rig() -> (TrackApi, [u32; 2], u32, u32, [u32; 2]) {
 
 pub(super) fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, stops, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     id
 }
 

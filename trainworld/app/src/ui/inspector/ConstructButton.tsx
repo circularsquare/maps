@@ -1,25 +1,24 @@
 import type { ComponentChildren } from "preact";
 import { money } from "../../game/format";
 import { quoteMoney, useConstructQuote } from "../../game/quotes";
+import type { Vehicle } from "../../game/vehicle";
 import { t } from "../../i18n";
 import { Icon } from "../widgets";
 import { Price } from "../MoneyText";
 
-type Kind = "line" | "tram" | "bus" | "boat";
-
 /** A planned line's Construct button, its price asked of the clock worker while the panel is open
- * (T-1171) and left off until the first answer. `kind`: what the line runs. */
-function ConstructButton({ num, build, kind }: { num: number; build: () => void; kind: Kind }) {
+ * (T-1171) and left off until the first answer. `vehicle`: what the line runs. */
+function ConstructButton({ num, build, vehicle }: { num: number; build: () => void; vehicle: Vehicle }) {
   const q = useConstructQuote({ kind: "line", id: num });
   const price = q && quoteMoney(q.total, q.estimate);
   // a bus or ferry line owes no track, and crossovers bought along with vehicles are neither wording's price
-  const owed = !q || q.build === 0 || kind === "bus" || kind === "boat" ? "constructButton.priced"
+  const owed = !q || q.build === 0 || vehicle === "bus" || vehicle === "boat" ? "constructButton.priced"
     : !q.crossovers ? "constructButton.track"
     : q.trains === 0 ? "constructButton.crossovers" : "constructButton.priced";
   const action = price ? t(owed, { price }) : t("constructButton.plain");
-  const detail = !q ? t("constructButton.tipNone", { kind })
-    : q.trains > 0 ? t("constructButton.tipBoth", { kind, build: money(q.build), trains: money(q.trains) })
-    : t("constructButton.tipBuild", { kind, build: money(q.build) });
+  const detail = !q ? t("constructButton.tipNone", { vehicle })
+    : q.trains > 0 ? t("constructButton.tipBoth", { vehicle, build: money(q.build), trains: money(q.trains) })
+    : t("constructButton.tipBuild", { vehicle, build: money(q.build) });
   const tip = action + "\n" + detail + (q?.estimate ? "\n" + t("quote.estimateTip") : "");
   return (
     // part of the title editor: building a new line leaves its naming open, the focus in the name box (T-3891)

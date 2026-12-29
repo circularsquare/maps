@@ -282,7 +282,7 @@ and water-mask fetches.
 
 - `SPEC.md` section 3 (what is covered), section 5 if the market changed.
 - `docs/data-register.md`: the country's row.
-- `docs/demand-worldwide.md`: every rule the new country's data changed or could not follow.
+- [docs/country-data.md](country-data.md): every rule the new country's data changed or could not follow.
 - `notes/T-###.md`: footprint and why, sources, the pack table, checks, what was deleted.
 - `DECISIONS.md` for anything decided; `ARCHIVE.md` line, task off TASKS.md.
 

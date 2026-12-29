@@ -89,7 +89,7 @@ impl TrackApi {
     // ---- lines
     /// Add a line with a whole-line fleet at each demand level.
     #[allow(clippy::too_many_arguments)]
-    pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, cars: u8, colour: u32, name: String) -> u32 {
+    pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, cars: u8, colour: u32, name: String) -> u32 {
         let from = self.w.net.edit_from(id);
         let view = from.see_stops(&self.w.net, &Runs::default(), stops, &Default::default());
         let order = edited_stops(&self.w.net, stops, None, None, view).unwrap_or_else(|| distinct_stops(stops));
@@ -98,7 +98,6 @@ impl TrackApi {
         // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
         d.x = Extra::of_high(&d);
         if closed(&d.stops) { close_way(&self.w.net, id, &mut d); }
-        self.w.net.keep_odd_stands(id, &d, (dwell_s, turnaround_s));
         let kind = if self.w.net.line_ok(id) { crossovers::EditKind::Add } else { crossovers::EditKind::Priced };
         self.commit_stop_edit(id, d, stops, kind)
     }
@@ -650,6 +649,12 @@ impl TrackApi {
         let stops = &line_d.stops;
         let old = &line_d.path;
         let mut on_route = vec![false; net.node_count()];
+        let piece = |n: u32| net.anchor_of(n).map(|a| a.0)
+            .or_else(|| net.node_ports[n as usize].ends().first().map(|c| c >> 1));
+        let rope = match stops.as_slice() {
+            &[n] => piece(n).map(|e| net.cable_rope(e)).filter(|r| !r.is_empty()),
+            _ => None,
+        };
         if stops.len() >= 2 && !old.is_empty() {
             for c in self.passed_stations(line).chunks_exact(2) {
                 let n = c[1] as u32;
@@ -682,7 +687,7 @@ impl TrackApi {
                 t
             } else if tapped_stop(net, crate::track::net::made(&line_d).into_iter().flatten(), n).is_some() {
                 0.0
-            } else if stops.len() < 2 || on_route[n as usize] {
+            } else if rope.as_ref().map_or(stops.len() < 2 || on_route[n as usize], |r| piece(n).is_some_and(|e| r.contains(&e))) {
                 1.0
             } else {
                 2.0
@@ -755,6 +760,10 @@ impl TrackApi {
     /// T-2981: whether a line is a loop that runs one way, round in the direction it was drawn.
     pub fn line_one_way(&self, line: u32) -> bool {
         self.svc_geom(line).is_some_and(|l| l.one_way)
+    }
+    /// Whether a two-way loop's two sets share same-direction track (`LineSvc::loop_meet`).
+    pub fn line_loop_meet(&self, line: u32) -> bool {
+        self.svc_geom(line).is_some_and(|l| l.loop_meet.is_some())
     }
     /// T-2981: run a line's loop one way or both ways. Kept on an open line for when it closes.
     pub fn set_line_one_way(&mut self, id: u32, on: bool) -> u32 {
@@ -1646,7 +1655,7 @@ mod plan_info_tests {
         let (w, es, w2) = (node_near(&a, 800.0), node_near(&a, 3200.0), node_near(&a, 550.0));
         assert_eq!(a.join_station(w2, w), 0, "{:?}", a.issue_kinds());
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         let net = &a.w.net;
         let (xs, rest): (Vec<u32>, Vec<u32>) = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).partition(|&e| net.is_crossover_single(e));
         assert!(!xs.is_empty(), "turnback crossovers laid in the blueprint");

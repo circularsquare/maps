@@ -717,6 +717,7 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     t.station_places.extend(t2.station_places);
     t.bus_routes.extend(t2.bus_routes);
     t.cuts.extend(t2.cuts);
+    t.joins.extend(t2.joins);
     der.crossings.extend(der2.crossings);
 }
 
@@ -730,11 +731,36 @@ pub(super) fn writes_move_plan(op: &Op) -> bool {
 
 /// A fault an edit leaves, to compare with what was there before it.
 pub(super) struct Fault {
-    issue: Issue,
-    /// The fault as it read before the edit's cuts: named by the pieces that were there.
-    pub(super) was: Issue,
-    /// Where a `Geom` one is on the ground, and its piece's constructed tracks.
-    geom: Option<([f64; 2], u8)>,
+    pub(super) issue: Issue,
+    pub(super) on: Vec<Faulty>,
+    built: usize,
+    /// Where a `Geom` one is on the ground.
+    at: Option<[f64; 2]>,
+}
+
+/// A piece with a fault after an edit.
+pub(super) struct Faulty {
+    /// The piece, and those before the edit it was cut from or joined of.
+    pub(super) was: Vec<u32>,
+    /// Its constructed tracks now.
+    built: u8,
+}
+
+/// Whether it is a crossing less than a level apart (R11).
+fn is_too_close(issue: &Issue) -> bool {
+    matches!(issue, Issue::Crossing { overlap: false, .. } | Issue::FlatCrossing { .. })
+}
+
+impl super::net::IssueTarget {
+    // Pieces can be cut or joined, so their construction is compared through their predecessors.
+    fn built(&self, net: &Network) -> usize {
+        match *self {
+            Self::Joint { node, edge: None } => net.built_ports(node),
+            Self::Station(node) => usize::from(net.station_built(node)),
+            Self::Passage(nodes) => nodes.iter().filter(|&&n| net.station_built(n)).count(),
+            Self::Joint { edge: Some(_), .. } | Self::Piece(_) | Self::Pair(_) | Self::Line(_) | Self::Other => 0,
+        }
+    }
 }
 
 /// How far a `Geom` fault may lie from where it was and still be the same one, ground m: a cut past it leaves it in
@@ -742,55 +768,77 @@ pub(super) struct Fault {
 const SAME_FAULT_M: f64 = 1.0;
 
 impl TrackWorld {
-    /// `issues` of the edit now in place, `t` what it touched. Half a cut piece brings along the faults of the piece it
-    /// was cut from; track that is new (a crossover's own) brings none.
+    /// `issues` of the edit now in place, `t` what it touched. Half a cut piece brings along the faults of the piece it was
+    /// cut from, and a joined piece the crossings of those joined; track that is new (a crossover's own) brings none.
     pub(super) fn faults(&self, issues: Vec<Issue>, t: &super::net::Touch) -> Vec<Fault> {
-        // (a crossover cuts one piece twice)
-        let from = |e: u32| t.op_cuts.iter().chain(&t.cuts).rev().fold(e, |e, c| match *c {
-            super::TrackRemap::Split { edge, new_edge, .. } if new_edge == e => edge,
-            _ => e,
-        });
-        issues.into_iter().map(|issue| {
-            let (mut was, mut geom) = (issue.clone(), None);
-            match &mut was {
-                Issue::Geom { edge, issue } => {
-                    geom = Some((self.net.fault_place(*edge, *issue), self.net.built_tracks(*edge)));
-                    *edge = from(*edge);
+        let made_of = |e: u32, joins: &[(u32, Vec<u32>)]| {
+            let mut was = vec![e];
+            let mut i = 0;
+            while let Some(&p) = was.get(i) {
+                let cut = t.op_cuts.iter().chain(&t.cuts).filter_map(|c| match *c {
+                    super::TrackRemap::Split { edge, new_edge, .. } if new_edge == p => Some(edge),
+                    _ => None,
+                });
+                let joined = joins.iter().filter(|j| j.0 == p).flat_map(|j| &j.1).copied();
+                for q in cut.chain(joined) {
+                    if !was.contains(&q) {
+                        was.push(q);
+                    }
                 }
-                Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } | Issue::Cable { edge, .. } => *edge = from(*edge),
-                Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2, .. } => {
-                    let (a, b) = (from(*e1), from(*e2));
-                    (*e1, *e2) = (a.min(b), a.max(b));
-                }
-                _ => {}
+                i += 1;
             }
-            Fault { issue, was, geom }
+            was
+        };
+        issues.into_iter().map(|issue| {
+            let joins = if is_too_close(&issue) { &t.joins[..] } else { &[] };
+            let named = issue.named();
+            let on = named.pieces().iter().map(|&e| Faulty { was: made_of(e, joins), built: self.net.built_tracks(e) }).collect();
+            let at = if let Issue::Geom { edge, issue } = issue { Some(self.net.fault_place(edge, issue)) } else { None };
+            Fault { issue, on, at, built: named.built(&self.net) }
         }).collect()
     }
 
     /// Those of an edit's `faults` that weren't there `before` it, asked with the edit taken back.
     pub(super) fn new_faults(&self, faults: Vec<Fault>, before: &[Issue]) -> Vec<Issue> {
+        faults.into_iter().filter(|f| !before.iter().any(|b| self.same_fault(f, b))).map(|f| f.issue).collect()
+    }
+
+    fn same_fault(&self, f: &Fault, b: &Issue) -> bool {
         let net = &self.net;
-        faults.into_iter().filter(|f| !before.iter().any(|b| match (&f.issue, &f.was, b) {
-            (&Issue::Geom { edge, issue }, &Issue::Geom { edge: host, .. }, &Issue::Geom { edge: on, issue: old }) => {
-                let (at, built) = f.geom.expect("a Geom fault");
+        let same = match (&f.issue, b) {
+            (&Issue::Geom { edge, issue }, &Issue::Geom { edge: on, issue: old }) => {
                 let there = || {
-                    let p = net.fault_place(on, old);
+                    let (at, p) = (f.at.expect("a Geom fault"), net.fault_place(on, old));
                     (p[0] - at[0]).hypot(p[1] - at[1]) <= SAME_FAULT_M * net.k_at(p[1])
                 };
-                // R108: track being constructed keeps no fault a blueprint had
-                on == host && built <= net.built_tracks(host) && (edge == host && issue == old || issue.same_kind(old) && there())
+                edge == on && issue == old || issue.same_kind(old) && there()
             }
-            (_, was, b) => same_issue(was, b),
-        })).map(|f| f.issue).collect()
-    }
-}
-
-fn same_issue(a: &Issue, b: &Issue) -> bool {
-    match (a, b) {
-        (Issue::Crossing { e1, e2, overlap, .. }, Issue::Crossing { e1: f1, e2: f2, overlap: o2, .. }) => (e1, e2, overlap) == (f1, f2, o2),
-        (Issue::GroundOverWater { edge, .. }, Issue::GroundOverWater { edge: f, .. }) => edge == f,
-        (Issue::PlatformCrossing { node: a } | Issue::TrackPlatformBlock { node: a }, Issue::PlatformCrossing { node: b } | Issue::TrackPlatformBlock { node: b }) => a == b,
-        _ => a == b,
+            (Issue::Crossing { overlap, .. }, Issue::Crossing { overlap: old, .. }) => overlap == old,
+            (Issue::Cable { why, .. }, Issue::Cable { why: old, .. }) => why == old,
+            (Issue::GroundOverWater { .. }, Issue::GroundOverWater { .. })
+            | (Issue::WaterTooLong { .. }, Issue::WaterTooLong { .. })
+            | (Issue::Tracks { .. }, Issue::Tracks { .. })
+            | (Issue::FlatCrossing { .. }, Issue::FlatCrossing { .. }) => true,
+            (Issue::PlatformCrossing { node: a } | Issue::TrackPlatformBlock { node: a }, Issue::PlatformCrossing { node: b } | Issue::TrackPlatformBlock { node: b }) => a == b,
+            (a, b) => a == b,
+        };
+        let named = b.named();
+        if !same || f.built > named.built(net) {
+            return false;
+        }
+        // R108: adding tracks to a constructed piece can change its curves.
+        let kept = |now: &Faulty, p: u32| {
+            let was = net.built_tracks(p);
+            now.was.contains(&p) && match b {
+                Issue::Geom { .. } => now.built <= was,
+                _ => now.built == 0 || was > 0,
+            }
+        };
+        match (&f.on[..], named.pieces()) {
+            ([], []) => true,
+            ([a], &[p]) => kept(a, p),
+            ([a, c], &[p, q]) => kept(a, p) && kept(c, q) || kept(a, q) && kept(c, p),
+            _ => false,
+        }
     }
 }

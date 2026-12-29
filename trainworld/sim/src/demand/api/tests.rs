@@ -1170,6 +1170,23 @@ fn transfer_fare_costs_changes_and_is_income() {
     assert!(seg2.iter().zip(&seg0).all(|(a, b)| a.to_bits() == b.to_bits()), "loads at $0 as before");
 }
 
+/// docs/demand-kernel.md "Loading and crowding". At rated load a train minute still counts as three.
+#[test]
+fn without_cables_capacity_and_crowding_keep_the_train_figures() {
+    let (mut api, xy, n, stops, times, tph, cars) = small();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
+    assert_eq!(net.line_seats, [440.0, 352.0]);
+    assert_eq!(net.line_rated, [1600.0, 1280.0]);
+    assert_eq!(net.line_crush, [2400.0, 1920.0]);
+    let p = api.params(0);
+    let g = build_graph(&net, &p);
+    let mut loads = Loads::zero(g.n_st, g.rn_line.len());
+    loads.seg[0] = 1600.0 * 20.0 * p.period_hours / p.peak_hour_factor;
+    let (fac, _) = crowd_factors(&g, &net, &loads, &p);
+    assert!((fac[0] - 3.0).abs() < 1e-4);
+}
+
 #[test]
 fn empty_network_is_all_road_and_walk() {
     let (mut api, ..) = small();
@@ -1193,6 +1210,11 @@ fn a_boat_is_two_cars_and_no_bus() {
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     assert_eq!((net.line_seats[1], net.line_rated[1], net.line_crush[1]), (2.0 * SEATS_PER_CAR, 2.0 * RATED_PER_CAR, 2.0 * CRUSH_PER_CAR));
     assert!(!net.bus_line(1));
+
+    cars[1] = 10.0 / CRUSH_PER_CAR;
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { kind: vec![0, LineKind::Cable as u8], ..Default::default() }).unwrap();
+    let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
+    assert_eq!((net.line_seats[1], net.line_rated[1], net.line_crush[1]), (10.0, 10.0, 10.0));
 }
 
 /// T-2365: the commutes by length add up to the periods' summaries, block by block, on any kind
@@ -1381,6 +1403,47 @@ fn every_network_input_reaches_its_field() {
     assert_eq!(svc.back[10], at(20));
     assert_eq!(svc.on, vec![[1, u32::MAX], [u32::MAX, u32::MAX]]);
     assert_eq!((&svc.span, &svc.gaps, &svc.islands), (&span, &gaps, &islands));
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use crate::demand::intercity::{fixture_world, IntercityApi};
+        use crate::demand::network::{PopFares, SetOn};
+        let mut everyday = small_everyday(&api);
+        let mut market = IntercityApi::new(&fixture_world(&["tyo"])).unwrap();
+        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+        everyday.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+        market.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+        let routes = 2 * nstops;
+        let km = vec![4.; routes];
+        let mut pass_off = vec![1u32; routes + 1];
+        pass_off[0] = 0;
+        let f: PopFares = serde_json::from_value(serde_json::json!({
+            "weight": 2, "limit": [500, 5], "base": 3, "perKm": 0.25, "mul": vec![1.25; routes],
+            "baseMul": vec![1.5; routes], "baseAt": vec![1.75; ns], "curve": [0, 3, 10, 6], "transfer": 0.5,
+            "zones": {"st": vec![257; ns], "off": [0, 2], "usd": [7, 8], "dist": vec![1; routes],
+                      "passOff": pass_off, "pass": [258]}, "factors": {"JP": 1.125}
+        })).unwrap();
+        f.set_on(&mut api, &km).unwrap();
+        f.set_on(&mut everyday, &km).unwrap();
+        f.set_on(&mut market, &km).unwrap();
+        for (p, a) in [(&api.base, &api.fares), (&everyday.engine.base, &everyday.engine.fares), (&market.base, &market.fares)] {
+            assert_eq!((p.fare_w, p.fare_min, a.per_km), (2., 6., 0.5));
+            assert_eq!(a.limit, Some((500., 5.)));
+            assert_eq!(a.km, km);
+            assert_eq!(a.mul, vec![1.25; routes]);
+            assert_eq!(a.base_mul, vec![1.5; routes]);
+            assert_eq!(a.base_at, vec![1.75; ns]);
+            assert_eq!(a.curve, [0., 3., 10., 6.]);
+            assert_eq!(a.zones.st, vec![257; ns]);
+            assert_eq!(a.zones.off, [0, 2]);
+            assert_eq!(a.zones.min, [7., 8.]);
+            assert_eq!(a.zones.dist, vec![true; routes]);
+            assert_eq!(a.zones.pass_off, pass_off);
+            assert_eq!(a.zones.pass, [258]);
+        }
+        assert_eq!((api.base.xfer_fare, everyday.engine.base.xfer_fare), (1., 1.));
+        assert!(!market.zone_fx.is_empty() && market.zone_fx.iter().all(|&x| x == 0.125));
+    }
 }
 
 fn bits(v: &[f32]) -> Vec<u32> {

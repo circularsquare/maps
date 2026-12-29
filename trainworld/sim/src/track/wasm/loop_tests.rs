@@ -28,7 +28,7 @@ fn square(x: f64, y: f64, side: f64, closed: bool) -> Vec<f64> {
 fn a_bus_loop_starts_and_ends_at_one_stop_and_runs_as_a_circle() {
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &square(0.0, 0.0, 3000.0, true), 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &square(0.0, 0.0, 3000.0, true), 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     let s = stops(&a, b);
     assert!(s.len() >= 3, "{s:?}");
     assert_eq!(s[0][0], s.last().unwrap()[0], "the first stop is the last: {s:?}");
@@ -53,7 +53,7 @@ fn a_bus_loop_starts_and_ends_at_one_stop_and_runs_as_a_circle() {
     assert!(ls.trains[0] % 2 == 0 && ls.trains[0] > 0, "{}", ls.trains[0]);
     // the same route open is an out-and-back line with two ends
     let o = a.new_line_id();
-    assert_eq!(a.set_bus_line(o, &square(0.0, 0.0, 3000.0, false), 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B2".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(o, &square(0.0, 0.0, 3000.0, false), 480, 600, 1200, 0x2d7dd2, "B2".into()), 0, "{}", a.issues());
     assert_eq!(a.line_loop(o), 0);
     let so = stops(&a, o);
     assert_ne!(so[0][0], so.last().unwrap()[0]);
@@ -73,7 +73,7 @@ fn a_bus_loop_starts_and_ends_at_one_stop_and_runs_as_a_circle() {
 fn a_bus_loop_too_short_for_a_middle_stop_gets_one() {
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &square(0.0, 0.0, 150.0, true), 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &square(0.0, 0.0, 150.0, true), 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     let s = stops(&a, b);
     assert!(s.len() >= 3 && s.iter().any(|c| c[4] == KIND_MIDDLE as f64), "{s:?}");
 }
@@ -86,7 +86,7 @@ fn a_bus_loop_begins_at_a_station_near_its_closing_point() {
     let st = crate::track::wasm::test_util::tool_station(&mut a, end, 120, "S");
     let b = a.new_line_id();
     // near the station
-    assert_eq!(a.set_bus_line(b, &square(500.0, 80.0, 2000.0, true), 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &square(500.0, 80.0, 2000.0, true), 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     let s = stops(&a, b);
     assert_eq!((s[0][4], s[0][5]), (KIND_STATION as f64, st as f64), "{s:?}");
     assert_eq!(s[0][0], s.last().unwrap()[0]);
@@ -104,7 +104,7 @@ fn places(a: &TrackApi, l: u32) -> Vec<(i64, i64)> {
 fn stops_by_hand_on_a_ring_add_and_go() {
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &square(0.0, 0.0, 3000.0, true), 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &square(0.0, 0.0, 3000.0, true), 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
     assert_eq!(places(&a, b), vec![(0, 0), (3000, 3000), (0, 0)], "half way round, as before");
     assert_eq!(a.set_bus_stop(b, 3010.0, 1000.0, true), 0, "{}", a.issues());
@@ -141,7 +141,7 @@ fn stops_by_hand_on_a_route_that_loops_back_serve_the_way_out_both_ways() {
     let b = a.new_line_id();
     // out 2 km, round a 1 km square and back
     let route = [0.0, 0.0, 1.0, 2000.0, 0.0, 1.0, 3000.0, 0.0, 1.0, 3000.0, 1000.0, 1.0, 2000.0, 1000.0, 1.0, 2000.0, 0.0, 1.0, 0.0, 0.0, 1.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
     assert_eq!(places(&a, b), vec![(0, 0), (3000, 1000), (0, 0)]);
     assert_eq!(a.set_bus_stop(b, 3000.0, 400.0, true), 0, "{}", a.issues());
@@ -167,7 +167,7 @@ fn stops_by_hand_on_a_route_that_loops_back_serve_the_way_out_both_ways() {
         assert_eq!(a.add_station(2, 0, 2000.0, 60.0, 200, "S".into()), 0, "{}", a.issues());
         let st = a.last_stations()[0];
         let b = a.new_line_id();
-        assert_eq!(a.set_bus_line(b, &parted, 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(b, &parted, 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
         assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
         assert_eq!(a.set_bus_stop(b, 4000.0, 400.0, true), 0, "{}", a.issues());
         let before = places(&a, b);
@@ -178,9 +178,71 @@ fn stops_by_hand_on_a_route_that_loops_back_serve_the_way_out_both_ways() {
         let want = if at_station { st as i64 } else { -1 };
         assert!(road.len() == 2 && road.iter().all(|x| x.1 == want), "one click, a stop each way (at the station {at_station}): {road:?}");
         assert!(road[0].0 < 2500.0 && road[1].0 > 9000.0, "out and back: {road:?}");
+        if at_station {
+            let dup = a.bus_stop_try(b, 2000.0, 0.0, false, st);
+            assert_eq!(dup.first().copied(), Some(1.0), "already this station's stop: {dup:?}");
+        }
         assert_eq!(a.set_bus_stop(b, 2000.0, 0.0, false), 0, "{}", a.issues());
         assert_eq!(places(&a, b), before, "one click takes both off");
     }
+
+    // T-7748: out and back on roads 40 m apart (open route so the first stop can be removed)
+    let mut a = api();
+    let b = a.new_line_id();
+    let wide = [0.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 1000.0, 40.0, 1.0, 0.0, 40.0, 1.0];
+    assert_eq!(a.set_bus_line(b, &wide, 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_stop(b, 500.0, 0.0, true), 0, "{}", a.issues());
+    let before_across = places(&a, b);
+    let across = a.bus_stop_try(b, 500.0, 40.0, false, u32::MAX);
+    assert!(across.len() == 3 && across[0] == 0.0 && (across[1] - 500.0).abs() < 1.0 && (across[2] - 40.0).abs() < 1.0, "across 40 m goes: {across:?}");
+    assert_eq!(a.set_bus_stop(b, 500.0, 40.0, true), 0, "{}", a.issues());
+    assert_eq!(places(&a, b).len(), before_across.len() + 1, "edit adds exactly one stop across");
+    let keep = places(&a, b);
+    let too_close = a.bus_stop_try(b, 470.0, 0.0, false, u32::MAX);
+    assert_eq!(too_close.first().copied(), Some(2.0), "30 m before an existing stop is refused: {too_close:?}");
+    assert_eq!(a.set_bus_stop(b, 470.0, 0.0, true), 0, "{}", a.issues());
+    assert_eq!(places(&a, b), keep, "refused edit leaves existing stops untouched");
+    assert_eq!(a.set_bus_stop(b, 0.0, 0.0, false), 0, "{}", a.issues());
+    assert!(a.bus_first_off(b));
+    let restore = a.bus_stop_try(b, 30.0, 0.0, false, u32::MAX);
+    assert!(restore.len() == 3 && restore[0] == 0.0 && restore[1].abs() < 1.0 && restore[2].abs() < 1.0, "restoring start lands at start: {restore:?}");
+    assert_eq!(a.set_bus_stop(b, 30.0, 0.0, true), 0, "{}", a.issues());
+    assert!(!a.bus_first_off(b));
+    assert_eq!(places(&a, b)[0], (0, 0), "edit restores the start stop");
+
+    // Loop whose only placed stop was dropped by a redraw: automatic half-way stop stays when adding elsewhere,
+    // and gives way to a stop placed within 50 m of it
+    let mut a = api();
+    let b = a.new_line_id();
+    let sq = [0.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 1000.0, 1000.0, 1.0, 0.0, 1000.0, 1.0, 0.0, 0.0, 1.0];
+    assert_eq!(a.set_bus_line(b, &sq, 480, 600, 1200, 0x2d7dd2, "B2".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_stop(b, 200.0, 0.0, true), 0, "{}", a.issues());
+    // Remove the half-way stop at (1000, 1000) so only (200, 0) is placed, then redraw closing at (180, 0) so (200, 0) is within 50 m of the closing stop
+    assert_eq!(a.set_bus_stop(b, 1000.0, 1000.0, false), 0, "{}", a.issues());
+    let shifted = [180.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 1000.0, 1000.0, 1.0, 0.0, 1000.0, 1.0, 0.0, 0.0, 1.0, 180.0, 0.0, 1.0];
+    assert_eq!(a.set_bus_route(b, &shifted), 0, "{}", a.issues());
+    let half_before = places(&a, b);
+    assert_eq!(half_before.len(), 3, "redraw leaves only the closing stop and half-way stop: {half_before:?}");
+    let hx = half_before[1].0 as f64;
+    let hy = half_before[1].1 as f64;
+    // Case 1: adding elsewhere keeps the automatic half-way stop
+    let far_try = a.bus_stop_try(b, 0.0, 500.0, false, u32::MAX);
+    assert_eq!(far_try.first().copied(), Some(0.0), "adding elsewhere goes: {far_try:?}");
+    assert_eq!(a.set_bus_stop(b, 0.0, 500.0, true), 0, "{}", a.issues());
+    let after_add = places(&a, b);
+    assert_eq!(after_add.len(), 4, "adding elsewhere keeps the half-way stop: {after_add:?}");
+    assert!(after_add.contains(&half_before[1]), "half-way stop still present: {after_add:?}");
+    // Case 2: undo back to the automatic half-way stop; placing 30 m from it takes its place
+    assert_eq!(a.undo(), 0);
+    assert_eq!(places(&a, b), half_before);
+    let near_half = a.bus_stop_try(b, hx - 30.0, hy, false, u32::MAX);
+    assert_eq!(near_half.first().copied(), Some(0.0), "30 m from automatic half-way stop takes its place: {near_half:?}");
+    assert_eq!(a.set_bus_stop(b, hx - 30.0, hy, true), 0, "{}", a.issues());
+    let replaced = places(&a, b);
+    assert_eq!(replaced.len(), 3, "new stop replaced the automatic half-way stop: {replaced:?}");
+    assert_eq!(replaced[1], ((hx - 30.0).round() as i64, hy.round() as i64));
 }
 
 fn port(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
@@ -194,7 +256,7 @@ fn a_ferry_loop_names_its_first_port_twice_and_pays_for_it_once() {
     let (p, q, r) = (port(&mut a, 0.0, 0.0, "A"), port(&mut a, 4000.0, 0.0, "B"), port(&mut a, 2000.0, 3000.0, "C"));
     let route = [0.0, 0.0, K_PORT as f64, 8.0, 4000.0, 0.0, K_PORT as f64, 8.0, 2000.0, 3000.0, K_PORT as f64, 8.0, 1000.0, 1500.0, K_ROUTE as f64, 8.0, 0.0, 0.0, K_PORT as f64, 8.0];
     let l = a.new_line_id();
-    assert_eq!(a.set_ferry_line(l, &[p, q, r, p], &route, 900, 1200, 1800, 60.0, 300.0, 0x1f77b4, "Ferry 1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_ferry_line(l, &[p, q, r, p], &route, 900, 1200, 1800, 0x1f77b4, "Ferry 1".into()), 0, "{}", a.issues());
     assert_eq!(a.line_loop(l), 1);
     assert_eq!(a.line_stops(l), vec![p, q, r, p]);
     let ls = &a.w.svc.lines[l as usize];
@@ -217,7 +279,7 @@ fn a_ferry_loop_names_its_first_port_twice_and_pays_for_it_once() {
     // the same ports in a row without the closing one are an out-and-back line
     let o = a.new_line_id();
     let open = &route[..12];
-    assert_eq!(a.set_ferry_line(o, &[p, q, r], open, 900, 1200, 1800, 60.0, 300.0, 0x1f77b4, "Ferry 2".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_ferry_line(o, &[p, q, r], open, 900, 1200, 1800, 0x1f77b4, "Ferry 2".into()), 0, "{}", a.issues());
     assert_eq!(a.line_loop(o), 0);
 }
 
@@ -243,7 +305,7 @@ fn ids_at(a: &TrackApi, l: u32, x: i64, y: i64) -> Vec<u32> {
 fn a_one_way_bus_ring_serves_every_stop_one_way_and_a_two_way_one_none() {
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &square(0.0, 0.0, 3000.0, true), 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &square(0.0, 0.0, 3000.0, true), 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
     assert_eq!(a.set_bus_stop(b, 3010.0, 1000.0, true), 0, "{}", a.issues());
     let w = ways(&a, b);
@@ -261,7 +323,7 @@ fn a_bus_route_that_loops_back_serves_its_loop_one_way_and_its_way_out_both() {
     let mut a = api();
     let b = a.new_line_id();
     let route = [0.0, 0.0, 1.0, 2000.0, 0.0, 1.0, 3000.0, 0.0, 1.0, 3000.0, 1000.0, 1.0, 2000.0, 1000.0, 1.0, 2000.0, 0.0, 1.0, 0.0, 0.0, 1.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
     assert_eq!(a.set_bus_stop(b, 3000.0, 400.0, true), 0, "{}", a.issues());
     assert_eq!(a.set_bus_stop(b, 1000.0, 10.0, true), 0, "{}", a.issues());
@@ -278,7 +340,7 @@ fn a_hand_stop_on_a_loops_two_way_road_serves_both_ways() {
     let mut a = api();
     let b = a.new_line_id();
     let route = [0.0, 0.0, 1.0, 2000.0, 0.0, 1.0, 3000.0, 0.0, 1.0, 3000.0, 1000.0, 1.0, 2000.0, 1000.0, 1.0, 2000.0, 10.0, 1.0, 0.0, 0.0, 1.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
     assert_eq!(a.set_bus_stop(b, 3000.0, 400.0, true), 0, "{}", a.issues());
     assert_eq!(a.set_bus_stop(b, 1000.0, 5.0, true), 0, "{}", a.issues());
@@ -294,7 +356,7 @@ fn a_one_way_ferry_loop_serves_every_port_one_way() {
     let (p, q, r) = (port(&mut a, 0.0, 0.0, "A"), port(&mut a, 4000.0, 0.0, "B"), port(&mut a, 2000.0, 3000.0, "C"));
     let route = [0.0, 0.0, K_PORT as f64, 8.0, 4000.0, 0.0, K_PORT as f64, 8.0, 2000.0, 3000.0, K_PORT as f64, 8.0, 1000.0, 1500.0, K_ROUTE as f64, 8.0, 0.0, 0.0, K_PORT as f64, 8.0];
     let l = a.new_line_id();
-    assert_eq!(a.set_ferry_line(l, &[p, q, r, p], &route, 900, 1200, 1800, 60.0, 300.0, 0x1f77b4, "Ferry 1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_ferry_line(l, &[p, q, r, p], &route, 900, 1200, 1800, 0x1f77b4, "Ferry 1".into()), 0, "{}", a.issues());
     let w = ways(&a, l);
     assert_eq!(w.iter().map(|x| x.0).collect::<Vec<_>>(), vec![p, q, r]);
     check_owed_loop(&mut a, l, &w);
@@ -310,7 +372,7 @@ fn stops_by_hand_on_a_route_drawn_out_and_back_serve_both_passes() {
     let mut a = api();
     let b = a.new_line_id();
     let route = [0.0, 0.0, 1.0, 3000.0, 0.0, 1.0, 3000.0, 15.0, 1.0, 0.0, 15.0, 1.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
     assert_eq!(a.set_bus_stop(b, 1000.0, 5.0, true), 0, "{}", a.issues());
     let at = places(&a, b);

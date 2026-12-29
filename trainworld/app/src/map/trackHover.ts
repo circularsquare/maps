@@ -7,7 +7,8 @@
 // tool's own tag. Trains, stations, platform crowds and station demand circles have tags of their
 // own (T-194, networkTips.ts).
 
-import { specOf, trackLook } from "../game/trackKinds";
+import { specOf, trackLook, trackMode } from "../game/trackKinds";
+import { vehicleOf, type Vehicle } from "../game/vehicle";
 import { backLoadAt } from "../game/lineRuns";
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
@@ -49,7 +50,7 @@ import { placeMapTag, tagLines } from "./labelLayout";
 import { complexOf, stopKey } from "../game/complexView";
 import { clockTime, distUnit, forecast, money, moneyNegative, perDistance } from "../game/format";
 import { stretchMoney, type StretchFigures } from "../game/stretchMoney";
-import { accountCars, type CrowdedStretch } from "../game/boarding";
+import { vehicleRoom, type CrowdedStretch } from "../game/boarding";
 import { loadText } from "../game/today";
 import { t, tNumber, tRich, type MessageKey } from "../i18n";
 import type { ComponentChild } from "preact";
@@ -111,7 +112,7 @@ function lineTip(n: NetworkBuffers, w: WorldView | null, dv: DemandView | null, 
   // T-2007: the stretch's average load, every purpose's riders against the day's trips at the rated load
   const st = w?.lineStats[l.id];
   const all = purpose === "all" ? day : dailyRiders(dv, l.id, l.stops, k, "all");
-  const load = st && w && all !== null ? stretchLoad(num, w.version, accountCars(st), shownDay.peek(), all) : null;
+  const load = st && w && all !== null ? stretchLoad(num, w.version, vehicleRoom(st), shownDay.peek(), all) : null;
   if (load !== null && load !== undefined) out.push(t("trackHover.avgLoad", { share: tNumber(Math.round(load * 100)) }));
   // T-819: the red outline drawn on track at capacity, at the level in force as the capacity tags
   // (T-3542: the period's)
@@ -120,7 +121,7 @@ function lineTip(n: NetworkBuffers, w: WorldView | null, dv: DemandView | null, 
   if (atCap) {
     out.push(Object.assign(document.createElement("div"), { textContent: t("trackHover.atCapacityIn", { period: PERIOD_CODE[p] }), style: "color: var(--bad)" }));
     // T-4794: its trains an hour against the most it takes, as its capacity dot says them
-    const use = tphRow(atCap, st?.tram ? "tram" : "train");
+    const use = tphRow(atCap, st ? vehicleOf(st) : "train");
     if (use) out.push(use);
   }
   // T-2236: the crowding mark's load (the boarding account's busiest hour), on its crowding colour
@@ -142,7 +143,7 @@ const named = (l: LineInput): HTMLDivElement => lineNameRow(l);
 function busRows(ov: Overlay, w: WorldView, line: number, px: number, py: number, view: string): TipLine[] {
   const l = w.save.lines.find((x) => x.num === line);
   if (!l) return [];
-  const ferry = !!w.lineStats[l.id]?.bus?.ferry, vehicles = ferry ? "boats" : "buses";
+  const ferry = !!w.lineStats[l.id]?.bus?.ferry, vehicle: Vehicle = ferry ? "boat" : "bus";
   if (view === "height") return []; // T-3167: Level says nothing of a route with no track
   const k = ov.renderer.buses.stretchAt(ov, px, py, line);
   const out: TipLine[] = [];
@@ -150,8 +151,8 @@ function busRows(ov: Overlay, w: WorldView, line: number, px: number, py: number
   if (view === "profit") {
     const sm = stretchMoney.peek(), s = k >= 0 ? sm?.buses.get(line)?.stretches[k] : undefined;
     if (!sm) out.push(...missingProfit(dv));
-    else if (s?.bare) out.push(t("trackHover.noVehicles", { vehicles }));
-    else if (s) out.push(...stretchMoneyRows(s, vehicles));
+    else if (s?.bare) out.push(t("trackHover.noVehicles", { vehicle }));
+    else if (s) out.push(...stretchMoneyRows(s, vehicle));
   }
   const purpose = purposeFilter.peek();
   const day = dv ? dailyRiders(dv, l.id, l.stops, k, purpose) : null;
@@ -161,7 +162,7 @@ function busRows(ov: Overlay, w: WorldView, line: number, px: number, py: number
   } else if (view === "traffic") out.push(t("trackHover.calculating"));
   if (view === "speed") {
     const v = ov.renderer.buses.speedAt(ov, px, py, line);
-    out.push(v !== null ? factRow(trainSpeedFact(v, ferry ? "boat" : "bus")) : t("trackHover.noVehicles", { vehicles }));
+    out.push(v !== null ? factRow(trainSpeedFact(v, vehicle)) : t("trackHover.noVehicles", { vehicle }));
   }
   return withPending(out, [l]);
 }
@@ -284,16 +285,16 @@ function missingProfit(dv: DemandView | null): TipLine[] {
 /** T-2420: the Profit view's rows for the track stretch under the pointer (CSS px in the map) on an edge: the share of
  * its costs the fares cover on its colour, its profit, per km, then fares, running trains and upkeep; bare track its
  * upkeep. None for blueprint track. */
-function profitRows(ov: Overlay, edge: number, px: number, py: number, vehicles: string): TipLine[] {
+function profitRows(ov: Overlay, edge: number, px: number, py: number, vehicle: Vehicle): TipLine[] {
   const sm = stretchMoney.peek();
   if (!sm) return missingProfit(demandView.peek());
   const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, pts = ov.renderer.net?.edgePts.get(edge), at = ov.screenToLocal(px, py);
   // (T-6169: an edge may hold more than one stretch, a station inside it)
   const s = sm.stretchAt(edge, e && pts && at ? fractionAlong(pts, at[0], at[1]) * e.lengthM : 0);
   if (!s) return [];
-  if (s.bare) return [t("trackHover.noVehicles", { vehicles }), moneyRow("trackHover.upkeepDay", -s.upkeep)];
+  if (s.bare) return [t("trackHover.noVehicles", { vehicle }), moneyRow("trackHover.upkeepDay", -s.upkeep)];
   if (!s.fares && !s.running && !s.upkeep) return [];
-  return stretchMoneyRows(s, vehicles);
+  return stretchMoneyRows(s, vehicle);
 }
 
 /** A money row, negative money red. */
@@ -306,23 +307,29 @@ function moneyRow(key: MessageKey, v: number, more: Record<string, string> = {})
 }
 
 
-/** The Profit view's rows for a stretch something runs on, its running cost named for `vehicles`
- * (T-2452: "buses", "boats"). */
-function stretchMoneyRows(s: StretchFigures, vehicles: string): TipLine[] {
+/** The Profit view's rows for a stretch something runs on, its running cost named for `vehicle`. */
+function stretchMoneyRows(s: StretchFigures, vehicle: Vehicle): TipLine[] {
   const row = moneyRow;
   if (s.noFigures) return [t("trackHover.calculating")];
   const profit = s.fares - s.running - s.upkeep, perKm = s.km > 0 ? profit / s.km : 0, costs = s.running + s.upkeep;
-  const rows = [row("trackHover.profit", profit, { when: shownDayPhrase.peek() }), row("trackHover.perKm", perDistance(perKm), { unit: distUnit() }), row("trackHover.fares", s.fares), row("trackHover.running", -s.running, { vehicles }), row("trackHover.upkeep", -s.upkeep)];
+  const rows = [row("trackHover.profit", profit, { when: shownDayPhrase.peek() }), row("trackHover.perKm", perDistance(perKm), { unit: distUnit() }), row("trackHover.fares", s.fares), row("trackHover.running", -s.running, { vehicle }), row("trackHover.upkeep", -s.upkeep)];
   if (!(costs > 0)) return rows;
   const ratio = s.fares / costs, top = document.createElement("div");
   top.append(...kids(tRich("trackHover.faresCover", { share: chip(`${tNumber(Math.round(100 * ratio))}%`, profitColour(ratio)) as unknown as ComponentChild })));
   return [top, ...rows];
 }
 
-/** What runs on an edge, in the plural: trams where every line on it is a tram line (tram and train track never join). */
-function edgeVehicles(w: WorldView | null, edge: number): "trams" | "trains" {
+/** What runs on an edge, from its stored track kind. */
+function edgeVehicles(w: WorldView | null, edge: number): Vehicle {
+  const e = w ? edgeOf(w, edge) : undefined;
+  if (e) {
+    const mode = trackMode(e);
+    if (mode === "tram") return "tram";
+    if (mode === "cable") return "cabin";
+    if (mode === "bus") return "bus";
+  }
   const on = linesOn(w, edge);
-  return on.length > 0 && on.every((l) => w!.lineStats[l.id]?.tram) ? "trams" : "trains";
+  return on.length > 0 && on.every((l) => vehicleOf(w!.lineStats[l.id] ?? {}) === "tram") ? "tram" : "train";
 }
 
 /** The lines whose path uses an edge, in the save's order. */
@@ -351,8 +358,8 @@ function trackFacts(ov: Overlay, edge: number, px: number, py: number, slop: num
   // T-1271: the Speed view draws the trains' speed where they run, the limit elsewhere; say which
   if (display.peek().trackColour === "speed") {
     const v = T.trainSpeed?.[i] ?? -1;
-    const tram = edgeVehicles(world.peek(), edge) === "trams";
-    rows.unshift(v >= 0 ? factRow(trainSpeedFact(v, tram ? "tram" : "train")) : t("trackHover.noVehicles", { vehicles: tram ? "trams" : "trains" }));
+    const vehicle = edgeVehicles(world.peek(), edge);
+    rows.unshift(v >= 0 ? factRow(trainSpeedFact(v, vehicle)) : t("trackHover.noVehicles", { vehicle }));
   } else if (display.peek().trackColour === "direction") {
     const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, at = ov.screenToLocal(px, py);
     if (e && at && e.kind !== 4) {

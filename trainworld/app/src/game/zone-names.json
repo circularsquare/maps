@@ -2171,5 +2171,9 @@
 "get": {"name": "Ghent"},
 "cda": {"name": "Ciudad del Este"},
 "qeb": {"name": "Quebec City"},
-"res": {"aliases": ["Resort Town of Sochi"]}
+"res": {"aliases": ["Resort Town of Sochi"]},
+"huk": {"name": "Gerik", "aliases": ["Hulu Perak"]},
+"lwa": {"name": "Limbang", "aliases": ["Lawas"]},
+"skz": {"name": "Marudi", "aliases": ["Subis"]},
+"tbb": {"name": "Kapit", "aliases": ["Tatau"]}
 }

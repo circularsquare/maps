@@ -50,7 +50,7 @@ fn t7112_her_day55_turns_back_at_friesenstrasse() {
     a.set_auto_crossovers(false);
     let before = all_ways(&a);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, west), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, east), 0, "{}", a.issues());
     let net = &a.w.net;
@@ -80,7 +80,7 @@ fn t7112_her_day55_turns_without_her_crossover() {
     let before = all_ways(&a);
     a.set_auto_crossovers(true);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, west), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, east), 0, "{}", a.issues());
     let net = &a.w.net;
@@ -111,7 +111,7 @@ fn t7112_her_day56_gets_an_auto_crossover() {
         .collect();
     a.set_auto_crossovers(true);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, west), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, east), 0, "{}", a.issues());
     let net = &a.w.net;
@@ -131,7 +131,7 @@ fn t7112_her_day56_gets_an_auto_crossover() {
     b.set_auto_crossovers(false);
     b.auto_turnbacks = false;
     let l = b.new_line_id();
-    assert_eq!(b.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", b.issues());
     assert_eq!(b.toggle_stop(l, west), 0, "{}", b.issues());
     assert_ne!(b.toggle_stop(l, east), 0, "auto off refuses with a crossover offer");
     assert!(b.issue_kinds().contains("NeedCrossovers"), "expected NeedCrossovers, got: {}", b.issue_kinds());
@@ -151,7 +151,7 @@ fn t7112_her_day56_crossover_changes_no_way() {
     assert_ways_by_pos(&before, &a, &[xo]);
     a.set_auto_crossovers(false);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, west), 0, "{}", a.issues());
     assert_eq!(a.toggle_stop(l, east), 0, "{}", a.issues());
     let net = &a.w.net;
@@ -258,7 +258,7 @@ fn old_save() -> (Vec<u8>, TrackApi) {
     old_line(&mut a, 0, &m);
     a.set_auto_crossovers(true);
     let v = double_at(&mut a, 20_000.0);
-    assert_eq!(a.set_line_with_trains(1, &v, 4, 2, 0, 30.0, 180.0, 0, 0, "V".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(1, &v, 4, 2, 0, 0, 0, "V".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.line_broken(0) && !a.line_broken(1), "line 0 has no turn, line 1 runs");
     (a.save(), a)
@@ -337,7 +337,7 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
     a.set_auto_crossovers(true);
     a.auto_turnbacks = true;
     let v = double_at(&mut a, 20_000.0);
-    assert_eq!(a.set_line_with_trains(1, &v, 4, 2, 0, 30.0, 180.0, 0, 0, "V".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(1, &v, 4, 2, 0, 0, 0, "V".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let cost = |net: &Network| {
         let inp = crate::track::net::CycleInput::line(net, 0, crate::track::net::View::Planned).unwrap();
@@ -389,7 +389,7 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
     let loaded = crossings(net);
     let (mut edit, stops) = track();
     edit.set_auto_crossovers(true);
-    assert_eq!(edit.set_line_with_trains(0, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L0".into()), 0, "{}", edit.issues());
+    assert_eq!(edit.set_line_with_trains(0, &stops, 4, 2, 0, 0, 0, "L0".into()), 0, "{}", edit.issues());
     let fresh = crossings(&edit.w.net);
     assert_eq!(loaded.len(), fresh.len(), "{loaded:?} vs {fresh:?}");
     for (&(x, y), &(u, v)) in loaded.iter().flatten().zip(fresh.iter().flatten()) {
@@ -732,6 +732,8 @@ fn t6518_held_saves_keep_station_pushes() {
         let net = &api.w.net;
         let unmet = net.unmet_joins(&net.stored_joins(), crate::track::ends::LEAD_M);
         assert!(unmet.is_empty(), "{name} unmet 2+ joins: {unmet:?}");
+        let unlisted = super::test_util::unlisted_crossings(net);
+        assert!(unlisted.is_empty(), "{name}: {unlisted:?}");
         let empty = std::collections::HashMap::new();
         let met = met_old_joins(&world.net, net);
         if level >= ENDS_LEVEL {
@@ -1500,7 +1502,7 @@ fn cut_singles_join_on_load() {
     let stops = [tool_station(&mut a, main[0], 200, "W"), tool_station(&mut a, main[4], 200, "E")];
     let line = |a: &mut TrackApi, name: &str| {
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, name.into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, name.into()), 0, "{}", a.issues());
         l
     };
     let direct = line(&mut a, "direct");

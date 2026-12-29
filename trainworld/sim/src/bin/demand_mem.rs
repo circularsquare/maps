@@ -11,7 +11,7 @@
 //!
 //! `--network FILE` solves a save's network as the game packs it (`checks/figure-net.mjs` writes the file): its open cities
 //! for `--zones` and no market unless they are given, and the run times, connections, service hours, stairs and the rest
-//! the game gives demand, but not its fares. It prints each input's entries and hash first, so where two runs differ the
+//! the game gives demand, including each population's fares. It prints each input's entries and hash first, so where two runs differ the
 //! input that differs is named.
 //!
 //! `--parts` prints each population's structures (`mem_parts`) after the solve; `--stages` marks each population's
@@ -30,7 +30,7 @@ use trainworld_sim::demand::api::{release_skims, DemandApi};
 use trainworld_sim::demand::clock::now_ms;
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::intercity::{world_json, IntercityApi, MarketPacks};
-use trainworld_sim::demand::network::{hash_words, GameNet, LineKind, RealNet, PERIODS};
+use trainworld_sim::demand::network::{hash_words, GameNet, LineKind, RealNet, SetOn, PERIODS};
 use trainworld_sim::demand::pack;
 use trainworld_sim::track::frame::Frame;
 
@@ -83,6 +83,12 @@ fn main() {
     });
     let (own_zones, own_market) = packed.as_ref().map_or(("nyc,nhv,hfd,lck".into(), "nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck"), |n| (n.zones.join(","), ""));
     let zones: Vec<String> = get("--zones").unwrap_or(own_zones).split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+    if let Some(n) = &packed {
+        n.require_fares(&zones).unwrap_or_else(|why| {
+            eprintln!("error: {why}");
+            std::process::exit(2);
+        });
+    }
     let markets: Vec<String> = get("--market").unwrap_or(own_market.into()).split(',').filter(|s| !s.is_empty()).map(String::from).collect();
     let rounds: usize = get("--rounds").map_or(2, |v| v.parse().unwrap());
     let parts = args.iter().any(|a| a == "--parts");
@@ -140,7 +146,7 @@ fn main() {
             for (name, entries, hash) in n.inputs.iter().filter(|i| i.1 > 0) {
                 println!("input {name:<12} {entries:>8} entries, hash {hash:016x}");
             }
-            let none: Vec<&str> = n.inputs.iter().filter(|i| i.1 == 0).map(|i| i.0).collect();
+            let none: Vec<&str> = n.inputs.iter().filter(|i| i.1 == 0).map(|i| i.0.as_str()).collect();
             println!("Not in this save: {}", none.join(", "));
             println!("Not used: {}", n.unused.join(", "));
             println!("network hash {:016x}", hash_words(n.inputs.iter().map(|i| i.2)));
@@ -155,7 +161,7 @@ fn main() {
             GameNet { lines, ll, line_n: real.line_n, stops: real.stops, times: real.times, tph: real.tph, cars: real.cars, hop_km, ..Default::default() }
         }
     };
-    let GameNet { ll, bus_ll, line_n, stops, times, tph, cars, hop_km, .. } = &game_net;
+    let GameNet { ref ll, ref bus_ll, ref line_n, ref stops, ref times, ref tph, ref cars, ref hop_km, .. } = game_net;
     let kinds = &game_net.extra.kind;
     let ferry: Vec<u8> = if kinds.contains(&(LineKind::Ferry as u8)) {
         kinds.iter().map(|&k| (k == LineKind::Ferry as u8) as u8).collect()
@@ -175,20 +181,23 @@ fn main() {
         }
         a.set_network(&xy, line_n, stops, times, tph, cars, net_in()).unwrap();
         a.set_ferry(&ferry).unwrap();
-        a.set_fares(1.5, 0.1, hop_km).unwrap();
+        let fares = game_net.fares_for(id);
+        fares.set_on(a, hop_km).unwrap();
         st.mark(&format!("{id}: commutes set_network"));
         if let Some(e) = e {
             e.set_network(&xy, line_n, stops, times, tph, cars, net_in()).unwrap();
             e.set_ferry(&ferry).unwrap();
-            e.set_fares(1.5, 0.1, hop_km).unwrap();
+            fares.set_on(e, hop_km).unwrap();
             st.mark(&format!("{id}: everyday set_network"));
         }
     }
     if let Some(a) = ic.as_mut() {
         a.set_network_ll(ll, line_n, stops, times, tph, cars, game_net.net_in(bus_ll.clone())).unwrap();
-        a.set_fares(1.5, 0.1, hop_km).unwrap();
+        game_net.fares_for("market").set_on(a, hop_km).unwrap();
         st.mark("market: set_network_ll");
     }
+
+    drop(game_net.fares);
 
     // the periods: a free-flow solve, then the crowding rounds on every population's loads together
     let t_solve = now_ms();

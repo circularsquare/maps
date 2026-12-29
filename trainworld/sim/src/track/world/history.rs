@@ -530,38 +530,11 @@ impl TrackWorld {
     fn new_faults_rechecked(&self, faults: Vec<Fault>) -> Vec<Issue> {
         let (mut edges, mut nodes, mut lines) = (vec![], vec![], vec![]);
         for f in &faults {
-            match f.was {
-                Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } | Issue::Cable { edge, .. } => edges.push(edge),
-                Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2, .. } => edges.extend([e1, e2]),
-                Issue::NodeHeading { node, .. }
-                | Issue::JoinsOwnOnly { node, .. }
-                | Issue::BuswayStation { node }
-                | Issue::StationFamily { node }
-                | Issue::NodeOneSided { node }
-                | Issue::NotAtPort { node }
-                | Issue::PortBerth { node }
-                | Issue::NotAtBrtStation { node }
-                | Issue::PlatformLength { node }
-                | Issue::StationJunction { node }
-                | Issue::PlatformRoom { node, .. }
-                | Issue::PlatformNotLevel { node }
-                | Issue::PlatformCrossing { node }
-                | Issue::TrackPlatformBlock { node }
-                | Issue::StationGroundOverWater { node }
-                | Issue::PlatformOffTrack { node } => nodes.push(node),
-                Issue::LinePath { line }
-                | Issue::PlatformTwice { line }
-                | Issue::LineStops { line }
-                | Issue::StopNotStation { line, .. }
-                | Issue::StopTwice { line, .. }
-                | Issue::StopsOffPath { line }
-                | Issue::NoWayBack { line }
-                | Issue::NoLapBack { line }
-                | Issue::OneTrackStop { line, .. }
-                | Issue::TurnsBackHere { line }
-                | Issue::TramTrack { line }
-                | Issue::NoTrackStop { line, .. } => lines.push(line),
-                _ => {}
+            edges.extend(f.on.iter().flat_map(|p| &p.was));
+            let named = f.issue.named();
+            nodes.extend(named.nodes());
+            if let super::net::IssueTarget::Line(line) = named {
+                lines.push(line);
             }
         }
         for v in [&mut edges, &mut nodes, &mut lines] {
