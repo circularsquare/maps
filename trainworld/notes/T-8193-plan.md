@@ -195,3 +195,8 @@ VERDICT: simplest. If less is wanted, landings 1 and 2 without T-8191; Boston, B
 - Over 3% of station names gone, all explained: Istanbul (the unopened Üsküdar to Cevizli tram), Xi'an (the sightseeing tram; the others are one station under another name), St Petersburg and Melbourne (one direction's
   stop names go since T-8145 lists a service once, and Melbourne's renamed stops).
 - Fukuoka's NK row in realnet_ends.json matched no line end any more and was taken out.
+- **Left out for good: Milan's tram 14, P.le Cimitero Maggiore to Via Cusani** (orchestrator 11, 12-29): one line of 59, both ways of making room were tried, no more code for it.
+- **Berlin, Moscow, Hong Kong and Hiroshima went back to their old files** (12-29, before any freeze): the new ones send 15 tram hops 1.4 to 8 km round between stops 230-830 m apart (T-8240). So 24 are shipped, not 28.
+  The other 24 gained no such hop; Osaka and St Petersburg lost some (`scratch/t8193/look/cmpall.py`, track length between stops against the straight line, excess over 600 m and 2.5 times).
+- Looked at in the game: Bangkok, Boston, Nagoya, Xi'an and Shanghai are right. Melbourne's Bendigo line ends at Kyneton, since Bendigo is outside the zone. San Francisco's L ends 33 m short of its real stop, Milan's tram 3 27 m short,
+  Boston's Green-E 49 m from its stop.

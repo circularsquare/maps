@@ -8,20 +8,22 @@ git -C %MAPS%\.tw-snap checkout --detach %1 || exit /b 1
 rem packs in dist as hard links to data/packs (or to the freeze's, snapbuild-frozen.cmd), not 6 GB of copies
 set TW_LINK_PACKS=1
 set PATH=%USERPROFILE%\.cargo\bin;%PATH%
-cd /d %MAPS%\.tw-snap\trainworld\app
-if exist dist-new rmdir /s /q dist-new
-if exist dist-old rmdir /s /q dist-old
+cd /d %MAPS%\.tw-snap\trainworld\app || exit /b 1
+set SWAP=%MAPS%\trainworld\tools\ops\snap_swap.py
 rem snap8800.py's delete of the last build (see below) is normally done; if it still runs this finds the rest and waits
 for /d %%d in (dist-trash-*) do rmdir /s /q "%%d"
+python "%SWAP%" prepare || exit /b 1
+if exist dist-new goto swap
 rem the two WASM modules at the same time, each with its own Cargo target dir; then what `npm run build` does after wasm
 python "%MAPS%\trainworld\tools\snap_wasm.py" --if-light "%MAPS%\.tw-snap-target" "%MAPS%\.tw-snap-target-demand" || exit /b 1
 call npx tsc --noEmit || exit /b 1
 call npx vite build --outDir dist-new || exit /b 1
 if not exist dist-new\index.html exit /b 1
 rem T-2962: the served build's files stay beside the new ones, so a tab open across this swap can still load its lazy files
-if exist dist python "%MAPS%\trainworld\tools\keep_assets.py" carry dist dist-new
-if exist dist move dist dist-old || exit /b 1
-move dist-new dist || (move dist-old dist & exit /b 1)
+if exist dist python "%MAPS%\trainworld\tools\keep_assets.py" carry dist dist-new || exit /b 1
+:swap
+python "%SWAP%" swap
+if errorlevel 1 exit /b %errorlevel%
 rem the old build (7 GB) is renamed out of the way, so the next build cannot trip on it; snap8800.py deletes it after its release,
 rem since what starts here ends with the build
 if exist dist-old move dist-old dist-trash-%RANDOM% >nul

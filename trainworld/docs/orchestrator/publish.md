@@ -13,6 +13,7 @@ Read before a WASM or 8800 rebuild, a smoke, release prep, a publish or a server
   (`run_commit.py sync`), name a freeze, or pass `--live`. A commit whose sim/ hasn't passed the full Rust tests is refused, with the
   command that tests it (deploy.py's preflight does the same). A load-invariants failure after a build arrives as a `[load-invariants, automatic]`
   message (`load-invariants.mjs status`).
+- If 8800's files are busy, the swap retries every 2 seconds for 90 seconds. After exit 3, rerun with the same commit and freeze to reuse the finished build.
 - After track, map, UI or worker changes, the camera walk runs at most once an hour. The first successful read of a save logs its drawing counts.
   Later increases and load failures arrive as `[walk, automatic]` messages. See `walk.mjs status` and `artifacts/trainworld/walk/last.log`.
 - Build number = `git rev-list --count`. Restart 8800's `serve.py` any time with `tools/ops/restart_serve.py` (no prompt).
