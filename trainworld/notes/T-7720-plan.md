@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-29 08:04 (orchestrator, to t7720):** Opus reviewed the whole diff: riders, fares, markets, held rounds, previews and memory are right by reading. Four leftovers to remove, in your tree's trainworld/notes/T-7720-review-opus.md, under FIX (delete that copy before you report): 1 the edit preview in parts, 2 the non-exact path in addParts, 3 loads.side, 4 two stale texts. Before each deletion check yourself that nothing reaches it; if something does, leave it and say what. Then typecheck, targeted app and Node checks, gates, a production build of the final code under the label t7720-final, the phone check on your hosted game (it starts fresh with this resume), and the typical run on t7720-final and on t7720-master, one after the other with the same flags (--cores 3 --workers 3 --no-ledger under the normal hold). The master build is at artifacts/trainworld/perfbench/dist/t7720-master once it's done (about 08:20; if it isn't there when you need it, report without it). What counts: riders and trips the same to the last digit, line by line; bytes and memory not above master. End with Fate: done if all of it holds.
 
+**Call made mid-build, 12-29 08:10 (orchestrator, to t7720):** The master build is ready: artifacts/trainworld/perfbench/dist/t7720-master (41b8cc97b).
+
 **Checked 12-28:** The check (notes/T-7720-check.md) passes the plan; its section 6 is part of the plan: the dead T-1607 parts in demandWorkerNet.ts and the re-export of marketsOfWorkers go too, and the doc lines it lists.
 
 **Worth doing.** T-6260 is closed (12-24), so nothing needs `?split=0` or `?split=all` any more.
