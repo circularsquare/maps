@@ -72,22 +72,10 @@ export function startFrameTrace(trace: (event: string, detail: unknown) => void,
   }
   let id: number;
   let observer: PerformanceObserver | undefined;
-  // long animation frames seen lately: their overlap with a gap is how long the page was busy in it
-  const busy: { from: number; to: number }[] = [];
-  // a gap waits one frame, so that its long animation frame has been queued
-  let gap: { from: number; to: number; detail: object } | undefined;
-  function postGap() {
-    if (!gap) return;
-    if (observer) record(observer.takeRecords());
-    const { from, to, detail } = gap;
-    gap = undefined;
-    trace("frame-gap", { ...detail, busyMs: observer ? busy.reduce((sum, b) => sum + Math.max(0, Math.min(to, b.to) - Math.max(from, b.from)), 0) : null });
-  }
   function sample(now: number) {
-    postGap();
     const last = minute.last;
-    if (last !== undefined && now - last > 50) gap = { from: last, to: now,
-      detail: { gap: now - last, t: performance.timeOrigin + now, ...context(), ...drawing() } };
+    if (last !== undefined && now - last > 50)
+      trace("frame-gap", { gap: now - last, t: performance.timeOrigin + now, ...context(), ...drawing() });
     const summary = minute.tick(now);
     if (summary) post(summary);
     id = requestAnimationFrame(sample);
@@ -95,7 +83,6 @@ export function startFrameTrace(trace: (event: string, detail: unknown) => void,
   function visibility() {
     if (document.hidden) {
       cancelAnimationFrame(id);
-      postGap();
       post(minute.finish());
     } else {
       before = { ...steady };
@@ -106,8 +93,6 @@ export function startFrameTrace(trace: (event: string, detail: unknown) => void,
   visibility();
   function record(entries: PerformanceEntry[]) {
     for (const e of entries) if (e.duration >= 50) {
-      busy.push({ from: e.startTime, to: e.startTime + e.duration });
-      if (busy.length > 20) busy.shift();
       trace("frame-slow", { ...slowFrame(e as LongFrame), ...context() });
     }
   }
@@ -118,7 +103,6 @@ export function startFrameTrace(trace: (event: string, detail: unknown) => void,
   return () => {
     document.removeEventListener("visibilitychange", visibility);
     cancelAnimationFrame(id);
-    postGap();
     if (observer) {
       record(observer.takeRecords());
       observer.disconnect();

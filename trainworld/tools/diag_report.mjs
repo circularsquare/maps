@@ -72,6 +72,18 @@ function activity(d) {
 const minutes = events.filter(e => e.event === 'frame-minute');
 const slow = events.filter(e => e.event === 'frame-slow');
 const frameGaps = events.filter(e => e.event === 'frame-gap');
+function coveredMs(end, gap) {
+  // Long frames are sorted by start time, even when the browser delivered them late.
+  let cursor = end - gap, covered = 0;
+  for (const { at, detail } of slow) {
+    if (at >= end) break;
+    const to = Math.min(end, at + detail.duration);
+    covered += Math.max(0, to - Math.max(cursor, at));
+    cursor = Math.max(cursor, to);
+  }
+  return covered;
+}
+
 if (minutes.length || slow.length || frameGaps.length) {
   console.log(`\nFRAMES  ${slow.length} long frames retained. Minutes by gaps over 50 ms, activity at end`);
   for (const { at, detail: d } of minutes.sort((a, b) => b.detail.over50 - a.detail.over50)) {
@@ -80,12 +92,16 @@ if (minutes.length || slow.length || frameGaps.length) {
       + `  ${activity(d).join(', ')} ${d.tool} ${d.panel} demand=${d.demand} zoom=${d.zoom} speed=${d.speed}`
       + `${d.paused ? ' paused' : ''}${d.loading ? ' loading' : ''} lines=${d.lines} trains=${d.trains}`);
   }
-  const idle = frameGaps.filter(e => e.detail.busyMs !== null && e.detail.busyMs < 50);
-  console.log(`  ${frameGaps.length} gaps over 50 ms kept, ${idle.length} of them with the page busy under 50 ms. The longest`);
-  for (const { at, detail: d } of [...frameGaps].sort((a, b) => b.detail.gap - a.detail.gap).slice(0, 15)) {
-    console.log(`  ${rel(at)}  gap ${d.gap.toFixed(0)} ms, busy ${d.busyMs === null ? '?' : d.busyMs.toFixed(0)}  ${activity(d).join(', ')} zoom=${d.zoom} speed=${d.speed}`
+  console.log(`  ${frameGaps.length} gaps over 50 ms kept. The longest, with changes since the previous kept gap and page totals`);
+  const rows = frameGaps.map(({ at, detail }, i) => ({ at, detail, prev: frameGaps[i - 1]?.detail }));
+  for (const { at, detail: d, prev } of rows.sort((a, b) => b.detail.gap - a.detail.gap).slice(0, 15)) {
+    const covered = coveredMs(at, d.gap);
+    const mb = bytes => (bytes / 1e6).toFixed(2);
+    console.log(`  ${rel(at)}  gap ${d.gap.toFixed(0)} ms, ${covered.toFixed(0)} ms covered by long frames, ${(d.gap - covered).toFixed(0)} ms not known`
+      + `  ${activity(d).join(', ')} zoom=${d.zoom} speed=${d.speed}`
       + `${d.paused ? ' paused' : ''} at ${String(Math.floor(d.gameMinute / 60)).padStart(2, '0')}:${String(d.gameMinute % 60).padStart(2, '0')}`
-      + `  strokes ${d.from.track}/${d.from.lines} x${d.instances} redraw #${d.redraws}, ${(d.upBytes / 1e6).toFixed(1)} MB up so far, gpu ${d.gpuMs === null ? '?' : d.gpuMs.toFixed(1)} ms`);
+      + `  strokes ${d.from.track}/${d.from.lines} x${d.instances}, redraws ${prev ? d.redraws - prev.redraws : '?'} (${d.redraws} total)`
+      + `, uploaded ${prev ? mb(d.upBytes - prev.upBytes) : '?'} MB (${mb(d.upBytes)} MB total), gpu ${d.gpuMs === null ? '?' : d.gpuMs.toFixed(1)} ms`);
   }
   const resolve = flag('--dist') && scriptNames(flag('--dist'));
   const groups = new Map();

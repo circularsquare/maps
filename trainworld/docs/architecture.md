@@ -782,7 +782,7 @@ Only while recording, `game/frameTrace.ts` counts visible frame intervals over 2
 their median and worst, and drawn train corrections (hide, back, jump) per minute. Hiding or stopping
 ends a partial minute. Supported browsers also report long animation frames (at least 50 ms), blocking,
 script and layout time and the five longest scripts. A visible gap over 50 ms between frames is an event
-of its own, with the time the page was busy in it (its long animation frames; under 50 ms reads 0), the game
+of its own, with its duration and end time, the game
 minute, what the last draw sent (where the strokes came from, how many, the redraw count, bytes uploaded so
 far) and the card's last time, which is from a few frames earlier. All these events capture the current activity without
 place or player names. Lines count unhidden network lines and trains count trips submitted to draw,
@@ -790,7 +790,10 @@ before GPU clipping. The worker keeps up to 3,000 slow frames and minute summari
 3,000 gaps separately. Each of three previous sessions exports up to 1,500 of each group alongside
 its usual 800 other events.
 
-`tools/diag_report.mjs` ranks minutes and script positions by activity. For source locations, pass
+`tools/diag_report.mjs` ranks minutes and script positions by activity. For each gap it shows, the report
+counts time covered by retained long frames once, even when they overlap or arrive late. The rest is
+unknown. Stroke redraws and uploaded bytes show the change since the previous retained gap alongside
+the page total. For source locations, pass
 `--dist <folder>` with a separate build of that commit made with `--sourcemap hidden`, including the
 matching JavaScript. A changed asset hash is reported and ambiguous matches are refused.
 

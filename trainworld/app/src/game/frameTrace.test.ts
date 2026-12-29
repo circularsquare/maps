@@ -1,5 +1,5 @@
 // docs/architecture.md "Freeze diagnostics"
-import { FrameMinute, scriptFile } from "./frameTrace";
+import { FrameMinute, scriptFile, startFrameTrace } from "./frameTrace";
 import { eventLog, previousEvents } from "../workers/traceRetention";
 
 if (scriptFile("https://example.org/index.html?file=app.js") || scriptFile("https://example.org/trainsworld") ||
@@ -39,3 +39,55 @@ function checkGaps(log: typeof events, start: number, first: number) {
 }
 checkGaps(events, 3801, 1);
 checkGaps(previousEvents(events), 2300, 1501);
+
+let sample: FrameRequestCallback;
+let deliver: (list: object) => void;
+Object.assign(globalThis, {
+  document: { hidden: false, addEventListener() {}, removeEventListener() {} },
+  requestAnimationFrame(fn: FrameRequestCallback) { sample = fn; return 1; },
+  cancelAnimationFrame() {},
+  PerformanceObserver: class {
+    static supportedEntryTypes: string[] = ["long-animation-frame"];
+    constructor(fn: typeof deliver) { deliver = fn; }
+    observe() {}
+    takeRecords() { return []; }
+    disconnect() {}
+  },
+});
+const recorded: { event: string; at: number; detail: object }[] = [];
+const stop = startFrameTrace((event, data) => {
+  const { t, ...detail } = data as { t: number };
+  recorded.push({ event, at: t, detail });
+}, { hide: 0, back: 0, jump: 0 }, () => ({ tool: "select" }), () => ({
+  gameMinute: 0, from: {}, instances: 0, redraws: 3, upBytes: 1e6, gpuMs: null,
+}));
+sample!(0);
+sample!(80);
+const gap = recorded[0];
+if (gap?.event !== "frame-gap" || "busyMs" in gap.detail) throw new Error("Post the raw gap immediately");
+sample!(96);
+deliver!({ getEntries: () => [{ startTime: 0, duration: 80, scripts: [], blockingDuration: 0 }] });
+stop();
+
+const fs = "node:fs", child = "node:child_process", url = "node:url", proc = "node:process";
+const { writeFileSync, unlinkSync } = await import(fs);
+const { execFileSync } = await import(child);
+const { fileURLToPath } = await import(url);
+const { execPath, pid } = await import(proc);
+const file = `frame-trace-${pid}.json`;
+const report = fileURLToPath(new URL("../../../tools/diag_report.mjs", import.meta.url));
+const started = performance.timeOrigin;
+const older = { ...gap, at: started + 200, detail: { ...gap.detail, gap: 100, busyMs: 0, redraws: 5, upBytes: 4e6 } };
+const overlap = [90, 120].map(at => ({ event: "frame-slow", at: started + at, detail: { duration: 60, scripts: [] } }));
+writeFileSync(file, JSON.stringify({ exported: started, current: {
+  id: "test", started, updated: started + 200, events: [...recorded, older, ...overlap],
+} }), { flag: "wx" });
+try {
+  const output = execFileSync(execPath, [report, file], { encoding: "utf8", windowsHide: true });
+  if (!output.includes("gap 80 ms, 80 ms covered by long frames, 0 ms not known") ||
+      !output.includes("gap 100 ms, 80 ms covered by long frames, 20 ms not known") ||
+      !output.includes("redraws 2 (5 total), uploaded 3.00 MB (4.00 MB total)"))
+    throw new Error(output);
+} finally {
+  unlinkSync(file);
+}
