@@ -38,7 +38,7 @@ A Saturday or Sunday has more long trips than a weekday, and more still to and f
 | Our scripts (`longtrip_fit.py`, `average_day`) | as the riders, with one touristiness for the whole **place** | 24.2 |
 
 - **The riders are what the game does.** The panel is under them by 7 to 12% on these ten pairs. `DECISIONS.md` (T-5958) left it so on purpose, as "a few %". Its rail share is right, since both halves of it are scaled the same way.
-- **The scripts are off** because a city's visits sit in a few zones while most trips begin and end in the others: Beijing is 0.74 touristy as a place, 0.24 averaged over its people. A place whose visits are spread thin comes out the other way (Hanoi - Ho Chi Minh City).
+- **The scripts were off until T-7968 fixed them (2026-12-29)**, because a city's visits sit in a few zones while most trips begin and end in the others: Beijing is 0.74 touristy as a place, 0.24 averaged over its people. A place whose visits are spread thin comes out the other way (Hanoi - Ho Chi Minh City).
 - With only one of the two cities open, the closed one counts as not touristy, and the riders are 2 to 6% fewer than in the table.
 - Zone weights: residents' ends by people, arriving ends by the zone's draw; the zones' draws add up to each row's `ta` exactly. Script: `s3/ten/real_avg.py`, output `real_avg.txt`; on the final rows `s3/final/pairs5.py`.
 - `longtrip_fit.py` should take the touristiness by zone too. Its pass or fail limits were set with the old factor.

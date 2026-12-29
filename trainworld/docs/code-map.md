@@ -582,6 +582,9 @@ Start with [the world run](world-run.md) before a data run. See [adding a countr
 - `place_income.csv`: regional income and fixed trip factors by place ([sources](data-register.md#regional-income)). `market_zones.py` reads `makes` when it updates domestic far rates.
 - `outlines.py`: pack boundary shapes for `tier0.py` and campus pools
 - `longtrip_fit.py --check` compares the registry rule to the configuration and checks every survey pair has trips.
+  It shares average-day comparisons with the border fit and both demand viewers. With both places open,
+  touristiness is weighted by each zone's trips, separately by direction and kind for distant pairs and
+  by surviving zone pair for nearby ones. National resident rates omit this tilt.
 - `border_fit.py` fits directed numbers in `border_factors.json`. `market_zones.py` puts them in the registry and writes each place's rates.
 - `tools/demandview/index.html` maps longer trips and real counts at `/twdemand/`. The maps root’s `serve.py` forwards `_ask` requests to `tools/demandview/helper.py`, which shares `Market.legs` with national rates and matches FR24 airports at startup.
 - `tools/gtmdview/build.py` builds visitor data. Run `tools/gtmdview_plan.py` after a rows run that changes long trips.

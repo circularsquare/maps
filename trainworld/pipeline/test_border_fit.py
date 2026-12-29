@@ -160,7 +160,8 @@ class Zones(unittest.TestCase):
         z = {"inc": 0.5, "zones": [[0, 0], [1, 0]], "zone_nh": [4.0, 0.0], "hol": [[1, 3.0, 7.0, 12.0]],
              "frame": {"lon": 10.0, "lat": 0.0},
              "sites": [[0.0, 0.0, 100.0, 50.0, 0], [6000.0, 0.0, 300.0, 50.0, 1]]}
-        xyz, g, a = BF.zone_sides(z, MZ.RULE)
+        sides = BF.fit.zone_sides(z, MZ.RULE, np.empty((0, 3)))
+        xyz, g, a = sides.xyz, sides.g, sides.a
         s = 0.5 ** MZ.RULE["eps"]
         np.testing.assert_allclose(g, [100 * MZ.RULE["R"] * s / 4, 0])
         np.testing.assert_allclose(a, [200 * 400 / 600 * s, 400 * 400 / 600 * s + 7 * s])

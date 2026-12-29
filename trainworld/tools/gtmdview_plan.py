@@ -78,16 +78,14 @@ def countries(inp, old):
 def place_trips(m):
     """Average-day trips both ways between every two places, and each place's faraway visitors a day from abroad."""
     n = len(m.ids)
-    P, visitors, tour = np.zeros((n, n), np.float32), np.zeros(n), np.zeros(n)
+    P, visitors = np.zeros((n, n), np.float32), np.zeros(n)
     with Progress("place rows", n) as p:
         for i in range(n):
             p.count, p.label = i, m.ids[i]
-            js, _, home, legs, unassigned = m.legs(i)
-            P[i, js] = fit.whole(legs) + unassigned
+            js, km, home, legs, _ = m.legs(i)
+            P[i, js] = fit.whole(m.average_legs(i, js, km, legs))
             visitors[js] += np.where(home, 0.0, legs[1]) * m.day
-            tour[i] = m.tour(i)
     P += P.T.copy()
-    P *= m.average_day(tour[:, None], tour[None, :]).astype(np.float32)
     return P, visitors
 
 

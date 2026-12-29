@@ -56,7 +56,6 @@ import border_table  # noqa: E402
 import borders  # noqa: E402
 import longtrip_fit as fit  # noqa: E402
 import market_zones as zones  # noqa: E402
-import shared_lock  # noqa: E402
 import survey_targets  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -69,7 +68,6 @@ EUROSTAT = ROOT / "data/raw/eurostat/tour_dem_ttw_2019.json"
 LIFT, LIFT_POWER = 0.07527, 0.5
 MULTIPLIER = 1.2      # her 12-23, on every pair, "just a final tune"
 NEAR_ABROAD = zones.NEAR_ABROAD
-NEAR_BLOCK = 4_000_000   # zone pairs worked out at once
 CUT_ROUNDS = 5           # fits with the zone pairs too small to be made left out; each is about a third as far off as the last
 # The share of long legs on a trip with a night away: half at this many km, and how steeply it rises. Fitted to France's
 # EMP 2019 (voyages in France, 80 km up) and the US NHTS 2017 (25 to 280 km) together, commutes left out of both.
@@ -201,28 +199,9 @@ def field_legs(F, m, ci):
     return Ug, Ut, Un
 
 
-def zone_sides(z, rule):
-    """A zone file's 6 km zones as nearby trips see them, worked out as the game does (intercity/build.rs): each one's
-    centre on the unit sphere, its leaving rate `g` and its attraction `a`."""
-    s = np.array([r[:5] for r in z["sites"]], float)
-    k, nz = s[:, 4].astype(int), len(z["zones"])
-    people, jobs = s[:, 2], s[:, 3]
-    inc = min(z["inc"], 1.0) ** rule["eps"]
-    draw = people + 2 * jobs
-    w = people + draw
-    mid = [np.bincount(k, w * s[:, c], nz) / np.maximum(np.bincount(k, w, nz), 1e-12) for c in (0, 1)]
-    _, to_ll = zones.equirect(z["frame"]["lon"], z["frame"]["lat"])
-    a = np.bincount(k, draw, nz) * (people.sum() / draw.sum() * inc if draw.sum() > 0 else 0.0)
-    for zone, _, nearby, _ in z["hol"]:
-        a[zone] += nearby * inc
-    ng = np.array(z["zone_nh"], float)
-    g = np.divide(np.bincount(k, people, nz) * rule["R"] * inc, ng, out=np.zeros(nz), where=ng > 0)
-    return fit.W._unit(*to_ll(*mid)), g, a
-
-
 def near_trips(sides, pairs, ci, n, rule, number=None):
     """Nearby legs a weekday with no border, by country pair, between the places `pairs` ({i: places j}), each
-    zone pair at its own distance from `sides` ({place: `zone_sides`, its rate x near_open}). With `number`, only the zone
+    zone pair at its own distance from `sides` ({place: `fit.zone_sides`, its rate x near_open}). With `number`, only the zone
     pairs the game would make at those numbers: `min_trips` a day or more, the mean of the two directions."""
     N = np.zeros((n, n))
     for i, js in pairs.items():
@@ -231,15 +210,8 @@ def near_trips(sides, pairs, ci, n, rule, number=None):
         there = [sides[j] for j in js]
         to_xyz, to_g, to_draw = (np.concatenate([t[c] for t in there]) for c in range(3))
         to = np.repeat(ci[js], [len(t[1]) for t in there])
-        step = max(1, NEAR_BLOCK // len(to))
-        for lo in range(0, len(g), step):
-            at = slice(lo, lo + step)
-            d = 2 * fit.W.R_KM * np.arcsin(np.sqrt(np.clip((1 - xyz[at] @ to_xyz.T) / 2, 0, 1)))
-            curve = zones.ground(d, rule) * (1.0 - zones.handover(d, rule))
-            out, back = g[at, None] * curve * to_draw, draw[at, None] * curve * to_g
-            if number is not None:
-                made = NEAR_ABROAD * (out * number[a, to] + back * number[to, a]) / 2 >= rule["min_trips"]
-                out, back = out * made, back * made
+        factors = None if number is None else (NEAR_ABROAD * number[a, to], NEAR_ABROAD * number[to, a])
+        for _, out, back in fit.near_blocks((xyz, g, draw), (to_xyz, to_g, to_draw), rule, factors):
             N[a] += np.bincount(to, out.sum(0), n)
             N[:, a] += np.bincount(to, back.sum(0), n)
     return N
@@ -320,8 +292,8 @@ class Inputs:
         self.sides, t0 = {}, time.monotonic()
         need = sorted(set(self.near).union(*self.near.values()))
         for k, i in enumerate(need):
-            xyz, g, a = zone_sides(shared_lock.read_json(zones.PACKS / f"{m.ids[i]}.market.json"), m.rule)
-            self.sides[i] = xyz, g * m.near_open[i], a
+            z = m.zones(i)
+            self.sides[i] = z.xyz, z.g * m.near_open[i], z.a
             if k % 500 == 499:
                 log(f"zone files near a border: {k + 1} of {len(need)} ({time.monotonic() - t0:.0f}s)")
 
@@ -475,16 +447,8 @@ def fit_all(inp):
 
 def pair_legs(inp, f, i, j):
     """Places i and j's trips both ways on the average day with the numbers f, as the game makes them."""
-    m = inp.m
-    a, b, d = inp.ci[i], inp.ci[j], m.km(i, np.array([j]))
-    if d[0] < m.rule["near_km"]:
-        i, j = min(i, j), max(i, j)
-        N = NEAR_ABROAD * near_trips(inp.sides, {i: np.array([j])}, inp.ci, inp.n, m.rule, f)
-        now = N[a, b] * f[a, b] + N[b, a] * f[b, a]
-    else:
-        unit = lambda x, y: NEAR_ABROAD * x[0] + y[0]
-        now = unit(*inp.place_legs(i, np.array([j]), d)) * f[a, b] + unit(*inp.place_legs(j, np.array([i]), d)) * f[b, a]
-    return now * m.average_day(m.tour(i), m.tour(j))
+    a, b = inp.ci[i], inp.ci[j]
+    return fit.whole(inp.m.average_pair(i, j, (f[a, b], f[b, a]))[0])
 
 
 def survey_trips(inp, f):

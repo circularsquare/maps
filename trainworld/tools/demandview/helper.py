@@ -149,7 +149,6 @@ class Explorer:
         regions = {c["iso2"]: region_of(c) for c in m.field().wf.countries}
         region = np.array([regions.get(m.codes[c]) for c in m.c])
         n, nc = len(m.ids), len(m.codes)
-        tour = np.array([m.tour(i) for i in range(n)])
         self.pop = dict(zip(m.codes, np.bincount(m.c, weights=m.pop)))
         self.hist = np.zeros((n, 2, len(BANDS)))
         self.dest = np.zeros((n, 2, nc))
@@ -160,7 +159,7 @@ class Explorer:
             ci = m.c[i]
             # Zero-trip neighbours count for the 300 km test too.
             np.minimum.at(self.nearest[ci], m.c, m.km(i, np.arange(n)))
-            js, km, domestic, parts, unassigned = self.m.legs(i)
+            js, km, domestic, parts, _ = m.legs(i)
             resident = parts * m.day
             for k in range(2):
                 self.dest[i, k] = np.bincount(m.c[js], weights=resident[k], minlength=nc)
@@ -175,9 +174,7 @@ class Explorer:
                     take &= region[js] == r["dest"]
                 self.bands[r["id"]] += resident[:, take].sum(axis=1)
 
-            # A packed near pair can have trips even when the centre rule assigns neither end any.
-            parts[0] += unassigned
-            parts *= m.average_day(tour[i], tour[js])
+            parts = m.average_legs(i, js, km, parts)
             bins = np.searchsorted(BANDS[:-1], km, side="right")
             for k in range(2):
                 self.hist[i, k] += np.bincount(bins, weights=parts[k], minlength=len(BANDS))
