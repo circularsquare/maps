@@ -1,5 +1,10 @@
 # T-8050 plan: a line is one circle of stops (landing C)
 
+**Call made (orchestrator, 12-28), overrides lines 203 and 258 for the first stop of a loop with Exact stops on.** Both clicks below changed with T-8055 and both are meant:
+- Clicking the first stop's platform for the other direction adds a stop (master refused it with "No track joins these stations in this order."). Trains going that way do stand there, and with Exact stops on a stop goes exactly where it is clicked.
+- A second stop at the first stop's platform in the same direction is refused with "This line already stops at this platform", as at every other stop. Master let it through only there.
+Master's answers came from the stored second copy of the first stop, which this plan removes. The two expected results that spelled out that copy, in `t6030_share_ends_…` and `an_auto_stop_stands_at_…`, change with it. T-8055 lands as a fix with changelog item t8055-1.
+
 **Call made mid-build (orchestrator, to t8050; accepted before the second look on 12-28, written down here at 08:09):** On a line without Exact stops, a click on the platform for the other direction at the line's end moves the end there. Before, `click_visit` took that platform for the end only on an exact line, so the click added a second visit at the same station and the next edit dropped the pick. R67 says already that the click moves the stop, so the `d.exact` condition in `click_visit` goes (wasm/platforms.rs), and the change is wanted. A player sees it, so it has a changelog item, a fix (t8050-1). A station the line also passes without stopping still gets a stop instead (`passes_unstopped`). Neon's second look went through the cases (artifacts/trainworld/review/t8050-T-8050-second-look-neon.md).
 
 12-27. Read in tree t8011 (landing A, not on master) and against `T-8017-plan.md` (landing B, not built). Second version, after `T-8050-check.md` (PASS WITH FIXES). Nothing was run: every count of lines, and every "same as today", is from reading. Paths are under `trainworld/sim/src/track/` unless they start with `app/` or `docs/`.
