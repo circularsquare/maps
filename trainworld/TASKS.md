@@ -370,7 +370,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8216 [P3] {L:track-simplify} {waits:T-8055 and T-7783 part A on master, same files} A circle's platform list has only where trains stop
   - Context: A circle's first stop lists the platform a starting train would leave from as well. With four tracks that hides the real one: another line's automatic platforms count the empty one as used and share a platform while one stands empty. Master too. Opus, artifacts/trainworld/review/t8055-cloud2-opus.md finding 1.
   - Goal: The list, the Edit stops hint and automatic platforms count only platforms trains stop at
-- T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
+- T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
 - T-6873 [P3] {L:track-rework} {waits:the track goals to be done (her 12-16 rule)} Platforms of different lengths on one piece of track
@@ -398,7 +398,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landings 1 and 2 of notes/T-7911-plan.md are in: the app and the track code take any number of platforms at a line's end; nothing a player sees. Left, landings 3 to 6: lines use the platforms the player picks, new lines take free ones, and crossovers are laid once per throat. Never publish 3, 4 or 5 without 6.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
-- T-7961 [P3] {L:track-rework} Crossovers where trains must turn away from a stop
+- T-7961 [P3] {L:track-rework} {waits:T-7229} Crossovers where trains must turn away from a stop
   - Context: Some lines detour 30 to 300 km because the short way needs a train to pass a junction, turn on plain track and come back over a new crossover. The game never tries that; drawing it by hand works. 7 of 26 lines looked at (notes/T-7681-plan.md).
   - Goal: These lines get the crossover or an offer of it, or the message says where to draw one
   - Other: notes/T-7960.md; needs a change to rule R80, so its wording goes to Anita with the plan
