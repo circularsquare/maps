@@ -1,62 +1,67 @@
-# T-8312: no wait after an edit on big saves
+# T-8312: a shorter wait after an edit on big saves
 
-Rewritten 12-29 for Anita's recorded play (982 s, 268 lines, 3,430 stations) and a replay of her save on the version she played.
-Final. Order: after the map moving with the track tool, and the pointer (T-8310).
+Third version, 12-29, after T-8312-check.md. Every point below was read in master. Final. No game run is needed to find anything out.
 
 ## What her recording shows (measured)
 
-Of 233.7 s of gaps over 50 ms, two causes belong to this task: **45.2 s, 19%**.
+Of 233.7 s of gaps over 50 ms, two causes belong here, 45.2 s in all (19%): the first map frame within 0.7 s of a new network with the map still (140 gaps, 24.4 s, middle one 167 ms), and the network and trips arriving from the clock worker (132 gaps, 20.8 s). This task shortens these waits; it does not remove them.
 
-| Cause | Gaps | Total | Middle one |
+## What this task takes out (replay on her save, 17 placed pieces)
+
+| Work | ms | How often | Where |
 |---|---|---|---|
-| First map frame within 0.7 s of a new network, map still | 140 | 24.4 s | 167 ms |
-| The network and trips arriving from the clock worker | 132 | 20.8 s | 116 ms |
+| Boxes round every 16 samples of every line | 64-81 | each network, though no line moved | `buildBlocks`, map/trainCull.ts |
+| A search grid over all track, one cell size | 88 and 124 | 2 of the 17 pieces | `CellIndex.whole`, map/cellIndex.ts |
 
-16 of the 17 slow phases the recorder kept from those minutes are `map-overlay`, 101-142 ms, each 0.1 to 0.7 s after a new network. So that first draw is the overlay's own work.
-New networks don't come only from edits: 348 states in 982 s. What helps an edit helps all of them.
+The arrows are not the cause: with and without their upload the longest gaps had the same middle value (142 ms and 142 ms).
 
-## What fills it (replay on her save, 14 placed pieces)
+## Why some pieces build the grid whole (from the code, both cases seen in the profile)
 
-| Work | ms a piece | Where |
-|---|---|---|
-| Boxes round every 16 samples of every line, made again though no line moved | 64-81 | `buildBlocks`, map/trainCull.ts, first asked for by the first draw |
-| `setNetwork`, of which the copies carried over 18-27, the track's slots 11-13 | 27-51 | map/renderer.ts |
-| Track pieces' search grid built whole, on some pieces only | 85-125 | `edgesNear` (map/snapIndex.ts), first asked for by the end marks (endMarkers.ts `ptAt`) or the first ghost (trackDraw.ts) |
+The track grid is carried over an edit, but its four cell sizes are each built when first asked for. The snap grids are made with `now = true`, so that first asking builds all of it at once. Moving the pointer zoomed out asks for the coarser sizes. The smallest is first asked for by an edit:
+- `rebuild` (map/clickMap.ts) calls `edgesNear(from, 0, 0, 1)` only so that the grid exists to be carried. A reach of 1 asks for the smallest size: 88 ms. The end marks were just the first to ask for the click map. `layPlan` has the same call.
+- `heightOf` (map/trackDraw.ts, for the ghost) asks with a reach of 1 m: 124 ms.
 
-- **The arrows are not the cause.** In the same run, with their upload left out, the longest gaps were 117-150 ms (middle 142), with it 133-167 (middle 142). They are 15.4 MB of the 16.3 MB a piece sends. Leave them alone here.
-- 14.5-16.3 MB is right for one piece. The recorder's 144 MB was the total since the page opened.
+So it happens once per size after a load, after the draw anchor moves, or past 4,096 changed records, not at random.
 
 ## Rule
 
-Anything made from the network's arrays is kept while those arrays are the same objects, and made again only for the rows the patch names.
+What is made from the network's arrays is kept while those arrays are the same objects. A grid's missing cell size is never built in one go while another size can answer.
 
 ## Changes
 
-1. **Line boxes** (`lineBlocks`, map/trainCull.ts). Beside the `WeakMap` by network, keep the last result with the arrays it was made from: `samples`, `lineTable`, `sampleBend`, `bends`. The same four objects give the same boxes. About 10 lines. This alone takes 64-81 ms off a placed piece.
-2. **Line edits** (same function): copy the boxes of the rows that `patch.stretches` doesn't name, and make only the named ones. About 30 lines. Build it only if a line edit still has a frame over 50 ms after 1.
-3. **The search grid** (map/snapIndex.ts). `T-4284` lays an edit over the last grid. Find why some placed pieces still build it whole: my reading is that the cell size asked for was never built on the grid being carried. If so, build that size in the idle time after a network arrives, not in the first frame that asks. If the reason is another, stop and report it.
+1. **Line boxes** (map/trainCull.ts, about 10 lines). `lineBlocks` keeps its result by the `samples` array (WeakMap) with the `lineTable`, `sampleBend` and `bends` it was made from, and gives it back while all four are the same objects. Safe: the clock worker leaves an unchanged field out by comparing bytes (`SAME_FIELDS`, workers/clockPost.ts) and `mergeNet` puts the last network's object back; I found no place on the page that writes into these four. `mark` is scratch, used within one call.
+2. **Laying a grid builds no cells** (map/snapIndex.ts, map/clickMap.ts). Export a function that only makes sure the edge grid exists (`edgeGridOf`), and use it for the two `edgesNear(…, 0, 0, 1)` calls.
+3. **A missing size is built in slices** (map/cellIndex.ts). In `CellLevels.for`, with `now`: use the same `queue(L)` and neighbour search as without it. If no built size can answer, build this one at once, as today. So `for` still never gives null for a reach the grids cover, and the four callers with `?? []` stay right. The boxes are the grid's own copy, so a later edit can't change them under a slice.
+4. **Two readers keep exact cells** (map/snapIndex.ts, map/rendererHidden.ts): an `exact` argument on `edgesNear` that builds at once, as today. `hideMarks` asks for every mark in one go, slow on coarse cells. The `?patch=check` comparisons need equal cell sizes on both sides, or they report differences that aren't there.
 
-Not in this task: undo signatures and distances along the track (`warmUndo`, `workTrackFull`). In her recording they are 0.9 s and 0.6 s in all.
+Update the sentence "Snap grids build synchronously…" in docs/architecture.md.
+
+T-8310 also changes `CellLevels.for` (first two lines, `levelFor`). Build this after it lands, or expect that one small merge.
 
 ## What could break, as a player would see it
 
-- 1 and 2: trains missing at the edge of the screen on a line that moved, or a train that can't be clicked (pick.ts reads the same boxes).
-- 3: new track that can't be snapped to, or an end mark at an old place, for a moment after a click.
+- 1: trains missing at the screen's edge on a line that moved, or trains that can't be clicked.
+- 2 and 3: new track that can't be snapped to for a moment after a click.
+- 4: with a kind of track hidden, marks of that kind left on the map.
 
 ## Tests
 
-- After a patch that touches only track, `lineBlocks` returns the same object. After a line edit, the patched boxes equal a whole build. Also with `?patch=check`.
-- 3: the grid after a placed, a deleted and an undone piece finds the same pieces as a scan of all.
-- Edit speed: typecheck, one game run, `edit-work.mjs` count.
+- New `trainworld/app/src/map/trainCull.test.ts`: same four arrays in another network object, same result object; any one of the four replaced, a new result equal to a whole build.
+- `trainworld/app/src/map/cellIndex.test.ts`, extended: `now` with one size built answers the next size without `CellIndex.whole` and with the same matches; with none built, or only one two steps finer, it builds at once and is never null; `exact` always builds.
+- Comments cite docs/architecture.md, the part on pick levels and snap grids.
+- Commands: `node trainworld/checks/ts-test.mjs <tree>/trainworld/app/src/map/trainCull.test.ts <tree>/trainworld/app/src/map/cellIndex.test.ts`, the typecheck, and one game run with `?patch=check`: place six pieces, undo one, edit one line; no console errors.
+- `edit-work.mjs` is not needed: it counts the worker, and nothing there changes.
 
-## Done when
+## Done when (counted, in that game run, against master)
 
-- Six pieces placed on her save (`artifacts\trainworld\scratch\t8267\play.save`, needs save level 128): `buildBlocks` runs for none of them, and the first draw after each is under 40 ms.
-- Say what is left of the whole gap. By adding up, 60-70 ms remain, so this halves the wait and does not end it.
-
-T-8261 shares no code with this (bus arrows, on the map's own layer).
+Count with `timed` steps (game/stepTimes.ts, read by `twSteps()`), one in `buildBlocks` and one in `CellIndex.whole` for more than 4,096 records. The small grid laid over an edit is always built, and is not counted.
+- Six placed pieces after the first pointer move: 0 calls of each. Master: one `buildBlocks` a piece, and one whole grid.
+- The line edit: one `buildBlocks`.
 
 ## Production files
 
-- `C:\Users\anita\projects\maps\trainworld\app\src\map\trainCull.ts`
-- `C:\Users\anita\projects\maps\trainworld\app\src\map\snapIndex.ts`
+trainworld/app/src/map/trainCull.ts
+trainworld/app/src/map/cellIndex.ts
+trainworld/app/src/map/snapIndex.ts
+trainworld/app/src/map/clickMap.ts
+trainworld/app/src/map/rendererHidden.ts
