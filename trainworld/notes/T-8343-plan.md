@@ -50,25 +50,29 @@ with the sound just like an achievement. it can be a star instead of a medal.")
    low, muffled stroke of the ferry's bell. All three start from a real recording, since she has turned down the made ones.
 5. `buildSound.ts`: kinds `"achievement"` and `"goal"` in `BuildSound`. Both play `medal`, the goal at half the level (6 dB
    down). Level of the first: as loud as a train arriving, under the track click.
-6. **A goal's notice.** `ui/Achievements.tsx` queues it in `waiting` with the achievements', and nothing else plays or shows a goal.
-   - An effect on `moneyState` compares the save's `stars` and `goals` with those it knew, as the one beside it does for
-     `achievements`. One notice per region: a region that reaches two goals in one result shows the higher.
+6. **A goal's notice, from the worker that gives the goal.** `giveGoals` (`workers/clockWorked.ts`) already works out which goals were just
+   reached, and nothing else writes them during play.
+   - `WorkedFigures` gets `goals?: [zone, share][]`: the goals this pass recorded, one per region, the highest share (10 for the star). Left
+     out when there are none, in a sandbox, and on the silent pass below. `work()` sends that message after `giveGoals` on every pass.
+   - `onWorked` (`game/demandFeed.ts`), which already drops another game's answer, hands `msg.goals` to a function `ui/Achievements.tsx`
+     registers (`setGoalShower`, as `setHintShower` does). It queues them in `waiting`. Nothing else plays or shows a goal.
+   - **Silent on opening a game.** One flag in `clockWorked.ts`'s own state, `quiet`: `forgetWorked` sets it when a line is running
+     (`LINE_COL.running` is 1 in some row of `lines_info()`), so a save with blueprints alone doesn't swallow its first real goal.
+     `giveGoals` clears it on the first pass with `st.starsWait` off and a final region in `st.stars`. That pass records its goals, the old
+     save's 50% ones among them, and sends none. The page's average day is only ever a whole final, so every region comes in that pass.
    - The mark is `Icon.star` in the accent colour, the look of a reached star in the city view. Bold: the city's name in the language now
      set. Second line: its transit share, in the words the goal's own hover uses.
-   - A click opens that city's view, `tab` to Cities and `selection` to `{ kind: "city", city }`. A `Toast` gets `open?: () => void`
-     in place of the test on `hint`: an achievement's opens the achievements view, a hint has none and is only dismissed.
-   - More than three waiting fold into one, as now. Its words count what it holds: achievements, goals, or both. Its mark is the star when
-     it holds goals alone. A click opens the achievements view, or the list of cities (which has the stars) when it holds goals alone.
-   - No notice in a sandbox, though what is known still moves on.
-7. **Silent on opening a game.** The save's 50% goals are filled in with the first final result, after the first money state, so the page
-   can't tell them from new ones by itself. `MoneyState` gets `goalsReady: boolean`: false from the opening of a game that has lines
-   until `giveGoals` has been through the first final result, true from the start in a game without lines. `giveGoals` returns true when it
-   turns ready, so a money state goes out even with no goal to record. The page takes every goal as known while `goalsReady` is false and
-   in the first state where it is true; later ones get a notice.
-   **The sound belongs to the notice.** The first notice of a batch gets `rings: true`, and a folded one if any in it had it. As the queue
-   hands over a notice that rings, and no other notice but a hint is on screen, `playBuild` plays `"achievement"`, or `"goal"` for a goal's
-   (a folded one with any achievement in it plays `"achievement"`). So several at once are heard once, and a hidden tab or an open menu
-   holds the sound with the notice. A goal and an achievement from one change are heard once too, at the level of whichever shows first.
+   - `Toast`: `kind: "step" | "goal" | "hint"` in place of `hint`, and `open?: () => void`. `kind` picks the mark (medal, star, help); `open` is what a
+     click does before the notice goes: the achievements view, that city's view (`tab` to Cities, `selection` to `{ kind: "city", city }`), or
+     nothing for a hint.
+   - More than three waiting fold into one, as now. Its words count what it holds: achievements, goals, or both. With goals alone it has the
+     star, and a click opens the list of cities, which has the stars: `tab` to Cities, `selection` to null and `showCountries` to false, or a
+     player who was on the countries list would land there. With any achievement in it, it opens the achievements view.
+7. **The sound belongs to the notice.** The first notice of a batch gets `rings: true`, and a folded one if any in it had it. An effect in
+   `AchievementToasts` runs when a new notice comes on screen, never inside `setShown`'s updater. If it rings, and no other notice but
+   a hint is on screen, `playBuild` plays `"achievement"`, or `"goal"` for a goal's (a folded one with any achievement in it plays
+   `"achievement"`). So several at once are heard once, and a hidden tab or an open menu holds the sound with the notice. A goal and an
+   achievement from one change are heard once too, at the level of whichever shows first.
 8. **The page for her pick.** Copy `artifacts/trainworld/scratch/t8330/index.html` to `artifacts/trainworld/scratch/t8343/index.html` and add a
    section "Achievement" with the three sounds, each with "Achievement" and "Region goal" buttons. Send its path as soon as it is ready;
    the orchestrator copies it over `artifacts/trainworld/t8224-sounds/index.html`, which is what http://localhost:8800/arrival-sounds/
@@ -143,8 +147,6 @@ with no sound.
 ## From the plan check (wins over the text above)
 
 - `points()` takes a missing money state too (`moneyState.value` is null before the first money message) and gives 0.
-- The silent first load (clockWorked.ts): `forgetWorked` sets `goalsReady` false when the opened game has lines; `giveGoals` turns it true only once `st.starsWait` is off and
-  `st.stars` holds a final zone, never on an earlier empty pass.
 - The page of sounds goes in the tree's own scratch folder (artifacts/trainworld/scratch/<tree>/), copied with `trainworld/tools/worker_copy.py`; the orchestrator puts it on 8800.
 
 ## Production files
@@ -152,6 +154,7 @@ with no sound.
 - `trainworld/app/src/game/goalRules.ts`
 - `trainworld/app/src/game/shop.ts`
 - `trainworld/app/src/game/shop.test.ts`
+- `trainworld/app/src/game/demandFeed.ts`
 - `trainworld/app/src/map/buildSound.ts`
 - `trainworld/app/src/map/buildVoices.ts`
 - `trainworld/app/src/ui/Achievements.tsx`
@@ -160,8 +163,7 @@ with no sound.
 - `trainworld/app/src/ui/inspector/AchievementsView.tsx`
 - `trainworld/app/src/workers/clock.worker.ts`
 - `trainworld/app/src/workers/clockWorked.ts`
-- `trainworld/app/src/workers/clockMoney.ts`
-- `trainworld/app/src/workers/protocolState.ts`
+- `trainworld/app/src/workers/protocolWorked.ts`
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/context.json`
 - `trainworld/changelog/next.json`
