@@ -468,6 +468,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8325 [P2] {L:checks} Resuming a builder counts against the limit too
   - Context: 12-29: t6033 was released, then resumed while t8324 started, so ten ran; Anita asked why. tasks.py refuses a launch over MAX_AGENTS (line 1011), but codex_agent.py resume and gemini_agent.py resume never look at the board.
   - Goal: A resume that would put more than MAX_AGENTS on the board is refused with the launch's message; docs-only agents and the landing agent stay outside the count
+- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too
+  - Context: T-8183's game check, 12-29: with blueprints hidden, a planned track's direction arrow stays on the map. The arrow draw has no blueprint filter; read in code on master, not tried there.
+  - Goal: With blueprints hidden, nothing of a planned track is drawn
+- T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks
+  - Context: Older fault, found again 12-29: a single track with a direction set, started from a double, can begin on the other rail than the one its ring marks.
+  - Goal: The new track starts on the rail the ring shows, in both directions
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
