@@ -1,5 +1,7 @@
 # Constructing a selected area builds its stations too.
 
+**Call made mid-build, 12-29 12:58 (orchestrator, answering t8324's question 1):** Proceed as you recommend: the loop's cost read from the code (stations per move, and whether it runs once per pointer move or more), and the one check on the typical save. Question: "T-8324 draft asks for a zoom 5 count on a 268-line big save but checks/player-saves.json names a 336-line big save and brief forbids extra measuring. I recommend reporting the static loop cost only and running the proposed typical-save game check alone. Proceed that way or stop?"
+
 ## Cause
 
 - The Select tool owns the box. The track drawing tool does not. Dragging previews and finishes the same pick (`trainworld/app/src/map/blueprintBox.ts:330-337,389-402`).
