@@ -28,6 +28,7 @@ until they do, then prints the number granted as its last line (the waiting line
     --timeout s    give up after s seconds (default 1800): prints why on stderr, exits 2, claims
                    nothing.  Always check the exit code.
     --timeout 0    do not wait: grant or fail at once.
+    --timeout owner  wait while the process named by --pid lives.
     --first        wait ahead of every other waiting claim (a landing's run).
     --alone mask   the claim has these cores to itself (a timing run, trainworld/tools/ops/bench_hold.ps1, which also
                    moves everything else off them): they stop counting as job cores while it lives.
@@ -713,8 +714,13 @@ def cmd_claim(n, name, pid, note, low, timeout, pool=None, first=False, alone=0)
                 print(f"asked for {n}, cap is {cap} with room for {free}: granted {granted}")
         return granted, None
     start = last_said = time.time()
+    owner = born(pid) if timeout == float("inf") else None
     said = None                 # the reason without its numbers, which change at every look
     while True:
+        if timeout == float("inf") and not alive(pid, born=owner):
+            with Locked():
+                set_waiting(name, 0, False)
+            sys.exit(2)
         granted, why = update(change)
         if granted is not None:
             print(granted)
@@ -798,7 +804,12 @@ def main():
             i = args.index(flag)
             if i + 1 >= len(args):
                 sys.exit(f"{flag} needs a number")
-            opts[flag] = number(args[i + 1], flag)
+            if flag == "--timeout" and args[i + 1] == "owner":
+                if not pid:
+                    sys.exit("--timeout owner needs --pid")
+                opts[flag] = float("inf")
+            else:
+                opts[flag] = number(args[i + 1], flag)
             del args[i:i + 2]
     if args == ["list"] and pid is None:
         return cmd_list()
