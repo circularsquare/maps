@@ -49,6 +49,10 @@ Docs: ui-inspectors.md names `DisplaySettings.bindNew`, which stays: none. Playe
 **Waits for nothing.** T-8334 changes other parts of clockClient.ts, T-7911's landing 6 and T-8272 none of these files. T-8360 edits other
 parts of clock.worker.ts and clockFollowUpOrder.ts, so either order merges.
 
+## After the check (this wins over the steps)
+
+- `BuildSettings` is an `export interface`, as `RouteAsk` is, so that `t5495-clock-msg-table.mjs` reads its members. `display` in `clockClient.ts` goes if nothing uses it then.
+
 ## Production files
 - `trainworld/app/src/workers/protocolEdits.ts`
 - `trainworld/app/src/workers/clockClient.ts`

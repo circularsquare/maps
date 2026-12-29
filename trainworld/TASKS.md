@@ -469,7 +469,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8354 [P3] {L:cleanup} One way to place a bus stop by hand
   - Context: Code health 12-29, track 1 (notes/code-health-2026-12-29-track.md): several entry points set up the same route, and a hover does the work twice. Before the bus update.
   - Goal: Hover and click share one path, with half the hover work
-- T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once
+- T-8355 [P3] {L:cleanup} {waits:T-8362 on master first} Rerouting and station data say each thing once
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
 - T-8356 [P2] {L:cleanup} The shader file gets room for the next change
@@ -481,10 +481,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8358 [P2] {L:cleanup} One table of blueprint prices, no kind left out
   - Context: Code health 12-29, game 1 (notes/code-health-2026-12-29-game.md): four tables list the kinds of price, and four kinds the game sends (12, 13, 14, 17) aren't shown by Blueprint.tsx. Check first what a player misses.
   - Goal: Every price kind is shown, and a new mode adds one row
-- T-8359 [P3] {L:cleanup} A setting reaches the simulation through one message
+- T-8359 [P3] {L:cleanup} {waits:cloud builder B builds it on claude/t-8359 (12-29)} A setting reaches the simulation through one message
   - Context: Code health 12-29 (notes/code-health-2026-12-29-game.md), plan notes/T-8359-plan.md: the four building settings go in one message; today any display setting posts two needless ones. One table for the saved settings is dropped.
   - Goal: A new building setting is sent in one place
-- T-8360 [P3] {L:cleanup} One function decides when an edit is answered
+- T-8360 [P3] {L:cleanup} {waits:cloud builder B builds it on claude/t-8359 (12-29)} One function decides when an edit is answered
   - Context: Code health 12-29, game 3 (notes/code-health-2026-12-29-game.md): handleEdit steers by 7 flags. The split of saveFile.ts is dropped: it only moves code. Not beside T-8352.
   - Goal: handleEdit picks one of six answers from one function with its own tests
 - T-8361 [P2] {L:small-fixes} Star points, a shop button and smiling faces under Achievements
@@ -496,7 +496,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8363 [P2] {L:edit-speed} Work after an edit comes in short steps (taking, 2026-12-29, agent t8363)
   - Context: From T-8333. After most edits the page prepares the undo in one go, 40 ms each, 97 times in Anita's recording; the first step of simplifying strokes adds 23 ms, 38 times.
   - Goal: Neither holds a frame, and an undo is still drawn at its click
-- T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points
+- T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points (taking, 2026-12-29, agent t8364)
   - Context: From T-8333. Each frame of a box drag works out every track point again, 24 ms in replays of the big save.
   - Goal: A point's place is worked out once per network; box and picks stay the same
 - T-8365 [P3] {L:track-rework} Opening check accepts old platforms that fill their piece

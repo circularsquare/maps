@@ -51,6 +51,11 @@ Docs: track-and-service.md and track-rules.md name `apply_rerouted`, which keeps
 **Waits for T-8362**, which edits history.rs and reroute.rs and matters more. T-7911's landing 6 touches none of these files. T-8272 changes `preview_fit` in ops.rs, 600 lines
 away: either order. T-7229 comes after this.
 
+## After the check (this wins over the steps)
+
+- Build the tree's WASM (`agent_cargo.py wasm`) before `held-saves.mjs` and `edit-work.mjs`: both load it, and `held-saves.mjs` doesn't notice an old one.
+- Step 6: the four `apply_rerouted(..., true)` callers in the same files also change, they drop `, true`.
+
 ## Production files
 - `trainworld/sim/src/track/world/reroute.rs`
 - `trainworld/sim/src/track/world/history.rs`
