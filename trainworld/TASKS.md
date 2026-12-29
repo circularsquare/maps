@@ -536,8 +536,8 @@ T-1345's LODES lumps (T-043).
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
 - T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first (taking, 2026-12-29, agent t6033)
-  - Context: Her 12-29: fix exclaves generally, no confirmation. Players report them near Seremban and Rembau, and missing coast in Selangor. Malaysia has six pieces enclosed by another zone (0.4 to 47 km2), Tanjung Tuan cut off by the sea, and coast in no zone at Kuala Selangor. World: about 270 pieces under 25 km2 in about 190 zones.
-  - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
+  - Context: Her 12-29: fix exclaves within one country generally, no confirmation; the whole world eventually ("we should do it eventually tho"). The rule is being built (t6033). The big data run does Malaysia, Kyrgyzstan and ten files' worth first, then each later batch's countries if that goes well (notes/big-data-run.md).
+  - Goal: Every rebuild puts small cut-off pieces, coast and reclaimed land into the right zone; checks/split_zones.py --waiting then lists only rows with a known cause, anywhere in the world.
   - Other: Plan: notes/T-6033-plan.md
 - T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside
   - Context: The rule is on master and changes 89 zones in rural China and 25 in North Korea at their next rebuild. Left: rebuild them with the next data run, then compare the same homes before and after.
