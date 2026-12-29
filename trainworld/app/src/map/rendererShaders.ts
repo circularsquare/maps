@@ -1681,8 +1681,8 @@ void main() {
   int prof = int(a_trip.x + 0.5);
   int run = (prof / ${PROFILES_PER_RUN}) % 2;
   g_run = g_own ? 0 : run;
-  // T-3053: at a through end it stands with its middle at the stop, so up to half its length past the line's end
-  float centre = trainCentre(d, L.z, g_run, a_bay, totalM);
+  // T-3053: at a through end it stands with its middle at the stop, so up to half its length past the line's end; a cabin goes on there
+  float centre = trainCentre(d, L.z, g_run, a_bay, cabin ? 0.0 : totalM);
   d = centre;
   float offsetM = u_detail ? (float(car) + 0.5) * pitchM - totalM * 0.5 : 0.0;
   float carD = u_detail ? centre + offsetM : d;

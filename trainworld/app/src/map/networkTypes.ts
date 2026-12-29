@@ -22,11 +22,12 @@ export const BOAT_CAR = [-1.25, -1.75, -4.5] as const;
 export const CABIN_CAR = 0.15;
 /** Between a cabin and the shortest bus. */
 export const CABIN_BELOW = 0.3;
+export const isCabin = (raw: number) => raw >= 0 && raw < CABIN_BELOW;
 /** Whether line `line`'s trains are drawn at this zoom, as TRAIN_VS has it: cabins only where trains show their cars
  * (`detailed`, the renderer's `detailedTrains`). */
 export const trainsDrawn = (n: Pick<NetworkBuffers, "lineCars">, line: number, detailed: boolean) => {
   const raw = n.lineCars?.[line] ?? 8;
-  return detailed || raw < 0 || raw >= CABIN_BELOW;
+  return detailed || !isCabin(raw);
 };
 
 /** One 4 m pitch in a stroke byte. A double spread around an island needs up to 26 m. */

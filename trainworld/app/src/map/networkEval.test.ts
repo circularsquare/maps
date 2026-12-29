@@ -6,12 +6,12 @@ import { kAtY } from "./geo";
 import { placeAt, placeScale } from "./linePlace";
 import { placeRows, placeShader } from "./testPlaces";
 import { StrokeBuilder } from "./trackStrokes";
-import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainFrame, tripAt } from "./networkEval";
+import { arriveS, lineAt, profileS, TRAIN_EVAL_GLSL, trainCarAt, trainFrame, tripAt } from "./networkEval";
 import type { LocalCamera } from "./gl";
 import { goneS, roundAt, roundEnd } from "./trainEval";
 import { CABLE_ROUND } from "../game/trackSpecs";
 import { LAG_DECAY, TrainGuard } from "./trainGuard";
-import type { NetworkBuffers } from "./networkTypes";
+import { CABIN_CAR, type NetworkBuffers } from "./networkTypes";
 import { packMeta, PHASE_EPS_S, profileOf } from "./profiles";
 import { LINES_W, PROBE_VS, TEX_W, TRAIN_VS } from "./rendererShaders";
 import { BAY_RUNS_ON, BAY_SLOTS, bayP, endClear, otherRow, profileTimes, TRAIN_ROW_GLSL, trainBounds, trainCentre, trainRowAt } from "./terminalBays";
@@ -61,7 +61,7 @@ for (const [name, vs] of [["TRAIN_VS", TRAIN_VS], ["PROBE_VS", PROBE_VS]] as con
     assert(!rest.includes(fn), `${name} defines no duplicate ${fn}`);
   }
 }
-assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, totalM);"), "TRAIN_VS calls trainCentre");
+assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, cabin ? 0.0 : totalM);"), "TRAIN_VS calls trainCentre");
 
 // 3. arriveS single-source parity: networkEval.arriveS matches terminalBays.profileTimes.arrive
 {
@@ -262,15 +262,15 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
       pts.push([pts[i - 1][0] + STEP_M * K * Math.cos(a), pts[i - 1][1] + STEP_M * K * Math.sin(a)]);
     }
     const net = {
-      samples: Float64Array.from(pts.flat()), sampleSide: new Float32Array(count).fill(-radiusM), phases: round,
+      samples: Float64Array.from(pts.flat()), sampleSide: new Float32Array(count).fill(-radiusM), phases: round, lineCars: [CABIN_CAR],
       meta: packMeta(1, [[p0, 0, 3, 60 + way, 200], [p1, 0, 3, 60 + way, 200]]), lineTable: Float32Array.of(0, count, 200, STEP_M),
     } as unknown as NetworkBuffers;
     const ways = [profileOf(0, r, 0), profileOf(0, 1 - r, 0)], v = r ? -1 : 1;
     const [ex, ey] = pts[r ? 0 : count - 1], [bx, by] = pts[r ? 1 : count - 2], on = [(ex - bx) / STEP_M, (ey - by) / STEP_M];
     const mid = [ex + on[0] * straightM, ey + on[1] * straightM];
     const cabin = (tau: number) => {
-      const next = tau > 60 + way, p = tripAt(net, ways[next ? 1 : 0], next ? 60 + way : 0, tau, 1e9)!, f = next ? -v : v;
-      return { x: p.x / K, y: p.y / K, heading: Math.atan2(f * p.dy, f * p.dx), row: p.row };
+      const next = tau > 60 + way, p = tripAt(net, ways[next ? 1 : 0], next ? 60 + way : 0, tau, 1e9)!, car = trainCarAt(net, p, 0), f = next ? -v : v;
+      return { x: car.x / K, y: car.y / K, heading: Math.atan2(f * car.dy, f * car.dx), row: car.row };
     };
     // (0.15 m a step: a quarter second at the 0.6 m/s cabins go round at)
     for (let tau = 40; tau < 70 + way; tau += 0.15) {
