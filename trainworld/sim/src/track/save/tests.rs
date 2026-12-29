@@ -52,6 +52,7 @@ fn sample() -> Vec<u8> {
 /// Adding a block means listing it in BLOCKS and raising LEVEL; this pin fails until both are done.
 #[test]
 fn every_written_block_is_listed_and_counted_in_the_level() {
+    assert!(include_str!("../../../save-levels/T-8252.level").starts_with(&format!("{ONE_WAY_MARKS_LEVEL} ")));
     // T-5044: a new block comes with a save-levels/<task>.level file that names it
     let mut named: Vec<String> = vec![];
     for (file, text) in level_files() {

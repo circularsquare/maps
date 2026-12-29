@@ -125,8 +125,7 @@ impl TrackApi {
     pub fn line_exact(&self, id: u32) -> bool {
         self.w.net.line_ok(id) && self.w.net.line_exact[id as usize]
     }
-    /// T-3980 / T-5416 §2.5: switch a rail line between simple and exact stops, one undoable edit that changes no run,
-    /// path or figure. On: every stop but an open end becomes `Pinned`. Off: every stop becomes `Auto` and asymmetric runs stay.
+    /// Switching off keeps the runs but may change ridership when both ways now share one stop list.
     pub fn set_line_exact(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         if !self.w.net.line_holds_track(id) {
@@ -150,6 +149,9 @@ impl TrackApi {
                 crate::track::runs::Pin::Auto
             };
         });
+        if !on {
+            d.circuit.update_runs(&self.w.net, |runs| crate::track::runs::mark_ones(&self.w.net, runs));
+        }
         if d.path.is_empty() {
             return self.commit_unrouted(id, &d, vec![], crossovers::EditKind::Priced);
         }

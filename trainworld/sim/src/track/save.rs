@@ -532,6 +532,9 @@ const _: () = assert!(LEVEL >= DETOURS_LEVEL);
 /// load (`Network::join_cut_singles`, no new bytes).
 pub const CUT_JOINED_LEVEL: u32 = 117;
 const _: () = assert!(LEVEL >= CUT_JOINED_LEVEL);
+/// Older lines may have a stop on just one run without its LRS1 one-way mark.
+pub const ONE_WAY_MARKS_LEVEL: u32 = 129;
+const _: () = assert!(LEVEL >= ONE_WAY_MARKS_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.

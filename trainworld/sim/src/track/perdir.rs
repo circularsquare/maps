@@ -732,7 +732,7 @@ impl Network {
                 let (own, b) = self.partner_offer(l, stops, path, rules, [&fwd, &bwd])?;
                 let ex1 = &self.line_circuit[i].runs()[1];
                 let has_pin = crate::track::runs::any_pinned(self.line_circuit[i].runs());
-                if !ex1.is_empty() && (self.line_exact[i] || has_pin || crate::track::runs::asymmetric(self, self.line_circuit[i].runs(), self.line_exact[i], stops, path, once)) {
+                if !ex1.is_empty() && (self.line_exact[i] || has_pin || crate::track::runs::asymmetric(self.line_circuit[i].runs(), self.line_exact[i], stops, once)) {
                     if own.len() != ex1.len() || own.iter().zip(ex1).any(|(&s, x)| s != x.node) {
                         return None;
                     }

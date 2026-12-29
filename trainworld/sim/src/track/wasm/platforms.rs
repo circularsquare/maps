@@ -584,7 +584,7 @@ pub(super) fn unrouted(net: &Network, d: &LineData) -> LineData {
     ld.path = vec![];
     ld.back = None;
     ld.sync_stops(net);
-    if !crate::track::net::line_runs_once(&ld) && ld.return_rows(net).0.len() >= 2 {
+    if !crate::track::net::line_runs_once(&ld) && ld.return_rows().0.len() >= 2 {
         ld.back = Some(Default::default());
     }
     ld

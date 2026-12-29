@@ -199,7 +199,7 @@ impl CycleInput {
         let tram = net.stops_tram(&runs[0]) || net.stops_tram(&runs[1]) || net.path_tram(&d.path);
         let exact = [d.circuit.runs()[0].clone(), ex1];
         // (an edit not laid yet can still list in `d.stops` those it had before)
-        let stops = d.stations(net, &exact);
+        let stops = d.stations(&exact);
         Some(CycleInput {
             vias,
             exact,
