@@ -110,6 +110,7 @@ impl TrackApi {
             return self.dry_commit(op, None);
         }
         self.pay_owed();
+        self.make_room_for_op(&op);
         let fleet = self.fleet;
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at, None);
@@ -172,6 +173,7 @@ impl TrackApi {
         if !self.answer_first {
             return self.commit(op, EditMode::free(false));
         }
+        self.make_room_for_op(&op);
         // T-4442: train work that cannot begin again with this click owed too is finished first
         if !self.w.owed_rejoins() {
             self.pay_owed();
@@ -455,6 +457,9 @@ impl TrackApi {
     /// new PIs (x, y, radius 0 = auto each), same ends and tracks. Its ramps stay where
     /// they are (`heights::keep_on_ground`). One undoable edit.
     pub fn set_edge_pis(&mut self, id: u32, pis: &[f64]) -> u32 {
+        if let Some(r) = self.entered(&self.piece_xs(id, &xs_of(pis, 3, 0)), |a| a.set_edge_pis(id, &a.home_rows(pis, 3, 0))) {
+            return r;
+        }
         if self.edge_uses_move_plan(id) {
             return self.set_edge_pis_plan(id, pis);
         }
@@ -474,6 +479,7 @@ impl TrackApi {
     /// On an edge already in `MovePlan`, inserts a PI into the planned alignment instead.
     /// One undoable edit.
     pub fn add_point(&mut self, id: u32, x: f64, y: f64) -> u32 {
+        let x = self.home(x);
         if !self.w.net.edge_ok(id) {
             return self.refuse(Issue::NoSuchEdge { edge: id });
         }
@@ -502,6 +508,9 @@ impl TrackApi {
     /// What `set_edge_pis` would do, without doing it: the layout of `preview_route`. Its
     /// polyline includes the next pieces of the stroke where a joint moves with it (T-244).
     pub fn preview_edge(&mut self, id: u32, pis: &[f64]) -> Vec<f64> {
+        if let Some(r) = self.entered(&self.piece_xs(id, &xs_of(pis, 3, 0)), |a| a.preview_edge(id, &a.home_rows(pis, 3, 0))) {
+            return r;
+        }
         if self.edge_uses_move_plan(id) {
             return self.preview_edge_plan(id, pis);
         }
@@ -815,6 +824,9 @@ impl TrackApi {
     /// most (`narrow_set_radii`); a corner moved or added is laid out for the design speed
     /// (`design_corners`, T-1898).
     pub fn move_node(&mut self, node: u32, x: f64, y: f64) -> u32 {
+        if let Some(r) = self.entered(&[x], |a| a.move_node(node, a.home(x), y)) {
+            return r;
+        }
         if self.nodes_use_move_plan(&[node]) {
             return self.move_nodes_plan(&[node], 0.0, 0.0, Some((node, x, y)));
         }
@@ -886,6 +898,9 @@ impl TrackApi {
     /// sample count and the polyline as x, y, height triples]`. `issue_kinds()` holds the
     /// problems when not ok.
     pub fn preview_move_node(&mut self, node: u32, x: f64, y: f64) -> Vec<f64> {
+        if let Some(r) = self.entered(&[x], |a| a.preview_move_node(node, a.home(x), y)) {
+            return r;
+        }
         if self.nodes_use_move_plan(&[node]) {
             return self.preview_move_nodes_plan(&[node], 0.0, 0.0, Some((node, x, y)));
         }
@@ -972,6 +987,9 @@ impl TrackApi {
     /// between two of them keeps its shape, shifted whole; track from one of them to a node that
     /// stays reshapes as `move_node` does. Every node must be movable (`move_node`'s rule).
     pub fn move_nodes(&mut self, nodes: &[u32], dx: f64, dy: f64) -> u32 {
+        if let Some(r) = self.entered(&[], |a| a.move_nodes(nodes, dx, dy)) {
+            return r;
+        }
         if self.nodes_use_move_plan(nodes) {
             return self.move_nodes_plan(nodes, dx, dy, None);
         }
@@ -987,6 +1005,9 @@ impl TrackApi {
 
     /// What `move_nodes` would do, laid out as `preview_move_node`'s answer.
     pub fn preview_move_nodes(&mut self, nodes: &[u32], dx: f64, dy: f64) -> Vec<f64> {
+        if let Some(r) = self.entered(&[], |a| a.preview_move_nodes(nodes, dx, dy)) {
+            return r;
+        }
         if self.nodes_use_move_plan(nodes) {
             return self.preview_move_nodes_plan(nodes, dx, dy, None);
         }
@@ -1389,6 +1410,9 @@ impl TrackApi {
         }
         if !redo && self.take_back_owed(true) {
             return 0;
+        }
+        for op in self.w.step_ops(redo) {
+            self.make_room_for_op(&op);
         }
         if redo && self.answer_first {
             if let Some(r) = self.w.redo_click() {

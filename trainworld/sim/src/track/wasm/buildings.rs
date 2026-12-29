@@ -34,9 +34,11 @@ impl TrackApi {
     /// complex's name, T-3750). Paid at once, US$2,000 a m²; not undoable.
     /// 0 done (`last_building`, `building_charge`); 1 refused.
     pub fn add_building(&mut self, corners: &[f64], name: String) -> u32 {
+        if let Some(r) = self.entered(&ring(xs_of(corners, 2, 0)), |a| a.add_building(&a.home_rows(corners, 2, 0), name.clone())) {
+            return r;
+        }
         self.building_last = (u32::MAX, 0.0);
-        let mut c = corners_of(corners);
-        self.w.net.home_all(&mut c);
+        let c = corners_of(corners);
         if let Some(i) = building::refusal(&self.w.net, u32::MAX, &c) {
             return self.refuse(i);
         }
@@ -54,10 +56,12 @@ impl TrackApi {
     /// Give building `id` a new outline. Pays for the floor it did not cover before and refunds
     /// nothing for floor given up. 0 done (`building_charge`); 1 refused.
     pub fn reshape_building(&mut self, id: u32, corners: &[f64]) -> u32 {
+        if let Some(r) = self.entered(&ring(xs_of(corners, 2, 0)), |a| a.reshape_building(id, &a.home_rows(corners, 2, 0))) {
+            return r;
+        }
         self.building_last = (u32::MAX, 0.0);
         let Some(old) = self.building(id).map(|b| b.corners.clone()) else { return self.refuse(Issue::NoSuchBuilding { building: id }) };
-        let mut c = corners_of(corners);
-        self.w.net.home_all(&mut c);
+        let c = corners_of(corners);
         if let Some(i) = building::refusal(&self.w.net, id, &c) {
             return self.refuse(i);
         }
@@ -99,8 +103,10 @@ impl TrackApi {
     /// touches it, constructed ones of them]. Sets the issues to the refusal it would meet, if any
     /// (not money: compare the price with cash). Changes nothing.
     pub fn building_quote(&mut self, id: u32, corners: &[f64]) -> Vec<f64> {
-        let mut c = corners_of(corners);
-        self.w.net.home_all(&mut c);
+        if let Some(r) = self.entered(&ring(xs_of(corners, 2, 0)), |a| a.building_quote(id, &a.home_rows(corners, 2, 0))) {
+            return r;
+        }
+        let c = corners_of(corners);
         let net = &self.w.net;
         let area = building::area_m2(net, &c);
         let m2 = match self.building(id) {

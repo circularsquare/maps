@@ -65,7 +65,7 @@ pub const WORLD_W: f64 = 40_030_228.884;
 
 /// T-4248: the plane is a cylinder cut open along the seam, `Network::seam`: a network's points lie in
 /// `[seam, seam + WORLD_W)`, and no track, bus route or building of it crosses the cut, so a plain difference
-/// between two of them is right. A ferry's points run on from its first instead, across it if they must. Saves, and
+/// between two of them is right; the seam moves out of the way of one that would (`wasm/seam.rs`). A ferry's points run on from its first instead, across it if they must. Saves, and
 /// everything that asks about the world, get x in -180 to 180 (`fold`). In the game the seam stays at 180, where
 /// `SEAM_180` is, until the map can draw a network cut elsewhere; tests put it anywhere.
 pub const SEAM_OPEN: bool = cfg!(test);
@@ -85,6 +85,19 @@ pub fn home(x: f64, seam: f64) -> f64 {
 #[inline]
 pub fn fold(x: f64) -> f64 {
     home(x, SEAM_180)
+}
+
+/// How far west and east xs reach, each the short way from the one before: from the first in -180 to 180, so past 180
+/// where they cross it. None for none.
+pub fn span(xs: impl IntoIterator<Item = f64>) -> Option<[f64; 2]> {
+    let mut xs = xs.into_iter().map(fold);
+    let mut at = xs.next()?;
+    let mut b = [at; 2];
+    for x in xs {
+        at = near_x(x, at);
+        b = [b[0].min(at), b[1].max(at)];
+    }
+    Some(b)
 }
 
 /// An east-west plane difference the short way round. Unchanged (bit for bit) under half a world.

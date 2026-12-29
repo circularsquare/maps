@@ -787,7 +787,6 @@ impl TrackWorld {
 
     /// Cut the network's plane at `seam` instead (`Network::set_seam`). What edits owe is worked out first
     /// (`TrackApi::move_seam`), as `reload` drops it.
-    #[cfg(test)]
     pub(crate) fn move_seam(&mut self, seam: f64) {
         self.net.set_seam(seam);
         self.reload_running();

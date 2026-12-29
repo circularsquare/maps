@@ -260,16 +260,6 @@ impl TrackApi {
         self.w.reload();
     }
 
-    /// Cut the network's plane at `seam` instead (`frame::SEAM_OPEN`): the same network and the same trains, its points
-    /// in the range from there.
-    #[cfg(test)]
-    pub(crate) fn move_seam(&mut self, seam: f64) {
-        self.pay_owed();
-        self.w.move_seam(seam);
-        self.touched.everything();
-        self.kept.everything();
-    }
-
     /// Plane metres to [lon, lat] in the loaded network's frame.
     pub fn to_lonlat(&self, x: f64, y: f64) -> Vec<f64> {
         let (lon, lat) = self.w.net.frame().to_lonlat(x, y);

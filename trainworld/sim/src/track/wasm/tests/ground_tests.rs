@@ -1,23 +1,6 @@
 use super::*;
 use crate::track::lv::Lv;
-
-/// A terrain file (`cost::ClassGrid`) of one class over the whole degree block round a point.
-fn terrain_block(lon: f64, lat: f64, class: u8) -> Vec<u8> {
-    let (c0, r0) = (((lon + 180.0).floor() as i32) * 240, ((lat + 90.0).floor() as i32) * 240);
-    let mut b = crate::track::cost::TERRAIN_MAGIC.to_vec();
-    for v in [240u32, 240, c0 as u32, r0 as u32, 240] {
-        b.extend(v.to_le_bytes());
-    }
-    b.push(class);
-    let mut n = 240 * 240usize;
-    loop {
-        let x = (n & 0x7f) as u8;
-        n >>= 7;
-        if n == 0 { b.push(x); break; }
-        b.push(x | 0x80);
-    }
-    b
-}
+use crate::track::wasm::test_util::terrain_block;
 
 #[test]
 fn terrain_reprices_blueprints_and_spares_bored_tunnels() {

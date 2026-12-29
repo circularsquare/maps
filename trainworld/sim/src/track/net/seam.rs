@@ -1,9 +1,13 @@
 //! T-4248: where the network's plane is cut open (`frame::SEAM_OPEN` has the rule).
 
 use super::*;
+use crate::track::world::Op;
+use std::collections::BTreeMap;
 
-/// The least a gap may be to take the seam while a game runs, so that nothing the tools measure (a passage, a
-/// flyover) reaches over it, plane m.
+/// How near each other two things of the network may be with the seam between them, plane m: over the longest the tools
+/// measure (a passage, a flyover, under 3 km of ground) up to 60 degrees north or south.
+pub const SEAM_REACH: f64 = 6000.0;
+/// The least a gap may be to take the seam while a game runs, plane m.
 pub const SEAM_GAP: f64 = 6000.0;
 
 /// Points that run on: the first in the network's range, each other one the short way from the one before.
@@ -140,15 +144,7 @@ impl Network {
     /// crosses it.
     pub(crate) fn spans(&self) -> Vec<[f64; 2]> {
         let mut out = vec![];
-        let mut add = |xs: &mut dyn Iterator<Item = f64>| {
-            let Some(first) = xs.next().map(frame::fold) else { return };
-            let (mut at, mut b) = (first, [first; 2]);
-            for x in xs {
-                at = frame::near_x(frame::fold(x), at);
-                b = [b[0].min(at), b[1].max(at)];
-            }
-            out.push(b);
-        };
+        let mut add = |xs: &mut dyn Iterator<Item = f64>| out.extend(frame::span(xs));
         for n in 0..self.node_count() as u32 {
             if self.node_ok(n) {
                 add(&mut std::iter::once(self.node_x[n as usize]).chain(self.station_berth(n).map(|b| b[0])));
@@ -158,13 +154,6 @@ impl Network {
             if self.edge_ok(e) {
                 add(&mut self.edge_vertices(e).iter().map(|v| v.x));
             }
-        }
-        // (from the plan's own points: a load asks before anything is derived)
-        let plan = &self.move_plan;
-        for (&e, to) in plan.edges.iter().filter(|(&e, _)| self.edge_ok(e)) {
-            let end = |n: u32| plan.nodes.get(&n).map_or(self.node_x[n as usize], |p| p.0);
-            let ends = [self.edge_a[e as usize], self.edge_b[e as usize]].map(end);
-            add(&mut std::iter::once(ends[0]).chain(to.pis.iter().map(|p| p.x)).chain([ends[1]]));
         }
         for r in self.line_bus.iter().flatten() {
             for w in r.points.windows(2) {
@@ -177,7 +166,54 @@ impl Network {
         for k in self.keeps.iter().flatten() {
             add(&mut std::iter::once(k.x));
         }
+        out.extend(self.plan_spans(&self.move_plan));
         out
+    }
+
+    /// `spans` of what `op` puts down: each piece it lays or whose end it moves, and what else it holds at a place.
+    pub(crate) fn op_spans(&self, op: &Op) -> Vec<[f64; 2]> {
+        let mut flat = vec![op];
+        let mut k = 0;
+        while k < flat.len() {
+            if let Op::Batch(ops) = flat[k] {
+                flat.extend(ops);
+            }
+            k += 1;
+        }
+        let nodes: BTreeMap<u32, f64> = flat.iter().filter_map(|op| match op { Op::Node { id, data: Some(d) } => Some((*id, d.x)), _ => None }).collect();
+        let at = |n: u32| nodes.get(&n).copied().or_else(|| self.node_ok(n).then(|| self.node_x[n as usize]));
+        let mut out: Vec<[f64; 2]> = nodes.values().filter_map(|&x| frame::span([x])).collect();
+        let piece = |a: u32, b: u32, pis: &mut dyn Iterator<Item = f64>| frame::span(at(a).into_iter().chain(pis).chain(at(b)));
+        let ends: Vec<u32> = nodes.keys().copied().filter(|&n| self.node_ok(n)).flat_map(|n| self.node_ports[n as usize].ends().to_vec()).map(|c| c >> 1).collect();
+        for e in ends {
+            let i = e as usize;
+            out.extend(piece(self.edge_a[i], self.edge_b[i], &mut self.pis.get(self.edge_pis[i]).iter().map(|p| p.x)));
+        }
+        for op in flat {
+            match op {
+                Op::Edge { data: Some(d), .. } => out.extend(piece(d.a, d.b, &mut d.pis.iter().map(|p| p.x))),
+                Op::Station { node, data: Some(d) } => out.extend(frame::span(at(*node).into_iter().chain(d.berth.map(|b| b[0])))),
+                Op::Line { data: Some(d), .. } | Op::RestoreLine { data: Some(d), .. } | Op::CarryLine { data: Some(d), .. } => {
+                    let points = d.bus.as_ref().map_or(&[][..], |r| &r.points);
+                    out.extend(points.windows(2).filter_map(|w| frame::span(w.iter().map(|p| p[0]))));
+                }
+                Op::Keep { data: Some(d), .. } => out.extend(frame::span([d.x])),
+                Op::MovePlan(plan) => out.extend(self.plan_spans(plan)),
+                // (nodes are above; the rest hold no place)
+                Op::Batch(_) | Op::Node { .. } | Op::Edge { .. } | Op::Station { .. } | Op::Line { .. } | Op::RestoreLine { .. } | Op::CarryLine { .. } | Op::Keep { .. }
+                | Op::TrainCounts { .. } | Op::AutoTrains { .. } | Op::Weekend { .. } | Op::Rows { .. } | Op::Extra { .. } | Op::Hours { .. } | Op::Split { .. }
+                | Op::DeleteEdge { .. } | Op::Link { .. } | Op::Apart { .. } | Op::Conns { .. } | Op::Nudge(_) | Op::MoveTrain { .. } | Op::AutoSpace { .. }
+                | Op::DailySchedule { .. } | Op::Spread { .. } | Op::JoinSpread { .. } | Op::Laid(_) | Op::Outer { .. } => {}
+            }
+        }
+        out
+    }
+
+    /// The pieces `plan` moves, as it lays them (from its own points: a load asks before anything is derived).
+    fn plan_spans(&self, plan: &MovePlan) -> Vec<[f64; 2]> {
+        let end = |n: u32| plan.nodes.get(&n).map_or(self.node_x[n as usize], |p| p.0);
+        let moved = plan.edges.iter().filter(|(&e, _)| self.edge_ok(e));
+        moved.filter_map(|(&e, to)| frame::span([end(self.edge_a[e as usize])].into_iter().chain(to.pis.iter().map(|p| p.x)).chain([end(self.edge_b[e as usize])]))).collect()
     }
 
     /// The middle of the widest stretch of the world's round none of `spans` lies in, and its width; None where they

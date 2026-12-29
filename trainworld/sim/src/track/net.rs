@@ -1893,7 +1893,7 @@ pub(crate) use spread::{add_part, split_parts, Before, Covered, Room, SpreadAsk,
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 
 mod keeps;
-mod seam;
+pub(crate) mod seam;
 pub mod move_plan;
 mod turn_end;
 pub use turn_end::{AltWay, EndAlt, EndTurn, EndWhy};

@@ -149,6 +149,9 @@ impl TrackApi {
     /// or inside edge `id` near (x, y) (kind 2, 3, or 4) as an anchor, leaving the track whole (a station within a
     /// split's reach of a bare track end slides onto that end).
     pub fn add_station(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String) -> u32 {
+        if let Some(r) = self.entered(&[x], |a| a.add_station(kind, id, a.home(x), y, platform, name.clone())) {
+            return r;
+        }
         self.station_at(kind, id, x, y, platform, name, false, self.old_pick())
     }
 
@@ -157,12 +160,18 @@ impl TrackApi {
     /// tracks Side platforms, Outer and an island cover (2-16, 3-16 for Outer).
     #[allow(clippy::too_many_arguments)]
     pub fn add_station_as(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String, template: u8, count: u8, px: f64, py: f64) -> u32 {
+        if let Some(r) = self.entered(&[x], |a| a.add_station_as(kind, id, a.home(x), y, platform, name.clone(), template, count, a.home(px), py)) {
+            return r;
+        }
         self.station_at(kind, id, x, y, platform, name, false, Pick { template, count, pt: Some([px, py]), room: true })
     }
 
     /// T-3963: `preview_station` for `add_station_as`.
     #[allow(clippy::too_many_arguments)]
     pub fn preview_station_as(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, template: u8, count: u8, px: f64, py: f64) -> u32 {
+        if let Some(r) = self.entered(&[x], |a| a.preview_station_as(kind, id, a.home(x), y, platform, template, count, a.home(px), py)) {
+            return r;
+        }
         self.station_at(kind, id, x, y, platform, String::new(), true, Pick { template, count, pt: Some([px, py]), room: true })
     }
 
@@ -175,6 +184,9 @@ impl TrackApi {
     /// offset left of the run's centre line as drawn including spread push, and `face`). Empty when no pick resolves.
     #[allow(clippy::too_many_arguments)]
     pub fn preview_station_pick(&mut self, edge: u32, x: f64, y: f64, platform: u16, template: u8, count: u8, px: f64, py: f64) -> Vec<f64> {
+        if let Some(r) = self.entered(&[x], |a| a.preview_station_pick(edge, a.home(x), y, platform, template, count, a.home(px), py)) {
+            return r;
+        }
         self.clear_preview_shape();
         if !self.w.net.edge_ok(edge) {
             self.refuse(Issue::NoSuchEdge { edge });
@@ -388,6 +400,9 @@ impl TrackApi {
     /// (T-4249: the services as they are, `attempt`). 0 when it would work; otherwise
     /// `issue_kinds()` says why.
     pub fn preview_station(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16) -> u32 {
+        if let Some(r) = self.entered(&[x], |a| a.preview_station(kind, id, a.home(x), y, platform)) {
+            return r;
+        }
         self.station_at(kind, id, x, y, platform, String::new(), true, self.old_pick())
     }
 
@@ -610,12 +625,18 @@ impl TrackApi {
     /// are ordinary loose ends. On quad (`tracks` 4) one piece of 4 tracks with a platform on each (T-4776). 0 when placed;
     /// otherwise `issue_kinds()` says why.
     pub fn add_free_station(&mut self, ends: &[f64], tracks: u8, platform: u16, name: String) -> u32 {
+        if let Some(r) = self.entered(&self.route_xs(ends, &[]), |a| a.add_free_station(&a.home_rows(ends, 5, 2), tracks, platform, name.clone())) {
+            return r;
+        }
         self.free_station(ends, tracks, platform, name, false)
     }
 
     /// Whether `add_free_station` would succeed, tried and rolled back (the ghost); `station_cost`
     /// then holds what it would add to the blueprint, US$M.
     pub fn preview_free_station(&mut self, ends: &[f64], tracks: u8, platform: u16) -> u32 {
+        if let Some(r) = self.entered(&self.route_xs(ends, &[]), |a| a.preview_free_station(&a.home_rows(ends, 5, 2), tracks, platform)) {
+            return r;
+        }
         self.free_station(ends, tracks, platform, String::new(), true)
     }
 

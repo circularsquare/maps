@@ -776,6 +776,16 @@ impl TrackWorld {
         Ok(Local::Answered(EditResult::unpriced(dirty)))
     }
 
+    /// T-4248: what the next undo or redo puts back, one after another.
+    pub(crate) fn step_ops(&self, redo: bool) -> Vec<Op> {
+        if !redo {
+            // (with the edits off the history above it)
+            let from = self.undo.iter().rposition(|b| b.again.is_none()).unwrap_or(self.undo.len());
+            return self.undo[from..].iter().rev().map(|b| b.step.0.clone()).collect();
+        }
+        self.redo.last().map_or_else(Vec::new, |(step, _, more)| std::iter::once(&step.0).chain(more).cloned().collect())
+    }
+
     /// T-6560: an undo or redo of an edit marked `Rates::local` (changed nothing running trains read),
     /// answered from what it touches without running services first; `Local::Whole` otherwise (nothing changed).
     pub fn step_local(&mut self, redo: bool) -> Option<Result<Local, Vec<Issue>>> {

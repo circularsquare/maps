@@ -263,6 +263,8 @@ pub struct TrackApi {
     last_port: u32,
     /// T-3378: the node the last `add_brt_station` added, `u32::MAX` if it was refused.
     last_brt_station: u32,
+    /// T-4248: a call from the page is being answered with its positions homed (`entered`)
+    entering: bool,
     /// T-4080: the kept stop the last `name_keep` or `connect_keep` left (`last_keep`).
     last_keep: u32,
     /// T-3647: the save level of the game the next `load` opens (`set_load_level`), else this build's.
@@ -487,6 +489,7 @@ impl TrackApi {
             link_charge: 0.0,
             last_port: u32::MAX,
             last_brt_station: u32::MAX,
+            entering: false,
             last_keep: u32::MAX,
             load_level: save::LEVEL,
             mend: Default::default(),
@@ -522,6 +525,8 @@ mod edits;
 mod draw;
 mod end_join;
 mod route;
+mod seam;
+use seam::{ring, xs_of};
 mod bridges;
 mod stations;
 mod station_hover;

@@ -41,6 +41,9 @@ impl TrackApi {
     /// (`bus::plan`).
     #[allow(clippy::too_many_arguments)]
     pub fn set_bus_line(&mut self, id: u32, points: &[f64], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, colour: u32, name: String) -> u32 {
+        if let Some(r) = self.entered(&xs_of(points, 3, 0), |a| a.set_bus_line(id, &a.home_rows(points, 3, 0), high, medium, low, dwell_s, turnaround_s, colour, name.clone())) {
+            return r;
+        }
         let (pts, kinds) = points_from(points);
         if !bus::route_ok(&self.w.net, &pts, &kinds) {
             return self.refuse(Issue::LinePath { line: id });
@@ -59,6 +62,9 @@ impl TrackApi {
     /// Draw a bus line's route again, keeping everything else. A constructed route stays
     /// constructed: the edit pays for any longer road and is final, like constructed track.
     pub fn set_bus_route(&mut self, id: u32, points: &[f64]) -> u32 {
+        if let Some(r) = self.entered(&xs_of(points, 3, 0), |a| a.set_bus_route(id, &a.home_rows(points, 3, 0))) {
+            return r;
+        }
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let (pts, kinds) = points_from(points);
         let Some(r) = d.bus.as_mut() else { return self.refuse(Issue::LinePath { line: id }) };
@@ -197,15 +203,18 @@ impl TrackApi {
     /// the stop nearest (x, y). The ends stay, a loop keeps one stop between (T-3123), and a click that
     /// changes no stop is no edit.
     pub fn set_bus_stop(&mut self, id: u32, x: f64, y: f64, on: bool) -> u32 {
+        let x = self.home(x);
         self.bus_stop_edit(id, x, y, on.then_some(HandAt::Near))
     }
     /// T-4069: as `set_bus_stop` putting a stop on, but exactly where the route is nearest (x, y), never
     /// as a station's stop.
     pub fn set_bus_stop_exact(&mut self, id: u32, x: f64, y: f64) -> u32 {
+        let x = self.home(x);
         self.bus_stop_edit(id, x, y, Some(HandAt::Exact))
     }
     /// T-6490: as `set_bus_stop` putting a stop on, at `station` (its stop node), where it stays whatever is built nearer.
     pub fn set_bus_stop_at(&mut self, id: u32, x: f64, y: f64, station: u32) -> u32 {
+        let x = self.home(x);
         if !self.w.net.is_station(station) {
             return self.refuse(Issue::StopNotStation { line: id, node: station });
         }
@@ -215,6 +224,7 @@ impl TrackApi {
     /// 0 (goes), 1 (already this station's stop), or 2 (too close), and (x, y) is the landing point on the route.
     /// Empty when the line, route, or station is invalid or full.
     pub fn bus_stop_try(&self, id: u32, x: f64, y: f64, exact: bool, station: u32) -> Vec<f64> {
+        let x = self.home(x);
         let at = if exact {
             HandAt::Exact
         } else if station != u32::MAX {
@@ -438,7 +448,10 @@ impl TrackApi {
     /// The drawing tool's quote for a route not yet a line (`line`: the line it would replace, or
     /// any id no line has): [road m, US$M, 1 if it makes a line, stop count, then x, y, kind,
     /// station node or -1 per stop, then street stop count and x, y per street stop].
-    pub fn bus_quote(&self, line: u32, points: &[f64]) -> Vec<f64> {
+    pub fn bus_quote(&mut self, line: u32, points: &[f64]) -> Vec<f64> {
+        if let Some(r) = self.entered(&xs_of(points, 3, 0), |a| a.bus_quote(line, &a.home_rows(points, 3, 0))) {
+            return r;
+        }
         let net = &self.w.net;
         let (pts, kinds) = points_from(points);
         let ok = bus::route_ok(net, &pts, &kinds);
@@ -481,6 +494,9 @@ impl TrackApi {
     /// T-3378: add a blueprint BRT station at (x, y), on no track, its platform along a road running on `heading`
     /// (plane radians; the app found the road). 0 when added; `last_brt_station` is then its node.
     pub fn add_brt_station(&mut self, x: f64, y: f64, heading: f64, name: String) -> u32 {
+        if let Some(r) = self.entered(&[x], |a| a.add_brt_station(a.home(x), y, heading, name.clone())) {
+            return r;
+        }
         let (r, node) = self.road_station(x, y, BRT_STATION_PLATFORM, name, Some(heading as f32 as f64), None, false);
         self.last_brt_station = if r == 0 { node } else { u32::MAX };
         r
@@ -488,6 +504,9 @@ impl TrackApi {
     /// Whether `add_brt_station` with these arguments would succeed, tried and rolled back (T-4989: the ghost); 0 when it
     /// would, otherwise `issue_kinds()` says why.
     pub fn preview_brt_station(&mut self, x: f64, y: f64, heading: f64) -> u32 {
+        if let Some(r) = self.entered(&[x], |a| a.preview_brt_station(a.home(x), y, heading)) {
+            return r;
+        }
         self.road_station(x, y, BRT_STATION_PLATFORM, String::new(), Some(heading as f32 as f64), None, true).0
     }
 
