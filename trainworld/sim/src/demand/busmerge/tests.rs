@@ -38,6 +38,9 @@ fn runs_along_a_line() {
     assert_eq!(l.stops, vec![0, 1, 2], "{:?}", l.stops);
     assert_eq!(l.st_map, vec![0, 0, 1, 1, 2, 2]);
     assert_eq!(f.sizes(), (12, 6));
+    let half = f.half_runs();
+    let inner: Vec<_> = f.next.iter().enumerate().map(|(i, &j)| if j == NONE { 0. } else { half[i] + half[j as usize] }).collect();
+    assert_eq!(inner, [1., 1., 0., 1., 1., 0.]);
     // run 0: [0,1] [2,3] [4,5]: hops 30 + 60 + 30, 30 + 60 + 30, 0
     assert_eq!(&l.times[..3], &[120.0, 120.0, 0.0]);
     // run 1 (stop k to k - 1): 0 at the first
@@ -45,6 +48,30 @@ fn runs_along_a_line() {
     assert_eq!(l.stop_xy, vec![100.0, 0.0, 500.0, 0.0, 900.0, 0.0]);
     let none = lay(&xy, &off, &stops, &times, false);
     assert!(none.fold.is_none() && none.stops == stops);
+}
+
+// docs/track-and-service.md "Fares and the ledgers"
+#[test]
+fn stop_fares_use_real_bus_endpoints_in_trip_explorer() {
+    use crate::demand::{api::FareInputs, kernel::*, trip::routes_at};
+    let (xy, off, stops, times) = line(6, 200.);
+    let layout = lay(&xy, &off, &stops, &times, true);
+    let f = layout.fold.as_ref().expect("merged");
+    let mut net = common_test_net(&[&layout.stops], &[12.], &[2.]);
+    net.line_kind = vec![crate::demand::network::LineKind::Bus];
+    let p = Params { xfer_walk_m: 0., fare_w: 1., ..Params::default() };
+    let mut g = service_graph(&net, &p, true, Some(f));
+    FareInputs { per_stop: 1., ..Default::default() }.put(&mut g, &p);
+    let sk = skims(&g, &p);
+    let mut od = [0.; 16];
+    od[2] = 1.;
+    assert_eq!(assign(&g, &sk, &od).rn_fare_x.iter().sum::<f32>(), 3.);
+    for (from, to, price) in [(0, 5, 4.), (1, 4, 2.)] {
+        let fold = Some((f, f.rn_pos(from), f.rn_pos(to)));
+        let leg = routes_at(&g, &sk, &p, 0, 2, 0.01, fold)[0].1[0];
+        assert_eq!((leg.rn_from, leg.rn_to), (from as u32, to as u32));
+        assert_eq!(leg.fare, price);
+    }
 }
 
 /// T-4094: split figures keep their totals, the loads inside a run move between the load in and out

@@ -1638,11 +1638,12 @@ impl EverydayApi {
         Ok(())
     }
     pub fn set_fare_curve(&mut self, knots: &[f32]) -> Result<(), String> {
-        self.engine.set_fare_curve(knots)?;
-        if self.engine.same == 0 {
-            self.per.iter_mut().for_each(|v| *v = None);
-        }
-        Ok(())
+        let r = self.engine.set_fare_curve(knots);
+        self.sync_fare(r)
+    }
+    pub fn set_per_stop(&mut self, usd: f32, at: &[f32]) -> Result<(), String> {
+        let r = self.engine.set_per_stop(usd, at);
+        self.sync_fare(r)
     }
     pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
         self.engine.set_fare_limit(usd, usd_per_km);
@@ -1652,19 +1653,14 @@ impl EverydayApi {
     }
     /// T-1801: `DemandApi::set_transfer_fare`.
     pub fn set_transfer_fare(&mut self, usd: f32) -> Result<(), String> {
-        self.engine.set_transfer_fare(usd)?;
-        if self.engine.same == 0 {
-            self.per.iter_mut().for_each(|v| *v = None);
-        }
-        Ok(())
+        let r = self.engine.set_transfer_fare(usd);
+        self.sync_fare(r)
     }
     pub fn solve(&mut self, q: usize) -> bool {
         if q >= PERIODS {
             return false;
         }
-        let Some(svc) = &self.engine.svc else {
-            return false;
-        };
+        let Some(svc) = &self.engine.svc else { return false };
         let t = now_ms();
         let (h0, h1) = PERIOD_HOURS[q];
         let p = Params {
@@ -1675,7 +1671,7 @@ impl EverydayApi {
             ..self.engine.base.everyday()
         };
         let net = DemandApi::period_net(svc, q);
-        let mut g = build_graph(&net, &p);
+        let mut g = self.engine.fares.graph(&net, &p, svc);
         self.engine.fares.put(&mut g, &self.engine.base);
         let fac = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &fac);
@@ -1709,9 +1705,7 @@ impl EverydayApi {
     /// T-1538: `DemandApi::estimate`: period `to` from `from`'s free-flow solve, each purpose's
     /// figures scaled by its trips in the two periods, the pairs' mode shares kept.
     pub fn estimate(&mut self, from: usize, to: usize) -> bool {
-        let Some(svc) = &self.engine.svc else {
-            return false;
-        };
+        let Some(svc) = &self.engine.svc else { return false };
         let Some(Some(src)) = self.per.get(from) else {
             return false;
         };
@@ -1727,7 +1721,7 @@ impl EverydayApi {
             ..self.engine.base.everyday()
         };
         let net = DemandApi::period_net(svc, to);
-        let mut g = build_graph(&net, &p);
+        let mut g = self.engine.fares.graph(&net, &p, svc);
         if g.rn_ride.len() != src.g.rn_ride.len() || g.n != src.g.n {
             return false;
         }

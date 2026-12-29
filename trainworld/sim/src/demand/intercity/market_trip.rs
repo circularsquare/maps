@@ -4,11 +4,11 @@
 //! access lists, the station pairs' logsum, the logit against the pair's car or plane), every
 //! solvable pair whether the sampled solve carries it or not (T-780), added up by the pair's trips;
 //! then the station pairs and the routes the rail riders take through the period's strategies
-//! (`trip::routes`). Nothing here changes any state.
+//! (`trip::routes_at`). Nothing here changes any state.
 
 use super::market::PairEnd;
 use super::*;
-use crate::demand::trip::routes;
+use crate::demand::trip::routes_at;
 
 /// Numbers in the answer's head and per station pair (`IntercityApi::market_trip`); a leg is
 /// `trip::LEG_LEN` numbers.
@@ -538,16 +538,10 @@ impl IntercityApi {
         let shares: Vec<f32> = pairs.iter().map(|&(_, (x, _, _))| (x / of) as f32).collect();
         let mut all_routes = pick_routes(&shares, |pi, min| {
             let (sa, sb) = pairs[pi].0;
-            routes(g, &sk, p, sa as usize, sb as usize, min)
+            routes_at(g, &sk, p, sa as usize, sb as usize, min, fold.map(|(f, _)| (f, centre(sa), centre(sb))))
         });
         if !rides {
             all_routes = unridden(all_routes);
-        }
-        if let Some((f, _)) = fold {
-            for (pi, _, legs) in all_routes.iter_mut() {
-                let (sa, sb) = pairs[*pi].0;
-                f.map_legs(legs, centre(sa), centre(sb));
-            }
         }
         h[11] = pairs.len() as f64;
         h[12] = all_routes.len() as f64;

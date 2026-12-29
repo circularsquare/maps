@@ -10,8 +10,9 @@
 import { figuresFit, runsFit } from "./lineRuns";
 import { computed, signal } from "@preact/signals";
 import { allLong, demandUpdating, demandView, type DemandView, type PurposeDemand } from "./demand";
-import { fareAt, type FareNode } from "./fareCurve";
-import { lineGeo } from "./moneyRules";
+import { fareAt, meanStopDiscount, perStopFare, type FareNode } from "./fareCurve";
+import { fareMulOf, lineGeo } from "./moneyRules";
+import { loadDiagramWasm, type DiagramWasm } from "../diagram/carryWasm";
 import { incomeByDay, moneyState, stopScales } from "./money";
 import { DAY_KINDS } from "./days";
 import { PERIODS } from "./periods";
@@ -26,13 +27,15 @@ export interface FareEstimate {
   faresNow: number;
 }
 
+const stopMath = signal<DiagramWasm | null>(null);
+
 /** The curve the shown demand was solved with, from a fare edit until demand has solved it. */
-const pending = signal<{ nodes: FareNode[]; version: number } | null>(null);
+const pending = signal<{ nodes: FareNode[]; perStop: number; version: number } | null>(null);
 
 /** A fare curve edit is about to be sent: the shown demand keeps the curve before it until solved. */
 export function noteFareEdit() {
   const m = moneyState.peek();
-  if (!pending.peek() && m) pending.value = { nodes: m.fares.nodes.map((n) => [...n] as FareNode), version: demandView.peek()?.version ?? -1 };
+  if (!pending.peek() && m) pending.value = { perStop: perStopFare(m.fares), nodes: m.fares.nodes.map((n) => [...n] as FareNode), version: demandView.peek()?.version ?? -1 };
 }
 
 /** Whether demand has solved every fare edit (and then forgets the curve before them). */
@@ -55,6 +58,7 @@ function curveChange(dv: DemandView, lines: PurposeDemand["lines"] | undefined, 
   let trips = 0, dCurve = 0, dCharged = 0;
   if (!w || !m || !lines) return { trips, dCurve, dCharged };
   const byId = stopsById(w);
+  const after = perStopFare(m.fares), before = settled.value ? after : pending.value?.perStop ?? after;
   const boardings = w.save.lines.reduce((a, l) => a + (dv.lines.get(l.id)?.ridersPerDay ?? 0), 0);
   const perBoarding = boardings > 0 ? Math.min(1, dv.railTripsPerDay / boardings) : 1;
   for (const l of w.save.lines) {
@@ -69,11 +73,22 @@ function curveChange(dv: DemandView, lines: PurposeDemand["lines"] | undefined, 
     const total = pkm.reduce((a, b) => a + b, 0);
     const rides = dm.ridersPerDay * perBoarding;
     if (!(total > 0 && rides > 0)) continue;
+    const visits = before || after ? dm.loads.reduce((sum, seg) => sum + seg.reduce((a, b) => a + b, 0), 0) : 0;
+    const calls = Math.max(0, visits - dm.ridersPerDay) / rides;
+    const mul = before || after ? fareMulOf(l.id, st, m.fares) : 1;
+    const charge = (nodes: FareNode[], amount: number) => amount >= 0 ? amount
+      : meanStopDiscount(stopMath.value!, nodes, amount, total / visits, mul);
+    const old = charge(from, before), next = charge(to, after);
+    const cost = (nodes: FareNode[], km: number, rate: number) => {
+      const fare = spreadAt(nodes, km);
+      return fare + Math.max(calls * rate, mul * (nodes[0][1] - fare));
+    };
+    const difference = (km: number) => cost(to, km, next) - cost(from, km, old);
     for (const pk of pkm) {
       const t = (rides * pk) / total;
       if (!(t > 0)) continue;
-      const d = spreadAt(to, pk / t) - spreadAt(from, pk / t);
-      const dr = reach === 1 ? d : spreadAt(to, (reach * pk) / t) - spreadAt(from, (reach * pk) / t);
+      const d = difference(pk / t);
+      const dr = reach === 1 ? d : difference((reach * pk) / t);
       trips += t;
       dCurve += t * dr;
       dCharged += t * d * scale;
@@ -88,6 +103,10 @@ export function estimateFares(to: FareNode[]): FareEstimate | null {
   const dv = demandView.value, m = moneyState.value;
   const fs = dv?.fareSense;
   if (!dv || !m || !fs || !(dv.railTripsPerDay > 0)) return null;
+  if ((perStopFare(m.fares) < 0 || (pending.value?.perStop ?? 0) < 0) && !stopMath.value) {
+    void loadDiagramWasm().then((sim) => { stopMath.value = sim; });
+    return null;
+  }
   const from = (settled.value ? null : pending.value?.nodes) ?? m.fares.nodes;
   const fin = (v: number, or = 0) => (Number.isFinite(v) ? v : or);
   // each layer's fare change at its trips as their sensitivity weighs them: a trip's length

@@ -775,6 +775,9 @@ export function setHours(cuts: number[], line?: LineId) {
 export function setFares(nodes: FareNode[]) {
   return edit({ op: "fares", nodes: tidyNodes(nodes) });
 }
+export function setFarePerStop(perStop: number) {
+  return edit({ op: "fares", perStop });
+}
 
 /** T-4617: a sandbox's border multiplier for pair `pair` ("DE|FR"), null for the pair's own; through game/fareUndo.ts */
 export function setBorder(pair: string, value: number | null) {

@@ -68,7 +68,20 @@ a new game's matches real fares, T-1521), charged once per trip including transf
 length: the base times the mean of the fare scales of the first and last stops (`set_base_at`,
 `base_pair`), and each stretch times the mean of its two stops' fare scales (`set_fare_mul`,
 `meanScale`), so both directions cost the same and riders weigh the exact fare income charges
-(T-6525; a stop outside every city zone takes its nearest city's). **A transfer fare** (T-1801, `Params::xfer_fare`, $0 in a new game) is paid on each
+(T-6525; a stop outside every city zone takes its nearest city's). **Fare per stop** (T-3744) applies on staying aboard at a served call.
+Each call uses its station's fare scale. A discount is limited to the incoming hop's distance fare.
+With a discount, search uses the average slope from the first to last point. The station pair still
+pays the curve on its distance. Search gives the discount on arrival and takes it back on alighting.
+At a through stop where both route nodes allow alighting, only the arrival offers a way off. For a surcharge it distinguishes
+riders staying aboard from riders boarding here. A zone price or a bend can leave less to discount
+than the hops allowed. Outwards from the destination, `ZoneWork` then holds each hop's discount to the
+distance fare the rest of the trip has left on its most discounted route. Riders weigh, pay and see those
+same amounts, so the three agree where riders split, at the start or at a change. The base floor
+precedes the trip limit and transfer fares.
+Merged bus groups use the midpoint for demand and the selected endpoints in Trip Explorer.
+Ferry fans pay the stop charge at full money weight, with the same limit on each hop into a call, and
+never more off than the sailing's distance fare.
+**A transfer fare** (T-1801, `Params::xfer_fare`, $0 in a new game) is paid on each
 boarding after a trip's first, a change within a station complex included and a ride through an end
 where the train carries on not one, in the curve's units times the rider's country's (or city's) scale, at `fare_w`.
 It is in each boarding's cost with the change's fixed minutes (`Params::change_min`), which the

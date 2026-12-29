@@ -102,7 +102,7 @@ impl IntercityApi {
             ..self.base.clone()
         };
         let net = DemandApi::period_net(svc, q);
-        let mut g = build_graph(&net, &p);
+        let mut g = self.fares.graph(&net, &p, svc);
         self.fares.put(&mut g, &self.base);
         let no_crowding = vec![1.0; g.rn_ride.len()];
         set_crowding(&mut g, &no_crowding);
@@ -268,6 +268,9 @@ impl IntercityApi {
     /// own (`WorldIn::fare_w`).
     pub fn set_fare_weight(&mut self, w: f32) -> Result<(), String> {
         FareInputs::set_weight(&mut self.base, w).map(|c| self.refare(c))
+    }
+    pub fn set_per_stop(&mut self, usd: f32, at: &[f32]) -> Result<(), String> {
+        self.fares.set_per_stop(self.svc.as_ref(), usd, at).map(|c| self.refare(c))
     }
     pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
         let changed = self.fares.set_limit(usd, usd_per_km);

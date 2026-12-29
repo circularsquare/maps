@@ -1023,6 +1023,8 @@ mod access;
 mod subzones;
 mod places;
 mod search;
+mod stop_fares;
+pub(crate) use stop_fares::*;
 mod mode;
 mod choice;
 mod assign;
@@ -1045,3 +1047,5 @@ pub use shared::*;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(crate) use tests::common_test_net;

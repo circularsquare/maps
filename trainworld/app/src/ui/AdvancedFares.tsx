@@ -2,14 +2,12 @@
 // schedule panel. Everything the Money tab's fare rows set, plus points added to and removed from the
 // curve (1 to 12, "Add point" then a click on the graph), and every country's (T-3766: or every city's) multiple
 // and base fare.
-// Room is left below the countries for fare zones (T-3740) and a fare per stop (T-3744).
 // docs/ui-panels.md "Advanced fares".
 
 import { FareLimitNote } from "./MoneyText";
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ComponentChildren } from "preact";
-import { brtFare, busFare, fareAt, isCustomCurve, passesLimit, MAX_NODES, NODE_KM, scaleNodes, transferFare, type FareArea, type FareNode, type Fares } from "../game/fareCurve";
+import { brtFare, busFare, fareAt, isCustomCurve, passesLimit, MAX_NODES, NODE_KM, scaleNodes, perStopFare, transferFare, type FareArea, type FareNode, type Fares } from "../game/fareCurve";
 import { chargedPrices, MAX_ZONES } from "../game/fareZones";
 import { newArea, removeArea, renameArea, setAreaOff, setZonePrice, startPainting, topZone } from "../game/fareZonePaint";
 import { roundTo } from "../game/currency";
@@ -17,7 +15,7 @@ import { countryFareScales, faresIn } from "../game/fareDefault";
 import { cityById, isCity, zoneCountry } from "../game/cities";
 import { goToCity } from "./Cities";
 import { moneyState, stationCity, stationCountry } from "../game/money";
-import { undoKeys, changeFares } from "../game/fareUndo";
+import { undoKeys, changeFarePerStop, changeFares } from "../game/fareUndo";
 import { ask, selection } from "../game/ui";
 import { setFareByCity, setFareRef, world } from "../game/world";
 import { currencySpec, fromShown, price, priceTyped, toShown, unitMetres, unitShort } from "../game/format";
@@ -147,10 +145,22 @@ function FareAreas({ f, scale }: { f: Fares; scale: number }) {
   );
 }
 
-/** T-3915: the kinds' multiples, each only while one of its lines exists, and the transfer fare: high speed, bus and
- * BRT, then the transfer fare, on the left, the boat sizes on the right, where the panel has the room (`.af-cols`);
- * one column, the transfer fare last, where it hasn't, or when there are no boats. */
-function KindFareRows({ f, transfer }: { f: Fares; transfer: ComponentChildren }) {
+function FarePerStopRow({ f, scale }: { f: Fares; scale: number }) {
+  const grain = currencySpec().grain;
+  const shown = roundTo(toShown(perStopFare(f) * scale), grain);
+  const set = (v: number) => void changeFarePerStop(fromShown(v) / scale);
+  const sign = shown < 0 ? "−" : shown > 0 ? "+" : "";
+  return (
+    <li>
+      <span class="fr-what">{t("advancedFares.perStop")}</span>
+      <Stepper value={sign + price(fromShown(Math.abs(shown)))} wide label={t("advancedFares.perStopLabel")} onStep={(d) => set(shown + d * grain)}
+        type={{ text: priceTyped(fromShown(shown)), set, parse: (s) => parseFloat(s.replace("−", "-").replace(/[^0-9.\-]/g, "")), tip: t("advancedFares.perStopTip") }} />
+      <span />
+    </li>
+  );
+}
+
+function KindFareRows({ f, scale }: { f: Fares; scale: number }) {
   const w = world.value;
   if (!w) return null;
   const k = fareKindsInUse(w);
@@ -159,13 +169,15 @@ function KindFareRows({ f, transfer }: { f: Fares; transfer: ComponentChildren }
     {k.maglev && <RailFareRow kind="maglev" fares={f} />}
     {k.bus && <BusFareRow mul={busFare(f)} />}
     {k.brt && <BusFareRow mul={brtFare(f)} brt />}
+    <TransferFareRow fare={transferFare(f)} base={f.nodes[0]?.[1] ?? f.base} scale={scale} />
+    <FarePerStopRow f={f} scale={scale} />
   </>;
-  if (!k.boats.length) return <>{left}{transfer}</>;
+  if (!k.boats.length) return left;
   // Medium's row ("Ferry") with any ferry line, as before T-3915; Small's and Large's with a line of theirs
   const sizes = ([0, 1, 2] as const).filter((b) => b === 1 || k.boats.includes(b));
   return (
     <li class="af-cols">
-      <ul class="rows fare-rows">{left}{transfer}</ul>
+      <ul class="rows fare-rows">{left}</ul>
       <ul class="rows fare-rows"><FerryFareRows fares={f} sizes={sizes} /></ul>
     </li>
   );
@@ -243,7 +255,7 @@ function Panel({ start }: { start: string }) {
                 {custom && <button class="btn text mini" onClick={simple}>{t("advancedFares.simple")}</button>}
               </span>
             </li>
-            <KindFareRows f={f} transfer={<TransferFareRow fare={transferFare(f)} base={f.nodes[0]?.[1] ?? f.base} scale={scale} />} />
+            <KindFareRows f={f} scale={scale} />
             {passesLimit(shown, 1) && <FareLimitNote />}
           </>} />
         <FareEffect preview={panelPreview.value} scale={scale} />

@@ -28,6 +28,7 @@ pub struct FanCosts {
     pub first: Vec<u16>,
     /// ports x ports: the ride's boarding and alighting route nodes
     pub ride: Vec<(u32, u32)>,
+    pub(crate) stop_fare: Vec<f32>,
     /// stations with any `via` from them (`row`) or to them (`col`)
     pub row: Vec<bool>,
     pub col: Vec<bool>,
@@ -74,6 +75,8 @@ impl FanCosts {
         // boarding as the search has it (the wait and the change's fixed cost, `rn_left`)
         let mut fr = vec![f32::INFINITY; np * np];
         let mut ride = vec![(NONE, NONE); np * np];
+        let curve = &g.fare_curve;
+        let mut stop_fare = if curve.per_stop != 0.0 { vec![0.0; np * np] } else { vec![] };
         for r in (0..nr).filter(|&r| is_ferry(r) && g.rn_tph[r] > 0.0) {
             let st = g.rn_station[r] as usize;
             let Some(board) = (g.adj_off[st] as usize..g.adj_off[st + 1] as usize).find(|&e| g.adj_to[e] as usize == s + r) else {
@@ -82,17 +85,30 @@ impl FanCosts {
             let i = port_of[st] as usize;
             let mut c = g.adj_cost[board] + g.rn_left[r];
             let mut x = r;
+            let (mut stops, mut distance) = (0f32, 0f32);
             for _ in 0..nr {
                 let node = s + x;
                 let Some(e) = (g.adj_off[node] as usize..g.adj_off[node + 1] as usize).find(|&e| g.adj_seg[e] as usize == node) else {
                     break;
                 };
                 c += FAN_RIDE_W * (g.adj_cost[e] - g.rn_fare[x]) + g.rn_fare[x];
+                let prev = x;
                 x = g.adj_to[e] as usize - s;
-                let j = port_of[g.rn_station[x] as usize] as usize;
-                if j != i && c < fr[i * np + j] {
-                    fr[i * np + j] = c;
+                let to = g.rn_station[x] as usize;
+                let j = port_of[to] as usize;
+                let priced = curve.per_stop != 0.0;
+                let can_leave = !priced || (g.adj_off[s + x]..g.adj_off[s + x + 1]).any(|e| g.adj_to[e as usize] as usize == to);
+                let price = if priced { c + stops } else { c };
+                if j != i && can_leave && price < fr[i * np + j] {
+                    fr[i * np + j] = price;
+                    if priced {
+                        stop_fare[i * np + j] = stops;
+                    }
                     ride[i * np + j] = (r as u32, x as u32);
+                }
+                if priced {
+                    distance += g.rn_fare[prev];
+                    stops = (stops + g.stop_charge(prev, true)).max(-distance);
                 }
                 if x == r {
                     break;
@@ -178,7 +194,12 @@ impl FanCosts {
         if !row.contains(&true) {
             return None;
         }
-        Some(FanCosts { at: pl.at.to_vec(), ports, port_at, cost, via, first, ride, row, col })
+        Some(FanCosts { at: pl.at.to_vec(), ports, port_at, cost, via, first, ride, stop_fare, row, col })
+    }
+    pub(crate) fn add_fare(&self, ij: usize, riders: f32, fare: &mut [f32]) {
+        if let Some(&x) = self.stop_fare.get(ij) {
+            fare[self.ride[ij].0 as usize] += x * riders;
+        }
     }
     pub fn np(&self) -> usize {
         self.ports.len()
@@ -333,6 +354,7 @@ impl CommuteFans {
             }
             let (p, q) = (self.fc.ports[ij / np] as usize, self.fc.ports[ij % np] as usize);
             let (rb, ra) = (self.fc.ride[ij].0 as usize, self.fc.ride[ij].1 as usize);
+            self.fc.add_fare(ij, x, &mut l.rn_fare_x);
             l.board[p] += x;
             l.rn_board[rb] += x;
             let mut r = rb;

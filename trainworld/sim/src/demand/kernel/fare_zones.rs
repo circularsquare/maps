@@ -18,10 +18,18 @@ use super::*;
 // frequency: exact on a single route; where riders split onto rides that open zone runs in one
 // area, the runs' lowest and highest zones are averaged before pricing (a fraction of a zone takes
 // the line between two prices), and where they open runs in different areas each run ends there.
+//
+// A discount per stop is settled here too (T-3744). Outwards from the destination, each hop's is
+// held to the distance fare the rest of the trip has left on its most discounted route, so no route
+// goes below the base. The hop then has one amount for this destination, and since the search, the
+// loads and the trip explorer all add those up, they agree wherever riders split.
 
 /// The rest of a ride from a route node to the station it alights at.
 #[derive(Clone, Copy, Default)]
 struct Ride {
+    /// the stop charges from here on, as the search has them and as held
+    raw: f32,
+    charge: f32,
     /// the area (index + 1) of the station it alights at; 0 for none
     a: u32,
     /// the lowest and highest zone of that area it stops at or passes from here on
@@ -37,6 +45,13 @@ struct Ride {
 /// before it may join it), and what follows.
 #[derive(Clone, Copy, Default)]
 struct ZState {
+    /// the expected stop charges, as the search has them and as held, and the held ones of the route
+    /// with the biggest discount
+    raw: f32,
+    charge: f32,
+    least: f32,
+    /// all rides' km
+    k: f32,
     /// the chance the trip from here starts with a zone ride
     p: f32,
     /// that run's area, its lowest and highest zone, km and weighted km (given it is open)
@@ -80,7 +95,67 @@ pub struct ZoneWork {
     br: Vec<(f32, ZState)>,
 }
 
+impl ZState {
+    fn distance_extra(&self, curve: &FareCurve) -> f32 {
+        if self.d > 0.0 { curve.extra(self.d) * self.dw / self.d } else { 0.0 }
+    }
+
+    fn kw(&self) -> f32 {
+        self.dw + self.zk + self.p * self.okw
+    }
+
+    /// The distance and zone fare over the base, before stop charges.
+    fn fare(&self, g: &Graph) -> f32 {
+        let c = &g.fare_curve;
+        c.rate * self.kw() + self.rest + self.p * run_fare(&c.zones, g, self) + self.distance_extra(c)
+    }
+}
+
 impl ZoneWork {
+    /// The trip boarding the ride `rd` at route node `r`.
+    fn boarded(&self, g: &Graph, r: usize, rd: Ride) -> ZState {
+        let c = if rd.cont == NONE { ZState::default() } else { self.zs[rd.cont as usize] };
+        board(&g.fare_curve.zones, g, r, rd, c)
+    }
+
+    /// The ride from route node `r` through its next stop, `charge` the stop charge on that hop.
+    fn ride_on(&self, g: &Graph, r: usize, km: f32, kmw: f32, charge: f32) -> Ride {
+        let mut rd = hop_ride(&g.fare_curve.zones, g, r, self.ride[g.rn_next[r] as usize - g.n_st], km, kmw);
+        if g.fare_curve.floor_needed() {
+            let t = self.boarded(g, r, rd);
+            rd.raw += charge;
+            rd.charge += charge.max(-(t.fare(g) + t.least));
+        }
+        rd
+    }
+
+    fn departure(&self, g: &Graph, r: usize, through: bool, km: f32, kmw: f32, charge: f32) -> ZState {
+        self.boarded(g, r, if through { self.ride[r] } else { self.ride_on(g, r, km, kmw, charge) })
+    }
+
+    /// The stop charge `charge` on the hop from route node `r`, as held (after `run`).
+    pub fn held_charge(&self, g: &Graph, r: usize, charge: f32) -> f32 {
+        let kmw = if g.rn_kmw.is_empty() { g.rn_km[r] } else { g.rn_kmw[r] };
+        self.ride_on(g, r, g.rn_km[r], kmw, charge).charge - self.ride[g.rn_next[r] as usize - g.n_st].charge
+    }
+
+    pub(super) fn raw_stops(&self, src: usize) -> f32 { self.zs[src].raw }
+
+    pub(super) fn held_stops(&self, s: usize, out: &mut Vec<f32>) {
+        out.clear();
+        out.extend(self.zs[..s].iter().map(|t| t.charge));
+    }
+
+    /// Each station's expected km, weighted km and held stop charges: what `trip_km` and `trip_stops`
+    /// would walk the strategy again for.
+    pub(super) fn trips(&self, s: usize, km: &mut Vec<f32>, kmw: &mut Vec<f32>, stops: &mut Vec<f32>) {
+        km.clear();
+        km.extend(self.zs[..s].iter().map(|t| t.k));
+        kmw.clear();
+        kmw.extend(self.zs[..s].iter().map(|t| t.kw()));
+        self.held_stops(s, stops);
+    }
+
     /// A trip's fare over the base and rate from station `src` (after `run`).
     #[inline]
     pub fn extra(&self, src: usize) -> f32 {
@@ -115,6 +190,7 @@ impl ZoneWork {
         self.zs.resize(end, ZState::default());
         let on_train = |v: usize| (s..n).contains(&next[v].ix());
         let hop = |r: usize| hop_km.get(r).copied().unwrap_or(0.0);
+        let charge = |r| if g.fare_curve.floor_needed() { g.strategy_charge(r, next) } else { 0.0 };
         let hopw = |r: usize| if hop_kmw.is_empty() { hop(r) } else { hop_kmw.get(r).copied().unwrap_or(0.0) };
         for &id in order {
             let id = id.ix();
@@ -123,15 +199,13 @@ impl ZoneWork {
             }
             if id < s || id >= n {
                 departures(g, st.board, st.change, st.share, id, dep);
-                let (ride, zs) = (&self.ride, &self.zs);
                 self.br.clear();
                 let mut f = 0f32;
                 for &(e, a) in dep.iter() {
                     let r = g.adj_to[e as usize] as usize - s;
                     // a boarding rides a stop first (T-1055)
-                    let rd = if on_train(s + r) { ride[r] } else { hop_ride(z, g, r, ride[g.rn_next[r] as usize - s], hop(r), hopw(r)) };
-                    let c = if rd.cont == NONE { ZState::default() } else { zs[rd.cont as usize] };
-                    self.br.push((a, board(z, g, r, rd, c)));
+                    let t = self.departure(g, r, on_train(s + r), hop(r), hopw(r), charge(r));
+                    self.br.push((a, t));
                     f += a;
                 }
                 if f > 0.0 {
@@ -144,12 +218,12 @@ impl ZoneWork {
                 }
                 let r = id - s;
                 self.ride[r] = if on_train(id) {
-                    hop_ride(z, g, r, self.ride[nx - s], hop(r), hopw(r))
+                    self.ride_on(g, r, hop(r), hopw(r), charge(r))
                 } else {
                     // it alights at its own station, whatever it walks to then
                     let c = z.code(g.rn_station[r] as usize);
                     let zn = (c & 255) as f32;
-                    Ride { a: c >> 8, lo: zn, hi: zn, km: 0.0, kmw: 0.0, cont: nx as u32 }
+                    Ride { a: c >> 8, lo: zn, hi: zn, cont: nx as u32, ..Default::default() }
                 };
             }
         }
@@ -163,7 +237,7 @@ impl ZoneWork {
             let t = &self.zs[v];
             self.zx.push(t.rest + t.p * run_fare(z, g, t));
             self.zk.push(t.zk + t.p * t.okw);
-            self.dx.push(if t.d > 0.0 { curve.extra(t.d) * t.dw / t.d } else { 0.0 });
+            self.dx.push(t.distance_extra(curve));
             self.dk.push(t.dw);
             self.fr.push(t.fr);
         }
@@ -174,18 +248,19 @@ impl ZoneWork {
     /// weighted km of its trips' zone rides, the distance part by those of their distance rides.
     /// With a transfer fare `xfer` (perceived minutes, 0 none), less that fare on the route node
     /// boarded at each change inside a zone run, which pays none (T-3784): the transfers counted
-    /// there charge it (`api::fare_extra_usd`).
+    /// there charge it (`api::fare_extra_usd`). While stop discounts are held, each first departure
+    /// takes its own route's fare, and together they come to `total(src)` over the base a rider.
     #[allow(clippy::too_many_arguments)]
-    pub fn spread(&mut self, g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f32, hop_kmw: &[f32], xfer: f32, dep: &mut Vec<(u32, f32)>, out: &mut [f32]) {
+    pub(super) fn spread(&mut self, g: &Graph, st: Strategy, dst: usize, col: impl Fn(usize) -> f32, hop_kmw: &[f32], xfer: f32, dep: &mut Vec<(u32, f32)>, out: &mut [f32], total: impl Fn(usize, &Self) -> f32) {
         match (st.next, st.order) {
-            (NodeIds::Short(next), NodeIds::Short(order)) => self.spread_in(g, st, dst, next, order, col, hop_kmw, xfer, dep, out),
-            (NodeIds::Long(next), NodeIds::Long(order)) => self.spread_in(g, st, dst, next, order, col, hop_kmw, xfer, dep, out),
+            (NodeIds::Short(next), NodeIds::Short(order)) => self.spread_in(g, st, dst, next, order, col, hop_kmw, xfer, dep, out, total),
+            (NodeIds::Long(next), NodeIds::Long(order)) => self.spread_in(g, st, dst, next, order, col, hop_kmw, xfer, dep, out, total),
             _ => unreachable!("a destination's ids in two widths"),
         }
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn spread_in<I: Id>(&mut self, g: &Graph, st: Strategy, dst: usize, next: &[I], order: &[I], col: impl Fn(usize) -> f32, hop_kmw: &[f32], xfer: f32, dep: &mut Vec<(u32, f32)>, out: &mut [f32]) {
+    fn spread_in<I: Id>(&mut self, g: &Graph, st: Strategy, dst: usize, next: &[I], order: &[I], col: impl Fn(usize) -> f32, hop_kmw: &[f32], xfer: f32, dep: &mut Vec<(u32, f32)>, out: &mut [f32], total: impl Fn(usize, &Self) -> f32) {
         let (s, n) = (g.n_st, g.n);
         let end = n + st.change.len();
         let z = &g.fare_curve.zones;
@@ -208,11 +283,12 @@ impl ZoneWork {
             if f == 0.0 || src == dst {
                 continue;
             }
-            let rz = if self.zk[src] > 0.0 { f * self.zx[src] / self.zk[src] } else { 0.0 };
-            let rd = if self.dk[src] > 0.0 { f * self.dx[src] / self.dk[src] } else { 0.0 };
-            if rz != 0.0 || rd != 0.0 {
-                self.q[src] = [rz, rd];
+            if g.fare_curve.floor_needed() {
                 any = true;
+            } else {
+                let rate = |extra: f32, km: f32| if km > 0.0 { f * extra / km } else { 0.0 };
+                self.q[src] = [rate(self.zx[src], self.zk[src]), rate(self.dx[src], self.dk[src])];
+                any |= self.q[src] != [0.0; 2];
             }
             if free {
                 self.nr[src] = f;
@@ -232,7 +308,8 @@ impl ZoneWork {
             if id < s || id >= n {
                 let v = self.q[id];
                 let riders = if free { self.nr[id] } else { 0.0 };
-                if v == [0.0; 2] && riders == 0.0 {
+                let start = if g.fare_curve.floor_needed() && id < s { col(id) } else { 0.0 };
+                if v == [0.0; 2] && riders == 0.0 && start == 0.0 {
                     continue;
                 }
                 departures(g, st.board, st.change, st.share, id, dep);
@@ -242,9 +319,27 @@ impl ZoneWork {
                 }
                 // riders off a zone ride whose run goes on here ride on free (`board`'s join)
                 let joining = if free && self.zs[id].p > 0.0 { self.nz[id] } else { 0.0 };
-                for &(e, a) in dep.iter() {
+                let c = &g.fare_curve;
+                self.br.clear();
+                let mut due = 0.0;
+                if start != 0.0 {
+                    for &(e, a) in dep.iter() {
+                        let r = g.adj_to[e as usize] as usize - s;
+                        let t = self.departure(g, r, on_train(s + r), g.rn_km[r], hopw(r), g.strategy_charge(r, next));
+                        due += a / sum * c.with_stops(t.fare(g), t.charge);
+                        self.br.push((a, t));
+                    }
+                }
+                for (i, &(e, a)) in dep.iter().enumerate() {
                     let r = g.adj_to[e as usize] as usize - s;
-                    let w = [v[0] * a / sum, v[1] * a / sum];
+                    let mut w = [v[0] * a / sum, v[1] * a / sum];
+                    if let Some(&(_, t)) = self.br.get(i) {
+                        let price = t.fare(g);
+                        let scale = if price <= 0.0 { 1.0 } else if due > 0.0 { c.with_stops(price, t.charge) / price * total(id, self) / due } else { 0.0 };
+                        let rate = |x: f32, k: f32| if k > 0.0 { start * a / sum * ((x / k + c.rate) * scale - c.rate) } else { 0.0 };
+                        w[0] += rate(t.rest + t.p * run_fare(z, g, &t), t.zk + t.p * t.okw);
+                        w[1] += rate(t.distance_extra(c), t.dw);
+                    }
                     let (to, rd) = if on_train(s + r) { (s + r, self.ride[r]) } else { (g.rn_next[r] as usize, self.ride[g.rn_next[r] as usize - s]) };
                     let zone = is_zone_ride(z, g, r, rd.a);
                     if zone && joining > 0.0 {
@@ -352,6 +447,7 @@ fn close(z: &FareZones, g: &Graph, t: ZState) -> ZState {
 /// Boarding the ride `rd` at route node `r`, the trip going on from where it alights as `c`.
 #[inline]
 fn board(z: &FareZones, g: &Graph, r: usize, rd: Ride, c: ZState) -> ZState {
+    let c = ZState { raw: c.raw + rd.raw, charge: c.charge + rd.charge, least: c.least + rd.charge, k: c.k + rd.km, ..c };
     if !is_zone_ride(z, g, r, rd.a) {
         let c = close(z, g, c);
         return ZState { d: c.d + rd.km, dw: c.dw + rd.kmw, ..c };
@@ -385,9 +481,13 @@ fn mix(z: &FareZones, g: &Graph, br: &mut [(f32, ZState)], f: f32) -> ZState {
             b.1 = close(z, g, b.1);
         }
     }
-    let mut out = ZState { a, ..Default::default() };
+    let mut out = ZState { a, least: f32::INFINITY, ..Default::default() };
     for &(w, t) in br.iter() {
         let w = w / f;
+        out.raw += w * t.raw;
+        out.charge += w * t.charge;
+        out.least = out.least.min(t.least);
+        out.k += w * t.k;
         out.rest += w * t.rest;
         out.zk += w * t.zk;
         out.d += w * t.d;

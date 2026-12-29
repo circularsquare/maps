@@ -4,7 +4,7 @@
 // never below the base and a longer trip never costs less.
 //
 // `base` and `perKm` are the first stretch as a line (the fare at 0 km and its slope). Demand's
-// route search charges them on each ride (`set_fares`), the sim adds the rest of the curve on each
+// route search uses the average slope during stop discounts and the first stretch otherwise (`set_fares`), the sim adds the rest of the curve on each
 // trip's expected length (`set_fare_curve`, `curveKnots`) and reports that extra on the lines the
 // trips ride, by km (T-1516); fare income is `faresFor` plus that extra (game/money.ts), so demand and income
 // charge the same trips the same fares. A new game starts at `START_NODES`; an older save's straight
@@ -48,6 +48,7 @@ export interface Fares {
   /** T-1801: the transfer fare, paid on each boarding after a trip's first, in the curve's units
    * (times a country's scale where charged); absent for 0 */
   transfer?: number;
+  perStop?: number;
   /** T-2679: the reference country (ISO alpha-2), whose fares the Money tab's multiples are of: the
    * first built station's until the player picks another. It changes no fare, so demand never sees
    * it. Absent until a station is built, and in a save from before, whose own scales are then
@@ -91,6 +92,18 @@ export function capTransfer<T extends { transfer?: number; base?: number; nodes?
  * (as the curve's fares, so a fare typed in a country with a scale reads back as typed). */
 export function tidyTransfer(v: number): number {
   return Number.isFinite(v) ? capFare(Math.round(v * 1e4) / 1e4) : 0;
+}
+
+export function tidyPerStop(v: number): number {
+  return Number.isFinite(v) ? Math.sign(v) * tidyTransfer(Math.abs(v)) : 0;
+}
+export function meanStopDiscount(sim: typeof import("../wasm/track/sim"), nodes: FareNode[], amount: number, meanKm: number, mul: number): number {
+  const rate = nodes.length > 1 ? sim.stop_discount_rate(...nodes[0], ...nodes[nodes.length - 1]) : 0;
+  return sim.stop_charge(amount, rate * mul * meanKm);
+}
+
+export function perStopFare(f: { perStop?: number } | undefined): number {
+  return tidyPerStop(f?.perStop ?? 0);
 }
 
 /** T-1626: a high-speed line's fares are the curve's times this unless the player sets another.

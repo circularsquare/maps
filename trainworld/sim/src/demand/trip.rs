@@ -321,7 +321,12 @@ impl Leg {
 /// Every route of the strategy from station `a` to station `t` carrying at least `min_share` of
 /// what leaves `a` (each with its share): at a station riders split over the useful departures by
 /// their shares (T-4041), and a route node follows its best edge, as `kernel::assign` loads them.
+#[cfg(test)]
 pub(crate) fn routes(g: &Graph, sk: &Skims, p: &Params, a: usize, t: usize, min_share: f32) -> Vec<(f32, Vec<Leg>)> {
+    routes_at(g, sk, p, a, t, min_share, None)
+}
+
+pub(crate) fn routes_at(g: &Graph, sk: &Skims, p: &Params, a: usize, t: usize, min_share: f32, fold: Option<(&super::busmerge::Fold, (f32, f32), (f32, f32))>) -> Vec<(f32, Vec<Leg>)> {
     let mut out = vec![];
     let slot = sk.slot[t];
     if slot == NONE || a == t {
@@ -382,19 +387,6 @@ pub(crate) fn routes(g: &Graph, sk: &Skims, p: &Params, a: usize, t: usize, min_
             }
         }
     }
-    if g.fare_curve.limit.is_some() {
-        for (_, legs) in &mut out {
-            let Some(first) = legs.first() else { continue };
-            let rides = legs.iter().filter(|l| l.kind == 1);
-            let km = rides.clone().map(|l| l.km).sum();
-            let rest = rides.map(|l| l.fare).sum();
-            let factor = g.fare_curve.held(g.fare_curve.base * first.base_mul, rest, km);
-            for l in legs {
-                l.base_mul *= factor;
-                l.fare *= factor;
-            }
-        }
-    }
     // T-3888: a train's way in on the first ride, out on the last
     if !g.rn_in.is_empty() {
         for (_, legs) in &mut out {
@@ -402,6 +394,46 @@ pub(crate) fn routes(g: &Graph, sk: &Skims, p: &Params, a: usize, t: usize, min_
             if let (Some(&a), Some(&b)) = (rides.first(), rides.last()) {
                 legs[a].ends += g.rn_in[legs[a].rn_from as usize];
                 legs[b].ends += g.rn_out[legs[b].rn_to as usize];
+            }
+        }
+    }
+    let curve = &g.fare_curve;
+    let mut held = ZoneWork::default();
+    if curve.floor_needed() {
+        held.run(g, sk.strategy(slot as usize), t, &g.rn_km, &g.rn_kmw, &mut vec![]);
+    }
+    for (_, legs) in &mut out {
+        let mut discount = 0.0;
+        let mut price = |l: &mut Leg, from: u32, start: f32, end: f32| {
+            if curve.per_stop != 0.0 {
+                let mut r = from as usize;
+                for i in 1..=l.stops {
+                    let charge = g.stop_charge_at(r, i < l.stops, if i == 1 { start } else { 0.0 }, if i == l.stops { end } else { 0.0 });
+                    if curve.floor_needed() { discount += held.held_charge(g, r, charge); } else { l.fare += charge; }
+                    r = g.rn_next[r] as usize - g.n_st;
+                }
+            }
+        };
+        if let Some((f, from, to)) = fold {
+            f.map_legs(legs, from, to, price);
+        } else if curve.per_stop != 0.0 {
+            for l in legs.iter_mut().filter(|l| l.kind == 1) {
+                price(l, l.rn_from, 0.0, 0.0);
+            }
+        }
+        if curve.settles() {
+            let Some(first) = legs.first() else { continue };
+            let rides = legs.iter().filter(|l| l.kind == 1);
+            let km = rides.clone().map(|l| l.km).sum();
+            let rest = rides.map(|l| l.fare).sum();
+            let priced = curve.with_stops(rest, discount);
+            let factor = curve.held(curve.base * first.base_mul, priced, km);
+            for l in legs {
+                if l.kind == 1 && rest > 0.0 {
+                    l.fare *= priced / rest;
+                }
+                l.base_mul *= factor;
+                l.fare *= factor;
             }
         }
     }
@@ -827,17 +859,11 @@ impl DemandApi {
         let shares: Vec<f32> = pairs.iter().map(|p| p.2).collect();
         let mut all = pick_routes(&shares, |pi, min| {
             let (ka, kt, _) = pairs[pi];
-            routes(g, &sk, p, sz.acc_st[ka] as usize, sz.acc_st[kt] as usize, min)
+            routes_at(g, &sk, p, sz.acc_st[ka] as usize, sz.acc_st[kt] as usize, min,
+                self.svc.as_ref().and_then(|s| s.fold.as_ref()).map(|f| (f, (city.x[o], city.y[o]), (city.x[d], city.y[d]))))
         });
         if !rides {
             all = unridden(all);
-        }
-        // T-4094: each ride boards at its run's stop nearest where the rider is and leaves at the one nearest
-        // where they go next (the next boarding, or the trip's end)
-        if let Some(f) = self.svc.as_ref().and_then(|s| s.fold.as_ref()) {
-            for (_, _, legs) in all.iter_mut() {
-                f.map_legs(legs, (city.x[o], city.y[o]), (city.x[d], city.y[d]));
-            }
         }
         h[24] = pairs.len() as f64;
         h[25] = all.len() as f64;

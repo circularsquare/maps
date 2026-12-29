@@ -269,6 +269,9 @@ impl DemandApi {
         self.fares.set_curve(knots).map(|c| self.refare(c))
     }
 
+    pub fn set_per_stop(&mut self, usd: f32, at: &[f32]) -> Result<(), String> {
+        self.fares.set_per_stop(self.svc.as_ref(), usd, at).map(|c| self.refare(c))
+    }
     pub fn set_fare_limit(&mut self, usd: f32, usd_per_km: f32) {
         let changed = self.fares.set_limit(usd, usd_per_km);
         self.refare(changed);

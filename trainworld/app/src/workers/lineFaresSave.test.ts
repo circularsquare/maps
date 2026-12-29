@@ -1,7 +1,9 @@
 // docs/architecture.md "11. Saves": a save numbers lines densely, so a deleted line's number goes to the next line. Each
 // line's own fare multiple and money history must move with it (written under the old numbers, they went to other lines).
 // Run with: npm run test:ts --prefix trainworld/app src/workers/lineFaresSave.test.ts
-import init, { TrackApi } from "../wasm/track/sim";
+import * as sim from "../wasm/track/sim";
+import { meanStopDiscount } from "../game/fareCurve";
+const { default: init, TrackApi } = sim;
 import type { EditOp } from "./protocol";
 import type { SaveHeader } from "./saveFile";
 
@@ -23,6 +25,12 @@ function assert(cond: unknown, msg: string): asserts cond {
 const fs = "node:fs";
 const { readFileSync } = await import(/* @vite-ignore */ fs);
 await init({ module_or_path: readFileSync(new URL("../wasm/track/sim_bg.wasm", import.meta.url)) });
+
+// docs/track-and-service.md "Fares and the ledgers"
+for (const [km, mul, expected] of [[1, 1, -0.2], [1, 1.5, -0.3], [5, 1, -0.5], [1, 0, 0]]) {
+  const amount = meanStopDiscount(sim, [[0, 2.5], [5, 2.5], [20, 6.5]], -0.5, km, mul);
+  assert(Math.abs(amount - expected) < 1e-6, "estimate limits the discount at the average rate on a mean hop");
+}
 
 let a = newModel();
 a.set_cash(1e9);
@@ -53,6 +61,11 @@ const records = () => new Map([...lineIds()].map(([name, id]) => [name, JSON.str
 
 const [one, two, three, four] = ["One", "Two", "Three", "Four"].map((name, i) => newLine(name, i * 2000));
 edit({ op: "fareLine", line: two, mul: 1.2 });
+const original = cs.fares.nodes;
+edit({ op: "fares", perStop: -0.1 });
+assert(cs.fares.nodes === original, "stop price keeps the curve");
+edit({ op: "fares", nodes: original });
+assert(cs.fares.perStop === -0.1, "curve keeps the stop price");
 edit({ op: "fareLine", line: three, mul: 1.5 });
 edit({ op: "fareLine", line: four, mul: 0.8 });
 edit({ op: "removeLine", line: one });
@@ -84,6 +97,9 @@ a = newModel();
 assert(a.load(saved.track), "the save loads");
 a.set_cash(1e9);
 cs.fares = loadFares(saved.header.fares);
+assert(cs.fares.perStop === -0.1, "stop price survives renumbering and reload");
+edit({ op: "fares", perStop: 0 });
+assert(!("perStop" in cs.fares), "zero is omitted");
 goneLineFares.clear();
 loadLineDays(saved.header.lineDays, DAY);
 assert([...lineIds()].every(([name, id]) => id === old.get(name)! - 1), `the load closes the gap line One left: ${[...lineIds()]}`);

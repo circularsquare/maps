@@ -19,6 +19,7 @@ import { layoutAt } from "./demandLayoutSpan";
 import { capOr, crowdOr, isBadLoad, solveCrowdedOr, type RefusalInfo } from "./crowdRefusal";
 import { addPass, asF32, boardsOf, cities, CITY_ORDER, everyday, fullTrail, held, heldQ, heldSum, holeIn, inbox, inOrder, isEveryday, keepTrail, keepTrails, kindOf, newSum, noteRecovered, onSide, ready, sendMessage, setOn, state, termOf, trail, viewOf, waitWake, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Side } from "./demandWorkerState";
 
+const NO_STOP_SCALES = new Float32Array(0);
 let dayTable: ReturnType<typeof day_factors> | null = null;
 
 /** What a job's set-up, readers and local solve (`jobTools`) take of it */
@@ -130,6 +131,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
     p.set_fare_curve(fares.curve);
     const fz = fares.zones;
     p.set_fare_zones(fz.st, fz.off, fz.usd, fz.dist, fz.passOff, fz.pass);
+    p.set_per_stop(fares.perStop ?? 0, fares.stopAt ?? NO_STOP_SCALES);
     if (!(p instanceof IntercityApi)) p.set_transfer_fare(fares.transfer);
   }
 }

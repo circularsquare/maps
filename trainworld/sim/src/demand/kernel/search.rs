@@ -140,12 +140,17 @@ pub(super) fn in_buildings(net: &Network) -> Vec<bool> {
 /// The player's fare curve (T-883, T-1143): knots of trip km and perceived minutes, joined by
 /// straight stretches and carried on past the last at its slope. `base` and `rate` are what a trip
 /// is already charged (the base once and the rate on each ride edge), so a trip costs `extra(km)`
-/// more than that. Route choice sees only the straight line; the curve enters each station pair's
+/// more than that. Route choice sees the straight line and stop charges; the curve enters each station pair's
 /// cost on the expected km of its strategy (`DestSearch::run`), and the assignment puts each pair's
 /// extra on the route nodes its riders ride from, by km (`Loads::rn_fare_x`, T-1516), so fare
 /// income can count it.
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct FareCurve {
+    pub per_stop: f32,
+    pub discount_rate: Option<f32>,
+    pub calls: Shared<f32>,
+    pub folded: Shared<f32>,
+    pub stop_at: Shared<f32>,
     pub km: Vec<f32>,
     pub min: Vec<f32>,
     pub base: f32,
@@ -210,41 +215,6 @@ impl FareZones {
         let at = |j: usize| self.min[(o + j).min(e - 1)];
         let (p0, p1) = (at(i), at(i + 1));
         Some(p0 + (p1 - p0) * (k - i as f32))
-    }
-}
-
-impl FareCurve {
-    pub fn held(&self, base: f32, rest: f32, km: f32) -> f32 {
-        if let Some((at, rate)) = self.limit {
-            let max = at + rate * km;
-            if base + rest > max {
-                return max / (base + rest);
-            }
-        }
-        1.0
-    }
-    pub(super) fn cuts(&self, m: f32, km: f32, kmw: f32, extra: f32) -> (f32, f32) {
-        let (base, rest) = (self.base * m, self.rate * kmw + extra);
-        let cut = self.held(base, rest, km) - 1.0;
-        (base * cut, rest * cut)
-    }
-    pub fn is_line(&self) -> bool {
-        self.km.len() < 2
-    }
-    pub fn flat(&self) -> bool {
-        self.is_line() && self.zones.is_empty()
-    }
-    /// The curve's fare for a trip of `km`, perceived minutes.
-    pub fn at(&self, km: f32) -> f32 {
-        let (k, m, n) = (&self.km, &self.min, self.km.len());
-        if n < 2 {
-            return self.base + self.rate * km;
-        }
-        let i = k.partition_point(|&x| x <= km).clamp(1, n - 1);
-        (m[i - 1] + (m[i] - m[i - 1]) * (km - k[i - 1]) / (k[i] - k[i - 1])).max(0.0)
-    }
-    pub fn extra(&self, km: f32) -> f32 {
-        if self.is_line() { 0.0 } else { self.at(km) - self.base - self.rate * km }
     }
 }
 
@@ -314,6 +284,10 @@ fn even_classes(net: &Network, s: usize, rn_station: &[u32], rn_line: &[u32], rn
 }
 
 pub fn build_graph(net: &Network, p: &Params) -> Graph {
+    service_graph(net, p, false, None)
+}
+
+pub(crate) fn service_graph(net: &Network, p: &Params, stops: bool, fold: Option<&crate::demand::busmerge::Fold>) -> Graph {
     let s = net.n_stations();
     let mut rn_station = vec![];
     let mut rn_line = vec![];
@@ -386,6 +360,26 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
     } else {
         vec![]
     };
+    let mut fare_curve = FareCurve::default();
+    let mut second = Vec::new();
+    if stops {
+        second.resize(nr, false);
+        let mut calls: Vec<f32> = (0..nr).map(|r| (boards(r) || alights(r)) as u8 as f32).collect();
+        for r in (0..nr).filter(|&r| rn_on[r]) {
+            let next = rn_next[r] as usize - s;
+            if rn_station[r] == rn_station[next] {
+                calls[r] = calls[r].max(calls[next]);
+                calls[next] = 0.0;
+                // Riding through the stand to alight twice at the same place would earn a discount.
+                second[next] = alights(r);
+            }
+        }
+        fare_curve.calls = calls.into();
+        if let Some(f) = fold {
+            fare_curve.folded = f.half_runs().into();
+        }
+    }
+    let alights = |r: usize| alights(r) && (!stops || !second[r]);
     let mut edges: Vec<(u32, u32, f32, u32)> = vec![];
     for (r, &st) in rn_station.iter().enumerate() {
         let node = (s + r) as u32;
@@ -549,7 +543,7 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
         adj_cost: edges.iter().map(|e| e.2).collect(),
         adj_seg: edges.iter().map(|e| e.3).collect(),
         rn_next: rn_next.into(),
-        fare_curve: FareCurve::default(),
+        fare_curve,
         rn_km: Shared::default(),
         rn_fare_mul: Shared::default(),
         rn_kmw: Shared::default(),
@@ -1001,17 +995,16 @@ pub(super) use with_ids;
 
 /// `trip_km` with each route node's fare km to the next stop given (`Graph::rn_km`'s layout).
 pub fn trip_km_on(g: &Graph, st: Strategy, dst: usize, hop_km: &[f32], km: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
-    with_ids!(st, |next, order| trip_km_in(g, st, dst, next, order, hop_km, km, dep))
+    with_ids!(st, |next, order| trip_km_in(g, st, dst, next, order, |r| hop_km.get(r).copied().unwrap_or(0.0), km, dep))
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn trip_km_in<I: Id>(g: &Graph, st: Strategy, dst: usize, next: &[I], order: &[I], hop_km: &[f32], km: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
+pub(super) fn trip_km_in<I: Id>(g: &Graph, st: Strategy, dst: usize, next: &[I], order: &[I], hop: impl Fn(usize) -> f32, km: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
     let (s, n) = (g.n_st, g.n);
     let end = n + st.change.len();
     km.clear();
     km.resize(end, 0.0);
     let on_train = |v: usize| (s..n).contains(&next[v].ix());
-    let hop = |r: usize| hop_km.get(r).copied().unwrap_or(0.0);
     for &id in order {
         let id = id.ix();
         if id == dst {
@@ -1281,6 +1274,7 @@ pub struct DestSearch<'a> {
     pub(super) fold: Vec<(usize, f32, f32)>,
     /// T-3758: the fares under fare zones
     pub(super) zw: ZoneWork,
+    stops: Vec<f32>,
     /// T-2652: with `TW_T2652_CHECK` set, every search is made again with no leaf stations and
     /// the two compared (`check_plain`).
     #[cfg(test)]
@@ -1301,6 +1295,7 @@ impl<'a> DestSearch<'a> {
             ent: vec![],
             fold: vec![],
             zw: ZoneWork::default(),
+            stops: vec![],
             #[cfg(test)]
             plain: None,
         }
@@ -1404,15 +1399,21 @@ impl<'a> DestSearch<'a> {
             // T-3758: under fare zones a trip's fare follows its rides (`ZoneWork`)
             let zoned = !curve.zones.is_empty();
             let bent = !curve.flat() && !zoned;
-            let need_km = bent || curve.limit.is_some();
+            let need_km = bent || curve.settles();
             let weighed = need_km && !q.g.rn_kmw.is_empty();
-            if zoned {
+            let held = curve.floor_needed();
+            if zoned || held {
                 self.zw.run(q.g, d.view(), dst, &q.g.rn_km, &q.g.rn_kmw, &mut self.dep);
             }
-            if need_km {
+            if held {
+                self.zw.trips(s, &mut self.km, &mut self.kmw, &mut self.stops);
+            } else if curve.settles() && curve.per_stop != 0.0 {
+                trip_stops(q.g, d.view(), dst, &mut self.zw, &mut self.stops, &mut self.dep);
+            }
+            if need_km && !held {
                 trip_km(q.g, d.view(), dst, &mut self.km, &mut self.dep);
             }
-            if weighed {
+            if weighed && !held {
                 trip_km_on(q.g, d.view(), dst, &q.g.rn_kmw, &mut self.kmw, &mut self.dep);
             }
             // T-3578: the base times the boarding station's multiple and the trip's largest own multiplier, less the base mode choice adds
@@ -1445,10 +1446,18 @@ impl<'a> DestSearch<'a> {
                 let change = q.p.change_at(q.g.change_f(src));
                 let m = if based || base_at { q.g.base_pair(src, dst) * if based { self.mb[src] } else { 1.0 } } else { 1.0 };
                 let mut b = if based || base_at { base_extra(q.g, m) } else { 0.0 };
-                if curve.limit.is_some() {
+                if curve.settles() {
                     let km = self.km[src];
-                    let (fixed, distance) = curve.cuts(m, km, if weighed { self.kmw[src] } else { km }, if zoned { self.zw.extra(src) } else { x });
-                    b += fixed + distance;
+                    let w = if weighed { self.kmw[src] } else { km };
+                    let extra = if zoned { self.zw.extra(src) } else { x };
+                    let charge = self.stops.get(src).copied().unwrap_or_default();
+                    let price = curve.price(m, km, w, extra, charge);
+                    let raw = if held { self.zw.raw_stops(src) } else { charge };
+                    let distance = price.net * (price.hold - 1.0) + (price.net - (price.rest + raw));
+                    b += price.base_cut + distance;
+                    if let Some(rate) = curve.discount_rate {
+                        b += (curve.rate - rate) * w;
+                    }
                 }
                 let b = if ends { b + self.ends[src] } else { b };
                 col.push(q.dist[src] - change + x + b);
@@ -1736,6 +1745,7 @@ pub fn set_plain_search(on: bool) {
 pub(super) struct RnStep {
     pub(super) prev: u32,
     pub(super) prev_cost: f32,
+    pub(super) stay: f32,
     pub(super) left: f32,
     pub(super) prev_left: f32,
     pub(super) boards: bool,
@@ -1862,7 +1872,7 @@ impl Search<'_> {
             }
             r0 = r1;
         }
-        let rev_cost: Vec<f32> = g.rev_edge.iter().map(|&e| g.adj_cost[e as usize]).collect();
+        let rev_cost = g.search_costs(&back);
         // the stations where a planned pool can differ from the plain one (`entry_costs`)
         let entry_st: Vec<u32> = (0..s as u32)
             .filter(|&v| {
@@ -1877,7 +1887,7 @@ impl Search<'_> {
         let rn = (0..nr)
             .map(|r| {
                 let v = s + r;
-                let mut x = RnStep { prev: NONE, prev_cost: 0.0, left: g.rn_left[r], prev_left: 0.0, boards: boards(r), prev_boards: false };
+                let mut x = RnStep { prev: NONE, prev_cost: 0.0, stay: 0.0, left: g.rn_left[r], prev_left: 0.0, boards: boards(r), prev_boards: false };
                 for j in g.rev_off[v] as usize..g.rev_off[v + 1] as usize {
                     let from = g.rev_from[j] as usize;
                     if from >= s {
@@ -1885,6 +1895,9 @@ impl Search<'_> {
                         let p = from - s;
                         (x.prev, x.prev_cost, x.prev_left, x.prev_boards) = (p as u32, rev_cost[j], g.rn_left[p], boards(p));
                     }
+                }
+                if g.fare_curve.per_stop > 0.0 && x.prev != NONE {
+                    x.stay = g.call_charge(x.prev as usize);
                 }
                 x
             })
@@ -1906,10 +1919,14 @@ impl Search<'_> {
                     }
                 });
                 if leaf {
-                    // every route node has its edge to its station (`build_graph`)
                     leaf_ix[u] = leaves.len() as u32;
                     leaves.push(u as u32);
                     lf_rn.extend(g.rev_from[j0..j1].iter().map(|&from| from - s as u32));
+                    // stop fares leave a joining stop's second node no way off, but riders board there
+                    if g.fare_curve.per_stop != 0.0 {
+                        let boards = &g.adj_to[g.adj_off[u] as usize..g.adj_off[u + 1] as usize];
+                        lf_rn.extend(boards.iter().filter(|v| !g.rev_from[j0..j1].contains(v)).map(|&v| v - s as u32));
+                    }
                     lf_off.push(lf_rn.len() as u32);
                 }
             }
@@ -2211,35 +2228,22 @@ impl Search<'_> {
                 continue;
             }
             let x = self.rn[v - s];
-            if x.boards {
-                // Lines join a station's strategy in order of their cost from boarding, which
-                // for a line leaving riders behind includes the extra wait (T-188): it waits
-                // its turn, or a full train would join ahead of better lines and stay (T-552).
-                // A boarding rides on, so where leaving the train is cheaper than staying on,
-                // it waits for the ride's cost; unknown yet, it is queued when that comes.
-                let on = (self.next[v] as usize) >= s && (self.next[v] as usize) < n;
-                if !on {
-                    if self.ride[v - s].is_finite() {
-                        self.heap.push(self.ride[v - s] + x.left, (n + v - s) as u32);
+            if x.boards && x.stay == 0.0 {
+                let ride = self.ride[v - s];
+                if ride.is_finite() {
+                    if (s..n).contains(&(self.next[v] as usize)) && x.left == 0.0 {
+                        self.offer_line(v - s, d);
+                    } else {
+                        self.heap.push(ride + x.left, (n + v - s) as u32);
                     }
-                } else if x.left > 0.0 {
-                    self.heap.push(d + x.left, (n + v - s) as u32);
-                } else {
-                    self.offer_line(v - s, d);
                 }
             }
             if x.prev != NONE {
-                let r = x.prev as usize;
-                let rd = d + x.prev_cost;
-                self.ride[r] = rd;
-                if self.done[s + r] {
-                    if x.prev_boards {
-                        self.heap.push(rd + x.prev_left, (n + r) as u32);
-                    }
-                } else {
-                    self.relax(s + r, rd, v as u32);
-                }
+                self.ride_back(v, d, x);
             }
+        }
+        if g.fare_curve.per_stop > 0.0 {
+            self.board_order();
         }
         for i in 0..self.leaves.len() {
             if i != dl {
@@ -2508,38 +2512,31 @@ impl Search<'_> {
     /// leaf station and so is the one riding into them. A run's last such node goes through the
     /// queue, so the node riding into it is reached when the queue would reach it.
     pub(super) fn chain_step(&mut self, r: usize, d: f32) {
-        let (s, n) = (self.s, self.n);
+        let s = self.s;
         let (mut r, mut d) = (r, d);
         loop {
             let x = self.rn[r];
             if x.boards {
                 // what `offer_line` would be given at this node's turn
-                self.offer[r] = if x.left > 0.0 { d + x.left } else { d };
+                self.offer[r] = self.ride[r] + x.left;
             }
             if x.prev == NONE {
                 return;
             }
             let p = x.prev as usize;
-            let pd = d + x.prev_cost;
-            self.ride[p] = pd;
             let pp = self.rn[p].prev;
-            if self.chain[p] && (pp == NONE || self.chain[pp as usize]) && !self.done[s + p] {
-                self.dist[s + p] = pd;
-                self.next[s + p] = (s + r) as u32;
-                self.done[s + p] = true;
-                self.order.push((s + p) as u32);
-                self.note_alight(p);
-                (r, d) = (p, pd);
-                continue;
+            if !self.chain[p] || (pp != NONE && !self.chain[pp as usize]) || self.done[s + p] {
+                self.ride_back(s + r, d, x);
+                return;
             }
-            if self.done[s + p] {
-                if x.prev_boards {
-                    self.heap.push(pd + x.prev_left, (n + p) as u32);
-                }
-            } else {
-                self.relax(s + p, pd, (s + r) as u32);
-            }
-            return;
+            self.ride[p] = d + x.prev_cost;
+            d = self.ride[p] + self.rn[p].stay;
+            self.dist[s + p] = d;
+            self.next[s + p] = (s + r) as u32;
+            self.done[s + p] = true;
+            self.order.push((s + p) as u32);
+            self.note_alight(p);
+            r = p;
         }
     }
 
@@ -2995,10 +2992,10 @@ impl Search<'_> {
                         k += 1;
                     }
                 }
-                if self.mark[s + r] != 2 {
+                let nx = self.next[s + r] as usize;
+                if self.mark[s + r] != 2 && (self.rn[r].stay == 0.0 || (s..n).contains(&nx)) {
                     self.succ.push(((s + r) as u32, li));
                 }
-                let nx = self.next[s + r] as usize;
                 if !(nx >= s && nx < n) && self.mark[g.rn_next[r] as usize] != 2 {
                     self.succ.push((g.rn_next[r], li));
                 }
