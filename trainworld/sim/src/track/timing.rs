@@ -156,6 +156,12 @@ struct Cluster {
     res: Vec<usize>,
 }
 
+/// Whether line `l`'s trains are timed one by one against other lines' (`clusters`). A line that isn't has only its slots'
+/// own timetables, whatever departures it has.
+pub(crate) fn timed_together(svc: &Service, l: u32) -> bool {
+    clusters(svc).iter().any(|c| c.lines.contains(&l))
+}
+
 fn clusters(svc: &Service) -> Vec<Cluster> {
     let cap = &svc.cap;
     let n = svc.lines.len();

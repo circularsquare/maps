@@ -2,7 +2,7 @@
 // (MareyChart.tsx, docs/ui-inspectors.md "The timetable chart"). A meeting is only the two trains' times: nothing about it is
 // kept. The times on single track are the train guard's (`TrainGuard.singleUses`), so the chart and the map agree.
 
-import { SINGLE_AFTER_S, SINGLE_STOP_M, type SingleUse } from "../../map/trainGuard";
+import { SINGLE_AFTER_S, type SingleUse } from "../../map/trainGuard";
 
 /** The seconds an Exact departure is dragged by, and lands on, s of the line's local time. */
 export const GRID_S = 15;
@@ -10,26 +10,23 @@ const DAY = 86400;
 /** Game time `t` on the grid of the local time `shift` s ahead of it. */
 export const onGrid = (t: number, shift: number) => Math.round((t + shift) / GRID_S) * GRID_S - shift;
 
-/** A place along a run: its trip seconds there, from its arrival to its leaving (the same for one passing by). */
-export interface Stand { s: number; from: number; to: number; id: string }
+/** A run's visit of a station, stopping or going through: where, its trip seconds from its arrival to its leaving (the same
+ * for one going through), the station, its stop node there, and the ids of the tracks it comes in on and leaves on. */
+export interface Visit { s: number; from: number; to: number; station: number; node: number; tracks: [number, number] }
 /** What a profile does, in trip seconds and metres along its run. */
 export interface Course {
   uses: SingleUse[];
-  /** the stops it makes */
-  stops: Stand[];
-  /** its built tracks: from, to (m), id (`TrackApi.run_tracks`) */
-  tracks: number[];
-  /** when it is at a place it does not stop at, s, and where it is at a time, m */
-  timeAt: (s: number) => number;
+  visits: Visit[];
+  /** where it is at a time, m */
   posAt: (tau: number) => number;
 }
 
 /**
- * The stops of a run as its profile makes them (`phases` from `first`, four numbers each: t, s, v, a), one visit after another:
- * each from when the train comes to rest there to when it moves again, however many holds that is. `offs`: where each stop is
- * along the run, m. A stop the profile runs past has the time it goes by (`timeAt`).
+ * The visits of a run (`rows`, one run's of `TrackApi.run_visits`) as its profile makes them (`phases` from `first`, four numbers
+ * each: t, s, v, a), one after another: each from when the train comes to rest there to when it moves again, however many holds
+ * that is, or when it goes by (`timeAt`).
  */
-export function standsOf(phases: ArrayLike<number>, first: number, count: number, dur: number, ids: readonly string[], offs: ArrayLike<number>, timeAt: (s: number) => number): Stand[] {
+export function visitsOf(phases: ArrayLike<number>, first: number, count: number, dur: number, rows: ArrayLike<number>, timeAt: (s: number) => number): Visit[] {
   const rests: { s: number; from: number; to: number }[] = [];
   for (let k = first; k < first + count; k++) {
     const t0 = phases[k * 4], v = phases[k * 4 + 2], a = phases[k * 4 + 3], to = k + 1 < first + count ? phases[(k + 1) * 4] : dur;
@@ -44,16 +41,15 @@ export function standsOf(phases: ArrayLike<number>, first: number, count: number
     if (last && Math.abs(last.s - s) < 1 && from <= last.to + 0.1) last.to = to;
     else rests.push({ s, from, to });
   }
-  const out: Stand[] = [];
+  const out: Visit[] = [];
   let next = 0;
-  for (let i = 0; i < ids.length; i++) {
-    const s = offs[i];
-    if (!Number.isFinite(s)) continue;
+  for (let i = 0; i + 4 < rows.length; i += 5) {
+    const s = rows[i], station = rows[i + 1], node = rows[i + 2], tracks: [number, number] = [rows[i + 3], rows[i + 4]];
     let at = next;
     while (at < rests.length && Math.abs(rests[at].s - s) >= 1) at++;
-    if (at < rests.length) { out.push({ id: ids[i], ...rests[at], s }); next = at + 1; }
-    else if (i === 0) out.push({ id: ids[i], s, from: 0, to: timeAt(s) });
-    else out.push({ id: ids[i], s, from: timeAt(s), to: timeAt(s) });
+    if (at < rests.length) next = at + 1;
+    const { from, to } = rests[at] ?? { from: timeAt(s), to: timeAt(s) };
+    out.push({ s, from, to, station, node, tracks });
   }
   return out;
 }
@@ -130,68 +126,47 @@ function blocked(c: Course, holds: Holds, skip: string, from: number, to: number
   return out;
 }
 
-/** The ids of the tracks a course runs on between `a` and `b`. */
-function tracksIn({ tracks }: Course, a: number, b: number): Set<number> {
-  const out = new Set<number>();
-  for (let i = 0; i < tracks.length; i += 3) if (tracks[i] < b - 0.5 && tracks[i + 1] > a + 0.5) out.add(tracks[i + 2]);
-  return out;
-}
+/** A visit each of two courses makes of one station, on tracks of their own, between two stretches of single track they run
+ * opposite ways. */
+interface Place { a: Visit; b: Visit; before: SingleUse; after: SingleUse; bBefore: SingleUse; bAfter: SingleUse }
 
-/** A station both of two courses reach between two stretches of single track they run opposite ways, each on its own track. */
-interface Place { id: string; a: Stand; b: Stand; before: SingleUse; after: SingleUse; bBefore: SingleUse; bAfter: SingleUse }
-
-/** The places where course `b`'s trains can meet course `a`'s. */
+/** The places where course `b`'s trains can meet course `a`'s: at least one of them stops there. */
 export function places(a: Course, b: Course): Place[] {
   const out: Place[] = [];
-  for (let i = 0; i + 1 < a.uses.length; i++) {
-    const before = a.uses[i], after = a.uses[i + 1];
-    // (tracks that only join at a junction leave nothing between them)
-    if (after.a - before.b < 1) continue;
-    for (let j = 0; j + 1 < b.uses.length; j++) {
-      const bBefore = b.uses[j], bAfter = b.uses[j + 1];
-      if (bBefore.stretch !== after.stretch || bAfter.stretch !== before.stretch || !opposite(before, bAfter) || !opposite(after, bBefore)) continue;
-      const own = tracksIn(a, before.b, after.a);
-      if ([...tracksIn(b, bBefore.b, bAfter.a)].some((id) => own.has(id))) continue;
-      // each train's place beside the other's: the way across the gap is taken as the same share of either's
-      const across = (s: number, [p, q]: readonly [number, number], [u, v]: readonly [number, number]) => v - ((s - p) / (q - p || 1)) * (v - u);
-      const ga = [before.b, after.a] as const, gb = [bBefore.b, bAfter.a] as const;
-      const beside = (c: Course, s: number, id: string): Stand => c.stops.find((x) => Math.abs(x.s - s) <= SINGLE_STOP_M) ?? { s, from: c.timeAt(s), to: c.timeAt(s), id };
-      const within = (x: Stand, [p, q]: readonly [number, number]) => x.s >= p - 1 && x.s <= q + 1;
-      const taken = new Set<Stand>();
-      for (const x of a.stops) {
-        if (!within(x, ga)) continue;
-        const y = beside(b, across(x.s, ga, gb), x.id);
-        if (!within(y, gb)) continue;
-        taken.add(y);
-        out.push({ id: x.id, a: x, b: y, before, after, bBefore, bAfter });
-      }
-      for (const y of b.stops) {
-        if (!within(y, gb) || taken.has(y)) continue;
-        const s = across(y.s, gb, ga);
-        out.push({ id: y.id, a: { s, from: a.timeAt(s), to: a.timeAt(s), id: y.id }, b: y, before, after, bBefore, bAfter });
-      }
+  const between = (c: Course, p: SingleUse, q: SingleUse) => c.visits.filter((x) => x.s >= p.b - 1 && x.s <= q.a + 1);
+  for (let i = 0; i + 1 < a.uses.length; i++) for (let j = 0; j + 1 < b.uses.length; j++) {
+    const before = a.uses[i], after = a.uses[i + 1], bBefore = b.uses[j], bAfter = b.uses[j + 1];
+    if (bBefore.stretch !== after.stretch || bAfter.stretch !== before.stretch || !opposite(before, bAfter) || !opposite(after, bBefore)) continue;
+    for (const x of between(a, before, after)) for (const y of between(b, bBefore, bAfter)) {
+      if (x.station === y.station && (x.to > x.from || y.to > y.from) && !x.tracks.some((t) => y.tracks.includes(t))) out.push({ a: x, b: y, before, after, bBefore, bAfter });
     }
   }
   return out;
 }
 
-/** Departures, game s, at which a train meets another at station `id`; `at` when they do for a departure `dep`. */
-export interface Meet { from: number; to: number; id: string; at: (dep: number) => number }
+/** Departures, game s, at which a train meets another at a station (its stop node `node`); `at` when they do for a departure `dep`. */
+export interface Meet { from: number; to: number; node: number; at: (dep: number) => number }
 
 /**
  * The departures in [from, to) at which a train of course `c` meets one of `others` at a station and is on single track with
- * none of them anywhere, in order. `skip`: the train's own key.
+ * none of them anywhere, in order. `skip`: the train's own key. A train in another's way before it gets there may be late, so
+ * no meeting is with one.
  */
 export function meets(c: Course, others: readonly Train[], holds: Holds, skip: string, from: number, to: number): Meet[] {
   const by = new Map<Course, Place[]>(), found: Meet[] = [];
+  const onTime = (t: Train, until: number) => t.c.uses.every((u) => {
+    if (u.from >= until) return true;
+    for (const h of holdsIn(holds, u.stretch, t.dep + u.from, t.dep + u.to)) if (h.t.key !== skip && h.t.key !== t.key && apart(u, h.u)) return false;
+    return true;
+  });
   for (const t of others) {
     if (t.key === skip) continue;
     let ps = by.get(t.c);
     if (!ps) by.set(t.c, (ps = places(c, t.c)));
-    for (const { id, a, b, before, after, bBefore, bAfter } of ps) {
+    for (const { a, b, before, after, bBefore, bAfter } of ps) {
       const lo = Math.max(from, t.dep + b.from - a.to, t.dep + bBefore.to + SINGLE_AFTER_S - after.from);
       const hi = Math.min(to - 1e-3, t.dep + b.to - a.from, t.dep + bAfter.from - SINGLE_AFTER_S - before.to);
-      if (lo <= hi) found.push({ from: lo, to: hi, id, at: (dep) => Math.max(dep + a.from, t.dep + b.from) });
+      if (lo <= hi && onTime(t, b.to)) found.push({ from: lo, to: hi, node: a.node, at: (dep) => Math.max(dep + a.from, t.dep + b.from) });
     }
   }
   if (!found.length) return found;
@@ -210,21 +185,30 @@ export function meets(c: Course, others: readonly Train[], holds: Holds, skip: s
   return out;
 }
 
-/** The departure on the grid nearest `dep` that is in one of `ms`, at most `reach` s away and `free`; null for none. */
-export function snapTo(ms: readonly Meet[], dep: number, shift: number, reach: number, free: (t: number) => boolean): { dep: number; meet: Meet } | null {
-  let best: { dep: number; meet: Meet } | null = null;
-  for (const m of ms) {
-    if (m.from > dep + reach || m.to < dep - reach) continue;
-    const lo = Math.ceil((Math.max(m.from, dep - reach) + shift) / GRID_S - 1e-6), hi = Math.floor((Math.min(m.to, dep + reach) + shift) / GRID_S + 1e-6);
-    for (let g = lo; g <= hi; g++) {
-      const t = g * GRID_S - shift;
-      if ((!best || Math.abs(t - dep) < Math.abs(best.dep - dep)) && free(t)) best = { dep: t, meet: m };
+/** A departure on the grid that a train can be dragged to, and the meeting it makes. */
+export interface Snap { dep: number; meet: Meet }
+/** The departures on the grid in `ms` that are `free`. */
+export function snapsOf(ms: readonly Meet[], shift: number, free: (t: number) => boolean): Snap[] {
+  return ms.flatMap((meet) => {
+    const out: Snap[] = [], hi = Math.floor((meet.to + shift) / GRID_S + 1e-6);
+    for (let g = Math.ceil((meet.from + shift) / GRID_S - 1e-6); g <= hi; g++) {
+      const dep = g * GRID_S - shift;
+      if (free(dep)) out.push({ dep, meet });
     }
-  }
-  return best;
+    return out;
+  });
 }
+/** Whether a train leaving at `own` can be moved to a departure: one no other of its way has (`taken`, game s), on the same kind
+ * of day, as each kind has its own departures. */
+export function canTake(taken: ReadonlySet<number>, own: number, weekend: (t: number) => boolean): (t: number) => boolean {
+  const day = weekend(own);
+  return (t) => (Math.abs(t - own) < 1 || !taken.has(Math.round(t))) && weekend(t) === day;
+}
+/** The one of `snaps` nearest `dep`, at most `reach` s away; null for none. */
+export const nearest = (snaps: readonly Snap[], dep: number, reach: number): Snap | null =>
+  snaps.reduce<Snap | null>((best, x) => (Math.abs(x.dep - dep) <= (best ? Math.abs(best.dep - dep) - 1e-9 : reach) ? x : best), null);
 
-/** The slot a departure at game time `t` runs in and when that one ends, from `TrackApi.exact_slots`. */
+/** The slot a departure at game time `t` runs in and when that one ends, from `TrackApi.exact_slots`' rows. */
 export function slotAt(slots: ArrayLike<number>, t: number, shift: number): { slot: number; until: number } | null {
   const sec = (((t + shift) % DAY) + DAY) % DAY;
   let own = -1, last = -1, next = Infinity, first = Infinity;

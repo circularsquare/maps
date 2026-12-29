@@ -75,7 +75,7 @@ const HOLD_TOL_M = 1;
 const MOVE_KEY = 2 ** 26;
 /** T-3202: a stop this near either end of a single-track stretch, m, is where a train waits for it and
  * where it is clear of it (a dead end's train stands mid-platform, a hold short of the stretch) */
-export const SINGLE_STOP_M = 300;
+const SINGLE_STOP_M = 300;
 /** T-3202: a train goes onto a single-track stretch this long after one coming the other way has
  * reached its stop, game s */
 export const SINGLE_AFTER_S = 5;
