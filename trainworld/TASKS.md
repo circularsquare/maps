@@ -315,9 +315,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8232 [P3] {L:track-simplify} {waits:cloud builder B has it} An Exact loop's click keeps the way back's stop
   - Context: Built with T-7783 B, T-8147 and T-8216 in tree t8232, all checks green. Two sightings in play are being compared with 8800, and the last mends get one more read by Opus. Lands with T-8065's first part.
   - Goal: Clicking a station on an Exact loop never drops another stop
-- T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} Shortening an Exact end loop keeps its other stops
-  - Context: Exact stops, end loop First Mid K Mid First: taking First off also drops Mid's stop on the way out without a word, since exact_closed (runs.rs:337, 570) compares stations, not platforms. Trains must not then stop at both platforms of Mid in a row. Older than T-8232; Opus, review t8232-opus2.md point 6.
-  - Goal: Taking a loop's first station off never drops another stop
+- T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
+  - Context: Exact stops, end loop First Mid K Mid First: take First off and Mid is the end. Its stop on the way out goes, rightly. But if only that outward platform was picked, the pick is copied onto the arriving stop (reclose_laps, runs.rs), so trains must turn to reach it. Small; the end of notes/T-8239-plan.md says what to do.
+  - Goal: The new end's arriving stop keeps its own platform
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks

@@ -123,6 +123,8 @@ T-7256, loop stop edits, landed at +34/−18 in about 53 minutes from launch (`t
 
 VERDICT: simplest
 
-## The question is answered (orchestrator, 12-29)
+## Not this plan (orchestrator, 12-29)
 
-Yes: one lap keeps the outward platform and the other the homeward one, each train stops at Mid once. That keeps both of the player's picks (goal Track 6) and is what a circle does already; it needs no word from Anita. A one-way loop with two picked platforms at its new end keeps the arriving one, as today; that stays out of this build.
+My yes to splitting the platforms between the laps was wrong, and the check found it (`T-8239-check.md`, FAIL): on a loop with a stem both laps come home on the same track, so a lap ending at the outward platform would run past the stop and turn back. **Both laps end at the arriving platform, as today.** Mid is the end of the line now, so its stop on the way out goes, and that is right.
+
+What is left is small: when only the outward platform was picked, that pick is copied onto the arriving stop (`reclose_exact_loop` / `reclose_laps` in `runs.rs`). The arriving stop should keep its own platform. The check's point 6 (`drop_visits` removes one visit at a time) holds for that too. About 20 lines and one case in `t6544_end_loop_runs_both_ways`; no plan beyond this.
