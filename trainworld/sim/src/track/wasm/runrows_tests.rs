@@ -111,7 +111,7 @@ fn t7749_first_stop_removed() {
     }
     let stations = anchors(a);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_timed(l, &stations, 4, 4, 4, (30.0, 60.0), 4, 0, "Mid".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 4, 4, 4, 0, "Mid".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     a.settle_owed();
     a.set_answer_first(true);

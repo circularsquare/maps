@@ -400,7 +400,7 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
     let lt = a.new_line_id();
     assert_eq!(a.set_line_with_trains(lt, &[ta, train_mid, tb], 4, 2, 0, 0, 0, "Train".into()), 0, "{}", a.issues());
     let lm = a.new_line_id();
-    assert_eq!(a.set_line_timed(lm, &[ma, tram_mid, mb], 4, 2, 0, (20.0, 180.0), 0, 0, "Tram".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(lm, &[ma, tram_mid, mb], 4, 2, 0, 0, 0, "Tram".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(!a.line_tram(lt) && a.line_tram(lm));
 

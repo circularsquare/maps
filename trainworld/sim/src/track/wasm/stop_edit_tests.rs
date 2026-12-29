@@ -185,7 +185,7 @@ fn t7618_a_bound_drops_no_winner() {
         let e = scenes::piece_near(&a, 3000.0, -400.0);
         assert_eq!(a.add_station_as(3, e, 3000.0, -400.0, 120, "D".into(), scenes::TEMPLATE_SINGLE, 1, 3000.0, -400.0), 0, "{}", a.issues());
         let d = scenes::station_named(&a, "D");
-        assert_eq!(a.set_line_timed(1, &[w, b], 2, 2, 2, (30.0, 60.0), 4, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 4, 0, "L".into()), 0, "{}", a.issues());
         (a, d)
     };
     let click = |mode, auto: bool| {
@@ -664,7 +664,7 @@ fn t7618_a_click_takes_a_place_it_can_build() {
     let line = || {
         let (mut a, mid, b) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
         let w = add_west_feeder_station(&mut a);
-        assert_eq!(a.set_line_timed(1, &[w, b], 2, 2, 2, (30.0, 60.0), 4, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 4, 0, "L".into()), 0, "{}", a.issues());
         (a, [w, mid, b])
     };
     let secs = |a: &TrackApi| route_search::line_cycle_cost(&a.w.net, 1, &a.w.net.line_data(1).unwrap()).unwrap();

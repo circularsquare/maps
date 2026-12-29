@@ -79,7 +79,7 @@ fn four_minute_line() -> (TrackApi, u32) {
 
 #[test]
 fn full_track_lists_the_edges_of_full_sections() {
-    // T-819: with a quick turnaround the open track is what fills first
+    // T-819: the open track is what fills first
     let mut a = api();
     a.set_auto_crossovers(false);
     a.set_cash(6000.0);
@@ -91,7 +91,7 @@ fn full_track_lists_the_edges_of_full_sections() {
     let s1 = tool_station(&mut a, n1, 200, "East");
     crate::track::tests::terminals_at_dead_ends(&mut a.w); // both platforms at each end (T-2986)
     let id = a.new_line_id();
-    assert_eq!(a.set_line_timed(id, &[s0, s1], 60, 2, 2, (30.0, 0.0), 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 60, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let full = a.full_track(0);
     assert!(!full.is_empty() && full.chunks(3).all(|c| c[1] >= FULL_RHO && c[2] > 20.0), "{full:?}");
@@ -154,7 +154,7 @@ fn a_balloon_never_drops_trains_as_headway_shortens() {
     a.w = w;
     a.set_cash(6000.0);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_timed(id, &[s, m, k, m, s], 2, 2, 2, (30.0, 420.0), 0, 0xd7263d, "Balloon".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[s, m, k, m, s], 2, 2, 2, 0, 0xd7263d, "Balloon".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_one_way(id, false), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let l = id as usize;
@@ -686,7 +686,7 @@ fn faster_lines_checks_stop_spacing_and_car_limit() {
     a.set_cash(1e8);
     let add = |a: &mut TrackApi, stops: &[u32], cars: u8, kind: TrainType, name: &str| -> u32 {
         let id = a.new_line_id();
-        assert_eq!(a.set_line_timed(id, stops, 2, 2, 1, (30.0, 180.0), 0, 0, name.into()), 0, "{name}: {}", a.issues());
+        assert_eq!(a.set_line_with_trains(id, stops, 2, 2, 1, 0, 0, name.into()), 0, "{name}: {}", a.issues());
         if kind != TrainType::Train && kind != TrainType::Tram {
             assert_eq!(a.set_line_type(id, kind as u8), 0, "{name}: {}", a.issues());
         }

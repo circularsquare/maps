@@ -187,7 +187,7 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
         let mut s = scenes::straight(2, len, &[(10.0, "A"), (len - 10.0, "B")]);
         assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
         let l = s.a.new_line_id();
-        assert_eq!(s.a.set_line_timed(l, &[], 4, 2, 1, (30.0, 120.0), 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
+        assert_eq!(s.a.set_line_with_trains(l, &[], 4, 2, 1, 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
         for &st in &s.stations {
             assert_eq!(s.a.add_stop(l, st), 0, "{}", s.a.issues());
         }
@@ -225,7 +225,7 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
         let mut a = s.a;
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let l = a.new_line_id();
-        assert_eq!(a.set_line_timed(l, &s.stations, 4, 2, 1, (30.0, 120.0), 4, 0xff0000, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 1, 4, 0xff0000, "L".into()), 0, "{}", a.issues());
         let e = edge_under(&a, 1000.0, 0.0);
         let keys = [0, 1].map(|x| a.w.net.edge_recs[e as usize].recs()[x].key);
         let spec = |x: f64| crossovers::CrossoverSpec { ends: [[x, -1.9], [x + 100.0, 1.9]], keys, way: 3, turn: false, node: None };
@@ -879,7 +879,7 @@ pub(super) fn t7329_scene_at(xo_a: f64, xo_b: f64, mid_x: f64) -> (TrackApi, u32
     draw_xo(&mut s.a, 1620.0, 2.0, 1700.0, -2.0);
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_timed(l, &[s.stations[0], s.stations[1]], 4, 2, 1, (30.0, 120.0), 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[s.stations[0], s.stations[1]], 4, 2, 1, 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
     assert!(s.a.w.svc.lines[l as usize].running && !s.a.line_broken(l));
     let xo = s.a.line_crossovers(l).into_iter().find(|&c| s.a.crossover_spot(c)[0] < 1000.0).expect("built crossover near A");
     assert!(s.a.w.net.edge_built[xo as usize]);
@@ -1045,7 +1045,7 @@ fn t7329_island_blueprint_lengthen_over_built_crossover() {
         draw_xo(&mut s.a, 1920.0, 2.0, 2000.0, -2.0);
         assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
         let l = s.a.new_line_id();
-        assert_eq!(s.a.set_line_timed(l, &[s.stations[0], s.stations[1]], 4, 2, 1, (30.0, 120.0), 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
+        assert_eq!(s.a.set_line_with_trains(l, &[s.stations[0], s.stations[1]], 4, 2, 1, 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
         let mut a = s.a;
         let rails_before = a.rail_polylines();
         let e = edge_under(&a, 1020.0, 0.0);
@@ -1217,7 +1217,7 @@ fn t7329_prices_joined_passage_and_scissors() {
         draw_xo(&mut a, 1620.0, 2.0 * k, 1700.0, -2.0 * k);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let l = a.new_line_id();
-        assert_eq!(a.set_line_timed(l, &[sa, sb], 4, 2, 1, (30.0, 120.0), 4, 0xff0000, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[sa, sb], 4, 2, 1, 4, 0xff0000, "L".into()), 0, "{}", a.issues());
         let e_lo = edge_under(&a, 1020.0, 0.0);
         assert_eq!(a.add_station_as(3, e_lo, 1020.0, 0.0, 80, "Join".into(), scenes::TEMPLATE_SIDE, 2, 1020.0, 0.0), 0, "with_xo={with_xo} lo: {}", a.issues());
         let s_lo = a.last_stations()[0];
@@ -1274,7 +1274,7 @@ fn t7329_prices_joined_passage_and_scissors() {
     assert_eq!(s.a.construct(&unbuilt_edges, &[st_b]), 0, "{}", s.a.issues());
     assert!(!s.a.w.net.station_built(st_a) && s.a.w.net.station_built(st_b));
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_timed(l, &[st_a, st_b], 4, 2, 1, (30.0, 120.0), 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l, &[st_a, st_b], 4, 2, 1, 4, 0xff0000, "L".into()), 0, "{}", s.a.issues());
     draw_xo(&mut s.a, 610.0, -2.0, 690.0, 2.0);
     let xo2_edges: Vec<u32> = (0..s.a.w.net.edge_count() as u32)
         .filter(|&e| s.a.w.net.edge_ok(e) && !s.a.w.net.edge_built[e as usize])
@@ -1348,7 +1348,7 @@ fn t7329_reload_two_way_and_twice_and_between_ends() {
     draw_xo(&mut s.a, 1620.0, 2.0, 1700.0, -2.0);
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
     let l2 = s.a.new_line_id();
-    assert_eq!(s.a.set_line_timed(l2, &[s.stations[0], s.stations[1]], 4, 2, 1, (30.0, 120.0), 4, 0xff0000, "L2".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(l2, &[s.stations[0], s.stations[1]], 4, 2, 1, 4, 0xff0000, "L2".into()), 0, "{}", s.a.issues());
     block_side(&mut s.a, 870.0);
     let e = edge_under(&s.a, 620.0, 0.0);
     assert_eq!(s.a.add_station_as(3, e, 620.0, 0.0, 80, "Twice".into(), scenes::TEMPLATE_SIDE, 2, 620.0, 0.0), 0, "{}", s.a.issues());
@@ -1410,7 +1410,7 @@ fn t7329_end_station_no_room_and_node_station() {
     draw_xo(&mut nr.a, 200.0, -2.0, 280.0, 2.0);
     assert_eq!(nr.a.construct_all(), 0, "{}", nr.a.issues());
     let nl = nr.a.new_line_id();
-    assert_eq!(nr.a.set_line_timed(nl, &[nr.stations[0], nr.stations[1]], 4, 2, 1, (30.0, 120.0), 4, 0xff0000, "NR".into()), 0, "{}", nr.a.issues());
+    assert_eq!(nr.a.set_line_with_trains(nl, &[nr.stations[0], nr.stations[1]], 4, 2, 1, 4, 0xff0000, "NR".into()), 0, "{}", nr.a.issues());
     assert!(nr.a.w.svc.lines[nl as usize].running && !nr.a.line_broken(nl));
     let ne = edge_under(&nr.a, 350.0, 0.0);
     assert_eq!(nr.a.add_station_as(3, ne, 350.0, 0.0, 80, "Mid".into(), scenes::TEMPLATE_SIDE, 2, 350.0, 0.0), 0, "{}", nr.a.issues());
@@ -1432,7 +1432,7 @@ fn t7329_end_station_no_room_and_node_station() {
         let _ = ns.a.w.apply(crate::track::world::Op::Station { node: end_node, data: Some(d) });
     }
     let nl2 = ns.a.new_line_id();
-    assert_eq!(ns.a.set_line_timed(nl2, &[ns.stations[0], end_node], 4, 2, 1, (30.0, 120.0), 4, 0xff0000, "Node".into()), 0, "{}", ns.a.issues());
+    assert_eq!(ns.a.set_line_with_trains(nl2, &[ns.stations[0], end_node], 4, 2, 1, 4, 0xff0000, "Node".into()), 0, "{}", ns.a.issues());
     let nc0 = ns.a.cash();
     assert!(ns.a.platform_cost(&[end_node], 340)[0] > 0.0, "node station still priced at click");
     assert_eq!(ns.a.set_station_props(end_node, 340, "NodeSt".into()), 0, "{}", ns.a.issues());

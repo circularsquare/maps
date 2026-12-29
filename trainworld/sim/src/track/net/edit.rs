@@ -217,16 +217,6 @@ impl Network {
         self.odd_stands.insert(id, s);
     }
 
-    /// Line `id` follows its type again where the times it was given are its type's own.
-    #[cfg(test)]
-    pub(crate) fn drop_own_stands(&mut self, id: u32) {
-        if let Some(s) = self.odd_stands.remove(&id) {
-            if !self.line_ok(id) || self.line_stand_s(id) != s {
-                self.odd_stands.insert(id, s);
-            }
-        }
-    }
-
     /// Line `id` given other times than its type's; its data, for the edit that works its service out with them (in
     /// another color, so the edit is seen to change the line).
     #[cfg(test)]

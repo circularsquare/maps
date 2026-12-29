@@ -9,7 +9,7 @@ use crate::track::wasm::test_util::{api_bare as api, tool_station};
 fn bus(a: &mut TrackApi, x: f64) -> u32 {
     let id = a.new_line_id();
     let pts = [x, 0.0, bus::K_CORNER as f64, x + 6000.0, 0.0, bus::K_CORNER as f64];
-    assert_eq!(a.set_bus_line_timed(id, &pts, 600, 600, 600, (20.0, 60.0), 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(id, &pts, 600, 600, 600, 0, "B".into()), 0, "{}", a.issues());
     id
 }
 
