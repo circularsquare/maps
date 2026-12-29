@@ -1,5 +1,17 @@
 # T-8192 plan: ramps are laid clear of crossings wherever there is room
 
+**Calls by the track lead, 12-28 evening.** Read, nothing run. Where the steps below say otherwise, these hold.
+
+1. **A new flat crossing is allowed, on built track with lines too.** Anita, 12-28 (T-8166): "yes allow flat crossings when change level, unelss its really hard." A level or type change is checked by the same rules as drawing, and by nothing else; a moved end and a bridge too.
+2. **But a place without one comes first.** Between two levels one side of the crossed track usually gives a flat crossing and the other passes a full level clear, and `clear_of` takes whichever is nearer. Someone who raises track to get over another would then get a flat crossing with room
+   for the bridge. So: the nearest place where nothing crosses flat, and only when there is none, the nearest place with a flat crossing. A junction's own crossing on one level counts as clear. This goes into `clear_of` itself, so drawn track gets it too (T-8186, not released yet).
+3. **Only after a refusal: yes.** An accepted edit keeps its ramps where they are now.
+4. **One search for the four acts, not one each.** The helper of step 2 owns the order: every allowed length without a flat crossing, longest first, then every allowed length with one. An act hands it the ramps it laid, the stretches they may not enter, the lengths allowed, and (type) that no
+   crossing may change between flat and clear. No act has a loop of its own. The bridge's "every length as placed first" is the refusal it starts from.
+5. **Tests to add,** as rows in the same test: both sides have room and the flat one is nearer, for a level change on built track with a line, a moved end and a drawn branch: the clear side is taken. Only the flat side has room: accepted, and the price has the crossing in it.
+   By reading, no row of `t8186_a_ramp_beside_a_junction_clears_what_it_crosses` changes. If one does, stop and report it. `docs/track-and-service.md`'s ramp paragraph says "clear first, then flat".
+6. The second act being narrower than the task said: agreed, the plan has it right.
+
 Cloud, 12-29, on master 177765662. [T] = tried with a prototype, since removed; [R] = only read.
 
 **Rule.** None changes (R11, R114, R42 keep their text). Whatever act lays a ramp, `heights::clear_of` moves it by the least that puts all track it crosses on one level with it or a full level away. An act only says where its ramp starts out and which stretches it may not enter.
