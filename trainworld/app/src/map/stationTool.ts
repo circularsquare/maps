@@ -381,7 +381,7 @@ export function svgMark(tk: Tools, kids: string[], back: boolean): SVGSVGElement
 export function ghostShape(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, plat: number, side: number, look: number, span: PlatformSpan | null = null, way?: ArrayLike<number>) {
   const style = { ...tk.overlay.renderer.stationStyle, boxes: true };
   const halfM = plat / 2 * perM;
-  const { sh, half } = spanBox(boxLineShape(way, ways, halfM), perM, span);
+  const { sh, half } = spanBox(boxLineShape(way, ways, halfM), perM, span, look);
   return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, side, boxKind(spanFlags(span) | look, perM));
 }
 
@@ -469,7 +469,7 @@ function ghostLayer(tk: Tools, name: (typeof GHOST_LAYERS)[number], kids: SVGEle
 function islandMarks(tk: Tools, island: number[], drawn: Drawn[], from: StationShape): { fill: SVGElement[]; inner: SVGElement } {
   const [ia, ib, , slotA, slotB, a0, a1, b0, b1] = island;
   const side = (i: number, slot: number, f0: number, f1: number) => {
-    const d = drawn[i], { line } = spanLine(boxLineShape(d.way, d.b.ways, d.plat / 2 * d.b.perM), d.b.perM, d.span);
+    const d = drawn[i], { line } = spanLine(boxLineShape(d.way, d.b.ways, d.plat / 2 * d.b.perM), d.b.perM, d.span, newLook());
     return { x: d.at.lx, y: d.at.ly, line, from: f0, to: f1, shiftM: (d.offs[slot] ?? d.span?.off ?? 0) - (d.span?.off ?? 0) };
   };
   const { outer, inner } = islandOutline(side(ia, slotA, a0, a1), side(ib, slotB, b0, b1), drawn[ia].b.perM);

@@ -306,7 +306,7 @@ export function standInStations(boxes: readonly StationBox[]): RawStations {
   flat.forEach(({ b, span }, i) => {
     const halfM = b.plat / 2 * b.perM;
     const sh0 = boxLineShape(b.way, b.ways, halfM);
-    const { sh, half } = spanBox(sh0, b.perM, span);
+    const { sh, half } = spanBox(sh0, b.perM, span, b.look);
     // as network.ts flags a station: 2 blueprint, 4 a line through it
     st.set([b.lx, b.ly, (b.built ? 0 : 2) | 4 | (b.side ? ST_ONE | (b.side < 0 ? ST_ONE_NEG : 0) : 0) | b.look | spanFlags(span)], i * 3);
     axis.set([sh.ax, sh.ay], i * 2);

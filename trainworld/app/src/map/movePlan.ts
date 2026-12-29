@@ -323,7 +323,7 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     const spans = one ? [one.span] : stationSpans(slotOffs, laidNode?.slots, (oldFlag & ST_SPAN) !== 0, end, lineOffs, laidNode?.faces);
     const sideFlag = one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0;
     for (const span of spans.length ? spans : [null]) {
-      const { sh, half } = spanBox(sh0, perM, span);
+      const { sh, half } = spanBox(sh0, perM, span, oldFlag & ST_LOOK);
       stEntries.push({ id, lx, ly, flag: 2 | 4 | (off ? ST_OFF : 0) | (oldFlag & ST_LOOK) | sideFlag | spanFlags(span), sh, half });
     }
   };

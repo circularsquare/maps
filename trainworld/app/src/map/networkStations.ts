@@ -463,9 +463,9 @@ export function buildStations(
         ? platformShape(ids.map((id) => way(n.id, id)), first, halfM)
         // T-3378: a BRT station along its road (`heading` counter-clockwise from east; local y runs south)
         : { mx: 0, my: 0, ax: Math.cos(n.brtStation ? n.heading : 0) * halfM, ay: -Math.sin(n.brtStation ? n.heading : 0) * halfM, phi: 0 };
-      const { sh, half, line } = spanLine(sh0, perM, spans[0] ?? null);
+      const { sh, half, line } = spanLine(sh0, perM, spans[0] ?? null, look);
       const extra = spans.length > 1 ? spans.slice(1).map((sp) => {
-        const { sh: esh, half: eh, line } = spanLine(sh0, perM, sp);
+        const { sh: esh, half: eh, line } = spanLine(sh0, perM, sp, look);
         return { ax: esh.ax, ay: esh.ay, shape: [esh.mx, esh.my, esh.phi, eh] as [number, number, number, number], line };
       }) : undefined;
       c = { platform: n.platform, lat: n.lat, first, ways: ids, ...(piece !== undefined ? { at: [p[0], p[1]] as [number, number], ...(n.line ? { srcLine: n.line } : {}) } : {}), ...(spans.length ? { spans } : {}), ax: sh.ax, ay: sh.ay, shape: [sh.mx, sh.my, sh.phi, half], line, ...(extra ? { extra } : {}) };
@@ -503,7 +503,7 @@ export function buildStations(
       const was = c.one;
       if (!was || was.side !== one.side || was.use !== one.use || was.trackOff !== one.trackOff || !sameSpans([was.span], [one.span])) {
         const base: PlatformShape = { mx: c.shape[0], my: c.shape[1], ax: c.ax, ay: c.ay, phi: c.shape[2], pts: c.line };
-        const { sh, half, line } = spanLine(base, 1 / Math.cos(n.lat * Math.PI / 180), one.span);
+        const { sh, half, line } = spanLine(base, 1 / Math.cos(n.lat * Math.PI / 180), one.span, look);
         c = { ...c, one: { ...one, shape: [sh.mx, sh.my, sh.phi, half], line } };
       }
     } else if (c.one) c = { ...c, one: undefined };
@@ -691,7 +691,7 @@ export function buildStations(
     const end = n.anchor === undefined && pts?.length ? { first: way(n.id, ids[0]), pts, atA: pe0.a === n.id } : undefined;
     const look = stationLook(n, n.brtStation), tram = look === ST_TRAM;
     for (const span of stationSpans(n.slotOffs, n.plannedSlots, true, end, n.lineOffs, n.faces, { lat: n.lat, beside: n.beside, tram })) {
-      const { sh, half } = spanBox(sh0, perM, span);
+      const { sh, half } = spanBox(sh0, perM, span, look);
       planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | look, sh, half });
     }
   }

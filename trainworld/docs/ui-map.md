@@ -717,7 +717,8 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   and the line's color goes round with it. The bare cable does the same at a station with nothing beyond it. The half circle
   shows once the two cables are drawn apart. Where a line ends at a station the cable turns in, its color and cabins go
   straight on off the cable for it. Zooming out past 14 ends following a cabin.
-  A cable station's box has round corners, 0.42 of its half width, and no gray platforms (`stationLook`, `cornerOf`).
+  A cable station's box is a square with round corners, 0.42 of its half width, and no gray platforms (`stationLook`, `cornerOf`).
+  It stays straight where the cable turns in it, from one end of the platform towards the other (`spanBox`).
 - **On its own track** [T-6201]. Each sample and bend point gives the train's rail position. On paired tracks
   it gives the middle and signed distance to the rail instead, so a mirrored return can use the same row
   with the opposite sign. At a reversal on the same rail the path stays on that rail.

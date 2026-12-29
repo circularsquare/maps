@@ -422,17 +422,21 @@ export function shiftedPlatform(sh: PlatformShape, by: number): PlatformShape {
   return { mx: sh.mx + uy * by, my: sh.my - ux * by, ax: sh.ax, ay: sh.ay, phi: sh.phi, pts };
 }
 
+/** Platform `sh` straight, from one end towards the other through its middle. */
+const straightPlatform = ({ mx, my, ax, ay }: PlatformShape): PlatformShape => ({ mx, my, ax, ay, phi: 0 });
+
 /** T-4857: a station's platform `sh` and its box's true half width, local units (`perM` a metre): over the tracks of
  * `span` where it has one, else on the line `sh` follows. Every box drawn (network.ts, the ghost, a box drawn ahead)
- * comes from here. */
-export function spanBox(sh: PlatformShape, perM: number, span?: PlatformSpan | null): { sh: PlatformShape; half: number } {
+ * comes from here. `look`: its `stationLook`; a cable station's box is straight where its cable turns in it. */
+export function spanBox(sh: PlatformShape, perM: number, span: PlatformSpan | null, look: number): { sh: PlatformShape; half: number } {
+  if (look & ST_CABLE) sh = straightPlatform(sh);
   return span ? { sh: shiftedPlatform(sh, span.off * perM), half: span.half * perM } : { sh, half: PLATFORM_HALF_M * perM };
 }
 
 /** `spanBox` with the box's line: what a platform box is drawn along, and what an island's sides run on (their
  * tracks' offsets count from it). */
-export function spanLine(sh: PlatformShape, perM: number, span?: PlatformSpan | null): { sh: PlatformShape; half: number; line: ArrayLike<number> } {
-  const box = spanBox(sh, perM, span);
+export function spanLine(sh: PlatformShape, perM: number, span: PlatformSpan | null, look: number): { sh: PlatformShape; half: number; line: ArrayLike<number> } {
+  const box = spanBox(sh, perM, span, look);
   return { ...box, line: platformPoints(box.sh) };
 }
 
@@ -733,7 +737,7 @@ export const ST_ROOM = 32, ST_FLIP = 64, ST_PARK = 128, ST_TERMINAL = 256, ST_BU
 export const ST_BUILDING = 2048;
 /** a tram stop (T-2926): its dot is smaller */
 export const ST_TRAM = 4096;
-/** a cable station (T-8213): its box has round corners and no gray platforms */
+/** a cable station (T-8213): its box is straight, with round corners and no gray platforms */
 export const ST_CABLE = 32768;
 /** The look a station gets from its own track, one of its flags; 0 for the plain one. */
 export const ST_LOOK = ST_TRAM | ST_CABLE;
