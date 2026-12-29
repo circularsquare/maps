@@ -1,5 +1,12 @@
 # T-791 plan: more jobs where jobs are already dense
 
+**Settled after the second check (world data, 12-29; T-791-check-2.md).** All four fixes go in:
+1. `pack_gate.py#joint_figures` works out the top cell and top zone figures that the joint gate now checks (production file).
+2. `read_pack --unsolved` skips every test of balance, pull, kept share and rates in `check_gravity`, not one of them; the structural tests stay. `tier0 --jobs` brings the header's commute total along.
+3. `solve_staged` runs undo, jobs and merge only for the members that lack the rule (as `put_at_share` does), so a solve for another reason costs nothing extra and test_solve_stage.py keeps its expected results.
+4. `market_drives.build` compares with the stored centres before it overwrites them. A centre under 1 km away keeps its stored place, so small moves can't add up unseen over several runs; stored centres count only when the recipe is the same.
+
+
 **What changed (12-29, after `T-791-check.md`):** jobs are worked out afresh; the ratio is gone, since the drift behind it was a fault in my replay script. Guests keep their jobs, the order before the solve is fixed, one distance rule covers all routed drives, errands work on merged packs, and the gate's place limit stays at 1%.
 
 World data. Anita's yes 12-29; full strength is the orchestrator's pick. Evidence: `T-791.md`. The run: `big-data-run.md`. One landing, one builder. **To run** = waits until T-8259 has landed.
