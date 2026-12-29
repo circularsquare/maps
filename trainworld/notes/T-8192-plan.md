@@ -18,6 +18,11 @@
    - Checked again with these calls (`T-8192-check2.md`, pass with fixes): worked into calls 2, 4, 5 and the first point here.
 8. **A crossing left at the old place of a planned move is no gap (12-28, on the builder's question).** Only blueprint track is let off, and only at its old place (`only_moving_blueprint`, `waits_to_move`): the map doesn't show it there, no train runs there and nobody can build it there. The planned place is checked in full. Built track is never let off.
    Any edit that ends the move without building it checks the old place and is refused if it doesn't fit (`stuck_at_old_place`, `MoveKeepsTrack`). Refusing earlier would refuse for something the player can't see (T-7546's plan, step 4). Laying the ramp clear there where it fits is still good: fewer discards are refused.
+9. **Which ramp past a station is the station's (12-28, after the reviews): no save field.** The nearest ramp is the station's when it stands where the station would lay one of that length now, whoever laid it. Every other ramp is placed track and stays.
+   - **Work it out from the ramp itself:** its own length per level, as near the platform as it goes, then `clear_of` with that one length. The three guessed lengths go. So that a shortened ramp is found again, a station's ramp tried at a shorter length starts from that length's own nearest place, not from the middle of the longer one.
+   - **A player's ramp exactly there** goes with the station on purpose: no better place is nearer the platform, so nothing would fit in front of it.
+   - **The crossing track was deleted in between:** a nearer place is free, so the ramp counts as placed and stays, with the hill. The player sees it before confirming and can put that piece on the level. A stored mark would have to survive every cut, join, redraw and drag, for a case nobody has met.
+   - Tests: raise twice, and raise then lower, with the crossing there: one ramp, then none. The same for a piece with its own 300 m ramps and for one that was shortened. Crossing deleted, and a player's ramp 50 m further out: that ramp doesn't move.
 
 Cloud, 12-29, on master 177765662. [T] = tried with a prototype, since removed; [R] = only read.
 
