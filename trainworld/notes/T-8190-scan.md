@@ -5,7 +5,7 @@ Measured 2026-12-28 in tree `.tw-trees/t8190` (tw/t8190 from a843390f1). 59 save
 
 Counts are **rows** (one per save file) and **places** (the same spot in several days of one game counted once).
 The probe is test-only code in the tree (`net/spread/t8190.rs`, additions to `net/derive.rs` and
-`wasm/mend_tests.rs`); nothing lands. Raw rows: `artifacts/trainworld/scratch/t8190/scan.tsv`.
+`wasm/mend_tests.rs`); nothing lands. The source is kept in `artifacts/trainworld/scratch/t8190/probe/`. Raw rows: `artifacts/trainworld/scratch/t8190/scan.tsv`.
 
 ## Headline
 
@@ -161,7 +161,8 @@ E (one of each main kind)
 |---|---|---|
 | 3, branch curving back beside its own piece's platform | station first, then the branch (x = 7 and 6 m) | **Let through.** Accepted and built, `validate` silent, a rail 3 m and 2 m from the platform track, beside it for 252 and 288 m. Which rule skips it: not found |
 | 3 | branch first, then station | station refused, `NoRoomToSpread` |
-| 4, siding past a platform at an angle | two variants, two runs | **Not tested.** My script put the station at the far end of the stem, away from the siding. Both runs used |
+| 4, siding past a platform at an angle | straight, ending 3 m off at 10 degrees (station in the middle of the stem) | **Let through.** Accepted and built, `validate` silent, rail 3.2 to 3.3 m from the platform track inside the platform. Exception 4 (tracks not parallel) |
+| 4 | curving past, about 8 m off | accepted, nothing wrong with it |
 | 7, loop back over its own stem, a level down | crossing 15 m from the joint | refused, `Crossing` |
 | 7 | 60 m from the joint | accepted, scan finds nothing; I did not confirm it crosses |
 
@@ -184,3 +185,5 @@ E (one of each main kind)
 - C: branches inside a platform may be ones the game means to allow.
 - D: radius is taken from three rail samples about 4 m apart, so the metre figure is rough. The corners are visible.
 - E: only 2 rows checked by eye; the rest are the game's own report.
+
+Shape 4 was first drawn with the station at the far end of the stem (a script mistake); the rows above are the one rerun.
