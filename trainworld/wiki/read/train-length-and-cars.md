@@ -14,7 +14,7 @@ Each line has a train length in cars. A new line starts at the length you set la
 | Monorail | 36 | 130 | 195 | 6 cars |
 | Rubber-tired metro | 44 | 160 | 240 | 10 cars |
 | Maglev | 28 | 100 | 150 | 16 cars |
-| Cable car | | 7 | 10 | 1 cabin |
+| Cable car | 10 | 10 | 10 | 1 cabin |
 
 **The platform sets the most.** The longest setting runs as many cars as the shortest platform on the line fits, up to the type's longest train. If a platform is shortened below the length you set, the trains shorten with it, and lengthening the platform brings your length back.
 

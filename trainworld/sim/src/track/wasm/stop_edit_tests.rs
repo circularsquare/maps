@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::tests::{edge, node, single, station, world};
-use crate::track::wasm::test_util::api_bare as api;
+use crate::track::wasm::test_util::{api_bare as api, place_of};
 
 #[test]
 fn t7198_list_edits_keep_the_line_broken() {
@@ -1494,9 +1494,9 @@ fn t6966_ghost_rows_are_the_clicks_rows() {
     for run in 0..2 {
         for idx in 0..a.w.net.line_runs(s.local)[run].len() as u32 {
             let before = snap(a);
-            let hover = a.drop_stop_path(s.local, run as u32, idx);
-            assert_eq!(snap(a), before, "drop_stop_path must not mutate game state");
-            assert_eq!(a.remove_exact_stop(s.local, run as u32, idx), 0, "{}", a.issues());
+            let hover = a.place_path(s.local, place_of(&a, s.local, run as u32, idx));
+            assert_eq!(snap(a), before, "place_path must not mutate game state");
+            assert_eq!(a.take_place(s.local, place_of(&a, s.local, run as u32, idx)), 0, "{}", a.issues());
             a.settle_owed();
             assert_eq!(super::lines::tail_rows(&hover, 3), a.line_polylines_of(&[s.local]).as_slice(), "stop {idx} of run {run}: hover rows must equal post-click rows");
             assert_eq!(a.undo(), 0);
@@ -1564,6 +1564,6 @@ fn t7163_stop_click_reports_new_reversal_tier() {
 
     // Z added from B's row of the stop list goes on the way back: trains turn at B, the end, as they did before.
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
-    assert_eq!(a.add_exact_stop_after(l, 0, 1, st_z, 2, 255, None), 0, "{}", a.issues());
+    assert_eq!(a.put_stop_by(l, place_of(&a, l, 0, 1), false, st_z, 2, 255), 0, "{}", a.issues());
     assert_eq!(a.last_click_tier(), vec![1.0, -1.0]);
 }

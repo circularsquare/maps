@@ -270,15 +270,13 @@ fn a_short_bus_between_two_train_stations_is_a_bus() {
 /// docs/demand-mode.md "The boarding cost". A small cabin still waits by its own headway.
 #[test]
 fn a_cabin_every_twelve_seconds() {
-    use crate::demand::api::{CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR};
     let plain = common_test_params();
     let p = Params { train_in_min: 2.0, train_out_min: 2.0, ..plain.clone() };
     let mut net = common_test_net(&[&[0, 1]], &[300.0], &[7.0]);
     net.line_kind = vec![LineKind::Cable];
     net.line_crush[0] = 10.0;
-    let cars = net.line_crush[0] / CRUSH_PER_CAR;
-    net.line_rated = vec![cars * RATED_PER_CAR];
-    net.line_seats[0] = cars * SEATS_PER_CAR;
+    net.line_rated = vec![10.0];
+    net.line_seats[0] = 10.0;
     assert!(!net.bus_line(0));
     assert!(LineSlots::new(&net).has_train(0));
     let g = build_graph(&net, &p);
@@ -296,6 +294,15 @@ fn a_cabin_every_twelve_seconds() {
     }
     assert_eq!(crowd_factors(&g, &net, &loads, &p).0, vec![1.0; 4]);
     assert_eq!(left_behind(&g, &net, &p, &loads.rn_board, &loads.rn_alight).1.left, 0.0);
+    for per_cabin in [9.0, 10.0, 11.0] {
+        let riders = per_cabin * 300.0 * p.period_hours / p.peak_hour_factor;
+        loads.seg[0] = riders;
+        loads.rn_board[0] = riders;
+        loads.rn_alight[1] = riders;
+        assert_eq!(crowd_factors(&g, &net, &loads, &p).0[0], 1.0);
+    }
+    let (wait, stats) = left_behind(&g, &net, &p, &loads.rn_board, &loads.rn_alight);
+    assert!(stats.left > 0.0 && wait[0].is_finite() && wait[0] > 0.0);
     net.line_kind[0] = LineKind::Train;
     let train = skims(&build_graph(&net, &p), &p);
     assert!((train.cost(0, 1) - sk.cost(0, 1) - 4.0).abs() < 1e-4);

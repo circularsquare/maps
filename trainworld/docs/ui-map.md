@@ -344,7 +344,7 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
     (30% at zoom 9, 60% at 12, full from 15; `fullScale`, T-1549), and the
     line's body is darker by 14% (`FULL_DARKEN`). A crowded stretch between two stops
     ([track-and-service.md](track-and-service.md) 6.6, "Crowded stretches", busiest hour in the
-    fuller direction at or above 1.005 of rated load) has the same mark at 50% of full strength
+    fuller direction at or above 95% for cabins or 100.5% of rated load otherwise) has the same mark at 50% of full strength
     just past 100% plus the rest in proportion, all of it at crush's 150% (`FULL_FLOOR`,
     `CROWD_LOAD_FROM`, `CROWD_LOAD_STRONG` in `map/rendererShaders.ts`), the band mixed from the
     casing's colour towards the red and the darkening scaled alike. Riders waiting for a train with

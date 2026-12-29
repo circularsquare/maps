@@ -1,4 +1,4 @@
-use crate::track::wasm::test_util::lay_piece;
+use crate::track::wasm::test_util::{lay_piece, place_of};
 use crate::track::tracks::Tracks;
 use super::*;
 
@@ -1108,7 +1108,7 @@ fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     let [e0, e1] = [[0, 2], [1, 3]].map(|[east, west]| {
         let l = line(api.world_mut(), &[s1, s2], [2.0; 3]);
         for (run, slot) in [(0, east), (1, west)] {
-            assert_eq!(api.add_line_via_at(l, wide, slot.into(), 0.5, run, 0, -1, -1, None), 0, "{}", api.issue_text());
+            assert_eq!(api.put_via(l, wide, slot.into(), 0.5, None, Some(place_of(&api, l, run, 0)), false), 0, "{}", api.issue_text());
         }
         api.settle_owed();
         let key = |path: &[PathEntry]| path.iter().copied().find(|&p| path_edge(p) == wide).map(path_key);

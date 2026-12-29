@@ -1,6 +1,6 @@
 // docs/ui-map.md "Trains" (Cable cars and How full): displayed loads vary within their band, independently of the account.
 import { profileOf } from "../map/profiles";
-import { shownLoads, vehicleRoom } from "./boarding";
+import { loadShare, shownLoads, vehicleRoom } from "./boarding";
 
 function assert(ok: boolean, message: string) {
   if (!ok) throw new Error(message);
@@ -9,6 +9,13 @@ function assert(ok: boolean, message: string) {
 const cabin = { type: "cabin", cars: 1 } as const;
 const { seats, rated, crush } = vehicleRoom(cabin);
 assert(seats === 10 && rated === 10 && crush === 10, "ten seated riders");
+
+for (const [mean, share] of [[7, 0.7], [9, 0.9], [10, 1], [11, 1]]) {
+  assert(loadShare(mean * 300, 300, vehicleRoom(cabin)) === share, "cabin average " + mean);
+}
+assert(loadShare(900, 2, vehicleRoom({ type: "train", cars: 2 })) === 1.5, "train at crush");
+assert(loadShare(240, 2, vehicleRoom({ type: undefined, bus: { size: 1 }, cars: 1 })) === 1.5, "articulated bus at crush");
+assert(loadShare(0, 0, vehicleRoom(cabin)) === null, "no trips");
 
 function check(st: typeof cabin | { type: "train"; cars: number }, row: number[]) {
   const count = 300, trips = new Float32Array(count * 2), offs = new Float32Array(count * 2);

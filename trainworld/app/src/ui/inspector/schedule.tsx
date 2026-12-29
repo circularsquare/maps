@@ -14,8 +14,8 @@ import { crowdColour } from "../../game/palette";
 import { CUTS_DEFAULT, hourSpan, levelHours, PERIODS, rowAt, rowHourSpans, rowHoursText, rowsOf, typedHours, type Cuts, type Row as PeriodRow } from "../../game/periods";
 import { lineReversed } from "../../game/northUp";
 import { rowDot, dayNote, endNames, hasTrains, PERIOD_STRIDE, pendingOf, pendingRiders, profitKnown, runningToday, today, upkeepToday } from "../../game/today";
-import { accountVersion, capacity } from "../../game/boarding";
-import { onRails, ownsVehicles, vehicleCars, vehicleOf, type Vehicle } from "../../game/vehicle";
+import { accountVersion, loadShare, vehicleRoom } from "../../game/boarding";
+import { onRails, ownsVehicles, vehicleOf, type Vehicle } from "../../game/vehicle";
 import { lineSeconds } from "../../game/clock";
 import { DAY_KIND_NAME } from "../../game/days";
 import { kindIn, lineCountry, rowIn } from "../../game/holidays";
@@ -46,7 +46,7 @@ export function levelTimes(d: Demand): string {
 
 // ---------------------------------------------------------------- the vehicle
 
-export { vehicleCars, vehicleOf, type Vehicle };
+export { vehicleOf, type Vehicle };
 /** The vehicle's plural noun, capitalised: "Trains". */
 const manyCap = (v: Vehicle): string => t("schedule.manyCap", { vehicle: v });
 
@@ -629,7 +629,6 @@ export function useLinePeriods(id: string, l: LineInput | undefined): { kind: nu
  * (T-2186: a train's 160 a car, so past 1 up to crush's 1.5; a Standard bus's 47 of 70; a boat's 320 of 480);
  * null with no trips. */
 function averageLoad(v: Float64Array, st: LineStats): number | null {
-  const { rated, crush } = capacity(vehicleCars(st));
   let aboard = 0, trips = 0;
   for (let i = 0; i < PERIODS.length; i++) {
     const o = i * PERIOD_STRIDE;
@@ -637,7 +636,7 @@ function averageLoad(v: Float64Array, st: LineStats): number | null {
     aboard += v[o + 5];
     trips += v[o];
   }
-  return trips > 0 && rated > 0 ? Math.min(crush / rated, aboard / (trips * rated)) : null;
+  return loadShare(aboard, trips, vehicleRoom(st));
 }
 
 /** The line's past 24 hours (T-446, game/today.ts): riders, `extra` rows (hidden while the riders are

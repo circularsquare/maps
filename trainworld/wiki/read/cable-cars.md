@@ -8,7 +8,7 @@ A cable car line is a cable with little cabins going round all day, one every fe
 
 **Slow, and that's fine.** Cabins go 21.6 km/h and stop for 30 seconds at each station. Hills and water add nothing to the price, so a short hop up a slope or over a river suits a cable well.
 
-**Riders.** A cabin holds 7 riders, or 10 squeezed in. At most 300 cabins an hour go each way, so a cable carries up to 2,000 riders an hour each way without squeezing. A crowded cable puts people off as a crowded train does ([full trains](full-trains.md)). Boarding and disembarking cost no extra minutes, unlike a train ([waiting and changing](waiting-and-changing.md)). Fares follow the usual curve ([fares](fares.md)). Boats have fans ([ferries](ferries.md)), cable cars don't.
+**Riders.** A cabin has 10 seats. Everyone sits. At most 300 cabins an hour go each way, so a cable carries up to 3,000 riders an hour each way. If a cabin is full, the next rider waits for one with room ([full trains](full-trains.md)). Boarding and disembarking cost no extra minutes, unlike a train ([waiting and changing](waiting-and-changing.md)). Fares follow the usual curve ([fares](fares.md)). Boats have fans ([ferries](ferries.md)), cable cars don't.
 
 **What it costs to run.** A cabin is US$0.1M and costs US$0.3 a km to run in the US. Poorer countries pay less. A km of cable costs $10k a game day to maintain, and a station $2k plus $10 for each rider boarding or disembarking ([upkeep](upkeep.md)).
 

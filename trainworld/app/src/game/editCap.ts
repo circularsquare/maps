@@ -94,13 +94,9 @@ function isQuiet(op: EditOp, w: WorldView): boolean {
     case "setStops":
     case "toggleStop":
     case "oneWayStop":
-    case "lineVia":
-    case "dropVia":
-    case "moveVia":
+    case "linePlace":
     case "dropCrossover":
     case "platformStop":
-    case "dropExactStop":
-    case "addExactStopAfter":
     case "stopOnly":
     case "stopPick":
     case "dropStop":

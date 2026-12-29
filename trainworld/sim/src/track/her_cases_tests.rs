@@ -15,7 +15,7 @@
 use super::geom;
 use super::params::PLATFORM_MIN;
 use super::wasm::test_util::scenes::{self, TEMPLATE_SIDE, TEMPLATE_SINGLE};
-use super::wasm::test_util::{api_rich, ends, free, node_near};
+use super::wasm::test_util::{api_rich, ends, free, node_near, place_of};
 use super::wasm::{TrackApi, REACH_STRIDE};
 
 /// Every platform button of line `l` that isn't its stop yet, clicked on its own copy of `a`: where the hover says the
@@ -83,7 +83,7 @@ fn her_s1_stop_clicks_respected() {
                 }
                 if variant == "exact, last stop off" {
                     let last = a.w.net.line_runs(l)[0].len() as u32 - 1;
-                    assert_eq!(a.remove_exact_stop(l, 0, last), 0, "{}", a.issue_text());
+                    assert_eq!(a.take_place(l, place_of(&a, l, 0, last)), 0, "{}", a.issue_text());
                 }
                 clicks_respected(&mut a, l, &format!("{scene} {variant}"));
             }

@@ -1,4 +1,4 @@
-use crate::track::wasm::test_util::{api_bare as api, at_node, ends, free, node_near, scenes::piece_between as piece};
+use crate::track::wasm::test_util::{api_bare as api, at_node, ends, free, node_near, scenes::piece_between as piece, place_of};
 use crate::track::wasm::crossovers::detour;
 use super::*;
 
@@ -694,7 +694,7 @@ fn t7199_other_track_of_a_double_names_the_hop() {
     let (w_side, w_place) = plats(&a, sw)[0];
     let (e_side, e_place) = plats(&a, se).into_iter().find(|&(s, p)| (s, p) != (w_side, w_place)).expect("other track platform at E");
     assert_eq!(a.platform_stop(id, sw, w_side, w_place), 0, "{}", a.issues());
-    assert_eq!(a.add_exact_stop_after(id, 0, 0, se, e_side, e_place, None), 0, "{}", a.issues());
+    assert_eq!(a.put_stop_by(id, place_of(&a, id, 0, 0), false, se, e_side, e_place), 0, "{}", a.issues());
     assert!(a.line_broken(id), "stops on opposite tracks with no crossover must break the line");
 
     let fs = faults(&a, &[id], &[u32::MAX]);
@@ -731,7 +731,7 @@ fn t7199_other_track_of_a_double_names_the_hop() {
     assert!((row[3] - 4416.0).abs() < 1.0, "{}", row[3]);
     assert_eq!((row[4], row[5]), net.frame().to_lonlat(net.node_x[joint as usize], net.node_y[joint as usize]));
     let arc = test_util::scenes::piece_near(&a, 2500.0, 2200.0);
-    assert_eq!(a.add_line_via_at(id, arc, 0, 0.5, 0, 0, w as i32, b as i32, None), 0, "{}", a.issues());
+    assert_eq!(a.put_via(id, arc, 0, 0.5, None, Some(place_of(&a, id, 0, 0)), false), 0, "{}", a.issues());
     assert!(a.line_detours(id).is_empty());
     let net = &a.w.net;
     assert!(net.least_hop_m(w, w, false, crate::track::net::View::Planned.into(), real).is_none());
@@ -919,7 +919,7 @@ fn stops_on_two_tracks() -> Shape {
     let (w_side, w_place) = plats(&a, sw)[0];
     let (e_side, e_place) = plats(&a, se).into_iter().find(|&p| p == (1, north)).expect("a platform on the north track");
     assert_eq!(a.platform_stop(id, sw, w_side, w_place), 0, "{}", a.issues());
-    assert_eq!(a.add_exact_stop_after(id, 0, 0, se, e_side, e_place, None), 0, "{}", a.issues());
+    assert_eq!(a.put_stop_by(id, place_of(&a, id, 0, 0), false, se, e_side, e_place), 0, "{}", a.issues());
     (a, id, vec![sw, se])
 }
 
@@ -1103,7 +1103,7 @@ fn t7736_the_joint_that_stops_a_line_is_marked() {
             assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
             assert_eq!(a.platform_stop(id, stops[0], west.0, west.1), 0, "{}", a.issues());
             for (run, stop, (side, place)) in [(0, stops[2], east), (0, stops[1], east), (1, stops[1], west)] {
-                assert_eq!(a.add_exact_stop_after(id, run, 0, stop, side, place, None), 0, "{}", a.issues());
+                assert_eq!(a.put_stop_by(id, place_of(&a, id, run, 0), false, stop, side, place), 0, "{}", a.issues());
             }
             let nodes = a.w.net.line_runs(id).clone().map(|r| r.iter().map(|s| s.node).collect::<Vec<_>>());
             assert_eq!(nodes, [vec![stops[0], stops[1], stops[2]], vec![stops[2], stops[1], stops[0]]]);

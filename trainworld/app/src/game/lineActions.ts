@@ -208,14 +208,14 @@ export function toggleEditStopsSelected() {
 type Passed = LineStats["passed"];
 
 // Map clicks, the panel and G must all build from the stops the preceding edit left.
-export function queueLineStopEdit(id: string, build: (cur: string[], passed: Passed, line: number) => EditOp | null) {
+export function queueLineStopEdit(id: string, build: (cur: string[], st: LineStats, line: number) => EditOp | null) {
   const game = gameStamp.peek();
   return queueStopEdit(async () => {
     const w = world.peek();
     if (!w || game !== gameStamp.peek()) return;
     const l = linesById(w).get(id);
     if (!l) return;
-    const op = build(l.stops, w.lineStats[id].passed, l.num);
+    const op = build(l.stops, w.lineStats[id], l.num);
     if (!op || !(await edit(op, false, false, false, game)).ok) return;
     const now = lineById(id);
     if (now && lineDraft.peek().line === l.num) lineDraft.value = { line: l.num, stops: now.stops.map(Number) };
@@ -223,8 +223,8 @@ export function queueLineStopEdit(id: string, build: (cur: string[], passed: Pas
 }
 
 export function addPassedStops(id: string, choose: (cur: string[], passed: Passed) => Passed = (_, passed) => passed) {
-  return queueLineStopEdit(id, (cur, current, line) => {
-    const passed = choose(cur, current);
+  return queueLineStopEdit(id, (cur, st, line) => {
+    const passed = choose(cur, st.passed);
     if (!passed.length) return null;
     // Passes arrive in path order. One setStops lets the loop rule fill return visits in the same undo step.
     const stops: number[] = [];

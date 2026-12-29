@@ -671,7 +671,7 @@ pub struct LineData {
     pub back: Option<RoutedBack>,
 }
 
-pub use crate::track::circuit::Circuit;
+pub use crate::track::circuit::{At, Circuit};
 pub use crate::track::runs::{EXACT_ONLY, Pin, RunStop, Runs, exact_closed, exact_stops_has_new_dup, reclose_exact_loop, stops_closed};
 
 /// Sentinel side in `SavedStops::ones` for a newly-toggled one-way stop whose side (0 or 1) is not yet settled

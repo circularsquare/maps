@@ -386,7 +386,7 @@ export const STATE = {
         status: st?.status ?? null,
         trains: st?.trainsNeeded ?? null,
         exact: !!st?.exact,
-        vias: (st?.vias ?? []).map((v) => ({ index: v.index, edge: v.edge, slot: v.slot, at: v.at, gap: v.gap })),
+        vias: (st?.vias ?? []).map((v) => ({ n: v.n, edge: v.edge, slot: v.slot, at: v.at, gap: v.gap })),
       };
       if (!detail) return row;
       return {

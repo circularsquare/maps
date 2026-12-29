@@ -1,4 +1,5 @@
 use super::*;
+use crate::track::wasm::test_util::via_at;
 
 /// A built line between two stations 6 km apart with two trains at every level, its id.
 fn line_api() -> (TrackApi, u32) {
@@ -775,7 +776,7 @@ fn t7517_a_line_rerouted_onto_full_track_takes_nothing() {
     // a waypoint just added and taken out again
     assert_eq!(a.add_line_via(x, long, 0, 0.5), 0, "{}", a.issues());
     a.settle_owed();
-    assert_eq!(a.drop_line_via(x, 0), 0, "{}", a.issues());
+    assert_eq!(a.take_place(x, via_at(&a, x, 0)), 0, "{}", a.issues());
     a.settle_owed();
     assert_eq!(whole(&a), was, "the waypoint out again");
 

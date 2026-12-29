@@ -13,7 +13,7 @@ import { t as tr, tList, tListRich, tNumber, tRich, tSeries, type MessageKey } f
 import { tipKeys } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
-import { accountCars, capacity, CAR_M, type CrowdedStretch } from "../../game/boarding";
+import { vehicleRoom, CAR_M, type CrowdedStretch } from "../../game/boarding";
 import { specOf } from "../../game/trackKinds";
 import { holdsTrack, pickable } from "../../game/trainTypes";
 import { carsAs, carsCap, picksFor, TRAIN_PICKS, type TrainPick } from "../../game/trainPicks";
@@ -66,7 +66,7 @@ import { LineTitle, useLineTitle } from "./LineTitle";
 import { marksFrom, markTip, type RouteMark } from "./lineMarks";
 import { StopChip, StopChipPop, stopPicksOf } from "./StopChip";
 import { ExactStops, ExactToggle, RowRemoveButton, useRailRows } from "./ExactStops";
-import { displayedStopCount } from "../../game/exactRows";
+import { displayedStopCount, placeNow, type PlaceRef } from "../../game/exactRows";
 import { indexOfRef, refAt, withoutStop } from "./stopEdits";
 import { TRACK_SPECS, TRAIN_TYPES } from "../../game/trackSpecs";
 
@@ -411,7 +411,7 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   const m = moneyState.value;
   // T-2669: a line priced off the world list says by how much
   const rf = lineRunFactor(l.num), rfText = Math.abs(rf - 1) >= 0.005 ? "\n" + runCostLineFactor(rf) : "";
-  const { rated, crush } = capacity(accountCars({ ...st, cars }));
+  const { rated, crush } = vehicleRoom({ ...st, cars });
   const tip = tr("lineInspector.carry", { cars: carsText(cars), rated: tNumber(rated), crush: tNumber(crush) }) + (m && st.type ? "\n" + trainCostLine(trainKind(m, st.type)) + rfText : "");
   // T-751: a + at the cap offers to lengthen the platforms that stop it
   const step = (d: number) => {
@@ -534,7 +534,7 @@ function trainPickTip(type: TrainPick): string {
     tr(TRAIN_PICKS[type].name),
     tr("lineInspector.typeSpeed", { speed: speed(topKmh), dwell: tNumber(dwellS) }),
     ...(type === "highSpeed" ? [tr("lineInspector.typeNormalTrack", { speed: speed(TRACK_SPECS.regular.vCapKmh) })] : []),
-    tr("lineInspector.typeRiders", { riders: tNumber(capacity(accountCars({ type, cars: 1 })).rated) }),
+    tr("lineInspector.typeRiders", { riders: tNumber(vehicleRoom({ type, cars: 1 }).rated) }),
   ].join("\n");
 }
 
@@ -650,7 +650,7 @@ function RailLineInspector({ id }: { id: string }) {
   };
   const passed = editingStops ? st.passed : [];
   const pending = pendingAt?.v === w.version ? pendingAt : null;
-  const sendStops = (build: (cur: string[]) => EditOp | null) => queueLineStopEdit(id, build);
+  const sendStops = (build: (cur: string[], st: LineStats) => EditOp | null) => queueLineStopEdit(id, build);
   const setStops = (build: (cur: string[]) => number[] | null) =>
     sendStops((cur) => { const stops = build(cur); return stops && { op: "setStops", line: l.num, stops }; });
   const addPassed = (gaps: number[]) => {
@@ -681,6 +681,10 @@ function RailLineInspector({ id }: { id: string }) {
     });
   };
   const stopEdit = (op: EditOp) => sendStops(() => op);
+  const dropPlace = (ref: PlaceRef) => void sendStops((_, st) => {
+    const out = placeNow(st, ref);
+    return out === null ? null : { op: "linePlace", line: l.num, out };
+  });
   // T-2919: no question, since an undo brings the line back (track and stations stay)
   const remove = () => {
     // T-4114: gone from the map at the click, back if refused (map/lineToolAhead.ts)
@@ -841,15 +845,14 @@ function RailLineInspector({ id }: { id: string }) {
   // T-646, T-4984: after stop `i` (or turned row), the line's waypoints in its hop(s) (always) and, while stops are
   // edited, the stations the line passes before the next
   const afterStop = (target: number | TurnRow, inArc = false) => {
-    const drop = (index: number) => void stopEdit({ op: "dropVia", line: l.num, index });
     const isRow = typeof target !== "number";
     const key = isRow ? target.i : target;
     const rowHops: TurnHop[] = isRow ? target.gaps : [{ gap: target, reverse: flip }];
     if (!rowHops.length) return null;
     const gaps = rowHops.map((h) => h.gap);
     const viaRows = rowHops.flatMap(({ gap, reverse }) => {
-      const forward = waypointRows(0, gap, reverse, inArc, drop);
-      const back = gap + 1 < nStops ? waypointRows(1, nStops - 2 - gap, !reverse, inArc, drop) : [];
+      const forward = waypointRows(0, gap, reverse, inArc, dropPlace);
+      const back = gap + 1 < nStops ? waypointRows(1, nStops - 2 - gap, !reverse, inArc, dropPlace) : [];
       return reverse ? back.concat(forward) : forward.concat(back);
     });
     // T-3007: a station a side line stops at counts too, though it also has its own row in related lines
@@ -926,9 +929,7 @@ function RailLineInspector({ id }: { id: string }) {
         <RenameStops colour={shown} onClose={() => setRenaming(false)}
           order={(turned ? turned.rows.map((row) => row.i) : flip ? l.stops.map((_, k) => nStops - 1 - k) : l.stops.map((_, i) => i)).map((i) => l.stops[i])} />
       ) : exact ? (
-        <ExactStops line={l.id} lineNum={l.num} visits={exact} flip={exactFlip} colour={shown} name={name} editing={editingStops} vias={st.vias}
-          onDropVia={(index) => void stopEdit({ op: "dropVia", line: l.num, index })}
-          onDropStop={(run, index) => void stopEdit({ op: "dropExactStop", line: l.num, run, index })} />
+        <ExactStops line={l.id} lineNum={l.num} visits={exact} flip={exactFlip} colour={shown} name={name} editing={editingStops} vias={st.vias} onDrop={dropPlace} />
       ) : related ? (
         <div class={turned ? "turned-rel" : ""} onDblClick={onListDblClick}>
           <RelatedStops l={l} stopS={st.stopS[0]} colour={shown} loop={loopOnce && !turned} flip={flip} rows={turned?.rows}

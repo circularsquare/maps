@@ -50,7 +50,7 @@ import { placeMapTag, tagLines } from "./labelLayout";
 import { complexOf, stopKey } from "../game/complexView";
 import { clockTime, distUnit, forecast, money, moneyNegative, perDistance } from "../game/format";
 import { stretchMoney, type StretchFigures } from "../game/stretchMoney";
-import { accountCars, type CrowdedStretch } from "../game/boarding";
+import { vehicleRoom, type CrowdedStretch } from "../game/boarding";
 import { loadText } from "../game/today";
 import { t, tNumber, tRich, type MessageKey } from "../i18n";
 import type { ComponentChild } from "preact";
@@ -112,7 +112,7 @@ function lineTip(n: NetworkBuffers, w: WorldView | null, dv: DemandView | null, 
   // T-2007: the stretch's average load, every purpose's riders against the day's trips at the rated load
   const st = w?.lineStats[l.id];
   const all = purpose === "all" ? day : dailyRiders(dv, l.id, l.stops, k, "all");
-  const load = st && w && all !== null ? stretchLoad(num, w.version, accountCars(st), shownDay.peek(), all) : null;
+  const load = st && w && all !== null ? stretchLoad(num, w.version, vehicleRoom(st), shownDay.peek(), all) : null;
   if (load !== null && load !== undefined) out.push(t("trackHover.avgLoad", { share: tNumber(Math.round(load * 100)) }));
   // T-819: the red outline drawn on track at capacity, at the level in force as the capacity tags
   // (T-3542: the period's)
