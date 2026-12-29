@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-29 03:20)
+# Trees waiting to land (landing agent, 12-29 03:37)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -10,16 +10,16 @@ Look at `handoff.py status` for a live run before rebasing a tree. A note's `## 
 
 ## Landing now
 
-Nothing. Master is green at 5cc8e8016 (sim/ 88a1469008c6). **No WASM publish until the orchestrator writes that the 8800 build is done.**
+Nothing. Master is green at 7e02f6dec (sim/ 88a1469008c6). 8800 is built at 1b036923d (freeze 20261229-021047). **No WASM publish into the main tree until the orchestrator writes that world data's agent is done playing cities on it.** Building and testing stacks is fine.
 
-- On master since 12-29 02:15: T-8191 (open until Boston, Bucharest and Milan are rebuilt), T-7690 in two parts, T-7697's country data (open: the track and service docs in seven files), T-8233, T-8170, T-8230, T-7992, T-4020. T-7125 is open again with what is left in its context.
+- On master since 12-29 02:15: T-8191 (open until Boston, Bucharest and Milan are rebuilt), T-7690 in two parts, T-7697's country data (open: the track and service docs in seven files), T-8233, T-8170, T-8230, T-7992, T-4020, T-7125 (the long wait at three single branches is T-8234).
 - A tree older than 1b036923d that still passes the stop and turn times to set_line_with_trains, set_bus_line or set_ferry_line gets a compile error at its rebase: drop the two times from the call.
 
 ## Next
 
-- **t8179b** (T-8179 landing 1, `feature --left`), on the orchestrator's word: its builder is on Opus's three small mends. Then a fresh stack, a full run and the held saves again. No changelog item yet; the orchestrator adds one with landing 2. It rewords rule R78 and adds R118 in docs/track-rules.md: R78 needs `--rules-ok <answered ask id>` on its own options.
-- **t8221** (flyovers), on the orchestrator's word. In review: t3744.
-- **t7125** (the second train at a dead end stop) is being built; Opus reads it, and it goes into the same update.
+- **t8179b** (T-8179 landing 1, `feature --left`): fresh stack, full run and held saves on the orchestrator's word; `finish` only after Anita's answer to a-2026-12-29-24. No changelog item yet; the orchestrator adds one with landing 2. It rewords rule R78 and adds R118 in docs/track-rules.md: R78 needs `--rules-ok <answered ask id>` on its own options.
+- **t8221** with t8192 (flyovers), on the orchestrator's word; first in line. In review: t3744.
+- **t8232** (T-7783 B, T-8147, T-8216, T-8232) together with T-8065's first part, after its last read, on the orchestrator's word.
 - edit-work refuses a stack whose app/ is older than master's: rebase the stack first (the stamp stays valid while sim/ is the same).
 - Riders since T-8046 charge the game's fares: typical 7,718,146 trips a day, big 48,494,339 on city data 20261228-221533. Older baselines are void.
 - A sim/ round needs one full run: freeze the stack, push it once (`git push origin tw/stackN`, 20 GitHub runs a day, New York; about 6 minutes), and let `agent_cargo.py --tree stackN test --full` record it before landing.
