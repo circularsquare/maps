@@ -1,5 +1,7 @@
 # T-315 plan — University students on the right campuses
 
+**Call made mid-build, 12-29 07:22 (orchestrator, to t315):** Neon's review: one finding. campus_locator in pipeline/tier0.py builds its STRtree from cached outlines without shapely.make_valid, while site_inside in the same file wraps the same column in it. Check it and, if right, wrap it the same way (share one helper if both then read the same outlines). Then rebase onto master with agent-tree.mjs, rerun the university, campus pool and education source tests and the gates, and report ready to land in 8 lines with the landing sentence and your --left context and goal. Review: artifacts/trainworld/review/t315-T-315-final-20261229071738234634-neon.md
+
 **Worth doing in the US.** Of 1,631 campuses I could compare individually, **954 (58%) change by more than a third**, across 216 of the 228 planned US zones.
 
 | City | Campuses changing by more than a third |
