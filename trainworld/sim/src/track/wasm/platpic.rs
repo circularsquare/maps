@@ -494,7 +494,7 @@ impl TrackApi {
                     }
                 }
             }
-            // T-5350, T-7000: alternate platform from `LineSvc::ends` (`terminal_alt_ends`).
+            // T-5350, T-7000: the other platforms an end uses, from `LineSvc::ends` (`terminal_alt_ends`).
             if !looped {
                 for alt in self.terminal_alt_ends(l as u32) {
                     if alt.station == n {

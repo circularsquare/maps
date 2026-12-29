@@ -436,15 +436,17 @@ pub(super) fn turn_places(net: &Network, n: u32) -> u8 {
 
 type PlatUse = (u32, u8, u32, u8, i32, f64, f64);
 type TermUse = (u32, u32, u8, f64, u32, bool, bool, Option<EndWhy>); // node, line, run, at, platform key bitmask, partway, reverses at the node, why one platform
-/// Record a turn of line `l`'s run `r` at `n`: platform key bitmask (arrival track, plus the other where `end` spreads), whether
+/// Record a turn of line `l`'s run `r` at `n`: platform key bitmask (arrival track, plus `end`'s others), whether
 /// partway (no `end`), and whether its trains reverse at `n` itself.
 fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntry>, end: Option<&EndTurn>, running: bool, here: bool, term: &mut Vec<TermUse>) {
-    let alt = end.and_then(|e| e.alt).map(|a| a.alt_track);
     let side = arrive.and_then(|p| net.d_arrive_side(p)).unwrap_or(0);
-    let arr_key = arrive.and_then(|p| net.stop_point_as(n, side, net.d_track(p.edge()), running)).map(|sp| sp.key);
-    let alt_key = alt.and_then(|t| net.stop_point_as(n, 1 - side, t, running)).map(|sp| sp.key);
-    debug_assert!(alt.is_none() || (alt_key.is_some() && alt_key != arr_key), "alt track {alt:?} at station {n} disagreed with arrival key {arr_key:?} -> {alt_key:?}");
-    let mask = arr_key.map_or(0, |k| 1u32 << k) | alt_key.map_or(0, |k| 1u32 << k);
+    let mut mask = arrive.and_then(|p| net.stop_point_as(n, side, net.d_track(p.edge()), running)).map_or(0, |sp| 1u32 << sp.key);
+    for alt in end.map_or(&[][..], |e| &e.alts) {
+        // (platforms that name no track have the side as their key: one each way)
+        let bit = net.stop_point_as(n, 1 - side, alt.track, running).map_or(0, |sp| 1u32 << sp.key);
+        debug_assert!(bit != 0 && mask & bit == 0, "track {:?} at station {n} has no platform key of its own: {bit:b} in {mask:b}", alt.track);
+        mask |= bit;
+    }
     term.push((n, l as u32, r, at, mask, end.is_none(), here, end.and_then(|e| e.why)));
 }
 
@@ -522,7 +524,8 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
     }
     term.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
     // One turning resource per distinct platform set at a station: whole station always, plus each smaller
-    // platform set a turn uses (E7, E30); partway reversals divide by their count per line (T-4178).
+    // platform set a turn uses and the union of each group of overlapping sets, since turns on {1,2} and {2,3}
+    // share three platforms (E7, E30); partway reversals divide by their count per line (T-4178).
     let mut i = 0;
     while i < term.len() {
         let end = term[i..].partition_point(|x| x.0 == term[i].0) + i;
@@ -547,6 +550,13 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
         };
         push_turn(cap, None);
         let mut sets: Vec<u32> = at.iter().map(|t| t.4).filter(|&m| m != 0 && (m.count_ones() as u8) < whole).collect();
+        let mut groups: Vec<u32> = vec![];
+        for &s in &sets {
+            let joined = groups.iter().filter(|&&g| g & s != 0).fold(s, |a, g| a | g);
+            groups.retain(|g| g & s == 0);
+            groups.push(joined);
+        }
+        sets.extend(groups.into_iter().filter(|g| (g.count_ones() as u8) < whole));
         sets.sort_unstable();
         sets.dedup();
         for s in sets { push_turn(cap, Some(s)); }

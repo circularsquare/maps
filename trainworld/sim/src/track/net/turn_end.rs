@@ -1,43 +1,23 @@
-//! One owner for which platforms a turning run end uses (`Network::end_turn`, T-7000) and the shared arrival-side
-//! scissors and branch lookups (`TurnNeed`, `other_platform_slot`, `Network::turn_need`, `Network::arrival_start`,
-//! `Network::throat_crossover`, `Network::throat_scissors`, `Network::throat_branch`) used by both service building
-//! and D2 scissors placement. The finder walks every pair a plain joint offers that the line runs on
-//! (`Network::throat_walk`).
+//! One owner for which platforms a turning run end uses (`Network::end_turn`, T-7000), the finder of the ways between a
+//! line's runs and a platform track (`Network::turn_ways`, T-7911), and the arrival-side lookups D2 scissors placement
+//! shares (`TurnNeed`, `other_platform_slot`, `Network::turn_need`, `Network::arrival_start`,
+//! `Network::throat_crossover`).
 
-use super::xo_room::ThroatStep;
-use super::{entry_field, entry_part, part_field, path_dir, path_edge, path_key, with_key, Network, PathEntry, View};
+use super::{entry_field, part_field, path_dir, path_edge, path_key, Network, PathEntry, View};
 use crate::track::compile::TrackId;
+use crate::track::derived::PathStretch;
 use crate::track::shunt::WALK_LEGS;
+use crate::track::throat::{Fit, THROAT_MAX_M};
 
-/// Maximum entries in an `AltWay` (`branch` up to `WALK_LEGS` plus a crossover leg).
-pub const ALT_WAY_MAX: usize = WALK_LEGS + 2;
-
-/// One partner-platform path at a spreading Terminal end (`way_in`: leaving the arriving run to the alt stop;
-/// `way_out`: leaving the alt stop to join the departing run). Empty (`len == 0`) if it failed to join.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A path between one of a line's runs and a platform the run's own route does not use, in the direction trains run it.
+#[derive(Clone, Debug, PartialEq)]
 pub struct AltWay {
-    pub entries: [PathEntry; ALT_WAY_MAX],
-    pub len: u8,
-    /// Index in the run's path (`arrive_path` for `way_in`, `depart_path` for `way_out`) where this way joins it.
+    pub entries: Vec<PathEntry>,
+    /// Index in the run's path where this way joins it.
     pub join_idx: u32,
     /// Metres from the start of `path[join_idx]` to the join point, or `None` when joining at the end of
     /// `path[join_idx]` (`seg_off[join_idx + 1]`).
     pub join_off: Option<f64>,
-}
-
-impl Default for AltWay {
-    fn default() -> Self {
-        Self { entries: [entry_part(0, 0, 0, 0); ALT_WAY_MAX], len: 0, join_idx: 0, join_off: None }
-    }
-}
-
-impl AltWay {
-    pub fn as_slice(&self) -> &[PathEntry] {
-        &self.entries[..self.len as usize]
-    }
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
-    }
 }
 
 /// Where a line's run turns back at a stop on a piece of 2+ tracks: the track `slot_in` it arrives on and the track
@@ -60,32 +40,31 @@ impl TurnNeed {
     }
 }
 
-/// Arrival-side scissors or branch turning onto a partner platform track at a 2+-track Terminal end.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A platform besides the route's own that a turning end uses.
+#[derive(Clone, Debug, PartialEq)]
 pub struct EndAlt {
-    /// Platform piece the train arrives and leaves on.
-    pub piece: u32,
-    /// Alternate platform track slot on `piece` (`other_platform_slot`).
-    pub slot_alt: usize,
-    /// Alternate platform `TrackId` on `piece`.
-    pub alt_track: TrackId,
-    /// Trailing and facing scissors crossover single edges, or `None` where a branch joins the tracks.
-    pub legs: Option<[u32; 2]>,
-    /// Stretches along the arrival-side branch on alternate tracks from `piece` through the farther scissors leg's host,
-    /// or up to the branch.
-    pub branch: [PathEntry; WALK_LEGS],
-    /// Number of valid entries in `branch`.
-    pub branch_len: u8,
-    /// Partner train's path leaving the arriving run and ending at the stop on `alt_track`.
+    /// `track`'s key.
+    pub key: u8,
+    pub track: TrackId,
+    /// Leaves the arriving run and ends at the stop on `track`.
     pub way_in: AltWay,
-    /// Partner train's path leaving the stop on `alt_track` and joining the departing run.
+    /// Leaves the stop on `track` and joins the departing run.
     pub way_out: AltWay,
 }
 
-impl EndAlt {
-    pub fn branch(&self) -> &[PathEntry] {
-        &self.branch[..self.branch_len as usize]
-    }
+/// How far `Network::track_ways` has come from a platform.
+struct Reach {
+    node: u32,
+    /// The end of the last piece at `node`, and the slot there.
+    code: u32,
+    slot: usize,
+    dist: f64,
+    crossovers: u32,
+    entries: Vec<PathEntry>,
+}
+
+fn place(p: PathEntry) -> (u32, u8, u32) {
+    (path_edge(p), path_key(p), part_field(p))
 }
 
 /// Why a turning end with a second platform uses one. The numbers go to the app (`END_WHY` in `app/src/game/endWhy.ts`),
@@ -110,15 +89,15 @@ impl EndWhy {
 }
 
 /// Which platforms a run's turning end uses, decided once in `Network::end_turn` when service is built.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct EndTurn {
     /// Terminus station node (`None` when the run does not turn back at its end).
     pub station: Option<u32>,
     /// Arrival platform track key.
     pub arrival_key: Option<u8>,
-    /// Alternate platform and its arrival-side scissors or branch, where this end turns across both platforms.
-    pub alt: Option<EndAlt>,
-    /// Why its trains use one platform; `None` where they use both, the end has no second platform, or neither a
+    /// The other platforms its trains use, each with a way in and out. Empty without a Terminal (E30).
+    pub alts: Vec<EndAlt>,
+    /// Why its trains use one platform; `None` where they use more, the end has no second platform, or neither a
     /// Terminal, A nor a crossover would open it.
     pub why: Option<EndWhy>,
 }
@@ -126,18 +105,8 @@ pub struct EndTurn {
 impl EndTurn {
     /// Platform places this end can stand waiting trains on (`LineSvc::end_places`).
     pub fn places(&self) -> u8 {
-        if self.alt.is_some() { 2 } else { 1 }
+        1 + self.alts.len() as u8
     }
-}
-
-fn alt_steps(net: &Network, steps: &[ThroatStep]) -> ([PathEntry; WALK_LEGS], usize) {
-    let mut out = [entry_part(0, 0, 0, 0); WALK_LEGS];
-    let n = steps.len().min(WALK_LEGS);
-    for (dst, &st) in out[..n].iter_mut().zip(&steps[..n]) {
-        let key = net.edge_recs[path_edge(st.entry) as usize].recs()[st.slots[1]].key;
-        *dst = with_key(st.entry, key);
-    }
-    (out, n)
 }
 
 /// The other track paired with `s_in` at a Terminal end: its partner when that is another slot with a platform at
@@ -193,217 +162,105 @@ impl Network {
         self.crossover_on_side_info(need.station, e, s, fwd, slots, facing, line, view).map(|x| x.0)
     }
 
-    /// Nearest arrival-side branch of `need` holding both a trailing and a facing crossover leg on `line`'s tracks
-    /// (or any pair where `line` is `None`), returning `(xo_trail, xo_face, branch, branch_len)` where `branch` runs
-    /// from `need.edge` through the farther leg's host.
-    pub(in crate::track) fn throat_scissors(
-        &self,
-        need: &TurnNeed,
-        line: Option<[&[PathEntry]; 2]>,
-        view: View,
-    ) -> Option<(u32, u32, [PathEntry; WALK_LEGS], u8)> {
-        let (e, s, fwd, slots) = self.arrival_start(need)?;
-        let other_end = |xo: u32, n: u32| if self.edge_a[xo as usize] == n { self.edge_b[xo as usize] } else { self.edge_a[xo as usize] };
-        let ((xo_trail, trail_far), (xo_face, face_far), steps, len) = self.throat_walk(need.station, e, s, fwd, slots, line, view, |branch| {
-            let last = branch.last()?;
-            let xo_at = |st: &ThroatStep, facing: bool| {
-                let (xo, _, _, _, _) = self.crossover_at_node_info(
-                    st.far_node,
-                    path_edge(st.entry),
-                    u32::from(path_dir(st.entry) == 0),
-                    st.slots,
-                    Some(facing),
-                    view,
-                )?;
-                Some((xo, other_end(xo, st.far_node)))
+    /// For each of `tracks` at `station`, a line's way in from `line[0]`, which ends at the station, and its way out to
+    /// `line[1]`, which starts there: over the fewest crossovers, then the shortest, on the side trains arrive.
+    pub(in crate::track) fn turn_ways(&self, station: u32, tracks: &[TrackId], line: [&[PathEntry]; 2], view: View) -> Vec<[Option<AltWay>; 2]> {
+        let start = line[0].last().and_then(|&a| self.arrival_side(station, path_edge(a), path_dir(a)));
+        let Some((start_s, fwd)) = start else { return vec![[None, None]; tracks.len()] };
+        let runs = line.map(|path| self.stretches(path));
+        let limit = THROAT_MAX_M.max(self.own_turn_end(start_s, &runs));
+        tracks.iter().map(|&t| self.track_ways(station, t, start_s, fwd, &runs, limit, view)).collect()
+    }
+
+    /// How far out from `start_s` the crossover a line turns back over ends, m: 0 where its runs part over none.
+    fn own_turn_end(&self, start_s: f64, [arrive, depart]: &[Vec<PathStretch>; 2]) -> f64 {
+        let Some(first) = depart.first().map(|st| st.entry) else { return 0.0 };
+        let (lo, hi) = self.path_window(first).unwrap_or((0.0, self.edge_len[path_edge(first) as usize]));
+        let mut out = -(start_s - if path_dir(first) == 0 { lo } else { hi }).abs();
+        for (a, d) in arrive.iter().rev().zip(depart) {
+            if place(a.entry) != place(d.entry) {
+                let xo = [a.entry, d.entry].into_iter().find(|&p| self.crossover(path_edge(p)).is_some());
+                return xo.map_or(0.0, |p| out + self.entry_len(p));
+            }
+            out += self.entry_len(d.entry);
+        }
+        0.0
+    }
+
+    /// `turn_ways` for one track: a search outward over every track that meets it, whichever way trains run there, since
+    /// trains use the way in against it. It stops `limit` out and at other stations' anchors (`anchor_obstacle`).
+    #[allow(clippy::too_many_arguments)]
+    fn track_ways(&self, station: u32, track: TrackId, start_s: f64, fwd: bool, runs: &[Vec<PathStretch>; 2], limit: f64, view: View) -> [Option<AltWay>; 2] {
+        let step = |from: Option<&Reach>, c: u32, slot: usize| -> Option<Reach> {
+            let (e, fwd) = (c >> 1, c & 1 == 0);
+            let key = self.edge_recs[e as usize].recs().get(slot)?.key;
+            let (s, st) = match from {
+                None => (start_s, self.stretch(e, start_s, 0, fwd, key, view)),
+                Some(r) => (self.port_s(r.node, c), self.stretch_from(r.node, c, key, view)),
             };
-            let last_t = xo_at(last, false);
-            let last_f = xo_at(last, true);
-            if last_t.is_none() && last_f.is_none() {
+            let far_s = if fwd { st.step.hi } else { st.step.lo };
+            let blocked = self.anchor_obstacle(e, s, fwd, station, Some([slot, slot]), Fit::Normal, view).is_some_and(|obs| {
+                self.host_at(st.far, e).is_none() || if fwd { obs < far_s - 1e-6 } else { obs > far_s + 1e-6 }
+            });
+            let (before, crossovers, mut entries) = from.map_or((0.0, 0, vec![]), |r| (r.dist, r.crossovers, r.entries.clone()));
+            let xo = self.crossover(e).is_some();
+            let dist = before + (far_s - s).abs();
+            // the second crossover of a pair begins inside the limit and can end past it
+            let past = if xo { before } else { dist } > limit + 1e-6;
+            if blocked || past || st.entries.is_empty() || (view.built_only && !st.entries.iter().all(|&p| self.entry_built(p))) {
                 return None;
             }
-            let find = |facing: bool, at_last: Option<(u32, u32)>| {
-                branch[..branch.len() - 1].iter().find_map(|st| xo_at(st, facing)).or(at_last)
-            };
-            let trail = find(false, last_t)?;
-            let face = find(true, last_f)?;
-            let mut steps = [ThroatStep { entry: entry_part(0, 0, 0, 0), far_node: 0, slots: [0, 0] }; WALK_LEGS];
-            let len = branch.len().min(WALK_LEGS);
-            steps[..len].copy_from_slice(&branch[..len]);
-            Some((trail, face, steps, len))
-        })?;
-        let (mut out, mut out_len) = alt_steps(self, &steps[..len]);
-        let (mut seen_trail, mut seen_face) = (false, false);
-        for &st in &steps[..len] {
-            if st.far_node == trail_far {
-                seen_trail = true;
+            entries.extend(st.entries);
+            (entries.len() <= WALK_LEGS).then(|| Reach { node: st.far, code: c ^ 1, slot, dist, crossovers: crossovers + u32::from(xo), entries })
+        };
+        let mut ways = [None, None];
+        let tr = self.track(track);
+        let Some(slot) = self.edge_recs.get(tr.piece as usize).and_then(|r| r.slot_of(tr.key)) else { return ways };
+        let mut open: Vec<Reach> = step(None, tr.piece << 1 | u32::from(!fwd), slot as usize).into_iter().collect();
+        let mut seen = vec![];
+        while let Some(i) = (0..open.len()).min_by(|&i, &j| open[i].crossovers.cmp(&open[j].crossovers).then(open[i].dist.total_cmp(&open[j].dist))) {
+            let r = open.swap_remove(i);
+            // (with its direction: the two ways along a loop lead to different track)
+            let Some(at) = r.entries.last().copied().filter(|at| !seen.contains(at)) else { continue };
+            seen.push(at);
+            let links = self.linked_ends_at(r.node, r.code, r.slot);
+            for (side, way) in ways.iter_mut().enumerate().filter(|x| x.1.is_none()) {
+                *way = self.run_join(&runs[side], side == 0, r.node, &links).map(|(join_idx, join_off)| {
+                    let mut entries = r.entries.clone();
+                    if side == 0 {
+                        entries.reverse();
+                        for p in &mut entries {
+                            *p = entry_field(path_edge(*p), path_key(*p), part_field(*p), 1 - path_dir(*p));
+                        }
+                    }
+                    AltWay { entries, join_idx, join_off }
+                });
             }
-            if st.far_node == face_far {
-                seen_face = true;
-            }
-        }
-        let mut cur = steps[len - 1];
-        while !(seen_trail && seen_face) && out_len < WALK_LEGS {
-            let cur_e = path_edge(cur.entry);
-            let cur_w = u32::from(path_dir(cur.entry) == 0);
-            let Some((oe, ow, nslots)) = self.next_pair_at(cur.far_node, cur_e, cur_w, cur.slots) else { break };
-            let Some(alt_key) = self.edge_recs.get(oe as usize).and_then(|r| r.recs().get(nslots[1])).map(|r| r.key) else { break };
-            let st = self.stretch_from(cur.far_node, oe << 1 | ow, alt_key, view);
-            if st.entries.is_empty()
-                || out_len + st.entries.len() > WALK_LEGS
-                || st.entries.iter().any(|&pe| out[..out_len].iter().any(|&p| path_edge(p) == oe && part_field(p) == part_field(pe)))
-            {
+            if ways.iter().all(Option::is_some) {
                 break;
             }
-            for &pe in &st.entries {
-                out[out_len] = pe;
-                out_len += 1;
-            }
-            if st.far == trail_far {
-                seen_trail = true;
-            }
-            if st.far == face_far {
-                seen_face = true;
-            }
-            cur = ThroatStep { entry: *st.entries.last().unwrap(), far_node: st.far, slots: nslots };
+            open.extend(links.into_iter().filter_map(|(c, slot)| step(Some(&r), c, slot)));
         }
-        Some((xo_trail, xo_face, out, out_len as u8))
+        ways
     }
 
-    /// Nearest arrival-side branch of `need` whose far end links both tracks onto a shared two-way single track
-    /// (compiled `partner == Some(self)`) that `line` runs on (where given), returning `(branch, branch_len)` from
-    /// `need.edge` up to the branch.
-    pub(in crate::track) fn throat_branch(
-        &self,
-        need: &TurnNeed,
-        line: Option<[&[PathEntry]; 2]>,
-        view: View,
-    ) -> Option<([PathEntry; WALK_LEGS], u8)> {
-        let (e, s, fwd, slots) = self.arrival_start(need)?;
-        let (out, len) = self.throat_walk(need.station, e, s, fwd, slots, line, view, |branch| {
-            let last = branch.last()?;
-            let c = path_edge(last.entry) << 1 | u32::from(path_dir(last.entry) == 0);
-            let l0 = self.linked_ends_at(last.far_node, c, last.slots[0]);
-            let l1 = self.linked_ends_at(last.far_node, c, last.slots[1]);
-            let shared = l0.iter().any(|&(oc, oslot)| {
-                if !l1.contains(&(oc, oslot)) {
-                    return false;
-                }
-                let oe = oc >> 1;
-                let Some(okey) = self.edge_ok(oe).then(|| self.edge_recs[oe as usize].recs().get(oslot).map(|r| r.key)).flatten() else {
-                    return false;
-                };
-                if let Some(paths) = line {
-                    if !paths.iter().any(|path| path.iter().any(|&p| path_edge(p) == oe && path_key(p) == okey)) {
-                        return false;
-                    }
-                }
-                self.piece_tracks(oe).find(|&t| self.track(t).key == okey).is_some_and(|t| self.track(t).partner == Some(t))
-            });
-            shared.then(|| alt_steps(self, branch))
-        })?;
-        Some((out, len as u8))
-    }
-
-    /// Build one partner-platform way from `branch` and `legs` against `target` (`depart_path` when `!is_in`,
-    /// `arrive_path` when `is_in`). Prefers walking straight along `branch` on alt slots to join `target` directly,
-    /// else steps onto `target` over an outward leg of `legs`.
-    fn build_alt_way(
-        &self,
-        branch: &[PathEntry],
-        legs: Option<[u32; 2]>,
-        target: &[PathEntry],
-        is_in: bool,
-    ) -> AltWay {
-        let target_stretches = self.stretches(target);
-        let match_target = |far_node: u32, far_links: &[(u32, usize)]| -> Option<(u32, Option<f64>)> {
-            let check = |st: crate::track::derived::PathStretch| -> Option<(u32, Option<f64>)> {
-                let p = st.entry;
-                let pe = path_edge(p);
-                if !self.edge_ok(pe) {
-                    return None;
-                }
-                let node = if is_in { self.path_nodes(p).1 } else { self.path_nodes(p).0 };
-                if node != far_node {
-                    return None;
-                }
-                let w = if is_in { 1 - path_dir(p) } else { path_dir(p) };
-                let slot = self.edge_recs[pe as usize].slot_of(path_key(p))? as usize;
-                far_links.contains(&(pe << 1 | w, slot)).then(|| {
-                    let off = if is_in {
-                        (!st.at_end).then(|| st.off + self.entry_len(p))
-                    } else {
-                        Some(st.off)
-                    };
-                    (st.index as u32, off)
-                })
-            };
-            if is_in {
-                target_stretches[..target_stretches.len().saturating_sub(1)].iter().rev().find_map(|&st| check(st))
-            } else {
-                target_stretches.iter().skip(1).find_map(|&st| check(st))
-            }
+    /// Where `run` meets a track whose end at `node` has `links` across it, nearest the station: `AltWay`'s `join_idx` and
+    /// `join_off`.
+    fn run_join(&self, run: &[PathStretch], arrives: bool, node: u32, links: &[(u32, usize)]) -> Option<(u32, Option<f64>)> {
+        let meets = |st: &&PathStretch| {
+            let p = st.entry;
+            let c = path_edge(p) << 1 | if arrives { 1 - path_dir(p) } else { path_dir(p) };
+            let ends = self.path_nodes(p);
+            links.iter().any(|&(lc, slot)| lc == c && self.edge_recs[path_edge(p) as usize].slot_of(path_key(p)) == Some(slot as u8))
+                && node == if arrives { ends.1 } else { ends.0 }
         };
-        let finish = |mut entries: [PathEntry; ALT_WAY_MAX], len: usize, (join_idx, join_off): (u32, Option<f64>)| -> AltWay {
-            if is_in {
-                entries[..len].reverse();
-                for p in &mut entries[..len] {
-                    *p = entry_field(path_edge(*p), path_key(*p), part_field(*p), 1 - path_dir(*p));
-                }
-            }
-            AltWay { entries, len: len as u8, join_idx, join_off }
-        };
-
-        // Pass 1: direct join along `branch` on alt slots (avoids double-crossing on separate scissors).
-        let mut entries = [entry_part(0, 0, 0, 0); ALT_WAY_MAX];
-        let mut len = 0usize;
-        for &pe in branch {
-            let (e, out_w) = (path_edge(pe), u32::from(path_dir(pe) == 0));
-            let Some(alt_slot) = self.edge_recs.get(e as usize).and_then(|r| r.slot_of(path_key(pe))).map(|s| s as usize) else { break };
-            entries[len] = pe;
-            len += 1;
-            let far_node = self.path_nodes(pe).1;
-            let far_links = self.linked_ends_at(far_node, e << 1 | out_w, alt_slot);
-            if let Some(join) = match_target(far_node, &far_links) {
-                return finish(entries, len, join);
-            }
+        if arrives {
+            let st = run.split_last()?.1.iter().rev().find(meets)?;
+            Some((st.index as u32, (!st.at_end).then(|| st.off + self.entry_len(st.entry))))
+        } else {
+            let st = run.iter().skip(1).find(meets)?;
+            Some((st.index as u32, Some(st.off)))
         }
-
-        // Pass 2: step onto `target` over a scissors leg going outward from `branch[i]`.
-        if let Some([xo_trail, xo_face]) = legs {
-            len = 0;
-            for (i, &pe) in branch.iter().enumerate() {
-                let (e, out_w) = (path_edge(pe), u32::from(path_dir(pe) == 0));
-                let Some(alt_slot) = self.edge_recs.get(e as usize).and_then(|r| r.slot_of(path_key(pe))).map(|s| s as usize) else { break };
-                entries[len] = pe;
-                len += 1;
-                let far_node = self.path_nodes(pe).1;
-                let far_links = self.linked_ends_at(far_node, e << 1 | out_w, alt_slot);
-                for xo in [xo_trail, xo_face] {
-                    if !self.edge_ok(xo) {
-                        continue;
-                    }
-                    for xo_near_w in [0u32, 1] {
-                        if self.end_node(xo, xo_near_w) != far_node || !far_links.contains(&(xo << 1 | xo_near_w, 0)) {
-                            continue;
-                        }
-                        let xo_far_w = 1 - xo_near_w;
-                        let xo_far_node = self.end_node(xo, xo_far_w);
-                        if branch[..=i].iter().any(|&p| self.path_nodes(p).0 == xo_far_node) {
-                            continue;
-                        }
-                        let xo_far_links = self.linked_ends(xo << 1 | xo_far_w, 0);
-                        if let Some(join) = match_target(xo_far_node, &xo_far_links) {
-                            let xo_key = self.edge_recs[xo as usize].recs()[0].key;
-                            entries[len] = entry_part(xo, xo_key, 0, xo_near_w);
-                            len += 1;
-                            return finish(entries, len, join);
-                        }
-                    }
-                }
-            }
-        }
-        AltWay::default()
     }
 
     /// Decide which platforms a turning end at `station` uses, and why only one, from its arriving and departing entries, whether the
@@ -457,31 +314,19 @@ impl Network {
                 why = Some(EndWhy::Set);
                 return None;
             }
-            let key_alt = recs.recs()[slot_alt].key;
-            let alt_track = self.piece_tracks(e_stub).find(|&t| self.track(t).key == key_alt)?;
-            let view = View::of_built(built_only);
-            let (legs, branch, branch_len) = if let Some((xo_trail, xo_face, branch, branch_len)) = self.throat_scissors(&need, Some(line), view) {
-                (Some([xo_trail, xo_face]), branch, branch_len)
-            } else {
-                let Some((branch, branch_len)) = self.throat_branch(&need, Some(line), view) else {
-                    let missing = !built_only
-                        || (self.throat_scissors(&need, Some(line), View::Planned).is_none()
-                            && self.throat_branch(&need, Some(line), View::Planned).is_none());
-                    why = missing.then(|| if lacks_room() { EndWhy::NoRoom } else { EndWhy::MissingCrossover });
-                    return None;
-                };
-                (None, branch, branch_len)
+            let key = recs.recs()[slot_alt].key;
+            let track = self.piece_tracks(e_stub).find(|&t| self.track(t).key == key)?;
+            let ways = |view| match self.turn_ways(station, &[track], line, view).pop() {
+                Some([Some(way_in), Some(way_out)]) => Some(EndAlt { key, track, way_in, way_out }),
+                _ => None,
             };
-            let way_in = self.build_alt_way(&branch[..branch_len as usize], legs, line[0], true);
-            let way_out = self.build_alt_way(&branch[..branch_len as usize], legs, line[1], false);
-            if way_in.is_empty() || way_out.is_empty() {
-                return None;
+            let alt = ways(View::of_built(built_only));
+            // (a way once blueprint track is built needs no reason: the platform waits for construction)
+            if alt.is_none() && !(built_only && ways(View::Planned).is_some()) {
+                why = Some(if lacks_room() { EndWhy::NoRoom } else { EndWhy::MissingCrossover });
             }
-            if built_only && !way_in.as_slice().iter().chain(way_out.as_slice()).all(|&p| self.entry_built(p)) {
-                return None;
-            }
-            Some(EndAlt { piece: e_stub, slot_alt, alt_track, legs, branch, branch_len, way_in, way_out })
+            alt
         })();
-        EndTurn { station: Some(station), arrival_key, alt, why }
+        EndTurn { station: Some(station), arrival_key, alts: alt.into_iter().collect(), why }
     }
 }

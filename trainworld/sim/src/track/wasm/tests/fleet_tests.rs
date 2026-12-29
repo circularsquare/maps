@@ -477,7 +477,7 @@ fn t7883_cabins_go_round_at_both_ends() {
         let partners: Vec<_> = out.iter().rev().map(|&p| a.w.net.partner_entry(p).unwrap()).collect();
         assert_eq!(back, partners, "{shape}");
         let ls = &a.w.svc.lines[id as usize];
-        assert!(!a.w.net.line_broken[id as usize] && ls.ends.iter().all(|e| e.station.is_some() && e.alt.is_none() && e.why.is_none()), "{shape}: {:?}", ls.ends);
+        assert!(!a.w.net.line_broken[id as usize] && ls.ends.iter().all(|e| e.station.is_some() && e.alts.is_empty() && e.why.is_none()), "{shape}: {:?}", ls.ends);
         let run_s: f64 = ls.runs.iter().map(|r| r.free.arr.last().unwrap()).sum();
         assert!((ls.round_trip[0] - (run_s + 120.0)).abs() < 1e-6, "{shape}: {} against {run_s}", ls.round_trip[0]);
         let cabins = ls.trains;

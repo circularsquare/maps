@@ -852,7 +852,7 @@ fn t7227_running_terminal_keeps_its_built_scissors() {
         let ls = &api.w.svc.lines[l as usize];
         let runs: Vec<_> = ls.runs.iter().map(|r| (r.node_s.clone(), r.stop_s.clone(), r.turn.clone())).collect();
         let alts: Vec<_> = api.terminal_alt_ends(l).into_iter().map(|t| (t.run, t.station, t.rows)).collect();
-        (ls.ends, runs, api.line_run_rows(l), alts)
+        (ls.ends.clone(), runs, api.line_run_rows(l), alts)
     };
     let before = snap(&a);
 
@@ -880,7 +880,7 @@ fn t7326_branch_between_built_legs_adds_no_row() {
         let ls = &api.w.svc.lines[l as usize];
         let runs: Vec<_> = ls.runs.iter().map(|r| (r.node_s.clone(), r.stop_s.clone(), r.turn.clone())).collect();
         let alts: Vec<_> = api.terminal_alt_ends(l).into_iter().map(|t| (t.run, t.station, t.rows)).collect();
-        (ls.ends, runs, api.line_run_rows(l), alts)
+        (ls.ends.clone(), runs, api.line_run_rows(l), alts)
     };
     let before = snap(&a);
 
@@ -1040,6 +1040,21 @@ fn t7326_loop_keeps_off_its_first_lap() {
     assert_eq!(a.line_summary(l), twin.line_summary(l));
 }
 
+/// The crossover the line itself takes at the end of run 0 is one of two legs between the same two nodes, and the ways
+/// of the second platform there go over `over` crossovers.
+fn assert_end_turns_over_an_x(a: &TrackApi, l: u32, over: usize, label: &str) {
+    use crate::track::net::path_edge;
+    let [alt] = &a.w.svc.lines[l as usize].ends[0].alts[..] else { panic!("{label}: one more platform") };
+    let crossovers = |path: &[&[PathEntry]]| -> Vec<u32> { path.concat().iter().map(|&p| path_edge(p)).filter(|&e| a.w.net.crossover(e).is_some()).collect() };
+    let ways = crossovers(&[&alt.way_in.entries, &alt.way_out.entries]);
+    assert_eq!(ways.len(), over, "{label}: crossovers on the second platform's ways {ways:?}");
+    let [arrive, depart] = a.stored_paths(l);
+    let mut own = crossovers(&[&arrive[alt.way_in.join_idx as usize + 1..], &depart[..alt.way_out.join_idx as usize]]);
+    own.dedup();
+    let [leg] = own[..] else { panic!("{label}: the line turns over one crossover: {own:?}") };
+    assert_eq!(crossovers_sharing(a, leg).len(), 2, "{label}: both X legs must share the same two nodes");
+}
+
 #[test]
 fn t7326_running_terminal_x_keeps_second_platform_past_blueprint_station() {
     use crate::track::params::DEFAULT_DWELL_S;
@@ -1066,12 +1081,7 @@ fn t7326_running_terminal_x_keeps_second_platform_past_blueprint_station() {
     assert_eq!(a.set_line_with_trains(l, &[far, term], 4, 2, 1, DEFAULT_DWELL_S, 120.0, 4, 0xff0000, "T".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.settle_owed();
-    let legs = a.w.svc.lines[l as usize].ends[0].alt.expect("Terminal X alt").legs.expect("scissors legs");
-    let end_pair = |xo: u32| {
-        let (x, y) = (a.w.net.edge_a[xo as usize], a.w.net.edge_b[xo as usize]);
-        (x.min(y), x.max(y))
-    };
-    assert_eq!(end_pair(legs[0]), end_pair(legs[1]), "both X legs must share the same two nodes");
+    assert_end_turns_over_an_x(&a, l, 1, "Terminal X");
     let ep0 = a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize);
     assert_eq!(ep0[0], 2, "baseline Terminal X end_places == 2");
     let alt_m = |api: &TrackApi| -> f64 {
@@ -1369,12 +1379,8 @@ fn t7227_one_drawn_leg_gets_its_x() {
     assert_eq!((a.w.net.edge_recs[e as usize].blueprint_nodes().len(), a.w.net.edge_len[e as usize]), (2, len), "the second leg leaves the host whole");
 
     let check_x = |api: &TrackApi, label: &str| {
-        let legs = api.w.svc.lines[l as usize].ends[0].alt.expect(label).legs.expect(label);
-        let pair = |xo: u32| {
-            let (x, y) = (api.w.net.edge_a[xo as usize], api.w.net.edge_b[xo as usize]);
-            (x.min(y), x.max(y))
-        };
-        assert_eq!(pair(legs[0]), pair(legs[1]), "{label}: both X legs must share the same two nodes");
+        // (the line goes in and out over the drawn leg, so the other platform is straight on, both ways)
+        assert_end_turns_over_an_x(api, l, 0, label);
         assert_eq!(api.w.svc.lines[l as usize].ends[0].places(), 2, "{label}: two platforms");
     };
     check_x(&a, "blueprint");

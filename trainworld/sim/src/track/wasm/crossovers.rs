@@ -404,8 +404,7 @@ impl TrackApi {
     }
 }
 
-/// T-5350: alternate platform (the arrival track's partner, from `other_platform_slot`) & opposing crossover leg at a
-/// `TERMINAL` terminus with arrival-side scissors.
+/// One more platform a line's end uses (`EndTurn::alts`), and the rows of its ways that no run of the line covers.
 pub(super) struct TerminalAlt {
     pub run: u8,
     pub station: u32,
@@ -423,7 +422,7 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
     if count == 0 || count > ls.runs.len() || ls.runs.iter().take(count).any(|r| r.segs.is_empty()) {
         return vec![];
     }
-    if ls.ends.iter().take(count).all(|e| e.alt.is_none()) {
+    if ls.ends.iter().take(count).all(|e| e.alts.is_empty()) {
         return vec![];
     }
     let paths: Vec<_> = ls.runs.iter().take(count).map(|r| r.piece_path(net)).collect();
@@ -438,15 +437,14 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
         }
     }
     let mut out = vec![];
-    for r in 0..count {
+    // (per run: the ways of an end's platforms share track)
+    let mut emitted = vec![];
+    for (r, alt) in (0..count).flat_map(|r| ls.ends[r].alts.iter().map(move |alt| (r, alt))) {
         let Some(station) = ls.ends[r].station else { continue };
-        let Some(alt) = ls.ends[r].alt else { continue };
         let run = r as u8;
         let stretch = if r == 0 || ls.is_loop() { ls.runs[r].stop_idx.len().saturating_sub(2) as u32 } else { 0 };
-        let (e_stub, slot_alt, alt_track) = (alt.piece, alt.slot_alt, alt.alt_track);
-        if !net.edge_ok(e_stub) {
-            continue;
-        }
+        let (e_stub, alt_track) = (net.track(alt.track).piece, alt.track);
+        let Some(slot_alt) = net.edge_recs.get(e_stub as usize).and_then(|x| x.slot_of(alt.key)) else { continue };
         let mut rows: Vec<[f64; super::runrows::ROW]> = vec![];
         let push_key_row = |rows: &mut Vec<[f64; super::runrows::ROW]>, pe: u32, key: u8, w0: f64, w1: f64, dir: u32| {
             let Some(slot) = net.edge_recs[pe as usize].slot_of(key) else { return };
@@ -460,16 +458,15 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
                 rows.push([pe as f64, slot as f64, w0, w1, dir as f64, stretch as f64, -1.0]);
             }
         };
-        // Partner ways' entries not already on either run (cut with `stretches` too so `used` and ways compare like with like).
-        let stub_fwd = alt.branch().first().is_some_and(|&p| path_dir(p) == 0);
-        let mut emitted = vec![];
-        for st in net.stretches(alt.way_out.as_slice()).into_iter().chain(net.stretches(alt.way_in.as_slice())) {
+        // The ways' entries not already on either run (cut with `stretches` too so `used` and ways compare like with like).
+        let stub_fwd = alt.way_out.entries.first().is_some_and(|&p| path_dir(p) == 0);
+        for st in net.stretches(&alt.way_out.entries).into_iter().chain(net.stretches(&alt.way_in.entries)) {
             let p = st.entry;
             let (pe, key, pf) = (path_edge(p), path_key(p), crate::track::net::part_field(p));
-            if !net.edge_ok(pe) || used.contains(&(pe, key, pf)) || emitted.contains(&(pe, key, pf)) {
+            if !net.edge_ok(pe) || used.contains(&(pe, key, pf)) || emitted.contains(&(r, pe, key, pf)) {
                 continue;
             }
-            emitted.push((pe, key, pf));
+            emitted.push((r, pe, key, pf));
             let len = net.edge_len[pe as usize].max(1e-9);
             let (a, b) = net.path_window(p).unwrap_or((0.0, len));
             let (n0, n1) = net.path_nodes(p);
@@ -487,7 +484,7 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
         // Step B: continuing half-platform stub at a through node station (non-anchor).
         if net.anchor_of(station).is_none() && net.port_count(station) >= 2 {
             let st_w = if net.edge_a[e_stub as usize] == station { 0 } else { 1 };
-            if let Some((e2, w2, s2)) = net.track_on_past_crossover(e_stub, st_w, slot_alt) {
+            if let Some((e2, w2, s2)) = net.track_on_past_crossover(e_stub, st_w, slot_alt as usize) {
                 if net.edge_ok(e2) {
                     if let Some(key) = net.edge_recs.get(e2 as usize).and_then(|r| r.recs().get(s2)).map(|r| r.key) {
                         let half = net.platform_len(station) as f64 * 0.5;
@@ -504,7 +501,7 @@ pub(super) fn alt_ends_in(net: &Network, id: u32, ls: &crate::track::service::Li
 }
 
 impl TrackApi {
-    /// T-5350, T-6200, T-7000: alternate platform & opposing crossover legs from `LineSvc::ends`, for `line_polylines`
+    /// T-5350, T-6200, T-7000: the other platforms its ends use, from `LineSvc::ends`, for `line_polylines`
     /// (map drawing), `station_picture` (platform badges) and Edit stops.
     pub(super) fn terminal_alt_ends(&self, id: u32) -> Vec<TerminalAlt> {
         self.svc_geom(id).map_or_else(Vec::new, |ls| alt_ends_in(&self.w.net, id, ls))

@@ -1100,7 +1100,7 @@ pub(super) fn line_polylines_by<'a>(
                 }
             }
         }
-        // (c) Alt rows: alternate platform and opposing crossover leg at 2-platform TERMINAL ends.
+        // (c) Alt rows: the ways to the other platforms a Terminal end uses.
         let alt_faded = if line_running { 0 } else { LINE_FADED };
         for alt in svc.map_or_else(Vec::new, |ls| super::crossovers::alt_ends_in(net, l, ls)) {
             for row in alt.rows {

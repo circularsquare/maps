@@ -191,7 +191,7 @@ levels:
    (`track::span::stop_span`, kept through demand's clamp to 0..1): -1 marks a stop the run passes on
    the other track from a one-track station's platform (T-3332): no boarding, alighting or walking
    change there, the ride carrying on through it. A stop kept to disembarking only
-   (T-4013 `LineData::only`, or where every platform the run stands at for that stop has all edges disembarking only, T-7180 `face_only`, T-8157 `Run::stands`) is -2: no boarding edge and no departures (`rn_tph` 0), alighting and
+   (T-4013 `LineData::only`, or where every platform the run stands at for that stop has all edges disembarking only, T-7180 `face_only`, T-8157 `Run::stands`; at a line's end also the other platforms it uses, `EndTurn::alts`) is -2: no boarding edge and no departures (`rn_tph` 0), alighting and
    walking on as usual. One kept to boarding only is 2 plus its share: boarding as usual, no
    alighting edge and no walk on from its route node, so nobody gets off there by train or on foot.
    A stop kept both ways (boarding only on the line and disembarking only on the platform, or vice versa) is -1.

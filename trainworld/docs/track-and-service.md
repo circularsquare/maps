@@ -1411,10 +1411,14 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   counted quicker than 240 s, so no turnaround setting beats 30). Each turn carries its own platform
   set (E30, T-7000/T-7005): a run end takes its arrival platform track from `LineSvc::ends` (`Network::end_turn`),
   plus its partner track where the line ends unpicked (`runs::end_platform_set` false) at a terminal
-  and scissors or a branch join them; a partway reversal stands on its arrival platform track alone.
+  and trains have a way in and a way out of it; a partway reversal stands on its arrival platform track alone.
+  `Network::turn_ways` finds the ways (T-7911): from the platform outward on the side trains arrive, over the
+  fewest crossovers, then the shortest, to where the track meets the line's own run in and its run out, up to 450 m
+  or as far as the crossover the line itself turns over. A crossover the player placed counts like any other.
   `build_nodes` builds one turning resource for the whole station (always, over every turning train at
   `turn_places`) plus one turning resource per distinct smaller platform set a turn uses, sized by that
-  set and pooling every turn whose set is a subset of it. Thus picked ends, terminals missing a scissors
+  set and pooling every turn whose set is a subset of it, plus one per group of overlapping sets for all their
+  platforms together (turns on {1,2} and on {2,3} share three). Thus picked ends, terminals missing a scissors
   leg, non-terminal quad ends, and 3+-track terminal pairs each count the platforms their trains actually
   use, while E7's whole-station pool still caps all turns together (T-6542; turning delay is deduplicated
   per `(line, run, node, position)` in `holds_with` and `line_delays_at`, and `turn_limits` collapses

@@ -404,7 +404,7 @@ fn t7671_a_switchback_before_an_end_keeps_its_turnaround() {
     let ends = [0, 1].map(|r| ls.runs[r].ends.iter().map(|e| (ls.runs[r].nodes[e.0 as usize], e.3)).collect::<Vec<_>>());
     assert_eq!(ends, [vec![(x, false), (y, true)], vec![(x, false)]], "{:?} {:?}", ls.runs[0].nodes, ls.runs[1].nodes);
     assert_eq!(ls.carries_on, [false; 2]);
-    assert_eq!(ls.ends.map(|e| e.why), [None; 2], "one-track stations have no second platform to give a reason for");
+    assert_eq!(ls.ends.each_ref().map(|e| e.why), [None; 2], "one-track stations have no second platform to give a reason for");
     assert_eq!(a.line_dwell_split(l), [0.0, 4.0 * 180.0], "A, C and X each way");
     let cap = &a.w.svc.cap;
     let mut turns: Vec<_> = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Terminus).map(|r| (cap.res[r].node, cap.wire_kind(r), cap.users_of(r).len())).collect();

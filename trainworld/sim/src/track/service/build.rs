@@ -559,6 +559,30 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
     match (first, second) {
         (Some(a), Some(b)) => {
             ls.runs = [a, b];
+            // an end can turn its trains beyond the platform even when they run forward at it
+            ls.carries_on = match ls.kind {
+                LoopKind::Circle => [true; 2],
+                LoopKind::Balloon => [false; 2],
+                LoopKind::None => [0, 1].map(|r| !turned[r] && ls.runs_on(net, r)),
+            };
+            if detail == RailDetail::Timed {
+                let line_runs = net.line_runs(l);
+                let run_paths: [Vec<PathEntry>; 2] = std::array::from_fn(|r| ls.runs[r].piece_path(net));
+                ls.ends = std::array::from_fn(|r| {
+                    if ls.carries_on[r] {
+                        return crate::track::net::EndTurn::default();
+                    }
+                    let Some(&station) = ls.runs[r].nodes.last() else {
+                        return crate::track::net::EndTurn::default();
+                    };
+                    let (arr, dep) = (&run_paths[r], &run_paths[ls.after(r)]);
+                    let (Some(&a), Some(&d)) = (arr.last(), dep.first()) else {
+                        return crate::track::net::EndTurn::default();
+                    };
+                    let set = crate::track::runs::end_platform_set(line_runs, r, station);
+                    net.end_turn(station, a, d, set, built, [arr.as_slice(), dep.as_slice()])
+                });
+            }
             let has_line_only = !net.line_only(l).is_empty();
             for r in 0..ls.live_runs() {
                 let n = ls.run_stop_count(r);
@@ -568,7 +592,17 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
                     if k >= n || ls.runs[r].away.iter().any(|x| x.0 as usize == k) {
                         continue;
                     }
-                    if let Some(pid) = ls.runs[r].stop_platform(net, node_i, built) {
+                    let run = &ls.runs[r];
+                    // a train at an end can stand at any platform the end uses
+                    let alts = if node_i == 0 {
+                        &ls.ends[ls.after(r)].alts[..]
+                    } else if node_i + 1 == run.nodes.len() {
+                        &ls.ends[r].alts[..]
+                    } else {
+                        &[]
+                    };
+                    let others = alts.iter().filter_map(|x| net.platform_on_as(run.nodes[node_i], x.track, built));
+                    for pid in run.stop_platform(net, node_i, built).into_iter().chain(others) {
                         if let Some(crate::track::net::PlatformAt::On { face, .. }) = net.platform(pid).and_then(|p| p.at()) {
                             plat[k] &= crate::track::net::face_only(face);
                         }
@@ -598,30 +632,6 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
                         ls.only[r][k] = u;
                     }
                 }
-            }
-            // an end can turn its trains beyond the platform even when they run forward at it
-            ls.carries_on = match ls.kind {
-                LoopKind::Circle => [true; 2],
-                LoopKind::Balloon => [false; 2],
-                LoopKind::None => [0, 1].map(|r| !turned[r] && ls.runs_on(net, r)),
-            };
-            if detail == RailDetail::Timed {
-                let line_runs = net.line_runs(l);
-                let run_paths: [Vec<PathEntry>; 2] = std::array::from_fn(|r| ls.runs[r].piece_path(net));
-                ls.ends = std::array::from_fn(|r| {
-                    if ls.carries_on[r] {
-                        return crate::track::net::EndTurn::default();
-                    }
-                    let Some(&station) = ls.runs[r].nodes.last() else {
-                        return crate::track::net::EndTurn::default();
-                    };
-                    let (arr, dep) = (&run_paths[r], &run_paths[ls.after(r)]);
-                    let (Some(&a), Some(&d)) = (arr.last(), dep.first()) else {
-                        return crate::track::net::EndTurn::default();
-                    };
-                    let set = crate::track::runs::end_platform_set(line_runs, r, station);
-                    net.end_turn(station, a, d, set, built, [arr.as_slice(), dep.as_slice()])
-                });
             }
             ls.ok = detail == RailDetail::Timed;
             ls.built = built;

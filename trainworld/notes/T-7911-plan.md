@@ -159,7 +159,7 @@ Per edited line: the finder once per lit platform beyond the first, 450 m and 16
 | `crossover_tests` `t6200_a_set_end_keeps_its_platform_at_a_terminal`, `t7000_a_terminal_missing_a_leg...` | `EndWhy::Set` -> one lit, no reason; the `end_platform_set` asserts go |
 | `turns_tests` `t6215_a_terminal_x_takes_the_partner_track` | goes with `other_platform_slot`; becomes: any two of four platforms lit get their crossovers |
 | `t5462`, `t6973` (two), `t7006`; `capacity` `t7000_quad_end...`, `t6542` | same results expected; the quads may pick a neighbour, not the partner, for a new end [I] |
-| `answer_tests` `t7326_running_terminal_x_keeps_second_platform_past_blueprint_station`, `t7227_one_drawn_leg_gets_its_x` | `alt.legs` -> the crossovers on the platform's ways; same result (landing 2) |
+| `answer_tests` `t7326_running_terminal_x_keeps_second_platform_past_blueprint_station`, `t7227_one_drawn_leg_gets_its_x` | `alt.legs` -> the crossover the line itself turns over, one of two at the same two nodes; same result (landing 2; the platform's ways have one crossover in the first, none in the second, whose line goes in and out over one leg) |
 | `t6973` and `t7006` (`crossover_tests`), `t7447_a_crossover_at_a_dead_end_gets_its_x` (`turns_tests`), `terminal_bought_over_a_drawn_leg_makes_its_junctions_real` (`answer_tests`) | `throat_crossover` and `line_turns` -> `platform_ways`; same result (landing 6) |
 | `stop_edit_tests` `t6966_ghost_rows_are_the_clicks_rows`, `t7163_stop_click_reports_new_reversal_tier` | the filter that skips A's row goes; same result (landing 4) |
 | `stopCircleLayout.test.ts` | its checks of A's circle go; the rest stays |

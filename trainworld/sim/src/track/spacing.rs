@@ -702,8 +702,8 @@ mod tests {
                     let next_run = 1 - run_idx as usize;
                     let nr = &ls_.runs[next_run];
                     let plat_end = nr.platform_span(&w.net, 0, true).map_or(nr.stop_s[0], |(_, b)| b);
-                    let throat_end = ls_.ends[run_idx as usize].alt.as_ref()
-                        .map_or(plat_end, |alt| alt.branch().iter().map(|&p| w.net.entry_len(p)).sum());
+                    let throat_end = ls_.ends[run_idx as usize].alts.iter().flat_map(|alt| [&alt.way_in, &alt.way_out])
+                        .map(|way| way.entries.iter().map(|&p| w.net.entry_len(p)).sum()).fold(plat_end, f64::max);
                     let clear_s = (plat_end.max(throat_end) + CLEAR_OUT_M).min(nr.len);
                     next + profile::time_at(&ls_.prof_of(next_run, HIGH, 0).phases, clear_s)
                 } else {

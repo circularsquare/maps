@@ -669,10 +669,9 @@ fn t7007_single_track_ends_turn_by_the_owner() {
     assert_eq!(alt.alt_track, other_track);
     assert!(!alt.rows.is_empty() && alt.rows.iter().all(|r| r[0] as u32 == loop_e), "branch alt rows only on loop_e {loop_e}: {:?}", alt.rows);
     // T-7082: branch end's way_in and way_out both join at the shared single track's branch node.
-    let end_alt = b.w.svc.lines[l as usize].ends[0].alt.expect("branch end spreads");
-    assert!(!end_alt.way_in.is_empty() && !end_alt.way_out.is_empty());
-    let join_in = b.w.net.path_nodes(end_alt.way_in.as_slice()[0]).0;
-    let join_out = b.w.net.path_nodes(*end_alt.way_out.as_slice().last().unwrap()).1;
+    let end_alt = &b.w.svc.lines[l as usize].ends[0].alts[0];
+    let join_in = b.w.net.path_nodes(end_alt.way_in.entries[0]).0;
+    let join_out = b.w.net.path_nodes(*end_alt.way_out.entries.last().unwrap()).1;
     assert_eq!(join_in, join_out, "branch end ways must join at the same branch node");
     let shared_single = b.w.net.node_ports[join_in as usize]
         .ends()

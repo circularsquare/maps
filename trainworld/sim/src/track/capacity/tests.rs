@@ -1404,6 +1404,43 @@ fn t6542_terminal_platforms_turn_separately() {
     let ts = terms_at(&a, es);
     assert_eq!(ts.len(), 1, "plain double has one station room: {ts:?}");
     assert!(eq_occ(&ts[0].0, &[(l1, occ_1), (l2, occ_1)]), "plain double shared: {:?}", ts[0]);
+
+    overlapping_platform_sets_share_their_union();
+}
+
+/// T-7911: at a 4 platform Terminal, lines turning on {1,2} and {2,3} are held to three places together, besides their
+/// own two and the station's four. The sets are given to the service, since today's ends never overlap here.
+fn overlapping_platform_sets_share_their_union() {
+    use crate::track::net::{AltWay, EndAlt};
+    let mut s = crate::track::wasm::test_util::scenes::four_track();
+    assert_eq!(s.a.remove_line(s.express), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_station_upgrade(&[s.st_c], upgrades::TERMINAL, true), 0, "{}", s.a.issue_text());
+    let other = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(other, &[s.st_a, s.st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Other".into()), 0, "{}", s.a.issue_text());
+    s.a.w.settle_owed();
+    let net = &s.a.w.net;
+    let mut lines = s.a.w.svc.lines.clone();
+    let own = [s.local, other].map(|l| lines[l as usize].ends[0].arrival_key);
+    assert_ne!(own[0], own[1], "each comes in on a platform of its own");
+    let track = net.piece_tracks(net.home_of(s.st_c).unwrap().0).find(|&t| !own.contains(&Some(net.track(t).key))).unwrap();
+    let way = AltWay { entries: vec![], join_idx: 0, join_off: None };
+    for l in [s.local, other] {
+        let alt = EndAlt { key: net.track(track).key, track, way_in: way.clone(), way_out: way.clone() };
+        lines.make_mut(l as usize).ends[0].alts = vec![alt];
+    }
+    let cap = build(net, &lines);
+    let mut got: Vec<(Vec<u32>, i64)> = (0..cap.res.len()).filter(|&r| cap.res[r].node == s.st_c && cap.res[r].kind == ResKind::Terminus).map(|r| {
+        let mut on: Vec<u32> = cap.users_of(r).iter().map(|u| u.line).collect();
+        on.sort_unstable();
+        (on, (cap.users_of(r)[0].occ * 1000.0).round() as i64)
+    }).collect();
+    got.sort();
+    let occ = |places: f64| (upgrades::pooled_turn_s(180.0, TERMINUS_MARGIN_S, places) * 1000.0).round() as i64;
+    let mut both = vec![s.local, other];
+    both.sort_unstable();
+    let mut want = vec![(vec![s.local], occ(2.0)), (vec![other], occ(2.0)), (both.clone(), occ(3.0)), (both, occ(4.0))];
+    want.sort();
+    assert_eq!(got, want);
 }
 
 /// T-6542: `Capacity::turn_limits` collapses turning resources at one station so `{p}` and `{all}` never self-tie

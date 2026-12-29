@@ -203,15 +203,16 @@ fn t5462_terminal_overlapping_x_scissors() {
 
     // T-7082: E's partner ways follow the real track (way_out straight on alt track over host, way_in over the
     // unused leg), and both sampled ways join their run's point within 0.5 m.
-    let end_alt = a.w.svc.lines[l as usize].ends[0].alt.expect("E spreads");
+    let end_alt = &a.w.svc.lines[l as usize].ends[0].alts[0];
+    let stub = a.w.net.track(end_alt.track).piece;
     let host_e = host.unwrap();
     let used_edges: Vec<u32> = a.w.net.line_path(l).iter().chain(a.w.net.back_path(l).iter().flatten()).map(|&p| path_edge(p)).collect();
     let x_legs: Vec<u32> = singles(&a).into_iter().filter(|&s| ends_of(&a, s) == (n1, n2)).collect();
     let unused_leg = x_legs.into_iter().find(|e| !used_edges.contains(e)).expect("one scissors leg unused");
-    let way_out_edges: Vec<u32> = end_alt.way_out.as_slice().iter().map(|&p| path_edge(p)).collect();
-    let way_in_edges: Vec<u32> = end_alt.way_in.as_slice().iter().map(|&p| path_edge(p)).collect();
-    assert_eq!(way_out_edges, vec![end_alt.piece, host_e], "way_out must go straight on alt track over host");
-    assert_eq!(way_in_edges, vec![unused_leg, end_alt.piece], "way_in must take the unused scissors leg");
+    let way_out_edges: Vec<u32> = end_alt.way_out.entries.iter().map(|&p| path_edge(p)).collect();
+    let way_in_edges: Vec<u32> = end_alt.way_in.entries.iter().map(|&p| path_edge(p)).collect();
+    assert_eq!(way_out_edges, vec![stub, host_e], "way_out must go straight on alt track over host");
+    assert_eq!(way_in_edges, vec![unused_leg, stub], "way_in must take the unused scissors leg");
     let s = super::runrows_tests::sent(&a, l);
     assert!(s.throat[0] > 50.0, "throat[0] must cover platform + X: {}", s.throat[0]);
     let w_in = s.ways.iter().find(|w| w.run == 0 && w.end == 1).expect("way_in in line_run_rows");
@@ -1591,4 +1592,67 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
     assert!(!line_found.contains(&Some(inner_xo)), "throat_crossover with line must ignore inner single {inner_xo}: {line_found:?}");
     a.w.settle_owed();
     let _ = check_outer(&a, l, [kept_leg, mate_leg]);
+
+    seven_platforms_off_a_double_share_an_x();
+}
+
+/// T-7911: a double widening into seven platform tracks. One X on the double gives every platform a way in and out;
+/// without its leg the line doesn't run, only the platforms that need that leg lack a way.
+fn seven_platforms_off_a_double_share_an_x() {
+    use crate::track::net::{path_edge, AltWay, View};
+    use crate::track::wasm::test_util::{at_node, draw_xo};
+
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(2500.0, 0.0), free(500.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let joint = node_near(&a, 500.0);
+    assert_eq!(a.add_route(&[at_node(&a, joint), free(0.0, 0.0)].concat(), &[], 7, false), 0, "{}", a.issues());
+    let piece = |a: &TrackApi, n: u8| (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == n).expect("piece");
+    let fan = piece(&a, 7);
+    let island = crate::track::wasm::stations::TEMPLATE_ISLAND;
+    assert_eq!(a.add_station_as(3, fan, 200.0, 0.0, 160, "E".into(), island, 7, 200.0, 0.0), 0, "{}", a.issues());
+    let double = piece(&a, 2);
+    assert_eq!(a.add_station(3, double, 2300.0, 0.0, 160, "W".into()), 0, "{}", a.issues());
+    let (es, w) = (node_near(&a, 200.0), node_near(&a, 2300.0));
+    draw_xo(&mut a, 560.0, -2.0, 620.0, 2.0);
+    draw_xo(&mut a, 560.0, 2.0, 620.0, -2.0);
+    let x_legs = singles(&a);
+    assert_eq!(x_legs.len(), 2, "an X on the double");
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    a.w.settle_owed();
+
+    let e = a.w.net.home_of(es).unwrap().0;
+    let tracks: Vec<_> = a.w.net.piece_tracks(e).collect();
+    assert_eq!((0..7).filter(|&s| a.w.net.slot_has_platform(es, e, s, false)).count(), 7);
+    let over = |a: &TrackApi, way: &AltWay| -> Vec<u32> {
+        way.entries.iter().map(|&p| path_edge(p)).filter(|&x| a.w.net.crossover(x).is_some()).collect()
+    };
+    let ways = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.stored_paths(l), View::Planned);
+    let before = ways(&a);
+    let crossed: Vec<[Vec<u32>; 2]> = before.iter().map(|w| w.each_ref().map(|w| over(&a, w.as_ref().expect("a way")))).collect();
+    let route: Vec<u32> = a.stored_paths(l).concat().iter().map(|&p| path_edge(p)).collect();
+    let spare = x_legs.iter().copied().find(|x| !route.contains(x)).expect("the line runs over one leg");
+    // Tracks that meet the line's own track of the double join its run before the X; the others cross by the spare leg.
+    let across = crossed.iter().filter(|c| c.concat() == [spare]).count();
+    assert!((3..=4).contains(&across) && crossed.iter().all(|c| c.concat().is_empty() || c.concat() == [spare]), "spare {spare}: {crossed:?}");
+    let end = &a.w.svc.lines[l as usize].ends[0];
+    assert_eq!((end.places(), end.why), (2, None), "the second platform, as before");
+
+    assert_eq!(a.delete_edge(spare), 0, "{}", a.issues());
+    for (way, c) in ways(&a).iter().zip(&crossed) {
+        assert_eq!(way.each_ref().map(Option::is_some), c.each_ref().map(|c| !c.contains(&spare)), "{crossed:?}");
+    }
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+
+    // An unbuilt station on the joint before the X, as an old save can hold one, doesn't stop a running line's ways.
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let running = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.stored_paths(l), View::AsBuilt);
+    let built = running(&a);
+    assert!(built.iter().flatten().all(Option::is_some), "{built:?}");
+    crate::track::tests::set_old_station(&mut a.w, joint, crate::track::tests::old_station(40, "Mid", false, 0));
+    assert!(a.w.net.is_station(joint) && !a.w.net.station_built(joint));
+    assert_eq!(running(&a), built);
 }

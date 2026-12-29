@@ -929,15 +929,14 @@ fn t6592_real_saves_two_track_strokes() {
             let Some(ls) = a.drawn_geom(l, 0) else { continue };
             let live = ls.live_runs();
             let sent = super::tests::runrows_tests::sent(&a, l);
-            for r in 0..live {
-                let Some(alt) = ls.ends[r].alt else { continue };
+            for (r, alt) in (0..live).flat_map(|r| ls.ends[r].alts.iter().map(move |alt| (r, alt))) {
                 spreading += 1;
                 let next_r = ls.after(r);
                 let (Some(w_in), Some(w_out)) = (
-                    sent.ways.iter().find(|w| w.run == r as u8 && w.end == 1),
-                    sent.ways.iter().find(|w| w.run == next_r as u8 && w.end == 0),
+                    sent.ways.iter().find(|w| w.run == r as u8 && w.end == 1 && w.place == alt.key),
+                    sent.ways.iter().find(|w| w.run == next_r as u8 && w.end == 0 && w.place == alt.key),
                 ) else {
-                    eprintln!("T7082 {name} line {l} run {r}: missing way in line_run_rows (in={}, out={})", alt.way_in.len, alt.way_out.len);
+                    eprintln!("T7082 {name} line {l} run {r}: missing way in line_run_rows (in={}, out={})", alt.way_in.entries.len(), alt.way_out.entries.len());
                     failed_ways += 1;
                     continue;
                 };
