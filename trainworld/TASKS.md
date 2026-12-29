@@ -100,10 +100,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
-- T-8253 [P3] {L:small-fixes} Ring lines have their symbol on the schematic
+- T-8253 [P3] {L:small-fixes} Ring lines have their symbol on the schematic (taking, 2026-12-29, agent t8253)
   - Context: The schematic puts a line's symbol at its terminals, and a closed loop has none, so circle lines go without (player report, 12-28). Cause: terminalBullets.ts skips closed loops.
   - Goal: A ring line has its symbol once on the schematic, beside the line where nothing else stands
-- T-8254 [P3] {L:small-fixes} Six small things players reported, badges to saves
+- T-8254 [P3] {L:small-fixes} Six small things players reported, badges to saves (taking, 2026-12-29, agent t8254)
   - Context: From the 12-28 player reports, causes read by Neon: wrapped diamond badges turn round and split words, the drawing tag covers the track's direction, a boarding hover covers the numbers, -3 walking trips, an articulated bus's peak load without calculating, saves renamed only while playing. All in the plan.
   - Goal: Each of the six reads and behaves right for a player
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains

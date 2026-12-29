@@ -289,10 +289,37 @@ lines of worker detail, and keeping engine and runtime apart adds only cross-lin
 
 ## Production files
 
-Landing 3b only (3a is on master, 1a42c2f03). Its plan: T-6852-plan3.md, the call at its top.
+Landing 4 only (3a and 3b are on master). Its plan: T-6852-plan4.md, the calls at its top.
 
-- `trainworld/docs/demand-worldwide.md`
-- `trainworld/docs/country-data.md`
 - `trainworld/docs/demand-rules.md`
+- `trainworld/docs/demand-market.md`
 - `trainworld/docs/demand-runtime.md`
+- `trainworld/docs/demand-views.md`
+- `trainworld/docs/country-data.md`
+- `trainworld/docs/data-register.md`
+- `trainworld/docs/zones.md`
 - `trainworld/notes/demand-checks.md`
+- `trainworld/docs/regional.md`
+- `trainworld/docs/demand-worldwide.md`
+- `trainworld/SPEC.md`
+- `trainworld/docs/adding-a-city-by-hand.md`
+- `trainworld/docs/adding-a-country.md`
+- `trainworld/docs/ui-demand-views.md`
+- `trainworld/docs/ui-inspectors.md`
+- `trainworld/wiki/between-cities.md`
+- `trainworld/wiki/driving.md`
+- `trainworld/wiki/how-people-choose.md`
+- `trainworld/wiki/perceived-minutes.md`
+- `trainworld/wiki/walking-to-stations.md`
+- `trainworld/wiki/who-travels.md`
+- `trainworld/wiki/read/between-cities.md`
+- `trainworld/wiki/read/driving.md`
+- `trainworld/wiki/read/how-people-choose.md`
+- `trainworld/wiki/read/perceived-minutes.md`
+- `trainworld/wiki/read/walking-to-stations.md`
+- `trainworld/wiki/read/who-travels.md`
+- `trainworld/app/src/game/marketRule.ts`
+- `trainworld/pipeline/market_drives.py`
+- `trainworld/pipeline/test_market_zones.py`
+- `trainworld/pipeline/test_enrich_medical.py`
+- `trainworld/pipeline/net_commuting.json`
