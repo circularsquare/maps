@@ -1,0 +1,144 @@
+# The small trips bar fills evenly and keeps one text
+
+Design, 12-29. Build after T-8323 has landed. Waits for Anita's answers in part 6.
+
+Anita, 12-29: "often the bar looks like 95% full but it says like 6 min left. which is just a bit sad. also it often flips between 'calculating trips here' 'calculating trips after your change' 'calculating trips in 356 cities' and it doesnt always really feel connected to actual player input".
+
+Her earlier calls, all kept unless part 6 says otherwise: 11-25 (T-4264) a bar passes half only on a time left we can measure; 12-11 (T-6202) time left is worked out fresh and may go up; 11-06 (T-2622) the 4x cap never depends on the camera; 11-04 (T-2409) "maybe 'calculation 1 day behind' instead of trips"; 10-30 (T-1851, from her text review) the tag goes when the city in view is done.
+
+## 1. What it does today, counted from her play
+
+Source: the newest session in `play2-2026-12-29.json`. Its tag log runs from 8.5 s to 978.8 s of 982 s (634 entries), so it covers nearly all of it. The page was hidden for 1 s only. The loading card went at 118.8 s; the counts start there (863 s). The log keeps the fill in whole tens (90 means 90-99) and does not keep the hover, so "6 min left" itself is not in it.
+
+**Text.** It changed 147 times, about once every 6 s.
+- 100 changes came within 3 s of another city coming into view, 35 were terrain starting or ending, 2 map tiles, 10 the calculation's own steps. None came at an edit.
+- In 91 cases it went A, B, back to A; 70 of those within 5 s.
+- "Loading data…" and "Loading data" came up 53 times, never for 3 s. "Downloading terrain…" 18 times, 16 of them under 3 s. These cause most of the flipping.
+- The calculating texts swapped among themselves 14 times: 8 with the map, 6 as cities finished. "Here" never showed in this session; it did in the three before it.
+- "After your change" probably showed before she had changed anything: from 194.7 s, while the first edit logged is an undo at 255 s that changed nothing. At 171.5 s the game sent its own follow-up work after opening the save, and the tag counts any new network as the player's change.
+
+**Fill.** Fill is time gone over time gone plus time left, and never goes back. Two things break it:
+- *Edits queue.* The first calculation ran 171.6-625.5 s. Edits from 350 s on waited behind it, and one second calculation for all of them began at 623 s and was still running at 982 s. The fill treated both as one wait but did not count the second one, so it was in the nineties from 577 s to the end: over 400 s, with at least 359 s of work still to come at 623 s. This is her "95% and 6 min left".
+- *The first guess was far too short.* At 241 s the bar was at half, as if about 70 s were left; the first calculation alone had 384 s left. At 286 s it was at 60% with 25% of that calculation's time gone.
+
+Edits use a different estimate from the card's (each worker's unit times), and T-7916 did not touch it. The bar on screen also stepped back 31 times, because "Loading data" and terrain put their own bars in the same place.
+
+## 2. The model
+
+**One wait: from when trips start being calculated until every change is in.** One piece of code owns its fill, time left and whose change it is. The tag only draws it. Where the map is looking plays no part.
+
+- **Time left** = what is left of the running calculation, plus one more as long as this one if a change waits behind it, plus city data still to load for it.
+- A load's part is the card's own rule (`wholeLeft`), shared. An edit's part is its workers' own times. Until those are measured, use the longer of the workers' guess and the card's rule for the cities being calculated (worked out once per calculation).
+- **Fill** = time gone over time gone plus time left, as now. It never goes back, except once when a change adds work: then it is placed again from the new time left. It still stops at half while the time is a guess.
+
+| What happens | What the bar does |
+|---|---|
+| An edit, nothing running | A new bar from empty |
+| An edit while trips are calculated | The time left goes up and the fill drops once, together |
+| Three quick edits | They share one calculation: one drop, at the first. An edit that restarts the calculation places the bar again |
+| The map moves to another city | Nothing |
+| The city in view is done, 356 others are not | Nothing: same text, same bar, until all are done |
+| The game just opened | The card says it. Once the card goes or is closed, the tag shows the whole wait, which is longer than the card's |
+| Paused | The same, since calculating goes on. With "Recalculate trips while paused" off, "Trips recalculate when you unpause" and no bar, as now |
+| Every change is in, but the same trips are calculated again | A new bar from empty, as now (T-4359) |
+
+## 3. The text
+
+| Old | New |
+|---|---|
+| Calculating trips here… | Calculating trips… |
+| Calculating trips in 356 cities… | Calculating trips… |
+| Calculating trips in New York… (after a click) | Calculating trips… |
+| Calculating trips after your change… | unchanged, only after a change by the player |
+| Calculation 1 day behind | the same words, as a line in the hover (part 6) |
+
+**When it may change:** it starts as "Calculating trips…" and becomes "Calculating trips after your change…" at the player's first change that needs new trips. It stays so until all changes are in.
+
+**Hover:** the time left in the card's words: "About 6 min left", "About 40 s left", "A few seconds left" (old: "Less than a minute left"; "Time left not known yet" goes). Then, as now: "Time capped at 4x while calculating trips", "Internet connection seems slow", "Calculating trips again after freeing memory".
+
+**Other cities** need no count: the time left covers them, and each unfinished city has its own bar on the map.
+
+**Other waits during a calculation:** "Loading data" stays off the tag, since the city's own bar on the map says it. "Loading map…" too. "Downloading terrain…" takes the tag only once it has gone on 10 s past the 1.5 s it waits today (the existing slow limit), because construction waits for it. Failures always take it.
+
+## 4. Options
+
+- **A (pick): the tag stays until everything is done.** Nothing about the map changes it. Cost: after opening a big save it stays some minutes after the city in view is finished.
+- **B: with no change by the player, it goes when the city in view is done** (today's rule). Shorter, but it comes and goes as the map moves, which is the complaint.
+
+Her play, before and after. "After" uses the real length of the first calculation and assumes the second takes as long, so the later figures are an illustration:
+
+```
+time       194 s   241   286   349 | 351 (edit)  490   577   625   800   955
+before      20%    50%   60%   60% | 60%         80%   90%   90%   90%   90%   147 text changes
+after        5%    15%   25%   39% | 20%         35%   45%   50%   69%   86%   about 2 text changes
+time left   7 min  6     6     5   | 12 min      10    8     8     5     2
+```
+
+A change at 955.7 s would drop it once more.
+
+## 5. The change
+
+1. New `game/tripsWait.ts`: the signal (fill, time left, the player's change or not) and the pure step that makes it. `demandProgress.ts` feeds it each tick, also while only an edit is calculated; it writes the signal at most four times a second. It replaces `solveLeft`.
+2. `loadBarCore.ts` `tickWait`: "work was added" places the bar again at the next known time left. This is the only way back.
+3. `demandClient.ts`: each uncovered network notes whether the player made a change since the last one sent (`editStamp` in `editCap.ts` moved). The game's own follow-ups then don't count as hers. The 4x cap keeps its own rule.
+4. A waiting change counts from the queue itself, also behind the first calculation after opening. `editHeld` is not set there today, which is why her queued edits were not counted. One expected to go at the quick local result still adds nothing.
+5. `StatusTag.tsx` reads the signal. **Deleted there:** `tagSolve`, `solveWait`, `tickSolve`, `shownLeft`, `afterChangeLeft`, `solveShare`, `recomputing`, `waitText`'s calculating cases, `wholeSolveUnseen`, `editUnsettled`, and their three effects. Also deleted: `solveLeft`, `solveRestarted`, and the strings `calculatingCities`, `calculatingPlace`, `recomputingCities`, `leftMinutes`, `leftUnderMinute`, `leftUnknown`.
+6. Docs: "Status and busy tags" and "Time left and bars" in ui-panels.md, the tag's lines in demand-runtime.md. One changelog line. Translations go through the usual batch.
+
+**Check, no game run:** a unit test feeds her play's recorded times (sent 171.6, changes 350.1, 361.5, 410.3, 481.1, 497.8, 955.7, first final 625.5, second sent 623.3, and the 104 city changes) through the new step. It expects: the fill falls only at 350.1 and 955.7; the text changes once among the calculating texts; the fill always equals its share of gone and left, or is held by the half limit or the never-back rule; moving the map changes nothing.
+
+**One game look:** her big save. Pan between cities, make an edit, make another behind it. Log fill, time left and text each second against the real end, with both first guesses.
+
+**What could go wrong:**
+- The card's rule was fitted on loads, not edits, and the recording has no worker times, so the longer-of-two guess is untested. The look decides it. If neither guess is close, say so and don't tune on one save.
+- A change waiting behind a load may take less than "as long again". The time left is then too long and the bar finishes early.
+- When a guess is short, the fill still waits at half while the time left goes up. That is her 11-25 rule.
+
+## 6. For Anita
+
+1. Old -> new: "Calculating trips here…" and "Calculating trips in 356 cities…" both become "Calculating trips…". OK?
+2. After opening a save, may the tag stay until all cities are done, instead of going when the city in view is done? My pick: yes, otherwise it comes and goes as you move the map.
+3. "Calculation 1 day behind" was your wording for the tag. May it move into the hover, so the tag keeps one text? My pick: yes.
+
+If 2 is no, build option B. If 3 is no, it stays on the tag once a day has passed, whatever city is in view.
+
+## 7. Every phrase that stays, and when it shows
+
+The first that fits wins.
+
+| Phrase | When |
+|---|---|
+| Demand could not load | Trips can't be calculated at all |
+| Toronto could not load | The city in view failed to load |
+| Terrain could not load | A terrain download failed; click to try again |
+| Trips recalculate when you unpause | Changes made while paused, with "Recalculate trips while paused" off |
+| Downloading terrain… | Slow terrain; with no trips being calculated, after 1.5 s |
+| Calculating trips after your change… | Trips are being calculated and a change of the player's is not in yet |
+| Calculating trips… | Trips are being calculated for any other reason |
+| Loading data | City data is loading and no trips are being calculated |
+| Loading map… | Map tiles missing for 3 s, no trips being calculated |
+| Loading data… | The city in view waits for its figures or bubbles, no trips being calculated |
+| Loading Boston… | A clicked city's data is loading, no trips being calculated |
+
+While the loading card is up, the tag leaves the load's own news to it, as now.
+
+## Production files
+
+- `trainworld/app/src/game/tripsWait.ts`
+- `trainworld/app/src/game/tripsWait.test.ts`
+- `trainworld/app/src/game/loadBarCore.ts`
+- `trainworld/app/src/game/loading.ts`
+- `trainworld/app/src/game/demand.ts`
+- `trainworld/app/src/ui/StatusTag.tsx`
+- `trainworld/app/src/workers/demandProgress.ts`
+- `trainworld/app/src/workers/demandLoadModel.ts`
+- `trainworld/app/src/workers/demandClient.ts`
+- `trainworld/app/src/workers/demandClientPublish.ts`
+- `trainworld/app/src/workers/demandClientSolve.ts`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
+- `trainworld/docs/ui-panels.md`
+- `trainworld/docs/demand-runtime.md`
+- `trainworld/changelog/next.json`
+
+VERDICT: build option A after T-8323: one wait that counts queued changes, one owner for fill and time left, and a text that only the player's own change can alter.

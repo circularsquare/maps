@@ -1,1 +1,26 @@
-[]
+[
+  {
+    "id": "a-2026-12-29-50",
+    "title": "after opening a save, may the tag stay",
+    "text": "Ask Anita: after opening a save, may the tag stay until all cities are done, instead of going when the city in view is done? My pick: yes, or it comes and goes as the map moves. It reverses T-1851 (10-30). (from r-492e4981 T-8327, report)",
+    "since": "2026-12-29",
+    "by": "in-flight: design the small trips bar (T",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-51",
+    "title": "may \"Calculation 1 day behind\" (your wording, 11-04)",
+    "text": "Ask Anita: may \"Calculation 1 day behind\" (your wording, 11-04) move from the tag into its hover? My pick: yes. (from r-492e4981 T-8327, report)",
+    "since": "2026-12-29",
+    "by": "in-flight: design the small trips bar (T",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-52",
+    "title": "Small trips bar: stay until all cities are done?",
+    "text": "After you open a save, may the small bar say Calculating trips until every city is done? Today it goes when the city you look at is done, and comes back when you move to one that isn't. I'd say yes: one steady bar that comes and goes once. It would stay longer on big saves.",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
+  }
+]
