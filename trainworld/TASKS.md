@@ -482,6 +482,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
+- T-8343 [P2] {L:achievements} A sound for achievements, and their view in sandboxes
+  - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Earning one is silent now. In a sandbox the view shows with one line on top, 'Sandbox games don't earn achievements'. First of five; after T-5266 (same panel).
+  - Goal: An earned achievement plays one short sound, a region's goal a quieter one; the view opens in a sandbox
+- T-8344 [P2] {L:achievements} Region goals pay achievement points, with a 50% goal
+  - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). 1, 2, 3, 5 and 10 points at 10, 20, 30, 40 and 50% transit, adding up (all hers). After T-5266, whose total they join.
+  - Goal: Each region's goals reached pay their points, old saves at once
+- T-8345 [P2] {L:achievements} Thirteen new achievements
+  - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
+  - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
+- T-8346 [P3] {L:achievements} Pale medals for achievements from your other games
+  - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Each save's entry in the saves list carries its achievements and goals. Copies, modded games and sandboxes don't count.
+  - Goal: An achievement earned in another game shows a pale medal here, with that game's name on hover
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -569,7 +581,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 
 ### Russia's build (held)
 - T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even
-  - Context: Anita's yes 12-29, full strength: an OpenStreetMap job place counts 1 + D/10,000, D the jobs a km2 around it, share kept (notes/T-791.md section 3). Plan of the code and of the run over 4,352 zones are being written; T-6033's borders ride along.
+  - Context: The big data run solves the places with it (notes/big-data-run.md); its changelog item comes with the first batch.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
 
@@ -782,9 +794,9 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-5764 [P4] {L:map-look} Achievements map with every zone colored by its best share
-  - Context: Anita 12-07: a world map of all zones, each colored by your peak ridership there ever: white 0, red above 0, orange 5%, gold 10%, yellow 15%, yellow-green 20%, green 25%, blue-green 30%, blue 40%, indigo 45%, purple 50%, magenta 60%, pink 75%+. Percent read as share of the zone's trips on your system (check at planning).
-  - Goal: Players see at a glance where in the world they have ever done well.
+- T-5764 [P3] {L:achievements} A map of all regions by highest goal reached
+  - Context: notes/achievements-round-2.md, worked out with Anita 12-29. Replaces the 13 colors by peak share of 12-07: saves keep goals and no peak. Six colors, all 4,950 regions, small ones as dots, a box for other games (needs the pale medals task).
+  - Goal: The achievements view opens a map of the world colored by each region's best goal, right on old saves too
 - T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it
   - Context: After T-5647 (12-09) a bus on the same street as a rail line is drawn along it in the schematic, mostly hidden under it. Her 12-09: 'we can file buses drawing beside rail line as p4, i do want it but its not high prio'.
   - Goal: In the schematic, a bus that shares a street with a rail line is drawn beside the rail line, visible.
