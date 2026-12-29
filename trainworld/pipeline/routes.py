@@ -29,7 +29,7 @@ pack (`EXTRACTS`; any country's region ids can be added there, or `--extracts` n
 with GDAL's OSM driver and cached in data/raw/osm/ as compact .npz files; the .osm.pbf downloads
 are deleted once read unless --keep-pbf. Data (c) OpenStreetMap contributors, ODbL.
 
-Interface (what the runtime reads, docs/demand-mode.md "Routed walking and driving") is in the
+Interface (what the runtime reads, docs/demand-runtime.md "Routed walking and driving") is in the
 header's `routes` block. A zone's window is enumerated the same way here and in the sim:
 squares (dx, dy) with dx and dy from -W to W, dx outer, then the zones of that square in zone id
 order; zones themselves are the pack's (`zone`, `zone_gx`, `zone_gy`).

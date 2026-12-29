@@ -2,7 +2,7 @@
 
 See the [data register](data-register.md) for sources and [Adding a country](adding-a-country.md) for the build steps.
 Every country takes its national commute reach ([Commuting](data-register.md#commuting)).
-[demand-worldwide.md](demand-worldwide.md) holds the distance rule and the checks.
+See [Gravity between zones](demand-runtime.md#gravity-between-zones) and the [worldwide checks](../notes/demand-checks.md).
 
 ## Tier 0
 
@@ -164,10 +164,85 @@ under it, half by GHSL non-residential volume and half by area (`CAMPUS_BUILT_SH
 a point, or an outline too small to hold a res-11 cell centre, stays in its one cell. Packs pick
 this up when their OSM education cache is made again (a row's rebuild deletes it).
 
+### Everyday trips
+
+For M12–M14, `pipeline/everyday_rates.py` stores weekday outings per resident of all ages.
+Scale age-limited rates by the eligible age share. Count shopping, personal business and escorting
+as errands, visits, meals out, exercise and worship as social outings, and health care separately.
+Exclude work and business. Count legs home under the activity left, then halve each purpose's legs.
+Where home is a separate purpose, multiply outbound legs by (1 + home legs / all non-home legs)
+before halving.
+
+Fill each missing rate with the median of surveys reporting it (errands 0.497, social 0.291,
+medical 0.044). Only the US, Brazil and Japan supply medical rates. The Korean errand input
+already deducts 0.04 for medical visits. British, French and German errands deduct 0.044.
+Apply M14 to the sum, scaling all three together and
+rounding to three decimals. The pack's `everyday` block supplies rates only. M20 sets distance.
+
+### Everyday destinations
+
+For M15–M17, the US sectors are in the [data register](data-register.md#the-united-states-sources).
+Elsewhere the city's `everyday` hook can apply small-area sector shares to cell jobs.
+Exclude head offices in Japan and SIC 94 in England. In `tier0.everyday_pack` the two draws scale
+to 15% and 8% of pack jobs respectively. These are relative weights.
+
+Test each sector separately before scaling. Completeness c is OSM places per thousand residents
+divided by 5 for errands or 3 for leisure, capped at 1.
+
+- Accept 8–20% of jobs for errands (see [Mexico](#mexico) for its wider range), 4–15% for leisure.
+- At c ≥ 0.30, reject a source if at least 5% of its jobs lie in 2 km squares each holding over
+  three times both its population share and its share of places (add one place per occupied square).
+  A source judged elsewhere, as on Tokyo for Japan, keeps only the first test locally.
+- For missing or rejected sectors (including Toronto errands), `everyday_fallback` gives each
+  square a base of 75% job share and 25% resident share for errands, job share alone for leisure.
+  Normalise base^(1 − c/2) × (places + 1)^(c/2) across squares. Within each square distribute
+  by mapped places, falling back in order to jobs, residents and equal shares.
+
 ### Airports
 
-A city's own figure in `boardings` wins. For published counts and Wikidata patronage see
-[Airport](demand-worldwide.md#school-airport-medical-and-attractions).
+`enrich_airports.airports_in` takes scheduled OurAirports airports and those listed by identifier
+in `airport_passengers.csv` even without scheduled service. Each covering zone owns the airport
+(including Cádiz for Gibraltar). Outside all outlines take the nearest zone in its country within
+1 km. See the [data register](data-register.md) and [Canada](#canada) for hand-built packs.
+
+In tier 0 a city's `boardings` wins. Otherwise compare published counts with Wikidata P3872.
+Use whole years of total traffic from Wikidata, preferring the newest from 2016 outside 2020–22,
+else the newest available. Between sources take the newer year, breaking ties with the lower count.
+Halve two-way passengers for boardings. Skip airports without counts. For the share starting there
+use the city's `od_share`, then `HUB_OD_SHARE`, then cached US DB1B with at least 50 sampled
+passengers, else 1.
+
+Multiply boardings by that share and divide by 366 for daily outings. Split by footprint among
+passenger terminals within 4 km, using the airport point if none. Keep sites that snap to a cell
+within 3 km and warn if none do.
+
+`tier0.airports` keeps the fraction of weighted GHSL population inside the pack. Weight by
+exp(−distance / decay) and apply the national factor outside the pack where Natural Earth identifies
+another country. The population window extends 60 km
+past the pack box or farther for larger airports. Only above the base decay does this calculation
+cut off at the airport's reach. Save the remaining weight and outings with each placed airport's
+decay and reach for [trips across zone lines](zones.md#4a-everyday-outings-across-a-zone-line-t-1163).
+
+**Staff.** At the jobs step, proxy packs move ordinary jobs onto land within 3 km of each airport
+to meet `AIRPORT_STAFF` (94,000 Incheon, 60,000 Hong Kong), else 800 per million two-way passengers.
+Keep higher counts, skip guests and leave workplace data alone. Draw proportionally from outside
+airport land within the pack (within the district for Hong Kong and Singapore), only if enough jobs
+remain. The light pass skips this step.
+
+### Medical
+
+For M30, `enrich_medical.py` prefers OSM hospital beds. Otherwise use 0.5755 × √(floor m²),
+limited to 20–1,500 beds, or 47 without area. Take the greater of building floor area (footprints
+times levels, assuming 5.75 levels without levels or height) and 1.625 times site area.
+`hospital_beds.json` pools estimates from well-tagged packs, with New York held out.
+
+Scale to pack population times the latest national World Bank bed rate (SH.MED.BEDS.ZS per
+thousand, world rate if missing). Cap each hospital at the greater of 1,500 beds and 5% of the
+target, never above 4,000. Redistribute excess proportionally while uncapped hospitals remain.
+Of the beds still unallocated, allow up to 4,000 (one maximum-sized hospital) for care outside
+the pack. Share visits for the rest, 1,000 a bed, among cells by residents. This can put more
+outings under the 500 m cutoff (M11), lowering the number counted. Only with no mapped visit
+weight and no such spread use jobs, or population if the jobs array is absent.
 
 ## Australia
 
@@ -202,7 +277,7 @@ Sao Paulo, `pipeline/brazil.py`. Tier 0 with census tracts and a household trave
   all municipio addresses for public and clients' site jobs. Then jobs by the proxy bring the row up to
   its people at work, PNAD's rate by state (0.38 Maranhao to 0.54 Santa Catarina) x its people: informal work,
   own-account work and employers. A row whose formal jobs pass that keeps them.
-- **Everyday rates** are Brazil's from the OD 2017 microdata before the [0.4 floor](demand-worldwide.md#everyday-trips):
+- **Everyday rates** are Brazil's from the OD 2017 microdata before the [0.4 floor](#everyday-trips):
   errands 0.106, social 0.057, medical 0.044 outings a resident; the decay lengths are the
   worldwide set.
 - **Names**: OSM `name` is Portuguese; no `latin_names`.
@@ -225,7 +300,7 @@ the substitution table in [adding-a-city-by-hand.md](adding-a-city-by-hand.md#ou
   24.7%), applied as "the same fraction of 2021's at-home workers commutes again" at both ends,
   Hamilton and Oshawa included (28.3% and 27.3% at home in 2021; their own current share is
   probably a little lower).
-- **Everyday destinations** are jobs by sector by census tract of work (98-10-0492-01, NAICS 44-45
+- **Everyday destinations** use [validated](#everyday-destinations) sectors by census tract of work (98-10-0492-01, NAICS 44-45
   and 81, 71 and 72), with the lockdown caveat of the jobs above.
 - **Job places within a tract** are 80% OSM job places (with industrial, commercial and retail land at one
   place per 5,000 m², judgement) and 20% population.
@@ -260,11 +335,11 @@ Shanghai, `pipeline/china.py`. Tier 0 with district totals.
   out of that table. The proxy alone has London's old-core shortfall and overdraws the industrial
   outer districts.
 - **Work from home**: 0.
-- **Airports**: CAAC's yearly airport bulletin (passengers / 2), alongside Wikidata under the [Airport](demand-worldwide.md#school-airport-medical-and-attractions) rule
+- **Airports**: CAAC's yearly airport bulletin (passengers / 2), alongside Wikidata under the [Airport](#airports) rule
   (`pipeline/airport_passengers.csv`, the 2025 bulletin).
 - **Names**: OSM `name:en`, then `name:zh-Latn-pinyin`, for places; the Chinese name stays a search alias.
 - **OSM is thinner** (few job places and medical sites):
-  the worldwide [medical rule](demand-worldwide.md#school-airport-medical-and-attractions)
+  the worldwide [medical rule](#medical)
   shares visits by population where the bed shortfall exceeds one maximum-sized hospital.
   It can miss rural gaps where mapped hospitals cluster in one part of a pack.
 
@@ -320,10 +395,10 @@ Mumbai, `pipeline/india.py`. Tier 0 with sub-district totals.
   (20.1% in Mumbai's districts; local figure, so Mumbai takes no `vulnerable_at_home` share on top).
   The plan rows take `vulnerable_at_home` 0.5.
 - **Airports**: the operator's yearly total via the press (passengers / 2) through `boardings` for Mumbai.
-  AAI's FY 2025-26 table for India follows the [Airport](demand-worldwide.md#school-airport-medical-and-attractions) rule.
+  AAI's FY 2025-26 table for India follows the [Airport](#airports) rule.
 - **Names**: OSM `name` is usually already Latin in Maharashtra.
 - **OSM is thin**: few school sites for the pupils, one hospital with beds (the rest sized by the
-  [Medical](demand-worldwide.md#school-airport-medical-and-attractions) rule), long drive detours between near zones (creeks and hills).
+  [Medical](#medical) rule), long drive detours between near zones (creeks and hills).
 
 ## Japan
 
@@ -379,7 +454,7 @@ World plan rows, `pipeline/mexico.py`. Tier 0 with national inputs.
   out (farm work, street trade, domestic work: tier 0's World Bank jobs a resident less DENUE's national
   workers a resident, the gap at least 0) over the row's people by tier 0's proxy; the country's total is tier 0's.
 - **Everyday destinations**: DENUE's workers in SCIAN 46 and 81 for errands, 71 and 72 for leisure.
-  The [errand share](demand-worldwide.md#everyday-trips) may run from 0.08 to 0.30 (`EVERYDAY_LEVEL`).
+  The [errand share](#everyday-destinations) may run from 0.08 to 0.30 (`EVERYDAY_LEVEL`).
 - **Work from home**: as tier 0.
 
 ## Nigeria
@@ -398,12 +473,12 @@ Lagos, `pipeline/nigeria.py`. Tier 0, the data-poor test.
   Markets (Balogun, Alaba, Oshodi) get almost nothing from buildings or OSM; their jobs come
   only from the population share.
 - **Everyday destinations**: OSM maps very few errand and leisure places, so the destinations rest
-  almost wholly on jobs and residents ([Everyday destinations](demand-worldwide.md#everyday-trips)).
+  almost wholly on jobs and residents ([Everyday destinations](#everyday-destinations)).
 - **Work from home**: `vulnerable_at_home` 0.5 (farm share in `data-register.md`);
   Lagos takes the share on rebuild. Informal work near home is also in the population share of the jobs blend.
 - **Universities**: the World Bank's tertiary rate is from 2011 (0.0088 a resident).
 - **Airports**: FAAN's 2024 report via Daily Trust for Murtala Muhammed (7,140,313 passengers / 2).
-- **Medical**: no OSM hospital carries beds; all are sized by the [Medical](demand-worldwide.md#school-airport-medical-and-attractions) rule, to Nigeria's
+- **Medical**: no OSM hospital carries beds; all are sized by the [Medical](#medical) rule, to Nigeria's
   World Bank figure of 2004.
 
 ## South Korea

@@ -15,7 +15,7 @@ questions in `notes/asks.json`. Everything here is decided unless Anita changes 
 | Performance ideas, technology, saves (2, 7, 11) | [docs/architecture.md](docs/architecture.md) |
 | One world: frames, coordinates, local time (3) | [docs/world.md](docs/world.md) |
 | Zones and how demand is split between them (3, 5) | [docs/zones.md](docs/zones.md) |
-| Local demand (4) | [docs/demand-rules.md](docs/demand-rules.md); abroad: [docs/demand-worldwide.md](docs/demand-worldwide.md) |
+| Local demand (4) | [docs/demand-rules.md](docs/demand-rules.md), [worldwide checks](notes/demand-checks.md) |
 | The regional layer (5) | [docs/regional.md](docs/regional.md) |
 | Track, trains, capacity, money, boarding (6) | [docs/track-and-service.md](docs/track-and-service.md) |
 | Interface (8) | [panels](docs/ui-panels.md), [inspectors](docs/ui-inspectors.md), [trip explorer](docs/ui-trip-explorer.md), [network on the map](docs/ui-map.md), [demand views](docs/ui-demand-views.md), [building](docs/ui-building.md) |
@@ -151,8 +151,8 @@ line** is counted inside a pack, commute or outing [T-5980].
   Sunday, each with longer trips twice a weekday's leaning out of big places and into touristy
   zones, and back [T-1373, T-1374, docs/demand-market.md]. A calendar icon by the clock lists the runs coming within 21 days; its
   click shows the going-out day, and the Day choice offers the three kinds while one is near.
-- **Demand rules must hold up worldwide**: every demand rule has an entry in
-  [docs/demand-worldwide.md](docs/demand-worldwide.md).
+- **Demand rules must hold up worldwide.** Keep the reasons each may fail and how to check it in
+  [the demand checks](notes/demand-checks.md).
 
 Detail: [docs/demand-rules.md](docs/demand-rules.md).
 

@@ -348,7 +348,7 @@ trip weights ([regional](regional.md)). The separate `makes_abroad` uses populat
 
 Everyday outing rates by purpose (T-509 stage 4, `pipeline/everyday_rates.py`); a country without
 one takes the surveys' median. Trip lengths are one worldwide set (T-637), so a survey's mean
-lengths are not used; its share of trips under 2 km is the check (docs/demand-worldwide.md).
+lengths are not used; its share of trips under 2 km is the [check](../notes/demand-checks.md#everyday-trips).
 
 | Country | Rates | Lengths |
 |---|---|---|
@@ -476,9 +476,9 @@ unconfirmed), not fetched; Italy has no all-mode set beyond Milan - Rome.
 | Spain, Italy, Austria, Belgium, Greece, Poland, Hungary, Netherlands, Portugal, Russia, Belarus, Ukraine, Turkey, Mexico, Sweden, Romania, Denmark, Switzerland, Serbia, Norway, Finland, Bulgaria, Czechia, Ireland, Albania, Wales, Scotland, Northern Ireland, the zones-only countries (Population above), the T-2695, T-2696 and T-2697 countries, Morocco, Algeria, Tunisia and Egypt (Population above), Israel and Palestine (Population above), the T-3620 and T-3762 countries (Population above) | U tier 0 OSM (pupils = population x World Bank 0-14 share x 0.9); ? national school registers not looked for | U tier 0 (Wikidata students where tagged, scaled to the World Bank tertiary rate) | U OSM, beds by the World Bank rule below | U OurAirports sites in the pack with Wikidata patronage, O&D share 1 (Tirana: none inside the pack) |
 
 Everywhere: places and parks from OSM, water from OSM (StatCan for Toronto only),
-world market from the packs. Airports (T-2896): U OurAirports sites; U a national authority's count where
-`pipeline/airport_passengers.csv` has one (China only so far), else U Wikidata patronage (P3872, CC0) under
-the rule in demand-worldwide.md (whole years, 2020-22 avoided, from the next rebuild); G ACI World's
+world market from the packs. Airports (T-2896): U OurAirports sites; U published counts in
+`pipeline/airport_passengers.csv` and U Wikidata patronage (P3872, CC0), combined under
+the [airport rule](country-data.md#airports). G ACI World's
 airport traffic (paid; its free releases list only the top 20); N Eurostat `avia_paoa` (passengers by
 reporting airport, EU, EFTA and candidate countries, yearly), T-3270; skip Flightradar24 for
 passengers (flights and seats, not passengers; the market's air routes use it, not airport traffic). U hospital beds per 1,000 people from the World Bank (SH.MED.BEDS.ZS,
@@ -609,7 +609,7 @@ city: notes/T-142.md, T-196.md, T-234.md.
   (OSM `aeroway=terminal` within 4 km, by footprint; cargo, private and military ones left out by name), or the airport's point. Staff are in LODES already: the jobs of the blocks holding an
   airport's point or terminals, at most 800 a million passengers, go to its terminal cells (T-1933, `pipeline/airport_jobs.py`).
 - **Medical** (T-142). OSM hospitals, clinics, doctors and dentists in the pack's counties, a hospital mapped twice counted once; sizes as
-  everywhere ([demand-worldwide.md](demand-worldwide.md) "School, airport, medical and attractions"). Doctors and dentists are mapped
+  everywhere ([Medical](country-data.md#medical)). Doctors and dentists are mapped
   unevenly; where they are missing, their visits go to the nearest mapped places.
 - **Parks** (T-196). OSM, as everywhere (`pipeline/enrich_parks.py`): parks, commons, recreation grounds, beach resorts, botanical
   gardens, named beaches and named nature reserves; playgrounds, dog parks, pitches, golf courses, cemeteries, private and unnamed places left out.

@@ -2,7 +2,7 @@
 
     python pipeline/build_city.py tor        (build_city.main hands a "ca" city to main() here)
 
-What each US input becomes (docs/adding-a-city-by-hand.md, "Outside the US"; docs/demand-worldwide.md):
+What each US input becomes (docs/adding-a-city-by-hand.md, "Outside the US"; docs/country-data.md):
 
 - Census blocks -> 2021 dissemination areas (DAs, 400-700 people each): population from Statistics
   Canada table 98-10-0015-01, polygons from Esri Canada's copy of the StatCan boundary file (StatCan's
@@ -24,11 +24,10 @@ What each US input becomes (docs/adding-a-city-by-hand.md, "Outside the US"; doc
 - ACS work from home (2019-2023) -> the 2021 census's at-home workers scaled to a current share,
   the Labour Force Survey's May 2024 figure for the Toronto CMA (24.7% mostly at home; config
   "wfh_now"): the same fraction of 2021's at-home workers is taken as commuting again at both ends.
-- LODES retail, service, food and leisure sectors (everyday destinations) -> OSM shops and
-  services, and OSM restaurants, bars, venues and hotels, counted per DA (no sector counts by small
-  area are published).
+- LODES retail, service, food and leisure sectors -> tract counts subject to the checks in
+  docs/country-data.md "Everyday destinations", since jobs can cluster at reporting offices.
 - Institutional group quarters: none taken off (the census counts collective dwellings only for
-  larger areas; docs/demand-worldwide.md).
+  larger areas; docs/country-data.md).
 - State regions and border factor -> one province, one region, factor 1.
 - TIGER water -> StatCan's lakes and rivers (Esri Canada's copy) plus everything outside the land:
   Ontario's census subdivisions (cartographic, clipped at the shore) and the US states

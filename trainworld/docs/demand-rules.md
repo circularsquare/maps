@@ -15,7 +15,7 @@ rows are listed in Part D.
 - **Local demand factors** (by country, region or city kind) are allowed where a worldwide rule misses a real gap and published figures show
   it. A place that already looks right (the US intercity) keeps the worldwide rule.
 - **Look outward** for how other games and map makers solve it, and write what you find in notes/ or research/.
-- **A demand rule change edits** its row here, and the wiki page that states the rule.
+- **A demand rule change edits** its row here, its worldwide check and the wiki page that states the rule.
 
 ## Part A: Words the rows use
 
@@ -34,7 +34,7 @@ rows are listed in Part D.
 One plain sentence per row, max 30 words, max one condition, with its number, in words a player knows. **Source** is the data the number
 comes from, or whose call it was and when. **Code** is the file and the name that owns the number: paths are under
 `trainworld/sim/src/demand/` unless they start with `sim/`, `app/` or `pipeline/`. **Check** names up to five tests, or `none yet`. Where a rule holds in one country only, the row says so; why a rule may fail somewhere is in
-[demand-worldwide.md](demand-worldwide.md).
+[the worldwide checks](../notes/demand-checks.md).
 
 ### Who travels and where to
 
@@ -56,7 +56,7 @@ comes from, or whose call it was and when. **Code** is the file and the name tha
 | M14 | Errands, social outings and medical visits together stay between 0.4 and 1.2 a person a weekday in every country. | judgement | `pipeline/everyday_rates.py` `banded` | none yet |
 | M15 | Errands go to places by their shop jobs. | US LODES sectors; national counts of jobs by trade | `everyday.rs`; `pipeline/enrich_everyday.py` | `everyday/tests.rs` `trips_per_destination_hold_at_any_sample_count` |
 | M16 | Social outings go 46% to where people live, 46% to leisure jobs and 8% to parks, or half and half where no park is mapped. | parks from the American Time Use Survey 2023; the rest judgement | `everyday.rs` `PARK_SHARE`, `social_leisure` | `everyday/tests.rs` `parks_share_the_social_destinations` |
-| M17 | In a country with no usable count of jobs by trade, errands and social outings go by each square's jobs and its mapped shops and venues. | OpenStreetMap; [demand-worldwide.md](demand-worldwide.md) "Everyday trips" | `pipeline/tier0.py` `everyday_fallback` | none yet |
+| M17 | Where sector counts fail or are missing, shop and leisure jobs follow mapped places and jobs, with residents also counting for shops. | OpenStreetMap; [Country data](country-data.md#everyday-destinations) | `pipeline/tier0.py` `everyday_fallback` | none yet |
 | M18 | A park 100 times larger draws 10 times as many people, and a park with few people living within 2 km draws fewer. | Anita, "by size and by population nearby"; judgement | `pipeline/enrich_parks.py` `DENSITY_HALF`, `NEAR_M` | none yet |
 | M19 | A nature reserve not named as a park draws a quarter of what a park its size would. | judgement | `pipeline/enrich_parks.py` `KINDS` | none yet |
 | M20 | A destination's draw halves every 0.7 km for errands and social outings, 1 km for school, 1.4 km for medical visits and 2.4 km for university. | share of short trips in travel surveys | `purpose.rs` `TABLE` (`decay_m`) | `everyday/tests.rs` `outings_weigh_samples_by_their_cells_distance` |
@@ -287,7 +287,7 @@ player network, ferries and cable cars included. For trips across zone lines see
 | [demand-market.md](demand-market.md) | Longer trips in the sim: the world market, a superholiday's lean, the holiday share |
 | [demand-views.md](demand-views.md) | Loads by purpose, transfers, the trip explorer |
 | [country-data.md](country-data.md) | How tier 0 and each country's own inputs become demand packs |
-| [demand-worldwide.md](demand-worldwide.md) | Why a demand rule may not hold somewhere and how to check it |
+| [Worldwide checks](../notes/demand-checks.md) | Evidence by rule, including [Intercity](demand-worldwide.md) |
 | [regional.md](regional.md) | Longer trips: how many, between which places, over which borders |
 | [zones.md](zones.md) | Commutes and outings across a zone line |
 | [data-register.md](data-register.md) | Which data each country uses |

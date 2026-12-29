@@ -344,6 +344,11 @@ This is exact along one route. Taking a maximum after averaging at a later split
 the mean of route maxima. The base correction affects station and mode choice, outside the
 departure search. Likewise `trip_ends` adds expected M117 costs by departure share after search.
 
+**Base income.** `app/src/game/moneyRules.ts` (`baseTrips`) adds the signed base corrections
+to the network pool, flooring it at zero. It does not trace which line set each trip's maximum.
+Each line's own multiple scales both sharing weights and the one-base-per-boarding cap in
+[the ledger](track-and-service.md). A zero multiple takes no base.
+
 **Calls.** In `kernel/stop_fares.rs` give a discount on arrival and reverse it when the rider
 leaves. At a through call combine both nodes, offering only the arrival exit where both allow
 disembarking. For a surcharge price staying aboard separately from boarding here. A bend or zone
@@ -523,6 +528,13 @@ places' pair rules and zones, and shares the world's corridor figures (fetched a
 first composition only where a build has none, and kept, [demand-market.md](demand-market.md)). A new game opens only
 the zone it starts in, bare. A save with construction in several cities pays each of their openings once, in its
 holders.
+
+**Airport reach (M22, M28–M29).** For local trips `everyday.rs` groups terminal cells linked within
+4 km. Add each site's `outside_outings` to the group of its nearest terminal within 4 km.
+Multiply daily outings by 732 to recover yearly passengers starting or ending flights.
+`air_far` divides by ten million and clamps to 1–3. Multiply both 20 km decay and 80 km reach by
+that factor, cap reach at 150 km and fade over its final 40 km. The [pack build](country-data.md#airports)
+uses the same scales per airport before grouping.
 
 **What an open pack holds.** Only the cells with a budget for a purpose hold its destination samples and their pair
 indices: one per 8 daily trips rounded up, 2 to 16 (T-397); a school's or university's homes one per 30 rounded down, 2 to 100 (T-1874);

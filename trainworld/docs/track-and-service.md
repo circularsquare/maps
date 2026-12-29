@@ -527,7 +527,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   like a train (`TRAM.brake`, T-3921: 0.8 first, raised for consistency; with the dwell matched a tram stop costs
   what a train's does at the same speed; real trams brake harder, about 1.2-1.3 m/s² in service), and uses
   the tram fleet ("Tram cars" in the Money tab, `fleetTram` in the save header), US$2M a car, running costs as
-  a train's. A tram car is 0.75 of a car to the trip model (docs/demand-worldwide.md), boarding and load bars
+  a train's. A tram car is 0.75 of a car to the trip model (demand-rules.md M132), boarding and load bars
   alike: 120 riders per section at rated load and 180 at crush.
 - **Street tram track** (T-2927, `TrackKind::StreetTram`): tram track on streets, 0.1x at ground, 60 km/h cap at ground (raised or sunk it is priced as tram track and takes tram track's 75 km/h cap, T-4438), 0.6x the
   upkeep of ground rail, a quarter of what hills add (T-3004) and half what water adds (T-2928). It may run at ground level over water (T-3106, "Water, bridges and ramps"). With Tram picked, Snap to
@@ -890,7 +890,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   too. An edit that takes a pair out of joining range (a move) lets it go, inside the same edit. A station
   removed takes its passages and pairs with it, inside the same edit.
   Riders change between any two stations of a complex on foot, however far apart (demand-rules.md M103, T-161),
-  through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a bus station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
+  through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a bus station does, and there it saves the minute a change on foot without one takes (T-4079, demand-rules.md M110). A **station building** joins stations too
   (below).
 - **Station templates** (T-3963, T-6316, notes/T-3963.md; `TrackApi::add_station_as`, `pick_plan` in `wasm/across.rs`): the
   station bar picks **Side platforms** (the default), **Island platform**, **Single platform** or **Side platforms on outer tracks** (remembered in the browser).
@@ -3065,7 +3065,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   kind's multiple in `lineFareMul`, so it rides the same path everywhere, and it scales the base too [T-3578]: a
   trip pays the base times the largest own multiple among its lines (`set_base_mul`, `Graph::rn_base_mul`, taken per
   station pair by `trip_base_mul` into the route cost; in income the base pool takes it, `base_extra` and
-  `baseTrips`; docs/demand-worldwide.md).
+  `baseTrips`, demand-runtime.md "Fare calculation").
   A deleted line's is kept in hand, not saved, until an undo brings the line
   back [T-3581] (the clock's `tidyLineFares`). So a trip pays base x M + (curve(km) - base) x
   (1 + (m - 1) x its share of km on high-speed lines), M its lines' largest own multiple.
@@ -3125,7 +3125,8 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   each stretch's riders), so demand and income charge the same trips the same fares. **The base's
   share between lines** [T-2104, `baseTrips`]: the network's base fares a day (every boarding times
   rail trips over boardings, each at its boarding stop's fare scale) go half by each line's boardings
-  and half by its passenger-km, and no line takes more than one base a boarding, the excess going to
+  and half by its passenger-km (weights and cap scaled as in demand-runtime.md “Base income”),
+  with a cap of one scaled base a boarding, the excess going to
   the others by the same weights; buses and trains alike. So a short leg (a feeder bus) takes less
   than an even share of the base and a long line more, and the network's fares are the same as an
   even share per boarding would give. Each line's base goes over its periods by passenger-km. Changing the fare

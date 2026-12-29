@@ -543,7 +543,7 @@ from both sides, so the everyday draw does not stop at the line.
   Attractions keep each site's own total and do not cross.
 - **Airports** (T-2896) keep their pack share in the pack (`airport_trips`, unchanged by this step).
   The rest, each airport's outings of the people outside its pack (the header's `airport.sites`:
-  `outside_outings`, and `outside_weight`, those people x exp(-d / 20 km) by GHSL), is drawn over
+  `outside_outings`, and `outside_weight`, the [weighted GHSL population](country-data.md#airports) outside), is drawn over
   every other loaded pack's cells within the airport's reach (80 km; a big airport's the site's
   `reach_m`, up to 150 km, T-3502), none within 1.5 km of the airport, each weighed as
   the everyday layer weighs an airport's ends (half residents, a quarter jobs, a quarter leisure
@@ -552,7 +552,8 @@ from both sides, so the everyday draw does not stop at the line.
   sum, so where the neighbours are unbuilt or sea their share is dropped; then the fade over the
   reach's last 40 km. The airport is the
   draw's end (kind 4 joins school and university in the file's `site_kinds`). A pack built before
-  T-2896 has no `sites` and sends none.
+  T-2896 has no `sites` and sends none. For a missing header country, `CrossPack::new` takes
+  the registry country, defaulting to US.
 - **Kept share.** The share of each zone's draw that stays in its own pack, by purpose, goes into
   the pack (and its res-9 copy) as per-zone arrays `everyday_kept_<purpose>`; the everyday layer
   multiplies a sample's budget by its fixed end's zone's share, so nobody makes more trips. A pack

@@ -82,7 +82,7 @@ class CampusPools(unittest.TestCase):
         self.assertEqual(list(doua.wikidata), ["Q3208343", lyon.wikidata])
 
     def test_registered_sites(self):
-        # docs/demand-worldwide.md "Universities": overlapping extract boxes must not double a site's share.
+        # docs/country-data.md "Universities": overlapping extract boxes must not double a site's share.
         rows = sites([("university", "Ming Chuan Kinmen", 24.5, 118.4, 5e4, "Q3"),
                       ("college", "National Open University Kinmen", 24.4, 118.3, 1e4, "Q6"),
                       ("university", "Kennesaw State University", 34.0, -84.6, 8e5, "Q2"),
