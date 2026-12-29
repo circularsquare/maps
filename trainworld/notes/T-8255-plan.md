@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 08:34 (orchestrator, answering t8255's question 1):** Your recommendation: every row takes the side of the host's spread from its routed end point, so the check measures where the shader really puts the stroke, folded or open. One rule for all rows. Keep the exemption for folded rows only if a unit row shows it is still needed; if the new rule makes it pointless, delete it. Keep the middle fallback only if a test can't give the end point, and say in the report which one. The test must still fail on a real gap of a folded row too. Question: "Boston line 233 actually has NO separate F_PAIR_XO stroke for 13733. Of 997 segments none has that edge id, and networkLines planOf marks oneTrack since 13731 has just one host key beside 13733. The host stroke itself pairs the crossover with that track and its pitch tapers from 4 m to 0. I recommend using the routed endpoint to select the side of the host spread for all rows, keeping the existing exemption from parted rails for folded rows and retaining the test-only middle fallback. This checks the actual shader position even while closed. Alternatively use row points with zero spread as req"
 
+**Call made mid-build, 12-29 08:35 (orchestrator, to t8255):** And yes to your last line: where a separate stroke is emitted, measure that stroke. The rule is: the check measures the stroke that is drawn, on the side its end point lies.
+
 Orchestrator, 12-29, from a look at the Boston save on 8800 (e255df950). Pictures: `artifacts/trainworld/scratch/look8800-1229b/8255_*.png`.
 
 **Seen.** 7 places are 2 spots.
