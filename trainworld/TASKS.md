@@ -227,7 +227,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8181 [P2] {L:other-modes} {waits:T-7911 part 1, T-8175 and T-8182 on master, same files} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
-- T-8182 [P2] {L:other-modes} Trains cost 50 cents more per car-km to run (taking, 2026-12-28, agent t8182)
+- T-8182 [P2] {L:other-modes} Trains cost 50 cents more per car-km to run
   - Context: Anita, 12-28, on raising running costs: 'ok we can try 50 cent per car km iguess.' Every train type but maglev: Train 2 to 2.50, Metro 2.50 to 3, High speed 3 to 3.50. About 4 to 9% off profit in six games. Shares params.rs with T-8181 and T-8137. Plan: notes/T-7581-running-costs.md
   - Goal: Every train type but maglev costs 0.50 dollars more per car-km, everywhere the game shows or uses it
 - T-8198 [P3] {L:other-modes} Shift click makes a bus stop serve one direction
@@ -315,7 +315,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 were paused 11-29; Anita 12-28: "also maybe something we could work on". Two players asked (an Aleutian line, ferries US to Japan). Read again 12-28: 21-33 builder hours in five landings, ferries and buses 6-9 more (notes/T-4248-scope-2026-12-28.md). Also the refusal within 5 degrees of a pole.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
-- T-6450 [P3] {L:track-drawing} Type platform count and track count when placing
+- T-6450 [P3] {L:track-drawing} Type platform count and track count when placing (taking, 2026-12-28, agent t6450)
   - Context: Her 12-13 request: 'we should be able to type platform count when placing stations, and track count when placing track. nwe feature request. not that important.'
   - Goal: Placing a station or track, the player can type its platform or track count
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
@@ -516,6 +516,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8207 [P3] {L:checks} One board test expects seven working agents
   - Context: board/test_running_now.py fails on master since before T-8197: it expects '1 of 7 working', the code says 6. Read which is right. Fold into the next task that touches the board.
   - Goal: The board's tests all pass on master
+- T-8222 [P3] {L:checks} Game checks say when they move a click
+  - Context: trackPoint in checks/lib/reads.mjs quietly tries up to 30% further along the piece when the asked spot is covered. A T-8129 run clicked 285 m off that way, most likely, and it looked like a game fault. artifacts/trainworld/review/waypoint-285m-astra.md
+  - Goal: A check on exact placing fails when its spot is covered; any other moved click is printed with the reason
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
