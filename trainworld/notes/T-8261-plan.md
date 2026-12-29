@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 10:55 (orchestrator, to t8261):** The failing row is your own new test, not an existing expected result, so go on: find out why the code misses the Waterloo Road retrace and mend the code. The row states Anita's rule (the bus goes back and forth on literally the same road: no arrows), so it stays as it is. Say in the report what the cause was. Then the game run: your own Vite in the tree, a loop bus on Waterloo Road and one on a divided street, real screenshots rather than diagrams, in scratch/t8261. Then report; landing 2 follows after the review.
 
+**Call made mid-build, 12-29 11:22 (orchestrator, answering t8261's question 1):** Yes: use your probe with lib/play.mjs openGame against your own Vite on 6188, cores claimed by the checks runner. Keep the probe in your scratch folder, not in checks/. Good find on the roundoff; say in the report how large it was and why 2.5 m still holds. Question: "The unchanged Waterloo row now passes after fixing projection roundoff, as does typecheck. The hosted game on 6188 timed out claiming cores and play status says failed, reload returns no core from the ledger. Can you restart the game for me and tell me the port, or authorize my one-off checks/t8261-probe.mjs to use lib/play.mjs openGame against the existing Vite on 6188 with cores claimed by the checks runner? I prefer the latter to avoid another hosted game claim expiring."
+
 Two landings, in order. Read-only review, 12-29. Paths below are relative to trainworld unless stated otherwise.
 
 ## Calls of 12-29 (orchestrator; they win over the text below)
