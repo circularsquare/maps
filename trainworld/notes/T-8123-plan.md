@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 01:05 (orchestrator, to t8123):** Code review passes. Text review (artifacts/trainworld/review/t8123-neon-text.md): in schedulePanel.dailyFleet's tram arm, use the vehicle counter that schedule.vehicles already uses, in zh-Hans, zh-TW and ko (its section 2 has the three lines). Its section 3 names other texts in the same panels that still say train on a tram line: do those that take the same vehicle by the same rule and need no new key; leave any that a tram line can't reach, and say which. Messages and sources both, i18n checks, gates, Fate: done.
 
+**Call made mid-build, 12-29 01:08 (orchestrator, answering t8123's question 1):** Agree: leave those three as they are, word the 15 others. Question: "Review section 3: joinAskGame covers every mode, and movedEarlier/Later gap fallback describes other lines whose mode is unknown (trams can share rail with trains). These do not take the same vehicle. I would leave those three unchanged per scope, word all 15 other line-specific keys including noTerminal (tram can end at a regular rail station). Agree, or use vehicle-neutral wording for those three?"
+
 ## Now [R]
 - The simplest model is already there. `app/src/game/vehicle.ts:13` gets the noun from the line's stats. T-8117 keeps that in `.tw-trees/t8117/trainworld/app/src/game/vehicle.ts:14`.
 - `notes/T-8117-plan.md:15–17,94–101` drops the ten Exact texts from the cabin work. `app/src/game/trackSpecs.ts:42–43,74–75` gives trams holdsTrack and cabins false.
