@@ -6,7 +6,8 @@ import type { MoneyState } from "../workers/protocol";
 /** T-685: the rail share (%) a region's star is earned at */
 export const STAR_SHARE = 10;
 /** T-1437: a region's goals, rail shares (%): the star's first, each kept once reached */
-export const GOAL_SHARES = [STAR_SHARE, 20, 30, 40];
+export const GOAL_SHARES = [STAR_SHARE, 20, 30, 40, 50];
+export const GOAL_POINTS = [1, 2, 3, 5, 10];
 
 /** T-685, T-1437: the stars and goals `views` (each zone's view on the average day) earn now that `m` has not
  * recorded: from final figures only, coarse ones too (T-4117; T-4086 found every region's share within 0.01 points

@@ -965,6 +965,8 @@ those who got on, less the load carried on.
 - In Settings, Faces is on by default under Show. Volume starts at 60% and controls all sounds.
 - **Building sounds** [T-1282, T-1413, T-1474, T-1532; `map/buildSound.ts`, voices in `map/buildVoices.ts`,
   recordings in `map/samples.ts`] share the volume setting and have no zoom gain.
+  An achievement notice plays Rising on marimba with harbor bell (`achievement`, peak 0.16).
+  A region goal plays the same recording at half that level (`goal`). They share a 2.5 s gap.
   The track and station tools play the placing sound at the click unless the ghost already shows
   a refusal. Most panel edits sound before the clock worker answers (`setBeforeEdit` in `game/world.ts`),
   so a worker refusal can follow a pop. Construction sounds on acceptance (`setAfterEdit`), so a

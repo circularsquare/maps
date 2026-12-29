@@ -107,12 +107,14 @@ export function pickVariant(kind: SampleName, r = Math.random()): number {
 const MASTER = 0.5;
 
 /** "station" (T-1698) is the snap three semitones lower, so a station placed sounds unlike track. */
-export type BuildSound = "chime" | "station" | SampleName;
+export type BuildSound = "chime" | "station" | "achievement" | "goal" | SampleName;
 const STATION_RATE = 2 ** (-3 / 12);
 
 /** The same sound twice within this many seconds plays once: a drag that places track several times. */
-const GAP_S: Record<BuildSound, number> = { chime: 1, snap: 0.15, station: 0.15, pop: 0.05, knock: 0.25, construct: 0.3 };
-const last: Record<BuildSound, number> = { chime: -1, snap: -1, station: -1, pop: -1, knock: -1, construct: -1 };
+type SoundKey = Exclude<BuildSound, "goal">;
+const GAP_S: Record<SoundKey, number> = { achievement: 2.5, chime: 1, snap: 0.15, station: 0.15, pop: 0.05, knock: 0.25, construct: 0.3 };
+const last: Partial<Record<SoundKey, number>> = {};
+const RISING_PEAK = 0.16;
 
 /** The last sounds asked for, whether or not they were heard (checks read it as `tw.soundLog`). */
 export const soundLog: BuildSound[] = [];
@@ -123,17 +125,21 @@ export function playBuild(kind: BuildSound) {
   const o = audioOut();
   if (!o) return;
   const { ctx, out } = o, t = ctx.currentTime;
-  if (t - last[kind] < GAP_S[kind]) return;
-  if (kind !== "chime") {
+  const key = kind === "goal" ? "achievement" : kind;
+  if (t - (last[key] ?? -Infinity) < GAP_S[key]) return;
+  if (kind === "achievement" || kind === "goal") {
+    const s = sample("rising");
+    if (!s) return;
+    sampleVoice(ctx, out, t, s, kind === "goal" ? RISING_PEAK / 2 : RISING_PEAK);
+  } else if (kind === "chime") {
+    loadChime(ctx, out, t, 0.35 * MASTER);
+  } else {
     const file = kind === "station" ? "snap" : kind;
     // a file still decoding stays silent, without using up the gap
     const s = sample(file);
     if (!s) return;
-    last[kind] = t;
-    const v = kind === "knock" ? { rate: 1, gain: 1 } : variantsOf(file)[pickVariant(kind === "station" ? "snap" : kind)];
+    const v = kind === "knock" ? { rate: 1, gain: 1 } : variantsOf(file)[pickVariant(file)];
     sampleVoice(ctx, out, t, s, PEAK[file] * v.gain, v.rate * (kind === "station" ? STATION_RATE : 1));
-    return;
   }
-  last[kind] = t;
-  loadChime(ctx, out, t, 0.35 * MASTER);
+  last[key] = t;
 }

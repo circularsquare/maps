@@ -10,7 +10,8 @@ import { PERIODS } from "../game/periods";
 import { forgetIncomeLines, incomeFor, keptEqual, termsOf, type Income, type LineMoney, type MoneyTerms } from "../game/moneyRules";
 import { forgetShareLines, lineSharesFor, placesUsed, upkeepSharesFor, type LineShares } from "../game/regionRules";
 import { assemble, coverFor, covered, dayPoints, forgetPointLines, type CoverLine, type LinePoints } from "../game/pointsRules";
-import { goalsDue } from "../game/goalRules";
+import { goalsDue, STAR_SHARE } from "../game/goalRules";
+import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
 import { inactiveCities } from "../game/inactiveCities";
 import { onZonesIn, zonesIn } from "../game/zonePlace";
 import { dropEmpty } from "./clockInactive";
@@ -18,7 +19,7 @@ import { sameBuilt } from "../game/worldDiff";
 import type { DemandView } from "../game/demand";
 import type { WorldView } from "../game/types";
 import { nextWorld } from "./clockSnapshot";
-import { cs, gameNow, packLngLat, send } from "./clockState";
+import { cs, gameNow, mode, packLngLat, send } from "./clockState";
 import { game } from "./clockMain";
 import { sendMoney } from "./clockMoney";
 import { saves } from "./slots";
@@ -40,6 +41,7 @@ const fresh = () => ({
   rail: DAY_KINDS.map(() => new Map<string, number>()),
   stars: new Map<string, { final: boolean; split: { train: number } }>(),
   starsWait: true,
+  quiet: false,
   made: DAY_KINDS.map((k) => PLAIN_KIND[k] === k),
   pending: new Map<string, number>(),
   /** the last state posted and the edges and nodes the states since the world was built may differ by (null: any) */
@@ -67,6 +69,11 @@ const termsNow = () => keptTerms({ ...cs.prices, fares: { ...cs.fares } } as Mon
 export function forgetWorked() {
   clearTimeout(st.timer);
   st = fresh();
+  // Blueprints alone have no opening result to fill in silently.
+  const lines = cs.api?.lines_info();
+  if (lines) for (let i = LINE_COL.running; i < lines.length; i += LINE_INFO_STRIDE) {
+    if (lines[i] === 1) { st.quiet = true; break; }
+  }
   cs.lineIncome = new Map(); // T-715: which regions' fares were paid from
   cs.lineRides = new Map();
   cs.lineUse = new Map();
@@ -173,12 +180,12 @@ function work(fed: boolean) {
   const pts = pay(inc, covered(full, cov.cover), w.version, fed);
   cs.lineShares = sh;
   cs.linePoints = new Map(pts.map((x) => [x.line, x.regions]));
-  const reached = giveGoals();
   const msg: WorkedFigures = {
     kind: "workedFigures", game, world: w.version, seq: st.seq, inputs,
     points: changed(pts, st.sentPoints), pointsOrder: pts.map((x) => x.line),
     beforeCover: full.some(({ regions }) => regions.some(([z, per]) => !!z && per[0].some((v) => v > 0))),
   };
+  const reached = giveGoals(msg);
   send(msg);
   if (reached) sendMoney(); // the money state carries the stars and goals
 }
@@ -204,16 +211,22 @@ function changed(now: LinePoints, sent: Map<number, LinePoints[number]>): LinePo
 
 /** T-685, T-1437: a region's star and goals, each kept from the first time the fed figures reach it; none while the
  * market's result is still to come (T-3509) */
-function giveGoals(): boolean {
+function giveGoals(msg: WorkedFigures): boolean {
   if (st.starsWait) return false;
+  const quiet = st.quiet;
+  if (quiet && Array.from(st.stars.values()).some(v => v.final)) st.quiet = false;
   const due = goalsDue(st.stars, { stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals) });
+  if (!due.length) return false;
+  const highest = quiet || mode === "sandbox" ? null : new Map<string, number>();
   const at = Math.floor(gameNow());
   for (const g of due) {
     if (g.share === undefined) cs.stars.set(g.zone, at);
     else cs.goals.set(g.zone, { ...cs.goals.get(g.zone), [g.share]: at });
+    highest?.set(g.zone, g.share ?? STAR_SHARE);
   }
-  if (due.length) saves.dirty = true;
-  return due.length > 0;
+  if (highest) msg.goals = [...highest];
+  saves.dirty = true;
+  return true;
 }
 
 /** fare income on each kind of day: a kind not made takes its plain kind's */

@@ -129,7 +129,7 @@ export function AchievementsView() {
   useEffect(loadAchievementCounts, []);
   const m = moneyState.value, got = m?.achievements ?? {};
   const bought = new Set(m?.bought);
-  const { total, unspent } = points(Object.keys(got), bought);
+  const { total, unspent } = points(m, bought);
   // T-4705: the hidden firsts not yet earned are listed only on request
   const [all, setAll] = useState(false);
   const unearned = FIRSTS.filter((f) => !got[f.id] && (all || !f.hidden));
@@ -140,13 +140,13 @@ export function AchievementsView() {
         <span class="ach-mark"><Icon.medal /></span>
         <span class="name">{tr("achievementsView.title")}</span>
       </div>
-      {m && m.mode !== "sandbox" && <>
+      {m && (m.mode === "sandbox" ? <p class="muted">{tr("achievementsView.sandbox")}</p> : <>
         <div class="shop-totals">
           <span class="num" data-tip={tr("achievements.title")}><Icon.medal />{earned.value}/{STEPS.value}</span>
           <span data-tip={tr("shop.totalTip")}>{tr("shop.total")} <b class="num">{tNumber(total)}</b></span>
         </div>
         <Shop bought={bought} unspent={unspent} />
-      </>}
+      </>)}
       <ul class="rows ach-tiers">
         {TIERED.map((t) => <TierRow t={t} got={got} />)}
       </ul>

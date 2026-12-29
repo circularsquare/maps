@@ -43,6 +43,10 @@ export const workedBeforeCover = signal(false);
 /** `forget`: for a game's `"loaded"`, before `gameStamp` moves (the next feed is whole, and waits for the new game's world). */
 export interface DemandFeedHooks { onWorked: (msg: WorkedFigures) => void; forget: () => void }
 
+type GoalShower = (goals: NonNullable<WorkedFigures["goals"]>) => void;
+let showGoals: GoalShower | undefined;
+export function setGoalShower(show: GoalShower) { showGoals = show; }
+
 export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: ReadonlySignal<number>): DemandFeedHooks {
   stamp = gameStamp;
   let sentViews: (DemandView | null | undefined)[] = [], sentRail: [unknown, unknown][] = [], sentStars: unknown = null;
@@ -87,6 +91,7 @@ export function attachDemandFeed(post: (msg: ToClock) => void, gameStamp: Readon
   let points = new Map<number, LinePoints[number]>();
   const onWorked = (msg: WorkedFigures) => {
     if (msg.game !== gameStamp.peek()) return;
+    if (msg.goals) showGoals?.(msg.goals);
     const was = msg.game === worked.peek()?.game ? points : new Map<number, LinePoints[number]>();
     const got = new Map(msg.points.map((x) => [x.line, x]));
     points = new Map(msg.pointsOrder.map((id) => [id, got.get(id) ?? was.get(id)!]));

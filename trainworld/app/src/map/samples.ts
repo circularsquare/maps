@@ -3,7 +3,7 @@
 
 const BUILD_FILES = { snap: "sounds/snap.wav", pop: "sounds/pop.wav", knock: "sounds/knock.wav", construct: "sounds/construct.wav" } as const;
 export type SampleName = keyof typeof BUILD_FILES;
-const FILES = { ...BUILD_FILES, marimba: "sounds/marimba.wav" };
+const FILES = { ...BUILD_FILES, marimba: "sounds/marimba.wav", rising: "sounds/rising.wav" };
 type Recording = keyof typeof FILES;
 const NAMES = Object.keys(FILES) as Recording[];
 

@@ -164,14 +164,15 @@ date moves nothing.
   no boarding is counted the bar keeps one transit part, as do a pair of zones, bubbles and their hovers, airport and
   attraction hovers and the trips-by-length graph. The demand bubbles keep three colours.
 - **The zone's goals** (`ui/GoalTicks.tsx`; on the city panel's "Trips within" bar only, not on
-  this one) are at transit shares of 10%, 20%, 30% and 40% (`GOAL_SHARES`); only 10% and 20%
+  this one) are at transit shares of 10%, 20%, 30%, 40% and 50% (`GOAL_SHARES`); only 10% and 20%
   are drawn, as ticks laid over the bar so nothing moves: a reached goal's tick is thicker and in
   the text colour, an unreached one muted; under the 10% tick is the star, filled in the
   accent colour once earned, an outline before. Each tick's hover names the goal and, once reached,
   when (the zone's local time). A
   goal is reached the first time the zone's transit share on the average day reaches it in a final
-  result, and kept from then (the save's `stars` for 10%, `goals` for the rest); 30% and 40% are
-  still reached and kept, and shown in the city view's Goals reached row.
+  result, and kept from then (the save's `stars` for 10%, `goals` for the rest). All five appear
+  in the city view's Goals reached row once reached. Outside sandboxes the hovers include the
+  achievement points and a newly reached goal gets a star notice (ui-windows.md "Achievements").
 - **The real network** (`game/realShare.ts`): in the seven cities with a real network save (New York, London,
   Paris, Tokyo, Seoul, Toronto, Sendai) a thin line with a
   pointer above it marks, on the same bar, the transit share that city's real network gets in this game's demand on the
@@ -1126,7 +1127,7 @@ tinted, or with no city selected the viewed region's. On a phone the inspector s
 tab, as beside Lines and Stations. With no built station the tab reads "No stations yet." Above the
 list (and above "No stations yet."), at the right, the medal and the count of achievement steps earned,
 "11/27" (hover "Achievements"), opens the achievements view in the inspector and is lit while it is open
-([Achievements](#achievements)); a sandbox has no medal. Before it, when accounts are on (a sandbox
+([Achievements](#achievements)), including in a sandbox. Before it, when accounts are on (a sandbox
 too), a trophy (hover "Leaderboards") opens the leaderboards ([Account and leaderboards](#account-and-leaderboards)) [T-2179].
 
 **Countries** [T-4631]: a flag beside the network diagram button at the top left (hover "Show countries"), lit while

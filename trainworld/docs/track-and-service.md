@@ -3205,9 +3205,10 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   the average day (the top bar's goal number as it shows by default; never the weekday or weekend
   view, so switching the day shown earns nothing), reaches 10%. The header keeps the game second it was
   earned (`stars`), and it stays if the share falls. The star is the first of a region's goals,
-  10, 20, 30 and 40% (`GOAL_SHARES` in `game/points.ts`, T-1437), each reached and kept the same way
+  10, 20, 30, 40 and 50% (`GOAL_SHARES` in `game/goalRules.ts`, T-1437, T-8344), each reached and kept the same way
   (the higher ones in the header's `goals`); the top bar draws ticks for 10 and 20% only (T-2145), and
-  the city view's Goals reached row lists them all.
+  the city view's Goals reached row lists them all. Outside sandbox games each pays achievement points
+  (ui-windows.md "Achievements").
 
 #### Starting money, loan and the economy's scale
 

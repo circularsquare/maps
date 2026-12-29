@@ -2,7 +2,9 @@
 
 Open Cities, click the medal and open the Achievement shop. Click a picture to see how a happy, tired or sad rider looks in that hat.
 
-You earn points for each achievement, including each tier. Hover over a medal or an empty spot to see how many. You can spend your unspent points on hats and return a hat to get the points back. You keep your medals.
+You earn points for each achievement, including each tier. Hover over a medal or an empty spot to see how many. You also earn points for each [region goal](points-and-goals.md). By the time a region reaches 50% transit share, you’ve earned 21 achievement points from its goals.
+
+You can spend your unspent points on hats and return a hat to get the points back. You keep your medals.
 
 Watch riders disembark with Faces on. Some will wear the hats you bought, in any city. Buying another hat leaves your chances of seeing cat ears the same.
 

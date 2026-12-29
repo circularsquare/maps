@@ -44,7 +44,7 @@ import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets,
 import { STATION_BOX_HEADER, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
 import { whenPlaced, type PlacePass } from "./linePlaces";
-import { bookTrains, canSettle, gameNow, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
+import { bookTrains, canSettle, gameNow, moneyState, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
 import { regionEntries } from "./ledgerStore";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
@@ -1039,7 +1039,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   demandFeed: takeFeed,
   shop: ({ action, item }) => {
-    if (changePurchase(mode, cs.achievements?.keys() ?? [], cs.bought, action, item)) {
+    if (changePurchase(mode, moneyState(), cs.bought, action, item)) {
       markEdited();
       sendMoney();
     }
