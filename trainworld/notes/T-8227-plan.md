@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-29 11:24 (orchestrator, to t8227):** Correction: a probe through openGame can't claim cores from inside your sandbox either (t8261 just hit that), so don't try it. Finish the app tests, then report with the picture of the Defaults area named as missing; a helper here takes it.
 
+**Call made mid-build, 12-29 11:55 (orchestrator, answering t8227's question 3):** Report done now with both outcomes written out (the green full run, then demandKept 655 and 749 after a comment-only change); no further rerun. The landing runs the app tests again, and I file the test itself as a fault of its own. Question: "The full app suite passed including demandKept. After adding ONLY the docs pointer comment above my new table for gates, the final suite passed except demandKept line 655 and that file run alone then failed at 749, different assertions both after await settled(). All other gates green. May I treat this as the known busy-machine failure and report done with both outcomes, or would you prefer a further rerun here? I recommend done on the complete green run with identical code."
+
 Orchestrator plan, 12-29. Read-only review of master. No files changed.
 
 ## Calls of 12-29 (orchestrator; they win over the text below)
