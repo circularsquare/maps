@@ -1,5 +1,7 @@
 # T-8264 — Keep modded scores marked and hidden
 
+**Call made mid-build, 12-29 11:19 (orchestrator, to t8264):** Neon's review (artifacts/trainworld/review/t8264-T-8264-final-20261229111530407422-neon.md) has two mends, both right. 1. A committed unit test beside account.ts for the relaxed cases and their neighbours: a modded game sends figures; modded plus sandbox or copy sends only the notice; the beta build sends nothing; 400 and 426 fall back once without retrying every 15 s; 403 stops that game; a delete drops only what was sent or shared. 2. After an account switch, a notice for the new account must not keep the former account's e.sent and e.at, in the send path and in gameForShare. Fix it at one place if you can. Then typecheck, the test, gates, report with Fate: done.
+
 **Is this the simplest model that works?** Yes. Keep one current score per game, with its existing permanent `modded` mark. Give the two readers of stored figures one shared eligibility check. No second table, score history, migration job or new public setting.
 
 Anita’s decision is in `maps/trainworld/TASKS.md:240–242`. Earlier decisions are in `maps/trainworld/notes/T-3707.md:24–32` and `maps/trainworld/notes/T-3377-plan.md:51,67`.
