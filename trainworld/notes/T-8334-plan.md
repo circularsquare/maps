@@ -1,0 +1,81 @@
+# T-8333 A: the blueprint's price never holds up the next click
+
+Found by reading code and by counting in Anita's recording (play2-2026-12-29.json). No build or game run was made.
+
+## What happens now
+
+With the Build panel open, each edit asks the clock worker what the whole blueprint costs (`blueprintQuote`, game/quotes.ts,
+250 ms after the edit). The answer is a trial of Construct all: apply, check, services, two whole tallies, then everything put
+back with the services again (`trial_with_bill`, world/history.rs:505). A click that lands meanwhile waits for the end of it.
+
+- 129 slow prices, 89 s of the worker. 39 of 164 clicks landed inside one and waited 16.7 s together, half of all waiting (33.4 s).
+- `constructCost` (one selection's price, the same path) held clicks another 1.5 s.
+- A longer pause before asking does not fix it. Replayed on her clicks: 16.7 s held now, 18.6 s with a pause of 1 s,
+  12.9 s with 2 s, 8.1 s with 3 s. Her clicks are 2 s apart at the median.
+
+## Rule
+
+A price is a question the page can call off, as the hover over a stop is. The mechanism exists: `StopSign`
+(workers/stopSign.ts), `callOffFor` before a posted edit, `underSign` in the worker (clockQueries.ts:151,177, which already
+takes any question with a sign), `Hover::called_off` in the sim.
+
+## Steps
+
+1. **Measure the parts first** (about 20 min). In a Rust test on the scene of `blueprint_tests.rs`, print the `scans` laps of one
+   `blueprint_quote`: `tw.reads`, `tw.apply_check`, `tw.services_begin`, `tw.costs_after`, and the same for the restore.
+   `node trainworld/checks/edit-work.mjs master --saves typical` has the step `blueprint-quote` with instructions per function.
+   Write the shares in the report. They decide where step 3 looks, and whether step 5 is worth doing.
+2. **Page.** stopSign.ts: a `priceSign`; `signFor` gives it for `blueprintQuote` and `constructCost`; `callOffFor` calls it off for
+   every kind in `GOES_FIRST`. Both questions can be out at once and share the sign: that is right, both are stale after an edit.
+3. **Sim.** `trial_with_bill` looks at the sign between its stages: before the apply, after `apply_checked`, after
+   `services_after`. Called off after the apply and before services: take it back with `roll_back` as `trial_light` does (no
+   services either way). Later than that: the normal `restore`. `construct_batch` can place crossovers of its own, so
+   `blueprint_quote` and `construct_quote` must release them as on their other early returns.
+   **The restore must never see a sign that is down.** The settle (`world/settle.rs`, the round loop) stops early when
+   `called_off()` is true, which would leave the lines wrongly timed. So read the sign into a local, end the question for the
+   sim before the restore starts, and report "called off" to the caller from the local. The same holds for the settle inside the
+   trial: if it stopped early the numbers are no price, and the answer must be thrown away.
+4. **Asked again.** A called off price comes back empty. After an accepted edit the new world version asks by itself. After a
+   refused edit the version stays, so quotes.ts must ask again once the edit is answered (`quoteTick`), and the same for
+   `useConstructQuote`. Otherwise the old price stays for good. The price on screen stays meanwhile, as it does today.
+5. **Only if step 1 shows services at over a third:** where the ops touch no line (`Begun::idle` already knows after
+   `services_begin`), skip the services on the way back too. Same number, same refusals. Leave it out otherwise.
+
+## Count that it worked
+
+- Rust test: a sign that goes down at each look in turn (as `call_off` in world_tests.rs:785 does). After each, the network, rates,
+  spans, phases, undo stack and money equal those before the question, and the next edit gives the same result as without it.
+- Rust test: called off before services means 0 services rebuilt, counted with `scans`.
+- Page test (stopSign.test.ts): an edit posted takes down the price's sign; a pointer move does not; a refused edit asks once more.
+- edit-work: no step gets more work. `blueprint-quote` unchanged, or lower with step 5.
+- On her next recording: "behind:question blueprintQuote" in `edited`. Expected from her clicks: 16.7 s falls to about 7-9 s when the
+  sim notices within 200-300 ms, and lower if the first look comes sooner. (`LOOK_MS` starts at 200 ms because a look can wait for a
+  busy page in some browsers. Don't shorten it for the hover questions.)
+
+## Risks
+
+- The restore under a sign that is down (step 3). This is the one that corrupts a game quietly; the first test is for it.
+- `pay_owed` runs before the trial and is real work, not part of the question: finish it, never throw it away.
+- During a fast run of clicks no price finishes, so the shown price can be several clicks old. That is already so today,
+  since a newer world drops the answer. Construct itself is charged what the worker works out then.
+- The quote must still equal the charge (T-5441, T-6788): those tests stay as they are.
+
+## Production files
+
+- `trainworld/app/src/workers/stopSign.ts`
+- `trainworld/app/src/game/quotes.ts`
+- `trainworld/sim/src/track/world/history.rs`
+- `trainworld/sim/src/track/wasm/money.rs`
+
+Tests: `app/src/workers/stopSign.test.ts` (new), `sim/src/track/wasm/tests/blueprint_tests.rs`, `sim/src/track/world_tests.rs`.
+Docs: one sentence in docs/architecture.md "Workers" (T-8310 holds that file now: add it after that lands).
+No builder's tree changes these four files (checked 12-29). T-8326 changes impact.rs beside history.rs: rebase on it if it lands first.
+
+## Commands
+
+- `npm run typecheck --prefix trainworld/app`
+- `npm run test:ts --prefix trainworld/app src/workers/stopSign.test.ts`
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test blueprint_quote`, then `... test --full`
+- `node trainworld/checks/edit-work.mjs <tree> --saves typical`
+
+About 3 hours. Opus: a wrong restore survives quietly.

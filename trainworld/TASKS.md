@@ -390,14 +390,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
   - Context: From T-8252's review (Opus, 12-29): an edit can take a station's call away in one direction of an Exact line while the other keeps it, and nothing is said unless the route changes too (world/impact.rs, runs.rs stops_moved).
   - Goal: The note after an edit names a stop lost in one direction
-- T-8274 [P3] {L:track-rework} Filing a P4 task on an empty line works (taking, 2026-12-29, agent t8274)
+- T-8274 [P3] {L:track-rework} Filing a P4 task on an empty line works
   - Context: 12-29: tasks.py add refuses a task on a line without an open task unless --section is given, and the heading 'Track and trains' exists twice, so no value fits. Anita wants small tasks kept at P4, so filing one must be easy. Tooling only.
   - Goal: tasks.py add files a P4 task on any line of LINES.md without a section
 - T-8277 [P3] {L:track-rework} Older games' trains stop running past a last station needlessly
   - Context: Was T-7769 (3 players), folded into T-7751, which closed 12-28 after new-game scenes passed. Counted then: 27 lines in older games still turn past their last stop, over 20 s lost, until a stop is edited.
   - Goal: A line that would gain from a crossover at its last station gets it, or an offer, without its stops being edited
   - Other: notes/T-7751-count-l3-result.md
-- T-8309 [P3] {L:track-rework} A builder's hosted game waits out a full core queue (taking, 2026-12-29, agent t8309)
+- T-8309 [P3] {L:track-rework} A builder's hosted game waits out a full core queue
   - Context: 12-29: three builders in one morning (t8227, t8261, t8269) lost their hosted game: its core claim timed out behind a long queue, status said failed and reload answered 'no core from the ledger'. Each stopped to ask. Tooling only.
   - Goal: The hosted game keeps its place in the queue, or claims again by itself on the next call
 - T-7791 [P1] {L:timetables} {waits:cloud builder B builds it on claude/t-7791, after its three T-4248 fixes} Timetables let trains pass each other on single track
@@ -446,7 +446,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too
+- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too (taking, 2026-12-29, agent t8328)
   - Context: T-8183's game check, 12-29: with blueprints hidden, a planned track's direction arrow stays on the map. The arrow draw has no blueprint filter; read in code on master, not tried there.
   - Goal: With blueprints hidden, nothing of a planned track is drawn
 - T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks
@@ -461,6 +461,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8333 [P1] {L:edit-speed} Small changes no longer go through the whole network
   - Context: Anita 12-29: 'could we maybe systematically find every check that like looks through all line piece or looks through all drawings in general or something?' Nine Neons read app and sim: about 200 rows in artifacts/trainworld/review/scans.
   - Goal: Pointer, map moves, clock states and edits on a big save do only the changed or visible part, each checked place fixed or named with a reason
+- T-8334 [P1] {L:edit-speed} The blueprint's price never holds up the next click
+  - Context: T-8333, 12-29, Anita's recording on her big save: 39 of 164 clicks waited behind a blueprint price, 16.7 of 33.4 s of all edit waiting. The next click calls the price off with the stop signs hovers use.
+  - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
