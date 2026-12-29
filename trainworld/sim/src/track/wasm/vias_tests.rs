@@ -355,6 +355,57 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
         assert!(route.result.as_ref().is_ok_and(|(_, trip)| !trip.past), "the route kept waits on something unbuilt");
         held = price.cost.secs + 1.0;
     }
+
+    built_track_is_tried_first_unless_a_waypoint_is_off_it();
+}
+
+/// The direct piece's track back is planned, so the quickest trip back waits and the built one goes round by X2 and X1.
+fn built_track_is_tried_first_unless_a_waypoint_is_off_it() {
+    use crate::track::net::{Candidates, CycleRuns, Network};
+    let (mut a, l, _, far) = detour_line();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let [ja, jb] = [1000.0, 11000.0].map(|x| test_util::node_near(&a, x, 0.0));
+    let direct = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]] == [ja, jb]).unwrap();
+    let slots = [0, 1].map(|run| detour_slot(&a, direct, run) as usize);
+    a.w.net.edge_recs[direct as usize].recs_mut()[slots[1]].planned = true;
+    let net = &a.w.net;
+    let d = net.line_data(l).unwrap();
+    let spot = |run: usize| TrackSpot { piece: direct, key: net.edge_recs[direct as usize].recs()[slots[run]].key, s: 5000.0 };
+    let with_via = |run: usize| {
+        let mut d = d.clone();
+        d.circuit.insert_via(run, 0, 0, spot(run));
+        CycleInput::of(net, l, &d, View::Planned).unwrap()
+    };
+    let propose = |c: &CycleRuns| {
+        Network::take_search_counts();
+        let trip = net.propose_cycle(c, &mut Candidates::default()).expect("a trip").cycle;
+        (trip, Network::take_search_counts().2)
+    };
+
+    // On the built track of that piece: the slower trip on built track goes first.
+    let inp = with_via(0);
+    let c = inp.runs();
+    let (trip, tries) = propose(&c);
+    assert_eq!(tries, 1);
+    assert!(trip.runs[0].iter().any(|&p| path_edge(p) == direct) && trip.runs[1].iter().any(|&p| path_edge(p) == far), "{trip:?}");
+    assert!(trip.runs.iter().flatten().all(|&p| net.entry_built(p)));
+    let quick = net.route_cycle(&c).unwrap();
+    assert!(quick.cost_s < trip.cost_s && !quick.runs.iter().flatten().all(|&p| net.entry_built(p)), "premise: the planned track is quicker");
+    // One that no trip passes, on track that is gone or in a hop the line doesn't have, changes nothing.
+    let live = spot(1).hop_via();
+    for idle in [(0, (net.edge_count() as u32, 0, 0)), (7, live)] {
+        let vias = [&[(0, spot(0).hop_via()), idle][..], &[]];
+        assert_eq!(propose(&CycleRuns { vias, ..inp.runs() }), (trip.clone(), 1), "{idle:?}");
+    }
+
+    // On the planned track: one try, and the one left out finds only trips that wait.
+    let inp = with_via(1);
+    let c = inp.runs();
+    let (trip, tries) = propose(&c);
+    assert_eq!(tries, 1);
+    assert!(trip.runs[1].iter().any(|&p| path_edge(p) == direct && !net.entry_built(p)), "{trip:?}");
+    let left_out = CycleRuns { view: View { built_only: true, ..c.view }, ..inp.runs() };
+    assert!(net.propose_cycle(&left_out, &mut Candidates::default()).is_none_or(|p| p.cycle.past));
 }
 
 fn detour_leg(t: &TrackApi, n: u32, middle: u32) -> u32 {

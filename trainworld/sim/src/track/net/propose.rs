@@ -541,6 +541,13 @@ impl<'a> Pass<'a> {
     }
 }
 
+impl CycleRuns<'_> {
+    /// The waypoints a trip of `c` passes (`append_layers`).
+    fn targets<'b>(&'b self, net: &'b Network) -> impl Iterator<Item = HopVia> + 'b {
+        (0..if self.one_way { 1 } else { 2 }).flat_map(move |r| (1..self.runs[r].len()).flat_map(move |i| hop_targets(net, self.vias[r], i - 1)))
+    }
+}
+
 impl Network {
     /// The cheapest full cycle of `c` over existing track and the unbuilt crossovers it may lay
     /// (`Candidates::disabled` apart); None where no cycle closes. Auto stops are free to move so no crossover is laid
@@ -552,10 +559,15 @@ impl Network {
 
     /// `propose_cycle` where only a trip able to tie one of `limit` real seconds is wanted; None where there is none.
     pub fn propose_cycle_under(&self, c: &CycleRuns, off: &mut Candidates, limit: f64) -> Option<Proposal> {
-        // (no way over built track serves an unbuilt stop)
-        if !c.view.built_only && c.runs.iter().copied().flatten().all(|&s| self.station_built(s)) {
+        let built = CycleRuns { view: View { built_only: true, ..c.view }, ..*c };
+        // No way over built track serves an unbuilt stop or passes a waypoint on unbuilt track, and a search for one goes
+        // on through all of it.
+        if !c.view.built_only
+            && c.runs.iter().copied().flatten().all(|&s| self.station_built(s))
+            && !c.targets(self).any(|(e, key, _)| self.waits_on(built.line_view(), entry(e, key, 0)))
+        {
             // Not bounded: a slower trip on built track still goes before a quicker one over unbuilt track.
-            let (built, mut tried) = (CycleRuns { view: View { built_only: true, ..c.view }, ..*c }, off.clone());
+            let mut tried = off.clone();
             if let Some(p) = self.route_cycle_in(&built, Some(&mut tried), CYCLE_SETTLE_MAX, f64::INFINITY).filter(|p| !p.cycle.past) {
                 *off = tried;
                 return Some(p);

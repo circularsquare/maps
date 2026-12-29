@@ -1,0 +1,432 @@
+diff --git a/trainworld/sim/src/track/net/aims.rs b/trainworld/sim/src/track/net/aims.rs
+index 04ab0a7d7..ef14e3b76 100644
+--- a/trainworld/sim/src/track/net/aims.rs
++++ b/trainworld/sim/src/track/net/aims.rs
+@@ -236,7 +236,7 @@ pub(super) fn new(net: &Network, c: &CycleRuns, prefs: bool, circle: bool, bound
+         let k0 = laps[0];
+         let kind = if circle { LoopKind::Circle } else if c.one_way { LoopKind::Balloon } else { LoopKind::None };
+         let lends = stretch_lends(net, c, &layers, &laps, kind);
+-        let (aims, floor) = build_aims(net, c, &layers, k0, circle, &lends, bounds)?;
++        let (aims, floor) = build_aims(net, c, &layers, k0, circle, &lends, &[], bounds)?;
+         Some(Trip { layers, k0, lends, aims, floor })
+     }
+ }
+@@ -268,7 +268,9 @@ pub(super) fn end_turns(prev: Option<usize>, k0: usize, circle: bool, lends: u8)
+ /// A train passes a waypoint on an entry of its piece, which ends at a node on that piece (`nodes_on`), so the way there and
+ /// on from the best of those nodes is never dearer than the train's. Every node on it counts, not only its two ends: a
+ /// train can stop, turn or branch off partway along it.
+-fn build_aims(net: &Network, c: &CycleRuns, layers: &[Layer], k0: usize, circle: bool, lends: &[u8], bounds: &mut HopBounds) -> Option<(Vec<HopAim>, f64)> {
++///
++/// `priced`: the layer of the stop a stretch runs to, and the least left from the stop before it (`least_from`).
++pub(super) fn build_aims(net: &Network, c: &CycleRuns, layers: &[Layer], k0: usize, circle: bool, lends: &[u8], priced: &[(usize, f64)], bounds: &mut HopBounds) -> Option<(Vec<HopAim>, f64)> {
+     let first = *c.runs[0].first()?;
+     let stops: Vec<(usize, StopNodes)> = layers.iter().enumerate().filter_map(|(k, l)| match l {
+         Layer::Stop { stand, .. } => Some((k, [stand.node, stand.serves])),
+@@ -306,6 +308,9 @@ fn build_aims(net: &Network, c: &CycleRuns, layers: &[Layer], k0: usize, circle:
+             let [a, b] = table.borrow_mut().leaving(net, n).map(|x| x + base);
+             [b.min(a + at_stop), a.min(b + at_stop)]
+         });
++        if let Some(&(_, least)) = priced.iter().find(|x| x.0 == k) {
++            seeds = seeds.map(|s| s.map(|x| x.max(least)));
++        }
+         aims[hop0] = Some((table, base));
+     }
+     let floor = least_of(&seeds)? * AIM_SLACK;
+diff --git a/trainworld/sim/src/track/net/cut_off.rs b/trainworld/sim/src/track/net/cut_off.rs
+index b1c152a90..170ad109e 100644
+--- a/trainworld/sim/src/track/net/cut_off.rs
++++ b/trainworld/sim/src/track/net/cut_off.rs
+@@ -50,6 +50,8 @@ pub(super) fn bare(net: &'a Network, c: &'a CycleRuns<'a>, shunt_m: f64) -> Pass
+             fixed: vec![],
+             lends: vec![],
+             aims: vec![],
++            floor: 0.0,
++            priced: None,
+             plats: HashMap::new(),
+             run_through_s: 0.0,
+             shunt_m,
+diff --git a/trainworld/sim/src/track/net/cycle.rs b/trainworld/sim/src/track/net/cycle.rs
+index 6150f7b7b..83e3f3539 100644
+--- a/trainworld/sim/src/track/net/cycle.rs
++++ b/trainworld/sim/src/track/net/cycle.rs
+@@ -50,6 +50,8 @@
+ mod opposed;
+ #[path = "cut_off.rs"]
+ mod cut_off;
++#[path = "stretch.rs"]
++mod stretch;
+ pub use aims::{HopBounds, NewStop};
+ use aims::{distance_to, end_turns, HopAim, Trip, AIM_SLACK};
+ pub use opposed::OpposedJoint;
+@@ -786,6 +788,10 @@ struct Successors {
+ /// asked, never the answer.
+ const NO_WAY_AT: usize = 20_000;
+ 
++/// How many states a search looks at, with a waypoint and no trip found yet, before it prices the waypoint's stretch
++/// (`price_stretches`). It decides how long the search takes, never the answer.
++const PRICE_AT: usize = 3_000;
++
+ /// An entry, whether a shunt was just run to it, and whether the train stands at the stop there.
+ type At = (PathEntry, bool, bool);
+ 
+@@ -811,6 +817,10 @@ struct Pass<'a> {
+     /// Each waypoint shares its stretch's eligible lenders.
+     lends: Vec<u8>,
+     aims: Vec<HopAim>,
++    /// The least the whole trip costs, s, and each priced stretch (the layer of the stop it runs to), once
++    /// `price_stretches` has been asked.
++    floor: f64,
++    priced: Option<Vec<(usize, f64)>>,
+     plats: HashMap<u32, Rc<PlatUses>>,
+     /// What an Auto stop at a platform more lines run through than another costs this search, s.
+     run_through_s: f64,
+@@ -947,10 +957,10 @@ fn barred(&self, p: PathEntry) -> bool {
+         self.far_turn().barred(self.net, p)
+     }
+ 
+-    /// Never more than the rest of the round trip costs from `st`.
+-    fn rest(&self, st: &State) -> f64 {
+-        let (table, base) = &self.aims[st.k as usize];
+-        (table.borrow_mut().arriving(self.net, st.p) + base) * AIM_SLACK
++    /// Never more than the rest of the round trip costs from entry `p` in layer `k`.
++    fn rest(&self, p: PathEntry, k: usize) -> f64 {
++        let (table, base) = &self.aims[k];
++        (table.borrow_mut().arriving(self.net, p) + base) * AIM_SLACK
+     }
+ 
+     /// Whether the last `search` ran out of memory, and so may have missed a way.
+@@ -1082,14 +1092,18 @@ fn stop_layers(&self) -> Vec<usize> {
+         (0..self.layers.len()).filter(|&k| matches!(self.layers[k], Layer::Stop { .. })).collect()
+     }
+ 
+-    /// The steps of a train on its way to the stop of layer `k`, with every turn a run's end could lend.
+-    fn hop_steps(&self, parts: &mut Successors, (p, from_shunt, stands): At, k: usize, with: Option<(bool, &Candidates)>) -> Vec<At> {
++    /// The steps of a train on its way to the stop of layer `k`, with every turn a run's end could lend, and the least
++    /// each takes, s: a turn on the way costs `turn`.
++    fn hop_steps(&self, parts: &mut Successors, (p, from_shunt, stands): At, k: usize, with: Option<(bool, &Candidates)>, turn: f64) -> Vec<(At, f64)> {
+         let locked = self.circle && (k <= self.first_stop || k >= self.last_stretch);
+         let turns = stands || (!locked && (self.net.turn_end(self.net.path_nodes(p).1) || (self.lends[k] != 0 && self.net.turn_point(p))));
+-        let shunt = (!stands && !locked).then_some((self.run(k), 0.0));
+-        self.next(parts, p, turns.then_some(0.0), with, shunt, from_shunt)
++        let shunt = (!stands && !locked).then_some((self.run(k), turn));
++        self.next(parts, p, turns.then_some(if stands { 0.0 } else { turn }), with, shunt, from_shunt)
+             .into_iter()
+-            .map(|x| (x.q, matches!(x.leaves, Leaves::Beyond(..)) && x.cand.is_none(), false))
++            .map(|x| {
++                let legs = if let Leaves::Beyond(_, s) = x.leaves { 2.0 * s } else { 0.0 };
++                ((x.q, matches!(x.leaves, Leaves::Beyond(..)) && x.cand.is_none(), false), x.run_s + x.extra_s + legs)
++            })
+             .collect()
+     }
+ 
+@@ -1137,7 +1151,7 @@ fn broken_hop(&self, with: Option<&Candidates>) -> Option<usize> {
+                     let turn_with = with.filter(|o| stands || ends || !o.not_partway).map(|o| (true, o));
+                     let mut successors = self.successors.borrow_mut();
+                     let parts = successors.entry(p).or_default();
+-                    let mut next = self.hop_steps(parts, at, k, turn_with);
++                    let mut next = self.hop_steps(parts, at, k, turn_with, 0.0).into_iter().map(|x| x.0).collect::<Vec<_>>();
+                     if let Some(off) = with {
+                         next.extend(self.over_cands(parts, p, off).into_iter().map(|q| (q, false, false)));
+                         if !stands && !self.circle && !self.into_cands(parts, p, k, off).is_empty() {
+@@ -1178,7 +1192,7 @@ fn broken_hop(&self, with: Option<&Candidates>) -> Option<usize> {
+     /// The cheapest cycle under `ub` s closing onto its own start, with the candidates of `with`, those
+     /// `prepaid` free to cross. A first pass, with none prepaid, charges each use of a crossover and `recount` takes the
+     /// repeats off, so there `ub` cuts by the time without charges, which no recounted trip goes under.
+-    fn search(&mut self, starts: &[PathEntry], with: Option<&Candidates>, prepaid: &[Candidate], ub: f64) -> Option<Found> {
++    fn search(&mut self, starts: &[PathEntry], with: Option<&Candidates>, prepaid: &[Candidate], ub: f64, bounds: &mut HopBounds) -> Option<Found> {
+         self.settled = 0;
+         self.reached = 0;
+         let net = self.net;
+@@ -1202,15 +1216,9 @@ fn search(&mut self, starts: &[PathEntry], with: Option<&Candidates>, prepaid: &
+         };
+         // Where a run turns past its first stop, its trains stand there again on the way back (`own_platform_again`).
+         let stands_again = !self.circle && !self.c.is_exact;
+-        for (start, &p) in starts.iter().enumerate().filter(|(_, p)| !self.barred(**p)) {
+-            let lend = TurnState::open(net, self.c.runs[0][0], !self.circle && net.track_of(p).is_some());
+-            let st = State { start, p, k: self.past_vias(&[p], 0, 0) as u16, lend, bare: None };
+-            let cost = net.entry_time(p);
+-            let past = net.waits_on(self.c.line_view(), p);
+-            met_blueprint |= past;
+-            let leg = Leg { m: net.entry_len(p), s: cost, turned: false };
+-            let home = if stands_again { net.home_side(p) } else { None };
+-            push(&mut labels, &mut heap, &mut best_at, Label { cost, charged: 0.0, past, st, prev: None, cand: None, lays: false, shunt: false, leg, home }, cost + self.rest(&st));
++        for (l, f) in self.first_labels(starts, stands_again) {
++            met_blueprint |= l.past;
++            push(&mut labels, &mut heap, &mut best_at, l, f);
+         }
+         let mut best: Option<((bool, f64, bool, usize), usize, Option<(Candidate, f64)>)> = None;
+         // The labels a way on from was dropped for how it got there, which `State` doesn't hold.
+@@ -1242,9 +1250,18 @@ fn search(&mut self, starts: &[PathEntry], with: Option<&Candidates>, prepaid: &
+                     break;
+                 }
+             }
++            if self.settled == PRICE_AT && best.is_none() && self.price_stretches(starts, with, bounds) {
++                (labels, dropped) = (vec![], vec![]);
++                heap.clear();
++                best_at.clear();
++                for (l, f) in self.first_labels(starts, stands_again) {
++                    push(&mut labels, &mut heap, &mut best_at, l, f);
++                }
++                continue;
++            }
+             let ku = st.k as usize;
+             #[cfg(test)]
+-            let rest_here = (bound_mode() != Bound::On).then(|| self.rest(&st));
++            let rest_here = (bound_mode() != Bound::On).then(|| self.rest(st.p, ku));
+             let stop_tie = self.stops(st.p, self.layers[ku]);
+             let at_stop = stop_tie.is_some();
+             let stop_past = at_stop && net.waits_on_stop(self.c.view, st.p);
+@@ -1390,12 +1407,13 @@ fn search(&mut self, starts: &[PathEntry], with: Option<&Candidates>, prepaid: &
+                 };
+                 let turned_bare = leaves == Leaves::Back && k2 == ku && !at_stop && cand.is_none() && hop0 < k;
+                 let st2 = State { start: st.start, p: q, k: k as u16, lend, bare: if turned_bare { Some(q) } else { st.bare } };
+-                let rest = self.rest(&st2);
++                let rest = self.rest(q, k);
++                // (the figure of a priced stretch is only in the estimate before it)
+                 #[cfg(test)]
+-                if let Some(here) = rest_here {
++                if let Some(here) = rest_here.filter(|_| k2 == ku || !self.is_priced(k2)) {
+                     assert!(here <= c2 - cost + rest + 1e-5, "estimate {here} over a step of {} and {rest} on line {:?}, layer {ku} to {k2}", c2 - cost, self.c.line);
+                 }
+-                push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, charged, past, st: st2, prev: Some(i), cand, lays, shunt, leg, home }, c2 + rest);
++                push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, charged, past, st: st2, prev: Some(i), cand, lays, shunt, leg, home }, f.max(c2 + rest));
+             }
+         }
+         #[cfg(test)]
+@@ -1475,7 +1493,7 @@ pub fn route_reach(&self, c: &CycleRuns) -> Option<Reach> {
+             let mut deepest: Option<(usize, Reach)> = None;
+             for &circle in kinds {
+                 let mut pass = Pass::new(self, &trips[0], CYCLE_SETTLE_MAX, e, true, false, circle, &[], &[], bounds)?;
+-                if pass.search(&starts, None, &[], f64::INFINITY).is_some() {
++                if pass.search(&starts, None, &[], f64::INFINITY, bounds).is_some() {
+                     return Some(Reach::Closes);
+                 }
+                 if deepest.is_none_or(|(reached, _)| pass.reached > reached) {
+@@ -1714,8 +1732,8 @@ fn search_one(&self, c: &CycleRuns, circle: bool, mirror: &[LapBan], fixed: &[Ca
+         let mut pass = Pass::new(self, c, cap, e, cands.is_none(), any_room, circle, mirror, fixed, bounds)?;
+         let starts = self.cycle_starts(c.runs[0][0]);
+         let f = match cands.as_mut() {
+-            Some(off) => pass.propose_on(&starts, off, ub),
+-            None => pass.search(&starts, None, &[], ub),
++            Some(off) => pass.propose_on(&starts, off, ub, bounds),
++            None => pass.search(&starts, None, &[], ub, bounds),
+         };
+         *cut |= pass.cut;
+         if f.is_none() && pass.stopped() && pass.met_blueprint && c.view.built_only && cands.is_none() {
+diff --git a/trainworld/sim/src/track/net/opposed.rs b/trainworld/sim/src/track/net/opposed.rs
+index b58ed7b79..5e8ec20c8 100644
+--- a/trainworld/sim/src/track/net/opposed.rs
++++ b/trainworld/sim/src/track/net/opposed.rs
+@@ -71,7 +71,7 @@ fn set_out(&self, starts: &[PathEntry], left: &mut usize) -> Option<Vec<Vec<At>>
+                     continue;
+                 }
+                 let mut successors = self.successors.borrow_mut();
+-                open.extend(self.hop_steps(successors.entry(at.0).or_default(), at, k, None).into_iter().filter(|&to| seen.insert(to)));
++                open.extend(self.hop_steps(successors.entry(at.0).or_default(), at, k, None, 0.0).into_iter().map(|x| x.0).filter(|&to| seen.insert(to)));
+             }
+             if there.is_empty() {
+                 return Some(out);
+@@ -175,7 +175,7 @@ fn joint_on(&self, from: &[At], stops: &[usize], hop: usize, last: usize, left:
+             let mut successors = self.successors.borrow_mut();
+             let parts = successors.entry(p).or_default();
+             if h > hop {
+-                for at in self.hop_steps(parts, at, stops[h], None) {
++                for (at, _) in self.hop_steps(parts, at, stops[h], None, 0.0) {
+                     push(&mut best, &mut open, (h, at, false), way);
+                 }
+                 continue;
+diff --git a/trainworld/sim/src/track/net/propose.rs b/trainworld/sim/src/track/net/propose.rs
+index 48c9c9e92..69724d8f2 100644
+--- a/trainworld/sim/src/track/net/propose.rs
++++ b/trainworld/sim/src/track/net/propose.rs
+@@ -477,11 +477,11 @@ pub(super) fn crossing_in(&self, parts: &mut Successors, st: PathEntry, stand: &
+     /// The cheapest cycle with candidates under `ub` s: a pass charging each use,
+     /// then reuse passes with the candidates found so far prepaid while they grow (section 1.4). A search that
+     /// rests on a turn where the placer has no spot (`turns_on`) is made again without it, so this ends once none is left.
+-    fn with_cands(&mut self, starts: &[PathEntry], off: &Candidates, ub: f64) -> Option<Found> {
++    fn with_cands(&mut self, starts: &[PathEntry], off: &Candidates, ub: f64, bounds: &mut HopBounds) -> Option<Found> {
+         let (mut prepaid, mut best): (Vec<Candidate>, Option<Found>) = (vec![], None);
+         loop {
+             let limit = best.as_ref().map_or(ub, |f| f.cost);
+-            let found = self.search(starts, Some(off), &prepaid, limit)
++            let found = self.search(starts, Some(off), &prepaid, limit, bounds)
+                 .filter(|f| best.as_ref().is_none_or(|b| (f.past, f.cost) < (b.past, b.cost)));
+             if self.turns.iter().filter(|&&(p, c, facing)| !self.turn_fits(p, c, facing, true)).count() > 0 {
+                 continue;
+@@ -497,8 +497,8 @@ fn with_cands(&mut self, starts: &[PathEntry], off: &Candidates, ub: f64) -> Opt
+     }
+ 
+     /// Resolve colliding candidates until a clash-free cycle under `ub` s is found or none beats `ub`.
+-    pub(super) fn propose_on(&mut self, starts: &[PathEntry], off: &mut Candidates, ub: f64) -> Option<Found> {
+-        let mut cur = self.with_cands(starts, off, ub);
++    pub(super) fn propose_on(&mut self, starts: &[PathEntry], off: &mut Candidates, ub: f64, bounds: &mut HopBounds) -> Option<Found> {
++        let mut cur = self.with_cands(starts, off, ub, bounds);
+         while let Some(f) = cur {
+             // Diagnosis search: clash resolution between short candidates is unnecessary and costly.
+             if off.any_room {
+@@ -511,13 +511,13 @@ pub(super) fn propose_on(&mut self, starts: &[PathEntry], off: &mut Candidates,
+             // (one laid already, by lap 0, stays)
+             if self.fixed.contains(&b) {
+                 off.disabled.push(a);
+-                cur = self.with_cands(starts, off, ub);
++                cur = self.with_cands(starts, off, ub, bounds);
+                 continue;
+             }
+             // (of two that collide, the one whose cycle without it is cheaper goes, each judged by one pass)
+             let mut without = |x: Candidate| {
+                 let o = Candidates { disabled: off.disabled.iter().copied().chain([x]).collect(), ..off.clone() };
+-                self.with_cands(starts, &o, ub)
++                self.with_cands(starts, &o, ub, bounds)
+             };
+             let (fa, fb) = (without(a), without(b));
+             let (wa, wb) = (
+@@ -528,7 +528,7 @@ pub(super) fn propose_on(&mut self, starts: &[PathEntry], off: &mut Candidates,
+             off.disabled.push(loser);
+             #[cfg(test)]
+             if bound_mode() == Bound::Check {
+-                let fresh = self.with_cands(starts, off, ub);
++                let fresh = self.with_cands(starts, off, ub, bounds);
+                 assert_eq!(
+                     next.as_ref().map(|y| (y.cost.to_bits(), &y.laid)),
+                     fresh.as_ref().map(|y| (y.cost.to_bits(), &y.laid)),
+diff --git a/trainworld/sim/src/track/net/stretch.rs b/trainworld/sim/src/track/net/stretch.rs
+new file mode 100644
+--- /dev/null
++++ b/trainworld/sim/src/track/net/stretch.rs
+@@ -0,0 +1,136 @@
++//! What a stretch with a waypoint really takes, run for real on its own. The estimate (`aims`) knows neither which tracks join
++//! nor which way they run, so where a waypoint makes trains take a long way round it is far too low, and a search tries every
++//! detour before that stretch that is shorter than the gap.
++
++use super::aims::build_aims;
++use super::*;
++
++impl Pass<'_> {
++    /// The labels of trains setting out on `starts`, each with the least its whole trip costs.
++    pub(super) fn first_labels(&self, starts: &[PathEntry], stands_again: bool) -> Vec<(Label, f64)> {
++        let net = self.net;
++        starts.iter().enumerate().filter(|(_, p)| !self.barred(**p)).map(|(start, &p)| {
++            let lend = TurnState::open(net, self.c.runs[0][0], !self.circle && net.track_of(p).is_some());
++            let st = State { start, p, k: self.past_vias(&[p], 0, 0) as u16, lend, bare: None };
++            let cost = net.entry_time(p);
++            let past = net.waits_on(self.c.line_view(), p);
++            let leg = Leg { m: net.entry_len(p), s: cost, turned: false };
++            let home = if stands_again { net.home_side(p) } else { None };
++            let f = self.floor.max(cost + self.rest(p, st.k as usize));
++            (Label { cost, charged: 0.0, past, st, prev: None, cand: None, lays: false, shunt: false, leg, home }, f)
++        }).collect()
++    }
++
++    /// Whether the stretch that starts in layer `k` is priced.
++    #[cfg(test)]
++    pub(super) fn is_priced(&self, k: usize) -> bool {
++        self.priced.iter().flatten().any(|&(to, _)| self.hop_start[to] == k)
++    }
++
++    /// Prices each stretch that holds a waypoint and puts the figures in the estimate, once for all searches of this pass.
++    /// The last stretch goes first, as the figure of one before it holds what is left after it. Whether the estimate changed.
++    pub(super) fn price_stretches(&mut self, starts: &[PathEntry], with: Option<&Candidates>, bounds: &mut HopBounds) -> bool {
++        if self.priced.is_some() {
++            return false;
++        }
++        // (a figure without a crossover that a later search of this pass may lay again could be over its trip)
++        let all = with.map(|off| Candidates { disabled: vec![], ..off.clone() });
++        let mut priced = vec![];
++        for j in (0..self.stop_layers().len()).rev() {
++            let to = self.stop_layers()[j];
++            if self.hop_start[to] == to {
++                continue;
++            }
++            let Some(least) = self.least_from(j, starts, all.as_ref()) else { continue };
++            priced.push((to, least));
++            if let Some((aims, floor)) = build_aims(self.net, self.c, &self.layers, self.k0, self.circle, &self.lends, &priced, bounds) {
++                (self.aims, self.floor) = (aims, floor);
++            }
++        }
++        let changed = !priced.is_empty();
++        self.priced = Some(priced);
++        changed
++    }
++
++    /// Never more than the rest of the trip costs from the stop before stop `j` of `stop_layers`, its stretch run by the
++    /// search's own steps. For the first stretch, the whole trip from `starts`. Laying crossovers, standing on the way and
++    /// the rule against running a piece twice are left out. None where no train gets there in `NO_WAY_AT` states.
++    fn least_from(&self, j: usize, starts: &[PathEntry], with: Option<&Candidates>) -> Option<f64> {
++        type Open = BinaryHeap<std::cmp::Reverse<(u64, u64, usize, At)>>;
++        let net = self.net;
++        let stops = self.stop_layers();
++        let (to, run) = (stops[j], self.run(stops[j]));
++        let prev = j.checked_sub(1).map(|i| stops[i]);
++        let ends = end_turns(prev, self.k0, self.circle, self.lends[to]);
++        let turn = if ends { 0.0 } else { self.c.turn_s.change_ends(false) };
++        let mut best: HashMap<(At, usize), f64> = HashMap::new();
++        let mut open: Open = BinaryHeap::new();
++        let push = |best: &mut HashMap<(At, usize), f64>, open: &mut Open, at: At, k: usize, time: f64| {
++            let f = time + self.rest(at.0, k);
++            if f.is_finite() && best.get(&(at, k)).is_none_or(|&was| time < was) {
++                best.insert((at, k), time);
++                open.push(std::cmp::Reverse((f.to_bits(), time.to_bits(), k, at)));
++            }
++        };
++        let crosses_in = with.filter(|_| !self.circle);
++        if let Some(j) = prev {
++            let Layer::Stop { stand, .. } = self.layers[j] else { unreachable!() };
++            let mut nodes = vec![stand.node, stand.serves];
++            nodes.dedup();
++            for a in nodes.into_iter().flat_map(|n| self.into_node(n)) {
++                if self.stops(a, self.layers[j]).is_some() {
++                    push(&mut best, &mut open, (a, false, true), j + 1, 0.0);
++                } else if let Some(off) = crosses_in {
++                    let over = self.into_cands(self.successors.borrow_mut().entry(a).or_default(), a, j, off);
++                    for (q, ..) in over {
++                        push(&mut best, &mut open, (q, false, false), self.past_vias(&[q], 0, j + 1), net.entry_time(q));
++                    }
++                }
++            }
++        } else {
++            for &p in starts.iter().filter(|p| !self.barred(**p)) {
++                push(&mut best, &mut open, (p, false, false), self.past_vias(&[p], 0, 0), net.entry_time(p));
++            }
++        }
++        // The least found over a crossover behind the platform the stretch runs to.
++        let mut crossed = f64::INFINITY;
++        let mut left = NO_WAY_AT;
++        while let Some(std::cmp::Reverse((f, time, k, at))) = open.pop() {
++            let (f, time) = (f64::from_bits(f), f64::from_bits(time));
++            if crossed <= f {
++                break;
++            }
++            if best[&(at, k)] != time {
++                continue;
++            }
++            let (p, _, stands) = at;
++            if !stands && self.stops(p, self.layers[k]).is_some() {
++                return Some(f);
++            }
++            left = left.checked_sub(1)?;
++            let turn_with = with.filter(|o| stands || ends || !o.not_partway).map(|o| (true, o));
++            let mut successors = self.successors.borrow_mut();
++            let parts = successors.entry(p).or_default();
++            let mut next = self.hop_steps(parts, at, to, turn_with, turn);
++            if let Some(off) = with {
++                next.extend(self.over_cands(parts, p, off).into_iter().map(|q| ((q, false, false), 0.0)));
++            }
++            if let Some(off) = crosses_in.filter(|_| !stands) {
++                if !self.into_cands(parts, p, k, off).is_empty() {
++                    crossed = crossed.min(time + self.aims[k].1 * AIM_SLACK);
++                }
++            }
++            drop(successors);
++            for (on, s) in next {
++                let k = if on.1 && matches!(self.layers[k], Layer::Via(_)) {
++                    let Some(legs) = self.shunt_path(on.0, run) else { continue };
++                    self.past_vias(&[&[p], &legs[..]].concat(), 1, k)
++                } else {
++                    self.past_vias(&[on.0], 0, k)
++                };
++                push(&mut best, &mut open, on, k, time + s);
++            }
++        }
++        Some(crossed).filter(|x| x.is_finite())
++    }
++}
