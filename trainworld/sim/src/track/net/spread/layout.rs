@@ -111,7 +111,7 @@ impl Network {
     }
 
     /// Lays the ends `laid` again in `layout`, as Construct does (`TrackWorld::end_ops`).
-    pub(super) fn ease_over(&self, layout: &mut Arc<Spreads>, laid: &LaidEnds) {
+    pub(crate) fn ease_over(&self, layout: &mut Arc<Spreads>, laid: &LaidEnds) {
         if laid.is_empty() { return; }
         let eases = self.in_layout(layout.clone(), |net| net.end_eases(laid));
         if !eases.is_empty() {
