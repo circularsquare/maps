@@ -1,5 +1,7 @@
 # T-8205: Riders' side reads stored modes for stops and lines
 
+**After the check (T-8205-check.md):** Stored `ahead.snapshot`s from older builds have no `SnapshotLine.kind`: raise `CACHE_FORMAT` by one and refuse other formats before `serviceFromSnapshot` in `demandClientCache.ts`. `docs/demand-kernel.md` lines 209 and 216 name what this deletes: rewrite them. More test callers: `api/tests.rs` 1452, 1465, 1545, 1565, 1566, 1589, 1598, 1610 and `every_network_input_reaches_its_field`; `bus_tests.rs` 81 and 85 set `st_bus`. Regenerating old benchmark inputs is not part of this. If something doesn't reproduce in 2 runs, stop and report the shape you need.
+
 Read-only review of master, 12-28. No builds or tests run. After T-8203 and the Europe run (`trainworld/TASKS.md:242-244`, `trainworld/notes/T-8203-plan.md:98-100`). I haven't confirmed the Europe run has finished.
 
 ## The simplest model
@@ -60,5 +62,7 @@ Keep the street bus stop flag the game already supplies. Give each demand line i
 - `trainworld/sim/src/demand/everyday/tests.rs#*`
 - `trainworld/sim/src/demand/kernel/tests.rs#*`
 - `trainworld/sim/src/demand/trip/tests.rs#*`
+- `trainworld/app/src/workers/demandClientCache.ts#*`
+- `trainworld/docs/demand-kernel.md`
 
 VERDICT: simplest

@@ -1,5 +1,7 @@
 # T-8214: A cable car counts as crowded only when full
 
+**After the check (T-8214-check.md):** Nobody stands in a cabin, so after this a ride by cable only has no crowding minutes and the trip panel never shows `tripInspector.crowdingTip` for it: say so in the report, change no wording (a full cable keeps `waitForRoom` and `fullWaitTip`). No extra penalty for a full cabin. Step 6's figures go into `a_boat_is_two_cars_and_no_bus` (demand/api/tests.rs), the test that calls `period_net`, not `every_network_input_reaches_its_field`. The game look uses a cable scene from docs/test-scenes.md; no figure diff in the tree, the landing runs it. If something doesn't reproduce in 2 runs, stop and report the shape you need.
+
 ## Now
 - Wait for T-8212 on master (`trainworld/TASKS.md:245–247,251–253`). Its planned `vehicleRoom` gives a cabin ten seats, ten rated and ten maximum (`trainworld/notes/T-8212-plan.md:24–31,118–119`). That helper is absent from the master I read.
 - **The suggested one-figure change would increase capacity.** `CABIN.riders_scale` is 10/240. `build` multiplies it by crush, and `LineSvc::rated` takes two thirds of crush (`trainworld/sim/src/track/params.rs:980–990`, `trainworld/sim/src/track/service/build.rs:544`, `trainworld/sim/src/track/service.rs:499–505`).

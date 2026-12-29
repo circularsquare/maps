@@ -1,5 +1,7 @@
 # T-8204: Drawing and sound read each line's stored mode
 
+**After the check (T-8204-check.md):** `networkEval.test.ts` and `curvedTerminus.test.ts` build `NetworkBuffers` by hand and call `tripAt`: give both explicit vehicle records, and run both. The mixed game run uses a scene from docs/test-scenes.md. A raised street tram whose top speeds tie keeps today's answer (track lead, 12-28). If something doesn't reproduce in 2 runs, stop and report the shape you need.
+
 Read-only review of master, 12-28. No builds or tests run. Plan after both T-8203 landings (`trainworld/notes/T-8203-plan.md:18,50,98-100`).
 
 ## The simplest model
@@ -52,5 +54,6 @@ One vehicle record per line, shared by the CPU and the shader. Four numbers in t
 - `trainworld/sim/src/track/wasm/money.rs#line_stretch_speeds`
 - `trainworld/app/src/map/networkEval.test.ts#*`
 - `trainworld/sim/src/track/wasm/tram_tests.rs#*`
+- `trainworld/app/src/map/curvedTerminus.test.ts`
 
 VERDICT: simplest

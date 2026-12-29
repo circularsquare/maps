@@ -1,5 +1,7 @@
 # T-8147: A stop added after a station goes right after it
 
+**After the check (T-8147-check.md):** The closed exact lap case uses `scenes::double_ring()`; the Edit stops run uses the same shape from docs/test-scenes.md. If something doesn't reproduce in 2 runs, stop and report the shape you need.
+
 Read-only plan, 12-28. `master` at `5fe07daad`, T-8055 in `.tw-trees/t8055b`, T-7783 A at `origin/claude/t-7783-a` (`1a499e981`). Line numbers below are T-7783 A unless marked master. No tests run.
 
 ## Simplest model

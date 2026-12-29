@@ -1,5 +1,7 @@
 # T-8216: A circle's platform list has only where trains stop
 
+**After the check (T-8216-check.md):** The four-track case is covered by the Rust tests, no browser run. Also mend the old `(leaving)` comment in runs.rs. The docs lines are 1909 and 1933 of track-and-service.md. If something doesn't reproduce in 2 runs, stop and report the shape you need.
+
 Read-only plan, 12-28. Same master and predecessor states as T-8147. Line numbers below are T-7783 A unless marked otherwise. No tests run.
 
 ## Simplest model
