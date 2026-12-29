@@ -75,3 +75,11 @@ Use the formatted actual walk in the preview and formatted 300 m in the length r
 The simpler scope is automatic placement only beside an existing terminal, with the ordinary walk-gap refusal elsewhere. That removes the disconnected stub and two-new-station case, at the expense of Anita's preferred open-ground gesture.
 
 **VERDICT: A later landing of its own, after the walkable gap.** The ordinary-station model passes the simplicity test. Automatically choosing and quoting the right geometry is substantial work.
+
+## For the planner (track lead, 12-29)
+
+1. **The opening is 60 m**, not this note's 1 m between rail ends: T-4248-walk-gap.md's rule wins, since it keeps the pair from being one complex and
+   out of reach of the parallel track code. Equal platforms can then be up to 234 m long; the default 200 m gives a 266 m walk.
+2. **A middle size to count:** the pair is laid when the piece ends on existing track, at a station or not (with none there, the second station goes on
+   that track). Only an end on open ground gets the refusal. A piece that really joins the two sides of a network ends on existing track, so this
+   still gives "just draw a track across" and drops the stub that serves nothing.
