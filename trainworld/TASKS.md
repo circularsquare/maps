@@ -479,6 +479,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains
   - Context: Anita 12-29: 'some people have been noting occasionally that their revenues are weirdly high on saturdays... i feel like saturdays should usually be lower.' Long trips run at 1.69 of a weekday on Saturday, from a US survey of mostly car trips.
   - Goal: Trips between cities at 1.40 of a weekday on Saturday and 1.30 on Sunday (Anita 12-29: 'sat 140 sun 130'), the average day unchanged
+- T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
+  - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
+  - Goal: play.mjs start and reload finish on a save with no lines
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -565,7 +568,7 @@ T-1345's LODES lumps (T-043).
 Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto airport (T-283).
 
 ### Russia's build (held)
-- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even (taking, 2026-12-29, agent t791)
+- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even
   - Context: Anita's yes 12-29, full strength: an OpenStreetMap job place counts 1 + D/10,000, D the jobs a km2 around it, share kept (notes/T-791.md section 3). Plan of the code and of the run over 4,352 zones are being written; T-6033's borders ride along.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
