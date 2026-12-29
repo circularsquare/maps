@@ -632,6 +632,9 @@ class WasmPlanTests(unittest.TestCase):
         self.assertTrue(current())
         write(income, "2", now - 50)    # uncommitted, since the build
         self.assertFalse(current())
+        changed = agent_cargo.sim_changed_files(tree=tree, base_ref="HEAD", paths=agent_cargo.DEMAND_PATHS)
+        self.assertEqual(changed, [income.relative_to(tree).as_posix()])
+        self.assertEqual(agent_cargo.wasm_script(False, changed, True), ("wasm:agent", None))
         git("commit", "-qam", "later", when=now - 20)
         os.utime(income, (now, now))
         self.assertFalse(current())

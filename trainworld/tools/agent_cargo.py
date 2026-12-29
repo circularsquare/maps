@@ -29,7 +29,7 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
                                                    (exit 3), which says what to do first; the worker's session goes on (T-5754)
     python trainworld/tools/agent_cargo.py [--tree <name>] wasm [--demand|--all]
                                                    the tree's WASM bindings (only needed when running the game or typechecking
-                                                   app/ against sim/ changes; skips demand WASM when demand/Cargo.toml untouched);
+                                                   app/ against sim/ changes; skips demand WASM when demand inputs are untouched);
                                                    stamps app/src/wasm/.sim-tree so agent-tree.mjs knows when they are stale;
                                                    without --demand/--all, ends at once when both modules are of this sim/
     python trainworld/tools/agent_cargo.py landing-wasm <module> ...
@@ -83,6 +83,7 @@ if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 import twpaths  # noqa: E402
 import master_tests  # noqa: E402
+import snap_wasm  # noqa: E402
 import progress  # noqa: E402
 import win_pin  # noqa: E402
 
@@ -99,7 +100,8 @@ FOLDER_GB, KEEP_FREE_GB = 7.5, 60   # no new folder that would leave the disk un
 # .github/workflows/sim-tests.yml repeats these and bin_tests: a change here goes there too.
 CHECKS = (["--all-targets"], ["--all-targets", "--features", "demand"], ["--lib", "--bins", "--no-default-features", "--features", "demand"])
 # Paths whose edits affect demand tests and the demand WASM build (single source of truth).
-DEMAND_PATHS = ("trainworld/sim/src/demand", "trainworld/sim/src/shared", "trainworld/sim/fixtures/market", "trainworld/sim/Cargo.toml")
+DEMAND_PATHS = ("trainworld/sim/src/demand", "trainworld/sim/src/shared", "trainworld/sim/fixtures/market", "trainworld/sim/Cargo.toml",
+                *(f"trainworld/{path}" for path in snap_wasm.DEMAND_TABLES))
 # A check is mostly one crate's front end, seconds long: unclaimed, it shares the CPU rather than queueing behind full builds.
 CHECK_JOBS = 2
 TESTED, CHECKED = "tw-sim-tested", "tw-sim-checked"   # stamps: the sim/ hash the last passing full test / check ran on
@@ -802,19 +804,19 @@ def master_base(tree=None, base_ref="master"):
         return None
 
 
-def sim_changed_files(tree=None, base_ref="master"):
-    """Changed and untracked paths under trainworld/sim/ vs merge-base(base_ref, HEAD), or None if git fails."""
+def sim_changed_files(tree=None, base_ref="master", paths=("trainworld/sim",)):
+    """Changed and untracked inputs vs merge-base(base_ref, HEAD), or None if git fails."""
     root = tree or TREE
     base = master_base(root, base_ref)
     if not base:
         return None
     try:
         diff = subprocess.run(
-            ["git", "-C", root, "-c", "core.quotepath=false", "diff", "--name-only", base, "--", "trainworld/sim"],
+            ["git", "-C", root, "-c", "core.quotepath=false", "diff", "--name-only", base, "--", *paths],
             check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
         ).stdout
         untracked = subprocess.run(
-            ["git", "-C", root, "-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard", "--", "trainworld/sim"],
+            ["git", "-C", root, "-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard", "--", *paths],
             check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
         ).stdout
     except (OSError, subprocess.CalledProcessError):
@@ -1330,7 +1332,7 @@ def parse_wasm_args(argv):
 
 
 def demand_wasm_fresh(tree=None, app_dir=None, base_ref="master"):
-    """True when app/src/wasm/demand/ exists and is at least as new as merge-base's last demand/Cargo.toml commit."""
+    """True when app/src/wasm/demand/ exists and is at least as new as merge-base's last change to a demand input."""
     root = tree or TREE
     app = app_dir or APP
     wasm_bin = os.path.join(app, "src", "wasm", "demand", "sim_bg.wasm")
@@ -1361,13 +1363,12 @@ def wasm_script(force_demand, changed_files, demand_fresh):
         return ("wasm:agent", None)
     return (
         "wasm:agent:track",
-        "skipping demand WASM build (sim/src/demand, sim/src/shared and sim/Cargo.toml untouched; use --demand to build both)",
+        "skipping demand WASM build (demand inputs untouched; use --demand to build both)",
     )
 
 
 def wasm_current():
     """Whether both modules in app/src/wasm are of the sim/ and the other build inputs as they are now."""
-    import snap_wasm   # it imports this module at its top
     wasm = os.path.join(APP, "src", "wasm")
     root = os.path.join(TREE, "trainworld")
     inputs = [p for p in snap_wasm.INPUTS if not p.startswith("sim/")]
@@ -1662,7 +1663,7 @@ def _execute(cmd, rest, cleanup):
         else:
             started = time.time()
             built_from = sim_tree()   # before the build: sim/ edited while it runs leaves a stamp that no longer matches
-            script, skip_note = wasm_script(force_demand, sim_changed_files(), demand_wasm_fresh())
+            script, skip_note = wasm_script(force_demand, sim_changed_files(paths=DEMAND_PATHS), demand_wasm_fresh())
             if skip_note:
                 print(skip_note)
             with contextlib.suppress(FileNotFoundError):

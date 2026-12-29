@@ -2951,7 +2951,9 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   (T-1277, T-1906, `app/src/game/income.ts`): each country charges the curve times its fare scale,
   by default its `incomeScale`: since T-2670 (Anita, 2026-11-06, notes/T-2668.md option N; T-1521 had
   India's income to the 0.7) the US's 11.6 times (its GDP per head at market rates over the US's)^0.5 in
-  tenths (the UK 9.3, Japan 7.3, Mexico and China 4.6, India 2.0, Nigeria 1.4). The power is the minutes
+  tenths (the UK 9.3, Japan 7.3, Mexico and China 4.6, India 2.0, Nigeria 1.6). In new and saved games, national income per head
+  counts as at least 2% of the US figure for all purposes, including running costs and upkeep (T-7690).
+  The power is the minutes
   a dollar's too (docs/demand-mode.md), so a default fare weighs the same with riders everywhere and
   fares follow income more gently than T-1521's: a US start's Japan $1.55, Mexico $1.00, India $0.45.
   The US keeps 11.6, so every saved curve charges the US as before; a save's start key from before

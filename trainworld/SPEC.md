@@ -152,7 +152,8 @@ line** is counted inside a pack, commute or outing [T-5980].
   the rest on the ratio of their costs [T-918]: rail's share is 1 / (1 + (rail / car)^3), so twice
   as dear gets 1 in 9, symmetric for the car, fading to nothing from 3 to 4 times either way; no
   rail constant (time and money alone), car ownership $2.10 a trip plus $0.1365 a km and 7 minutes to
-  park [T-636, T-637, T-938]; a school trip's car counts twice, pupils being driven [T-3624]. A fare dollar costs 4.4 x (GDP per head / $90,000)^-0.5 perceived
+  park [T-636, T-637, T-938]; a school trip's car counts twice, pupils being driven [T-3624]. National income per head counts as at least 2% of the US figure for all purposes [T-7690].
+  A fare dollar costs 4.4 x (GDP per head / $90,000)^-0.5 perceived
   minutes in the trip's country, GDP at market rates (the US 4.4, Japan 7.0, China 11.2, India 25),
   the car's money 3 everywhere [T-1277, T-1166, T-1521, T-2670]. The regional market's longer trips
   split among rail, car and plane by 1 / cost^8 [T-5573] and come from three income groups per country, each

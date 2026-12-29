@@ -54,7 +54,7 @@ by the ratio. **Catchment is soft** (T-090): there
 is no circle the player sees. A farther station makes the walk, and so the whole trip, worse, and
 the station loses riders where that trip gets worse than driving. **A fare dollar weighs by
 national income** (T-1277, with T-1166, T-1521; T-2670): 4.4 x (GDP per head / $90,000)^-0.5 perceived
-minutes, GDP per head at market rates, by the trip's country (each zone population's pack country, `Params::fare_w`, set by the
+minutes, GDP per head at market rates (at least 2% of the US figure), by the trip's country (each zone population's pack country, `Params::fare_w`, set by the
 demand worker through `set_fare_weight`; `app/src/game/income.ts`, `countryIncome.json`): the US
 4.4, Japan 7.0, China and Mexico 11.2, India 25. Since T-2670 (Anita, 2026-11-06, notes/T-2668.md
 option N; 0.7 before) the power is 0.5, the same as the fare scale's, so a default fare weighs the

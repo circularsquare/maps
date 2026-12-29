@@ -80,10 +80,17 @@ def _coarsen(fine, res):
     return lv
 
 
+def floor_income(countries):
+    minimum = 0.02 * next(c["gdp"] for c in countries if c["iso2"] == "US")
+    for country in countries:
+        country["gdp"] = max(country["gdp"], minimum)
+
+
 class WorldField:
     def __init__(self, path=BUILT / "world_field.npz"):
         z = np.load(path)
         self.countries = json.load(open(BUILT / "world_field.countries.json", encoding="utf-8"))["countries"]
+        floor_income(self.countries)
         gdp_c = np.array([c["gdp"] for c in self.countries] + [np.nan])
         country = z["country"].astype(np.int64)
         self.r5 = Level(5, z["h3"], z["lon"].astype(np.float64), z["lat"].astype(np.float64),
