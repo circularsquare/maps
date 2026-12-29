@@ -87,15 +87,14 @@ type Places = Pick<LineStats, "visits" | "vias">;
 /** A stop or waypoint as a click names it: its place on the line (`Visit.n`, `LineVia.n`) in the lists the player saw. */
 export type PlaceRef = { n: number; seen: Places };
 
-/** What stands at a place: a waypoint, or a stop of one way (a line's end is one of both), with its platform or its share of
- * the track. */
-interface Stand { n: number; what: string; plat: string; at: number }
-function standing({ visits = [], vias = [] }: Places): Stand[] {
-  const out: Stand[] = vias.map((v) => ({ n: v.n, what: `via/${v.edge}/${v.slot}`, plat: String(v.run), at: v.at }));
+/** What stands at each place: a stop of one way at a platform (a line's end is one of both ways), or a waypoint at a share of a
+ * way's track. */
+function standing({ visits = [], vias = [] }: Places): { n: number; what: string; at: number }[] {
+  const out = vias.map((v) => ({ n: v.n, what: `via/${v.run}/${v.edge}/${v.slot}`, at: v.at }));
   for (let k = 0; k + 6 < visits.length; k += 7) {
-    const [run, , node, n, side, plat] = visits.slice(k, k + 7), what = `${run}/${node}`;
+    const [run, , node, n, side, plat] = visits.slice(k, k + 7), what = `${run}/${node}/${side}/${plat}`;
     // (a lap's first stop is also its last)
-    if (!out.some((x) => x.n === n && x.what === what)) out.push({ n, what, plat: `${side}/${plat}`, at: 0 });
+    if (!out.some((x) => x.n === n && x.what === what)) out.push({ n, what, at: 0 });
   }
   return out;
 }
@@ -105,20 +104,12 @@ function standing({ visits = [], vias = [] }: Places): Stand[] {
 export function placeNow(st: Places | undefined, { n, seen }: PlaceRef): number | null {
   if (!st) return null;
   const was = standing(seen), now = st === seen ? was : standing(st);
-  const find = (it: Stand): number | null => {
+  const found = new Set(was.filter((x) => x.n === n).flatMap((it) => {
     // (a waypoint the map has just moved is not yet on the sim's decimetre)
-    const alike = (all: Stand[], anyPlat: boolean) => all.filter((x) => x.what === it.what && (anyPlat || x.plat === it.plat) && Math.abs(x.at - it.at) < 0.01).map((x) => x.n).sort((a, b) => a - b);
-    const same = (anyPlat: boolean) => {
-      const then = alike(was, anyPlat), left = alike(now, anyPlat);
-      return left.length === then.length ? left[then.indexOf(it.n)] : null;
-    };
-    const own = same(false);
-    if (own !== null) return own;
-    // a stop that has become the line's end is one with the other way's, on the platform trains arrive at
-    const end = same(true);
-    return end !== null && now.filter((x) => x.n === end).length > 1 ? end : null;
-  };
-  const found = new Set(was.filter((x) => x.n === n).map(find));
+    const alike = (all: typeof was) => all.filter((x) => x.what === it.what && Math.abs(x.at - it.at) < 0.01).map((x) => x.n).sort((a, b) => a - b);
+    const then = alike(was), left = alike(now);
+    return left.length === then.length ? [left[then.indexOf(n)]] : [];
+  }));
   return found.size === 1 ? [...found][0] : null;
 }
 
