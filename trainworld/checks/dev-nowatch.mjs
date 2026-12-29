@@ -10,6 +10,7 @@
 // TW_APP_DIR serves a copy of app/ instead (the world run's gate freezes one, T-2298); the copy needs node_modules,
 // a sibling `data` folder, and `sim/save-levels`, since vite.config.ts reads ../data/* and ../sim/save-levels.
 import { createHash } from 'node:crypto';
+import { createServer as httpServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,8 +18,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PLAY_DIR, playStates } from './lib/play-state.mjs';
 
 const ME = fileURLToPath(import.meta.url);
+const TREE = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 
-export function freshMiddleware(server, port, states = playStates(PLAY_DIR)) {
+export async function restartHosted(server, port, token, states = playStates(PLAY_DIR)) {
+  const game = states.game(port);
+  if (port === 8800 || !token || game?.token !== token || game.tree !== TREE) {
+    throw new Error('only this tree’s hosted game can restart Vite');
+  }
+  const before = server.httpServer;
+  await server.restart();
+  // Vite can log a configuration error and return with the old server still running.
+  if (server.httpServer === before || !server.httpServer?.listening) throw new Error('Vite restart failed, see vite.log');
+}
+
+export function freshMiddleware(server, port, states = playStates(PLAY_DIR), host = undefined) {
   const send = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -33,7 +46,7 @@ export function freshMiddleware(server, port, states = playStates(PLAY_DIR)) {
     }
     try {
       for (const env of Object.values(server.environments)) env.moduleGraph.invalidateAll();
-      send(res, 200, { ok: true });
+      send(res, 200, { ok: true, host });
     } catch (e) {
       send(res, 500, { ok: false, error: String(e?.message ?? e) });
     }
@@ -49,7 +62,24 @@ if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === ME.toLowerCase
   // T-5133: app/node_modules is a junction shared across worktrees, so Vite's default node_modules/.vite cache
   // is invalidated and raced on every time another tree starts Vite. Give each app root its own cacheDir in temp.
   const cacheDir = join(tmpdir(), 'tw-vite-cache', createHash('sha1').update(root.toLowerCase()).digest('hex').slice(0, 12));
-  const freshPlugin = { name: 'tw-fresh', configureServer(server) { server.middlewares.use('/__fresh', freshMiddleware(server, port)); } };
+  // Vite closes its own HTTP connections during restart, including any request to /__fresh.
+  let host;
+  if (process.argv.includes('--hosted') && port !== 8800) {
+    const control = httpServer(async (req, res) => {
+      res.setHeader('content-type', 'application/json');
+      try {
+        if (req.method !== 'POST') throw new Error('expected POST');
+        await restartHosted(server, port, req.headers['x-play-token']);
+        res.end(JSON.stringify({ ok: true }));
+      } catch (e) {
+        res.statusCode = 500;
+        res.end(JSON.stringify({ ok: false, error: e.message }));
+      }
+    });
+    await new Promise((done) => control.listen(0, '127.0.0.1', done));
+    host = { pid: process.pid, port: control.address().port };
+  }
+  const freshPlugin = { name: 'tw-fresh', configureServer(server) { server.middlewares.use('/__fresh', freshMiddleware(server, port, undefined, host)); } };
   const server = await createServer({ root, configFile: root + '/vite.config.ts', cacheDir, plugins: [freshPlugin], server: { port, strictPort: true, watch: null, hmr: false } });
   await server.listen();
   server.printUrls();

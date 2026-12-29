@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { refreshDevServer, runDo } from './play.mjs';
-import { freshMiddleware } from './dev-nowatch.mjs';
+import { loadPage, refreshDevServer, runDo, stopReason } from './play.mjs';
+import { freshMiddleware, restartHosted } from './dev-nowatch.mjs';
 import { ARTIFACTS } from './lib.mjs';
 import { actions } from './lib/actions.mjs';
 import { shotPath } from './lib/play.mjs';
@@ -300,6 +300,43 @@ test('shot moves the camera before settling when given at, skips camera without 
   await assert.rejects(run('shot("w", { zoom: 15 })'), /zoom needs at/);
   await assert.rejects(run('shot("w", { at: null, zoom: 15 })'), /zoom needs at/);
   assert.deepEqual(events, []);
+});
+
+test('a queued game can outwait its idle limit only while its hosted Vite lives', () => {
+  const conf = { idle: 30, host: { pid: 42, port: 43210 } };
+  const lastUsed = Date.now() - 31 * 60000;
+  assert.equal(stopReason(conf, 'waiting-core', lastUsed, pid => pid === 42), null);
+  assert.equal(stopReason(conf, 'waiting-core', lastUsed, () => false), 'hosted Vite exited');
+  assert.equal(stopReason(conf, 'ready', Date.now(), () => false), 'hosted Vite exited');
+});
+
+test('fresh reload restarts only the hosted Vite between pages with the same claim', async () => {
+  const events = [];
+  const lease = {
+    held: false,
+    take() { events.push('take'); this.held = true; },
+    drop() { events.push('drop'); this.held = false; },
+  };
+  const conf = { port: 6150, host: { pid: 42, port: 43210 } };
+  const state = { tree: resolve('.'), token: 'mine' };
+  const server = { restart() { events.push('restart'); this.httpServer = { listening: true }; } };
+  const game = (port) => port === conf.port ? state : null;
+  const page = {
+    conf, state, lease, save: (patch) => Object.assign(state, patch),
+    close: () => events.push('close'), open: () => events.push('open'),
+    async fetchFn(url, init) {
+      assert.equal(url, 'http://127.0.0.1:43210/');
+      await restartHosted(server, conf.port, init.headers['x-play-token'], { game });
+      return { ok: true, json: async () => ({ ok: true }) };
+    },
+  };
+  await loadPage(page);
+  await loadPage(page, { fresh: true });
+  await assert.rejects(restartHosted(server, 6150, 'other', { game }));
+  await assert.rejects(restartHosted(server, 6150, 'mine', { game: () => ({ ...state, tree: 'other' }) }));
+  await assert.rejects(loadPage({ ...page, conf: { ...conf, port: 8800 } }, { fresh: true }));
+  assert.deepEqual(events, ['take', 'open', 'close', 'restart', 'open']);
+  assert.equal(lease.held, true);
 });
 
 test('refreshDevServer skips 8800, passes optional game token, ignores older servers, and reports conflicts or failures', async () => {

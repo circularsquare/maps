@@ -7,7 +7,7 @@
 //   node trainworld/checks/play.mjs do '<calls>' [--timeout 60] [--full]      or  do --file probe.js
 //   node trainworld/checks/play.mjs sim <read> ['<json arg>']                  or  sim '<page expression>'
 //   node trainworld/checks/play.mjs edits <file.json>
-//   node trainworld/checks/play.mjs reload [<city|file.save>] [--banner-task T-####] (refreshes dev-nowatch modules first)
+//   node trainworld/checks/play.mjs reload [<city|file.save>] [--banner-task T-####] [--fresh] (restart hosted Vite)
 //   node trainworld/checks/play.mjs status | stop
 //
 // `--port` is your Vite's; leave it out when this tree has one game open. Quoting: from Git Bash the calls in
@@ -71,7 +71,7 @@ import { PLAY_DIR, alive, gameProcess, playStates } from './lib/play-state.mjs';
 import { randomBytes } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pinSelf } from './cores.mjs';
+import { pinSelf, queuePlaces } from './cores.mjs';
 import { blueprints, lineDrawn, placeStationEdit } from './lib/actions.mjs';
 import { SEE, STATE, newBanners, uncoveredBanners } from './lib/reads.mjs';
 import { setReadyWait } from './lib/ready.mjs';
@@ -105,7 +105,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a.startsWith('--')) {
       const k = a.slice(2), next = argv[i + 1];
-      if (['run', 'touch', 'phone', 'full', 'all'].includes(k)) opt[k] = true;
+      if (['run', 'touch', 'phone', 'full', 'all', 'fresh'].includes(k)) opt[k] = true;
       else { opt[k] = next; i++; }
     } else pos.push(a);
   }
@@ -161,23 +161,24 @@ function checkBannerTask(opt) {
 
 // ---- the commands
 
-export async function refreshDevServer(port, { token = null, fetchFn = fetch } = {}) {
+export async function refreshDevServer(port, { token = null, restart = null, fetchFn = fetch } = {}) {
   if (port === 8800) return { ok: true, skipped: true };
   let r;
   try {
     const headers = { accept: 'application/json' };
     if (token) headers['x-play-token'] = token;
-    r = await fetchFn(`http://localhost:${port}/__fresh`, {
+    r = await fetchFn(restart ? `http://127.0.0.1:${restart}/` : `http://localhost:${port}/__fresh`, {
       method: 'POST',
       headers,
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(restart ? 60000 : 5000),
+      redirect: 'error',
     });
   } catch (e) {
     return { ok: false, error: `dev server refresh on :${port} failed: ${e.message}` };
   }
-  if (r.status === 404) return { ok: true, skipped: true };
-  if (r.ok) return { ok: true };
+  if (!restart && r.status === 404) return { ok: true, skipped: true };
   const body = await r.json().catch(() => null);
+  if (r.ok && (!restart || body?.ok)) return body?.host ? { ok: true, host: body.host } : { ok: true };
   return { ok: false, error: body?.error ?? `dev server refresh on :${port} failed: HTTP ${r.status}` };
 }
 
@@ -205,14 +206,14 @@ async function start({ pos, opt }) {
   // the page ("New York could not load", each ghost waiting on a mask that never comes)
   if (base && port !== 8800) fail(`--base is for 8800's build; a Vite on :${port} serves the game at its root`);
   try { await fetch(url, { signal: AbortSignal.timeout(5000) }); } catch { fail(`no Vite on :${port}: node trainworld/checks/dev-nowatch.mjs ${port}`); }
-  if (port !== 8800) {
-    const fresh = await refreshDevServer(port);
-    if (!fresh.ok) fail(fresh.error);
-  }
+  const fresh = await refreshDevServer(port);
+  if (!fresh.ok) fail(fresh.error);
+  if (opt['vite-pid'] && fresh.host?.pid !== Number(opt['vite-pid'])) fail('Vite does not belong to this runner');
   mkdirSync(DIR, { recursive: true });
   const fd = openSync(logPath(port), 'w');
   const conf = { port, url, what, save, mode: opt.mode ?? null, run: !!opt.run, query: opt.query ?? '', size: opt.size ?? (opt.phone ? '412x915' : null), touch: !!opt.touch || !!opt.phone, phone: !!opt.phone, via: opt.via ?? 'post', idle: Number(opt.idle ?? 30), bannerTask };
   if (opt.cores) env.TW_CORES_WANT = String(opt.cores);
+  if (opt['vite-pid']) conf.host = fresh.host;
   // cwd outside the tree, so the open game never holds a tree a landing wants to remove
   const child = spawn(process.execPath, [ME, 'serve', JSON.stringify(conf)], { cwd: DIR, detached: true, stdio: ['ignore', fd, fd], windowsHide: true, env });
   child.unref();
@@ -257,7 +258,15 @@ function canStop(s, owner) {
 async function client(cmd, { pos, opt }) {
   if (cmd === 'status') {
     const all = games();
-    for (const g of all) console.log(`:${g.port} ${g.what} ${g.owner === 'unknown' ? 'unknown' : g.phase}, pid ${g.pid}, ${g.cores} cores, since ${new Date(g.startedAt).toLocaleTimeString()}, tree ${g.tree}`);
+    let places;
+    for (const g of all) {
+      let phase = g.owner === 'unknown' ? 'unknown' : g.phase;
+      if (phase === 'waiting-core') {
+        const place = (places ??= queuePlaces()).get(g.claim);
+        phase = place ? `waiting for cores, place ${place}` : 'waiting for cores';
+      }
+      console.log(`:${g.port} ${g.what} ${phase}, pid ${g.pid}, ${g.cores} cores, since ${new Date(g.startedAt).toLocaleTimeString()}, tree ${g.tree}`);
+    }
     if (!all.length) console.log('no games open');
     return;
   }
@@ -293,6 +302,10 @@ async function client(cmd, { pos, opt }) {
     const bannerTask = checkBannerTask(opt);
     body = what ? { what, save: /\.save$/i.test(what) || existsSync(what) ? resolve(what) : null, bannerTask }
       : ('banner-task' in opt ? { bannerTask } : {});
+    if (opt.fresh) {
+      if (s.tree !== TREE || s.port === 8800) fail('--fresh requires this tree’s hosted game');
+      body.fresh = true;
+    }
   } else fail(`unknown command ${cmd}`);
   const r = await call(s, cmd, { ...body, timeout }, timeout);
   for (const line of r.aimMoves ?? []) console.error(line);
@@ -310,15 +323,43 @@ function killChrome(profile) {
 
 // ---- the game process
 
+export function stopReason(conf, phase, lastUsed, isAlive = alive) {
+  if (conf.host) {
+    if (!isAlive(conf.host.pid)) return 'hosted Vite exited';
+    if (phase === 'waiting-core') return null;
+  }
+  return Date.now() - lastUsed > conf.idle * 60000 ? `unused for ${conf.idle} min` : null;
+}
+
+export async function loadPage({ lease, save, close, open, conf, state, fetchFn }, reload) {
+  if (reload?.fresh && (!conf.host || conf.port === 8800)) throw new Error('--fresh requires a hosted game');
+  try {
+    if (lease && !lease.held) {
+      save({ phase: 'waiting-core' });
+      await lease.take();
+    }
+    if (reload) {
+      await close();
+      save({ phase: 'loading' });
+      const fresh = await refreshDevServer(conf.port, { token: state.token, restart: reload.fresh && conf.host.port, fetchFn });
+      if (!fresh.ok) throw new Error(fresh.error);
+    }
+    return await open();
+  } catch (e) {
+    save({ phase: 'failed', error: e.message.split('\n')[0] });
+    throw e;
+  }
+}
+
 async function serve(conf) {
   const { launchGames } = await import('./lib/play.mjs');
   const { corePlan } = await import('./cores.mjs');
   // lazy: a blocking claim would leave the control port dead while it waits for room
-  const plan = corePlan({ lazy: true }), lease = plan?.lease ?? null;
+  const plan = corePlan({ lazy: true, hosted: !!conf.host }), lease = plan?.lease ?? null;
   const state = { port: conf.port, pid: process.pid, tree: TREE, what: conf.what, bannerTask: conf.bannerTask ?? null, openingBanners: [], phase: 'starting', startedAt: Date.now(), log: logPath(conf.port), token: randomBytes(12).toString('hex'), ctl: null, cores: plan?.n ?? null, profile: null };
   const save = (patch) => { Object.assign(state, patch); writeState(state); };
   const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
-  save({});
+  save({ claim: lease?.name });
 
   const coreWait = `${state.cores} free cores from the ledger (cores.py list shows the queue)`;
   let gamesOf = null, g = null, lastErr = 0, lastUsed = Date.now(), busy = null, loaded;
@@ -370,21 +411,21 @@ async function serve(conf) {
       } catch (e) {
         return reply({ ok: false, ms: Date.now() - t0, error: e.message });
       }
-      if (state.phase === 'failed') return reply({ ok: false, ms: Date.now() - t0, error: state.error });
       // one call at a time: a later one waits for the earlier to end
       while (busy) {
         if (Date.now() > deadline) return reply({ ok: false, ms: Date.now() - t0, error: `busy: a ${busy.what} call started ${Math.round((Date.now() - busy.at) / 1000)} s ago is still running` });
         await Promise.race([busy.p, new Promise((r) => setTimeout(r, 250))]);
       }
+      if (state.phase === 'failed' && what !== 'reload') return reply({ ok: false, ms: Date.now() - t0, error: state.error });
       let done;
       const mine = { what, at: Date.now(), aimMoves: [], p: new Promise((r) => { done = r; }) };
       busy = mine;
       let out;
       try {
         const run = handle(what, body, deadline);
-        // a body still running at its timeout keeps the game for 10 s more at most
+        // A reload must finish replacing the page before another call can use it.
         run.finally(() => { if (busy === mine) { busy = null; done(); } }).catch(() => {});
-        setTimeout(() => { if (busy === mine) { log(`${what}: still running 10 s past its timeout; the next call goes ahead`); busy = null; done(); } }, deadline - Date.now() + 10000);
+        if (what !== 'reload') setTimeout(() => { if (busy === mine) { log(`${what}: still running 10 s past its timeout; the next call goes ahead`); busy = null; done(); } }, deadline - Date.now() + 10000);
         out = { ok: true, ms: 0, result: await Promise.race([run, timeoutAt(deadline, () => `the ${what} call (its --timeout)`)]) };
       } catch (e) {
         out = { ok: false, ms: 0, error: String(e?.message ?? e).split('\n').slice(0, 3).join(' ') };
@@ -432,11 +473,7 @@ async function serve(conf) {
     if (what === 'reload') {
       const target = body.what ?? state.what, savePath = body.what ? body.save : conf.save;
       const nextTask = 'bannerTask' in body ? body.bannerTask : state.bannerTask;
-      await g?.close().catch(() => {});
-      g = null;
-      const fresh = await refreshDevServer(conf.port, { token: state.token });
-      if (!fresh.ok) throw new Error(fresh.error);
-      const loadS = await open(target, savePath, nextTask);
+      const loadS = await load(target, savePath, nextTask, body);
       return { reopened: target, loadS };
     }
     throw new Error(`unknown call ${what}`);
@@ -447,30 +484,47 @@ async function serve(conf) {
     return g.page.evaluate(PAGE_EXPR, read);
   }
 
-  // stop after `idle` minutes unused, so a forgotten game does not keep its memory
-  setInterval(() => { if (Date.now() - lastUsed > conf.idle * 60000) { log(`unused for ${conf.idle} min`); shutdown(0); } }, 30000).unref();
+  setInterval(() => {
+    const reason = stopReason(conf, state.phase, lastUsed);
+    if (reason) { log(reason); shutdown(0); }
+  }, 30000).unref();
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => shutdown(0));
 
-  try {
+  async function load(target, savePath, bannerTask, reload) {
     const t0 = Date.now();
-    save({ phase: 'waiting-core' });
-    await lease?.take();
-    save({ phase: 'launching' });
-    gamesOf = await launchGames({ prefix: `tw-play-${conf.port}-`, size: [w || 1400, h || 900], touch: conf.touch, ...(conf.phone ? PHONE : {}) });
-    save({ profile: gamesOf.chrome.profile, phase: 'loading' });
-    await open(conf.what, conf.save);
-    save({ phase: 'ready', loadS: Math.round((Date.now() - t0) / 100) / 10 });
-    loaded();
+    const loadS = await loadPage({
+      lease, save, conf, state,
+      async close() {
+        await g?.close().catch(() => {});
+        g = null;
+      },
+      async open() {
+        lastUsed = Date.now();
+        if (!gamesOf) {
+          save({ phase: 'launching' });
+          gamesOf = await launchGames({ prefix: `tw-play-${conf.port}-`, size: [w || 1400, h || 900], touch: conf.touch, ...(conf.phone ? PHONE : {}) });
+        }
+        save({ profile: gamesOf.chrome.profile, phase: 'loading' });
+        return open(target, savePath, bannerTask);
+      },
+    }, reload);
+    save({ phase: 'ready', error: null, loadS: Math.round((Date.now() - t0) / 100) / 10 });
     lastUsed = Date.now();
+    return loadS;
+  }
+
+  try {
+    await load(conf.what, conf.save);
   } catch (e) {
     log('failed:', e.message);
     // After start times out, the worker may only connect after the failure. Keep the control
     // port available until stop or idle expiry, without holding Chrome or a core.
-    save({ phase: 'failed', error: e.message.split('\n')[0] });
-    loaded();
     for (const p of gamesOf?.chrome?.ctx?.pages?.() ?? []) log('page', p.url(), JSON.stringify(await p.evaluate(() => ({ tw: !!window.tw, world: !!window.tw?.world?.value, tools: !!window.tw?.tools, demand: !!window.twDemand?.client, lastLoad: window.tw?.client?.lastLoad ?? null, lines: window.tw?.world?.value?.save?.lines?.length })).catch((x) => x.message)));
     await closeBrowser();
+    gamesOf = g = closing = null;
     lease?.drop();
+  } finally {
+    loaded();
   }
 }
 

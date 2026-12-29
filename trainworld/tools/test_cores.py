@@ -395,6 +395,30 @@ class Room(unittest.TestCase):
             self.m.cmd_list()
         return out.getvalue().splitlines()
 
+    def test_owner_wait_keeps_its_place_past_half_an_hour(self):
+        self.busy_on(range(2, 15))
+        self.ledger(self.row("a", 12, 600))
+        now = time.time()
+        places = []
+
+        def advance(_seconds):
+            nonlocal now
+            places.append(self.m.load_waiting()[0]["t"])
+            now += 1801
+            if len(places) == 2:
+                self.busy_on([])
+            self.assertLessEqual(len(places), 2)
+
+        with mock.patch.object(time, "time", side_effect=lambda: now), mock.patch.object(time, "sleep", advance), \
+                mock.patch.object(self.m, "ancestors", return_value=[]), redirect_stdout(io.StringIO()), \
+                redirect_stderr(io.StringIO()), mock.patch.object(sys, "argv", [
+                    "cores.py", "claim", "3", "game", "--pid", str(os.getpid()), "--timeout", "owner"]):
+            self.m.main()
+        self.assertEqual(len(places), 2)
+        self.assertEqual(places[0], places[1])
+        self.assertEqual(self.m.load()[1][-1]["name"], "game")
+        self.assertFalse(self.m.load_waiting())
+
     def test_the_measurement_decides_not_the_ledgers_sum(self):
         self.ledger(self.row("a", 12, 600), self.row("b", 8, 600))
         self.assertEqual(self.claim(2), (2, None))

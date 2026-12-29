@@ -67,8 +67,14 @@ export function ownerAlive(pid, since, born) {
   return out === '1' ? true : out === '0' ? false : null;
 }
 
+export function queuePlaces() {
+  const r = spawnSync(pythonExe(), [TREE + 'cores.py', 'list'], { encoding: 'utf8', windowsHide: true, timeout: 10000 });
+  const rows = (r.stdout ?? '').matchAll(/^waiting for \d+: (.+?) \(pid /gm);
+  return new Map(Array.from(rows, (row, i) => [row[1], i + 1]));
+}
+
 /** A claim of `n` cores that is taken and given back without blocking the process. */
-function lease(name, n) {
+function lease(name, n, hosted) {
   const ledger = (args) => new Promise((done) => {
     const p = spawn('python', [TREE + 'cores.py', ...args], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
     let out = '';
@@ -83,7 +89,7 @@ function lease(name, n) {
     /** resolves once the claim is held; rejects when the ledger gave none (timeout); a call while one is waiting joins it */
     take() {
       if (held) return Promise.resolve();
-      pending ??= giving.then(() => ledger(['claim', String(n), name, '--pid', String(process.pid), '--timeout', String(process.env.TW_CORES_TIMEOUT ?? 1800), 'Playwright check']))
+      pending ??= giving.then(() => ledger(['claim', String(n), name, '--pid', String(process.pid), '--timeout', hosted ? 'owner' : String(process.env.TW_CORES_TIMEOUT ?? 1800), 'Playwright check']))
         .then(({ code, out }) => {
           if (code !== 0 || !(Number(out.trim().split('\n').at(-1)) >= 1)) throw new Error('no core from the ledger (see above)');
           held = true;
@@ -104,14 +110,14 @@ function lease(name, n) {
  * runs on, null when unknown (no pinning on this system). `lazy`: no claim now, but `lease` to take and drop it (null
  * when TW_CORES gives the process its cores). The first call decides.
  */
-export function corePlan({ lazy = false } = {}) {
+export function corePlan({ lazy = false, hosted = false } = {}) {
   if (PLAN !== null) return PLAN.off ? null : PLAN;
   if (process.env.TW_NOPIN) { PLAN = { off: true }; return null; }
   const total = cpus().length;
   const name = `check-${basename(process.argv[1] ?? 'node').replace(/\.mjs$/, '')}-${process.pid}`;
   const owned = process.env.TW_CORES;
   const want = Math.max(1, Math.min(total, Math.floor(Number(owned || (process.env.TW_CORES_WANT ?? 3)))));
-  const lazyLease = lazy && !owned ? lease(name, want) : null;
+  const lazyLease = lazy && !owned ? lease(name, want, hosted) : null;
   let n = want, claimed = null;
   if (!owned && !lazy) {
     const min = Math.min(want, Number(process.env.TW_CORES_MIN ?? 2));

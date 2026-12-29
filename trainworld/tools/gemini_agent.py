@@ -281,7 +281,7 @@ def summary(sess, tree, minutes, undelivered=0, questions=None):
     return ", ".join(parts)
 
 
-GAME_TEXT = """- A game is open for you: {what}, paused, on :{port}, in a Vite and a headless Chrome that this run started outside your\n  tool calls and stops when you finish. Use only play.mjs do | sim | edits | reload | status, with calls in quotes (one game\n  in your tree, so --port is optional). Don't run play.mjs start, stop or serve, or your own Vite for it: a process you\n  start in a tool call ends with the call. For another city or save, or to pick up your latest edits, use play.mjs reload [<city|file.save>]."""
+GAME_TEXT = """- A game is open for you: {what}, paused, on :{port}, in a Vite and a headless Chrome that this run started outside your\n  tool calls and stops when you finish. Use only play.mjs do | sim | edits | reload | status, with calls in quotes (one game\n  in your tree, so --port is optional). Don't run play.mjs start, stop or serve, or your own Vite for it: a process you\n  start in a tool call ends with the call. For another city or save, or to pick up your latest edits, use play.mjs reload [<city|file.save>].\n  A full queue keeps your place. Check play.mjs status. For stale code or a failed load, restart your Vite and page with\n  node trainworld/checks/play.mjs reload --fresh. If the game fails, keep working and report what you could not check."""
 GAME_NONE = "- No game is open for you. A process you start in a tool call ends with the call, so play.mjs can't keep a game here."
 GAME_FAILED = "- A game could not be opened for you (" + "{err}" + "). Work without one and say so in your report."
 
@@ -350,7 +350,7 @@ def open_game(tree, what, timeout_min, run_dir, say, banner_task=None):
     port = free_port()
     vite_log = run_dir / "vite.log"
     with open(vite_log, "w", encoding="utf-8") as log:
-        vite = subprocess.Popen(["node", str(tree / "trainworld" / "checks" / "dev-nowatch.mjs"), str(port)], cwd=str(tree),
+        vite = subprocess.Popen(["node", str(tree / "trainworld" / "checks" / "dev-nowatch.mjs"), str(port), "--hosted"], cwd=str(tree),
                                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, close_fds=True,
                                 creationflags=0x08000000 | 0x200)   # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP
     game = {"port": port, "vite_pid": vite.pid, "vite_born": run_history.born(vite.pid)}
@@ -368,7 +368,7 @@ def open_game(tree, what, timeout_min, run_dir, say, banner_task=None):
                     raise RuntimeError("Vite not answering after 120 s")
                 time.sleep(1)
         cmd = ["node", "trainworld/checks/play.mjs", "start", target, "--port", str(port),
-               "--idle", str(timeout_min), "--timeout", "150"]
+               "--idle", str(timeout_min), "--timeout", "150", "--vite-pid", str(vite.pid)]
         if banner_task:
             cmd += ["--banner-task", banner_task]
         code, out = sh(cmd, cwd=tree, timeout=240)
