@@ -23,11 +23,16 @@ EXPRESS = {"ja": "急行", "ko": "급행", "ru": "экспресс", "zh-Hans": 
 HAN = r"㐀-鿿"
 SCRIPT = {"ja": f"[ぁ-ヿ{HAN}]", "ko": "[가-힣]", "ru": "[А-яЁё]", "ar": "[ء-ي]",
           "zh-Hans": f"[{HAN}]", "zh-TW": f"[{HAN}]"}
+CODE = re.compile(r"[A-Z\d;]+")
 BRACKETS = re.compile(r"\([^)]*\)|（[^）]*）|\[[^]]*\]")
 
 
+def folded_name(name):
+    return realauto.fold(name).replace(" ", "").replace("_", "")
+
+
 def key(name):
-    return realauto.fold(BRACKETS.sub("", name)).replace(" ", "").replace("_", "")
+    return folded_name(BRACKETS.sub("", name))
 
 
 def in_script(name, lang):
@@ -39,8 +44,31 @@ def translation(tags, lang, cc):
     if tagged:
         return tagged
     name = tags.get("name", "").strip()
-    if lang == LOCAL.get(cc) and in_script(name, lang) and not any("LATIN" in unicodedata.name(c, "") for c in name):
+    if lang != LOCAL.get(cc) or not in_script(name, lang):
+        return ""
+    if not any("LATIN" in unicodedata.name(c, "") for c in name):
         return name
+    label = tags.get("name:en", "").strip()
+    # A code can be the only difference between two stations.
+    if CODE.fullmatch(label):
+        return ""
+    english = folded_name(label)
+    if not english:
+        return ""
+    # Match on folded text but slice the original so local qualifiers survive.
+    for i in range(1, len(name)):
+        if name[i - 1].isalnum() and name[i].isalnum():
+            continue
+        left, right = name[:i], name[i:]
+        for part, local in ((left, right), (right, left)):
+            if folded_name(part) != english:
+                continue
+            local = local.strip(" \t\n\u00a0\u3000/／|｜:：‐‑–—-")
+            if not in_script(local, lang) or re.search(r"[()（）\[\]]", BRACKETS.sub("", local)):
+                continue
+            if all(c.isspace() or c.isdigit() or unicodedata.category(c).startswith("P")
+                   or in_script(c, lang) for c in local):
+                return local
     return ""
 
 
@@ -112,7 +140,7 @@ def numbered(lang):
 def route_names(label, ids, routes, cc, langs):
     if match := re.fullmatch(r"Line (\d+)", label):
         return {lang: numbered(lang).format(n=match[1]) for lang in langs}
-    if not label or re.fullmatch(r"[A-Z\d;]+", label):
+    if not label or CODE.fullmatch(label):
         return {}
     counts = Counter()
     candidates = {}

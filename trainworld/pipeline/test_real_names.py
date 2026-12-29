@@ -90,6 +90,37 @@ class RealNamesTest(unittest.TestCase):
         self.assertEqual(names.translation({"name": "台北"}, "ja", "tw"), "")
         self.assertEqual(names.translation({"name": "台北 Taipei"}, "zh-TW", "tw"), "")
 
+    def test_bilingual_local_name(self):
+        for name, english, expected in [
+            ("青衣 Tsing Yi", "Tsing Yi", "青衣"),
+            ("TSING-YI / 青衣", "Tsing Yi", "青衣"),
+            ("上環（西港城）總站 - Western Market Terminus", "Western Market Terminus", "上環（西港城）總站"),
+            ("青衣 Tsing Yi East", "Tsing Yi", ""),
+            ("青衣 Tsing Yi (East)", "Tsing Yi", ""),
+            ("青衣 (East) Tsing Yi", "Tsing Yi", ""),
+            ("青衣 (Москва) Tsing Yi", "Tsing Yi", ""),
+            ("青衣 Tsing Yi (East)", "Tsing Yi (East)", "青衣"),
+            ("Tsing Yi2 青衣", "Tsing Yi", ""),
+            ("青衣 2Tsing Yi", "Tsing Yi", ""),
+            ("青衣 Москва Tsing Yi", "Tsing Yi", ""),
+            ("Tsing Yi", "Tsing Yi", ""),
+        ]:
+            with self.subTest(name=name):
+                tags = {"name": name, "name:en": english}
+                self.assertEqual(names.translation(tags, "zh-TW", "hk"), expected)
+        tags = {"name": "الحي R1", "name:en": "R1"}
+        self.assertEqual(names.translation(tags, "ar", "eg"), "")
+        self.assertEqual(names.translation({**tags, "name:en": "R1 (East)"}, "ar", "eg"), "")
+        self.assertEqual(names.translation({**tags, "name:ar": "الحي الأول"}, "ar", "eg"), "الحي الأول")
+
+    def test_bilingual_route(self):
+        tags = {"name": "本線2 Main Line 2", "name:en": "Main Line 2"}
+        self.rels[1][0].update(tags)
+        self.save["lines"][0]["name"] = "Main Line 2"
+        self.assertEqual(self.build()["lines"][0][2]["ja"], "本線2")
+        self.assertEqual(names.translation(tags, "ja", "jp"), "本線2")
+        self.assertEqual(names.translation({**tags, "name:ja": "別名"}, "ja", "jp"), "別名")
+
     def test_freeze_includes_only_save_and_names(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(freeze.shared_lock, "read_json", return_value={"cities": []}):
             real = Path(tmp, "data/packs/real")
