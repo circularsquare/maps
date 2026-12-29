@@ -16,7 +16,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - track-simplify | Track simplification | Post-T-5414 core simplification chain (T-5490 -> T-5472 -> T-5484 -> T-5532 -> T-5486 -> T-5475), test trimming, and post-0.5 track model cleanup. | update:track-stations
 - rebuild-track | Rebuild built track | Changing built track's level or kind in place. Rebuilding landed; the preview before you pay is left. | update:track-stations | done:2026-11-28
 - trams | Trams | Trams after their release: snapping to real light rail, shorter ramps, crossing water on a road bridge.
-- buses | Buses, BRT and ferries | Bus balance against trams and a possible BRT upgrade, long distance buses, and small bus and ferry fixes. | done:2026-12-24
+- buses | Buses, BRT and ferries | Bus balance against trams and a possible BRT upgrade, long distance buses, and small bus and ferry fixes.
 - track-speed | Track speed, slopes and maglev | Ideas that change how fast trains go on track: slopes slowing trains, a speed cap in mountains, maglev.
 - other-modes | Monorail, cable cars and more modes | New niche modes (monorail, cable cars, later maybe planes) and a setting to hide the modes a player doesn't use.
 - terrain | Terrain | The terrain under track prices: worldwide blocks, hexagon cells, water depth. | done:2026-12-21

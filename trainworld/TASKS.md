@@ -90,9 +90,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8217 [P3] {L:edit-speed} {waits:T-8179 on master, same files; plan notes/T-8217-plan-2.md} Far waypoints on big networks take up to a minute
   - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
-- T-8269 [P1] {L:edit-speed} The diagnostics recorder logs slow frames
-  - Context: Anita 12-29: the game feels choppy only on big saves, she can't say when, and offered to play normally while everything is recorded. The recorder logs freezes and edits, not frames. Plan: notes/T-8269-plan.md.
-  - Goal: A diagnostics file says when frames were slow, what ran in them and what the player was doing
 - T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md); after T-8311's run} Deleting a long track on a big save doesn't hang
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
   - Goal: A long delete on a big save answers quickly, and the reported hang is fixed or ruled out
@@ -254,7 +251,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
   - Goal: Owner shares edit access to a save with friends under an owner-wins lock.
-- T-5520 [P3] {L:community} Investigate repeated network too big to share errors
+- T-5520 [P3] {L:community} Investigate repeated network too big to share errors (taking, 2026-12-29, agent t5520)
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
 - T-8264 [P3] {L:community} The server keeps modded scores, marked and hidden
@@ -264,7 +261,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
-- T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades (taking, 2026-12-29, agent t5266)
+- T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
@@ -450,6 +447,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops.
 
 ## Held features
+- T-8317 [P3] {L:buses} {waits:0.6 released, then the bus update with her} A clearer rule for how fast buses run
+  - Context: Anita 12-29, for a bus update after 0.6: 'look at making a better / more transparent system for bus speed'. Today: 85% of a car's speed on that road, never under 25 km/h, 28 s a stop, local streets near stops and line ends (wiki/buses.md, sim/src/track/streets.rs).
+  - Goal: A player can see why a bus line is as fast as it is and what would make it faster
+- T-8318 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Double decker buses
+  - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Prices, sizes and where they pay are hers to see first.
+  - Goal: A bus line can run double deckers, better on busy lines with few stops
+- T-8319 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Coaches for long bus lines
+  - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
+  - Goal: A long line with few stops is faster with coaches than with city buses
+- T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
+  - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
+  - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
