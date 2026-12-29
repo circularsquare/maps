@@ -1,5 +1,7 @@
 # T-8252 plan: a stop only one direction makes is marked as such
 
+**Call made mid-build, 12-29 09:20 (orchestrator, to t8252):** The plan was finished after you started (commit 8cd46fef5): read trainworld/notes/T-8252-plan.md in the main folder again before you go on. New: change 7, 'lost a stop' compares the stations either way calls at, not the line's list (no new text), and a line on Exact in the tests (Helsinki 49, Sao Paulo R3) whose Exact goes off keeps its one-way stops when a station both ways use is added. If change 7 needs a file you don't hold, take it and name it in the report.
+
 By the track lead, 12-29, after `T-8065-line50-review.md` (Opus) and `T-8252-lines.md`. Master as of 86cd9dc41 (T-8065 landed). My runs are on copies in memory, on the WASM built 12-29 07:23, before that landing. Checked (`T-8252-check.md`, pass with fixes, all worked in; change 7 and the tests of the notice came later and passed a second check, `T-8252-check-2.md`). Scripts: `artifacts/trainworld/scratch/track-lead/e183.mjs` to `e192.mjs`.
 
 ## What was found
