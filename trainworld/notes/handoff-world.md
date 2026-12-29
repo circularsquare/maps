@@ -23,7 +23,7 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 - **T-8162, Malaysia and Brunei: job t8162-malaysia started 23:05**, about 1.5 h (log artifacts/trainworld/rebuildq/t8162-malaysia-20261228-230535.log; orchestrator 11 was told of the start, tell it of the end).
   Code is on master (9b1c237c9). The live plan has the six zones (huk jea lwa nba skz tbb) and kuh and gad grown, no other row changed; plan before: K/world_plan-before.json. Preflight 0 flags.
   **Four shown names are not set**: huk Gerik (alias Hulu Perak), lwa Limbang (Lawas), skz Marudi (Subis), tbb Kapit (Tatau). The code guard refuses an orchestrator's edit of app/src/game/zone-names.json although
-  docs/adding-a-country.md gives that file to world data, and landings refuse it too. Asked Anita 12-28 (asks.py). Don't write it another way before she answers. The solve may name some by itself (zone-shown.json): look first.
+  docs/adding-a-country.md gives that file to world data, and landings refuse it too. Her yes is below. The solve may name some by itself (zone-shown.json): look first.
   After the job: fits and gate, the map, names, freeze, sync, docs/zones.md and data-register.md, strike T-5276 in zone-fixes-by-country.md, changelog item, close the task.
 - **T-8110, airports: the 15 rows are on master** (cdf38d749). Nine of the 13 zones have no res-9 copy and the step refused them; the fix is built in tree t8110b (plan notes/T-8110-plan.md, check passed), reviewed 22:58
   with three findings, builder resumed 23:03. Then: review again, land, and after the Malaysia job the pass over 13 zones (P/ids_13.txt, market P/market_ids_all13.txt; expected figures P/e_expect.py):
@@ -32,7 +32,7 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 - **T-7690 (no country's income under 0.02 of the US) lands right after the Malaysia job** (orchestrator 11, 12-28 23:1x): tell it when the job has ended, and start no other queue job or light pass until it says T-7690 is in.
   Then: `start_difficulty.py --tiers` before the next freeze (only Aleppo's label should change); countryIncome.json is no longer a run's output; the next market step redoes every row, so the airport pass's
   market step must cover all zones, not only P/market_ids_all13.txt, and its rows can't be compared digit for digit (South Africa and Lesotho shift slightly). A repair of the live version must not take that commit.
-- Asked Anita 12-28: the four Malaysian names, a-2026-12-28-71.
+- **Four Malaysian names: Anita said yes 12-28** (a-2026-12-28-71): after the job ends, use the guard's own exception file (30 min, its message names the path) for these four lines in zone-names.json and nothing else.
 - Then the campus cleanup.
 
 ## Next
