@@ -24,7 +24,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} Mode choice, long trips and borders in the demand rules
+- T-6852 [P2] {L:world-tooling} {waits:T-3744, which holds a file it changes} Mode choice, long trips and borders in the demand rules
   - Context: Who travels, where to and the calendar stand in docs/demand-rules.md with 54 rows (12-28). Left: mode choice and capacity, long trips and borders, then counting it like track's; six comments in sim/ still name the old docs. Plan: notes/T-6852-plan.md
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
@@ -379,7 +379,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8218 [P3] {L:track-rework} {waits:T-8179 part 1 on master, whose code it uses} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
-- T-8221 [P2] {L:track-rework} Automatic flyovers go toward the level the branch ends on
+- T-8221 [P2] {L:track-rework} Automatic flyovers go toward the level the branch ends on (taking, 2026-12-29, agent t8221)
   - Context: Anita 12-28: a branch from 0 to -1 flies over (0, +1, -1); it should fly under and stay there. One going to +1 shouldn't go up, down and up again. Cause (flyover.rs, read only): ramp_leg never looks at the end level; lay_flyover only joins the legs on the main's level. Her words and an idea: notes/T-8221.md. After T-8192.
   - Goal: A crossing leg ramps once, toward the level the drawn route ends on, and stays there where it fits
 - T-8229 [P3] {L:track-rework} {waits:Anita's yes (the map would jump to the fault)} A refused Construct says which piece is at fault
@@ -388,6 +388,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8235 [P3] {L:track-rework} {waits:T-8179 part 1 on master; plan T-8235-plan.md, Astra, Opus reviews} Joined track beside a station meets after an edit
   - Context: Seven joins between doubles or wider stand 3 or 6 m apart, all beside a station, in two players' games: six in the New York save, one in a big Italian one. Plan T-8235-plan.md (track lead): mend at nodes where the edit changes a push; I8 compares partners after an edit; one run tells why 200 m is refused.
   - Goal: Joined track meets after its station is edited, and why 200 m is refused is known
+- T-8237 [P3] {L:track-rework} {waits:T-8221, whose code it changes} Curved routes ramp once too, whichever way they're drawn
+  - Context: T-8221 made a drawn route with ends one level apart change level once, on straight routes. With corners, ramped looks only at the middle corner's level (wasm/bridges.rs:171), so a branch from a -1 main to open ground crosses a ground double flat, and between two mains the direction drawn matters. Master too. Opus's third point, review t8221d-opus.md.
+  - Goal: A curved route crosses track on its way as a straight one does
 - T-7791 [P3] {L:timetables} {waits:her answer on the design (asks.py)} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -435,9 +438,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-7992 [P3] {L:code-health} {waits:cloud builder A has it (claude/t-7992, 100 test files, by its own script)} Take the two unused times out of the line setters
-  - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
-  - Goal: The setters take no times, and tests that need odd ones say so in one place.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
@@ -459,6 +459,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8110 [P2] {L:airports} {waits:world data's word tonight, 12-28 (its big run)} Dublin and 24 other airports get airport trips
   - Context: The code is on master. Left: one airports pass over 13 zones and Sibu, the market step over all zones, freeze and sync. Eleven airports still have no row: UBN, AVV and VVI have a rough figure, the other eight none (notes/T-8110.md).
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
+- T-8236 [P3] {L:airports} Airport and school steps use the zone's own shipped outline
+  - Context: On a zone without an outline work file, tier0 --airports and --education build the outline again: they download the country's Geofabrik file, overwrite the live outline, and collide when two zones share a file. The 12-29 pass did this for nine zones (put back by hand). See notes/T-8110.md.
+  - Goal: The steps read data/packs' outline, download nothing and write no outline.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
