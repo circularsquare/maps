@@ -254,7 +254,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418)
+- T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
@@ -274,13 +274,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out
   - Context: Anita 12-28: 'we should move the zoom level at which we start bundling out by 2x. so like keep lines drawing on their track for 2x more zoomed out. might actually want 4x tbh but lets do 2 for now.' One zoom level; keep it one figure, so 4x is a one-number change.
   - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
-- T-8262 [P2] {L:map-look} {waits:T-8261 on master, it builds on it} The Direction map view shows buses and ferries
+- T-8262 [P2] {L:map-look} The Direction map view shows buses and ferries (taking, 2026-12-29, agent t8262)
   - Context: Anita 12-29: we should probably get the track direction map mode working for buses, and maybe ferries.
   - Goal: In the Direction view a player sees which way each bus route and one way ferry runs
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
-- T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings (taking, 2026-12-29, agent t8322)
+- T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings
   - Context: Anita 12-29: 'while placing bus stops we should show the like distance reference rings, 500m and 1km like tram.' The tram stop tool draws them today; ports and other stations as they are.
   - Goal: The bus stop tool shows the same 500 m and 1 km rings as the tram stop tool
 - T-8323 [P1] {L:map-look} The map's loading card shows percent and step again (taking, 2026-12-29, agent t8323)
@@ -442,7 +442,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8215 [P3] {L:real-networks} Real networks built by country, players pick the zones
   - Context: Counts and design are done 12-29 (notes/T-8215.md): Taiwan 28 lines and 341 stations, Japan 857 and 8,391, high speed and many local trains missing. Left: Anita's answers on building all of Taiwan as one start and on filling in local trains, then a build plan.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
-- T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names (taking, 2026-12-29, agent t8248)
+- T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
   - Context: 12-29, Nagoya's rebuilt network on 8800: a new game opens with 'Track at 100% of capacity' near Centrair, each train waiting 4 min 19 s, and the list has two lines called JC and two called E. Not checked whether other cities do the same, or whether real trains run that close. Pictures: artifacts/trainworld/scratch/look8800-1229.
   - Goal: A fresh real network opens without track alerts the real one wouldn't have, and lines sharing a letter can be told apart in the list
 - T-8256 [P3] {L:real-networks} Real networks store their track joins when built
@@ -465,7 +465,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too
   - Context: Anita 12-29: 'when i select a big track area and then construct the selection it doesnt construct the stations. i feel like itd make more sense if it did.' ui-building.md line 1064 says Construct already takes selected blueprint stations and track.
   - Goal: Construct on a selected area builds the blueprint track and the blueprint stations inside it, at the price shown before the click
-- T-8325 [P2] {L:checks} Resuming a builder counts against the limit too
+- T-8325 [P2] {L:checks} Resuming a builder counts against the limit too (taking, 2026-12-29, agent t8325)
   - Context: 12-29: t6033 was released, then resumed while t8324 started, so ten ran; Anita asked why. tasks.py refuses a launch over MAX_AGENTS (line 1011), but codex_agent.py resume and gemini_agent.py resume never look at the board.
   - Goal: A resume that would put more than MAX_AGENTS on the board is refused with the launch's message; docs-only agents and the landing agent stay outside the count
 - T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too
@@ -474,6 +474,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks
   - Context: Older fault, found again 12-29: a single track with a direction set, started from a double, can begin on the other rail than the one its ring marks.
   - Goal: The new track starts on the rail the ring shows, in both directions
+- T-8330 [P2] {L:map-look} Buses, cable cars and ferries arrive with their own sounds
+  - Context: Anita's picks 12-29 on the sounds page: 'dry marimba fine / cable car lets just go with muted string / ferry lets do bell'. Trains and trams keep today's sound. The rest of T-8224 is the interface's clicks, pops and ticks.
+  - Goal: In the game each of the three modes has the sound she picked, as loud beside the train as on the page
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
