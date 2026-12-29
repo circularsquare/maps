@@ -21,17 +21,41 @@ impl Reads {
     fn meets(&self, by: &Self) -> bool {
         !self.stations.is_disjoint(&by.stations) || !self.pieces.is_disjoint(&by.pieces)
     }
+
+    fn add(&mut self, more: &Self) {
+        self.pieces.extend(&more.pieces);
+        self.stations.extend(&more.stations);
+    }
 }
 
 /// When Construct lays a group (`Turns::order`).
 type When = (bool, u32);
 
-/// Kept also when it moves nothing: the next edit there can change that.
+/// Kept also when it moves nothing, for `reads`: the next edit there can change that.
+#[derive(Clone, Default)]
 struct HeldGroup {
     active: Vec<u32>,
+    off: Vec<u32>,
     /// The piece ends whose shift goes into its pushes (`covered_shift_ends`).
     covers: LaidEnds,
     turn: Turn,
+    /// The holders of the pushes Construct lays again for it.
+    meets: BTreeSet<u32>,
+    reads: Reads,
+}
+
+impl HeldGroup {
+    /// The same stations on the same track.
+    fn is_like(&self, g: &Self) -> bool {
+        self.active == g.active && self.off == g.off && self.covers == g.covers
+    }
+}
+
+/// Curves Construct lays again after every group's turn.
+struct Again {
+    stations: Vec<u32>,
+    pushes: Option<Vec<Push>>,
+    reads: Reads,
 }
 
 #[derive(Clone, PartialEq)]
@@ -58,8 +82,8 @@ struct Layouts {
 #[derive(Default)]
 pub struct HeldSpreads {
     groups: BTreeMap<When, HeldGroup>,
-    /// What any of them read. Each is laid against the others, so an edit that reaches one has them all solved again.
-    reads: Reads,
+    /// By the station holding the pushes.
+    again: BTreeMap<u32, Again>,
     /// What differs from today, by the station holding the pushes.
     moved: BTreeMap<u32, Moved>,
     layouts: RefCell<Option<Layouts>>,
@@ -82,6 +106,16 @@ pub(crate) enum Shown {
     Piece(u32),
     Station(u32),
     Line(u32),
+}
+
+/// Takes the entries `pick` names out of `from`.
+fn taken<K: Ord, V>(from: &mut BTreeMap<K, V>, pick: impl Fn(&V) -> bool) -> BTreeMap<K, V> {
+    if !from.values().any(&pick) {
+        return BTreeMap::new();
+    }
+    let (out, left) = std::mem::take(from).into_iter().partition(|(_, v)| pick(v));
+    *from = left;
+    out
 }
 
 impl Network {
@@ -194,69 +228,102 @@ impl Network {
         reach
     }
 
-    /// Works the held pushes out again where an edit of `edges` and `nodes` reached any.
+    /// Works the held pushes out again for the groups an edit of `edges` and `nodes` reached.
     pub(crate) fn refresh_held(&mut self, edges: &[u32], nodes: &[u32]) -> HeldMoved {
         if edges.is_empty() && nodes.is_empty() {
             return HeldMoved::default();
         }
         let reach = self.edit_reach(edges, nodes);
-        if !self.held.reads.meets(&reach) && !reach.stations.iter().any(|&n| self.is_held(n)) {
-            return HeldMoved::default();
-        }
-        let mut ask = reach.stations;
-        ask.extend(self.held.groups.values().flat_map(|g| &g.active));
-        self.solve_held(ask)
+        self.solve_held(reach.stations.clone(), reach)
     }
 
     /// `refresh_held` of every station, for a network just opened.
     pub(crate) fn refresh_all_held(&mut self) -> HeldMoved {
         self.held = HeldSpreads::default();
         let all = (0..self.node_count() as u32).filter(|&n| self.is_held(n)).collect();
-        self.solve_held(all)
+        self.solve_held(all, Reads::default())
     }
 
-    /// Solves the groups of the stations `ask`, the only ones that are held, in their turns.
-    fn solve_held(&mut self, ask: BTreeSet<u32>) -> HeldMoved {
-        let was = std::mem::take(&mut self.held);
-        let (mut seen, mut groups, reads) = (BTreeSet::new(), BTreeMap::new(), RefCell::<Reads>::default());
-        for n in ask {
+    fn solve_held(&mut self, mut ask: BTreeSet<u32>, reach: Reads) -> HeldMoved {
+        let mut held = std::mem::take(&mut self.held);
+        let mut was = taken(&mut held.groups, |g| g.reads.meets(&reach));
+        ask.extend(was.values().flat_map(|g| g.active.iter().copied()));
+        let (mut seen, mut asked) = (BTreeSet::new(), BTreeMap::new());
+        while let Some(n) = ask.pop_first() {
             let n = self.spread_node(n);
             if seen.contains(&n) || !self.is_held(n) {
                 continue;
             }
             let (active, off) = self.held_members(n, None);
             seen.extend(active.iter().copied());
-            reads.borrow_mut().stations.extend(active.iter().chain(&off));
+            // a group this one has grown into is solved again with it
+            let grown = taken(&mut held.groups, |g| g.active.iter().any(|m| active.contains(m)));
+            ask.extend(grown.values().flat_map(|g| g.active.iter().copied()));
+            was.extend(grown);
             let laid = || active.iter().copied().filter(|&m| self.is_held(m));
+            let when = self.first_of(laid()).unwrap();
             let moves = laid().flat_map(|m| self.station_of(m).map_or_else(|| vec![m], |s| self.station_nodes(s).to_vec()))
                 .flat_map(|m| self.covered_shift_ends(m, true).moves).collect();
-            let when = self.first_of(laid()).unwrap();
-            groups.insert(when, HeldGroup { active, covers: LaidEnds { moves, ..LaidEnds::default() }, turn: Turn::default() });
+            asked.insert(when, HeldGroup { active, off, covers: LaidEnds { moves, ..LaidEnds::default() }, ..HeldGroup::default() });
         }
-        if groups.is_empty() && was.groups.is_empty() {
+        if was.is_empty() && asked.is_empty() && !held.again.values().any(|a| a.reads.meets(&reach)) {
+            self.held = held;
             return HeldMoved::default();
         }
 
+        // Only a group that read what moved can come out differently for it, so the rest keep what they had.
+        let mut changed = reach;
+        for (when, g) in &was {
+            if asked.get(when).is_none_or(|n| !n.is_like(g)) { changed.add(&self.group_place(g)); }
+        }
+        for (when, n) in &asked {
+            if was.get(when).is_none_or(|g| g.covers != n.covers) { changed.pieces.extend(n.covers.moves.iter().map(|m| m.0 >> 1)); }
+        }
+        let new: BTreeSet<When> = asked.keys().copied().collect();
+        let mut groups = std::mem::take(&mut held.groups);
+        groups.append(&mut asked);
         let today = self.spread_all();
         let mut start = today.clone();
         self.ease_over(&mut start, &Self::covers(&groups));
         let laying = groups.values().flat_map(|g| g.active.iter().copied()).filter(|&m| self.is_held(m)).collect();
         let mut turns = Turns::new(start.clone(), true, laying, BTreeMap::new());
-        for (when, g) in &mut groups {
+        let mut solved = vec![];
+        for (i, (when, g)) in groups.iter_mut().enumerate() {
+            if !new.contains(when) && !g.reads.meets(&changed) {
+                turns.keep(g.turn.clone());
+                continue;
+            }
+            let old = if new.contains(when) { was.remove(when) } else { Some(g.clone()) };
+            let reads = RefCell::default();
             self.lay_held(&mut turns, &g.active, when.1, None, Some(&reads));
             g.turn = turns.last().clone();
+            let place = self.group_place(g);
+            if old.as_ref().is_none_or(|o| !o.is_like(g) || o.turn.pushes != g.turn.pushes) {
+                changed.add(&place);
+                if let Some(o) = &old { changed.add(&self.group_place(o)); }
+            }
+            g.reads = reads.into_inner();
+            g.reads.add(&place);
+            // (`edit_neighbours` looks one piece on from the pushes)
+            let ends: BTreeSet<u32> = place.pieces.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| self.piece_nodes(e)).collect();
+            g.reads.pieces.extend(ends.into_iter().flat_map(|n| self.ports_at(n).ends().iter().map(|c| c >> 1).collect::<Vec<_>>()));
+            solved.push(i);
         }
         turns.finish(self);
-        let meets: Vec<BTreeSet<u32>> = groups.values().enumerate()
-            .map(|(i, g)| if g.turn.pushes.is_some() { turns.meets(self, i).into_keys().collect() } else { BTreeSet::new() }).collect();
-        // the curves Construct lays again, by the station holding them
-        let again: BTreeMap<u32, (Vec<u32>, Option<Vec<Push>>)> = meets.iter().flatten().map(|&o| {
-            let (stations, res) = turns.lay_again(self, o, Some(&reads));
-            (o, (stations, res.ok()))
-        }).collect();
+        for (i, g) in groups.values_mut().enumerate().filter(|(i, _)| solved.contains(i)) {
+            g.meets = if g.turn.pushes.is_some() { turns.meets(self, i).into_keys().collect() } else { BTreeSet::new() };
+        }
+
+        let met: BTreeSet<u32> = groups.values().flat_map(|g| g.meets.iter().copied()).collect();
+        held.again.retain(|o, a| met.contains(o) && !a.reads.meets(&changed));
         let mut last = turns.layout.clone();
-        for (stations, pushes) in again.values() {
-            if let Some(p) = pushes { self.lay_over(&mut last, stations, p); }
+        for o in met {
+            let a = held.again.entry(o).or_insert_with(|| {
+                let reads = RefCell::default();
+                let (stations, res) = turns.lay_again(self, o, Some(&reads));
+                Again { stations, pushes: res.ok(), reads: reads.into_inner() }
+            });
+            if let Some(p) = &a.pushes { self.lay_over(&mut last, &a.stations, p); }
         }
 
         let entry = |stations: &[u32], pushes: Option<&Vec<Push>>| {
@@ -265,36 +332,34 @@ impl Network {
             let pieces = pushes.iter().flatten().chain(stored.iter().filter(|_| pushes.is_some())).map(|p| p.piece).collect();
             Moved { stations: stations.to_vec(), pushes, ends: LaidEnds::default(), pieces }
         };
-        let mut moved: BTreeMap<u32, Moved> = again.iter().filter(|(&o, _)| !turns.has(o)).map(|(&o, a)| (o, entry(&a.0, a.1.as_ref()))).collect();
+        let mut moved: BTreeMap<u32, Moved> = held.again.iter().filter(|(&o, _)| !turns.has(o)).map(|(&o, a)| (o, entry(&a.stations, a.pushes.as_ref()))).collect();
         moved.extend(groups.values().map(|g| {
-            (g.active[0], entry(&g.active, again.get(&g.active[0]).and_then(|a| a.1.as_ref()).or(g.turn.pushes.as_ref())))
+            (g.active[0], entry(&g.active, held.again.get(&g.active[0]).and_then(|a| a.pushes.as_ref()).or(g.turn.pushes.as_ref())))
         }));
-        for m in moved.values_mut() {
-            let mut met = MeetingPairs::default();
-            self.in_layout(start.clone(), |net| net.meeting_pairs(m.pieces.iter().copied(), &mut met));
-            m.ends = self.in_layout(last.clone(), |net| net.stale_ends(met));
+        for (o, m) in &mut moved {
+            m.ends = match held.moved.get(o).filter(|w| w.pushes == m.pushes && w.pieces.is_disjoint(&changed.pieces)) {
+                Some(w) => w.ends.clone(),
+                None => {
+                    let mut met = MeetingPairs::default();
+                    self.in_layout(start.clone(), |net| net.meeting_pairs(m.pieces.iter().copied(), &mut met));
+                    self.in_layout(last.clone(), |net| net.stale_ends(met))
+                }
+            };
             m.pieces.extend(m.ends.tracks.iter().map(|t| t.0 >> 1));
         }
         self.ease_over(&mut last, &Self::ends(&moved));
-        for (g, meets) in groups.values().zip(&meets) {
-            let mut pieces: BTreeSet<u32> = meets.iter().filter(|&&o| !turns.has(o)).filter_map(|o| moved.get(o)).flat_map(|n| n.pieces.iter().copied()).collect();
+        for g in groups.values() {
+            let mut pieces: BTreeSet<u32> = g.meets.iter().filter(|&&o| !turns.has(o)).filter_map(|o| moved.get(o)).flat_map(|n| n.pieces.iter().copied()).collect();
             pieces.extend(g.covers.moves.iter().map(|m| m.0 >> 1));
             moved.get_mut(&g.active[0]).unwrap().pieces.extend(pieces);
         }
         moved.retain(|_, m| !m.pieces.is_empty());
-        let mut reads = reads.into_inner();
-        let pushes = groups.values().flat_map(|g| g.turn.pushes.iter().flatten().chain(&g.turn.old));
-        let laid: BTreeSet<u32> = pushes.map(|p| p.piece).chain(groups.values().flat_map(|g| g.covers.moves.iter().map(|m| m.0 >> 1))).collect();
-        // (`edit_neighbours` looks one piece on from the pushes)
-        let ends: BTreeSet<u32> = laid.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| self.piece_nodes(e)).collect();
-        reads.pieces.extend(ends.into_iter().flat_map(|n| self.ports_at(n).ends().iter().map(|c| c >> 1).collect::<Vec<_>>()));
-        reads.pieces.extend(moved.values().flat_map(|m| &m.pieces).chain(&laid));
 
         let differs = |a: &BTreeMap<u32, Moved>, b: &BTreeMap<u32, Moved>| -> Vec<Moved> { a.iter().filter(|(o, m)| b.get(o) != Some(m)).map(|x| x.1.clone()).collect() };
-        let mut diff = differs(&was.moved, &moved);
-        diff.extend(differs(&moved, &was.moved));
+        let mut diff = differs(&held.moved, &moved);
+        diff.extend(differs(&moved, &held.moved));
         let layouts = Layouts { today, in_turn: Some(turns.layout), construct: Some(last) };
-        self.held = HeldSpreads { groups, reads, moved, layouts: RefCell::new(Some(layouts)) };
+        self.held = HeldSpreads { groups, again: held.again, moved, layouts: RefCell::new(Some(layouts)) };
         if diff.is_empty() {
             return HeldMoved::default();
         }
@@ -306,20 +371,32 @@ impl Network {
         HeldMoved { pieces, nodes }
     }
 
+    /// Where another group's solve can read `g`.
+    fn group_place(&self, g: &HeldGroup) -> Reads {
+        let pushes = g.turn.pushes.iter().flatten().chain(&g.turn.old);
+        Reads {
+            pieces: pushes.map(|p| p.piece).chain(g.covers.moves.iter().map(|m| m.0 >> 1)).collect(),
+            stations: g.active.iter().chain(&g.off).copied().collect(),
+        }
+    }
+
     /// The layout a planned station is priced in: the other held ones laid, as if it came last.
     pub(super) fn others_laid(&self) -> Arc<Spreads> {
         self.held_layout(false)
     }
 
-    /// The held stations, where an edit of `edges` and `nodes` reached one (or for neither), each with `read` of its group's
+    /// The held stations an edit of `edges` and `nodes` reached (all of them for neither), each with `read` of its group's
     /// pieces in Construct's layout, or None where Construct moves nothing. A named node that holds nothing has None too.
+    /// A group sharing a piece with one reached comes with it, as one layout has both.
     pub(crate) fn held_reads<T: Clone>(&self, edges: &[u32], nodes: &[u32], read: impl Fn(&Network, &[u32]) -> T) -> Vec<(u32, Option<T>)> {
+        let full = edges.is_empty() && nodes.is_empty();
         let reach = self.edit_reach(edges, nodes);
-        let reached = edges.is_empty() && nodes.is_empty() || self.held.reads.meets(&reach);
+        let moving = || self.held.groups.values().filter_map(|g| self.held.moved.get(&g.active[0]).map(|m| (g, m)));
+        let on: BTreeSet<u32> = moving().filter(|(g, m)| full || g.reads.meets(&reach) || !m.pieces.is_disjoint(&reach.pieces)).flat_map(|(_, m)| m.pieces.iter().copied()).collect();
         let mut asked: BTreeSet<u32> = reach.stations.into_iter().filter(|&n| self.is_held(n)).collect();
         asked.extend(nodes.iter().flat_map(|&n| [n, self.spread_node(n)]));
         let mut out = vec![];
-        for (g, m) in self.held.groups.values().filter(|_| reached).filter_map(|g| Some((g, self.held.moved.get(&g.active[0])?))) {
+        for (g, m) in moving().filter(|(_, m)| !m.pieces.is_disjoint(&on)) {
             let pieces: Vec<u32> = m.pieces.iter().copied().collect();
             let got = self.in_construct_layout(|net| read(net, &pieces));
             for &n in g.active.iter().filter(|&&n| self.is_held(n)) {
