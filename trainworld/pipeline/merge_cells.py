@@ -581,26 +581,53 @@ def undo(city, force=False):
     print(f"{city}: res-9 pack back in data/packs")
 
 
+def _airports_only_template(template):
+    """True only for the tier 0 airports step alone (`tier0 {id} --airports`)."""
+    import shlex
+    parts = shlex.split(template)
+    return len(parts) == 3 and parts[0] == "tier0" and set(parts[1:]) == {"{id}", "--airports"}
+
+
+def _in_place_merged(cid):
+    """True when `cid` in PACKS is a merged pack with no res-9 copy in its own tree."""
+    stem = os.path.join(PACKS, cid)
+    if not os.path.exists(stem + ".json"):
+        return False
+    with open(stem + ".json", encoding="utf-8") as f:
+        header = json.load(f)
+    return "merged" in header and packio.res9_copy(stem, header) is None
+
+
 def through(ids, template, workers=1, force=False, keep_going=False):
     """Per id: --undo, the step `template` names ("<module> {id} <args>", run through world_run.py
-    step), then merge again; on a failure no new id starts (with keep_going the others go on), and the
-    failed pack's res-9 version stays in data/packs. Returns the failed ids."""
+    step), then merge again; for `tier0 {id} --airports` alone, a merged pack with no res-9 copy
+    runs in place on data/packs (every other template keeps --undo and its refusal). On a failure
+    no new id starts (with keep_going the others go on); a failed pack whose --undo succeeded stays
+    res-9 in data/packs, any other stays merged. Returns the failed ids."""
     import shlex
     import subprocess
     import threading
     import time
     from concurrent.futures import ThreadPoolExecutor
     runner = os.path.join(os.path.dirname(os.path.abspath(__file__)), "world_run.py")
+    airports_only = _airports_only_template(template)
     stop, lock, failed = threading.Event(), threading.Lock(), []
+    in_place_n, left_res9 = 0, []
 
     def one(cid):
+        nonlocal in_place_n
         if stop.is_set():
             return
         t, out = time.time(), []
-        steps = [["merge_cells", cid, "--undo"] + (["--force"] if force else []),
-                 [x.replace("{id}", cid) for x in shlex.split(template)],
-                 ["merge_cells", cid]]
-        for st in steps:
+        in_place = airports_only and _in_place_merged(cid)
+        step_cmd = [x.replace("{id}", cid) for x in shlex.split(template)]
+        steps = [step_cmd] if in_place else [
+            ["merge_cells", cid, "--undo"] + (["--force"] if force else []),
+            step_cmd,
+            ["merge_cells", cid],
+        ]
+        undone = False
+        for i, st in enumerate(steps):
             r = subprocess.run([sys.executable, "-I", runner, "step"] + st, capture_output=True, text=True,
                                encoding="utf-8", errors="replace")
             out.append(f"$ {' '.join(st)}\n{r.stdout}{r.stderr}")
@@ -608,17 +635,32 @@ def through(ids, template, workers=1, force=False, keep_going=False):
                 if not keep_going:
                     stop.set()
                 break
+            if not in_place and i == 0:
+                undone = True
         ok = not r.returncode
         with lock:
+            if in_place:
+                in_place_n += 1
             if not ok:
                 failed.append(cid)
-            print("".join(out).rstrip() + f"\n{'DONE' if ok else 'FAILED'} {cid} {time.time() - t:.0f}s", flush=True)
+                if undone:
+                    left_res9.append(cid)
+            tag = f"DONE {cid} {time.time() - t:.0f}s" if ok else f"FAILED {cid} {time.time() - t:.0f}s {'res9' if undone else 'merged'}"
+            print("".join(out).rstrip() + "\n" + tag, flush=True)
 
     with ThreadPoolExecutor(workers) as pool:
         list(pool.map(one, ids))
-    print(f"through: {len(ids)} ids, {len(failed)} failed {' '.join(failed)}"
-          + ("; stopped at the first failure, ids not yet started left as they were" if failed and not keep_going
-             else "; each failed pack left res-9 in data/packs until it is run again" if failed else ""), flush=True)
+    if failed and not keep_going:
+        tail = "; stopped at the first failure, ids not yet started left as they were"
+    elif failed:
+        n_res9 = len(left_res9)
+        tail = ("; each failed pack left res-9 in data/packs until it is run again" if n_res9 == len(failed) else
+                "; each failed pack stayed merged in data/packs" if not n_res9 else
+                f"; {n_res9} failed pack(s) left res-9 in data/packs, {len(failed) - n_res9} stayed merged")
+    else:
+        tail = ""
+    in_place_note = f", {in_place_n} in place on merged pack" if in_place_n else ""
+    print(f"through: {len(ids)} ids{in_place_note}, {len(failed)} failed {' '.join(failed)}{tail}", flush=True)
     return failed
 
 

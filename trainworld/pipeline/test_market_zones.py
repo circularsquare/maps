@@ -16,6 +16,11 @@ from test_border_fit import shared_cell_field  # noqa: E402
 
 
 class DomesticRates(unittest.TestCase):
+    def test_income_floor_before_aggregation(self):
+        countries = [dict(iso2="AA", gdp=1), dict(iso2="US", gdp=1001), dict(iso2="BB", gdp=21)]
+        MZ.W.floor_income(countries)
+        self.assertEqual([c["gdp"] for c in countries], [20.02, 1001, 21])
+
     def test_income_scales_only_the_far_rate(self):
         field = shared_cell_field()
         row = dict(zone="home", lon=0.0, lat=0.0, country="BB", inc=0.5)

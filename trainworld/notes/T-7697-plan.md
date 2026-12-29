@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-29 01:54 (orchestrator, to t7697):** Neon compared old and new ui-building.md rule by rule (artifacts/trainworld/review/t7697-ui-building-neon2.md, in the main folder). The new sentences of points 5 to 13 are true: add one line for each to your record in notes/T-7697.md. Points 1 to 4: put back the rules and numbers of drawing cable (near 20 m, station or loose end, keeping or changing the picked level), the station tool over cable, and the tie-breaking of stop markers over cable (short, in the old words where they fit), and correct 'Any level steps by 0.2': a plain click steps by 1, Shift by 0.2. Check each against the code. Also read master's ui-building.md changes since your base and take them in: T-8219 and T-7783 A landed at 01:26. Then gates and report, Fate: done for this round.
 
+**Call made mid-build, 12-29 02:25 (orchestrator, to t7697e):** Neon found no lost rule: very good. Two pointers left (artifacts/trainworld/review/t7697e-neon.md in the main folder): docs/adding-a-city-by-hand.md section 10 should name docs/country-data.md for a country's rules, and docs/demand-rules.md Part D should say what each of the two docs holds now; SPEC.md's link for 'tier 0's equivalents' to country-data.md. Also mend data-register.md line 43 (Korea has a census hook), which you noticed. Then gates and report, Fate: done.
+
 The cut plans are in notes/docs-review/ (12-24). Each row there is one agent and one sitting; this file says which go now and how.
 
 **Rule:** no rule, number that decides something, or reason a reader needs is lost. What goes: history, measurements, second copies, quoted

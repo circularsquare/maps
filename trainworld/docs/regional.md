@@ -22,7 +22,8 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
   pack frame).
 - **Inter-city trips** (T-376, T-7600, constants in `pipeline/longhaul.json`). Each weekday's trips
   depend on the world field (Kontur H3 cells with country, GDP per head and landmass). Write `s = min(y / y_US, 1)^0.7`
-  for the income factor (GDP per head at PPP), `u` for the people in a site's H3 r5 cell divided by
+  for the income factor (GDP per head at PPP, with each country at a minimum of 2% of the US figure
+  before cells are combined), `u` for the people in a site's H3 r5 cell divided by
   100,000 and `a_j` for people times `s_j` (inside a pack, population plus twice jobs rescaled to
   the pack's people, times `s_j`), before holiday extras.
   - *Ground* trips start at `0.107 x s` per person, shared over the world field with weight

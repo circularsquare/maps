@@ -165,7 +165,8 @@ Saturday / Sunday. School, university, airport and medical trips keep their week
 | [demand-runtime.md](demand-runtime.md) | How the page runs it: the cells, which zones are open, kinds of day, warm-up, clusters |
 | [demand-market.md](demand-market.md) | Longer trips in the sim: the world market, a superholiday's lean, the holiday share |
 | [demand-views.md](demand-views.md) | Loads by purpose, transfers, the trip explorer |
-| [demand-worldwide.md](demand-worldwide.md) | Each rule's basis country by country, and why it may not hold somewhere |
+| [country-data.md](country-data.md) | How tier 0 and each country's own inputs become demand packs |
+| [demand-worldwide.md](demand-worldwide.md) | Why a demand rule may not hold somewhere and how to check it |
 | [regional.md](regional.md) | Longer trips: how many, between which places, over which borders |
 | [zones.md](zones.md) | Commutes and outings across a zone line |
 | [data-register.md](data-register.md) | Which data each country uses |

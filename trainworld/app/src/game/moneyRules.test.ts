@@ -6,16 +6,26 @@ import type { DemandView, LineDemand } from "./demand";
 import type { WorldView } from "./types";
 import type { Fares } from "./fareCurve";
 
+import table from "./countryIncome.json";
 import "./testBrowser";
 
-const { meanScale } = await import("./fareDefault");
-const { EVERY } = await import("./income");
+const { meanScale, roundedDefault, startNodesAt } = await import("./fareDefault");
+const { EVERY, START, fareScale, defaultScale } = await import("./income");
 const { fedLine } = await import("./demandFeed");
 const { baseTrips, incomeFor, lineBaseScale, lineGeo } = await import("./moneyRules");
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
+
+// track-and-service.md "Fares by country": a saved start scale fixes the curve units, not the national defaults.
+for (const key of ["usd", "gdp"] as const) {
+  const below = Object.entries(table[key]).filter(([, value]) => value < 0.02 * table[key].US);
+  assert(!below.length, `${key} below 2% of US income: ${below.map(([country]) => country)}`);
+}
+const saved = { nodes: startNodesAt(1.5), scales: { [START]: 1.5 } };
+assert(roundedDefault(saved, "PK")?.base === 0.35, "saved Pakistani default base");
+assert(fareScale("PK", { ...saved.scales, PK: 2 }) === 2 * defaultScale("PK", saved.scales), "saved Pakistani multiple");
 
 const scales = [1, 19.9];
 const want = meanScale(1, 19.9);
