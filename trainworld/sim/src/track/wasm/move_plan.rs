@@ -185,7 +185,7 @@ impl TrackApi {
                     branches.push(*id);
                 }
             }
-            let before = if laid.is_empty() { BTreeSet::new() } else { super::bridges::too_close(net) };
+            let before = if laid.is_empty() { BTreeSet::new() } else { super::bridges::too_close(net, &laid) };
             if let Ok(inv) = self.w.sketch(Op::Batch(ops), false) {
                 undo.push(inv);
                 for (e, d) in self.clear_laid_ramps(&laid, &before, undo) {

@@ -144,10 +144,11 @@ impl TrackApi {
             let f = net.fit_line(&line);
             let (kind, tracks) = (self.route_kind_of(self.route_tracks), self.route_tracks);
             let crossed = to_clear(net, &f, on, kind, |_| true, |e| net.drawing_hits(&f, tracks, self.route_pitch, e));
-            let room = Room { crossed, ..Room::default() };
+            let room = Room { crossed, water: water_on(net, &f, kind), ..Room::default() };
             if !room.clear(line.from, &line.ramps, f.len) {
-                let lengths: Vec<_> = ramp_tries(self.route_kmh, kind).into_iter().filter(|&m| m as f64 <= now.per_level).map(|m| Ramps::of(m, kind)).collect();
-                if let Some((ramps, r)) = heights::clear_of(line.from, &line.ramps, f.len, now, &lengths, &room) {
+                let lengths = ramp_tries(self.route_kmh, kind).into_iter().filter(|&m| m as f64 <= now.per_level).map(|m| Ramps::of(m, kind));
+                let tries = heights::tries(line.from, &line.ramps, f.len, now, lengths, &[]);
+                if let Some((ramps, r)) = heights::clear_of(line.from, f.len, tries, &room) {
                     line.ramps = ramps;
                     self.route_ramp_m = r.per_level.round() as u16;
                 }
@@ -281,20 +282,29 @@ pub(super) fn room_on<'a>(net: &'a Network, e: u32, line: &Line, old: &'a [LaidR
     let platform = |n: u32| net.platform_len(n) as f64 / 2.0 + 1.0;
     let mut taken: Vec<[f64; 2]> = net.platforms_on(e, 1.0).iter().map(|p| [p.mid - platform(p.node), p.mid + platform(p.node)]).collect();
     taken.extend(net.edge_recs[e as usize].blueprint_nodes().iter().map(|b| [b.chainage() - 1.0, b.chainage() + 1.0]));
-    // T-3106: street tram track lies on the street's own bridge
-    let water = if kind == TrackKind::StreetTram { vec![] } else { bridge::water(net.water_mask.as_ref(), &f, false) };
     Room {
         crossed: to_clear(net, &f, [&on[0], &on[1]], kind, meets, |o| net.rail_hits(e, o)),
         taken,
-        water: water.into_iter().map(|w| [w[0] - bridge::SHORE, w[1] + bridge::SHORE]).collect(),
+        water: water_on(net, &f, kind),
         old,
         ..Room::default()
     }
 }
 
-/// The pairs of pieces that cross less than a level apart: an edit isn't refused for one that was there before it.
-pub(super) fn too_close(net: &Network) -> BTreeSet<(u32, u32)> {
-    net.crossings.iter().filter(|c| c.kind == CrossKind::Bad).map(|c| (c.e1, c.e2)).collect()
+/// The water that track of `kind` laid as `f` crosses, with its shores.
+fn water_on(net: &Network, f: &geom::Fit, kind: TrackKind) -> Vec<[f64; 2]> {
+    // T-3106: street tram track lies on the street's own bridge
+    if kind == TrackKind::StreetTram {
+        return vec![];
+    }
+    bridge::water(net.water_mask.as_ref(), f, false).into_iter().map(|w| [w[0] - bridge::SHORE, w[1] + bridge::SHORE]).collect()
+}
+
+/// The pairs of pieces, one of them in `laid`, that cross less than a level apart: an edit isn't refused for one that was
+/// there before it.
+pub(super) fn too_close(net: &Network, laid: &BTreeMap<u32, RampsLaid>) -> BTreeSet<(u32, u32)> {
+    let near = |e: u32| laid.contains_key(&e);
+    net.crossings.iter().filter(|c| c.kind == CrossKind::Bad && (near(c.e1) || near(c.e2))).map(|c| (c.e1, c.e2)).collect()
 }
 
 /// The ramps an edit laid on a piece, for `clear_ramps`.
@@ -306,6 +316,8 @@ pub(super) struct RampsLaid {
     pub level: Option<Lv>,
     /// The lengths per level they may have, longest first; none for the piece's own.
     pub lengths: Vec<u16>,
+    /// The ramps each length starts from, where that isn't about the middle of the ramps laid (`ramp_in`).
+    pub starts: Vec<(u16, Vec<LaidRamp>)>,
     /// Its heights before, for a change that may not turn a crossing on one level into one a level apart, or back.
     pub was: Option<Vec<[f64; 2]>>,
 }
@@ -317,7 +329,7 @@ impl TrackApi {
         if laid.is_empty() {
             return vec![];
         }
-        let before = too_close(&self.w.net);
+        let before = too_close(&self.w.net, laid);
         let Ok(inv) = self.w.sketch(Op::Batch(ops.to_vec()), false) else { return vec![] };
         let mut undo = vec![inv];
         let moved = self.clear_laid_ramps(laid, &before, &mut undo);
@@ -341,18 +353,20 @@ impl TrackApi {
     /// too, their inverses put on `undo`.
     pub(super) fn clear_laid_ramps(&mut self, laid: &BTreeMap<u32, RampsLaid>, before: &BTreeSet<(u32, u32)>, undo: &mut Vec<Op>) -> Vec<(u32, EdgeData)> {
         let mut moved = vec![];
+        let mut bad = too_close(&self.w.net, laid);
         for (&e, l) in laid {
             let net = &self.w.net;
-            if !too_close(net).iter().any(|p| (p.0 == e || p.1 == e) && !before.contains(p)) {
+            if !bad.iter().any(|p| (p.0 == e || p.1 == e) && !before.contains(p)) {
                 continue;
             }
             let Some(mut d) = net.edge_data(e) else { continue };
             let (line, len, now) = (net.edge_line(e), net.edge_len[e as usize], net.edge_ramps(e));
             let own = [now.per_level.round() as u16];
             let lengths = if l.lengths.is_empty() { &own[..] } else { &l.lengths[..] };
-            let lengths: Vec<_> = lengths.iter().map(|&m| Ramps::of(m, d.kind)).collect();
+            let mut tries = heights::tries(line.from, &line.ramps, len, now, lengths.iter().map(|&m| Ramps::of(m, d.kind)), &l.old);
+            tries.extend(l.starts.iter().map(|(m, ramps)| (Ramps::of(*m, d.kind), ramps.clone())));
             let room = Room { was: l.was.as_deref(), keeps: l.level, ..room_on(net, e, &line, &l.old, before) };
-            let Some((ramps, r)) = heights::clear_of(line.from, &line.ramps, len, now, &lengths, &room) else { continue };
+            let Some((ramps, r)) = heights::clear_of(line.from, len, tries, &room) else { continue };
             if ramps == d.ramps {
                 continue;
             }
@@ -363,6 +377,7 @@ impl TrackApi {
             if let Ok(inv) = self.w.sketch(Op::Edge { id: e, data: Some(d.clone()) }, false) {
                 undo.push(inv);
                 moved.push((e, d));
+                bad = too_close(&self.w.net, laid);
             }
         }
         moved

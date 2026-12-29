@@ -2712,7 +2712,10 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   piece within one level's ramp length of the end. A station on the neighbouring piece stays, as does a built
   station beside a blueprint pick. The ramp on the track beyond starts 2 m past the joint or the end of any
   platform reaching over it. It uses the piece's own ramp length per level, or the shortest if needed on a piece
-  with no other ramps. It goes where the least track changes height, and the piece's corners stay. Where the
+  with no other ramps. It goes where the least track changes height, and the piece's corners stay. The nearest ramp
+  already on that piece is the station's, and goes first, when it stands where the station would lay one of its length now
+  (as near as it goes, or clear of other track from there), whoever laid it (`stands_at_station`). Any other ramp is placed
+  track and stays, unless the new one has no room in front of it: then the two become one. Where the
   next piece has no room it moves whole and the ramp runs on through plain joints, up to 8 pieces. A piece
   with a station on it can take the ramp before the platform but never moves whole outside the pick. Track that
   runs on to another station that moves, or back into the pick, moves whole; a short piece to a loose end moves

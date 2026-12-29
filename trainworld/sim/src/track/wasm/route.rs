@@ -98,39 +98,70 @@ impl TrackApi {
             });
             if r.1 {
                 let unchecked = std::mem::replace(&mut self.ramp_last, true);
-                return r.0.map(|(op, v, nn, ne)| (if unchecked { self.bridges_cleared(op, &tries) } else { op }, v, nn, ne));
+                if !unchecked || self.route_bridges.is_empty() || !r.0.as_ref().is_ok_and(|r| self.refused_crossing(&r.0)) {
+                    return r.0;
+                }
+                self.release_route(&r.0);
+                return self.route_op_cleared(ends, pis, tracks, flying, &tries);
             }
-            if let Ok((_, _, nn, ne)) = &r.0 {
-                let (nn, ne) = (nn.clone(), ne.clone());
-                self.release(&nn, &ne);
-            }
+            self.release_route(&r.0);
         }
         unreachable!("ramp_tries is never empty")
     }
 
-    /// The edit `op` of a route whose bridges over water were tried with every length of ramp right beside the water. Where
-    /// it is refused for what such a ramp crosses, its ramps are moved clear (`clear_ramps`).
-    fn bridges_cleared(&mut self, op: Op, tries: &[u16]) -> Op {
-        if self.route_bridges.is_empty() {
-            return op;
+    fn release_route(&mut self, r: &Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue>) {
+        if let Ok((_, _, nn, ne)) = r {
+            self.release(nn, ne);
         }
+    }
+
+    fn refused_crossing(&mut self, op: &Op) -> bool {
         match self.w.sketch(op.clone(), true) {
             Ok(inv) => {
                 self.w.unsketch(inv);
-                return op;
+                false
             }
-            Err(issues) if !issues.iter().any(|i| matches!(i, Issue::Crossing { .. })) => return op,
-            Err(_) => {}
+            Err(issues) => issues.iter().any(|i| matches!(i, Issue::Crossing { .. })),
         }
+    }
+
+    /// `route_op` for a route with bridges over water, refused at every length in `tries` for what a ramp right beside the
+    /// water crosses: laid at each again, longest first, its ramps moved clear (`bridges_cleared`). The one with the fewest
+    /// crossings on one level is the answer, and the last length's as it was where none is accepted.
+    fn route_op_cleared(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool, tries: &[u16]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+        let kind = self.route_kind_of(tracks);
+        let mut lay = |a: &mut Self, k: usize| {
+            a.route_ramp_m = tries[k];
+            let mut r = geom::with_ramps(Ramps::of(tries[k], kind), || a.route_op_at(ends, pis, tracks, flying));
+            let flat = r.as_mut().ok().and_then(|r| a.bridges_cleared(&mut r.0, &tries[k..]));
+            (r, flat)
+        };
+        let mut best = (usize::MAX, tries.len() - 1);
+        for k in 0..tries.len() {
+            let (r, flat) = lay(self, k);
+            if flat == Some(0) {
+                return r;
+            }
+            best = best.min((flat.unwrap_or(usize::MAX), if flat.is_some() { k } else { best.1 }));
+            self.release_route(&r);
+        }
+        lay(self, best.1).0
+    }
+
+    /// Moves the ramps of the route's bridges in its edit `op` clear of other track (`clear_ramps`), at the lengths `tries`:
+    /// how many crossings on one level they then have. None where `op` stays as it is, refused.
+    fn bridges_cleared(&mut self, op: &mut Op, tries: &[u16]) -> Option<usize> {
         let bridges = std::mem::take(&mut self.route_bridges);
         let laid = bridges.iter().map(|&e| (e, RampsLaid { lengths: tries.to_vec(), ..Default::default() })).collect();
         let mut ops = [op.clone()];
-        let moved = self.clear_ramps(&mut ops, &laid);
+        if self.clear_ramps(&mut ops, &laid).is_empty() {
+            return None;
+        }
         let [clear] = ops;
-        let Some(inv) = (!moved.is_empty()).then(|| self.w.sketch(clear.clone(), true).ok()).flatten() else { return op };
+        let inv = self.w.sketch(clear.clone(), true).ok()?;
         // The preview draws and labels the lines it is given.
         let net = &self.w.net;
-        self.route_ramp_m = net.edge_ramps(moved[0]).per_level.round() as u16;
+        let flat = net.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_)) && (bridges.contains(&c.e1) || bridges.contains(&c.e2))).count();
         let (drawn, express): (Vec<u32>, Vec<u32>) = bridges.into_iter().partition(|e| self.route_pieces.contains(e));
         for (pieces, line) in [(drawn, &mut self.route_line), (express, &mut self.route_express)] {
             if let Some(l) = line.as_mut().filter(|_| !pieces.is_empty()) {
@@ -138,7 +169,8 @@ impl TrackApi {
             }
         }
         self.w.unsketch(inv);
-        clear
+        *op = clear;
+        Some(flat)
     }
 
     /// `route_op` with the ramps the scope lays (`geom::with_ramps`).
