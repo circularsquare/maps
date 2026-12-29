@@ -1,10 +1,1 @@
-[
-  {
-    "id": "a-2026-12-29-49",
-    "title": "Track rule: a longer stop time counts at an end too",
-    "text": "For the stop times you approved, one track rule needs a few more words. New: At an end where trains carry on without reversing, they wait the normal stop time, or the longer one you set, and the platform counts them as stopping there. Old: At an end where trains carry on without reversing, they wait the normal stop time and the platform counts them as stopping there. For a player: if you set a longer stop time at such an end, trains wait that long there.",
-    "since": "2026-12-29",
-    "by": "orch11",
-    "role": "main"
-  }
-]
+[]

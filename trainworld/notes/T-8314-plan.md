@@ -40,7 +40,7 @@ A train stands for the longer of its normal stop time and the player's time. Pas
 - Below normal → “Trains need at least {time} here.” / “Trams need at least {time} here.”
 - Leaving Exact → “Your moved, added and removed trains and your stop times will be lost.” Use “trams” for trams. Keep “Drop train changes”, “Drop tram changes” and “Stay”. `trainworld/app/src/i18n/messages/en.json:2236–2249`.
 
-## Rules for Anita's yes
+## Rule with her yes (12-29, a-2026-12-29-49)
 
 R95 old → new, `trainworld/docs/track-rules.md:145,191`, landing with `--rules-ok`.
 
@@ -108,4 +108,4 @@ Budget rows by landing are **Trip figures, sim** for capacity and **App logic** 
 - Done when changing B from 30 seconds to four minutes adds 210 seconds before changed waits, the express can pass, overload shows normally, and fleet, riders, drawing, reload and undo agree. Untouched lines retain their figures.
 - `venv/Scripts/python.exe trainworld/tools/changelog.py add "In Exact, set how long trains stand at each stop." --area scheduling --task T-8314 --by t8314` (`trainworld/docs/changelog-style.md:9–12`).
 
-VERDICT: PASS — one stored time per arriving visit. R95 awaits Anita's yes.
+VERDICT: PASS — one stored time per arriving visit. R95 has her yes (12-29).
