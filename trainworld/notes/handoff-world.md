@@ -1,13 +1,13 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 9de1da2b-d82e-4d9b-8207-cfddfb0077f1, name world data orch 11, account 1 (app), since 2026-12-28 11:13
-Updated: 2026-12-28 22:05. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
+Updated: 2026-12-28 22:25. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 11, local_0704de1e-5690-4050-9be8-4f618595b97e since 12-28 11:12; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
 Successor: `reports.py register <your session id>` at takeover, else builders' reports aren't recorded (a missed one: `reports.py sweep --session <id> --since <UTC time>`).
 
-## Today and tonight, 12-28 to 12-29: Europe (T-7559), then the 1.2 (T-8086)
+## Done 12-28: Europe (T-7559) and the 1.2 (T-8086); now airports and Malaysia
 
 Complete enough for a fresh session; times agreed with trainworld orchestrator 15, now orchestrator 11 (told 12-28 11:15). Anita chose both: T-7559 option A 12-27 ("uh, lets just use aA i think"), the 1.2 ("oh yes, want"; "also dont want the 1.2x to be applied twice for abroad").
 Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/t7559.
@@ -17,12 +17,13 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 - Fit board: Estonia held on share over 10 km (13.0%, bar 13.2%), approved by me under the standing 9% rule. The run didn't cause it: the share was 13.0% on freeze 075035 already; the long trips change of 12-27 did, and the board was last measured on 12-26 (scratch/orchestrator/t7559/kinds.py compares two data states by kind of trip).
 - Luxembourg's residents working abroad fell from 29,235 to 10,179: before, its workers added up to 284,000 out of 265,000, now they add up.
 
-**What stands still** until I write "synced" or "undone" after the 1.2: pipeline/ except .md, countryIncome.json, the five checks in rebuildq.py `JOB_CHECKS` (the landing tool refuses these only while the run is live), and sim changes to commute solving or market_pack (the 1.2 is checked to the digit). Everything else may land once it has started, and 8800 may be built on freeze 20261228-075035. **The run freezes and syncs master by itself at its end**: no 8800 build from then until I have judged it.
+**The 1.2 is on master too** (b4fbb1707, rows 3559e5fa3; mult_check PASS: only domestic long trips changed). Start tiers recalculated, no change. **Newest freeze: 20261228-221533** (publishable), given to orchestrator 11 with "synced" at 22:17, so no hold is left. Changelog c139 covers both. Backup started 22:17: log S/backup-after.log (once it says ok, this line may go).
 
-**Under way since 21:58**
-7. `start_difficulty.py --fresh --jobs 2`, log S/start-difficulty.log (about 20 min; writes start-difficulty.json).
-8. **The 1.2**: `domestic_multiplier` is 1.2 in pipeline/longhaul.json (uncommitted until it passes); the files from before are in freeze 20261228-215732 `game/`; log S/rows-12.log; `venv/Scripts/python.exe -I trainworld/pipeline/market_zones.py --rows --full` (7-8 min, claim cores); `venv/Scripts/python.exe S/mult_check.py <before-rows> <after-rows> <before-registry> <after-registry> 1.2` must PASS: registry `domestic` and each `fh` exactly x 1.2, `near` inside a country about x 1.2, `near` across a border, `fx`, `tx`, `near_open`, `border_table` equal to the digit. Over 15% more zone pairs somewhere: stop and ask. A FAIL: both files and the 1 back. Rebuilds neither sim nor WASM.
-9. Freeze, sync, one changelog item for both (think first), backup, tell orchestrator 11 and Anita the figures. Then T-8110 (item 4a), then the campus cleanup.
+**Now**
+- T-8110 (airport counts) and T-8162 (Malaysia, Brunei): both trees in review since 22:22, logs S/review-t8110.log and S/review-t8162.log. Then `agent-tree.mjs finish <tree> "<sentence>" --left T-x "<what is done, what is left>" --change <kind>`: the data runs are left.
+- After T-8110 lands: one `--airports` pass naming each zone with a new row and Dublin's, cross_everyday, market step, freeze, sync (item 4a).
+- After T-8162 lands: live `world_plan.py zones --countries MY` (no --replan), both hand edits, four names, one queue job MY+BN (item under "Her standing words"). Sibu's airport row before it or with it.
+- Then the campus cleanup.
 
 ## Next
 
