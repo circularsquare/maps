@@ -14,3 +14,5 @@
 
 **Call made mid-build, 12-29 15:06 (orchestrator, to t8271):** Turned round once more: you land BEFORE T-8341, which waits for you. So after Tokyo and London: rebase on master yourself (agent-tree.mjs rebase t8271), the full Rust tests with --first, typecheck, gates, then report. No Seoul now.
 
+**Call made mid-build, 12-29 15:18 (orchestrator, answering t8271's question 2):** Yes, keep the same two cores through wasm, typecheck and gates, as long as they follow straight on, and release at the end. Question: "After London, rebase and the one approved cores.py claim 2 t8271 --first for the full Rust suite, may I keep that same two-core grant through the immediately following wasm, typecheck and gates commands? I would release it at the end. Otherwise I release after the Rust suite and the next queue may exceed the remaining time."
+
