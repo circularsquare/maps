@@ -400,7 +400,7 @@ impl TrackApi {
             return None;
         };
         let mut laid = Laid { sketched: vec![inv], from, ..Laid::default() };
-        self.ensure_terminal_scissors(id, |n| n == station, false, View::Planned, &mut laid);
+        self.lay_lit_turns(id, |n| n == station, false, View::Planned, &mut laid);
         let fits = self.lit_without_way(id, before).is_none() && laid.specs.len() == laid.singles.len();
         let price = self.price_laid(&mut laid, fits);
         if !fits {
@@ -549,11 +549,11 @@ impl TrackApi {
         self.svc_geom(id).map_or_else(Vec::new, |ls| alt_ends_in(&self.w.net, id, ls))
     }
 
-    /// T-5049, T-5350: when `upgrades::TERMINAL` is turned on at `stations`, lay both legs of the arrival-side scissors
-    /// for every open rail/tram line terminating there (built on built station and track, blueprint on blueprint,
-    /// degrading cleanly if room allows one leg only); when turned off, clean up the blueprint ones no line uses.
-    pub(super) fn plan_terminal_scissors_ops(&mut self, base_ops: &[Op], stations: &[u32], on: bool) -> (Vec<Op>, Vec<u32>, Vec<u32>, Vec<(u32, u32)>) {
-        let lines: Vec<u32> = self.rail_lines().filter(|&l| self.line_turns(l).iter().any(|n| stations.contains(&n.station))).collect();
+    /// T-5049, T-5350: when `upgrades::TERMINAL` is turned on at `stations`, lay the crossovers every open rail/tram line
+    /// terminating there lacks for the platforms it turns back on (built on built station and track, blueprint on blueprint,
+    /// and those that fit where not all do); when turned off, clean up the blueprint ones no line uses.
+    pub(super) fn plan_terminal_turns_ops(&mut self, base_ops: &[Op], stations: &[u32], on: bool) -> (Vec<Op>, Vec<u32>, Vec<u32>, Vec<(u32, u32)>) {
+        let lines: Vec<u32> = self.rail_lines().filter(|&l| self.line_ends(l).iter().any(|(_, n)| stations.contains(&n.station))).collect();
         if !self.turnbacks_enabled() || base_ops.is_empty() || lines.is_empty() {
             return (vec![], vec![], vec![], vec![]);
         }
@@ -569,9 +569,12 @@ impl TrackApi {
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
         if on {
             for l in lines {
-                let built = self.line_turns(l).iter().filter(|n| stations.contains(&n.station)).all(|n| self.w.net.station_built(n.station));
-                self.ensure_terminal_scissors(l, |_| true, built, View::Planned, &mut laid);
-                self.write_cycle_runs(l, false, View::Planned, &mut laid, &mut None);
+                let built = self.line_ends(l).iter().filter(|(_, n)| stations.contains(&n.station)).all(|(_, n)| self.w.net.station_built(n.station));
+                if self.runs_join(l) {
+                    self.lay_lit_turns(l, |_| true, built, View::Planned, &mut laid);
+                } else {
+                    self.relay_broken([(l, turns::Relay { built, running: self.w.net.edit_from(l).running })], &mut laid);
+                }
             }
         } else {
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);

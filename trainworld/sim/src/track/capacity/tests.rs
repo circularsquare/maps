@@ -1,4 +1,4 @@
-use crate::track::wasm::test_util::{lay_piece, place_of};
+use crate::track::wasm::test_util::{lay_piece, place_of, set_terminal};
 use crate::track::tracks::Tracks;
 use super::*;
 
@@ -366,8 +366,7 @@ fn a_dead_end_and_a_through_station_turn_alike() {
     set_terminal(&mut w, b, true);
     same_as_global(&w, "through station with a terminal");
     assert_eq!(limit(&w, b), term_b);
-    // (each a Terminal and the line ends there)
-    for _ in 0..4 { w.undo().unwrap().unwrap(); }
+    for _ in 0..2 { w.undo().unwrap().unwrap(); }
     same_as_global(&w, "terminals back");
     assert_eq!((limit(&w, a), limit(&w, b)), (30.0, plain_b));
     // single track: one platform, with a terminal or without
@@ -711,14 +710,6 @@ fn a_reversal_limits_its_line_only_when_tighter_than_its_ends() {
     assert_eq!(got.len(), 1, "E30: partway reversal at a Terminal stays on 1 platform (10/h): {got:?}");
     assert_eq!((got[0].0, got[0].1), (l, t));
     assert!((got[0].2 - 10.0).abs() < 1e-9, "E30: partway reversal at a Terminal stays at 10/h: {got:?}");
-}
-
-/// Give station `n` a terminal (T-1281), or take it away, laying its scissors as the game does.
-fn set_terminal(w: &mut TrackWorld, n: u32, on: bool) {
-    crate::track::wasm::TrackApi::apply_terminal_with_scissors(w, n, on);
-    if let Some(op) = super::super::tests::light_op(&w.net) {
-        w.apply(op).unwrap();
-    }
 }
 
 /// T-1281, T-3107, T-5800: a terminal at a through station pools its turns over two platforms and pays `CROSS_TURN_S`
@@ -1423,9 +1414,9 @@ fn overlapping_platform_sets_share_their_union() {
     assert_eq!(s.a.set_station_upgrade(&[s.st_c], upgrades::TERMINAL, true), 0, "{}", s.a.issue_text());
     // (with the crossovers between the outer tracks there, the other line's trains get to the platforms this one leaves free)
     crate::track::wasm::test_util::set_end(&mut s.a, s.local);
-    for _ in 0..2 {
-        assert_eq!(s.a.platform_stop(s.local, s.st_c, 0, 0), 0, "{}", s.a.issue_text());
-    }
+    assert_eq!(s.a.platform_stop(s.local, s.st_c, 0, 0), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.platform_stop(s.local, s.st_c, 0, 0), 0, "{}", s.a.issue_text());
     let other = s.a.new_line_id();
     assert_eq!(s.a.set_line_with_trains(other, &[s.st_a, s.st_c], 4, 2, 1, 0, 0, "Other".into()), 0, "{}", s.a.issue_text());
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());

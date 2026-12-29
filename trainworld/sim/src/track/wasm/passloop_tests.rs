@@ -656,6 +656,7 @@ fn t7007_single_track_ends_turn_by_the_owner() {
     // the loop's other track.
     let mut b = reload(&a);
     crate::track::wasm::test_util::light_all_ends(&mut b);
+    b.w.settle_owed();
     assert_eq!(b.w.svc.lines[l as usize].end_places(&b.w.net, l as usize)[0], 2);
     assert_eq!(runrows_tests::sent(&b, l).places[0].len(), 2);
     let alts = b.terminal_alt_ends(l);

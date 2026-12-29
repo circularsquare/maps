@@ -968,30 +968,30 @@ fn t6666_dropping_the_last_way_to_turn_back_breaks_the_line() {
     );
 }
 
-/// T-6215 (D2): on a quad with default ways (A A B B, partners 1-2 and 0-3), `other_platform_slot` pairs each track
-/// with its partner rather than the nearest lower slot; a two-way track is its own partner and falls back to nearest.
+/// T-6215, T-7911: at a Terminal on a quad, any two platforms the player leaves lit get the crossovers trains turn over.
 #[test]
-fn t6215_a_terminal_x_takes_the_partner_track() {
-    use crate::track::net::other_platform_slot;
-    let mut a = crate::track::wasm::test_util::api_rich();
-    a.set_quad_by_direction(true);
-    let crate::track::wasm::test_util::scenes::Straight { mut a, stations } =
-        crate::track::wasm::test_util::scenes::straight_on(a, 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
-    let st_e = stations[1];
-    let e = a.w.net.anchor_of(st_e).expect("E anchored").0;
-    for (s_in, want) in [(1, 2), (2, 1), (0, 3), (3, 0)] {
-        assert_eq!(
-            other_platform_slot(&a.w.net, st_e, e, s_in),
-            Some(want),
-            "default quad: slot {s_in} should pair with partner {want}"
-        );
+fn t6215_any_two_platforms_of_four_get_their_crossovers() {
+    use crate::track::wasm::test_util::{api_rich, scenes};
+    for pair in [0b0011u32, 0b0101, 0b1001, 0b0110, 0b1010, 0b1100] {
+        let mut a = api_rich();
+        a.set_quad_by_direction(true);
+        let scenes::Straight { mut a, stations } = scenes::straight_on(a, 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+        let e = stations[1];
+        assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        for on in [true, false] {
+            for key in 0..4u32 {
+                let end = *a.w.net.line_runs(l)[0].last().unwrap();
+                if (pair >> key & 1 == 1) == on && end.keys() >> key & 1 != u16::from(on) {
+                    assert_eq!(a.platform_stop(l, e, end.side as u32, key), 0, "{pair:04b}, {key} on {on}: {}", a.issues());
+                }
+            }
+        }
+        a.w.settle_owed();
+        let turn = &a.w.svc.lines[l as usize].ends[0];
+        assert_eq!((a.w.net.line_runs(l)[0].last().unwrap().keys() as u32, turn.places(), turn.why), (pair, 2, None));
     }
-    assert_eq!(a.set_tracks_way(&[e], &[0], &[3]), 0, "{}", a.issues());
-    assert_eq!(
-        other_platform_slot(&a.w.net, st_e, e, 0),
-        Some(1),
-        "two-way slot 0 is its own partner, so nearest platform slot (1) wins"
-    );
 }
 
 #[test]
@@ -1872,7 +1872,8 @@ fn t7447_a_crossover_at_a_dead_end_gets_its_x() {
     let (mut a, _) = dead_end_line(&[1500.0, 4000.0], Some([1520.0, 2.0, 1630.0, -2.0]));
     let (net, end) = (&a.w.net, node_near(&a, 1500.0));
     let need = TurnNeed::at(net, end, edge_at(&a, 1510.0), 1, 1, 0);
-    let mate = |facing| net.throat_crossover(&need, Some(facing), None, View::Planned);
+    let (e, s, fwd, slots) = net.arrival_start(&need).unwrap();
+    let mate = |facing| net.crossover_on_side_info(end, e, s, fwd, slots, Some(facing), None, View::Planned);
     assert_ne!(mate(false).is_some(), mate(true).is_some(), "one leg stands there");
     let (facing, start) = (mate(false).is_some(), net.arrival_start(&need));
     let mut out = Laid::default();

@@ -496,10 +496,14 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   Lines from a save before full cycles that turn back more than 450 m past
   their last stop get the crossover an edit would lay (R80).
   The [save update card](ui-panels.md#save-update-card) shows the results of the load's repairs once.
-- **Crossovers** (`docs/track-rules.md` R13, D1, D2): manual crossovers are ordinary single tracks laid wherever
+- **Crossovers** (`docs/track-rules.md` R13, D1): manual crossovers are ordinary single tracks laid wherever
   they fit. Automatic crossovers are laid only by the proposer (where no cycle closes on existing track, or one
-  makes the cycle more than 20 s faster, D1) and as arrival-side scissors for Terminal stations, on the arrival track and its partner (D2),
-  and on another platform in the end's list where trains lack a way in or out (`lay_ways`).
+  makes the cycle more than 20 s faster) and at a Terminal for the platforms in the end's list that trains lack a way in or out of
+  (`lay_lit_turns`; the places in order: `turn_tries`). Where the platform tracks have come together on the line's two tracks further
+  out, one crossover there serves them all, and the one for the other direction goes across it as an X. Elsewhere each platform gets a
+  crossover straight to the line's track, the one trains run against its way nearest the platform. One is laid at a time, and what
+  is still missing is asked again after it. Where the same edit laid a crossover beside the platform for the line's own turn, that
+  one comes off again if the line then takes at most 20 s longer (`lay_used`).
   The game first looks for a line's turnback crossover up to 450 m along its own tracks on either side of its platform — past existing crossovers, changes in track count, or junctions where both tracks continue onto one piece (on the arrival side, the piece the line uses), and on the arrival side between the two single tracks the line runs on where the double splits into them, even at a fork with other branches — and the router picks whichever side gives the quicker round trip (R80). Because turning past the platform adds the run out to reverse a train length plus 40 m beyond the crossover (R27) and back, before the platform wins almost everywhere a spot fits there. If the line still turns back more than 450 m past its platform, the game tries the nearest places before or past the platform where the line uses two different tracks in opposite directions on the same piece. It keeps the first crossover that fits and shortens the round trip by more than 20 seconds (D1).
 - **High-speed track** (T-817, design notes/T-817.md): the third setting, single, double or quad (T-3352: single high-speed is 0.6 x 1.5 of double, one way or two; T-3126; 4 m apart, quad is one 4-track high-speed piece, priced at 1.8 times the double), a flyover's legs are one-way single high-speed (T-3170, "Flyovers" below), and a flying junction can be built by hand of the same.
   An edge flag (`EdgeData::hsr`, `TrackApi::set_route_hsr`), so a station placed on open ground

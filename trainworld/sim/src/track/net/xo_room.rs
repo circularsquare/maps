@@ -1046,25 +1046,24 @@ impl Network {
     /// placer's own questions. The trip isn't known yet, so a spot on any way the walk could take counts. Only a tight fit
     /// is asked for: it goes wherever a normal one does.
     pub(in crate::track) fn turn_has_spot(&self, need: &TurnNeed, facing: bool) -> bool {
-        let (station, Some((edge, start_s, fwd, slots))) = (need.station, self.arrival_start(need)) else { return false };
-        self.spot_beside(need, facing)
+        let (station, Some(start @ (edge, start_s, fwd, slots))) = (need.station, self.arrival_start(need)) else { return false };
+        self.spot_beside(station, start, facing)
             || self.spot_on_any_way(WalkStep { edge, start_s, fwd, slots, dist: 0.0, host: self.is_crossover_host(edge) }, station, facing, &mut vec![edge])
             || (!facing && !need.is_terminal && self.spot_past_split(station, edge, start_s, fwd, slots, None, Fit::Tight).is_some())
     }
 
-    /// Whether a Terminal's leg (the facing one where `facing`) has a spot: beside the other leg, or in the open within
-    /// the throat.
-    pub(in crate::track) fn leg_has_room(&self, need: &TurnNeed, facing: bool) -> bool {
-        let Some((edge, start_s, fwd, slots)) = self.arrival_start(need) else { return false };
-        self.spot_beside(need, facing)
-            || self.spot_on_side(need.station, edge, start_s, fwd, slots, facing, None, None, Fit::Tight, Walk::Throat).is_some()
+    /// Whether a crossover (the facing one where `facing`) has a spot out from `start` for trains turning at `station`:
+    /// beside one of the other direction, or in the open within the throat.
+    pub(in crate::track) fn leg_has_room(&self, station: u32, start: TurnStart, facing: bool) -> bool {
+        let (edge, start_s, fwd, slots) = start;
+        self.spot_beside(station, start, facing)
+            || self.spot_on_side(station, edge, start_s, fwd, slots, facing, None, None, Fit::Tight, Walk::Throat).is_some()
     }
 
-    /// Whether a crossover on the arrival side for `need` has room for another beside it (the facing leg where `facing`).
-    fn spot_beside(&self, need: &TurnNeed, facing: bool) -> bool {
-        let Some((edge, start_s, fwd, slots)) = self.arrival_start(need) else { return false };
+    /// Whether a crossover out from `start` has room for another beside it (the facing leg where `facing`).
+    fn spot_beside(&self, station: u32, (edge, start_s, fwd, slots): TurnStart, facing: bool) -> bool {
         // (asked inside the walk: a leg with no room across it must not hide one on another branch)
-        let found = self.throat_walk(need.station, edge, start_s, fwd, slots, None, View::Planned, |branch| {
+        let found = self.throat_walk(station, edge, start_s, fwd, slots, None, View::Planned, |branch| {
             let last = branch.last()?;
             let (x, mid_e, w, pair, _) =
                 self.crossover_at_node_info(last.far_node, path_edge(last.entry), u32::from(path_dir(last.entry) == 0), last.slots, Some(!facing), View::Planned)?;

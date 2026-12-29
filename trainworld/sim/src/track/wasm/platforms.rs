@@ -806,19 +806,20 @@ impl TrackApi {
         let line = self.end_runs(l, station);
         let arrive = *line[0].last().filter(|&&p| net.path_nodes(p).1 == station)?;
         line[1].first().filter(|&&p| net.turns_back(arrive, p))?;
-        let (need, side) = (net.turn_need(arrive)?, net.arrive_side(arrive)?);
-        let recs = &net.edge_recs[need.edge as usize];
+        let at = net.end_stand(arrive)?;
+        let side = at.side;
+        let recs = &net.edge_recs[at.edge as usize];
         let mut plats: Vec<(usize, u8, _)> = net
-            .piece_tracks(need.edge)
+            .piece_tracks(at.edge)
             .filter_map(|t| Some((recs.slot_of(net.track(t).key)? as usize, net.arrive_place(station, side, t)?, t)))
             .collect();
         plats.sort_unstable_by_key(|x| x.0);
-        let own = plats.iter().find(|x| x.0 == need.slot_in)?.1;
+        let own = plats.iter().find(|x| x.0 == at.slot)?.1;
         let users = net.place_users(station, l);
         let tracks: Vec<_> = plats.iter().map(|x| x.2).collect();
         let ways = net.turn_ways(station, &tracks, [&line[0], &line[1]], crate::track::net::View::Planned);
         let lacks: Vec<usize> = plats.iter().zip(ways).map(|(x, w)| if x.1 == own { 0 } else { w.iter().filter(|w| w.is_none()).count() }).collect();
-        let faces = super::across::wedge::island_slots(net, need.edge, net.node_platforms(station).filter_map(|x| x.1.at()), true);
+        let faces = super::across::wedge::island_slots(net, at.edge, net.node_platforms(station).filter_map(|x| x.1.at()), true);
         let faces = |slot: usize, side: u16| faces.iter().any(|x| x.0 == slot && x.1 & side != 0);
         let one_island = |i: usize, j: usize| i + 1 == j && faces(i, crate::track::net::FACE_RIGHT) && faces(j, crate::track::net::FACE_LEFT);
         let choices = |n: usize| {
@@ -827,7 +828,7 @@ impl TrackApi {
                 .map(|i| {
                     let set = &plats[i..i + n];
                     let sum = |of: &dyn Fn(usize) -> usize| (i..i + n).map(of).sum::<usize>();
-                    let near = set.iter().map(|x| x.0.abs_diff(need.slot_in)).min();
+                    let near = set.iter().map(|x| x.0.abs_diff(at.slot)).min();
                     let rank = (sum(&|k| users[plats[k].1 as usize]), sum(&|k| lacks[k]), !one_island(set[0].0, set[n - 1].0), near);
                     (rank, set.iter().fold(0, |keys, x| keys | 1u16 << x.1), set.iter().any(|x| x.1 == own))
                 })
@@ -835,7 +836,7 @@ impl TrackApi {
             out.sort_by_key(|x| x.0);
             out.into_iter().map(|x| (x.1, x.2)).collect::<Vec<_>>()
         };
-        let pairs = if need.is_terminal { choices(2) } else { vec![] };
+        let pairs = if at.terminal { choices(2) } else { vec![] };
         Some(if pairs.is_empty() { choices(1) } else { pairs })
     }
 

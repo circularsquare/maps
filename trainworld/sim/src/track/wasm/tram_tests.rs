@@ -1271,11 +1271,13 @@ fn t7319_terminal_blueprint_second_scissors_leg_kept_and_finalized() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[term, mid2], 4, 2, 1, 4, 0xff4400, "T".into()), 0, "{}", a.issues());
     assert!(a.w.net.line_constructed(l) && a.w.svc.lines[l as usize].running);
-    // Turn auto crossovers on and edit stops: lays the second scissors leg at Term as a blueprint crossover.
+    // Turn auto crossovers on, edit stops and click Term's second platform: lays the second scissors leg there as a
+    // blueprint crossover.
     a.set_auto_crossovers(true);
     a.auto_turnbacks = true;
     let before = live(&a);
     assert_eq!(a.set_line_with_trains(l, &[term, mid2, far], 4, 2, 1, 4, 0xff4400, "T".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     let bp_legs: Vec<u32> = live(&a).into_iter().filter(|&xo| !before.contains(&xo) && a.is_blueprint_turnback(xo)).collect();
     assert_eq!(bp_legs.len(), 1, "one blueprint second scissors leg laid");
     let leg2 = bp_legs[0];
@@ -2598,10 +2600,12 @@ fn t7487_a_turn_at_a_track_end_is_noticed_past_a_joint() {
     t7337_assert_runs_on_built_track(&mut a, l);
 }
 
-/// The same with First a Terminal: both legs drawn at it are built, though the line could turn on one.
+/// The same with First a Terminal, both its platforms in the line's list: both legs drawn at it are built, though the line
+/// could turn on one.
 fn t7487_a_terminal_turned_past_gets_both_legs() {
     use crate::track::wasm::test_util::draw_xo;
     let (mut a, l, end) = t7487_track_end_scene(true);
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     let legs = [draw_xo(&mut a, 270.0, -2.0, 330.0, 2.0), draw_xo(&mut a, 340.0, 2.0, 400.0, -2.0)];
     t7339_construct_as_quoted(&mut a, &[], &[end]);
     assert_eq!(legs.map(|x| t7339_is_built(&a, x)), [true, true], "both legs are built");

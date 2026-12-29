@@ -1912,6 +1912,5 @@ mod turn_end;
 #[cfg(test)]
 pub(in crate::track) use turn_end::WAYS_ASKED;
 pub use turn_end::{AltWay, EndAlt, EndTurn, EndWhy};
-pub(in crate::track) use turn_end::TurnNeed;
-pub(in crate::track) use turn_end::other_platform_slot;
+pub(in crate::track) use turn_end::{EndStand, TurnNeed, TurnStart};
 pub use move_plan::{MoveGroup, MovePlan, PlannedShape};

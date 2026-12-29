@@ -1490,11 +1490,15 @@ fn terminal_bought_over_a_drawn_leg_makes_its_junctions_real() {
     use crate::track::upgrades::TERMINAL;
     let (mut a, e, stops) = built_terminal_corridor(4000.0);
     assert_eq!(a.set_station_upgrade(&[stops[1]], TERMINAL, false), 0, "{}", a.issues());
+    // (with a crossover built at West, the line runs on a track each way and needs a second leg at East)
+    let west = edge_under(&a, 1000.0, 0.0);
+    draw_crossover(&mut a, west, [450.0, 600.0], [0, 1]);
+    build(&mut a);
     let (drawn, _) = draw_crossover(&mut a, e, [1400.0, 1550.0], [0, 1]);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     a.settle_owed();
-    assert!(a.line_turns(l).iter().any(|n| n.station == stops[1]) && a.line_crossovers(l).contains(&drawn), "the line turns at East on the drawn leg");
+    assert!(a.line_ends(l).iter().any(|(_, n)| n.station == stops[1]) && a.line_crossovers(l).contains(&drawn), "the line turns at East on the drawn leg");
     assert_eq!((crossovers_sharing(&a, drawn).len(), a.w.net.edge_recs[e as usize].blueprint_nodes().len()), (1, 2));
     assert_eq!(a.set_station_upgrade(&[stops[1]], TERMINAL, true), 0, "{}", a.issues());
     a.settle_owed();
@@ -2015,6 +2019,9 @@ fn t7227_undo_auto_x_keeps_other_blueprint_node() {
     let br = [2.0, e as f64, 2600.0, 0.0, 0.0, 0.0, 0.0, 2200.0, 500.0, 0.0];
     assert_eq!(a.add_route(&br, &[], 2, false), 0, "{}", a.issues());
     let (drawn, _) = draw_crossover(&mut a, e, [1400.0, 1550.0], [0, 1]);
+    // (and one at West, so that the line runs on a track each way and needs a second leg at East)
+    let west = edge_under(&a, 1000.0, 0.0);
+    draw_crossover(&mut a, west, [450.0, 600.0], [0, 1]);
     let host = |a: &TrackApi| (a.w.net.edge_recs[e as usize].blueprint_nodes().len(), a.w.net.edge_len[e as usize]);
     let before = host(&a);
     assert_eq!(before.0, 3, "branch + 2 crossover blueprint nodes");

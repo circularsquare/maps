@@ -93,13 +93,12 @@ impl TrackApi {
                 self.w.unsketch(inv);
             }
         }
-        // T-5049, T-5350: turning Terminal on lays the opposing crossover of the two-way (scissors) crossover
-        // for any line already terminating here (built on built station+track at the quoted upgrade price,
-        // blueprint on blueprint, degrading cleanly if room only allows one leg); turning it off cleans up
-        // unused blueprint facing crossovers.
+        // T-5049, T-5350: turning Terminal on lays the crossovers any line already terminating here lacks for its
+        // platforms (built on built station+track at the quoted upgrade price, blueprint on blueprint, and those that fit
+        // where not all do); turning it off cleans up blueprint ones no line uses.
         if bit == upgrades::TERMINAL && self.turnbacks_enabled() {
             let stops = self.stop_nodes(nodes);
-            let (extra_ops, alloc_nodes, alloc_edges, placed) = self.plan_terminal_scissors_ops(&ops, &stops, on);
+            let (extra_ops, alloc_nodes, alloc_edges, placed) = self.plan_terminal_turns_ops(&ops, &stops, on);
             if !extra_ops.is_empty() {
                 let mut all = ops.clone();
                 all.extend(extra_ops);
@@ -120,19 +119,6 @@ impl TrackApi {
         }
         let op = if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) };
         if built { self.commit(op, EditMode::charged()) } else { self.run(op) }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn apply_terminal_with_scissors(w: &mut crate::track::world::TrackWorld, n: u32, on: bool) {
-        let mut d = w.net.station_data(n).unwrap();
-        d.upgrades = if on { d.upgrades | upgrades::TERMINAL } else { d.upgrades & !upgrades::TERMINAL };
-        let base = Op::Station { node: n, data: Some(d) };
-        let mut a = TrackApi::of_world(std::mem::replace(w, crate::track::world::TrackWorld::new(crate::track::net::Network::new(0.0, 0.0, true))));
-        let (extra, _, _, _) = a.plan_terminal_scissors_ops(std::slice::from_ref(&base), &[n], on);
-        *w = a.into_world();
-        let mut all = vec![base];
-        all.extend(extra);
-        w.apply(if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) }).unwrap();
     }
 
     fn node_upgrade_price(&self, node: u32, bit: u8) -> f64 {

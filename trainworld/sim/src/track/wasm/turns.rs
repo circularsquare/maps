@@ -12,11 +12,12 @@
 
 use super::*;
 pub(in crate::track::wasm) use crate::track::net::CycleInput;
-use crate::track::net::{slide_spot, xo_clicks, Candidate, Candidates, Cycle, CycleRuns, EditFrom, HopBounds, LineView, PastStep, Place, Proposal, RouteCost, StopTurn, TurnNeed, View};
+use crate::track::compile::TrackId;
+use crate::track::net::{AltWay, slide_spot, xo_clicks, Candidate, Candidates, Cycle, CycleRuns, EditFrom, HopBounds, LineView, PastStep, Place, Proposal, RouteCost, StopTurn, EndStand, TurnNeed, View};
 use crate::track::pair_walk::placement::Walk;
 use crate::track::shunt::{FarTurn, WalkAction, XoStretch};
 use crate::track::stubturn::Passed;
-use crate::track::throat::BRANCH_CLEAR;
+use crate::track::throat::{BRANCH_CLEAR, THROAT_MAX_M};
 use crate::track::world::TrackRemap;
 
 /// Crossovers sketched for one edit and not yet committed: the ops, their inverses, what they allocated, each one's
@@ -384,7 +385,6 @@ impl TrackApi {
 
     // lines_on_edge omits the return run. Read both runs once, before any drop alters them.
     pub(in crate::track::wasm) fn crossover_users(&self) -> HashMap<u32, Vec<u32>> {
-        let net = &self.w.net;
         let mut users = HashMap::<u32, Vec<u32>>::new();
         for l in self.rail_lines() {
             let mut record = |xo| {
@@ -404,12 +404,12 @@ impl TrackApi {
     fn kept_uncrossed(&self, l: u32, among: Option<&[u32]>, mut record: impl FnMut(u32)) {
         #[cfg(test)]
         LINES_ASKED.with_borrow_mut(|lines| lines.push(l));
-        let near = |n: &TurnNeed| among.is_none_or(|xos| {
+        let near = |n: &EndStand| among.is_none_or(|xos| {
             let [arrive, depart] = self.end_runs(l, n.station);
             self.w.net.turn_ways_reach([&arrive, &depart], xos)
         });
-        if self.line_turns(l).iter().any(|n| n.is_terminal && near(n)) {
-            self.line_scissors(l, &mut record);
+        if self.line_ends(l).iter().any(|(_, n)| n.terminal && near(n)) {
+            self.way_crossovers(l, &mut record);
         }
         self.waits_for(l).into_iter().for_each(record);
     }
@@ -1048,30 +1048,27 @@ impl TrackApi {
         self.sketch_line(l, d, out)
     }
 
-    /// Whether existing cycle `cy` of line `l` already has what each of its turns at a Terminal needs (`need_met`), so
-    /// Rule 1 needs nothing new, and a 4-track line reusing an existing pair's scissors does not lay orphan scissors on
-    /// another pair first. `legs` is the view that finds a leg.
-    fn cycle_has_terminal_scissors(&self, l: u32, cy: &Cycle, legs: View) -> bool {
+    /// Whether existing cycle `cy` of line `l` has a way in and out of every platform its Terminal ends turn trains on, so
+    /// there is nothing to lay. `ways` is the view that finds one.
+    fn cycle_reaches_platforms(&self, l: u32, cy: &Cycle, ways: View) -> bool {
         let net = &self.w.net;
         let is_loop = net.line_loop(l) != crate::track::net::LoopKind::None;
-        [cy.runs[0].last().copied(), cy.runs[1].last().copied()].into_iter().flatten().all(|a| {
-            let station = net.path_nodes(a).1;
-            if net.station_upgrades(station) & crate::track::upgrades::TERMINAL == 0 {
-                return true;
-            }
-            let r = usize::from(cy.runs[0].last() != Some(&a));
-            self.end_needs(l, r, a).iter().all(|need| self.need_met(need, r, [&cy.runs[0], &cy.runs[1]], is_loop, legs))
+        [0, 1].into_iter().filter_map(|r| Some((r, net.end_stand(*cy.runs[r].last()?)?))).all(|(r, at)| {
+            let line = [&cy.runs[r][..], &cy.runs[crate::track::runs::run_after(is_loop, r)]];
+            let tracks: Vec<_> = self.lit_tracks(l, r, &at).into_iter().map(|x| x.1).collect();
+            tracks.is_empty() || net.turn_ways(at.station, &tracks, line, ways).iter().flatten().all(Option::is_some)
         })
     }
 
-    /// `near`: before an edit lays the line's crossovers, which a whole search would hold up.
-    fn terminal_scissors(&mut self, l: u32, built: bool, near: bool, view: View, out: &mut Laid, known: &mut Known) {
+    /// The crossovers line `l`'s trains lack for the platforms they turn back on. `near`: before an edit lays the line's
+    /// crossovers, which a whole search would hold up.
+    fn lit_turns(&mut self, l: u32, built: bool, near: bool, view: View, out: &mut Laid, known: &mut Known) {
         let existing = CycleInput::line(&self.w.net, l, out.line_view(view))
             .and_then(|inp| if near { self.existing_near(&inp, out, known) } else { self.existing_cycle(&inp, out, known) });
-        // (a drawn leg can't stand in for the built one a running line lost, where that is built again now)
-        let legs = View::of_built(view.built_only && built);
-        if !existing.as_ref().is_some_and(|cy| self.cycle_has_terminal_scissors(l, cy, legs)) {
-            self.ensure_terminal_scissors(l, |_| true, built, legs, out);
+        // (a drawn crossover can't stand in for the built one a running line lost, where that is built again now)
+        let ways = View::of_built(view.built_only && built);
+        if !existing.as_ref().is_some_and(|cy| self.cycle_reaches_platforms(l, cy, ways)) {
+            self.lay_lit_turns(l, |_| true, built, ways, out);
         }
     }
 
@@ -1094,7 +1091,34 @@ impl TrackApi {
         false
     }
 
-    /// Lay Rule 1's Terminal scissors (before the cost search when `l` already has a path; once routed when sent with
+    /// Those of `singles` line `l`'s runs turn over at a Terminal end where another of them, elsewhere, takes trains to a
+    /// platform besides its own: that one may do for both.
+    fn beside_shared(&self, l: u32, singles: &[u32]) -> Vec<u32> {
+        if singles.len() < 2 {
+            return vec![];
+        }
+        let net = &self.w.net;
+        let mut out = vec![];
+        for (r, at) in self.line_ends(l).into_iter().filter(|x| x.1.terminal) {
+            let laid = |p: &PathEntry| Some(path_edge(*p)).filter(|x| singles.contains(x));
+            let line = self.end_runs(l, at.station);
+            let near = |run: &mut dyn Iterator<Item = &PathEntry>| -> Vec<u32> {
+                let mut m = 0.0;
+                run.take_while(|&&p| (m <= THROAT_MAX_M, m += net.entry_len(p)).0).filter_map(laid).collect()
+            };
+            let own = [near(&mut line[0].iter().rev()), near(&mut line[1].iter())].concat();
+            if own.is_empty() {
+                continue;
+            }
+            let lit = self.lit_ways(l, r, &at, View::Planned);
+            let shared: Vec<u32> = lit.iter().flat_map(|x| x.2.iter().flatten()).flat_map(|w| &w.entries).filter_map(laid).filter(|x| !own.contains(x)).collect();
+            let nodes = |x: u32| net.crossover_stretch(x).map(|st| st.nodes);
+            out.extend(own.into_iter().filter(|&o| shared.iter().any(|&x| nodes(x) != nodes(o))));
+        }
+        out
+    }
+
+    /// Lay what the platforms the line turns back on lack (before the cost search when `l` already has a path; once routed when sent with
     /// no path), then line `l`'s cycle crossovers (mid-run ones as `mid` allows),
     /// then write its runs as one cycle (forced when sent with no path or after laying crossovers, else where they do
     /// not already join), all as `view` sees the track. Err as `lay_input`, only where `refuse`.
@@ -1103,13 +1127,13 @@ impl TrackApi {
         let mut known = seed_known(out, seed);
         let had_path = !self.w.net.line_path(l).is_empty();
         if had_path {
-            self.terminal_scissors(l, built, mid == MidRun::Lay, view, out, &mut known);
+            self.lit_turns(l, built, mid == MidRun::Lay, view, out, &mut known);
         }
         let Some(inp) = CycleInput::line(&self.w.net, l, out.line_view(view)) else { return Ok(()) };
         let before = out.mark();
         let res = self.lay_input(&inp, built, mid, refuse, out, &mut known);
         let laid = out.singles.len() > before[5];
-        self.write_cycle_runs(l, force || !had_path || laid, view, out, &mut known);
+        let moved = self.write_cycle_runs(l, force || !had_path || laid, view, out, &mut known);
         if laid && !self.runs_join(l) {
             // A broken line leaves no part of a set of crossovers behind.
             self.unlay_to(out, before);
@@ -1117,9 +1141,9 @@ impl TrackApi {
         // (a crossover laid above can also take a new end off the platforms it was given)
         let routed = !self.w.net.line_path(l).is_empty();
         let picked = routed && (laid || !had_path) && self.pick_free_platforms(l, self.turnbacks_enabled(), out);
-        if routed && (picked || !had_path) {
+        if routed && (picked || moved) {
             let before_sc = out.singles.len();
-            self.terminal_scissors(l, built, false, view, out, &mut known);
+            self.lit_turns(l, built, false, view, out, &mut known);
             if out.singles.len() > before_sc {
                 self.write_cycle_runs(l, true, view, out, &mut known);
             }
@@ -1155,30 +1179,37 @@ impl TrackApi {
     }
 
     /// Lays crossovers for line `l` with `lay`, which sketches the line over them and says whether it could. A crossover
-    /// found late can leave an earlier one unused: then only the used ones are laid, on the map as it was, and `lay` runs
-    /// `again` on them. The spare stays where the line can't run without it, or only more than `XO_TIE_S` slower: the
-    /// first laying then goes back as it was.
+    /// found late can leave an earlier one unused, or do its work too (`beside_shared`): then only the others are laid, on the
+    /// map as it was, and `lay` runs `again` on them. The spare stays where the line can't run without it, or only more than
+    /// `XO_TIE_S` slower: the first laying then goes back as it was.
     pub(in crate::track::wasm) fn lay_used(&mut self, l: u32, laid: &mut Laid, mut lay: impl FnMut(&mut Self, &mut Laid, bool) -> bool) -> bool {
         let mark = laid.mark();
         if !lay(self, laid, false) {
             return false;
         }
         let (singles, specs) = (&laid.singles[mark[5]..], &laid.specs[mark[7]..]);
-        let spare = self.spares(l, singles);
-        if spare.is_empty() || specs.len() != singles.len() {
+        let (spare, beside) = (self.spares(l, singles), self.beside_shared(l, singles));
+        if spare.is_empty() && beside.is_empty() || specs.len() != singles.len() {
             return true;
         }
         let (Some(first_s), Some(line)) = (self.round_trip_s(l, laid), self.w.net.line_data(l)) else { return true };
-        let used: Vec<CrossoverSpec> = singles.iter().zip(specs).filter(|(x, _)| !spare.contains(x)).map(|(_, s)| s.clone()).collect();
-        let first = self.unlay_to(laid, mark);
-        if self.lay_specs(&used, laid)
-            && lay(self, laid, true)
-            && self.spares(l, &laid.singles[mark[5]..]).is_empty()
-            && self.round_trip_s(l, laid).is_some_and(|s| s <= first_s + crate::track::params::XO_TIE_S)
-        {
-            return true;
+        let without = |gone: &[u32]| -> Vec<CrossoverSpec> { singles.iter().zip(specs).filter(|(x, _)| !gone.contains(x)).map(|(_, s)| s.clone()).collect() };
+        let mut tries = vec![without(&[&spare[..], &beside].concat())];
+        if !spare.is_empty() && !beside.is_empty() {
+            tries.push(without(&spare));
         }
-        self.unlay_to(laid, mark);
+        let first = self.unlay_to(laid, mark);
+        for used in tries {
+            if self.lay_specs(&used, laid)
+                && lay(self, laid, true)
+                && laid.singles.len() - mark[5] < first.singles.len()
+                && self.spares(l, &laid.singles[mark[5]..]).is_empty()
+                && self.round_trip_s(l, laid).is_some_and(|s| s <= first_s + crate::track::params::XO_TIE_S)
+            {
+                return true;
+            }
+            self.unlay_to(laid, mark);
+        }
         self.lay_back(laid, first, l, line)
     }
 
@@ -1213,7 +1244,7 @@ impl TrackApi {
             if relay.running && self.runs_join(line) {
                 let mut known = seed_known(laid, None);
                 if !self.w.net.line_path(line).is_empty() {
-                    self.terminal_scissors(line, built, false, view, laid, &mut known);
+                    self.lit_turns(line, built, false, view, laid, &mut known);
                 }
                 if let Some(inp) = CycleInput::line(&self.w.net, line, laid.line_view(view)) {
                     let _ = self.lay_input(&inp, built, MidRun::UntilClosed, false, laid, &mut known);
@@ -1385,8 +1416,8 @@ impl TrackApi {
     }
 
     /// The blueprint crossovers line `l` can't do without: none for its route where it has a way round without them, else
-    /// those on its quickest way with crossovers as the only unbuilt track, but for any it still gets round without. And each Terminal scissors leg at its turning stations
-    /// `ends` that has no built one. `view` says whether unbuilt stations and single track count as there.
+    /// those on its quickest way with crossovers as the only unbuilt track, but for any it still gets round without. And those
+    /// on the ways to the platforms it turns back on at its stations `ends`. `view` says whether unbuilt stations and single track count as there.
     pub(in crate::track::wasm) fn needed_crossovers(&self, l: u32, ends: &[u32], view: View) -> Vec<u32> {
         let net = &self.w.net;
         let own = net.edit_from(l).own;
@@ -1416,46 +1447,27 @@ impl TrackApi {
                 out.push(xo);
             }
         };
-        // (a built leg past a blueprint station that counts as there is no use once it is built)
-        self.built_first_scissors(l, |n| ends.contains(&n), View { planned_stations: view.planned_stations, ..View::AsBuilt }, push);
+        // (a built crossover past a blueprint station that counts as there is no use once it is built)
+        self.ways_by_view(l, |n| ends.contains(&n), &[View { planned_stations: view.planned_stations, ..View::AsBuilt }, View::Planned], push);
         out
     }
 
-    /// The turns of run `r` of line `l`, which ends with entry `a` on a piece of 2+ tracks: from the track it arrives on to
-    /// each other one in the end's list of platforms, or without a list to the track's partner (`other_platform_slot`).
-    fn end_needs(&self, l: u32, r: usize, a: PathEntry) -> Vec<TurnNeed> {
+    /// The tracks besides its own that line `l` turns trains back on where its run `r` ends at `at`, nearest first.
+    fn lit_tracks(&self, l: u32, r: usize, at: &EndStand) -> Vec<(usize, TrackId)> {
         let net = &self.w.net;
-        let Some(partner) = net.turn_need(a) else { return vec![] };
-        let listed = crate::track::runs::end_stop(net.line_runs(l), r, partner.station).filter(|s| s.lit != 0).zip(net.arrive_side(a));
-        let Some((stop, side)) = listed else { return vec![partner] };
-        let recs = &net.edge_recs[partner.edge as usize];
-        net.piece_tracks(partner.edge)
-            .filter(|&t| net.arrive_place(partner.station, side, t).is_some_and(|p| stop.lights(p)))
-            .filter_map(|t| recs.slot_of(net.track(t).key))
-            .filter(|&slot| slot as usize != partner.slot_in)
-            .map(|slot| TurnNeed { slot_out: slot as usize, ..partner })
-            .collect()
+        net.end_tracks(at, crate::track::runs::end_stop(net.line_runs(l), r, at.station), false)
     }
 
-    /// The ways in and out of the platform `need` turns to, for a line with the runs `line`, arriving then departing.
-    fn need_ways(&self, need: &TurnNeed, line: [&[PathEntry]; 2], view: View) -> [Option<crate::track::net::AltWay>; 2] {
-        let net = &self.w.net;
-        let key = net.edge_recs[need.edge as usize].recs()[need.slot_out].key;
-        let Some(track) = net.piece_tracks(need.edge).find(|&t| net.track(t).key == key) else { return [None, None] };
-        net.turn_ways(need.station, &[track], line, view).pop().unwrap_or([None, None])
-    }
-
-    fn is_partner(&self, need: &TurnNeed) -> bool {
-        crate::track::net::other_platform_slot(&self.w.net, need.station, need.edge, need.slot_in) == Some(need.slot_out)
-    }
-
-    /// Whether `need` has the crossovers it gets: both scissors legs to the arrival track's partner (D2), and to any
-    /// other platform a way in and out, whoever laid it. The line's `runs[r]` arrives there.
-    fn need_met(&self, need: &TurnNeed, r: usize, runs: [&[PathEntry]; 2], is_loop: bool, legs: View) -> bool {
-        if self.is_partner(need) {
-            return [false, true].into_iter().all(|f| self.w.net.throat_crossover(need, Some(f), Some(runs), legs).is_some());
+    /// Each platform of `lit_tracks` with the ways in and out of it that `view` finds.
+    fn lit_ways(&self, l: u32, r: usize, at: &EndStand, view: View) -> Vec<(usize, TrackId, [Option<AltWay>; 2])> {
+        let lit = self.lit_tracks(l, r, at);
+        if lit.is_empty() {
+            return vec![];
         }
-        self.need_ways(need, [runs[r], runs[crate::track::runs::run_after(is_loop, r)]], legs).iter().all(Option::is_some)
+        let line = self.end_runs(l, at.station);
+        let tracks: Vec<_> = lit.iter().map(|x| x.1).collect();
+        let ways = self.w.net.turn_ways(at.station, &tracks, [&line[0], &line[1]], view);
+        lit.into_iter().zip(ways).map(|((slot, t), w)| (slot, t, w)).collect()
     }
 
     /// The runs of line `l` that arrive at and leave its end at `station`.
@@ -1476,14 +1488,11 @@ impl TrackApi {
             let stop = net.line_runs(l)[r].last().filter(|s| net.station_upgrades(s.node) & crate::track::upgrades::TERMINAL != 0)?;
             let (station, keys) = (stop.node, stop.keys());
             let line = self.end_runs(l, station);
-            let Some((&arrive, side)) = line[0].last().and_then(|p| Some((p, net.arrive_side(*p)?))) else {
+            let Some(at) = line[0].last().filter(|&&p| net.path_nodes(p).1 == station).and_then(|&p| net.end_stand(p)) else {
                 return Some(EndWays { station, keys, work: 0 });
             };
-            let needs = if stop.lit != 0 { self.end_needs(l, r, arrive) } else { vec![] };
-            let lacks = needs.iter().filter(|need| self.need_ways(need, [&line[0], &line[1]], View::Planned).iter().any(Option::is_none)).filter_map(|need| {
-                let key = net.edge_recs[need.edge as usize].recs()[need.slot_out].key;
-                net.arrive_place(station, side, net.piece_tracks(need.edge).find(|&t| net.track(t).key == key)?)
-            });
+            let lit = if stop.lit != 0 { self.lit_ways(l, r, &at, View::Planned) } else { vec![] };
+            let lacks = lit.iter().filter(|x| x.2.iter().any(Option::is_none)).filter_map(|x| net.arrive_place(station, at.side, x.1));
             Some(EndWays { station, keys, work: lacks.fold(keys, |work, p| work & !(1 << p)) })
         })
     }
@@ -1501,9 +1510,9 @@ impl TrackApi {
         })
     }
 
-    /// The turns at each run end of rail line `l` on a piece of 2+ tracks (`end_needs`). Only an open line can infer its
-    /// missing arrival from its departure.
-    pub(in crate::track::wasm) fn line_turns(&self, l: u32) -> Vec<TurnNeed> {
+    /// Where each run of rail line `l` ends on a piece of 2+ tracks, with the run, each station once. Only an open line can
+    /// infer its missing arrival from its departure.
+    pub(in crate::track::wasm) fn line_ends(&self, l: u32) -> Vec<(usize, EndStand)> {
         let net = &self.w.net;
         let path = net.line_path(l);
         if path.is_empty() || net.is_bus(l) || net.is_ferry(l) {
@@ -1515,73 +1524,53 @@ impl TrackApi {
         }
         let back = net.line_back[l as usize].as_ref().and_then(|b| b.path.last().copied())
             .or_else(|| (kind == crate::track::net::LoopKind::None).then(|| net.partner_entry(path[0])).flatten());
-        let mut out: Vec<TurnNeed> = vec![];
+        let mut out: Vec<(usize, EndStand)> = vec![];
         for (r, a) in [path.last().copied(), back].into_iter().enumerate().filter_map(|(r, a)| Some((r, a?))) {
-            if !out.iter().any(|n| n.station == net.path_nodes(a).1) {
-                out.extend(self.end_needs(l, r, a));
+            if let Some(at) = net.end_stand(a).filter(|at| !out.iter().any(|(_, o)| o.station == at.station)) {
+                out.push((r, at));
             }
         }
         out
     }
 
-    /// Rule 1: at each Terminal terminus of line `l`, both legs of the arrival-side scissors, the trailing one first
-    /// (T-5462: the facing one across its two nodes as an X where it fits there, `lay_turn`). Another listed platform gets
-    /// what `lay_ways` lays. `legs` is the view that finds a leg already there, and `at` the stations asked about.
-    pub(super) fn ensure_terminal_scissors(&mut self, l: u32, at: impl Fn(u32) -> bool, built: bool, legs: View, out: &mut Laid) {
-        for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal && at(n.station)) {
-            if !self.is_partner(&need) {
-                self.lay_ways(l, need, built, legs, out);
-                continue;
-            }
-            for facing in [false, true] {
-                let need = self.line_turns(l).into_iter().find(|n| (n.station, n.slot_out) == (need.station, need.slot_out)).unwrap_or(need);
-                if self.w.net.throat_crossover(&need, Some(facing), Some(self.stored_paths(l)), legs).is_none() {
+    /// Lay the crossovers line `l`'s trains lack to get in and out of each platform they turn back on, at the Terminal ends
+    /// `at` takes, one at a time: each can serve several platforms, so what is lacking is asked again after it. One that
+    /// opens no way is taken off again. `ways` is the view that finds a way there already.
+    pub(super) fn lay_lit_turns(&mut self, l: u32, at: impl Fn(u32) -> bool, built: bool, ways: View, out: &mut Laid) {
+        for station in self.line_ends(l).into_iter().map(|x| x.1).filter(|n| n.terminal && at(n.station)).map(|n| n.station).collect::<Vec<_>>() {
+            // (each crossover laid can cut the pieces and move the runs)
+            let ask = |api: &Self| {
+                let (r, at) = api.line_ends(l).into_iter().find(|x| x.1.station == station)?;
+                Some((at, api.lit_ways(l, r, &at, ways)))
+            };
+            let missing = |lit: &[(usize, TrackId, [Option<AltWay>; 2])]| lit.iter().flat_map(|x| &x.2).filter(|w| w.is_none()).count();
+            while let Some((at, lit)) = ask(self) {
+                let was = missing(&lit);
+                if was == 0 {
+                    break;
+                }
+                let line = self.end_runs(l, station);
+                let (lacking, open): (Vec<_>, Vec<_>) = lit.iter().map(|x| (x.0, &x.2)).partition(|x| x.1.iter().any(Option::is_none));
+                let works: Vec<usize> = std::iter::once(at.slot).chain(open.iter().map(|x| x.0)).collect();
+                let tries = self.w.net.turn_tries(&at, &lacking, &works, [&line[0], &line[1]]);
+                let opened = tries.into_iter().any(|t| {
                     let mark = out.mark();
-                    let [p0, p1] = self.stored_paths(l);
-                    let (p0, p1) = (p0.to_vec(), p1.to_vec());
-                    let start = self.w.net.arrival_start(&need);
-                    let laid = self.lay_turn(&need, start, facing, built, None, None, &[Walk::Throat], Some([&p0, &p1]), out);
-                    if !laid || self.on_dropped(l, &out.singles[mark[5]..]) {
-                        self.unlay_to(out, mark);
+                    let laid = self.lay_turn(&t.need, Some(t.start), t.facing, built, None, None, &[Walk::Throat], Some([&line[0], &line[1]]), out);
+                    if laid && !self.on_dropped(l, &out.singles[mark[5]..]) && ask(self).is_some_and(|(_, now)| missing(&now) < was) {
+                        return true;
                     }
+                    self.unlay_to(out, mark);
+                    false
+                });
+                if !opened {
+                    break;
                 }
             }
         }
     }
 
-    /// Crossovers for the ways in and out of the platform `need` turns to that line `l`'s trains lack: from the track they
-    /// arrive on, else from its partner, which they cross to when they leave. One that opens no way is taken off again.
-    fn lay_ways(&mut self, l: u32, need: TurnNeed, built: bool, legs: View, out: &mut Laid) {
-        let missing = |api: &Self, need: &TurnNeed, line: &[Vec<PathEntry>; 2]| {
-            api.need_ways(need, [&line[0], &line[1]], legs).iter().filter(|w| w.is_none()).count()
-        };
-        for (from_partner, facing) in [(false, false), (false, true), (true, false), (true, true)] {
-            // (each crossover laid can cut the pieces and move the runs)
-            let Some(now) = self.line_turns(l).into_iter().find(|n| (n.station, n.slot_out) == (need.station, need.slot_out)) else { return };
-            let line = self.end_runs(l, need.station);
-            let was = missing(self, &now, &line);
-            if was == 0 {
-                return;
-            }
-            let slot_in = if from_partner { crate::track::net::other_platform_slot(&self.w.net, now.station, now.edge, now.slot_in) } else { Some(now.slot_in) };
-            let Some(slot_in) = slot_in.filter(|&s| s != now.slot_out) else { continue };
-            let turn = TurnNeed { slot_in, ..now };
-            let mark = out.mark();
-            let start = self.w.net.arrival_start(&turn);
-            let laid = self.lay_turn(&turn, start, facing, built, None, None, &[Walk::Throat], Some([&line[0], &line[1]]), out);
-            let open = laid && {
-                let now = self.line_turns(l).into_iter().find(|n| (n.station, n.slot_out) == (need.station, need.slot_out));
-                let line = self.end_runs(l, need.station);
-                now.is_some_and(|now| missing(self, &now, &line) < was)
-            };
-            if !open || self.on_dropped(l, &out.singles[mark[5]..]) {
-                self.unlay_to(out, mark);
-            }
-        }
-    }
-
-    /// T-5415 section 4.4: the crossovers line `l` uses: those its runs cross, and both legs of each Terminal terminus's
-    /// arrival-side scissors.
+    /// T-5415 section 4.4: the crossovers line `l` uses: those its runs cross, and those on the ways to the other platforms
+    /// it turns back on.
     pub(in crate::track::wasm) fn line_crossovers(&self, l: u32) -> Vec<u32> {
         let net = &self.w.net;
         let mut out: Vec<u32> = vec![];
@@ -1592,7 +1581,7 @@ impl TrackApi {
                 out.push(e);
             }
         }
-        self.line_scissors(l, |x| {
+        self.way_crossovers(l, |x| {
             if !out.contains(&x) {
                 out.push(x);
             }
@@ -1600,54 +1589,20 @@ impl TrackApi {
         out
     }
 
-    pub(in crate::track::wasm) fn line_scissors(&self, l: u32, scissors: impl FnMut(u32)) {
-        // (a broken line on constructed track is not running and keeps its built legs)
-        if !self.w.net.line_constructed(l) && !self.w.net.edit_from(l).running {
-            self.line_scissors_in(l, View::Planned, scissors);
-            return;
-        }
-        self.built_first_scissors(l, |_| true, View::AsBuilt, scissors);
+    /// The crossovers on the ways to the platforms line `l` turns back on besides its own.
+    fn way_crossovers(&self, l: u32, record: impl FnMut(u32)) {
+        // (a broken line on constructed track is not running and keeps its built ones)
+        let planned = !self.w.net.line_constructed(l) && !self.w.net.edit_from(l).running;
+        self.ways_by_view(l, |_| true, if planned { &[View::Planned] } else { &[View::AsBuilt, View::Planned] }, record);
     }
 
-    /// Each scissors leg of line `l` at its Terminal ends that `at` takes: the one `built` finds, or the drawn one where
-    /// there is none.
-    fn built_first_scissors(&self, l: u32, at: impl Fn(u32) -> bool, built: View, mut scissors: impl FnMut(u32)) {
-        let line = Some(self.stored_paths(l));
-        for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal && at(n.station) && self.is_partner(n)) {
-            for facing in [false, true] {
-                let x = self.w.net.throat_crossover(&need, Some(facing), line, built)
-                    .or_else(|| self.w.net.throat_crossover(&need, Some(facing), line, View::Planned));
-                if let Some(x) = x {
-                    scissors(x);
-                }
-            }
-        }
-        self.listed_ways(l, |n| at(n), &[built, View::Planned], &mut scissors);
-    }
-
-    fn line_scissors_in(&self, l: u32, view: View, mut scissors: impl FnMut(u32)) {
-        let line = Some(self.stored_paths(l));
-        for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal && self.is_partner(n)) {
-            for facing in [false, true] {
-                if let Some(x) = self.w.net.throat_crossover(&need, Some(facing), line, view) {
-                    scissors(x);
-                }
-            }
-        }
-        self.listed_ways(l, |_| true, &[view], &mut scissors);
-    }
-
-    /// The crossovers on the ways to the platforms in the lists of line `l`'s Terminal ends that `at` takes, each way as the
-    /// first of `views` that has one sees it.
-    fn listed_ways(&self, l: u32, at: impl Fn(u32) -> bool, views: &[View], scissors: &mut impl FnMut(u32)) {
-        let listed = |s: u32| self.w.net.line_runs(l).iter().any(|run| run.last().is_some_and(|x| x.node == s && x.lit != 0));
-        for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal && at(n.station) && listed(n.station)) {
-            let line = self.end_runs(l, need.station);
-            let ways: Vec<_> = views.iter().map(|&v| self.need_ways(&need, [&line[0], &line[1]], v)).collect();
-            for way in [0, 1].into_iter().filter_map(|k| ways.iter().find_map(|w| w[k].as_ref())) {
-                for x in way.entries.iter().map(|&p| path_edge(p)).filter(|&e| self.edge_crossover(e)) {
-                    scissors(x);
-                }
+    /// `way_crossovers` at the ends `at` takes, each way as the first of `views` that has one sees it.
+    fn ways_by_view(&self, l: u32, at: impl Fn(u32) -> bool, views: &[View], mut record: impl FnMut(u32)) {
+        for (r, end) in self.line_ends(l).into_iter().filter(|x| x.1.terminal && at(x.1.station)) {
+            let seen: Vec<_> = views.iter().map(|&v| self.lit_ways(l, r, &end, v)).collect();
+            for (k, way) in (0..seen[0].len()).flat_map(|k| [(k, 0), (k, 1)]) {
+                let Some(way) = seen.iter().find_map(|lit| lit[k].2[way].as_ref()) else { continue };
+                way.entries.iter().map(|&p| path_edge(p)).filter(|&e| self.edge_crossover(e)).for_each(&mut record);
             }
         }
     }
