@@ -580,9 +580,11 @@ impl TrackApi {
                 if (near_old.x, near_old.y) == (near_new.x, near_new.y) || moved.iter().any(|m| m.0 == node) {
                     continue;
                 }
-                let Some((o, which, od, far, joint)) = self.free_joint(node, id, near_old, built_ok) else { continue };
+                // (whichever corner of the turn is dragged, the straight through the joint starts at the first)
+                let next_to = if off.is_some() { old[if w == 0 { 0 } else { last[0] }] } else { near_old };
+                let Some((o, which, od, far, joint)) = self.free_joint(node, id, next_to, built_ok) else { continue };
                 let at = match off {
-                    Some(off) => (off[w] > 0).then(|| (net.node_x[node as usize] + near_new.x - near_old.x, net.node_y[node as usize] + near_new.y - near_old.y)),
+                    Some(off) => (same_count && off[w] > 0).then(|| (net.node_x[node as usize] + near_new.x - near_old.x, net.node_y[node as usize] + near_new.y - near_old.y)),
                     None => joint.node_at((near_new.x, near_new.y), (far.x, far.y)),
                 };
                 let Some((x, y)) = at else { continue };
@@ -640,16 +642,17 @@ impl TrackApi {
         Ok(Reshape { op: Op::Batch(ops), line, tracks, kind, before, after })
     }
 
-    /// The corners off the ends of reshaped piece `id` laid again for its new way on, but one the edit moved without its node
-    /// (`moved`): `off` of `old` turned there (`joint_corners`).
+    /// The corners off the ends of reshaped piece `id` laid again for its new way on: `off` of `old` turned there
+    /// (`joint_corners`). One the edit placed without moving the node (`moved`) stays, as a corner of the wire's own.
     fn turn_at_ends(&self, d: &mut EdgeData, id: u32, old: &[Corner], off: [usize; 2], moved: &[(u32, f64, f64)], cap: f64) {
         let net = &self.w.net;
-        let same = |p: &Corner, o: &Corner| (p.x, p.y) == (o.x, o.y);
-        let goes = |n: u32| moved.iter().any(|m| m.0 == n);
-        let first = if goes(d.a) || d.pis.iter().zip(&old[..off[0]]).all(|(p, o)| same(p, o)) { off[0].min(d.pis.len()) } else { 0 };
-        let last = if goes(d.b) || d.pis.iter().rev().zip(old.iter().rev().take(off[1])).all(|(p, o)| same(p, o)) { off[1].min(d.pis.len() - first) } else { 0 };
-        d.pis.truncate(d.pis.len() - last);
-        d.pis.drain(..first);
+        let goes = [d.a, d.b].map(|n| moved.iter().any(|m| m.0 == n));
+        let (first, last) = (off[0], old.len() - off[1]);
+        let n = d.pis.len();
+        let turned = |k: usize, p: &Corner| {
+            goes[0] && k < first || goes[1] && k + off[1] >= n || old[..first].iter().chain(&old[last..]).any(|o| (p.x, p.y) == (o.x, o.y))
+        };
+        d.pis = d.pis.iter().enumerate().filter(|&(k, p)| !turned(k, p)).map(|(_, &p)| p).collect();
         let ends = [d.a, d.b].map(|n| {
             let at = moved.iter().find(|m| m.0 == n).map_or((net.node_x[n as usize], net.node_y[n as usize]), |m| (m.1, m.2));
             (n, at)

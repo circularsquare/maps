@@ -148,8 +148,8 @@ and follows the blueprint width on planned single and double track.
 - Monorail has a beam 60% of regular track's width and a round pillar dot every 30 m. The dots fade as their spacing falls from five track widths to 2.5. On built track in Line and Traffic views the dot also tints the casing, staying inside regular track's outline.
 - A cable car's track is always double and draws as two thin cables: the monorail's beam at 0.3 of regular track's width,
   without the pillar dots. A line on it is half a line's width. A tower stands at each end and bend, including straight joins.
-  Corners less than 40 m apart along a piece form one bend with a tower at its midpoint. A bend within 40 m
-  of a joined end takes the place of the nearer end's tower. Extra towers divide gaps evenly to keep them at most
+  Curves the same way round that follow each other form one bend with a tower at its midpoint. A bend that starts at
+  a joined end takes the place of that end's tower. Extra towers divide gaps evenly to keep them at most
   300 m apart. A station replaces towers within 15 m of the stop. Towers appear once the piece is placed and hide with the mode.
   Each tower has a bar across the cables and a white dot in the middle. The thicker parts on the cables follow them round the tower's bend and shorten as the
   cables draw closer together (`cable_towers` in the simulation, `M_TOWER` in `map/gradeMarks.ts`). They fade as 300 m gets from

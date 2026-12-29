@@ -281,30 +281,21 @@ impl TrackApi {
     /// Per cable tower: x, y, heading along the cable (rad), built (1/0), level, half the turn of the bend it stands in (rad, + to
     /// the left along that heading; 0 for none) and that bend's radius (m).
     pub fn cable_towers(&self) -> Vec<f64> {
-        const BEND_M: f64 = 40.0;
         let n = &self.w.net;
         let mut out = vec![];
-        let mut cables = vec![];
         let mut near = std::collections::HashMap::new();
-        let mut turns = std::collections::HashMap::new();
-        for e in (0..n.edge_count() as u32).filter(|&e| n.edge_kind[e as usize] == TrackKind::Cable && n.edge_ok(e)) {
-            let fit = n.fit_shape(&n.edge_vertices(e));
-            turns.insert(e, turns_of(&fit));
-            cables.push((e, fit.vert_s[1..fit.vert_s.len() - 1].to_vec()));
-        }
-        let joints = turned_joints(n, &turns);
-        let cables = cables.into_iter().map(|(e, corners)| {
+        let cables = (0..n.edge_count() as u32).filter(|&e| n.edge_kind[e as usize] == TrackKind::Cable && n.edge_ok(e));
+        let cables: Vec<(u32, Vec<Turn>)> = cables.map(|e| (e, turns_of(&n.fit_shape(&n.edge_vertices(e))))).collect();
+        let joints = turned_joints(n, &cables);
+        let cables = cables.into_iter().map(|(e, turns)| {
             let i = e as usize;
             let len = n.edge_len[i];
             let mut bends: Vec<(f64, f64, f64)> = vec![];
-            for run in corners.chunk_by(|a, b| b - a < BEND_M) {
-                let (first, last) = (run[0], run[run.len() - 1]);
-                let mid = (first + last) / 2.0;
-                let (half, r) = turns[&e].iter().find(|t| (t.s0..=t.s1).contains(&mid)).map_or((0.0, 0.0), |t| (t.angle / 2.0, t.r));
-                let mut bend = Some((mid, half, r));
-                // A turn just beyond a click already carries that node's tower.
-                for (node, d, end) in [(n.edge_a[i], first, 0.0), (n.edge_b[i], len - last, len)] {
-                    if d < BEND_M && d < len - d && n.port_count(node) > 1 {
+            for t in turns {
+                let mut bend = Some(((t.s0 + t.s1) / 2.0, t.angle / 2.0, t.r));
+                // A turn at a click already carries that node's tower.
+                for (node, end, at) in [(n.edge_a[i], 0.0, t.at_ends(len)[0]), (n.edge_b[i], len, t.at_ends(len)[1])] {
+                    if at && n.port_count(node) > 1 {
                         if let Some(&(on, tower)) = joints.get(&node) {
                             bend = (on == e).then_some(tower);
                         }
@@ -889,6 +880,13 @@ struct Turn {
     r: f64,
 }
 
+impl Turn {
+    /// Whether it turns at the start and at the end of its piece, `len` m long.
+    fn at_ends(&self, len: f64) -> [bool; 2] {
+        [self.s0 < TURN_GAP_M, len - self.s1 < TURN_GAP_M]
+    }
+}
+
 /// Curves this near each other, or a joint, are one turn, m: a slight one starts at the shortest lead-in.
 const TURN_GAP_M: f64 = 1.0;
 
@@ -909,15 +907,15 @@ fn turns_of(fit: &geom::Fit) -> Vec<Turn> {
 
 /// The one tower of each joint both of whose pieces turn there (a dragged one): the piece it stands on, and how far along, half
 /// the turn of the two together and its radius (`TrackApi::cable_towers`). It stands at the middle of the two, on the longer one.
-fn turned_joints(n: &Network, turns: &std::collections::HashMap<u32, Vec<Turn>>) -> std::collections::HashMap<u32, (u32, (f64, f64, f64))> {
+fn turned_joints(n: &Network, cables: &[(u32, Vec<Turn>)]) -> std::collections::HashMap<u32, (u32, (f64, f64, f64))> {
     // Per node: the piece, +1 where it leaves the node along itself (-1 where it arrives), and its turn there.
     let mut at: std::collections::HashMap<u32, Vec<(u32, f64, &Turn)>> = Default::default();
-    for (&e, ts) in turns {
+    for &(e, ref ts) in cables {
         let i = e as usize;
-        if let Some(t) = ts.first().filter(|t| t.s0 < TURN_GAP_M) {
+        if let Some(t) = ts.first().filter(|t| t.at_ends(n.edge_len[i])[0]) {
             at.entry(n.edge_a[i]).or_default().push((e, 1.0, t));
         }
-        if let Some(t) = ts.last().filter(|t| n.edge_len[i] - t.s1 < TURN_GAP_M) {
+        if let Some(t) = ts.last().filter(|t| t.at_ends(n.edge_len[i])[1]) {
             at.entry(n.edge_b[i]).or_default().push((e, -1.0, t));
         }
     }

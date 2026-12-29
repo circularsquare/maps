@@ -636,18 +636,68 @@ fn t7883_cabins_go_round_at_both_ends() {
                 let bend = way(20.0 + 280.0 * c, 280.0 * s - 60.0) - way(260.0, 60.0);
                 let [turn, _] = tower_at(&a, 260.0, 60.0, &what);
                 assert!((turn - bend).abs() < 3.0, "{what}, dragged: the tower's bend is {turn} and not {bend}");
-                // its corner is dragged for the tower
+                // any corner of its turn is dragged for the tower, and taking one out leaves it there
                 assert_eq!(a.undo(), 0);
                 let e = live_edges(&a).into_iter().find(|&e| a.w.net.edge_a[e as usize] == n).unwrap();
-                let mut pis: Vec<f64> = a.w.net.edge_data(e).unwrap().pis.iter().flat_map(|p| [p.x, p.y, p.radius]).collect();
-                if !pis.is_empty() {
-                    pis[0] += 15.0;
-                    pis[1] += 40.0;
-                    assert_eq!(a.set_edge_pis(e, &pis), 0, "{what}: {}", a.issues());
-                    turns_at_towers(&a, &format!("{what}, its corner dragged"));
+                let pis: Vec<[f64; 3]> = a.w.net.edge_data(e).unwrap().pis.iter().map(|p| [p.x, p.y, p.radius]).collect();
+                assert_eq!(pis.len(), if deg == 0.0 { 0 } else if deg.abs() > 45.0 { 2 } else { 1 }, "{what}");
+                for k in 0..pis.len() {
+                    let mut to = pis.clone();
+                    (to[k][0], to[k][1]) = (to[k][0] + 15.0, to[k][1] + 40.0);
+                    assert_eq!(a.set_edge_pis(e, &to.concat()), 0, "{what}, corner {k}: {}", a.issues());
+                    turns_at_towers(&a, &format!("{what}, corner {k} dragged"));
                     tower_at(&a, 295.0, 40.0, &what);
+                    assert_eq!(a.undo(), 0);
+                    to = pis.clone();
+                    to.remove(k);
+                    assert_eq!(a.set_edge_pis(e, &to.concat()), 0, "{what}, corner {k} out: {}", a.issues());
+                    tower_at(&a, 280.0, 0.0, &what);
+                    assert_eq!(a.undo(), 0);
                 }
+                // two towers close together keep one each
+                let tip = a.w.net.edge_b[e as usize];
+                let turn = if deg > 0.0 { -200.0 } else { 200.0 };
+                assert_eq!(a.add_route(&[[1.0, tip as f64, 280.0 + 280.0 * c, 280.0 * s, 1.0], up(280.0 + 280.0 * c - turn * s, 280.0 * s + turn * c)].concat(), &[], 2, false), 0, "{what}: {}", a.issues());
+                assert_eq!(a.move_node(tip, 280.0 + 30.0 * c, 30.0 * s), 0, "{what}: {}", a.issues());
+                turns_at_towers(&a, &format!("{what}, close"));
+                for (x, y) in [(280.0, 0.0), (280.0 + 30.0 * c, 30.0 * s)] { tower_at(&a, x, y, &format!("{what}, close")); }
             }
+        }
+    }
+
+    // at a constructed end no tower can move: the wire turns there to the dragged corner, whichever it was, and takes a tower there
+    for deg in [90.0f64, 150.0] {
+        for k in 0..2 {
+            let mut a = api();
+            a.set_cash(1e6);
+            a.set_route_kind(TrackKind::Cable as u8);
+            a.set_route_tangent(true);
+            assert_eq!(a.add_route(&[up(0.0, 0.0), up(280.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+            let n = a.route_end();
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            let (s, c) = deg.to_radians().sin_cos();
+            assert_eq!(a.add_route(&[[1.0, n as f64, 280.0, 0.0, 1.0], up(280.0 + 280.0 * c, 280.0 * s)].concat(), &[], 2, false), 0, "{}", a.issues());
+            let e = live_edges(&a).into_iter().find(|&e| a.w.net.edge_a[e as usize] == n).unwrap();
+            // a wide curve of an old save has one tower, in its middle
+            let new = a.w.net.edge_data(e).unwrap();
+            let mut old = new.clone();
+            let leg = 33.0 * (deg / 4.0).to_radians().tan();
+            let (sh, ch) = (deg / 2.0).to_radians().sin_cos();
+            let mid = (280.0 + leg + leg * ch, leg * sh);
+            old.pis = vec![Corner::new(280.0 + leg, 0.0, 33.0), Corner::new(mid.0 + leg * ch, mid.1 + leg * sh, 33.0)];
+            a.w.apply(crate::track::wasm::test_util::from_old_save(e, old)).unwrap();
+            let [turn, r] = tower_at(&a, mid.0, mid.1, "wide");
+            assert!(turn > deg - 1.0 && r > 20.0, "{deg}: {turn} on {r}");
+            assert_eq!(a.cable_towers().chunks(7).filter(|t| t[5] != 0.0).count(), 1);
+            a.w.apply(crate::track::wasm::test_util::from_old_save(e, new)).unwrap();
+
+            let mut pis: Vec<[f64; 3]> = a.w.net.edge_data(e).unwrap().pis.iter().map(|p| [p.x, p.y, p.radius]).collect();
+            assert_eq!(pis.len(), 2);
+            (pis[k][0], pis[k][1]) = (pis[k][0] + 15.0, pis[k][1] + 40.0);
+            assert_eq!(a.set_edge_pis(e, &pis.concat()), 0, "{deg}, corner {k}: {}", a.issues());
+            let bends: Vec<_> = a.cable_towers().chunks(7).filter(|t| t[5] != 0.0).map(|t| (t[0], t[1])).collect();
+            let at = |x: f64, y: f64| bends.iter().any(|b| (b.0 - x).hypot(b.1 - y) < 6.0);
+            assert!(bends.len() == 2 && at(280.0, 0.0) && at(pis[k][0], pis[k][1]), "{deg}, corner {k}: {bends:?}");
         }
     }
 
