@@ -120,19 +120,22 @@ fn t6723_nearly_full_trunk_settles_in_few_rounds() {
     assert_eq!(trunk, branch);
     assert!((0.99..FULL_RHO).contains(&rho), "shared load {rho}");
 
+    // (the bound guards against a small headway change that crawls, not the choice of probe)
     SETTLE_UPDATES.set(0);
-    assert_eq!(a.set_auto_headway(y.branch_line, 580, 1200, 1200), 0);
-    a.settle_owed();
-    let updates = SETTLE_UPDATES.get();
-    assert!(updates <= 6, "{updates} updates");
-    for l in lines {
-        for lev in a.w.net.slots() {
-            let trip = a.w.svc.lines[l].round_trip[lev];
-            let used = a.w.net.line_tph[l][lev] as f64 * trip / 3600.0;
-            assert!((used - a.w.net.running_trains(l, lev, trip)).abs() < SETTLED, "line {l}, level {lev}, used {used}");
+    for headway in [580, 575, 570, 565] {
+        assert_eq!(a.set_auto_headway(y.branch_line, headway, 1200, 1200), 0);
+        a.settle_owed();
+        for l in lines {
+            for lev in a.w.net.slots() {
+                let trip = a.w.svc.lines[l].round_trip[lev];
+                let used = a.w.net.line_tph[l][lev] as f64 * trip / 3600.0;
+                assert!((used - a.w.net.running_trains(l, lev, trip)).abs() < SETTLED, "{headway} s, line {l}, level {lev}, used {used}");
+            }
         }
+        assert!(a.w.svc.cap.rho.iter().flatten().all(|&r| r <= 1.0), "{headway} s");
     }
-    assert!(a.w.svc.cap.rho.iter().flatten().all(|&r| r <= 1.0));
+    let updates = SETTLE_UPDATES.get();
+    assert!(updates <= 28, "{updates} updates");
 }
 
 impl TrackWorld {

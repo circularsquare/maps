@@ -222,9 +222,8 @@ fn check_direct(tag: &str, m: &mut Map, north: bool, e: u32, slot: usize, tracks
         if clicks.is_empty() && target < 2 && aside != 0.0 {
             let s = (dist * dist + aside * aside) / (4.0 * aside.abs());
             let r = tightest(&got.mid, m.k);
-            // (`lead_in_capped` gives 0.76 of the speed setting's widest curve where a wider S would fit)
             let cap = m.a.route_cap;
-            let least = if s < cap { 0.8 * s } else { 0.75 * cap };
+            let least = if s < cap { 0.8 * s } else { 0.99 * cap };
             if r <= least {
                 faults.push(format!("{r:.0} m radius where {s:.0} m fits, {cap:.0} m the widest allowed"));
             }

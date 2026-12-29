@@ -161,13 +161,9 @@ impl TrackApi {
         let scaled = net.frame().scaled();
         let dir_a = if a_fwd { th_a + std::f64::consts::PI } else { th_a };
         let dir_b = if b_fwd { th_b } else { th_b + std::f64::consts::PI };
-        let (la, lb) = end_leads(
-            |t| lead_in_capped(ma.x, ma.y, ma.level, dir_a, t, scaled, R_CAP),
-            |t| lead_in_capped(mb.x, mb.y, mb.level, dir_b, t, scaled, R_CAP),
-            (ma.x, ma.y),
-            (mb.x, mb.y),
-            &[],
-        );
+        let how = LeadHow { scaled, cap: R_CAP, full: false, street: None, between: R_CAP };
+        let [la, lb] = end_leads([&|_| Some(dir_a), &|_| Some(dir_b)], [Pi::new(ma.x, ma.y, 0.0, ma.level), Pi::new(mb.x, mb.y, 0.0, mb.level)], &[], &how)
+            .map(|l| l.map(|l| l.p));
         let mut cverts = vec![Pi::new(ma.x, ma.y, 0.0, ma.level)];
         cverts.extend(la);
         cverts.extend(lb);
