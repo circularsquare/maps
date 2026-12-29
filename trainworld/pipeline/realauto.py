@@ -1631,15 +1631,14 @@ def build_one(city, exe):
 
 
 def hop_metres(stops, chain):
-    """Along a line's track, the length from each stop to the next: stops as (x, y, the edges its platforms are on),
-    chain as (edge, points) in running order. None when a stop isn't on the track."""
+    """Metres between consecutive model stops, or None for a stop off the track."""
     from shapely.geometry import LineString, Point
-    track = [(e, LineString(pts)) for e, pts in chain]
-    start = [0.0, *accumulate(t.length for _, t in track)]
+    track = [LineString(pts) for pts in chain]
+    start = [0.0, *accumulate(t.length for t in track)]
     at, i, last = [], 0, 0.0
-    for x, y, on in stops:
+    for x, y in stops:
         p = Point(x, y)
-        hits = ((k, start[k] + t.project(p)) for k, (e, t) in enumerate(track[i:], i) if e in on or t.distance(p) < 1)
+        hits = ((k, start[k] + t.project(p)) for k, t in enumerate(track[i:], i) if t.distance(p) < 1)
         hit = next(((k, d) for k, d in hits if d >= last - 1), None)
         if hit is None:
             return None
@@ -1648,40 +1647,34 @@ def hop_metres(stops, chain):
     return [b - a for a, b in zip(at, at[1:])]
 
 
-def detours(city):
-    """The hops trains run far longer in the city's save than in its corridor model (T-8240: a line that can't turn or
-    run through where the model has it goes round), once for each line name and pair of stations. None when the two
-    don't hold the same lines and stops, or a stop isn't on its line's track."""
+def detours(city, track):
+    """Longest detour per line, stop pair and direction. Older snapshots lack run distances."""
     import reallevels
-    from readsave import read
-    save = read(os.path.join(OUT, f"{city}_real.save"))
     with open(os.path.join(OUT, f"{city}_real_corridors.json"), encoding="utf-8") as f:
         model = json.load(f)["model"]
-    with open(os.path.join(OUT, f"{city}_real.json"), encoding="utf-8") as f:
-        net = json.load(f)
-    # the save's lines are the model's in order, without those the model left out
-    pairs = [(l, m) for l, m in zip(net["lines"], model["lines"]) if m]
-    if [len(m["stops"]) for _, m in pairs] != [len(s["stops"]) for s in save["lines"]]:
-        return None
     laid = [reallevels.edge_line(model, e) for e in model["edges"]]
     found = {}
-    for (l, m), s in zip(pairs, save["lines"]):
-        want = hop_metres([(*model["nodes"][n]["xy"], ()) for n in m["stops"]], [(c >> 1, laid[c >> 1][::-1 if c & 1 else 1]) for c in m["path"]])
-        nodes = [save["nodes"][n] for n in s["stops"]]
-        path = [p for p, before in zip(s["path"], [None, *s["path"]]) if p != before]  # a station off the track cuts an edge in parts
-        got = hop_metres([(n["x"], n["y"], {t["bundle"] for t in n.get("platform_tracks", [])}) for n in nodes],
-                         [(e, save["edges"][e]["pts"][::-1 if back else 1]) for e, back in path])
-        if want is None or got is None:
+    offset = 0
+    for line, count in zip(track["lines"], track["demand"]["line_n"]):
+        m = model["lines"][line["index"]]
+        if not m or len(m["stops"]) != count or "hop_m" not in line:
             return None
-        # the save is in the map's projection, stretched by its latitude
-        k = math.cos(math.radians(net["stations"][l["stops"][0]]["lat"]))
-        for a, b, g, w in zip(nodes, nodes[1:], got, want):
-            if g * k <= max(w + DETOUR_M, DETOUR_RATIO * w):
-                continue
-            hop = {"line": s["name"], "from": a["name"], "to": b["name"], "save_m": round(g * k), "model_m": round(w)}
-            key = (s["name"], frozenset((a["name"], b["name"])))
-            if key not in found or found[key]["save_m"] < hop["save_m"]:
-                found[key] = hop
+        want = hop_metres([model["nodes"][n]["xy"] for n in m["stops"]],
+                          [laid[c >> 1][::-1 if c & 1 else 1] for c in m["path"]])
+        if want is None:
+            return None
+        names = [track["stations"][n]["name"] for n in track["demand"]["stops"][offset:offset + count]]
+        offset += count
+        for direction, got, step in zip(("out", "back"), line["hop_m"], (1, -1)):
+            stops = names[::step]
+            for a, b, g, w in zip(stops, stops[1:], got, want[::step]):
+                if g <= max(w + DETOUR_M, DETOUR_RATIO * w):
+                    continue
+                hop = {"line": line["name"], "direction": direction, "from": a, "to": b,
+                       "save_m": round(g), "model_m": round(w)}
+                key = (line["name"], a, b, direction)
+                if key not in found or found[key]["save_m"] < g:
+                    found[key] = hop
     return sorted(found.values(), key=lambda h: h["model_m"] - h["save_m"])
 
 
@@ -1691,7 +1684,7 @@ def print_detours(r):
         print(f"{r['city']}: detours not checked")
         return
     print("\n".join([f"{r['city']}: {len(hops)} hops with a detour"] + [
-        f"   {h['line']}, {h['from']} to {h['to']}: {h['save_m']} m, {h['model_m']} in the model" for h in hops]))
+        f"   {h['line']} {h.get('direction', '')}, {h['from']} to {h['to']}: {h['save_m']} m, {h['model_m']} in the model" for h in hops]))
 
 
 def report(city, times=None, failed=None):
@@ -1745,7 +1738,10 @@ def report(city, times=None, failed=None):
     p = os.path.join(OUT, f"{city}_real.save")
     r["save_bytes"] = os.path.getsize(p) if os.path.exists(p) and not failed else None
     if r["save_bytes"]:
-        r["detours"] = detours(city)
+        with open(os.path.join(OUT, f"{city}_real_track.json"), encoding="utf-8") as f:
+            track = json.load(f)
+        r["detours"] = detours(city, track)
+        r["capacity_rows"] = track.get("capacity_rows")
         print_detours(r)
     r["pass"] = bool(r["save_bytes"]) and r.get("lines", 0) >= 2 and not r.get("routes_lost") and \
         r.get("running", 0) >= PASS_RUNNING * r.get("lines_first", 1)
@@ -1791,7 +1787,15 @@ def save_service(path):
     d = read(path)
     routes, stations = set(), set()
     for l in d["lines"]:
-        routes.add(l["name"])
+        name = l["name"]
+        if l["stops"]:
+            a, b = (d["nodes"][l["stops"][i]].get("name", "").split(" / ")[0] for i in (0, -1))
+            ends = a if a == b else f"{a} - {b}"
+            for suffix in (f" {ends} express", f" {ends}"):
+                if name.endswith(suffix):
+                    name = name[:-len(suffix)]
+                    break
+        routes.add(name)
         for s in l["stops"]:
             n = unplatformed(d["nodes"][s].get("name", ""))
             if n:

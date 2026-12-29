@@ -32,7 +32,7 @@
 
 use serde_json::{json, Value};
 use trainworld_sim::track::geom::{self, Lv, Pi};
-use trainworld_sim::joined_names;
+use trainworld_sim::{joined_names, real_finish};
 use trainworld_sim::track::legacy;
 use trainworld_sim::track::names;
 use trainworld_sim::track::net::{EdgeData, Issue, LineData, Network, NodeData, PathEntry, StationData};
@@ -176,12 +176,19 @@ impl TraceStats {
     }
 }
 
+fn check_joins(net: &Network, city: &str, stage: &str) {
+    if let Some(n) = net.unstored_joint() {
+        let (lon, lat) = net.frame().to_lonlat(net.node_x[n as usize], net.node_y[n as usize]);
+        panic!("{city} {stage}: missing track end id at joint {n} ({lon:.6}, {lat:.6})");
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let get = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
     if let Some(from) = get("--resave") {
         let i = args.iter().position(|a| a == "--resave").unwrap();
-        return resave(&from, &args[i + 2], args[i + 3].parse().expect("the save level of the file"));
+        return resave(&from, &args[i + 2], args[i + 3].parse().expect("the save level of the file"), args.iter().any(|a| a == "--finish"));
     }
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let dir = get("--dir").unwrap_or(format!("{root}/data/work/realnet"));
@@ -224,7 +231,6 @@ fn main() {
     // (network line index, track line id)
     let mut line_ids: Vec<(usize, u32)> = vec![];
     let mut n_lines_ok = 0;
-    let mut palette_names: Vec<String> = vec![];
     // T-1305: `--shared` builds the network `realcorridors.py` laid out (lines sharing track, one
     // or two pairs a piece) from `<city>_real_corridors.json` instead of a track per line
     let shared = args.iter().any(|a| a == "--shared");
@@ -444,10 +450,9 @@ fn main() {
             let id = net.alloc_line();
             let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
             let name = names::tidy_line(&name, "").unwrap_or(name);
-            let colour = line_colour(l, &name, &mut palette_names);
             let loop_kind = net.lap_kind(&stops, &path);
             // (a new line has no waypoints)
-            let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph: [tph[0], tph[1], tph[2]], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
+            let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops, path, tph: [tph[0], tph[1], tph[2]], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
             if r.is_ok() {
                 n_lines_ok += 1;
             }
@@ -551,10 +556,9 @@ fn main() {
         let id = net.alloc_line();
         let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
         let name = names::tidy_line(&name, "").unwrap_or(name);
-        let colour = line_colour(l, &name, &mut palette_names);
         let loop_kind = net.lap_kind(&nodes, &path);
         // (a new line has no waypoints)
-        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops: nodes.clone(), path, tph: [tph[0], tph[1], tph[2]], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
+        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops: nodes.clone(), path, tph: [tph[0], tph[1], tph[2]], cars, pick: Default::default(), bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], back: None }));
         if r.is_ok() {
             n_lines_ok += 1;
         }
@@ -653,19 +657,21 @@ fn main() {
     if node_names.len() < w.net.node_count() {
         node_names.resize(w.net.node_count(), String::new());
     }
+    w = real_finish::reroute(w);
     w.allocate_unallocated();
-    let check_joins = |net: &Network, stage: &str| {
-        if let Some(n) = net.unstored_joint() {
-            let (lon, lat) = merc_frame.to_lonlat(net.node_x[n as usize], net.node_y[n as usize]);
-            panic!("{city} {stage}: missing track end id at joint {n} ({lon:.6}, {lat:.6})");
-        }
-    };
-    check_joins(&w.net, "after turnbacks");
+    real_finish::fit_trains(&mut w);
+    let mut palette_names = vec![];
+    for &(li, id) in &line_ids {
+        let l = id as usize;
+        w.net.line_colour[l] = line_colour(&lines[li], &w.net.line_name[l], &mut palette_names);
+    }
+    real_finish::name_lines(&mut w.net);
+    check_joins(&w.net, &city, "after turnbacks");
     let bytes = save::encode(&w.net);
     let mut check = trainworld_sim::track::wasm::TrackApi::new(0.0, 0.0, true);
     assert!(check.load(&bytes), "{city}: encoded network does not load");
     let check_net = &check.world().net;
-    check_joins(check_net, "after reload");
+    check_joins(check_net, &city, "after reload");
     std::fs::write(format!("{out_dir}/{city}_real.twt2"), &bytes).unwrap();
     let check_live: Vec<u32> = (0..check_net.line_count() as u32).filter(|&l| check_net.line_ok(l)).collect();
     let check_active = check_live.iter().filter(|&&l| check.world().svc.lines[l as usize].running).count();
@@ -864,10 +870,13 @@ fn main() {
         } else {
             fleet += need;
         }
-        lines_out.push(json!({"index": li, "feed": l["feed"], "name": l["name"], "route": l["route"], "gtfs_min": g0 / 60.0, "track_min": t0s / 60.0}));
+        let hop_m = svc.runs.each_ref().map(|run| run.stop_s.windows(2).map(|s| s[1] - s[0]).collect::<Vec<_>>());
+        lines_out.push(json!({"index": li, "feed": l["feed"], "name": l["name"], "route": l["route"], "gtfs_min": g0 / 60.0, "track_min": t0s / 60.0, "hop_m": hop_m}));
     }
     eprintln!("{} lines running ({} not); one-way run times, sum over lines: GTFS {:.0} min, track model {:.0} min ({:+.0}%)", lines_out.len(), not_running, gtfs_s / 60.0, track_s / 60.0, 100.0 * (track_s / gtfs_s - 1.0));
+    let capacity_rows = report_capacity(&check);
     let out = json!({
+        "capacity_rows": capacity_rows,
         "what": "the real network through the track model (T-007): stations are nodes, run times from its profiles",
         "level": save::LEVEL,
         "stations": st_out,
@@ -881,10 +890,21 @@ fn main() {
     eprintln!("-> {out_dir}/{city}_real.twt2, {out_dir}/{city}_real_track.json");
 }
 
+fn report_capacity(api: &trainworld_sim::track::wasm::TrackApi) -> Value {
+    let rows = real_finish::capacity_rows(api);
+    for (level, markers) in rows.iter().enumerate() {
+        eprintln!("level {level}: {} capacity rows", markers.len());
+        for marker in markers {
+            eprintln!("  {marker:?}");
+        }
+    }
+    json!(rows)
+}
+
 /// T-3958: a start's network bytes loaded as a new game loads them, at the file's own save level, and saved again in this
 /// build's format, so the game loads the result with nothing left to repair. Panics, writing nothing, unless the result
 /// loads with no conversion, with the same lines, stops and trains, and writes back to the same bytes.
-fn resave(from: &str, to: &str, level: u32) {
+fn resave(from: &str, to: &str, level: u32, finish: bool) {
     use trainworld_sim::progress;
     use trainworld_sim::track::wasm::TrackApi;
     let load = |bytes: &[u8], level: u32| {
@@ -901,14 +921,23 @@ fn resave(from: &str, to: &str, level: u32) {
         (0..n.line_count() as u32).filter(|&l| n.line_ok(l)).map(|l| {
             let svc = &w.svc.lines[l as usize];
             let stops: Vec<_> = n.line_stops(l).iter().map(|&s| (n.station_name(s).to_string(), n.node_x[s as usize].to_bits(), n.node_y[s as usize].to_bits())).collect();
-            (n.line_name[l as usize].clone(), svc.running, svc.trains, svc.cars, stops)
+            (n.line_name[l as usize].clone(), svc.running, svc.trains, svc.cars, stops, n.line_symbol[l as usize].clone())
         }).collect()
     };
     let old = std::fs::read(from).expect("track bytes");
-    let (a, old_s) = load(&old, level);
+    let (mut a, old_s) = load(&old, level);
     let converted = progress::converted();
+    if finish {
+        real_finish::reroute_lines(&mut a);
+        let w = a.world_mut();
+        w.allocate_unallocated();
+        real_finish::fit_trains(w);
+        real_finish::name_lines(&mut w.net);
+    }
+    check_joins(&a.world().net, from, "before resave");
     let bytes = a.save();
     let (b, new_s) = load(&bytes, save::LEVEL);
+    check_joins(&b.world().net, from, "after reload");
     assert!(!progress::converted(), "{from}: the resaved bytes still convert on load");
     assert!(b.world().net.rates_from_save, "{from}: the resaved bytes carry no settled rates");
     assert!(b.save() == bytes, "{from}: the resaved bytes write back to other bytes");
@@ -925,6 +954,6 @@ fn resave(from: &str, to: &str, level: u32) {
     }).collect();
     println!("{}", json!({
         "level": save::LEVEL, "lines": now.len(), "stopped": stopped, "stops": now.iter().map(|l| l.4.len()).sum::<usize>(),
-        "converted": converted, "old_s": old_s, "new_s": new_s,
+        "capacity_rows": report_capacity(&b), "converted": converted, "old_s": old_s, "new_s": new_s,
     }));
 }
