@@ -1,0 +1,4 @@
+# T-8242 plan
+
+**Call made mid-build, 12-29 04:46 (orchestrator, to t8242):** Neon: FIX 1 and 2, artifacts/trainworld/review/t8242-T-8242-final-20261229044141704038-neon.md in the main folder. Check each against the code first; if one can't happen to a player, say why and leave it. One rule for both: releasing a key and leaving the window always update what the page remembers of Shift, Ctrl and Cmd, whatever has the focus and wherever the pointer is, and everything that depends on it (noSnap, the track ghost, the tag) follows; only pressing a key in a text field changes nothing on the map. No handler per tool. One game run: Ctrl held over the map with the track tool, pointer onto a panel, release, back on the map: the ghost snaps again; and Ctrl+K, release, the same. Typecheck, the same app tests, gates, short report.
+

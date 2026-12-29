@@ -110,6 +110,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita signed off 12-01 on design in notes/T-3744.md (signed Fare per stop, step ~0.01, default 0, intermediate stops across modes/zones, base floor before transfers, under Transfer fare); held post-0.5.
   - Goal: Build signed Fare per stop in the advanced fares panel per notes/T-3744.md.
   - Other: notes/T-3739.md (section 2); research/fares-zones-2026-11-18.md; notes/T-3744.md
+- T-8244 [P3] {L:fares} {waits:T-3744 on master} Trips start at a stop where riders only board
+  - Context: A station with one line where one direction is boarding only starts no trips that way: search.rs leaves the stop off its leaf list unless Fare per stop is set. Seen 12-29 in T-3744's tree; master reads the same, not run there. Drop the per_stop condition once T-3744 is on master.
+  - Goal: Those trips exist at every fare setting
 - T-3729 [P4] {L:steam} Steam store page
   - Context: 2026-11-19: Steamworks account made, fee paid, tax form in (Valve's checks take up to about 45 days); you're taking screenshots into artifacts/trainworld/steam/screenshots, then agents make the store images. You, 2026-11-18: a free downloadable version on Steam, no paid DLC, a Ko-fi link if allowed; disclose AI code and translations. Valve bans description links. No standalone build yet.
   - Goal: A live Coming soon page, then the downloadable build at least 2 weeks later.
@@ -196,7 +199,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-8181 [P2] {L:other-modes} {waits:T-8221, which holds draw.rs and route.rs} A cable runs straight between its towers and stations
+- T-8181 [P2] {L:other-modes} {waits:cloud builder B gets it after T-8232's long stem} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
 - T-8198 [P2] {L:other-modes} {waits:cloud builder A has it (claude/t-8198)} Shift click makes a bus stop serve one direction
@@ -316,11 +319,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A circle's first stop lists the platform a starting train would leave from as well. With four tracks that hides the real one: another line's automatic platforms count the empty one as used and share a platform while one stands empty. Master too. Opus, artifacts/trainworld/review/t8055-cloud2-opus.md finding 1.
   - Goal: The list, the Edit stops hint and automatic platforms count only platforms trains stop at
 - T-8232 [P3] {L:track-simplify} {waits:cloud builder B has it} An Exact loop's click keeps the way back's stop
-  - Context: Built with T-7783 B, T-8147 and T-8216 in tree t8232, all checks green. Two sightings in play are being compared with 8800, and the last mends get one more read by Opus. Lands with T-8065's first part.
-  - Goal: Clicking a station on an Exact loop never drops another stop
+  - Context: Built on claude/t-8232-stem and lands with T-8065 (tree t8065). Left: on an Exact A C A loop without a stop on the loop itself, a click on D between C and the loop stops both laps on the way out, since trains pass D twice within one hop. Older than this work. notes/T-8232-long-stem.md, end. Cloud builder B after T-8181.
+  - Goal: D gets one stop on the way out and one on the way home
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
-  - Context: Exact stops, end loop First Mid K Mid First: take First off and Mid is the end. Its stop on the way out goes, rightly. But if only that outward platform was picked, the pick is copied onto the arriving stop (reclose_laps, runs.rs), so trains must turn to reach it. Small; the end of notes/T-8239-plan.md says what to do.
+  - Context: Built on claude/t-8239 and lands with T-8232 and T-8065 (tree t8065). Left after that: the tests' click guard (only_clicked_changed, rule R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes; then one test makes the real click.
   - Goal: The new end's arriving stop keeps its own platform
+- T-8242 [P3] {L:track-simplify} Pressing Shift changes the stop tag at once (taking, 2026-12-29, agent t8242)
+  - Context: Exact stops, mouse still on a platform circle: press Shift and the tag keeps saying Remove the stop at this platform, but the click adds a waypoint. After a mouse move the tag is right. The tag is worked out only on mouse move (app/src/map/tools.ts:562 reads shiftKey from that event). Seen in play 12-29, on 8800 too.
+  - Goal: The tag always says what a click does now
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
@@ -382,7 +388,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8235 [P3] {L:track-rework} {waits:T-8179 part 1 on master; plan T-8235-plan.md, Astra, Opus reviews} Joined track beside a station meets after an edit
   - Context: Seven joins between doubles or wider stand 3 or 6 m apart, all beside a station, in two players' games: six in the New York save, one in a big Italian one. Plan T-8235-plan.md (track lead): mend at nodes where the edit changes a push; I8 compares partners after an edit; one run tells why 200 m is refused.
   - Goal: Joined track meets after its station is edited, and why 200 m is refused is known
-- T-8237 [P3] {L:track-rework} {waits:T-8221, whose code it changes} Curved routes ramp once too, whichever way they're drawn
+- T-8237 [P3] {L:track-rework} Curved routes ramp once too, whichever way they're drawn (taking, 2026-12-29, agent t8237)
   - Context: T-8221 made a drawn route with ends one level apart change level once, on straight routes. With corners, ramped looks only at the middle corner's level (wasm/bridges.rs:171), so a branch from a -1 main to open ground crosses a ground double flat, and between two mains the direction drawn matters. Master too. Opus's third point, review t8221d-opus.md.
   - Goal: A curved route crosses track on its way as a straight one does
 - T-7791 [P3] {L:timetables} {waits:her answer on the design (asks.py)} Timetables let trains pass each other on single track

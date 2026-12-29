@@ -6,7 +6,7 @@
 // stop within `BUS_XFER_M` of the route (T-2992), its line named in the tag. Like the train markers they take no pointer
 // events: map/tools.ts calls `hover` and `click`.
 
-import { effect } from "@preact/signals";
+import { effect, untracked } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { lineDraft, stopEditing } from "../game/ui";
 import { edit, stationNames, world } from "../game/world";
@@ -141,12 +141,13 @@ export class BusStopMarkers {
   /** the route ends where it starts, so some of it may be driven one way only */
   private closed = false;
   private shift = false;
-  /** the last hover, to be weighed again when Shift changes */
-  private at: { px: number; py: number; exact: boolean } | null = null;
+  /** the pointer is over the map */
+  private over = false;
   private press: { x: number; y: number; timer: number } | null = null;
   private fingers = new Set<number>();
 
-  constructor(private map: MlMap, private overlay: Overlay) {
+  /** `hoverAgain`: the page's hover of the map at the pointer's last place. */
+  constructor(private map: MlMap, private overlay: Overlay, private hoverAgain: () => void) {
     this.box = document.createElement("div");
     this.box.className = "stop-marks";
     this.box.style.display = "none";
@@ -183,6 +184,7 @@ export class BusStopMarkers {
 
   private load(line: number | null, bus: ClockBus | null, colour?: string, oneWay: Record<string, number> = {}) {
     if (line !== this.line) this.hoverSeq++;
+    const changed = line !== null && bus !== this.bus;
     this.line = line;
     this.loadedSent = editsSentCount() - editsOut();
     this.bus = line === null ? null : bus;
@@ -249,6 +251,8 @@ export class BusStopMarkers {
     });
     this.place();
     this.overlay.invalidate();
+    // what the tag says of the stop under the pointer has changed with it, by a click there or an undo
+    if (changed && this.over) untracked(this.hoverAgain);
   }
 
   /** Move the marks to the camera: after each MapLibre frame and each change. */
@@ -330,10 +334,10 @@ export class BusStopMarkers {
   }
 
   /** The pointer moved over the map: the follower along the route, the tag and the cursor. */
-  hover(px: number, py: number, exact = false, shift = this.shift) {
+  hover(px: number, py: number, exact: boolean, shift: boolean) {
     const seq = ++this.hoverSeq;
     this.shift = shift;
-    this.at = { px, py, exact };
+    this.over = true;
     const hit = this.pick(px, py, exact), line = this.line, game = gameStamp.peek();
     const current = () => this.hoverSeq === seq && this.line === line && gameStamp.peek() === game;
     if (!hit || hit.kind === "end" || line === null || !this.bus) return this.showHit(hit, px, py);
@@ -354,13 +358,6 @@ export class BusStopMarkers {
       const res = current() ? stopTry.get(key) : undefined;
       if (res) this.showHit(applyTry(hit, res, shift), px, py);
     });
-  }
-
-  /** Shift was pressed or let go of: a stop for one direction may land elsewhere. */
-  shiftFrom(on: boolean) {
-    if (on === this.shift) return;
-    this.shift = on;
-    if (this.active && this.at) this.hover(this.at.px, this.at.py, this.at.exact, on);
   }
 
   /** Holding a finger on a stop or the route does what a shift click does. */
@@ -437,7 +434,7 @@ export class BusStopMarkers {
   private leave() {
     this.hoverSeq++;
     this.pressEnd();
-    this.at = null;
+    this.over = false;
     this.hideTag();
     this.ghostAt = null;
     this.ghost.style.display = "none";

@@ -19,6 +19,7 @@ import "./i18n/huninn.css";
 import "./i18n/hanziround.css";
 import "./i18n/parastoo.css";
 import { computed, effect } from "@preact/signals";
+import { MapMouseEvent } from "maplibre-gl";
 import { Fragment, h, render } from "preact";
 import { today } from "./game/today";
 import { clock, startClock } from "./game/clock";
@@ -506,7 +507,7 @@ client.onAnchor = () => {
 };
 const tools = new Tools(map, overlay, client);
 // T-1260: on a touch screen a build tool's tap previews, and a control bar by it confirms
-watchInput();
+const lastMouse = watchInput();
 render(h(TouchBar, null), tools.touchHost);
 const dragBox = new DragBox(map);
 const cityPicks = startCityPicks(map, dragBox);
@@ -527,7 +528,7 @@ const fareZoneTool = new FareZoneTool(map, overlay);
 live.tools = tools;
 // Stop editing (T-233): a toggle marker on every station; the page class hides the demand views
 tools.stops = new StopMarkers(map, overlay, (station, oneWay) => tools.toggleStop(station, oneWay), (station, tier) => tools.loopStop(station, tier), (station, side, place) => tools.platformStop(station, side, place), (px, py) => tools.viaTrack(px, py), (at) => tools.addVia(at), (index, at) => tools.moveVia(index, at));
-tools.busStops = new BusStopMarkers(map, overlay);
+tools.busStops = new BusStopMarkers(map, overlay, () => { if (tools.hoverMouse && !lastMouse()?.buttons) hoverWith(tools.hoverMouse); });
 // T-797: a large icon over every station where a line reverses partway
 new ReversalMarks(map, overlay);
 startRouteFaults();
@@ -805,43 +806,69 @@ effect(() => {
   const s = selection.value, from = linking.value;
   if (from !== null && (tool.value !== "select" || !linkHolds(from, s))) linking.value = null;
 });
-map.on("mousemove", (e) => {
-    if (e.originalEvent.buttons) return; // dragging the map: no hover
-    if (touchInput.peek()) return; // the mouse events a browser makes of a tap (T-1260)
-    if (tool.peek() === "trip") {
-      // a station under the pointer is picked as the trip's end (T-221)
-      const c = tripTool.stationAt(e.point.x, e.point.y) ? "pointer" : "crosshair";
-      if (map.getCanvas().style.cursor !== c) map.getCanvas().style.cursor = c;
-      return;
-    }
-    if (pickingBubbles()) {
-      const c = demandHover?.(e.point.x, e.point.y) ? "pointer" : "crosshair";
-      if (map.getCanvas().style.cursor !== c) map.getCanvas().style.cursor = c;
-      return;
-    }
-    if (ownsMapDrag(tool.peek())) return;
-    if (tool.peek() === "track") {
-      tools.move(e);
-      // T-3897: a blueprint point drags with the track tool too
-      const c = nodeDrag.hit(e.point.x, e.point.y) ? "grab" : "crosshair";
-      if (map.getCanvas().style.cursor !== c) map.getCanvas().style.cursor = c;
-      return;
-    }
-    if (tool.peek() !== "select") {
-      tools.move(e);
-      if (stopEditing.peek() && !e.originalEvent.shiftKey && routeMarks.at(e.point.x, e.point.y)) map.getCanvas().style.cursor = "pointer";
-      return;
-    }
-    const fault = routeMarks.at(e.point.x, e.point.y);
-    if (fault || routeMarks.detourAt(e.point.x, e.point.y)) {
-      map.getCanvas().style.cursor = fault ? "pointer" : "";
-      return;
-    }
-    // a blueprint point drags even over a demand bubble (T-474), so its grab cursor comes first
-    const cur = linking.peek() !== null ? (linkTarget(pick(overlay, e.point.x, e.point.y, false)?.kind) ? "pointer" : "crosshair") : nodeDrag.hit(e.point.x, e.point.y) ? "grab" : demandHover?.(e.point.x, e.point.y) ? "pointer" : pick(overlay, e.point.x, e.point.y, display.peek().trains) ? "pointer" : "";
-    // (written only when it changes: a style write each mouse move costs a restyle)
-    if (map.getCanvas().style.cursor !== cur) map.getCanvas().style.cursor = cur;
-  });
+// A panel can take the mouse or keyboard focus while a preview stays at its last map point.
+function modifierMove(key?: KeyboardEvent) {
+  tools.noSnapFrom(key);
+  if (touchInput.peek()) return;
+  const mouse = lastMouse();
+  const at = mouse?.buttons ? mouse : tools.hoverMouse;
+  if (!at) return;
+  const shiftKey = !!key?.shiftKey, ctrlKey = !!key?.ctrlKey, metaKey = !!key?.metaKey;
+  if (!at.buttons && shiftKey === at.shiftKey && ctrlKey === at.ctrlKey && metaKey === at.metaKey) return;
+  const { clientX, clientY, buttons } = at;
+  const move = new MouseEvent("mousemove", { clientX, clientY, buttons, shiftKey, ctrlKey, metaKey });
+  if (buttons) return tools.building.onDrag(move);
+  hoverWith(move);
+}
+/** Reproject with the current camera without dispatching a DOM move to unrelated drags. */
+function hoverWith(mouse: MouseEvent) {
+  hoverMap(new MapMouseEvent("mousemove", map, mouse));
+}
+for (const k of ["keydown", "keyup"] as const) window.addEventListener(k, (e) => {
+  if (e.repeat || (k === "keydown" && keyIsTheirs(e))) return;
+  if (e.key === "Shift" || e.key === "Control" || e.key === "Meta") modifierMove(e);
+}, true);
+window.addEventListener("blur", () => modifierMove());
+document.addEventListener("mouseleave", () => modifierMove());
+map.on("mousemove", hoverMap);
+function hoverMap(e: MapMouseEvent) {
+  if (e.originalEvent.buttons) return; // dragging the map: no hover
+  if (touchInput.peek()) return; // the mouse events a browser makes of a tap (T-1260)
+  tools.hoverMouse = e.originalEvent;
+  if (tool.peek() === "trip") {
+    // a station under the pointer is picked as the trip's end (T-221)
+    const c = tripTool.stationAt(e.point.x, e.point.y) ? "pointer" : "crosshair";
+    if (map.getCanvas().style.cursor !== c) map.getCanvas().style.cursor = c;
+    return;
+  }
+  if (pickingBubbles()) {
+    const c = demandHover?.(e.point.x, e.point.y) ? "pointer" : "crosshair";
+    if (map.getCanvas().style.cursor !== c) map.getCanvas().style.cursor = c;
+    return;
+  }
+  if (ownsMapDrag(tool.peek())) return;
+  if (tool.peek() === "track") {
+    tools.move(e);
+    // T-3897: a blueprint point drags with the track tool too
+    const c = nodeDrag.hit(e.point.x, e.point.y) ? "grab" : "crosshair";
+    if (map.getCanvas().style.cursor !== c) map.getCanvas().style.cursor = c;
+    return;
+  }
+  if (tool.peek() !== "select") {
+    tools.move(e);
+    if (stopEditing.peek() && !e.originalEvent.shiftKey && routeMarks.at(e.point.x, e.point.y)) map.getCanvas().style.cursor = "pointer";
+    return;
+  }
+  const fault = routeMarks.at(e.point.x, e.point.y);
+  if (fault || routeMarks.detourAt(e.point.x, e.point.y)) {
+    map.getCanvas().style.cursor = fault ? "pointer" : "";
+    return;
+  }
+  // a blueprint point drags even over a demand bubble (T-474), so its grab cursor comes first
+  const cur = linking.peek() !== null ? (linkTarget(pick(overlay, e.point.x, e.point.y, false)?.kind) ? "pointer" : "crosshair") : nodeDrag.hit(e.point.x, e.point.y) ? "grab" : demandHover?.(e.point.x, e.point.y) ? "pointer" : pick(overlay, e.point.x, e.point.y, display.peek().trains) ? "pointer" : "";
+  // (written only when it changes: a style write each mouse move costs a restyle)
+  if (map.getCanvas().style.cursor !== cur) map.getCanvas().style.cursor = cur;
+}
 // The focused control's own keys stay with it: all of them in a text field, the arrows, Enter and
 // Space in a select (game/keys.ts, T-183, the same rule as the search box's "/").
 releaseSelectsAfterMousePick();

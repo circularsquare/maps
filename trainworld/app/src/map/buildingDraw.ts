@@ -399,7 +399,7 @@ export class BuildingDraw implements DrawTool {
     this.place();
   }
 
-  private onDrag(e: MouseEvent) {
+  onDrag(e: MouseEvent) {
     const p = this.press;
     if (!p) return;
     const r = this.map.getContainer().getBoundingClientRect();

@@ -186,10 +186,6 @@ export class FerryDraw implements DrawTool {
     map.getContainer().addEventListener("mousedown", (e) => this.onDown(e), true);
     addEventListener("mousemove", (e) => !this.wayPress?.touch && this.onDrag(e));
     addEventListener("mouseup", () => !this.wayPress?.touch && this.onUp());
-    // Shift pressed or let go under a still pointer changes what a click would do
-    addEventListener("keydown", (e) => e.key === "Shift" && this.setShift(true));
-    addEventListener("keyup", (e) => e.key === "Shift" && this.setShift(false));
-    addEventListener("blur", () => this.setShift(false));
     map.getContainer().addEventListener("pointerdown", (e) => this.onTouchDown(e), true);
     addEventListener("pointermove", (e) => this.onTouchMove(e));
     addEventListener("pointerup", (e) => this.onTouchEnd(e));
@@ -562,14 +558,6 @@ export class FerryDraw implements DrawTool {
   /** whether the pointer is on water as last asked (true, false), null while unknown */
   private wayWater(): boolean | null {
     return this.wayProbe ? this.wayProbe.water : null;
-  }
-
-  private setShift(on: boolean) {
-    if (on === this.shift) return;
-    this.shift = on;
-    if (!this.active) return;
-    this.probeWay();
-    this.place();
   }
 
   /** a click now would put a waypoint: Shift held, not on a port or waypoint of the line */

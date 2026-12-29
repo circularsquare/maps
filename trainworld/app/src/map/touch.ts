@@ -34,19 +34,18 @@ export function watchInput() {
   // new spot counts: Firefox for Android follows a page change with a mouse move at the last mouse
   // spot, the tap's own (T-4076), which took the hover back after every tap and dropped the end
   // waiting to be placed.
-  let mx = NaN, my = NaN;
-  const still = (e: MouseEvent) => Math.abs(e.clientX - mx) < 1 && Math.abs(e.clientY - my) < 1;
+  let mouse: MouseEvent | null = null;
+  const still = (e: MouseEvent) => mouse && Math.abs(e.clientX - mouse.clientX) < 1 && Math.abs(e.clientY - mouse.clientY) < 1;
   addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
     if (touchInput.peek() && !still(e)) touchInput.value = false;
-    mx = e.clientX;
-    my = e.clientY;
+    mouse = e;
   }, { capture: true, passive: true });
   // the mouse events a browser makes of a tap move the mouse spot there
   for (const k of ["mousemove", "mousedown", "mouseup"] as const) addEventListener(k, (e) => {
-    mx = e.clientX;
-    my = e.clientY;
+    mouse = e;
   }, { capture: true, passive: true });
+  return () => mouse;
 }
 
 /** What the control bar shows: `confirm` null for no confirm button, false greyed; `back` drops

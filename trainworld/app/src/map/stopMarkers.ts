@@ -1345,6 +1345,8 @@ export class StopMarkers {
   }
 
   leaveMap() {
+    if (this.reasonFor === null) this.hideTag();
+    this.clearHot();
     this.endRest();
     this.clicked = null;
     this.pointer = this.aim = null;
