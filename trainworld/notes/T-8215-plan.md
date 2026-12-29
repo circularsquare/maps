@@ -1,5 +1,7 @@
 # T-8215 plan: all of Taiwan as one real-network start
 
+**Call made mid-build, 12-29 18:03 (orchestrator, to t8215):** Your claim for 3 cores holds up every smaller one behind it. Please stop that waiting claim (only your own process) and claim again with 1 core (cores.py claim 1, or 2 with --min 1), running your builds one after the other. Time isn't short: Taiwan's build takes about two minutes on one core.
+
 **Settled after the check (world data, 12-29; T-8215-check.md). Where the text below differs, this holds.**
 - **A: id and frame stay apart.** `auto_city` and `cmd_net` use `tw` for every file they write (`tw_real.json`, `osm_tw.json`) and for the boundary, and `tai` only for the map frame. A test shows that building `tw` writes no `tai` file.
 - **A before B, one after the other**: both change `write_app_list`. A writes the new rows `{id, start, country?}` only once B can read them, so B owns the change of shape and A leaves `realNetworks.json` as it is.
