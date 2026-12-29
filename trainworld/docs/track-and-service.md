@@ -1956,7 +1956,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   An unreachable waypoint on allowed track goes where it adds the least straight-line distance. A full hop or a row pinned to the wrong
   direction on one-way track still refuses the click. Where the quickest place cannot be built, the same trials as for
   a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) prices every hop on both runs,
-  picking the cheapest cycle in seconds (run 0 wins ties). For a line with a waypoint, where the game may build crossovers, a
+  picking the cheapest cycle in seconds (run 0 wins ties). On a loop set One way, a waypoint clicked on a track whose way its trains don't run there goes on the track they do use beside it
+  (`on_own_rail`, R53), clicked on the map or added from a row; one on a track set their way, or both ways, stays as clicked.
+  For a line with a waypoint, where the game may build crossovers, a
   waypoint or stop edit looks for a trip on existing track up to twice the trip's least possible time (`near_limit`), then for one over
   new crossovers (`propose_cycle`), and then on existing track again, up to that one's time or without a limit where there is none: new
   crossovers are looked for on built track first, so a planned line can have a quicker way over blueprint track. A running line's near trip that waits on something unbuilt may

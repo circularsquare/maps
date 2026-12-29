@@ -6,7 +6,7 @@
 use super::circuit::{laps_with, Circuit};
 use super::compile::{WAY_AB, WAY_BA};
 use super::geom;
-use super::net::{path_edge, path_key, LineData, Network, PathEntry, StopRules};
+use super::net::{entry, line_runs_once, path_dir, path_edge, path_key, LineData, Network, PathEntry, StopRules};
 use super::runs::service_rows;
 use std::ops::Range;
 
@@ -101,6 +101,20 @@ impl Network {
             let w = self.track(t).way;
             w & WAY_AB != 0 && w & WAY_BA != 0
         })
+    }
+
+    /// Where a waypoint asked for at `v` goes on line `d` (R53). On a line that runs once, where its trains pass `v` but
+    /// never the way `v`'s track runs, it goes on the track they do use: no other run could take it as it is.
+    pub(crate) fn on_own_rail(&self, d: &LineData, v: TrackSpot) -> TrackSpot {
+        if !line_runs_once(d) {
+            return v;
+        }
+        let at = |p: PathEntry| path_edge(p) == v.piece && self.path_window(p).is_some_and(|(a, b)| (a..=b).contains(&f64::from(v.s)));
+        let passes: Vec<PathEntry> = d.path.iter().copied().filter(|&p| at(p)).collect();
+        match passes.first() {
+            Some(&own) if !passes.iter().any(|&p| self.track_of(entry(v.piece, v.key, path_dir(p))).is_some()) => TrackSpot { key: path_key(own), ..v },
+            _ => v,
+        }
     }
 
     /// Whether a train of a run over `stops` that shunts `e` m in (`shunt_m`) passes waypoint `via` on `path[i]`: on the

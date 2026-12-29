@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8163-1",
+      "text": "fixed waypoints on one way loops going between the wrong stops when you click the track trains don't use",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8163",
+      "by": "cloud2",
+      "at": "2026-12-29T00:05:16Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c133",
       "text": "an old save can switch lines with close stations to Metro when you open it",
       "edited": null,

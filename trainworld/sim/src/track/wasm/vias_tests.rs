@@ -694,6 +694,86 @@ fn a_waypoint_on_double_track_stores_a_joined_return() {
     assert!(!a.line_broken(l), "L not broken");
     let (back_stops, _) = a.w.net.back_run(l).expect("return run");
     assert!(a.w.net.cycle_vias(&back_stops, a.w.net.circuit(l), 1).is_empty(), "run 1 holds no copy of run 0 waypoint");
+    for auto in [true, false] {
+        a_loops_waypoint_on_either_rail(auto);
+    }
+}
+
+/// T-8163: on a One way loop a waypoint goes between the stops it was asked for between, on the rail trains use there,
+/// whichever rail was clicked. A two-way loop's other rail stays its way back's.
+fn a_loops_waypoint_on_either_rail(auto: bool) {
+    use crate::track::net::{path_key, PathEntry};
+    use crate::track::wasm::test_util::scenes;
+    let ring = |one_way: bool| {
+        let scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } = scenes::double_ring();
+        a.set_auto_crossovers(auto);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[st_a, st_b, st_c, st_d, st_a], 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_one_way(l, one_way), 0, "{}", a.issues());
+        (a, l, st_b, st_c)
+    };
+    let rows = |a: &TrackApi, l: u32| a.w.net.line_vias(l).iter().map(|v| (v.run, v.hop, v.piece, v.key)).collect::<Vec<_>>();
+
+    let (mut a, l, b, c) = ring(true);
+    let lap = a.w.net.line_path(l).to_vec();
+    let own_key = |e: u32| lap.iter().copied().find(|&p: &PathEntry| path_edge(p) == e).map(path_key).expect("premise: the lap passes here");
+    // Between B and C, on either side of the piece end at the ring's east.
+    let (e, f) = (scenes::piece_near(&a, 1700.0, 900.0), scenes::piece_near(&a, 1700.0, -900.0));
+    assert_ne!(e, f, "premise: two pieces");
+    let want = |e: u32| vec![(0, (b, c), e, own_key(e))];
+    for slot in 0..2 {
+        for row in [false, true] {
+            let r = if row { a.add_line_via_at(l, e, slot, 0.5, 0, 1, b as i32, c as i32, None) } else { a.add_line_via(l, e, slot, 0.5) };
+            let told = format!("auto {auto}, rail {slot}, from a row {row}: {}", a.issues());
+            assert_eq!((r, a.line_broken(l)), (0, false), "{told}");
+            assert_eq!(rows(&a, l), want(e), "{told}");
+            assert_eq!(a.w.net.line_path(l), lap, "{told}");
+            // Dragged off the trains' rail.
+            assert_eq!(a.move_line_via(l, 0, f, slot, 0.5), 0, "{told} {}", a.issues());
+            assert_eq!(rows(&a, l), want(f), "dragged, {told}");
+            assert_eq!(a.w.net.line_path(l), lap, "dragged, {told}");
+            assert_eq!((a.undo(), a.undo()), (0, 0));
+        }
+    }
+
+    // A single track of its own against the loop's way, drawn apart: from a row the waypoint stays there, with no trip.
+    let near = |e: u32, share: f64| crate::track::geom::pos_at(a.w.net.edge_pieces(e), a.w.net.edge_len[e as usize] * share);
+    let ((x0, y0, _), (x1, y1, _)) = (near(e, 0.8), near(f, 0.2));
+    let ends = [2.0, e as f64, x0, y0, 0.0, 2.0, f as f64, x1, y1, 0.0];
+    assert_eq!(a.add_route(&ends, &[2600.0, 300.0, 300.0, 0.0, 2600.0, -300.0, 300.0, 0.0], 1, false), 0, "{}", a.issues());
+    let apart = *a.route_pieces.iter().find(|&&p| a.w.net.edge_tracks[p as usize] == 1).unwrap();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    for way in [1, 2] {
+        assert_eq!(a.set_edges_oneway(&[apart], &[way]), 0, "{}", a.issues());
+        assert_eq!(a.add_line_via_at(l, apart, 0, 0.5, 0, 1, b as i32, c as i32, None), 0, "way {way}: {}", a.issues());
+        assert_eq!(rows(&a, l)[0].1, (b, c), "way {way}");
+        assert_eq!((a.undo(), a.undo()), (0, 0));
+    }
+
+    // A rail set to run the trains' way there, or both ways, stays as clicked.
+    let own_slot = a.w.net.edge_recs[e as usize].slot_of(own_key(e)).unwrap();
+    let other = 1 - own_slot;
+    let other_key = a.w.net.edge_recs[e as usize].recs()[other as usize].key;
+    let ways = a.w.net.slot_ways(e);
+    for way in [ways[own_slot as usize], 3] {
+        assert_ne!(ways[other as usize], way, "premise: it ran the other way");
+        assert_eq!(a.set_tracks_way(&[e], &[other], &[way]), 0, "{}", a.issues());
+        assert_eq!(a.add_line_via(l, e, other.into(), 0.5), 0, "{}", a.issues());
+        assert_eq!(rows(&a, l)[0].3, other_key, "way {way}");
+        assert_eq!((a.undo(), a.undo()), (0, 0));
+    }
+
+    let (mut a, l, b, c) = ring(false);
+    let runs: Vec<_> = (0..2)
+        .map(|slot| {
+            assert_eq!(a.add_line_via(l, e, slot, 0.5), 0, "{}", a.issues());
+            let (key, rows) = (a.w.net.edge_recs[e as usize].recs()[slot as usize].key, rows(&a, l));
+            assert_eq!(a.undo(), 0);
+            assert_eq!((rows.len(), rows[0].3), (1, key), "stays on the clicked rail");
+            (rows[0].0, rows[0].1)
+        })
+        .collect();
+    assert!(runs.contains(&(0, (b, c))) && runs.contains(&(1, (c, b))), "{runs:?}");
 }
 
 /// T-6022 Guard C: an unreachable waypoint stays in `line_vias` and leaves the line broken instead of vanishing;

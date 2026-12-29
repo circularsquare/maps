@@ -61,7 +61,8 @@ impl TrackApi {
         // The save's decimetre grid keeps the waypoint in place across a load.
         let len = net.edge_len[edge as usize];
         let s = ((at.clamp(0.0, 1.0) * len * 10.0).round().min((len * 10.0).floor()) / 10.0) as f32;
-        let ask = ViaAsk { id, replace, after, insert, spot: TrackSpot { piece: edge, key, s }, auto_xo: self.auto_crossovers };
+        let spot = net.on_own_rail(&d, TrackSpot { piece: edge, key, s });
+        let ask = ViaAsk { id, replace, after, insert, spot, auto_xo: self.auto_crossovers };
         let from = net.edit_from(id);
         let untried = self.untried();
         let kept = self.w.stop_memo.via.take().filter(|(k, _)| untried && *k == ask);

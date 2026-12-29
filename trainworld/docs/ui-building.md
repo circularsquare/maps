@@ -1380,7 +1380,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   **Waypoints** (T-4929, T-4984; `lineVia`, `dropVia`, `moveVia`, `TrackApi::add_line_via`, `drop_line_via`, `move_line_via`, `line_vias`; the rules in
   track-and-service.md "Waypoints"): Shift held over a track (a station's marker and a waypoint's dot come first, and a
   station drawn under the pointer is still a stop click) the tag says "Add waypoint", and a click puts a waypoint on the one track
-  under the pointer (`viaTrack`'s slot, its share along the piece), a point the line passes without stopping.
+  under the pointer (`viaTrack`'s slot, its share along the piece; on a loop set One way, the track its trains use beside it, R53), a point the line passes without stopping.
   Shift over track (or over a circle or marker in exact mode) previews the band as a stop does, using the first spot hovered
   on that track of the piece, and its tag has a stop's rows: where trains newly reverse, the red warnings, and in place of
   "Add waypoint" the reason it would be refused (tram track, one-way track, four already between two stops). On touch, the
