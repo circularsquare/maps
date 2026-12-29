@@ -100,7 +100,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8230 [P2] {L:small-fixes} Boston save opens with branches off their track (taking, 2026-12-29, agent t8230)
   - Context: 8800 (338535498), 12-29: red banner 'I5 branch off its spine, since opening: 30 places, worst line 59 Q, node 4609' (artifacts/trainworld/scratch/look8800-1229/boston-126.png). The same save on 2dd92a136 showed none. First suspect: T-8189 (radius of the first curve off a track). The held saves' run doesn't read I5.
   - Goal: The save opens with no branch away from its track, and the held saves' run would have shown it
-- T-8231 [P3] {L:small-fixes} One badly written task can't stop the board watch (taking, 2026-12-29, agent t8231)
+- T-8231 [P3] {L:small-fixes} One badly written task can't stop the board watch
   - Context: On 12-29 the watch crashed every minute for 45 min, after sending its messages and before saving what it had sent, so it repeated them. PLAN_FIELD in tools/tasks.py took a Rust path with two colons in T-8210's context for a plan's path, and Windows refuses a colon.
   - Goal: A task's text can't crash the watch, and what it sent is saved
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
@@ -213,7 +213,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
+- T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines (taking, 2026-12-29, agent t8123)
   - Context: The Exact schedules panel, its train table and Use exact stops say train on tram lines too, while the rest of a tram line's texts say tram. Found planning T-8117.
   - Goal: A tram line's exact schedule says trams, in every language
 - T-8181 [P2] {L:other-modes} {waits:T-8214 on master (fleet_tests.rs) and T-8170 (networkEdges.ts, networkLines.ts)} A cable runs straight between its towers and stations
@@ -472,7 +472,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
-- T-7524 [P3] {L:checks} {goal:T7} Drawn crossovers that are not real track are counted (taking, 2026-12-29, agent t7524)
+- T-7524 [P3] {L:checks} {goal:T7} {waits:the track lead's choice of conversion (T-7524-trial.md)} Drawn crossovers that are not real track are counted
   - Context: Counted 12-28: 9 of 41 held saves, all old, draw a grey diagonal from single track onto double track that carries on: 343 at 125 places, most in one save. About half carry a line's route, so they can't simply go. Table: artifacts/trainworld/scratch/t7524/T-7524.md. The check lands once those saves open clean.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
