@@ -122,7 +122,7 @@ export function settlePass(rails: ReadonlyMap<number, LineRails>, pass: PlacePas
   if (!madeOf(rails, pass)) return out;
   // (a pass asked for while this one waited to be taken is of the same rows and widths)
   end();
-  settled = pass;
+  settled = { keys: pass.keys, traffic: pass.traffic };
   placeFigures = pass.traffic?.figures;
   const words = placeLooks(pass.places, drawnPoints(pass.rows)) * PLACE_STRIDE;
   let at = 0;
