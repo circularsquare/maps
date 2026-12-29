@@ -196,7 +196,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-8181 [P2] {L:other-modes} A cable runs straight between its towers and stations
+- T-8181 [P2] {L:other-modes} {waits:cloud builder B gets it after T-8232's long stem} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
 - T-8198 [P2] {L:other-modes} {waits:cloud builder A has it (claude/t-8198)} Shift click makes a bus stop serve one direction
@@ -321,7 +321,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
   - Context: Built on claude/t-8239 and lands with T-8232 and T-8065 (tree t8065). Left after that: the tests' click guard (only_clicked_changed, rule R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes; then one test makes the real click.
   - Goal: The new end's arriving stop keeps its own platform
-- T-8242 [P3] {L:track-simplify} Pressing Shift changes the stop tag at once (taking, 2026-12-29, agent t8242)
+- T-8242 [P3] {L:track-simplify} Pressing Shift changes the stop tag at once
   - Context: Exact stops, mouse still on a platform circle: press Shift and the tag keeps saying Remove the stop at this platform, but the click adds a waypoint. After a mouse move the tag is right. The tag is worked out only on mouse move (app/src/map/tools.ts:562 reads shiftKey from that event). Seen in play 12-29, on 8800 too.
   - Goal: The tag always says what a click does now
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
@@ -385,7 +385,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8235 [P3] {L:track-rework} {waits:T-8179 part 1 on master; plan T-8235-plan.md, Astra, Opus reviews} Joined track beside a station meets after an edit
   - Context: Seven joins between doubles or wider stand 3 or 6 m apart, all beside a station, in two players' games: six in the New York save, one in a big Italian one. Plan T-8235-plan.md (track lead): mend at nodes where the edit changes a push; I8 compares partners after an edit; one run tells why 200 m is refused.
   - Goal: Joined track meets after its station is edited, and why 200 m is refused is known
-- T-8237 [P3] {L:track-rework} {waits:T-8221, whose code it changes} Curved routes ramp once too, whichever way they're drawn
+- T-8237 [P3] {L:track-rework} Curved routes ramp once too, whichever way they're drawn (taking, 2026-12-29, agent t8237)
   - Context: T-8221 made a drawn route with ends one level apart change level once, on straight routes. With corners, ramped looks only at the middle corner's level (wasm/bridges.rs:171), so a branch from a -1 main to open ground crosses a ground double flat, and between two mains the direction drawn matters. Master too. Opus's third point, review t8221d-opus.md.
   - Goal: A curved route crosses track on its way as a straight one does
 - T-7791 [P3] {L:timetables} {waits:her answer on the design (asks.py)} Timetables let trains pass each other on single track
