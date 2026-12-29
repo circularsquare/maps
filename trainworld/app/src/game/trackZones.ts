@@ -12,6 +12,7 @@ import { cityById, zonesTouching, zoneBox, type CityId } from "./cities";
 import { addOpened } from "./openedZones";
 import { zoneRealm } from "./realms";
 import { coarseOutlinesNow, ensureRealmOutlines, inOutline, inOutlineBox, onOutlinesUpdate } from "../map/coarseOutlines";
+import { boxHolds, lonBy, lonsMeet } from "./frame";
 import { anchor, toLngLat } from "../map/geo";
 import type { NetworkBuffers } from "../map/networkTypes";
 
@@ -214,7 +215,6 @@ let hint: CityId | null = null;
 type Box = readonly [number, number, number, number];
 type Rivals = { box: Box; rivals: { id: CityId; box: Box; g: MultiPolygon }[] };
 const rivalsOf = new Map<CityId, Rivals>();
-const inBox = (b: Box, lon: number, lat: number) => lon <= b[2] && lon >= b[0] && lat <= b[3] && lat >= b[1];
 
 function rivals(id: CityId): Rivals {
   let r = rivalsOf.get(id);
@@ -233,7 +233,7 @@ function rivals(id: CityId): Rivals {
 function firstHolding(lon: number, lat: number): CityId | null {
   if (hint) {
     const r = rivals(hint);
-    if (inBox(r.box, lon, lat) && inOutline(hint, outlines!.get(hint)!, lon, lat) && !r.rivals.some((q) => inBox(q.box, lon, lat) && inOutline(q.id, q.g, lon, lat))) return hint;
+    if (boxHolds(r.box, lon, lat) && inOutline(hint, outlines!.get(hint)!, lon, lat) && !r.rivals.some((q) => boxHolds(q.box, lon, lat) && inOutline(q.id, q.g, lon, lat))) return hint;
   }
   for (const c of zonesTouching(lon, lat, lon, lat)) {
     const g = outlines!.get(c.id);
@@ -250,9 +250,9 @@ function firstHolding(lon: number, lat: number): CityId | null {
 /** Whether zone `id` is the first holding every place in box `b`, and its outline's cells say so:
  * `b` lies in its box and in cells wholly inside it, and meets the box of no zone before it. */
 function aloneIn(id: CityId, b: Box): boolean {
-  const r = rivals(id);
-  return b[0] >= r.box[0] && b[2] <= r.box[2] && b[1] >= r.box[1] && b[3] <= r.box[3]
-    && !r.rivals.some((q) => q.box[0] <= b[2] && q.box[2] >= b[0] && q.box[1] <= b[3] && q.box[3] >= b[1])
+  const r = rivals(id), by = lonBy((b[0] + b[2]) / 2, r.box) - (b[0] + b[2]) / 2;
+  return b[0] + by >= r.box[0] && b[2] + by <= r.box[2] && b[1] >= r.box[1] && b[3] <= r.box[3]
+    && !r.rivals.some((q) => q.box[1] <= b[3] && q.box[3] >= b[1] && lonsMeet(b[0], b[2], q.box[0], q.box[2]))
     && inOutlineBox(id, outlines!.get(id)!, ...b);
 }
 

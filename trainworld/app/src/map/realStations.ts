@@ -21,7 +21,7 @@ import { SHADES } from "../game/shadeTable";
 import { modeShown } from "../game/modes";
 import { display, mapShade, snapMode, snapping, tool } from "../game/ui";
 import { inRing, ringBox } from "../game/rings";
-import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
+import { lonGap, M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
 import { keepUnlessRejected, patientFetch } from "../workers/patientFetch";
 import { realExtraBase, realExtraManifest, regionsJson } from "./regionsJson";
 import { shadeColours } from "../game/shades";
@@ -97,6 +97,7 @@ export function englishName(n: string, e: string): string | null {
   return shownName(n, e);
 }
 
+const COLS = 360 / CELL;
 const cellKey = (lng: number, lat: number) => Math.floor((lat + 90) / CELL) * 40000 + Math.floor((lng + 180) / CELL);
 
 interface Region { cc: string; rings: number[][]; boxes: [number, number, number, number][] }
@@ -198,8 +199,8 @@ function nearby(lng: number, lat: number, m: number, includeExtra = false): { st
   for (const st of sources)
     for (let y = Math.floor((lat - dy + 90) / CELL); y <= Math.floor((lat + dy + 90) / CELL); y++)
       for (let x = Math.floor((lng - dx + 180) / CELL); x <= Math.floor((lng + dx + 180) / CELL); x++)
-        for (const i of st.grid.get(y * 40000 + x) ?? []) {
-          const d = Math.hypot((st.lng[i] - lng) * kx, (st.lat[i] - lat) * M_PER_DEG_LAT);
+        for (const i of st.grid.get(y * 40000 + ((x % COLS) + COLS) % COLS) ?? []) {
+          const d = Math.hypot(lonGap(lng, st.lng[i]) * kx, (st.lat[i] - lat) * M_PER_DEG_LAT);
           // a region's file and its neighbour's can both hold a border station
           const key = `${st.lng[i]},${st.lat[i]}`;
           if (d <= m && !seen.has(key)) seen.add(key), out.push({ st, i, d });

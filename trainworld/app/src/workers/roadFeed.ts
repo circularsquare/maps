@@ -4,6 +4,7 @@
 // a preview never waits for them: it is priced on the roads in hand and asked again when more land.
 // Construct waits for the tiles under the blueprint, so nothing is paid on a guess.
 
+import { lonNear } from "../game/frame";
 import { crossingWeight, decodeRoads } from "../map/roadTiles";
 import { groundFetch } from "./patientFetch";
 
@@ -45,16 +46,18 @@ export class RoadFeed {
     this.inModel.clear();
   }
 
-  /** The tiles a polyline of longitude, latitude pairs passes through, by key (sim `Roads::key`). */
+  /** The tiles a polyline of longitude, latitude pairs passes through, each stretch the short way round, by key (sim
+   * `Roads::key`). */
   static tilesOf(ll: ArrayLike<number>): number[] {
     const keys = new Set<number>();
     const put = (x: number, y: number) => {
       const tx = Math.floor(x / EXTENT), ty = Math.floor(y / EXTENT);
-      if (tx >= 0 && tx < TILES && ty >= 0 && ty < TILES) keys.add(tx * TILES + ty);
+      if (ty >= 0 && ty < TILES) keys.add(((tx % TILES) + TILES) % TILES * TILES + ty);
     };
-    let px = NaN, py = NaN;
+    let px = NaN, py = NaN, lon = ll[0];
     for (let k = 0; k + 1 < ll.length; k += 2) {
-      const x = worldX(ll[k]), y = worldY(ll[k + 1]);
+      lon = lonNear(ll[k], lon);
+      const x = worldX(lon), y = worldY(ll[k + 1]);
       if (Number.isFinite(px)) {
         const n = Math.ceil(Math.hypot(x - px, y - py) / WALK);
         for (let j = 1; j < n; j++) put(px + ((x - px) * j) / n, py + ((y - py) * j) / n);

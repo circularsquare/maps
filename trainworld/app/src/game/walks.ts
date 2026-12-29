@@ -200,7 +200,7 @@ export function closestStations(lng: number, lat: number, stations: readonly Sta
   if (!grids.has(city)) loadGrid(city);
   const g = grids.get(city) ?? null;
   const o = g ? makeFrame({ kind: "equirect", ...cityById(city).origin }) : null;
-  const [px, py] = o ? o.fromLonLat(lng, lat) : [0, 0];
+  const [px, py] = o ? o.fromLonLatNear(lng, lat) : [0, 0];
   let walked: Near[] = [], cut: Near[] = [];
   for (const bound of BOUNDS) {
     const near = all.filter((s) => s.straight <= bound);
@@ -208,7 +208,7 @@ export function closestStations(lng: number, lat: number, stations: readonly Sta
     walked = []; cut = [];
     for (const s of near) {
       if (!f || !o) { walked.push({ ...s, metres: s.straight }); continue; }
-      const [sx, sy] = o.fromLonLat(s.station.lng, s.station.lat);
+      const [sx, sy] = o.fromLonLatNear(s.station.lng, s.station.lat);
       const m = eff(f, sx, sy, Math.hypot(sx - px, sy - py));
       (m === null ? cut : walked).push({ ...s, metres: m });
     }

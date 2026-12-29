@@ -7,7 +7,7 @@
 import { signal } from "@preact/signals";
 import { registry as registryJson } from "./registryData";
 import { oneNear } from "./oneNear";
-import { M_PER_DEG, makeFrame, type Frame, type FrameSpec } from "./frame";
+import { lonGap, lonsMeet, M_PER_DEG, makeFrame, type Frame, type FrameSpec } from "./frame";
 import { wasNamed, zoneAliases, zoneName } from "./zoneNames";
 import { carUsdPerKm, fareWeight, incomeGroups } from "./income";
 import { attractionsLoaded } from "./attractions";
@@ -22,7 +22,7 @@ export type CityId = string;
  * commute gravity's). Its market row is in market-rows.json, fetched once a market pack opens
  * (T-776, `marketWorld`).
  * `utcOffset`: its whole-hour standard time offset from UTC, no daylight saving (T-309).
- * `box`: [west, south, east, north] in degrees round its boundary and water mask
+ * `box`: [west, south, east, north] in degrees round its boundary and water mask, its east side past 180 for a zone over it
  * (pipeline/zone_boxes.py, T-302), so where a zone is is known without fetching its files.
  * `country`: ISO 3166 alpha-2. `realm`: the realm it shows with (T-975, game/realms.ts;
  * pipeline/realms.py). */
@@ -91,7 +91,7 @@ function convert(x: number, y: number, from: Frame, to: Frame): { x: number; y: 
 
 /** World metres to a city pack's local metres. */
 export function worldToCity(x: number, y: number, id: CityId): { x: number; y: number } {
-  return convert(x, y, world, packFrame(id));
+  return lonLatToCity(...world.toLonLat(x, y), id);
 }
 /** A city pack's local metres to world metres. */
 export function cityToWorld(x: number, y: number, id: CityId): { x: number; y: number } {
@@ -113,7 +113,7 @@ export function cityToMarket(x: number, y: number, id: CityId): { x: number; y: 
 }
 /** Longitude and latitude to a city pack's local metres. */
 export function lonLatToCity(lon: number, lat: number, id: CityId): { x: number; y: number } {
-  const [x, y] = packFrame(id).fromLonLat(lon, lat);
+  const [x, y] = packFrame(id).fromLonLatNear(lon, lat);
   return { x, y };
 }
 /** A city pack's local metres to longitude and latitude. */
@@ -131,7 +131,7 @@ export function cityNear(lon: number, lat: number): CityId {
   const cosLat = Math.cos(lat * Math.PI / 180);
   let best = 0, bd = Infinity;
   const at = (i: number) => {
-    const c = CITIES[i].center, d = Math.hypot((lon - c[0]) * cosLat, lat - c[1]);
+    const c = CITIES[i].center, d = Math.hypot(lonGap(c[0], lon) * cosLat, lat - c[1]);
     if (d < bd || (d === bd && i < best)) { bd = d; best = i; }
   };
   // T-1008: the centres by whole degree, searched ring by ring out from the place (every station
@@ -153,8 +153,7 @@ export function cityNear(lon: number, lat: number): CityId {
       if (yy < 0 || yy >= GRID_H) continue;
       const edge = yy === y - r || yy === y + r;
       for (let xx = x - r; xx <= x + r; xx += edge ? 1 : 2 * r || 1) {
-        if (xx < 0 || xx >= GRID_W) continue;
-        const cell = yy * GRID_W + xx;
+        const cell = yy * GRID_W + (xx + GRID_W) % GRID_W;
         for (let q = g.start[cell]; q < g.start[cell + 1]; q++) at(g.ids[q]);
       }
     }
@@ -186,15 +185,15 @@ const centreGrid = () => {
   }), off });
 };
 
-/** The cells a box [w, s, e, n] in degrees covers; null for one the grid cannot hold (crossing the
- * antimeridian, or not a number). */
+/** The cells a box [w, s, e, n] in degrees covers, on over 180; null for one the grid cannot hold (its west past its
+ * east, or not a number). */
 function boxCells(w: number, s: number, e: number, n: number): number[] | null {
   if (!(w <= e && s <= n)) return null;
   // clamped, not cut, so two boxes that meet off the grid still share its edge cells
-  const cx = (v: number) => Math.min(GRID_W - 1, Math.max(0, Math.floor(v) + 180)), cy = (v: number) => Math.min(GRID_H - 1, Math.max(0, Math.floor(v) + 90));
-  const x0 = cx(w), x1 = cx(e), y0 = cy(s), y1 = cy(n);
+  const cy = (v: number) => Math.min(GRID_H - 1, Math.max(0, Math.floor(v) + 90));
+  const x0 = Math.floor(w) + 180, x1 = Math.min(Math.floor(e) + 180, x0 + GRID_W - 1), y0 = cy(s), y1 = cy(n);
   const out: number[] = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push(y * GRID_W + x);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push(y * GRID_W + ((x % GRID_W) + GRID_W) % GRID_W);
   return out;
 }
 let boxes: { grid: Grid; always: number[] } | null = null;
@@ -293,7 +292,7 @@ export function cityWithin(lon: number, lat: number): CityId | null {
 export function centreWithin(lon: number, lat: number): CityId | null {
   const id = cityNear(lon, lat), c = cityById(id);
   const kx = M_PER_DEG * Math.cos(lat * Math.PI / 180);
-  return Math.hypot((lon - c.center[0]) * kx, (lat - c.center[1]) * M_PER_DEG) <= CENTRE_REACH_M ? id : null;
+  return Math.hypot(lonGap(c.center[0], lon) * kx, (lat - c.center[1]) * M_PER_DEG) <= CENTRE_REACH_M ? id : null;
 }
 
 /** A zone's `box`, or for one without it a square `CENTRE_REACH_M` round its centre. */
@@ -326,7 +325,7 @@ function widenedBy(marginM: number): Widened {
 }
 
 function meetsZone(box: Float64Array, i: number, w: number, s: number, e: number, n: number): boolean {
-  return w <= box[4 * i + 2] && e >= box[4 * i] && s <= box[4 * i + 3] && n >= box[4 * i + 1];
+  return s <= box[4 * i + 3] && n >= box[4 * i + 1] && lonsMeet(w, e, box[4 * i], box[4 * i + 2]);
 }
 
 /** The zones whose boxes, widened by `marginM` metres, meet the box [w, s, e, n] in degrees, in

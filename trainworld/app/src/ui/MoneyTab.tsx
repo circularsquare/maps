@@ -29,6 +29,7 @@ import { Money } from "./MoneyText";
 import { START_CASH } from "../workers/saveFile";
 import { advancedFares, FareButtons, FareGraph, FareNodeRows, farePreview } from "./FareGraph";
 import { MoneyHistory } from "./MoneyHistory";
+import { lonGap } from "../game/frame";
 import { ScopeToggle } from "./listParts";
 import { t, tCountry, tNumber, tSeries } from "../i18n";
 
@@ -72,7 +73,7 @@ function nearestBuilt(w: NonNullable<typeof world.value>, of: (st: StationInput)
   let best = Infinity, country: string | null = null;
   for (const st of w.save.stations) {
     if (!st.built) continue;
-    const d = ((st.lng - lng + 540) % 360 - 180) ** 2 * k * k + (st.lat - lat) ** 2;
+    const d = lonGap(lng, st.lng) ** 2 * k * k + (st.lat - lat) ** 2;
     if (d >= best) continue;
     const c = of(st);
     if (c) { best = d; country = c; }

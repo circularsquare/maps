@@ -635,7 +635,8 @@ export function waiting(tk: Tools): boolean {
 export function tooFar(tk: Tools, s: Snap, from: { lng: number; lat: number } | null = tk.start): boolean {
   if (!from) return false;
   const [lng, lat] = toLngLat(s.lx, s.ly);
-  return metresBetween(from.lng, from.lat, lng, lat) > MAX_PIECE_KM * 1000;
+  // (track over 180 is refused, docs/world.md "The seam": until then a preview of it would ask for the ground the long way round)
+  return Math.abs(from.lng - lng) > 180 || metresBetween(from.lng, from.lat, lng, lat) > MAX_PIECE_KM * 1000;
 }
 
 /** T-4142: coalesce ghost GL rebuilds and DOM mark updates from move() / showPreview() to once per animation frame */

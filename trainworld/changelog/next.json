@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c158",
+      "text": "a station outside every city region now takes the fares of the region nearest to it across 180° longitude too, so tonga and samoa charge new zealand's fares instead of hawaii's",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4248",
+      "by": "t4248",
+      "at": "2026-12-29T09:19:07Z",
+      "rev": 1,
+      "area": "fares",
+      "fix": true,
+      "note": "T-4248 landing 2; also Adak and Atka in the Aleutians go from Anchorage's fares to Petropavlovsk's; no zone near 180 exists yet"
+    },
+    {
       "id": "c157",
       "text": "filled in the empty parts of Malaysia and Brunei: new zones Jerantut, Gerik, Kapit, Marudi, Limbang and Nabawan, and Kuching and Bandar Seri Begawan reach further",
       "edited": null,

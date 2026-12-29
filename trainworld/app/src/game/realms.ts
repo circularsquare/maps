@@ -15,6 +15,7 @@ import realmsJson from "./realms.json";
 import { CITIES, getWorldFrame, cityById, cityNear, cityWithin, outlinesIn, outlinesMoved, zoneBox, zonesTouching, type CityId } from "./cities";
 import { busStopsById, world } from "./world";
 import { trackZones } from "./trackZones";
+import { lonGap } from "./frame";
 import { coarseOutlinesNow, ensureRealmOutlines, inOutline, loadAllOutlines, onOutlinesUpdate, outlinesUnavailable } from "../map/coarseOutlines";
 import { countryName } from "../i18n/intl";
 
@@ -161,7 +162,7 @@ export function hiddenRealmAt(lon: number, lat: number): string | null {
     if (g) {
       if (inOutline(c.id, g, lon, lat)) return r;
     } else {
-      const d = ((c.center[0] - lon) * k) ** 2 + (c.center[1] - lat) ** 2;
+      const d = (lonGap(lon, c.center[0]) * k) ** 2 + (c.center[1] - lat) ** 2;
       if (d < bd) { bd = d; fallback = r; }
     }
   }

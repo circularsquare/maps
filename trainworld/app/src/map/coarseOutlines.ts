@@ -6,7 +6,7 @@
 import type { MultiPolygon } from "geojson";
 import { dataUrl } from "../game/dataBase";
 import { setOutlineLookup, zonesTouching, ZONE_REACH_M, type CityId } from "../game/cities";
-import { M_PER_DEG } from "../game/frame";
+import { lonBy, metresToBox } from "../game/frame";
 import { atZero, cellSays, cellsSayInside, distanceTo, type Footprint } from "../workers/cityReach";
 import { patientFetch } from "../workers/patientFetch";
 
@@ -355,7 +355,6 @@ function placeBy(rings: (id: string) => Float64Array[] | undefined, ids?: readon
   };
   setOutlineLookup((lon, lat) => {
     let best: CityId | null = null, bd = ZONE_REACH_M;
-    const kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180);
     const near = zonesTouching(lon, lat, lon, lat, ZONE_REACH_M);
     // T-1348: the first zone at distance 0 wins, so look for it before measuring any distance
     for (const c of near) {
@@ -365,8 +364,7 @@ function placeBy(rings: (id: string) => Float64Array[] | undefined, ids?: readon
     for (const c of near) {
       const f = fp(c.id);
       if (!f) continue;
-      const [w, s, e, n] = f.bbox;
-      if (Math.hypot(Math.max(0, w - lon, lon - e) * kx, Math.max(0, s - lat, lat - n) * M_PER_DEG) > bd) continue;
+      if (metresToBox(f.bbox, lon, lat) > bd) continue;
       const d = distanceTo(f, lon, lat);
       if (d === 0) return c.id;
       if (d <= bd) (bd = d), (best = c.id);
@@ -433,7 +431,9 @@ function cellFootprint(id: string, g: MultiPolygon): Footprint {
  * its band of latitude. */
 export function inOutline(id: string, g: MultiPolygon, lon: number, lat: number): boolean {
   // T-1348: most places are in a cell of the outline's grid that no edge meets
-  const said = cellSays(cellFootprint(id, g), lon, lat);
+  const f = cellFootprint(id, g);
+  lon = lonBy(lon, f.bbox);
+  const said = cellSays(f, lon, lat);
   if (said !== null) return said;
   const b = bandsOf(id, g), q = Math.floor((lat - b.s) / b.h);
   if (q < 0 || q >= b.nb) return false;

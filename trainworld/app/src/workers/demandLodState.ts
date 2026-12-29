@@ -13,6 +13,7 @@ import { world } from "../game/world";
 import { viewCentre } from "../game/listScope";
 import { phoneLoad } from "./deviceMemory";
 import { builtKeep, firstFine, LEFT_ALONE_MS, LOD_COARSE, LOD_FINE, lodBudgetGB, lodMode, planFine, VIEW_SETTLE_MS, EDIT_KEEP_MS, zonesGB } from "./demandLod";
+import { lonGap } from "../game/frame";
 import type { Service } from "./demandClient";
 
 export const DEBUG_LOD = new URLSearchParams(location.search).get("debug") === "1";
@@ -146,7 +147,7 @@ export class DemandLod {
   /** A game's first fine set (`firstFine`), from the save's list or the budget. */
   initFine(zones: CityId[]) {
     const c = viewCentre.peek() ?? cityById(activeCity.peek())?.center ?? [0, 0], k = Math.cos((c[1] * Math.PI) / 180);
-    const d = (id: CityId) => { const z = cityById(id); return z ? ((z.center[0] - c[0]) * k) ** 2 + (z.center[1] - c[1]) ** 2 : Infinity; };
+    const d = (id: CityId) => { const z = cityById(id); return z ? (lonGap(c[0], z.center[0]) * k) ** 2 + (z.center[1] - c[1]) ** 2 : Infinity; };
     // (a zone edited since the game began: the edit holds it fine at the next check, so it opens fine now)
     const order = [...this.edited.keys(), activeCity.peek(), ...nearbyZones.peek(), ...zones.slice().sort((a, b) => d(a) - d(b))];
     this.fine = firstFine(zones, order, this.savedFine, lodBudgetGB());

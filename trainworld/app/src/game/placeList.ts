@@ -8,7 +8,7 @@ import { signal } from "@preact/signals";
 import { CITIES, cityNear, zoneBox, type City, type CityId } from "./cities";
 import { normalise } from "./nameMatch";
 import { dataUrl } from "./dataBase";
-import { M_PER_DEG, M_PER_DEG_LAT } from "./frame";
+import { lonGap, M_PER_DEG, M_PER_DEG_LAT, metresToBox } from "./frame";
 import { patientFetch } from "../workers/patientFetch";
 import { language } from "../i18n";
 import { countryNativeLang, isLatin, nativeDisplayName, nativeLang, nativePlaceName } from "../i18n/nativeNames";
@@ -61,10 +61,7 @@ export const placesOfZone = (id: CityId): Promise<Place[]> => load(id).catch(() 
 const loadAll =(ids: CityId[]) => Promise.all(ids.map((id) => load(id).catch(() => []))).then(() => undefined);
 
 /** Metres from (lng, lat) to a zone's box (0 inside it). */
-function boxDistance(c: City, lng: number, lat: number): number {
-  const [w, s, e, n] = zoneBox(c), kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180);
-  return Math.hypot(Math.max(0, w - lng, lng - e) * kx, Math.max(0, s - lat, lat - n) * M_PER_DEG);
-}
+const boxDistance = (c: City, lng: number, lat: number): number => metresToBox(zoneBox(c), lng, lat);
 
 /** T-400: the lists of the zones whose boxes hold (lng, lat) or lie within VIEW_M of it, else the
  * nearest zone's: what the station tool needs. */
@@ -123,7 +120,7 @@ function around(lng: number, lat: number, maxM: number): NearPlace[] {
     const z = ZONE.get(id);
     if (z && boxDistance(z, lng, lat) > maxM * Math.SQRT2) continue;
     for (const p of list) {
-      const dx = (lng - p.lng) * kx, dy = (lat - p.lat) * ky;
+      const dx = lonGap(p.lng, lng) * kx, dy = (lat - p.lat) * ky;
       if (Math.abs(dx) > maxM || Math.abs(dy) > maxM) continue;
       out.push({ place: p, d: Math.hypot(dx, dy), dx, dy });
     }
@@ -188,7 +185,7 @@ function peerSpacing(p: Place): number {
       for (let j = -rings; j <= rings; j++)
         for (const o of g.get(`${p.kind}:${cx + i}:${cy + j}`) ?? []) {
           if (o === p) continue;
-          const d = Math.hypot((o.lng - p.lng) * kx, (o.lat - p.lat) * M_PER_DEG_LAT);
+          const d = Math.hypot(lonGap(p.lng, o.lng) * kx, (o.lat - p.lat) * M_PER_DEG_LAT);
           if (d < best) best = d;
         }
   }

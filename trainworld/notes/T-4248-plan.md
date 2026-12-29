@@ -79,7 +79,7 @@ Under `sim/src/` and `app/src/`; the number is the landing.
 
 ## Landings
 1. **Sim alone: built.** Everything marked 1, asleep in the game by one constant, `SEAM_OPEN`. Landing 4 gives ferries a constant of their own and landing 6 leaves buses one, so each kind stays as it is today until its landing. Landing 7's load does for old bus legs what landing 4's does for ferries. *Player:* nothing.
-2. **World data at 180, 60 min.** *Player:* stations in Fiji, Chukotka and the Aleutians find zones, cities and local time on the other side. Page and demand worker change together.
+2. **World data at 180: built.** Page and demand worker changed together. *Player:* a stop in Tonga or Samoa takes New Zealand's fares, not Hawaii's. No zone is registered in Fiji, Chukotka or the Aleutians; when one is, its lookups work over 180.
 3. **Both sides of 180 in view, 75 min.** The seam is still at 180. *Player:* on the flat map, track on both sides is drawn, labelled and clickable in one view. Drawing without picking would be half done, so they go together.
 4. **Ferries, 75 min** (after 2 and 3). A level file, as a save can now hold a ferry over 180. *Player:* US to Japan by ferry, one of the two requests.
 5. **The map with a moved seam, 80 min** (after 1 and 3). Only a developer's address flag moves it. New York is drawn, picked, edited, saved and given its trips with the seam moved, and is equal to New York without. *Player:* nothing.

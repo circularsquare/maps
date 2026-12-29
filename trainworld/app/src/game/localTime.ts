@@ -5,7 +5,7 @@
 // bar shows the local time of the place in view.
 //
 // A place's offset is its zone's `utcOffset` (the registry, a whole hour of standard time, no
-// daylight saving), the zone being the nearest registered centre within reach (`centreWithin`,
+// daylight saving), the zone being the nearest registered centre within reach, over 180 too (`centreWithin`,
 // the track model's `localtime.rs` rule, which has no outlines); a place in no zone takes its
 // longitude's nominal offset, `round(lon / 15)`, until its region is registered. A line runs on the local time of its
 // first stop (sim/src/track/localtime.rs).
@@ -14,12 +14,13 @@
 
 import { signal } from "@preact/signals";
 import { CENTRE_REACH_M, CITIES, cityById, centreWithin, REGISTRY } from "./cities";
+import { lonNear } from "./frame";
 
 /** The UTC offset of the game clock, hours. */
 export const CLOCK_UTC_OFFSET = REGISTRY.clockUtcOffset ?? -5;
 
 /** The nominal offset of a longitude, hours: where no registered region says otherwise. */
-export const lonOffset = (lon: number): number => Math.round(lon / 15);
+export const lonOffset = (lon: number): number => Math.round(lonNear(lon, 0) / 15);
 
 /** Whole-hour standard UTC offset at (lon, lat), hours. */
 export function utcOffsetAt(lon: number, lat: number): number {

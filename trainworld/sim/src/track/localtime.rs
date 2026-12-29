@@ -42,13 +42,18 @@ impl TimeZones {
     /// nominal one. The same rule as `utcOffsetAt` (app/src/game/localTime.ts).
     pub fn utc_offset_at(&self, lon: f64, lat: f64) -> f64 {
         let cos = (lat * std::f64::consts::PI / 180.0).cos();
+        // the short way round
+        let gap = |to: f64| {
+            let d = lon - to;
+            if d.abs() > 180.0 { d - 360.0 * d.signum() } else { d }
+        };
         let near = self
             .zones
             .iter()
-            .min_by(|a, b| ((lon - a.lon) * cos).hypot(lat - a.lat).total_cmp(&((lon - b.lon) * cos).hypot(lat - b.lat)));
+            .min_by(|a, b| (gap(a.lon) * cos).hypot(lat - a.lat).total_cmp(&(gap(b.lon) * cos).hypot(lat - b.lat)));
         if let Some(z) = near {
             let kx = 111_320.0 * cos;
-            if ((lon - z.lon) * kx).hypot((lat - z.lat) * 111_320.0) <= self.reach_m {
+            if (gap(z.lon) * kx).hypot((lat - z.lat) * 111_320.0) <= self.reach_m {
                 return z.utc_h;
             }
         }
@@ -79,5 +84,9 @@ mod tests {
         // Paris by longitude is UTC+0 too (it keeps UTC+1 once registered)
         assert_eq!(t.shift_at(2.35, 48.86), 5.0 * 3600.0);
         assert_eq!(TimeZones::default().shift_at(-0.1276, 51.5072), 0.0);
+        // over 180 a zone reaches as far as anywhere, and past it the day is the other one
+        let t = TimeZones::from_table(&[-5.0, 120_000.0, 179.5, -17.0, 13.0]);
+        assert_eq!((t.utc_offset_at(-179.8, -17.0), t.utc_offset_at(179.0, -17.0)), (13.0, 13.0));
+        assert_eq!((t.utc_offset_at(-178.0, -17.0), t.utc_offset_at(177.0, -17.0)), (-12.0, 12.0));
     }
 }

@@ -82,7 +82,7 @@ fn air_sites(header: &str) -> Result<Vec<(f32, f32, f64)>, String> {
         .iter()
         .filter_map(|s| {
             let (lon, lat, out) = (s["lon"].as_f64()?, s["lat"].as_f64()?, s["outside_outings"].as_f64()?);
-            let (x, y) = fr.from_lonlat(lon, lat);
+            let (x, y) = fr.from_lonlat_near(lon, lat);
             Some((x as f32, y as f32, out))
         })
         .collect())

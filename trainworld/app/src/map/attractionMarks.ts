@@ -14,6 +14,7 @@ import { cellModes, cityCells, demandAskTurn, demandView, type DemandView } from
 import { count } from "../game/format";
 import { language, t, tNumber } from "../i18n";
 import type { DemandDay } from "../game/days";
+import { boxHolds } from "../game/frame";
 import { isActive } from "../game/inactiveCities";
 import { zoneFailures } from "../game/loading";
 import { demandComing } from "../ui/Spinner";
@@ -135,11 +136,11 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
       const k = `${Math.floor(xy[2 * c] / REACH_M)},${Math.floor(xy[2 * c + 1] / REACH_M)}`;
       (grid.get(k) ?? grid.set(k, []).get(k)!).push(c);
     }
-    const [w, s, e, nn] = widenBox(zoneBox(cityById(zone)), 1000), out = new Map<number, number>();
+    const box = widenBox(zoneBox(cityById(zone)), 1000), out = new Map<number, number>();
     const { n: total, lng, lat } = all;
     for (let i = 0; i < total; i++) {
       const alng = lng[i], alat = lat[i];
-      if (alng < w || alng > e || alat < s || alat > nn) continue;
+      if (!boxHolds(box, alng, alat)) continue;
       const [x, y] = frame.fromLonLat(alng, alat), gx = Math.floor(x / REACH_M), gy = Math.floor(y / REACH_M);
       let best = -1, bd = REACH_M;
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
