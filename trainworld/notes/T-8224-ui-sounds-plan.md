@@ -15,7 +15,7 @@ Anita: "most ui things should have a sound response"; "generally click sound for
 4. Tools that sound at once when a piece is placed keep doing so (drawing must feel immediate); a refusal then adds its knock, as today. Construction sounds stay as today, nothing is suppressed.
 5. A tick at most every 40 ms. Ticks are not written to `soundLog` (its 100 entries are read for knocks by checks/lib/reads.mjs).
 6. The tick is **"Higher"** (Anita's pick, 12-29) from artifacts/trainworld/t8224-sounds/index.html, moved over as it is: Tiny tap 5 dB louder, about 4 semitones up, a third shorter.
-7. Done: one unit test, "Interface sounds" in ui-map.md: every kind of edit has a sound in the table, and a control whose value didn't change is silent. `npm run typecheck --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/map/buildSound.test.ts`, gates. No game run by the builder; the look (soundLog reads and a list of what sounded) is ours. Budget row: App logic. No strings; changelog: "more buttons and settings have sounds".
+7. Done: one unit test, "Interface sounds" in ui-map.md: every kind of edit has a sound in the table, and a control whose value didn't change is silent. `npm run check --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/map/buildSound.test.ts`, gates. No game run by the builder; the look (soundLog reads and a list of what sounded) is ours. Budget row: App logic. No strings; changelog: "more buttons and settings have sounds".
 8. After T-8330 (buildVoices.ts).
 
 ## The first table, for reference
@@ -62,6 +62,17 @@ Let the action own one pending sound through edit and its answer. A tool or edit
 Route existing direct tool sounds and folded clickSound intents through that same choice. Count an addLine retry, paste, drag commit, grouped mode switch or automatic follow-up once. Replace direct fare pops. Keep both stops and waypoints on the same confirmed-change rule.
 Use audioOut() for every sound so mute and master volume apply. Reuse snap.wav for deletion. Cache the picked tick per context and keep at least 40 ms between ticks. Keep arrival, train and load audio separate.
 
+## From the plan check (12-29; wins over the text above)
+
+- The section "Routing" is void: no listener on the whole page, no waiting sounds.
+- **One sound per action.** The controls in widgets.tsx (Stepper, Segmented, Check, LevelButtons, ModeIcons) tick, unless their user passes `quiet`. Every control whose
+  change is an edit of the network passes `quiet`: its sound comes from the edit table, once the edit is accepted. A refused step makes no tick, only the knock.
+- **The edit table** maps every `Intent["op"]` to a sound or to null, and the typecheck holds it complete (undo, redo, borrow, repay, renaming: null; what a drawing tool
+  has already sounded: null).
+- **The ferry bell**: made once per pitch after the marimba sample is decoded, in an idle moment; how full the stop is and the length are done with gain and stop time when it plays,
+  never by making it again. Add audioOut.ts to the files if that is where decoding ends.
+- Docs: the rules go under "Life at stations" in ui-map.md, no new heading.
+
 ## Production files
 
 - `trainworld/app/src/map/buildSound.ts`
@@ -78,3 +89,4 @@ Use audioOut() for every sound so mute and master volume apply. Reuse snap.wav f
 
 The ferry bell is worked out anew at each arrival, about 20 ms on the main thread. Work it out once per pitch, off the main thread or in idle time before the first ferry
 arrives, and keep it, as the marimba recording is kept. Count: no bell worked out after the first of its pitch.
+- `trainworld/app/src/map/audioOut.ts`
