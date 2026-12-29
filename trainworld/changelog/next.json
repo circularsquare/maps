@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c135",
+      "text": "fixed a stop added after a station's row in Exact stops sometimes going past the waypoints that follow it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8147",
+      "by": "t8147",
+      "at": "2026-12-29T06:01:28Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c134",
       "text": "fixed lines that turn around a loop, and circles with one-way stops, that stopped running after a stop was removed",
       "edited": null,

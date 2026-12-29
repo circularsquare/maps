@@ -1818,7 +1818,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   save (`stops_on_route`), each run keeps every stop its stored route makes by storing passed complex neighbors as
   stand-ins. A free click adds a station where the round trip is quickest, using a hop-time estimate where neither stored
   run passes a one-way station (its hover draws nothing for interior places; adding after a station or waypoint puts it
-  right after that row, splitting any later waypoints). Clicking another platform of a station moves the line's stop there
+  right after that row, before any waypoints that follow it). Clicking another platform of a station moves the line's stop there
   (or adds another stop on an unstopped second pass, or when Exact stops has a picked platform). Shift-clicking a one-way
   station adds it when not on the line, refuses when served one way (`OneTrackStop`), and drops a stand-in or keeps the
   quicker run when served both ways. Ends and stops where trains turn back keep both directions. A plain tap takes out the

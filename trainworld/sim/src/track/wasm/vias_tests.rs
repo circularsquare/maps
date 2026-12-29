@@ -421,7 +421,19 @@ fn waypoint_row_insertion() {
                 assert_eq!(t.undo(), 0);
             }
             assert_eq!(t.w.net.line_vias(l), before);
-            // Distance would put first before stop. Before the first, both waypoints come after it.
+            // Distance would put first before stop. After the station's row it goes before both, as before the first: the same
+            // stops, or the same refusal.
+            if exact {
+                let put = |t: &mut TrackApi, by, before_it| {
+                    let code = t.put_stop_by(l, by, before_it, stop, 2, 255);
+                    let out = (code == 0, t.w.net.line_runs(l).clone(), t.w.net.line_vias(l).iter().map(|v| (v.run, v.hop, v.piece)).collect::<Vec<_>>());
+                    if code == 0 { assert_eq!(t.undo(), 0); }
+                    out
+                };
+                let row = place_of(&t, l, run, 0);
+                let (after_row, before_first) = (put(&mut t, row, false), put(&mut t, by, true));
+                assert_eq!(after_row, before_first, "run {run}: right after the station's row");
+            }
             if t.put_stop_by(l, by, true, stop, 2, 255) == 0 {
                 assert_eq!(t.w.net.line_vias(l).iter().map(|v| v.hop).collect::<Vec<_>>(), [(stop, to); 2]);
                 assert_eq!(t.undo(), 0);
@@ -451,6 +463,37 @@ fn waypoint_row_insertion() {
                 assert_eq!(at, shares, "exact {exact}, run {run}, row {row}");
                 assert_eq!(t.undo(), 0);
             }
+        }
+    }
+    a_stop_added_on_a_circle_goes_right_after_its_row();
+}
+
+/// On an exact circle too, where trains pass the new stop before the waypoint and where they pass it after. (There the line
+/// has no route from a stop right after the station's row: the player asked for the waypoint after it.)
+fn a_stop_added_on_a_circle_goes_right_after_its_row() {
+    use crate::track::wasm::test_util::scenes;
+    for (run, mid_x, via_x) in [(0, -300.0, 200.0), (0, 200.0, -300.0), (1, 300.0, -200.0), (1, -200.0, 300.0)] {
+        let mut r = scenes::double_ring();
+        let t = &mut r.a;
+        let e = scenes::piece_near(t, mid_x, 1500.0);
+        assert_eq!(t.add_station_as(3, e, mid_x, 1500.0, 120, "Mid".into(), scenes::TEMPLATE_SIDE, 2, mid_x, 1500.0), 0, "{}", t.issues());
+        assert_eq!(t.construct_all(), 0, "{}", t.issues());
+        let mid = scenes::station_named(t, "Mid");
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, &[r.st_a, r.st_b, r.st_c, r.st_d, r.st_a], 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+        // (along the top: the way out from A to B, the way back from B to A)
+        let (from, to) = if run == 0 { (r.st_a, r.st_b) } else { (r.st_b, r.st_a) };
+        let row = |t: &TrackApi| place_of(t, l, run, t.w.net.line_runs(l)[run as usize].iter().position(|s| s.node == from).unwrap() as u32);
+        let piece = scenes::piece_near(t, via_x, 1500.0);
+        let share = t.w.net.project(piece, via_x, 1500.0).0 / t.w.net.edge_len[piece as usize] as f64;
+        assert_eq!(t.put_via(l, piece, 1 - run, share, None, Some(row(t)), false), 0, "{}", t.issues());
+        let stop_first = (mid_x < via_x) == (run == 0);
+        for (by, hop, runs) in [(row(t), (mid, to), stop_first), (via_at(t, l, 0), (from, mid), !stop_first)] {
+            assert_eq!(t.put_stop_by(l, by, false, mid, 2, 255), 0, "{}", t.issues());
+            assert_eq!(t.w.net.line_vias(l).iter().map(|v| (v.run as u32, v.hop)).collect::<Vec<_>>(), [(run, hop)], "run {run}, stop at {mid_x}");
+            assert_eq!(!t.line_broken(l), runs, "run {run}, stop at {mid_x}, waypoint at {via_x}, hop {hop:?}");
+            assert_eq!(t.undo(), 0);
         }
     }
 }

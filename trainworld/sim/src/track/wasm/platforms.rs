@@ -505,12 +505,14 @@ impl TrackApi {
         }
         let gap = d.circuit.gap_beside(by as usize, before).filter(|g| d.exact || g.2.is_some());
         let Some((r, hop, slot)) = gap else { return self.refuse(Issue::LinePath { line: id }) };
+        // (next to a station's row, no waypoint of the hop comes between)
+        let slot = slot.unwrap_or_else(|| if before { d.circuit.vias(r).filter(|v| v.0 == hop).count() } else { 0 });
         let stop = if side_u8 == ONLY { RunStop::auto(station) } else { RunStop::pinned(station, side_u8, place_opt) };
         if d.ring().is_some() {
             let (r, i) = d.stop_at_turns(&self.w.net, (r, hop));
             let ring = d.ring().unwrap();
             let Some(&gap) = ring.places[r].get(i) else { return self.refuse(Issue::LinePath { line: id }) };
-            let cands: Vec<LineData> = ring.insertions(stop, [gap]).iter().map(|e| d.recut(&self.w.net, &ring, e, slot)).collect();
+            let cands: Vec<LineData> = ring.insertions(stop, [gap]).iter().map(|e| d.recut(&self.w.net, &ring, e, Some(slot))).collect();
             if cands.is_empty() {
                 return self.refuse(Issue::StopTwice { line: id, node: station });
             }
@@ -532,10 +534,7 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         let was = d.circuit.runs().clone();
-        match slot {
-            Some(slot) => d.circuit.insert_stop(r, hop, slot, stop),
-            None => d.circuit.update_runs(&self.w.net, |runs| runs[r].insert(hop + 1, stop)),
-        }
+        d.circuit.insert_stop(r, hop, slot, stop);
         if let Some(row) = row {
             let at = if r == 0 { row + 1 } else { d.stops.len() - row - 1 };
             d.stops.insert(at, station);
