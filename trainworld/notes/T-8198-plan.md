@@ -1,5 +1,7 @@
 # T-8198: Shift click makes a bus stop serve one direction
 
+**Call made (orchestrator, 12-28 23:30): Anita hit this again**, on a line whose two ways run about 20 m apart (Argyle Street, Hong Kong): "uh i still cant really place bus stops at different spots." A click makes a stop on every pass within 25 m, and any second stop within 50 m is refused with "Too close to another stop". So the spacing of placed stops counts only between stops that serve the same direction: with shift click, the stop for one way may stand anywhere beside the one for the other way, hover and click alike. A test row: two one-direction stops 20 m apart on opposite ways both stay; two for the same way 20 m apart are refused.
+
 **After the check (T-8198-check.md; section 6 has the lines):**
 - Saves: `read_laf1` and `read_lbo2` plan the route while reading, so the new `way` block is read before both, right after `LBY1`. A save with a chosen direction on a one-way loop, written and read back, is one test case.
 - Direction at a corner: sum the two unit vectors, not the raw segments; at a closed loop's ends take the last and first segment. Use one boundary (cos > 0) in `HandRoute::places` and `route_stop_ways`.
