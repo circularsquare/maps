@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::track::derived::DEntry;
+use crate::track::ends::LaidEnds;
 use crate::track::runs::{both_stands, run_visits, serve_walk, stand_list, Stand, Visits};
 use crate::track::shunt::Reversal;
 use crate::track::tracks::LineOff;
@@ -326,21 +327,27 @@ impl Network {
             })
     }
 
-    /// Whether laying the ends `laid` again would bend a track tighter than `check_edge` allows, where it isn't yet.
-    pub(crate) fn laid_tight(&self, laid: &crate::track::ends::LaidEnds) -> bool {
-        let tight = |net: &Network, e: u32| {
-            let min_r = net.edge_kind[e as usize].spec().min_radius;
-            let mut out = vec![];
-            net.tight_track(e, &geom::at_least(net.fit_shape(&net.edge_line(e).v), min_r), min_r, &mut out);
-            out
+    /// Whether an edit's checks find a fault with the ends of `with` laid again that they don't find with those of `without`:
+    /// a track bent too tightly, or across other track less than a level apart.
+    pub(crate) fn laid_faulty(&self, without: &LaidEnds, with: &LaidEnds) -> bool {
+        let pieces: std::collections::BTreeSet<u32> = with.tracks.iter().map(|t| t.0 >> 1).collect();
+        let faults = |laid: &LaidEnds| {
+            let mut layout = self.spread_all();
+            self.ease_over(&mut layout, laid);
+            self.in_layout(layout, |net| {
+                let (mut tight, mut crossed) = (vec![], vec![]);
+                for &e in &pieces {
+                    let min_r = net.edge_kind[e as usize].spec().min_radius;
+                    net.tight_track(e, &geom::at_least(net.fit_shape(&net.edge_line(e).v), min_r), min_r, &mut tight);
+                    for f in net.grid.near(net.edge_pieces(e)) {
+                        crossed.extend(net.crossings_of(e, f).iter().filter(|c| !matches!(c.kind, CrossKind::Flat(_))).map(|c| (c.e1, c.e2, c.kind)));
+                    }
+                }
+                (tight, crossed)
+            })
         };
-        let mut layout = self.spread_all();
-        self.ease_over(&mut layout, laid);
-        let pieces: std::collections::BTreeSet<u32> = laid.tracks.iter().map(|t| t.0 >> 1).collect();
-        pieces.into_iter().any(|e| {
-            let was = tight(self, e);
-            self.in_layout(layout.clone(), |net| tight(net, e)).iter().any(|i| !was.contains(i))
-        })
+        let (was, now) = (faults(without), faults(with));
+        now.0.iter().any(|i| !was.0.contains(i)) || now.1.iter().any(|c| !was.1.contains(c))
     }
 
     /// Any track more than half a standard pitch inside its piece's centre line must keep `min_r` itself.
