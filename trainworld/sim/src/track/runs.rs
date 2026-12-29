@@ -338,11 +338,24 @@ pub fn exact_closed(stops: &[RunStop]) -> bool {
     stops.len() >= 3 && stops[0].node == stops[stops.len() - 1].node
 }
 
-/// Re-close a loop's lap after its first and closing stop went: at station `start` where it still stops there, else at its
-/// next stop. The way back asks for the way out's first station, so that both start at one.
-pub fn reclose_exact_loop(run: &mut Vec<RunStop>, start: Option<u32>, was_closed: bool) {
-    if was_closed && run.len() >= 2 && run[0].node != run[run.len() - 1].node {
-        let at = run.iter().rposition(|s| Some(s.serves) == start).unwrap_or(0);
+/// Close a loop's laps again at their next stop after the one they started and ended at went (those `was_closed` says were
+/// closed). Two laps that would start at two stations both start at the first one both stop at instead, so that one list
+/// still holds the stops only one of them makes. A station a lap comes by twice is no such start: the two could start at
+/// different platforms of it.
+pub fn reclose_laps(runs: &mut Runs, was_closed: [bool; 2]) {
+    for (run, was_closed) in runs.iter_mut().zip(was_closed) {
+        if was_closed && run.len() >= 2 && run[0].node != run[run.len() - 1].node {
+            run.push(run[0]);
+        }
+    }
+    if was_closed == [false; 2] || !runs.iter().all(|r| exact_closed(r)) || runs[0][0].serves == runs[1][0].serves {
+        return;
+    }
+    let once = |run: &[RunStop], st: u32| run[1..].iter().filter(|s| s.serves == st).count() == 1;
+    let Some(start) = runs[0].iter().map(|s| s.serves).find(|&st| once(&runs[0], st) && once(&runs[1], st)) else { return };
+    for run in runs {
+        run.remove(0);
+        let at = run.iter().position(|s| s.serves == start).unwrap_or(0);
         run.rotate_left(at);
         run.push(run[0]);
     }
@@ -506,16 +519,14 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
         return false;
     }
     let was_closed = exact_closed(&runs[r]);
-    let start = if r == 1 { runs[0].first().map(|s| s.serves) } else { None };
     runs[r].remove(idx);
-    if was_closed && idx == 0 {
-        runs[r].pop();
-        reclose_exact_loop(&mut runs[r], start, true);
-    } else if was_closed && idx == runs[r].len() {
-        if !runs[r].is_empty() {
+    if was_closed && (idx == 0 || idx == runs[r].len()) {
+        if idx == 0 {
+            runs[r].pop();
+        } else if !runs[r].is_empty() {
             runs[r].remove(0);
         }
-        reclose_exact_loop(&mut runs[r], start, true);
+        reclose_laps(runs, [r == 0, r == 1]);
     }
     // run 0 is the one stops are added to: a run 1 left alone would be a dead end for the next click
     if runs[0].is_empty() {
@@ -527,7 +538,7 @@ pub fn remove_at(runs: &mut Runs, run: usize, idx: usize) -> bool {
 /// Take off every stop `keep(run_idx, stop_idx, stop)` refuses.
 pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
     let was_closed = [exact_closed(&runs[0]), exact_closed(&runs[1])];
-    let (mut changed, mut start) = (false, None);
+    let mut changed = false;
     for (r, run) in runs.iter_mut().enumerate() {
         let before = run.len();
         let mut i = 0;
@@ -549,9 +560,8 @@ pub fn drop_stops_where(runs: &mut Runs, exact: bool, keep: impl Fn(usize, usize
         if run.len() != before {
             changed = true;
         }
-        reclose_exact_loop(run, start, was_closed[r]);
-        start = run.first().map(|s| s.serves);
     }
+    reclose_laps(runs, was_closed);
     changed
 }
 
@@ -1118,17 +1128,14 @@ pub(crate) fn picks_of(runs: &Runs) -> Vec<(u32, u32)> {
     picks
 }
 
-/// Whether `runs[0]` and `runs[1]` reversed list their shared stations in different order, or are laps starting at two stations.
+/// Whether `runs[0]` and `runs[1]` reversed list their shared stations in different order, or are laps that share none.
 fn shared_order_differs(runs: &Runs) -> bool {
-    if runs.iter().all(|r| exact_closed(r)) && runs[0][0].serves != runs[1][0].serves {
-        return true;
-    }
     let in_run = |r: &[RunStop], st: u32| r.iter().any(|x| x.serves == st);
     let mut out: Vec<u32> = runs[0].iter().map(|s| s.serves).filter(|&st| in_run(&runs[1], st)).collect();
     let mut back: Vec<u32> = runs[1].iter().rev().map(|s| s.serves).filter(|&st| in_run(&runs[0], st)).collect();
     out.dedup();
     back.dedup();
-    out != back
+    out != back || out.is_empty() && runs.iter().all(|r| exact_closed(r))
 }
 
 /// Where both runs of an open simple line stop at one node between its ends and it no longer serves one of them, move
@@ -1263,7 +1270,7 @@ pub fn asymmetric(net: &Network, runs: &Runs, exact: bool, stops: &[u32], path: 
 
 /// Whether simple-mode `runs` share no common stop order, so the one-way-stop model (`stops` + `ones`) can't describe
 /// them and they run as two one-way lines (T-4897), as an exact line's do (T-5416 Q2: switching Exact off keeps
-/// asymmetric runs): the stations both runs stop at come in another order, two laps start at two stations, or run 1 stops at a station run 0 neither
+/// asymmetric runs): the stations both runs stop at come in another order, two laps share none, or run 1 stops at a station run 0 neither
 /// lists nor passes on `path` that neither its track nor the player makes one-way.
 pub fn simple_asymmetric(net: &Network, runs: &Runs, path: &[PathEntry]) -> bool {
     if runs[1].is_empty() {

@@ -1292,12 +1292,16 @@ fn line_without_in(net: &Network, l: u32, d: &LineData, keep: impl Fn(&RunStop) 
     let simple = super::platforms::routes_simply(d) && !net.exact_asymmetric(l);
     let mut left = d.clone();
     left.drop_stops(net, |_, _, s| keep(s));
-    // A loop that still closes without the stop keeps what its two laps stop at. Stops that read the same backwards may be
-    // no loop any more but a line out and back: its track tells (`edited_stops`).
+    // A loop that still closes without the stop keeps what its two laps stop at, unless its track now only goes out and back
+    // (`edited_stops`). An exact line's laps stay as the player set them: its trains go round to the platforms they had.
     let laps_left = left.circuit.runs().iter().all(|r| crate::track::runs::exact_closed(r));
-    let order = without_stops(&d.stops, |st| keep(&RunStop::auto(st)));
-    if simple && (!laps_left || order.iter().eq(order.iter().rev())) {
-        let runs = refill(net, l, &left, &order, laps_left, cx);
+    if laps_left && !d.exact {
+        // (a list with the way back's one-way stops too would ask for a path the way out can't take)
+        let out: Vec<u32> = left.circuit.runs()[0].iter().map(|s| s.serves).collect();
+        let runs = refill(net, l, &left, &out, true, cx);
+        left.circuit.set_runs(net, runs);
+    } else if simple {
+        let runs = refill(net, l, &left, &without_stops(&d.stops, |st| keep(&RunStop::auto(st))), false, cx);
         left.circuit.set_runs(net, runs);
     }
     left

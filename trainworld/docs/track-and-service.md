@@ -2047,7 +2047,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `LOR1`; a deleted line's rank stays with its id, so an undo puts it back in its place.
   The group view edits stops (`wasm/lines.rs`): `take_stop(line, station)`, which the map's click and the line
   panel's × ask for too, takes every visit of a station off both ways, an exact line's too, and routes the line again. A
-  loop's two ways close again at the new first station, or at its next stop where the way back doesn't stop there. `end_line_at(line,
+  loop's two ways both start again at the first station both stop at (once each), so that one list still holds the stops only one of them makes. `end_line_at(line,
   i)` drops the stops past `i` toward the nearer end (the later end when level) the same way.
   `stop_passed(line, station)` makes a station the path passes a stop. Each is
   one ordinary service edit and one undo. Per `docs/track-rules.md` R35, `take_stop` never refuses for a
@@ -2148,7 +2148,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   they start coming back (a circle's closing stop off, a turned line's way back), keeping the way back's stops as
   stored (`runs::opened`, T-6030). On a loop set both ways, run 0 goes around one way and run 1 the other.
   As on an open line, a stop only one lap makes has an empty row in the other's list (`return_rows`), and laps that make
-  their stops in different orders, or start at two stations, each have their own list and count as two one-way lines (`simple_asymmetric`).
+  their stops in different orders, or share no stop, each have their own list and count as two one-way lines (`simple_asymmetric`).
   Each lap has its own trains and starts and ends at A. A circle stands the dwell there and a balloon
   stands the turnaround. Where both laps share track in the same direction (an end loop's stem or a
   barbell's middle, `LineSvc::loop_meet`), lap 1 is offset so it passes the exit of their first shared

@@ -92,7 +92,7 @@ fn broken_line_adds_beside_interior_pick() {
 }
 
 fn ring_compares_against_arrival() {
-    use crate::track::runs::{exact_closed, reclose_exact_loop, RunStop};
+    use crate::track::runs::{exact_closed, reclose_laps, RunStop};
     let (mut a, w, stations) = quad_stations(&[1600.0]);
     let t = stations[0];
     let l = line(&mut a, &[w, t]);
@@ -104,7 +104,7 @@ fn ring_compares_against_arrival() {
     let new = RunStop::pinned(t, old.side, Some(to));
     d.circuit.update_runs(&a.w.net, |runs| {
         *runs = [vec![old, runs[1][1]], vec![]];
-        reclose_exact_loop(&mut runs[0], None, true);
+        reclose_laps(runs, [true, false]);
     });
     d.loop_kind = crate::track::net::LoopKind::Circle;
     assert!(super::platforms::slot_fits(&d, 0, 1, &new));

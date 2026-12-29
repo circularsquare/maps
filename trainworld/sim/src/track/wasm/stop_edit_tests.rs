@@ -42,7 +42,7 @@ fn t7198_list_edits_keep_the_line_broken() {
 #[test]
 fn t7165_removal_keeps_two_platforms_of_one_station() {
     use crate::track::ring::{cut, ring as ring_of};
-    use crate::track::runs::{drop_stops_where, reclose_exact_loop, Pin, RunStop, Runs};
+    use crate::track::runs::{drop_stops_where, reclose_laps, Pin, RunStop, Runs};
     // (an open line's way out and back is a ring, which the line takes its stops off)
     let drop_b = |runs: &mut Runs| {
         let line = crate::track::net::Circuit::new(runs.clone());
@@ -67,7 +67,7 @@ fn t7165_removal_keeps_two_platforms_of_one_station() {
         assert_eq!(ring[0], [a]);
     }
     let mut ring = [vec![a, other, b, c], vec![]];
-    reclose_exact_loop(&mut ring[0], None, true);
+    reclose_laps(&mut ring, [true, false]);
     let leave = ring[0][0];
     assert!(drop_b(&mut ring));
     assert_eq!(ring[0], [leave, other, c, a]);

@@ -672,7 +672,7 @@ pub struct LineData {
 }
 
 pub use crate::track::circuit::{At, Circuit};
-pub use crate::track::runs::{EXACT_ONLY, Pin, RunStop, Runs, exact_closed, exact_stops_has_new_dup, reclose_exact_loop, stops_closed};
+pub use crate::track::runs::{EXACT_ONLY, Pin, RunStop, Runs, exact_closed, exact_stops_has_new_dup, reclose_laps, stops_closed};
 
 /// Sentinel side in `SavedStops::ones` for a newly-toggled one-way stop whose side (0 or 1) is not yet settled
 /// (`settle_ones_locked`). Kept distinct from `EXACT_ONLY` (2).
