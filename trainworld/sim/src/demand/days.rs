@@ -1,16 +1,7 @@
-//! Kinds of day (T-260, T-262, docs/demand-timing.md): weekday, Saturday, Sunday and a
-//! superholiday's away, going-out and coming-back days (T-264).
+//! docs/demand-runtime.md "Kinds of day".
 //!
-//! The solve is a weekday's. A Saturday or a Sunday is worked out from it, not solved: every
-//! purpose's trips are a fixed multiple of a weekday's (the longer trips of a pair also times its
-//! touristy tilt, `tour_tilt`, T-5958), departing by their own period shares, and
-//! without crowding a trip's mode and route depend on its period's service only, not on how many
-//! make it. So a Saturday's riders in period q are the weekday's riders of each purpose in that
-//! period times `load_factor(SATURDAY, purpose, q)`, and the queries (bubbles, catchments,
-//! selections) weigh each period the same way. Both keep the weekday's crowded route and mode
-//! choices (fewer riders would crowd less), and the same trains run every day. The average day
-//! (T-464) is 5 weekdays, a Saturday and a Sunday over 7, taken on the shares and rates, so every
-//! figure that is linear in them is the same blend.
+//! Reweighting weekday loads preserves each period's route and mode choices, including
+//! the effects of weekday crowding. Boarding applies the resulting loads to that day's trains.
 //!
 //! Sources of each purpose row's `day_rate`, `day_out` and `day_ret` (purpose.rs; national, so
 //! every US city alike): NHTS 2017 person trips by purpose, weekday

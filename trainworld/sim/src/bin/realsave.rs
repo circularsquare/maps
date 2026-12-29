@@ -621,6 +621,7 @@ fn main() {
         w.reload();
     }
     eprintln!("stations made anchors: {merged}");
+    w.store_initial_joins().unwrap_or_else(|issues| panic!("{city}: cannot store initial joins: {issues:?}"));
     let line_kinds: Vec<_> = line_ids.iter().map(|&(li, id)| (id, lines[li]["kind"].as_str().unwrap_or(""))).collect();
     joined_names::name_joined(&mut w.net, &line_kinds);
     // Lay each line's turnback crossovers and stored return as the game's line-add does.
@@ -653,11 +654,19 @@ fn main() {
         node_names.resize(w.net.node_count(), String::new());
     }
     w.allocate_unallocated();
+    let check_joins = |net: &Network, stage: &str| {
+        if let Some(n) = net.unstored_joint() {
+            let (lon, lat) = merc_frame.to_lonlat(net.node_x[n as usize], net.node_y[n as usize]);
+            panic!("{city} {stage}: missing track end id at joint {n} ({lon:.6}, {lat:.6})");
+        }
+    };
+    check_joins(&w.net, "after turnbacks");
     let bytes = save::encode(&w.net);
-    std::fs::write(format!("{out_dir}/{city}_real.twt2"), &bytes).unwrap();
     let mut check = trainworld_sim::track::wasm::TrackApi::new(0.0, 0.0, true);
-    assert!(check.load(&bytes), "realsave: written bytes do not load");
+    assert!(check.load(&bytes), "{city}: encoded network does not load");
     let check_net = &check.world().net;
+    check_joins(check_net, "after reload");
+    std::fs::write(format!("{out_dir}/{city}_real.twt2"), &bytes).unwrap();
     let check_live: Vec<u32> = (0..check_net.line_count() as u32).filter(|&l| check_net.line_ok(l)).collect();
     let check_active = check_live.iter().filter(|&&l| check.world().svc.lines[l as usize].running).count();
     let check_mended = check.load_mended().len();

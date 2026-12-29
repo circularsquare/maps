@@ -12,7 +12,7 @@ use crate::track::tracks::Tracks;
 use super::geom::{Corner, Lv};
 use super::net::{EdgeData, LineData, Network, NodeData, StationData};
 use super::params::*;
-use super::world::{Op, TrackWorld};
+use super::world::TrackWorld;
 
 pub fn now_ms() -> f64 {
     use std::sync::OnceLock;
@@ -163,11 +163,7 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         }
     }
     let mut w = TrackWorld::new(net);
-    let nodes: Vec<_> = (0..w.net.node_count() as u32).collect();
-    let joins = w.store_joins_ops(&nodes, &[]);
-    if !joins.is_empty() {
-        w.apply(Op::Batch(joins)).unwrap();
-    }
+    w.store_initial_joins().unwrap();
     let station_nodes = |net: &Network, path: &[PathEntry]| {
         let mut v = vec![net.path_nodes(path[0]).0];
         v.extend(path.iter().map(|&p| net.path_nodes(p).1));

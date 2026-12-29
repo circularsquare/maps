@@ -308,7 +308,7 @@ pub(super) fn add_fan_rides(g: &Graph, fc: &FanCosts, rides: &[[f32; 3]], l: &mu
     }
 }
 
-// docs/demand-mode.md "Cost and the rail-against-car curve"
+// docs/demand-runtime.md "Fare calculation" and docs/demand-runtime.md "Ferry fans".
 #[test]
 fn stop_fares_on_fans_sailings() {
     use crate::demand::api::FareInputs;

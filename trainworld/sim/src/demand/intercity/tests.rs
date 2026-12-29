@@ -1365,9 +1365,8 @@ fn zone_legs_add_up_to_a_whole_place_selection() {
         }
     }
 }
-/// docs/regional.md "5.2 Where a long-distance trip starts and ends": the holiday part of a zone's arriving longer
-/// trips goes by its squares' hotel rooms and the rest by people and jobs; every total, the trips leaving, the
-/// commutes and the outings are as without the rooms.
+/// docs/demand-rules.md "Between cities" M179. Moving arrivals to hotels must leave
+/// departures, commutes and outings unchanged.
 #[test]
 fn holiday_visitors_arrive_at_the_hotels() {
     // place 0's first zone: its centre, a square with hotels 4 km east and one with no homes or jobs
@@ -2375,10 +2374,7 @@ fn sampled_selection_rail_stays_within_trips() {
     }
     assert!(any > 0., "the lines carry some of the selections");
 }
-/// T-6875 (docs/regional.md "5.2 Where a long-distance trip starts and ends"): an access list keeps
-/// up to `ACCESS_MAX` stations: the `ACCESS_MAX - LINE_SLOTS` best, then up to `LINE_SLOTS`
-/// stations of the longest uncovered train lines (one station covering all its lines), then the
-/// next best to `ACCESS_MAX`, with the tail sorted by weight; a bus-only station never takes a slot.
+/// docs/demand-rules.md "Between cities" M207 and M209.
 #[test]
 fn access_lists_keep_a_station_per_line() {
     // stations 0-9 on metro line 0 (len 5); 10 bus-only; 11 on line 1 (len 20); 12 on line 2
@@ -2542,8 +2538,7 @@ fn a_ride_reaches_a_linked_inter_city_station_past_the_cheapest_lines() {
     let list = &a.access[z];
     assert!(list.iter().any(|e| e.0 == h), "the inter-city station has a slot: {list:?}");
 }
-/// T-6875 (docs/regional.md "5.2 Where a long-distance trip starts and ends",
-/// docs/regional.md "5.3 Park-and-ride"): closing a long rail loop from a metro to the ferry's far
+/// docs/demand-market.md "Access and sampling" (M207–M209). Closing a long rail loop from a metro to the ferry's far
 /// port puts the port on the metro's track component; the port stays in the zone's rides and access
 /// list and the ferry keeps carrying more A-B rail trips than the loop's first line.
 #[test]
@@ -2588,10 +2583,7 @@ fn a_ferry_keeps_its_slot_once_rail_joins_the_long_way_around() {
     run(false);
     run(true);
 }
-/// T-6875 (docs/regional.md "5.3 Park-and-ride"): with `LineSlots`, a place's rides take the
-/// `ride_lines - LINE_SLOTS` cheapest lines, then up to `LINE_SLOTS` stations of the longest
-/// uncovered train lines (never one without trains), then the next cheapest to `ride_lines`;
-/// without `LineSlots`, the `ride_lines` cheapest alone.
+/// docs/demand-rules.md "Between cities" M208–M209.
 #[test]
 fn rides_keep_a_line_past_the_cheapest() {
     // one place at the origin; lines 0-11 start 1-12 km east and run north by differing lengths,
@@ -2747,8 +2739,8 @@ fn corridor_mode_two_ways(m: &Market, a: usize, b: usize) -> [f32; 2] {
 pub(super) fn near_and_far(w: PairRates) -> (PairRates, PairRates) {
     (PairRates { t: 0., ..w }, PairRates { g: 0., ..w })
 }
-/// T-7797 (docs/regional.md "Sites, pairs and what is solved"): a pack's `near_open` reaches its row, a pack without
-/// it leaves its row without. Only domestic neighbors and trips beyond the ground curve are present.
+/// docs/demand-market.md "Nearby trips and borders" (M160). Only domestic neighbours
+/// and trips beyond the ground curve are present, so changing `near_open` cannot move trips.
 #[test]
 fn near_open_reaches_the_row_and_moves_no_trip() {
     let mut base = world_packs();
@@ -3212,7 +3204,7 @@ fn income_groups_weigh_the_limited_fare() {
     }
 }
 
-// docs/regional.md "Sites, pairs and what is solved"
+// docs/demand-market.md "Access and sampling".
 #[test]
 fn market_starts_sampled_and_beside_keeps_chunk() {
     let packs = world_packs();

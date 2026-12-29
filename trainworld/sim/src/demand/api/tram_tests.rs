@@ -57,8 +57,7 @@ fn a_street_of_tram_stops_does_not_crowd_out_the_metro() {
     assert!((0..net.st_x.len()).all(|s| !net.tram_only(s)));
 }
 
-/// docs/demand-worldwide.md "Walking and riding to a station": a tram stop that a metro line also serves is not a
-/// tram-only stop.
+/// docs/demand-rules.md "Getting to a station".
 #[test]
 fn a_tram_stop_a_metro_serves_is_not_tram_only() {
     let (mut api, xy, counts, stops, times, tph, cars) = with_line(5, -300.0, 0.0, 150.0, 1.5);
