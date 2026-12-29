@@ -948,7 +948,7 @@ export function sendState(service = false, effectiveAt?: number, trips = true, g
 const ROWS_PIECES = { stamps: "rows: stamps", read: "rows: read", tables: "rows: tables", marks: "rows: marks and track", rest: "rows: rest" }; // i18n-ignore: diagnostics, not shown to players
 /** T-4281: what each of the drawn network's pieces works out (map/network.ts `networkSteps`, a yield after each), the last
  * with the post and the trips, as an edit's answer names what it waited behind */
-const NET_PIECES = ["network: counts and splits", "network: track", "network: stations", "network: lines", "network: speeds", "network: rest and post"]; // i18n-ignore: diagnostics, not shown to players
+const NET_PIECES = ["network: counts", "network: track", "network: stations", "network: lines", "network: speeds", "network: rest and post"]; // i18n-ignore: diagnostics, not shown to players
 
 function strokeBuffers(net: NetworkBuffers) {
   const bufs = new Set<ArrayBufferLike>();

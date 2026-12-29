@@ -28,8 +28,7 @@
 // trains of opposite directions take the stretch between passing points in turn, at every zoom: a
 // train due onto it while one coming the other way is on it, or is due on it first, stands at its stop
 // until that one has reached its own. The timetable already charges the stretch's wait as delay; this
-// only draws where it is spent. The two meet at a station, drawn there as on two tracks
-// (terminalBays.ts `singleSplitEnds`, its track split there, T-3212, and `terminalEnds` for a line's ends).
+// only draws where it is spent. Trains can meet at a passing loop.
 
 import { arriveS, profileS, trainFrame, trainFrameInto } from "./networkEval";
 import { CameraKey, type LocalCamera } from "./gl";
@@ -1456,6 +1455,7 @@ export class TrainGuard {
       const L = pathLength(meta, metaAt(meta, p)), base = f.trips[i * 2 + 1] + lag[i], last = lasts(f, meta, i);
       // the stretches in the order this run meets them
       const step = run === 0 ? 4 : -4;
+      let heldReturn = -1;
       for (let q = run === 0 ? 0 : st.length - 4; q >= 0 && q < st.length; q += step) {
         const a = run === 0 ? st[q + 1] : L - st[q + 2], b = run === 0 ? st[q + 2] : L - st[q + 1];
         const [tIn, clear] = this.singleSpan(n, p, a, b, half[c]);
@@ -1466,14 +1466,16 @@ export class TrainGuard {
         const was = prevS[i], sIn = profileS(n, p, tIn);
         // (one first looked at this frame, come into view or after a clock jump, takes its turn by its
         // timetable like the rest, so two found on the stretch together are parted)
-        const on = clearing || (!Number.isNaN(was) && was > sIn + HOLD_TOL_M);
+        const on = q === heldReturn || clearing || (!Number.isNaN(was) && was > sIn + HOLD_TOL_M);
         const v = regs.get(st[q]), row = [c, st[q + 3] ^ run, base + tIn, base + tOut, on ? 1 : 0];
         if (v) v.push(...row);
         else regs.set(st[q], row);
+        const qn = q + step;
+        // A follower entering during a reversal would block the only way back out.
+        if (on && st[qn] === st[q] && st[qn + 3] !== st[q + 3]) heldReturn = qn;
         if (clearing) continue;
         // on a short passing loop where the train reaches the next stretch before its back clears
         // this one, register on the next stretch too so it cannot cross that hold point unguarded
-        const qn = q + step;
         if (on && qn >= 0 && qn < st.length) {
           const an = run === 0 ? st[qn + 1] : L - st[qn + 2], bn = run === 0 ? st[qn + 2] : L - st[qn + 1];
           const [tInN] = this.singleSpan(n, p, an, bn, half[c]);
@@ -1513,7 +1515,8 @@ export class TrainGuard {
             if (grants[g + 1] === way && grants[g + 2] <= go && grants[g + 3] + 1 > sameEnd) sameEnd = grants[g + 3] + 1;
           }
           for (let g = 0; g < grants.length; g += 4) {
-            if (grants[g + 1] === way || grants[g + 3] + SINGLE_AFTER_S <= go || grants[g + 2] >= sameEnd + SINGLE_AFTER_S) continue;
+            // A shunt can start back while the same train still holds the stretch going in.
+            if (grants[g] === c || grants[g + 1] === way || grants[g + 3] + SINGLE_AFTER_S <= go || grants[g + 2] >= sameEnd + SINGLE_AFTER_S) continue;
             go = grants[g + 3] + SINGLE_AFTER_S;
             again = true;
           }
@@ -1564,13 +1567,6 @@ export class TrainGuard {
     const ph = n.phases, row = metaAt(n.meta, p), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row), dur = tripSeconds(n.meta, row);
     const mid = (a + b) / 2;
     const s0 = profileS(n, p, 0), sEnd = profileS(n, p, dur);
-    // a standstill strictly inside (a, b) is only safe to wait/meet at if the track splits there
-    // (a passing/dead-end split, not a no-passing one-track stop on single track, T-3332)
-    const splitAt = (s: number): boolean => {
-      if (!n.sampleLane) return s <= s0 + 1 || s >= sEnd - 1;
-      const { geo, d } = trainFrame(n, p, s);
-      return laneAt(n, geo, d) > 0.5;
-    };
     let x = NaN, y = NaN;
     for (let k = first; k < first + count; k++) {
       // where it stands still and from when: a stand, or the end of a braking phase that stops it (a
@@ -1583,8 +1579,8 @@ export class TrainGuard {
         s += (v * v) / (2 * -acc);
       }
       // the last stand near the start (where it leaves from), the first near the end (where it arrives)
-      if (s >= a - SINGLE_STOP_M && s <= Math.min(a + SINGLE_STOP_M, mid) && (s <= a + 1 || splitAt(s))) x = t1;
-      else if (Number.isNaN(y) && s >= Math.max(b - SINGLE_STOP_M, mid) && s <= b + SINGLE_STOP_M && (s >= b - 1 || splitAt(s))) y = from;
+      if (s >= a - SINGLE_STOP_M && s <= Math.min(a + SINGLE_STOP_M, mid) && s <= a + 1) x = t1;
+      else if (Number.isNaN(y) && s >= Math.max(b - SINGLE_STOP_M, mid) && s <= b + SINGLE_STOP_M && s >= b - 1) y = from;
     }
     if (Number.isNaN(x)) x = a - h - CONFLICT_BEFORE_M <= s0 + HOLD_TOL_M ? 0 : timeAt(n, p, a - h - CONFLICT_BEFORE_M + HOLD_TOL_M, dur);
     if (Number.isNaN(y)) y = b + h + CONFLICT_AFTER_M >= sEnd - HOLD_TOL_M ? dur : timeAt(n, p, b + h + CONFLICT_AFTER_M, dur);
@@ -1642,16 +1638,6 @@ function push(regs: Map<number, number[]>, keys: number[], key: number, c: numbe
   if (!v.length) keys.push(key);
   else for (let j = 0; j < v.length; j += REG) if (v[j] === c) return;
   v.push(c, off, zone);
-}
-
-/** How far apart the two tracks are at offset `d` along row `geo`, 0-1 (`sampleLane`). */
-function laneAt(n: NetworkBuffers, geo: number, d: number): number {
-  const sl = n.sampleLane;
-  if (!sl) return 1;
-  const first = n.lineTable[geo * 4], count = n.lineTable[geo * 4 + 1], step = n.lineTable[geo * 4 + 3];
-  if (count < 2 || !(step > 0)) return sl[first] ?? 1;
-  const x = Math.max(0, Math.min(count - 1, d / step)), i = Math.min(count - 2, Math.floor(x));
-  return sl[first + i] + (sl[first + i + 1] - sl[first + i]) * (x - i);
 }
 
 /** The first index in [lo, hi) whose value is above `x`. */

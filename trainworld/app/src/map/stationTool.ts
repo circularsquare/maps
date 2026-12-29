@@ -18,7 +18,7 @@ import { clicksMoved, edit, rightHand, say, stationNames, world } from "../game/
 import { edgeOf } from "../game/worldDiff";
 import { gameStamp } from "../workers/clockClient";
 import { clickWorld } from "./clickMap";
-import { type ClockEdge, type ClockNode, type PreviewBox, type RoadStationAt, type StationBox } from "../workers/protocol";
+import { type ClockEdge, type PreviewBox, type RoadStationAt, type StationBox } from "../workers/protocol";
 import { PICK_COL, PICK_HDR, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "../workers/infoRows";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
@@ -26,7 +26,6 @@ import { drawnEach, oneBox, standardLayout, stationSpans } from "./trackStrokes"
 import { type TrackEdge, type TrackNode } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
-import { splitsAt } from "./terminalBays";
 import { boxKind, spanFlags, ST_TRAM, boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, runFaces, shapeFromPoints, shiftedPlatform, islandOutline, spanBox, spanForRun, spanLine, stationPath, stationShape, waysThrough, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { keepKids, placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, rampSpans, type Candidate } from "./stationSnap";
@@ -774,8 +773,8 @@ export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: Tra
     way=(_n,id)=>id===-1?ways[0]:ways[1];
     platformEdge=toB;
   }
-  // two-way single track splits through the station, a full box (network.ts `split`): no bar
-  if (!anchored&&at.some((e)=>splitsAt(e, e.a===node?0:1, { platform: 1, one: 0 } as unknown as ClockNode))) return 0;
+  // A new side-platform station on two-way single track gets a loop, with no outside bar.
+  if (!anchored && at.some((e) => e.tracks === 1 && !e.oneWay && ((e.a === node ? e.join : e.join >> 2) & 3) === 0)) return 0;
   const others=(n: number): readonly ClockEdge[] => {
     if (n===node) return at;
     const w=clickWorld();

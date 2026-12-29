@@ -21,6 +21,7 @@ const { cs } = await import("./clockState");
 const { drawnLines, stateRows } = await import("./clockMain");
 const { settlePass } = await import("./linePlaces");
 const { startInvariants, checkEditInvariants } = await import("./clockInvariants");
+const { i5Breaks, LINE_ALT, LINE_STRIDE } = await import("./railPolylines");
 
 // Line 1's two rows are drawn 12 m apart, and the sim no longer has the rows it was drawn from.
 const k = kAtY(0, WORLD_ANCHOR);
@@ -43,6 +44,7 @@ cs.api = {
   check_invariants_pushes: () => "",
   check_invariants_edit: () => JSON.stringify([{ cause: "edit check" }]),
   check_invariants_lines: () => { simChecks++; return JSON.stringify([{ cause: "line check" }]); },
+  i5_branch_breaks: (lines: Float64Array) => lines[0] ? Float64Array.of(0, Infinity) : new Float64Array(),
   line_polylines_of: () => Float64Array.of(0), stop_stand_points_of: () => Float64Array.of(0), line_name: () => "1",
 } as unknown as typeof cs.api;
 
@@ -80,5 +82,11 @@ assert(placed.includes("drawn gap") && placed.includes("kept rows out of date"),
 checkEditInvariants();
 assert(sent.flatMap(m => m.breaks ?? []).every(b => b.opening), "layout follow-up and later sweeps still belong to the unedited save");
 await editedSweep("after layout");
+
+const empty = new Float64Array(1 + LINE_STRIDE);
+empty[0] = 1;
+empty[1 + 8] = LINE_ALT;
+const [fault] = i5Breaks(cs.api!, empty, new Float64Array(), cs.frame);
+assert(fault.cause === "branch off its rail" && fault.at === undefined, "an empty branch has no map location");
 
 console.log("clockInvariants: the joins wait for the layout, the other checks don't; ok");

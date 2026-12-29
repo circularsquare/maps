@@ -4,6 +4,7 @@ import { placeLooks, PLACE_STRIDE } from "../map/linePlace";
 // rows the I5 invariant checks.
 import { LANE_ONE } from "../map/networkTypes";
 import type { Frame } from "../game/frame";
+import type { TrackApi } from "../wasm/track/sim";
 import type { InvariantBreak } from "./protocolState";
 import { axisAngle, mixAxis } from "../map/bandConstants";
 import { edgeBox, kAtY, WORLD_ANCHOR } from "../map/geo";
@@ -448,10 +449,10 @@ export function consecutiveRows(p: ChainRow, q: ChainRow) {
 
 /** I5 over `line_polylines` (`lines`) and `stop_stand_points` (`stands`), on the routed rows (T-6004: stroke rows left
  * out): consecutive entries of one chain (same line, run and branch) that end and start more than `I5_JOIN_M` apart,
- * branches with neither end node on a spine of their line, and stand points more than `I5_STAND_M` off their line's
+ * branches off their rail or disconnected from their line, and stand points more than `I5_STAND_M` off their line's
  * routed rows on their own piece. */
-export function i5Breaks(lines: Float64Array, stands: Float64Array, frame: Frame): I5Break[] {
-  const rows = lineEntryRows(lines).filter((q) => !(q.flags & LINE_STROKE)), out: I5Break[] = [];
+export function i5Breaks(model: TrackApi, lines: Float64Array, stands: Float64Array, frame?: Frame): I5Break[] {
+  const all = lineEntryRows(lines), rows = all.filter((q) => !(q.flags & LINE_STROKE)), out: I5Break[] = [];
   const byLine = new Map<number, Map<number, LineEntryRow[]>>();
   // a row's first and last point
   const ends = (q: LineEntryRow): [number, number, number, number] | null => {
@@ -459,8 +460,6 @@ export function i5Breaks(lines: Float64Array, stands: Float64Array, frame: Frame
     const n = q.pts.length - LINE_PT_STRIDE;
     return [q.pts[0], q.pts[1], q.pts[n], q.pts[n + 1]];
   };
-  const spineNodes = new Map<number, Set<number>>();
-  const branches: { line: number; run: number; branch: number; first: LineEntryRow; lastB: number }[] = [];
   for (let k = 0; k < rows.length; k++) {
     const q = rows[k];
     let pieces = byLine.get(q.line);
@@ -468,35 +467,28 @@ export function i5Breaks(lines: Float64Array, stands: Float64Array, frame: Frame
     const v = pieces.get(q.piece);
     if (v) v.push(q);
     else pieces.set(q.piece, [q]);
-    if (q.branch === -1) {
-      let s = spineNodes.get(q.line);
-      if (!s) spineNodes.set(q.line, (s = new Set()));
-      s.add(q.nodeA);
-      s.add(q.nodeB);
-    } else {
-      const prev = branches[branches.length - 1];
-      if (prev && prev.line === q.line && prev.run === q.run && prev.branch === q.branch) prev.lastB = q.nodeB;
-      else branches.push({ line: q.line, run: q.run, branch: q.branch, first: q, lastB: q.nodeB });
-    }
     const p = rows[k - 1];
     if (!p || p.line !== q.line || !consecutiveRows(p, q)) continue;
     const pe = ends(p), qe = ends(q);
     if (!pe || !qe) continue;
     const gap = Math.hypot(pe[2] - qe[0], pe[3] - qe[1]);
     if (gap > I5_JOIN_M) out.push({ inv: "I5", line: q.line, node: p.nodeB, cause: "routed rows apart",
-      at: frame.toLonLat(pe[2], pe[3]), size: { value: gap, unit: "m" }, detail: `run ${q.run} entries ${p.entry} -> ${q.entry} (pieces ${p.piece} -> ${q.piece}) drawn ${gap.toFixed(1)} m apart` }); // i18n-ignore: dev only
+      at: frame?.toLonLat(pe[2], pe[3]), size: { value: gap, unit: "m" }, detail: `run ${q.run} entries ${p.entry} -> ${q.entry} (pieces ${p.piece} -> ${q.piece}) drawn ${gap.toFixed(1)} m apart` }); // i18n-ignore: dev only
   }
-  for (const b of branches) {
-    const nodes = spineNodes.get(b.line);
-    if (!nodes || (!nodes.has(b.first.nodeA) && !nodes.has(b.lastB))) {
-      out.push({ inv: "I5", line: b.line, node: b.first.nodeA, cause: "branch off its spine",
-        at: b.first.pts.length ? frame.toLonLat(b.first.pts[0], b.first.pts[1]) : undefined, detail: `run ${b.run} branch ${b.branch} does not attach to its spine` }); // i18n-ignore: dev only
-    }
+  const faults = model.i5_branch_breaks(lines);
+  for (let i = 0; i < faults.length; i += 2) {
+    const q = all[faults[i]], gap = faults[i + 1];
+    const where = `run ${q.run} branch ${q.branch}`; // i18n-ignore: dev only
+    const at = Number.isFinite(q.pts[0]) && Number.isFinite(q.pts[1]) ? frame?.toLonLat(q.pts[0], q.pts[1]) : undefined;
+    out.push({ inv: "I5", line: q.line, node: q.nodeA, at,
+      cause: gap < 0 ? "branch off its spine" : "branch off its rail", // i18n-ignore: dev only
+      size: gap >= 0 && Number.isFinite(gap) ? { value: gap, unit: "m" } : undefined,
+      detail: gap < 0 ? `${where} does not attach to its spine` : `${where} piece ${q.piece} is ${gap.toFixed(2)} m off its rail` }); // i18n-ignore: dev only
   }
   for (const s of standRows(stands)) {
     let d = Infinity;
     for (const r of byLine.get(s.line)?.get(s.piece) ?? []) d = Math.min(d, distTo(s.x, s.y, r.pts));
-    if (!(d <= I5_STAND_M)) out.push({ inv: "I5", line: s.line, node: s.node, cause: "stand off its line", at: frame.toLonLat(s.x, s.y),
+    if (!(d <= I5_STAND_M)) out.push({ inv: "I5", line: s.line, node: s.node, cause: "stand off its line", at: frame?.toLonLat(s.x, s.y),
       size: Number.isFinite(d) ? { value: d, unit: "m" } : undefined, detail: `run ${s.run} stop ${s.stop} stands ${Number.isFinite(d) ? d.toFixed(1) : "?"} m off its line (piece ${s.piece})` }); // i18n-ignore: dev only
   }
   return out;
