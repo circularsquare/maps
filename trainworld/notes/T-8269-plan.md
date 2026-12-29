@@ -1,5 +1,7 @@
 # T-8269: the diagnostics recorder logs slow frames
 
+**Call made mid-build, 12-29 11:55 (orchestrator, to t8269):** The recorder's last look says FIX 2, plus one point on what the game look added (frame-gap events with the page's busy time, stroke and upload totals, card ms). Those additions are wanted: I asked for them, add one line to the plan's calls saying so, and keep them. Two mends: 1) scriptFile() in frameTrace.ts may only turn a name ending in .js or .mjs into assets/<name>; a page address (index.html, trainsworld) becomes empty, so diag_report prints it as inline. 2) frame-gap must not eat the slots of the slow frames in traceRetention.ts (it starts with frame-, so each slow frame now takes two of the 3000): give it its own cap there, or whatever is simplest. Extend the frame test for both, then typecheck, that test and gates. No game run. Someone waits for this one, so report as soon as it is green, in three lines.
+
 Anita, 12-29: "idk when it feels choppy. but its jst on big saves. maybe i could just play normally and we could record everything?"
 
 ## Calls of 12-29 (orchestrator, after notes/T-8269-check.md; they win over the text below)
