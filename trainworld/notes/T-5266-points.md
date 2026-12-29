@@ -72,7 +72,7 @@ Remove the Finances shop, dollar prices, purchase confirmation, insufficient mon
 
 **This gives up the late-game money sink.** The original set cost $950B against $858B in the big save. Points leave every dollar untouched. If spending surplus cash is still the main goal, keep the money design. I wouldn't charge both.
 
-`trainworld/TASKS.md:250–252`, `trainworld/notes/T-5266-design.md:7–36,42–49`.
+`trainworld/TASKS.md:250–252`, `trainworld/notes/T-5266-first-design.md:7–36,42–49`.
 
 ## What the player sees
 
@@ -87,7 +87,7 @@ Keep leaderboard Points separate. Existing placement and wording rules: `trainwo
 
 ## Production files
 
-Estimated **150–210 added lines for points against 190–270 for money**, excluding the eight drawings, tests and translations. These are planning estimates. The money version additionally needs purchase handling and saved ownership (`trainworld/notes/T-5266-design.md:72–79`).
+Estimated **150–210 added lines for points against 190–270 for money**, excluding the eight drawings, tests and translations. These are planning estimates. The money version additionally needs purchase handling and saved ownership (`trainworld/notes/T-5266-first-design.md:72–79`).
 
 - `trainworld/app/src/game/achievements.ts:49–55,160–187,695–700` — award values and total.
 - `trainworld/app/src/ui/inspector/AchievementsView.tsx:43–95`, `trainworld/app/src/ui/achievements.css` — points and hat previews.

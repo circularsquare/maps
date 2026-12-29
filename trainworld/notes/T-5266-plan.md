@@ -5,13 +5,13 @@
 1. **Room for tall hats.** The face sprite (`map/faces.ts`, SPRITE, its centre and scale, the speech bubble's offset) grows enough that none of the eight drawings is cut off and the bubble's tail clears the tallest. A face without a hat keeps its size and place on screen.
 2. **A level file**, `sim/save-levels/T-5266.level`, so that a build without the shop never drops `bought` quietly. On load the list is cleaned: known item keys only, each once.
 3. **Buying and returning count as a player's edit** (`markEdited()`), so the unsaved warning and the account copy follow. The worker ignores both in a sandbox game.
-4. Shares as in the table (25% of riders with all eight). The existing accessories keep theirs.
+4. Shares are Anita's (12-29): 3, 2.5, 2.5, 2, 1.5, 1.25, 0.75 and 0.5%, 14% of riders with all eight. The existing accessories keep theirs.
 5. **Checks:** a unit test beside `game/shop.ts`, the one existing save check nearest to a header field, and one game run. Comments cite "Achievements" in `docs/ui-windows.md` and "Faces" in `docs/ui-map.md`.
 6. English only at the build; translations after Anita has seen the strings.
 
 **Simplicity first.** Is the list of bought items the simplest model that works? Yes. Achievements already record what a game earned. The only new fact is what the player chose to buy. Save that once. Work out both counters from those two lists. Nothing needs repairing after a network edit.
 
-Anita’s 12-29 decision takes precedence over `trainworld/notes/T-5266-design.md:7–36` and `trainworld/notes/T-5266-points.md:57–73`. Her answer is recorded in `trainworld/notes/asks-log.jsonl:3632`.
+Anita’s 12-29 decision takes precedence over `trainworld/notes/T-5266-first-design.md:7–36` and `trainworld/notes/T-5266-points.md:57–73`. Her answer is recorded in `trainworld/notes/asks-log.jsonl:3632`.
 
 ## Points and prices
 
@@ -76,15 +76,15 @@ Show all eight pictures, names, prices and Buy or Return buttons. Selecting a pi
 
 | Hat | Price | Share of all new faces when owned |
 |---|---:|---:|
-| Cat ears | 10 | 6.25% |
-| Flower crown | 15 | 5% |
-| Bunny ears | 15 | 5% |
-| Conductor’s hat | 20 | 3.75% |
-| Cowboy hat | 25 | 2.5% |
+| Cat ears | 10 | 3% |
+| Flower crown | 15 | 2.5% |
+| Bunny ears | 15 | 2.5% |
+| Conductor’s hat | 20 | 2% |
+| Cowboy hat | 25 | 1.5% |
 | Frog hat | 30 | 1.25% |
 | Wizard hat | 40 | 0.75% |
 | Gold crown | 50 | 0.5% |
-| **All eight** | **205** | **25%** |
+| **All eight** | **205** | **14%** |
 
 These are the proposed shares in `trainworld/notes/asks-log.jsonl:3623` converted to fixed chances. Anita liked the drawings at line 3630. I’m unsure whether she explicitly approved the shares.
 
