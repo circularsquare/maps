@@ -52,10 +52,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-7720 [P3] {L:loading} One worker layout in the code (taking, 2026-12-29, agent t7720)
-  - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
-  - Goal: Both switches and the layouts behind them are gone
-  - Other: After T-6260
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -101,12 +97,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
-- T-8253 [P3] {L:small-fixes} Ring lines have their symbol on the schematic (taking, 2026-12-29, agent t8253)
-  - Context: The schematic puts a line's symbol at its terminals, and a closed loop has none, so circle lines go without (player report, 12-28). Cause: terminalBullets.ts skips closed loops.
-  - Goal: A ring line has its symbol once on the schematic, beside the line where nothing else stands
-- T-8254 [P3] {L:small-fixes} Six small things players reported, badges to saves (taking, 2026-12-29, agent t8254)
-  - Context: From the 12-28 player reports, causes read by Neon: wrapped diamond badges turn round and split words, the drawing tag covers the track's direction, a boarding hover covers the numbers, -3 walking trips, an articulated bus's peak load without calculating, saves renamed only while playing. All in the plan.
-  - Goal: Each of the six reads and behaves right for a player
 - T-8258 [P3] {L:small-fixes} Line names stay readable in the list while trips calculate (taking, 2026-12-29, agent t8258)
   - Context: 8800, 12-29: opening Berlin (122 lines), the line list shows one character of each name for the two minutes trips calculate, because calculating trips takes the riders column's width and more. Badge 12 has the name 1. Picture: artifacts/trainworld/scratch/look8800-1229c/1_berlin.png.
   - Goal: A line's name has the same width in the list while trips calculate as after
@@ -204,9 +194,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8181 [P2] {L:other-modes} {waits:built, reviewed twice, game look passed (tree t8181); goes in after T-8179} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
-- T-8198 [P2] {L:other-modes} {waits:built, game look passed (tree t8198); goes in after t8065, whose code it stands on} Shift click makes a bus stop serve one direction
-  - Context: Anita 12-28: where a one-way loop uses a road both ways, shift click could add a stop for one direction, and again to flip it. Discord players also find one-way loops clunky, and can't give the way back another road. Her words, the design and the later part: notes/T-8198.md. Related: requests g030, g238.
-  - Goal: A bus stop can serve either direction or both, by shift click. What else players find clunky is read and planned.
+- T-8198 [P2] {L:other-modes} What else players find clunky about one-way buses
+  - Context: One-direction bus stops by Shift click are on master (016787072). Left: another road for the way back on a line that isn't a loop, one way chosen while drawing a loop, requests g030 and g238; first read the players' own messages. notes/T-8198.md, Later part. A design for Anita before anything is built.
+  - Goal: What players find clunky about one-way buses is read, and a design is ready for Anita
 - T-8203 [P2] {L:other-modes} {waits:T-8129, T-8055 and T-8179 part 1 on master: it touches 35 files they change} Each line stores its own mode
   - Context: Anita 12-28: every mode check refers to an actual stored mode. A tram, monorail, maglev or cable car line's mode is worked out from the track under its stops, and changes when some of them go. A line with no stops left is a new line again, and its first stop decides (hers, 12-28). Place 1 and copies 5 and 7 in notes/mode-inferred-audit.md. Touches saves; needs a plan.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
@@ -311,9 +301,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8209 [P2] {L:track-simplify} {after:T-8169} {waits:T-8169 and T-8232 on master; the track lead checks row 4 of its plan first} A stop or waypoint goes exactly where it was clicked
   - Context: Anita 12-28: 'there should be no exceptions to like exact mode clicking a waypoint or stop, it should go exactly where u click.' Three clicks break it: Add a stop after beside the circles, the same on a circle without Exact stops, and a waypoint on a platform circle. notes/T-8209-plan.md, checked; R25's wording has her yes.
   - Goal: With Exact stops on, a click lands on the platform or track clicked, or is refused with its reason
-- T-8232 [P3] {L:track-simplify} {waits:cloud builder B has it} An Exact loop's click keeps the way back's stop
-  - Context: The long stem is mended. On an Exact A C A loop with no stop on the loop itself, a click on D between C and the loop still stops both laps on the way out, since trains pass D twice within one hop. Older than this work: notes/T-8232-long-stem.md, end; two smaller cases in notes/T-8232.md.
-  - Goal: D gets one stop on the way out and one on the way home
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
   - Context: The code is on master. The tests' click guard (only_clicked_changed, R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes.
   - Goal: One test makes the real click
@@ -380,9 +367,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such (taking, 2026-12-29, agent t8252)
   - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
   - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
-- T-8255 [P3] {L:track-rework} The drawn gap check reads folded crossovers right (taking, 2026-12-29, agent t8255)
-  - Context: Boston's banner (I5 drawn gap, 9.96 px, line 233 E) is a false alarm: at Atlantic City the line is drawn whole, and drawnJoins.ts compares stroke middles where a crossover is folded into a pair. The 3 places in Washington (line 219, edge steps of 3 to 4 px at zoom 16.3) stay named: first learn where they come from.
-  - Goal: The check names only places where the drawing really steps or breaks
 - T-7791 [P3] {L:timetables} {waits:her answer on the design (asks.py)} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -421,9 +405,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-8247 [P3] {L:cleanup} Four leftovers in tests and checks folded
-  - Context: Astra's scan of 12-29 (artifacts/trainworld/review/simplify-scan-1229.md, findings 1, 2, 3 and 5): the old ledger check a .test.mjs copy replaced, five copies of a test network in intercity/tests.rs, and two sets of shared test helpers. About 300 lines; no game code.
-  - Goal: Each of the four has one copy, and every assertion is still made.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
