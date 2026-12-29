@@ -351,12 +351,19 @@ impl TrackRemap {
 
     /// A run stop carried across a join or hand-over; returns whether it changed.
     pub(crate) fn stop(&self, s: &mut RunStop) -> bool {
-        let Some((ns, np)) = self.stop_place(s.node, s.side, s.place) else { return false };
-        if ns == s.side && np == s.place {
-            return false;
+        let was = *s;
+        // (the list's platforms are renamed even where it has no side yet)
+        let lit = (0..MAX_TRACKS as u8).filter(|&p| s.lights(p)).map(|p| self.stop_place(s.node, 0, Some(p)).map_or(Some(p), |x| x.1));
+        let lit = lit.flatten().fold(0, |keys, p| keys | 1 << p);
+        if let Some((side, place)) = self.stop_place(s.node, s.side, s.place) {
+            s.put(s.node, side, place);
         }
-        (s.side, s.place) = (ns, np);
-        true
+        // (a list goes with the stop's own platform)
+        s.lit = 0;
+        if s.place.is_some() == was.place.is_some() {
+            s.light(lit);
+        }
+        *s != was
     }
 
     /// Every reference on a line carried across the remap; returns whether anything changed.

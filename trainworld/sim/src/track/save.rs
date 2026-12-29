@@ -528,6 +528,10 @@ const _: () = assert!(LEVEL >= LOCALS_OUT_LEVEL);
 /// lines with one routed again once on load (`relay_detours`, no new bytes).
 pub const DETOURS_LEVEL: u32 = 116;
 const _: () = assert!(LEVEL >= DETOURS_LEVEL);
+/// First level whose `LRS1` lists hold the platforms trains turn back on at a line's end; in saves below it one is an end
+/// open to any platform, and their ends are given the platforms their trains used once on load (`light_old_ends`).
+pub const LIT_LEVEL: u32 = 129;
+const _: () = assert!(LEVEL >= LIT_LEVEL);
 /// First level whose deletes keep the kept track of a narrowed stretch joined; saves below it join the cut ends once on
 /// load (`Network::join_cut_singles`, no new bytes).
 pub const CUT_JOINED_LEVEL: u32 = 117;

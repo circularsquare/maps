@@ -188,6 +188,103 @@ fn t6901_any_marks_the_platforms_it_uses() {
     assert_eq!(b.platform_stop(l, east, side, place), 0);
     b.w.settle_owed();
     assert!(b.line_platforms(l).chunks_exact(7).filter(|r| r[0] as u32 == east).all(|r| r[6] != 2.0));
+    older_saves_keep_the_platforms_ends_used();
+    a_list_without_a_route();
+    a_sold_terminal_takes_the_lists_off();
+}
+
+/// A save from before the lists held an end open to any platform (`LRS1` flag 32) or, on a normal line, nothing. Its ends
+/// get the platforms trains used, on the same route, a picked one stays alone, and a line without a route gets all.
+fn older_saves_keep_the_platforms_ends_used() {
+    use crate::track::save::LIT_LEVEL;
+    let old = |a: &TrackApi, level: u32| {
+        let mut b = api();
+        b.set_load_level(level);
+        assert!(b.load(&a.save()));
+        b.w.settle_owed();
+        b
+    };
+    let look = |a: &TrackApi, l: u32| (a.w.net.line_runs(l).clone(), a.stored_paths(l).map(|p| p.to_vec()), a.w.net.line_trains[l as usize], a.w.net.line_tph[l as usize], a.w.svc.lines[l as usize].ends.clone());
+
+    let scenes::DoubleLine { mut a, line: l, main, .. } = scenes::double_line();
+    a.w.settle_owed();
+    let ends = look(&a, l);
+    assert!(ends.4.iter().all(|e| e.places() == 2));
+    let bare = |a: &mut TrackApi| {
+        a.w.net.each_line_stop(l, |s| s.lit = 0);
+        a.w.settle_owed();
+    };
+    bare(&mut a);
+    assert_eq!(look(&old(&a, LIT_LEVEL - 1), l), ends, "normal stops, nothing saved");
+    assert!(look(&old(&a, LIT_LEVEL), l).0.iter().flatten().all(|s| s.lit == 0), "a save of today keeps what the player chose");
+    a.w.net.each_line_stop(l, |s| s.lit = 0);
+    let mut t = scenes::double_line().a;
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    t.w.settle_owed();
+    assert_eq!(look(&old(&t, LIT_LEVEL - 1), l), look(&t, l), "exact stops, open ends");
+    set_end(&mut t, l);
+    t.w.settle_owed();
+    let picked = look(&t, l);
+    assert_eq!(picked.0.each_ref().map(|r| r.last().unwrap().lit != 0), [false, true]);
+    assert_eq!(look(&old(&t, LIT_LEVEL - 1), l), picked, "a picked end stays");
+
+    assert_eq!(a.delete_edge(main), 0, "{}", a.issues());
+    assert!(a.line_broken(l));
+    let b = old(&a, LIT_LEVEL - 1);
+    assert!(b.line_broken(l));
+    for run in b.w.net.line_runs(l) {
+        let end = run.last().unwrap();
+        assert_eq!(end.lit.count_ones() as usize, b.w.net.station_places(end.node).len(), "{end:?}");
+    }
+}
+
+/// A list no train has a way to goes from an automatic end, which runs to another platform; one the player set holds.
+fn a_list_without_a_route() {
+    let scenes::DoubleLine { mut a, line: l, .. } = scenes::double_line();
+    let gone = |a: &TrackApi| {
+        let mut d = a.w.net.line_data(l).unwrap();
+        let last = d.circuit.runs()[0].len() - 1;
+        d.circuit.change_stop(0, last, |s| {
+            s.put(s.node, crate::track::runs::EXACT_ONLY, None);
+            s.light(0b11 << 12);
+        });
+        d
+    };
+    let d = gone(&a);
+    crate::track::tests::edit_line(&mut a.w, l, d).unwrap();
+    assert!(!a.line_broken(l));
+    let end = *a.w.net.line_runs(l)[0].last().unwrap();
+    assert!(end.lit == 0 && end.place.is_some(), "{end:?}");
+
+    let routes = |a: &TrackApi| {
+        let input = crate::track::net::CycleInput::of(&a.w.net, l, &gone(a), crate::track::net::View::Planned).unwrap();
+        a.w.net.route_cycle(&input.runs()).is_some()
+    };
+    assert!(routes(&a));
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    assert!(!routes(&a), "no way to the platforms the player set");
+}
+
+/// E30: without a Terminal trains turn on one platform, so taking one off takes the lists there off, in the same edit.
+fn a_sold_terminal_takes_the_lists_off() {
+    use crate::track::upgrades::TERMINAL;
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let stops = [0.0, 3000.0].map(|x| {
+        let n = node_near(&a, x, 0.0);
+        tool_station(&mut a, n, 120, "S")
+    });
+    let l = line(&mut a, &stops);
+    assert_eq!(a.set_station_upgrade(&stops, TERMINAL, true), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
+    let was = a.w.net.line_runs(l).clone();
+    let lit = |a: &TrackApi| a.w.net.line_runs(l).each_ref().map(|r| r.last().unwrap().lit != 0);
+    assert_eq!(lit(&a), [true; 2]);
+    assert_eq!(a.set_station_upgrade(&stops[1..], TERMINAL, false), 0, "{}", a.issues());
+    assert_eq!(lit(&a), [false, true]);
+    assert_eq!(a.w.net.line_runs(l)[0].last().unwrap().place, was[0].last().unwrap().place);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(*a.w.net.line_runs(l), was);
 }
 
 #[test]
@@ -243,13 +340,13 @@ fn t7908_a_switch_leaves_ends_open() {
         assert_eq!(runs(&mut a), before, "exact {on}");
     }
     assert_eq!(a.take_place(l, place_of(&a, l, 0, 1)), 0, "{}", a.issues());
-    assert!(a.w.net.line_runs(l).iter().all(|r| r.last().unwrap().pin == Pin::Any), "a click elsewhere leaves the ends open");
+    assert!(a.w.net.line_runs(l).iter().all(|r| r.last().unwrap().lit != 0), "a click elsewhere leaves the ends open");
 
     let scenes::DoubleLine { mut a, line: l, .. } = scenes::double_line();
     set_end(&mut a, l);
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
-    let ends = a.w.net.line_runs(l).each_ref().map(|r| r.last().unwrap().pin);
-    assert_eq!(ends, [Pin::Pinned, Pin::Any]);
+    let ends = a.w.net.line_runs(l).each_ref().map(|r| (r.last().unwrap().pin, r.last().unwrap().lit != 0));
+    assert_eq!(ends, [(Pin::Pinned, false), (Pin::Pinned, true)]);
 }
 
 #[test]
@@ -938,7 +1035,7 @@ fn t6205_real_saves_invariant_every_lit_platform_has_visit() {
                 .map(|c| {
                     let place = if c[5] >= 255.0 { None } else { Some(c[5] as u8) };
                     let pin = if c[6] > 0.5 { Pin::Pinned } else { Pin::Auto };
-                    (c[0] as u8, RunStop { node: c[2] as u32, side: c[4] as u8, place, pin, one: false, serves: c[2] as u32 })
+                    (c[0] as u8, RunStop { node: c[2] as u32, side: c[4] as u8, place, pin, lit: 0, one: false, serves: c[2] as u32 })
                 })
                 .collect();
             let made_count = m0.len() + m1.len();

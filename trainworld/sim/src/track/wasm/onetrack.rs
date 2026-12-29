@@ -219,7 +219,7 @@ impl TrackApi {
                 }
                 if net.by_track(node) {
                     let sp = net.reachable_places(node, rs.side);
-                    !sp.is_empty() && (!rs.is_pinned() || rs.place.map_or(true, |p| sp.contains(&p)))
+                    !sp.is_empty() && (!rs.is_pinned() || rs.any_place(|p| sp.contains(&p)))
                 } else {
                     net.one_side(node).map_or(true, |w| w == rs.side)
                 }
@@ -250,7 +250,7 @@ impl TrackApi {
             }
             d.drop_stops(net, |_, _, s| stop_valid(s));
             d.circuit.each_stop(|rs| {
-                if rs.node == node && !rs.is_pinned() && rs.side < 2 {
+                if rs.node == node && !rs.picked() && rs.side < 2 {
                     let stale = if net.by_track(node) {
                         let sp = net.reachable_places(node, rs.side);
                         sp.is_empty() || rs.place.is_some_and(|p| !sp.contains(&p))
@@ -258,10 +258,10 @@ impl TrackApi {
                         net.one_side(node).is_some_and(|w| w != rs.side)
                     };
                     if stale {
-                        if rs.pin == crate::track::runs::Pin::Auto {
-                            rs.side = crate::track::runs::EXACT_ONLY;
-                        }
-                        rs.place = None;
+                        // (what is left of a list waits for the new route)
+                        let left = net.station_places(node).into_iter().filter(|&p| rs.lights(p)).fold(0, |keys, p| keys | 1 << p);
+                        rs.put(node, crate::track::runs::EXACT_ONLY, None);
+                        rs.light(left);
                     }
                 }
             });

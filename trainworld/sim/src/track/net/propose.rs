@@ -546,9 +546,25 @@ impl CycleRuns<'_> {
     fn targets<'b>(&'b self, net: &'b Network) -> impl Iterator<Item = HopVia> + 'b {
         (0..if self.one_way { 1 } else { 2 }).flat_map(move |r| (1..self.runs[r].len()).flat_map(move |i| hop_targets(net, self.vias[r], i - 1)))
     }
+
+    /// Its stops without the lists of Auto ends, None where none has one.
+    pub(super) fn unlisted(&self) -> Option<[Vec<RunStop>; 2]> {
+        let listed = |s: &RunStop| s.lit != 0 && !s.is_pinned();
+        self.exact.iter().any(|run| run.iter().any(listed)).then(|| {
+            self.exact.map(|run| run.iter().map(|s| if listed(s) { RunStop { lit: 0, ..*s } } else { *s }).collect())
+        })
+    }
 }
 
 impl Network {
+    /// `route_cycle_search`, and where the lists of Auto ends leave no way, once more without them.
+    pub(super) fn route_cycle_listed(&self, c: &CycleRuns, mut cands: Option<&mut Candidates>, cap: usize, ub: f64, cut: &mut bool) -> Option<Proposal> {
+        self.route_cycle_search(c, cands.as_deref_mut(), cap, ub, cut).or_else(|| {
+            let [a, b] = c.unlisted()?;
+            self.route_cycle_search(&CycleRuns { exact: [&a, &b], ..*c }, cands, cap, ub, cut)
+        })
+    }
+
     /// The cheapest full cycle of `c` over existing track and the unbuilt crossovers it may lay
     /// (`Candidates::disabled` apart); None where no cycle closes. Auto stops are free to move so no crossover is laid
     /// just to keep one. For any line, a crossover leads onto unbuilt track only where no way over built track, with

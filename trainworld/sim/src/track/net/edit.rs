@@ -521,10 +521,14 @@ impl Network {
         Some((s, p))
     }
 
-    /// T-3889: `d`, the new data of line `id`, made fit its kind where a stop edit adds the line's first
+    /// `d`, the new data of line `id`, made fit its kind: a circle's trains turn back nowhere, so its stops have no list
+    /// of platforms. T-3889: where a stop edit adds the line's first
     /// tram stop or takes its last (a tram line or a train line now): the pick goes back to Train, and more cars than
     /// the new type runs become what a new line of it starts with. Not on undo, which puts the old data back as it was.
     pub fn fit_kind(&self, id: u32, d: &mut LineData) {
+        if d.loop_kind == LoopKind::Circle {
+            d.circuit.each_stop(|s| s.lit = 0);
+        }
         let Some(o) = self.line_data(id).filter(|o| o.bus.is_none() && o.ferry.is_none() && d.bus.is_none() && d.ferry.is_none()) else { return };
         let (was, now) = (self.stops_family(&o.stops), self.stops_family(&d.stops));
         if now != 0 {

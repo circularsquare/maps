@@ -258,6 +258,7 @@ fn t5800_short_turn_beside_through_line() {
     check(&s.a.w, pooled_turn_s(180.0, TERMINUS_MARGIN_S, 1.0) + CROSS_TURN_S, true, "plain beside L");
 
     assert_eq!(s.a.set_station_upgrade(&[s.mid], TERMINAL, true), 0, "{}", s.a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut s.a);
     s.a.w.settle_owed();
     check(&s.a.w, pooled_turn_s(180.0, TERMINUS_MARGIN_S, 2.0) + CROSS_TURN_S, true, "Terminal beside L");
 

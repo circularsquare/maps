@@ -463,6 +463,7 @@ fn t6477_scissors_terminal_other_walk() {
     let l = st.a.new_line_id();
     assert_eq!(st.a.set_line_with_trains(l, &st.stations, 6, 4, 2, 0, 0, "X".into()), 0, "{}", st.a.issues());
     assert_eq!(st.a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", st.a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut st.a);
     assert_eq!(st.a.construct_all(), 0, "{}", st.a.issues());
     let s = sent(&st.a, l);
     let half_e = st.a.w.net.platform_len(es) as f64 / 2.0;

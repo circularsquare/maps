@@ -545,7 +545,7 @@ pub(super) fn quickest_runs(
         for (r, run) in d.circuit.runs().iter().enumerate() {
             for s in run.iter().filter(|s| s.serves == id) {
                 if s.one { st.only = Some(r); }
-                if s.is_pinned() && s.side < 2 { st.pin[r] = Some(s.side); }
+                if s.picked() && s.side < 2 { st.pin[r] = Some(s.side); }
             }
         }
         st

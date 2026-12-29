@@ -25,7 +25,7 @@ pub(super) type LineWas = (LineData, bool);
 
 /// The stops of `d` the player pinned, as pinned.
 fn pins(d: &LineData) -> Vec<RunStop> {
-    d.circuit.runs().iter().flatten().filter(|s| s.is_pinned()).cloned().collect()
+    d.circuit.runs().iter().flatten().filter(|s| s.picked()).cloned().collect()
 }
 
 impl TrackApi {

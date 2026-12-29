@@ -235,6 +235,13 @@ pub(crate) fn tool_station(a: &mut TrackApi, n: u32, platform: u16, name: &str) 
     a.last_stations()[0]
 }
 
+/// Turn every line's trains back on two platforms at its ends at Terminals, as clicking A there does.
+pub(crate) fn light_all_ends(a: &mut TrackApi) {
+    if let Some(op) = crate::track::tests::light_op(&a.w.net) {
+        assert_eq!(a.run(op), 0, "{}", a.issues());
+    }
+}
+
 /// Click the platform line `l`'s way out ends at, which sets it there.
 pub(crate) fn set_end(a: &mut TrackApi, l: u32) {
     let end = *a.w.net.line_runs(l)[0].last().unwrap();

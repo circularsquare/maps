@@ -114,15 +114,20 @@ impl OpenEnd {
         self.arrivals.iter().enumerate().filter_map(|(r, i)| i.map(|i| (r, i)))
     }
 
-    pub(super) fn open(&self, d: &mut LineData) {
-        let end = if d.exact { Pin::Any } else { Pin::Auto };
+    /// Turn the line's trains back on two platforms there (`Network::end_pair`).
+    pub(super) fn open(&self, net: &Network, d: &mut LineData) {
         for (r, i) in self.visits() {
-            d.circuit.change_stop(r, i, |s| s.pin = end);
+            let keys = net.end_pair(&d.circuit.runs()[r][i]);
+            let pin = if d.exact { Pin::Pinned } else { Pin::Auto };
+            d.circuit.change_stop(r, i, |s| {
+                s.pin = pin;
+                s.light(keys);
+            });
         }
     }
 }
 
-/// Normal ends with extra room offer the same flexible tracks as exact ends.
+/// The platforms a line can stop at by `side` of station `s`, and its end there where trains can turn back on more than one.
 pub(super) fn open_end(net: &Network, d: &LineData, s: u32, side: u8) -> (Vec<u8>, Option<OpenEnd>) {
     if side >= 2 || !net.by_track(s) {
         return (vec![], None);
@@ -150,7 +155,7 @@ pub(super) fn open_end(net: &Network, d: &LineData, s: u32, side: u8) -> (Vec<u8
                 copies.push((1 - r, 0));
             }
         }
-        let lit = (0..2).any(|r| arrivals[r].is_some_and(|i| !d.circuit.runs()[r][i].is_pinned()));
+        let lit = (0..2).any(|r| arrivals[r].is_some_and(|i| d.circuit.runs()[r][i].lit != 0));
         OpenEnd { arrivals, copies, lit }
     });
     (places, end)
@@ -221,7 +226,8 @@ pub(super) fn move_target(net: &Network, id: u32, d: &LineData, station: u32, si
 }
 
 fn movable(d: &LineData, (r, i): (usize, usize)) -> bool {
-    !d.exact || !d.circuit.arriving(r, i).is_pinned()
+    let stop = d.circuit.arriving(r, i);
+    !d.exact || !stop.picked()
 }
 
 fn click_visit(net: &Network, id: u32, d: &LineData, station: u32, side: u8, place: u32) -> Option<(usize, usize)> {
@@ -1287,7 +1293,7 @@ impl TrackApi {
                 d.drop_visits(&self.w.net, &end.visits().collect::<Vec<_>>());
                 return Ok((d, EditKind::Removal, false));
             }
-            end.open(&mut d);
+            end.open(&self.w.net, &mut d);
             return Ok((d, EditKind::Add, false));
         }
 

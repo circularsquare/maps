@@ -6,6 +6,7 @@
 use super::{entry_field, part_field, path_dir, path_edge, path_key, Network, PathEntry, View};
 use crate::track::compile::TrackId;
 use crate::track::derived::PathStretch;
+use crate::track::runs::RunStop;
 use crate::track::shunt::WALK_LEGS;
 use crate::track::throat::{Fit, THROAT_MAX_M};
 
@@ -67,15 +68,13 @@ fn place(p: PathEntry) -> (u32, u8, u32) {
     (path_edge(p), path_key(p), part_field(p))
 }
 
-/// Why a turning end with a second platform uses one. The numbers go to the app (`END_WHY` in `app/src/game/endWhy.ts`),
+/// Why a turning end at a station with a second platform uses one. The numbers go to the app (`END_WHY` in `app/src/game/endWhy.ts`),
 /// which shows the highest where a station's ends differ.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EndWhy {
     /// Trains leave the platform forward: they turn beyond the station.
     Past = 1,
     NoTerminal = 2,
-    /// The line's end is set to one platform (`runs::end_platform_set`).
-    Set = 3,
     MissingCrossover = 4,
     /// A leg of the Terminal's crossover is missing and has no room.
     NoRoom = 5,
@@ -95,10 +94,11 @@ pub struct EndTurn {
     pub station: Option<u32>,
     /// Arrival platform track key.
     pub arrival_key: Option<u8>,
-    /// The other platforms its trains use, each with a way in and out. Empty without a Terminal (E30).
+    /// The other platforms its trains use, each with a way in and out. Empty without a Terminal (E30) or a list
+    /// (`RunStop::lit`).
     pub alts: Vec<EndAlt>,
-    /// Why its trains use one platform; `None` where they use more, the end has no second platform, or neither a
-    /// Terminal, A nor a crossover would open it.
+    /// Why its trains use one platform; `None` where they use more, the end has no list or no second platform, or
+    /// neither a Terminal nor a crossover would open one.
     pub why: Option<EndWhy>,
 }
 
@@ -130,6 +130,19 @@ pub(in crate::track) fn other_platform_slot(net: &Network, station: u32, edge: u
 }
 
 impl Network {
+    /// The platforms A gives the end `stop`, a bit per key: its own and the one paired with it (`other_platform_slot`), or
+    /// all of the station's where it has none yet.
+    pub(in crate::track) fn end_pair(&self, stop: &RunStop) -> u16 {
+        let keys = |places: Vec<u8>| places.into_iter().fold(0, |keys, p| keys | 1u16 << p);
+        let Some(own) = stop.place else { return keys(self.station_places(stop.node)) };
+        let other = [stop.side, 0, 1].into_iter().find_map(|side| {
+            let (e, slot, _) = self.place_track(stop.node, side, own)?;
+            let key = self.edge_recs[e as usize].recs()[other_platform_slot(self, stop.node, e, slot)?].key;
+            self.arrive_place(stop.node, side, self.piece_tracks(e).find(|&t| self.track(t).key == key)?)
+        });
+        keys([own].into_iter().chain(other).collect())
+    }
+
     /// Turn need at arrival entry `a`, pairing its track with `other_platform_slot` on the station's 2+-track piece. None on
     /// a ring, whose trains change track with no crossover.
     pub(in crate::track) fn turn_need(&self, a: PathEntry) -> Option<TurnNeed> {
@@ -263,15 +276,15 @@ impl Network {
         }
     }
 
-    /// Decide which platforms a turning end at `station` uses, and why only one, from its arriving and departing entries, whether the
-    /// player picked a platform (`set`), whether to skip blueprint tracks/platforms (`built_only`), and the arriving
+    /// Decide which platforms a turning end at `station` uses, and why only one, from its arriving and departing entries,
+    /// the line's `stop` there with its list of platforms, whether to skip blueprint tracks/platforms (`built_only`), and the arriving
     /// and departing run paths `[arrive_path, depart_path]`.
     pub(in crate::track) fn end_turn(
         &self,
         station: u32,
         arrive: PathEntry,
         depart: PathEntry,
-        set: bool,
+        stop: Option<&RunStop>,
         built_only: bool,
         line: [&[PathEntry]; 2],
     ) -> EndTurn {
@@ -279,7 +292,7 @@ impl Network {
         let arrival_key = Some(path_key(arrive));
         let is_terminal = self.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
         let mut why = None;
-        let alt = (|| {
+        let alts = (|| {
             let tracks = if built_only { self.built_tracks(e_stub) } else { self.edge_tracks[e_stub as usize] };
             if !self.edge_ok(e_stub) || tracks < 2 {
                 return None;
@@ -290,8 +303,9 @@ impl Network {
             if (built_only && recs.recs()[slot_alt].planned) || !self.slot_has_platform(station, e_stub, slot_alt, built_only) {
                 return None;
             }
-            let need = TurnNeed::at(self, station, e_stub, path_dir(arrive), slot_used, slot_alt);
-            let lacks_room = || {
+            let set = || stop.is_some_and(|s| s.stand().fixed());
+            let lacks_room = |slot| {
+                let need = TurnNeed::at(self, station, e_stub, path_dir(arrive), slot_used, slot);
                 [false, true].into_iter().any(|facing| {
                     self.throat_crossover(&need, Some(facing), Some(line), View::Planned).is_none() && !self.leg_has_room(&need, facing)
                 })
@@ -299,7 +313,7 @@ impl Network {
             if !self.turns_back(arrive, depart) {
                 // reversing before it is back at the station: the turn was moved past it (a loop reverses nowhere)
                 let moved = || line[1].windows(2).take_while(|w| self.path_nodes(w[0]).1 != station).any(|w| self.turns_back(w[0], w[1]));
-                why = Some(if is_terminal && !set && moved() && lacks_room() { EndWhy::NoRoom } else { EndWhy::Past });
+                why = Some(if is_terminal && !set() && moved() && lacks_room(slot_alt) { EndWhy::NoRoom } else { EndWhy::Past });
                 return None;
             }
             if path_edge(depart) != e_stub || path_key(depart) != path_key(arrive) {
@@ -310,23 +324,34 @@ impl Network {
                 why = (!self.tram_stop(station)).then_some(EndWhy::NoTerminal);
                 return None;
             }
-            if set {
-                why = Some(EndWhy::Set);
-                return None;
+            let stop = stop.filter(|s| s.lit != 0)?;
+            let side = self.arrive_side(arrive)?;
+            let mut listed: Vec<(usize, TrackId)> = self
+                .piece_tracks(e_stub)
+                .filter(|&t| self.arrive_place(station, side, t).is_some_and(|p| stop.lights(p)))
+                .filter_map(|t| Some((recs.slot_of(self.track(t).key)? as usize, t)))
+                .filter(|&(slot, _)| {
+                    slot != slot_used && !(built_only && recs.recs()[slot].planned) && self.slot_has_platform(station, e_stub, slot, built_only)
+                })
+                .collect();
+            listed.sort_unstable_by_key(|x| x.0);
+            let tracks: Vec<TrackId> = listed.iter().map(|x| x.1).collect();
+            let alts: Vec<EndAlt> = (self.turn_ways(station, &tracks, line, View::of_built(built_only)).into_iter().zip(&tracks))
+                .filter_map(|(ways, &track)| match ways {
+                    [Some(way_in), Some(way_out)] => Some(EndAlt { key: self.track(track).key, track, way_in, way_out }),
+                    _ => None,
+                })
+                .collect();
+            if alts.is_empty() {
+                // (a way once blueprint track is built needs no reason: the platform waits for construction)
+                let planned = self.turn_ways(station, &tracks, line, View::Planned);
+                let mut cut_off = listed.iter().zip(&planned).filter(|(_, ways)| ways.iter().any(Option::is_none)).map(|(x, _)| x.0).peekable();
+                if cut_off.peek().is_some() {
+                    why = Some(if cut_off.all(lacks_room) { EndWhy::NoRoom } else { EndWhy::MissingCrossover });
+                }
             }
-            let key = recs.recs()[slot_alt].key;
-            let track = self.piece_tracks(e_stub).find(|&t| self.track(t).key == key)?;
-            let ways = |view| match self.turn_ways(station, &[track], line, view).pop() {
-                Some([Some(way_in), Some(way_out)]) => Some(EndAlt { key, track, way_in, way_out }),
-                _ => None,
-            };
-            let alt = ways(View::of_built(built_only));
-            // (a way once blueprint track is built needs no reason: the platform waits for construction)
-            if alt.is_none() && !(built_only && ways(View::Planned).is_some()) {
-                why = Some(if lacks_room() { EndWhy::NoRoom } else { EndWhy::MissingCrossover });
-            }
-            alt
+            Some(alts)
         })();
-        EndTurn { station: Some(station), arrival_key, alts: alt.into_iter().collect(), why }
+        EndTurn { station: Some(station), arrival_key, alts: alts.unwrap_or_default(), why }
     }
 }

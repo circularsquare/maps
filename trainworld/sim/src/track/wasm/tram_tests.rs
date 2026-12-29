@@ -830,6 +830,7 @@ fn t7319_oneway_double_shunt_and_far_turn_run() {
         let es = station_at(&a, 3900.0, 0.0);
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{tag}: {}", a.issues());
+        crate::track::wasm::test_util::light_all_ends(&mut a);
         assert!(a.w.svc.lines[l as usize].running, "{tag}: line running");
         assert!(!a.w.svc.lines[l as usize].runs[0].shunts.is_empty(), "{tag}: line uses shunt");
         let len0 = a.line_plan_info(l)[0];
@@ -1111,6 +1112,7 @@ fn t7319_terminal_keeps_second_platform_with_blueprint_station() {
         assert_eq!(a.run(Op::Station { node: term, data: Some(sd) }), 0, "{tag}: {}", a.issues());
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[far, term], 4, 2, 1, 4, 0xff0000, "T".into()), 0, "{tag}: {}", a.issues());
+        crate::track::wasm::test_util::light_all_ends(&mut a);
         let ep0 = a.w.svc.lines[l as usize].end_places(&a.w.net, l as usize);
         assert_eq!(ep0[0], 2, "{tag}: baseline Terminal end_places == 2");
         assert_eq!(a.w.svc.lines[l as usize].ends[0].why, None, "{tag}: baseline has no crossover missing");
@@ -1398,6 +1400,7 @@ fn t7319_terminal_mid_placed_and_deleted_drops_waited_legs() {
     assert_eq!(a.commit(Op::Station { node: term, data: Some(td) }, EditMode::free(false)), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[far, term], 4, 2, 1, 4, 0xff0000, "T".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert!(a.w.svc.lines[l as usize].running);
     let before = live(&a);
     let e_mid = edge_at(&a, 400.0, 0.0);
@@ -1985,6 +1988,7 @@ fn t7337_running_terminal_line_takes_drawn_scissors_when_constructed() {
     crate::track::wasm::test_util::auto_off(&mut a);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     let look = |a: &mut TrackApi| {
         a.settle_owed();
         let s = &a.w.svc.lines[l as usize];
@@ -2421,6 +2425,7 @@ fn t7339_lengthened_terminal_builds_its_leg_again_beside_a_drawn_one() {
     assert_eq!(a.commit(Op::Station { node: term, data: Some(d) }, EditMode::free(false)), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[far, term], 4, 2, 1, 4, 0xff0000, "T".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     let turns_on_two = |a: &TrackApi| a.w.svc.lines[l as usize].ends.iter().any(|e| e.places() == 2);
     t7337_assert_runs_on_built_track(&mut a, l);
     assert!(turns_on_two(&a), "both legs in use");

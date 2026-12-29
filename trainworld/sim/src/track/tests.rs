@@ -147,7 +147,7 @@ pub fn unhome(w: &mut TrackWorld, n: u32) {
     w.reload();
 }
 
-/// T-2986: a terminal at every station that is a dead end, so its lines turn on both platforms (a
+/// T-2986: a terminal at every station that is a dead end and A clicked there, so its lines turn on both platforms (a
 /// test about something else keeps the capacity it was written with). Bought as the player buys it, so the lines
 /// ending there get the terminal's scissors (T-5049).
 pub fn terminals_at_dead_ends(w: &mut TrackWorld) {
@@ -161,6 +161,7 @@ pub fn terminals_at_dead_ends(w: &mut TrackWorld) {
     }
     let mut a = super::wasm::TrackApi::of_world(std::mem::replace(w, world()));
     assert_eq!(a.set_station_upgrade(&ends, TERMINAL, true), 0, "{}", a.issue_text());
+    super::wasm::test_util::light_all_ends(&mut a);
     *w = a.into_world();
 }
 
@@ -203,6 +204,7 @@ fn line_with(w: &mut TrackWorld, stops: &[u32], tph: [f32; 3], headway: bool) ->
     let id = w.net.alloc_line();
     let d = line_data(w, stops, id, Some([0; 3]));
     let (op, _) = super::wasm::mend::cycle_line(w, id, d);
+    let op = with_line_data(op, &|d| light(&w.net, d));
     w.apply(op.clone()).unwrap();
     let trains = trains_for(w, id, tph);
     w.undo().unwrap().unwrap();
@@ -214,6 +216,41 @@ fn line_with(w: &mut TrackWorld, stops: &[u32], tph: [f32; 3], headway: bool) ->
     }))
     .unwrap();
     id
+}
+
+/// The platforms A gives each automatic end of `line` at a Terminal, None for one with a list already, 0 for one elsewhere.
+fn end_lists(net: &Network, line: &LineData) -> [Option<u16>; 2] {
+    let terminal = |n: u32| net.station_upgrades(n) & super::upgrades::TERMINAL != 0;
+    line.circuit.runs().each_ref().map(|run| {
+        let s = run.last().filter(|s| !s.is_pinned() && (s.lit == 0 || !terminal(s.node)))?;
+        Some(if terminal(s.node) { net.end_pair(s) } else { 0 })
+    })
+}
+
+fn light(net: &Network, d: &mut LineData) {
+    let lists = end_lists(net, d);
+    for (r, keys) in lists.into_iter().enumerate() {
+        let Some(keys) = keys else { continue };
+        d.circuit.change_stop(r, d.circuit.runs()[r].len() - 1, |s| {
+            s.lit = 0;
+            s.light(keys);
+        });
+    }
+}
+
+/// The edit that clicks A at every automatic end of a line at a Terminal, the blueprint ones without the button included, and
+/// clears the lists of ends without one, as selling a Terminal does. None where nothing changes.
+pub fn light_op(net: &Network) -> Option<Op> {
+    let ops: Vec<Op> = (0..net.line_count() as u32)
+        .filter(|&id| net.line_ok(id) && !net.is_bus(id) && !net.is_ferry(id))
+        .filter_map(|id| {
+            let was = net.line_data(id)?;
+            let mut d = was.clone();
+            light(net, &mut d);
+            (d.circuit != was.circuit).then_some(Op::Line { id, data: Some(d) })
+        })
+        .collect();
+    (!ops.is_empty()).then_some(Op::Batch(ops))
 }
 
 /// Whole trains that run line `id` at about `tph` an hour a level over its round trip now.
@@ -1235,6 +1272,8 @@ fn shared_track_splits_its_capacity() {
     for n in [ns[1], ns[3]] {
         super::wasm::TrackApi::apply_terminal_with_scissors(&mut w, n, true);
     }
+    let op = light_op(&w.net).unwrap();
+    w.apply(op).unwrap();
     set_counts(&mut w, long, [40, 4, 2]);
     set_counts(&mut w, short, [40, 4, 2]);
     assert!((fullest(&w, HIGH) - 1.0).abs() < 1e-4, "{}", fullest(&w, HIGH));
@@ -1259,6 +1298,7 @@ pub(super) fn new_line(w: &mut TrackWorld, stops: &[u32], trains: [u32; 3]) -> u
     let id = w.net.alloc_line();
     let d = line_data(w, stops, id, Some(trains));
     let (op, _) = super::wasm::mend::cycle_line(w, id, d);
+    let op = with_line_data(op, &|d| light(&w.net, d));
     w.apply(op).unwrap();
     id
 }

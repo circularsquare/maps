@@ -795,6 +795,7 @@ mod tests {
         {
             let mut a = crate::track::wasm::TrackApi::of_world(std::mem::replace(&mut w, world()));
             assert_eq!(a.set_station_upgrade(&[br], TERMINAL, true), 0, "{}", a.issue_text());
+            crate::track::wasm::test_util::light_all_ends(&mut a);
             w = a.into_world();
         }
         let ep_a2 = w.svc.lines[a_line as usize].end_places(&w.net, a_line as usize);

@@ -75,6 +75,18 @@ impl TrackApi {
             self.issues.clear();
             return 1;
         }
+        // (trains turn back on several platforms only at a Terminal, E30)
+        if bit == upgrades::TERMINAL && !on {
+            let gone: Vec<u32> = ops.iter().filter_map(|op| if let Op::Station { node, .. } = op { Some(*node) } else { None }).collect();
+            for l in self.rail_lines() {
+                let listed = |s: &crate::track::runs::RunStop| s.lit != 0 && gone.contains(&s.node);
+                if self.w.net.line_runs(l).iter().flatten().any(listed) {
+                    let mut d = self.w.net.line_data(l).unwrap();
+                    d.circuit.each_stop(|s| if listed(s) { s.lit = 0 });
+                    ops.push(Op::Line { id: l, data: Some(d) });
+                }
+            }
+        }
         // T-5049, T-5350: turning Terminal on lays the opposing crossover of the two-way (scissors) crossover
         // for any line already terminating here (built on built station+track at the quoted upgrade price,
         // blueprint on blueprint, degrading cleanly if room only allows one leg); turning it off cleans up
