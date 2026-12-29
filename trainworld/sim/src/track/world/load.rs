@@ -192,6 +192,7 @@ impl TrackWorld {
             }).collect());
         }
         // keep_backs checks both runs, including stops omitted from both in older saves.
+        let mark_old = std::mem::take(&mut self.net.one_way_marks_old);
         for l in 0..self.net.line_count() as u32 {
             if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) { continue; }
             if load
@@ -201,6 +202,15 @@ impl TrackWorld {
                 fill_ops |= self.drop_no_track_stops(l);
             }
             if self.net.line_exact[l as usize] { continue; }
+            // Settling can add a passed station to the other run at no extra route cost.
+            if mark_old && !self.net.line_runs(l)[1].is_empty() {
+                let mut runs = self.net.line_runs(l).clone();
+                if crate::track::runs::mark_ones(&self.net, &mut runs) {
+                    let mut d = self.net.line_data(l).unwrap();
+                    d.circuit.set_runs(&self.net, runs);
+                    fill_ops |= self.net.set_line(l, Some(d)).is_ok();
+                }
+            }
             if crate::track::runs::has_unserved(self.net.line_runs(l), self.net.line_stops(l)) {
                 let mut d = self.net.line_data(l).unwrap();
                 d.circuit.update_runs(&self.net, |runs| crate::track::runs::serve_unserved(runs, &d.stops));

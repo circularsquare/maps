@@ -123,6 +123,14 @@ fn t7554_both_laps_of_a_loop_list_every_stop() {
 /// R18: one-sided stops staggered along a street, alternately out and back, stay in street order on the list.
 #[test]
 fn t7500_staggered_one_sided_stops_keep_street_order() {
+    #[track_caller]
+    fn with_runs(a: &mut TrackApi, l: u32, stops: [Vec<u32>; 2]) {
+        let mut d = a.w.net.line_data(l).unwrap();
+        d.circuit.set_runs(&a.w.net, stops.map(|run| run.into_iter().map(RunStop::auto).collect()));
+        assert!(crate::track::net::CycleInput::on_track(&a.w.net, l, &mut d, crate::track::net::View::Planned));
+        assert_eq!(a.run(crate::track::world::Op::Line { id: l, data: Some(d) }), 0, "{}", a.issue_text());
+    }
+
     let mut s = scenes::double_line();
     let mut street = vec![s.west];
     for (x, y, name) in [(600.0, -10.0, "Out1"), (800.0, 10.0, "Back1"), (1000.0, -10.0, "Out2"), (1200.0, 10.0, "Back2")] {
@@ -145,6 +153,12 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     ]);
     assert_eq!(net.line_stops(l), street);
     assert!(net.check_line(l).is_ok(), "{:?}", net.check_line(l));
+
+    assert_eq!(s.a.set_line_exact(l, true), 0);
+    assert_eq!(s.a.set_line_exact(l, false), 0);
+    assert!(!s.a.w.net.line_runs(l)[0][1].one);
+    assert_eq!(s.a.set_station_tracks(street[1], false), 0, "{}", s.a.issue_text());
+    assert!(s.a.w.net.line_run_stops(l).iter().all(|run| run.contains(&street[1])));
 
     // Line L with Mid the return's alone and Next the outward's alone, and a waypoint each way, its lists in the order
     // an earlier build stored: a rename puts them in street order with each waypoint still on its own stretch.
@@ -221,28 +235,109 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
     assert_eq!(state(&a), after);
 
-    // T-8065: two-way, not Exact, the way back alone stopping at a station the way out never passes. An older build's
-    // save lists it, and loading and the next edit keep it there.
+    let load_old = |a: &mut TrackApi| {
+        let mut b = api();
+        b.set_load_level(crate::track::save::ONE_WAY_MARKS_LEVEL - 1);
+        assert!(b.load(&a.save()));
+        b
+    };
+
+    // Older lists sometimes omitted a return stop that the outward track never passed.
     let s = scenes::double_ring();
     let mut a = s.a;
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[s.st_a, s.st_c], 4, 2, 2, 0, 0, "L".into()), 0, "{}", a.issue_text());
-    let passes = |a: &TrackApi, n: u32| a.w.net.line_path(l).iter().any(|&p| { let (x, y) = a.w.net.path_nodes(p); x == n || y == n });
-    let other = if passes(&a, s.st_b) { s.st_d } else { s.st_b };
-    let mut d = a.w.net.line_data(l).unwrap();
-    d.circuit.set_runs(&a.w.net, [vec![s.st_a, s.st_c], vec![s.st_c, other, s.st_a]].map(|run| run.into_iter().map(RunStop::auto).collect()));
-    assert!(crate::track::net::CycleInput::on_track(&a.w.net, l, &mut d, crate::track::net::View::Planned));
-    a.w.apply(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
-    let (net, i, list) = (&mut a.w.net, l as usize, [s.st_a, other, s.st_c]);
-    assert!(net.check_line(l).is_ok(), "premise: {:?}", net.check_line(l));
-    net.line_stops[i] = net.stops.replace(net.line_stops[i], &list);
-    let mut b = api();
-    assert!(b.load(&a.save()));
-    assert!(!passes(&b, other) && b.line_exact_asymmetric(l), "premise: the way back has its own track");
-    assert_eq!(b.w.net.line_stops(l), list, "loaded");
-    assert_eq!(b.set_line_look(l, "M".into(), 0), 0, "{}", b.issue_text());
-    assert_eq!(b.w.net.line_stops(l), list, "edited");
-    assert!(b.w.net.back_rows(l).contains(&other), "the way back still stops there");
+    let passes = |a: &TrackApi, l, n: u32| a.w.net.line_path(l).iter().any(|&p| { let (x, y) = a.w.net.path_nodes(p); x == n || y == n });
+    let other = if passes(&a, l, s.st_b) { s.st_d } else { s.st_b };
+    let ways = [vec![s.st_a, s.st_c], vec![s.st_c, other, s.st_a]];
+    with_runs(&mut a, l, ways.clone());
+    let list = [s.st_a, other, s.st_c];
+    let kept = |b: &TrackApi| {
+        assert!(!passes(b, l, other) && !b.line_exact_asymmetric(l), "the way back has its own track but shares the list");
+        assert_eq!(b.w.net.line_stops(l), list);
+        assert_eq!(b.w.net.line_run_stops(l), ways);
+        assert!(b.w.net.line_runs(l)[1][1].one);
+        assert!(b.w.net.back_rows(l).contains(&other));
+        assert!(b.w.net.check_line(l).is_ok(), "{:?}", b.w.net.check_line(l));
+    };
+    for stored in [&list[..], &ways[0][..]] {
+        let (net, i) = (&mut a.w.net, l as usize);
+        assert!(net.check_line(l).is_ok(), "premise: {:?}", net.check_line(l));
+        net.line_stops[i] = net.stops.replace(net.line_stops[i], stored);
+        let mut b = load_old(&mut a);
+        kept(&b);
+        assert_eq!(b.set_line_look(l, "M".into(), 0), 0, "{}", b.issue_text());
+        kept(&b);
+        assert_eq!(b.set_line_exact(l, true), 0);
+        assert_eq!(b.set_line_exact(l, false), 0);
+        kept(&b);
+    }
+
+    let s = scenes::double_ring();
+    let mut a = s.a;
+    let l = a.new_line_id();
+    let laps = [vec![s.st_a, s.st_b, s.st_c, s.st_a], vec![s.st_d, s.st_c, s.st_b, s.st_d]];
+    assert_eq!(a.set_line_with_trains(l, &laps[0], 4, 2, 2, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_one_way(l, false), 0);
+    with_runs(&mut a, l, laps.clone());
+    let b = load_old(&mut a);
+    assert_eq!(b.w.net.line_run_stops(l), laps);
+    assert!(b.line_exact_asymmetric(l) && b.w.net.check_line(l).is_ok());
+
+    let (mut a, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[st[0], st[2]], 4, 2, 0, 0, 0, "L".into()), 0);
+    assert_eq!(a.set_line_exact(l, true), 0);
+    with_runs(&mut a, l, [vec![st[0], st[2]], vec![st[2], st[1], st[0]]]);
+    assert!(!a.w.net.station_built(st[1]));
+    assert_eq!(a.set_line_exact(l, false), 0);
+    assert!(a.w.net.line_runs(l)[1][1].one);
+    // The way out already passes B. A first settle without the mark could add B at no cost.
+    a.w.net.update_line_runs(l, |runs| runs[1][1].one = false);
+    let b = load_old(&mut a);
+    assert_eq!(b.w.net.line_run_stops(l), [vec![st[0], st[2]], vec![st[2], st[1], st[0]]]);
+    assert!(b.w.net.line_runs(l)[1][1].one);
+
+    let lost = |a: &TrackApi, l: u32| {
+        a.edit_impact().chunks_exact(3)
+            .filter(|row| row[0] as u32 == l && row[1] as u8 == crate::track::world::Impact::LostStop as u8)
+            .map(|row| row[2] as u32).collect::<Vec<_>>()
+    };
+    let (mut a, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+    draw_xo(&mut a, 2200.0, 2.0, 2300.0, -2.0);
+    assert_eq!(a.construct_all(), 0);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &st[..2], 4, 2, 0, 0, 0, "L".into()), 0);
+    assert_eq!(a.set_line_exact(l, true), 0);
+    with_runs(&mut a, l, [vec![st[0], st[2]], vec![st[2], st[1], st[0]]]);
+    assert!(!a.w.net.line_stops(l).contains(&st[1]));
+    assert!(a.w.net.line_run_stops(l)[1].contains(&st[1]));
+    assert!(lost(&a, l).is_empty(), "the return still calls at the former end");
+    assert_eq!(a.remove_station(st[1]), 0, "{}", a.issue_text());
+    assert_eq!(lost(&a, l), [st[1]]);
+
+    // The two arcs of the ring have no shared trunk. Here both ways can take a new stop.
+    let scenes::SplitDoubles { mut a, w: [west, _], east, north, south, .. } = scenes::split_doubles(api());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[west, east], 4, 2, 0, 0, 0, "L".into()), 0);
+    let other = if passes(&a, l, north) { south[0] } else { north };
+    assert_eq!(a.set_line_exact(l, true), 0);
+    with_runs(&mut a, l, [vec![west, east], vec![east, other, west]]);
+    assert!(!a.w.net.line_runs(l)[1][1].one);
+    assert_eq!(a.set_line_exact(l, false), 0);
+    let mut old = load(a.save());
+    old.w.net.update_line_runs(l, |runs| runs[1][1].one = false);
+    let migrated = load_old(&mut old);
+    for mut b in [migrated, a] {
+        assert!(b.w.net.line_runs(l)[1][1].one);
+        let piece = scenes::piece_near(&b, 950.0, 0.0);
+        assert_eq!(b.add_station(2, piece, 950.0, 0.0, 60, "New".into()), 0, "{}", b.issue_text());
+        assert_eq!(b.construct_all(), 0, "{}", b.issue_text());
+        let new = scenes::station_named(&b, "New");
+        assert_eq!(b.add_stop(l, new), 0, "{}", b.issue_text());
+        assert_eq!(b.w.net.line_run_stops(l), [vec![west, new, east], vec![east, other, new, west]]);
+        assert!(b.w.net.check_line(l).is_ok(), "{:?}", b.w.net.check_line(l));
+    }
 }
 
 fn has_offer(t: &mut TrackApi) -> bool {

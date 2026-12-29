@@ -41,7 +41,7 @@ pub(super) struct Frozen {
     pub(super) live: Vec<bool>,
     pub(super) broken: Vec<bool>,
     pub(super) built: Vec<bool>,
-    pub(super) stops: Vec<Vec<u32>>,
+    stops: Vec<Vec<u32>>,
     runs: Vec<Option<Runs>>,
     pub(super) vias: Vec<usize>,
     /// The return each valid line ran before the edit (`back_path` is worked out live, so after it it is the new one).
@@ -56,6 +56,19 @@ pub(super) struct Frozen {
     pub(super) ways: Vec<u8>,
 }
 
+// An Exact line's list can omit a station still served on the way back.
+fn served_stations(net: &Network, l: u32) -> Vec<u32> {
+    let [out, back] = net.line_runs(l);
+    let mut stations = if out.is_empty() && back.is_empty() {
+        net.line_stops(l).to_vec()
+    } else {
+        out.iter().chain(back).map(|s| s.serves).collect()
+    };
+    stations.sort_unstable();
+    stations.dedup();
+    stations
+}
+
 impl Frozen {
     pub(super) fn capture(net: &Network, info: &OpInfo, drawn_xos: &[u32], was_built: impl Fn(u32) -> bool) -> Self {
         let n = net.line_count();
@@ -66,7 +79,7 @@ impl Frozen {
             live.push(ok);
             broken.push(brk);
             built.push(is_built);
-            stops.push(if ok { net.line_stops(l).to_vec() } else { vec![] });
+            stops.push(if ok { served_stations(net, l) } else { vec![] });
             runs.push(None);
             vias.push(if ok { net.circuit(l).all_vias().count() } else { 0 });
             let back = (ok && !brk).then(|| net.back_path(l).unwrap_or_default());
@@ -599,10 +612,11 @@ impl TrackWorld {
         for &l in pool {
             let li = l as usize;
             if !was.live.get(li).copied().unwrap_or(false) || !is_rail_parent(net, l) { continue; }
-            let now_stops = net.line_stops(l);
+            let now_stops = served_stations(net, l);
+            let mut lost = was.stops[li].iter().filter(|st| now_stops.binary_search(st).is_err()).peekable();
             // (a line that loses a stop is rerouted by it: the lost stop says more)
-            if was.stops[li].iter().any(|st| !now_stops.contains(st)) { rows.retain(|r| !(r.line == l && r.kind == Impact::Rerouted)); }
-            for &st in &was.stops[li] { if !now_stops.contains(&st) { rows.push(LineImpact { line: l, kind: Impact::LostStop, at: st }); } }
+            if lost.peek().is_some() { rows.retain(|r| !(r.line == l && r.kind == Impact::Rerouted)); }
+            rows.extend(lost.map(|&at| LineImpact { line: l, kind: Impact::LostStop, at }));
             let (now_brk, was_brk) = (net.line_broken[li], was.broken[li]);
             if now_brk && !was_brk {
                 rows.retain(|r| !(r.line == l && matches!(r.kind, Impact::Rerouted | Impact::Bridged)));
@@ -612,7 +626,7 @@ impl TrackWorld {
             } else if !now_brk && !was_brk && !rows.iter().any(|r| r.line == l && r.kind == Impact::Bridged) {
                 if let Some(before) = &was.runs[li] {
                     for at in stops_moved(before, net.line_runs(l)) {
-                        if now_stops.contains(&at) { rows.push(LineImpact { line: l, kind: Impact::StopMoved, at }); }
+                        if net.line_stops(l).contains(&at) { rows.push(LineImpact { line: l, kind: Impact::StopMoved, at }); }
                     }
                 }
             }

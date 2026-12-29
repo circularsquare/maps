@@ -532,7 +532,7 @@ fn rail_line(net: &Network, l: u32, detail: RailDetail) -> LineSvc {
     let stops = ls.stops.as_slice();
     let Some(input) = CycleInput::of(net, l, &d, crate::track::net::View::of_built(built)) else { return ls };
     let cycle = input.runs();
-    let (back_stops, back_rows) = d.back.as_ref().map(|_| d.return_rows(net)).unwrap_or_default();
+    let (back_stops, back_rows) = d.back.as_ref().map(|_| d.return_rows()).unwrap_or_default();
     let back = d.back.filter(|_| !cycle.one_way).map(|b| (back_stops, b.path));
     let (fwd_stops, fwd_rows) = service_rows(cycle.exact[0], stops, false);
     ls.kind = crate::track::net::stops_loop_kind(stops, net.line_balloon(l));
