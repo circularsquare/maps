@@ -841,13 +841,25 @@ fn t7230_held_rails_rows_are_constructs_rails() {
             return (false, out);
         }
         let full = buf[0] != 0.0;
-        let mut k = 1;
+        let mut k = 2;
+        let mut pieces = BTreeMap::new();
+        for _ in 0..buf[1] as usize {
+            let (e, len) = (buf[k] as u32, buf[k + 1] as usize);
+            k += 2;
+            assert!(pieces.insert(e, buf[k..k + len].to_vec()).is_none(), "piece {e} sent twice");
+            k += len;
+        }
         while k + 1 < buf.len() {
             let id = buf[k] as u32;
             let len = buf[k + 1] as usize;
             k += 2;
-            out.insert(id, buf[k..k + len].to_vec());
+            let parts = buf[k..k + len].iter().map(|&e| pieces[&(e as u32)].clone()).collect();
+            // A full list of rails excludes box-only entries. Patches also carry drops.
+            if !full || len != 0 {
+                out.insert(id, if len == 0 { vec![] } else { super::polylines::join_packed(parts, RAIL_STRIDE, PT_STRIDE) });
+            }
             k += len;
+            k += 1 + buf[k] as usize;
         }
         assert_eq!(k, buf.len());
         (full, out)
@@ -940,8 +952,8 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     assert!(b.w.net.station_planned(av2));
     let before2 = snapshot_rails(&b.w.net, 2.0);
     let (_, by_node2) = parse(&b.held_rails_rows(&[], &[av2]));
-    let held_av2 = by_node2.get(&av2).expect("held station with non-empty before");
-    let held_tracks2 = extract_tracks(held_av2);
+    assert!(by_node2[&av2].is_empty(), "the whole four-track piece is still in the blueprint");
+    let held_tracks2 = extract_tracks(&b.rail_polylines_of(&[e2]));
     assert!(!held_tracks2.is_empty());
     let net_b = &b.w.net;
     let shift2_m = held_tracks2.iter().flat_map(|&(he, hk, ref hpts)| {
@@ -955,7 +967,7 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     let built_rails2 = rail_polylines_in(&b.w.net, &[e2]);
     let built_tracks2 = extract_tracks(&built_rails2);
     assert_eq!(held_tracks2.len(), built_tracks2.len());
-    assert_rails_kept("held_rails_rows with non-empty before must equal Construct's rails (1 mm)", &b.w.net, &held_tracks2, 1.0);
+    assert_rails_kept("planned rails with non-empty before must equal Construct's rails (1 mm)", &b.w.net, &held_tracks2, 1.0);
 
     // Unbuilt held station whose change moves nothing (2-track island with one side laid, other held in `face_plan`): no rows.
     {
@@ -1000,7 +1012,11 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     let assert_matches_construct = |label: &str, a: &mut TrackApi, st: u32, piece: u32| {
         assert!(a.w.net.station_built(st) && a.w.net.station_planned(st), "{label}: expected built held station");
         let before = snapshot_rails(&a.w.net, 2.0);
-        let (fn_, by_n) = parse(&a.held_rails_rows(&[], &[st]));
+        let rows = a.held_rails_rows(&[], &[st]);
+        let planned_box = a.planned_platform_box(st);
+        assert!(rows[rows.len() - planned_box.len()..].iter().zip(&planned_box).all(|(x, y)| x.to_bits() == y.to_bits()),
+            "{label}: the overlay and planned platforms use one box");
+        let (fn_, by_n) = parse(&rows);
         let (fe_, by_e) = parse(&a.held_rails_rows(&[piece], &[]));
         let (fa_, by_a) = parse(&a.held_rails_rows(&[], &[]));
         assert!(!fn_ && !fe_ && fa_, "{label}: full flags");
@@ -1020,6 +1036,11 @@ fn t7230_held_rails_rows_are_constructs_rails() {
 
         // Construct lays the spread; held rows equal Construct's rails (1 mm) and Construct drops the row.
         assert_eq!(a.construct_all(), 0, "{label}: {}", a.issues());
+        let built_box = a.planned_platform_box(st);
+        assert_eq!(planned_box.len(), built_box.len());
+        for (x, y) in planned_box.iter().zip(built_box) {
+            assert!((x - y).abs() < 0.001 || x.is_nan() && y.is_nan(), "{label}: box {x} became {y}");
+        }
         let held_tracks = extract_tracks(&held_buf);
         let built_tracks = extract_tracks(&rail_polylines_in(&a.w.net, &[piece]));
         assert_eq!(held_tracks.len(), built_tracks.len(), "{label}: track count");
@@ -1075,10 +1096,15 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         let (right, rows) = pic_rows(&c, st);
         assert_eq!(c.set_platform_edges(st, rows[0].1.unwrap(), right, 1, 1), 0, "{}", c.issues());
         assert!(c.w.net.station_built(st) && c.w.net.station_planned(st));
-        let (_, by_n) = parse(&c.held_rails_rows(&[], &[st]));
+        let patch = c.held_rails_rows(&[], &[st]);
+        assert_eq!(patch[4] as usize, c.planned_platform_box(st).len(), "waiting side needs its box");
+        let (_, by_n) = parse(&patch);
         assert_eq!(by_n.get(&st).map(Vec::as_slice), Some(&[][..]), "no-move held change must emit no rows");
         let (fa, by_a) = parse(&c.held_rails_rows(&[], &[]));
         assert!(fa && by_a.is_empty(), "no-move held change must not appear in full pass");
+        assert!(c.held_rails_rows(&[], &[])[4] > 0.0);
+        assert_eq!(c.undo(), 0);
+        assert_eq!(c.held_rails_rows(&[], &[st]), vec![0.0, 0.0, st as f64, 0.0, 0.0]);
     }
 
     // 4. Built station whose stored spread was carried through a track cut inside its S-curve: a no-move outer edge still gives no rows.
@@ -1225,6 +1251,9 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         assert!(gap_mm(&planned[0], &built) < SAME_MM, "built track and the running line stay");
         let (_, rows) = parse(&c.held_rails_rows(&[main], &[]));
         assert_eq!(rows[&held[0]], rows[&held[1]], "one piece has one set of rails after Construct");
+        let overlay = extract_tracks(&rows[&held[0]]);
+        assert_eq!(overlay.iter().filter(|r| r.0 == main).count(), 2, "only the original double in the overlay");
+        assert!(overlay.iter().all(|&(e, key, _)| c.w.net.is_laid(Shown::Track(e, key))));
 
         // Only drawing reads the kept layout.
         let figures = |c: &mut TrackApi| (c.save(), c.blueprint_cost(), c.w.net.line_path(waits).to_vec());

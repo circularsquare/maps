@@ -365,7 +365,8 @@ impl Network {
         }
         let pieces: BTreeSet<u32> = diff.iter().flat_map(|m| m.pieces.iter().copied()).collect();
         let pieces: Vec<u32> = pieces.into_iter().collect();
-        let mut stations: BTreeSet<u32> = self.about(&pieces).stations.into_iter().filter(|&n| !self.station_built(n)).collect();
+        let mut stations: BTreeSet<u32> = self.about(&pieces).stations.into_iter()
+            .filter(|&n| !self.is_laid(Shown::Station(n)) || self.station_faces_any(n, face_blueprint)).collect();
         stations.extend(diff.iter().flat_map(|m| m.stations.iter().copied()));
         let nodes = stations.into_iter().flat_map(|n| self.station_of(n).map_or_else(|| vec![n], |s| self.station_nodes(s).to_vec())).collect();
         HeldMoved { pieces, nodes }
@@ -385,26 +386,35 @@ impl Network {
         self.held_layout(false)
     }
 
-    /// The held stations an edit of `edges` and `nodes` reached (all of them for neither), each with `read` of its group's
-    /// pieces in Construct's layout, or None where Construct moves nothing. A named node that holds nothing has None too.
-    /// A group sharing a piece with one reached comes with it, as one layout has both.
-    pub(crate) fn held_reads<T: Clone>(&self, edges: &[u32], nodes: &[u32], read: impl Fn(&Network, &[u32]) -> T) -> Vec<(u32, Option<T>)> {
+    /// A group sharing a piece with one reached comes with it, as one layout has both. Empty lists remove old overlays.
+    pub(crate) fn held_reads(&self, edges: &[u32], nodes: &[u32]) -> BTreeMap<u32, (Vec<u32>, Vec<u32>)> {
         let full = edges.is_empty() && nodes.is_empty();
         let reach = self.edit_reach(edges, nodes);
         let moving = || self.held.groups.values().filter_map(|g| self.held.moved.get(&g.active[0]).map(|m| (g, m)));
         let on: BTreeSet<u32> = moving().filter(|(g, m)| full || g.reads.meets(&reach) || !m.pieces.is_disjoint(&reach.pieces)).flat_map(|(_, m)| m.pieces.iter().copied()).collect();
-        let mut asked: BTreeSet<u32> = reach.stations.into_iter().filter(|&n| self.is_held(n)).collect();
+        let mut asked: BTreeSet<u32> = reach.stations.iter().copied().filter(|&n| self.is_held(n)).collect();
         asked.extend(nodes.iter().flat_map(|&n| [n, self.spread_node(n)]));
-        // (stations on one long piece have the same list)
-        let (mut out, mut got_of) = (vec![], BTreeMap::new());
-        for (g, m) in moving().filter(|(_, m)| !m.pieces.is_disjoint(&on)) {
-            let got = got_of.entry(&m.pieces).or_insert_with(|| self.in_construct_layout(|net| read(net, &m.pieces.iter().copied().collect::<Vec<_>>())));
+        let mut out = BTreeMap::new();
+        let mut seen = BTreeSet::new();
+        for g in self.held.groups.values() {
+            let moved = self.held.moved.get(&g.active[0]);
+            if !full && !g.reads.meets(&reach) && !moved.is_some_and(|m| !m.pieces.is_disjoint(&on)) {
+                continue;
+            }
+            let touched: Vec<_> = moved.into_iter().flat_map(|m| m.pieces.iter().copied()).filter(|&e| self.edge_ok(e)).collect();
+            // A station need not push any track itself to stand on one that moves.
+            let ends = touched.iter().flat_map(|&e| self.piece_nodes(e)).filter(|&n| self.is_station(n));
+            let mut boxes: Vec<_> = self.anchors_covering(&touched).into_iter().chain(ends).chain(g.active.iter().copied())
+                .filter_map(|n| self.station_of(n)).flat_map(|s| self.station_nodes(s).iter().copied())
+                .filter(|&n| self.is_laid(Shown::Station(n)) && seen.insert(n)).collect();
+            let pieces: Vec<_> = touched.into_iter().filter(|&e|
+                self.piece_tracks(e).any(|t| self.is_laid(Shown::Track(e, self.track(t).key)))).collect();
             for &n in g.active.iter().filter(|&&n| self.is_held(n)) {
                 asked.remove(&n);
-                out.push((n, Some(got.clone())));
+                out.insert(n, (pieces.clone(), std::mem::take(&mut boxes)));
             }
         }
-        out.extend(asked.into_iter().map(|n| (n, None)));
+        out.extend(asked.into_iter().map(|n| (n, Default::default())));
         out
     }
 }

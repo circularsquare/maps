@@ -10,7 +10,9 @@ import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import { kAtY } from "./geo";
 import { live } from "./live";
+import { plannedSlotLines } from "./movePlan";
 import { nearestPoint, slotLines } from "./trackStrokes";
+import { hidden } from "./visibility";
 
 export type TrackAsk = "whole" | "piece";
 
@@ -106,10 +108,14 @@ export function trackUnder(edge: number, at: [number, number] | null): OneTrack 
   if (lines.length !== e.tracks) return null;
   const [x, y] = at ?? middle(pts);
   let best = Infinity, slot = 0;
-  lines.forEach((l, s) => {
+  const consider = (l: Float32Array, s: number) => {
     const d = nearestPoint(l, x, y)[2];
     if (d < best) [best, slot] = [d, s];
-  });
+  };
+  lines.forEach(consider);
+  const strokes = live.overlay?.renderer.movePlanSrc;
+  const plan = strokes && !hidden.blueprints ? plannedSlotLines(strokes, edge) : undefined;
+  plan?.order.forEach((t, s) => consider(plan.tracks[t], s));
   return { edge, slot };
 }
 

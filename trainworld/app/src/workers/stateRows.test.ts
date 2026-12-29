@@ -70,6 +70,37 @@ for (const got of [first, second]) {
 
 console.log("stateRows: edits after a water mask keep their quick reply; ok");
 
+// A waiting side can change the overlay without moving a rail or changing the station's laid faces.
+{
+  const edge = state.edges[0].id;
+  assert(api.add_station_as(3, edge, 0, 0, 120, "Mid", 1, 2, 0, 0) === 0, "island");
+  const station = api.last_stations()[0];
+  // Without a line the worker always walks the full network.
+  const other = state.edges[1];
+  assert(api.add_station(1, other.a, 0, 0, 200, "P") === 0, "west");
+  const west = api.last_stations()[0];
+  assert(api.add_station(1, other.b, 0, 0, 200, "Q") === 0, "east");
+  const east = api.last_stations()[0];
+  assert(api.set_line_with_trains(api.new_line_id(), Uint32Array.of(west, east), 4, 2, 0, 0, 0, "L") === 0, "line");
+  assert(api.construct_all() === 0, "build island");
+  api.settle_owed();
+  read();
+  const pic = api.station_picture(station);
+  assert(api.set_platform_edges(station, pic[10], pic[0], 1, 1) === 0, "wait for outer side");
+  const overlay = () => {
+    const next = rows.log.next;
+    read();
+    const change = rows.log.since(next, true);
+    assert(change?.ids[1].has(station), "overlay reads the station again");
+    return api.held_rails_rows(Uint32Array.from(change.ids[0]), Uint32Array.from(change.ids[1]));
+  };
+  const patch = overlay();
+  assert(patch[1] === 0 && patch[2] === station && patch[4] > 0, "box without rails");
+  assert(api.undo() === 0, "undo waiting side");
+  const drop = overlay();
+  assert(drop[2] === station && drop[4] === 0, "undo drops the box");
+}
+
 // docs/ui-inspectors.md "Stops" (The track chip): a nearby station on another track changes a stop's choices
 // (`line_stop_picks`), so the line's kept row stays equal to a fresh whole read without stamping the line.
 {

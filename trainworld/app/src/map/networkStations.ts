@@ -681,14 +681,15 @@ export function buildStations(
     const pts = edgePts.get(e!);
     const perM = 1 / Math.cos(n.lat * Math.PI / 180);
     const halfM = n.platform / 2 * perM;
+    const { line, slotOffs, lineOffs, beside, faces } = n.plannedFrame!;
     const sh0 = n.anchor !== undefined
-      ? (n.line && n.line.length === 2 * PLATFORM_POINTS
-          ? shapeFromPoints(worldLineToLocal(n.line, n.x, n.y, p[0], p[1], (x, y) => toLocal(...packToLngLat(x, y), WORLD_ANCHOR)), halfM)
+      ? (line && line.length === 2 * PLATFORM_POINTS
+          ? shapeFromPoints(worldLineToLocal(line, n.x, n.y, p[0], p[1], (x, y) => toLocal(...packToLngLat(x, y), WORLD_ANCHOR)), halfM)
           : { mx: 0, my: 0, ax: Math.cos(n.heading) * halfM, ay: -Math.sin(n.heading) * halfM, phi: 0 })
       : platformShape(ids.map((id) => way(n.id, id)), 0, halfM);
     const end = n.anchor === undefined && pts?.length ? { first: way(n.id, ids[0]), pts, atA: pe0.a === n.id } : undefined;
     const tram = !!(isTram(n) || n.brtStation);
-    for (const span of stationSpans(n.slotOffs, n.plannedSlots, true, end, n.lineOffs, n.faces, { lat: n.lat, beside: n.beside, tram })) {
+    for (const span of stationSpans(slotOffs, n.plannedSlots, true, end, lineOffs, faces, { lat: n.lat, beside, tram })) {
       const { sh, half } = spanBox(sh0, perM, span);
       planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | (tram ? ST_TRAM : 0), sh, half });
     }
