@@ -45,7 +45,46 @@ PACKS = os.path.join(TW, "data", "packs")
 TOUCH_M = 500.0  # units this close are one piece (world_plan.TOUCH_M)
 
 
-def load_units(iso):
+def check_fallback_moves(iso, fallback, by, owner):
+    """Refuse a moved unit loaded past the plan state when most of its land lies on units any row already holds
+    (any level or id), or when the plan state would leave it out as another country's land (state_lost / de_facto)."""
+    if not fallback:
+        return
+    import plan_sources
+    import shapely
+    import world_plan
+    held_ids = [u for u in owner if u in by]
+    held_geoms = [by[u].geom for u in held_ids]
+    htree = shapely.STRtree(held_geoms) if held_geoms else None
+    ne, netree = plan_sources.ne_cached()
+    for uid in fallback:
+        u = by[uid]
+        g = u.geom
+        if g.area <= 0:
+            continue
+        if world_plan.de_facto(iso, g) is None:
+            raise SystemExit(f"{u.name} ({uid}) lies on another country's land (de_facto); not added")
+        on = [(ne[i][0], world_plan.overlay(g, "intersection", ne[i][1]).area)
+              for i in netree.query(g, predicate="intersects")]
+        own = sum(a for c, a in on if c == iso)
+        if sum(a for c, a in on if c != iso) > 0.5 * g.area and own < 0.1 * g.area:
+            raise SystemExit(f"{u.name} ({uid}) lies mostly on another country's land (left out by the plan state); not added")
+        if htree is None:
+            continue
+        hits = [int(i) for i in htree.query(g, predicate="intersects")]
+        if not hits:
+            continue
+        if world_plan.overlay(g, "intersection", world_plan.unite([held_geoms[i] for i in hits])).area > 0.5 * g.area:
+            by_row = collections.Counter()
+            for i in hits:
+                ov = world_plan.overlay(g, "intersection", held_geoms[i]).area
+                if ov > 0:
+                    by_row[owner[held_ids[i]]] += ov
+            holders = ", ".join(f"{r} ({a / g.area:.0%})" for r, a in by_row.most_common())
+            raise SystemExit(f"{u.name} ({uid}) lies mostly on land already held by {holders}; not added")
+
+
+def load_units(iso, want=()):
     import world_plan
     import __main__
     __main__.Unit = world_plan.Unit  # the pickle may name the class from a run as a script
@@ -58,12 +97,15 @@ def load_units(iso):
         u = world_plan.Unit(uid, name, iso, g, [])
         u.pop = float(pop.inside(g)[2].sum())
         by[uid] = u
-    # T-4365: a row may hold a unit of another level than the state's (zhu holds geoBoundaries' Macau SAR ADM1
-    # feature beside CHN's ADM2 units, T-897); the build reads every level in the plan's unit_sources
-    # (osm_units.plan_units), so the same here
+    # T-4365: a row may hold (or a move may name, T-8162) a unit of another level than the state's (zhu holds
+    # geoBoundaries' Macau SAR ADM1 feature beside CHN's ADM2 units, T-897); the build reads every level in the plan's
+    # unit_sources (osm_units.plan_units), so the same here
     doc = shared_lock.read_json(PLAN)
-    held = {u for r in doc["metros"] for u in (r.get("units") or {}).get(iso, [])}
-    missing = held - set(by)
+    owner = {u: r["id"] for r in doc["metros"] for u in (r.get("units") or {}).get(iso, [])}
+    held = set(owner)
+    want_free = set(want) - held
+    missing = (held | set(want)) - set(by)
+    fallback = []
     src = (doc.get("unit_sources") or {}).get(iso, {})
     if missing and src.get("kind") == "geoBoundaries":
         import osm_units
@@ -72,7 +114,10 @@ def load_units(iso):
                 u = world_plan.Unit(uid, name, iso, g, [])
                 u.pop = float(pop.inside(g)[2].sum())
                 by[uid] = u
+                if uid in want_free:
+                    fallback.append(uid)
                 print(f"  {iso}: {name} ({uid}) from the build's own levels, not the plan state's (T-4365)")
+    check_fallback_moves(iso, fallback, by, owner)
     return by
 
 
@@ -387,7 +432,7 @@ def main():
     go = "--go" in sys.argv
     if "retire" in sys.argv[2:]:
         return retire(spec, go)
-    by = load_units(spec["iso"])
+    by = load_units(spec["iso"], {uid for uid, _, _, _ in spec.get("moves", [])})
     doc = shared_lock.read_json(PLAN)
     new, gone, waves, others, lines = plan_change(spec, doc, by)
     print("\n".join(lines))
