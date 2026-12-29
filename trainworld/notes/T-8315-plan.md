@@ -1,14 +1,15 @@
 # T-8315 — Random rider portrait
 
+## Calls after the check (12-29, these win over the text below)
+
+- `faces.ts` moved with T-5266: line numbers below are old, go by names. `SPRITE` is 84 with `FACE_Y` 55, and `sprite(look, c)` already takes a canvas second: the size becomes its third argument, `size = SPRITE`, and the panel renders a canvas with a ref, the way `AchievementsView.tsx` does.
+- Pass the bought hats to `pickLook` (`moneyState.peek()?.bought`), so a hat a player bought shows here too.
+- The box shows for riders of every vehicle, buses, ferries and cable cars too: take the boarding stop's country the same way for a bus stop as for a station.
+- Tests: typecheck, the nearest TS tests, gates; one game look on a phone-wide panel with a hatted rider and long station names, one picture light and one dark. No sweep of languages.
+
 ## Simplest model
 
 Store one `Look` alongside the sampled rider. The rider already has exactly the lifetime the portrait needs. No separate state, identity key, cache or synchronization effect. `trainworld/app/src/ui/inspector/OneRider.tsx:23–27,41–54,63–75,91–95`
-
-## Production files
-
-- `trainworld/app/src/ui/inspector/OneRider.tsx`
-- `trainworld/app/src/ui/style.css`
-- `trainworld/app/src/map/faces.ts`
 
 ## Build
 
@@ -40,6 +41,8 @@ Update `trainworld/docs/ui-inspectors.md:792–802` with portrait lifetime and F
 
 `trainworld/docs/changelog-style.md:8–13,20–22`
 
-Read-only review. No files changed or tests run.
+## Production files
 
-VERDICT: PASS
+- `trainworld/app/src/ui/inspector/OneRider.tsx`
+- `trainworld/app/src/ui/style.css`
+- `trainworld/app/src/map/faces.ts`
