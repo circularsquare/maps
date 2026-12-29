@@ -59,8 +59,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   numbers), so 253 m at 60 and 29 m at 20, never under the track kind's smallest radius
   (`design_radius`, `TrackApi::set_design_speed`, `DESIGN_MIN_KMH`), and never wider than the track
   on both sides of a corner leaves room for.
-  The lead-in curve of a drawn segment or a moved end has the design radius too, wherever that curve fits and leaves
-  the next corner a curve no tighter (`end_leads`, `full_lead`); elsewhere, and on a crossover between two single tracks,
+  The lead-in curve of a drawn segment or a moved end has the design radius too, wherever that curve fits, has its corner
+  no further out than 1.5 times the way to the point it turns to, and leaves the next corner a curve no tighter (`end_leads`, `full_leg`); elsewhere, and on a crossover between two single tracks,
   its corner is placed by the angle seen from the track's end (`lead_in_capped`), which gives a tighter curve. Above 160, a corner the
   tool makes or the player clicks whose curve comes out wider than 1,796 m gets that radius set (T-3421), since an auto radius is
   always capped at 1,796 m; under 160, every auto corner of the route, clicked ones too, gets the

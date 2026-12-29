@@ -685,7 +685,7 @@ pub(super) fn end_leads(dirs: [&dyn Fn((f64, f64)) -> Option<f64>; 2], ends: [Pi
     if !how.full {
         return out;
     }
-    let leg = |i: usize, dir: f64, toward: (f64, f64), shared: bool| full_leg(at[i], dir, toward, how.cap * kk(how.scaled, at[i].1), shared);
+    let leg = |i: usize, dir: f64, toward: (f64, f64), shared: bool| full_leg(at[i], dir, toward, how.cap, how.scaled, shared);
     let fits = |i: usize, dir: f64, toward: (f64, f64), shared: bool| {
         leg(i, dir, toward, shared).filter(|l| l.1).map(|l| Lead { p: along(ends[i], dir, l.0), full: true })
     };
@@ -694,7 +694,7 @@ pub(super) fn end_leads(dirs: [&dyn Fn((f64, f64)) -> Option<f64>; 2], ends: [Pi
             let radii = |l: &[Option<Lead>; 2]| {
                 let corner = |l: Option<Lead>| l.map(|l| Pi { radius: if l.full { how.cap } else { 0.0 }, ..l.p });
                 let verts: Vec<Pi> = [ends[0]].into_iter().chain(corner(l[0])).chain(between.iter().copied()).chain(corner(l[1])).chain([ends[1]]).collect();
-                geom::fit_shape(&verts, how.scaled, how.between.max(how.cap)).radius
+                geom::fit_shape(&verts, how.scaled, how.between).radius
             };
             for (i, next) in [between[0], between[between.len() - 1]].into_iter().enumerate() {
                 let Some(l) = got[i].and_then(|(_, dir)| fits(i, dir, (next.x, next.y), true)) else { continue };
@@ -702,8 +702,8 @@ pub(super) fn end_leads(dirs: [&dyn Fn((f64, f64)) -> Option<f64>; 2], ends: [Pi
                 with[i] = Some(l);
                 let (now, was) = (radii(&with), radii(&out));
                 let own = if i == 0 { 1 } else { now.len() - 2 };
-                // (a next corner of a set radius can take more than half the way; the map's scale may take 0.3%)
-                if now[own] >= 0.997 * how.cap && (0..now.len()).all(|k| k == own || now[k] >= was[k] - 1e-6) {
+                // (a next corner of a set radius can take more than half the way)
+                if now[own] >= (1.0 - 1e-6) * how.cap && (0..now.len()).all(|k| k == own || now[k] >= was[k] - 1e-6) {
                     out = with;
                 }
             }
@@ -760,19 +760,24 @@ fn rounding_room(t: f64, r: f64) -> f64 {
     ((t * t + 2.0 * r * QUANT).sqrt() - t) / 2.0
 }
 
-/// The leg `full_lead` gives, with room for rounding where there is any, and whether it fits: no longer than what
-/// `geom::fit` gives its corner of the way on, half of it where another corner has a share.
-fn full_leg(at: (f64, f64), dir: f64, toward: (f64, f64), r: f64, shared: bool) -> Option<(f64, bool)> {
+/// The leg of a curve of `r` (ground m) that starts at `at` on heading `dir` and goes on to `toward`, with room for rounding
+/// where there is any, and whether it fits: no longer than what `geom::fit` gives its corner of the way on (half of it where
+/// another corner has a share), nor than `lead_full_room`.
+fn full_leg(at: (f64, f64), dir: f64, toward: (f64, f64), r: f64, scaled: bool, shared: bool) -> Option<(f64, bool)> {
     let (dist, delta) = off_heading(at, dir, toward);
-    let t = full_lead(dist, delta, r)?;
-    let most = if shared {
-        lead_half_room(dist, delta)
-    } else if delta < PI / 2.0 {
-        dist / (2.0 * delta.cos())
-    } else {
-        f64::INFINITY
-    };
-    let roomy = full_lead(dist, delta, r * (1.0 + rounding_room(t, r) / t)).map_or(t, |d| d.min(most).max(t));
+    let mut plane_r = r * kk(scaled, at.1);
+    let mut t = full_lead(dist, delta, plane_r)?;
+    if scaled {
+        // The scale at the curve's middle, where the fit takes it. Three rounds settle it.
+        let side = geom::wrap((toward.1 - at.1).atan2(toward.0 - at.0) - dir).signum();
+        for _ in 0..3 {
+            let quarter = (t / plane_r).atan() / 2.0;
+            plane_r = r * kk(scaled, at.1 + 2.0 * plane_r * quarter.sin() * (dir + side * quarter).sin());
+            t = full_lead(dist, delta, plane_r)?;
+        }
+    }
+    let most = if shared { lead_half_room(dist, delta) } else { lead_full_room(dist, delta) };
+    let roomy = full_lead(dist, delta, plane_r * (1.0 + rounding_room(t, plane_r) / t)).map_or(t, |d| d.min(most).max(t));
     let leg = roomy.max(MIN_LEAD);
     Some((leg, leg <= most))
 }

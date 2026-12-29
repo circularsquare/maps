@@ -1199,6 +1199,8 @@ fn t6417_a_laid_ghost_from_a_spread_end_is_the_preview_or_is_not_shown() {
     assert_tightest_tangents_are_accepted();
     assert_first_curves_have_the_design_radius();
     assert_a_wider_first_curve_leaves_the_next_corner_its_own();
+    assert_first_curves_stay_near_the_click_and_on_the_track();
+    assert_a_moved_end_gets_a_curve_over_the_auto_limit();
     assert_clicks_inside_the_tightest_circle_are_refused();
     assert_ghost_tangent_uses_route_min_radius();
 }
@@ -1323,6 +1325,7 @@ fn assert_first_curves_have_the_design_radius() {
         (TrackKind::HighSpeed, 2, 20.0),
         (TrackKind::Regular, 2, 160.0),
         (TrackKind::Regular, 2, 200.0),
+        (TrackKind::HighSpeed, 2, 320.0),
     ];
     let (mut tried, mut wrong) = (0, vec![]);
     for (kind, tracks, kmh) in cases {
@@ -1341,7 +1344,7 @@ fn assert_first_curves_have_the_design_radius() {
                 let k = a.w.net.k_at(o[1]);
                 // Round the circle by `turn`, then straight on for 3 to 40 radii: the first curve fits, whatever lays it.
                 let dir = 0.37 + i as f64 * 1.7;
-                let turn = f64::to_radians(0.2 * 600f64.powf(i as f64 / 23.0)) * if i % 2 == 0 { 1.0 } else { -1.0 };
+                let turn = f64::to_radians(0.2 * 750f64.powf(i as f64 / 23.0)) * if i % 2 == 0 { 1.0 } else { -1.0 };
                 let on = 3.0 * (40.0f64 / 3.0).powf((i * 7 % 24) as f64 / 23.0) * cap * k;
                 let walk = |(x, y, th): (f64, f64, f64), turn: f64, on: f64| {
                     let (r, to) = (cap * k * turn.signum(), th + turn);
@@ -1357,8 +1360,8 @@ fn assert_first_curves_have_the_design_radius() {
                 let beyond = walk(to, turn * if i % 4 < 2 { 0.8 } else { -0.8 }, 0.0);
                 let mut check = |how: &str, radii: Vec<f64>, corners: usize, issues: String| {
                     tried += 1;
-                    // (only the smallest radius is ever refused: a wide curve may lose a hair to the grid, or to the map's scale)
-                    let least = if kmh == 20.0 { cap - 1e-6 } else { cap * if scaled { 0.997 } else { 0.99999 } };
+                    // (only the smallest radius is ever refused: a wide curve may lose a hair to the grid)
+                    let least = if kmh == 20.0 { cap - 1e-6 } else { cap * 0.99999 };
                     if radii.len() != corners || radii.iter().any(|&r| r < least || r > cap + 1e-6) {
                         wrong.push(format!("{kind:?} x{tracks} {kmh} km/h scaled={scaled}, {how}, {:.2} degrees: {radii:?} of {cap}, {issues}", turn.to_degrees()));
                     }
@@ -1400,6 +1403,66 @@ fn assert_a_wider_first_curve_leaves_the_next_corner_its_own() {
     assert_eq!((pv[0], pv[3]), (1.0, 5.0), "{}", a.issues());
     // with the first curve at the 702 m asked for, 587 m
     assert!(pv[5 + 4 * 2 + 2] > 604.0, "the next corner's curve is {} m", pv[5 + 4 * 2 + 2]);
+}
+
+/// T-8189: a turn whose full curve would have its corner over 1.5 times the click's distance away stays as it was laid, and
+/// in the far north a curve off track that runs on through the node starts at the node (else it lies on that track).
+fn assert_first_curves_stay_near_the_click_and_on_the_track() {
+    use crate::track::wasm::test_util::{at_node, ends, free};
+    let mut a = api();
+    a.set_route_tangent(false);
+    a.set_design_speed(60.0);
+    assert_eq!(a.add_route(&ends(free(-900.0, 0.0), free(0.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let start = at_node(&a, a.route_end());
+    let t = 135f64.to_radians();
+    assert_eq!(a.add_route(&ends(start, free(800.0 * t.cos(), 800.0 * t.sin())), &[], 2, false), 0, "{}", a.issues());
+    let line = a.w.net.edge_line(a.route_pieces[0]);
+    let (corner, radius) = (line.v[1].corner().x, a.w.net.fit_shape(&line.v).radius[1]);
+    assert!((corner - 240.0).abs() < 0.01 && (75.0..77.0).contains(&radius), "the corner is {corner} m out, its curve {radius} m");
+
+    // (90 degrees off to a point 2.2 or 2.5 radii away: turns of 146 and 132 degrees)
+    for (lat, radii) in [(60.0, 2.2), (70.0, 2.5)] {
+        let mut a = api();
+        a.w = TrackWorld::new(Network::new(10.0, lat, true));
+        a.set_route_kind(TrackKind::HighSpeed as u8);
+        a.set_route_hsr(true);
+        a.set_route_tangent(false);
+        a.set_design_speed(320.0);
+        let o = a.from_lonlat(10.0, lat);
+        let east = |m: f64| free(o[0] + m, o[1]);
+        assert_eq!(a.add_route(&ends(east(-2000.0), east(0.0)), &[], 2, false), 0, "{}", a.issues());
+        let start = at_node(&a, a.route_end());
+        assert_eq!(a.add_route(&ends(start, east(2000.0)), &[], 2, false), 0, "{}", a.issues());
+        let cap = design_radius(320.0);
+        let south = free(o[0], o[1] - radii * cap * a.w.net.k_at(o[1]));
+        assert_eq!(a.add_route(&ends(start, south), &[], 2, false), 0, "{lat} north, {radii} radii away: {}", a.issues());
+        let radius = a.w.net.fit_shape(&a.w.net.edge_line(a.route_pieces[0]).v).radius[1];
+        assert!(radius >= 0.99999 * cap, "{lat} north, {radii} radii away: {radius} of {cap} m");
+    }
+}
+
+/// T-8189: a moved end's curve may be wider than the 1,796 m an auto corner takes, which the piece's other corner keeps.
+fn assert_a_moved_end_gets_a_curve_over_the_auto_limit() {
+    use crate::track::wasm::test_util::{at_node, ends, free};
+    let mut a = api();
+    a.set_route_kind(TrackKind::HighSpeed as u8);
+    a.set_route_hsr(true);
+    a.set_route_tangent(false);
+    a.set_design_speed(160.0);
+    let t = 80f64.to_radians();
+    let on = |m: f64| (6000.0 + m * t.cos(), m * t.sin());
+    let (b, c) = (on(4300.0), on(7000.0));
+    assert_eq!(a.add_route(&ends(free(-900.0, 0.0), free(0.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let start = at_node(&a, a.route_end());
+    assert_eq!(a.add_route(&ends(free(b.0, b.1), free(c.0, c.1)), &[], 2, false), 0, "{}", a.issues());
+    let joint = a.w.net.edge_a[a.route_pieces[0] as usize];
+    let end = at_node(&a, joint);
+    assert_eq!(a.add_route(&ends(start, end), &[6000.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    let e = a.route_pieces[0];
+    a.set_design_speed(200.0);
+    assert_eq!(a.move_node(joint, b.0 - 300.0, b.1), 0, "{}", a.issues());
+    let radii = a.w.net.fit_shape(&a.w.net.edge_line(e).v).radius;
+    assert!((radii[1] - R_CAP).abs() < 1e-6 && radii[2] >= 0.99999 * design_radius(200.0), "{radii:?}");
 }
 
 /// T-8144: a click that itself needs a circle tighter than the smallest radius is refused, from legs 5 mm too short for
