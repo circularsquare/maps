@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-29 10:08 (orchestrator, to t8259):** For your last rebase: T-6852 (tree t6852e) lands before you and shortens three comments in tier0.py and enrich_universities.py. Take its wording in tier0.py. In the enrich_universities.py header keep its pointer to docs/data-register.md, and make sure header and doc state the new rule (a two-year college's count is shared over its same-named campuses). No answer needed.
 
+**Call made mid-build, 12-29 10:17 (orchestrator, answering t8259's question 2):** Yes to all. 10,888 is right for phy: T-1258 leaves one 4,000-bed hospital for care outside the zone on purpose, so the plan's 14,888 was wrong. Change nothing there. Cerro Coso left out and named is as intended; a branch off the map whose students stay with the college's other campuses is right too. Report both with the 500 m reason and say the cause beyond that isn't proven. Question: "Copies: phy with no hospital has 14,888 national beds but 10,888 spread because size_hospitals always subtracts cap_max_beds 4000. Plan says 14,888 spread. I recommend keeping existing T-1258 formula and reporting actual unless you want a new zero-hospital rule. Also Cerro Coso omitted and a McLennan branch off map with all its students retained. Can only attribute these to 500m on merged packs, no fine copies to prove floor cause. OK?"
+
 ## Settled by world data (2026-12-29), wins over the text below
 
 - A college's count is shared over its campuses only when the official file classes it as two-year or mostly two-year (321 colleges, about 563,000 students moved). A university keeps its count at its address: its outlying land (RELLIS, Sugar Land, South Boulder) holds far fewer students than its area says.
