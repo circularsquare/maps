@@ -8,6 +8,8 @@ Two landings, in order. Read-only review, 12-29. Paths below are relative to tra
 2. **Step 1 checks it on road data**, not only saves: Waterloo Road between Boundary Street and Prince Edward Road West, and the closest parallel carriageways in the tiles of Hong Kong and one more dense city. A real pair of carriageways under 2.5 m apart for more than 50 m: stop and report it.
 3. T-8261 is built first, T-8262 on top in the same tree, each its own commit. The picture from Anita: a line going down and up Waterloo Road with arrows pointing both ways on one stroke.
 
+4. From the check (notes/T-8261-check.md): export `THIN_M` from `busRoads.ts` and use it; keep the intervals per route array (a WeakMap on `l.route`), so an edit elsewhere computes nothing again; for the Direction view put the two-way boundaries into `cuts(l)` always, so switching the view rebuilds nothing, and landings stay plain grey. Wherever the text below says "1 ground metre", read 2.5 m.
+
 ## Simplest model
 
 VERDICT: simplest
@@ -83,9 +85,15 @@ Include the current shades in Direction's existing colour key [app/src/map/busLa
 
 ## Production files
 
-- Both — [trainworld/app/src/map/busLayer.ts], [trainworld/app/src/map/busWay.ts] (new, pure route calculation).
-- Landing 2 — [trainworld/app/src/i18n/messages/en.json].
-- Tests and docs — [trainworld/app/src/map/busWay.test.ts] (new), [trainworld/docs/ui-map.md:319,394-417,497,524-530].
+- `trainworld/app/src/map/busLayer.ts`
+- `trainworld/app/src/map/busWay.ts` (new)
+- `trainworld/app/src/map/busRoads.ts`
+- `trainworld/docs/ui-map.md`
+
+## Also for T-8262
+
+- `trainworld/app/src/i18n/messages/en.json`
+- Test: `trainworld/app/src/map/busWay.test.ts` (new)
 
 ## Plan check
 
