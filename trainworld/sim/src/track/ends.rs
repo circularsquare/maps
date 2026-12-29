@@ -336,37 +336,50 @@ impl Network {
     /// Existing lead gaps stay open. A removal can also take tracks away, so match surviving joins by key.
     pub(super) fn stale_ends(&self, met: MeetingPairs) -> LaidEnds {
         let mut laid = LaidEnds::default();
-        let mut open = vec![];
+        let mut mends = vec![];
         for (node, was) in met.nodes {
-            let mut mends = vec![];
+            let mut mend = vec![];
             for pair in self.joined_rails(node).filter(|&p| self.rail_gap_at_join(node, p) > MEET_M) {
                 let Some(lay) = was.joins.get(&pair) else { continue };
                 let real = self.real_ends(node, pair);
                 // The extension follows the station, even when its old ramp outlives the last push.
-                let follows = [1, 0].map(|from: usize| met.pieces.contains(&(pair[from].0 >> 1)));
-                let Some(lay) = lay else {
-                    laid.tracks.extend((0..2).filter(|&i| follows[i] && real[i]).map(|i| pair[i]));
-                    continue;
-                };
-                if self.rails_at_join(node, pair).iter().zip(lay).all(|(now, was)| now.gap(*was).abs() <= MEET_M) {
-                    continue;
+                let mut follows = [1, 0].map(|from: usize| real[1 - from] && met.pieces.contains(&(pair[from].0 >> 1)));
+                if let Some(lay) = lay {
+                    if self.rails_at_join(node, pair).iter().zip(lay).all(|(now, was)| now.gap(*was).abs() <= MEET_M) {
+                        continue;
+                    }
+                    if follows == [true; 2] { follows = self.end_to_lay(node, pair); }
                 }
-                // Where one end was eased off, it is the one to lay again: the other lies as its station pushes it.
-                let eased = [0, 1].map(|i| real[i] && self.eased_end(pair[i]));
-                let follows = if eased[0] != eased[1] { eased } else { follows };
-                mends.extend((0..2).filter(|&i| follows[i] && real[i]).map(|i| pair[i]));
+                // Built track that met has to meet again, or the edit is refused.
+                let to = if lay.is_none() && was.host.is_none() { &mut laid.tracks } else { &mut mend };
+                to.extend((0..2).filter(|&i| follows[i]).map(|i| pair[i]));
             }
-            open.push(mends);
+            if !mend.is_empty() { mends.push(mend); }
         }
-        // No edit is refused for a join that was apart before it.
-        for mends in open.into_iter().filter(|m| !m.is_empty()) {
-            let mut with = laid.clone();
-            with.tracks.extend(mends);
-            if !self.laid_tight(&with) {
-                laid = with;
-            }
+        // No edit is refused over a planned branch's join or one apart before it: a mend its checks would find a fault with is
+        // left out. Mostly all of them pass at once.
+        let with = |laid: &LaidEnds, mends: &[Vec<TrackAt>]| {
+            let mut all = laid.clone();
+            all.tracks.extend(mends.iter().flatten());
+            all
+        };
+        let all = with(&laid, &mends);
+        if mends.is_empty() || !self.laid_faulty(&laid, &all) {
+            return all;
+        }
+        for mend in mends {
+            let more = with(&laid, &[mend]);
+            if !self.laid_faulty(&laid, &more) { laid = more; }
         }
         laid
+    }
+
+    /// Of two joined ends a station pushes both of, those to lay again: the one that joins no other track at `n`, then the
+    /// one eased off, as the other lies where its station pushes it.
+    fn end_to_lay(&self, n: u32, pair: [TrackAt; 2]) -> [bool; 2] {
+        let alone = pair.map(|r| self.joined_rails(n).filter(|p| p.contains(&r)).count() == 1);
+        let eased = pair.map(|r| self.eased_end(r));
+        [alone, eased].into_iter().find(|v| v[0] != v[1]).unwrap_or([true; 2])
     }
 
     fn eased_end(&self, (c, key): TrackAt) -> bool {

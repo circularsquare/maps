@@ -734,6 +734,43 @@ fn t6395_a_branch_on_a_station_curve_matches_a_fresh_spread() {
         }
     }
 
+    // The station planned, then the branch, then each built.
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place_on(&mut a, e, 2000.0, TEMPLATE_ISLAND), 0, "{}", a.issues());
+    let st = station(&a);
+    let host = crate::track::wasm::test_util::edge_at(&a, 2210.0);
+    assert_eq!(a.add_route(&[2.0, host as f64, 2210.0, 0.0, 0.0, 0.0, 0.0, 2710.0, 120.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let branch = a.route_pieces[0];
+    for (step, build) in [("station built", vec![st]), ("branch built", vec![])] {
+        assert_eq!(if build.is_empty() { a.construct_all() } else { a.construct(&[], &build) }, 0, "{step}: {}", a.issues());
+        assert_eq!(apart(&a.w.net), [], "{step}");
+        assert_eq!(a.w.net.edge_recs[branch as usize].eases().len(), 2, "{step}: the branch follows its two pushed tracks");
+    }
+
+    // A planned branch too tight to follow keeps its gap, and the station's edit goes through.
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place_on(&mut a, e, 2000.0, TEMPLATE_ISLAND), 0, "{}", a.issues());
+    let st = station(&a);
+    assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
+    let host = crate::track::wasm::test_util::edge_at(&a, 2190.0);
+    a.set_route_tangent(true);
+    a.set_design_speed(20.0);
+    let (r, (sin, cos)) = (design_radius(20.0), 60f64.to_radians().sin_cos());
+    let to = [2190.0 + r * sin + 60.0 * cos, r * (1.0 - cos) + 60.0 * sin];
+    assert_eq!(a.add_route(&[2.0, host as f64, 2190.0, 0.0, 0.0, 0.0, 0.0, to[0], to[1], 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.set_station_props(st, 240, "S".into()), 0, "{}", a.issues());
+    assert_eq!(apart(&a.w.net), [], "room to follow");
+    let eases = a.w.net.edge_recs[a.route_pieces[0] as usize].eases().to_vec();
+    let r = a.unchecked(|a| a.set_station_props(st, 280, "S".into()));
+    assert_eq!(r, 0, "{}", a.issues());
+    let left = apart(&a.w.net);
+    assert!(left.len() == 2 && left.iter().all(|x| x.1 > 0.5), "too tight to follow: {left:?}");
+    assert_eq!(a.w.net.edge_recs[a.route_pieces[0] as usize].eases(), eases, "the branch stays");
+
     // Rails a save has 3 m apart there meet with the next edit of the station, where the end once eased off is laid again.
     // A single onto a double keeps its lead.
     for (tracks, onward) in [(2, false), (2, true), (1, false)] {
@@ -764,6 +801,27 @@ fn t6395_a_branch_on_a_station_curve_matches_a_fresh_spread() {
         assert_eq!(a.undo(), 0, "{}", a.issues());
         assert_eq!(state(&a), was, "{label}: undone");
     }
+
+    // At a fork whose station side was eased off and meets one leg there, the other leg is laid to it.
+    let (mut a, e, j, st) = island_across_joint();
+    let on = (0..a.w.net.edge_count() as u32).find(|&p| a.w.net.edge_ok(p) && a.w.net.edge_a[p as usize] == j).unwrap();
+    assert_eq!(a.add_route(&[1.0, j as f64, 1080.0, 0.0, 0.0, 0.0, 0.0, 1480.0, 120.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    for (p, off) in [(e, [0.0, 3.0]), (a.route_pieces[0], [3.0, 0.0])] {
+        let mut data = a.w.net.edge_data(p).unwrap();
+        let len = a.w.net.edge_len[p as usize];
+        let mut eases = data.tracks.eases().to_vec();
+        eases.extend(data.tracks.recs().iter().map(|r| TrackEase::slide_to_end(r.key, off.map(LineOff::left), [0.0, len], ramp_lens(off, len, |_| true), Shape::Smooth)));
+        data.tracks.set_eases(eases);
+        a.w.apply_and_derive(crate::track::wasm::test_util::from_old_save(p, data)).unwrap();
+    }
+    let was = apart(&a.w.net);
+    assert!(was.len() == 2 && was.iter().all(|x| (x.1 - 3.0).abs() < 0.01), "fork: {was:?}");
+    let eases = |a: &TrackApi, p: u32| a.w.net.edge_recs[p as usize].eases().to_vec();
+    let kept = eases(&a, e);
+    assert_eq!(a.set_station_props(st, 180, "S".into()), 0, "{}", a.issues());
+    assert_eq!(apart(&a.w.net), [], "fork");
+    assert_eq!(eases(&a, e), kept, "fork: the station's own piece stays");
+    assert!(!eases(&a, on).is_empty(), "fork: the leg that was apart follows");
 }
 
 #[test]
