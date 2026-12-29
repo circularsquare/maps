@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 14:28 (orchestrator, to t5266):** Our game look passed (shop, all eight hats, save and reload, sandbox; t1826-saves.mjs passes, so your timeout was load). Two fixes from the Opus review, then it lands. 1: the shop's pictures use toDataURL (AchievementsView.tsx:82), which privacy browsers fill with noise: draw them on a canvas that is on the page, through a ref, and change achievements.css:12,17 to match. 2: the picture store in faces.ts has no limit: empty it past about 500 entries. Typecheck, the app tests you touched, gates, one screenshot of the shop. No Rust run. Report in 8 lines, Fate: done.
 
+**Call made mid-build, 12-29 14:34 (orchestrator, to t5266):** Anita on the hats: 'hats look good lol. maybe the cowboy is a bit pointy / long at the ends. compare to a reference photo maybe.' So change the cowboy hat only: look at a photo of a real one from the front (a web page is enough; save nothing), then make the brim's ends shorter and rounder, curling up at the sides, and the crown in proportion. One enlarged picture, old beside new, at C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t5266/cowboy-before-after.png, and name it in the report.
+
 ## Calls after the check (12-29), these win over the text below
 
 1. **Room for tall hats.** The face sprite (`map/faces.ts`, SPRITE, its centre and scale, the speech bubble's offset) grows enough that none of the eight drawings is cut off and the bubble's tail clears the tallest. A face without a hat keeps its size and place on screen.
