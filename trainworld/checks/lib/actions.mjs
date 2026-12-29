@@ -138,14 +138,22 @@ export function actions(d) {
   const state = (name, arg) => d.state(name, arg);
 
   const isAim = (p) => !!p && typeof p === 'object' && !Array.isArray(p) && p.edge !== undefined;
+  const placement = (p) => isAim(p) && p.frac != null && p.exact == null ? { ...p, exact: true } : p;
+
+  function reportMove(pt, why) {
+    if (!pt?.moved) return;
+    const { from, cover } = pt.moved;
+    const line = `${why} moved ${pt.metres} m on piece ${pt.edge} from ${from} to ${+pt.frac.toFixed(9)} (${cover})`;
+    (d.onAimMove ?? console.error)(line);
+  }
 
   async function project(p) {
     if (Array.isArray(p)) {
       const [screen] = await state('toScreen', [p]);
       return { lngLat: p, screen };
     }
-    if (!isAim(p)) throw new Error(`expected [lng, lat] or { edge, slot?, frac? }, got ${JSON.stringify(p)}`);
-    const pt = await state('trackPoint', { edge: p.edge, slot: p.slot ?? null, frac: p.frac ?? 0.5 });
+    if (!isAim(p)) throw new Error(`expected [lng, lat] or { edge, slot?, frac?, exact? }, got ${JSON.stringify(p)}`);
+    const pt = await state('trackPoint', p);
     if (!pt) throw new Error(`no drawn track for ${JSON.stringify(p)}`);
     return pt;
   }
@@ -163,18 +171,31 @@ export function actions(d) {
     return read();
   }
 
-  /** resolve either [lng, lat] or an edge aim hint { edge, slot?, frac? } to [lng, lat] */
+  // Camera centring needs the requested geography even when it isn't clickable yet.
+  async function zoomTo(p, zoom) {
+    await act.camera(Array.isArray(p) ? p : (await project({ ...p, exact: true })).lngLat, zoom);
+  }
+
+  function resolved(target, p) {
+    if (target && p?.exact) reachable(target, p, 'aim');
+    else reportMove(target, 'trackPoint');
+    return target;
+  }
+
   async function resolvePoint(p) {
     if (Array.isArray(p)) return p;
-    return (await aimAt([p]))[0].lngLat;
+    const [target] = await aimAt([p]);
+    return resolved(target, p).lngLat;
   }
 
   /** page px of a point, refusing one a press would not reach the map at (for an aim hint, would not hit its track) */
-  function reachable({ lngLat, screen: s }, p, why) {
+  function reachable(target, p, why) {
+    const { lngLat, screen: s } = target;
     if (!s.onMap) {
       const where = isAim(p) ? `on ${JSON.stringify(p)}` : `at [${lngLat}]`;
       throw new Error(`can't ${why} ${where}: ${s.cover} is there (page px ${Math.round(s.x)}, ${Math.round(s.y)}); move the camera or close the panel`);
     }
+    reportMove(target, why);
     return { ...s, lngLat };
   }
 
@@ -360,11 +381,12 @@ export function actions(d) {
     async placeStation(p, { timeout = 15000 } = {}) {
       if ((await see('toolbar')).tool !== 'Station') await act.tool('station');
       const before = await state('counts');
-      await pressAt(p);
-      if (d.input === 'touch') await pressAt(p);
+      const point = placement(p);
+      let hit = await pressAt(point);
+      if (d.input === 'touch') hit = await pressAt(point);
       const ok = await until(d, () => state('counts'), (c) => c.stations > before.stations, { timeout, what: 'the station' }).then(() => true, () => false);
       if (!ok) return { ok: false, notes: await see('notes') };
-      const [s] = await state('stations', { near: p, limit: 1 });
+      const [s] = await state('stations', { near: hit.lngLat, limit: 1 });
       return { ok: true, ...s };
     },
 
@@ -486,7 +508,7 @@ export function actions(d) {
      * Select tool already in hand keeps its mode (T-5497: Escape would drop it to plain selecting, where a line drawn
      * over the track is picked first); any other tool is dropped. */
     async pickTrack(p, { shift = false, double = false, selectTool = false, mode = null, zoom = null, timeout = 5000 } = {}) {
-      if (zoom !== null) await act.camera(await resolvePoint(p), zoom);
+      if (zoom !== null) await zoomTo(p, zoom);
       const inHand = (await see('toolbar')).tool;
       if (selectTool || mode) {
         await act.tool('select', mode ? { mode } : {});
@@ -629,18 +651,16 @@ export function actions(d) {
     /** T-5151: Add a rail waypoint at `at` ([lng, lat] or { edge, slot?, frac? }) while editing stops (`afterStop`: station name in exact-stops mode) */
     async addWaypoint(atPt, { afterStop = null, zoom = null, timeout = 8000 } = {}) {
       const b0 = await state('bonks');
-      if (zoom !== null) await act.camera(await resolvePoint(atPt), zoom);
+      const point = placement(atPt);
+      if (zoom !== null) await zoomTo(point, zoom);
       const beforeVias = (await see('exactStops'))?.vias?.length ?? 0;
       if (afterStop) {
         await d.control({ name: `Add a waypoint after ${afterStop}`, within: '#inspector' });
         await d.sleep(100);
-        await pressAt(atPt);
       } else if (d.input === 'touch') {
         await d.control({ name: 'Waypoint', within: '#tool-notes' });
-        await pressAt(atPt);
-      } else {
-        await pressAt(atPt, { shift: true });
       }
+      await pressAt(point, { shift: !afterStop });
       // T-5237: a refusal (the knock) ends the wait too, while its notice still shows
       const got = await until(d, async () => ({ vias: (await see('exactStops'))?.vias?.length ?? 0, knocks: (await state('bonks', { since: b0.total })).knocks }), (x) => x.vias > beforeVias || x.knocks > 0, { timeout, what: 'waypoint to be added' }).catch(() => null);
       const ok = !!got && got.vias > beforeVias;
@@ -740,7 +760,7 @@ export function actions(d) {
       picked: () => state('picked'),
       movePlan: () => state('movePlan'),
       bonks: (opts) => state('bonks', opts ?? {}),
-      trackPoint: (opts) => state('trackPoint', opts),
+      trackPoint: async (opts) => resolved(await state('trackPoint', opts), opts),
       snapTargets: (opts) => state('snapTargets', opts ?? {}),
       snapAt: (p) => state('snapAt', p),
       dragHandles: () => state('dragHandles'),

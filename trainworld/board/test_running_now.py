@@ -302,7 +302,7 @@ class RunningNowTests(unittest.TestCase):
         after = snapshot()
         self.assertEqual(before, after)
         self.assertEqual(before[0], 1)
-        self.assertIn("idle: 1 of 7 working.", before[3])
+        self.assertIn(f"idle: 1 of {tasks.TARGET_AGENTS} working.", before[3])
         self.assertEqual(before[5][0], 0)
         self.assertEqual(before[6][0], 1)
 

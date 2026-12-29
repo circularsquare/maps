@@ -439,10 +439,11 @@ export const STATE = {
    * counts only when a press there reaches the map, the game's own hit-tests find no station, and what the tool in hand
    * takes there is this piece (and track): its snap for a build tool (which knows its reach and levels: track drawn over
    * an underground piece), the map's pick with Select. The passing point nearest `frac`, within 0.3 of it, is returned
-   * with the `frac` it is at. When none passes: the point at `frac` with `onMap` false and `cover` naming what is there
+   * with its actual fraction and, if moved, the requested fraction, cover and distance along the piece.
+   * When none passes or an exact aim is covered: the point at `frac` with `onMap` false and `cover` naming what is there
    * (lib/actions pans to it). */
   trackPoint: (arg) => {
-    const { edge, slot = null, frac = 0.5 } = arg ?? {};
+    const { edge, slot = null, frac = 0.5, exact = false } = arg ?? {};
     const { slotLines, pointAlong, trackAt, SLOP_PX, trackUnder, tool } = window.tw;
     const tw = window.tw, ov = tw.overlay, m = tw.map, w = tw.world.value, tk = tw.tools, n = tk?.pickNet ?? tw.renderer?.net;
     // (snap sets the tool's alternatives as a pointer move would; a read leaves them as they were)
@@ -472,15 +473,18 @@ export const STATE = {
         : null;
       return { edge, slot, frac: f, tracks: e.tracks, lngLat, screen: { x, y, onMap: cover === null, cover } };
     };
-    const f0 = Math.max(0, Math.min(1, frac));
-    for (let k = 0; k <= 15; k++) {
-      for (const f of k ? [f0 - k * 0.02, f0 + k * 0.02] : [f0]) {
+    if (!Number.isFinite(frac) || frac < 0 || frac > 1) throw new Error(`trackPoint: fraction ${frac} outside 0..1`);
+    const requested = aim(frac);
+    if (exact || requested.screen.onMap) return requested;
+    for (let k = 1; k <= 15; k++) {
+      const delta = k * 0.02;
+      for (const f of [frac - delta, frac + delta]) {
         if (f < 0 || f > 1) continue;
         const p = aim(f);
-        if (p.screen.onMap) return p;
+        if (p.screen.onMap) return { ...p, moved: { from: frac, cover: requested.screen.cover }, metres: Math.round(delta * e.lengthM) };
       }
     }
-    return aim(f0);
+    return requested;
   },
   /** T-5151: read-only snap-target lngLat aim hints for nodes and edges (including per-slot coordinates for multi-track
    * bundles, 2-click crossovers, rail waypoints, and splits), on track as drawn (as trackPoint, without its hit-tests). */

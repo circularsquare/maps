@@ -34,6 +34,40 @@ test('do exposes all reads and preserves the method argument adapters', async ()
   assert.deepEqual(await run('const g = 1, page = 2, state = 3; return [g, page, state]'), [1, 2, 3]);
 });
 
+test('a covered track press reports its move, while exact placements refuse the same spot', async (t) => {
+  const canvas = {};
+  const tw = {
+    world: { value: { edges: [{ id: 7, tracks: 2, lengthM: 14250 }] } },
+    renderer: {
+      net: { edgePts: new Map([[7, [0, 0, 0, 100, 0, 0]]]), stationIds: [42] },
+      stationAt: (x) => x === 35 ? 0 : -1,
+    },
+    tool: { peek: () => 'select' }, trackAt: () => 7,
+    pointAlong: (_, f) => [Math.round(100 * f), 0],
+    overlay: { toScreen: (x, y) => [x, y] }, toLngLat: (x, y) => [x, y],
+    map: {
+      getContainer: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) }),
+      getCanvasContainer: () => ({}), getCanvas: () => canvas,
+    },
+  };
+  const trackPoint = runInNewContext(`(${STATE.trackPoint})`, { window: { tw }, document: { elementFromPoint: () => canvas } });
+  const presses = [], lines = [];
+  t.mock.method(console, 'error', (line) => lines.push(line));
+  const { run } = probe({
+    state: (name, arg) => name === 'trackPoint' ? trackPoint(arg) : name === 'mapIdle' ? true : {},
+    see: () => ({ tool: 'Station' }), camera() {}, move() {}, sleep() {},
+    press: (x, y) => presses.push([x, y]),
+  });
+  await run('act.press({ edge: 7, frac: 0.35 })');
+  for (const code of [
+    'act.press({ edge: 7, frac: 0.35, exact: true })',
+    'act.placeStation({ edge: 7, frac: 0.35 })',
+    'act.addWaypoint({ edge: 7, frac: 0.35 })',
+  ]) await assert.rejects(run(code), /station 42/);
+  assert.deepEqual(presses, [[33, 0]]);
+  assert.deepEqual(lines, ['press moved 285 m on piece 7 from 0.35 to 0.33 (station 42)']);
+});
+
 test('unknown calls list the group, and await and JSON can handle each group', async () => {
   const { run } = probe();
   for (const [group, example] of Object.entries({ state: 'counts', see: 'toolbar', act: 'tool', wait: 'final' })) {
