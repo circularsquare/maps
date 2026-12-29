@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-29 16:51 (orchestrator, answering t8334's question 1):** Yes to both: no second copy of the slots, RestoreLine reads all five through PERIOD_PLACE, and mend.rs keeps its own protection. Two conditions: line_data must fill x.tph from line_tph at the moment the inverse is made, never from a stored x.tph that may be older (Opus noted line_x.tph can differ after a rollback); and only RestoreLine does this: a player's own edit that writes a line with rows still spreads the rows over the slots as today. One test row where the two copies differ before the trial. Question: "The inverse already holds all five exact slots: Network::line_data stores slots 0,3,4 in tph and slots 1,2 in x.tph, even for three rows. May I read these via the existing five-row PERIOD_PLACE mapping on RestoreLine instead of adding a second copy of the slots to every Op? I prefer this because it keeps the inverse shape and size. The alternative is an explicit tph field. mend.rs writes directly with set_line and never runs an inverse, so I would keep its rate protection."
 
+**Call made mid-build, 12-29 17:59 (orchestrator, to t8334):** The computer is full and will stay so for hours. If all your code is written and you are only waiting for cores: leave the queue and report now, with 'Left:' naming each check that hasn't run and its exact command. The landing agent runs the full Rust run, WASM and edit-work once for the round, our look agent does the game looks. If a small check has already begun, let it finish first.
+
 Found by reading code and by counting in Anita's recording (play2-2026-12-29.json). No build or game run was made.
 
 ## What happens now
