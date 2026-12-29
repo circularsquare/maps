@@ -38,7 +38,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
-- T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests
+- T-3659 [P3] {L:solve-speed} {waits:the open-source sync that carries the ports, then Anita's yes to the replies} Contributors' speed-up pull requests
   - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
   - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
   - Other: notes/T-3659.md
@@ -85,7 +85,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8021 [P3] {L:edit-speed} Stored route price differs from its search
   - Context: A stored route costs 1 to 5 s more than its search says (Sao Paulo day 925 line 17, Warsaw line 5). Read 12-28, notes/T-8021.md: only the stored price charges slow wrong-way running inside a shunt. One probe confirms it, then one function prices a piece for all. Needs a plan; same files as T-8125.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
-- T-8125 [P2] {L:edit-speed} The route estimate reverses a train only where it could (taking, 2026-12-28, agent t8125)
+- T-8125 [P2] {L:edit-speed} {waits:the track lead's next design, from the counts in notes/T-8125.md} The route estimate reverses a train only where it could
   - Context: Big save: pointing at joined track 5.7 km off line 227 takes about 80 s (piece 5248), a waypoint a row off its place 48-114 G, and one on a planned way round 556-594 G (built: 400-434 G), left by T-8142. The estimate that aims the search lets a train reverse anywhere, ruling nothing out. notes/T-8125-plan.md counts first.
   - Goal: All three take a few seconds at most on the big save, with the same answers
   - Other: notes/T-7805-plan.md, last part; notes/T-8115-plan.md, What stays slow; net/aims.rs SideTable. Plan by the track lead
@@ -237,7 +237,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8198 [P3] {L:other-modes} Shift click makes a bus stop serve one direction
   - Context: Anita 12-28: where a one-way loop uses a road both ways, shift click could add a stop for one direction, and again to flip it. Discord players also find one-way loops clunky, and can't give the way back another road. Her words, the design and the later part: notes/T-8198.md. Related: requests g030, g238.
   - Goal: A bus stop can serve either direction or both, by shift click. What else players find clunky is read and planned.
-- T-8203 [P2] {L:other-modes} {waits:t8125, t7911b and t8186 on master (same files); then Opus, part 1 of notes/T-8203-plan.md} Each line stores its own mode
+- T-8203 [P2] {L:other-modes} {waits:t8186's round on master (same files); then Opus, part 1 of notes/T-8203-plan.md} Each line stores its own mode
   - Context: Anita 12-28: every mode check refers to an actual stored mode. A tram, monorail, maglev or cable car line's mode is worked out from the track under its stops, and changes when some of them go. A line with no stops left is a new line again, and its first stop decides (hers, 12-28). Place 1 and copies 5 and 7 in notes/mode-inferred-audit.md. Touches saves; needs a plan.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
 - T-8204 [P3] {L:other-modes} Drawing and sound read each line's stored mode
@@ -287,7 +287,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
   - Other: Plan: notes/T-7628-plan2.md; notes/T-7628.md, notes/player-bugs-2026-12-24.md
-- T-8092 [P2] {L:map-look} A player's track is still invisible since 0.5.2
+- T-8092 [P2] {L:map-look} {waits:the next player report with the track gone} A player's track is still invisible since 0.5.2
   - Context: Eight reports, three since 0.5.2, one on 0.5.2.1, two of those with an Iris Xe 0x9A49 chip. A report now says whether the graphics card still holds the track (', buffers right' or ', buffers differ in ...'; reading table in notes/T-7665.md). Waits for the next report with the track gone: right means the drawing program fails, differ means the card lost the track. T-7302 changes that program in the next update.
   - Goal: A computer that paints an empty picture still shows track
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
@@ -338,7 +338,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
   - Other: notes/T-7746-drawing.md family 4
-- T-8055 [P3] {L:track-simplify} {waits:part 2 of T-7911 on master; then Opus moves commit 2b623c13d of tree t8055 into t8055b} A loop's first stop is stored once
+- T-8055 [P3] {L:track-simplify} {waits:cloud builder B moves it onto today's master (claude/t-8055), then review and the save checks here} A loop's first stop is stored once
   - Context: {after:T-8050} Landing C3 of notes/T-8050-plan.md, section 16, after C2: its first step (20 min) may close it as not worth doing. Opus.
   - Goal: Built, or closed with the reason
 - T-8065 [P3] {L:track-simplify} {waits:T-8055 on master, which moves the same route code} A line's way back keeps no second stop list
@@ -455,7 +455,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8193 [P2] {L:real-networks} Real networks' stations have their own right names (taking, 2026-12-28, agent t8193)
   - Context: Looking at 8 of 40 cities: Melbourne's Flinders Street station is called Stop 11: Collins Street, since tram stops near a station give it their name; Parliament, Caulfield and State Library too. Unnamed stops: Melbourne 15, Washington 8, Hamburg 3, Budapest and Rome 2, Stockholm's Arlanda, Kyiv, Mumbai, Rio, Riyadh 1. notes/T-8073-look40.md.
   - Goal: No station in a built network is blank or carries a tram stop's name where trains stop
-- T-8194 [P2] {L:real-networks} Real networks' lines call at stops in the real order
+- T-8194 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run} Real networks' lines call at stops in the real order
   - Context: Melbourne's Bendigo line has its stops out of order in the extract: trains zigzag between Macedon, Kyneton and Woodend, one leg cuts across country, and the line never joins the city. Kolkata lines 4 and 11 may have it too; Boston CR-Franklin and Milan RE2 flag, perhaps rightly. Picture: scratch/cities40look/mel_bendigo.png.
   - Goal: Every built line passes its stops in the order real trains do, checked by a count over all cities
 - T-8195 [P3] {L:real-networks} Montreal's commuter trains reach Lucien-L'Allier again
@@ -546,11 +546,11 @@ Also T-1344's Paris and London items if those metros are rebuilt.
 T-1345's LODES lumps (T-043).
 
 ### China's next rebuild
-- T-5059 [P2] {L:region-redraws} Missing people and wrong zone borders, fixed at country rebuilds
+- T-5059 [P2] {L:region-redraws} {waits:each country's next rebuild, through world data} Missing people and wrong zone borders, fixed at country rebuilds
   - Context: People in no zone, islands first (her 11-30): Lakshadweep, the Nicobars, San Andres, the Galapagos, Con Dao, Fernando de Noronha; also Solola, Bhamo, Carora, central Malaysia. Land in the wrong zone: Belarus, Egypt, Russia, Colombia, Abu Dhabi, Norway, Vietnam's four merges, players' four. By country: notes/zone-fixes-by-country.md, notes/T-5059.md. A redraw needs her look at a map first.
   - Goal: Every listed fix ships with its country's next rebuild.
   - Other: notes/T-5059.md
-- T-5721 [P2] {L:region-redraws} Gate warns when a pack drives on the no-road fallback
+- T-5721 [P2] {L:region-redraws} {waits:world data's run synced: it changes pack_gate.py} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
 - T-6033 [P3] {L:region-redraws} Tiny exclaves join the zone around them everywhere
