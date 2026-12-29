@@ -2036,7 +2036,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (non-station bus stops, with the one direction the stop serves if it is one way: `bus::marked` puts the mark on the nearest
   stop within `ONLY_MATCH_M` ground metres that serves that direction, at each of its passes, so circles and looping-back
   routes restrict all visits alike and one of two one way stops side by side leaves the other alone), one undoable edit, free; stop edits, station builds, BRT toggles and
-  route redraws keep it on stops that remain (projecting bus points onto a redrawn route), removed stops lose it,
+  route redraws keep it on stops that remain (projecting bus points onto a redrawn route), and where a bus stop's buses are then the
+  other run's, a one way stop turned round or a route drawn again from its other end, its setting goes to that run
+  (`bus::moved_only`); a one way stop made to serve both ways has its setting both ways. Removed stops lose it,
   and copies keep it. Demand reads each run's bits through
   the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-kernel.md step 4), where
   the stopped platform's edges (`face_only`, T-7180) add to the line's own setting and a stop both rule out takes no
@@ -3491,7 +3493,9 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   player chose, wherever a bus comes by in that direction** (T-8198; `HandStop::way`, a plane heading; `HandRoute::places`): on
   either run, a bus stops where it drives within 90 degrees of it, and drives by the other way without stopping (`Run::pass`, as
   a train passes a stop). The other pass of a one-way loop is then no stop at all. The 50 m count only between stops that serve
-  the same direction, so the stop for one way can stand anywhere beside the one for the other. The line's first and last stops
+  the same direction, so the stop for one way can stand anywhere beside the one for the other. Two for opposite directions at one
+  point of the road (within 1 m) are one stop for both ways, however they got there: a click, a redraw onto one street, a station
+  built beside them (`hand_stops`, `HandRoute::joined`); it turns and comes out as one. The line's first and last stops
   serve both ways always, and so does one where the route turns round (`heading_at`) or whose direction no bus drives any
   more. A stop with a direction is always looked up along the road driven that way (`Poly::project_driven`), never at the nearest point
   of the route: a redraw keeps it on its own road where the ways run side by side. A reversal, a copy and a loop turned one way
