@@ -212,5 +212,13 @@
     "since": "2026-12-29",
     "by": "world",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-29-33",
+    "title": "Remove four finished work folders?",
+    "text": "Four agent work folders are finished: t8232, stack59, stack61 (their work is in the main version) and t8040 (a change we decided against, kept as a patch). Claude Code's safety check refused an agent the removal of t8232 and says a person has to decide. They only take up disk space. OK to remove all four?",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
   }
 ]
