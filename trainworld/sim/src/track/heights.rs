@@ -187,6 +187,29 @@ pub fn slice(from: Lv, ramps: &[LaidRamp], s0: f64, s1: f64) -> (Lv, Vec<LaidRam
     (end_level(from, &ramps[..a]), ramps[a..b].iter().map(|r| r.moved(-q64(s0)).within(len)).collect())
 }
 
+/// How far a cut stays off a ramp, m.
+pub const RAMP_CLEAR_M: f64 = 1.0;
+
+/// T-8208: a piece's ramps before the stretches `gone` (from, to) are cut out of it: a ramp too near a cut for it, and partly
+/// on track that goes, moves onto that track, so what stays is level at the cut. A ramp only on track that stays keeps
+/// its place. None where no ramp moves.
+pub fn off_cuts(ramps: &[LaidRamp], gone: &[(f64, f64)], len: f64) -> Option<Vec<LaidRamp>> {
+    let mut out = ramps.to_vec();
+    for &(a, b) in gone {
+        // (a hair over, since a ramp's ends are rounded to the grid)
+        let clear = RAMP_CLEAR_M + 0.01;
+        let (lo, hi) = (if a > 0.0 { a + clear } else { 0.0 }, if b < len { b - clear } else { len });
+        let on = out.partition_point(|r| r.span().1 <= a)..out.partition_point(|r| r.span().0 < b);
+        let (Some(first), Some(last)) = (out[on.clone()].first(), out[on.clone()].last()) else { continue };
+        if hi > lo && (a > 0.0 && first.span().0 < lo || b < len && last.span().1 > hi) {
+            let want: Vec<_> = out[on.clone()].iter().map(|r| (r.mid() - lo, r.span().1 - r.span().0, r.to)).collect();
+            let moved = place(&want, hi - lo).into_iter().map(|r| r.moved(q64(lo)));
+            out.splice(on, moved);
+        }
+    }
+    (out != ramps).then_some(out)
+}
+
 /// The ramps of a piece `len` m long looking from its b end.
 pub fn flip(from: Lv, ramps: &[LaidRamp], len: f64) -> Vec<LaidRamp> {
     let len = q64(len);

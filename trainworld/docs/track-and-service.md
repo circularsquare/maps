@@ -845,7 +845,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   for node stations and mid-piece (anchor) stations, whether removing one track or all tracks:
   over the targeted stretch, any track with a platform keeps the platform plus a 4 m stub
   (`STATION_TRIM_MARGIN_M`), while any track without a platform goes straight through (matching
-  cross-node track count across a staying `by_track` node station). A removal is refused with
+  cross-node track count across a staying `by_track` node station). Past a joint 1 m or more from the
+  platform (`PLATFORM_CLEAR_M`) nothing is kept. Where every track goes, a ramp less than 1 m from the cut goes
+  too: before the cut it moves onto the part removed, so what stays is level (`heights::off_cuts`, which
+  `delete_stretches` asks as well). With only some of the tracks removed the ramp stays, and the cut is
+  refused (`SplitRamp`). A removal is refused with
   `StationTrack` only when nothing would be removed; removing the station too takes all of it.
   Removing a selection (`TrackApi::delete_pick`, T-6441) also removes every platform standing on the
   removed track (and any station left with no platform, plus bus stations beside selected busways), in

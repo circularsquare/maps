@@ -5,7 +5,8 @@ use super::tracks::{BlueprintNode, Join, TrackRec, Tracks, MAX_TRACKS};
 use super::world::join::vertices_of;
 use super::world::{Op, TrackWorld};
 
-/// Stub kept past each platform end when trimming track past a station or adding a platform-box track, m.
+/// Stub kept past each platform end when trimming track past a station or adding a platform-box track, m: `split_plan` may
+/// snap a split up to 2 m toward a piece boundary, and `check_station` wants 1 m clear of the platform.
 pub(crate) const STATION_TRIM_MARGIN_M: f64 = 4.0;
 
 /// Nudge a cut at `s` on piece `e` by up to 2.5 m if no cut can go there (e.g. a ramp starts right past the stub),

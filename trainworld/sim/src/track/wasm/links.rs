@@ -847,9 +847,6 @@ impl TrackApi {
     }
 }
 
-/// Track kept past a trimmed station's platform end (T-1161, T-5164): `split_plan` may snap a split up to
-/// 2 m toward a piece boundary, and `check_station` wants 1 m clear of the platform.
-pub(super) use crate::track::addtrack::STATION_TRIM_MARGIN_M;
 /// Minimum distance from a piece end or between two cuts: `SPLIT_ROOM` (5 m) + `split_plan`'s 2 m boundary snap.
 use crate::track::loops::CUT_ROOM_M as CUT_MARGIN_M;
 
@@ -1291,7 +1288,9 @@ impl TrackApi {
     /// T-5164: one unified per-track removal planner for all track and piece removals.
     ///
     /// For each targeted piece and each requested track slot `s`:
-    /// - A track with a platform keeps the platform plus `STATION_TRIM_MARGIN_M` (4 m) as a stub.
+    /// - A track with a platform keeps the platform plus `STATION_TRIM_MARGIN_M` (4 m) as a stub, and nothing past a joint
+    ///   `PLATFORM_CLEAR_M` or more from the platform.
+    /// - A ramp at a cut goes with the track removed, where that is every track (`ramps_off_cuts`).
     /// - A track without a platform goes straight through (matching cross-node count when a staying `by_track`
     ///   node station sits at an end).
     /// - Same rule for node stations and mid-piece (anchor) stations, and for one track or all tracks.
@@ -1311,7 +1310,7 @@ impl TrackApi {
         for t in targets {
             let e = t.edge;
             let anchors = net.pick_cuts(e);
-            let plats = net.platforms_on(e, STATION_TRIM_MARGIN_M);
+            let plats = net.platforms_on(e, Network::PLATFORM_CLEAR_M);
             let subs = plan_piece_removal(net, e, &t.slots, t.parts.as_deref(), &st, &anchors, &plats, None);
             if subs.iter().any(|sp| !sp.drop.is_empty()) {
                 any_change = true;
@@ -1341,6 +1340,9 @@ impl TrackApi {
                 }
             }
             let k = subs.len();
+            if let Some(ramps) = ramps_off_cuts(&self.w.net, e, subs) {
+                splits.push(Op::Edge { id: e, data: self.w.net.edge_data(e).map(|d| EdgeData { ramps, ..d }) });
+            }
             let mut ids = vec![e; k];
             let mut cut_nodes = vec![0u32; k.saturating_sub(1)];
             // Split from far end so every cut chainage stays on `e`
@@ -1661,6 +1663,18 @@ pub(super) fn plan_piece_removal(
         subs.push(SubPiece { s0: w[0], s1: w[1], drop });
     }
     subs
+}
+
+/// The ramps piece `e` has while it is cut into `subs`: one at a cut moves onto the track beside it that goes, where that is
+/// every track (`heights::off_cuts`). None where they stay as they are.
+pub(super) fn ramps_off_cuts(net: &Network, e: u32, subs: &[SubPiece]) -> Option<Vec<LaidRamp>> {
+    let (n, len, ramps) = (net.edge_recs[e as usize].n() as usize, net.edge_len[e as usize], net.laid_ramps(e));
+    if ramps.is_empty() || subs.len() < 2 {
+        return None;
+    }
+    let cut = |s: f64| if s > 0.0 && s < len { net.cut_chainage(e, s) } else { s };
+    let gone: Vec<_> = subs.iter().filter(|sp| sp.drop.len() == n).map(|sp| (cut(sp.s0), cut(sp.s1))).collect();
+    crate::track::heights::off_cuts(ramps, &gone, len)
 }
 
 /// Which sub-pieces of a removal are drawn red (merged when adjacent).
