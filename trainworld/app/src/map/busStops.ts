@@ -23,7 +23,7 @@ import type { Overlay } from "./overlay";
 import { sizeAt } from "./stopMarkers";
 import { LONG_PRESS_MS, suppressTap, TOUCH_SLOP_PX, touchInput } from "./touch";
 import { halfFill, headingAtPlane } from "./halfDot";
-import { applyTry, landingOf, needsSimTry, pickOnRoute, StopTurn, tagRows, type BlockedHit, type Landing, type Meeting, type RouteHit, type RoutePosition, type StationPass, type StopHit, type StopSpan, type TryResult } from "./busStopPick";
+import { against, applyTry, landingOf, needsSimTry, pickOnRoute, StopTurn, tagRows, type BlockedHit, type Landing, type Meeting, type RouteHit, type RoutePosition, type StationPass, type StopHit, type StopSpan, type TryResult } from "./busStopPick";
 
 /** The route takes a click this near, CSS px. */
 const ROUTE_SLOP_PX = 8;
@@ -224,10 +224,14 @@ export class BusStopMarkers {
       if (o.num === line || !ob || ob.ferry) continue;
       for (const s of ob.stops) {
         if (s.station >= 0) continue;
+        // the nearest point of the route, and the nearest on a road driven the other way, which may face it
         const at = projection();
         for (let i = 0; i + 3 < r.length; i += 2) projectSegment(r, i, s, at);
-        const p = routePoint(bus, at.i, at.k);
-        if (metres(p, s) <= BUS_XFER_M) this.meetOn.push({ p, stop: s, name: o.name });
+        const near = routePoint(bus, at.i, at.k), facing = projection();
+        for (let i = 0; i + 3 < r.length; i += 2) if (against(near.heading, routePoint(bus, i / 2, 0).heading)) projectSegment(r, i, s, facing);
+        for (const p of facing.distance < Infinity ? [near, routePoint(bus, facing.i, facing.k)] : [near]) {
+          if (metres(p, s) <= BUS_XFER_M) this.meetOn.push({ p, stop: s, name: o.name });
+        }
       }
     }
     const add = (lng: number, lat: number, on: boolean, hit: Hit, way?: Item["way"]) => {

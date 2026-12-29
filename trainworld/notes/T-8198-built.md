@@ -26,11 +26,13 @@ wherever a bus comes by in that direction; the 50 m count only between stops tha
 ## After the reviews (12-29)
 One rule: a stop with a direction is looked up along the road driven that way (`Poly::project_driven`), never at the nearest point.
 - Redraw: stops, those kept from an earlier Manual, and marks go onto the road driven their way within 200 m, else the nearest.
-- Shift click: the app sends the heading of the route under the pointer (`toward`), so a snap across the road doesn't change
-  the direction. A heading, not a point, so the question stays the same along a snap and its answer is reused.
+- Shift click: the app sends the heading of the route under the pointer (`toward`), and the pointer snaps to another line's stop
+  along its own road only: that stop's nearest point there, also where the road driven the other way is nearer. A heading, not a point, so the question stays the same along a snap and its answer is reused.
 - A stop at a station whose route moved goes to the station's nearest pass driven its way.
-- The other direction at a one way stop's very point (within 1 m) makes that stop serve both ways, and the tag says so
-  ("Shift click to stop both ways").
+- Opposite directions at one point (within 1 m) are one stop for both ways, by one rule where placed stops become the line's
+  (`HandRoute::joined`): a shift click there (the tag says "Shift click to stop both ways"), a redraw onto one street, a station
+  built beside two. Both placed stops stay stored, so a later redraw onto two roads gives each its own again.
+- Which runs drive a direction is one helper, `Poly::runs_driving`.
 - Left: hovering a loop asks the sim at each new point (Opus 6). Away from stops the answer is needed for the tag, as only the sim
   knows where a loop is driven both ways. The tag at a turn sharper than 150 degrees on an open route (Neon 5) stays too.
 
@@ -51,7 +53,10 @@ A street stop's mark was matched to every stop within 25 m of its point, which w
 50 m. Now a mark is one stop's: the nearest within 25 m that serves the direction the mark was set on, at each of that stop's passes
 (`bus::marked`). The mark keeps that direction in memory (`StreetMark`). The save needs nothing new, as `LBO2` has always stored
 a mark by its stop's number, so the direction is read from the stop. With two one way stops at the very same point, "the nearest"
-alone would have put a mark set on the way back on the way out. A stop that is turned takes its mark along. A line with no one way
+alone would have put a mark set on the way back on the way out. A stop that is turned takes its mark along, and as a mark is kept per run,
+its kind goes to the run that now stops there (`bus::moved_only`); the same for a station's mark, and for every mark when the route is
+drawn again from its other end. A one way stop made to serve both ways has its kind both ways, so turning it all the way round
+gives it back. A line with no one way
 stop comes out as before: there every stop within 25 m is a pass of the same one.
 
 ## Stops and waypoints

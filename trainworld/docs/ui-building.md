@@ -634,7 +634,7 @@ within 100 m of a non-station stop. The latter transfer links show from 1 m apar
   Away from stations, within 60 m of where the route passes nearest another bus line's stop that is within
   100 m of the route (`BUS_XFER_M`, demand's station merge), the marker snaps there and the tag names
   that line, so the stop is one place with the other line's. Unsnapped, the tag still names a line with a stop within
-  100 m. The marker skips a snap to another bus line if that would put the stop within 120 m of a station pass the
+  100 m. It snaps along the road under the pointer only, never across to one driven the other way. The marker skips a snap to another bus line if that would put the stop within 120 m of a station pass the
   line can serve. On an open route it stays between the two end stops, or goes back to the start if the first was removed.
   Holding Ctrl (Cmd on a Mac) while placing turns both snaps off: the marker, and the stop, go where the
   route is nearest the pointer, within 8 px of it, and the stop is never a station's (`HandAt::Exact`, saved in
@@ -647,8 +647,7 @@ within 100 m of a non-station stop. The latter transfer links show from 1 m apar
   last row explaining Ctrl, and holding or letting go of Ctrl moves the marker at once.
   **Shift click** (T-8198; with a finger, holding) makes a stop one way, where the buses drive the road both ways: on the
   route it adds a stop for the direction of the road clicked (the way out where both share the very road), or for the other
-  where that is too close to a stop. The road is the one under the pointer, also where the marker has snapped to another line's
-  stop across the road. At the very point of a one way stop it makes that stop serve both ways instead of adding a second there.
+  where that is too close to a stop. At the very point of a one way stop it makes that stop serve both ways instead of adding a second there.
   On a stop it goes from both ways to the way out, the way back and both again, passing
   over a choice another stop is in the way of. The tag names the next one, and holding Shift moves the marker to where the one
   way stop lands. Everywhere else a shift click does what a click does, on the line's first stop too; a loop's last stop between

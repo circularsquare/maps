@@ -73,6 +73,11 @@ assert(snap?.snapped && snap.y === 0 && snap.name === "Crosstown" && !("exact" i
 const transfer = atBus(60.01);
 assert(transfer && !transfer.snapped && transfer.y === 60.01 && transfer.name === "Crosstown" && !("exact" in transfer), "outside 60 m still names a transfer");
 assert(!atBus(101)?.name, "no transfer beyond 100 m");
+// a loop's roads 30 m apart, driven opposite ways: the pointer snaps to the other line's stop along its own road alone
+const wayBack = { ...meeting(0), p: { ...pt(1000, 30), along: 900, heading: -Math.PI / 2 } };
+const onWayOut = pickOnRoute([], [wayBack, meeting(0)], names, pt(1000, 25), span);
+assert(onWayOut?.snapped && onWayOut.y === 0 && onWayOut.toward === Math.PI / 2, "never across to the road that wasn't clicked");
+assert(!pickOnRoute([], [wayBack], names, pt(1000, 25), span)?.snapped, "with no point on its own road it stays");
 const conflict = pickOnRoute(station, [meeting(110)], names, pt(1000, 155), span);
 assert(conflict && !conflict.snapped && conflict.y === 155 && conflict.name === "Crosstown" && !("exact" in conflict), "a bus snap cannot pull the stop onto a station");
 const future = pickOnRoute([...station, { p: pt(1000, 160), node: 99, unbuilt: true }], [], names, pt(1000, 150), span);

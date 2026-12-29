@@ -97,6 +97,9 @@ export interface Meeting { p: RoutePosition; stop: ClockBus["stops"][number]; na
 export interface RoutePosition extends RoutePoint { along: number; heading: number }
 export interface StopSpan { first: number; last: number }
 
+/** Whether a road driven one heading is driven against another, as the sim's `bus::along` has it. */
+export const against = (a: number, b: number) => Math.cos(a - b) < -1e-9;
+
 const canStop = (s: StationPass) => !s.unbuilt;
 
 /** Whether the sim's `bus_stop_try` could refuse or move this pick: station pick, near an existing stop,
@@ -132,7 +135,8 @@ export function pickOnRoute(
   let meet: Meeting | undefined, gap = STOP_SNAP_M;
   let join: Meeting | undefined, walk = BUS_XFER_M;
   if (!station && !skipped) for (const s of meetOn) {
-    if (!exact && !outside(s.p)) {
+    // (never across to a road that wasn't clicked)
+    if (!exact && !outside(s.p) && !against(s.p.heading, here.heading)) {
       const d = metres(s.p, here);
       if (d <= gap) (gap = d), (meet = s);
     }
