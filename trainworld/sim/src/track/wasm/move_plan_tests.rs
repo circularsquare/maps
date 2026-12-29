@@ -1360,6 +1360,49 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         assert_eq!(c.set_station_props(st.max(other), 160, "Both".into()), 0, "{}", c.issues());
         checked(&mut c, "two stop nodes");
     }
+
+    // 8. T-8179: a planned branch is a joint to the waiting push, wherever it leaves the track, so what the click draws is
+    // what Construct builds. `cut`: a joint of the double, planned track up to it if `ahead`; `at`: where the branch starts.
+    use crate::track::world::Op;
+    for (cut, ahead, at) in [(None, false, 690.0), (Some(690.0), false, 690.0), (Some(720.0), true, 690.0), (None, false, 1110.0)] {
+        for (tracks, toward) in [(1, true), (2, true), (1, false), (2, false)] {
+            let from_end = at == 1110.0;
+            if from_end && (toward || tracks == 1) { continue; }
+            let what = format!("joint at {cut:?}, planned before it {ahead}, {tracks} tracks from {at}, toward the station {toward}");
+            let mut c = straight(2, 1110.0, &[]).a;
+            if let Some(x) = cut {
+                let op = Op::Split { edge: edge_at(&c, 900.0), s: x, node: c.w.net.alloc_node(), new_edge: c.w.net.alloc_edge() };
+                assert_eq!(c.run(op), 0, "{}", c.issues());
+            }
+            let host = edge_at(&c, 900.0);
+            assert_eq!(if ahead { c.construct(&[host], &[]) } else { c.construct_all() }, 0, "{}", c.issues());
+            assert_eq!(c.add_station_as(3, host, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", c.issues());
+            let on = edge_at(&c, at - 1.0);
+            let joint = from_end || cut == Some(at);
+            let from = if joint { at_node(&c, c.w.net.edge_b[on as usize]) } else { [2.0, on as f64, at, 0.0, 0.0] };
+            let to = if from_end { [1600.0, 0.0] } else { [if toward { 1090.0 } else { 290.0 }, 120.0] };
+            assert_eq!(c.add_route(&ends(from, free(to[0], to[1])), &[], tracks, false), 0, "{what}: {}", c.issues());
+            let new = c.route_pieces.clone();
+            let read = |net: &Network| {
+                let beside = [650.0, 689.0, 700.0, 740.0, 1060.0].map(|x| {
+                    let (e, a) = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !new.contains(&e)).find_map(|e| {
+                        let [a, b] = [net.edge_a[e as usize], net.edge_b[e as usize]].map(|n| net.node_x[n as usize]);
+                        (a <= x && x <= b).then_some((e, a))
+                    }).unwrap();
+                    net.track_off_at(e, net.edge_recs[e as usize].recs()[0].key, x - a).own_line_m()
+                });
+                (beside, super::draw::preview_route_pieces(net, &new).0)
+            };
+            let (beside, drawn) = c.w.net.in_construct_layout(read);
+            assert!((beside[3] - 3.997).abs() < 0.01, "{what}: the waiting push shows, {beside:?}");
+            assert_eq!(c.construct_all(), 0, "{what}: {}", c.issues());
+            let (built, laid) = read(&c.w.net);
+            assert!(beside.iter().zip(&built).all(|(a, b)| (a - b).abs() < 0.001), "{what}: clicked {beside:?}, built {built:?}");
+            assert_eq!(drawn.len(), laid.len(), "{what}");
+            let far = drawn.iter().zip(&laid).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            assert!(far < 0.001, "{what}: the new track is built {far} m from where the click drew it");
+        }
+    }
 }
 
 /// A blueprint piece drawn on from built track, the joint between them dragged to `to`: the api, the built piece, the

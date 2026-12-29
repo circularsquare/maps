@@ -29,6 +29,12 @@ pub(super) struct Way {
     pub(super) parent: usize,
 }
 
+impl Way {
+    fn end(&self) -> f64 {
+        self.legs.last().map_or(0.0, |g| g.at + g.len)
+    }
+}
+
 #[derive(Default)]
 pub(super) struct WayOut {
     pub(super) main: Way,
@@ -44,10 +50,11 @@ impl WayOut {
         let arm = if index == 0 { &mut self.main } else { &mut self.branches[index - 1] };
         arm.legs.truncate(leg);
         arm.ended = false;
-        // Children start beyond their parent's last leg. Keep their indices stable for later contests.
+        let end = arm.end();
+        // Children start beyond their parent's last leg, or partway along one. Keep their indices stable for later contests.
         for i in 0..self.branches.len() {
             let parent = self.branches[i].parent;
-            if parent == index || self.arm(parent).legs.is_empty() {
+            if parent == index && self.branches[i].legs.first().is_some_and(|g| g.at >= end) || self.arm(parent).legs.is_empty() {
                 self.branches[i].legs.clear();
             }
             if self.branches[i].legs.is_empty() {
@@ -71,7 +78,8 @@ impl WayOut {
             let b = &self.branches[i];
             if b.legs.is_empty() { continue; }
             let admitted = self.parent_admitted(b) && covered(b);
-            continued[b.parent] |= admitted;
+            // (a track runs on past a planned branch partway along it)
+            continued[b.parent] |= admitted || self.arm(b.parent).end() > b.legs[0].at;
             self.branches[i].admitted = admitted;
         }
         self.branches.iter()
@@ -136,6 +144,20 @@ impl Leg {
 }
 
 impl Network {
+    /// The planned branches that leave a way partway along `g`, each with how far along the way: Construct makes a joint there.
+    fn arms_partway(&self, g: Leg) -> Vec<(f64, (u32, usize, usize))> {
+        let (lo, hi) = g.span();
+        let here = (g.piece, g.fwd as usize, g.slot);
+        let cuts = self.edge_recs[g.piece as usize].blueprint_nodes().iter().filter(|b| b.chainage() > lo && b.chainage() < hi);
+        cuts.flat_map(|b| {
+            let pairs = self.node_at(b.node);
+            let from = pairs.ends.iter().position(|x| (x.edge, x.w, x.slot) == here);
+            let arms: Vec<_> = from.into_iter().flat_map(|i| &pairs.conn[i]).map(|&j| &pairs.ends[j]).map(|x| (x.edge, x.w, x.slot))
+                .filter(|&x| x.0 != g.piece && !self.is_crossover_single(x.0) && !self.shift_at(b.node, here, x)).collect();
+            arms.into_iter().map(move |x| (g.along(b.chainage()), x))
+        }).collect()
+    }
+
     fn walk_legs(
         &self,
         way: &mut Way,
@@ -151,6 +173,12 @@ impl Network {
                 if hit.dist() <= reach {
                     way.legs.last_mut().unwrap().len = (hit.dist() - g.at).max(0.0);
                     return hit;
+                }
+            }
+            for (at, (piece, which, slot)) in self.arms_partway(g) {
+                if at < reach && allow(piece, slot) && seen.insert((piece, slot)) {
+                    let len = self.edge_len[piece as usize];
+                    pending.push(Leg { piece, slot, fwd: which == 0, from: if which == 0 { 0.0 } else { len }, at, len, leaves: false });
                 }
             }
             let at = g.at + g.len;
@@ -273,8 +301,8 @@ impl Network {
         self.pushed_legs(&way.main.legs, reach, 1).map(|g| g.piece).collect()
     }
 
-    /// A turnout's diamond can lie beyond a joint. An arm storing its own shift still
-    /// belongs to the fork even though the push stops there.
+    /// A turnout's diamond can lie beyond a joint. An arm with its own shift still belongs to the fork even though the push
+    /// stops there: one it stores, or one Construct lays at its end because the track it leaves is pushed there.
     pub(super) fn spread_siblings(&self, pushes: &[Push]) -> impl Fn(u32, u32) -> bool {
         use std::collections::{HashMap, HashSet};
         let mut arms: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
@@ -289,9 +317,11 @@ impl Network {
                 let pairs = nodes.entry(n).or_insert_with(|| self.node_at(n));
                 for (i, x) in pairs.ends.iter().enumerate() {
                     if !pushed.contains(&(x.edge, x.slot)) { continue; }
+                    let (key, s, len) = (self.edge_recs[x.edge as usize].recs()[x.slot].key, self.port_s(n, x.edge << 1 | x.w as u32), self.edge_len[x.edge as usize]);
+                    let moves = pushes.iter().any(|p| (p.piece, p.key) == (x.edge, key) && push_at(p, s, len).out() > crate::track::ends::MEET_M);
                     let next = pairs.conn[i].iter().map(|&j| pairs.ends[j])
                         .filter(|y| pushed.contains(&(y.edge, y.slot))
-                            || !self.is_crossover_single(y.edge) && self.shift_at(n, (x.edge, x.w, x.slot), (y.edge, y.w, y.slot)));
+                            || !self.is_crossover_single(y.edge) && (moves || self.shift_at(n, (x.edge, x.w, x.slot), (y.edge, y.w, y.slot))));
                     let mut probe = next.clone();
                     if let Some(first) = probe.next() {
                         if probe.any(|y| y.edge != first.edge) {
@@ -415,7 +445,13 @@ impl Network {
         let through = if !self.spreads_known { Through::PastTurnout } else { Through::PastCrossover };
         loop {
             let len = if fwd { self.edge_len[p as usize] - from } else { from }.max(0.0);
-            way.legs.push(Leg { piece: p, slot, from, fwd, at, len, leaves });
+            let leg = Leg { piece: p, slot, from, fwd, at, len, leaves };
+            way.legs.push(leg);
+            for (at, (piece, which, slot)) in self.arms_partway(leg) {
+                if at < reach && movable(piece, slot) && visited.insert((piece, slot)) {
+                    pending.push((piece, slot, which == 0, if which == 0 { 0.0 } else { self.edge_len[piece as usize] }, at, current));
+                }
+            }
             at += len;
             if at < reach {
                 let end = fwd as usize;

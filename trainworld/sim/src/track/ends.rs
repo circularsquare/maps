@@ -234,8 +234,7 @@ impl Network {
         })
     }
 
-    pub(super) fn rail_gap_at_join(&self, pair: [TrackAt; 2]) -> f64 {
-        let n = self.end_node(pair[0].0 >> 1, pair[0].0 & 1);
+    pub(super) fn rail_gap_at_join(&self, n: u32, pair: [TrackAt; 2]) -> f64 {
         let [a, b] = pair.map(|(c, key)| self.track_off_at(c >> 1, key, self.port_s(n, c)));
         self.off_across(n, pair[0].0, a, pair[1].0).gap(b).abs()
     }
@@ -286,8 +285,8 @@ impl Network {
     /// Capture each node before its first push changes, including station removal before the spread batches.
     pub(super) fn meeting_pairs(&self, pieces: impl Iterator<Item = u32>, met: &mut MeetingPairs) {
         for e in pieces.filter(|&e| self.edge_ok(e) && met.pieces.insert(e)) {
-            for n in [self.edge_a[e as usize], self.edge_b[e as usize]] {
-                met.nodes.entry(n).or_insert_with(|| self.joined_rails(n).filter(|&p| self.rail_gap_at_join(p) <= MEET_M).collect());
+            for n in self.piece_nodes(e) {
+                met.nodes.entry(n).or_insert_with(|| self.joined_rails(n).filter(|&p| self.rail_gap_at_join(n, p) <= MEET_M).collect());
             }
         }
     }
@@ -297,10 +296,11 @@ impl Network {
         let mut laid = LaidEnds::default();
         for (node, pairs) in met.nodes {
             for pair @ [a, b] in self.joined_rails(node) {
-                if pairs.contains(&pair) && self.rail_gap_at_join(pair) > MEET_M {
+                if pairs.contains(&pair) && self.rail_gap_at_join(node, pair) > MEET_M {
                     // The extension follows the station, even when its old ramp outlives the last push.
                     for (from, to) in [(a, b), (b, a)] {
-                        if met.pieces.contains(&(from.0 >> 1)) {
+                        // (a host's end at a planned joint is no end of its own to lay)
+                        if met.pieces.contains(&(from.0 >> 1)) && self.end_node(to.0 >> 1, to.0 & 1) == node {
                             laid.tracks.push(to);
                         }
                     }
