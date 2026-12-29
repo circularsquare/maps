@@ -359,6 +359,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8209 [P2] {L:track-simplify} {after:T-8169} A stop or waypoint goes exactly where it was clicked
   - Context: Anita 12-28: 'there should be no exceptions to like exact mode clicking a waypoint or stop, it should go exactly where u click.' Four places break it: Add a stop after beside the circles, a station clicked zoomed out, a waypoint on a platform circle, and opening a save. Plan by the track lead.
   - Goal: With Exact stops on, a click lands on the platform or track clicked, or is refused with its reason
+- T-8211 [P2] {L:track-simplify} {waits:cloud builder A's plan (claude/t-8211-plan)} Waypoints on one piece keep the order trains pass them
+  - Context: Two waypoints on one piece, clicked in the order trains pass them, are stored the other way round. The line runs, but after that piece is cut between them the next waypoint there breaks it. On master too; T-8129 makes it easier to meet: same update. notes/T-8129.md.
+  - Goal: Two clicked in either order are stored alike, and the line still runs after the track is cut and another is added
 - T-6195 [P3] {L:track-rework} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks

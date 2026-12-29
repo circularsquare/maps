@@ -74,7 +74,8 @@ be made. In this order:
 
 **1c. A stop off the line's track goes**, only when every way is in our tables: over 300 m if at most a tenth of its stops are, over 1 km if under a third are. A terminus just past the track's end, up to
 1.5 km, stays. Otherwise all stay (Bengaluru Yellow, one Caltrain relation: half-mapped track).
-The terminus counts only on a line without gaps: with one, every loose way end looks like the track's end, and Boston's Foxboro trains, laid on the Fairmount Line, kept Back Bay 1.2 km away.
+**On a line with gaps only the 1 km step holds, and no terminus is spared.** A stop 300 m to 1 km off is there beside a missing piece of track: Yahata and Mojiko (Fukuoka JA), Zhongli (Taipei 1112, 1121)
+and Orvieto are real calls. Every loose way end looks like the track's end there, so Boston's Foxboro trains, laid on the Fairmount Line, kept Back Bay 1.2 km away.
 
 **1d. A train or metro line runs to the end of its track.** A named, open station within 400 m of the track's end, over 1 km from every listed stop and beyond the last one, is added. It must pass the
 network and kind test `track_stops` uses. The farthest wins (Southern Cross, not North Melbourne), and a walked line is drawn on to it.
