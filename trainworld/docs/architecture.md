@@ -93,8 +93,10 @@ Web first, so it can be shared as a link.
   the older network's arrays are rewritten by then. Whole pick levels build in timer slices sharing about 4 ms per task.
   The search radius sets the first level to build, defaulting to the coarsest. Picks can also use a completed
   level one step finer or any coarser level. While a suitable grid builds, hovers skip that network stroke set
-  and clicks scan it. Searches beyond the grid's range still scan. Snap grids build synchronously because some readers need
-  immediate candidates for every mark.
+  and clicks scan it. Searches beyond the grid's range still scan. Snap grids use the same slices when a completed
+  level can answer. Otherwise they build immediately. Hidden track marks and patch
+  comparisons always use the requested cell size. Drawing and picking share line block boxes while the
+  samples, line table, sample bend indices and bend offsets stay unchanged.
 - The snap grids (`map/snapIndex.ts`) are the last ones with the edges and nodes an edit changed laid over them, found from the network's changed edges
   (`mergeNet`'s `edgeStep`, a patch's edges) and the worlds' diffs; past 4096 laid over, built whole.
   Anything that cannot be taken as changes (a load, a new draw anchor, a mismatch) goes whole;

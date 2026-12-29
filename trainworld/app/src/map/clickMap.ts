@@ -13,7 +13,7 @@ import { drawnEdge } from "./networkEdges";
 import { groundScale, packToLngLat } from "../game/coords";
 import type { WorldView } from "../game/types";
 import { world } from "../game/world";
-import { carryEdgeGrid, edgesNear } from "./snapIndex";
+import { carryEdgeGrid, edgeGridOf } from "./snapIndex";
 import { patchEdges, pendingPatches, pendingRows } from "../game/pending";
 import { noteSide } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
@@ -126,7 +126,7 @@ function layPlan(w: WorldView, n: NetworkBuffers, pushes: boolean): ToolMap {
     draw.set(id, d ?? undefined);
   }
   const net: NetworkBuffers = { ...n, edgePts: patchEdgeMap(n.edgePts, set, new Set()), edgeDraw: new DrawMap(n.edgeDraw, draw) };
-  edgesNear(n, 0, 0, 1);
+  edgeGridOf(n);
   carryEdgeGrid(n, net, false, set.keys());
   // (a push moves rails only, no line or node)
   if (!plan) return { w, n: net };
@@ -178,7 +178,7 @@ function rebuild(drawn: NetworkBuffers, patches: readonly MapPatch[], start: num
   const edgeDraw = drawOverlay.size ? new DrawMap(drawn.edgeDraw, drawOverlay) : drawn.edgeDraw;
   const v: NetworkBuffers = { ...from, edgePts: pts, edgeDraw };
   // (the snap grid laid over by the edges the patches set or took out: worked out on first use)
-  edgesNear(from, 0, 0, 1);
+  edgeGridOf(from);
   carryEdgeGrid(from, v, false, [...set.keys(), ...gone]);
   view = v;
 }

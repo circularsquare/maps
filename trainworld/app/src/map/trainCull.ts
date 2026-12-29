@@ -2,6 +2,7 @@
 // Two-level culling: per-network line AABBs (cached while camera is still) -> active-time +
 // 16-sample LineBlocks (shared with pick.ts) -> gathered into one interleaved DYNAMIC_DRAW VAO.
 
+import { timed } from "../game/stepTimes";
 import { backBaseOf, profileS, trainFrameInto } from "./networkEval";
 import { carsOf, vehicleLengthM, type NetworkBuffers } from "./networkTypes";
 import { metaAt, phaseCount, shownSeconds, tripDrawn, tripsByLine, tripSeconds } from "./profiles";
@@ -19,16 +20,21 @@ export interface LineBlocks {
 }
 
 export const LINE_BLOCK = 16;
-const blocksOf = new WeakMap<NetworkBuffers, LineBlocks>();
+type LineGeometry = Pick<NetworkBuffers, "samples" | "lineTable" | "sampleBend" | "bends">;
+// mergeNet shares unchanged geometry across edits. Keep only its inputs, so the old network can go.
+const blocksOf = new WeakMap<Float32Array, Omit<LineGeometry, "samples"> & { blocks: LineBlocks }>();
 
 /** A network's line blocks, built when first asked for (T-1020). Shared by `pick.ts` and `TrainIndex`. */
-export function lineBlocks(n: NetworkBuffers): LineBlocks {
-  let lb = blocksOf.get(n);
-  if (!lb) blocksOf.set(n, (lb = buildBlocks(n)));
-  return lb;
+export function lineBlocks(n: LineGeometry): LineBlocks {
+  const { samples, lineTable, sampleBend, bends } = n;
+  const had = blocksOf.get(samples);
+  if (had && had.lineTable === lineTable && had.sampleBend === sampleBend && had.bends === bends) return had.blocks;
+  const blocks = timed("buildBlocks", () => buildBlocks(n));
+  blocksOf.set(samples, { lineTable, sampleBend, bends, blocks });
+  return blocks;
 }
 
-function buildBlocks(n: NetworkBuffers): LineBlocks {
+function buildBlocks(n: LineGeometry): LineBlocks {
   const T = n.lineTable, S = n.samples, lines = (T.length / 4) | 0;
   const blocks = (count: number) => Math.max(1, Math.ceil((count - 1) / LINE_BLOCK));
   let total = 0;

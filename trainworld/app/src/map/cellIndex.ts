@@ -1,5 +1,7 @@
 // A grid over boxes for pointer queries (T-724): picking and the build tools' snap.
 
+import { timed } from "../game/stepTimes";
+
 /** cell sides, local units: a query uses the smallest whose side covers its width */
 export const CELL_SIDES = [256, 2048, 16384, 131072];
 /** an item covering more cells than this is kept apart and handed to every query */
@@ -26,10 +28,14 @@ export class CellIndex {
   }
 
   static whole(box: ArrayLike<number>, count: number, side: number): CellIndex {
-    const build = CellIndex.build(box, count, side);
-    let step = build.next();
-    while (!step.done) step = build.next();
-    return step.value;
+    const run = () => {
+      const build = CellIndex.build(box, count, side);
+      let step = build.next();
+      while (!step.done) step = build.next();
+      return step.value;
+    };
+    // Exclude the small grids laid over an edit.
+    return count > 4096 ? timed("CellIndex.whole", run) : run();
   }
 
   static *build(box: ArrayLike<number>, count: number, side: number): Generator<void, CellIndex> {
@@ -280,7 +286,7 @@ export class CellLevels {
   private static timer: ReturnType<typeof setTimeout> | undefined;
   private levels: Levels = [];
   private from: CarriedFrom | null = null;
-  /** Snap readers need exact cells immediately, including batches like hidden track marks. */
+  /** Snap readers need candidates immediately even when no suitable level is ready. */
   constructor(private box: Boxes, readonly count: number, private now = false) {}
 
   private get boxes(): ArrayLike<number> {
@@ -293,6 +299,11 @@ export class CellLevels {
     const jobs = CellLevels.jobs;
     while (jobs.length && performance.now() < end) {
       const job = jobs[0];
+      // An exact query can finish this level between slices.
+      if (job.owner.levels[job.level] !== "asked") {
+        jobs.shift();
+        continue;
+      }
       job.started = true;
       const step = job.build.next();
       if (step.done) {
@@ -356,13 +367,18 @@ export class CellLevels {
   }
 
   /** Nearest built level: exact, one step coarser or finer (8x sides -> at most 9x9 cells), else any coarser. */
-  for(reach: number): Grid | null {
+  for(reach: number, exact = false): Grid | null {
     const L = CellLevels.levelFor(reach);
     if (L < 0) return null;
     const had = this.level(L);
     if (had) return had;
-    if (this.now) return (this.levels[L] = CellIndex.whole(this.boxes, this.count, CELL_SIDES[L]));
+    const fallback = exact ? null : this.neighbour(L);
+    if (exact || (this.now && !fallback)) return (this.levels[L] = CellIndex.whole(this.boxes, this.count, CELL_SIDES[L]));
     this.queue(L);
+    return fallback;
+  }
+
+  private neighbour(L: number): Grid | null {
     if (L + 1 < CELL_SIDES.length) {
       const coarser = this.level(L + 1);
       if (coarser) return coarser;
