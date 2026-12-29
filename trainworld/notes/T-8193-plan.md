@@ -66,6 +66,7 @@ be made. In this order:
 4. **A gap or a missing way:** a graph of the ways, each stop on its nearest way within 300 m. Distance is along the track, but 1.3 times the straight line where the track is over 2.5 times the straight
    line and over 2 km, or doesn't connect (parallel tracks that meet far away scrambled the Tokaido Main Line). Shortest order by reversing runs and moving runs of 1 to 3 stops. Used if it saves over
    600 m and over 8%: Montreal's 12 was put wrong for 6%, and the smallest right one saves 10%. The line drawn is the walk between those stops, so geometry and the measured side stop being scrambled.
+   Between two stops the ways don't join, the walk goes over the ways with their loose ends linked (a link costs 3 times its length), not straight: one gap of 1.7 km drew 13 km straight on Rome's Viterbo line (the 74-city proof).
 5. **A ring with a gap** keeps its list: the found order's ends are nearer than half its length by track, or 0.28 of it in a straight line. Kept: Kyiv's urban ring, Delhi Ring Railway, Sapporo's outer
    loop, Riyadh's campus line (0.24). The next is Taipei's Pingxi line at 0.32, which isn't a ring.
 - Direction is the one the relation lists more often. Chengdu tram T2 comes out reversed; both ways run, so nobody sees it.
@@ -73,6 +74,7 @@ be made. In this order:
 
 **1c. A stop off the line's track goes**, only when every way is in our tables: over 300 m if at most a tenth of its stops are, over 1 km if under a third are. A terminus just past the track's end, up to
 1.5 km, stays. Otherwise all stay (Bengaluru Yellow, one Caltrain relation: half-mapped track).
+The terminus counts only on a line without gaps: with one, every loose way end looks like the track's end, and Boston's Foxboro trains, laid on the Fairmount Line, kept Back Bay 1.2 km away.
 
 **1d. A train or metro line runs to the end of its track.** A named, open station within 400 m of the track's end, over 1 km from every listed stop and beyond the last one, is added. It must pass the
 network and kind test `track_stops` uses. The farthest wins (Southern Cross, not North Melbourne), and a walked line is drawn on to it.
@@ -170,6 +172,11 @@ Stations named for their trains, no blank stations, whole lines where stops were
 
 - Melbourne is in both groups and counted in the first. Osaka, Hong Kong and Moscow are already queued in T-8135: build them once, after landing 1.
 - **The ship gate will refuse the shipped cities that lose a stop** (the bus stops, blank stations, Xi'an's sightseeing tram). Read its list against `changes74.txt`, then `--force`.
+- **Before any `--force`: served stations against the shipped save, counted by name** (`save_service`, what the gate already prints). A city that loses more than 3% of them, or a whole line that `changes74.txt` doesn't name, is looked at
+  before it ships. Not by save node: Moscow's shipped save has several nodes on one tram stop, so its nodes fell from 1,668 to 1,138 while its names went from 793 to 787.
+- **Moscow doesn't ship without tram 43.** The build of 12-28, 06:51 left the line out (`NoWayBack`, a curve too tight at the turn), and six stops only it serves went with it: Bolshaya Andronevskaya ulitsa,
+  Malyy Rogozhskiy pereulok, Yuzhnoportovaya ulitsa, Gorodskoy sbornyy punkt, Ugreshskiy pereezd, MTsK Ugreshskaya. That build is older than T-8132 and T-8135, made for such ends; 43 hasn't been tried with them, so the rebuild must start from a fresh network, not from that one with 43 taken out. The other two names the gate lists are no loss: Semyonovskaya ploshchad is joined
+  with the metro station 50 m away, and 3-ya ulitsa Sokolinoy Gory is now written Tretya.
 
 ## Estimate
 - **Landing 1: Sonnet**, about 70 minutes. The rules are settled, `trial.py` is working code to copy, and the compare script says exactly what is off. It becomes an Opus job only if the compare differs and the

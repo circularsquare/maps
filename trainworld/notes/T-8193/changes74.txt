@@ -156,8 +156,8 @@ mum 8130328 train H Mumbai CSMT - Panvel 25->25 ORDER   | Kurla > Chembur > Tila
 mum 11511060 train W Churchgate - Virar 29->29  lost ['?'] got ['Matunga Road']  | 
 mun 17356172 tram 25 Tram 25 24->25 ORDER   | Max-Weber-Platz > Wörthstraße  =>  Max-Weber-Platz > Max-Weber-Platz (Johannisplatz) > Wörthstraße | 
 mun 17356171 tram 25 Tram 25 18->19 ORDER   | Max-Weber-Platz > Wörthstraße  =>  Max-Weber-Platz > Max-Weber-Platz (Johannisplatz) > Wörthstraße | 
-nan 16159336 light_rail HEXI Nan Jing He Xi You Gui Dian Che Ao 5->12   got ['Fuchunjiangxijie', 'Expo East Center', 'Jianshandajie', 'Youyijie', 'Longwangdajie', 'Tianbaojie', 'Baoshuangjie']  | 
-nan 16159337 light_rail HEXI Nan Jing He Xi You Gui Dian Che Yu 5->12   got ['Baoshuangjiedong', 'Tianbaojie', 'Longwangdajie', 'Youyijie', 'Jianshandajie', 'Expo East Center', 'Fuchunjiangxijie']  | 
+nan 16159336 light_rail HEXI Nan Jing He Xi You Gui Dian Che Ao 5->13   got ['Fuchunjiangxijie', 'Expo East Center', 'Jianshandajie', 'Youyijie', 'Longwangdajie', 'Tianbaojie', 'Baoshuangjie', 'Baoshuangjiedong']  | 
+nan 16159337 light_rail HEXI Nan Jing He Xi You Gui Dian Che Yu 5->13   got ['Baoshuangjiedong', 'Baoshuangjie', 'Tianbaojie', 'Longwangdajie', 'Youyijie', 'Jianshandajie', 'Expo East Center', 'Fuchunjiangxijie']  | 
 nan 16159338 light_rail QILIN Nan Jing Qi Lin You Gui Dian Che M 3->13   got ['Magaolu', 'Beiwanyingjie', 'Tianquanlu', 'Nanwanyingjie', 'Tianxinglu', 'Qididajie', 'Qilinshengtaigongyuan', 'Guanghualu', 'Shuijiefang', 'Zhihuilu']  | 
 nan 16159339 light_rail QILIN Nan Jing Qi Lin You Gui Dian Che S 3->13   got ['Zhihuilu', 'Shuijiefang', 'Guanghualu', 'Qilinshengtaigongyuan', 'Qididajie', 'Tianxinglu', 'Nanwanyingjie', 'Tianquanlu', 'Beiwanyingjie', 'Magaolu']  | 
 nan 1529760 subway 10 Nanjing Metro Line 10 24->24  lost ['?'] got ['Linjiang*qingaotiyugongyuan']  | 
