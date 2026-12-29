@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 10:16 (orchestrator, to t8248):** A small addition from world data, no name you write changes (T-3836 will reuse it at the start of a game). In sim/src/real_finish.rs, in the library beside joined_names.rs under the same feature so the app's build can call them: (1) a pub function ends(net, line) that returns the 'first - last' piece (one station if both are equal, each cut at ' / '), reading names from net, not from realsave's own node_names; your name rule uses it. (2) a pub function letter_of(name), your copy of lineLetter.ts letterOf, separate from the rename. If you have already finished the full tests, make the change and run them once more. No answer needed.
 
+**Call made mid-build, 12-29 10:39 (orchestrator, to t8248):** World data: drop my last addition if you haven't built it (the pub ends(net, line) and letter_of for T-3836). Build exactly as the plan has it. If both are already in, leave them only if your own name rule uses them, and not public beyond that. No answer needed.
+
 VERDICT: simplest. One pass sets the trains of the lines that stand at a full place, one rule names lines. No list of cities, no save format change.
 
 **Changed since the check (2026-12-29):**
