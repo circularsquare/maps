@@ -412,6 +412,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In: demand-worldwide with row C, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
+- T-8247 [P3] {L:cleanup} Four leftovers in tests and checks folded (taking, 2026-12-29, agent t8247)
+  - Context: Astra's scan of 12-29 (artifacts/trainworld/review/simplify-scan-1229.md, findings 1, 2, 3 and 5): the old ledger check a .test.mjs copy replaced, five copies of a test network in intercity/tests.rs, and two sets of shared test helpers. About 300 lines; no game code.
+  - Goal: Each of the four has one copy, and every assertion is still made.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
