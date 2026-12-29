@@ -1267,9 +1267,9 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         assert!(gap_mm(&planned[0], &built) < SAME_MM, "built track and the running line stay");
         let (_, rows) = parse(&c.held_rails_rows(&[main], &[]));
         assert_eq!(rows[&held[0]], rows[&held[1]], "one piece has one set of rails after Construct");
-        let overlay = extract_tracks(&rows[&held[0]]);
-        assert_eq!(overlay.iter().filter(|r| r.0 == main).count(), 2, "only the original double in the overlay");
-        assert!(overlay.iter().all(|&(e, key, _)| c.w.net.is_laid(Shown::Track(e, key))));
+        let sent = extract_tracks(&rows[&held[0]]);
+        let built_ones = sent.iter().filter(|&&(e, key, _)| c.w.net.is_laid(Shown::Track(e, key))).count();
+        assert_eq!((sent.iter().filter(|r| r.0 == main).count(), built_ones), (3, 2), "every track is sent, the added one too");
 
         // Only drawing reads the kept layout.
         let figures = |c: &mut TrackApi| (c.save(), c.blueprint_cost(), c.w.net.line_path(waits).to_vec());
@@ -1388,10 +1388,11 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         beside
     }
     for (cut, built, at) in [(None, "all", 690.0), (Some(690.0), "all", 690.0), (Some(720.0), "past", 690.0), (None, "none", 690.0), (None, "all", 1110.0)] {
-        for (tracks, toward) in [(1, true), (2, true), (1, false), (2, false)] {
+        // (`way`: a direction set for the track)
+        for (tracks, toward, way) in [(1, true, 0), (2, true, 0), (1, false, 0), (2, false, 0), (1, true, 1), (1, false, 3)] {
             let from_end = at == 1110.0;
             if from_end && (toward || tracks == 1) { continue; }
-            let what = format!("joint at {cut:?}, built {built}, {tracks} tracks from {at}, toward the station {toward}");
+            let what = format!("joint at {cut:?}, built {built}, {tracks} tracks from {at}, toward the station {toward}, way {way}");
             let mut c = straight(2, 1110.0, &[]).a;
             if let Some(x) = cut {
                 let op = Op::Split { edge: edge_at(&c, 900.0), s: x, node: c.w.net.alloc_node(), new_edge: c.w.net.alloc_edge() };
@@ -1405,6 +1406,7 @@ fn t7230_held_rails_rows_are_constructs_rails() {
             let from = if joint { at_node(&c, c.w.net.edge_b[on as usize]) } else { [2.0, on as f64, at, 0.0, 0.0] };
             let to = if from_end { [1600.0, 0.0] } else { [if toward { 1090.0 } else { 290.0 }, 120.0] };
             let ends = ends(from, free(to[0], to[1]));
+            c.set_route_ways(&[way]);
             let out = c.preview_route(&ends, &[], tracks, false);
             assert_eq!(out[0], 1.0, "{what}: {}", c.issues());
             let shown = out[5 + 4 * out[3] as usize..].to_vec();
@@ -1418,7 +1420,8 @@ fn t7230_held_rails_rows_are_constructs_rails() {
                 let laid = rails(&c.w.net, &new, &[]).1;
                 assert!((shown[1] - laid[1]).abs() < 0.001, "{what}: previewed from {} m, built from {}", shown[1], laid[1]);
                 assert_eq!(rings.len(), usize::from(tracks == 1), "{what}");
-                assert!(rings.iter().all(|y| (y - laid[1]).abs() < 0.001), "{what}: ring {rings:?}, built from {}", laid[1]);
+                // (with a direction set the track can start from the other rail than the ring's, with no station too)
+                assert!(way != 0 || rings.iter().all(|y| (y - laid[1]).abs() < 0.001), "{what}: ring {rings:?}, built from {}", laid[1]);
                 assert!(!(toward || built == "none") || far(&shown, &laid) < 0.001, "{what}: built {} m from the preview", far(&shown, &laid));
             }
         }

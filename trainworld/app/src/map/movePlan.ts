@@ -227,11 +227,13 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     if (laid ? !laid.built : !pe) continue;
     const kind = pe ? (pe.kind >= 2 ? pe.kind : 0) : laid!.kind;
     const pts = localEdgePts.get(id) ?? net?.edgePts.get(id) ?? rails[0];
+    // (a planned track on a pushed built piece is drawn once already too)
+    const drawn = plan?.rails.has(id) ? order : order.filter((_, slot) => !laid?.plannedSlots?.includes(slot));
+    if (!drawn.length) continue;
     pieces.push({
       pts,
-      row: { id, built: false, off: pe?.off ?? false, hsr: pe ? pe.kind === 1 : laid!.hsr, kind, tracks: rails.length },
-      // Picking needs the original slots. Drawing needs only the tracks present in the overlay.
-      drawn: drawnEdge(false, pts, rails, order.filter(t => t !== undefined)),
+      row: { id, built: false, off: pe?.off ?? false, hsr: pe ? pe.kind === 1 : laid!.hsr, kind, tracks: drawn.length },
+      drawn: drawnEdge(false, pts, drawn.map(t => rails[t]), drawn.map((_, slot) => slot)),
     });
   }
   const strokes = pieces.length ? strokesFromRows(pieces) : null;
