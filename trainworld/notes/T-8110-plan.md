@@ -13,21 +13,26 @@ Proof that it can work: `artifacts/trainworld/scratch/orchestrator/t8110/prep/g_
 
 ## The rule
 
-**A light step runs on the finest copy of a zone that exists: the res-9 copy, then merged again, or the merged pack itself when there is no res-9 copy.**
+**The airports step, and only it, may run on a merged pack when the zone has no res-9 copy.** It writes one array and places a handful of points. Every other
+per-cell step matches schools, parks or census cells to res-9 cells and would drop or misplace them on a merged pack, so it stays refused (the first plan opened
+all of them; notes/T-8110-check.md item 6 shows why that is wrong).
 
 ## What to build
 
-1. `pipeline/packio.py` `replace_cell_arrays`: a merged pack's per-cell arrays are refused only when the zone has a res-9 copy (`built_dirs.res9()`). The
-   refusal's text stays. The docstring says the rule. `work_from_home.py` `_res9_copy` already asks this question: one shared function, not a second copy.
-2. `pipeline/merge_cells.py` `through`: for a merged zone with no res-9 copy, run the step on the pack in data/packs, with no undo and no merge, and print one
-   line at the end naming how many zones ran that way. The pack keeps its `merged` header block. A zone with a copy goes exactly as today. A stale
-   copy (`stale`) is still refused.
-3. `pipeline/light_pass.py` `id_lists` and `--with`: drop the res-9 condition, so these zones are no longer left out silently. With `--airports-only` and `--ids`, the named
-   zones all get the airports step, also one whose airport audit is missing or empty. An id in `--ids` that is not a shipped, registered zone stops the pass
-   and is named.
-4. `light_pass plan` is documented to write nothing, and creates and deletes its log folder, which would delete an existing batch's logs: make it write nothing.
-
-The gate (`gate` step) covers only zones with a res-9 copy: say in the report what it does for the others and, if one line in `light_pass.py` makes it cover the zones the pass ran, do that.
+1. `pipeline/packio.py` `replace_cell_arrays`: a keyword `merged_ok=False`. A merged pack's per-cell arrays are refused unless the caller passes True. The refusal's text stays.
+2. `pipeline/tier0.py` `airports`: passes `merged_ok` only when the pack it reads is merged and its own tree has no res-9 copy of it, asked with one shared function that takes the
+   pack's stem, so tests and scratch trees never look at the real tree's copies. `work_from_home.py` `_res9_copy` already does that: move it to where both can import it, one copy.
+   With a res-9 copy the step is refused on the merged pack as today.
+3. `pipeline/enrich_airports.py` `cell_of`: on a merged pack a cell is a res-9 cell or a res-8 parent. Order: the res-9 cell holding the point, else the res-8 cell holding it
+   (0 m away), else the nearest cell of either size within `limit`. The index of a pack that isn't merged holds no res-8 cell, so nothing changes there: say how you know. Look at how
+   `airports` builds `index` when a res-8 parent is split across two zones or land parts (one id, two cells): the terminal must land on the cell of the part it stands in, or the nearer one. If that
+   can't be told from the pack, take the one nearest by `x_m, y_m`, never the last written.
+4. `pipeline/merge_cells.py` `through`: for a merged zone with no res-9 copy, run the step on the pack in data/packs with no undo and no merge; the step itself refuses if it can't. Print at the
+   end how many zones ran that way. The pack keeps its `merged` header block. A stale copy is still refused. The failure text "left res-9 in data/packs" must be true for these zones too.
+5. `pipeline/light_pass.py`: with `--airports-only` the res-9 condition goes, for `--ids` and `--with`; every other pass keeps it, and prints how many shipped zones it leaves out for want of a copy. With
+   `--airports-only` and `--ids`, the named zones all get the step, also one whose airport audit is missing or empty. An id in `--ids` that is not a shipped, registered zone stops the
+   pass and is named.
+6. `light_pass plan` is documented to write nothing, and creates and deletes its log folder, which would delete an existing batch's logs: make it write nothing.
 
 ## What the player will see
 
@@ -35,14 +40,18 @@ Nothing from this landing. After the data pass: airport trips at Dublin, Islamab
 
 ## Checks
 
-- One test beside the existing pipeline tests: a merged pack without a copy takes a per-cell array and keeps every other array byte for byte; with a copy it is refused.
-- One test for `id_lists`: a named zone without copy or audit lands in the airports list; an unknown id stops.
-- `merge_cells.py --through` is not run on live data. No light pass, no solve, no freeze: world data runs the pass after the landing.
-- ruff, gates, the pipeline tests once at the end.
+- Tests beside the existing pipeline tests, their comment naming docs/world-run.md "The light pass": `replace_cell_arrays` refuses a merged pack without the keyword, and with it keeps every other array byte for
+  byte; `cell_of` with a point in a res-8 cell, beside a res-9 cell, and on an index with res-9 cells only (same answer as before); `id_lists` with a named zone without copy or audit under
+  `--airports-only`, the same zone without `--airports-only` (left out), and an unknown id (stops).
+- On copies in the scratch folder, never live: run the airports step on dub mul pes sia ghf wix sxm tcx sdd as `artifacts/trainworld/scratch/orchestrator/t8110/prep/g_merged_proof.py` does (network
+  off). Report per zone: the airport's cells, how far each is from its terminal, whether they are in the zone and land part the terminal stands in, the day's trips against
+  the helper's table (dub 30,591, mul 1,386, pes 1,507, sia 642, ghf 970, wix 2,331, sxm 1,331, tcx 1,797, sdd 604), `read_pack.check`, and that every other array is identical.
+- On two packs with a res-9 copy (isl, phn), also on copies: `cell_of` gives the same cells before and after your change.
+- No light pass, solve or freeze on live data: world data runs the pass after the landing. ruff, gates, the pipeline tests once at the end.
 
 ## Docs
 
-`docs/world-run.md` "The light pass": the rule above in a sentence, and that `--ids` limits the market step to the named zones too.
+`docs/world-run.md` "The light pass": the rule in a sentence, and that `--ids` limits the market step to the named zones too.
 
 ## Not in this task
 
@@ -51,6 +60,8 @@ Making res-9 copies again; the airports with no row; Sibu and Brunei (T-8162's b
 ## Production files
 
 - `trainworld/pipeline/packio.py#replace_cell_arrays`
+- `trainworld/pipeline/tier0.py#airports`
+- `trainworld/pipeline/enrich_airports.py#cell_of`
 - `trainworld/pipeline/merge_cells.py#through`
 - `trainworld/pipeline/light_pass.py#*`
 - `trainworld/pipeline/work_from_home.py#_res9_copy`
