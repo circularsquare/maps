@@ -4,6 +4,12 @@ Anita, 12-29. **Worth doing.** About 150–220 lines of production code for time
 
 [trainworld/TASKS.md:287-290] [artifacts/trainworld/review/mods-design.md:3-43,52-60] [trainworld/notes/T-3707.md:3-26]
 
+## Calls of 12-29 (orchestrator, after the check; they win over the text below)
+
+- The guide is `trainworld/docs/modding.md`; the new test's comment cites its heading "The settings file".
+- The mod's name shows on the active save only.
+- Built after T-8227 part 1 (both use en.json) and before 0.6 if it fits; nothing waits on it.
+
 **Rule.** In New game, load one local settings file to choose the defaults for that game. You can change them afterwards, but the game and its copies stay marked with the mod's name and off the leaderboards. Exceptions: none.
 
 **Simplest model.** A file supplies named entries of existing, editable, per-game tables. At Start, the entries become ordinary game settings. Keep no separate mod settings, file reference, or code that reapplies them after edits.
