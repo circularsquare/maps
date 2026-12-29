@@ -157,7 +157,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Trips between nearby islands come out about 4 times real: Honolulu to Hawaii County 45.8 thousand a day against about 12.4 by air, Honolulu to Kauai 15.5 against 3.8 (live already 33.5 and 11.4). The nearby rule doesn't know there is sea between. Only Hawaii was looked at (domestic session, 12-26).
   - Goal: First a count of how many island pairs are this far off, then trips across water near the real counts
   - Other: notes/T-7600-list.md (its end); docs/demand-worldwide.md 'Islands no road reaches' (T-2214). Not before 0.6; after the switch's rows are settled.
-- T-7967 [P3] {L:demand-ideas} Panels show the average day riders really make
+- T-7967 [P3] {L:demand-ideas} {waits:its plan done again (T-7967-check.md, five gaps)} Panels show the average day riders really make
   - Context: Trips between places and city totals in the panels multiply the weekday by a flat 1.167, while riders on lines follow each pair's touristy weekends (Market::day_weight, lean_loads). On the ten long city pairs the panel is 7-12% under. Left on purpose in T-5958 as 'a few %'.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7600-pairs.md (end). Not small: totals and rail riders both need a per-pair sum. Not for 0.6.
@@ -425,7 +425,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
 - T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
-  - Context: A traced end track over 6 m off the real line is refused and the real points kept; San Francisco's L runs. Left: Milan's line 3 can't turn back, since its end bends at 13.5 m and the game's minimum is 15 m; the 40 city build shows what else is left. notes/T-8141.md
+  - Context: A traced end track over 6 m off the real line is refused and the real points kept; San Francisco's L runs. Left: Milan's line 3 can't turn back, since its end bends at 13.5 m and the game's minimum is 15 m; the 40 city build shows what else is left. notes/T-8141.md Plan: notes/T-8141-plan-2.md
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
 - T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out
   - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
@@ -458,7 +458,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-building, last track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
+- T-7992 [P3] {L:code-health} {waits:cloud builder A has it (claude/t-7992, 100 test files, by its own script)} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
