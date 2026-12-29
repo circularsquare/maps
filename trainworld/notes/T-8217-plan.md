@@ -1,5 +1,7 @@
 # T-8217 plan — Find where the waypoint estimate loses an hour
 
+**Call made mid-build, 12-29 05:59 (orchestrator, answering t8217's question 1):** My slip: there is no check file, so no fixes apply; the plan stands as written, counting only. Keep the counters in the tree, use the scratch baseline and a diagnostic WASM. No stop for a code review: nothing of this lands. Go on to the counts yourself after the filtered test and check. Question: "T-8217 decision requires fixes from the check, but master notes has only T-8217-plan.md and no T-8217-check.md. What fixes apply? I would keep temporary counters in-tree per decision, use scratch big-save baseline and diagnostic WASM, and stop after one filtered counter test and check for code review before counting unless directed otherwise."
+
 **Recommendation: diagnosis only for this landing.** I don't see a simple change yet that is likely to bring the click down to a few seconds without making everyday hovers dearer. Keep T-8217 open.
 
 Read against master `312c5bc9c`. Nothing changed or run. Paths below are relative to the repository root.
