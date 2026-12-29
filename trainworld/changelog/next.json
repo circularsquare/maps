@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c138",
+      "text": "fixed removing the last station of a line's end loop sometimes also removing a stop that only one direction makes",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8232",
+      "by": "t8232",
+      "at": "2026-12-29T06:43:23Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c137",
+      "text": "fixed clicking a station on a loop with Exact stops sometimes removing a stop that only one direction makes",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8232",
+      "by": "t8232",
+      "at": "2026-12-29T06:43:23Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c136",
       "text": "fixed circle lines counting a platform at their first stop that none of their trains stop at, when other lines pick a platform",
       "edited": null,

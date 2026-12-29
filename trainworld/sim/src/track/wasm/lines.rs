@@ -1343,18 +1343,28 @@ fn keep_cut_run(
 fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], laps_left: bool, cx: &ComplexesOnce) -> Runs {
     let from = net.edit_from(l);
     let view = from.see_stops(net, &Runs::default(), order, &d.circuit);
-    let edited = edited_stops_in(net, order, Some(l), Some(d), None, view, cx);
-    let order = edited.as_deref().unwrap_or(order);
+    let asked = |d: &LineData, order: &[u32]| edited_stops_in(net, order, Some(l), Some(d), None, view, cx).unwrap_or(order.to_vec());
+    let edited = asked(d, order);
     let runs = d.circuit.runs();
-    // (a loop run one way may go round more than once for a waypoint, with a stop at each pass)
-    if laps_left && closed(order) && !runs[1].is_empty() {
-        return runs.clone();
+    if !laps_left || runs[1].is_empty() && closed(&edited) {
+        // (a loop run one way may go round more than once for a waypoint, with a stop at each pass)
+        return crate::track::runs::autofill_in(net, runs, &edited, d.one_way, PathHint::Search(view), cx);
     }
-    if laps_left && !closed(order) && order.len() > 1 {
-        let (was, order) = crate::track::runs::opened_at(runs, order[order.len() - 1]);
-        return crate::track::runs::autofill_in(net, &was, &order, d.one_way, PathHint::Search(view), cx);
-    }
-    crate::track::runs::autofill_in(net, d.circuit.runs(), order, d.one_way, PathHint::Search(view), cx)
+    // Where the line ends: where its trains turn back on both laps, or on a lap that makes every stop of the other one.
+    // Any other end would lose a stop or put it on the wrong side, so the line stays a loop.
+    let turn = |stops: &[u32]| (!closed(stops)).then(|| stops.last().copied()).flatten();
+    let end = turn(&edited).filter(|_| edited.len() > 1).and_then(|out| {
+        if runs[1].is_empty() {
+            return Some(out);
+        }
+        let turned_round = LineData { circuit: d.circuit.other_lap_first(), ..d.clone() };
+        let back = turn(&asked(&turned_round, &runs[1].iter().map(|s| s.serves).collect::<Vec<_>>()))?;
+        let makes_all = |r: usize| runs[1 - r].iter().all(|s| runs[r].iter().any(|x| x.serves == s.serves));
+        if out == back || makes_all(0) { Some(out) } else { makes_all(1).then_some(back) }
+    });
+    let Some(end) = end else { return runs.clone() };
+    let (was, order) = crate::track::runs::opened_at(runs, end);
+    crate::track::runs::autofill_in(net, &was, &order, d.one_way, PathHint::Search(view), cx)
 }
 
 /// Positions in `nodes` where `path` already passes `station` without stopping, and where

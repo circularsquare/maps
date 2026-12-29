@@ -592,6 +592,7 @@ fn t6544_end_loop_runs_both_ways() {
             }
         }
     }
+    end_loop_with_stops_past_one_laps_end();
 }
 
 /// `stem`: the stations before the loop, two or with one between, which on "stop out" and "stop back" has a platform for that
@@ -616,12 +617,7 @@ fn end_loop_without_its_station(stem: &str, picked: bool, crossover: bool, one_w
         if stem != "stop back" { out.insert(1, near); }
         if stem != "stop out" { back.insert(1, near); }
     }
-    if crossover {
-        let (e0, e1) = (piece_near(a, 2050.0, 0.0), piece_near(a, 2250.0, 0.0));
-        a.set_route_join(&[2050.0, 2.0, 2250.0, -2.0]);
-        assert_eq!(a.add_route(&[2.0, e0 as f64, 2050.0, 0.0, 0.0, 2.0, e1 as f64, 2250.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
-        a.set_route_join(&[]);
-    }
+    if crossover { crossover_before_the_loop(a); }
     if a.blueprint_cost() > 0.0 { assert_eq!(a.construct_all(), 0, "{}", a.issues()); }
     let l = a.new_line_id();
     let there_and_back: Vec<u32> = out.iter().copied().chain([s.k]).chain(back.iter().copied()).collect();
@@ -654,6 +650,58 @@ fn end_loop_without_its_station(stem: &str, picked: bool, crossover: bool, one_w
         }
         assert_eq!(a.w.net.line_runs(l)[0].iter().any(|s| s.is_pinned()), picked, "{case}, list {by_list}: the platform picked");
         assert_eq!(a.undo(), 0);
+    }
+}
+
+/// On `teardrop`, after its stem's last station.
+fn crossover_before_the_loop(a: &mut TrackApi) {
+    let [e0, e1] = [2050.0, 2250.0].map(|x| super::test_util::scenes::piece_near(a, x, 0.0));
+    a.set_route_join(&[2050.0, 2.0, 2250.0, -2.0]);
+    assert_eq!(a.add_route(&[2.0, e0 as f64, 2050.0, 0.0, 0.0, 2.0, e1 as f64, 2250.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+}
+
+/// T-8232: without its loop station a line ends where trains turn back on both laps, or on the lap that makes every stop;
+/// where each lap has a stop the other one's end would lose, it stays a loop. `H` is first on the stem, then `G`.
+fn end_loop_with_stops_past_one_laps_end() {
+    use super::test_util::scenes::{piece_near, station_named, teardrop, TeardropShape, TEMPLATE_SIDE};
+    let (out, back) = (-10.0, 10.0);
+    // whether a station both ways serve comes before them, the way each of `H` and `G` is served, and the runs left
+    for (both, sides, left) in [
+        (false, [None, Some(back), Some(out)], ["A G A", "A H A"]),
+        (true, [None, None, Some(back)], ["A B G", "G B A"]),
+        (true, [None, None, Some(out)], ["A B G", "G B A"]),
+        (true, [None, Some(out), Some(back)], ["A B H B A", "A B G B A"]),
+        (true, [Some(back), None, None], ["A B", "B F A"]),
+    ] {
+        let mut s = teardrop(TeardropShape::default());
+        let a = &mut s.a;
+        let mut stops = vec![s.first];
+        if both {
+            let e = piece_near(a, 1300.0, 0.0);
+            assert_eq!(a.add_station_as(3, e, 1300.0, 0.0, 60, "B".into(), TEMPLATE_SIDE, 2, 1300.0, 0.0), 0, "{}", a.issues());
+            stops.push(station_named(a, "B"));
+        }
+        let mut ones = vec![];
+        for ((x, name), side) in [(900.0, "F"), (1500.0, "H"), (1900.0, "G")].into_iter().zip(sides) {
+            let Some(side) = side else { continue };
+            let e = piece_near(a, x, 0.0);
+            a.set_station_one(&[x, side]);
+            assert_eq!(a.add_station(2, e, x, 0.0, 60, name.into()), 0, "{}", a.issues());
+            a.set_station_one(&[]);
+            ones.push(station_named(a, name));
+        }
+        crossover_before_the_loop(a);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        let list: Vec<u32> = stops.iter().copied().chain([s.k]).chain(stops.iter().rev().copied()).collect();
+        assert_eq!(a.set_line_with_trains(l, &list, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        for &one in &ones { assert_eq!(a.add_stop(l, one), 0, "{}", a.issues()); }
+        assert_eq!(a.take_stop(l, s.k), 0, "{}", a.issues());
+        let name = |n: u32| if n == s.first { "A".to_string() } else { a.w.net.station_name(n).to_string() };
+        let runs = a.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| name(s.node)).collect::<Vec<_>>().join(" "));
+        assert_eq!(runs, left);
+        assert!(!a.line_broken(l), "{runs:?}: {}", a.issues());
     }
 }
 

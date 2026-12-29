@@ -375,6 +375,12 @@ impl Circuit {
         })).collect()))
     }
 
+    /// The loop with its laps the other way round.
+    pub fn other_lap_first(&self) -> Circuit {
+        let [out, back] = self.laps.clone();
+        Circuit::of([back, out])
+    }
+
     /// A balloon with a longer stem: `stop` for its first stop, and past its last. The old last is where trains stop at the
     /// old first one.
     pub fn grow_stem(&self, stop: RunStop) -> Circuit {
