@@ -404,12 +404,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8135 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} Real networks' line ends run on by all that's missing
   - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
-- T-8193 [P2] {L:real-networks} Real networks' stations have their own right names
-  - Context: Landings 1 and 2 are in: every stop has its place's name, calls come in the order along the track, and a joined station takes the name of the station with the most important trains. Left: landing 3 and the rebuild of the cities.
-  - Goal: No station in a built network is blank or carries a tram stop's name where trains stop
-- T-8194 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run} Real networks' lines call at stops in the real order
-  - Context: Melbourne's Bendigo line has its stops out of order in the extract: trains zigzag between Macedon, Kyneton and Woodend, one leg cuts across country, and the line never joins the city. Kolkata lines 4 and 11 may have it too; Boston CR-Franklin and Milan RE2 flag, perhaps rightly. Picture: scratch/cities40look/mel_bendigo.png.
-  - Goal: Every built line passes its stops in the order real trains do, checked by a count over all cities
 - T-8215 [P3] {L:real-networks} {waits:T-8193's city rebuild; then world data counts} Real networks built by country, players pick the zones
   - Context: Anita 12-28 wonders about building whole countries at a time toward a whole world network, players choosing which zones to include; today each of 42 cities is its own start. First step, world data: count lines, stations and lines left out for Taiwan, then Japan. No building before she has seen the counts.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
@@ -450,8 +444,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} {waits:world data: the two airports' points, in its airport pass or the next} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
-- T-8110 [P2] {L:airports} {waits:world data's word tonight, 12-28 (its big run)} Dublin and 24 other airports get airport trips
-  - Context: The code is on master. Left: one airports pass over 13 zones and Sibu, the market step over all zones, freeze and sync. Eleven airports still have no row: UBN, AVV and VVI have a rough figure, the other eight none (notes/T-8110.md).
+- T-8110 [P2] {L:airports} Eleven more airports get airport trips
+  - Context: Done 12-29: 14 airports have their trips, in freeze 20261229-054833. Left: eleven airports without a row; UBN, AVV and VVI have a rough figure, the other eight none (notes/T-8110.md).
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
 - T-8236 [P3] {L:airports} {waits:world data's jobs, which use these files; plan checked} Airport and school steps use the zone's own shipped outline
   - Context: On a zone without an outline work file, tier0 --airports and --education build the outline again: they download the country's Geofabrik file, overwrite the live outline, and collide when two zones share a file. The 12-29 pass did this for nine zones (put back by hand). See notes/T-8110.md.
