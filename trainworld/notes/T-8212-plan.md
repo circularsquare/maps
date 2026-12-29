@@ -1,7 +1,7 @@
 # Cable cars, after Anita's first line: default headways per mode, cabin gauge, uneven riders, rings, color, no "Hills +0.0x" (plan, 12-28)
 
-New modes planning session. Needs a task id. From reading master on 12-28; nothing was run. [R] read in the code, [I] inferred, check first.
-App only: no Rust, no price, no trip figure moves. The round station and the wire's loop are the other plan, notes/T-7581-cable-end-plan.md.
+New modes planning session. Task T-8212. From reading master on 12-28; nothing was run. [R] read in the code, [I] inferred, check first.
+App only: no Rust, no price, no trip figure moves. The round station and the wire's loop are the other plan, notes/T-8213-plan.md (T-8213).
 
 **Anita, 12-28, having built two:** "i set the default headways to 15s/30s/1m/3m for a cable car line. i wanted it to only apply to cable car line. then i
 made a train line and it adopted those default headways. it should be per mode" / "why does it look mostly full when it has 3/10 riders?" / "it looks a
@@ -33,8 +33,9 @@ not show that" / "lets make the 1km reference ring aroudn the station as you pla
 - For a trip with load L on a stretch and room for C: `L + z * a`, `a = min(1.5 * sqrt(L), L, C - L)`, `z` from -1 to 1, from a hash of line, run and departure
   time. So a cabin's number is the same every hour it is read and at every reload; it is up or down for its whole trip; never under 0 or over C; the average
   stays; a full one stays full. 3 of 10 becomes 1 to 5.
-- For every vehicle, with no test on the mode: a bus of 12 becomes 7 to 17, a train of 400 becomes 370 to 430.
-- C is `capacity(vehicleCars(...)).crush`. Work: one pass over the hour's loads each time they arrive; report its milliseconds on the big save.
+- **Cabins only**, by the line's own type (`"cabin"`), never by size. Anita asked about cabins ("it looks a little weird how every car has exactly the same number of riders"); every
+  vehicle was this session's idea and she has not said yes to it. If she does, the test on the type goes and nothing else changes.
+- C is `capacity(vehicleCars(...)).crush`. Work: one pass over the hour's loads each time they arrive; skipped when no line is a cable car.
 
 ## 4. No surcharge row that adds nothing
 - `terrainFact` and `waterFact` (`map/trackTagRows.ts`) return null at `scale` 0, and the price breakdown (`ui/Blueprint.tsx`, `adds`) skips a surcharge of 0. For any

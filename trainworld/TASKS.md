@@ -249,6 +249,12 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
+- T-8212 [P2] {L:other-modes} Cable car fixes from Anita's first lines
+  - Context: Anita built her first cable cars 12-28. A new line's default headways are kept per mode for only some modes, so her cable car default went onto a new train line. Also the cabin's load gauge, uneven riders, no hills row, first ring at 500 m, raspberry color. notes/T-8212-plan.md.
+  - Goal: Every mode has its own default headways, and cable cars look the way she asked
+- T-8213 [P3] {L:other-modes} {waits:T-8181 on master, same drawing code} Cable cars go round at the end station
+  - Context: Anita 12-28, after building her first cable cars: a rounded station, and the wire goes round in a half circle past the station's middle with the cabins on it. Drawing only. notes/T-8213-plan.md.
+  - Goal: At an end station the wire and the cabins go round a half circle
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -347,7 +353,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8065 [P3] {L:track-simplify} {waits:T-8055 on master, which moves the same route code} A line's way back keeps no second stop list
   - Context: {after:T-8055} {after:T-7783} Plans checked 12-28. Landing 1: notes/T-8065-plan.md, 75 min, Neon; the builder prints the 28 refusals first, and the track lead sees them unless all are a loop's second lap. Landing 2: notes/T-8065-plan-L2.md, 110 min, checked again after landing 1. Held saves at both. The loop part is T-8165.
   - Goal: Code that means one way reads that way's own stops, and none are stored twice
-- T-8129 [P3] {L:track-simplify} {waits:cloud builder A builds it (claude/t-8129)} Any number of waypoints between two stops
+- T-8129 [P3] {L:track-simplify} {waits:T-8211 on the same branch, claude/t-8129} Any number of waypoints between two stops
   - Context: {after:T-7805} Landing B of notes/T-8106-plan.md (section 5; accepted by the track lead): the limit of four, its slot and line issue, and the text "There can be at most 4 waypoints between two stops." go. 25 min. The report gives a click's work at 4 and at 8 waypoints.
   - Goal: A fifth waypoint between two stops goes in like any other
 - T-8147 [P3] {L:track-simplify} A stop added after a station goes right after it
@@ -357,7 +363,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita asked for it 12-28 with the Terminals change. Picking hides behind the Pick platforms button, and other lines' platforms show only with Exact stops. Design: notes/platforms-per-line-design.md, her yes 12-28 ('i love it').
   - Goal: In Edit stops each stop shows its platforms and the lines on them, and a click picks one
 - T-8209 [P2] {L:track-simplify} {after:T-8169} A stop or waypoint goes exactly where it was clicked
-  - Context: Anita 12-28: 'there should be no exceptions to like exact mode clicking a waypoint or stop, it should go exactly where u click.' Four places break it: Add a stop after beside the circles, a station clicked zoomed out, a waypoint on a platform circle, and opening a save. Plan by the track lead.
+  - Context: Anita 12-28: 'there should be no exceptions to like exact mode clicking a waypoint or stop, it should go exactly where u click.' Three clicks break it: Add a stop after beside the circles, the same on a circle without Exact stops, and a waypoint on a platform circle. notes/T-8209-plan.md; R25's wording is with Anita.
   - Goal: With Exact stops on, a click lands on the platform or track clicked, or is refused with its reason
 - T-8211 [P2] {L:track-simplify} {waits:cloud builder A's plan (claude/t-8211-plan)} Waypoints on one piece keep the order trains pass them
   - Context: Two waypoints on one piece, clicked in the order trains pass them, are stored the other way round. The line runs, but after that piece is cut between them the next waypoint there breaks it. On master too; T-8129 makes it easier to meet: same update. notes/T-8129.md.

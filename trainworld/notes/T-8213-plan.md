@@ -1,6 +1,6 @@
 # Cable cars: a rounded station, and the wire goes round at the end with the cabins on it (plan, 12-28)
 
-New modes planning session. Needs a task id. **After T-8181** (same files, and it stops the map dropping a cable's close points). From reading master on 12-28; nothing was
+New modes planning session. Task T-8213. **After T-8181** (same files, and it stops the map dropping a cable's close points). From reading master on 12-28; nothing was
 run. [R] read in the code, [I] inferred, check first. Drawing only: no rail, price, rule or trip figure moves.
 
 **Anita, 12-28:** "would be nice if the station looked more rounded, its currently a square. also the car turns like not quite in the middle. would rather have it turn past
