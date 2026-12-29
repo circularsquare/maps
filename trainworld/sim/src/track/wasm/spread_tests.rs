@@ -765,8 +765,10 @@ fn t6395_a_branch_on_a_station_curve_matches_a_fresh_spread() {
     assert_eq!(a.set_station_props(st, 240, "S".into()), 0, "{}", a.issues());
     assert_eq!(apart(&a.w.net), [], "room to follow");
     let eases = a.w.net.edge_recs[a.route_pieces[0] as usize].eases().to_vec();
-    let r = a.unchecked(|a| a.set_station_props(st, 280, "S".into()));
+    let (r, breaks) = TrackApi::collect_breaks(|| a.set_station_props(st, 280, "S".into()));
     assert_eq!(r, 0, "{}", a.issues());
+    let branch = a.w.net.edge_a[a.route_pieces[0] as usize];
+    assert!(breaks.len() == 2 && breaks.iter().all(|b| b.inv == "I8" && b.node == branch), "only the two joins left apart: {breaks:?}");
     let left = apart(&a.w.net);
     assert!(left.len() == 2 && left.iter().all(|x| x.1 > 0.5), "too tight to follow: {left:?}");
     assert_eq!(a.w.net.edge_recs[a.route_pieces[0] as usize].eases(), eases, "the branch stays");
