@@ -103,9 +103,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8311 [P2] {L:edit-speed} No freeze when the day's period turns on big saves (taking, 2026-12-29, agent t8311)
   - Context: T-8267, cause 2: at 16x one freeze of 67-117 ms every 15 to 22 s, exactly at the five period turns. Likely the colour layers rebuilt at once (setLayers, putSlots); the quiet run with them left out proves it first.
   - Goal: A game day on the North America save has no frame over 33 ms at a period turn
-- T-8312 [P2] {L:edit-speed} {waits:a49ec25162a7b2866 writes the plan} No graphics wait after an edit on big saves
+- T-8312 [P1] {L:edit-speed} No graphics wait after an edit on big saves
   - Context: T-8267, causes 1 and 3: 100-167 ms with the page idle after 5 of 6 placed pieces and each undo, rows of 50-150 ms after line edits. Whole network drawn while the copy is made, or the uploads: the quiet run tells.
-  - Goal: Placing six pieces on the North America save gives no frame over 50 ms
+  - Goal: An edit that moves no line rebuilds no line boxes and no whole search grid; about half the wait after a placed piece goes
 - T-8313 [P3] {L:edit-speed} {waits:after T-8310, which takes most of its frames} Traffic view and trip results don't stall the map
   - Context: T-8267, causes 5, 7 and the rest of 6: fresh riders bring a whole new network in the Traffic view (seen once), trip results are added up on the main thread in 40-117 ms bursts, and four readers each pick under the pointer (6 ms a move).
   - Goal: No frame over 50 ms from these on the North America save
@@ -390,9 +390,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
   - Context: From T-8252's review (Opus, 12-29): an edit can take a station's call away in one direction of an Exact line while the other keeps it, and nothing is said unless the route changes too (world/impact.rs, runs.rs stops_moved).
   - Goal: The note after an edit names a stop lost in one direction
-- T-8274 [P3] {L:track-rework} Filing a P4 task on an empty line works
-  - Context: 12-29: tasks.py add refuses a task on a line without an open task unless --section is given, and the heading 'Track and trains' exists twice, so no value fits. Anita wants small tasks kept at P4, so filing one must be easy. Tooling only.
-  - Goal: tasks.py add files a P4 task on any line of LINES.md without a section
 - T-8277 [P3] {L:track-rework} Older games' trains stop running past a last station needlessly
   - Context: Was T-7769 (3 players), folded into T-7751, which closed 12-28 after new-game scenes passed. Counted then: 27 lines in older games still turn past their last stop, over 20 s lost, until a stop is edited.
   - Goal: A line that would gain from a crossover at its last station gets it, or an offer, without its stops being edited
