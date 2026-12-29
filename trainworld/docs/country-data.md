@@ -256,7 +256,9 @@ Shanghai, `pipeline/china.py`. Tier 0 with district totals.
   (`pipeline/airport_passengers.csv`, the 2025 bulletin).
 - **Names**: OSM `name:en`, then `name:zh-Latn-pinyin`, for places; the Chinese name stays a search alias.
 - **OSM is thinner** (few job places and medical sites):
-  medical and everyday destinations are likely short; not checked.
+  the worldwide [medical rule](demand-worldwide.md#school-airport-medical-and-attractions)
+  shares visits by population where the bed shortfall exceeds one maximum-sized hospital.
+  It can miss rural gaps where mapped hospitals cluster in one part of a pack.
 
 ## France
 

@@ -167,10 +167,10 @@ def survey():
           f"{'top':>6} {'median':>6}  top site", flush=True)
     for c in packs():
         hosp = hospitals(c)
+        if not hosp:
+            continue
         country, pop, _ = pack_info(c)
         s = med.size_hospitals(hosp, pop, country, table)
-        if not s:
-            continue
         top = max(hosp, key=lambda r: r["beds_used"])
         print(f"{c:5} {country:3} {pop:11,.0f} {s['beds_per_1000']:6.2f} {s['raw_beds']:9,.0f} {s['scale']:6.2f} "
               f"{s['beds']:8,.0f} {s['cap_beds']:6,.0f} {s['capped_sites']:3} {top['beds_used']:6,.0f} "

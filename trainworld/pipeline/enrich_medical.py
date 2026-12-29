@@ -17,7 +17,9 @@ levels nor height; or the site's area x a pooled floor per site square metre whe
 between 20 and 1,500; else, a hospital mapped as a point, the pooled median of tagged points.
 The pack's hospitals are then scaled together to the World Bank's national beds per 1,000 people
 (SH.MED.BEDS.ZS, the country's latest year) times the pack's population, and no site keeps more
-than the cap (what it loses goes to the others in proportion).
+than the cap (what it loses goes to the others in proportion). Allow one maximum-sized hospital
+for care outside the pack. Spread visits for any further unallocated beds by population.
+Only packs with neither facility sizes nor this spread use jobs as their draw.
 
 A hospital mapped twice (a building or node inside a campus polygon) counts once, at the campus,
 with the larger bed count; anything else mapped as a point inside a polygon of its own kind too.
@@ -194,13 +196,12 @@ def site_cap(total, table):
 
 def size_hospitals(hosp, pop, country, table):
     """Sets r["beds_used"] and r["beds_from"] on each hospital; returns the scale's figures."""
-    if not hosp:
-        return {}
-    raw = np.array([raw_beds(r, table)[0] for r in hosp])
     rate, year, src = national_rate(table, country)
     target = rate * pop / 1000.0
-    beds = raw * target / raw.sum()
     cap = site_cap(target, table)
+    raw = np.array([raw_beds(r, table)[0] for r in hosp])
+    raw_total = float(raw.sum())
+    beds = raw * target / raw_total if raw_total > 0 else raw
     capped = np.zeros(len(beds), bool)
     for _ in range(50):
         over = (beds > cap) & ~capped
@@ -216,9 +217,11 @@ def size_hospitals(hosp, pop, country, table):
         r["size_m2"] = size_m2(r, table)
         r["beds_raw"], r["beds_from"] = raw_beds(r, table)
         r["beds_used"] = float(x)
+    allocated = float(beds.sum())
     return dict(beds_per_1000=rate, year=year, rate_from=src, population=float(pop), national_beds=float(target),
-                raw_beds=float(raw.sum()), scale=float(target / raw.sum()), cap_beds=float(cap), capped_sites=int(capped.sum()),
-                beds=float(beds.sum()))
+                raw_beds=raw_total, scale=float(target / raw_total) if raw_total > 0 else 0.0,
+                cap_beds=float(cap), capped_sites=int(capped.sum()), beds=allocated,
+                spread_beds=max(0.0, float(target) - allocated - table["cap_max_beds"]))
 
 
 def main(city="nyc", dry=False):
@@ -231,10 +234,11 @@ def main(city="nyc", dry=False):
     with open(stem + ".bin", "rb") as f:
         buf = f.read()
     arr = {a["name"]: a for a in header["arrays"]}
-    pop = np.frombuffer(buf, dtype="<f4", count=arr["pop"]["count"], offset=arr["pop"]["offset"]).sum(dtype=np.float64)
+    pop = np.frombuffer(buf, dtype="<f4", count=arr["pop"]["count"], offset=arr["pop"]["offset"])
     table = load_table()
     hosp = [r for r in kept if r["kind"] == "hospital"]
-    scale = size_hospitals(hosp, pop, country_of(city, header), table)
+    scale = size_hospitals(hosp, pop.sum(dtype=np.float64), country_of(city, header), table)
+    spread_visits = scale["spread_beds"] * VISITS_PER_BED
     for r in kept:
         r["size"] = VISITS_PER_BED * r["beds_used"] if r["kind"] == "hospital" else SIZE[r["kind"]]
     stats = dict(scale, **{k: table[k] for k in ("typical_levels", "floor_per_site_m2", "beds_per_sqrt_m2", "median_beds_no_site")},
@@ -244,11 +248,6 @@ def main(city="nyc", dry=False):
                  from_median=sum(r["beds_from"] == "median" for r in hosp))
     by_kind = {k: dict(count=sum(r["kind"] == k for r in kept), size=sum(r["size"] for r in kept if r["kind"] == k))
                for k in ("hospital", "clinic", "doctors", "dentist")}
-    print(city, json.dumps(stats), json.dumps(by_kind), flush=True)
-    if dry:
-        for r in sorted(kept, key=lambda r: -r["size"])[:25]:
-            print(f"  {r['kind']:8} {r['size']:>9,.0f} {r.get('beds_from', ''):10} {r['name'][:60]}")
-        return
     a = arr["h3"]
     cells = np.frombuffer(buf, dtype="<u8", count=a["count"], offset=a["offset"])
     index = {int(c): i for i, c in enumerate(cells)}
@@ -263,34 +262,41 @@ def main(city="nyc", dry=False):
         visits[cell] += r["size"]
         audit.append(rec | dict(cell=int(cell), snap_m=snap))
     total = sum(r["size"] for r in kept)
+    located_share = float(visits.sum(dtype=np.float64) / total) if total > 0 else 1.0
     # A few facilities off every cell are quirks, not a lookup fault, which misses most of them
     # (T-1017: Leon's Sunland Center, an institution whose residents the usa module leaves out;
     # T-1065: new hospitals on a town's empty edge, Fort Bliss's Beaumont Army Medical Center)
     for r in sorted(omitted, key=lambda r: -r["size"])[:8]:
         print(f"  off every cell: {r['kind']} {r['name'][:60]} ({r['lat']:.4f}, {r['lon']:.4f}), "
-              f"{r['size'] / total:.1%} of the visits", flush=True)
-    if total > 0 and visits.sum(dtype=np.float64) / total < 0.95 and len(omitted) > max(1, 0.05 * len(kept)):
+              f"{r['size'] / total if total > 0 else 0:.1%} of the visits", flush=True)
+    if located_share < 0.95 and len(omitted) > max(1, 0.05 * len(kept)):
         raise ValueError(f"medical location coverage below 95% ({len(omitted)} of {len(kept)} facilities off every cell)")
-    # T-897: a pack with no OSM facility at all (Qihe, Yi County: OSM is near empty in rural China)
-    # spreads its visits by jobs, tier 0's fallback for missing places; an empty purpose would drop
-    # the slots after it. The draw is relative, so only the spread matters.
-    by_jobs = total <= 0
+    if spread_visits > 0 and scale["population"] > 0:
+        visits += pop.astype(np.float64) * (spread_visits / scale["population"])
+    # An empty purpose would drop the slots after it. A failed lookup must still show up as one.
+    by_jobs = total <= 0 and spread_visits <= 0
     if by_jobs:
         k = "jobs" if "jobs" in arr else "pop"
         visits = np.frombuffer(buf, dtype="<f4", count=arr[k]["count"], offset=arr[k]["offset"]).astype("<f4")
-        total = float(visits.sum(dtype=np.float64))
-        if total <= 0:
-            raise ValueError("no medical facilities and no jobs to spread visits by")
+    size_total = float(visits.sum(dtype=np.float64))
+    if by_jobs and size_total <= 0:
+        raise ValueError("no medical facilities and no jobs to spread visits by")
+    print(city, json.dumps(stats), json.dumps(by_kind), f"size_total={size_total} by_jobs={by_jobs}", flush=True)
+    if dry:
+        for r in sorted(kept, key=lambda r: -r["size"])[:25]:
+            print(f"  {r['kind']:8} {r['size']:>9,.0f} {r.get('beds_from', ''):10} {r['name'][:60]}")
+        return
     buf = packio.replace_cell_arrays(header, buf, {"medical_visits": visits})
     rate_src = "World Bank SH.MED.BEDS.ZS (hospital beds per 1,000 people)"
     header["medical"] = dict(
         coverage=("no OpenStreetMap medical facility in the pack's counties: visits spread by jobs (T-897)" if by_jobs else
                   "OpenStreetMap hospitals, clinics, doctors and dentists in the pack's counties; patients and visitors"),
-        facilities=len(audit), by_kind=by_kind, size_total=float(visits.sum(dtype=np.float64)),
-        located_share=float(visits.sum(dtype=np.float64) / total), omitted=len(omitted),
+        facilities=len(audit), by_kind=by_kind, size_total=size_total,
+        located_share=located_share, omitted=len(omitted),
         sizes="hospital 1,000 x beds (tag, else a pooled k x the square root of the site's floor area, "
               "else a pooled median; all scaled to the national beds per 1,000 x the pack's population, one site at most "
-              "the cap); clinic 10,000; doctors 4,000; dentist 3,000 (T-387)",
+              "the cap, unallocated beds beyond one maximum hospital spread by population); "
+              "clinic 10,000; doctors 4,000; dentist 3,000 (T-387)",
         beds=stats, rate_per_resident=0.04, decay_m=5000,
         limitations="OSM coverage of doctors and dentists is uneven; sizes are judgement, not visit counts",
         sources=["OpenStreetMap amenity=hospital|clinic|doctors|dentist, healthcare=* (ODbL), " +

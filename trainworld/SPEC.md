@@ -112,7 +112,8 @@ social 1.0 km, school 1.4, medical 2.0, university 3.5, T-637, with a fifth of e
 outings drawn instead to dense centres, attraction times its density at a 6 km scale, T-1092),
 **school** (NCES public schools),
 **university** (IPEDS), **airport** ground trips (FAA boardings less connecting passengers),
-**medical** visits (OSM facilities) and visits to **attractions** (museums, zoos, theme parks,
+**medical** visits (OSM facilities plus visits shared by population when the estimated bed
+shortfall exceeds one maximum-sized hospital) and visits to **attractions** (museums, zoos, theme parks,
 temples, castles and the like from one Wikidata world file, sized by their visitors a year, drawn
 from homes and leisure jobs at a 5 km half-distance, T-263). Private schools are not modelled yet. **Homes leave out
 institutions** (prisons, nursing homes and the like, T-234). **No trip under 500 m straight
