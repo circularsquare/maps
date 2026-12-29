@@ -1,5 +1,7 @@
 # The big data run: denser city centers (T-791), with T-6033 and T-1258
 
+**Anita's yes, 12-29, typed to world data:** these ten files from Geofabrik (download.geofabrik.de), about 1.67 GB in all, for this run: Bangladesh 356 MB; India's eastern and central zones, 602 MB together; China's Anhui, Jiangsu, Shandong, Hebei, Henan and Tianjin, 375 MB together; Vietnam 336 MB. Nothing beyond these. The run fetches them. Before queuing, compare the sizes on the site: ask again if the total passes 2 GB. Malaysia's and Kyrgyzstan's files are on disk, with a second link in data/undo/keep-osm/ (delete it after the run).
+
 **What changed (12-29, after `T-791-check.md`):** 33 zones without a joint solve are out, the undo copy left `data/work`, the first test expects no drift, and T-6033 is cut to files on disk plus a short list. Still to do once T-8259 has landed: the dry runs of batches 1 and 2.
 
 World data, read-only plan. Code first: `T-791-plan.md`. Tables: `../artifacts/trainworld/scratch/bigrun/`. "Measured" = from a log or data; the rest are estimates. **About 27 hours at 4 cores or 21 at 6 (estimates), in 8 batches of 2 to 5 hours. Each batch ends in a freeze that could be published. No download for T-791 itself.**
