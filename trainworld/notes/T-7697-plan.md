@@ -26,7 +26,7 @@ report), docs another tree is changing, and the wording of what stays (Anita: sh
 
 ## Production files
 
-- `trainworld/docs/demand-worldwide.md`
+- `trainworld/docs/architecture.md`
 - `trainworld/notes/T-7697.md`
 
 ## Checks
