@@ -75,6 +75,7 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 - registry.json's `legacyFrame` has no reader (T-7289): drop it with the next registry change. A job resumed after a sim landing gets its solve stage dropped first. A second zone needing Moose Jaw's `gate_relax` on school_rate goes to her.
 
 ## From trainworld
+- 12-29 03:05, plans ready for you, none urgent: T-8039 names of 125 Indian zones (T-8039-plan.md; Neon would change 9 rows, T-8039-check.md; a table, any time outside a sync); T-1258 medical visits where few hospitals are mapped (T-1258-plan.md with its check's gaps: list the 150 packs outside China first); T-791 jobs in the centre of big proxy cities (T-791-plan.md, not checked yet; its gain for Moscow is small). The last two before the next full world run.
 - 12-28 20:40: Anita says yes ("yeah sure."): building the real networks (pipeline/real*.py, new cities, rebuilds) becomes yours once T-8193's 51 cities are rebuilt; drawing them and the game start stay with trainworld. T-8215 (whole countries, players pick zones) starts with your counts for Taiwan and Japan, after that rebuild; nothing now.
 
 - 12-21: player reports, one each, not urgent: Shijiazhuang airport is placed far off (g364); Shenyang tram Line 5 should be #353F8D (g366); trips favour city centres more, Shanghai (g365); Kinmen has no demand with bus, rail and ferry. Text: notes/board-reports.jsonl.
