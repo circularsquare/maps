@@ -1,7 +1,7 @@
 //! Route planning and layout for the drawing tool: `route_op`, end shifts, track-to-track linking,
 //! bundle joining/widening and parting.
 
-use super::bridges::{lift_end, ramp_tries, set_node_level, Ramp};
+use super::bridges::{lift_end, ramp_tries, ramps_in, set_node_level, Ramp};
 use super::crossovers::{invert_map, NodeEnd};
 use super::draw::{
     back_on_bare, bare_end, branch_end, end_id_now, end_width, leave_away, narrow_open_ends,
@@ -83,29 +83,86 @@ impl TrackApi {
         }
         let kind = self.route_kind_of(tracks);
         let tries = ramp_tries(self.route_kmh, kind);
+        // the ramps of the route's bridges at each length, and the longest refused only for track it crosses
+        let (mut bridged, mut first) = (vec![], None);
         for (k, &len) in tries.iter().enumerate() {
-            self.route_ramp_m = len;
             self.ramp_last = k + 1 == tries.len();
             self.route_levels = false;
-            let r = geom::with_ramps(Ramps::of(len, kind), || {
-                let r = self.route_op_at(ends, pis, tracks, flying);
-                // only a route with a level change is worth another try
-                let ok = self.ramp_last || !self.route_levels || match &r {
-                    Ok((op, ..)) => self.w.sketch(op.clone(), true).map(|inv| self.w.unsketch(inv)).is_ok(),
-                    Err(_) => false,
-                };
-                (r, ok)
-            });
-            if r.1 {
-                self.ramp_last = true;
-                return r.0;
+            let r = self.route_op_long(ends, pis, tracks, flying, len);
+            let bridges = self.route_bridges.clone();
+            // only a route with a level change is worth another try
+            let last = std::mem::replace(&mut self.ramp_last, true);
+            let refused = match &r {
+                _ if !self.route_levels || last && bridges.is_empty() => None,
+                Ok((op, ..)) => self.w.sketch(op.clone(), true).map(|inv| self.w.unsketch(inv)).err(),
+                Err(_) => Some(vec![]),
+            };
+            let Some(issues) = refused else { return r };
+            if let (Ok((op, ..)), false) = (&r, bridges.is_empty()) {
+                bridged.push((len, ramps_in(&self.w.net, op, &bridges)));
+                if !issues.is_empty() && issues.iter().all(|i| matches!(i, Issue::Crossing { .. })) {
+                    first.get_or_insert(len);
+                }
             }
-            if let Ok((_, _, nn, ne)) = &r.0 {
-                let (nn, ne) = (nn.clone(), ne.clone());
-                self.release(&nn, &ne);
+            if !last {
+                self.release_route(&r);
+                continue;
             }
+            let Some(first) = first else { return r };
+            self.release_route(&r);
+            let mut r = self.route_op_long(ends, pis, tracks, flying, first);
+            if r.as_mut().is_ok_and(|r| self.bridges_cleared(&mut r.0, first, &bridged)) {
+                return r;
+            }
+            self.release_route(&r);
+            return self.route_op_long(ends, pis, tracks, flying, len);
         }
         unreachable!("ramp_tries is never empty")
+    }
+
+    /// `route_op_at` with ramps of `len` m a level.
+    fn route_op_long(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool, len: u16) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+        self.route_ramp_m = len;
+        geom::with_ramps(Ramps::of(len, self.route_kind_of(tracks)), || self.route_op_at(ends, pis, tracks, flying))
+    }
+
+    fn release_route(&mut self, r: &Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue>) {
+        if let Ok((_, _, nn, ne)) = r {
+            self.release(nn, ne);
+        }
+    }
+
+    /// Moves the ramps of the route's bridges over water in its edit `op`, laid `first` m a level, clear of other track
+    /// (`clear_ramps`), or lays them as at a shorter length and moves those. `bridged`: the ramps of each at each length, a
+    /// shorter one may come down between two waters. False where `op` stays refused.
+    fn bridges_cleared(&mut self, op: &mut Op, first: u16, bridged: &[(u16, Vec<Vec<(Lv, LaidRamp)>>)]) -> bool {
+        let bridges = std::mem::take(&mut self.route_bridges);
+        let now = ramps_in(&self.w.net, op, &bridges);
+        let laid = bridges.iter().enumerate().map(|(i, &e)| {
+            let shorter = bridged.iter().filter(|b| b.0 < first && b.1.len() == bridges.len());
+            // (between the same levels, as its ends are laid)
+            let ends = |r: &[(Lv, LaidRamp)]| (r.first().map(|r| r.0), r.last().map(|r| r.1.to));
+            let starts = shorter.filter(|b| ends(&b.1[i]) == ends(&now[i])).map(|b| (b.0, b.1[i].iter().map(|r| r.1).collect())).collect();
+            (e, RampsLaid { starts, ..Default::default() })
+        });
+        let laid = laid.collect();
+        let mut ops = [op.clone()];
+        if self.clear_ramps(&mut ops, &laid).is_empty() {
+            return false;
+        }
+        let [clear] = ops;
+        let Ok(inv) = self.w.sketch(clear.clone(), true) else { return false };
+        // The preview draws and labels the lines it is given.
+        let net = &self.w.net;
+        let (drawn, express): (Vec<u32>, Vec<u32>) = bridges.into_iter().partition(|e| self.route_pieces.contains(e));
+        for (pieces, line) in [(drawn, &mut self.route_line), (express, &mut self.route_express)] {
+            if let Some(l) = line.as_mut().filter(|_| !pieces.is_empty()) {
+                l.ramps = heights::concat(pieces.iter().map(|&e| (net.edge_len[e as usize], net.laid_ramps(e))));
+            }
+        }
+        self.w.unsketch(inv);
+        *op = clear;
+        true
     }
 
     /// `route_op` with the ramps the scope lays (`geom::with_ramps`).
@@ -640,6 +697,7 @@ impl TrackApi {
         self.route_end = plan.ends[1].0;
         self.route_arc.clear();
         (self.route_line, self.route_express) = (None, None);
+        self.route_bridges.clear();
         self.bridge_refused = false;
         (Op::Batch(plan.ops), plan.verts, plan.nodes, plan.edges)
     }
@@ -900,6 +958,7 @@ impl TrackApi {
         }
         self.route_arc.clear();
         self.route_line = None;
+        self.route_bridges.clear();
         self.bridge_refused = false;
         self.bridge_short = Issue::BridgeNoRoom;
         let drawn = tracks;
@@ -1047,6 +1106,7 @@ impl TrackApi {
                 }
             }
         }
+        let on_bridge = self.route_on_bridge;
         if self.bridge_refused {
             self.bridge_short = self.short_end(&verts, [&ra, &rb], lift, at_station);
         }
@@ -1063,6 +1123,9 @@ impl TrackApi {
         let first_piece = new_edges.len();
         self.push_pieces(&pieces, [ra.node, rb.node], shift, tracks, quad.then_some((side > 0.0, false)), tracks == drawn, &mut ops, &mut new_nodes, &mut new_edges);
         self.route_pieces = new_edges[first_piece..].to_vec();
+        if on_bridge {
+            self.route_bridges.extend(&self.route_pieces);
+        }
         let back: Vec<Pi> = verts.iter().rev().copied().collect();
         let end_lens = [&pieces[0], &pieces[pieces.len() - 1]].map(|p| self.w.net.fit_shape(&p.0.v).len);
         if tracks > drawn {
@@ -1098,6 +1161,7 @@ impl TrackApi {
             // with the drawn pair stays up only where that one does
             let ex_lift = [lift[0] && beside_a.is_none(), lift[1] && beside_b.is_none()];
             let ex = self.shaped(&ex, ex_lift, on, false);
+            let on_bridge = self.route_on_bridge;
             let ex_ends = [ex.from, ex.to()];
             for (k, own, r) in [(0, own_a, &ra), (1, own_b, &rb)] {
                 match own {
@@ -1113,6 +1177,9 @@ impl TrackApi {
             let pieces: Vec<_> = stroke_pieces(&ex, first, clicks, scaled, r_min).into_iter().map(|p| (p, pair)).collect();
             let first_express = new_edges.len();
             self.push_pieces(&pieces, [own_a.map_or(ra.node, |o| o.0), own_b.map_or(rb.node, |o| o.0)], Default::default(), tracks, Some((side > 0.0, true)), true, &mut ops, &mut new_nodes, &mut new_edges);
+            if on_bridge {
+                self.route_bridges.extend(&new_edges[first_express..]);
+            }
             if let Some([drawn, beside]) = slots {
                 put_in_bundle(&mut ops, &new_edges[first_piece..first_express], drawn);
                 put_in_bundle(&mut ops, &new_edges[first_express..], beside);

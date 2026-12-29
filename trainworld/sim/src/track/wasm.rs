@@ -17,7 +17,7 @@ use super::ends::LaidEnds;
 use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, TransformedMask, UnionMask, WaterMask, WorldWater};
 use super::frame::FrameKind;
 use super::geom::{self, design_radii, Corner, GeomIssue, Lv, Pi, Ramps, Vertex};
-use super::heights::{self, LaidRamp, Line};
+use super::heights::{self, LaidRamp, Line, Room};
 use super::net::{app_path, path_edge, CrossKind, Bundle, EdgeData, EndShift, GroupLook, Issue, Join, Placing, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, RailEnd, StationData, StopRules, Weekend, Where, CUT_ROOM, SPLIT_ROOM};
 use super::params::*;
 use super::profile;
@@ -27,7 +27,7 @@ use super::streets::StreetGrid;
 use super::throat::Fit;
 use super::world::join::{line_beside, line_of, vertices_of, Beside};
 use super::world::{auto_trains, ChargeError, EditResult, KeptTrial, Local, Op, TrackWorld};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::f64::consts::PI;
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
@@ -126,6 +126,9 @@ pub struct TrackApi {
     /// The last route as it is laid (`shaped`); None where it is laid beside track there already. `route_vertices` keeps
     /// the levels the player drew.
     route_line: Option<Line>,
+    /// Whether the line just shaped is a bridge over water (`bridged`), and the drawing's pieces that are.
+    route_on_bridge: bool,
+    route_bridges: Vec<u32>,
     /// T-656: the last route crossed water and had no room for a bridge's ramps.
     bridge_refused: bool,
     /// T-2414: what the refusal names, `BridgeNoRoom` or the end short of room.
@@ -428,6 +431,8 @@ impl TrackApi {
             rebuild_looks: vec![],
             flyover_fell_back: 0,
             route_line: None,
+            route_on_bridge: false,
+            route_bridges: vec![],
             bridge_refused: false,
             bridge_short: Issue::BridgeNoRoom,
             route_tangent: false,
@@ -528,6 +533,7 @@ mod station_hover;
 mod across;
 mod layout;
 mod flyover;
+use bridges::RampsLaid;
 use draw::Ramp;
 use money::{
     bus_upkeep_with, cars_needed, edge_upkeep, fleet_kind,

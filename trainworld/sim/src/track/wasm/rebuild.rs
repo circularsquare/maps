@@ -120,6 +120,19 @@ fn changed_to(old: &[[f64; 2]], new: &[[f64; 2]], len: f64) -> f64 {
     }
 }
 
+/// How far along piece `e` from its end `p` its heights change once that end is at level `l` and its ramps are `ramps`.
+fn changed_from(net: &Network, e: u32, p: u32, l: Lv, ramps: &[LaidRamp]) -> f64 {
+    let (a, len) = (net.edge_a[e as usize], net.edge_len[e as usize]);
+    let new = heights::vert(if a == p { l } else { net.node_level[a as usize] }, ramps, len);
+    changed_to(&seen_from(net, e, p, net.edge_vert(e)), &seen_from(net, e, p, &new), len)
+}
+
+/// Heights `vert` along piece `e`, measured from its end `p`.
+fn seen_from(net: &Network, e: u32, p: u32, vert: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let len = net.edge_len[e as usize];
+    if net.edge_a[e as usize] == p { vert.to_vec() } else { vert.iter().rev().map(|&[s, h]| [len - s, h]).collect() }
+}
+
 /// How far along `e` from end `p` any platform at or reaching in over `p` extends, m.
 fn end_reach(net: &Network, e: u32, p: u32) -> f64 {
     let mut reach = if net.platform_len(p) > 0 { net.platform_reach(p) } else { 0.0 };
@@ -156,9 +169,9 @@ fn ramp_lengths(d: &EdgeData, beyond: bool) -> Vec<u16> {
     list
 }
 
-fn try_ramps<T>(d: &EdgeData, beyond: bool, mut f: impl FnMut(EdgeData) -> Option<T>) -> Option<T> {
+fn try_ramps<T>(d: &EdgeData, lengths: &[u16], mut f: impl FnMut(EdgeData) -> Option<T>) -> Option<T> {
     let own = geom::Ramps::of(d.ramp, d.kind).per_level.round() as u16;
-    for m in ramp_lengths(d, beyond) {
+    for &m in lengths {
         let mut cand = d.clone();
         if m != own {
             cand.ramp = super::bridges::stored_ramp(m, cand.kind);
@@ -171,31 +184,88 @@ fn try_ramps<T>(d: &EdgeData, beyond: bool, mut f: impl FnMut(EdgeData) -> Optio
     None
 }
 
-/// Piece `e` with end `p` at level `l` and a ramp back to its own level as near `p` as fits, and how far from `p` its heights
-/// change, m.
-fn ramp_in(net: &Network, e: u32, p: u32, l: Lv) -> Option<(EdgeData, f64)> {
-    let mut d = net.edge_data(e)?;
-    let side = usize::from(d.a != p);
-    let mut from = net.node_level[d.a as usize];
-    // A ramp this station would have laid itself goes, so a second change of level starts from the track as it was before.
-    // Only one beside its platform or a curve counts: one halfway between two corners may as well be the player's.
+/// Whether the ramp `near`, piece `e`'s (`d`) nearest its end `p`, stands where the station there would lay one of its
+/// length now: as near as it goes or, where a ramp there isn't clear of other track, moved clear of it (`moved_clear`, as
+/// `clear_ramps` asks). Whoever laid it: nothing fits in front of it. `base`: the piece without it, `a_level` the level
+/// that has at its a end.
+fn stands_at_station(net: &Network, e: u32, p: u32, d: &EdgeData, near: LaidRamp, base: &EdgeData, a_level: Lv) -> bool {
+    let l = net.node_level[p as usize];
+    let (s0, s1) = near.span();
+    let climbs = l.diff(if d.a == p { near.to } else { heights::end_level(a_level, &base.ramps) });
+    if climbs == 0.0 {
+        return false;
+    }
+    let own = (s1 - s0) / climbs;
+    let lay = |r: Ramps| geom::with_ramps(r, || ramp_in_at(net, e, base, p, l, a_level, f64::INFINITY, None, false)).map(|x| x.0.ramps);
+    let Some(laid) = lay(Ramps::exact(own)) else { return false };
+    if heights::same(&laid, &d.ramps) {
+        return true;
+    }
+    // A ramp of the kind's shortest length, alone on its piece, may be a longer one that wasn't clear (`ramp_lengths`).
+    let spec = d.kind.spec();
+    let shortened = base.ramps.is_empty() && own < spec.ramp_floor + 0.01;
+    let first = shortened.then(|| lay(Ramps::of((RAMP_PER_LEVEL as u16).max(ramp_for(spec.v_cap_kmh, spec.ramp_aim)), d.kind))).flatten();
+    let (from, len) = (if d.a == p { l } else { net.node_level[d.a as usize] }, net.edge_len[e as usize]);
+    let line = Line { ramps: first.unwrap_or_else(|| laid.clone()), from, ..net.edge_line(e) };
+    let mut old = heights::with_starts(from, &d.ramps);
+    old.retain(|r| r.1 != near);
+    let room = super::bridges::room_on(net, e, &line, &old, &BTreeSet::new());
+    heights::moved_clear(from, &line.ramps, len, vec![(Ramps::exact(own), laid)], &room).is_some_and(|(r, _)| heights::same(&r, &d.ramps))
+}
+
+/// The pieces whose ramps `ops`, a change of `cand` to `level` or of its track type, lays anew, for `clear_ramps`. `beyond`:
+/// those past a station, each with its end there.
+pub(super) fn ramps_laid(net: &Network, ops: &[Op], cand: &[u32], level: Option<Lv>, beyond: &[(u32, u32)]) -> BTreeMap<u32, RampsLaid> {
+    let mut out = BTreeMap::new();
+    for op in ops {
+        let Op::Edge { id, data: Some(d) } = op else { continue };
+        let (old, kept) = super::bridges::ramps_kept(net, ops, *id, d);
+        if d.ramps.is_empty() || kept {
+            continue;
+        }
+        let picked = cand.binary_search(id).is_ok();
+        let now = Ramps::of(d.ramp, d.kind).per_level;
+        let (mut lengths, mut starts) = (vec![], vec![]);
+        if let Some(l) = level {
+            if let Some(&(e, p)) = beyond.iter().find(|b| b.0 == *id) {
+                let shorter = track_before(net, e, p).map(|(base, _)| ramp_lengths(&base, true)).unwrap_or_default();
+                starts.extend(shorter.into_iter().filter(|&m| (m as f64) < now).filter_map(|m| Some((m, ramp_in(net, e, p, l, &[m])?.0.ramps))));
+            } else {
+                lengths = ramp_lengths(&EdgeData { ramp: net.edge_ramp[*id as usize], ..d.clone() }, false);
+                lengths.retain(|&m| m as f64 <= now);
+            }
+        }
+        let was = level.is_none().then(|| net.edge_vert(*id).to_vec());
+        out.insert(*id, RampsLaid { old, level: level.filter(|_| picked), lengths, starts, was });
+    }
+    out
+}
+
+/// Piece `e` without the ramp of the station at its end `p` (`stands_at_station`), so that a second change of level starts
+/// from the track as it was before, and the level it then has at its a end.
+fn track_before(net: &Network, e: u32, p: u32) -> Option<(EdgeData, Lv)> {
+    let d = net.edge_data(e)?;
+    let from = net.node_level[d.a as usize];
     if !d.ramps.is_empty() {
         let mut base = d.clone();
-        let near = base.ramps.remove(if side == 0 { 0 } else { d.ramps.len() - 1 });
-        let flat = if side == 0 { near.to } else { from };
-        let replay = geom::with_ramps(net.edge_ramps(e), || ramp_in_at(net, e, &base, p, net.node_level[p as usize], flat, f64::INFINITY, None, false));
-        if replay.is_some_and(|(laid, _)| heights::same(&laid.ramps, &d.ramps)) {
-            (d, from) = (base, flat);
+        let near = base.ramps.remove(if d.a == p { 0 } else { d.ramps.len() - 1 });
+        let a_level = if d.a == p { near.to } else { from };
+        if stands_at_station(net, e, p, &d, near, &base, a_level) {
+            return Some((base, a_level));
         }
     }
+    Some((d, from))
+}
+
+/// Piece `e` with end `p` at level `l` and a ramp back to its own level as near `p` as fits, at the first of `lengths` that
+/// does (none: those `ramp_lengths` says), and how far from `p` its heights change, m.
+fn ramp_in(net: &Network, e: u32, p: u32, l: Lv, lengths: &[u16]) -> Option<(EdgeData, f64)> {
+    let (d, from) = track_before(net, e, p)?;
+    let all = ramp_lengths(&d, true);
+    let lengths = if lengths.is_empty() { &all[..] } else { lengths };
     // Price against the actual profile, including the old ramp, measured from the moving end.
-    let reversed;
-    let mut before = net.edge_vert(e);
-    if side == 1 {
-        reversed = before.iter().rev().map(|&[s, h]| [net.edge_len[e as usize] - s, h]).collect::<Vec<_>>();
-        before = &reversed;
-    }
-    try_ramps(&d, true, |cand| ramp_in_at(net, e, &cand, p, l, from, f64::INFINITY, Some(before), true))
+    let before = seen_from(net, e, p, net.edge_vert(e));
+    try_ramps(&d, lengths, |cand| ramp_in_at(net, e, &cand, p, l, from, f64::INFINITY, Some(&before), true))
 }
 
 /// Piece `e` as `d`, whose a end is at `from`, with end `p` at level `l`: the ramps up to some place on it give way to one
@@ -258,8 +328,10 @@ fn ramp_in_at(net: &Network, e: u32, d: &EdgeData, p: u32, l: Lv, from: Lv, limi
         (c <= limit + 1e-6 && c <= first_plat && (reach_m <= 0.0 || c <= f.len - reach_m - 1.0)).then_some((c, ramps))
     };
     let mut best: Option<(f64, Vec<LaidRamp>)> = None;
+    // Of two that change it as far, as where an old ramp further on goes, the one nearer `p`.
+    let start = |ramps: &[LaidRamp]| ramps.first().map_or(0.0, |r| r.span().0);
     for (c, ramps) in at.into_iter().filter_map(judge) {
-        if best.as_ref().is_none_or(|b| c < b.0 - 1e-6) {
+        if best.as_ref().is_none_or(|b| c < b.0 - 1e-6 || c < b.0 + 1e-6 && start(&ramps) < start(&b.1) - 1e-6) {
             best = Some((c, ramps));
         }
     }
@@ -380,7 +452,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool) -> Bey
         let mut found = false;
         for k in 0..chain.len() {
             let (e, p) = chain[k];
-            if let Some((d, c)) = ramp_in(net, e, p, l) {
+            if let Some((d, c)) = ramp_in(net, e, p, l, &[]) {
                 all_whole(&mut run, k, true);
                 run.ops.extend(Op::lay(e, d));
                 run.edges.push((e, p, c));
@@ -527,7 +599,7 @@ fn edge_ops(net: &Network, cand: &[u32], w: Want, e: u32) -> Result<Vec<Op>, Ref
         d.ramps.clear();
         if stay_a.is_some() || stay_b.is_some() {
             let len = net.edge_len[e as usize];
-            let Some(next) = try_ramps(&d, false, |mut d| {
+            let Some(next) = try_ramps(&d, &ramp_lengths(&d, false), |mut d| {
                 let mut limit = f64::INFINITY;
                 if let Some(la) = stay_a {
                     let (next, c) = ramp_in_at(net, e, &d, a, la, l, f64::INFINITY, None, true)?;
@@ -808,6 +880,7 @@ impl TrackApi {
         let mut step2: Vec<(Vec<u32>, Vec<Op>)> = vec![];
         // T-3241: the stations moving with the pick and the track beyond them, worked out again each round
         let (mut bey, mut both) = (Beyond::default(), stations.clone());
+        let mut slid: Vec<u32> = vec![];
         for round in 0.. {
             let mut ops;
             loop {
@@ -827,10 +900,23 @@ impl TrackApi {
             if gs.is_empty() { break; }
             let mut all: Vec<Op> = gs.iter().flat_map(|g| g.1.iter().cloned()).collect();
             all.extend(family_ops(&self.w.net, &cand, wb));
-            let issues = match self.w.keep_trial(&mut kept, Op::Batch(all.clone())) {
+            let mut issues = match self.w.keep_trial(&mut kept, Op::Batch(all.clone())) {
                 Ok(()) => { round_take = all.clone(); take = all; break; }
                 Err(x) => x,
             };
+            // Not for the pieces tried one by one below: a ramp moved there leaves a piece half on the level.
+            if issues.iter().any(|i| matches!(i, Issue::Crossing { .. })) {
+                let past: Vec<(u32, u32)> = bey.runs.iter().flat_map(|r| &r.edges).map(|&(e, p, _)| (e, p)).collect();
+                let laid = ramps_laid(&self.w.net, &all, &cand, level, &past);
+                slid = self.clear_ramps(&mut all, &laid);
+                if !slid.is_empty() {
+                    issues = match self.w.keep_trial(&mut kept, Op::Batch(all.clone())) {
+                        Ok(()) => { round_take = all.clone(); take = all; break; }
+                        Err(x) => x,
+                    };
+                    slid.clear();
+                }
+            }
             let blamed = culprits(&self.w.net, &cand, &issues, &bey);
             if !blamed.is_empty() && round < 200 {
                 cand.retain(|e| blamed.binary_search_by_key(e, |r| r.edge).is_err());
@@ -903,7 +989,13 @@ impl TrackApi {
             refused.push(r.edge);
             if seen.insert(super::issue_kind(&self.w.net, &r.why)) { issues.push(r.why); }
         }
-        let beyond: Vec<(u32, u32, f64)> = bey.runs.iter().filter(|r| moved_node(r.joint)).flat_map(|r| r.edges.iter().copied()).collect();
+        let mut beyond: Vec<(u32, u32, f64)> = bey.runs.iter().filter(|r| moved_node(r.joint)).flat_map(|r| r.edges.iter().copied()).collect();
+        for (e, p, m) in beyond.iter_mut().filter(|x| slid.contains(&x.0)) {
+            let laid = take.iter().find_map(|op| if let Op::Edge { id, data: Some(d) } = op { (id == e).then_some(d) } else { None });
+            if let (Some(d), Some(l)) = (laid, level) {
+                *m = changed_from(&self.w.net, *e, *p, l, &d.ramps);
+            }
+        }
         let moved: Vec<u32> = both.iter().copied().filter(|&n| moved_node(n)).collect();
         Plan { take, refused, issues, beyond, moved }
     }
