@@ -22,7 +22,7 @@ import { GZIP_DAMAGED } from "../workers/gzipCore";
 import { DAYS_KEPT } from "../workers/ledgerFold";
 import { appendLineageHop, cleanLineage, encodeSave, fleetFields, isLineageShare, isNewerTrackFormat, isRetiredTrackFormat, isSaveLineage, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, SAVE_MAGIC, savedBorders, stripLineageSnapshots, type LineageHop, type SaveHeader } from "../workers/saveFile";
 
-/** shonei-server's MaxTwCommunitySave and MaxTwCommunitySaveUnpacked, the same as one account save's (T-3642) */
+/** Match shonei-server's MaxTwCommunitySave and MaxTwCommunitySaveUnpacked so viewers can open every shared copy. */
 export const MAX_SHARED_SAVE = 4 << 20;
 const MAX_RAW = 128 << 20;
 /** A stranger's header is parsed only up to this; a shared copy's region ledgers are cut to DAYS_KEPT days, so a real

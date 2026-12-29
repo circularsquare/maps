@@ -716,7 +716,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   Until the map is made, an empty `#map` draws the favicon in the middle of the window (index.html).
 
 - A download the game waits on gives up after 45 s with no headers or no byte of its body (the
-  account's calls 120 s, an upload counting toward the wait; `workers/patientFetch.ts`), so a
+  account's save uploads 180 s including sending time, other account calls 120 s (`workers/patientFetch.ts`)), so a
   connection that died without an error fails like any other instead of holding every solve or sync
   behind it.
 - The worker scripts and WASM files are downloaded by the page (`workers/workerWarm.ts`),
@@ -1370,7 +1370,7 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
     holds a player change the account lacks (`editedHere`: the slot's `edit` above the record's), at most every 2 wall
     minutes (`GAP_MS`), a timer sending what the gap held back; the
     page hiding sends at once (best effort) on the same terms. The clock's own saves go up with the
-    next player change. A save over 4 MB is never sent (the server closes the connection past 4.6 MB).
+    next player change. The game uploads compressed saves up to 6 MiB to the account.
     Every upload checks the slot's bytes first (`checkSave`, once per written copy; in the clock worker with
     the network decode), whatever the server: a damaged copy is marked and never sent, with the note "This
     copy is damaged, so your account kept the last good one"; one that could not be checked waits for the

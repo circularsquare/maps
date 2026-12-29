@@ -7,9 +7,9 @@
 
 /** No headers, or no byte of the body, for this long, ms: the request is given up */
 export const STALL_MS = 45_000;
-/** For the account's calls: a save going up (up to 4 MB) is sent before any header comes back, so a slow
- * upload must not count as silence */
 export const CLOUD_STALL_MS = 120_000;
+/** A large save can take minutes to send before the server returns any headers. */
+export const SAVE_UPLOAD_STALL_MS = 180_000;
 /** T-5641: a total cap, ms, on the clock worker's ground files (none over 0.6 MB), which edits and Construct wait on: a
  * line trickling a byte every 40 s never trips the silence limit and would hold them for ever. 10 minutes is the
  * largest, the world water, at 1 KB/s, a line too slow to play on; a slow line's download is never cut short. */

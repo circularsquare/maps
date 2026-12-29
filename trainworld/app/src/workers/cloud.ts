@@ -10,7 +10,7 @@ import { t } from "../i18n";
 import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
 export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, tieOf, withoutForkTime } from "./versions";
-import { patientFetch, CLOUD_STALL_MS } from "./patientFetch";
+import { patientFetch, CLOUD_STALL_MS, SAVE_UPLOAD_STALL_MS } from "./patientFetch";
 import { BETA_CHANNEL, isBetaChannel, MERGED_BETA } from "../game/trackBuild";
 
 /** What a page needs to reach the account: the server, the session and this browser's device id.
@@ -65,9 +65,9 @@ export interface AccountList {
 
 /** Wall ms between two uploads of an autosaved game (the leaderboards' gap). */
 export const GAP_MS = 120_000;
-/** The server's limits: a save, a picture, a name (bytes). Past 4.6 MB it closes the connection
- * after its 413, which a browser may report as a network error, so a bigger save is never sent. */
-const MAX_SAVE = 4 << 20, MAX_PICTURE = 512 << 10, MAX_NAME = 200, MAX_CITIES = 64;
+/** Match the server's MaxTwSaveBytes here because a browser can report a 413 as a network error
+ * when the server closes the connection on an oversized request. */
+const MAX_SAVE = 6 << 20, MAX_PICTURE = 512 << 10, MAX_NAME = 200, MAX_CITIES = 64;
 /** A card whose game another device saved this recently says so. */
 export const ELSEWHERE_MS = 10 * 60_000;
 
@@ -110,14 +110,14 @@ export const editedThere = (g: AccountGame, rec: SyncRecord) => g.rev !== rec.re
 
 interface Answer { status: number; json?: any; bytes?: Uint8Array; headers?: Headers }
 
-async function call(ctx: CloudContext, method: string, path: string, body?: BodyInit | object, want: "json" | "bytes" = "json"): Promise<Answer> {
+async function call(ctx: CloudContext, method: string, path: string, body?: BodyInit | object, want: "json" | "bytes" = "json", stallMs = CLOUD_STALL_MS): Promise<Answer> {
   const headers: Record<string, string> = { Authorization: "Bearer " + ctx.token }; // i18n-ignore
   let payload: BodyInit | undefined;
   if (body instanceof FormData) payload = body;
   else if (body !== undefined) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
   let r: Response;
   try {
-    r = await patientFetch(ctx.base + path, { method, headers, body: payload, cache: "no-store" }, CLOUD_STALL_MS);
+    r = await patientFetch(ctx.base + path, { method, headers, body: payload, cache: "no-store" }, stallMs);
   } catch {
     return { status: 0 };
   }
@@ -352,7 +352,7 @@ export async function upload(ctx: CloudContext, key: string, force = false): Pro
     const pic = pictureOf(stored.thumb);
     if (pic) fd.append("picture", pic, "game.png");
     await writeSync(key, { ...rec, sent: editOf(stored) });
-    const a = await call(ctx, "PUT", `trainworld/games/${rec.id}`, fd);
+    const a = await call(ctx, "PUT", `trainworld/games/${rec.id}`, fd, "json", SAVE_UPLOAD_STALL_MS);
     const now = await readSync(key); // a rename or delete may have come meanwhile
     if (!now) return "skip";
     if (a.status === 200 && a.json) {
