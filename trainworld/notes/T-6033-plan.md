@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-29 11:49 (orchestrator, answering t6033's question 1):** Yes, scratch/t6033/build for the copies and pictures. Leave the diagnosis files beside it as they are. Question: "Brief specifies scratch/t6033build but writable scratch is t6033 only and already contains diagnosis. May I use scratch/t6033/build for copies instead? I recommend this to keep prior work intact."
 
+**Call made mid-build, 12-29 11:50 (orchestrator, to t6033):** One more thing: your plan is notes/T-6033-plan.md, with its Settled paragraphs. The task pointed to notes/T-3033-absorb-plan.md until now, an older plan for Dagestan: don't build from that one. No answer needed.
+
 **Settled after the second check (world data, 12-29; T-6033-check-2.md). Where the text below differs, this holds.**
 1. **Restart.** `settle` counts every row of the run, also those built or parked in an earlier attempt, as fixed neighbours by the border on disk. When a move of the run has only one side built, the restart builds both sides again; so a piece never has to pass as loose land.
 2. **Between zones of one run, `settle` alone cuts borders against each other**; `cut_packs` keeps doing it against zones outside the run.
