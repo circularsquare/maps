@@ -2,6 +2,18 @@
 
 By the track lead, 12-28. [R] = read on master (after T-8186), nothing run. **After T-8192**, which it uses. Checked (`T-8221-check.md`, pass with fixes, worked in).
 
+**Call by the track lead, 12-29, on the builder's question (read on c52108f24, nothing run): the moved ramp may leave no more flat crossings than the route had as drawn.** This replaces "only one without a flat crossing" in step 2.
+
+- Why: a branch to -1 that crosses a line at -1 further out has that flat crossing already as drawn. Going over and back doesn't avoid it, so it is no reason for the hill she asked to lose. Anita allows flat crossings on a level change anyway (12-28, T-8166).
+- **Counting alone doesn't do it.** `clear_of` takes the fewest flat crossings first, so it would still put the ramp past that line and leave no room for J3. The moved ramp comes earlier, never later: also close the stretch past the point where the route reaches the first level as drawn (`s0 + drawn` in `early_ramp`), beside the stretch before the start that is closed now.
+  The crossing further out then counts the same for every place and no longer pulls the ramp.
+- In `plan_flyover`, count the route's flat crossings before the sketch and after it: more than before is refused, as any is now.
+- `ramp_leg` stays: the crossing leg itself crosses nothing on its new level.
+- **Tests:** the row "a branch that crosses other track on its own new level, further on" turns round, for -1 and -2: one ramp on the crossing leg, and one flat crossing, as drawn. New row: other track at -1 between the main and the drawn ramp, with no place for the ramp past it: over and back, as today. If any other row changes, stop and report it.
+- The docs' Flyovers paragraph and the comments at `early_ramp` say it the same way.
+- The flyover at the second end is right as built (step 6). It keeps its own line and picture.
+- Still owed from the plan: pictures in the game of her two cases and of the second end, and the count for one hover on the big save.
+
 **Hers, 12-28:** "if we are auto flyovering, say, from a 0 level track and then want to ramp to a -1 level, it flies over when itwould be more intuitive if it flied under and the track that has to pass just lowered to -1 and stayed there. and the track that doesnt have to pass maybe lowers a bit early. or like on
 the other hand, even if we're ramping up to +1 would be nice if we didn't like fly over, go back to 0, then back up to 1."
 
