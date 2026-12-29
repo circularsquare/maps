@@ -3,6 +3,14 @@
 Master `3aef0a421`. One landing, Gemini Neon. Read-only planning. No tests or builds run.
 No departure from Anita’s request. No new player refusal or rollback under Track 4 or 9.
 
+## Settled after the check (world data, 2026-12-29), wins over the text below
+
+- The first joins are stored with raw application and derivation (`apply_and_derive_raw`), not `w.apply`. The full edit step also bends ends towards each other and drops pairs over `LEAD_M`, which would change real track that already runs by the fallback. Approved on purpose: no edit checks, because nothing is laid.
+- `bench::synth` shares it as long as its network comes out byte for byte the same (it did, 24 lines).
+- What stands in for the skipped checks: the test that the connector gives the same pairs before and after, `unstored_joint` in realsave, and the old against new comparison of cities.
+- The method leaves line services as current as an ordinary edit does, or says why it needs nothing (pairs can't change for equal doubles).
+- One call site in realsave, after both ways of building have merged stations.
+
 ## Simplest model and invariant
 
 **Every live joint has its track-end ids and connections stored when the network is laid, before any line gets its turnbacks.**
