@@ -100,7 +100,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8230 [P2] {L:small-fixes} Boston save opens with branches off their track
   - Context: 8800 (338535498), 12-29: red banner 'I5 branch off its spine, since opening: 30 places, worst line 59 Q, node 4609' (artifacts/trainworld/scratch/look8800-1229/boston-126.png). The same save on 2dd92a136 showed none. First suspect: T-8189 (radius of the first curve off a track). The held saves' run doesn't read I5.
   - Goal: The save opens with no branch away from its track, and the held saves' run would have shown it
-- T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
+- T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked (taking, 2026-12-29, agent t4020)
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -186,7 +186,7 @@ Anita's notes 2026-11-04 midday (verbatim in notes/todo-2026-11-04c.md; briefs q
 Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in notes/todo-2026-11-03h.md; briefs quote it word for word):
 Her notes from testing the 11-02 landings (verbatim in notes/todo-2026-11-02c.md):
 Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "feels nice", Traffic view "looks pretty good", related lines "looks great", adding local games to the account worked.
-- T-1876 [P3] {L:jobs-places} Australian jobs from the 2016 census
+- T-1876 [P3] {L:jobs-places} {waits:her yes to a 45 MB download} Australian jobs from the 2016 census
   - Context: Australia uses tier 0's job proxy; 2021's place of work was taken in lockdown.
   - Goal: Commuters in Sydney, Melbourne and the other cities go to the job centres of the 2016 Working Population Profile (ABS, CC BY 4.0).
   - Other: notes/T-1857.md
@@ -247,10 +247,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
   - Goal: Owner shares edit access to a save with friends under an owner-wins lock.
-- T-5520 [P3] {L:community} Investigate repeated network too big to share errors
+- T-5520 [P3] {L:community} {waits:her yes to read one player's saves (asks.py)} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
-- T-3418 [P3] {L:map-look} Isochrone map mode
+- T-3418 [P3] {L:map-look} {waits:design being written, then her answer} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
@@ -274,12 +274,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
 
 ## Track and trains
-- T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
+- T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
 - T-7690 [P3] {L:fares} No country counts as poorer than 0.02 of the US
-  - Context: You, 12-24: "we should probably floor income (used in all purposes) to liek 0.02". Nine countries in the game are under it at market rates, Nigeria, Pakistan and Afghanistan among them. It raises their default fares; no trip counts change.
+  - Context: Part 1 is on master: countryIncome.json is out of the files a freeze syncs. Left: part 2, the floor of 0.02 in the income table, with fareBits.json and world_field.py.
   - Goal: Every use of national income has the same floor, and the nine countries' fares, costs and rail share look sensible
   - Other: notes/T-7690.md
 - T-4248 [P3] {L:track-drawing} {waits:cloud builder A writes its plan (claude/t-4248)} Track across the 180th meridian
@@ -409,7 +409,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: On master: end track over 6 m off is refused and the real points kept (San Francisco's L runs), and a fallback curve that comes out too tight is tried again at the smallest radius. Left: rebuild Milan and see tram 14 and line 3 run, with end track as long as the real one. Plan: notes/T-8141-plan-2.md
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
 - T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out
-  - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
+  - Context: The code is on master: an end refused for lack of room is tried once more, 30 m farther out. Left: rebuild Boston, Bucharest and Milan, see that all their lines run, and that no other city's ends moved.
   - Goal: Boston and Bucharest run all their lines, and no other city's ends move
 - T-8193 [P2] {L:real-networks} Real networks' stations have their own right names
   - Context: Landings 1 and 2 are in: every stop has its place's name, calls come in the order along the track, and a joined station takes the name of the station with the most important trains. Left: landing 3 and the rebuild of the cities.
@@ -435,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search (taking, 2026-12-29, agent t7697e)
+- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
   - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc) and track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
@@ -452,6 +452,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
+- T-8233 [P3] {L:checks} Repair standing check smoke.mjs (taking, 2026-12-29, agent t8233)
+  - Context: smoke.mjs failed on c4b1a2bd18086e04e0e0c3512ddf3fc444cd1745, last passed 00136097761636253074f2613ae18aefcd5270ce. Log artifacts/trainworld/standing/2026-12-29T07-01-26-799Z/smoke.mjs.retry.log chrome at close: 10 processes, affinity 0xFFFC PASS real nyc start SMOKE FAILED: 2 of 35 checks, 589 s
+  - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
