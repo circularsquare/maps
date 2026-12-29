@@ -18,6 +18,7 @@ import { tPlace } from "../i18n/places";
 import realNetworks from "../game/realNetworks.json";
 import { patientFetch } from "../workers/patientFetch";
 import { startRightHand } from "../game/runningSide";
+import { lonGap } from "../game/frame";
 import { homeCountry } from "../game/flags";
 import { composing } from "../game/keys";
 
@@ -78,7 +79,7 @@ export function zoneForLocation(lon: number, lat: number): string | null {
   const k = Math.cos((lat * Math.PI) / 180);
   let best: City | null = null, bd = Infinity;
   for (const c of zonesTouching(lon, lat, lon, lat, ZONE_REACH_M)) {
-    const d = ((c.center[0] - lon) * k) ** 2 + (c.center[1] - lat) ** 2;
+    const d = (lonGap(lon, c.center[0]) * k) ** 2 + (c.center[1] - lat) ** 2;
     if (d < bd) { bd = d; best = c; }
   }
   return best?.id ?? null;

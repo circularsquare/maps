@@ -198,9 +198,10 @@ impl IntercityApi {
         out
     }
     /// T-4753: the open 6 km zone of market place `place` whose position is nearest (x, y), market metres, and within
-    /// `max_m`: its global id, then its distance; empty when none.
+    /// `max_m`, the short way round the world: its global id, then its distance; empty when none.
     pub fn zone_near(&self, place: u32, x: f64, y: f64, max_m: f64) -> Vec<f64> {
-        let best = self.m.zones.iter().filter(|z| z.place == place as usize).map(|z| (z.gid, ((z.x as f64 - x).powi(2) + (z.y as f64 - y).powi(2)).sqrt())).filter(|&(_, d)| d <= max_m).min_by(|a, b| a.1.total_cmp(&b.1));
+        let east = |zx: f64| (zx - x).abs().min((self.m.round_m - (zx - x).abs()).abs());
+        let best = self.m.zones.iter().filter(|z| z.place == place as usize).map(|z| (z.gid, (east(z.x as f64).powi(2) + (z.y as f64 - y).powi(2)).sqrt())).filter(|&(_, d)| d <= max_m).min_by(|a, b| a.1.total_cmp(&b.1));
         best.map_or(vec![], |(g, d)| vec![g as f64, d])
     }
     /// T-377: the network with stations as longitude and latitude (a world composition): put in

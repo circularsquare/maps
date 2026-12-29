@@ -4,7 +4,7 @@
 // as boundaries arrive one by one.
 
 import { cityWithin, zonesTouching, ZONE_REACH_M, type CityId } from "./cities";
-import { M_PER_DEG } from "./frame";
+import { metresToBox } from "./frame";
 import type { StationInput } from "./types";
 import { atZero, distanceTo, footprintOf, loadFootprints, onFootprintForgotten, type Footprint } from "../workers/cityReach";
 
@@ -73,10 +73,8 @@ export function nearestZone(fs: Footprint[], lon: number, lat: number): { id: Ci
   let best: CityId | null = null, bestD = Infinity;
   // T-348: a zone whose bounding box is no nearer than the best so far cannot win, so its outline
   // is not walked (with a millimetre to spare for rounding, so the answer is exactly the full walk's)
-  const kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180);
   for (const f of fs) {
-    const [w, s, e, n] = f.bbox;
-    if (Math.hypot(Math.max(0, w - lon, lon - e) * kx, Math.max(0, s - lat, lat - n) * M_PER_DEG) > bestD + 1e-3) continue;
+    if (metresToBox(f.bbox, lon, lat) > bestD + 1e-3) continue;
     const d = distanceTo(f, lon, lat);
     if (d < bestD) (bestD = d), (best = f.id);
     if (d === 0) break;

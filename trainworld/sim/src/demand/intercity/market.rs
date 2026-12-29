@@ -204,7 +204,7 @@ impl Market {
             let hi = |v: &[f32]| v.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b)) as f64 + pad;
             let (x0, x1, y0, y1) = (lo(&g.city.x), hi(&g.city.x), lo(&g.city.y), hi(&g.city.y));
             for (k, a) in attractions.iter().enumerate() {
-                let (x, y) = f.from_lonlat(a[0], a[1]);
+                let (x, y) = f.from_lonlat_near(a[0], a[1]);
                 if !(x >= x0 && x <= x1 && y >= y0 && y <= y1) {
                     continue;
                 }
@@ -317,7 +317,7 @@ impl Market {
                 let (sx, sy) = match (&self.anchor, &g.frame) {
                     (Some(a), Some(f)) if a != f => {
                         let (lon, lat) = a.to_lonlat(net.st_x[s] as f64, net.st_y[s] as f64);
-                        let (x, y) = f.from_lonlat(lon, lat);
+                        let (x, y) = f.from_lonlat_near(lon, lat);
                         (x as f32, y as f32)
                     }
                     _ => (net.st_x[s], net.st_y[s]),

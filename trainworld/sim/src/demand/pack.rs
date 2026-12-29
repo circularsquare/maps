@@ -518,7 +518,7 @@ pub fn project_attractions(rows: &[[f64; 3]], lon0: f64, lat0: f64, max_m: f64) 
     let f = crate::shared::frame::Frame::equirect(lon0, lat0);
     let mut out = Vec::new();
     for &[lon, lat, visits] in rows {
-        let (x, y) = f.from_lonlat(lon, lat);
+        let (x, y) = f.from_lonlat_near(lon, lat);
         if !max_m.is_finite() || (x.abs() < max_m && y.abs() < max_m) {
             out.extend([x as f32, y as f32, visits as f32]);
         }

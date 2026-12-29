@@ -10,7 +10,7 @@
 import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
 import { CITIES, zoneBox, zonesNearBox, type CityId } from "../game/cities";
 import { cityBoundary } from "../game/boundaries";
-import { M_PER_DEG } from "../game/frame";
+import { lonBy, lonsMeet, M_PER_DEG } from "../game/frame";
 
 /** the work or activity end's walk to a station (sim `walk_cutoff_m`) */
 const WALK_M = 3000;
@@ -99,7 +99,7 @@ export function zonesNearStations(stations: ArrayLike<number>, marginM: number):
     for (const i of zonesNearBox(lon - dx, lat - dy, lon + dx, lat + dy)) {
       if (near.has(i)) continue;
       const [w, s, e, n] = zoneBox(CITIES[i]);
-      if (lat >= s - dy && lat <= n + dy && lon >= w - dx && lon <= e + dx) near.add(i);
+      if (lat >= s - dy && lat <= n + dy && lonsMeet(lon, lon, w - dx, e + dx)) near.add(i);
     }
   }
   return [...near].sort((a, b) => a - b).map((i) => CITIES[i].id);
@@ -107,6 +107,7 @@ export function zonesNearStations(stations: ArrayLike<number>, marginM: number):
 
 /** Inside the footprint, or within REACH_M of its outline. */
 function reaches(f: Footprint, lon: number, lat: number): boolean {
+  lon = lonBy(lon, f.bbox);
   const kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180), ky = M_PER_DEG;
   const [w, s, e, n] = f.bbox;
   if ((w - lon) * kx > REACH_M || (lon - e) * kx > REACH_M || (s - lat) * ky > REACH_M || (lat - n) * ky > REACH_M) return false;
@@ -178,6 +179,7 @@ function edgeGrid(f: Footprint): EdgeGrid | null {
 
 /** Metres from (lon, lat) to the footprint: 0 inside it (T-276, the zone under the view). */
 export function distanceTo(f: Footprint, lon: number, lat: number): number {
+  lon = lonBy(lon, f.bbox);
   const g = edgeGrid(f);
   return g ? gridDistance(f, g, lon, lat) : walkDistance(f, lon, lat);
 }
@@ -300,6 +302,7 @@ function fillRow(f: Footprint, z: ZeroGrid, y: number) {
  * meets is more than `PAD` from every edge, so its cell's in or out is its answer (T-1348). */
 export function atZero(f: Footprint, lon: number, lat: number): boolean {
   const [w, s, e, n] = f.bbox;
+  lon = lonBy(lon, f.bbox);
   if (!(lon >= w && lon <= e && lat >= s && lat <= n)) return false;
   return cellSays(f, lon, lat) ?? atZeroExact(f, lon, lat);
 }
@@ -308,6 +311,7 @@ export function atZero(f: Footprint, lon: number, lat: number): boolean {
  * so more than `PAD` from every edge; null in a cell an edge meets (the caller tests exactly). */
 export function cellSays(f: Footprint, lon: number, lat: number): boolean | null {
   const [w, s, e, n] = f.bbox;
+  lon = lonBy(lon, f.bbox);
   if (!(lon >= w && lon <= e && lat >= s && lat <= n)) return false;
   const z = zeroGrid(f);
   if (!z) return null;
@@ -319,7 +323,8 @@ export function cellSays(f: Footprint, lon: number, lat: number): boolean | null
 /** Whether `cellSays` is true for every place in the box [w, s, e, n] (T-1358): each such place is in
  * one of the cells the box's corners are in or between, since a place's cell only grows with it. */
 export function cellsSayInside(f: Footprint, w: number, s: number, e: number, n: number): boolean {
-  const [fw, fs, fe, fn] = f.bbox;
+  const [fw, fs, fe, fn] = f.bbox, by = lonBy((w + e) / 2, f.bbox) - (w + e) / 2;
+  w += by; e += by;
   if (!(w >= fw && e <= fe && s >= fs && n <= fn)) return false;
   const z = zeroGrid(f);
   if (!z) return false;
@@ -408,6 +413,8 @@ function walkDistance(f: Footprint, lon: number, lat: number): number {
 /** Whether the footprint touches the box (west, south, east, north, degrees): an edge crosses it,
  * or the box's middle is inside. */
 export function touchesBox(f: Footprint, w: number, s: number, e: number, n: number): boolean {
+  const by = lonBy((w + e) / 2, f.bbox) - (w + e) / 2;
+  w += by; e += by;
   if (f.bbox[0] > e || f.bbox[2] < w || f.bbox[1] > n || f.bbox[3] < s) return false;
   // a segment against the box: Liang-Barsky clipping
   const crosses = (x0: number, y0: number, x1: number, y1: number) => {

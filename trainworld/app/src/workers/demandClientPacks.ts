@@ -47,6 +47,7 @@ import {
   type Service,
   type Solve,
 } from "./demandClientCores";
+import { lonGap } from "../game/frame";
 import { sameBytes } from "../same";
 
 /** `FetchLine` ranks: 0 the zone in view, 1 the selected one, then these */
@@ -726,7 +727,7 @@ export class DemandClientPacks {
     for (const id of trackZones.peek().built) {
       if (reached.has(id) || isInactive(id) || this.broken.has(id) || this.isOpen(id) || this.bareKept.has(id) || this.fetching.has(id)) continue;
       const z = cityById(id);
-      const d = z ? ((z.center[0] - c[0]) * k) ** 2 + (z.center[1] - c[1]) ** 2 : Infinity;
+      const d = z ? (lonGap(c[0], z.center[0]) * k) ** 2 + (z.center[1] - c[1]) ** 2 : Infinity;
       if (best === null || d < bd) { best = id; bd = d; }
     }
     if (best !== null) this.fetchCity(best, "bare");

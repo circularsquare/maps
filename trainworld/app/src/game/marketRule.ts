@@ -10,7 +10,7 @@ import { signal } from "@preact/signals";
 import { CITIES, REGISTRY, cityById, isCity, widenBox, zoneBox, zoneCountry, ZONE_REACH_M } from "./cities";
 import { borderRatios } from "./borderTable";
 import { dataUrl } from "./dataBase";
-import { EARTH_R } from "./frame";
+import { boxHolds, EARTH_R } from "./frame";
 import { invariants } from "./invariants";
 import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
 import { AVERAGE_DAY, BACK_DAY, OUT_DAY } from "./days";
@@ -611,8 +611,8 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
 export function stationNear(place: number, stations: readonly { lng: number; lat: number }[]): boolean {
   const c = CITIES.find((x) => x.place === place);
   if (!c) return true;
-  const [w, s, e, n] = widenBox(zoneBox(c), ZONE_REACH_M);
-  return stations.some((p) => p.lng >= w && p.lng <= e && p.lat >= s && p.lat <= n);
+  const box = widenBox(zoneBox(c), ZONE_REACH_M);
+  return stations.some((p) => boxHolds(box, p.lng, p.lat));
 }
 
 /**

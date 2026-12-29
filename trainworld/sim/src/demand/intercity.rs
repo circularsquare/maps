@@ -1017,6 +1017,8 @@ struct Market {
     /// rows from the world (1) or derived at opening (0)
     from_rows: bool,
     anchor: Option<Frame>,
+    /// The width once round the world of the plane the zones' positions are in (`Frame::round_m`).
+    round_m: f64,
     places: Vec<Place>,
     countries: Vec<String>,
     /// T-1204: the pair rules of the open places (every pair of places was 300 MB a worker)

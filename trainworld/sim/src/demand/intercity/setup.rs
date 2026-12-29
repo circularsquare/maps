@@ -412,14 +412,14 @@ impl IntercityApi {
                 if a != f {
                     for s in 0..net.st_x.len() {
                         let (lon, lat) = a.to_lonlat(net.st_x[s] as f64, net.st_y[s] as f64);
-                        let (x, y) = f.from_lonlat(lon, lat);
+                        let (x, y) = f.from_lonlat_near(lon, lat);
                         net.st_x[s] = x as f32;
                         net.st_y[s] = y as f32;
                     }
                     for c in &mut net.catches {
                         for p in &mut c.pts {
                             let (lon, lat) = a.to_lonlat(p[0] as f64, p[1] as f64);
-                            let (x, y) = f.from_lonlat(lon, lat);
+                            let (x, y) = f.from_lonlat_near(lon, lat);
                             *p = [x as f32, y as f32];
                         }
                     }

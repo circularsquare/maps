@@ -3,6 +3,21 @@
   "line": "",
   "items": [
     {
+      "id": "c184",
+      "text": "a station outside every city region now takes the fares of the region nearest to it across 180° longitude too, so tonga and samoa charge new zealand's fares instead of hawaii's",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4248",
+      "by": "t4248",
+      "at": "2026-12-29T09:19:25Z",
+      "rev": 2,
+      "area": "fares",
+      "fix": true,
+      "note": "T-4248 landing 2; also Adak and Atka in the Aleutians go from Anchorage's fares to Petropavlovsk's; no zone near 180 exists yet",
+      "reworded": "a station outside every city region now takes the fares of the region nearest to it across 180° longitude too, so tonga and samoa charge new zealand's fares instead of hawaii's, and the western aleutians petropavlovsk's instead of anchorage's",
+      "changed": "2026-12-29T10:18:09Z"
+    },
+    {
       "id": "c182",
       "text": "renamed 124 Indian zones after their main towns",
       "edited": null,

@@ -3,6 +3,7 @@
 import { DemandApi, EverydayApi, MarketPacks, NetIn, wasm_memory_bytes } from "../wasm/demand/sim";
 import { cityById, lonLatToCity, marketWorld, widenBox, zoneBox, type CityId } from "../game/cities";
 import type { AttractionPoints } from "../game/attractions";
+import { boxHolds } from "../game/frame";
 import { EVERYDAY_KEYS } from "../game/purposes";
 import { PERIODS } from "../game/periods";
 import type { BareFigures, MarketPack, OpenRejected, ToDemand } from "./demandProtocol";
@@ -137,12 +138,12 @@ export const attractionsSent = new Promise<AttractionPoints>((r) => { attraction
 /** The attractions in or near a zone's box, as `EverydayApi.beside_with` takes them: x, y in the
  * pack's frame and visitors a year (the layer keeps those within reach of one of its cells). */
 function attractionsIn(id: CityId): Float32Array {
-  const [w, s, e, n] = widenBox(zoneBox(cityById(id)), 1000);
+  const box = widenBox(zoneBox(cityById(id)), 1000);
   const out: number[] = [];
   const { n: total, lng, lat, visitors } = state.attractions;
   for (let i = 0; i < total; i++) {
     const alng = lng[i], alat = lat[i];
-    if (alng < w || alng > e || alat < s || alat > n) continue;
+    if (!boxHolds(box, alng, alat)) continue;
     const { x, y } = lonLatToCity(alng, alat, id);
     out.push(x, y, visitors[i]);
   }

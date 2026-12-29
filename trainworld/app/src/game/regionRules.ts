@@ -17,6 +17,7 @@ import { groundDist } from "./coords";
 import { lineFares } from "./fareInEffect";
 import { busStopsById, stopsById } from "./stops";
 import type { LineInput, LineStats, StationInput, WorldView } from "./types";
+import { lonGap, lonNear } from "./frame";
 import { upgradeUpkeep } from "./upgrades";
 import { checkPatches, freshly, perLineOf, sameBuilt, type PerLine } from "./worldDiff";
 
@@ -252,12 +253,11 @@ export function placesUsed(w: WorldView, corners: readonly [number, number][] = 
   return out;
 }
 
-const wrapLng = (d: number): number => d > 180 ? d - 360 : d < -180 ? d + 360 : d;
 /** The region a piece of track is in: its middle's ("" outside every zone), the short way round over 180° as the sim's
  * `edge_inactive` has it. */
 export function edgeZone(w: WorldView, e: Pick<WorldView["edges"][number], "id" | "a" | "b">): string {
   const a = w.nodes.get(e.a), b = w.nodes.get(e.b);
-  return a && b ? midZone(e.id, wrapLng(a.lng + wrapLng(b.lng - a.lng) / 2), (a.lat + b.lat) / 2) : "";
+  return a && b ? midZone(e.id, lonNear(a.lng + lonGap(a.lng, b.lng) / 2, 0), (a.lat + b.lat) / 2) : "";
 }
 let trackCitiesOf: { w: WorldView; at: number; got: ReadonlyMap<number, CityId> } | null = null;
 /** The city of each built piece of track that is in one, by the piece's id. Kept for the world last asked about, while the

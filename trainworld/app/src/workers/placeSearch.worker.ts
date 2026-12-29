@@ -7,7 +7,7 @@
 // each arrives. Lists and shards kept are capped, the farthest list and the oldest shard dropped.
 
 import { matchScore, normalise, PLACE_WEIGHT } from "../game/nameMatch";
-import { M_PER_DEG } from "../game/frame";
+import { lonGap, M_PER_DEG, metresToBox } from "../game/frame";
 import { patientFetch } from "./patientFetch";
 import type { Place } from "../game/placeList";
 import type { PlaceFound, PlaceSearchIn, ZoneInfo } from "../game/placeSearch";
@@ -79,10 +79,7 @@ function step() {
 
 const tried = (k: string) => (failed.get(k) ?? 0) > Date.now() - RETRY_MS;
 
-function boxDistance(z: ZoneInfo, lng: number, lat: number): number {
-  const [w, s, e, n] = z.box, kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180);
-  return Math.hypot(Math.max(0, w - lng, lng - e) * kx, Math.max(0, s - lat, lat - n) * M_PER_DEG);
-}
+const boxDistance = (z: ZoneInfo, lng: number, lat: number): number => metresToBox(z.box, lng, lat);
 
 function nextFetch(c: NonNullable<typeof cur>): (() => Promise<void>) | null {
   const byDist = zones.map((z) => ({ z, d: boxDistance(z, c.lng, c.lat) })).sort((a, b) => a.d - b.d);
@@ -191,7 +188,7 @@ function match(c: NonNullable<typeof cur>): PlaceFound[] {
       if (s >= 0 && (score < 0 || s < score)) score = s;
     }
     if (score < 0 || isRegistryCity(p)) return;
-    const near = Math.hypot((p.lng - c.lng) * kx, (p.lat - c.lat) * M_PER_DEG) <= NEAR_M;
+    const near = Math.hypot(lonGap(c.lng, p.lng) * kx, (p.lat - c.lat) * M_PER_DEG) <= NEAR_M;
     if (short && !near) {
       if (score > 0) return;
       score = SHORT_FAR_SCORE;

@@ -241,7 +241,7 @@ impl CrossPack {
                 if !(outside > 0.0) {
                     continue;
                 }
-                let (x, y) = fr.from_lonlat(lon, lat);
+                let (x, y) = fr.from_lonlat_near(lon, lat);
                 let near: Vec<(u32, f64)> = (0..n)
                     .filter(|&c| trips[c] > 0.0 && (city.x[c] as f64 - x).powi(2) + (city.y[c] as f64 - y).powi(2) <= TERMINAL_M * TERMINAL_M)
                     .map(|c| (c as u32, trips[c] as f64))

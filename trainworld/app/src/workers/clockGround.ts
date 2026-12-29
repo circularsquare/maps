@@ -3,7 +3,7 @@
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { zoneBox, zonesTouching } from "../game/cities";
 import { blockFile, indexHas, parseBlockIndex, type BlockIndex } from "../game/terrainBlocks";
-import { M_PER_DEG } from "../game/frame";
+import { lonsMeet, M_PER_DEG } from "../game/frame";
 import { fetchRange, packHeader } from "./rangeFetch";
 import { groundFetch } from "./patientFetch";
 import { isMercTrack, SAVE_DAMAGED } from "./saveFile";
@@ -705,7 +705,7 @@ export function zonesOfPoints(xy: ArrayLike<number>, stride = 2): string[] {
   const hit = new Set<string>();
   for (let k = 0; k + 1 < xy.length; k += stride) {
     const [lon, lat] = cs.frame.toLonLat(xy[k], xy[k + 1]);
-    for (const b of boxes) if (lon >= b.w && lon <= b.e && lat >= b.s && lat <= b.n) hit.add(b.id);
+    for (const b of boxes) if (lat >= b.s && lat <= b.n && lonsMeet(lon, lon, b.w, b.e)) hit.add(b.id);
   }
   return [...hit];
 }

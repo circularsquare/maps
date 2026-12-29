@@ -9,7 +9,7 @@ import { CITIES, worldToCity, worldToLonLat, zoneBox, zonesNearBox, type CityId 
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
 import { curveKnots, perStopFare, transferFare } from "../game/fareCurve";
 import { chargedPrices } from "../game/fareZones";
-import { M_PER_DEG } from "../game/frame";
+import { lonsMeet, M_PER_DEG } from "../game/frame";
 import type { DemandNetwork } from "./demandProtocol";
 
 /** Each demand level's index among a line's run times and trains an hour */
@@ -20,7 +20,7 @@ export const LEVEL = { high: 0, medium: 1, low: 2 } as const;
 const CITY_REACH_M = 30_000;
 /** T-396: the regional market reaches a station within this of a market zone's registry box: its
  * sites are the zones' cells, inside the boxes, and its rides reach about 17 km. */
-const MARKET_REACH_M = 30_000;
+export const MARKET_REACH_M = 30_000;
 /** Stations this close are joined: platforms merged into one demand station (100 m) and walking
  * transfers (300 m) lie well inside it. */
 const JOIN_M = 1_000;
@@ -32,7 +32,7 @@ const MARKET_BOXES = CITIES.map((c) => [c.id, zoneBox(c)] as const);
 export function marketZonesNear(lon: number, lat: number): CityId[] {
   const dy = MARKET_REACH_M / M_PER_DEG, dx = dy / Math.cos((lat * Math.PI) / 180);
   // T-1008: the boxes near the place only (every station asks, for every network)
-  return zonesNearBox(lon - dx, lat - dy, lon + dx, lat + dy).map((i) => MARKET_BOXES[i]).filter(([, [w, s, e, n]]) => lon >= w - dx && lon <= e + dx && lat >= s - dy && lat <= n + dy).map(([id]) => id);
+  return zonesNearBox(lon - dx, lat - dy, lon + dx, lat + dy).map((i) => MARKET_BOXES[i]).filter(([, [w, s, e, n]]) => lat >= s - dy && lat <= n + dy && lonsMeet(lon, lon, w - dx, e + dx)).map(([id]) => id);
 }
 
 export interface Cluster {
@@ -148,7 +148,7 @@ export function splitClusters(n: DemandNetwork, cities: { id: CityId; box: Box }
   });
   if (marketZones && S) {
     // a grid of `GD` degrees; each zone's box widened by the reach at its own latitude
-    const GD = 0.5, dyR = MARKET_REACH_M / M_PER_DEG, cells = new Map<string, number[]>();
+    const GD = 0.5, COLS = 360 / GD, col = (gx: number) => ((gx % COLS) + COLS) % COLS, dyR = MARKET_REACH_M / M_PER_DEG, cells = new Map<string, number[]>();
     const pad = (z: number) => {
       const lat = Math.min(85, Math.max(Math.abs(marketZones[5 * z + 2]), Math.abs(marketZones[5 * z + 4])));
       return [dyR / Math.cos((lat * Math.PI) / 180), dyR];
@@ -158,15 +158,15 @@ export function splitClusters(n: DemandNetwork, cities: { id: CityId; box: Box }
       if (!(w <= e)) continue;
       const [dx, dy] = pad(z);
       for (let gx = Math.floor((w - dx) / GD); gx <= Math.floor((e + dx) / GD); gx++) for (let gy = Math.floor((so - dy) / GD); gy <= Math.floor((no + dy) / GD); gy++) {
-        const k = `${gx},${gy}`, c = cells.get(k);
+        const k = `${col(gx)},${gy}`, c = cells.get(k);
         if (c) c.push(z); else cells.set(k, [z]);
       }
     }
     for (let s = 0; s < S; s++) {
       const [x, y] = worldToLonLat(n.stXY[2 * s], n.stXY[2 * s + 1]);
-      for (const z of cells.get(`${Math.floor(x / GD)},${Math.floor(y / GD)}`) ?? []) {
+      for (const z of cells.get(`${col(Math.floor(x / GD))},${Math.floor(y / GD)}`) ?? []) {
         const b = 5 * z, [dx, dy] = pad(z);
-        if (x >= marketZones[b + 1] - dx && x <= marketZones[b + 3] + dx && y >= marketZones[b + 2] - dy && y <= marketZones[b + 4] + dy) join(s, MARKET + z);
+        if (lonsMeet(x, x, marketZones[b + 1] - dx, marketZones[b + 3] + dx) && y >= marketZones[b + 2] - dy && y <= marketZones[b + 4] + dy) join(s, MARKET + z);
       }
     }
   }

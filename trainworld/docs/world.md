@@ -125,6 +125,15 @@ for a Mercator game unchanged once `frame.ts` knows the kind. London's pack (T-2
 like Toronto's. A Europe market later is a second market entry in the registry (research/
 world-sampler.md, open call 4); the registry's single `market` becomes a list then, not before.
 
+**Over 180** [T-4248]. Longitudes come as -180 to 180. The box, outline and cells of a zone that lies over 180 run on past it,
+and lookups take the copy of a place on the zone's side (`lonGap`, `lonNear`, `lonsMeet` in `game/frame.ts`; sim `wrap_lon`), so a
+zone's stations, distances, road tiles, bus speeds, local time and the trip explorer's clicked point are the same there as anywhere.
+Three lookups in the page still measure in world metres, cut at 180: the station tool's nearby trips (`cellLegs.ts`), an
+attraction's cell (`attractionMarks.ts`) and the trip explorer's nearest place centre (`tripView.ts`). A pack's frame looks over 180 up to 45 degrees
+from its origin (`fromLonLatNear`, sim `Frame::from_lonlat_near`); the market's holds the whole world and stays cut at 180, so
+the market has no walk between two stations on either side of it. A stop outside every zone charges the fares of the nearest
+one, whichever side it is on: New Zealand's in Tonga and Samoa, Petropavlovsk's in the western Aleutians (Adak, Atka).
+
 App code that compares world metres with a metre figure goes through `groundScale` or
 `groundDist` (`game/coords.ts`, T-306): station complexes (`Network::near_shapes` takes the scale),
 links' 1 km limit, the nearest station. `cityReach.ts` and the walks already measure in longitude
@@ -192,7 +201,7 @@ player is looking.
   +5:30 is +5, which puts the game's 6-10 morning peak on Mumbai's real 6:30-10:30, nearer its late
   office peak than +6 would (5:30-9:30). A place is in the nearest registered zone whose centre is
   within 120 km (`centreWithin`, the same rule in `game/localTime.ts` and `sim/src/track/localtime.rs`,
-  which has no outlines; a place's zone for anything else is by the coarse outlines, `cityWithin`);
+  which has no outlines, both the short way round over 180; a place's zone for anything else is by the coarse outlines, `cityWithin`);
   a place in no zone takes its longitude's nominal offset, `round(lon / 15)`, until its region is
   registered (London 0, but Paris also 0 until it has its +1 entry).
 - **What runs on local time.** Demand's five periods are abstract (a solve has no clock), so
