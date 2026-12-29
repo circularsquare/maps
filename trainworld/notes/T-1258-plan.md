@@ -1,151 +1,139 @@
-# T-1258 plan — Medical visits where few hospitals are mapped
+# T-1258 — Medical visits where few hospitals are mapped
 
-One pipeline landing, one Gemini Neon worker, **65–80 minutes**. Rebuilding the world waits for its normal schedule.
+## Simplest model
 
-**Scope and uncertainty.** I checked master `bfe43e78d`. The requested `t7697e` tree has gone, but its country-data landing is `f223c7d02` (`trainworld/notes/landings.jsonl:2153`), and that document is unchanged on master. The proposed fallback addresses missing hospital capacity. It cannot guarantee that most outings stay inside an administrative county. The game draws destinations across pack boundaries, and a pack can contain several counties. The acceptance check must distinguish those two claims.
+**Spread only the estimated beds left over beyond the capacity of one maximum-sized hospital.** Use the existing 4,000-bed ceiling, worldwide, without a country switch or a neighbour lookup.
 
-No goal needs relaxing. No new refusal, rollback, control or save conversion.
+For each pack, calculate `spread_beds = max(0, national_beds − allocated_beds − cap_max_beds)`.
 
-## Simplest model and invariant
+Give each spread bed 1,000 annual visits, distributed by resident population into the existing `medical_visits` array. Preserve mapped facilities and their existing sizes. Where nothing spreads, preserve today's draw, including the jobs fallback for completely empty packs.
 
-**Each pack distributes its national estimate of hospital beds once, first to mapped hospitals up to their existing caps, then across residents for the beds left over.**
+The reasoning is that one neighbouring hospital could plausibly explain a local shortfall. A shortfall larger than any single hospital the model allows is stronger evidence of missing destinations.
 
-- Keep the existing national rate, pooled hospital estimates, proportional redistribution and site caps.
-- Give every remaining bed the existing 1,000 annual visits. Share those visits in proportion to cell population. Add them directly to `medical_visits`.
-- A pack with no hospitals has its whole estimate left over. A pack with enough mapped capacity has nothing left over. Clinics, doctors and dentists retain their existing sizes.
-- Use the same rule everywhere. Population is already available in every populated pack. It reaches inhabited places where neither jobs nor facilities are mapped.
-- A country switch, county-seat lookup, estimated hospital records and a second destination draw would each require additional information. The existing cell array holds the entire answer.
-- Simply lifting the hospital cap would concentrate still more visits at the few mapped sites.
+**On the edge.** The 4,000-bed ceiling is an existing number, but using it as an allowance for neighbouring care is a new modelling judgement. There is no evidence that exactly one neighbouring hospital serves each pack. The advantage is substantial protection against small-pack mistakes without another geographic model.
 
-This follows `trainworld/docs/demand-rules.md:6–18`, `trainworld/docs/country-data.md:7–30,231–259` and `trainworld/docs/demand-worldwide.md:423–440`.
+This replaces the unconditional spread in `trainworld/notes/T-1258-plan.md:9–22` and addresses the objections in `trainworld/notes/T-1258-check.md:19–23`.
 
-**On the edge.** The national total is a defensible measure of missing capacity, but it misses uneven mapping where enough hospitals exist together in one corner. Do not introduce another fallback to cover that case in this landing.
+## 1. Worldwide audit
 
-## What master actually has
+I read 4,953 local medical headers and summed their binary `pop` arrays in double precision. For each pack, the shortfall is the positive difference between estimated beds and hospital count times the existing site cap.
 
-Read-only counts from the local `trainworld/data/packs/` headers, binary arrays and market files. No downloads.
+Sources are `trainworld/pipeline/enrich_medical.py:156–172,191–221,233–246` and `trainworld/pipeline/hospital_beds.json:35–39`. The figures measure possible capacity under the game rule, not actual hospital beds.
 
-| Measure | Current local result |
-|---|---:|
-| Packs with medical data worldwide | 4,953 |
-| Packs whose hospital caps cannot accommodate the national estimate | 371, containing 443.48M residents |
-| Mainland CN packs | 716, containing 1,406.22M residents |
-| CN packs that would receive the fallback | 221, containing 332.55M residents |
-| CN packs with no mapped facility | 21 |
-| CN packs where most zones keep zero medical visits | 7 |
-| Residents of zero-share zones across CN | 48.67M |
-| Of those, residents reached by this fallback | 29.61M |
-| Of those, residents outside this fallback | 19.06M |
+The percentage is the affected packs' combined shortfall divided by **all packs' estimated beds in that country**. Residents and beds are rounded independently.
 
-The capacity count uses each header's hospital count and population with `trainworld/pipeline/hospital_beds.json:35–37,208–211` and the existing national-rate lookup. It is an estimate from rounded header populations.
+| Country | Affected / total packs | Residents | Beds left | National share | No hospital |
+|---|---:|---:|---:|---:|---:|
+| Afghanistan | 18/48 | 10,573,339 | 3,701 | 27.22% | 18 |
+| Bangladesh | 6/141 | 2,678,438 | 2,464 | 1.62% | 6 |
+| Brazil | 1/178 | 101,706 | 256 | 0.05% | 1 |
+| China | 221/716 | 332,548,120 | 838,746 | 10.59% | 24 |
+| Egypt | 22/73 | 15,945,928 | 16,903 | 14.01% | 22 |
+| Honduras | 1/15 | 434,447 | 230 | 4.31% | 1 |
+| Indonesia | 7/207 | 2,719,400 | 2,226 | 0.59% | 6 |
+| India | 22/781 | 26,720,597 | 19,986 | 0.90% | 11 |
+| Iraq | 1/38 | 173,059 | 183 | 0.38% | 1 |
+| North Korea | 27/29 | 20,866,062 | 231,086 | 70.87% | 14 |
+| Philippines | 2/99 | 244,015 | 237 | 0.22% | 2 |
+| Pakistan | 42/196 | 30,292,555 | 19,084 | 13.00% | 42 |
+| Syria | 1/15 | 180,030 | 257 | 0.86% | 1 |
+| **Total** | **371/4,953 worldwide** | **443,477,695** | **1,135,359** | | **149** |
 
-- Across CN, the 8.25M recorded daily medical outings crossing packs travel approximately **19.4 km median, 39.8 km at the 90th percentile**.
-- From the 221 affected packs, 3.81M such outings travel **22.8 km median, 42.3 km at the 90th percentile**.
-- These are outing-weighted straight-line distances between the recorded 6 km market squares. They exclude within-pack trips. Their source is `trainworld/pipeline/market_zones.py:841–849` and `trainworld/sim/src/demand/cross.rs:724–741`.
-- For residents of zero-share zones in those 221 packs, the population-weighted mean distance to the nearest own-pack medical cell is **68.3 km**. That is a different measure from actual trip distance.
-- Xundian (`xud`) has one hospital for 1.81M people. Its zero-share zones contain 953,258 residents, averaging 92.4 km from the nearest own-pack medical cell.
-- Gulin (`gli`) has 11 hospitals and enough total capacity, yet 1.34M residents in zero-share zones. Keep it as the counterexample.
+Outside China, 150 packs contain 110,929,575 residents. Of those packs, 125 lack hospitals and 98 lack any mapped medical facility.
 
-The earlier figures in `trainworld/TASKS.md:507–510`, `trainworld/notes/someday.md:39` and `trainworld/notes/T-1150.md:522–530` describe an older build. `cnu` is absent locally.
+### Ten largest shortfalls worldwide
 
-## Done when
+| Pack | Country | Residents | Hospitals | Beds left | Name source, `trainworld/pipeline/zones_shipped.json` |
+|---|---|---:|---:|---:|---:|
+| Phyongsan `phy` | KP | 1,163,098 | 0 | 14,888 | 3293 |
+| Sinchon `sch` | KP | 1,120,403 | 0 | 14,341 | 3729 |
+| Xingyi `xgy` | CN | 2,539,131 | 0 | 14,295 | 4732 |
+| Huichon `hut` | KP | 1,099,412 | 0 | 14,072 | 1703 |
+| Hamhung `hmh` | KP | 1,328,696 | 2 | 14,007 | 1625 |
+| Tanchon `tco` | KP | 1,064,217 | 0 | 13,622 | 4230 |
+| Sunchon `sny` | KP | 1,135,056 | 1 | 13,029 | 4011 |
+| Enshi `enh` | CN | 2,799,269 | 2 | 12,760 | 1227 |
+| Chongjin `chj` | KP | 1,211,890 | 2 | 12,512 | 783 |
+| Qi `qaa` | CN | 2,204,004 | 0 | 12,409 | 3500 |
 
-Before building, record these acceptance conditions.
+### What the distribution suggests
 
-- The medical enrichment tests pass, including conservation of hospital draw, the existing caps and the unchanged well-covered case.
-- In the affected rural fixture, most medical outings from the affected population stay in their own county. Compare against master using the same origins and county definitions.
-- The affected fixture's share of residents with zero own-pack medical draw falls, and its medical outings crossing packs fall against master.
-- Check the destinations for an obviously wrong result, especially a concentration in an empty cell or disappearance of a mapped hospital.
-- If actual county membership cannot be established from the local township outlines, report that limitation and leave the county goal unverified. A pack-share improvement alone cannot close it.
+- **Strong evidence of thin mapping** in North Korea and rural China. North Korea's high national rate also magnifies its shortfall (`trainworld/pipeline/hospital_beds.json:456–459`).
+- **Widespread local gaps** in Afghanistan, Egypt and Pakistan. Their many completely empty packs suggest missing mapping, although their national capped capacity is ample.
+- **Mixed coverage** in India, Indonesia and Bangladesh. India includes Mehsi, 3.26M residents served by one mapped hospital, alongside much smaller gaps.
+- **Isolated gaps beside substantially better supplied packs** include Villanueva beside San Pedro Sula, Ar-Rastan beside Homs, Tooz Khurmato beside Kirkuk, Barili beside Cebu City and Borba beside Manaus.
+- Those neighbouring packs have 28, 37, 42, 50 and 80 hospitals respectively. Borba's enormous geography makes adjacency particularly weak evidence of accessible care. Mapun in the Philippines is an isolated island case.
+- Names and centres are in `trainworld/pipeline/zones_shipped.json:5,312,571,739,1627,2093,2578,2839,3691,4399,4591`. The arrays cannot establish actual referral patterns or prove a country well mapped.
 
-The county check is the uncertain part. The local outlines exist at `trainworld/data/raw/tier0/china_townships/townships.fgb`. County identifiers come from `trainworld/pipeline/china.py:67–73,162–163,209–215`. Use them for measurement only.
+## 2. Compare the rules
 
-## Changes
+For (c), I used same-country pack boundaries touching or within 0.00001 degrees, including the pack itself, from `trainworld/data/packs/<id>.boundary.geojson`. Sum each member's existing capped capacity and estimate separately. Spread the pack's own shortfall only if the neighbourhood is short too. This is a reproducible geographic proxy, distinct from the simulation's 80 km reach.
 
-1. `pipeline/enrich_medical.py`, `size_hospitals` — calculate the national target even with no hospitals. Return the existing scale figures with zero allocated beds in that case. Preserve the existing allocation when hospitals exist.
-2. `pipeline/enrich_medical.py`, new `medical_draw` — combine located facility visits and the remaining national hospital estimate in the existing cell array, using the population array already read by `main`. Calculate the remainder from the allocation at full precision before writing floats.
-3. `pipeline/enrich_medical.py`, `main` — retain facility location checks before adding the spread. Keep the audit's facilities, omitted records and location coverage about mapped facilities alone. Include the spread in the final draw total. Make dry reporting describe the same allocation.
-4. Keep the existing treatment of an off-cell mapped hospital. Its omission must still count against the location check. The fallback must never hide a broken lookup.
-5. Update the module explanation, medical rule, demand summary and China's coverage note. No wiki page currently states the hospital sizing rule.
+| Rule | China packs | Residents | Other packs | Residents |
+|---|---:|---:|---:|---:|
+| (a) Every positive pack shortfall | 221 | 332,548,120 | 150 | 110,929,575 |
+| (b) Also require national capacity shortage | 0 | 0 | 27 | 20,866,062 |
+| (c) Also require neighbouring capacity shortage | 61 | 99,351,445 | 31 | 21,591,786 |
+| **(d) Spread only beds beyond one 4,000-bed allowance** | **89** | **144,403,125** | **25** | **19,785,174** |
 
-## Readers and single owners
+Counts describe packs receiving the new spread. Neighbouring packs' eventual trip figures may change indirectly.
 
-Paths below start at `trainworld/`. These are the grep results for the affected allocation, cell array, audit and entry point.
+- **(a)** Helps Xundian and Dancheng, but puts 230,000 additional annual visits on Villanueva's homes despite four existing facilities and nearby San Pedro Sula.
+- **(b)** Helps Phyongsan but misses all China. China has 26.09M beds of theoretical capped capacity against 7.92M estimated. Only North Korea passes this test.
+- **(c)** Helps Dancheng and Xingyi but excludes Xundian. Its neighbouring packs include Kunming's 79 hospitals, giving 198,000 possible beds against 88,178 estimated across the group. Outside China it selects North Korea's 27, Al Fashn, Mapun, Pulau Morotai and Simeulue.
+- **(d)** Helps Xundian, Dancheng, Xingyi and Phyongsan. All 25 non-Chinese cases are North Korean. It leaves every other country's medical weights unchanged in this snapshot. It spreads 203,490 estimated beds in China and 126,250 elsewhere.
 
-| Thing and single owner | Readers |
-|---|---|
-| National hospital allocation — `pipeline/enrich_medical.py:195` | `pipeline/enrich_medical.py:237,239,245`, `pipeline/hospital_beds.py:171,174,176–177` |
-| Medical enrichment entry point — `pipeline/enrich_medical.py:224` | `pipeline/build_city.py:1104`, `pipeline/canada.py:607`, `pipeline/enrich_all.py:36`, `pipeline/tier0.py:1187`, `pipeline/enrich_medical.py:307` |
-| Existing cell array — `pipeline/enrich_medical.py:284` | `pipeline/merge_cells.py:88`, `checks/pack_gate.py:122,712`, `sim/src/demand/cross.rs:184,196`, `sim/src/demand/everyday.rs:1271,1343` |
-| Cell-array test fixtures | `sim/src/demand/everyday/tests.rs:608`, `sim/src/demand/trip/tests.rs:28` |
-| Medical audit and bed metadata — `pipeline/enrich_medical.py:286–301` | `pipeline/hospital_beds.py:40,45`, `checks/pack_gate.py:514–525,590–591` |
-| Existing jobs-only fallback — `pipeline/enrich_medical.py:277–283` | `pipeline/enrich_medical.py:278,287`, `docs/demand-worldwide.md:435–436` |
+Choose **(d)**. It addresses both requested fixtures, avoids the observed small-pack problem and needs no new source, neighbour graph, build ordering or stored eligibility flag. Its cost is missing genuine smaller gaps, including Mehsi and many rural Chinese packs. Gulin remains the counterexample where sufficient capacity is concentrated geographically.
 
-The archived reader `notes/archive/t1000-1499/t1163_border.py:70` needs no change. The array's format and meaning remain compatible. The hospital survey continues to report mapped hospitals.
+## 3. Implementation
 
-## Deletes
+1. In `trainworld/pipeline/enrich_medical.py:195–221`, calculate rate, target and cap before the empty-hospital case. Return zero allocated beds, zero raw beds, zero capped sites and zero scale for an empty list. Calculate `target / raw.sum()` only for positive raw totals.
+2. In `trainworld/pipeline/hospital_beds.py:164–177`, skip `if not hosp` before sizing and `max()`. The survey remains a report of mapped hospitals. The gate already handles an empty list at `trainworld/checks/pack_gate.py:513–525`.
+3. In `trainworld/pipeline/enrich_medical.py:224–301`, retain the population vector, calculate the spread once at full precision and add it proportionally after checking mapped locations. Require positive population before dividing by it.
+4. Calculate `located_share` from mapped visits alone before spreading, using 1.0 when mapped total is zero. Preserve the existing omission refusal. An omitted hospital still consumes its allocation.
+5. Use the existing jobs fallback only when both mapped draw and spread are empty. Never add jobs on top of a spread. Keep facility counts and audit records mapped-only, report final draw separately and make dry reporting agree.
+6. Keep the existing array and metadata structure. No synthetic hospitals, new destination sampler, country list, runtime branch, save conversion or track rules.
+7. Correct the module explanation and `trainworld/docs/demand-worldwide.md:423–440`, `trainworld/docs/country-data.md:258–259` and `trainworld/SPEC.md:109–130`.
 
-- Delete the separate no-facilities jobs spread, its special coverage message and its documentation.
-- Delete the empty-hospital early return that discards the national target.
-- Keep no alternative jobs spread, minimum-site threshold, China override or replacement hospital list.
-- No save model changes. Saves already contain player inputs and recompute demand from versioned packs (`trainworld/SPEC.md:402–405`).
+**M30**, replacing `trainworld/docs/demand-rules.md:72` under its one-sentence limit at line 34:
 
-## What the player will see
+> Annual visits total 1,000 per hospital bed, 10,000 per clinic, 4,000 per doctor and 3,000 per dentist, with missing beds beyond 4,000 shared by population.
 
-After the affected places are rebuilt, people living far from mapped hospitals can make medical visits closer to home. Fewer will have to travel to another city solely because medical facilities are missing from the map. Real mapped hospitals still attract visits. The number of medical outings people make stays the same.
+## 4. What the player will see
 
-## Not asked for
+People in places with very few mapped hospitals can make medical visits closer to home. Fewer long medical journeys should reach distant cities. Some outings disappear because their new destination is less than 500 m away. Mapped hospitals still attract visits, but their share of visits can fall.
 
-Should we also investigate places like Gulin, where enough hospitals are mapped overall but nearly all are in one part of the pack?
+I estimated this in memory using current merged cell coordinates and populations, existing medical weights, the proposed spread, and nearby Chinese packs' destinations within 80 km. Each origin draws in proportion to `medical_visits × exp(−distance/2000)`. I removed draws below 500 m without redistributing them.
 
-That investigation stays outside this build.
+| Fixture | Under 500 m, before → after | Mean retained distance, before → after |
+|---|---:|---:|
+| Xundian `xud` | 0.19% → 17.19% | 39.27 → 3.26 km |
+| Dancheng `dnc` | 0.02% → 5.37% | 21.88 → 3.74 km |
 
-## Rules, edit time and derived state
+At the packs' 0.044 weekday rate, approximately 13,531 and 4,648 additional daily outings respectively fall below the cutoff. Xundian also had 1.29% of origin weight without a reachable destination in this approximation before spreading.
 
-- **Track rows added 0, removed 0, rewritten 0.** No track rule applies (`trainworld/docs/track-rules.md:1–5`). Track 4, 8 and 9 remain unchanged (`trainworld/GOALS.md:8–34`).
-- Amend existing demand row M30, `trainworld/docs/demand-rules.md:72`, preserving the existing four sizes. Proposed wording, 27 words.
-  > Annual medical visits follow beds (1,000 each), clinics (10,000), doctors (4,000) and dentists (3,000). Beds left after hospital caps are spread by population.
-- **Edit time** — one vector allocation during pack enrichment. No new scan over stops, pairs or lines, cache bypass, preview work or save pass. Existing destination sampling and purpose counts remain. A changed draw can change the merged cells and crossing pairs at rebuild, so unchanged runtime cost is unproven.
-- **Derived state** — no new persistent state. The existing medical array owns destination weights. Recreate its existing downstream products through the normal build.
-- Preserve the border factors and trip rates. Demand and world data 6 remains an acceptance constraint (`trainworld/GOALS.md:52–58`).
+These are estimates from direct cell draws. The real zone sampler, merging, distance fade and cross-pack calculation can change them. The 2 km decay belongs to `trainworld/sim/src/demand/purpose.rs:225–235`, despite the stale 5 km metadata at `trainworld/pipeline/enrich_medical.py:294`. The cutoff and fade are at `trainworld/sim/src/demand/everyday.rs:237–243,283–299,440–443` and `trainworld/sim/src/demand/lengths.rs:31`.
 
-## Production files
+Fixture inputs are `trainworld/data/packs/xud.json:20–38,132–136,544–550,612–620` and `trainworld/data/packs/dnc.json:20–38,132–136,644–648,710–725`, with their matching binary arrays.
 
-- `trainworld/pipeline/enrich_medical.py` — `size_hospitals`, `main`, `medical_draw` (new).
-- `trainworld/pipeline/test_enrich_medical.py` — `MedicalDraw` (new test class).
-- `trainworld/docs/demand-rules.md`
-- `trainworld/docs/demand-worldwide.md`
-- `trainworld/docs/country-data.md`
-- `trainworld/SPEC.md`
+## 5. Tests and acceptance
 
-## Tests and done command
+Add allocation tests to `trainworld/pipeline/test_enrich_medical.py` using the existing mocks at lines 16–27 and 120–134. Cover empty hospitals, clinic-only packs, completely empty packs, exactly 4,000 left, above 4,000, sufficient capacity, mapped omission coverage, repeat enrichment and the empty survey.
 
-Copy the facility mocking and geometry helpers from `trainworld/pipeline/test_enrich_medical.py:16–27,78–135`. Cite **School, airport, medical and attractions** (`trainworld/docs/demand-worldwide.md:372`) in the new test comments.
+Run `venv/Scripts/python.exe trainworld/pipeline/test_enrich_medical.py`. No implementation or test run was performed during this read-only review.
 
-- One capped hospital distributes precisely its missing bed draw, with the hospital still capped.
-- No hospitals, including a clinic-only pack and a completely empty facility list, uses the same allocation.
-- Enough hospital capacity leaves the existing draw unchanged.
-- An omitted facility cannot improve reported mapped coverage through the spread.
-- Repeating enrichment produces the same draw without accumulating the fallback.
+Done when the tests pass, mapped caps and unchanged cases hold, and the rebuilt rural fixtures show fewer zero-share residents and fewer cross-pack medical outings, with most retained medical outings staying in their own county.
 
-Done command from the maps root:
+Measure county membership using `trainworld/data/raw/tier0/china_townships/townships.fgb` and the county field described in `trainworld/pipeline/china.py:67–73,159–163,207–216`. Compare identical origins before and after. Report retained volume, under-500 m loss and retained distance alongside county share. If county membership cannot be established, leave that goal unverified. The actual task is `trainworld/TASKS.md:475–478`.
 
-`venv/Scripts/python.exe trainworld/pipeline/test_enrich_medical.py`
+## 6. Next scheduled rebuild
 
-Master passed all four existing tests. The worker allowlist permits the command for Gemini and Claude under `t1258`. I checked it with the temporary-directory path supplied in memory because this read-only session prevents Python's normal temporary-directory probe.
+Re-enrich the affected original resolution-9 packs, currently 89 Chinese and 25 North Korean packs. Regenerate their audits, merge cells again and rebuild dependent pack products. `trainworld/pipeline/packio.py:73–80` refuses ordinary replacement on merged packs, and `trainworld/pipeline/merge_cells.py:80–97` uses medical weights to decide merging.
 
-Use `xud` from `trainworld/data/built/res9/xud.json` and `.bin` as the real sparse fixture, with `dnc` for no hospital and `gli` for sufficient capacity. If it doesn't reproduce in 2 runs, stop and report the shape you need.
+Rerun affected solve units, including those drawing on changed fixed neighbours. Regenerate cross-everyday pairs and kept shares in both pack copies, market products and normal gates, settlement and freeze. See `trainworld/pipeline/cross_everyday.py:9–13,76–83`, `trainworld/pipeline/market_zones.py:841–849` and `trainworld/docs/world-run.md:17–37`.
 
-Pipeline-only worker tests. No game run, benchmark, WASM build or standing check. The budget table has no dedicated pipeline row (`trainworld/CLAUDE.md:114–127`). The actual county comparison and downstream pair comparison need the world-data rebuild owner. I have not verified a worker-allowed command for that comparison or run the proposed model.
+No new hospital pool, national rates, extracts or downloads. No additional work on the player's edit path. Runtime costs after merging remain unmeasured.
 
-## Rebuild and estimate
-
-- Code and tests can land now. Do not edit shared packs or download data.
-- At the next scheduled rebuild, enrich the affected original resolution-9 packs, then rerun merging, the affected solve units' cross-everyday draw, kept shares, market products and normal gates. Include affected neighbours. A header-only update would leave stale demand (`trainworld/pipeline/packio.py:73–80`, `trainworld/pipeline/merge_cells.py:80–98`, `trainworld/docs/world-run.md:32–36`).
-- The hospital pool, source extracts and national rate table need no rebuild. Other countries can take the worldwide rule on their next rebuild.
-- Keep the code landing separate from the rebuild verification. If the county comparison fails, T-1258 remains open. Do not add a second allocation rule in response.
-- **Gemini Neon, 65–80 minutes** for code, tests and docs. T-6920 took 29 minutes from launch to landing (`trainworld/notes/launches.jsonl:1513`, `trainworld/notes/landings.jsonl:1075`). T-7837 took 14 minutes for a smaller extract fix (`trainworld/notes/launches.jsonl:2477`, `trainworld/notes/landings.jsonl:1826`). This estimate includes additional conservation tests and documentation. It excludes the scheduled data run.
-
-**Review status.** The allocation is the simplest model I found. The county outcome and rebuild measurement remain unverified, so this is not yet a complete acceptance check. No files were changed.
+One pipeline landing for code, tests and documentation, estimated 70–90 minutes excluding the scheduled rebuild and county verification. No files changed or data downloaded.
 
 VERDICT: simplest
