@@ -1,5 +1,7 @@
 # The turn of a period: do only the work that changed
 
+**Call made mid-build, 12-29 14:37 (orchestrator, answering t8311's question 1):** Leave the game run out: the computer is full, and our own checker looks at it in the game with the others before it lands. Report now, with what the look should show (which save, what to do, what number to read). Question: "T-8311 unit tests, typecheck and gates passed. Hosted game on 6107 failed with no core from the ledger after 30 minutes waiting, before a game opened. Can you relaunch the hosted game, or should I use a temporary t8311-probe.mjs against the existing Vite on 6107 with the standard ledger claim, or leave game verification to landing? I prefer a relaunched game for the required one run with play.mjs."
+
 **Calls after the check (12-29, T-8311-check.md); where the text below differs, these hold.**
 - Done is counted, not timed: at a period turn `fillWork.whole` doesn't grow and a cached mark makes no new pass over the stations; both asserted in unit tests. No fixed 33 ms rule and no edit-work run. The timed look on Anita's save, against master in the same run, is ours.
 - `checkPatches()` is in `map/demandLayers.ts`; switch it on in `demandLayers.test.ts` for the new case. Its comment cites ui-map.md "How full".
