@@ -465,6 +465,18 @@ pub(crate) fn find_hop(stops: &[u32], (p, q): (Option<u32>, Option<u32>), idx: u
     }
 }
 
+/// Where in `now` the two stops around hop `h` of `was` are, the nearest that `now` still has, if stops were only taken off
+/// and put in: those left in their old order, even where one put in (a loop's second pass) reads as the turned pair.
+fn around(was: &[u32], now: &[u32], h: usize) -> Option<(usize, usize)> {
+    let mut next = 0;
+    let at = was.iter().enumerate().filter(|(_, s)| now.contains(s)).map(|(k, s)| {
+        next += now[next..].iter().position(|t| t == s)? + 1;
+        Some((k, next - 1))
+    }).collect::<Option<Vec<_>>>()?;
+    let i = at.iter().rev().find(|x| x.0 <= h)?.1;
+    Some((i, at.iter().find(|x| x.0 > h)?.1))
+}
+
 /// `laps`' waypoints among the stops of `runs`. A change at one place moves none: each run is held against itself by the
 /// stations it stops for, and a waypoint between two stops of the common start or end stays between them. Only where stops
 /// come in another order is a waypoint looked up by its two stops, in its own run first. The other run's say nothing of
@@ -491,6 +503,8 @@ fn place(laps: &Laps, runs: &Runs, ground: &impl Ground) -> Laps {
             } else if h + 1 < n && start > 0 && end > 0 && (start + end == n || start + end == m) {
                 // (stops were only put in there, or only taken out)
                 (r, Found::hops(start - 1, m - end - 1))
+            } else if let Some((i, j)) = around(&was, now, h) {
+                (r, Found::hops(i, j - 1))
             } else {
                 let across = if r == 1 { stops[0].len().saturating_sub(2).saturating_sub(h) } else { h };
                 let pair = (was.get(h).copied(), was.get(h + 1).copied());

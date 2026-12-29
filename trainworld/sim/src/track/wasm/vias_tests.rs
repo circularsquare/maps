@@ -1213,6 +1213,30 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     assert_eq!(t.w.net.line_vias(l).iter().map(|v| (v.piece, v.hop, v.hop_idx)).collect::<Vec<_>>(), [(path_edge(last), (nc, nb), 1), (first, (nc, nb), 1)]);
     assert!(!t.line_broken(l), "{}", t.issues());
 
+    // A ring run one way by a waypoint on the other track, so its trains go round twice. Whichever station goes, by the map
+    // or by the list, it stays between the same two stops and the line runs.
+    let test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } = test_util::scenes::double_ring();
+    let ring = [st_a, st_b, st_c, st_d, st_a];
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &ring, 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
+    let e = path_edge(a.w.net.line_path(l)[1]);
+    assert_eq!(a.add_line_via(l, e, 0, 0.5), 0, "{}", a.issues());
+    assert!(!a.line_broken(l), "{}", a.issues());
+    for off in [st_a, st_b, st_c, st_d] {
+        assert_eq!(a.take_stop(l, off), 0, "{}", a.issues());
+        assert!(!a.line_broken(l), "{off} taken off: {:?}, {:?}", a.w.net.line_run_stops(l), a.w.net.line_vias(l));
+        let by_map = a.w.net.line_data(l);
+        assert_eq!(a.undo(), 0);
+        let mut left: Vec<u32> = ring.into_iter().filter(|&s| s != off).collect();
+        if left.first() != left.last() {
+            left.push(left[0]);
+        }
+        assert_eq!(a.set_stops(l, &left), 0, "{}", a.issues());
+        assert_eq!(a.w.net.line_data(l), by_map, "{off} taken off");
+        assert_eq!(a.undo(), 0);
+    }
+
     // An open line that loses its first or last stop keeps the waypoints past it, on the hop that leaves the new end.
     let (mut t, l, stops, middle) = detour_line();
     let [a, x1, x2, b] = stops;
@@ -1909,6 +1933,9 @@ fn waypoints_keep_their_place() {
         (["ABvCDBC", "CBDCBA"], ["ABDBC", "CBDBA"], ["ABvDBC", "CBDBA"]),
         (["AcDEA", "AEDbA"], ["ADEA", ""], ["AbcDEA", ""]),
         (["AbDEA", "AEDcA"], ["ADEA", ""], ["AbcDEA", ""]),
+        // Trains go round twice, and each pass is a stop: C to A is by way of B now, not the way from A to C.
+        (["ABCvA", ""], ["ACBACBA", ""], ["ACBACBvA", ""]),
+        (["ABCvDA", ""], ["ACBACBA", ""], ["ACBACBvA", ""]),
     ] {
         let mut line = Circuit::of(before.map(lap));
         line.set_runs(&Along, Circuit::of(after.map(lap)).runs().clone());
