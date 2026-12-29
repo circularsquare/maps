@@ -581,26 +581,28 @@ def undo(city, force=False):
     print(f"{city}: res-9 pack back in data/packs")
 
 
-def _airports_only_template(template):
-    """True only for the tier 0 airports step alone (`tier0 {id} --airports`)."""
+IN_PLACE = {("tier0", "{id}", "--airports"), ("tier0", "{id}", "--universities"),
+            ("enrich_medical", "{id}")}
+
+
+def allows_in_place(template):
     import shlex
-    parts = shlex.split(template)
-    return len(parts) == 3 and parts[0] == "tier0" and set(parts[1:]) == {"{id}", "--airports"}
+    return tuple(shlex.split(template)) in IN_PLACE
 
 
-def _in_place_merged(cid):
-    """True when `cid` in PACKS is a merged pack with no res-9 copy in its own tree."""
-    stem = os.path.join(PACKS, cid)
+def _in_place_merged(cid, packs=None):
+    """True when the merged pack has no res-9 copy in its own tree."""
+    stem = os.path.join(packs or PACKS, cid)
     if not os.path.exists(stem + ".json"):
         return False
     with open(stem + ".json", encoding="utf-8") as f:
         header = json.load(f)
-    return "merged" in header and packio.res9_copy(stem, header) is None
+    return packio.in_place_merged(stem, header)
 
 
 def through(ids, template, workers=1, force=False, keep_going=False):
     """Per id: --undo, the step `template` names ("<module> {id} <args>", run through world_run.py
-    step), then merge again; for `tier0 {id} --airports` alone, a merged pack with no res-9 copy
+    step), then merge again. For IN_PLACE steps a merged pack with no res-9 copy
     runs in place on data/packs (every other template keeps --undo and its refusal). On a failure
     no new id starts (with keep_going the others go on); a failed pack whose --undo succeeded stays
     res-9 in data/packs, any other stays merged. Returns the failed ids."""
@@ -610,7 +612,7 @@ def through(ids, template, workers=1, force=False, keep_going=False):
     import time
     from concurrent.futures import ThreadPoolExecutor
     runner = os.path.join(os.path.dirname(os.path.abspath(__file__)), "world_run.py")
-    airports_only = _airports_only_template(template)
+    allowed = allows_in_place(template)
     stop, lock, failed = threading.Event(), threading.Lock(), []
     in_place_n, left_res9 = 0, []
 
@@ -619,7 +621,7 @@ def through(ids, template, workers=1, force=False, keep_going=False):
         if stop.is_set():
             return
         t, out = time.time(), []
-        in_place = airports_only and _in_place_merged(cid)
+        in_place = allowed and _in_place_merged(cid)
         step_cmd = [x.replace("{id}", cid) for x in shlex.split(template)]
         steps = [step_cmd] if in_place else [
             ["merge_cells", cid, "--undo"] + (["--force"] if force else []),

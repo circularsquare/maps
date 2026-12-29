@@ -321,6 +321,7 @@ def plan_hooks(row):
     from enrich_universities import university_inputs
     return {**keys,
             "universities": university_inputs,
+            "relax_university_rate": "university_rate" in row.get("gate_relax", {}),
             "jobs": lambda city, boundary, sig, weight: jobs(cid, counties, sig, weight),
             "jobs_url": "https://lehd.ces.census.gov/data/lodes/LODES8/",
             "everyday": lambda city, lat, lon, j: everyday(cid, lat, lon, j),

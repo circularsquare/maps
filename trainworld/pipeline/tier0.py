@@ -1405,6 +1405,9 @@ def campus_spread(wkt, m2, index, nres_of):
             i = index.get(h3.str_to_int(h3.cell_to_parent(p, 8)))
         if i is None:
             continue  # outside the pack
+        if isinstance(i, list):
+            import enrich_airports as air
+            i, _ = air._pick_cell(i, *h3.cell_to_latlng(p), holding=True)
         frac = k / 7 ** (res - 9)
         cell.append(i)
         area.append(float(k))
@@ -1669,33 +1672,14 @@ def campus_locator(ed, index, nres_of):
     return spread_at
 
 
-def education_osm(city, boundary, kids, extract=None):
-    import canada
-    cfg = b.CITIES[city]
-    ed = osm_education(city, boundary, extract)
-    if ed is None:
-        raise SystemExit(f"{city}: missing education cache {raw(row_caches.OSM_EDUCATION.format(city))} "
-                         f"from OSM extracts {cfg.get('extract')} (size unknown offline). Wait for approval "
-                         f"before rebuilding with python pipeline/build_city.py {city}")
-    stem, header, buf, cells = canada.pack_cells(city)
-    arr = {a["name"]: a for a in header["arrays"]}
-    pop = np.frombuffer(buf, "<f4", arr["pop"]["count"], arr["pop"]["offset"]).astype(np.float64)
-    index = {int(c): i for i, c in enumerate(cells)}
-
-    def cell_of(rows):
-        import enrich_airports as air
-        return np.array([-1 if c is None else c for c in (air.cell_of(index, r.lat, r.lon, 500.0)[0] for r in rows.itertuples())], np.int64)
-
+def school_inputs(cfg, boundary, ed, inb, kids, pop, cell_of):
     def place(rows, values, at=None):
         at = cell_of(rows) if at is None else at
-        out = np.zeros(len(cells), "<f4")
+        out = np.zeros(len(pop), "<f4")
         ok = at >= 0
         np.add.at(out, at[ok], np.asarray(values, float)[ok].astype("<f4"))
         return out, int(ok.sum())
 
-    # schools: pupils from the national child share, spread over sites by sqrt(area)
-    shapely.prepare(boundary)
-    inb = shapely.contains_xy(boundary, ed.lon.to_numpy(float), ed.lat.to_numpy(float))
     sch = ed[(ed.kind == "school").to_numpy() & inb]
     sizes = np.sqrt(sch.m2.to_numpy(float))
     med = np.median(sizes[sizes > 0]) if (sizes > 0).any() else 1.0
@@ -1719,34 +1703,78 @@ def education_osm(city, boundary, kids, extract=None):
         if near_home > 0:
             enr = (enr + children * (near_home / max(children.sum(), 1e-9))).astype("<f4")
             coverage += f"; the {near_home / pupils:.1%} of pupils the sites cannot hold by children, at school where they live"
+    school = {
+        "coverage": coverage,
+        "enrolled": float(enr.sum(dtype=np.float64)), "matched_buildings": int(n_s), "location_match_share": float(enr.sum() / max(pupils, 1)),
+        "child_weight": float(children.sum()), "child_origin": f"population x {kids:.3f} (World Bank, ages 0-14)",
+        "attendance_factor": 0.9, "sources": school_src}
+    print(f"schools: {len(sch):,} sites, {enr.sum():,.0f} pupils of {pupils:,.0f} ({near_home:,.0f} near home)", flush=True)
+    return school, children.astype("<f4"), enr
+
+
+def university_destinations(city, cfg, boundary, ed, inb, pop, adults, index, cell_of):
     sig_path = os.path.join(b.WORK, row_caches.SIGNALS.format(city))
     nres_of = {}
     if os.path.exists(sig_path):
         with np.load(sig_path) as z:
             nres_of = dict(zip(z["h3"].astype(np.int64).tolist(), z["nres_v"].tolist()))
-    adults = pop * (1 - kids)
     if cfg.get("universities"):
-        uenr, metadata, audit, report = cfg["universities"](boundary, index, len(cells), campus_locator(ed, index, nres_of))
+        uenr, metadata, audit, report = cfg["universities"](
+            boundary, index, len(pop), campus_locator(ed, index, nres_of), campuses=ed, nres_of=nres_of)
         metadata["coverage"] += (f"; largest OSM campus containing the address, {CAMPUS_BUILT_SHARE:.0%} by GHSL "
                                  "non-residential volume and the rest by area, otherwise at the address")
         metadata["sources"].extend(["https://www.openstreetmap.org/copyright", WORLDBANK.format(iso2=cfg["iso2"])])
+        limit = packio.UNIVERSITY_RATE_MAX * pop.sum() / 0.8
+        if not cfg.get("relax_university_rate") and metadata["enrolled"] > limit:
+            before = metadata["enrolled"]
+            # Round toward zero so float32 storage cannot push the rate over the gate.
+            uenr *= np.nextafter(np.float32(limit / before), np.float32(0))
+            metadata["enrolled"] = float(uenr.sum(dtype=np.float64))
+            report += f"; limited from {before:,.0f} to {metadata['enrolled']:,.0f} students"
+        return uenr, metadata, audit, report
+    uni = ed[ed.kind.isin(CAMPUS_KINDS).to_numpy() & inb].copy()
+    return estimated_universities(cfg, boundary, uni, pop, adults, index, nres_of, cell_of)
+
+
+def education_osm(city, boundary, kids=None, extract=None):
+    import enrich_airports as air
+    import canada
+    cfg = b.CITIES[city]
+    ed = osm_education(city, boundary, extract)
+    if ed is None:
+        raise SystemExit(f"{city}: missing education cache {raw(row_caches.OSM_EDUCATION.format(city))} "
+                         f"from OSM extracts {cfg.get('extract')} (size unknown offline). Wait for approval "
+                         f"before rebuilding with python pipeline/build_city.py {city}")
+    stem, header, buf, cells = canada.pack_cells(city)
+    arr = {a["name"]: a for a in header["arrays"]}
+    pop = np.frombuffer(buf, "<f4", arr["pop"]["count"], arr["pop"]["offset"]).astype(np.float64)
+    index = air.cell_index(header, buf, cells)
+
+    def cell_of(rows):
+        return np.array([-1 if c is None else c for c in (air.cell_of(index, r.lat, r.lon, 500.0)[0] for r in rows.itertuples())], np.int64)
+
+    shapely.prepare(boundary)
+    inb = shapely.contains_xy(boundary, ed.lon.to_numpy(float), ed.lat.to_numpy(float))
+    arrays = {}
+    if kids is None:
+        a = arr["university_adults"]
+        adults = np.frombuffer(buf, "<f4", a["count"], a["offset"]).astype(np.float64)
+        origin = {k: header["university"][k] for k in ("adult_weight", "adult_origin")}
     else:
-        uni = ed[ed.kind.isin(CAMPUS_KINDS).to_numpy() & inb].copy()
-        uenr, metadata, audit, report = estimated_universities(cfg, boundary, uni, pop, adults, index, nres_of, cell_of)
-    buf = packio.replace_cell_arrays(header, buf, {"school_children": children.astype("<f4"), "school_enrollment": enr,
-                                                      "university_adults": adults.astype("<f4"), "university_enrollment": uenr})
-    header["school"] = {
-        "coverage": coverage,
-        "enrolled": float(enr.sum(dtype=np.float64)), "matched_buildings": int(n_s), "location_match_share": float(enr.sum() / max(pupils, 1)),
-        "child_weight": float(children.sum()), "child_origin": f"population x {kids:.3f} (World Bank, ages 0-14)",
-        "attendance_factor": 0.9, "sources": school_src}
-    metadata.update(adult_weight=float(adults.sum()), adult_origin=f"population x {1 - kids:.3f} (ages 15+, World Bank)")
+        header["school"], arrays["school_children"], arrays["school_enrollment"] = school_inputs(
+            cfg, boundary, ed, inb, kids, pop, cell_of)
+        adults = pop * (1 - kids)
+        arrays["university_adults"] = adults.astype("<f4")
+        origin = dict(adult_weight=float(adults.sum()), adult_origin=f"population x {1 - kids:.3f} (ages 15+, World Bank)")
+    arrays["university_enrollment"], metadata, audit, report = university_destinations(
+        city, cfg, boundary, ed, inb, pop, adults, index, cell_of)
+    buf = packio.replace_cell_arrays(header, buf, arrays, merged_ok=kids is None and packio.in_place_merged(stem, header))
+    metadata.update(origin)
     header["university"] = metadata
     canada.rewrite(stem, header, buf)
     with open(os.path.join(b.WORK, city + ".universities.audit.json"), "w") as f:
         json.dump(audit, f, indent=1)
-    print(f"schools: {len(sch):,} sites, {enr.sum():,.0f} pupils of {pupils:,.0f} ({near_home:,.0f} near home); "
-          f"universities: {report}", flush=True)
+    print(f"universities: {report}", flush=True)
 
 
 # ---------------------------------------------------------------- airports, medical, parks
@@ -1811,7 +1839,7 @@ def airports(city, boundary):
                                placed=len(placed), max_snap_m=max((p[2] for p in placed), default=None)))
         print(f"  {ap['ident']} {ap['name']}: {boardings:,.0f} boardings ({source} {when}), O&D {od:.2f} ({od_from}), pack {share:.2f}, "
               f"{daily:,.0f} outings a day", flush=True)
-    merged_ok = "merged" in header and packio.res9_copy(stem, header) is None
+    merged_ok = packio.in_place_merged(stem, header)
     buf = packio.replace_cell_arrays(header, buf, {"airport_trips": trips}, merged_ok=merged_ok)
     header["airport"] = dict(
         coverage="tier 0: OurAirports scheduled-service airports in the boundary", year=None,
@@ -1856,11 +1884,13 @@ def border_factors(lon, lat, ins, home):
     return out
 
 
-def update_pack(city, *, education, air):
+def update_pack(city, *, education, air, universities=False):
     with netget.cached_only(city):
         boundary = pack_outline(city)
         if education:
             education_osm(city, boundary, worldbank(b.CITIES[city]["iso2"])[1])
+        elif universities:
+            education_osm(city, boundary)
         if air:
             airports(city, boundary)
 
@@ -1871,7 +1901,7 @@ if __name__ == "__main__":
     _edu, _air, _ev = "--education" in sys.argv, "--airports" in sys.argv, "--everyday" in sys.argv
     if _ev:  # T-2558: the everyday destinations alone, on a res-9 pack
         print("everyday:", everyday_pack(args[0]), flush=True)
-    if _edu or _air:
-        update_pack(args[0], education=_edu, air=_air)
+    if _edu or _air or "--universities" in sys.argv:
+        update_pack(args[0], education=_edu, air=_air, universities="--universities" in sys.argv)
     elif not _ev:
         (finish if "--finish" in sys.argv else main)(args[0])

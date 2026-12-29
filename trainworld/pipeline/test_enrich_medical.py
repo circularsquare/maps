@@ -29,6 +29,26 @@ def ring(w, s, e, n):
 
 
 class MedicalMultipolygons(unittest.TestCase):
+    def test_shipped_outline(self):
+        """docs/world-run.md, The light pass."""
+        import outlines
+        with tempfile.TemporaryDirectory() as tmp, patch.object(outlines, "PACKS", Path(tmp)):
+            path = Path(tmp, "test.boundary.geojson")
+            data = json.dumps(box(1, 2, 3, 4).__geo_interface__).encode()
+            path.write_bytes(data)
+            with (patch.object(med.b, "build_boundary", side_effect=AssertionError),
+                  patch.object(med, "require_caches", side_effect=FileNotFoundError) as require,
+                  self.assertRaises(FileNotFoundError)):
+                med.update_pack("test")
+            self.assertTrue(require.call_args.args[1].equals(box(1, 2, 3, 4)))
+            self.assertEqual(path.read_bytes(), data)
+
+    def test_missing_hospital_buildings(self):
+        with (patch.object(overpass, "cache_path", side_effect=["medical", None]),
+              patch.object(med, "facility_sites", return_value=([dict(kind="hospital", poly=box(0, 0, 1, 1))], 0)),
+              self.assertRaisesRegex(FileNotFoundError, "hospital_buildings")):
+            med.require_caches("test", box(0, 0, 2, 2))
+
     def test_multipolygon_hospital_with_split_outer_and_hole(self):
         boundary = box(-74.1, 40.6, -73.9, 40.8)
         # Outer ring split across two open ways, plus an inner hole (1/4 of outer area) and a node member

@@ -28,6 +28,7 @@ ids in failed.txt; rerun with the two printed commands.
 import datetime
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,7 @@ from pathlib import Path
 
 import built_dirs
 import checkout
+import pair_files
 import run_report
 
 HERE = Path(__file__).resolve().parent
@@ -71,12 +73,13 @@ def _rerun_args(args, replace):
     return " ".join(f'"{a}"' if any(c.isspace() for c in a) else a for a in out)
 
 
-def id_lists(only=None, airports_only=False):
-    """(airport packs, the other packs, omitted_no_copy): shipped tier 0 plan rows, registered.
-    With `airports_only`, the res-9 copy requirement is dropped (and with `only`, every named
-    zone gets the airports step even if its airport audit is missing or empty). Any id in `only`
-    that is not a shipped, registered tier-0 zone stops the pass."""
-    reg = {c["id"] for c in json.loads(REG.read_text(encoding="utf-8"))["cities"]}
+def registered():
+    return {c["id"] for c in json.loads(REG.read_text(encoding="utf-8"))["cities"]}
+
+
+def id_lists(only=None, airports_only=False, *, in_place=False):
+    """Registered shipped tier 0 plan rows by airport audit, plus the number omitted."""
+    reg = registered()
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
     shipped = [r["id"] for r in plan["metros"] if r.get("units") and r.get("status") == "shipped"
                and r["id"] in reg]
@@ -88,12 +91,14 @@ def id_lists(only=None, airports_only=False):
         cand = [i for i in shipped if i in only]
     else:
         cand = shipped
-    if airports_only:
+    if airports_only or in_place:
         ids, omitted = cand, 0
     else:
         res9 = built_dirs.res9()
         ids = [i for i in cand if (res9 / f"{i}.bin").exists()]
         omitted = len(cand) - len(ids)
+        if only is not None and omitted:
+            raise SystemExit(f"light_pass: no res-9 copy for {' '.join(sorted(set(only) - set(ids)))}")
     if airports_only and only is not None:
         return ids, [], omitted
     air, rest = [], []
@@ -113,19 +118,65 @@ class Run:
         f = opt(args, "--ids")
         self.only = set(Path(f).read_text().split()) if f else None
         self.airports_only = "--airports-only" in args
-        self.air, self.rest, self.omitted_no_copy = id_lists(self.only, airports_only=self.airports_only)
-        # T-4657: `--with a,b` hand-made tier 0 packs (lon, seo, sha: not plan rows) with the airport packs, where
-        # they have a res-9 copy (not needed for `--airports-only`); `--airports-only` the airports step alone
-        res9 = built_dirs.res9()
-        self.extra_with = [i for i in (opt(args, "--with") or "").split(",")
-                           if i and i not in self.air and (self.airports_only or (res9 / f"{i}.bin").exists())]
-        self.air += self.extra_with
+        import merge_cells
         self.template = opt(args, "--through")
+        self.steps = opt(args, "--steps", "").split(",") if "--steps" in args else None
+        through = "through" in self.todo_steps(opt(args, "--from"))
+        self.in_place = merge_cells.allows_in_place(self.template or self.air_template())
+        # Keep every named zone for the combined refusal before backup.
+        self.air, self.rest, self.omitted_no_copy = id_lists(
+            self.only, airports_only=self.airports_only, in_place=self.in_place or not through or self.only is not None)
+        self.extra_with = [i for i in (opt(args, "--with") or "").split(",")
+                           if i and i not in self.air and i not in self.rest]
+        self.air += self.extra_with
         if self.airports_only:
             self.rest = []
         self.backup_dir = WORK / opt(args, "--backup", "pre-T3244")
-        self.steps = opt(args, "--steps", "").split(",") if "--steps" in args else None  # these alone, in this order
         self.times = {}
+
+    def air_template(self):
+        return "tier0 {id} --airports" if self.airports_only else "tier0 {id} --education --airports"
+
+    def preflight(self):
+        import build_city as b
+        import enrich_medical
+        import enrich_universities
+        import merge_cells
+        import tier0
+
+        if self.only is None and not self.extra_with:
+            return
+        res9 = built_dirs.res9(TW)
+        issues = []
+        template = shlex.split(self.template or self.air_template())
+        for cid in (self.air + self.rest if self.only is not None else self.extra_with):
+            reasons = []
+            fine = [(res9 / f"{cid}.{ext}").exists() for ext in ("bin", "json")]
+            if not all((PACKS / f"{cid}.{ext}").exists() for ext in ("bin", "json")):
+                reasons.append("missing pack")
+            elif all(fine):
+                if merge_cells.stale(cid, PACKS, res9):
+                    reasons.append("stale res-9 copy")
+            elif any(fine) or not self.in_place or not merge_cells._in_place_merged(cid, PACKS):
+                reasons.append("no complete res-9 copy")
+            if not (PACKS / f"{cid}.boundary.geojson").exists():
+                reasons.append("missing outline")
+            elif template[0] == "enrich_medical":
+                try:
+                    enrich_medical.require_caches(cid, tier0.pack_outline(cid))
+                except FileNotFoundError as exc:
+                    reasons.append(f"missing medical cache {exc}")
+            if "--education" in template or "--universities" in template:
+                if not Path(tier0.raw(tier0.row_caches.OSM_EDUCATION.format(cid))).exists():
+                    reasons.append("missing education cache")
+                if cid in b.CITIES and b.CITIES[cid].get("universities"):
+                    for name in enrich_universities.FILES:
+                        if not (Path(b.RAW) / f"{name}.zip").exists():
+                            reasons.append(f"missing IPEDS {name}.zip")
+            if reasons:
+                issues.append(f"{cid}: {', '.join(reasons)}")
+        if issues:
+            raise SystemExit("light_pass: " + "\n".join(issues))
 
     def step(self, name, cmd, env=None, check=True):
         log = self.logs / f"{name}.log"
@@ -171,7 +222,7 @@ class Run:
 
     def through(self):
         failed, failed_state = [], {}
-        air = "tier0 {id} --airports" if self.airports_only else "tier0 {id} --education --airports"
+        air = self.air_template()
         groups = (((self.air + self.rest, self.template, "through-template"),) if self.template else
                   ((self.air, air, "through-airports"), (self.rest, "tier0 {id} --education", "through-education")))
         for ids, tmpl, name in groups:
@@ -225,6 +276,14 @@ class Run:
         if some == []:
             print("  market: skipped (0 zones)", flush=True)
             return
+        if some:
+            named = set(some)
+            members = set()
+            for entry in pair_files.files(built_dirs.pairs(TW), "everyday").values():
+                solved = entry["solved"]
+                if not named.isdisjoint(solved):
+                    members.update(solved)
+            some = sorted(named | (members & registered()))
         self.step("market", self.tw("market_zones", *(some or ["--full"]), "--workers", str(self.jobs)))
 
     def trips(self):
@@ -313,6 +372,8 @@ class Run:
         self.exe = self.everyday_exe() if "gate" in todo else None
         try:
             with shared_lock.held("packs", f"light_pass {self.batch}"):
+                if "through" in todo:
+                    self.preflight()
                 freeze.wait_gates(TW)
                 before = self.logs / "fit-before.json"
                 for s in todo:

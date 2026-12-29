@@ -11,6 +11,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shared_lock  # noqa: E402
 
+UNIVERSITY_RATE_MAX = 0.08
+
 SIZES = {"f32": 4, "f64": 8, "u8": 1, "u16": 2, "u32": 4, "u64": 8, "i32": 4}  # bytes per value
 RETIRED_LAYER = "nocar"  # per-cell array and header block no pack is written with since T-926
 
@@ -68,6 +70,10 @@ def res9_copy(stem, header):
         if original.with_suffix(".json").exists() and original.with_suffix(".bin").exists():
             return str(original)
     return None
+
+
+def in_place_merged(stem, header):
+    return "merged" in header and res9_copy(stem, header) is None
 
 
 def replace_cell_arrays(header, buf, replacements, per="cell", merged_ok=False):

@@ -48,6 +48,7 @@ sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 import checkout  # noqa: E402
 import shared_lock  # noqa: E402
 import simbin  # noqa: E402
+from packio import UNIVERSITY_RATE_MAX  # noqa: E402
 PACKS = os.path.join(ROOT, "data", "packs")
 WORK = os.path.join(ROOT, "data", "work")
 REGISTRY = os.path.join(ROOT, "app", "src", "game", "registry.json")
@@ -67,7 +68,7 @@ THRESHOLDS = {
     "water_points_in_water_other": {"warn": (0.95, None)},  # ... in Toronto's StatCan mask
     "stations_on_land": {"fail": (0.95, None)},            # OSM railway=station|halt, outside the mask
     "school_rate": {"fail": (0.06, 0.35)},                 # weekday outings a resident
-    "university_rate": {"fail": (0.001, 0.08)},
+    "university_rate": {"fail": (0.001, UNIVERSITY_RATE_MAX)},
     # plausibility
     "pop_vs_plan": {"fail": (0.7, 1.5), "warn": (0.85, 1.2)},    # pack people / the plan row's GHSL people
     "pop_vs_fua": {"fail": (0.7, 1.5), "warn": (0.8, 1.3)},          # pack people / its FUAs' GHSL 2015 people

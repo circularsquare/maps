@@ -114,9 +114,20 @@ Planned US zones use the same IPEDS 2023 counts and merger shares as hand-built 
 ([data register](data-register.md), Universities). Each site contributes only its own share inside
 the zone. Spread it across the largest OSM university or college outline containing its address
 as described below. If no outline covers it or no sample reaches a pack cell, use the address
-cell or the nearest cell within 500 m. At least 95% of eligible students must land in cells.
-A zone with no eligible sites has no university destinations. There is no national scaling,
-campus cap or allocation near home. Homes keep the planned weights for ages 15 and over.
+cell or the nearest cell within 500 m. Log and omit colleges beyond that reach. Stop if no eligible
+students could be placed, or if coverage falls below 95% and the missing colleges number more than
+both one and 5% of the sites. A zone with no eligible sites has no university destinations.
+
+For two-year and mostly two-year colleges (IPEDS `C21BASIC` 1–14 or 23) with one address and no
+merger split, share the count over two or more same-named campuses in that zone if one is over
+2 km from the address. The longest distinct national name wins, including aliases and sourced
+former names in `university_former_names.csv`. Exclude non-campus sites and outlines holding
+another college's address. Count nested sites once. Share by area with the usual size limit
+for branches. The main campus holds the address, or is the largest within 2 km, or the largest
+if none is near. It takes the remainder.
+
+Scale official counts together if 0.8 outings per student would exceed 0.08 outings per resident,
+unless the zone's plan row relaxes `university_rate`. Homes keep their weights for ages 15 and over.
 
 The worldwide estimate, including Puerto Rico, uses OSM campuses with Wikidata student counts, which few OSM campuses carry,
 so most are sized by area. The education cache keeps university and college ways even when

@@ -68,6 +68,12 @@ def beds_of(tags):
 def facilities(city, boundary=None, keep=None):
     """The pack's medical facilities, one record per place, hospitals with their building floor
     parts. `boundary` filters; without it, `keep` (OSM ids from an audit) does, from the caches."""
+    kept, merged = facility_sites(city, boundary, keep)
+    floor_area(city, [r for r in kept if r["kind"] == "hospital"])
+    return kept, merged
+
+
+def facility_sites(city, boundary, keep=None):
     if boundary is not None:
         shapely.prepare(boundary)  # T-425: an unprepared covers() is tens of ms on a long coastline
     rows = []
@@ -102,7 +108,6 @@ def facilities(city, boundary=None, keep=None):
                 big["beds"] = r["beds"]
             break
     kept = [r for r in rows if not r.get("merged_into")]
-    floor_area(city, [r for r in kept if r["kind"] == "hospital"])
     return kept, len(rows) - len(kept)
 
 
@@ -224,9 +229,22 @@ def size_hospitals(hosp, pop, country, table):
                 spread_beds=max(0.0, float(target) - allocated - table["cap_max_beds"]))
 
 
-def main(city="nyc", dry=False):
-    cfg = b.CITIES[city]
-    boundary = b.build_boundary(city, cfg)
+def require_caches(city, boundary):
+    medical = osm_elements.MEDICAL.format(city)
+    buildings = osm_elements.HOSPITAL_BUILDINGS.format(city)
+    if not overpass.cache_path(medical):
+        raise FileNotFoundError(medical)
+    if not overpass.cache_path(buildings):
+        sites, _ = facility_sites(city, boundary)
+        if any(r["kind"] == "hospital" and r["poly"] is not None for r in sites):
+            raise FileNotFoundError(buildings)
+
+
+def main(city="nyc", dry=False, boundary=None):
+    if boundary is None:
+        boundary = b.build_boundary(city, b.CITIES[city])
+    else:
+        require_caches(city, boundary)
     kept, merged = facilities(city, boundary)
     stem = os.path.join(b.PACKS, city)
     with open(stem + ".json") as f:
@@ -250,7 +268,7 @@ def main(city="nyc", dry=False):
                for k in ("hospital", "clinic", "doctors", "dentist")}
     a = arr["h3"]
     cells = np.frombuffer(buf, dtype="<u8", count=a["count"], offset=a["offset"])
-    index = {int(c): i for i, c in enumerate(cells)}
+    index = air.cell_index(header, buf, cells)
     visits = np.zeros(len(cells), dtype="<f4")
     audit, omitted = [], []
     for r in kept:
@@ -286,7 +304,8 @@ def main(city="nyc", dry=False):
         for r in sorted(kept, key=lambda r: -r["size"])[:25]:
             print(f"  {r['kind']:8} {r['size']:>9,.0f} {r.get('beds_from', ''):10} {r['name'][:60]}")
         return
-    buf = packio.replace_cell_arrays(header, buf, {"medical_visits": visits})
+    buf = packio.replace_cell_arrays(header, buf, {"medical_visits": visits},
+                                     merged_ok=packio.in_place_merged(stem, header))
     rate_src = "World Bank SH.MED.BEDS.ZS (hospital beds per 1,000 people)"
     header["medical"] = dict(
         coverage=("no OpenStreetMap medical facility in the pack's counties: visits spread by jobs (T-897)" if by_jobs else
@@ -308,6 +327,13 @@ def main(city="nyc", dry=False):
     print(f"{city}: {len(audit)} facilities, {len(omitted)} omitted", flush=True)
 
 
+def update_pack(city="nyc", dry=False):
+    import netget
+    import tier0
+    with netget.cached_only(city):
+        main(city, dry=dry, boundary=tier0.pack_outline(city))
+
+
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    main(*args[:1], dry="--dry" in sys.argv)
+    update_pack(*args[:1], dry="--dry" in sys.argv)

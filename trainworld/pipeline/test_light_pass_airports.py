@@ -84,6 +84,48 @@ class PackUpdateTests(unittest.TestCase):
         self.stem = packs / "dub"
         _make_pack(self.stem, [h3.str_to_int(h3.latlng_to_cell(53.42, -6.27, 9))])
 
+    def test_split_parent_destinations(self):
+        import enrich_medical as med
+        import pandas as pd
+        parent = h3.latlng_to_cell(53.42, -6.27, 8)
+        lat, lon = h3.cell_to_latlng(parent)
+        extra = {k: (np.array(v, "<f4"), "f32", "cell") for k, v in {
+            "x_m": [0, 2000], "y_m": [0, 0], "university_adults": [80, 70],
+            "school_children": [20, 30], "university_enrollment": [0, 0], "medical_visits": [0, 0]}.items()}
+        header, buf = _make_pack(self.stem, [h3.str_to_int(parent)] * 2, True, extra, dict(lat=lat, lon=lon))
+        header["university"] = dict(adult_origin="kept", adult_weight=150)
+        packio.write(str(self.stem), header, buf)
+
+        def arrays():
+            h = json.loads(self.stem.with_suffix(".json").read_text())
+            data = self.stem.with_suffix(".bin").read_bytes()
+            return {a["name"]: data[a["offset"]:a["offset"] + a["count"] * packio.SIZES[a["dtype"]]]
+                    for a in h["arrays"]}
+
+        def official(boundary, index, n, locate, **kw):
+            cells, shares = locate(lat, lon)
+            weights = np.zeros(n, "<f4")
+            weights[cells] = shares * 10
+            return weights, dict(coverage="", sources=[], enrolled=10), {}, ""
+
+        b.CITIES["dub"]["universities"] = official
+        ed = pd.DataFrame([dict(kind="college", name="Test College", m2=30000, lat=lat, lon=lon,
+                                wkt=box(lon-.001, lat-.001, lon+.001, lat+.001).wkt)])
+        before = arrays()
+        with mock.patch.object(tier0, "osm_education", return_value=ed), mock.patch.object(tier0, "worldbank", side_effect=AssertionError):
+            tier0.update_pack("dub", education=False, air=False, universities=True)
+        after = arrays()
+        self.assertEqual([k for k in before if before[k] != after[k]], ["university_enrollment"])
+        self.assertEqual(np.frombuffer(after["university_enrollment"], "<f4").tolist(), [10, 0])
+        self.assertEqual(json.loads(self.stem.with_suffix(".json").read_text())["university"]["adult_origin"], "kept")
+        clinic = dict(kind="clinic", lat=lat, lon=lon, name="clinic")
+        with (mock.patch.object(med, "require_caches"), mock.patch.object(med, "facilities", return_value=([clinic], 0)),
+              mock.patch.object(med.osm_elements, "source", return_value="cache")):
+            med.update_pack("dub")
+        updated = arrays()
+        self.assertEqual([k for k in after if after[k] != updated[k]], ["medical_visits"])
+        self.assertGreater(np.frombuffer(updated["medical_visits"], "<f4")[0], 0)
+
     def test_flags_use_one_shipped_outline_with_or_without_work(self):
         original = self.shipped.read_bytes()
         for work in (None, json.dumps(mapping(box(1, 2, 3, 4))).encode()):
@@ -300,7 +342,7 @@ class LightPassTests(unittest.TestCase):
         (self.res9 / "isl.bin").write_bytes(b"")
         (self.root / "data/work/isl.airports.audit.json").write_text(json.dumps([{"ident": "OPIS"}]), encoding="utf-8")
         for attr, val in (("REG", self.reg), ("PLAN", self.plan), ("WORK", self.root / "data/work"),
-                          ("MAPS", self.root)):
+                          ("MAPS", self.root), ("TW", self.root)):
             p = mock.patch.object(light_pass, attr, val)
             p.start()
             self.addCleanup(p.stop)
@@ -315,11 +357,8 @@ class LightPassTests(unittest.TestCase):
         self.assertEqual(rest, [])
         self.assertEqual(omitted, 0)
 
-        # Without --airports-only, dub is omitted for want of a res-9 copy and counted
-        air_ids, rest, omitted = light_pass.id_lists(only={"dub", "isl"}, airports_only=False)
-        self.assertEqual(air_ids, ["isl"])
-        self.assertEqual(rest, [])
-        self.assertEqual(omitted, 1)
+        with self.assertRaisesRegex(SystemExit, "dub"):
+            light_pass.id_lists(only={"dub", "isl"}, airports_only=False)
 
         # Unknown or unshipped id stops the pass and is named
         with self.assertRaises(SystemExit) as ctx:
@@ -444,7 +483,39 @@ class LightPassTests(unittest.TestCase):
         self.assertNotIn(", then ", msg)
         self.assertNotIn("--from cross", msg)
 
-    def test_merge_cells_through_in_place_only_for_airports_template(self):
+    def test_market_region_and_resume_without_fine_copies(self):
+        ids = self.root / "ids"
+        ids.write_text("dub")
+        pairs = built_dirs.pairs(self.root)
+        pairs.mkdir(parents=True)
+        solved = ["dub", "isl", "old"]
+        (pairs / "a.cross_everyday.json").write_text(json.dumps(dict(solved=solved, packs=solved, home_pack=[])))
+        for args in (["--from", "cross"], ["--steps", "cross,market,trips,gate,freeze"]):
+            run = light_pass.Run(["run", "--ids", str(ids), *args])
+            self.assertEqual(run.air + run.rest, ["dub"])
+            with mock.patch.object(run, "step") as step:
+                run.market()
+            self.assertEqual(step.call_args.args[1][-4:-2], ["dub", "isl"])
+
+    def test_preflight_before_backup(self):
+        ids = self.root / "ids"
+        ids.write_text("dub isl")
+        packs = self.root / "data/packs"
+        for cid in ("dub", "isl"):
+            _make_pack(packs / cid, [1], merged=True)
+            (packs / f"{cid}.boundary.geojson").write_text("{}")
+        (self.res9 / "isl.json").write_text("{}")
+        (self.res9 / "isl.merged.json").write_text(json.dumps(merge_cells.stamp(packs, "isl")))
+        run = light_pass.Run(["run", "--ids", str(ids), "--steps", "backup,through"])
+        with (mock.patch.object(light_pass, "PACKS", packs), mock.patch.object(b, "RAW", str(self.root)),
+              mock.patch.dict(os.environ, TW_CORES="1"), mock.patch("shared_lock.held"),
+              mock.patch.object(run, "backup") as backup, self.assertRaises(SystemExit) as error):
+            run.go()
+        self.assertIn("dub: no complete res-9 copy", str(error.exception))
+        self.assertIn("isl: missing education cache", str(error.exception))
+        backup.assert_not_called()
+
+    def test_merge_cells_through_in_place_templates(self):
         with mock.patch.object(merge_cells, "PACKS", str(self.root / "data/packs")):
             stem = self.root / "data/packs/dub"
             _make_pack(stem, [h3.str_to_int(h3.latlng_to_cell(53.42, -6.27, 8))], merged=True)
@@ -460,8 +531,13 @@ class LightPassTests(unittest.TestCase):
             self.assertEqual(failed, [])
             self.assertEqual(seen_air, [["tier0", "dub", "--airports"]])
 
-            # A second template on the same merged zone without a res-9 copy keeps --undo and its refusal
-            for tmpl in ("work_from_home {id}", "tier0 {id} --education --airports"):
+            for tmpl in ("tier0 {id} --universities", "enrich_medical {id}"):
+                seen_air.clear()
+                with mock.patch("subprocess.run", side_effect=fake_run_ok):
+                    self.assertEqual(merge_cells.through(["dub"], tmpl), [])
+                self.assertEqual(seen_air, [tmpl.format(id="dub").split()])
+
+            for tmpl in ("work_from_home {id}", "tier0 {id} --education", "tier0 {id} --education --airports"):
                 seen_other = []
                 def fake_run_undo_refuses(cmd, **kw):
                     step = cmd[cmd.index("step") + 1:]

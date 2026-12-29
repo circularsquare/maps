@@ -227841,6 +227841,9 @@
   {
    "order": 4548,
    "id": "adr",
+   "gate_relax": {
+    "university_rate": "College town with high official IPEDS enrollment, approved by Anita 2026-12-29"
+   },
    "name": "Anderson County",
    "kind": "zone",
    "status": "shipped",
@@ -230594,6 +230597,9 @@
   {
    "order": 4573,
    "id": "mco",
+   "gate_relax": {
+    "university_rate": "College town with high official IPEDS enrollment, approved by Anita 2026-12-29"
+   },
    "name": "McLennan County",
    "kind": "zone",
    "status": "shipped",
@@ -231359,6 +231365,9 @@
   {
    "order": 4581,
    "id": "cmi",
+   "gate_relax": {
+    "university_rate": "College town with high official IPEDS enrollment, approved by Anita 2026-12-29"
+   },
    "name": "Champaign County",
    "kind": "zone",
    "status": "shipped",
@@ -233581,6 +233590,9 @@
   {
    "order": 4599,
    "id": "inc",
+   "gate_relax": {
+    "university_rate": "College town with high official IPEDS enrollment, approved by Anita 2026-12-29"
+   },
    "name": "Ingham County",
    "kind": "zone",
    "status": "shipped",
@@ -233657,6 +233669,9 @@
   {
    "order": 4600,
    "id": "bmc",
+   "gate_relax": {
+    "university_rate": "College town with high official IPEDS enrollment, approved by Anita 2026-12-29"
+   },
    "name": "Broome County",
    "kind": "zone",
    "status": "shipped",
@@ -234645,6 +234660,9 @@
   {
    "order": 4610,
    "id": "cey",
+   "gate_relax": {
+    "university_rate": "College town with high official IPEDS enrollment, approved by Anita 2026-12-29"
+   },
    "name": "Centre County",
    "kind": "zone",
    "status": "shipped",

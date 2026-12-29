@@ -616,10 +616,10 @@ city: notes/T-142.md, T-196.md, T-234.md.
   a missing share takes the state's counties', or the pack's for Connecticut.
 - **Universities** (T-152). IPEDS 2023, active degree-granting institutions: degree and certificate undergraduates plus graduate students, less those
   only taught at a distance. A blank online count is zero only where IPEDS marks it not applicable and reports the whole cohort as
-  in person; an unknown one leaves the institution out. Each reporting UNITID sits at its directory point, so a multi-campus institution with one
-  UNITID (Northern Virginia, Montgomery and Rhode Island's community colleges) is at one place. One that absorbed others in the data
-  year (`ACT` "C", `NEWID`) is split over their points by the year before's enrolment: Connecticut State. Planned US rows spread each point's
-  students over its campus where mapped ([country data](country-data.md#universities)). Homes use the national share
+  in person. An unknown count leaves the institution out. Each reporting UNITID uses its directory point. A merger
+  in the data year (`ACT` "C", `NEWID`) splits the count over the original points by the year before's enrolment.
+  Planned US rows spread students over mapped outlines and share a two-year college's count over its same-named
+  campuses in the zone ([country data](country-data.md#universities)). Homes use the national share
   aged 15 and over in planned rows and block population by the tract's share aged 18 and over in hand-built packs. Staff are in the commutes.
 - **Airports** (T-142). OurAirports' airports with scheduled service in the pack's counties, or the nearest zone of the country within 1 km (T-6245).
   Boardings are the FAA's for 2024 (Wikidata's passengers halved where it has none), times the share starting there (BTS DB1B, 2024 Q2, domestic),

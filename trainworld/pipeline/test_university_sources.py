@@ -117,8 +117,58 @@ class PlannedUniversities(unittest.TestCase):
         self.assertIsNone(locate(6, 6))
         self.assertIsNone(tier0.campus_locator(ed, {}, {})(5, 5))
 
-    def education(self, unit):
-        cfg = usa.plan_hooks(dict(id="test", units={unit: ["01001" if unit == "USA" else "72001"]}))
+    def test_one_unreachable_college(self):
+        records = [dict(unitid=i, name=name, lat=lat, lon=5., enrollment=100, exclusively_online=0)
+                   for i, name, lat in [(1, "Nearby", 5.), (2, "Far College", 8.)]]
+        with patch.object(u, "institutions", return_value=(records, [])), patch("builtins.print") as log:
+            weights, _, audit, _ = u.university_inputs(self.boundary, self.index, 1)
+        self.assertEqual(weights.sum(), 100)
+        self.assertEqual(audit["omitted"][0]["unitid"], 2)
+        self.assertIn("Far College", log.call_args.args[0])
+
+    def test_two_of_three_colleges_unreachable(self):
+        records = [dict(unitid=i, name=f"College {i}", lat=lat, lon=5., enrollment=100, exclusively_online=0)
+                   for i, lat in enumerate((5., 8., 9.), start=1)]
+        with (patch.object(u, "institutions", return_value=(records, [])),
+              self.assertRaisesRegex(ValueError, "university location coverage below 95%")):
+            u.university_inputs(self.boundary, self.index, 1)
+
+    def test_names_and_shares(self):
+        directory = pd.DataFrame([
+            dict(UNITID=i, INSTNM=name, IALIAS=alias, LATITUDE=5., LONGITUD=lon, C21BASIC=code)
+            for i, name, alias, lon, code in [
+                (1, "Miami Dade College", "Miami|Saint Rose and Mary College", 5., 23),
+                (2, "Miami University", "Miami", 6., 15),
+                (3, "University of Houston", "", 7., 15),
+                (4, "University of Houston-Clear Lake", "", 8., 15)]])
+        names = u.college_names(directory)
+        self.assertIsNone(u.college_owner(names, "Miami"))
+        self.assertIsNone(u.college_owner(names, "Miami Dade College Farm"))
+        self.assertEqual(u.college_owner(names, "The St. Rose & Mary College"), 1)
+        self.assertEqual(u.college_owner(names, "Miami University"), 2)
+        self.assertEqual(u.college_owner(names, "University of Houston"), 3)
+        self.assertEqual(u.college_owner(names, "University of Houston - Clear Lake"), 4)
+        sites = pd.DataFrame([dict(kind="college", name="Miami Dade College Campus", lat=5., lon=x, m2=10000,
+                                   wkt=box(x-.001, 4.999, x+.001, 5.001).wkt) for x in (5., 5.01, 5.1, 6.)])
+        r = dict(unitid=1, lat=5., lon=5., enrollment=1000)
+        group = u.college_sites(directory, [r], sites, self.boundary)[1]
+        self.assertEqual([s.lon for s, _ in group], [5., 5.01, 5.1])
+        index = {h3.str_to_int(h3.latlng_to_cell(5., x, 9)): i for i, x in enumerate(sites.lon)}
+        self.assertFalse(u.shared_campuses(r, group[:2], index, {}))
+        self.assertFalse(u.shared_campuses(r, group[-1:], index, {}))
+        shares = u.shared_campuses(r, group, index, {})
+        self.assertEqual(len(shares), 3)
+        self.assertAlmostEqual(sum(n for _, n, _ in shares), 1000)
+
+    def test_official_rate_limit(self):
+        for relaxed, expected in [(False, 100), (True, 500)]:
+            header, arrays, _ = self.education("USA", relaxed)
+            self.assertAlmostEqual(header["university"]["enrolled"], expected, places=4)
+            self.assertAlmostEqual(float(arrays["university_enrollment"].sum()), expected, places=4)
+
+    def education(self, unit, relaxed=True):
+        cfg = usa.plan_hooks(dict(id="test", units={unit: ["01001" if unit == "USA" else "72001"]},
+                                  gate_relax={"university_rate": "college town"} if relaxed else {}))
         cfg["iso2"] = "US" if unit == "USA" else "PR"
         ed = pd.DataFrame([dict(kind=k, name=k, m2=10000, lat=5., lon=5., wkt="", wikidata="")
                            for k in ("school", "college")])

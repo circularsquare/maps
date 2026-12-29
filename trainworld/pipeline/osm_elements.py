@@ -12,6 +12,7 @@ import row_caches
 AREA_COLS = ["osm_id", "osm_way_id", "name", "amenity", "aeroway", "leisure", "natural", "building", "other_tags"]
 POINT_COLS = ["osm_id", "name", "other_tags"]
 MEDICAL = "t142b/" + row_caches.MEDICAL
+HOSPITAL_BUILDINGS = "t142b/" + row_caches.HOSPITAL_BUILDINGS
 PARKS = "t196/" + row_caches.PARKS_EXTRACT
 HEALTHCARE = {"hospital": "hospital", "clinic": "clinic", "doctor": "doctors", "dentist": "dentist"}
 
@@ -92,7 +93,7 @@ def medical(city, boundary):
 
 
 def hospital_buildings(city, sites):
-    name = "t142b/" + row_caches.HOSPITAL_BUILDINGS.format(city)
+    name = HOSPITAL_BUILDINGS.format(city)
     if overpass.cache_path(name):
         return overpass.read_cache(name)["elements"]
     extract = b.CITIES[city]["extract"]

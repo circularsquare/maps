@@ -595,19 +595,26 @@ audits, queries Wikidata 200 ids at a time and builds the world table for sharin
 (`campus_pools.py build`, T-3273). It lists packs missing education caches and skips them in the table.
 Every build with an extract fills its cache, including hand packs. Next comes `merge_cells --through` with
 `--keep-going`, "tier0 {id} --education --airports" on the packs whose airport audit names an airport and
-"--education" on the rest (`--airports-only`: "tier0 {id} --airports" on the first alone, and it also runs in place on
-merged packs with no res-9 copy — the only per-cell step allowed to — with `--ids` naming every shipped zone to run even
-without an airport audit; `--with lon,seo,sha` adds
+"--education" on the rest (`--airports-only` runs "tier0 {id} --airports" on the first alone or every
+zone named by `--ids` even without an airport audit. `--with lon,seo,sha` adds
 hand-made tier 0 packs; `--through "tier0 {id} --everyday"` runs that step on every pack instead, the everyday destinations
 alone; `--backup NAME` backs up into `data/work/NAME/`); `cross_everyday --group auto`; `market_zones --full --workers N`
-(`--ids` limits `cross` and `market` to the named zones too); every zone's
+(`--ids` selects regions for `cross`, then `market` includes the named zones and all registered
+members of each pair file whose solved list includes one of them). The gate keeps the named zones. Next come every zone's
 `localTrips`; the figures gate (`pack_gate.py --no-browser`) in N processes; `t2213_packs_load.py` against
 the baseline; `freeze.py`. Logs and times in `../artifacts/trainworld/light_pass/<batch>/`. A pack whose
 step failed stays res-9 in data/packs (or stays merged if `--undo` did not run) and the run stops after that step, listing the failed plan ids (`failed.txt`):
 rerun with the two printed commands. `plan` prints the id lists and writes nothing.
 Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan rows and are left as they are.
 
-The standalone tier0 steps `--education` and `--airports` read `data/packs/<id>.boundary.geojson`
+Only `tier0 {id} --airports`, `tier0 {id} --universities` and `enrich_medical {id}` may update
+a merged pack without a fine copy. Each replaces one destination array. With a copy, undo the
+merge, run the step and merge again. Before backup a named pass with `through` checks the packs,
+copies and outlines, education and IPEDS inputs or medical and hospital building caches as needed.
+It lists all blocked zones and stops. Unnamed passes count packs omitted for lack of a fine copy.
+Steps after `through` need no fine copy, including on restart.
+
+The standalone medical and tier0 education, university and airport steps read `data/packs/<id>.boundary.geojson`
 once between them. They never build or write an outline or download inputs. They can still extract
 terminals from local data and write the pack and each step's audit. Education runs first and its
 changes remain if airports stops. Restore a missing shipped outline from backup. For a missing
