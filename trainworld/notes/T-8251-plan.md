@@ -1,8 +1,8 @@
 # T-8251 plan: a planned station stays where it stands when its track is reshaped
 
-By the track lead, 12-29, from the code; nothing run by me. Checked (`T-8251-check.md`, pass with fixes, worked in; change 4 is newer than the check). Seen by T-8181's check in the game (tree t8181, `artifacts/trainworld/scratch/t8181/nd.js`, `nd2.js`): dragging the last corner before an end station is refused with "The platform would run past the end of the track." as soon as the last piece gets a few metres shorter. On rail and cable alike.
+By the track lead, 12-29, from the code, then run on master's sim (below). Checked (`T-8251-check.md`, pass with fixes, worked in; change 4 is newer than the check). Seen by T-8181's check in the game (tree t8181, `artifacts/trainworld/scratch/t8181/nd.js`, `nd2.js`): dragging the last corner before an end station is refused with "The platform would run past the end of the track." as soon as the last piece gets a few metres shorter. On rail and cable alike.
 
-## Cause [read]
+## Cause [read, then run 12-29]
 A station inside a piece is stored as a distance along it from the piece's a end. Three paths reshape a piece under one:
 
 | Track | Station | Where it goes | Code |
@@ -12,6 +12,18 @@ A station inside a piece is stored as a distance along it from the piece's a end
 | planned, no built station on it | planned | **the same distance along as before** | `built_stay` returns early; `anchor_follow_ops` puts its node there |
 
 So in the third the station slides along the map by whatever the track before it gained or lost. At the end of the track that is off the end, and `check_anchor` refuses. Further back nothing is refused, but the station moves without being touched, and after a longer way round it no longer reaches the end of its track.
+
+**Run on master's sim** (`artifacts/trainworld/scratch/track-lead/e173.mjs`, output `e173.txt`): planned double, 1.8 km with one corner halfway, a planned 200 m station at the end (placed by a click on the end or on the track there: stored inside the piece both ways), then the corner dragged. The same track drawn from either end:
+
+| Corner dragged by | Drawn towards the station | Drawn from the station |
+|---|---|---|
+| (4, 3) m | accepted, station moves 0.8 m, distance along unchanged | accepted, 0.2 m |
+| (10, 8) m | **refused, `PlatformRoom:End`** | accepted, 0.4 m |
+| (20, 15) m | **refused** | accepted, 0.8 m |
+| (60, 40) m | **refused** | accepted, 2.5 m |
+| (-20, -15) m, longer | accepted, moves 4.2 m | accepted, 0.8 m |
+
+Same ground, same station: only the end the distance is counted from decides. With the station 300 m from the end nothing is refused, and it moves up to 35 m.
 
 ## Rule
 **When blueprint track is reshaped, a station on it goes to the point of the new track nearest where it stood, with its platform kept off the piece's ends.** As on built track already. A piece that moves whole takes its stations with it, at their distance along.
