@@ -5,6 +5,12 @@
 **The check's gaps are folded in below** (12-28, cloud builder), read against `origin/tw/stack21` (403a7767: T-8106 landing A, T-8115, T-7751) and T-8055's branch (2b623c13).
 Section 6's comparison was run again on both.
 
+**What moved, read again for the build of A** (12-29, against T-8055, T-8106, T-8115, T-7911 landing 2, T-8129 and T-8211; every step still fits):
+- `gap_beside` returns an Option: a line with no stops has no gap. `put_via` with neither `out` nor `by` is the free add, and with both it is refused.
+- `placeNow` allows 0.01 of the piece on a waypoint's spot, as the sim rounds a moved one to a decimetre.
+- T-8211 keeps a gap's waypoints in passing order. So "next to waypoint n" says which place the search tries, and the order on one piece is the trains'.
+- The waypoint limit and its reason went with T-8129.
+
 First read at `e9cb87ac` (tw/stack20-2 merged into the cloud branch; both sim suites pass there: 1437 and 1773, 0 failed). Line counts are from
 reading. One thing was run: a throwaway comparison of the two ways a loop's stop is taken off today (section 6).
 "What the app does" below is from reading, except where it says it was run.
