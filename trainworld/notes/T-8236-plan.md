@@ -1,5 +1,7 @@
 # T-8236 plan — Airport and school steps use the zone’s shipped outline
 
+**Call made mid-build, 12-29 05:54 (orchestrator, answering t8236's question 1):** Right as you recommend: file and source, 'size unknown' offline, stop with the command that prepares it, no prompt and no download in the two flags. Question: "The decision asks for name, source, size and waiting for yes. Offline a missing file has no known size in general (dynamic Wikidata, Geofabrik needs network HEAD). I recommend reporting the cache file and source, size unknown offline, and stopping with instructions to await explicit yes before separate preparation. No interactive prompt or download in the flags per plan. Is that right or should I use another size source or approval mechanism?"
+
 One landing, one worker. Read against master `6129f1c4c`, with T-8110’s merged-pack change landed. Paths below are under `trainworld/` unless stated otherwise. Nothing was changed or run against world data.
 
 ## Simplest model and invariant
