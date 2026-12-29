@@ -1,5 +1,14 @@
 # T-5266 · Rider hats in the achievement shop
 
+## Calls after the check (12-29), these win over the text below
+
+1. **Room for tall hats.** The face sprite (`map/faces.ts`, SPRITE, its centre and scale, the speech bubble's offset) grows enough that none of the eight drawings is cut off and the bubble's tail clears the tallest. A face without a hat keeps its size and place on screen.
+2. **A level file**, `sim/save-levels/T-5266.level`, so that a build without the shop never drops `bought` quietly. On load the list is cleaned: known item keys only, each once.
+3. **Buying and returning count as a player's edit** (`markEdited()`), so the unsaved warning and the account copy follow. The worker ignores both in a sandbox game.
+4. Shares as in the table (25% of riders with all eight). The existing accessories keep theirs.
+5. **Checks:** a unit test beside `game/shop.ts`, the one existing save check nearest to a header field, and one game run. Comments cite "Achievements" in `docs/ui-windows.md` and "Faces" in `docs/ui-map.md`.
+6. English only at the build; translations after Anita has seen the strings.
+
 **Simplicity first.** Is the list of bought items the simplest model that works? Yes. Achievements already record what a game earned. The only new fact is what the player chose to buy. Save that once. Work out both counters from those two lists. Nothing needs repairing after a network edit.
 
 Anita’s 12-29 decision takes precedence over `trainworld/notes/T-5266-design.md:7–36` and `trainworld/notes/T-5266-points.md:57–73`. Her answer is recorded in `trainworld/notes/asks-log.jsonl:3632`.
