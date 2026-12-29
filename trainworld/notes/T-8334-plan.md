@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-29 17:59 (orchestrator, to t8334):** The computer is full and will stay so for hours. If all your code is written and you are only waiting for cores: leave the queue and report now, with 'Left:' naming each check that hasn't run and its exact command. The landing agent runs the full Rust run, WASM and edit-work once for the round, our look agent does the game looks. If a small check has already begun, let it finish first.
 
+**Call made mid-build, 12-29 18:22 (orchestrator, to t8334):** Third review, by Neon (pass) and Opus: trainworld/notes/T-8334-review-3.md in the main checkout, "Fault 1". One small fix is left. RestoreLine writes all five rate slots whatever the game uses now, so an undo after the last 5-row line is gone can put rates into slots that must stay 0, and the line then counts as having a weekend of its own. Fix in world/ops.rs: write a slot only if slot_worked(s), otherwise 0. One test with the review's five steps, failing first, that checks the unused slots are 0 after the undo. Run that test, the two you added last time and agent_cargo.py check, then report. The full Rust run, WASM, typecheck, held saves and edit-work stay with the landing.
+
 Found by reading code and by counting in Anita's recording (play2-2026-12-29.json). No build or game run was made.
 
 ## What happens now
