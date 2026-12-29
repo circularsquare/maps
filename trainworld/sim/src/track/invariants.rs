@@ -671,8 +671,8 @@ impl EditProbe {
                 if !bad.is_empty() {
                     note(Break { inv: "I6", line: NONE, node: n, detail: format!("off-track pairs {bad:?}") });
                 }
-                if net.node_ok(n) && net.port_count(n) >= 2 {
-                    if net.node_ends(n).iter().any(|x| x.at.id == 0) {
+                if net.is_live_joint(n) {
+                    if net.has_unstored_end(n) {
                         note(Break { inv: "I6", line: NONE, node: n, detail: "unstored track end id at joint".into() });
                     }
                     let missing = net.meet_pairs_skip(&[n], |_, _| true);
