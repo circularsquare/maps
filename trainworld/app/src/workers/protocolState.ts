@@ -738,9 +738,10 @@ export const tracksLook = (was: number, now: number): number | undefined => ((wa
 /** T-4214 stage C: the records the edits since the last state read touched, as the model has them right after an edit
  * (workers/clockPatch.ts): rows as the next state's, each live edge's points in local units at draw anchor `anchor`
  * (its version), and the ids gone. The page patches the map its tools click on with it until the next state. */
-/** `movePlanRows`: the pending moves `pts` were read with, undefined for none; absent where the patch has no points. */
+/** `movePlanRows`: the pending moves `pts` were read with, undefined for none; absent where the patch has no points.
+ * `heldPatch`: the waiting station pushes the edits reached, as the next state brings them. */
 /** `lines`: the paths of lines whose path the edits moved (a station on their track splits an edge), as their rows have them */
-export interface MapPatch { edges: ClockEdge[]; nodes: ClockNode[]; goneEdges: number[]; goneNodes: number[]; pts: Float32Array[]; draw?: (DrawnEdge | null)[]; movePlanRows?: Float64Array; anchor: number; lines?: PatchLine[]; goneLines?: number[]; newLines?: ClockLine[] }
+export interface MapPatch { edges: ClockEdge[]; nodes: ClockNode[]; goneEdges: number[]; goneNodes: number[]; pts: Float32Array[]; draw?: (DrawnEdge | null)[]; movePlanRows?: Float64Array; heldPatch?: ClockState["heldPatch"]; anchor: number; lines?: PatchLine[]; goneLines?: number[]; newLines?: ClockLine[] }
 export interface PatchLine { id: number; path: number[]; back?: number[]; broken?: true; ok?: boolean; running?: boolean }
 /** T-4145: what an applied edit changed, as the page draws it (ids are the ones drawn now unless said); every part optional */
 export interface EditWord {
