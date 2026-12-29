@@ -1,5 +1,7 @@
 # T-8310 build plan
 
+**Call made mid-build, 12-29 14:00 (orchestrator, to t8310):** Go on with T-8310: do what trainworld/notes/T-8310-fix.md in the main checkout (C:/Users/anita/projects/maps) says, in your tree. It was written after replaying Anita's own recording on her save. Read it first; where your earlier note differs, it wins. Then typecheck, the unit tests you touched and gates, no benchmarks, and report with what a player will notice and 'Fate: done' or what is left.
+
 ## Calls after the check (12-29), these win over the text below
 
 1. **C the simpler way:** one synchronous scope, `hoverOnly(fn)`, in `map/pick.ts`, around the places where a hover begins (`hoverMap` in main.ts, `update` in trackHover.ts, `show` in demandHover.ts, `rest` in hoverRest.ts). Inside it a pending grid answers nothing; outside it every query is exact as today. No new argument through the readers; toolDelete.ts, blueprintBox.ts and tripView.ts stay as they are, and busLayer.ts is covered by itself. The flag is put back in a `finally`. The cached first hit (`netFirstAt`) is read and written only inside a hover.
