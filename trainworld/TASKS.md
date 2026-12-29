@@ -380,6 +380,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8251 [P2] {L:track-rework} {after:T-8179 and T-8181 and T-8235} A planned station stays put when its track is reshaped
   - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
   - Goal: You drag a corner and the station stays where you put it; only the bend moves
+- T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such
+  - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
+  - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
 - T-7791 [P3] {L:timetables} {waits:her answer on the design (asks.py)} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -478,7 +481,7 @@ T-1345's LODES lumps (T-043).
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
-- T-8039 [P3] {L:region-redraws} {waits:world data: a names table, any time outside a sync} Indian zones carry their main town's name
+- T-8039 [P3] {L:region-redraws} {waits:world data: a names table, any time outside a sync} Indian zones carry their main town's name (taking, 2026-12-29, agent t8039)
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
 - T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside
