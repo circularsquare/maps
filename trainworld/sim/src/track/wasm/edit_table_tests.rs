@@ -889,6 +889,7 @@ fn t7883_what_a_cable_refuses() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     let allowed = [
         ("train track a level over it", rail(at(500.0, -600.0, 2.0), at(500.0, 600.0, 2.0))),
+        ("a second cable at Mid", cable(at(2600.0, 0.0, 2.0), at(2600.0, 800.0, 2.0), 2)),
         ("a cable a level over train track", cable(at(500.0, -3600.0, 2.0), at(500.0, -2400.0, 2.0), 2)),
         ("1.2 km of water", cable(at(4500.0, 0.0, 1.0), at(6700.0, 0.0, 1.0), 2)),
         ("900 m of water", cable(at(7500.0, 0.0, 1.0), at(9400.0, 0.0, 1.0), 2)),
@@ -896,6 +897,17 @@ fn t7883_what_a_cable_refuses() {
     for (name, go) in &allowed {
         assert_eq!(go(&mut a), 0, "{name}: {}", a.issue_kinds());
     }
+    let upper = piece_near(&a, 2600.0, 400.0) as usize;
+    let ends = [a.w.net.edge_a[upper], a.w.net.edge_b[upper]];
+    let upper_stops = [tool_station(&mut a, ends[0], 20, "Upper Mid"), tool_station(&mut a, ends[1], 20, "Hill")];
+    let id = a.new_line_id();
+    let set = |a: &mut TrackApi, stops: &[u32]| a.set_line_with_trains(id, stops, 2, 2, 2, 30.0, 60.0, 0, 0xff0000, "Hill".into());
+    assert_eq!(set(&mut a, &upper_stops[1..]), 0, "{}", a.issue_kinds());
+    let tiers = a.marker_tiers(id);
+    let tier = |n: u32| tiers.chunks_exact(3).find(|row| row[0] == n as f64).unwrap()[1];
+    assert_eq!(tier(mid), 2.0);
+    assert_eq!(tier(upper_stops[0]), 1.0);
+    assert_eq!(set(&mut a, &upper_stops), 0, "{}", a.issue_kinds());
     // other track may be lowered into a flat crossing, but not onto a cable
     let (over, before) = (piece_near(&a, 500.0, 300.0), a.save());
     assert_ne!(a.set_edges_level(&[over], 1.0), 0);

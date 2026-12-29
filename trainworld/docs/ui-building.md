@@ -325,6 +325,13 @@ the map: the handle calls `suppressTap` and the map's click asks `consumeHandled
 
 Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The geometry is in [track-and-service.md](track-and-service.md) 6.1.
 
+- **Drawing cable** [T-8219]. Carry on from a loose end or the last station on its piece within 20 m of it.
+  If both ends qualify, use the nearer one. Elsewhere start or end a separate cable at the pointer, including on
+  a waypoint. Snap to the middle of a station from within half a platform length or 12 px. Prefer the station
+  to a loose end only when the two are within 20 m of each other. Otherwise use the nearer point.
+  Keep the picked level if it clears the cable you hit and every cable within 20 m by at least one level. Otherwise try one level up,
+  one down, two up and so on within the bar's range. If none clears, the usual crossing check applies at the picked level.
+  Only that point changes level. The bar stays put and the preview shows the ramp.
 - **Joining track** [T-7341]. The track tool snaps to pieces and ends in its join group. Train and tram
   track can join each other. Drawing either over a busway crosses it, and a busway snaps only to another
   busway. The station tool matches the station's track family. Drawing beside track can follow any kind.
@@ -832,6 +839,9 @@ switch on, the track tool follows the real network the layer draws.
 
 ## Placing stations
 
+Over cable, if the tracks under the pointer refuse the station, the station tool also tries nearby loose cable
+ends within E14's reach. This lets a click on the far half of the old station reach the new cable.
+
 [T-065, T-311, T-312]
 
 - **A station kind is one row of `STATION_KINDS`** (`game/modes.ts`), which names the track it stands on; its platform
@@ -1335,7 +1345,8 @@ button does the same for the two stops it starts with). The type is set before t
 history, so an undo takes the stop back first. Setting the type by hand ends this for that line; a
 line edited later keeps its type. Where markers overlap under a click, the line's stops win, then
 stations the line's path reaches as it is, then the rest it can reach; on a new line, a station no
-running line's trains stop at then wins over one they do; then the nearest.
+running line's trains stop at then wins over one they do. Cable stops on another blueprint count as served too.
+With one cable stop, stations on the same cable win over other cables. Ties favor the higher marker, then the nearest.
 
 **Stop editing mode** (Edit stops, New line, Copy line):
 

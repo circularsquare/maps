@@ -575,18 +575,27 @@ impl Network {
     /// Whether the cable piece `e` is part of carries more than one line: it is one rope, however many pieces it is drawn
     /// in. Not in `check_line`, by which a second line would break the one already there.
     pub(crate) fn ring_shared(&self, e: u32) -> bool {
+        let rope = self.cable_rope(e);
+        let mut lines = rope.iter().flat_map(|&p| self.lines_on_edge(p));
+        let first = lines.next();
+        lines.any(|l| Some(l) != first)
+    }
+
+    pub(crate) fn cable_rope(&self, e: u32) -> std::collections::HashSet<u32> {
         let ring = |o: u32| self.edge_ok(o) && self.edge_kind[o as usize].spec().ring;
-        if !ring(e) { return false; }
-        let (mut rope, mut lines, mut i) = (vec![e], vec![], 0);
-        while let Some(&p) = rope.get(i) {
-            lines.extend_from_slice(self.lines_on_edge(p));
+        let mut rope = std::collections::HashSet::new();
+        if !ring(e) { return rope; }
+        let mut pending = vec![e];
+        rope.insert(e);
+        while let Some(p) = pending.pop() {
             for n in [self.edge_a[p as usize], self.edge_b[p as usize]] {
-                let next: Vec<u32> = self.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&o| ring(o) && !rope.contains(&o)).collect();
-                rope.extend(next);
+                for &c in self.node_ports[n as usize].ends() {
+                    let o = c >> 1;
+                    if ring(o) && rope.insert(o) { pending.push(o); }
+                }
             }
-            i += 1;
         }
-        lines.iter().any(|l| *l != lines[0])
+        rope
     }
 
     /// The node sequence of a line's path, or the first problem with it.

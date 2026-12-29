@@ -282,6 +282,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `TrackSpec::ring`). It runs at +1 or higher at 21.6 km/h, cannot cross track at its own level and joins
   only cable, never branches and carries one line, however many pieces it is drawn in. It costs US$10M a km including towers.
   A station costs US$10M at any level, even over water. It has two 20 m side platforms and takes neither Terminal nor Passing tracks.
+  At a middle station you can start or end another cable on the nearest free level. Place a separate station
+  on it and give it its own line. The new end station stands 13 m along its cable from the old station's middle.
+  Riders can change between them under the usual 100 m rule.
   Each vehicle has one cabin. The line uses Simple schedules and automatic stops only.
 - **What the player builds**: a **route** drawn as one stroke, **double track by default** (4 m
   apart, trains keeping right everywhere, T-319). (Anita, 2026-10-08; not individually

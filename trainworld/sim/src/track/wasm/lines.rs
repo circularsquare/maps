@@ -659,6 +659,12 @@ impl TrackApi {
         let stops = &line_d.stops;
         let old = &line_d.path;
         let mut on_route = vec![false; net.node_count()];
+        let piece = |n: u32| net.anchor_of(n).map(|a| a.0)
+            .or_else(|| net.node_ports[n as usize].ends().first().map(|c| c >> 1));
+        let rope = match stops.as_slice() {
+            &[n] => piece(n).map(|e| net.cable_rope(e)).filter(|r| !r.is_empty()),
+            _ => None,
+        };
         if stops.len() >= 2 && !old.is_empty() {
             for c in self.passed_stations(line).chunks_exact(2) {
                 let n = c[1] as u32;
@@ -691,7 +697,7 @@ impl TrackApi {
                 t
             } else if tapped_stop(net, crate::track::net::made(&line_d).into_iter().flatten(), n).is_some() {
                 0.0
-            } else if stops.len() < 2 || on_route[n as usize] {
+            } else if rope.as_ref().map_or(stops.len() < 2 || on_route[n as usize], |r| piece(n).is_some_and(|e| r.contains(&e))) {
                 1.0
             } else {
                 2.0
