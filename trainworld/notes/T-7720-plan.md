@@ -14,6 +14,8 @@
 
 **Call made mid-build, 12-29 08:10 (orchestrator, to t7720):** The master build is ready: artifacts/trainworld/perfbench/dist/t7720-master (41b8cc97b).
 
+**Call made mid-build, 12-29 08:33 (orchestrator, answering t7720's question 1):** It means what the workers and the sim hold, which is identical: that passes. A renderer peak 35 MB (2%) higher in one run each and a settled total 1 MB higher are within what one run varies; give both numbers in the report. No extra run, fate done. Exact riders on all 50 lines is what I wanted to see, well done. Question: "T-7720: typical master to final exact all 50 lines and totals, identical bytes and workers (demandWasm 161/129/161/33, settled solving 452 aux 33, buffers 145). Peak renderer 1824.59 to 1859.37 MB, settled total 1745 to 1746 (tab 1310 to 1307, GPU 368 to 371). Does memory not above master mean these peaks and settled total block, or only worker memory? I would report left under the literal total limit and no extra run unless directed."
+
 **Checked 12-28:** The check (notes/T-7720-check.md) passes the plan; its section 6 is part of the plan: the dead T-1607 parts in demandWorkerNet.ts and the re-export of marketsOfWorkers go too, and the doc lines it lists.
 
 **Worth doing.** T-6260 is closed (12-24), so nothing needs `?split=0` or `?split=all` any more.
