@@ -8,6 +8,8 @@ import { modelStopped } from "./modelStopped";
 let recorder: Worker | undefined;
 let recording = false;
 export const tracing = () => recording;
+let stopFrames: (() => void) | undefined;
+export function onRecordingStop(stop: () => void) { stopFrames = stop; }
 /** T-4206: the demand pool's state at download time, set by workers/demandTrace.ts */
 let demandSnapshot: (() => unknown) | undefined;
 export const setDemandSnapshot = (fn: () => unknown) => { demandSnapshot = fn; };
@@ -184,6 +186,8 @@ function start() {
   stop.textContent = "Stop recording"; // i18n-ignore: opt-in developer diagnostic
   stop.onclick = () => {
     try { localStorage.setItem("tw-freeze-trace", "0"); } catch { /* unavailable storage */ }
+    stopFrames?.();
+    stopFrames = undefined;
     trace("stopped");
     recorder?.postMessage({ stop: true });
     recording = false;

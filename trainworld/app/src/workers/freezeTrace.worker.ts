@@ -1,17 +1,11 @@
 // Receives clock checkpoints directly through a port, independently of the page's event loop.
-export {};
+import { eventLog, previousEvents } from "./traceRetention";
 type Entry = { at: number; source: string; event: string; detail: unknown; wasmMB?: number };
 type Session = { id: string; started: number; updated: number; metadata?: unknown; pageHealth?: unknown; clockHealth?: unknown; activePhases: Record<string, { at: number; name: string }>; events: Entry[];
   /** T-4206: calls too frequent to log one by one (the clock's once-a-second "today" query): how many, and the slowest */
   counts?: Record<string, { n: number; maxMs: number }> };
 const session: Session = { id: crypto.randomUUID(), started: Date.now(), updated: Date.now(), activePhases: {}, events: [], counts: {} };
-// T-4206: each kind of event has its own share of the log, so a busy one (queries, trips arriving) cannot push out the
-// demand side or the edits, and the whole stays bounded: about 10 minutes of a busy session, 30 minutes of an editing one
-const CAPS: Record<string, number> = { demand: 4000, edit: 2000, other: 600 };
-const kept: Record<string, number> = { demand: 0, edit: 0, other: 0 };
-const EDIT_EVENTS = /^(edit-click|clock-post|clock-answer|clock-error|handle-|apply-|build-state|edited|error|settle|slow-)/;
-const category = (event: string) => (event.startsWith("dm-") ? "demand" : EDIT_EVENTS.test(event) ? "edit" : "other");
-const PREVIOUS_EVENTS = 800;
+const append = eventLog(session.events);
 const open = new Map<string, number>();
 const count = (key: string, ms: number, n = 1) => {
   const c = ((session.counts ??= {})[key] ??= { n: 0, maxMs: 0 });
@@ -30,12 +24,7 @@ function record(source: string, event: string, detail: unknown = null, wasmMB?: 
   // an event stamped by its sender (a demand milestone that happened before it was seen) keeps its own time
   let at = session.updated;
   if (detail && typeof detail === "object" && typeof (detail as { t?: unknown }).t === "number") { at = (detail as { t: number }).t; delete (detail as { t?: number }).t; }
-  const cat = category(event);
-  session.events.push({ at, source, event, detail, wasmMB });
-  if (++kept[cat] > CAPS[cat]) {
-    const old = session.events.findIndex((x) => category(x.event) === cat);
-    if (old >= 0) { session.events.splice(old, 1); kept[cat]--; }
-  }
+  append({ at, source, event, detail, wasmMB });
   dirty = true;
 }
 function receive(source: string, msg: { event: string; detail?: any; wasmMB?: number }) {
@@ -112,7 +101,7 @@ const ready = new Promise<void>((resolve) => {
     read.onsuccess = () => {
       const all = (read.result as Session[]).sort((a, b) => b.started - a.started);
       previous = all.slice(0, 3);
-      for (const s of previous) s.events = s.events.slice(-PREVIOUS_EVENTS);
+      for (const s of previous) s.events = previousEvents(s.events);
       const tx = db!.transaction("sessions", "readwrite");
       for (const s of all.slice(3)) tx.objectStore("sessions").delete(s.id);
       persist(); postMessage({ ready: true }); resolve();
@@ -143,7 +132,7 @@ onmessage = async (e) => {
   } else if (msg.download) {
     await ready;
     persist();
-    postMessage({ report: { format: 2, exported: Date.now(), previous: previous.map((s) => ({ ...s, events: s.events.slice(-PREVIOUS_EVENTS) })), current: session } });
+    postMessage({ report: { format: 2, exported: Date.now(), previous, current: session } });
   } else if (msg.stop) { stopped = true; persist(); }
   else receive("page", msg);
 };

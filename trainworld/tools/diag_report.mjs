@@ -1,13 +1,15 @@
 // Reads a "Download diagnostics" file (?diagnostics=1, notes/T-4206.md) and prints each edit's wait to trips calculated,
 // then the demand passes, restarts, zones and the calls it counted instead of logging.
-//   node trainworld/tools/diag_report.mjs <file.json> [--session N] [--events] [--extract-save out.save]
+//   node trainworld/tools/diag_report.mjs <file.json> [--dist folder] [--session N] [--events] [--extract-save out.save]
 // --session N reads the Nth previous session (0 is the newest) instead of the current one; --events adds every event.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createSourceMapper } from './bench_gate.mjs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const file = args.find((a, i) => !a.startsWith('--') && !['--extract-save', '--session'].includes(args[i - 1]));
-if (!file) { console.error('usage: node trainworld/tools/diag_report.mjs <file.json> [--session N] [--events] [--extract-save out.save]'); process.exit(2); }
+const file = args.find((a, i) => !a.startsWith('--') && !['--extract-save', '--session', '--dist'].includes(args[i - 1]));
+if (!file) { console.error('usage: node trainworld/tools/diag_report.mjs <file.json> [--dist folder] [--session N] [--events] [--extract-save out.save]'); process.exit(2); }
 const report = JSON.parse(readFileSync(file, 'utf8'));
 if (flag('--extract-save')) {
   if (!report.save) { console.error('no save in this file'); process.exit(1); }
@@ -42,6 +44,75 @@ if (report.invariants) {
 const counts = Object.entries(session.counts ?? {});
 if (counts.length) console.log('counted, not logged: ' + counts.map(([k, v]) =>
   `${k} x${v.n}` + (v.maxMs ? ` (slowest ${v.maxMs} ms)` : '')).join(', '));
+
+function scriptNames(dist) {
+  const mapper = createSourceMapper(dist);
+  const files = readdirSync(join(dist, 'assets')).filter(f => f.endsWith('.js')).map(f => 'assets/' + f);
+  const stem = f => f.replace(/-[\w-]{8}\.js$/, '.js');
+  const matches = new Map();
+  return ({ file, position }) => {
+    if (!file) return;
+    if (!matches.has(file)) {
+      const candidates = files.includes(file) ? [file] : files.filter(f => stem(f) === stem(file));
+      if (candidates.length > 1) throw new Error(`ambiguous source map for ${file}: ${candidates.join(', ')}`);
+      const [actual] = candidates;
+      if (actual && actual !== file) console.log(`  different build hash: ${file} -> ${actual}`);
+      matches.set(file, actual);
+    }
+    const actual = matches.get(file);
+    return actual && mapper.resolveOffset(actual, position)?.formatted;
+  };
+}
+
+function activity(d) {
+  return [d.moving ? 'moving' : 'still', ...(d.calculating ? ['calculating'] : []),
+    ...(d.tool !== 'select' ? ['tool armed'] : [])];
+}
+
+const minutes = events.filter(e => e.event === 'frame-minute');
+const slow = events.filter(e => e.event === 'frame-slow');
+const frameGaps = events.filter(e => e.event === 'frame-gap');
+if (minutes.length || slow.length || frameGaps.length) {
+  console.log(`\nFRAMES  ${slow.length} long frames retained. Minutes by gaps over 50 ms, activity at end`);
+  for (const { at, detail: d } of minutes.sort((a, b) => b.detail.over50 - a.detail.over50)) {
+    console.log(`  ${rel(at)}  ${sec(d.elapsed)}  ${d.frames} frames  >25/33/50/100 ms ${d.over25}/${d.over33}/${d.over50}/${d.over100}`
+      + `  median ${d.median.toFixed(1)} worst ${d.worst.toFixed(1)} ms  hide/back/jump ${d.hide}/${d.back}/${d.jump}`
+      + `  ${activity(d).join(', ')} ${d.tool} ${d.panel} demand=${d.demand} zoom=${d.zoom} speed=${d.speed}`
+      + `${d.paused ? ' paused' : ''}${d.loading ? ' loading' : ''} lines=${d.lines} trains=${d.trains}`);
+  }
+  const idle = frameGaps.filter(e => e.detail.busyMs !== null && e.detail.busyMs < 50);
+  console.log(`  ${frameGaps.length} gaps over 50 ms kept, ${idle.length} of them with the page busy under 50 ms. The longest`);
+  for (const { at, detail: d } of [...frameGaps].sort((a, b) => b.detail.gap - a.detail.gap).slice(0, 15)) {
+    console.log(`  ${rel(at)}  gap ${d.gap.toFixed(0)} ms, busy ${d.busyMs === null ? '?' : d.busyMs.toFixed(0)}  ${activity(d).join(', ')} zoom=${d.zoom} speed=${d.speed}`
+      + `${d.paused ? ' paused' : ''} at ${String(Math.floor(d.gameMinute / 60)).padStart(2, '0')}:${String(d.gameMinute % 60).padStart(2, '0')}`
+      + `  strokes ${d.from.track}/${d.from.lines} x${d.instances} redraw #${d.redraws}, ${(d.upBytes / 1e6).toFixed(1)} MB up so far, gpu ${d.gpuMs === null ? '?' : d.gpuMs.toFixed(1)} ms`);
+  }
+  const resolve = flag('--dist') && scriptNames(flag('--dist'));
+  const groups = new Map();
+  for (const { at, detail: d } of slow) {
+    for (const s of d.scripts) {
+      const key = s.file && s.position >= 0 ? s.file + '@' + s.position : JSON.stringify([s.file, s.fn, s.invoker]);
+      for (const doing of activity(d)) {
+        if (!groups.has(doing)) groups.set(doing, new Map());
+        const rows = groups.get(doing);
+        if (!rows.has(key)) {
+          const raw = `${s.file || '(inline)'}@${s.position} ${s.fn || s.invoker}`;
+          rows.set(key, { name: resolve?.(s) || raw, ms: 0, count: 0, at });
+        }
+        const row = rows.get(key);
+        row.ms += s.duration;
+        row.count++;
+      }
+    }
+  }
+  for (const [doing, rows] of groups) {
+    for (const by of ['ms', 'count']) {
+      console.log(`  ${doing} by ${by}`);
+      for (const r of [...rows.values()].sort((a, b) => b[by] - a[by]).slice(0, 10))
+        console.log(`    ${r.ms.toFixed(1)} ms x${r.count}  first ${rel(r.at)}  ${r.name}`);
+    }
+  }
+}
 
 // passes
 const passes = events.filter((e) => e.event === 'dm-pass').map((e) => {
@@ -156,4 +227,4 @@ if (report.demandNow) {
   console.log(`\nAT DOWNLOAD  workers (WASM MB): ${(report.demandNow.workers ?? []).map((w) => w.wasm + '/' + w.need).join(' ')}  zones open ${report.demandNow.zonesOpen}, market packs ${report.demandNow.marketPacksOpen}`);
   if ('load' in report.demandNow) console.log(`  load in hand: ${JSON.stringify(report.demandNow.load)}\n  shown: ${JSON.stringify(report.demandNow.shown)}`);
 }
-if (args.includes('--events')) { console.log('\nALL EVENTS'); for (const e of events) console.log(`  ${rel(e.at)}  ${e.source} ${e.event} ${JSON.stringify(e.detail ?? '').slice(0, 200)}`); }
+if (args.includes('--events')) { console.log('\nALL EVENTS'); for (const e of events) console.log(`  ${rel(e.at)}  ${e.source} ${e.event} ${JSON.stringify(e.detail ?? '').slice(0, e.event.startsWith('frame-') ? undefined : 200)}`); }

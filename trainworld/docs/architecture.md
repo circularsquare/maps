@@ -767,13 +767,32 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   longest period timed on the page, or 30 minutes before one of this solve's has ended. The track model's
   `load` posts its steps (sim/src/progress.rs) as `loadStep` (a counted one, an old save's conversion, also carries its
   unit for the converting card), which counts as alive and names the step.
-- **Freeze diagnostics**: `?diagnostics=1` opts this browser into a local recorder, kept on
-  after reload until **Stop recording** or `?diagnostics=0`. A separate worker keeps bounded edit
-  checkpoints and page/clock heartbeat gaps in IndexedDB, so a reload can export the lead-up from
-  **Download diagnostics**. Each session records the build, commit count and channel it ran (`game/buildInfo.ts`).
-  Nothing is uploaded. Background throttling and sleep can also produce
-  heartbeat gaps. `game/freezeTrace.ts`, `workers/freezeTrace.worker.ts`; use and limits in
-  [notes/T-3385.md](../notes/T-3385.md).
+
+#### Freeze diagnostics
+
+`?diagnostics=1` opts this browser into a local recorder, kept on
+after reload until **Stop recording** or `?diagnostics=0`. A separate worker keeps bounded edit
+checkpoints and page/clock heartbeat gaps in IndexedDB, so a reload can export the lead-up from
+**Download diagnostics**. Each session records the build, commit count and channel it ran (`game/buildInfo.ts`).
+Nothing is uploaded. Background throttling and sleep can also produce
+heartbeat gaps. `game/freezeTrace.ts`, `workers/freezeTrace.worker.ts`; use and limits in
+[notes/T-3385.md](../notes/T-3385.md).
+
+Only while recording, `game/frameTrace.ts` counts visible frame intervals over 25, 33, 50 and 100 ms,
+their median and worst, and drawn train corrections (hide, back, jump) per minute. Hiding or stopping
+ends a partial minute. Supported browsers also report long animation frames (at least 50 ms), blocking,
+script and layout time and the five longest scripts. A visible gap over 50 ms between frames is an event
+of its own, with the time the page was busy in it (its long animation frames; under 50 ms reads 0), the game
+minute, what the last draw sent (where the strokes came from, how many, the redraw count, bytes uploaded so
+far) and the card's last time, which is from a few frames earlier. All these events capture the current activity without
+place or player names. Lines count unhidden network lines and trains count trips submitted to draw,
+before GPU clipping. The worker keeps up to 3,000 slow frames and minute summaries combined and
+3,000 gaps separately. Each of three previous sessions exports up to 1,500 of each group alongside
+its usual 800 other events.
+
+`tools/diag_report.mjs` ranks minutes and script positions by activity. For source locations, pass
+`--dist <folder>` with a separate build of that commit made with `--sourcemap hidden`, including the
+matching JavaScript. A changed asset hash is reported and ambiguous matches are refused.
 
 #### Rust panics
 

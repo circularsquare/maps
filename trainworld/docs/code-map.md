@@ -189,7 +189,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `saveState.ts`, `saveSafety.ts`, `openFailures.ts`: save slot, persistent storage, open errors
 - `memoryCheck.ts`, `memoryEstimate.ts`: memory estimate, refusal
 - `lighter.ts`, `oomRetry.ts`: the step a save opens on after stopping unexpectedly, and opening it again
-- `freezeTrace.ts` records main-thread freezes. `diagnostics.ts` and `diagnosticsExport.ts` cover downloads. `buildInfo.ts` identifies the build in reports and pings.
+- `freezeTrace.ts` records main-thread freezes. `frameTrace.ts` samples frame intervals and long animation frames when recording. `diagnostics.ts` and `diagnosticsExport.ts` cover downloads. `buildInfo.ts` identifies the build in reports and pings.
 - `playerAway.ts` detects idle or hidden tabs. `playtime.ts` sends pings and `hoursPlayed.ts` keeps browser hours. `modded.ts` excludes modded games from leaderboards.
 - Import `trackStorage.ts` first in `app/src/main.ts`, before any storage read. It uses the channel from `trackBuild.ts` to separate beta slot, keep, update and score keys. UI settings and account credentials stay shared.
 - `bridge.ts`: semantic JSON bridge (`window.trainsworld.bridge`)
@@ -423,7 +423,7 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `realRoute.worker.ts`: real-network A* router and fitter
 - `diagram.worker.ts`, `ferryWater.worker.ts`, `placeSearch.worker.ts`: diagram layout, ferry water, sharded place search
 - `outlineTopo.worker.ts`, `shadeMesh.worker.ts`, `countryNear.worker.ts`: outline topology, shade triangulation, nearby countries
-- `demFlat.worker.ts`, `freezeTrace.worker.ts`: flat-ground hillshade mask and blur, and freeze trace
+- `demFlat.worker.ts`, `freezeTrace.worker.ts`: flat-ground hillshade mask and blur, and freeze trace (event limits in `traceRetention.ts`)
 - `gzip.ts`, `gzip.worker.ts`, `gzipCore.ts`, `packZip.ts`, `rangeFetch.ts`, `patientFetch.ts`, `fetchLine.ts`: gzip inflate, multi-member Range fetches, retries, the pack downloads' one line
 - `wasmInit.ts`, `workerWarm.ts`, `startFiles.ts`, `wholeFiles.ts`: shared WASM loader, worker warm-up, what the worker clients ask of it, and the rule for trying a download again
 
@@ -514,7 +514,7 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 ### Benches, deploy and tables
 
 - `perf_bench.mjs`, `edit_bench.mjs` and `fps_bench.mjs` share `bench_gate.mjs` for core claims, whether times count, dist and page verification and hidden source maps. `perf_compare.mjs` owns comparison rules.
-- `diag_report.mjs`: reads player diagnostics downloads
+- `diag_report.mjs`: reads player diagnostics downloads and ranks slow frames (`--dist` for source locations)
 - `frontier.py`, `frontier_chart.py`, `frontier_fares.ts`, `frontier_shim.js`: mode frontier runner and chart
 - `deploy.py`, `packzip.py`, `keep_assets.py`, `r2_purge.py`: R2/website publish, pack gzip, asset retention, R2 cleanup
 - `release/builds.py` maps build ids to releases. `release/new_zones_map.py` is the only release script workers may run. It writes to the worker's scratch folder by default. Gemini workers must omit `--out`.

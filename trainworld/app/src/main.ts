@@ -135,7 +135,9 @@ import { ModelStopped } from "./ui/ModelStopped";
 import { invariantRows } from "./game/runtimeInvariants";
 import { lighter } from "./game/lighter";
 import { openLighter, retryDiedLoad, retryLoadsInPage } from "./game/oomRetry";
-import { solving } from "./game/demand";
+import { demandUpdating, solving } from "./game/demand";
+import { onRecordingStop, trace, tracing } from "./game/freezeTrace";
+import { startFrameTrace } from "./game/frameTrace";
 import { MapSky, TopBar } from "./ui/TopBar";
 import { cycleDemandEnd, MapTopLeft } from "./ui/DemandSelector";
 import { diagramShown, startDiagramView } from "./diagram/view";
@@ -590,6 +592,22 @@ const hiddenNums = computed(() => {
   if (blueprintsOff.value && w) for (const l of w.save.lines) { const st = w.lineStats[l.id]; if (st?.bus && st.status === "planned") out.add(l.num); }
   return out;
 });
+if (tracing()) onRecordingStop(startFrameTrace(trace, renderer.guard.steadyCounts, () => {
+  const d = display.peek();
+  const ids = renderer.net?.lineIds ?? [];
+  const hidden = hiddenNums.peek();
+  return {
+    speed: clock.rate(), paused: !clock.running.peek(), zoom: +map.getZoom().toFixed(1), moving: map.isMoving(),
+    tool: tool.peek(), panel: selection.peek()?.kind ?? tab.peek(),
+    demand: d.commuters ? d.commuterEnd : "off", calculating: demandUpdating.peek(),
+    loading: !!document.querySelector(".loading-card"),
+    lines: hidden.size ? ids.reduce((n, id) => n + Number(!hidden.has(Number(id))), 0) : ids.length,
+    trains: renderer.net ? renderer.trainInstances : 0,
+  };
+}, () => ({
+  gameMinute: clock.minute.peek() % 1440, from: { ...renderer.mapStrokesFrom }, instances: renderer.strokeInstances,
+  redraws: renderer.strokeRedraws, upBytes: renderer.gpuBytes.up, gpuMs: renderer.gpuMs,
+})));
 effect(() => {
   const w = world.value;
   // (T-4150 stage 2: the stations by id only once a hidden level or kind asks)

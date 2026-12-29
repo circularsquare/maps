@@ -13,6 +13,7 @@ Anita, 12-29: "idk when it feels choppy. but its jst on big saves. maybe i could
 5. Step 4: the worker already sums `trains:steady:*` for the session. The minute's event carries how much each of hide, back and jump grew in that minute. They are the drawn trains' own corrections; clock re-bases are not in them.
 6. The unit test's comment cites a real heading: make "Freeze diagnostics" a `####` heading in architecture.md.
 7. Two short game checks, with and without the flag, are approved.
+8. Keep frame-gap events with page busy time, stroke and upload totals and graphics card time in milliseconds, with their own retention allowance.
 
 **Rule.** While the freeze recorder is on (`?diagnostics=1`), every slow frame is kept with what ran in it and what the player was doing, and every minute of play has a count of its frames. With the recorder off nothing runs: no observer, no frame loop. Exceptions: none.
 
