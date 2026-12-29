@@ -1,6 +1,6 @@
 # T-8252 plan: a stop only one direction makes is marked as such
 
-By the track lead, 12-29, after `T-8065-line50-review.md` (Opus) and `T-8252-lines.md`. Master as of 86cd9dc41 (T-8065 landed). My runs are on copies in memory, on the WASM built 12-29 07:23, before that landing. Checked (`T-8252-check.md`, pass with fixes, all worked in). Scripts: `artifacts/trainworld/scratch/track-lead/e183.mjs` to `e192.mjs`.
+By the track lead, 12-29, after `T-8065-line50-review.md` (Opus) and `T-8252-lines.md`. Master as of 86cd9dc41 (T-8065 landed). My runs are on copies in memory, on the WASM built 12-29 07:23, before that landing. Checked (`T-8252-check.md`, pass with fixes, all worked in; change 7 and the tests of the notice came later and passed a second check, `T-8252-check-2.md`). Scripts: `artifacts/trainworld/scratch/track-lead/e183.mjs` to `e192.mjs`.
 
 ## What was found
 
@@ -8,7 +8,8 @@ By the track lead, 12-29, after `T-8065-line50-review.md` (Opus) and `T-8252-lin
 - **Line 50** (Rohu to Tallinn Baltic station, way back also at Toompuiestee): the same edit makes the way out call at Toompuiestee too, 1 of 1 where both ways took the new stop. On that build a rename, or Exact on and off, took it off the list; the rename is mended by T-8065, Exact on and off is not (read from `listed`, not run).
 - **The mark cures it** (`e185.mjs`): Line 50's stop marked by the game's own click for one-way stops, then a rename and Exact on and off: list and runs unchanged. An added stop elsewhere (that line then had no route, so only its lists count) left Toompuiestee on the way back alone.
 - **How many:** 59 saves, about 2,750 two-way lines not on Exact. Only these two, both in one player's game. The 16 entries are 5 lines, 4 of them on Exact (Helsinki 49, two in São Paulo, one in Seoul). Those four don't lose the stop: Exact off keeps the runs on all four, and taking a stop off and putting it back lost nothing on the three tried.
-- **How a line gets there today** (read, not run): Exact on, a stop taken out of one way, Exact off. `set_line_exact` marks nothing.
+- **How a line gets there today** (run, `e195.mjs`): any Exact line whose way back alone makes a stop, switched off Exact. Helsinki Line 49, then a new station both ways use: the way back drops Toompuiestee and the line runs on. São Paulo R3, the same: the way out starts calling at Rua Paulo Afonso, 4 of 4. While they stay on Exact neither happens. `set_line_exact` marks nothing.
+- **The notice reads the list, not the ways.** Line 36 loses two stops without a word, because the list didn't have them. Line 49 on Exact is told that it lost Rohu when a new end is added past it, though the way back still calls there.
 - **No stop fails `can_one_stop`** among the third-case stops in those saves.
 
 ## The rule underneath
@@ -27,6 +28,14 @@ Nothing simpler works: without the mark, a stop the player gave one way and one 
 6. **`runs.rs#resplit`:** the guard's second half (a stop of run 1 missing from `stops`) goes, since the list has them all now. The first half (`shared_order_differs`) stays.
 
 **A stop that can't be marked** (`can_one_stop` false and the track doesn't force it, such as a dead-end station only the way back runs into; none in the saves): the builder writes this one as a test first: an Exact line with such a way back, Exact off. If it stops running once the third case is gone, the case stays for exactly those stops (`!can_one_stop`), with a comment, and the report says so. No other kept branch.
+
+7. **`world/impact.rs`, `Frozen::capture` and `diff_impact`:** "lost a stop" compares the stations either way calls at (`RunStop::serves` in both runs, once each; the list only for a line with no runs), before and after, where today it compares the lists. `Frozen::stops` holds those stations. A stop that one way drops and the other keeps isn't lost and gets no notice. "Stop moved" and its own `runs` stay as they are. Any other reader of `Frozen::stops` is listed in the report with what it gets now.
+
+## What the player is told when a stop does go
+
+After this change no edit elsewhere takes such a stop off. When one really goes (its station deleted, or its track gone), the existing notice names that station, on Exact lines too. No new text.
+
+**A line that has already lost its stops this way gets nothing back.** The save holds no trace of them. The player adds them again with Shift click.
 
 ## Every reader (grep, master)
 
@@ -70,6 +79,7 @@ All inside `t7500_staggered_one_sided_stops_keep_street_order` in `runs_tests.rs
 - a new station both ways pass is added: the way back still calls at its own stop, the way out doesn't, the line runs;
 - a loop run both ways whose laps start at different stations, neither on the other lap: loads and runs as before;
 - a planned line on planned stations, Exact off: the mark is set;
+- the notice: a stop only the way back made, its station deleted, on an Exact line whose list lacks it: "lost a stop" names it; an Exact line given a new end past its old one: no "lost a stop" for the old end;
 - a station whose track forces one way isn't marked, and becomes a stop both ways when its track allows both (an existing test may show this already; then name it).
 
 Plus the test of the stop that can't be marked. Expected results on existing tests that change: the premise `line_exact_asymmetric` in the T-8065 half (true, now false). `t6537_open_oval_runs_one_lap` and `t5416_*` are on Exact and must not change. Any other changed expectation is a stop.
@@ -86,12 +96,13 @@ Done: Rust tests (`agent_cargo.py test --full`), typecheck, `held-saves.mjs` (it
 - `trainworld/sim/src/track/perdir.rs#keep_backs`
 - `trainworld/sim/src/track/wasm/lines.rs#set_line_exact`
 - `trainworld/sim/src/track/wasm/saves.rs#load`
+- `trainworld/sim/src/track/world/impact.rs#diff_impact#capture`
 - `trainworld/sim/src/track/save.rs#ONE_WAY_MARKS_LEVEL` (new)
 - `trainworld/sim/save-levels/T-8252.level` (new)
 - `trainworld/sim/src/track/runs_tests.rs`
 - `trainworld/docs/track-rules.md` (row D3's code column names `simple_asymmetric`; its wording stays)
 - `trainworld/docs/track-and-service.md` (the sentence naming `simple_asymmetric`, and the one on switching Exact off)
 
-Changelog: one item, "Adding a stop could make trains skip stops that only one direction makes" (the orchestrator words it). Estimate: 60 to 80 minutes. Astra can build it, with an Opus review.
+Changelog: one item, "Adding a stop could make trains skip stops that only one direction makes" (the orchestrator words it). Estimate: 70 to 90 minutes. Astra can build it, with an Opus review.
 
 VERDICT: simplest
