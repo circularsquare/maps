@@ -1,5 +1,11 @@
 # The small trips bar fills evenly and keeps one text
 
+**Calls after the check (12-29, T-8327-check.md); where the text below differs, these hold.**
+- `demandWork` and every other signal left without a reader goes; `editHeld` stays for the recorder (demandTrace.ts), its test unchanged. `statusTag.recomputingHere` is rewritten in place to "Calculating trips…"; the other five strings go.
+- An edit's wait counts as moving in demandProgress.ts (162, 169), so the bar ticks while only an edit runs.
+- The test's comment cites ui-panels.md "Status and busy tags". Commands: `npm run typecheck --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/game/tripsWait.test.ts`, the same for `src/workers/demandKept.test.ts`, `node --experimental-strip-types trainworld/checks/load-bar-model.mjs`. The game look is ours, on player-big.save.
+- Starts once T-8323 is on master (loading.ts, loadBarCore.ts), with Anita's answers to a-2026-12-29-50 (stays until all cities are done) and -51 (a day behind goes to the hover). She has seen the new texts in chat, 12-29.
+
 Design, 12-29. Build after T-8323 has landed. Waits for Anita's answers in part 6.
 
 Anita, 12-29: "often the bar looks like 95% full but it says like 6 min left. which is just a bit sad. also it often flips between 'calculating trips here' 'calculating trips after your change' 'calculating trips in 356 cities' and it doesnt always really feel connected to actual player input".
