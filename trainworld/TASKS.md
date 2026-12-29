@@ -71,7 +71,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: A stop click on a busy trunk laying a turnback no longer reworks trains until leaving Edit stops; passing loops and planned track leave trains alone until Construct.
   - Other: notes/T-7229-diagnosis3.md lists the places. Design: notes/T-7229-design2.md, option 2 (Anita 12-27, 'ok yes lets do neat': a planned crossover is a real junction from the start); a fresh plan first, stop if it leaves the code no simpler. Passing loops and planned track too (from T-7244, her yes 12-20: 'if it simplifies / makes things more consistent'). Old code: scratch/treesweep-2026-12-23/t7229 Plan: notes/T-7229-plan3.md
 - T-7695 [P3] {L:edit-speed} Quick numbers for an edit made during a long recalculation
-  - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. It needs a new design.
+  - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. Two designs, 12-28: notes/T-7695-design.md. First one measurement: how often the city's own first answer comes within 20 seconds of an edit.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
 - T-7973 [P2] {L:edit-speed} {waits:T-7911; then the track lead plans its fourth part} Pointing at a platform trains can reach is quick
@@ -239,7 +239,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8212 [P2] {L:other-modes} Cable car fixes from Anita's first lines (taking, 2026-12-28, agent t8212)
+- T-8212 [P2] {L:other-modes} Cable car fixes from Anita's first lines
   - Context: Anita built her first cable cars 12-28. A new line's default headways are kept per mode for only some modes, so her cable car default went onto a new train line. Also the cabin's load gauge, uneven riders, no hills row, first ring at 500 m, raspberry color. notes/T-8212-plan.md.
   - Goal: Every mode has its own default headways, and cable cars look the way she asked
 - T-8213 [P3] {L:other-modes} {waits:T-8181 on master, same drawing code} Cable cars go round at the end station
@@ -304,12 +304,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-7690 [P3] {L:fares} No country counts as poorer than 0.02 of the US
+- T-7690 [P3] {L:fares} No country counts as poorer than 0.02 of the US (taking, 2026-12-28, agent t7690)
   - Context: You, 12-24: "we should probably floor income (used in all purposes) to liek 0.02". Nine countries in the game are under it at market rates, Nigeria, Pakistan and Afghanistan among them. It raises their default fares; no trip counts change.
   - Goal: Every use of national income has the same floor, and the nine countries' fares, costs and rail share look sensible
   - Other: notes/T-7690.md
 - T-4248 [P3] {L:track-drawing} Track across the 180th meridian
-  - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 were paused 11-29; Anita 12-28: "also maybe something we could work on". Two players asked (an Aleutian line, ferries US to Japan). Read again 12-28: 21-33 builder hours in five landings, ferries and buses 6-9 more (notes/T-4248-scope-2026-12-28.md). Also the refusal within 5 degrees of a pole.
+  - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 were paused 11-29; Anita 12-28: "also maybe something we could work on". Two players asked (an Aleutian line, ferries US to Japan). Read again 12-28: 21-33 builder hours in five landings, ferries and buses 6-9 more (notes/T-4248-scope-2026-12-28.md). Landing 1's plan, not checked yet: notes/T-4248-L1-plan.md; it touches about 50 sim files, so it goes when little track work is in flight. Also the refusal within 5 degrees of a pole.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
@@ -476,7 +476,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search (taking, 2026-12-28, agent t7697c)
+- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
   - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-building and code-map, last track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
@@ -505,7 +505,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
-- T-8110 [P2] {L:airports} {waits:world data's word tonight, 12-28 (its big run)} Dublin and 24 other airports get airport trips
+- T-8110 [P2] {L:airports} {waits:world data's word tonight, 12-28 (its big run)} Dublin and 24 other airports get airport trips (taking, 2026-12-28, agent t8110b)
   - Context: Counts for 15 airports and Dublin's 0.95 are in the table. Left: one airports pass over their zones, cross_everyday, freeze and sync. Eleven airports still have no row: UBN, AVV and VVI have a rough figure, the other eight none (notes/T-8110.md).
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
