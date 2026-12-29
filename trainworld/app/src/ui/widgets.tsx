@@ -16,7 +16,7 @@ import { TRACK_TYPES } from "../game/trackKinds";
 import { knock } from "../game/world";
 import { transitName, transitParts, type TransitMode, type TransitShares } from "../game/transitModes";
 import type { Signal } from "@preact/signals";
-import { t, type MessageKey } from "../i18n";
+import { t, tNumber, type MessageKey } from "../i18n";
 import { tipKeys } from "./tip";
 import { mobileDevice } from "../workers/deviceMemory";
 import { composing, LEVEL_DOWN_KEY, LEVEL_UP_KEY } from "../game/keys";
@@ -120,10 +120,11 @@ export function shakeEl(el: HTMLElement | null) {
  * starts with, `tip` the value's hover. `onStep` returns false for a step refused (T-1844): the
  * stepper shakes and the refusal knock plays; a promise of false is an edit the worker refused.
  * `sizes`: the values it steps through, the box then as wide as the widest of them. */
-export function Stepper(p: { value: ComponentChildren; sizes?: readonly string[]; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
+export function Stepper(p: { value: ComponentChildren; sizes?: readonly string[]; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; jumpDiv?: number; type?: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
   // T-3742: `steps`: a click's step, with Shift and with Ctrl, and the hover's line saying so
   const by = (e: MouseEvent) => (p.steps ? p.steps.by[e.ctrlKey ? 2 : e.shiftKey ? 1 : 0] : p.jump ? (e.ctrlKey ? 20 : e.shiftKey ? 5 : 1) : 1);
-  const jump = mobileDevice() ? undefined : p.steps ? p.steps.tip : p.jump ? (p.jumpUnit ? t("widgets.jumpUnit", { unit: p.jumpUnit }) : t("widgets.jump")) : undefined;
+  const d = p.jumpDiv ?? 1;
+  const jump = mobileDevice() ? undefined : p.steps ? p.steps.tip : p.jump ? (p.jumpUnit ? t("widgets.jumpUnit", { shift: tNumber(5 / d), ctrl: tNumber(20 / d), unit: p.jumpUnit }) : t("widgets.jump")) : undefined;
   const tip = (own?: string) => (own && jump ? own + "\n" + jump : own ?? jump);
   const box = useRef<HTMLSpanElement>(null);
   // T-1844: a step that returns false was refused (a limit, or no money): the stepper shakes and the

@@ -3809,7 +3809,7 @@
   "widgets.circle": "Cercle",
   "widgets.diamond": "Losange",
   "widgets.jump": "Maj+clic pour 5, Ctrl+clic pour 20",
-  "widgets.jumpUnit": "Maj+clic pour 5 {unit}, Ctrl+clic pour 20 {unit}",
+  "widgets.jumpUnit": "Maj+clic pour {shift} {unit}, Ctrl+clic pour {ctrl} {unit}",
   "widgets.less": "Moins : {label}",
   "widgets.level": "Niveau {level}",
   "widgets.more": "Plus : {label}",

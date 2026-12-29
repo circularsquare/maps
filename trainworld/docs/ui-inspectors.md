@@ -332,6 +332,11 @@ Trains / Headway switch in the heading chooses what the player sets.
   one under that setting the limit with the shake. One left under the floor by a line that grew, or by a weekend percent
   over 100, runs the floor's vehicles. With the round trip unknown there is no floor and no step goes under 1 min.
 - A headway cell's hover gives the round trip and its waiting where the row's is over 5% longer than the shortest row's.
+- On a two-way loop whose two sets share track in the same direction (`loopMeet`, from `LineSvc::loop_meet`), the headway
+  shown and typed in the schedule table, its track-limit hover and the period-join prompt are the gap on the shared track
+  (half the per-set headway; steps move by 30 s where others move by 1 min, Shift-click by 2.5 min and Ctrl-click by 10 min,
+  and the longest reads 2 hours), with a hover noting that trains alternate direction on the loop. Everything stored behind
+  the panel (counts, headways per set, new-line defaults, offsets) stays per set.
 
 **Both**
 

@@ -3986,7 +3986,7 @@
   "widgets.diamond": "Diamond",
   "widgets.fewer": "Fewer {label}",
   "widgets.jump": "Shift-click for 5, Ctrl-click for 20",
-  "widgets.jumpUnit": "Shift-click for 5 {unit}, Ctrl-click for 20 {unit}",
+  "widgets.jumpUnit": "Shift-click for {shift} {unit}, Ctrl-click for {ctrl} {unit}",
   "widgets.less": "Less {label}",
   "widgets.level": "Level {level}",
   "widgets.levelDown": "Down a level",

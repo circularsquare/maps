@@ -3809,7 +3809,7 @@
   "widgets.circle": "Cercle",
   "widgets.diamond": "Rombe",
   "widgets.jump": "Maj+clic: 5, Ctrl+clic: 20",
-  "widgets.jumpUnit": "Maj+clic: 5 {unit}, Ctrl+clic: 20 {unit}",
+  "widgets.jumpUnit": "Maj+clic: {shift} {unit}, Ctrl+clic: {ctrl} {unit}",
   "widgets.less": "Menys: {label}",
   "widgets.level": "Nivell {level}",
   "widgets.more": "Més: {label}",

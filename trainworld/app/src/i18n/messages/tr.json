@@ -3809,7 +3809,7 @@
   "widgets.circle": "Daire",
   "widgets.diamond": "Eşkenar dörtgen",
   "widgets.jump": "Shift+tıkla: 5, Ctrl+tıkla: 20",
-  "widgets.jumpUnit": "Shift+tıkla: 5 {unit}, Ctrl+tıkla: 20 {unit}",
+  "widgets.jumpUnit": "Shift+tıkla: {shift} {unit}, Ctrl+tıkla: {ctrl} {unit}",
   "widgets.less": "Daha az {label}",
   "widgets.level": "Seviye {level}",
   "widgets.more": "Daha fazla {label}",

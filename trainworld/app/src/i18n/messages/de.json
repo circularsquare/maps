@@ -3809,7 +3809,7 @@
   "widgets.circle": "Kreis",
   "widgets.diamond": "Raute",
   "widgets.jump": "Umschalt-Klick für 5, Strg-Klick für 20",
-  "widgets.jumpUnit": "Umschalt-Klick für 5 {unit}, Strg-Klick für 20 {unit}",
+  "widgets.jumpUnit": "Umschalt-Klick für {shift} {unit}, Strg-Klick für {ctrl} {unit}",
   "widgets.less": "Weniger {label}",
   "widgets.level": "Ebene {level}",
   "widgets.more": "Mehr {label}",

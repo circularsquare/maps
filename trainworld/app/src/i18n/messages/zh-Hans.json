@@ -3809,7 +3809,7 @@
   "widgets.circle": "圆形",
   "widgets.diamond": "菱形",
   "widgets.jump": "Shift点击增减5，Ctrl点击增减20",
-  "widgets.jumpUnit": "Shift点击增减5{unit}，Ctrl点击增减20{unit}",
+  "widgets.jumpUnit": "Shift点击增减{shift}{unit}，Ctrl点击增减{ctrl}{unit}",
   "widgets.less": "减少{label}",
   "widgets.level": "层级{level}",
   "widgets.more": "增加{label}",

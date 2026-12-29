@@ -764,6 +764,10 @@ impl TrackApi {
     pub fn line_one_way(&self, line: u32) -> bool {
         self.svc_geom(line).is_some_and(|l| l.one_way)
     }
+    /// Whether a two-way loop's two sets share same-direction track (`LineSvc::loop_meet`).
+    pub fn line_loop_meet(&self, line: u32) -> bool {
+        self.svc_geom(line).is_some_and(|l| l.loop_meet.is_some())
+    }
     /// T-2981: run a line's loop one way or both ways. Kept on an open line for when it closes.
     pub fn set_line_one_way(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };

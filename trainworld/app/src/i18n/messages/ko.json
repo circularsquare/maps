@@ -3809,7 +3809,7 @@
   "widgets.circle": "원",
   "widgets.diamond": "마름모",
   "widgets.jump": "Shift+클릭 5씩, Ctrl+클릭 20씩",
-  "widgets.jumpUnit": "Shift+클릭 5{unit}씩, Ctrl+클릭 20{unit}씩",
+  "widgets.jumpUnit": "Shift+클릭 {shift}{unit}씩, Ctrl+클릭 {ctrl}{unit}씩",
   "widgets.less": "{label} 감소",
   "widgets.level": "레벨 {level}",
   "widgets.more": "{label} 증가",

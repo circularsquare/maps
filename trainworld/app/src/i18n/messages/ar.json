@@ -4119,7 +4119,7 @@
   "widgets.diamond": "معيّن",
   "widgets.fewer": "تقليل {label}",
   "widgets.jump": "Shift+نقر لـ 5، Ctrl+نقر لـ 20",
-  "widgets.jumpUnit": "Shift+نقر لـ 5 {unit}، Ctrl+نقر لـ 20 {unit}",
+  "widgets.jumpUnit": "Shift+نقر لـ {shift} {unit}، Ctrl+نقر لـ {ctrl} {unit}",
   "widgets.less": "تقليل {label}",
   "widgets.level": "المستوى {level}",
   "widgets.levelDown": "خفض مستوى",

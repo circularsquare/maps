@@ -3809,7 +3809,7 @@
   "widgets.circle": "Lingkaran",
   "widgets.diamond": "Wajik",
   "widgets.jump": "Shift+klik untuk 5, Ctrl+klik untuk 20",
-  "widgets.jumpUnit": "Shift+klik untuk 5 {unit}, Ctrl+klik untuk 20 {unit}",
+  "widgets.jumpUnit": "Shift+klik untuk {shift} {unit}, Ctrl+klik untuk {ctrl} {unit}",
   "widgets.less": "Kurangi {label}",
   "widgets.level": "Level {level}",
   "widgets.more": "Tambah {label}",

@@ -33,7 +33,7 @@ import { dayViewRow, dayViewStart, TrainTable, useRelated } from "./TrainTable";
 import { AutoSpace, ResetMoves } from "./TrainMove";
 import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
-import { dailyCount, NO_LIMITS, oneCount, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
+import { dailyCount, headwaySets, NO_LIMITS, oneCount, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
 import { depDirection, hasRunningAt, StationTimetableBody } from "./StationTimetable";
 import { runsOf } from "../../game/lineRuns";
 import { crowdingShown } from "./CrowdingPanel";
@@ -222,10 +222,11 @@ function switchPeriods(l: LineInput, to: number, line: boolean, from: number, af
   let text: string;
   if (!line) text = t("schedulePanel.joinAskGame", { rows, count });
   else {
+    const st = world.value!.lineStats[l.id];
     const auto = rowHeadwayShown(l.id), trains = rowTrainsShown(l.id) ?? [];
     const h = auto ? Math.min(...join.map((r) => auto[r]).filter((x) => x > 0)) : 0;
-    text = auto && Number.isFinite(h) && h > 0 ? t("schedulePanel.joinAskHeadway", { rows, count, headway: headwaySet(h) })
-      : t("schedulePanel.joinAskTrains", { rows, count, trains: vehiclesText(vehicleOf(world.value!.lineStats[l.id]), Math.max(0, ...join.map((r) => trains[r] ?? 0))) });
+    text = auto && Number.isFinite(h) && h > 0 ? t("schedulePanel.joinAskHeadway", { rows, count, headway: headwaySet(h / headwaySets(st)) })
+      : t("schedulePanel.joinAskTrains", { rows, count, trains: vehiclesText(vehicleOf(st), Math.max(0, ...join.map((r) => trains[r] ?? 0))) });
   }
   ask.value = { text, yes: t("schedulePanel.usePeriods", { n: after }), no: t("schedulePanel.keepPeriods", { n: from }), run: send };
 }

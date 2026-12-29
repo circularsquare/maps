@@ -627,6 +627,7 @@ fn t6545_end_loop_even_spacing_periods_daily_weekend() {
     let check_even = |a: &TrackApi, what: &str| {
         let ls = &a.w.svc.lines[id as usize];
         assert!(ls.loop_meet.is_some(), "{what}: expected loop_meet");
+        assert!(a.line_loop_meet(id), "{what}: expected line_loop_meet");
         let lat = a.w.svc.lattice(&a.w.net, id as usize).unwrap();
         // Check every worked slot on weekdays and weekends.
         for (day_kind, tph, off) in [("weekday", lat.tph, lat.off), ("weekend", lat.rest_tph, lat.rest_off)] {
@@ -673,6 +674,8 @@ fn t6545_end_loop_even_spacing_periods_daily_weekend() {
             assert!((gap - 3600.0).abs() < 60.0, "daily stop {k} dep {i}: gap={gap:.1}s");
         }
     }
+    assert_eq!(s.a.set_line_one_way(id, true), 0, "{}", s.a.issues());
+    assert!(!s.a.line_loop_meet(id), "one-way end loop has only one set");
 }
 
 #[test]
@@ -689,6 +692,7 @@ fn t6545_double_ring_both_ways_keeps_zero_offset() {
     let ls = &s.a.w.svc.lines[id as usize];
     assert!(ls.running && ls.paired());
     assert_eq!(ls.loop_meet, None, "a circle has no shared same-direction track");
+    assert!(!s.a.line_loop_meet(id), "a circle has no loop_meet");
     let lat = s.a.w.svc.lattice(&s.a.w.net, id as usize).unwrap();
     assert_eq!(lat.off, [0.0; SLOTS]);
     assert_eq!(lat.rest_off, [0.0; SLOTS]);
@@ -735,6 +739,7 @@ fn t6545_barbell_both_ways_even_at_first_middle_stop() {
     let ls = &a.w.svc.lines[id as usize];
     assert!(ls.running && ls.paired(), "barbell must be a two-way loop");
     assert!(ls.loop_meet.is_some(), "barbell shares middle track in the same direction");
+    assert!(a.line_loop_meet(id), "barbell exposes line_loop_meet");
     let lat = a.w.svc.lattice(&a.w.net, id as usize).unwrap();
     // First stop in the middle going east: a0 followed by b.
     let find_east = |r: usize| {

@@ -3809,7 +3809,7 @@
   "widgets.circle": "Círculo",
   "widgets.diamond": "Rombo",
   "widgets.jump": "Shift+clic para 5, Ctrl+clic para 20",
-  "widgets.jumpUnit": "Shift+clic para 5 {unit}, Ctrl+clic para 20 {unit}",
+  "widgets.jumpUnit": "Shift+clic para {shift} {unit}, Ctrl+clic para {ctrl} {unit}",
   "widgets.less": "Menos {label}",
   "widgets.level": "Nivel {level}",
   "widgets.more": "Más {label}",

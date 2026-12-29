@@ -3809,7 +3809,7 @@
   "widgets.circle": "円",
   "widgets.diamond": "ひし形",
   "widgets.jump": "Shiftクリックで5、Ctrlクリックで20",
-  "widgets.jumpUnit": "Shiftクリックで5{unit}、Ctrlクリックで20{unit}",
+  "widgets.jumpUnit": "Shiftクリックで{shift}{unit}、Ctrlクリックで{ctrl}{unit}",
   "widgets.less": "{label}を減らす",
   "widgets.level": "高さ{level}",
   "widgets.more": "{label}を増やす",

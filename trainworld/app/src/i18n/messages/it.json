@@ -3986,7 +3986,7 @@
   "widgets.diamond": "Rombo",
   "widgets.fewer": "Meno {label}",
   "widgets.jump": "Maiusc+clic per 5, Ctrl+clic per 20",
-  "widgets.jumpUnit": "Maiusc+clic per 5 {unit}, Ctrl+clic per 20 {unit}",
+  "widgets.jumpUnit": "Maiusc+clic per {shift} {unit}, Ctrl+clic per {ctrl} {unit}",
   "widgets.less": "Meno {label}",
   "widgets.level": "Livello {level}",
   "widgets.levelDown": "Scendi di un livello",

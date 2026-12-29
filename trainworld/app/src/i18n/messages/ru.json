@@ -3809,7 +3809,7 @@
   "widgets.circle": "Круг",
   "widgets.diamond": "Ромб",
   "widgets.jump": "Shift+щелчок: 5, Ctrl+щелчок: 20",
-  "widgets.jumpUnit": "Shift+щелчок: 5 {unit}, Ctrl+щелчок: 20 {unit}",
+  "widgets.jumpUnit": "Shift+щелчок: {shift} {unit}, Ctrl+щелчок: {ctrl} {unit}",
   "widgets.less": "Уменьшить: {label}",
   "widgets.level": "Уровень {level}",
   "widgets.more": "Увеличить: {label}",

@@ -391,6 +391,8 @@ export interface ClockLine {
   runsOn?: [number, number];
   /** T-2981: a loop that runs one way (`TrackApi::line_one_way`) */
   oneWay: boolean;
+  /** Whether a two-way loop's two sets share same-direction track (`TrackApi::line_loop_meet`); absent when false */
+  loopMeet?: true;
   /** T-2987: the line's speed limit, km/h; 0 for none (`TrackApi::line_limit`) */
   limit: number;
   /** T-3758: its rides pay the distance fare where the game has fare zones (`TrackApi::line_fare_dist`); absent:

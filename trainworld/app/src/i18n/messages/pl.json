@@ -3988,7 +3988,7 @@
   "widgets.diamond": "Romb",
   "widgets.fewer": "Mniej: {label}",
   "widgets.jump": "Shift+klik: 5, Ctrl+klik: 20",
-  "widgets.jumpUnit": "Shift+klik: 5 {unit}, Ctrl+klik: 20 {unit}",
+  "widgets.jumpUnit": "Shift+klik: {shift} {unit}, Ctrl+klik: {ctrl} {unit}",
   "widgets.less": "Mniej: {label}",
   "widgets.level": "Poziom {level}",
   "widgets.levelDown": "Poziom w dół",
