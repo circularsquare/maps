@@ -1,0 +1,4 @@
+# T-8271 plan
+
+**Call made mid-build, 12-29 11:39 (orchestrator, answering t8271's question 1):** OK: keep the baked walk baselines fixed and charge the car in every live choice for airport trips on the ground, inside a zone and across zones (the regional pass too). Trips between cities by plane stay as they are, including the drive to the airport in them. Say how big the fixed part is: the share of airport trips across zones that walk in the packs of these networks. If it is under 1%, the landing needs no rebuild of packs and the report says so. Question: "Cross-zone no-rail walking shares are baked offline by cross.rs into the packs, including airport. I propose keeping those walk baselines fixed, charging every car in local and regional live choices (intercity setup/pass too), disclosing that limitation and listing an offline rebuild for landing. Alternative is a pack rebuild for every variant, outside this trial. OK?"
+
