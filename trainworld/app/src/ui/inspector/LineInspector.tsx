@@ -40,7 +40,7 @@ import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
 import { linesStoppingAt } from "../../game/placeLineOrder";
 import { live } from "../../map/live";
 import { setListHot } from "../../map/hovered";
-import { Alert, Chip, Icon, ModeIcons, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
+import { BoardingsHeader, Alert, Chip, Icon, ModeIcons, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
 import { PurposeSplit } from "./PurposeSplit";
 import { DotHit, oneWayClass, oneWaySide, oneWayTip, SplitStopDot, stopMarkClass } from "./stopOnly";
 import { RelatedStops, useTightTimes } from "./RelatedStops";
@@ -365,7 +365,7 @@ const PANEL_MARK_FLOOR = 0.5;
 export function StopToday({ line, i }: { line: string; i: number | number[] }) {
   const d = today.value.get(line);
   const n = d ? (Array.isArray(i) ? i : [i]).reduce((a, k) => a + (d.stops[k] ?? 0), 0) : 0;
-  return <span class="n num" data-tip={d ? tr("stationInspector.boardings24", { count: count(n) }) : undefined}>{d ? count(n) : ""}</span>;
+  return <span class="n num">{d ? count(n) : ""}</span>;
 }
 
 /** The plain stops strip; a loop's bar goes on past its ends and curves round (T-1391). */
@@ -892,7 +892,7 @@ function RailLineInspector({ id }: { id: string }) {
           </button>
         )}
         {holdsTrack(st.type) && (editingStops || st.exact) && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
-        {!renaming && !(editingStops && exact) && <span class="right muted small">{tr("cityDetails.boardingsToday")}</span>}
+        {!renaming && !(editingStops && exact) && <BoardingsHeader />}
       </div>
       {renaming ? (
         <RenameStops colour={shown} onClose={() => setRenaming(false)}

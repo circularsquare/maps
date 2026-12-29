@@ -279,12 +279,17 @@ export function bulletNode(text: string, size: BulletSize, shape: LineShape = "c
   return bulletSvg(text, bulletDraw(b0, shape));
 }
 
+export function chipClass(shape: LineShape | undefined, wrap: boolean) {
+  const kind = shape === "outline" ? " ring" : shape === "square" ? " square" : shape === "diamond" ? " diamond" : "";
+  return kind + (wrap ? " wrap" : "");
+}
+
 /** A plain-DOM `.chip` bullet matching ui/widgets.tsx `Chip`: wraps in HTML above `BULLET_WRAP_W`. */
 export function bulletChip(text: string, size: BulletSize, colour: string, shape?: LineShape, extraClass = ""): HTMLSpanElement {
   const b0 = shape ? bulletText(text, size) : null, b = b0 && shape ? bulletDraw(b0, shape) : null;
   const wrap = !!b && b.w > BULLET_WRAP_W[size];
   const c = document.createElement("span");
-  c.className = "chip" + (size ? " " + size : "") + (shape === "square" ? " square" : "") + (shape === "outline" ? " ring" : "") + (wrap ? " wrap" : "") + (extraClass ? " " + extraClass : ""); // i18n-ignore (CSS)
+  c.className = "chip" + (size ? " " + size : "") + chipClass(shape, wrap) + (extraClass ? " " + extraClass : ""); // i18n-ignore (CSS)
   c.style.setProperty("--c", colour);
   c.style.setProperty("--ct", inkOn(colour));
   if (wrap) c.style.setProperty("--chip-max", BULLET_WRAP_W[size] + "px");

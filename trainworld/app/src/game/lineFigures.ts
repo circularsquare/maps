@@ -1,6 +1,7 @@
 // A local result releases the clock and payment holds even when intercity riders are still due.
 
 import { batch, computed, effect, signal } from "@preact/signals";
+import { fleetKind } from "./fleets";
 import { clock } from "./clock";
 import { gameStamp } from "../workers/clockSaves";
 import { editStamp, lineStopped, quietEdits, resetEdits, wideCovered, wideEdits } from "./editCap";
@@ -131,7 +132,7 @@ export function startLineFigures() {
       // (T-2622: its times too, so track moved under it counts as a change; T-4150 stage 2: worked out again only for a line
       // whose row or figures are other objects)
       const was = prev?.get(l.id);
-      const sig = was && was.l === l && was.st === st ? was.sig : JSON.stringify([l.stops, l.tph, st?.status, st?.cars, st?.type, st?.roundTripByLevel.map(Math.round)]);
+      const sig = was && was.l === l && was.st === st ? was.sig : JSON.stringify([l.stops, l.tph, st?.status, st?.cars, st?.type, st?.bus && fleetKind(st), st?.bus?.brt, st?.roundTripByLevel.map(Math.round)]);
       next.set(l.id, { sig, running, l, st });
       if (prev && was?.sig !== sig && running) changed.push([l.id, was?.running ? "change" : "build"]);
     }

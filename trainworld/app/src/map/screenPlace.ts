@@ -41,7 +41,7 @@ export function keepHtml(svg: SVGElement, html: string) {
 
 type Placed = HTMLElement | SVGElement;
 // Repeated pans must round from the full position, never from the last CSS pixel.
-const positions = new WeakMap<Placed, { x: number; y: number; round: boolean }>();
+const positions = new WeakMap<Placed, { x: number; y: number; round: boolean; above: boolean }>();
 
 /** An empty layer over the map for a tool's marks (style.css `.tool-marks`). */
 export function marksLayer(map: MlMap): HTMLDivElement {
@@ -56,16 +56,16 @@ export function marksLayer(map: MlMap): HTMLDivElement {
  * `round` is false, writing only what changed. Hidden while (x, y) has no place on the screen.
  * Whether it shows.
  */
-export function placeAt(el: Placed, x: number, y: number, dx = 0, dy = 0, round = true): boolean {
+export function placeAt(el: Placed, x: number, y: number, dx = 0, dy = 0, round = true, above = false): boolean {
   const ok = Number.isFinite(x) && Number.isFinite(y);
   const vis = ok ? "" : "hidden";
   if (el.style.visibility !== vis) el.style.visibility = vis;
   if (!ok) return false;
   x += dx;
   y += dy;
-  positions.set(el, { x, y, round });
+  positions.set(el, { x, y, round, above });
   const px = round ? Math.round(x) : x, py = round ? Math.round(y) : y;
-  const t = `translate(${px}px, ${py}px)`;
+  const t = `translate(${px}px, ${py}px)` + (above ? " translateY(-100%)" : "");
   if (el.style.transform !== t) el.style.transform = t;
   return true;
 }
@@ -75,7 +75,15 @@ export function onScreen(x: number, y: number, w: number, h: number, pad = 0): b
   return x >= -pad && y >= -pad && x <= w + pad && y <= h + pad;
 }
 
+export function placeDirectionTag(tag: HTMLElement, x: number, y: number, tangent?: { dx: number; dy: number }) {
+  // Half the gap gives the tip of the dotted line room to jitter across either axis.
+  const gap = 12;
+  const threshold = positions.get(tag)?.above ? -gap / 2 : gap / 2;
+  const above = !!tangent && tangent.dx > threshold && tangent.dy > threshold;
+  placeAt(tag, x, y, 14, above ? -gap : gap, true, above);
+}
+
 export function shiftPlaced(el: Placed, dx: number, dy: number) {
   const p = positions.get(el);
-  if (p) placeAt(el, p.x, p.y, dx, dy, p.round);
+  if (p) placeAt(el, p.x, p.y, dx, dy, p.round, p.above);
 }

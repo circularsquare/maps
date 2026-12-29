@@ -34,7 +34,7 @@ import { editBusRoute, editFerryRoute, toggleEditStops } from "../../game/lineAc
 import { busDraft } from "../../map/busDraw";
 import { ferryDraft } from "../../map/ferryDraw";
 import { edit, fleetOf, linesById, namedBusStops, say, stationNames, world } from "../../game/world";
-import { Icon, Row, Segmented, Stepper, SwapLabel } from "../widgets";
+import { BoardingsHeader, Icon, Row, Segmented, Stepper, SwapLabel } from "../widgets";
 import { quoteMoney, useConstructQuote } from "../../game/quotes";
 import { demandView, complexTransfers } from "../../game/demand";
 import { placesNear, hoodsNear, townsNear } from "../../game/placeList";
@@ -538,7 +538,7 @@ export function BusInspector({ id }: { id: string }) {
     <>
       <div class="h divided">
         {t("busInspector.ports")}
-        {!drawing && <span class="right muted small">{t("cityDetails.boardingsToday")}</span>}
+        {!drawing && <BoardingsHeader />}
       </div>
       <FerryPorts l={l} st={st} bus={bus} colour={shown} draft={drawing ? ferryDraft.value?.ports : undefined} flip={flip} time={stopTime} />
     </>
@@ -571,7 +571,8 @@ export function BusInspector({ id }: { id: string }) {
 
       {!ferry && <StopsHead l={l} bus={bus} />}
       {!ferry && <SkippedStations bus={bus} names={names} />}
-      {ferry ? !drawing && portsBlock : bus.hand ? (
+      {ferry ? !drawing && portsBlock : bus.hand ? <>
+        <div class="h"><BoardingsHeader /></div>
         <ul class={"stops bus-hand" + (loopOnce ? " loop" : "")} style={{ "--c": shown }}>
           {loopOnce && <li class="loop-end top" aria-hidden="true" />}
           {handShown.map((i) => {
@@ -597,7 +598,7 @@ export function BusInspector({ id }: { id: string }) {
           })}
           {loopOnce && <li class="loop-end bottom" aria-hidden="true" />}
         </ul>
-      ) : <ul class="bus-stops" style={{ "--c": shown }}>
+      </> : <ul class="bus-stops" style={{ "--c": shown }}>
         {(flip ? rows.slice().reverse() : rows).map((r) => {
           if (r.kind === "street") return (
             <li class="street" data-tip={between(r)}>
