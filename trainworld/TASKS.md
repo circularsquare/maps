@@ -321,12 +321,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
   - Context: Built on claude/t-8239 and lands with T-8232 and T-8065 (tree t8065). Left after that: the tests' click guard (only_clicked_changed, rule R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes; then one test makes the real click.
   - Goal: The new end's arriving stop keeps its own platform
-- T-8242 [P3] {L:track-simplify} Pressing Shift changes the stop tag at once
+- T-8242 [P3] {L:track-simplify} Pressing Shift changes the stop tag at once (taking, 2026-12-29, agent t8242)
   - Context: Exact stops, mouse still on a platform circle: press Shift and the tag keeps saying Remove the stop at this platform, but the click adds a waypoint. After a mouse move the tag is right. The tag is worked out only on mouse move (app/src/map/tools.ts:562 reads shiftKey from that event). Seen in play 12-29, on 8800 too.
   - Goal: The tag always says what a click does now
-- T-8243 [P3] {L:track-simplify} No drawn gap where a line calls twice
-  - Context: Exact loop, auto crossovers: move a station's call so that the line stops there twice in one direction. A red I5 drawn gap banner says 3 px, and the panel says Runs the same track twice. On 8800 too; cause not looked into, the check is app/src/map/drawnJoins.ts:141.
-  - Goal: The line has no gap there, or the check stays quiet rightly
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
   - Context: Her 12-11: 'i do want actual crossovers to be laid. but not high prio. people can do it themselves. the main thing is that we clean up these fake crossovers first.' After T-6150, a local on a quad's inner track reaches new outer passing tracks only through real crossovers at the station's ends (notes/T-6150-diagnosis.md, t4796).
   - Goal: Add passing tracks lays the crossovers a stopping line needs to reach the passing tracks
