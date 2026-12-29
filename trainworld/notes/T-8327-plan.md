@@ -4,7 +4,8 @@
 - `demandWork` and every other signal left without a reader goes; `editHeld` stays for the recorder (demandTrace.ts), its test unchanged. `statusTag.recomputingHere` is rewritten in place to "Calculating trips…"; the other five strings go.
 - An edit's wait counts as moving in demandProgress.ts (162, 169), so the bar ticks while only an edit runs.
 - The test's comment cites ui-panels.md "Status and busy tags". Commands: `npm run typecheck --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app src/game/tripsWait.test.ts`, the same for `src/workers/demandKept.test.ts`, `node --experimental-strip-types trainworld/checks/load-bar-model.mjs`. The game look is ours, on player-big.save.
-- Starts once T-8323 is on master (loading.ts, loadBarCore.ts), with Anita's answers to a-2026-12-29-50 (stays until all cities are done) and -51 (a day behind goes to the hover). She has seen the new texts in chat, 12-29.
+- **Anita, 12-29: "yes one steady bar. 1 day behind can move into hover sure. i think we can drop "after your change..." as well. doesntreally matter that much. just say calculating trips."** So there is one text while trips are calculated, for whatever reason: "Calculating trips…". `statusTag.calculatingAfterChange` goes with the other strings, and with it everything that only served to tell a player's change from the game's own (the mark on each `uncovered` entry, `editStamp` read for the text). The model keeps what the fill and the time left need: a new change adds work and may drop the bar once. The tag stays until every change and every city is in. Wherever the text below or its last table says "after your change", read "Calculating trips…".
+- Starts once T-8323 is on master (loading.ts, loadBarCore.ts).
 
 Design, 12-29. Build after T-8323 has landed. Waits for Anita's answers in part 6.
 
