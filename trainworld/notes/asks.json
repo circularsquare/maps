@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "a-2026-12-28-72",
+    "title": "A (thinner, more detail) or B (a little",
+    "text": "Ask Anita: A (thinner, more detail) or B (a little bolder, plainer)? She can also mix them icon by icon, though the line width should then be the same for all. (from r-d0d59030 Draw a new set of mode icons, report)",
+    "since": "2026-12-28",
+    "by": "Draw a new set of mode icons",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-28-73",
+    "title": "Mode icons: set A or set B",
+    "text": "Which of Claude's two sets of mode icons should go in, A (thinner lines, more detail) or B (a little bolder, plainer)? Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\mode-icons-claude.png. I'd take A.",
+    "since": "2026-12-28",
+    "by": "orch11",
+    "role": "main"
+  }
+]
