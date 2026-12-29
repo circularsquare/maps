@@ -276,7 +276,7 @@ fn t6647_lengthening_onto_track_drawn_off_the_curve() {
     }
 }
 
-fn connector_scene(template: u8, tracks: u8, click: Option<f64>) -> (TrackApi, u32, u32, Vec<u32>) {
+pub(in crate::track::wasm) fn connector_scene(template: u8, tracks: u8, click: Option<f64>) -> (TrackApi, u32, u32, Vec<u32>) {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], tracks, false), 0, "{}", a.issues());
     let e = a.route_pieces[0];
@@ -306,7 +306,7 @@ fn t6566_held_island_keeps_the_built_connectors_ease() {
     assert!(a.w.net.fully_held(st));
     assert_eq!(a.w.net.edge_data(conn), record);
     assert_rails_kept("held connector", &a.w.net, &before, 1.0);
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    constructs_as_drawn("held connector", &mut a);
     assert_connector_meets(&a, e, conn);
 }
 
@@ -458,6 +458,13 @@ pub(in crate::track::wasm) fn assert_rails_kept(label: &str, net: &crate::track:
         }
     }
     assert!(worst_mm <= max_mm, "{label}: existing rail moved by {worst_mm:.3} mm > {max_mm} mm ({worst_info})");
+}
+
+/// R118: Construct lays every rail where it was drawn before.
+pub(in crate::track::wasm) fn constructs_as_drawn(label: &str, a: &mut TrackApi) {
+    let drawn = a.w.net.in_construct_layout(|net| snapshot_rails(net, 2.0));
+    assert_eq!(a.construct_all(), 0, "{label}: {}", a.issues());
+    assert_rails_kept(label, &a.w.net, &drawn, 1.0);
 }
 
 /// Split `preview_route` output polyline into disconnected rail polylines using `preview_speeds` (`< 0` breaks).
