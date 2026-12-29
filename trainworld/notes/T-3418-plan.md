@@ -75,7 +75,7 @@ Use the game's minute formatter for `{time}`, e.g. “38 min to the pin”. Frag
 - **Done when.** Typecheck, gates and the existing TypeScript suite with the mode temporarily enabled in test setup, restoring the shipped default off. One app game run on the big save covering a one-way circle, distant station, water, zoom, rapid pin changes, edit during calculation and closing. Master has no such mode. If it doesn't reproduce in 2 runs, stop and report the shape you need.
 - I verified both worker allowlists for `t3418` accept `agent_cargo.py test`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `node trainworld/checks/gates.mjs` and `node trainworld/checks/ts-test.mjs`. Follow `trainworld/CLAUDE.md:114–128` for the budgets and `trainworld/tools/brief.py:466–468` for reporting.
 
-## Production files
+## Files of landing 1 (on master, bb33e51ae)
 
 - `trainworld/sim/src/demand/mod.rs`
 - `trainworld/sim/src/demand/api/{fares,pass,setup,solve}.rs`
@@ -85,7 +85,14 @@ Use the game's minute formatter for `{time}`, e.g. “38 min to the pin”. Frag
 - `trainworld/sim/src/demand/intercity/exports.rs`
 - `trainworld/sim/src/demand/trip.rs`
 
-## Files of landing 2 (not held yet)
+edit time ok for routing. Visible-area work still needs its count.
+derived state: only the open view's answer, replaced on pin or network change and released on close.
+visible: as asked. limits: ok. goals: none further away (`trainworld/GOALS.md:3–58`). No numbered goal on this task.
+The caller must use the city holders across a split solve. Count visible work before building the layer.
+
+CHECK: PASS WITH FIXES
+
+## Production files
 
 - `trainworld/app/src/workers/demandProtocol.ts`
 - `trainworld/app/src/workers/demandQueries.ts`
@@ -97,10 +104,5 @@ Use the game's minute formatter for `{time}`, e.g. “38 min to the pin”. Frag
 - `trainworld/app/src/main.ts`
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/context.json`
-
-edit time ok for routing. Visible-area work still needs its count.
-derived state: only the open view's answer, replaced on pin or network change and released on close.
-visible: as asked. limits: ok. goals: none further away (`trainworld/GOALS.md:3–58`). No numbered goal on this task.
-The caller must use the city holders across a split solve. Count visible work before building the layer.
-
-CHECK: PASS WITH FIXES
+- `trainworld/app/src/workers/demandClient.ts`
+- `trainworld/app/src/map/icons.tsx`
