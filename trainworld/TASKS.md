@@ -77,7 +77,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8210 [P3] {L:edit-speed} Laying a crossover replans every overtake it touches
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
-- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute
+- T-8217 [P3] {L:edit-speed} {waits:a counting run on the big save once the computer has room (T-8217-plan.md)} Far waypoints on big networks take up to a minute
   - Context: Big save, line 227: placing a waypoint far off the line on planned track still takes 415-452 G, about a minute; far ones on built track 10 to 40 G. The estimate says 19,000-23,000 s where the real trip is 26,500, so about 220 places are searched for nothing. Two designs missed their bars; patches and counts in notes/T-8125.md.
   - Goal: Those clicks take a few seconds at most, with ordinary waypoint hovers no slower
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -100,8 +100,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8230 [P2] {L:small-fixes} Boston save opens with branches off their track (taking, 2026-12-29, agent t8230)
   - Context: 8800 (338535498), 12-29: red banner 'I5 branch off its spine, since opening: 30 places, worst line 59 Q, node 4609' (artifacts/trainworld/scratch/look8800-1229/boston-126.png). The same save on 2dd92a136 showed none. First suspect: T-8189 (radius of the first curve off a track). The held saves' run doesn't read I5.
   - Goal: The save opens with no branch away from its track, and the held saves' run would have shown it
-- T-8231 [P3] {L:small-fixes} One badly written task can't stop the board watch
-  - Context: On 12-29 the watch crashed every minute for 45 min, after sending its messages and before saving what it had sent, so it repeated them. PLAN_FIELD in tools/tasks.py read 'overtake::Plan::sweep_held:' in T-8210's context as a plan path, and Windows refuses a colon.
+- T-8231 [P3] {L:small-fixes} One badly written task can't stop the board watch (taking, 2026-12-29, agent t8231)
+  - Context: On 12-29 the watch crashed every minute for 45 min, after sending its messages and before saving what it had sent, so it repeated them. PLAN_FIELD in tools/tasks.py took a Rust path with two colons in T-8210's context for a plan's path, and Windows refuses a colon.
   - Goal: A task's text can't crash the watch, and what it sent is saved
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
@@ -213,7 +213,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines (taking, 2026-12-29, agent t8123)
+- T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
   - Context: The Exact schedules panel, its train table and Use exact stops say train on tram lines too, while the rest of a tram line's texts say tram. Found planning T-8117.
   - Goal: A tram line's exact schedule says trams, in every language
 - T-8181 [P2] {L:other-modes} {waits:T-8214 on master (fleet_tests.rs) and T-8170 (networkEdges.ts, networkLines.ts)} A cable runs straight between its towers and stations
@@ -398,7 +398,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case (taking, 2026-12-29, agent t8190)
+- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
   - Context: Scan of 59 saves done 12-28 (notes/T-8190-scan.md). The track lead's plan: one landing, notes/T-8190-plan.md: Construct refuses every kind of fault that drawing refuses, stations included, and one arm of same_fault goes (world/reroute.rs). The rest is closed there with its reasons; rails that jump 3 m at two New York stations are looked at in T-8179.
   - Goal: Each exception names the one case it allows; everything else is still refused.
 - T-8192 [P2] {L:track-rework} {waits:cloud builder A, branch claude/t-8192} Ramps are laid clear of crossings wherever there is room
@@ -416,7 +416,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8221 [P2] {L:track-rework} {waits:T-8192 on master, whose search it uses} Automatic flyovers go toward the level the branch ends on
   - Context: Anita 12-28: a branch from 0 to -1 flies over (0, +1, -1); it should fly under and stay there. One going to +1 shouldn't go up, down and up again. Cause (flyover.rs, read only): ramp_leg never looks at the end level; lay_flyover only joins the legs on the main's level. Her words and an idea: notes/T-8221.md. After T-8192.
   - Goal: A crossing leg ramps once, toward the level the drawn route ends on, and stays there where it fits
-- T-8229 [P3] {L:track-rework} A refused Construct says which piece is at fault
+- T-8229 [P3] {L:track-rework} {waits:Anita's yes (the map would jump to the fault)} A refused Construct says which piece is at fault
   - Context: Constructing many blueprints at once builds nothing when one has a fault, and the message names no place (T-8190's review, 12-29). The sim knows the piece or station. A player with 40 blueprint pieces in two cities has to search for it.
   - Goal: The refusal shows or names the piece or station at fault
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track

@@ -30,5 +30,13 @@
     "since": "2026-12-29",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-9",
+    "title": "Construct refused: jump to the place at fault?",
+    "text": "When Construct refuses a plan, nothing says where the fault is, and one bad piece stops everything. OK if the map jumps to the station or piece at fault? The message stays as it is.",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
   }
 ]
