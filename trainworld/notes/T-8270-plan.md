@@ -1,3 +1,5 @@
+**Call made mid-build, 12-29 10:52 (orchestrator, to t8270):** One addition from the server's review: the game gives up on an account upload after 120 s, sending included (CLOUD_STALL_MS, patientFetch.ts). Raise it to 180 s for the save's upload, since 6 MiB on a slow line needs longer; if other calls share the constant, change only the save upload's. The server allows 5 minutes. You may touch that file.
+
 ## T-8270 — What happens on about December 31
 
 **The game keeps saving in this browser. The account falls behind.** I read the released v0.5.2.1 at `56ff0943c` with `git show`. Paths below are in maps unless marked server.
