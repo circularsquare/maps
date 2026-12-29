@@ -1,4 +1,7 @@
 # Exact schedules say trams on tram lines (T-8123, 12-28)
+
+**Call made mid-build, 12-29 00:49 (orchestrator, answering t8123's question 1):** Skip the rebase altogether: the landing settles that one prop. Go on and report as usual. Question: "T-8214 is still listed without taking and master LineInspector last changed by T-8117. agent-tree rebase commits dirty work as WIP and workers must leave edits uncommitted. Should I skip rebase if T-8214 is still absent at report time, or wait for a clean-tree rebase before editing? I prefer skipping if absent as the single prop addition is separate."
+
 ## Now [R]
 - The simplest model is already there. `app/src/game/vehicle.ts:13` gets the noun from the line's stats. T-8117 keeps that in `.tw-trees/t8117/trainworld/app/src/game/vehicle.ts:14`.
 - `notes/T-8117-plan.md:15–17,94–101` drops the ten Exact texts from the cabin work. `app/src/game/trackSpecs.ts:42–43,74–75` gives trams holdsTrack and cabins false.
