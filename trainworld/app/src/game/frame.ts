@@ -41,6 +41,8 @@ export const lonBy = (lon: number, box: LonLatBox): number => lonNear(lon, (box[
 /** Whether two stretches of longitude, west to east, share some on any copy of the world. */
 export const lonsMeet = (w: number, e: number, w2: number, e2: number): boolean =>
   (w <= e2 && e >= w2) || (w + 360 <= e2 && e + 360 >= w2) || (w - 360 <= e2 && e - 360 >= w2);
+/** Whether two boxes meet. */
+export const boxesMeet = (a: LonLatBox, b: LonLatBox): boolean => a[1] <= b[3] && a[3] >= b[1] && lonsMeet(a[0], a[2], b[0], b[2]);
 /** Whether a box holds a place. */
 export const boxHolds = (box: LonLatBox, lon: number, lat: number): boolean => lat >= box[1] && lat <= box[3] && lonsMeet(lon, lon, box[0], box[2]);
 /** Metres from a place to a box, 0 inside it: flat, at the place's latitude. */
@@ -61,6 +63,10 @@ export function greatCircleM(lng1: number, lat1: number, lng2: number, lat2: num
   const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(((lng2 - lng1) * RAD) / 2) ** 2;
   return 2 * EARTH_R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
+
+/** A step east in world metres (the Mercator frame), the short way round. */
+export const worldStep = (dx: number): number => dx - WORLD_M * Math.round(dx / WORLD_M);
+const WORLD_M = 2 * Math.PI * EARTH_R;
 
 const cache = new Map<string, Frame>();
 
