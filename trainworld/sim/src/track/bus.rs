@@ -107,6 +107,11 @@ const SPACED_MAX_STOPS: f64 = 1000.0;
 pub const HAND_MAX_STOPS: usize = 1000;
 /// No two stops placed by hand come closer than this along the road, m.
 pub const HAND_GAP_M: f64 = 50.0;
+/// Straight-line distances (m) within which the page asks `bus_stop_try`: near an existing stop,
+/// near a removed start (which may be merged into a station), or near a served station pass.
+pub const HAND_TRY_STOP_M: f64 = HAND_GAP_M + NEAR_PASS_M;
+pub const HAND_TRY_START_M: f64 = STATION_REACH_M + HAND_GAP_M;
+pub const HAND_TRY_STATION_M: f64 = HAND_STATION_REACH_M + NEAR_PASS_M;
 /// Road metres along a Manual route between two passes of the same station for each to be its own stop.
 pub const REPASS_M: f64 = 1000.0;
 /// Ground metres within which a street stop's stored boarding/disembarking restriction matches a plan stop (T-4333).
@@ -595,7 +600,7 @@ pub fn lines_touched(net: &Network, t: &super::net::Touch) -> Vec<u32> {
 /// A route's pass of a station within `STATION_REACH_M`: road m along it, the station's node, ground m off it, unbuilt.
 type Pass = (f64, u32, f64, bool);
 /// A stop while planning: road m, `KIND_*`, station.
-type Place = (f64, u8, Option<u32>);
+pub(crate) type Place = (f64, u8, Option<u32>);
 
 /// Every pass of a route within `STATION_REACH_M` of a station, in road order.
 /// `built_only`: constructed stations only for stopping (unbuilt BRT stations remain for skip notes). `sep`: minimum road metres between two passes of one station (`REPASS_M` for Manual, infinity
@@ -812,19 +817,19 @@ fn line_passes(net: &Network, poly: &Poly, mut all: Vec<Pass>, sep: f64, ends: &
 }
 
 /// The stations a line can stop at, and the stops they and its route's ends fix.
-struct ServedStations {
+pub(crate) struct ServedStations {
     /// Every pass a stop could be at: on a Manual line each station's own, else those the line stops at by itself.
-    every: Vec<Pass>,
+    pub(crate) every: Vec<Pass>,
     /// `every` without a loop's anchor where it closes (`Plan::reach`).
     reach: Vec<Pass>,
     /// Those the line stops at by itself, without that anchor.
-    kept: Vec<Pass>,
+    pub(crate) kept: Vec<Pass>,
     /// The first and last stops, and `kept`'s between.
-    fixed: Vec<Place>,
+    pub(crate) fixed: Vec<Place>,
 }
 
 /// `sep`: `passes`'s; finite on a Manual line only. `ends`: as `line_passes`.
-fn served_stations(net: &Network, poly: &Poly, built_only: bool, sep: f64, ends: &[HandAt; 2]) -> ServedStations {
+pub(crate) fn served_stations(net: &Network, poly: &Poly, built_only: bool, sep: f64, ends: &[HandAt; 2]) -> ServedStations {
     let len = poly.road_len();
     let all = passes(net, poly, built_only, sep);
     let any = sep.is_finite().then(|| merged(net, &all, false));
@@ -889,27 +894,31 @@ pub fn store_end_stations(net: &mut Network) {
 }
 
 /// A Manual line's route as its placed stops read it (`places`): the one answer to which station a placed stop is at.
-struct HandRoute<'a> {
+pub(crate) struct HandRoute<'a> {
     net: &'a Network,
     poly: &'a Poly<'a>,
     /// The passes a stop placed at a station can take, a loop's anchor's too.
     every: &'a [Pass],
     /// The stations the line would stop at by itself, which take the stops near them.
     kept: &'a [Pass],
-    first: Place,
+    pub(crate) first: Place,
     last: Place,
     first_off: bool,
 }
 
 impl<'a> HandRoute<'a> {
-    fn new(net: &'a Network, poly: &'a Poly<'a>, every: &'a [Pass], kept: &'a [Pass], fixed: &[Place], first_off: bool) -> HandRoute<'a> {
+    pub(crate) fn new(net: &'a Network, poly: &'a Poly<'a>, every: &'a [Pass], kept: &'a [Pass], fixed: &[Place], first_off: bool) -> HandRoute<'a> {
         HandRoute { net, poly, every, kept, first: fixed[0], last: fixed[fixed.len() - 1], first_off }
+    }
+
+    pub(crate) fn with_first_off(&self, first_off: bool) -> HandRoute<'a> {
+        HandRoute { first_off, ..*self }
     }
 
     /// Where a placed stop is along the route, once per pass over its point (T-3109). At a station, each takes the
     /// station's pass within `HAND_STATION_REACH_M`; where none has one (the station or the route moved), the stop is at
     /// the station's nearest pass.
-    fn places(&self, h: &HandStop) -> Vec<Place> {
+    pub(crate) fn places(&self, h: &HandStop) -> Vec<Place> {
         let points = on_route_at(self.poly, self.net, h.p[0], h.p[1]);
         let near = |st: &[Pass], s: f64| nearest_pass(st, s).filter(|k| (k.0 - s).abs() <= HAND_STATION_REACH_M);
         let stop = |k: Pass| (k.0, KIND_STATION, Some(k.1));
@@ -934,7 +943,7 @@ fn nearest_pass(st: &[Pass], s: f64) -> Option<Pass> {
 }
 
 /// Whether two stops are one station's on one pass of it.
-fn same_pass(a: &Place, b: &Place, len: f64, closed: bool) -> bool {
+pub(crate) fn same_pass(a: &Place, b: &Place, len: f64, closed: bool) -> bool {
     a.2.is_some() && a.2 == b.2 && road_gap(a.0, b.0, len, closed) < REPASS_M
 }
 
@@ -979,9 +988,15 @@ pub fn store_hand_stations(net: &mut Network, before_brt: bool) {
     }
 }
 
+/// Whether a closed route's stops still need its automatic half-way stop (T-3123): fewer than 3 stops means no stop
+/// survived between its closing start and end.
+pub(crate) fn loop_needs_half(closed: bool, stops: &[Place]) -> bool {
+    closed && stops.len() < 3
+}
+
 /// The route's ends and the stops the player placed between them (T-2891), in road order; a stop on top of an end or the
 /// stop before it is dropped.
-fn hand_stops(on: &HandRoute, placed: &[HandStop]) -> (Vec<Place>, bool) {
+pub(crate) fn hand_stops(on: &HandRoute, placed: &[HandStop]) -> (Vec<Place>, bool) {
     let (first, last, first_off) = (on.first, on.last, on.first_off);
     let mut inner: Vec<Place> = placed.iter().flat_map(|h| on.places(h)).collect();
     inner.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -1147,7 +1162,7 @@ pub fn plan_by(net: &Network, l: u32, pts: &[[f64; 2]], kinds: &[u8], built_only
     all.extend(middles.into_iter().map(|s| (s, KIND_MIDDLE, None)));
     all.sort_by(|a, b| a.0.total_cmp(&b.0));
     // a loop needs a stop between its first and its closing one
-    if closed && all.len() < 3 {
+    if loop_needs_half(closed, &all) {
         all.insert(1, (0.5 * len, KIND_MIDDLE, None));
     }
     // T-2982: every stop is on the route, a station's too (where the route passes nearest the station)

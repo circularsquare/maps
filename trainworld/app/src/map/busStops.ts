@@ -11,7 +11,11 @@ import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { lineDraft, stopEditing } from "../game/ui";
 import { edit, stationNames, world } from "../game/world";
+import { editsOut, editsSentCount } from "../game/pending";
+import { gameStamp, queryClock } from "../workers/clockClient";
 import type { ClockBus } from "../workers/protocol";
+import { createSimStore } from "./askSim";
+import { clickWorld } from "./clickMap";
 import { toMerc01 } from "./geo";
 import { BUS_XFER_M } from "../game/busLinks";
 import { metresBetween } from "../game/frame";
@@ -20,7 +24,7 @@ import type { Overlay } from "./overlay";
 import { sizeAt } from "./stopMarkers";
 import { touchInput } from "./touch";
 import { halfFill, headingAtPlane } from "./halfDot";
-import { pickOnRoute, type BlockedHit, type Meeting, type RouteHit, type RoutePoint, type RoutePosition, type StopSpan } from "./busStopPick";
+import { needsSimTry, pickOnRoute, type BlockedHit, type Meeting, type RouteHit, type RoutePosition, type StationPass, type StopSpan } from "./busStopPick";
 
 /** The route takes a click this near, CSS px. */
 const ROUTE_SLOP_PX = 8;
@@ -48,6 +52,46 @@ interface Item {
 }
 
 const metres = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) => metresBetween(a.lng, a.lat, b.lng, b.lat);
+
+type TryResult =
+  | { kind: "goes"; x: number; y: number; mx: number; my: number }
+  | { kind: "blocked"; why: "station" | "close" };
+
+const stopTry = createSimStore<string, TryResult>(async (keys) => {
+  const k = keys[0];
+  const [line, x, y, exact, st] = k.split("|").map(Number);
+  const d = await queryClock({
+    what: "busStopTry",
+    line,
+    x,
+    y,
+    ...(exact ? { exact: true } : {}),
+    ...(st >= 0 ? { station: st } : {}),
+  });
+  if (!d || d.length < 5) return null;
+  const [verdict, lx, ly, lng, lat] = d;
+  if (verdict === 0) {
+    const [mx, my] = toMerc01(lng, lat);
+    return new Map([[k, { kind: "goes", x: lx, y: ly, mx, my }]]);
+  }
+  return new Map([[k, { kind: "blocked", why: verdict === 1 ? "station" : "close" }]]);
+}, () => {
+  const v = clickWorld()?.version;
+  // Combine world version with editsSentCount so empty-patch edits immediately invalidate cached answers.
+  return v === undefined ? undefined : v * 0x1000000 + (editsSentCount() & 0xffffff);
+});
+
+const tryKey = (line: number, hit: RouteHit) => `${line}|${hit.x}|${hit.y}|${hit.exact ? 1 : 0}|${hit.station ?? -1}`;
+
+function applyTry(hit: RouteHit, res: TryResult): RouteHit | BlockedHit {
+  if (res.kind === "goes") {
+    const moved = Math.hypot(res.x - hit.x, res.y - hit.y) > 0.5;
+    return { ...hit, x: res.x, y: res.y, mx: res.mx, my: res.my, snapped: hit.snapped || moved };
+  }
+  return res.why === "station"
+    ? { kind: "blocked", why: "station", name: hit.name ?? t("stopMarkers.station") }
+    : { kind: "blocked", why: "close" };
+}
 
 /** The point `k` of the way along route stretch `i`. */
 function routePoint(bus: ClockBus, i: number, k: number): RoutePosition {
@@ -89,10 +133,12 @@ export class BusStopMarkers {
   private scratch: [number, number] = [0, 0];
   private names = new Map<string, string>();
   /** each pass of the route within reach of a station, at its route point, including unbuilt stations */
-  private reachOn: { p: RoutePoint; node: number; unbuilt: boolean }[] = [];
+  private reachOn: StationPass[] = [];
   /** T-2992: other bus lines' stops near enough the route to change at, each at the route's point
    * nearest it, with the line's name */
   private meetOn: Meeting[] = [];
+  private hoverSeq = 0;
+  private loadedSent = 0;
 
   constructor(private map: MlMap, private overlay: Overlay) {
     this.box = document.createElement("div");
@@ -108,7 +154,7 @@ export class BusStopMarkers {
     map.getContainer().append(this.box, this.tag);
     map.getContainer().addEventListener("mouseleave", () => this.leave());
     // No pointer follows a finger's pan, so a tapped tag would stay behind.
-    map.on("movestart", () => { if (touchInput.peek()) this.hideTag(); });
+    map.on("movestart", () => { if (touchInput.peek()) { this.hoverSeq++; this.hideTag(); } });
     overlay.afterMapFrame.push(() => this.place());
     effect(() => {
       const id = stopEditing.value ? lineDraft.value.line : null;
@@ -125,7 +171,9 @@ export class BusStopMarkers {
   }
 
   private load(line: number | null, bus: ClockBus | null, colour?: string, oneWay: Record<string, number> = {}) {
+    if (line !== this.line) this.hoverSeq++;
     this.line = line;
+    this.loadedSent = editsSentCount() - editsOut();
     this.bus = line === null ? null : bus;
     this.box.style.display = line === null ? "none" : "";
     if (colour) this.box.style.setProperty("--c", colour);
@@ -239,7 +287,7 @@ export class BusStopMarkers {
 
   /** `exact` (T-4069, Ctrl or Cmd held): the stop goes where the route is nearest the pointer, taking no station's
    * place and no other line's. */
-  private pick(px: number, py: number, exact = false): Hit | null {
+  private pick(px: number, py: number, exact = false): Exclude<Hit, BlockedHit> | null {
     const bus = this.bus;
     if (!bus) return null;
     let best: Item | null = null, bestD = Infinity;
@@ -249,15 +297,13 @@ export class BusStopMarkers {
       if (d > this.size / 2 + 2) continue;
       if (d < bestD) (best = m), (bestD = d);
     }
-    if (best) return best.hit;
+    if (best && best.hit.kind !== "blocked") return best.hit;
     const at = this.routeAt(px, py);
     if (!at) return null;
-    return pickOnRoute(bus.stops, this.reachOn, this.meetOn, this.names, routePoint(bus, ...at), this.span, exact);
+    return pickOnRoute(this.reachOn, this.meetOn, this.names, routePoint(bus, ...at), this.span, exact);
   }
 
-  /** The pointer moved over the map: the follower along the route, the tag and the cursor. */
-  hover(px: number, py: number, exact = false) {
-    const hit = this.pick(px, py, exact);
+  private showHit(hit: Hit | null, px: number, py: number) {
     this.ghostAt = hit?.kind === "route" ? [hit.mx, hit.my] : null;
     this.ghost.style.display = this.ghostAt ? "" : "none";
     this.map.getCanvas().style.cursor = hit?.kind === "stop" || hit?.kind === "route" ? "pointer" : "crosshair";
@@ -272,13 +318,59 @@ export class BusStopMarkers {
     this.place();
   }
 
-  /** A click on the map. */
-  click(px: number, py: number, exact = false) {
+  /** The pointer moved over the map: the follower along the route, the tag and the cursor. */
+  hover(px: number, py: number, exact = false) {
+    const seq = ++this.hoverSeq;
     const hit = this.pick(px, py, exact);
-    if (hit?.kind === "blocked") return this.hover(px, py, exact);
-    this.hideTag();
-    if (this.line === null || !hit || hit.kind === "end") return;
-    void edit({ op: "busHandStop", line: this.line, x: hit.x, y: hit.y, on: hit.kind !== "stop", ...(hit.kind === "route" ? { exact: hit.exact, station: hit.station } : {}) });
+    const stale = editsSentCount() !== this.loadedSent;
+    if (!hit || hit.kind !== "route" || this.line === null || !this.bus || (!stale && !needsSimTry(this.bus, this.reachOn, hit))) {
+      this.showHit(hit, px, py);
+      return;
+    }
+    const key = tryKey(this.line, hit);
+    const cached = stopTry.get(key);
+    if (cached) {
+      this.showHit(applyTry(hit, cached), px, py);
+      return;
+    }
+    const line = this.line, game = gameStamp.peek();
+    stopTry.ask([key], () => {
+      if (this.hoverSeq !== seq || this.line !== line || gameStamp.peek() !== game) return;
+      const res = stopTry.get(key);
+      if (res) this.showHit(applyTry(hit, res), px, py);
+    });
+  }
+
+  /** A click on the map. */
+  async click(px: number, py: number, exact = false) {
+    const seq = this.hoverSeq;
+    const hit = this.pick(px, py, exact);
+    if (this.line === null || !this.bus || !hit || hit.kind === "end") {
+      this.hideTag();
+      return;
+    }
+    if (hit.kind === "stop") {
+      this.hideTag();
+      void edit({ op: "busHandStop", line: this.line, x: hit.x, y: hit.y, on: false });
+      return;
+    }
+    const line = this.line, game = gameStamp.peek();
+    const key = tryKey(line, hit);
+    let res = stopTry.get(key);
+    if (!res) {
+      if (!(await stopTry.wait([key]))) return;
+      if (gameStamp.peek() !== game) return;
+      res = stopTry.get(key);
+      if (!res) return;
+    }
+    const resolved = applyTry(hit, res);
+    const canShow = this.line === line && this.hoverSeq === seq;
+    if (resolved.kind === "blocked") {
+      if (canShow) this.showHit(resolved, px, py);
+      return;
+    }
+    if (canShow) this.hideTag();
+    void edit({ op: "busHandStop", line, x: hit.x, y: hit.y, on: true, exact: hit.exact, station: hit.station });
   }
 
   private hideTag() {
@@ -286,6 +378,7 @@ export class BusStopMarkers {
   }
 
   private leave() {
+    this.hoverSeq++;
     this.hideTag();
     this.ghostAt = null;
     this.ghost.style.display = "none";

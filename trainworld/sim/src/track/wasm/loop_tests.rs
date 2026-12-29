@@ -178,9 +178,71 @@ fn stops_by_hand_on_a_route_that_loops_back_serve_the_way_out_both_ways() {
         let want = if at_station { st as i64 } else { -1 };
         assert!(road.len() == 2 && road.iter().all(|x| x.1 == want), "one click, a stop each way (at the station {at_station}): {road:?}");
         assert!(road[0].0 < 2500.0 && road[1].0 > 9000.0, "out and back: {road:?}");
+        if at_station {
+            let dup = a.bus_stop_try(b, 2000.0, 0.0, false, st);
+            assert_eq!(dup.first().copied(), Some(1.0), "already this station's stop: {dup:?}");
+        }
         assert_eq!(a.set_bus_stop(b, 2000.0, 0.0, false), 0, "{}", a.issues());
         assert_eq!(places(&a, b), before, "one click takes both off");
     }
+
+    // T-7748: out and back on roads 40 m apart (open route so the first stop can be removed)
+    let mut a = api();
+    let b = a.new_line_id();
+    let wide = [0.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 1000.0, 40.0, 1.0, 0.0, 40.0, 1.0];
+    assert_eq!(a.set_bus_line(b, &wide, 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_stop(b, 500.0, 0.0, true), 0, "{}", a.issues());
+    let before_across = places(&a, b);
+    let across = a.bus_stop_try(b, 500.0, 40.0, false, u32::MAX);
+    assert!(across.len() == 3 && across[0] == 0.0 && (across[1] - 500.0).abs() < 1.0 && (across[2] - 40.0).abs() < 1.0, "across 40 m goes: {across:?}");
+    assert_eq!(a.set_bus_stop(b, 500.0, 40.0, true), 0, "{}", a.issues());
+    assert_eq!(places(&a, b).len(), before_across.len() + 1, "edit adds exactly one stop across");
+    let keep = places(&a, b);
+    let too_close = a.bus_stop_try(b, 470.0, 0.0, false, u32::MAX);
+    assert_eq!(too_close.first().copied(), Some(2.0), "30 m before an existing stop is refused: {too_close:?}");
+    assert_eq!(a.set_bus_stop(b, 470.0, 0.0, true), 0, "{}", a.issues());
+    assert_eq!(places(&a, b), keep, "refused edit leaves existing stops untouched");
+    assert_eq!(a.set_bus_stop(b, 0.0, 0.0, false), 0, "{}", a.issues());
+    assert!(a.bus_first_off(b));
+    let restore = a.bus_stop_try(b, 30.0, 0.0, false, u32::MAX);
+    assert!(restore.len() == 3 && restore[0] == 0.0 && restore[1].abs() < 1.0 && restore[2].abs() < 1.0, "restoring start lands at start: {restore:?}");
+    assert_eq!(a.set_bus_stop(b, 30.0, 0.0, true), 0, "{}", a.issues());
+    assert!(!a.bus_first_off(b));
+    assert_eq!(places(&a, b)[0], (0, 0), "edit restores the start stop");
+
+    // Loop whose only placed stop was dropped by a redraw: automatic half-way stop stays when adding elsewhere,
+    // and gives way to a stop placed within 50 m of it
+    let mut a = api();
+    let b = a.new_line_id();
+    let sq = [0.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 1000.0, 1000.0, 1.0, 0.0, 1000.0, 1.0, 0.0, 0.0, 1.0];
+    assert_eq!(a.set_bus_line(b, &sq, 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B2".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_stop(b, 200.0, 0.0, true), 0, "{}", a.issues());
+    // Remove the half-way stop at (1000, 1000) so only (200, 0) is placed, then redraw closing at (180, 0) so (200, 0) is within 50 m of the closing stop
+    assert_eq!(a.set_bus_stop(b, 1000.0, 1000.0, false), 0, "{}", a.issues());
+    let shifted = [180.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 1000.0, 1000.0, 1.0, 0.0, 1000.0, 1.0, 0.0, 0.0, 1.0, 180.0, 0.0, 1.0];
+    assert_eq!(a.set_bus_route(b, &shifted), 0, "{}", a.issues());
+    let half_before = places(&a, b);
+    assert_eq!(half_before.len(), 3, "redraw leaves only the closing stop and half-way stop: {half_before:?}");
+    let hx = half_before[1].0 as f64;
+    let hy = half_before[1].1 as f64;
+    // Case 1: adding elsewhere keeps the automatic half-way stop
+    let far_try = a.bus_stop_try(b, 0.0, 500.0, false, u32::MAX);
+    assert_eq!(far_try.first().copied(), Some(0.0), "adding elsewhere goes: {far_try:?}");
+    assert_eq!(a.set_bus_stop(b, 0.0, 500.0, true), 0, "{}", a.issues());
+    let after_add = places(&a, b);
+    assert_eq!(after_add.len(), 4, "adding elsewhere keeps the half-way stop: {after_add:?}");
+    assert!(after_add.contains(&half_before[1]), "half-way stop still present: {after_add:?}");
+    // Case 2: undo back to the automatic half-way stop; placing 30 m from it takes its place
+    assert_eq!(a.undo(), 0);
+    assert_eq!(places(&a, b), half_before);
+    let near_half = a.bus_stop_try(b, hx - 30.0, hy, false, u32::MAX);
+    assert_eq!(near_half.first().copied(), Some(0.0), "30 m from automatic half-way stop takes its place: {near_half:?}");
+    assert_eq!(a.set_bus_stop(b, hx - 30.0, hy, true), 0, "{}", a.issues());
+    let replaced = places(&a, b);
+    assert_eq!(replaced.len(), 3, "new stop replaced the automatic half-way stop: {replaced:?}");
+    assert_eq!(replaced[1], ((hx - 30.0).round() as i64, hy.round() as i64));
 }
 
 fn port(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {

@@ -118,6 +118,11 @@ const QUERY_HANDLERS: QueryHandlers = {
   },
   // T-7763: per-piece delete stretches (red spans, metres, parts, keeping stations) for the delete tool
   deleteStretches: (a, q) => a.delete_stretches(new Uint32Array(q.edges)),
+  busStopTry: (a, q) => {
+    const d = a.bus_stop_try(q.line, q.x, q.y, !!q.exact, q.station ?? 0xffffffff);
+    if (d.length < 3) return new Float64Array(0);
+    return new Float64Array([d[0], d[1], d[2], ...packLngLat(d[1], d[2])]);
+  },
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
   rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind),
   blueprintQuote: (a) => new Float64Array([+quoteGroundIn(), ...a.blueprint_quote()]),

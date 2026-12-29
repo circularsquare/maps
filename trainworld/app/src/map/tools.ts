@@ -603,7 +603,7 @@ export class Tools {
       this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
       this.carrying(stationClick(this, e));
     }
-    else if (t === "line") lineClick(this, e);
+    else if (t === "line") this.carrying(lineClick(this, e));
     else if (t === "point") this.carrying(pointClick(this, e.point.x, e.point.y));
     else if (t === "delete") this.carrying(deleteClick(this, e));
     else this.drawTool(t)?.click(e);
@@ -657,7 +657,7 @@ export class Tools {
   }
 
   /** T-4214: a click is being carried out until `p` settles (its edit sent, or none): the clicks after it wait. */
-  carrying(p: Promise<unknown> | undefined) {
+  carrying(p: Promise<unknown> | void) {
     if (!p) return;
     this.clicksOut++;
     void p.finally(() => {

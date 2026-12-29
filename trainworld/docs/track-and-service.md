@@ -3443,7 +3443,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   the station's pass within 120 m along the road, or its nearest pass once the station or the route has moved. Where the
   route can't serve it, it acts as a street stop until the route can again. Deleting the station makes it a street stop
   in the same edit. A street stop (`HandAt::Near`) within 120 m along the road of a station the route reaches is that
-  station's, one built later too, and joins the nearest. No two stops come closer than 50 m, but two stations' own. A station the route passes twice at
+  station's, one built later too, and joins the nearest. No two stops come closer than 50 m along the road, except two stations' own; adding a stop never removes one you placed, and the automatic half-way stop gives way to a stop placed within 50 m of it (`bus_stop_try` / `bus_stop_edit`, T-7748). A station the route passes twice at
   least 1 km apart along the road (`REPASS_M`, measured around the loop on a closed route) is a stop on each pass
   (Manual only; Auto and spaced lines still take the one nearest pass). A station's boarding-only or disembarking-only
   mark is keyed by station, so both passes share it. It stops at nothing else, crossings and

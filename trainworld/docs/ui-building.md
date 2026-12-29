@@ -665,9 +665,8 @@ lighter; at most 16 of each.
   Holding Ctrl (Cmd on a Mac) while placing (T-4069) turns both snaps off: the marker, and the stop, go where the
   route is nearest the pointer, within 8 px of it, and the stop is never a station's (`HandAt::Exact`, saved in
   `LBE1`; the Ctrl-placed point keeps that through a redraw). It still needs the route's road and stays 50 m
-  from any other stop; demand still joins it to another line's stop within 100 m, and the tag names that line.
-  Where another stop is in the way there is no marker and the tag says why, on hover and on a click or tap: "Too close to
-  another stop" within 50 m of one, or the station's name and "Already a stop here" where the line stops at that station.
+  along the road from any other stop; demand still joins it to another line's stop within 100 m, and the tag names that line.
+  Where another stop is in the way (or adding here would remove a stop you placed; a loop's automatic half-way stop gives way to a stop placed within 50 m of it) there is no marker and the tag says why, on hover and on a click or tap (asked of the sim via `bus_stop_try`, T-7748): "Too close to another stop" within 50 m along the road of one, or the station's name and "Already a stop here" where the line stops at that station.
   The marker always sits where the stop will land, with or without Ctrl; where it is snapped the tag has a
   last row, "Ctrl+click to place without snapping", and holding or letting go of Ctrl moves the marker at once.
   A click on the route adds a stop, a click on a stop takes it out, each one edit and one undo; the
