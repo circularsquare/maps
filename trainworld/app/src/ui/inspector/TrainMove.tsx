@@ -6,6 +6,7 @@ import { useEffect } from "preact/hooks";
 import { t, tList, type MessageKey } from "../../i18n";
 import { edit, knock, world } from "../../game/world";
 import type { LineInput } from "../../game/types";
+import type { Vehicle } from "../../game/vehicle";
 import { useClockQuery } from "../useClockQuery";
 import { moveKey, moveLimit, movesSeen, pendingMove, roomLimits, stepMove, type MoveTarget, type MoveWhy } from "../../game/trainMove";
 import { Check, Stepper } from "../widgets";
@@ -19,11 +20,11 @@ function hm(at: number, shift: number): string {
 }
 
 /** Why the train goes no further that way, or null to keep the arrow's own hover. */
-function limitText(l: MoveWhy, nameOf: (node: number) => string, lineName: (num: number) => string, shift: number): string | null {
+function limitText(l: MoveWhy, vehicle: Vehicle, nameOf: (node: number) => string, lineName: (num: number) => string, shift: number): string | null {
   const station = l.node === null ? "" : nameOf(l.node), time = l.at === null ? "" : hm(l.at, shift);
   switch (l.why) {
-    case "Leaves": return t("trainMove.leaves", { station, time });
-    case "Arrives": return t("trainMove.arrives", { station, time });
+    case "Leaves": return t("trainMove.leaves", { station, time, vehicle });
+    case "Arrives": return t("trainMove.arrives", { station, time, vehicle });
     case "Close": {
       const line = l.node === null ? "" : lineName(l.node);
       return line ? t("trainMove.closeLine", { time, line }) : t("trainMove.close", { time });
@@ -31,7 +32,7 @@ function limitText(l: MoveWhy, nameOf: (node: number) => string, lineName: (num:
     case "Gap": return t("trainMove.closeLine", { time, line: l.node === null ? "" : lineName(l.node) });
     case "Far": return t("trainMove.far");
     case "Midnight": return t("trainMove.midnight");
-    case "NoTimetable": return t("trainMove.circle");
+    case "NoTimetable": return t("trainMove.circle", { vehicle });
     case "NoTrain": return null;
   }
 }
@@ -53,13 +54,13 @@ export function movedText(moved: number, by: MovedBy | null, otherLine: number |
 
 /** T-4612: the timetable tool that puts every train the player moved on line `l` back where its row puts it: one edit, one undo.
  * Absent while none is moved. */
-export function ResetMoves({ l }: { l: LineInput }) {
+export function ResetMoves({ l, vehicle }: { l: LineInput; vehicle: Vehicle }) {
   const w = world.value;
   const n = useClockQuery({ what: "lineMoveCount", line: l.num }, [l.num, w?.version], (d) => d[0] ?? 0) ?? 0;
   if (n <= 0) return null;
   return (
     <button type="button" class="btn text mini" onClick={() => { pendingMove.value = null; void edit({ op: "resetMoves", line: l.num }); }}>
-      {t("trainMove.reset", { count: n })}
+      {t("trainMove.reset", { count: n, vehicle })}
     </button>
   );
 }
@@ -74,13 +75,13 @@ const AUTO_SPACE_WHY: Record<string, MessageKey> = {
 
 /** T-4558: the timetable tool that turns line `l`'s auto-space on or off (the sim moves its trains to even out the waits at the stops it
  * shares): one edit, one undo. Only for a line that shares a stop (`shares`), a rail line that runs a timetable (no circle or balloon). */
-export function AutoSpace({ l, shares, onAlert }: { l: LineInput; shares: boolean; onAlert?: (text: string | null) => void }) {
+export function AutoSpace({ l, vehicle, shares, onAlert }: { l: LineInput; vehicle: Vehicle; shares: boolean; onAlert?: (text: string | null) => void }) {
   const w = world.value;
   const on = useClockQuery({ what: "lineAutospace", line: l.num }, [l.num, w?.version], (d) => (d[0] ?? 0) > 0) ?? false;
   const st = w?.lineStats[l.id];
   if (!shares || st?.loop) return null;
   return (
-    <Check checked={on} tip={t("trainMove.autoSpaceTip")} onChange={(v) => {
+    <Check checked={on} tip={t("trainMove.autoSpaceTip", { vehicle })} onChange={(v) => {
       pendingMove.value = null;
       onAlert?.(null);
       void edit({ op: "autoSpace", line: l.num, on: v }, false, false).then((a) => {
@@ -88,12 +89,12 @@ export function AutoSpace({ l, shares, onAlert }: { l: LineInput; shares: boolea
           const key = AUTO_SPACE_WHY[a.autoSpaceWhy];
           if (key) {
             knock();
-            onAlert?.(t(key));
+            onAlert?.(t(key, { vehicle }));
           }
         }
       });
     }}>
-      {t("trainMove.autoSpace")}
+      {t("trainMove.autoSpace", { vehicle })}
     </Check>
   );
 }
@@ -124,7 +125,7 @@ function parseExactInput(raw: string, baseAt: number, shift: number): number | n
 
 /** The stepper for train `m`, moved `moved` s now as the timetable's trips read at world version `version` say; `nameOf` names a
  * station by its node. */
-export function TrainMove({ m, moved, version, nameOf, shift, onExactMoved }: { m: MoveTarget; moved: number; version: number; nameOf: (node: number) => string; shift: number; onExactMoved?: (delta: number) => void }) {
+export function TrainMove({ m, vehicle, moved, version, nameOf, shift, onExactMoved }: { m: MoveTarget; vehicle: Vehicle; moved: number; version: number; nameOf: (node: number) => string; shift: number; onExactMoved?: (delta: number) => void }) {
   const key = moveKey(m), p = pendingMove.value;
   useEffect(() => movesSeen(version), [version, p?.busy]);
   const now = p?.key === key ? p.target : moved;
@@ -133,7 +134,7 @@ export function TrainMove({ m, moved, version, nameOf, shift, onExactMoved }: { 
   // the reason holds while the train is still at that end and nothing has been edited since
   const at = l && l.key === key && l.version === w?.version && Math.abs(now - l.limit) < 0.5 ? l : null;
   const lineName = (num: number) => w?.save.lines.find((x) => x.num === num)?.name ?? "";
-  const why = at && limitText(at, nameOf, lineName, shift);
+  const why = at && limitText(at, vehicle, nameOf, lineName, shift);
   const limits = useClockQuery({ what: "trainRoom", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep: m.at }, [m.line, m.share ?? 0, m.run, m.at, w?.version], roomLimits);
   const names = (limits?.lines ?? []).map(lineName).filter(Boolean);
   const pending = now - moved;
@@ -144,7 +145,7 @@ export function TrainMove({ m, moved, version, nameOf, shift, onExactMoved }: { 
     const room = dir * ((dir === 1 ? limits.hi : limits.lo) - pending);
     // Match the unit spacing in the Shift-click hint below the duration.
     if (room >= 0.5) return t(dir === 1 ? "trainMove.roomLater" : "trainMove.roomEarlier", { by: offsetSize(room).replace(/(\d)(?=[a-z])/g, "$1 ") });
-    return limitText(dir === 1 ? limits.hiWhy : limits.loWhy, nameOf, lineName, shift) ?? plain;
+    return limitText(dir === 1 ? limits.hiWhy : limits.loWhy, vehicle, nameOf, lineName, shift) ?? plain;
   };
   const step = (d: number) => (at && Math.sign(d) === at.dir ? false : stepMove(m, now, now + d, onExactMoved));
   const set = (v: number) => {
@@ -161,7 +162,7 @@ export function TrainMove({ m, moved, version, nameOf, shift, onExactMoved }: { 
         text: exactLabel ?? String(Math.round(now) || 0),
         parse: m.exact ? (raw) => parseExactInput(raw, m.at, shift) : parseOffset,
         set,
-        tip: names.length ? t("trainMove.timed", { lines: tList(names), count: names.length }) : undefined,
+        tip: names.length ? t("trainMove.timed", { lines: tList(names), count: names.length, vehicle }) : undefined,
       }}
       onStep={step} />
   );

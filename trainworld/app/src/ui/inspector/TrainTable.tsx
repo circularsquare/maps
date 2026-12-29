@@ -18,6 +18,7 @@ import { inkOn, legibleOn } from "../../game/palette";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import { display, shade as uiShade } from "../../game/ui";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
+import { vehicleOf } from "../../game/vehicle";
 import { linesByNum, stationNames, stopLabel, stopsById, world } from "../../game/world";
 import { t } from "../../i18n";
 import { metaAt, phaseCount, phaseFirst, profileRun, tripSeconds } from "../../map/profiles";
@@ -559,7 +560,9 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const pickedAt = picked === null ? undefined : colAt.get(picked);
   // T-4556: the picked train's arrows sit in a band over the hour marks (rail only; bus and ferry lines have no moves)
   const foundLine = found ? linesByNum(w).get(found.line) : undefined;
-  const band = found && pickedAt !== undefined && foundLine && !w.lineStats[foundLine.id]?.bus ? MOVE_H : 0;
+  const foundStats = foundLine && w.lineStats[foundLine.id];
+  const pickedVehicle = foundStats && !foundStats.bus && pickedAt !== undefined ? vehicleOf(foundStats) : null;
+  const band = pickedVehicle ? MOVE_H : 0;
   const nodeName = (node: number) => { for (const s of byId.values()) if (s.num === node) return names.get(s.id) ?? ""; return ""; };
   const pickKey = (k: string | null) => {
     const c = k === null || !both ? undefined : (both[0].find((x) => x.key === k) ?? both[1].find((x) => x.key === k));
@@ -838,9 +841,9 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
             {fronts}
             {!lanes && pickedAt !== undefined && <Raised part="head" i={pickedAt} cls="picked" veil={false} o={over} />}
             {!lanes && <Lit part="head" hot={hot} at={colAt} picked={picked} o={over} />}
-            {found && band > 0 && (
+            {found && pickedVehicle && (
               <div class="tt-move" style={{ left: moveX(x0 + found.t * scale) + "px" }}>
-                <TrainMove
+                <TrainMove vehicle={pickedVehicle}
                   m={{ line: found.line, ...(found.share ? { share: found.share } : {}), run: found.run, at: moveAt, exact: pickedExact }}
                   moved={found.set} version={read?.version ?? 0} nameOf={nodeName} shift={shift}
                   onExactMoved={(delta) => {
@@ -850,14 +853,14 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
                     }
                   }} />
                 {exact && onRemove && found.line === axis.num && (
-                  <button type="button" class="btn text mini" data-tip={t("schedulePanel.removeTrain")}
+                  <button type="button" class="btn text mini" data-tip={t("schedulePanel.removeTrain", { vehicle: pickedVehicle })}
                     onClick={() => {
                       const sec = ((Math.round(found.at + shift) % DAY) + DAY) % DAY;
                       const weekend = isWeekendAt(found.at);
                       pendingMove.value = null;
                       pickedTrain.value = null;
                       onRemove(found.run, sec, weekend);
-                    }}>{t("schedulePanel.removeTrain")}</button>
+                    }}>{t("schedulePanel.removeTrain", { vehicle: pickedVehicle })}</button>
                 )}
               </div>
             )}

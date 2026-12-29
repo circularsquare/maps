@@ -326,15 +326,15 @@ function LevelName({ v, lineId, runs, n, r, stops, flip, ends, vehicle, hours, o
 export function Schedule({ l, st, limits = NO_LIMITS, caps = [], restLimits = limits, restCaps = caps, crowd = null, canAuto = true, copy, label, weekends = false, hours = false, above, nudge = false }: {
   l: LineInput; st: LineStats; limits?: (Limit | null)[]; restLimits?: (Limit | null)[]; caps?: number[]; restCaps?: number[]; crowd?: Float64Array | null; canAuto?: boolean; copy?: ComponentChildren; label?: string; weekends?: boolean; hours?: boolean; above?: ComponentChildren; nudge?: boolean;
 }) {
+  const v = vehicleOf(st);
   if (st.daily) {
     return (
       <>
         <div class="h">{t("schedule.title")}{canAuto && copy}</div>
-        <ul class="rows"><Row label={t("schedulePanel.dailyTrains")}>{dailyCount(st.daily[rowNow(l.id) ?? 0], st)}</Row></ul>
+        <ul class="rows"><Row label={t("schedulePanel.dailyTrains", { vehicle: v })}>{dailyCount(st.daily[rowNow(l.id) ?? 0], st)}</Row></ul>
       </>
     );
   }
-  const v = vehicleOf(st);
   const auto = rowHeadwayShown(l.id);
   const stops = l.stops.length;
   const f = rowsFigs(st), now = rowAt(hoursOf(st), f.n, lineSeconds(st));

@@ -9,6 +9,7 @@ import { openEndText } from "../../game/endWhy";
 import { stationNodes } from "../../game/links";
 import { shown as pendingShown } from "../../game/pending";
 import { linesById, world } from "../../game/world";
+import type { Vehicle } from "../../game/vehicle";
 import type { LineVia } from "../../game/types";
 import { stopRowAdd, selection, loopTap, viaTap, type RailAddPosition } from "../../game/ui";
 import { setListHot } from "../../map/hovered";
@@ -113,12 +114,12 @@ export function useRailRows(line: number, stops: number, vias: LineVia[] | undef
   return { controls, waypointRows };
 }
 
-export function ExactStops({ line, lineNum, visits, flip = false, colour, name, editing, vias, onDrop }: {
-  line: string; lineNum: number; visits: number[]; flip?: boolean; colour: string; name: ReadonlyMap<string, string>; editing: boolean; vias?: LineVia[]; onDrop: (ref: PlaceRef) => void;
+export function ExactStops({ line, lineNum, vehicle, visits, flip = false, colour, name, editing, vias, onDrop }: {
+  line: string; lineNum: number; vehicle: Vehicle; visits: number[]; flip?: boolean; colour: string; name: ReadonlyMap<string, string>; editing: boolean; vias?: LineVia[]; onDrop: (ref: PlaceRef) => void;
 }) {
   const rows = exactRows(visits, flip);
   const w = world.value, input = w && linesById(w).get(line);
-  const anyTip = (station: string) => (input && openEndText(input, w.lineStats[line], stationNodes(station))) || tr("exactStops.anyTip");
+  const anyTip = (station: string) => (input && openEndText(input, w.lineStats[line], stationNodes(station))) || tr("exactStops.anyTip", { vehicle });
   const { controls, waypointRows } = useRailRows(lineNum, rows.length, vias, editing);
   // a stop's boardings count both ways: they go on its first row (hidden while editing exact stops, T-5143)
   const counted = new Set<number>();
