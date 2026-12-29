@@ -381,7 +381,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8256 [P3] {L:real-networks} Real networks store their track joins when built (taking, 2026-12-29, agent t8256)
   - Context: 12-29: realsave.rs lays raw pieces without storing join ids, so a trial edit beside such a joint raises the dev warning I6 'unstored track end id at joint' (Hiroshima 7, Moscow 6, Hong Kong 1). Trains run by the fallback rule. Fix: run store_joins_ops over all nodes before the turnback loop, as track/bench.rs does. Notes: T-8240 diagnosis.
   - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops
-- T-8260 [P3] {L:real-networks} Lines tab hides a code the bullet already shows
+- T-8260 [P3] {L:real-networks} Lines tab hides a code the bullet already shows (taking, 2026-12-29, agent t8260)
   - Context: After T-8248, lines sharing a code are named like 'EAL Lok Ma Chau - Admiralty'. The row shows the bullet EAL and about 6 characters of the name, so both EAL lines read 'EAL L...'. For any line whose name starts with its bullet's text and a space. App change, trainworld orchestrator's. Search and sort keep the full name.
   - Goal: Lines that share a code can be told apart in the tab.
 

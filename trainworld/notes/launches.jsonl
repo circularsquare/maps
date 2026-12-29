@@ -2834,3 +2834,16 @@
 {"t": "2026-12-29T11:00:56Z", "name": "t8240", "tasks": ["T-8240"], "tree": "t8240"}
 {"t": "2026-12-29T11:03:04Z", "name": "t8244", "tasks": ["T-8244"], "tree": "t8244", "trivial": "one condition in the leaf list, named by T-3744's builder and Opus"}
 {"t": "2026-12-29T11:03:56Z", "name": "t6852", "tasks": ["T-6852"], "tree": "t6852"}
+{"t": "2026-12-29T11:42:36Z", "name": "t8247", "tasks": ["T-8247"], "tree": "t8247", "trivial": "tests and checks only, each finding names its lines"}
+{"t": "2026-12-29T11:49:01Z", "name": "t8249", "tasks": ["T-8249"], "tree": "t8249", "trivial": "one condition, cause found by reading"}
+{"t": "2026-12-29T12:16:40Z", "name": "t6852b", "tasks": ["T-6852"], "tree": "t6852b", "diagnosis": "No failed run: the earlier runs were landings 2 and 3a, both on master (1a42c2f03). This is the next landing, 3b."}
+{"t": "2026-12-29T13:09:48Z", "name": "t8253", "tasks": ["T-8253"], "tree": "t8253", "trivial": "one file, cause read in the code by Neon, about 30 lines, no new state or rule"}
+{"t": "2026-12-29T13:09:57Z", "name": "t8254", "tasks": ["T-8254"], "tree": "t8254", "trivial": "six separate fixes of 1 to 30 lines, causes read in the code by Neon, no new state, text or track rule"}
+{"t": "2026-12-29T13:11:46Z", "name": "t6852c", "tasks": ["T-6852"], "tree": "t6852c", "diagnosis": "No failed run: landings 2, 3a and 3b are on master. This is landing 4."}
+{"t": "2026-12-29T13:23:09Z", "name": "t8255", "tasks": ["T-8255"], "tree": "t8255", "trivial": "one check file, cause named, no game code changes"}
+{"t": "2026-12-29T14:06:57Z", "name": "t8252", "tasks": ["T-8252"], "tree": "t8252"}
+{"t": "2026-12-29T14:16:35Z", "name": "t8258", "tasks": ["T-8258"], "tree": "t8258", "trivial": "one list's layout, no new text or state"}
+{"t": "2026-12-29T14:36:35Z", "name": "t6852e", "tasks": ["T-6852"], "tree": "t6852e", "diagnosis": "No failed run: landings 1 to 4 are on master. This is the comment pass.", "trivial": "comments only, the table of destinations exists"}
+{"t": "2026-12-29T15:00:24Z", "name": "t8154", "tasks": ["T-8154"], "tree": "t8154", "trivial": "The link button for separate station names exists in the station header; the same button goes in the complex panel."}
+{"t": "2026-12-29T15:07:02Z", "name": "t8229", "tasks": ["T-8229"], "tree": "t8229"}
+{"t": "2026-12-29T15:08:54Z", "name": "t8260", "tasks": ["T-8260"], "tree": "t8260", "trivial": "One display rule in one row: a name that starts with its bullet's text and a space is shown without it in the Lines tab."}
