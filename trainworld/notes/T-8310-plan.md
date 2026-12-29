@@ -1,5 +1,12 @@
 # T-8310 build plan
 
+## Calls after the check (12-29), these win over the text below
+
+1. **C the simpler way:** one synchronous scope, `hoverOnly(fn)`, in `map/pick.ts`, around the places where a hover begins (`hoverMap` in main.ts, `update` in trackHover.ts, `show` in demandHover.ts, `rest` in hoverRest.ts). Inside it a pending grid answers nothing; outside it every query is exact as today. No new argument through the readers; toolDelete.ts, blueprintBox.ts and tripView.ts stay as they are, and busLayer.ts is covered by itself. The flag is put back in a `finally`. The cached first hit (`netFirstAt`) is read and written only inside a hover.
+2. `CellLevels.for(reach)` keeps returning a grid or null; "not supported" is asked with its own small function.
+3. **B:** `pictureReport` in overlay.ts draws outside `drawFrame`: it takes the last drawn time, or the live clock before any picture.
+4. Unit tests cite their headings in `docs/architecture.md` or `docs/ui-map.md`. The game check is a script in your scratch folder against your own Vite, not scratch/t8267/run.mjs.
+
 **One builder, one pass, three small changes.** They share a game check and touch two of the same files. No new worker, scheduler or saved state.
 
 **Simplicity first.** The existing clock already owns game time. The existing grid already owns readiness and edit carry-over. Use both. Nothing here needs to be reconstructed from geometry, IDs or order.
@@ -93,8 +100,6 @@ No timing benchmark. The note's North America percentages are context, not a typ
 - `trainworld/app/src/map/cellIndex.ts`
 - `trainworld/app/src/map/trackHover.ts`
 - `trainworld/app/src/map/hoverRest.ts`
-- `trainworld/app/src/map/toolDelete.ts`
-- `trainworld/app/src/map/blueprintBox.ts`
-- `trainworld/app/src/map/tripView.ts`
+- `trainworld/app/src/map/demandHover.ts`
 
 VERDICT: PASS — one builder, one pass, reuse the clock and existing grid queue.
