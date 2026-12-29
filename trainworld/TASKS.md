@@ -324,7 +324,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
   - Context: Built on claude/t-8239 and lands with T-8232 and T-8065 (tree t8065). Left after that: the tests' click guard (only_clicked_changed, rule R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes; then one test makes the real click.
   - Goal: The new end's arriving stop keeps its own platform
-- T-8245 [P3] {L:track-simplify} Delete only offers track that is drawn there
+- T-8245 [P3] {L:track-simplify} Delete only offers track that is drawn there (taking, 2026-12-29, agent t8245)
   - Context: Where Delete finds no drawn track it falls back to the piece's centre line (app/src/map/toolDelete.ts:73, 99), so between widely spread tracks, beside an island platform for example, it can offer a piece where nothing is drawn. Read in the code 12-29, not seen in play. Measuring with railAt for every tool but Station would fix it.
   - Goal: Delete's hover and click take only what is drawn under the pointer
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
@@ -385,10 +385,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8229 [P3] {L:track-rework} {waits:Anita's yes (the map would jump to the fault)} A refused Construct says which piece is at fault
   - Context: Constructing many blueprints at once builds nothing when one has a fault, and the message names no place (T-8190's review, 12-29). The sim knows the piece or station. A player with 40 blueprint pieces in two cities has to search for it.
   - Goal: The refusal shows or names the piece or station at fault
-- T-8235 [P3] {L:track-rework} {waits:T-8179 part 1 on master; plan T-8235-plan.md, Astra, Opus reviews} Joined track beside a station meets after an edit
+- T-8235 [P3] {L:track-rework} {waits:T-8179 part 1 on master. First step: run the plan's scene on the code as it is; a 3 m gap there makes it P2. Astra, Opus reviews} Joined track beside a station meets after an edit
   - Context: Seven joins between doubles or wider stand 3 or 6 m apart, all beside a station, in two players' games: six in the New York save, one in a big Italian one. Plan T-8235-plan.md (track lead): mend at nodes where the edit changes a push; I8 compares partners after an edit; one run tells why 200 m is refused.
   - Goal: Joined track meets after its station is edited, and why 200 m is refused is known
-- T-8237 [P3] {L:track-rework} Curved routes ramp once too, whichever way they're drawn (taking, 2026-12-29, agent t8237)
+- T-8237 [P3] {L:track-rework} Curved routes ramp once too, whichever way they're drawn
   - Context: T-8221 made a drawn route with ends one level apart change level once, on straight routes. With corners, ramped looks only at the middle corner's level (wasm/bridges.rs:171), so a branch from a -1 main to open ground crosses a ground double flat, and between two mains the direction drawn matters. Master too. Opus's third point, review t8221d-opus.md.
   - Goal: A curved route crosses track on its way as a straight one does
 - T-7791 [P3] {L:timetables} {waits:her answer on the design (asks.py)} Timetables let trains pass each other on single track
@@ -520,9 +520,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7075 [P4] {L:world-rebuild} Attraction visitors come from nearer
   - Context: Attraction trips use one 14.4 km decay, social outings 1 km (her 12-18). Visitors from far away already arrive at hotels (T-7840); their trip to the sight is left: Mount Rushmore draws 0.3M a year of 2.4M, also Jiuzhaigou, Chichen Itza. Locals' half: a shorter decay, by tourist share. Not urgent, her 12-25. Sim change plus one data column.
   - Goal: Tourists come from hotels near the sights, locals from across town, and remote sights like Mount Rushmore and Jiuzhaigou come near their real visitor numbers.
-- T-7627 [P3] {L:world-rebuild} 1,342 zones list direct flights to places since redrawn
-  - Context: Market packs' air_direct keep a redrawn zone's old place number (Toronto, Mumbai, Berlin), so the game adds 60 min to that air trip. Fix: one market_zones.py --air queue job beside the next solve; and heal_market, which checks only commute_place and everyday_place, checks air_direct too. Found 12-24 checking T-3838.
-  - Goal: No zone's direct flights name an unregistered place, and a zone redraw refreshes them itself
+- T-7627 [P3] {L:world-rebuild} A redrawn zone's direct flights heal with its other rows
+  - Context: The data half is done: 12-29's market pass over every zone rebuilt all direct flights (scratch/orchestrator/t8110/air.py: 15,355 links to 178 old place numbers gone, 17,465 in), so no --air job is needed. Left, code: heal_market checks only commute_place and everyday_place, so a redrawn zone's flights go stale again until the next full market pass.
+  - Goal: heal_market checks air_direct too
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
