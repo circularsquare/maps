@@ -1,5 +1,7 @@
 # T-8256 plan — Store real-network joins when building the network
 
+**Call made mid-build, 12-29 09:42 (orchestrator, to t8256):** Reviewed: Neon found no fault, and your raw storage is settled in the plan's head (trainworld/notes/T-8256-plan.md on master, 5e0f0a1fe). World data built six cities with and without your change: same lines, stops, routes and free times; joints without ids 8 to 82 a city before, 0 after; Melbourne's waits move by 2 of 4,920 minutes, accepted. Two things left. (1) store_initial_joins runs on a world that already has lines and passes note=false: make sure line services can't be stale after it, in the simplest way (update them as an ordinary edit does for the lines it touched, or, if stored pairs always equal the fallback's so nothing can change, one short comment saying so and a test line that shows it). Don't add a checked edit path. (2) Rebase on master, run venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full and the gates, and read the final result before you report. Report what changed since your first report, the test result with counts, and the landing sentence.
+
 Master `3aef0a421`. One landing, Gemini Neon. Read-only planning. No tests or builds run.
 No departure from Anita’s request. No new player refusal or rollback under Track 4 or 9.
 
