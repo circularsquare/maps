@@ -1,5 +1,7 @@
 # T-8261 and T-8262 — Which way buses and ferries run
 
+**Call made mid-build, 12-29 10:47 (orchestrator, to t8261):** Good stop, and thank you for the measurements. Decision: the 2.5 m rule stands, whatever the level. Two ways within 2.5 m are one line on the screen, so no arrows there; the pairs you found on a bridge and in a tunnel lose theirs for 53 and 71 m, which nobody can tell. Same-level roads start at 3.4 m and keep them. Read no level. It is call 5 in the plan on master. Build landing 1 now, with the picture of Waterloo Road and of a divided street, then report.
+
 Two landings, in order. Read-only review, 12-29. Paths below are relative to trainworld unless stated otherwise.
 
 ## Calls of 12-29 (orchestrator; they win over the text below)
