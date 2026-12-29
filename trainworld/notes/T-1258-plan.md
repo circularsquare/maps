@@ -1,5 +1,7 @@
 # T-1258 — Medical visits where few hospitals are mapped
 
+**Call made mid-build, 12-29 06:49 (orchestrator, answering t1258's question 1):** Your pick is right: keep the jobs fallback, only when a pack has no mapped facility and nothing is spread. Use today's exact test (total <= 0) together with spread visits <= 0, never visits.sum(), so a single omitted facility still behaves as now. Your tree was cut just before the rewritten plan was committed, my mistake. Read the current one, which has rule (d) in full, at C:/Users/anita/projects/maps/trainworld/notes/T-1258-plan.md and its check at C:/Users/anita/projects/maps/trainworld/notes/T-1258-check.md; ignore the copies in your tree and don't edit them. If you built anything from the old plan (such as deleting the jobs fallback), bring it in line. Question: "The plan on disk predates (d) and deletes the jobs fallback. pack_gate.py requires medical outings everywhere. For packs with zero facilities and national target at or below cap_max_beds, (d) alone leaves zero draw. Keep the existing jobs fallback only when there is no facility and no excess (my pick so only 89 CN and 25 KP change), or delete it and accept zero draw, or another rule?"
+
 ## Simplest model
 
 **Spread only the estimated beds left over beyond the capacity of one maximum-sized hospital.** Use the existing 4,000-bed ceiling, worldwide, without a country switch or a neighbour lookup.
