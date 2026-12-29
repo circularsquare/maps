@@ -3,110 +3,86 @@
 **Settled (Anita, 12-29):** "for exclaves that are like... fixing them would break an international border, we dont necessarily have to do those. just exclaves that are within one country should be automatic cleanups". So a piece moves only between two zones of the same country, and never when the piece itself is another country's land, also where a zone holds guest countries. A test covers both. Section 2 already says the first.
 **Settled (world data, 12-29):** no 171 downloads. The big run does the zones whose OpenStreetMap file is on disk (Malaysia) and perhaps a short list Anita says yes to; the rest go with their next rebuild.
 
-Read-only diagnosis, 2026-12-29. Scripts and results: artifacts/trainworld/scratch/t6033/. Anita, 12-10: "tiny exclaves to always be moved into the
-zone that surrounds them everywhere"; 12-29: peninsulas and reclaimed land too, "generally change our rule for going forward as well".
-The code lands before T-791's run over 4,352 zones; the borders of those zones are done in that run, not in a run of their own.
-**(later)** marks a number the full coast scan still has to give: `coast.py` has done or is finishing the west half; the east half (Asia) has not run.
+Read-only diagnosis, 2026-12-29. Scripts and results: artifacts/trainworld/scratch/t6033/. The code lands before T-791's run; Malaysia's borders are done in that run.
+Revised after `T-6033-check.md`: all nine points are in, section by section.
 
 ## 1. Causes
-
-- **Exclaves.** Seven pieces in Malaysia: Kluang in Melaka 46.3 km2 (10,684 people, whole mukim Kesang), Melaka in Seremban 13.0 (2,715) and
-  Tanjung Tuan 0.85 (10), Seremban in Kuala Lumpur 0.97 (1,559), Kuala Lumpur in Seremban 3.57 (317) and 0.44 (1,741), Kuala Terengganu in Kuantan 0.23
-  (316). Four are mostly whole units the source draws apart, three are parts of one. No build fault: T-3033's rule runs only for
-  `ENCLOSED_ROWS` = boy, krb, mak, urb.
-- **Missing coast.** `osm_units.reclaimed` (T-3428) came on 2026-11-16; 24 of Malaysia's zones were built 11-02 to 11-07, before it. Kuala Selangor: 3.1 km2 at
-  3.3367, 101.2289; Sungai Besar: 1.77 km2 at 3.6817, 100.9442. The sea nearest such land counts as outside too, so a dark wedge shows beside it.
-- **What today's rule still misses.** It sees one row's units, so another zone's land counts as an open edge: strips between two zones stay out
-  forever. The new rule takes 218 pieces in Peninsular Malaysia (219 km2, 14,024 people): 82 on the coast, 136 strips and holes.
-- One gap is bigger: 83.8 km2 of mangrove at 4.7291, 100.6263 (Larut's coast, nobody in it). Probably dropped as a detached part with
-  no residents; not confirmed, the builder prints which step loses it.
+- **Exclaves.** Seven pieces in Malaysia: Kluang in Melaka 46.3 km2 (10,684 people, mukim Kesang), Melaka in Seremban 13.0 (2,715) and Tanjung Tuan 0.85 (10), Seremban
+  in Kuala Lumpur 0.97 (1,559), Kuala Lumpur in Seremban 3.57 (317) and 0.44 (1,741), Kuala Terengganu in Kuantan 0.23 (316). Four are mostly whole units the source draws
+  apart, three are parts of one. Not a build fault: T-3033's rule runs only for `ENCLOSED_ROWS` = boy, krb, mak, urb.
+- **Missing coast.** `osm_units.reclaimed` (T-3428) came on 2026-11-16; 24 of Malaysia's zones were built 11-02 to 11-07. Kuala Selangor: 3.1 km2 at 3.3367, 101.2289; Sungai
+  Besar: 1.77 km2 at 3.6817, 100.9442. The sea nearest such land counts as outside too, so a dark wedge shows beside it.
+- **What today's rule misses.** It sees one row's units, so another zone's land counts as an open edge and strips between two zones stay out for good. The new rule takes
+  218 pieces in Peninsular Malaysia (219 km2, 14,024 people): 82 on the coast, 136 strips and holes.
+- **Larut's 83.8 km2 of mangrove** (4.7291, 100.6263; nobody, nothing built). Two steps in the code can lose it. (a) Creeks are sea in OSM's coastline, so the mangrove is a detached part, and
+  `osm_units.build` (lines 521-534) drops a detached part of any size with nobody in it and under 0.2 km2 built. (b) If no plan unit holds it, it is loose land, and `RECLAIM_MAX_KM2` refuses over 50 km2.
+  (a) looks likelier; not run. **Builder:** draw `lru` and read its "dropped, km2" line. (a) is fixed by rule 2's last sentence; with (b) it stays out, and the report says so.
 
 ## 2. The rule (one function, no list of places)
+**All borders of a run are drawn, then settled together with their neighbours': land goes to the zone of its own country that holds most of its edge.**
+1. **Small pieces.** A part of a zone that isn't its biggest, up to 50 km2, moves to the zone holding most of its edge when at least 90% of the edge is zones of the piece's country or the
+   sea, at least 5% is land, and no other part of its own zone is within 100 m (500 m where it has a coast). Stays: islands, bigger pieces, land across a harbour from its own city (Port Fuad, Runcorn),
+   and any piece whose move would cross a national border (Llivia, Baarle). No limit by people: no piece holds over 6.7% of its zone.
+2. **Land no zone holds**, 0.1 to 50 km2, 90% of its edge on zones or sea, joins the zone with the longest edge. **A hole closed in by land has no distance limit.** Only land open to the sea keeps
+   today's 2.5 km reach, and an island its 500 m. So coast, peninsulas, reclaimed land, strips and holes go by one rule. A detached part with nobody in it stays when within 500 m of its zone.
+3. **Land or water** is OSM's coastline on disk (2026-10-23). Tidal flats, piers and harbour water are seaward of it and stay out. A lake up to 50 km2 between zones joins one as water cells, a bigger one stays out.
+4. **Country** is that of the piece's own land, from the row's `units`, never the zone's registry country. Seven rows hold two countries (Nice with Monaco, Lleida with Andorra, Cadiz with Gibraltar,
+   Ravenna with San Marino, St. Gallen with Liechtenstein, Lome, N'Djamena); there each country's units are looked at apart, and a host must hold units of the piece's country.
+5. **National borders are the builds' own lines**, one function `own_side(iso3, piece)`: `country_rules.LINES` first (Israel and Palestine; Natural Earth isn't asked between those two), then Natural Earth with
+   `NE_REPLACE`, `NE_FIX`, `NE_INSIDE` and `DE_FACTO` as `plan_sources.de_facto` reads them, then `LEFT_OUT` (occupied Ukraine, Abkhazia, South Ossetia), which no zone takes.
+6. **Also stays out:** units of the 83 planned rows not in the game (`row_extents`).
 
-**A zone's border is settled together with its neighbours' after it is drawn: land goes to the same-country zone that holds most of its edge.**
+**Why 50 km2:** loose land already has that limit, and Kluang needs 46.3. World, pieces only: up to 5 km2 256 pieces, 180,814 people; up to 25, 332 and 527,819; **up to 50, 356 pieces, 445 zones,
+816,684 people** (IN 142 pieces, CN 76, BD 18, RU 18, JP 8, PK 8, MY 7, PH 7, UA 6, 5 or fewer in 26 others). Those outside Malaysia wait for their own rebuild.
+**20 biggest by people (Dhaka IN is the town in Bihar):** Kishoreganj to Gaffargaon BD 110,880 (Gaffargaon town itself); Dhaka to Dumra IN 70,868; Kara-Suu to Leilek KG 67,586; Dhaka to Brahmanbaria BD 54,320; Gaffargaon to Dhaka BD 42,904; Suixi to
+Xiao CN 42,092; Thuy Nguyen to Ha Long VN 26,139; Kamalnagar to Comilla BD 23,092; Chattogram to Rangamati BD 20,158; Basti to Domariyaganj IN 16,325; Puyang to Shen CN 13,620; Kluang to Melaka MY 10,684; Xuzhou to
+Pei CN 10,023; Handan to Wu'an CN 9,828; Rajapalaiyam to Sivakasi IN 9,511; Faridpur to Marori IN 8,368; Dalaguete to Cebu PH 8,024; Valsad to Navsari IN 7,829; Lianjiang to Huazhou CN 7,394; Parbatta to Kahalgaon IN 7,345.
 
-1. **Small pieces.** A part of a zone that isn't its biggest, up to 50 km2, moves to the zone holding most of its edge when at least 90% of the edge is
-   other zones of the same country or the sea, at least 5% is land, and no other part of its own zone is within 100 m (500 m where it has a coast).
-   Stays: islands (no land edge), another country's enclaves and Llivia (12.9 km2, neighbour is French), bigger pieces, land across a harbour
-   from its own city (Port Fuad, Runcorn). No limit by people: the largest share of its zone any piece holds is 6.7%.
-2. **Land no zone holds.** Today's `reclaimed` limits, asked against all zones instead of one row's units: 0.1 to 50 km2, wholly within 2.5 km of a zone (an
-   island: within 500 m), 90% of its edge on zones or sea. It joins the zone with the longest edge. So coast, peninsulas, reclaimed land, strips and holes go
-   by one rule. A detached part with nobody in it is kept when within 500 m of its zone (today dropped).
-3. **Land or water** is OSM's coastline, already on disk (data/raw/osmdata, 2026-10-23). Tidal flats, piers and harbour water lie seaward
-   of it and stay out. Lakes are land to it: a lake up to 50 km2 between zones joins one as water cells, a bigger one stays out. Newer reclamation comes when that file is renewed.
-4. **Stays out:** land Natural Earth gives another country; units of planned rows not in the game (83 rows, `row_extents`); units left out in the plan over 50 km2.
+## 3. When it runs: once, before the first region builds
+- **New first stage of a run, `world_run.prepare(rows)`:** clear the caches of the rows that need a build, download and read all their extracts, draw every row's outline, settle them all at once, write one
+  `data/work/<id>.settled.geojson` per row. Then the regions build from those files. No region reads another's half-shipped border.
+- Regions no longer download or read, so `may_read`/`next_read` go. Cost: reading no longer overlaps the builds of the region before. Nothing changes for a run with one OSM file (Malaysia); a run with ten waits about 35
+  minutes longer (78 s download, 148 s read each). The disk cap already counts a whole run's files together (`osm_sweep.over_cap`, 15 GB).
+- **Order in `settle`:** drawn outlines are first cut along each other in plan order (today the pack that ships first wins), then rule 1, then rule 2. Neighbours outside the run count with their shipped border and don't change.
+- **Neither or both can't ship.** A piece moves only when both zones are in the run; a zone rebuilt alone keeps its pieces and the run prints what waits. Each move is noted on both rows
+  (`run.moves`: from, to, a point inside). `freeze` refuses while such a point lies in both shipped borders or in neither, naming the row to build again. A second run then closes it: the host takes it as a hole, or the owner is cut along the host's pack.
 
-**Why 50 km2:** it is the limit loose land already has, so one number serves both, and Kluang needs 46.3. Over 25 km2 it catches 24 pieces, 288,865 people.
+## 4. One reader for every kind of outline
+- `tier0.build_boundary` is the only place a build opens its outline. It asks `zone_borders.outline(id, cfg)`: the settled file when it is there, else the drawn outline settled as a run of one. This covers England, France, Germany, the US,
+  Japan, guests and hand-built cities (`build_city.py` outside a run) alike; their modules go on drawing their own files.
+- **Japan:** `japan.boundary_file` keeps its file of prefecture features, without the added coast. Its two readers (`fetch`, the outline picture) only use the whole shape. `reclaim_coastal` and `_has_reclaimed` go.
+- `row_caches` gets `SETTLED`, so a new run clears old ones. `clear_row_caches` moves from `build_row` to `prepare`, and `reused_caches` compares with the start of `prepare`.
 
-World: up to 5 km2, 256 pieces, 348 zones, 180,814 people; up to 25, 332, 412, 527,819; **up to 50, 356 pieces, 445 zones, 816,684 people** (48 pieces
-have no cells, so 419 zones change).
-**20 biggest by people:** Kishoreganj to Gaffargaon BD 110,880 (it is Gaffargaon town itself); Dhaka to Dumra IN 70,868; Kara-Suu to Leilek KG 67,586; Dhaka to
-Brahmanbaria BD 54,320; Gaffargaon to Dhaka BD 42,904; Suixi to Xiao CN 42,092; Thuy Nguyen to Ha Long VN 26,139; Kamalnagar to Comilla BD 23,092;
-Chattogram to Rangamati BD 20,158; Basti to Domariyaganj IN 16,325; Puyang to Shen CN 13,620; Kluang to Melaka MY 10,684; Xuzhou to Pei CN 10,023; Handan to
-Wu'an CN 9,828; Rajapalaiyam to Sivakasi IN 9,511; Faridpur to Marori IN 8,368; Dalaguete to Cebu PH 8,024; Valsad to Navsari IN 7,829; Lianjiang to
-Huazhou CN 7,394; Parbatta to Kahalgaon IN 7,345.
-**Pieces by country (zones, people):** IN 142 (177; 236,457), CN 76 (84; 143,746), BD 18 (26; 253,771), RU 18 (19; 2,704), JP 8, PK 8, MY 7 (6; 17,342),
-PH 7, UA 6, then 5 or fewer in 26 countries. 199 are parts of a unit, 140 come only from OSM's line, 17 are whole units.
+## 5. Hand-over to T-791's run
+**One call: `zone_borders.to_build(ids) -> {"build": [...], "jobs": [...], "waiting": {...}}`**, asked once at a batch's start with the batch's proxy zones. It reads shipped borders and what is on disk; no download.
+- `build`: zones that need the full build. `settle` on the shipped borders gives them or takes from them a piece with people cells, or adds 1 km2 or more of loose land, **and** every OSM file of the zone is on disk (its `.osm.pbf`, or
+  all of `osm_sweep.CACHES`). For a piece this holds for both zones, or neither is listed for it.
+- `jobs`: all other ids; they start at the solve's jobs step. `build` and `jobs` together are exactly `ids`, no zone in both.
+- `waiting`: {id: [OSM files missing]}, a part of `jobs`: zones with something to fix and no file. Only printed in the run's report.
+- The caller runs `world_run.py build T-6033 <build>` (it builds and gates, no solve), then `world_run.py solve T-791 <ids>` once over all of them. Rebuilt zones get T-791's rule from the build itself. The answer is kept in the run's report, since borders change as it runs.
+- **Expected:** 29 Malaysian zones (baf bit buk hik jea keg kix klu kob koe kog kta kua kul kur kut lna lru mii mnj mlk sen sep sib skz sna tbb tua ulu), nothing elsewhere unless its file is there. About 11 minutes extra at 4 cores, 7 at 6 (134 s a full
+  build against an estimated 45 s from jobs on), plus reading one file. The file (256 MB) is on disk since 12-29 02:50, but the sweep deletes it when no queued job needs it: queue the run before the next sweep.
 
-## 3. No land in neither or both
-
-- One function, `zone_borders.settle(drawn, shipped, batch, sea, foreign, planned)`, decides for owner and host together. `drawn` = outlines of the rows building now,
-  `shipped` = `data/packs/<id>.boundary.geojson` of every neighbour, `batch` = all ids of the run.
-- A piece moves only when owner and host are both in the batch. A zone rebuilt alone keeps its pieces and takes loose land only; the run prints what waits.
-- Owner and host in different regions: whichever is settled second reads the other's new border, and rule 2 or `cut_packs` closes any thin rest.
-- The run ends with the listing below over its own ids. A piece in both or neither (one of the two failed) stops the freeze until that row is built.
-
-## 4. Known reclaimed land in Asia (tested on the shipped borders)
-
-- **In a zone:** Kansai's first island, Kobe airport, Haneda, Incheon airport and Songdo, Penang airport and its new islands, Tuas port, Forest City, Chek Lap Kok, Macau airport.
-- **In none:** Kansai's second island (0.42 km from Osaka), Manila Bay (0.81), Jakarta's Golf Island (0.57), Busan New Port (0.08), Melaka Gateway (0.78), Hong Kong's
-  bridge island (0.15), Saemangeum (2.9 km, far over 50 km2, stays out). Manila Bay, Golf Island and Melaka Gateway, over 0.5 km, pass only if joined to land on OSM's coastline **(later)**; true islands there stay out.
-- Added land counts like any other: `tier0.gather_cells` gives it GHSL people, jobs by the proxy, OSM job places, and OurAirports airports inside the outline.
-
-## 5. What T-791's run needs beyond its own steps
-- A changed border needs everything that run would skip: cells, people per cell, water, stations, places, drive times, coarse outlines. Moving cells between two
-  packs instead saves little (the solve is needed anyway) and would be a second way to build a zone, so no.
-- **The two kinds, by rule:** at the start the run calls `settle` on the shipped borders (no OSM extract needed). A zone goes through the full build when
-  it gives or takes a piece with cells, or gains 1 km2 or more of loose land. All others start at jobs; smaller gains wait for their next rebuild. The answer is kept in the
-  run's report, since shipped borders change while it runs.
-
-Full builds | zones | on the proxy | OSM files | core hours extra | at 4 cores | at 6 cores
----|---|---|---|---|---|---
-pieces only | 419 | 398 | 74, about 18 GB | 13 | 3.2 h | 2.2 h
-+ coast found by T-3455 | 606 | 557 | 133, about 37 GB | 19 | 4.8 h | 3.2 h
-**+ strips and holes (the rule)** | **1,125** | **1,067** | **171, about 43 GB** | **33** | **8.4 h** | **5.6 h**
-
-- Per zone 134 s for a full build against about 45 s from jobs on (the 45 is an estimate), 148 s to read an OSM file. Downloads, 3.7 h, mostly run beside the builds. The gate
-  and solve are T-791's own. By country: IN 405, CN 139, ID 36, BD 35, PH 32, IR 31, MY 29. Sizes are known for 100 of the 171 files, the rest estimated.
-- T-3455's coast list is from 11-17 and knows no strips between zones; the finished scan gives the exact zones **(later)**, likely some more on coasts.
-- **The OSM files need Anita's yes** (171 downloads from Geofabrik). Without it: only zones whose file is on disk change; Malaysia's (256 MB) is there now, but the sweep may delete it.
-- **Malaysia:** 29 zones, 11 minutes extra at 4 cores inside that run. Alone it would be about 1.5 to 2 h at 4 cores (builds 16 min, gate 19, solve 45, reading).
-- **Not on the proxy, waiting for their own rebuild: 598 zones** (US 237, BR 178, MX 105, JP 41, DE 11, GB 9, NZ 6, FR 6, five others); 58 of them have something to fix.
-
-## 6. Noticing a missed rebuild, and saves
-- `checks/split_zones.py --waiting` runs the same `settle` over the shipped borders and lists every piece and gap left, with the zone's build date. Built before this landed: waiting.
-  Built after: a fault, exit 1. No list is stored. About 1 to 1.5 h on one core for the world; `tools/recurring.py` JOBS files it monthly.
-- **Saves:** nothing breaks. Zone ids stay, `openedZones` only grows, and a station in a moved piece is within 4.5 km of both zones, so both are open. Its zone name, the two
-  zones' figures and city achievements follow the new line. Country, fares, holidays and money are unchanged. Read from code, not run.
+## 6. Missed rebuilds, land in the game, saves
+- `checks/split_zones.py --waiting [--ids]` runs `settle` over shipped borders and prints what is left with each zone's build date: built before this landed, it waits; after, it is a fault (exit 1). **It writes no file unless `--out` is given.** Every run ends with it over
+  its own ids; `tools/recurring.py` files the world's pieces monthly (9 minutes, one core).
+- **Asia, tested on shipped borders.** In a zone: Kansai's first island, Haneda, Incheon airport and Songdo, Penang's airport and new islands, Tuas, Forest City, Chek Lap Kok, Macau airport. In none: Kansai's second island (0.42 km off), Busan New Port (0.08), Hong Kong's bridge island (0.15),
+  which the rule takes at their next rebuild if closed in by sea; Manila Bay (0.81), Jakarta's Golf Island (0.57), Melaka Gateway (0.78), which stay out if they are islands on OSM's coastline; Saemangeum, far over 50 km2.
+- Added land counts like any other: people, proxy jobs, OSM job places and airports inside the outline (`tier0.gather_cells`).
+- **Saves** (from code, not run): nothing breaks. Zone ids stay and opened zones never close, so the old zone stays open though the station may be over 4.5 km from it; the new one opens on load. The station's zone name and both zones' figures follow the new line; country, fares and money don't change.
 
 ## 7. Code
-- **New `pipeline/zone_borders.py`:** `settle`, `draw(ids, batch)` (each row's `boundary_file`, then `settle`, then `.outline.geojson`), `PIECE_MAX_KM2 = 50` (used for both rules). Set operations through `geom.py` only.
-- **`pipeline/osm_units.py`:** delete `ENCLOSED_KM2`, `ENCLOSED_SLACK_M`, `ENCLOSED_ROWS`, `stray_parts`, `row_shell`, `host_of`, `Shells`, `enclosed_strays`, `leave_enclosed` and the stray half of
-  `enclaves`. `reclaimed` and its constants move to `zone_borders`; `build` no longer calls it, and keeps unpeopled parts within 500 m.
-- **`pipeline/japan.py`:** its own `reclaimed` call and `_has_reclaimed` go; England, France, Germany and US outlines pass through `settle` as well.
-- **`pipeline/world_run.py`:** `region_held` runs `draw` once per region after the reads (one load of the plan state instead of one per row); `clear_row_caches` moves before it and
-  `reused_caches` compares with the region's start. The run's end calls the listing. T-791's "start at jobs" is that plan's; this one gives it `zone_borders.changed()`.
-- **`checks/split_zones.py`** `--waiting`; **`tools/recurring.py`** one JOBS row.
-- **Docs:** docs/world-run.md "A planned city", Outline bullet; docs/zones.md 2; one DECISIONS entry with her words of 12-10 and 12-29.
-- **Tests, new `pipeline/test_zone_borders.py`** (takes the 9 of test_osm_units_reclaim.py, replaces the stray tests in test_osm_units_held.py): enclosed piece moves; cape cut off by one zone and sea moves;
-  island, foreign enclave, 51 km2 piece and piece across a harbour stay; owner alone keeps it; owner and host in two regions, either order, end with no gap or overlap; strip between two zones joins one;
-  lake over 50 km2, foreign land and a planned row's unit stay out; settling twice changes nothing.
+- **New `pipeline/zone_borders.py`:** `settle`, `own_side`, `outline`, `to_build`, `PIECE_MAX_KM2 = 50` for both rules. `reclaimed` and its constants move here. Set operations through `geom.py` only.
+- **`pipeline/osm_units.py`:** delete `ENCLOSED_KM2`, `ENCLOSED_SLACK_M`, `ENCLOSED_ROWS`, `stray_parts`, `row_shell`, `host_of`, `Shells`, `enclosed_strays`, `leave_enclosed`, the stray half of `enclaves` and the call to `reclaimed`. Unpeopled parts within 500 m stay.
+- **`pipeline/world_run.py`:** `prepare`, `region_held`, `run_regions`, `build_row`, `freeze`. **`tier0.py`** `build_boundary`; **`row_caches.py`**; **`japan.py`**; **`checks/split_zones.py`**; **`tools/recurring.py`** one JOBS row.
+- **Docs:** docs/world-run.md "A planned city" (Outline bullet; the new test file's top comment names it), docs/zones.md 2, one DECISIONS entry with her words of 12-10 and 12-29.
+- **New `pipeline/test_zone_borders.py`:** takes the 9 tests of test_osm_units_reclaim.py and the first two of test_japan_reclaim.py, and replaces `StrayParts` and `Enclosed` in test_osm_units_held.py. New cases: enclosed piece and cape move; island, 51 km2 piece, piece across a harbour stay;
+  46 km2 hole over 2.5 km deep is taken; owner alone keeps its piece; two drawn outlines never overlap; settling twice changes nothing; a planned row's unit stays out; **Monaco in Nice, Andorra in Lleida, and an Israeli piece ringed by the West Bank all stay**; `to_build` splits `ids` with no overlap and skips a pair with one file missing.
+- **Other tests:** in test_japan_reclaim.py the mesh test stays, the empty-sea and cache-marker tests go with their code. test_parked_keeps_pack.py calls `prepare` before `run_regions`; its expected results stay. test_gate_chunks.py, test_row_caches.py and
+  `checks/runner_fixes.py` call `run_regions` or `clear_row_caches` directly: the builder keeps their results and drops only what checked the reading of one region during the last one's builds.
 
-**Done command** (each form is allowed for workers): `venv/Scripts/python.exe trainworld/pipeline/test_zone_borders.py`, then
-`venv/Scripts/python.exe trainworld/checks/split_zones.py --waiting --ids sen,kua,mlk,klu,ulu` (lists the pieces of section 1), then `node trainworld/checks/gates.mjs --change feature`.
-**Queue.** Malaysia rides in T-791's entry. Only if that run slips, add (held until then):
-`{"id":"t6033-malaysia","task":"T-6033","what":"Malaysia's borders and coast","cmd":["{py}","-I","trainworld/pipeline/world_run.py","rebuild","T-6033","MY,BN","--jobs","{cores}"],"writes":["packs","registry"],"locks":"own","backup":true,"kind":"rebuild","est_min":120}`
+**Done command:** `venv/Scripts/python.exe -m unittest discover -s trainworld/pipeline`, then `venv/Scripts/python.exe trainworld/checks/split_zones.py --waiting --ids sen,kua,mlk,klu,ulu` (lists section 1's pieces), then `node trainworld/checks/gates.mjs --change feature`.
+**Queue:** Malaysia rides in T-791's job. Only if that slips: `{"id":"t6033-malaysia","task":"T-6033","what":"Malaysia's borders and coast","cmd":["{py}","-I","trainworld/pipeline/world_run.py","rebuild","T-6033","MY,BN","--jobs","{cores}"],"writes":["packs","registry"],"locks":"own","backup":true,"kind":"rebuild","est_min":120}`
 **After the run:** `--waiting` over its ids is empty or each line has a cause; people and jobs of each owner and host pair sum to the old total within 1% plus the loose land's; pictures of Kuala Selangor, Sungai Besar, Rembau and Kesang.
-**Before the run, after 12:05:** finish `coast.py 1 2` (delete `coast_1.started` first), then `gaps.py` (written, never run), for the exact zones, files and hours.
 
 VERDICT: simplest
