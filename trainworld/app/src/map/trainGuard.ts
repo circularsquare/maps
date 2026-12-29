@@ -79,6 +79,7 @@ const SINGLE_STOP_M = 300;
 /** T-3202: a train goes onto a single-track stretch this long after one coming the other way has
  * reached its stop, game s */
 const SINGLE_AFTER_S = 5;
+const BOTH_WAYS = 2;
 
 /** a network's single-track stretches by edge, each stretch's first edge, and each edge's orientation
  * relative to its stretch's first edge (0 same way, 1 opposite, `TrainGuard.readSingles`) */
@@ -173,7 +174,7 @@ export class TrainGuard {
   private tauCache = new Map<number, number>();
   private tauPhases: Float32Array | null = null;
   /** T-3202, per line: its two-way single-track stretches, 4 numbers each: stretch, where it starts and
-   * ends along run 0 (m), and which way run 0 runs over it (0 or 1, by the stretch's first edge) */
+   * ends along run 0 (m), and which way run 0 runs over it (0 or 1 by the first edge, or BOTH_WAYS) */
   private singleOn = new Map<number, number[]>();
   /** per profile and stretch start: the trip times it leaves its stop onto the stretch and reaches
    * its stop past it (`singleSpan`) */
@@ -568,12 +569,13 @@ export class TrainGuard {
     for (let k = f; k < f + cnt; ) {
       const e0 = E[k] >> 1, s = of.get(e0), o0 = orient.get(e0);
       if (s === undefined || o0 === undefined) { k++; continue; }
-      const way = (E[k] & 1) ^ o0;
-      // the entries of this pass over it (a reversal partway splits into a separate opposite-way pass)
+      let way = (E[k] & 1) ^ o0;
+      // A reversal needs both ways from entry through the stand until the train clears the stretch.
       let j = k + 1;
       while (j < f + cnt) {
         const ej = E[j] >> 1, oj = orient.get(ej);
-        if (of.get(ej) !== s || oj === undefined || ((E[j] & 1) ^ oj) !== way) break;
+        if (of.get(ej) !== s || oj === undefined) break;
+        if (((E[j] & 1) ^ oj) !== way) way = BOTH_WAYS;
         j++;
       }
       out.push(s, PF[k], PF[j - 1] + PL[j - 1], way);
@@ -1455,7 +1457,6 @@ export class TrainGuard {
       const L = pathLength(meta, metaAt(meta, p)), base = f.trips[i * 2 + 1] + lag[i], last = lasts(f, meta, i);
       // the stretches in the order this run meets them
       const step = run === 0 ? 4 : -4;
-      let heldReturn = -1;
       for (let q = run === 0 ? 0 : st.length - 4; q >= 0 && q < st.length; q += step) {
         const a = run === 0 ? st[q + 1] : L - st[q + 2], b = run === 0 ? st[q + 2] : L - st[q + 1];
         const [tIn, clear] = this.singleSpan(n, p, a, b, half[c]);
@@ -1466,13 +1467,13 @@ export class TrainGuard {
         const was = prevS[i], sIn = profileS(n, p, tIn);
         // (one first looked at this frame, come into view or after a clock jump, takes its turn by its
         // timetable like the rest, so two found on the stretch together are parted)
-        const on = q === heldReturn || clearing || (!Number.isNaN(was) && was > sIn + HOLD_TOL_M);
-        const v = regs.get(st[q]), row = [c, st[q + 3] ^ run, base + tIn, base + tOut, on ? 1 : 0];
+        const on = clearing || was > sIn + HOLD_TOL_M;
+        // Only trains going the same way can share a grant, so each reversal has its own group below zero.
+        const way = st[q + 3] === BOTH_WAYS ? -1 - c : st[q + 3] ^ run;
+        const v = regs.get(st[q]), row = [c, way, base + tIn, base + tOut, on ? 1 : 0];
         if (v) v.push(...row);
         else regs.set(st[q], row);
         const qn = q + step;
-        // A follower entering during a reversal would block the only way back out.
-        if (on && st[qn] === st[q] && st[qn + 3] !== st[q + 3]) heldReturn = qn;
         if (clearing) continue;
         // on a short passing loop where the train reaches the next stretch before its back clears
         // this one, register on the next stretch too so it cannot cross that hold point unguarded
@@ -1515,7 +1516,6 @@ export class TrainGuard {
             if (grants[g + 1] === way && grants[g + 2] <= go && grants[g + 3] + 1 > sameEnd) sameEnd = grants[g + 3] + 1;
           }
           for (let g = 0; g < grants.length; g += 4) {
-            // A shunt can start back while the same train still holds the stretch going in.
             if (grants[g] === c || grants[g + 1] === way || grants[g + 3] + SINGLE_AFTER_S <= go || grants[g + 2] >= sameEnd + SINGLE_AFTER_S) continue;
             go = grants[g + 3] + SINGLE_AFTER_S;
             again = true;

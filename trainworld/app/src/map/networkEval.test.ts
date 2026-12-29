@@ -251,15 +251,16 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     pathTable: new Float64Array([0, 1]), pathEntry: new Float64Array([0]), pathFrom: new Float64Array([0]), pathLen: new Float64Array([1000]),
   } as unknown as NetworkBuffers;
   const turnMeta = new Float32Array(turns.meta.buffer), vec4 = (t: Float32Array) => (i: number) => ({ x: t[i * 4], y: t[i * 4 + 1], z: t[i * 4 + 2], w: t[i * 4 + 3] });
-  // A shunt past the last platform and a switchback A–J–B–J–C both register two opposite
-  // passes by one train. An unrelated train keeps the guard active even with just one train on A–B–C.
-  for (const [name, stub, dwell, following] of [["switchback", 1000, 180, false], ["shunt", 200, 10, true]] as const) {
+  // An unrelated train keeps the guard active even with just one train on A–J–B–J–C.
+  const reversals = [["switchback", 1000, 180, false], ["shunt", 200, 10, true]] as const;
+  for (const [kind, stub, dwell, following] of reversals) for (const offset of [-50, 50]) {
+    const name = `${kind} (stand ${offset} m)`;
     const guard = new TrainGuard(), other = profileOf(1, 0, 0);
     const b = 300 + stub, length = b * 2, arrive = b / 10, leave = arrive + dwell, end = leave + arrive;
     const net = {
       ...turns,
       phases: new Float32Array([
-        0, 0, 10, 0, arrive - 10, b - 100, 10, -1, arrive, b - 50, 0, 0,
+        0, 0, 10, 0, arrive - 10, b - 100, 10, -1, arrive, b + offset, 0, 0,
         leave, b + 50, 0, 1, leave + 10, b + 100, 10, 0, 0, 0, 1, 0,
       ]),
       meta: packMeta(2, [[p0, 0, 5, end, length], [p1, 0, 5, end, length], [other, 5, 1, 1000, 1000]]),
@@ -280,7 +281,8 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
     assert(profileS(net, p0, end - guard.lag[0]) === length, `${name} reaches the next stop`);
     // Both approaches to J put the second train on the same inbound track during the turn.
     for (const second of [p0, p1]) {
-      const pair = new TrainGuard(), dep = arrive + dwell / 2 - 25;
+      // The game jumps to the return offset at arrival. Have a train waiting before that jump.
+      const pair = new TrainGuard(), dep = offset > 0 ? arrive - 30 : arrive + dwell / 2 - 25;
       pair.setNetwork(net);
       const trips = new Float32Array([p0, 0, second, dep]);
       let reached = false;
@@ -289,8 +291,8 @@ assert(TRAIN_VS.includes("float centre = trainCentre(d, L.z, g_run, a_bay, total
         assert(pair.lag[0] === 0, `${name} first train blocked at ${time}`);
         const tau = time - dep - pair.lag[1];
         if (time === leave) assert(pair.lag[1] > 0, `${name} second train must wait at J`);
-        if (time >= leave && profileS(net, p0, time) < b + stub) {
-          assert(profileS(net, second, tau) < 300, `${name} second train entered before the first cleared`);
+        if (time >= arrive && profileS(net, p0, time) < b + stub) {
+          assert(profileS(net, second, tau) < 300, `${name} second train entered at ${time} before the first cleared`);
         }
         if (tau >= end) {
           reached = profileS(net, second, tau) === length;
