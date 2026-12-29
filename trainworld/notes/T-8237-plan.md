@@ -1,5 +1,7 @@
 # T-8237 plan — Curved routes ramp once, whichever way they’re drawn
 
+**Call made mid-build, 12-29 05:09 (orchestrator, to t8237):** Opus: artifacts/trainworld/review/t8237-opus.md in the main folder, FIX 1, 2, 3. The new result of t3092 is approved: the row (2800.0, -1) becomes vec![1, 0], vec![-1], 0; the drawn branch changes level once and crosses nothing flat, only the flyover's own leg goes over. Rewrite the comment there, and list the row old and new in the note. 1: where the ends differ, an end the player gave keeps its level (over water the rule as today); shorten the ramp first, then cross flat as before; a row, both ways round; limit the doc sentence to routes with level ends. A straight route with ends one level apart gets the same rule, so say what changes for it; if an expected result of T-8221 changes, stop and tell me old and new. 2: the last check reads both levels, so the fallback never adds a flat crossing or a level change that wasn't drawn; a row. 6: aim straight for the other end's level when the ends differ, if it is a line or two. 4 is asked of the track lead; leave it. Then finish: full suite, wasm, gates, hover count once on the big save, the before and after pictures, the player's game run, report.
+
 **One landing, after T-8221. Builder: Gemini Neon. Estimate: 75–85 minutes.**
 
 Read against master `64081c0f5` and `.tw-trees/t8221` at `8d79dc83a`, including the builder’s subsequent working-tree edits. T-8221 was still being built during this review. Recheck its landed version before starting.
