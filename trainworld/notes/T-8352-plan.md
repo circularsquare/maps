@@ -1,6 +1,6 @@
 # T-8352 plan: undo still works after leaving Edit stops builds a crossover
 
-By the track lead, 12-29, on master c64892148. Checked (`T-8352-check.md`, pass with fixes, worked in). Read, nothing run. Sim paths under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. Rule rows: none added, removed or changed. One thing is Anita's to say (12-29, asked): the money comes back.
+By the track lead, 12-29, on master c64892148. Checked (`T-8352-check.md`, pass with fixes, worked in). Read, nothing run. Sim paths under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. Rule rows: none added, removed or changed. The money comes back: Anita 12-29, "sure, the ctrl z can have the crossover go away and its full price come back."
 
 ## The answer
 **Ctrl+Z takes back the player's last edit, whatever the game built because of it. A crossover the game built is taken back with the edit that needed it, and its price comes back. One that is still needed stays built.**
