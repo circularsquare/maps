@@ -236,7 +236,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418b)
+- T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Landing 1 is on master: travel times toward a point in sim/src/demand/travel_time.rs. Landing 2: the map asks for and draws the picture (notes/T-3418-plan.md).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
@@ -250,7 +250,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider (taking, 2026-12-29, agent t8315)
+- T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
 - T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text
@@ -439,18 +439,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen (taking, 2026-12-29, agent t8340)
   - Context: T-8267, 12-29: a recording lacks the coloring, globe or flat, focus and visibility, and a slow map frame isn't split into its parts, so shares had to be inferred.
   - Goal: A recording names coloring, projection, focus and the slow frame's parts
-- T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains
+- T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains (taking, 2026-12-29, agent t8341)
   - Context: Anita 12-29: 'some people have been noting occasionally that their revenues are weirdly high on saturdays... i feel like saturdays should usually be lower.' Long trips run at 1.69 of a weekday on Saturday, from a US survey of mostly car trips.
   - Goal: Trips between cities at 1.40 of a weekday on Saturday and 1.30 on Sunday (Anita 12-29: 'sat 140 sun 130'), the average day unchanged
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8343 [P2] {L:achievements} A sound for achievements, and their view in sandboxes
-  - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Earning one is silent now. In a sandbox the view shows with one line on top, 'Sandbox games don't earn achievements'. First of five; after T-5266 (same panel).
-  - Goal: An earned achievement plays one short sound, a region's goal a quieter one; the view opens in a sandbox
-- T-8344 [P2] {L:achievements} {waits:built with T-8343, in its tree} Region goals pay achievement points, with a 50% goal
-  - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). 1, 2, 3, 5 and 10 points at 10, 20, 30, 40 and 50% transit, adding up (all hers). After T-5266, whose total they join.
-  - Goal: Each region's goals reached pay their points, old saves at once
 - T-8345 [P2] {L:achievements} Thirteen new achievements
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
   - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
@@ -481,13 +475,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once
   - Context: Code health 12-29, track 2 and 4 (notes/code-health-2026-12-29-track.md): nine wrappers with true/false in a row, and ten fields copied by hand. After T-7911 and T-8272.
   - Goal: One options struct and one shared station struct
-- T-8356 [P2] {L:cleanup} Shader and marker files get room for the next change
-  - Context: Code health 12-29, drawing 1 and 3 (notes/code-health-2026-12-29-drawing.md): rendererShaders.ts is one line under the 2,000 line limit, stopMarkers.ts at 1,653. Markers part after T-7911.
-  - Goal: Each part of the drawing has its own file, nothing looks different
+- T-8356 [P2] {L:cleanup} The shader file gets room for the next change
+  - Context: Code health 12-29, drawing 1: rendererShaders.ts is one line under the 2,000 line limit, so the next change to it fails. Plan notes/T-8356-plan.md. The markers half was dropped: T-8169 and T-8209 change that code anyway.
+  - Goal: The line shaders have their own file, nothing looks different
 - T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names
-  - Context: Code health 12-29, drawing 2, 4 and 6 (notes/code-health-2026-12-29-drawing.md): two copies of the station upload and drawing loops, flag numbers copied in 7 files, one dead hook.
-  - Goal: One copy of each, about 60 lines fewer
-- T-8358 [P2] {L:cleanup} One table of blueprint prices, no kind left out
+  - Context: Code health 12-29, drawing 2, 4 and 6. Plan notes/T-8357-plan.md. Also deletes a station flag that every edit fills and nothing reads. After T-8356.
+  - Goal: One copy of each, about 75 lines fewer
+- T-8358 [P2] {L:cleanup} One table of blueprint prices, no kind left out (taking, 2026-12-29, agent t8358)
   - Context: Code health 12-29, game 1 (notes/code-health-2026-12-29-game.md): four tables list the kinds of price, and four kinds the game sends (12, 13, 14, 17) aren't shown by Blueprint.tsx. Check first what a player misses.
   - Goal: Every price kind is shown, and a new mode adds one row
 - T-8359 [P3] {L:cleanup} A setting reaches the simulation through one message
