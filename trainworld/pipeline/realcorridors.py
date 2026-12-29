@@ -54,6 +54,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import realauto  # noqa: E402
 import realnet  # noqa: E402
 from realroute import length, far_from  # noqa: E402
 from realshared import along_dir, track_model  # noqa: E402
@@ -578,6 +579,17 @@ def cluster(values):
         for v in members:
             of[v[2]] = g
     return pos, of
+
+
+def farther_stops(city, out_dir, net):
+    path = realauto.farther_path(out_dir, city)
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        farther = json.load(f)
+    # Dropping other lines can renumber both lines and stations between passes.
+    return {(i, 0 if farther[key] == 0 else len(l["stops"]) - 1)
+            for i, l in enumerate(net["lines"]) if (key := realauto.line_key(net, l)) in farther}
 
 
 def build(city, out_dir, avoid=None):
@@ -1165,7 +1177,7 @@ def build(city, out_dir, avoid=None):
     trunks = trunk_table(city, pieces, lines)
     stats["trunks"] = trunks
     doc = {"city": city, "stats": stats, "pieces": out_pieces, "nodes": out_nodes, "lines": out_lines}
-    doc["model"] = track_model(doc, [P["poly"] for P in pieces], net)
+    doc["model"] = track_model(doc, [P["poly"] for P in pieces], net, farther_stops(city, out_dir, net))
     stats["model"] = doc["model"]["stats"]
     # T-1773: each node and stretch of edge on its real level from OSM's layer, tunnel and bridge tags
     on_tram = set()

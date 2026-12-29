@@ -3,7 +3,7 @@
 use super::runrows::{MIRROR, ROW, RUNS_ON_0, RUNS_ON_1, WHY_1};
 use super::*;
 use crate::track::net::EndWhy;
-use crate::track::wasm::test_util::{api_rich as api, mid_of};
+use crate::track::wasm::test_util::{api_rich as api, mid_of, place_of};
 
 /// One partner-platform way in `line_run_rows`.
 #[allow(dead_code)]
@@ -261,7 +261,7 @@ fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
         assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, colours[k], format!("L{k}")), 0, "{}", a.issues());
         assert_eq!(a.add_line_via(l, xm, k as u32, 0.5), 0, "{}", a.issues());
         if k < 2 {
-            assert_eq!(a.add_line_via_at(l, xm, k as u32, 0.5, 1, 0, -1, -1, None), 0, "{}", a.issues());
+            assert_eq!(a.put_via(l, xm, k as u32, 0.5, None, Some(place_of(&a, l, 1, 0)), false), 0, "{}", a.issues());
         }
         l
     });

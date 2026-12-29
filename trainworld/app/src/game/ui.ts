@@ -13,9 +13,10 @@ import { lighter } from "./lighter";
 import { mobileDevice } from "../workers/deviceMemory";
 import { DEFAULT_RAMP, LINE_PALETTE, setBubbleColours, setBubbleShade, type BubbleScheme } from "./palette";
 import type { PurposeFilter } from "./purposes";
-import { BASE_LEVELS, BASE_REACH, fifths, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection, type LineVia } from "./types";
+import { BASE_LEVELS, BASE_REACH, fifths, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection } from "./types";
 import { TRACK_SPECS, TRACK_TYPES, type TrackSpec, type TrackType } from "./trackKinds";
 export type { TrackType } from "./trackKinds";
+import type { PlaceRef } from "./exactRows";
 import { stepPlatform } from "./boarding";
 import { isLineShape, MODE_SHAPES, type LineShape, type ShapeMode } from "./lineShape";
 import type { GearMode } from "./modes";
@@ -488,10 +489,8 @@ export const loadChanges = signal<number[]>([]);
 export const loadBought = signal<VehiclePurchase | null>(null);
 /** The selected line whose stops the map tool is editing. */
 export const lineDraft = signal<{ line: number | null; stops: number[] }>({ line: null, stops: [] });
-/** Display order can be reversed, so keep the target in running order alongside the visible row. */
-export type RailAddPosition =
-  | { afterRun: number; afterHop: number; afterFrom: number; afterTo: number }
-  | { via: LineVia; insert: number };
+/** What the row's button adds next to: `before` it where the list is drawn against the running order. */
+export type RailAddPosition = { by: PlaceRef; before?: boolean };
 type StopRowAdd = { line: number; index: number; n: number } & (
   | ({ mode: "rail"; kind: "stop" | "waypoint" } & RailAddPosition)
   | { mode: "ferry"; kind: "stop"; port: number }

@@ -1170,6 +1170,23 @@ fn transfer_fare_costs_changes_and_is_income() {
     assert!(seg2.iter().zip(&seg0).all(|(a, b)| a.to_bits() == b.to_bits()), "loads at $0 as before");
 }
 
+/// docs/demand-kernel.md "Loading and crowding". At rated load a train minute still counts as three.
+#[test]
+fn without_cables_capacity_and_crowding_keep_the_train_figures() {
+    let (mut api, xy, n, stops, times, tph, cars) = small();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn::default()).unwrap();
+    let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
+    assert_eq!(net.line_seats, [440.0, 352.0]);
+    assert_eq!(net.line_rated, [1600.0, 1280.0]);
+    assert_eq!(net.line_crush, [2400.0, 1920.0]);
+    let p = api.params(0);
+    let g = build_graph(&net, &p);
+    let mut loads = Loads::zero(g.n_st, g.rn_line.len());
+    loads.seg[0] = 1600.0 * 20.0 * p.period_hours / p.peak_hour_factor;
+    let (fac, _) = crowd_factors(&g, &net, &loads, &p);
+    assert!((fac[0] - 3.0).abs() < 1e-4);
+}
+
 #[test]
 fn empty_network_is_all_road_and_walk() {
     let (mut api, ..) = small();
@@ -1193,6 +1210,11 @@ fn a_boat_is_two_cars_and_no_bus() {
     let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
     assert_eq!((net.line_seats[1], net.line_rated[1], net.line_crush[1]), (2.0 * SEATS_PER_CAR, 2.0 * RATED_PER_CAR, 2.0 * CRUSH_PER_CAR));
     assert!(!net.bus_line(1));
+
+    cars[1] = 10.0 / CRUSH_PER_CAR;
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { kind: vec![0, LineKind::Cable as u8], ..Default::default() }).unwrap();
+    let net = DemandApi::period_net(api.svc.as_ref().unwrap(), 0);
+    assert_eq!((net.line_seats[1], net.line_rated[1], net.line_crush[1]), (10.0, 10.0, 10.0));
 }
 
 /// T-2365: the commutes by length add up to the periods' summaries, block by block, on any kind

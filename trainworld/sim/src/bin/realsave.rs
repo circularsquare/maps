@@ -140,17 +140,26 @@ impl TraceStats {
                 verts.extend_from_slice(&kept);
                 verts.push(Pi::new(lb.0, lb.1, 0.0, level).quantised());
                 let min_r = kind.spec().min_radius;
-                let fit = geom::fit_min(&verts, true, R_CAP, min_r);
-                let tight = fit
-                    .issues
-                    .iter()
-                    .filter_map(|g| match *g {
-                        geom::GeomIssue::RadiusTooSmall(j) => Some(fit.radius[j]),
-                        _ => None,
-                    })
-                    .min_by(|a, b| a.total_cmp(b));
+                let mut fit = geom::fit_min(&verts, true, R_CAP, min_r);
+                let mut tight: Option<f64> = None;
+                for &issue in &fit.issues {
+                    if let geom::GeomIssue::RadiusTooSmall(j) = issue {
+                        let r = fit.radius[j];
+                        tight = Some(tight.map_or(r, |old| old.min(r)));
+                        // An automatic neighbour reserves half the shared leg even when it needs less.
+                        for p in &mut verts[(j - 1).max(1)..=(j + 1).min(kept.len())] {
+                            p.radius = min_r;
+                        }
+                    }
+                }
                 if let Some(r) = tight {
-                    eprintln!("fallback curve too tight on {label}: radius {r:.1} m < {min_r:.1} m");
+                    let retry = geom::fit_min(&verts, true, R_CAP, min_r);
+                    if retry.issues.is_empty() {
+                        kept.copy_from_slice(&verts[1..verts.len() - 1]);
+                        fit = retry;
+                    } else {
+                        eprintln!("fallback curve too tight on {label}: radius {r:.1} m < {min_r:.1} m");
+                    }
                 }
                 let worst = max_off_m(line, &fit.pieces);
                 (kept, worst, fit.len)

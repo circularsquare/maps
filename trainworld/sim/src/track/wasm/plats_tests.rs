@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
-use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, free, node_near, ones_at, plat_of, set_end, tool_station};
+use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, free, node_near, ones_at, plat_of, set_end, tool_station, place_of};
 use super::platforms::ANY_PLACE;
 use crate::track::wasm::test_util::scenes;
 
@@ -63,12 +63,12 @@ fn t7165_add_after_checks_both_platforms() {
     let old = a.w.net.line_runs(l)[0][1];
     for after in [0, 1] {
         for (side, place) in [(old.side as u32, old.place.unwrap() as u32), (2, 255)] {
-            assert_ne!(a.add_exact_stop_after(l, 0, after, t, side, place, None), 0);
+            assert_ne!(a.put_stop_by(l, place_of(&a, l, 0, after), false, t, side, place), 0);
             assert_eq!(a.issue_kinds(), "StopTwice");
         }
     }
     let to = a.w.net.side_places(t, old.side).into_iter().find(|&p| Some(p) != old.place).unwrap();
-    assert_eq!(a.add_exact_stop_after(l, 0, 1, t, old.side as u32, to as u32, None), 0, "{}", a.issues());
+    assert_eq!(a.put_stop_by(l, place_of(&a, l, 0, 1), false, t, old.side as u32, to as u32), 0, "{}", a.issues());
     let run = &a.w.net.line_runs(l)[0];
     assert_eq!(run[1], old);
     assert_eq!(run[2], crate::track::runs::RunStop::pinned(t, old.side, Some(to)));
@@ -242,7 +242,7 @@ fn t7908_a_switch_leaves_ends_open() {
         assert_eq!(a.set_line_exact(l, on), 0, "{}", a.issues());
         assert_eq!(runs(&mut a), before, "exact {on}");
     }
-    assert_eq!(a.remove_exact_stop(l, 0, 1), 0, "{}", a.issues());
+    assert_eq!(a.take_place(l, place_of(&a, l, 0, 1)), 0, "{}", a.issues());
     assert!(a.w.net.line_runs(l).iter().all(|r| r.last().unwrap().pin == Pin::Any), "a click elsewhere leaves the ends open");
 
     let scenes::DoubleLine { mut a, line: l, .. } = scenes::double_line();
@@ -1045,7 +1045,7 @@ fn t7152_exact_unrouted_add_after_side2_fills_one_platform() {
     d.exact = true;
     s.a.w.net.set_line(l, Some(d)).expect("store empty exact line");
 
-    assert_eq!(s.a.add_exact_stop_after(l, 0, 0, s.mid, 2, 255, None), 0, "{}", s.a.issues());
+    assert_eq!(s.a.toggle_stop(l, s.mid), 0, "{}", s.a.issues());
     let runs = s.a.w.net.line_runs(l);
     assert_eq!(runs[0].len(), 1, "one stop stored in run 0: {runs:?}");
     let st = runs[0][0];
@@ -1068,6 +1068,21 @@ fn t7152_exact_unrouted_add_after_side2_fills_one_platform() {
         .map(|c| (c[0] as u32, c[1] as u8, c[2] as u32, c[3] as usize, c[4] as usize))
         .collect();
     assert_eq!(visits, vec![(s.mid, st.side, st.place.unwrap() as u32, 0, 0)]);
+
+    // "+ after" that stop, a station no track joins to it: the line has no route, and the stop fills one platform too.
+    use crate::track::wasm::test_util::{ends, free, scenes::{piece_near, station_named}};
+    let mut a = s.a;
+    assert_eq!(a.add_route(&ends(free(0.0, 9000.0), free(3000.0, 9000.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = piece_near(&a, 1500.0, 9000.0);
+    assert_eq!(a.add_station(2, e, 1500.0, 9000.0, 120, "Apart".into()), 0, "{}", a.issues());
+    let apart = station_named(&a, "Apart");
+    assert_eq!(a.put_stop_by(l, 0, false, apart, 2, 255), 0, "{}", a.issues());
+    assert!(a.line_broken(l));
+    let st = *a.w.net.line_runs(l)[0].last().unwrap();
+    assert_eq!((st.node, st.pin), (apart, Pin::Auto));
+    assert!(st.side < 2 && st.place.is_some(), "exact stop has side and place: {st:?}");
+    let lit = a.line_platforms(l).chunks_exact(7).filter(|c| c[0] as u32 == apart && c[3] == 1.0).count();
+    assert_eq!(lit, 1, "one platform lit");
 }
 
 /// T-7152: her 11:26 Tashkent save (`tashkent-1126.save`, whose unrouted Line 2 had a blank Mirabad St in run 1)

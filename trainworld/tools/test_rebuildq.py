@@ -670,8 +670,8 @@ class DirectMessages(unittest.TestCase):
 
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(rebuildq.main(["tables"]), 0)
-        self.assertCountEqual(out.getvalue().splitlines(),
-                              set(rebuildq.run_commit.OUTPUTS) - {"app/src/game/countryIncome.json"})
+        self.assertNotIn(rebuildq.COMPILED_TABLE, rebuildq.run_commit.OUTPUTS)
+        self.assertCountEqual(out.getvalue().splitlines(), rebuildq.run_commit.OUTPUTS)
 
     def test_busy_refuses_only_job_code_for_live_jobs(self):
         import contextlib

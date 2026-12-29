@@ -97,10 +97,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8227 [P2] {L:small-fixes} {waits:its design (agent running), then Anita's pick} Settings for how new stations get their names
   - Context: Anita 12-28: 'think about how to offer more settings for automatic station naming since its something players spend a lot of time doing lol. so would be a substantial quality of life. idrk how people name stations, there seem to be a lot of systems.' Start with evidence from player saves and requests, then a design for her.
   - Goal: A player who names stations by a system gets most names right without typing them
-- T-8230 [P2] {L:small-fixes} Boston save opens with branches off their track (taking, 2026-12-29, agent t8230)
+- T-8230 [P2] {L:small-fixes} Boston save opens with branches off their track
   - Context: 8800 (338535498), 12-29: red banner 'I5 branch off its spine, since opening: 30 places, worst line 59 Q, node 4609' (artifacts/trainworld/scratch/look8800-1229/boston-126.png). The same save on 2dd92a136 showed none. First suspect: T-8189 (radius of the first curve off a track). The held saves' run doesn't read I5.
   - Goal: The save opens with no branch away from its track, and the held saves' run would have shown it
-- T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
+- T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked (taking, 2026-12-29, agent t4020)
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -112,7 +112,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
 
 ## Interface
-- T-3744 [P3] {L:fares} Fare per stop made
+- T-3744 [P3] {L:fares} Fare per stop made (taking, 2026-12-29, agent t3744)
   - Context: Anita signed off 12-01 on design in notes/T-3744.md (signed Fare per stop, step ~0.01, default 0, intermediate stops across modes/zones, base floor before transfers, under Transfer fare); held post-0.5.
   - Goal: Build signed Fare per stop in the advanced fares panel per notes/T-3744.md.
   - Other: notes/T-3739.md (section 2); research/fares-zones-2026-11-18.md; notes/T-3744.md
@@ -124,7 +124,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Her 12-15: Steam is unresponsive; itch.io after the 0.6 modes. You, 11-21: the standalone downloadable game with "a suggested donation of 5 dollars (but you can set it to 0)"; itch as the store ("$0 or donate", $5 suggested), and the anita.garden page linking to it. Steam stays free; no in-game donation link in the Steam build unless Valve's rules allow it.
   - Goal: An itch.io page with the downloadable build at $0 or donate ($5 suggested), linked from anita.garden.
   - Other: 11-25: no approval to wait for; her itch account exists (shonei); a first paid page may wait a few days for itch's Search and Browse review.
-- T-3853 [P3] {L:steam} Offline version with chosen cities
+- T-3853 [P3] {L:steam} {waits:her answer: downloadable first, offline later} Offline version with chosen cities
   - Context: Your TODO.md, 11-20: "when we build standalone, allow offline version, choose which cities you wanna have downloaded i guess (say how much storage each one will take up)". Also from the suggestions: "make downloadable (doesnt have to be offline, but just not on web, i guess)", which T-3729's standalone build covers. Design for you first.
 - T-3985 [P4] {L:real-networks} One station per real station in starts
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
@@ -135,37 +135,33 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Configs, units and plan_edit specs landed for PE, CL, SA, OM, EG (notes/T-2714.md); Korea done in T-6793. Left: rebuild-queue jobs applying the specs and rebuilding the rows, Egypt on its replan (T-2969), then pop_vs_plan on sa fas and om wik.
   - Goal: Each screened with notes/T-4647/ghsl_steps.py, a census config where a 50,000+ district is off 2x; Abu Dhabi and Al Ain separate zones.
   - Other: Polygons and several totals are in religiondots/data/geo/. notes/T-2695.md
-- T-3514 [P3] {L:trams} The rest of trams stage 3
+- T-3514 [P3] {L:trams} {waits:world data's rebuild after T-8191} The rest of trams stage 3
   - Context: Stage 1 pipeline and realsave tram track support landed with 1503+1774 Rust tests and 3/3 pipeline tests, remaining: rebuild and ship real-network tram saves. Anita 12-24 dropped the junction helper and automatic stop spacing.
   - Goal: Real network saves build tram lines as tram track
   - Other: notes/T-2921.md (stage 3), notes/T-3069.md
-- T-3070 [P3] {L:demand-ideas} Trips between two destinations
+- T-3070 [P3] {L:demand-ideas} {waits:her answer on leaving it out} Trips between two destinations
   - Context: Your 2026-11-10: "do we have a framework for destination -> destination trips?" Airports already do this; everyday trips are home-based only. A demand change, design first.
   - Goal: A design for destination to destination trips, for you to approve.
   - Other: Notes: none yet
-- T-3854 [P3] {L:demand-ideas} Only-intercity game mode
+- T-3854 [P3] {L:demand-ideas} {waits:her answer; after 0.6} Only-intercity game mode
   - Context: Your TODO.md, 11-20: "add a "only intercity" mode where each city kinda already has feeder?" Design for you first, since it changes what the game is.
-- T-3855 [P3] {L:demand-ideas} Better errand modelling
+- T-3855 [P3] {L:demand-ideas} {waits:her answer: close it?} Better errand modelling
   - Context: Your TODO.md, 11-20: "better errand modelling, rather than assigning people to an errands nearby?" Design for you first, since it changes a demand rule.
 - T-3857 [P4] {L:demand-ideas} Sandbox demand scaling control
   - Context: Your TODO.md, 11-20, from player suggestions: "sandbox demand scaling, sandbox border damping controls". Border multipliers are already set in a sandbox's country view (T-4617, 11-28); overall demand scaling is what's left. Design for you first.
-- T-6818 [P3] {L:demand-ideas} Far trips taken from real flights, spread over catchments
+- T-6818 [P3] {L:demand-ideas} {waits:after 0.6, planned with the domestic and trips abroad sessions} Far trips taken from real flights, spread over catchments
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7965 [P3] {L:demand-ideas} Nearby trips between islands count the sea
+- T-7965 [P3] {L:demand-ideas} {waits:after 0.6 (plan: notes/T-7965-plan.md, count first)} Nearby trips between islands count the sea
   - Context: Trips between nearby islands come out about 4 times real: Honolulu to Hawaii County 45.8 thousand a day against about 12.4 by air, Honolulu to Kauai 15.5 against 3.8 (live already 33.5 and 11.4). The nearby rule doesn't know there is sea between. Only Hawaii was looked at (domestic session, 12-26).
   - Goal: First a count of how many island pairs are this far off, then trips across water near the real counts
   - Other: notes/T-7600-list.md (its end); docs/demand-worldwide.md 'Islands no road reaches' (T-2214). Not before 0.6; after the switch's rows are settled.
-- T-7967 [P3] {L:demand-ideas} Panels show the average day riders really make
-  - Context: Trips between places and city totals in the panels multiply the weekday by a flat 1.167, while riders on lines follow each pair's touristy weekends (Market::day_weight, lean_loads). On the ten long city pairs the panel is 7-12% under. Left on purpose in T-5958 as 'a few %'.
-  - Goal: A panel's trips between two places match what riders make, with its rail share still right
-  - Other: notes/T-7600-pairs.md (end). Not small: totals and rail riders both need a per-pair sum. Not for 0.6.
-- T-7968 [P3] {L:demand-ideas} longtrip_fit.py takes touristiness by zone
+- T-7968 [P3] {L:demand-ideas} {waits:world data's pipeline free again (plan checked, notes/T-7968-plan.md)} longtrip_fit.py takes touristiness by zone
   - Context: The script gives a whole city one touristiness, but visits sit in a few zones (Beijing 0.74 as a place, 0.24 over its people), so its average days come out 3-12% too high on eight of ten pairs. Its limits were set with the old factor.
   - Goal: The script's average day matches the game's riders, and its limits are set again on that
   - Other: notes/T-7600-pairs.md (end). Tooling only, no trips change.
-- T-8075 [P3] {L:demand-ideas} Fit walking to surveys and add bikes as a mode
+- T-8075 [P3] {L:demand-ideas} {waits:set aside by Anita; plan: a survey comparison first (notes/T-8075-plan.md)} Fit walking to surveys and add bikes as a mode
   - Context: Anita 12-27, for later: more walks, fewer cars, bikes as a mostly cosmetic mode, train use about as now. On 41 real networks (no buses) trains are near or above real in most cities, but cars are far above (Paris 54% against 34%) and walks far below (22% against 40%). Bikes were T-634, closed 12-21.
   - Goal: Walking and car shares near published surveys, bikes shown apart from walks, train totals on the 41 real networks about as before
   - Other: notes/T-8075.md
@@ -190,7 +186,7 @@ Anita's notes 2026-11-04 midday (verbatim in notes/todo-2026-11-04c.md; briefs q
 Anita's playtest with a friend, filed 2026-11-03 evening (verbatim, grouped, in notes/todo-2026-11-03h.md; briefs quote it word for word):
 Her notes from testing the 11-02 landings (verbatim in notes/todo-2026-11-02c.md):
 Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "feels nice", Traffic view "looks pretty good", related lines "looks great", adding local games to the account worked.
-- T-1876 [P3] {L:jobs-places} Australian jobs from the 2016 census
+- T-1876 [P3] {L:jobs-places} {waits:her yes to a 45 MB download} Australian jobs from the 2016 census
   - Context: Australia uses tier 0's job proxy; 2021's place of work was taken in lockdown.
   - Goal: Commuters in Sydney, Melbourne and the other cities go to the job centres of the 2016 Working Population Profile (ABS, CC BY 4.0).
   - Other: notes/T-1857.md
@@ -206,10 +202,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
-  - Context: The Exact schedules panel, its train table and Use exact stops say train on tram lines too, while the rest of a tram line's texts say tram. Found planning T-8117.
-  - Goal: A tram line's exact schedule says trams, in every language
-- T-8181 [P2] {L:other-modes} {waits:T-8214 on master (fleet_tests.rs) and T-8170 (networkEdges.ts, networkLines.ts)} A cable runs straight between its towers and stations
+- T-8181 [P2] {L:other-modes} {waits:T-8170 on master (networkEdges.ts, networkLines.ts)} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
 - T-8198 [P2] {L:other-modes} {waits:T-8117, T-8055, T-8129 and T-8179 part 1 on master, same files} Shift click makes a bus stop serve one direction
@@ -227,13 +220,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8213 [P3] {L:other-modes} {waits:T-8181 on master, same drawing code} Cable cars go round at the end station
   - Context: Anita 12-28, after building her first cable cars: a rounded station, and the wire goes round in a half circle past the station's middle with the cabins on it. Drawing only. notes/T-8213-plan.md.
   - Goal: At an end station the wire and the cabins go round a half circle
-- T-8214 [P3] {L:other-modes} A cable car counts as crowded only when full
-  - Context: The simulation rates a cabin at 6.7 of 10 riders, so the crowding dots, the Traffic view and Average load call a cable crowded from 7 a cabin, though everyone in a cabin sits. One figure in params.rs; a very busy cable's trips move a little. Also the trip crowding tooltip, left from T-8117: "Once a train is 70% full..." shows for a ride by cable only (tripInspector.crowdingTip, trip.ts:523, TripInspector.tsx:201). From New modes, 12-28.
-  - Goal: Crowding dots, Traffic view and Average load on a cable agree with its cabins' gauge, and the crowding tooltip says what is true for a cable car
-- T-8219 [P2] {L:other-modes} A second cable shares an existing cable car station
-  - Context: Anita ran into it on her first cable (12-28). A click on a middle cable station joins the old cable and is refused with 'A cable can't branch.' Hers on levels: 'they'd have to be at different levels, stations at a point. since they can't intersect.' App only; three things to check first are in the plan.
-  - Goal: A new cable can start or end at a station that has one, at the same point on the nearest free level, with its own station and line
-- T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks
+- T-8224 [P3] {L:other-modes} {waits:Anita picks the sounds herself, reminder 12-29} Arrival sounds per mode, and a sound for settings clicks
   - Context: Anita 12-28: trains keep their sound; ferries, trams, cable cars and buses get their own. Also a UI sound for settings like the track count: 'most ui things should have a sound response.' She finds or makes the sounds herself on 12-29; remind her then. map/stationSound.ts, public/sounds. T-8204 touches the same sound files.
   - Goal: Each of the four modes arrives with its own sound, and most controls answer a click with one
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -252,7 +239,7 @@ Anita's TODO.md short term, filed 2026-10-27 (night).
   - Context: Design doc in notes/T-1444.md. Your 12-01 call: defer to P4 (long-term feature, like freight and player-built airports).
 Anita's playtest of buses along roads, 2026-10-26 (night), Shenzhen, Bus 13.
 Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
-- T-3413 [P3] {L:community} Save lineage, original author and copies
+- T-3413 [P3] {L:community} {waits:T-4332 (server part)} Save lineage, original author and copies
   - Context: Stage 1 client save lineage, header, snapshot stripping, and tooltips landed after Opus re-review. Stage 2 shonei-server lineage columns wait on T-4332.
   - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
 - T-3850 [P3] {L:community} {waits:built; the switch waits for the release and Anita's yes} Friend requests and messages
@@ -260,10 +247,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
   - Goal: Owner shares edit access to a save with friends under an owner-wins lock.
-- T-5520 [P3] {L:community} Investigate repeated network too big to share errors
+- T-5520 [P3] {L:community} {waits:her yes to read one player's saves (asks.py)} Investigate repeated network too big to share errors
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
-- T-3418 [P3] {L:map-look} Isochrone map mode
+- T-3418 [P3] {L:map-look} {waits:design being written, then her answer} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
@@ -287,15 +274,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
 
 ## Track and trains
-- T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
+- T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
 - T-7690 [P3] {L:fares} No country counts as poorer than 0.02 of the US
-  - Context: You, 12-24: "we should probably floor income (used in all purposes) to liek 0.02". Nine countries in the game are under it at market rates, Nigeria, Pakistan and Afghanistan among them. It raises their default fares; no trip counts change.
+  - Context: Part 1 is on master: countryIncome.json is out of the files a freeze syncs. Left: part 2, the floor of 0.02 in the income table, with fareBits.json and world_field.py.
   - Goal: Every use of national income has the same floor, and the nine countries' fares, costs and rail share look sensible
   - Other: notes/T-7690.md
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} {waits:cloud builder A writes its plan (claude/t-4248)} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 were paused 11-29; Anita 12-28: "also maybe something we could work on". Two players asked (an Aleutian line, ferries US to Japan). Read again 12-28: 21-33 builder hours in five landings, ferries and buses 6-9 more (notes/T-4248-scope-2026-12-28.md). Landing 1's plan, not checked yet: notes/T-4248-L1-plan.md; it touches about 50 sim files, so it goes when little track work is in flight. Also the refusal within 5 degrees of a pole.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
   - Other: notes/T-4248.md
@@ -359,7 +346,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
 - T-7783 [P2] {L:track-rework} {waits:review of part A, then T-8055 and T-8129 on master; part B after T-8220} One message adds, drops or moves a stop or waypoint
-  - Context: The app sends different messages to the sim for the same act on a stop and on a waypoint, so undo, refusals and previews are handled twice. Last step of making them one thing. The stop removal guard, kept once in the line panel and once in the group view, folds in here too: a quick second click is queued in both (notes/T-8031-plan.md).
+  - Context: Part A is on master: the app sends one message to put, move or take a stop or a waypoint. Left: part B, which cloud builder B is building.
   - Goal: One message serves both, and the waypoint versions are gone
   - Other: notes/one-stop-model-plan.md landing 4; after T-7727 B
 - T-7911 [P2] {L:track-rework} Terminals work the way players expect
@@ -390,9 +377,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
-  - Context: Scan of 59 saves done 12-28 (notes/T-8190-scan.md). The track lead's plan: one landing, notes/T-8190-plan.md: Construct refuses every kind of fault that drawing refuses, stations included, and one arm of same_fault goes (world/reroute.rs). The rest is closed there with its reasons; rails that jump 3 m at two New York stations are looked at in T-8179.
-  - Goal: Each exception names the one case it allows; everything else is still refused.
 - T-8192 [P2] {L:track-rework} {waits:cloud builder A, branch claude/t-8192} Ramps are laid clear of crossings wherever there is room
   - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
   - Goal: They use T-8186's function. Lands before the update that carries T-8186 goes out.
@@ -402,9 +386,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8218 [P3] {L:track-rework} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
-- T-8220 [P2] {L:track-rework} {waits:cloud builder B, branch claude/t-8220} A one-way ring with a waypoint survives losing a stop
-  - Context: A one-way simple ring of 4 stations with a waypoint: taking one station off leaves the same list of stops working from the line panel and broken from the map. From T-7783's comparison (notes/T-7783-plan.md section 6). Has to be right before T-7783 part B. Read by cloud builder B.
-  - Goal: Taking a stop off a ring gives a working line where one exists, the same from the panel, the map and the group view
 - T-8221 [P2] {L:track-rework} {waits:T-8192 on master, whose search it uses} Automatic flyovers go toward the level the branch ends on
   - Context: Anita 12-28: a branch from 0 to -1 flies over (0, +1, -1); it should fly under and stay there. One going to +1 shouldn't go up, down and up again. Cause (flyover.rs, read only): ramp_leg never looks at the end level; lay_flyover only joins the legs on the main's level. Her words and an idea: notes/T-8221.md. After T-8192.
   - Goal: A crossing leg ramps once, toward the level the drawn route ends on, and stays there where it fits
@@ -425,10 +406,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
 - T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
-  - Context: A traced end track over 6 m off the real line is refused and the real points kept; San Francisco's L runs. Left: Milan's line 3 can't turn back, since its end bends at 13.5 m and the game's minimum is 15 m; the 40 city build shows what else is left. notes/T-8141.md
+  - Context: On master: end track over 6 m off is refused and the real points kept (San Francisco's L runs), and a fallback curve that comes out too tight is tried again at the smallest radius. Left: rebuild Milan and see tram 14 and line 3 run, with end track as long as the real one. Plan: notes/T-8141-plan-2.md
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
 - T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out
-  - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
+  - Context: The code is on master: an end refused for lack of room is tried once more, 30 m farther out. Left: rebuild Boston, Bucharest and Milan, see that all their lines run, and that no other city's ends moved.
   - Goal: Boston and Bucharest run all their lines, and no other city's ends move
 - T-8193 [P2] {L:real-networks} Real networks' stations have their own right names
   - Context: Landings 1 and 2 are in: every stop has its place's name, calls come in the order along the track, and a joined station takes the name of the station with the most important trains. Left: landing 3 and the rebuild of the cities.
@@ -454,11 +435,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search (taking, 2026-12-29, agent t7697)
-  - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-building, last track-and-service, which splits into seven files.
+- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
+  - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc) and track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
+- T-7992 [P3] {L:code-health} {waits:cloud builder A has it (claude/t-7992, 100 test files, by its own script)} Take the two unused times out of the line setters
   - Context: Since T-7928 a line's stop and turning times come from its type. set_line_with_trains, set_bus_line and set_ferry_line still take both, read by tests alone, in about 100 test files. A scripted sweep, no player effect; do it when few trees hold sim tests.
   - Goal: The setters take no times, and tests that need odd ones say so in one place.
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
@@ -471,6 +452,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
+- T-8233 [P3] {L:checks} Repair standing check smoke.mjs (taking, 2026-12-29, agent t8233)
+  - Context: smoke.mjs failed on c4b1a2bd18086e04e0e0c3512ddf3fc444cd1745, last passed 00136097761636253074f2613ae18aefcd5270ce. Log artifacts/trainworld/standing/2026-12-29T07-01-26-799Z/smoke.mjs.retry.log chrome at close: 10 processes, affinity 0xFFFC PASS real nyc start SMOKE FAILED: 2 of 35 checks, 589 s
+  - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} Eurostat airport passengers for Europe
@@ -521,9 +505,6 @@ T-1345's LODES lumps (T-043).
 - T-8039 [P3] {L:region-redraws} Indian zones carry their main town's name
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
-- T-8162 [P2] {L:region-redraws} {waits:world data's word tonight, 12-28 (its big run)} Fill the empty land in Malaysia and Brunei
-  - Context: The rule and both hand edits are in; dry runs give six new zones (1.29M people), and Kuching and Bandar Seri Begawan grow. Left: the live zone plan for Malaysia, both edits, four zone names, one queue job for Malaysia and Brunei, a look at the map (notes/T-8162.md).
-  - Goal: Malaysia and Brunei have no empty land where people live, and no existing zone loses land.
 - T-1258 [P3] {L:jobs-places} Medical sites in China's countryside
   - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
   - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.

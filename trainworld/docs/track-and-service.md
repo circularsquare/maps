@@ -282,6 +282,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `TrackSpec::ring`). It runs at +1 or higher at 21.6 km/h, cannot cross track at its own level and joins
   only cable, never branches and carries one line, however many pieces it is drawn in. It costs US$10M a km including towers.
   A station costs US$10M at any level, even over water. It has two 20 m side platforms and takes neither Terminal nor Passing tracks.
+  At a middle station you can start or end another cable on the nearest free level. Place a separate station
+  on it and give it its own line. The new end station stands 13 m along its cable from the old station's middle.
+  Riders can change between them under the usual 100 m rule.
   Each vehicle has one cabin. The line uses Simple schedules and automatic stops only.
 - **What the player builds**: a **route** drawn as one stroke, **double track by default** (4 m
   apart, trains keeping right everywhere, T-319). (Anita, 2026-10-08; not individually
@@ -1930,7 +1933,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Exact stops** (T-3980, stage 11a of notes/T-3444-design/04-stops.md; `LineData::exact`, `TrackApi::set_line_exact`,
   saved in `LXS1`, notes/T-3980.md): a rail line can be switched to exact stops, its stops as stop points in running order,
   out and back (`TrackApi::line_visits`: per visit the run, the stop's place in the list, the station the run stops at there
-  and whether it stops or goes by). A stop point is what a run already has: the station it stops at (the stop's own
+  and its number, below). A stop point is what a run already has: the station it stops at (the stop's own
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
   stop time, path, train or demand array (an end the player set no platform at stays open to any platform), and switching back restores the line's data exactly. What exact changes is
   pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md). No bus or ferry line is exact. A copy of an exact line is. The line
@@ -1978,16 +1981,20 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   line ends up with no trip leaves none behind (`lay_line`). With Auto-build
   crossovers off, and when a save opens, existing track is searched without that limit first. A crossover that saves more than 20 s is laid once the place is picked,
   as for a stop (D1), so a hop that would win only with a new crossover isn't found. A waypoint on a piece that a new
-  crossover cuts stays at its spot on the ground. The stop lists' "Add waypoint" (`add_line_via_at`) pins the
-  hop between the two stops it names. A waypoint row in either stop list also asks for the place next to it among that hop's waypoints, and both
-  searches use only that place. Whatever was asked, the waypoints of a hop are kept in the order the line's route passes them, worked out when the route is
+  crossover cuts stays at its spot on the ground. Every stop and waypoint of a line has one number, its place in
+  running order, stops and waypoints counted alike and each once (`Circuit::nth`), and one message takes a place off, moves it or puts a stop
+  or waypoint in next to it (`linePlace`; `take_place`, `put_via`, `put_stop_by`). Next to a stop, a new waypoint goes in the
+  hop after it. Next to a waypoint, both searches use only the place next to it among that hop's waypoints. Whatever was asked, the waypoints
+  of a hop are kept in the order the line's route passes them, worked out when the route is
   written to the line (`Network::set_line`, `passing_order`): two on one stretch of track go the way trains run there, since a search takes them in
   either order. Adding a stop there splits the waypoints between the two new hops at the same slot and keeps the
   requested stop order. Taking a stop off an open line takes it off the line's ring (`ring.rs` `drop_stops`, `drop_visits`)
   and leaves every waypoint in its place in the trip: between the stops on each side, or past the new end, first on the
   way that leaves it. Trains run on to it and turn there. Any other edit compares each run with itself, by station, when the
   line's stops are written (`Circuit::set_runs`): a change at one place moves no waypoint, and a stop put in between the
-  same two stops goes on the side of it that adds least straight distance, unless the click named the row. Where the stops
+  same two stops goes on the side of it that adds least straight distance, unless the click named the row. So where stops were only put in or
+  taken off, a waypoint stays between the nearest two left that it stood between, also on a loop its trains go round twice,
+  where the second round puts the same stations in again (`circuit.rs` `around`). Where the stops
   come in a new order, a waypoint between P and Q goes where its own run has P and later Q, else where the other run
   does, right after P or right before Q if stops come between them. Else it goes where its run has Q right before P, two
   of them in reverse order, else right after P, else right before Q, else after the nearest stop before it that is left.
@@ -3198,9 +3205,9 @@ the worker sends service to demand (T-104). A city's demand is dirtied only by s
 changes: a line's stops or frequency, a station-to-station time moving 5 s or more, or the fare
 curve changing. Fare edits use the same debounce and supersede older solves. Drawing
 track no line uses, or building stations no line stops at yet (T-2410), never wakes demand. Demand starts after edits pause (~0.5 s); a newer edit waits
-for a running edit's solve to finish (T-1734, docs/demand-runtime.md) and cuts a load's solve short. An edit is refused only for problems it adds (radius, ramps, crossings,
-platforms, ground over water); problems already there, say from a newer water mask, do not block
-edits nearby. Every edit returns its inverse, which is undo (for blueprint edits; 6.4). Blueprint
+for a running edit's solve to finish (T-1734, docs/demand-runtime.md) and cuts a load's solve short. An edit is refused for problems it adds (radius, ramps, crossings,
+platforms, ground over water). Existing problems, say from a newer water mask, do not block
+edits nearby. A blueprint's own faults do stop its construction. Every edit returns its inverse, which is undo (for blueprint edits; 6.4). Blueprint
 track wakes neither profiles nor demand until it is constructed, except a line planned over it,
 which may show a preview. Edit timings: notes/T-050.md. A save holds PIs, nodes, stations and
 lines; its format is in [architecture.md](architecture.md) 11.
@@ -3350,9 +3357,9 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   the same boarded count as the map (`boardedBy` in game/boarding.ts), pulses and steady arrivals together.
 - **Crowded stretches** (T-2236; `RunAccount::hour_loads`, `Boarding::stretch_hours`, `period_peaks`): per
   stretch between two stops, direction and hour of the day, the mean riders aboard the trains leaving its
-  first stop in that hour; as a share of the line's rated load (`LineSvc::rated`, 160 a car; a bus's or
-  boat's is its crush), the fuller direction's. Worked out once with each account; the account's hour lists
-  the stretches whose busiest hour is at `CROWDED_FROM` (1.005, past 100% as the hover rounds it) or more,
+  first stop in that hour; as a share of the line's rated load (`LineSvc::rated`, two thirds of crush for
+  vehicles with standing room, all 10 seats for a cabin), the fuller direction's. The account's hour lists
+  stretches from 95% for cabins (9.5 riders rounds to full) and `CROWDED_FROM` (1.005) for other vehicles,
   with that load and hour, and the traffic view marks them by the load ([ui-map.md](ui-map.md) "Track
   display"); `line_periods` ends with each period's busiest hour per stretch and then the line's load by hour (the fullest stretch's in each of the 24 hours, `hour_peaks`, T-2337; the hover's plot), and `Boarding::window` with the
   period now's on the fullest stretch (the line panel's crowding dots and the Lines tab's train count).

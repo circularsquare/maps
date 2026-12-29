@@ -497,6 +497,10 @@ fn t7883_cabins_go_round_at_both_ends() {
 
         let mut b = api();
         assert!(b.load(&a.save()), "{shape}");
+        for game in [&a, &b] {
+            let ls = &game.w.svc.lines[id as usize];
+            assert_eq!((ls.rated(), ls.crush()), (10.0, 10.0), "{shape}");
+        }
         assert_eq!((runs(&b), b.w.svc.lines[id as usize].trains, b.line_type(id)), ([out, back], cabins, TrainType::Cabin as u8), "{shape}");
         assert_eq!((a.fleets()[10], b.fleet_needed()[10]), (cabins[0], cabins[0]), "{shape}");
 

@@ -244,7 +244,7 @@ try {
       if (m.kind === 'edited' || m.kind === 'state' && !m.state.rows) seen.push(m.kind);
       return recv(m);
     };
-    const as = [await wm.edit({ op: 'lineVia', line: num, edge, slot: 0, at: 0.5 }), await wm.edit({ op: 'undo' })];
+    const as = [await wm.edit({ op: 'linePlace', line: num, edge, slot: 0, at: 0.5 }), await wm.edit({ op: 'undo' })];
     const atAnswer = seen.length;
     const t0 = performance.now();
     while (!seen.includes('state', atAnswer) && performance.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 20));

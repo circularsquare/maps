@@ -51,11 +51,6 @@ Islands first (Anita 11-30: islands get a little priority). Checked 12-27 agains
   - Goal: The strip's people in bcs's or isf's zone; Ninghe stays in tag after a rebuild.
   - Other: notes/T-3763.md
 
-### Malaysia
-- T-5276 [P3] {L:world-rebuild} Add central parts of Malaysia
-  - Context: Anita 12-02 (low prio overall, player request): fill in the central parts of Malaysia missing from the current packs.
-  - Goal: Central Malaysia zones are built and joined into the Malaysia packs.
-
 ### Myanmar
 - T-1738 Bhamo, Myanmar's last zone (0.44M, `bmo`, parked): its busiest square sits on a GHSL pile-up of 23,697 people in one village square in
   Mansi, not on a town. Goal: built with its people spread off that square (or held). notes/T-1738.md section 16

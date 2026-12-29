@@ -2,7 +2,6 @@
 // names a line's vehicle takes the noun from here, so a tram or cable car is never called a train.
 
 import { t } from "../i18n";
-import { accountCars } from "./boarding";
 import { TRACK_SPECS } from "./trackSpecs";
 import { LINE_TYPE_OF, modeOfLineType } from "./trainTypes";
 import type { LineStats, StationInput } from "./types";
@@ -26,9 +25,6 @@ export const modeOf = (st: LineStats): TransitMode => modeOfLineType(lineTypeOf(
 
 /** A tram runs on rails and is sized in cars like a train, so the two share every rule except their noun. */
 export const onRails = (v: Vehicle): boolean => (VEHICLE_GROUPS.rail as readonly Vehicle[]).includes(v);
-
-/** A vehicle's size in train cars, for its seats, rated load and crush (`capacity`). */
-export const vehicleCars = (st: LineStats): number => accountCars(st);
 
 /** Other words a line's name may start with for its own mode, besides the player's language's noun. */
 const MODE_WORDS: Record<Vehicle, string[]> = { train: ["train"], tram: ["tram"], bus: ["bus"], boat: ["boat", "ferry"], cabin: [] };

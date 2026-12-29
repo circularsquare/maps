@@ -1253,7 +1253,7 @@ fn riders_changing_lines_arrive_with_their_train() {
 
 #[test]
 fn the_hour_lines_up_with_the_drawn_trips() {
-    let (w, l) = setup(10.0);
+    let (mut w, l) = setup(10.0);
     let mut b = Boarding::default();
     b.set_riders(&riders(l, [20000.0 * X, 2000.0 * X, 2000.0 * X, 2000.0 * X, 100.0 * X]));
     let epoch = 3.0 * DAY + 8.0 * 3600.0;
@@ -1303,6 +1303,28 @@ fn the_hour_lines_up_with_the_drawn_trips() {
         assert!(e.chunks(2).all(|p| p[1] > 0.0)); // people left behind at every train
         assert!(q[5] > 0.0);
         assert!((q[7] - 20000.0 * X).abs() < 1.0); // flat shape: 30,000 this hour
+    }
+
+    let ls = w.svc.lines.make_mut(l as usize);
+    ls.train = Some(TrainType::Cabin);
+    ls.cars = 1;
+    ls.car_crush = 10.0;
+    let acc = b.accounts[0][l as usize].as_mut().unwrap();
+    acc.whole = None;
+    for run in Arc::make_mut(&mut acc.runs) {
+        run.hour_load.fill(0.0);
+    }
+    for (mean, marked) in [(7.0, false), (9.0, false), (9.5, true), (9.6, true), (10.0, true)] {
+        let acc = b.accounts[0][l as usize].as_mut().unwrap();
+        Arc::make_mut(&mut acc.runs)[0].hour_load[8] = mean;
+        let shares = Boarding::stretch_hours(acc, &w.svc.lines[l as usize]);
+        assert_eq!(shares[8], mean as f64 / 10.0);
+        let hour = b.hour_whole(&w.net, &w.svc, epoch, &[]);
+        if marked {
+            assert_eq!(&hour[hour.len() - 5..], &[1.0, l as f32, 0.0, mean / 10.0, 8.0]);
+        } else {
+            assert_eq!(hour.last(), Some(&0.0));
+        }
     }
 }
 

@@ -4,7 +4,7 @@
 // version, account and day, and kept; the hover asks again when an answer lands.
 
 import { signal } from "@preact/signals";
-import { accountVersion, CRUSH_PER_CAR, RATED_PER_CAR } from "../game/boarding";
+import { accountVersion, loadShare, type vehicleRoom } from "../game/boarding";
 import { AVERAGE_DAY, type DemandDay } from "../game/days";
 import { PERIODS } from "../game/periods";
 import { PERIOD_STRIDE } from "../game/today";
@@ -39,8 +39,8 @@ function tripsOn(num: number, version: number, day: number): number | null | und
 }
 
 /** The share of the rated room the stretch's `riders` (both ways, on the shown `day`) fill, up to
- * crush's 1.5 (T-2186), or undefined while the trips are asked, null with no trips. */
-export function stretchLoad(num: number, version: number, cars: number, day: DemandDay, riders: number): number | null | undefined {
+ * the vehicle limit, or undefined while the trips are asked, null with no trips. */
+export function stretchLoad(num: number, version: number, room: ReturnType<typeof vehicleRoom>, day: DemandDay, riders: number): number | null | undefined {
   let n: number | null | undefined;
   if (day === AVERAGE_DAY) {
     // 5 weekdays, a Saturday and a Sunday over 7, as the average day's riders
@@ -49,6 +49,5 @@ export function stretchLoad(num: number, version: number, cars: number, day: Dem
     n = t.some((x) => x === null) ? null : (5 * t[0]! + t[1]! + t[2]!) / 7;
   } else n = tripsOn(num, version, day);
   if (n === undefined) return undefined;
-  const room = (n ?? 0) * RATED_PER_CAR * cars;
-  return room > 0 ? Math.min(CRUSH_PER_CAR / RATED_PER_CAR, riders / room) : null;
+  return loadShare(riders, n ?? 0, room);
 }

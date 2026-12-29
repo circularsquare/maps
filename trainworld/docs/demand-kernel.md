@@ -203,8 +203,9 @@ levels:
    differs in its crowding (`BUS_CROWD_START`), in counting each minute aboard `BUS_RIDE_WEIGHT` (1.1) times, and in
    a headway of at least twice `BUS_MIN_WAIT_MIN` (2 minutes) in `build_graph`, so its wait is at least 2 minutes and
    its share of a stop's boardings is worked from that headway (T-4224); its real minutes and room are unchanged.
-   **Cable cars** wait half a headway (6 seconds at a cabin every 12 seconds). Ride time, station access and
-   crowding count as on a train, with 10 riders at crush per cabin. There is no boarding cost or fan preference.
+   **Cable cars** wait half a headway (6 seconds at a cabin every 12 seconds). Ride time and station access
+   count as on a train. Each cabin seats 10, its rated load and its limit. Nobody stands, so crowding adds no
+   ride time. Riders left behind still wait for room. There is no boarding cost or fan preference.
    **Ferries** (T-2195, design notes/T-2177.md 3.6): a ferry line is a line like any other in the
    snapshot (`SnapshotLine.ferry`), its stops its ports, which are stations: walked to as any station
    (a landing the pack's walk grid calls water starts its walks from the nearest land pixels, as any

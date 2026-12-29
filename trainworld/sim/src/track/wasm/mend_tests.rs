@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::save::{LEVEL, OLD_CYCLES};
-use crate::track::wasm::test_util::{api_rich as api, auto_off, free, kept_save, node_near};
+use crate::track::wasm::test_util::{api_rich as api, auto_off, free, kept_save, node_near, place_of};
 
 /// A kept save ([`kept_save`]) by name, or a whole path.
 pub(crate) fn load_fixture_save(file: &str) -> Option<(u32, Vec<u8>)> {
@@ -1272,8 +1272,8 @@ fn t6825_her_berlin_end_at_turn() {
     let urban = runs[0].last().unwrap().node;
     let plu = runs[1][1].node;
     assert_eq!((urban, plu, runs[1][2].node), (325, 326, urban));
-    assert_eq!(a.remove_exact_stop(id, 1, 1), 0);
-    assert_eq!(a.remove_exact_stop(id, 1, 1), 0);
+    assert_eq!(a.take_place(id, place_of(&a, id, 1, 1)), 0);
+    assert_eq!(a.take_place(id, place_of(&a, id, 1, 1)), 0);
     assert_eq!(a.platform_stop(id, plu, 1, 0), 0, "{}", a.issues());
     let runs = a.w.net.line_runs(id);
     let end = runs[0].last().unwrap();

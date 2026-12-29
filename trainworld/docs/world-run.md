@@ -412,7 +412,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 
 - **Run commit** (T-4760, T-5896, T-5897, T-5898): one writer for master's world game json (`freeze.GAME`:
   `registry.json`, `market-rows.json`, `zone-aliases.json`, `zone-names.json`, `zone-shown.json`, `local-splits.json`, `realms.json`,
-  `start-difficulty.json`, `countryIncome.json`, `zone-successors.json`). Master's copy of each file changes only from
+  `start-difficulty.json`, `zone-successors.json`). Master's copy of each file changes only from
   a freeze's own copies, via `run_commit.sync` (`python -I pipeline/run_commit.py sync [label] [--freeze STAMP] [--root
   DIR] [--force] [--dry]`): it picks the newest passing freeze (noting any unverified newer ones it skipped; `--freeze`
   or `--force` overrides), hashes `data/frozen/<stamp>/game/*` into git, writes a tree from HEAD in a temporary index,

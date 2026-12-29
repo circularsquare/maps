@@ -77,29 +77,6 @@ impl Want {
     }
 }
 
-/// The edges, nodes and lines an issue names.
-fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
-    use Issue::*;
-    match *i {
-        Geom { edge, .. } | GroundOverWater { edge, .. } | WaterTooLong { edge } | NoSuchEdge { edge } | StationTrack { edge } | EdgeLoop { edge }
-        | Tracks { edge } | Cable { edge, .. } | KeepsKind { edge, .. } | BuiltStationLevel { edge } | SplitPoint { edge, .. } | PointOnCrossover { edge } | NoRoomForCrossover { edge } | CrossoverOnPlatform { edge } | SplitRamp { edge, .. } | NodeHeading { edge, .. }
-        | AddTrack { edge, .. } => (vec![edge], vec![], vec![]),
-        Crossing { e1, e2, .. } | FlatCrossing { e1, e2, .. } => (vec![e1, e2], vec![], vec![]),
-        NoSuchNode { node } | NodeOneSided { node } | NodeLevel { node } | NodeInUse { node } | StationPorts { node }
-        | StationFamily { node } | JoinsOwnOnly { node, .. } | BuswayStation { node } | StationJunction { node } | PlatformLength { node }
-        | PlatformRoom { node, .. } | PlatformNotLevel { node }
-        | PlatformCrossing { node } | TrackPlatformBlock { node } | StationGroundOverWater { node } | OneTrackHere { node } | PassingHere { node } | NotAtPort { node }
-        | PortBerth { node } | NotAtBrtStation { node } | PlatformOffTrack { node }
-        | NoRoomToSpread { node, .. }
-        | PlatformsThere { node } | IslandHere { node } | IslandTooFar { node } | OneTrackJoined { node } => (vec![], vec![node], vec![]),
-        PassageTooLong { a, b } => (vec![], vec![a, b], vec![]),
-        NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line } | LinePath { line }
-        | TramTrack { line } | NoTrackStop { line, .. } | NoWayBack { line } | NoLapBack { line } | OneWayReach { line } | PlatformTwice { line } | OneTrackStop { line, .. } | TurnsBackHere { line } | LineSchedule { line }
-        | NeedCrossovers { line } | NoRoomForCrossovers { line, .. } => (vec![], vec![], vec![line]),
-        _ => (vec![], vec![], vec![]),
-    }
-}
-
 #[wasm_bindgen]
 impl TrackApi {
     /// T-1447: the picked track (`edges`) and stations (`stations`), with the lines wholly on them and the links between
@@ -251,14 +228,14 @@ impl TrackApi {
             let mut dropped = false;
             let issues = std::mem::take(&mut self.issues);
             // a refusal naming a line names it by this network's id, which the player's game does not share
-            last = issues.iter().filter(|i| named(i).2.is_empty()).map(|i| issue_kind(&self.w.net, i)).collect();
+            last = issues.iter().filter(|i| !matches!(i.named(), crate::track::net::IssueTarget::Line(_))).map(|i| issue_kind(&self.w.net, i)).collect();
             for i in &issues {
                 let had = want.edges.len() + want.stations.len();
-                let (es, ns, ls) = named(i);
-                for e in es {
+                let named = i.named();
+                for &e in named.pieces() {
                     if let Some(&s) = edge_src.get(&e) { dropped |= want.drop_edge(src, s); }
                 }
-                for n in ns {
+                for &n in named.blamed_nodes() {
                     let Some(&s) = node_src.get(&n) else { continue };
                     if want.stations.contains(&s) {
                         dropped |= want.drop_station(src, s);
@@ -267,7 +244,7 @@ impl TrackApi {
                         for e in at { dropped |= want.drop_edge(src, e); }
                     }
                 }
-                for l in ls {
+                if let crate::track::net::IssueTarget::Line(l) = named {
                     if let Some(&s) = line_src.get(&l) {
                         if let Some(k) = want.lines.iter().position(|&x| x == s) { want.lines.swap_remove(k); dropped = true; }
                     }

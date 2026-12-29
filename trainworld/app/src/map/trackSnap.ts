@@ -4,7 +4,8 @@ import { trackBuilt } from "../game/remove";
 import { railHitPx } from "./strokeWidth";
 import type { NetworkRenderer } from "./renderer";
 import { buildMode } from "../game/buildMode";
-import { besideOn, singleTrack, stationTrack, trackSettings, tool, drawingSpacing } from "../game/ui";
+import { besideOn, levelReach, singleTrack, stationTrack, trackSettings, tool, drawingSpacing } from "../game/ui";
+import { CABLE_NEAR_M, cableLevel, openEnd, preferCableNode } from "./cableStart";
 import { joins, specOf } from "../game/trackKinds";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear, nodesNear } from "./snapIndex";
@@ -12,11 +13,11 @@ import { edgeOf } from "../game/worldDiff";
 import { edgeOff, hidden, nodeOff } from "./visibility";
 import { world } from "../game/world";
 import { type RouteTrackPick } from "../workers/protocol";
-import { kAtY, toLocal } from "./geo";
+import { kAtY, toLocal, samePosition } from "./geo";
 import { spreadApart } from "./trackButtonRow";
 import { pickTrackEnd } from "./trackEndPick";
 import { LANE_PART_PX } from "./rendererParts";
-import { type TrackEdge } from "../game/types";
+import { LEVEL_M, type TrackEdge } from "../game/types";
 import { isFullS, nearestPoint, oneStroke, railHit, slotLines } from "./trackStrokes";
 import { trackDir } from "../game/oneTrack";
 import { fractionAlong, orderOverlapping } from "./stationSnap";
@@ -60,9 +61,12 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   // (zoomed out that was a long stretch of track), nor moved along it where it does not fit (R43)
   nodes &&= !station;
   const drawing = trackSettings.peek().kind;
+  const cable = trackTool && drawing.name === "cable";
+  let cableStation: Extract<Snap, { kind: "node" }> | null = null, stationDistance = Infinity;
+  const half = cable ? drawing.platform[1] * kAtY(fy) / 2 : 0;
   const singleEndFan = !station && nodes && trackTool && singleTrack.peek();
   // (slot targets lie on the drawn track ends, pushed apart by up to a few SLOT_MIN_GAP_PX where tracks lie close)
-  const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], (nodeReach + (singleEndFan ? 3 * SLOT_MIN_GAP_PX : 0)) * at[2] + pad) : null;
+  const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], Math.max(half, (nodeReach + (singleEndFan ? 3 * SLOT_MIN_GAP_PX : 0)) * at[2] + pad)) : null;
   const nearEdges = at ? edgesNear(n, at[0], at[1], laneReach * at[2] + pad) : null;
   const atByNode = nodes && trackTool ? edgesAt(tk, w) : null;
   const startNodeId = tk.start ? endNode(tk.start.end) : undefined;
@@ -77,7 +81,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
       const st = slotTargetsAt(tk, w, n, node.id, false);
       if (st) for (const s of st.slots) d = Math.min(d, (s.sx - px) ** 2 + (s.sy - py) ** 2);
     }
-    if (d >= TRACK_NODE_PX ** 2) d = Infinity;
+    if (d >= TRACK_NODE_PX ** 2 && !(cable && node.platform && Math.hypot(lx - fx, ly - fy) <= half)) d = Infinity;
     if (atByNode) {
       const atNode = atByNode.get(node.id);
       if (atNode) {
@@ -91,10 +95,21 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
         }
       }
     }
-    if (d < best) {
+    if (cable && node.platform > 0) {
+      if (d < stationDistance) {
+        stationDistance = d;
+        cableStation = { kind: "node", node: node.id, lx, ly };
+      }
+    } else if (d < best) {
       best = d;
       hit = { kind: "node", node: node.id, lx, ly };
     }
+  }
+  // Compare with the nearest end only, so a farther end cannot change which station wins.
+  if (cableStation) {
+    const gap = hit?.kind === "node" && w.nodes.get(hit.node)!.ports === 1
+      ? Math.hypot(hit.lx - cableStation.lx, hit.ly - cableStation.ly) / kAtY(cableStation.ly) : Infinity;
+    if (preferCableNode(stationDistance, best, gap)) hit = cableStation;
   }
   // T-3190: zoomed in with single track picked, a double's loose end is picked by either of its two tracks: the
   // pointer over a track within a node radius of the end (along it) carries on that track, not a branch off it
@@ -120,7 +135,42 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   }
   const singleTrackDraw = trackTool && singleTrack.peek();
   const startSlots = singleTrackDraw && tk.start ? bundleStartSlots(tk, w) : null;
+  const separate = (lx: number, ly: number, target: { level: number } | { edge: number; pts: Float32Array }): Snap => {
+    const byId = edgeById(tk, w);
+    const reach = CABLE_NEAR_M * kAtY(ly), levels: number[] = [];
+    const sample = (pts: Float32Array) => {
+      const [x, y, distance, i] = nearestPoint(pts, lx, ly);
+      const length = Math.hypot(pts[i + 3] - pts[i], pts[i + 4] - pts[i + 1]);
+      const t = length ? Math.hypot(x - pts[i], y - pts[i + 1]) / length : 0;
+      return { distance, level: (pts[i + 2] + t * (pts[i + 5] - pts[i + 2])) / LEVEL_M };
+    };
+    const taken = "level" in target ? target.level : sample(target.pts).level;
+    for (const { edge, pts } of edgesNear(n, lx, ly, reach) ?? [...n.edgePts].map(([edge, pts]) => ({ edge, pts }))) {
+      if (("edge" in target && target.edge === edge) || byId.get(edge)?.kind !== drawing.id) continue;
+      const { distance, level } = sample(pts);
+      if (distance <= reach) levels.push(level);
+    }
+    return { kind: "free", lx, ly, level: cableLevel(tk.freeLevel(), drawing.lowestLevel, levelReach.peek(), taken, levels) };
+  };
   if (hit?.kind === "node") {
+    if (cable) {
+      const node = w.nodes.get(hit.node)!;
+      if (node.ports === 1) return hit;
+      if (!node.platform) return separate(fx, fy, node);
+      if (node.anchor !== undefined && node.anchorM !== undefined) {
+        const edge = edgeById(tk, w).get(node.anchor)!;
+        const others: number[] = [];
+        for (const s of nodesNear(w, hit.lx, hit.ly, CABLE_NEAR_M * kAtY(hit.ly)) ?? w.nodes.values()) {
+          if (s.anchor === node.anchor && s.anchorM !== undefined && s.platform) others.push(s.anchorM);
+        }
+        const end = openEnd(node.anchorM, edge.lengthM, w.nodes.get(edge.a)!.ports === 1, w.nodes.get(edge.b)!.ports === 1, others);
+        if (end) {
+          const tip = w.nodes.get(edge[end])!, [lx, ly] = toLocal(tip.lng, tip.lat);
+          return { kind: "node", node: tip.id, lx, ly };
+        }
+      }
+      return separate(hit.lx, hit.ly, node);
+    }
     const res = withJoin(tk, hit, fx, fy);
     if (!singleTrackDraw) return res;
     const multiNode = (atByNode?.get(hit.node) ?? []).some((e) => e.tracks >= 2);
@@ -147,6 +197,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
       if (!e || !joins(drawing, specOf(e))) continue;
       const r = railAt(rnd, pts, e, fx, fy, perPx);
       if (!r) continue;
+      if (cable) return separate(fx, fy, { edge, pts });
       const hit: Extract<Snap, { kind: "edge" }> = { kind: "edge", edge, lx: r.x, ly: r.y };
       if (!r.same) {
         hit.pick = { piece: edge, slot: r.slot, s: fractionAlong(pts, r.x, r.y) * e.lengthM };
@@ -186,8 +237,8 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   }
   if (!near.length) {
     if (station && !tk.noSnap) {
-      const end = danglingEndSnap(tk, w, n, fx, fy, offEdges, acceptsStation);
-      if (end) return end;
+      tk.alts = danglingEndSnap(tk, w, n, fx, fy, offEdges, acceptsStation);
+      if (tk.alts.length) return tk.alts[0];
     }
     return { kind: "free", lx: fx, ly: fy };
   }
@@ -233,10 +284,14 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   const spots = close.map((c) => { const h = c.hit as Extract<Snap, { kind: "edge" }>; return { edge: h.edge, frac: fractionAlong(n.edgePts.get(h.edge)!, h.lx, h.ly) }; });
   const order = close.length > 1 ? orderOverlapping(spots, tk.platFor(close[0].hit as Spot), w.edges, w.nodes, tk.lastStationTrack(), layout(tk, w)) : close.map((_, i) => i);
   tk.alts = [...order.map((i) => close[i].hit as Spot), ...under.filter((c) => !closeSet.has(c)).slice(0, Math.max(0, 5 - close.length)).map((c) => c.hit as Spot)];
+  const first = tk.alts[0];
+  if (!tk.noSnap && first.kind === "edge" && specOf(byId.get(first.edge)!).name === "cable") {
+    tk.alts.push(...danglingEndSnap(tk, w, n, fx, fy, offEdges, id => specOf(byId.get(id)!).name === "cable"));
+  }
   return tk.alts[0];
 }
 
-/** T-5296: when the station tool misses every edge within `SNAP_EDGE_PX`, snap onto a nearby dangling track end
+/** T-5296: off-end clicks can reach a dangling track end
  * (`ports === 1`, no station) if the pointer lies within `STATION_END_SNAP_M` ahead of the end and within
  * `STATION_END_SIDE_M` past its outer track width, so off-end clicks join the track instead of starting a free station. */
 function danglingEndSnap(
@@ -247,7 +302,7 @@ function danglingEndSnap(
   fy: number,
   offEdges: Set<number> | null,
   acceptsStation: (edge: number) => boolean,
-): Spot | null {
+): Spot[] {
   const k = kAtY(fy) || 1;
   const maxReach = Math.hypot(STATION_END_SNAP_M, edgePad(n) / k + STATION_END_SIDE_M) * k;
   const candNodes = nodesNear(w, fx, fy, maxReach, "track") ?? w.nodes.values();
@@ -288,10 +343,8 @@ function danglingEndSnap(
     if (alongM < 0 || alongM > STATION_END_SNAP_M || acrossM > outerM + STATION_END_SIDE_M) continue;
     hits.push({ d: Math.hypot(alongM, Math.max(0, acrossM - outerM)), hit: { kind: "node", node: node.id, lx: ex, ly: ey } });
   }
-  if (!hits.length) return null;
   hits.sort((a, b) => a.d - b.d);
-  tk.alts = hits.slice(0, 5).map((c) => c.hit);
-  return tk.alts[0];
+  return hits.slice(0, 5).map((c) => c.hit);
 }
 
 /** node `hit` with its `pick` for the pointer at (px, py), local units (an edge hit has its own, `railHit`) */
@@ -556,17 +609,18 @@ export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx:
  * open ground beside track with the snap on; at a run's start not where a real line's `ring` or a street takes the
  * start (T-727d, T-2927), after it not on a snapped route nor straight on with Ctrl (T-3260) */
 export function besideFor(tk: Tools, s: Snap, px: number, py: number, ring: [number, number] | null): { edge: number; lx: number; ly: number } | null {
-  if (s.kind !== "free" || (tk.start ? tk.snapped || straightOn(tk) : !!ring || tk.street.isOn)) return null;
+  if (s.kind !== "free" || s.level !== undefined || (tk.start ? tk.snapped || straightOn(tk) : !!ring || tk.street.isOn)) return null;
   return besideAt(tk, px, py);
 }
 
 /** T-707, T-4870: the pointer at (px, py), snapped to `s`, is on the run's start: a click there ends the run (a segment
  * never ends where it starts), so no ghost is drawn to it */
-export function onStart(tk: Tools, px: number, py: number, s: Snap): boolean {
+export function onStart(tk: Tools, px: number, py: number, s: Snap, reach = 6): boolean {
   const from = tk.start;
   if (!from) return false;
-  const [sx, sy] = tk.screen(...toLocal(from.lng, from.lat)), se = tk.endOf(s);
-  return Math.hypot(sx - px, sy - py) < 6 || (se.kind === "node" && se.node === endNode(from.end));
+  const [sx, sy] = tk.screen(...toLocal(from.lng, from.lat));
+  if (Math.hypot(sx - px, sy - py) < reach || (s.kind === "node" && s.node === endNode(from.end))) return true;
+  return samePosition(from, s);
 }
 
 /** T-5185: minimum screen spacing (px) between adjacent per-slot snap targets at a multi-track end node. */

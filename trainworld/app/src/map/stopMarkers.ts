@@ -26,11 +26,12 @@ import { stationNodes } from "../game/links";
 import { sortLines } from "../game/placeLineOrder";
 import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
+import { TRACK_SPECS } from "../game/trackKinds";
 import type { LineInput, LineVia, StationInput, TrackEdge, TrackNode, WorldView } from "../game/types";
 import { stopRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing, viaTap } from "../game/ui";
 import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import { bulletNode } from "../game/bullet";
-import { exactRows, lastRowAt, platNumbers } from "../game/exactRows";
+import { exactRows, lastRowAt, platNumbers, type PlaceRef } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
@@ -39,7 +40,7 @@ import { slotLines } from "./trackStrokes";
 import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
 import { gameStamp, queryClock, SKIPPED_QUERY } from "../workers/clockClient";
-import type { EditOp } from "../workers/protocol";
+import type { EditOp, PlaceOut, PlaceVia } from "../workers/protocol";
 import { trackBuilt } from "../game/remove";
 import { stopClick } from "../game/routeFaults";
 import type { Aim } from "./lineTool";
@@ -62,7 +63,7 @@ type Op<K extends EditOp["op"]> = Extract<EditOp, { op: K }>;
 
 /** What `op` clicks, for a held tag to stay while the pointer is on it; "" for what no hover asks again. */
 export const spotOf = (op: EditOp): string =>
-  "station" in op ? String(op.station) : op.op === "lineVia" || op.op === "moveVia" ? `track/${op.edge}/${op.slot}` : op.op === "dropCrossover" ? `crossover/${op.at}` : "";
+  "station" in op ? String(op.station) : op.op === "linePlace" && "edge" in op ? `track/${op.edge}/${op.slot}` : op.op === "dropCrossover" ? `crossover/${op.at}` : "";
 
 const keyOf = (h: StopHit) => (h.side === null ? h.id : `${h.id}/${h.side}/${h.place}`);
 
@@ -316,13 +317,13 @@ export class StopMarkers {
   /** the tap a long press leaves behind is not a click on the marker or track */
   private swallow = false;
   /** T-4984: mouse or touch press/drag on a waypoint dot, and active touch pointers */
-  private viaPress: { via: LineVia; k: number; x: number; y: number; touch: boolean; pointerId: number } | null = null;
+  private viaPress: { ref: PlaceRef; k: number; x: number; y: number; touch: boolean; pointerId: number } | null = null;
   private clicked: string | null = null;
-  private viaDrag: { via: LineVia; k: number; px: number; py: number; target: ViaHit | null } | null = null;
+  private viaDrag: { ref: PlaceRef; k: number; px: number; py: number; target: ViaHit | null } | null = null;
   private swallowVia = false;
   private fingers = new Set<number>();
 
-  constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number, place: number) => void, private viaTrack: (px: number, py: number) => ViaHit | null, private addVia: (at: ViaHit) => void, private moveVia: (index: number, at: ViaHit) => void) {
+  constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number, place: number) => void, private viaTrack: (px: number, py: number) => ViaHit | null, private addVia: (at: ViaHit) => void, private moveVia: (via: PlaceRef, to: ViaHit) => void) {
     this.box = document.createElement("div");
     this.box.className = "stop-marks";
     this.box.style.display = "none";
@@ -477,7 +478,7 @@ export class StopMarkers {
       this.plats = platsFrom(d, dim, w, visits ? platNumbers(visits, pv!) : undefined);
       if (visits) for (const [id, ps] of this.plats) for (const p of ps) {
         const last = p.num && lastRowAt(visits, pv!, `${Number(id)}/${p.side}/${p.place}`);
-        if (last) p.drop = [last.run, last.runIdx];
+        if (last) p.drop = last.n;
       }
       this.platUsers = u ? platUsersFrom(u, w) : new Map();
       for (const [k, g] of this.platGuess) if (k.startsWith(`${line}:`) && g.n === 0 && g.asked <= asked) this.platGuess.delete(k);
@@ -583,9 +584,9 @@ export class StopMarkers {
   }
 
   /** What a click on the platform circle `h` sends: with several numbers in it, it takes one of those stops off (T-7864). */
-  circleOp(line: number, h: StopHit): Op<"platformStop" | "dropExactStop"> {
+  circleOp(line: number, h: StopHit): Op<"platformStop"> | PlaceOut {
     const drop = this.plats.get(h.id)?.find((p) => p.side === h.side && p.place === h.place)?.drop;
-    return drop ? { op: "dropExactStop", line, run: drop[0], index: drop[1] } : { op: "platformStop", line, station: Number(h.id), side: h.side!, place: h.place };
+    return drop !== undefined ? { op: "linePlace", line, out: drop } : { op: "platformStop", line, station: Number(h.id), side: h.side!, place: h.place };
   }
 
   /** One owner for platform circle reads: hovered button first (with `path` when it can show a ghost), then the rest. */
@@ -1121,14 +1122,18 @@ export class StopMarkers {
   /** T-4929: the waypoints as the world holds them again, after a click that took one out was refused */
   resetVias() {
     this.vias = (this.line && world.peek()?.lineStats[this.line.id]?.vias) || [];
+    this.askPlats();
     this.place();
   }
 
-  /** T-4929: a click takes waypoint `v` out: the dot goes at once, and the indices of those after it move up, so a second
+  viaRef = (v: LineVia): PlaceRef => ({ n: v.n, seen: { vias: this.vias } });
+
+  /** T-4929: a click takes waypoint `v` out: the dot goes at once, and the places after it move up, a stop's too, so a second
    * click before the edit is answered names the right one. */
   viaGone(v: LineVia) {
     this.hideTag();
-    this.vias = this.vias.filter((x) => x !== v).map((x) => (x.index > v.index ? { ...x, index: x.index - 1 } : x));
+    this.vias = this.vias.filter((x) => x !== v).map((x) => (x.n > v.n ? { ...x, n: x.n - 1 } : x));
+    for (const p of [...this.plats.values()].flat()) if (p.drop !== undefined && p.drop > v.n) p.drop -= 1;
     this.place();
   }
 
@@ -1147,7 +1152,7 @@ export class StopMarkers {
    * can be added, then, for a new line, stations no trains stop at yet (T-1899), then the nearest. */
   hit(px: number, py: number): StopHit | null {
     if (!this.line) return null;
-    const served = newLine.peek()?.line === this.line.num ? this.served() : null;
+    const served = newLine.peek()?.line === this.line.num ? this.served(this.line.num) : null;
     const slop = touchInput.peek() ? 5 : 2;
     // rank, then higher draw z (higher level / chosen on top), then nearness
     let best: string | null = null, bestRank = -1, bestZ = -Infinity, bestD = Infinity, side: number | null = null, place = 0;
@@ -1170,18 +1175,20 @@ export class StopMarkers {
     return best === null ? null : { id: best, side, place };
   }
 
-  private servedFor: { w: WorldView; ids: Set<string> } | null = null;
-  /** The stations some other line's running trains stop at. */
-  private served(): Set<string> {
+  private servedFor: { w: WorldView; line: number; ids: Set<string> } | null = null;
+  /** A blueprint already takes the only line a cable can carry. */
+  private served(line: number): Set<string> {
     const w = world.peek();
     if (!w) return new Set();
-    if (this.servedFor?.w !== w) {
+    if (this.servedFor?.w !== w || this.servedFor.line !== line) {
       const ids = new Set<string>();
       for (const l of w.save.lines) {
         const st = w.lineStats[l.id];
-        if (l.num !== this.line?.num && st?.status === "running" && st.trainsNeeded.some((t) => t > 0)) for (const s of l.stops) ids.add(s);
+        if (l.num === line) continue;
+        const running = st?.status === "running" && st.trainsNeeded.some((t) => t > 0);
+        for (const s of l.stops) if (running || w.nodes.get(Number(s))?.kind === TRACK_SPECS.cable.id) ids.add(s);
       }
-      this.servedFor = { w, ids };
+      this.servedFor = { w, line, ids };
     }
     return this.servedFor.ids;
   }
@@ -1210,8 +1217,8 @@ export class StopMarkers {
     if ("over" in aim) return this.addWords(aim.op, aim.over ? [this.nameOf(aim.over.id)] : [], t("ferryDraw.addWay"));
     if (!("mark" in aim)) return [];
     const { op, mark } = aim;
+    if ("by" in op) return [this.nameOf(mark.id), t("exactStops.clickAddStop")];
     switch (op.op) {
-      case "addExactStopAfter": return [this.nameOf(mark.id), t("exactStops.clickAddStop")];
       case "toggleStop":
       case "oneWayStop": return this.stationWords(mark.id, op);
       default: return this.circleWords(mark, op);
@@ -1220,8 +1227,8 @@ export class StopMarkers {
 
   /** A click that puts a stop or a waypoint on the line: `head`, what it does, where its trains newly reverse, `more`, and
    * in red what is wrong with it. A refused one gives its reason in place of the offer. */
-  private addWords(op: Op<"toggleStop" | "lineVia">, head: string[], offer: string, more: string[] = []) {
-    const target = targetOf(op), dry = target && hoverAnswer(target), via = op.op === "lineVia";
+  private addWords(op: Op<"toggleStop"> | PlaceVia, head: string[], offer: string, more: string[] = []) {
+    const target = targetOf(op), dry = target && hoverAnswer(target), via = op.op === "linePlace";
     if (dry?.routed === null) {
       const why = dry.code === 9 ? t("issues.tramTrack") : dry.code === 11 ? t("stopMarkers.wrongWay") : via && dry.code === 3 ? t("issues.linePath") : null;
       if (why) return [...head, why];
@@ -1251,7 +1258,7 @@ export class StopMarkers {
   }
 
   /** T-4749, T-3981, T-5122: a platform circle's track number + direction + level and its click. */
-  private circleWords({ id, side, place }: StopHit, op: Op<"platformStop" | "dropExactStop">): (string | HTMLElement)[] {
+  private circleWords({ id, side, place }: StopHit, op: Op<"platformStop"> | PlaceOut): (string | HTMLElement)[] {
     const name = this.nameOf(id), allPlats = this.plats.get(id);
     const p = allPlats?.find((q) => q.side === side && q.place === place);
     if (!p || !allPlats) return [name];
@@ -1357,7 +1364,7 @@ export class StopMarkers {
     this.aim = aim;
     if (key !== this.clicked) this.clicked = null;
     // A held tag stays until the pointer reaches something else a click acts on.
-    const spot = op?.op === "lineVia" ? spotOf(op) : h?.id ?? (op ? spotOf(op) : "");
+    const spot = op && aim && "over" in aim ? spotOf(op) : h?.id ?? (op ? spotOf(op) : "");
     if (this.reasonFor !== null && spot && spot !== this.reasonFor) this.hideTag();
     const held = this.reasonFor !== null;
     // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle
@@ -1381,12 +1388,12 @@ export class StopMarkers {
     }
     // Over the mark just clicked the map shows what that click did, until the pointer has left it.
     const fresh = !held && (key === null || key !== this.clicked);
-    if (h && h.side !== null && (op?.op === "platformStop" || op?.op === "dropExactStop")) {
+    if (h && h.side !== null && (op?.op === "platformStop" || op?.op === "linePlace" && "out" in op)) {
       this.hoverPlat = { id: h.id, side: h.side, place: h.place, ghost: fresh && target !== null };
       this.askPlatReach(h.id);
     } else if (target) askPath(target, () => this.reword());
     // A click just made here says nothing about loops, and the next click must not wait behind the question.
-    if (h && fresh && "mark" in aim && op?.op !== "oneWayStop" && op?.op !== "addExactStopAfter" && isStop(this.tierOf(h.id))) this.startRest(h.id, name);
+    if (h && fresh && "mark" in aim && op?.op !== "oneWayStop" && !(op && "by" in op) && isStop(this.tierOf(h.id))) this.startRest(h.id, name);
     if (!held) this.showTag(this.words(aim), px, py);
     return fresh && target ? target : true;
   }
@@ -1564,7 +1571,7 @@ export class StopMarkers {
     const hit = this.viaAt(x, y, touch ? 8 : 3);
     if (hit) {
       this.map.dragPan.disable();
-      this.viaPress = { via: hit.via, k: hit.k, x, y, touch, pointerId: e.pointerId };
+      this.viaPress = { ref: this.viaRef(hit.via), k: hit.k, x, y, touch, pointerId: e.pointerId };
       return;
     }
     // T-4984: holding a finger on track places a waypoint (as holding on water in the ferry tool)
@@ -1591,7 +1598,7 @@ export class StopMarkers {
     if (!vp || e.pointerId !== vp.pointerId) return;
     if (!this.viaDrag) {
       if (Math.hypot(px - vp.x, py - vp.y) < (vp.touch ? PRESS_SLOP_PX : 3)) return;
-      this.viaDrag = { via: vp.via, k: vp.k, px, py, target: null };
+      this.viaDrag = { ref: vp.ref, k: vp.k, px, py, target: null };
       this.hideTag();
       setGrabbing(true);
     }
@@ -1619,7 +1626,7 @@ export class StopMarkers {
       const { edge, slot, at } = drag.target;
       this.vias = this.vias.map((x, k) => (k === drag.k ? { ...x, edge, slot, at } : x));
       this.place();
-      this.moveVia(drag.via.index, drag.target);
+      this.moveVia(drag.ref, drag.target);
     } else {
       this.place();
     }

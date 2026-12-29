@@ -12,10 +12,10 @@ export const END_WHY = { past: 1, noTerminal: 2, set: 3, missingCrossover: 4, no
 export function endWhyText(why: number, vehicle: Vehicle): string | undefined {
   switch (why) {
     case END_WHY.past: return t("endWhy.past", { vehicle });
-    case END_WHY.noTerminal: return t("endWhy.noTerminal");
-    case END_WHY.set: return t("endWhy.set");
-    case END_WHY.missingCrossover: return t("upgrades.terminalMissingCrossover");
-    case END_WHY.noRoom: return t("endWhy.noRoom");
+    case END_WHY.noTerminal: return t("endWhy.noTerminal", { vehicle });
+    case END_WHY.set: return t("endWhy.set", { vehicle });
+    case END_WHY.missingCrossover: return t("upgrades.terminalMissingCrossover", { vehicle });
+    case END_WHY.noRoom: return t("endWhy.noRoom", { vehicle });
     default: return undefined;
   }
 }

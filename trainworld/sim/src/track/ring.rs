@@ -209,7 +209,7 @@ impl LineData {
     /// The line with the stops of its `ring` as `edit` has them. Its waypoints and its pick up and drop off only stops
     /// stay with the stops they were at. The first `split` waypoints of the hop a stop is put in come before it; without
     /// `split`, each goes on the side it lies nearer to.
-    pub(crate) fn recut(&self, net: &Network, ring: &Ring, edit: &RingEdit, split: Option<u32>) -> LineData {
+    pub(crate) fn recut(&self, net: &Network, ring: &Ring, edit: &RingEdit, split: Option<usize>) -> LineData {
         let (runs, left) = cut(&edit.stops, edit.ends);
         let only = self.only.iter().map(|&(st, kinds)| (st, only_after(st, kinds, ring, edit))).filter(|x| x.1 != 0).collect();
         let (n, m) = (ring.stops.len(), edit.stops.len());
@@ -227,7 +227,7 @@ impl LineData {
                     let before = if !new {
                         vias.len()
                     } else if let Some(split) = split {
-                        (split as usize).min(vias.len())
+                        split.min(vias.len())
                     } else {
                         let stop = |i: usize| Entry::Stop(edit.stops[i % m]);
                         let added = |v: &TrackSpot, i: usize| net.added(v, stop(i), stop(i + 1));
