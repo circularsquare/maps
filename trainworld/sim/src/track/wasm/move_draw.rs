@@ -251,14 +251,14 @@ impl TrackApi {
         for op in ops {
             let Op::Edge { id, data: Some(d) } = op else { continue };
             let there = net.edge_ok(*id);
-            let old = if there { net.laid_ramps(*id) } else { &[] };
+            let (old, kept) = super::bridges::ramps_kept(net, ops, *id, d);
             // (a new piece not drawn here is part of one the edit cut, with its ramps)
-            if d.ramps.is_empty() || heights::same(&d.ramps, old) || !there && !redrawn.contains(id) {
+            if d.ramps.is_empty() || kept || !there && !redrawn.contains(id) {
                 continue;
             }
             let picked = asked.filter(|a| a.0.contains(id));
             let was = picked.filter(|a| there && a.1.is_none()).map(|_| net.edge_vert(*id).to_vec());
-            out.insert(*id, RampsLaid { old: old.to_vec(), level: picked.and_then(|a| a.1), was, ..Default::default() });
+            out.insert(*id, RampsLaid { old, level: picked.and_then(|a| a.1), was, ..Default::default() });
         }
         out
     }

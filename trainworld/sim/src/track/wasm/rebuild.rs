@@ -185,8 +185,9 @@ fn try_ramps<T>(d: &EdgeData, lengths: &[u16], mut f: impl FnMut(EdgeData) -> Op
 }
 
 /// Whether the ramp `near`, piece `e`'s (`d`) nearest its end `p`, stands where the station there would lay one of its
-/// length now: as near as it goes, or moved clear of other track from there (`clear_ramps`). Whoever laid it: nothing fits
-/// in front of it. `base`: the piece without it, `a_level` the level that has at its a end.
+/// length now: as near as it goes or, where a ramp there isn't clear of other track, moved clear of it (`moved_clear`, as
+/// `clear_ramps` asks). Whoever laid it: nothing fits in front of it. `base`: the piece without it, `a_level` the level
+/// that has at its a end.
 fn stands_at_station(net: &Network, e: u32, p: u32, d: &EdgeData, near: LaidRamp, base: &EdgeData, a_level: Lv) -> bool {
     let l = net.node_level[p as usize];
     let (s0, s1) = near.span();
@@ -194,15 +195,22 @@ fn stands_at_station(net: &Network, e: u32, p: u32, d: &EdgeData, near: LaidRamp
     if climbs == 0.0 {
         return false;
     }
-    let own = geom::Ramps::exact((s1 - s0) / climbs);
-    let Some((laid, _)) = geom::with_ramps(own, || ramp_in_at(net, e, base, p, l, a_level, f64::INFINITY, None, false)) else { return false };
-    if heights::same(&laid.ramps, &d.ramps) {
+    let own = (s1 - s0) / climbs;
+    let lay = |r: Ramps| geom::with_ramps(r, || ramp_in_at(net, e, base, p, l, a_level, f64::INFINITY, None, false)).map(|x| x.0.ramps);
+    let Some(laid) = lay(Ramps::exact(own)) else { return false };
+    if heights::same(&laid, &d.ramps) {
         return true;
     }
+    // A ramp of the kind's shortest length, alone on its piece, may be a longer one that wasn't clear (`ramp_lengths`).
+    let spec = d.kind.spec();
+    let shortened = base.ramps.is_empty() && own < spec.ramp_floor + 0.01;
+    let first = shortened.then(|| lay(Ramps::of((RAMP_PER_LEVEL as u16).max(ramp_for(spec.v_cap_kmh, spec.ramp_aim)), d.kind))).flatten();
     let (from, len) = (if d.a == p { l } else { net.node_level[d.a as usize] }, net.edge_len[e as usize]);
-    let line = Line { ramps: laid.ramps, from, ..net.edge_line(e) };
-    let room = super::bridges::room_on(net, e, &line, &base.ramps, &BTreeSet::new());
-    heights::clear_of(from, len, vec![(own, line.ramps)], &room).is_some_and(|(r, _)| heights::same(&r, &d.ramps))
+    let line = Line { ramps: first.unwrap_or_else(|| laid.clone()), from, ..net.edge_line(e) };
+    let mut old = heights::with_starts(from, &d.ramps);
+    old.retain(|r| r.1 != near);
+    let room = super::bridges::room_on(net, e, &line, &old, &BTreeSet::new());
+    heights::moved_clear(from, &line.ramps, len, vec![(Ramps::exact(own), laid)], &room).is_some_and(|(r, _)| heights::same(&r, &d.ramps))
 }
 
 /// The pieces whose ramps `ops`, a change of `cand` to `level` or of its track type, lays anew, for `clear_ramps`. `beyond`:
@@ -211,8 +219,8 @@ pub(super) fn ramps_laid(net: &Network, ops: &[Op], cand: &[u32], level: Option<
     let mut out = BTreeMap::new();
     for op in ops {
         let Op::Edge { id, data: Some(d) } = op else { continue };
-        let old = net.laid_ramps(*id);
-        if d.ramps.is_empty() || heights::same(&d.ramps, old) {
+        let (old, kept) = super::bridges::ramps_kept(net, ops, *id, d);
+        if d.ramps.is_empty() || kept {
             continue;
         }
         let picked = cand.binary_search(id).is_ok();
@@ -228,7 +236,7 @@ pub(super) fn ramps_laid(net: &Network, ops: &[Op], cand: &[u32], level: Option<
             }
         }
         let was = level.is_none().then(|| net.edge_vert(*id).to_vec());
-        out.insert(*id, RampsLaid { old: old.to_vec(), level: level.filter(|_| picked), lengths, starts, was });
+        out.insert(*id, RampsLaid { old, level: level.filter(|_| picked), lengths, starts, was });
     }
     out
 }

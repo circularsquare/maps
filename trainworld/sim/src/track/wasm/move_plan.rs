@@ -175,7 +175,7 @@ impl TrackApi {
                     let Some(mut d) = moved.or_else(|| net.edge_data(id)) else { continue };
                     let ends = [d.a, d.b].map(|n| if n == j { level } else { net.node_level[n as usize] });
                     let ramps = heights::between(line.from, &d.ramps, ends, net.fit_line(&line).len, r);
-                    laid.insert(id, RampsLaid { old: std::mem::replace(&mut d.ramps, ramps), ..Default::default() });
+                    laid.insert(id, RampsLaid { old: heights::with_starts(line.from, &std::mem::replace(&mut d.ramps, ramps)), ..Default::default() });
                     ops.push(Op::Edge { id, data: Some(d) });
                 }
             }
