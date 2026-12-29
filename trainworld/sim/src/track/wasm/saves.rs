@@ -418,6 +418,8 @@ impl TrackApi {
                     }
                 }
                 self.mend.was = self.w.load_lines.take().unwrap_or_default();
+                let moved = self.w.net.refresh_all_held();
+                self.note_held(&moved);
                 true
             }
             Err(_) => false,

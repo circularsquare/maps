@@ -251,8 +251,10 @@ impl Network {
             let start = g.at;
             let mut arm = Way { legs: vec![g], admitted: true, ..Way::default() };
             let end = self.walk_legs(&mut arm, allow, |leg| other_hit(leg, start), reach, &mut seen, &mut pending);
-            arm.profile = Some(profile(start, end)?);
+            let fit = profile(start, end);
+            arm.profile = fit.as_ref().ok().copied();
             out.branches.push(arm);
+            fit?;
         }
         Ok(stop)
     }

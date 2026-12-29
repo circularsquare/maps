@@ -18,7 +18,7 @@ use super::cost::{BlockIndex, ClassGrid, GeoMask, MaskSet, NoWater, RunMask, Tra
 use super::frame::FrameKind;
 use super::geom::{self, design_radii, Corner, GeomIssue, Lv, Pi, Ramps, Vertex};
 use super::heights::{self, LaidRamp, Line, Room};
-use super::net::{app_path, path_edge, CrossKind, Bundle, EdgeData, EndShift, GroupLook, Issue, Join, Placing, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, RailEnd, StationData, StopRules, Weekend, Where, CUT_ROOM, SPLIT_ROOM};
+use super::net::{app_path, path_edge, CrossKind, Bundle, EdgeData, EndShift, GroupLook, HeldMoved, Issue, Join, Placing, Tracks, OuterGroup, LineData, LoopKind, Network, NodeData, RailEnd, Shown, StationData, StopRules, Weekend, Where, CUT_ROOM, SPLIT_ROOM};
 use super::params::*;
 use super::profile;
 use super::roads::{self, RoadTile, Roads};
