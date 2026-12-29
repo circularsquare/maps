@@ -24,8 +24,8 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} Mode choice, long trips and borders in the demand rules (taking, 2026-12-29, agent t6852c)
-  - Context: Landings 3a and 3b are on master. Left: the comments in Rust and in six pipeline files that still name the old docs (list in notes/T-6852.md), after world data's rebuild; landing 4, long trips, borders and visitors; landing 5, the checker that counts rules.
+- T-6852 [P2] {L:world-tooling} Demand rule comments in the code, and the rule counter
+  - Context: Landings 1 to 4 are on master: every demand rule has one numbered row. Left: comments in Rust and in six pipeline files that still name the old docs (list in notes/T-6852.md), one pass; landing 5, the checker that counts rules.
   - Goal: Each demand rule is written once, and a session finds it in one read.
   - Other: Plan: notes/T-6852-plan4.md (landing 4)
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
@@ -107,6 +107,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8254 [P3] {L:small-fixes} Six small things players reported, badges to saves (taking, 2026-12-29, agent t8254)
   - Context: From the 12-28 player reports, causes read by Neon: wrapped diamond badges turn round and split words, the drawing tag covers the track's direction, a boarding hover covers the numbers, -3 walking trips, an articulated bus's peak load without calculating, saves renamed only while playing. All in the plan.
   - Goal: Each of the six reads and behaves right for a player
+- T-8258 [P3] {L:small-fixes} Line names stay readable in the list while trips calculate
+  - Context: 8800, 12-29: opening Berlin (122 lines), the line list shows one character of each name for the two minutes trips calculate, because calculating trips takes the riders column's width and more. Badge 12 has the name 1. Picture: artifacts/trainworld/scratch/look8800-1229c/1_berlin.png.
+  - Goal: A line's name has the same width in the list while trips calculate as after
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -374,7 +377,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8251 [P2] {L:track-rework} {after:T-8179 and T-8181 and T-8235} A planned station stays put when its track is reshaped
   - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
   - Goal: You drag a corner and the station stays where you put it; only the bend moves
-- T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such
+- T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such (taking, 2026-12-29, agent t8252)
   - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
   - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
 - T-8255 [P3] {L:track-rework} The drawn gap check reads folded crossovers right (taking, 2026-12-29, agent t8255)
@@ -399,7 +402,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
   - Context: 12-29, Nagoya's rebuilt network on 8800: a new game opens with 'Track at 100% of capacity' near Centrair, each train waiting 4 min 19 s, and the list has two lines called JC and two called E. Not checked whether other cities do the same, or whether real trains run that close. Pictures: artifacts/trainworld/scratch/look8800-1229.
   - Goal: A fresh real network opens without track alerts the real one wouldn't have, and lines sharing a letter can be told apart in the list
-- T-8256 [P3] {L:real-networks} Real networks store their track joins when built
+- T-8256 [P3] {L:real-networks} Real networks store their track joins when built (taking, 2026-12-29, agent t8256)
   - Context: 12-29: realsave.rs lays raw pieces without storing join ids, so a trial edit beside such a joint raises the dev warning I6 'unstored track end id at joint' (Hiroshima 7, Moscow 6, Hong Kong 1). Trains run by the fallback rule. Fix: run store_joins_ops over all nodes before the turnback loop, as track/bench.rs does. Notes: T-8240 diagnosis.
   - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops
 
@@ -478,9 +481,6 @@ T-1345's LODES lumps (T-043).
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
-- T-8039 [P3] {L:region-redraws} {waits:world data: a names table, any time outside a sync} Indian zones carry their main town's name (taking, 2026-12-29, agent t8039)
-  - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
-  - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
 - T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside
   - Context: The rule is on master and changes 89 zones in rural China and 25 in North Korea at their next rebuild. Left: rebuild them with the next data run, then compare the same homes before and after.
   - Goal: After the rebuild most medical trips in those zones stay in their own county and fewer cross into other zones.
