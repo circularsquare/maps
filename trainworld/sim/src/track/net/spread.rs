@@ -736,9 +736,13 @@ impl Network {
 
     /// Whether station `n` is switched off, so Construct leaves it out: no other station's solve finds it or its pushes.
     /// One that shares stored pushes with a station that stays is there with it.
+    /// (a save from before stored pushes opens as it was laid, together)
     pub(crate) fn left_out(&self, n: u32) -> bool {
-        let off = |m: u32| !self.station_built(m) && self.station_off(m);
-        off(n) && self.stored_spread_group(n).1.into_iter().all(off)
+        self.spreads_known && self.switched_off(n) && self.stored_spread_group(n).1.into_iter().all(|m| self.switched_off(m))
+    }
+
+    fn switched_off(&self, n: u32) -> bool {
+        !self.station_built(n) && self.station_off(n)
     }
 
     fn solve_cluster(&self, group: Group, ask: SpreadAsk<'_>) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
@@ -1093,13 +1097,21 @@ impl Network {
     /// restricted to the stored cluster's pieces and never failing on later turnouts or clearances (so mixed-cluster
     /// and switched-off-partner pricing never drifts when unrelated track is drawn or constructed beside the cluster).
     fn stored_subset_pushes(&self, stored: &[Push], members: &[u32], subset: &[u32]) -> Vec<Push> {
-        if stored.is_empty() || subset.is_empty() {
+        self.subset_pushes(stored, members, gather_members(subset, |m| self.station_plats(m, false)), false)
+    }
+
+    /// `stored_subset_pushes` of the subset's nodes and platforms, with its held ones as Construct lays them if `planned`.
+    fn subset_pushes(&self, stored: &[Push], members: &[u32], (nodes, plats): (Vec<u32>, Vec<SpreadPlatform>), planned: bool) -> Vec<Push> {
+        if stored.is_empty() || nodes.is_empty() {
             return vec![];
         }
-        let allowed = self.covered(stored, members, &[], false);
-        let (nodes, plats) = gather_members(subset, |m| self.station_plats(m, false));
-        let there = |m: u32| if self.station_built(m) { Sides::Laid } else { Sides::Gone };
-        let ask = SpreadAsk { node: subset[0], there: Some(&there), allowed: Some(&allowed), room: Room::Squeeze, ..Default::default() };
+        let allowed = self.covered(stored, members, &[], planned);
+        let there = |m: u32| match self.station_built(m) {
+            _ if planned && self.is_held(m) => Sides::Planned,
+            true => Sides::Laid,
+            false => Sides::Gone,
+        };
+        let ask = SpreadAsk { node: nodes[0], planned, there: Some(&there), allowed: Some(&allowed), room: Room::Squeeze, ..Default::default() };
         self.spread_groups(&nodes, &plats, ask).map_or_else(|_| vec![], |(p, _)| p)
     }
 
@@ -1839,12 +1851,20 @@ impl Network {
         turns.solve(self, group, SpreadAsk { node: first, before: Some(&before), reads, ..Default::default() }).1.ok()
     }
 
-    /// Priced as if it came last: the other held ones laid. With `widen` the platform edge there of `n` too.
+    /// Priced as if it came last: the other held ones laid. With `widen` the platform edge there of `n` too. A switched-off
+    /// member is solved with them and not priced, as in `store_split`.
     fn held_price(&self, active: &[u32], n: u32, widen: Option<(u32, u8)>) -> Option<(f64, f64)> {
         let laying: std::collections::BTreeSet<u32> = active.iter().copied().filter(|&m| self.is_held(m) || widen.is_some() && m == n).collect();
         let first = self.first_of(laying.iter().copied()).map_or(n, |w| w.1);
         let mut turns = Turns::new(self.others_laid(), true, laying, Default::default());
-        Some(self.pushes_price(&self.lay_held(&mut turns, active, first, widen.map(|w| (n, w)), None)?))
+        let pushes = self.lay_held(&mut turns, active, first, widen.map(|w| (n, w)), None)?;
+        let on: Vec<u32> = active.iter().copied().filter(|&m| !self.switched_off(m)).collect();
+        if on.len() == active.len() {
+            return Some(self.pushes_price(&pushes));
+        }
+        turns.finish(self);
+        let plats = gather_members(&on, |m| self.station_plats_with(m, true, widen.filter(|_| m == n), None));
+        Some(self.pushes_price(&self.in_layout(turns.layout.clone(), |net| net.subset_pushes(&pushes, active, plats, true))))
     }
 
     /// Active members and full planned spread price (US$M) for a built station with held sides (or a hovered edge add).

@@ -2031,6 +2031,39 @@ fn t6443_tracks_between_two_stations_curve_in_all_or_none() {
     let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
     constructs_as_drawn("the planned one placed first", &mut a);
     assert!((quote - a.last_charge()).abs() < 1e-6, "quote {quote}, charge {}", a.last_charge());
+
+    // a switched-off station sharing pushes with a built one is solved with it, and isn't in its price
+    let (mut a, [n, off]) = built_beside_one_off();
+    let side = a.w.net.edge_add_price(n, a.w.net.anchor_of(n).unwrap().0, 0);
+    assert_eq!(a.set_platform_edges(n, 0, 0.0, 1, 1), 0, "{}", a.issues());
+    assert!(a.w.net.station_planned(n) && a.w.net.held_members(n, None).0 == [n, off]);
+    let quote: f64 = a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    let (all, built) = a.w.net.spread_split(n);
+    constructs_as_drawn("beside one that shares its pushes", &mut a);
+    let charge = a.last_charge();
+    assert!(charge > 0.0);
+    for (price, what) in [(quote, "quote"), (all - built, "still to pay"), (side, "the side")] {
+        assert!((price - charge).abs() < 1e-6, "{what} {price}, charge {charge}");
+    }
+}
+
+/// Two islands laid together on doubles 12 m apart, the first one then built with the second switched off.
+fn built_beside_one_off() -> (TrackApi, [u32; 2]) {
+    let mut a = api();
+    let y = 12.0 * a.w.net.k_at(0.0);
+    let on = [(1000.0, 0.0), (1030.0, y)].map(|(x, y)| {
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+        (a.route_pieces[0], x, y)
+    });
+    let ids = on.map(|(e, x, y)| {
+        assert_eq!(a.add_station_as(3, e, x, y, 200, "S".into(), TEMPLATE_ISLAND, 2, x, y), 0, "{}", a.issues());
+        a.last_stations()[0]
+    });
+    assert_eq!(a.set_blueprint_off(&[], &ids[1..], true), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(ids.map(|n| a.w.net.station_built(n)), [true, false]);
+    assert_eq!(a.w.net.stored_spread_group(ids[0]).1, ids);
+    (a, ids)
 }
 
 #[test]
@@ -3814,6 +3847,24 @@ fn t6570_ring_close_stations_and_refresh_after_joint_clamp() {
         a.w.net.init_legacy_spreads();
         assert!(a.w.net.spreads_known);
     }
+
+    // T-8179: a save from before stored pushes opens with a built station solved with the switched-off one beside it
+    let opened = |off: bool, alone: bool| {
+        let (mut a, ids) = built_beside_one_off();
+        if !off { assert_eq!(a.set_blueprint_off(&[], &ids[1..], false), 0, "{}", a.issues()); }
+        if alone { assert_eq!(a.remove_station(ids[1]), 0, "{}", a.issues()); }
+        a.w.net.stations.iter_mut().flatten().for_each(|st| st.spread.clear());
+        a.w.net.spreads_known = false;
+        let bytes = a.save();
+        let mut b = api();
+        assert!(b.load(&bytes) && b.w.net.spreads_known);
+        let net = &b.w.net;
+        let n = (0..net.node_count() as u32).find(|&n| net.node_ok(n) && net.is_station(n) && net.station_built(n)).unwrap();
+        net.stored_spread(n).to_vec()
+    };
+    let [off, on, alone] = [(true, false), (false, false), (false, true)].map(|(off, alone)| opened(off, alone));
+    assert!(Network::pushes_differ(&on, &alone), "{on:?}\n{alone:?}");
+    assert!(!Network::pushes_differ(&off, &on), "{off:?}\n{on:?}");
 }
 
 #[test]

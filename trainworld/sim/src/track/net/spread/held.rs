@@ -395,10 +395,10 @@ impl Network {
         let on: BTreeSet<u32> = moving().filter(|(g, m)| full || g.reads.meets(&reach) || !m.pieces.is_disjoint(&reach.pieces)).flat_map(|(_, m)| m.pieces.iter().copied()).collect();
         let mut asked: BTreeSet<u32> = reach.stations.into_iter().filter(|&n| self.is_held(n)).collect();
         asked.extend(nodes.iter().flat_map(|&n| [n, self.spread_node(n)]));
-        let mut out = vec![];
+        // (stations on one long piece have the same list)
+        let (mut out, mut got_of) = (vec![], BTreeMap::new());
         for (g, m) in moving().filter(|(_, m)| !m.pieces.is_disjoint(&on)) {
-            let pieces: Vec<u32> = m.pieces.iter().copied().collect();
-            let got = self.in_construct_layout(|net| read(net, &pieces));
+            let got = got_of.entry(&m.pieces).or_insert_with(|| self.in_construct_layout(|net| read(net, &m.pieces.iter().copied().collect::<Vec<_>>())));
             for &n in g.active.iter().filter(|&&n| self.is_held(n)) {
                 asked.remove(&n);
                 out.push((n, Some(got.clone())));
