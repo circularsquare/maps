@@ -2,6 +2,40 @@
 
 use super::*;
 
+impl Service {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_snapshot(p: &Params, st_xy: &[f32], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], net_in: &NetIn) -> Result<Self, String> {
+        let ns = st_xy.len() / 2;
+        let nl = line_n.len();
+        let mut line_off = vec![0u32];
+        for &n in line_n {
+            line_off.push(line_off.last().unwrap().checked_add(n).ok_or("too many stops")?);
+        }
+        let nstops = *line_off.last().unwrap() as usize;
+        let per = per_period(&line_off, times, tph);
+        let Some((times, tph)) = per.filter(|_| stops.len() == nstops && cars.len() == nl) else {
+            return Err(format!("network arrays disagree: {nl} lines, {nstops} stops, {} stop entries, {} times, {} tph, {} cars", stops.len(), times.len(), tph.len(), cars.len()));
+        };
+        if stops.iter().any(|&s| s as usize >= ns) {
+            return Err("a stop names a station that is not in the list".into());
+        }
+        let bus_pts: Vec<f32> = net_in.bus_pts.iter().map(|&v| v as f32).collect();
+        Service::build(st_xy, line_off, stops, times, tph, cars, net_in, &bus_pts, (p.station_merge_m, p.bus_merge_m))
+    }
+}
+
+impl FareInputs {
+    pub(crate) fn set_transfer(p: &mut Params, usd: f32) -> Result<bool, String> {
+        if !(usd.is_finite() && usd >= 0.0) {
+            return Err("invalid transfer fare".into());
+        }
+        let v = usd * p.fare_w;
+        let changed = v.to_bits() != p.xfer_fare.to_bits();
+        p.xfer_fare = v;
+        Ok(changed)
+    }
+}
+
 #[wasm_bindgen]
 impl DemandApi {
     pub fn keep_shown(&mut self, sig: String) {
@@ -154,22 +188,7 @@ impl DemandApi {
     #[allow(clippy::too_many_arguments)]
     pub fn set_network(&mut self, st_xy: &[f32], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], net_in: NetIn) -> Result<f64, String> {
         let t0 = now_ms();
-        let ns = st_xy.len() / 2;
-        let nl = line_n.len();
-        let mut line_off = vec![0u32];
-        for &n in line_n {
-            line_off.push(line_off.last().unwrap() + n);
-        }
-        let nstops = *line_off.last().unwrap() as usize;
-        let per = per_period(&line_off, times, tph);
-        let Some((times, tph)) = per.filter(|_| stops.len() == nstops && cars.len() == nl) else {
-            return Err(format!("network arrays disagree: {nl} lines, {nstops} stops, {} stop entries, {} times, {} tph, {} cars", stops.len(), times.len(), tph.len(), cars.len()));
-        };
-        if stops.iter().any(|&s| s as usize >= ns) {
-            return Err("a stop names a station that is not in the list".into());
-        }
-        let bus_pts: Vec<f32> = net_in.bus_pts.iter().map(|&v| v as f32).collect();
-        let mut svc = Service::build(st_xy, line_off, stops, times, tph, cars, &net_in, &bus_pts, (self.base.station_merge_m, self.base.bus_merge_m))?;
+        let mut svc = Service::from_snapshot(&self.base, st_xy, line_n, stops, times, tph, cars, &net_in)?;
         if let Some(f) = svc.fold.as_mut() {
             let mass: Vec<f32> = self.city.pop.iter().zip(&self.city.jobs).map(|(a, b)| a + b).collect();
             f.weigh(&self.city.x, &self.city.y, &mass);
@@ -187,7 +206,7 @@ impl DemandApi {
         if !self.layout_same {
             self.fares.clear_layout();
             self.clear_layout();
-            if ns > 0 && nl > 0 {
+            if !svc.st_map.is_empty() && !line_n.is_empty() {
                 let net = Self::period_net(&svc, 0);
                 let acc = build_access(&self.city, &net, &self.base);
                 let sz = build_subzones_on(&self.city, self.pop(), self.jobs(), &self.z, &acc, &net, &self.base);
@@ -279,12 +298,7 @@ impl DemandApi {
     /// T-1801: the transfer fare, US$, paid on each boarding after a trip's first; after
     /// `set_fare_weight`, which it is weighed at.
     pub fn set_transfer_fare(&mut self, usd: f32) -> Result<(), String> {
-        if !(usd.is_finite() && usd >= 0.0) {
-            return Err("invalid transfer fare".into());
-        }
-        let v = usd * self.base.fare_w;
-        let changed = v.to_bits() != self.base.xfer_fare.to_bits();
-        self.base.xfer_fare = v;
+        let changed = FareInputs::set_transfer(&mut self.base, usd)?;
         self.refare(changed);
         Ok(())
     }

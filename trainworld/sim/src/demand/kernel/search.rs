@@ -837,17 +837,8 @@ pub fn skims_extend(sk: &mut Skims, g: &Graph, p: &Params, want: &[bool]) {
         for (row, &c) in sk.r.iter_mut().zip(&col) {
             row.push(c);
         }
-        walk_column(g, p, d.view(), dst, &mut wm, &mut dep);
-        let s = g.n_st;
-        // the column by the station a trip starts from: a start walk's (T-3718) from where it boards
-        let mut from: std::borrow::Cow<[f32]> = std::borrow::Cow::Borrowed(&wm[..s]);
-        if !d.start.is_empty() {
-            let f = from.to_mut();
-            for &(a, b) in d.start.iter() {
-                f[a as usize] = start_walk_min(g, &d.board, &d.share, a as usize, b as usize, p) + wm[b as usize];
-            }
-        }
-        for (a, &m) in from.iter().enumerate() {
+        station_minutes(g, p, d.view(), dst, &mut wm, &mut dep);
+        for (a, &m) in wm[..g.n_st].iter().enumerate() {
             let w = if m.is_finite() { p.walk_eq_m(m).round().min(u16::MAX as f32 - 1.0) as u16 } else { u16::MAX };
             sk.walk[a].push(w);
             if m.is_finite() {
@@ -862,6 +853,14 @@ pub fn skims_extend(sk: &mut Skims, g: &Graph, p: &Params, want: &[bool]) {
         sk.start.push(d.start);
         sk.share.push(d.share.without_waits());
         sk.entry_dep.push(if sk.entries { d.entry_dep } else { EntryDeps::default() });
+    }
+}
+
+pub(crate) fn station_minutes(g: &Graph, p: &Params, st: Strategy, dst: usize, wm: &mut Vec<f32>, dep: &mut Vec<(u32, f32)>) {
+    walk_column(g, p, st, dst, wm, dep);
+    st.start_column(wm);
+    for &(a, b) in st.start {
+        wm[a as usize] += start_walk_min(g, st.board, st.share, a as usize, b as usize, p);
     }
 }
 

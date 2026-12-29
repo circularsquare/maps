@@ -292,7 +292,7 @@ thread_local! {
 }
 /// T-1735: the period whose service a window's minutes are measured on (the midday's, the most of
 /// the day).
-pub(super) const WINDOW_PERIOD: usize = 1;
+pub(crate) const WINDOW_PERIOD: usize = 1;
 /// T-1735: per node of `g`, the perceived minutes from the nearest station marked in `from` along
 /// its edges at free flow (a station's first, so `take(n_st)` gives the stations').
 pub(super) fn rail_minutes(g: &Graph, from: &[bool]) -> Vec<f32> {

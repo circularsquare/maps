@@ -4,7 +4,7 @@ use super::*;
 use crate::demand::network::LineKind;
 
 impl DemandApi {
-    pub(super) fn params(&self, q: usize) -> Params {
+    pub(crate) fn params(&self, q: usize) -> Params {
         let (h0, h1) = PERIOD_HOURS[q];
         Params {
             period: q,

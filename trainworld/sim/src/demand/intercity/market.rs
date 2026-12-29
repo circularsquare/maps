@@ -119,7 +119,7 @@ impl Market {
         let zh = &self.zones[h as usize];
         let ca = self.comp_of_gid[a as usize];
         let off_land = ca != u32::MAX && zone_lands_on() && self.zone_land(zh) != self.zone_land(&self.zones[ca as usize]);
-        islands() && (off_land || self.places[zh.place].road != self.places[self.gid_place[a as usize] as usize].road)
+        off_land || !same_land(self.places[zh.place].road, self.places[self.gid_place[a as usize] as usize].road)
     }
     /// The two places of corridor `c` (`corridor`'s numbering).
     pub(super) fn corridor_ends(&self, c: usize) -> (usize, usize) {
