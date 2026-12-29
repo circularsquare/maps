@@ -105,7 +105,7 @@ fn t6881_an_eight_track_station_takes_an_inlet_on_every_track() {
     let far = a.w.net.edge_a[eighth as usize];
     let far_st = tool_station(&mut a, far, 120, "Inlet8");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_eq!(a.set_line_with_trains(1, &[far_st, st], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(1, &[far_st, st], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(a.line_running(1), "line from 8th inlet to S should run");
 }
 
@@ -676,7 +676,7 @@ fn t6551_delete_tracks_keeps_straight_joins() {
             let n: Vec<u32> = (0..6).map(|k| node_near(&a, k as f64 * 1000.0, 0.0)).collect();
             let stops = [tool_station(&mut a, n[0], 200, "W"), tool_station(&mut a, n[5], 200, "E")];
             let l = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
             assert_eq!(a.construct_all(), 0, "{}", a.issues());
             // the turnbacks split the end pieces; the three middle ones are whole
             let mid: Vec<u32> = (1..4).map(|k| piece(&a, n[k], n[k + 1])).collect();
@@ -718,7 +718,7 @@ fn t6551_old_save_0502_passing_tracks_stay_joined() {
         let sm = node_near(&a, 640.0, 0.0);
         let se = node_near(&a, 1050.0, 0.0);
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[sw, sm, se], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[sw, sm, se], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert_eq!(a.add_passing_tracks(&[sm]), 0, "template={template}: {}", a.issues());
         let m_edge = a.w.net.anchor_of(sm).unwrap().0;
         let na = a.w.net.edge_a[m_edge as usize];
@@ -786,7 +786,7 @@ fn t7286_old_side_joins_convert_to_link_on_load() {
     let sa = node_near(&a, 500.0, 0.0);
     let sb = node_near(&a, 5500.0, 0.0);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[sa, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[sa, sb], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l));
 
     // Reset d1 end a and d3 end b to Auto (no Link bit) and give each a fan pair to BOTH tracks of the 2+ piece
@@ -923,7 +923,7 @@ fn t7286_laying_oneway_single_links_to_carrying_track() {
     let sw = node_near(&a, 400.0, 0.0);
     let se = (0..a.w.net.node_count() as u32).find(|&n| n != sw && a.w.net.station_data(n).is_some()).expect("station on single");
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[sw, se], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[sw, se], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
     assert!(!a.line_broken(l), "one-way line W -> E runs");
 
@@ -1018,7 +1018,7 @@ fn t7526_a_04_stop_on_one_way_track_stays_one_way() {
         assert_eq!(a.link_stations(bot, top), 0, "{}", a.issues());
         let st = [bot, top][own];
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[w, st, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[w, st, e], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert!(!a.line_broken(l), "{}", a.line_issue(l));
 
         // 0.4 stored the way out only.
@@ -1115,7 +1115,7 @@ fn t7360_04_split_singles_keep_direction_and_spacing() {
         assert_eq!(a.w.net.anchor_of(st_top).map(|x| x.0), Some(north_leg), "Top anchored on north_leg");
 
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[sw, st_bot, se], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[sw, st_bot, se], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert!(!a.line_broken(l), "W-Bot-E line runs: {}", a.line_issue(l));
         assert_eq!(a.add_stop(l, st_top), 0, "{}", a.issues());
         assert!(!a.line_broken(l), "W-Bot-Top-E line runs: {}", a.line_issue(l));
@@ -1205,7 +1205,7 @@ fn t7360_04_split_singles_keep_direction_and_spacing() {
     let sw = st_by_name(&d, "W");
     let se = st_by_name(&d, "E");
     let l = d.new_line_id();
-    assert_eq!(d.set_line_with_trains(l, &[sw, se], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", d.issues());
+    assert_eq!(d.set_line_with_trains(l, &[sw, se], 4, 2, 0, 0, 0, "L".into()), 0, "{}", d.issues());
     assert!(!d.line_broken(l), "initial two-way line runs: {}", d.line_issue(l));
 
     // Strip only at ja.
@@ -1268,7 +1268,7 @@ fn t7530_a_line_turning_on_a_split_leg_runs_after_loading() {
     assert_eq!(a.add_station(2, south, x, y, 120, "Leg".into()), 0, "{}", a.issues());
     let stops = [w, a.last_stations()[0]];
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     let against = |a: &TrackApi| a.stored_paths(l).into_iter().flatten().any(|&p| a.w.net.track_of(p).is_none());
     assert!(!a.line_broken(l) && against(&a), "it runs back against the leg's way: {}", a.line_issue(l));
 
@@ -1467,7 +1467,7 @@ fn t7360_04_split_with_spur_siding_and_bypass() {
     assert_eq!(a.add_station(2, north_leg, tx, ty, 120, "Top".into()), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(
-        a.set_line_with_trains(l, &[st_by_name(&a, "W"), st_by_name(&a, "Bot"), st_by_name(&a, "E")], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()),
+        a.set_line_with_trains(l, &[st_by_name(&a, "W"), st_by_name(&a, "Bot"), st_by_name(&a, "E")], 4, 2, 0, 0, 0, "L".into()),
         0,
         "{}",
         a.issues()
@@ -2060,7 +2060,7 @@ fn t7381_paste_beta_split_clip_keeps_directions() {
         assert_eq!(a.add_route(&ends(at_node(&a, top), at_node(&a, main[3])), &[], 1, false), 0, "{}", a.issues());
         let stops = [tool_station(&mut a, main[0], 200, "W"), tool_station(&mut a, main[4], 200, "E")];
         let direct = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(direct, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "direct".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(direct, &stops, 4, 2, 0, 0, 0, "direct".into()), 0, "{}", a.issues());
         a.w.net.set_conns(main[2], vec![]);
         let t = a.w.net.take_touch();
         a.w.net.derive(&t);
@@ -2091,7 +2091,7 @@ fn t7381_paste_beta_split_clip_keeps_directions() {
         draw_xo(&mut a, 7500.0, -2.0, 7650.0, 2.0);
         auto_off(&mut a);
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "shuttle".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "shuttle".into()), 0, "{}", a.issues());
         let back = a.w.net.line_back[l as usize].take();
         let raw = a.save();
         a.w.net.line_back[l as usize] = back;

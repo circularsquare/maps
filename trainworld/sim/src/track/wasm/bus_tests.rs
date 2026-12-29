@@ -25,7 +25,7 @@ fn rail(a: &mut TrackApi, km: usize, step: f64) -> (u32, Vec<u32>) {
     }
     let st: Vec<u32> = ns.iter().enumerate().map(|(i, &s)| tool_station(a, s, 120, &format!("S{i}"))).collect();
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Rail".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 0, 0xd7263d, "Rail".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     (l, st)
 }
@@ -41,7 +41,7 @@ fn a_feeder_bus_stops_at_the_station_it_reaches_and_runs_at_its_speed() {
     let cash = a.cash();
     let b = a.new_line_id();
     // 6 km north of the middle station, ending 100 m short of it
-    assert_eq!(a.set_bus_line(b, &[5000.0, 6100.0, 1.0, 5000.0, 100.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[5000.0, 6100.0, 1.0, 5000.0, 100.0, 1.0], 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     assert!(a.is_bus(b) && a.bus_lines() == vec![b]);
     let s = stops(&a, b);
     assert_eq!(s[0][4], KIND_END as f64);
@@ -117,7 +117,7 @@ fn an_automatic_bus_terminal_does_not_cover_the_road_beyond_nearby_stations() {
     let (_, stations) = rail(&mut a, 9, 500.0);
     let line = a.new_line_id();
     let route = [-500.0, 0.0, 1.0, 9000.0, 0.0, (bus::K_CORNER | bus::K_ROAD) as f64];
-    assert_eq!(a.set_bus_line(line, &route, 480, 600, 1200, 30.0, 120.0, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(line, &route, 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     let s = stops(&a, line);
     assert_eq!(s.len(), stations.len() + 1);
     assert_eq!(s[0][4], KIND_END as f64);
@@ -133,7 +133,7 @@ fn stops_follow_stations_built_near_the_route_and_crossings() {
     let (_, st) = rail(&mut a, 4, 2000.0);
     let b = a.new_line_id();
     // along the rail line 150 m north of it: every station is a stop
-    assert_eq!(a.set_bus_line(b, &[-1000.0, 150.0, 1.0, 5000.0, 150.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[-1000.0, 150.0, 1.0, 5000.0, 150.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     let s = stops(&a, b);
     let at: Vec<f64> = s.iter().filter(|c| c[4] == KIND_STATION as f64).map(|c| c[5]).collect();
     assert_eq!(at, st.iter().map(|&n| n as f64).collect::<Vec<_>>(), "{s:?}");
@@ -150,7 +150,7 @@ fn stops_follow_stations_built_near_the_route_and_crossings() {
     }
     // a second bus crossing the first: both stop where they cross, at the same point
     let c = a.new_line_id();
-    assert_eq!(a.set_bus_line(c, &[3000.0, -2000.0, 1.0, 3000.0, 3000.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "C".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(c, &[3000.0, -2000.0, 1.0, 3000.0, 3000.0, 1.0], 480, 600, 1200, 0, "C".into()), 0, "{}", a.issues());
     let cross = |a: &TrackApi, l: u32| stops(a, l).into_iter().find(|c| c[4] == KIND_CROSSING as f64);
     let (p, q) = (cross(&a, b).expect("b stops at the crossing"), cross(&a, c).expect("c stops at the crossing"));
     assert!((p[1] - q[1]).abs() < 1e-6 && (p[2] - q[2]).abs() < 1e-6 && (p[1] - 3000.0).abs() < 1e-6);
@@ -182,11 +182,11 @@ fn crossing_bus_lines_share_one_stop_or_a_station() {
     let s1 = st[1] as f64;
     // A runs 150 m north of the rail line: its stop for the station at x = 2000 is 150 m along from where B crosses
     let ln = a.new_line_id();
-    assert_eq!(a.set_bus_line(ln, &[-1000.0, 150.0, 1.0, 5000.0, 150.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(ln, &[-1000.0, 150.0, 1.0, 5000.0, 150.0, 1.0], 480, 600, 1200, 0, "A".into()), 0, "{}", a.issues());
     // B crosses A at (2150, 150) square to the line from the station, so it passes no nearer than 212 m: out of reach
     let (cx, cy, d) = (2150.0, 150.0, std::f64::consts::FRAC_1_SQRT_2);
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[cx - 2000.0 * d, cy + 2000.0 * d, 1.0, cx + 2000.0 * d, cy - 2000.0 * d, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[cx - 2000.0 * d, cy + 2000.0 * d, 1.0, cx + 2000.0 * d, cy - 2000.0 * d, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     let cross = |a: &TrackApi, l: u32| stops(a, l).into_iter().filter(|c| c[4] == KIND_CROSSING as f64).collect::<Vec<_>>();
     let (p, q) = (cross(&a, ln), cross(&a, b));
     assert_eq!((p.len(), q.len()), (1, 1), "both stop at the crossing: {p:?} {q:?}");
@@ -195,7 +195,7 @@ fn crossing_bus_lines_share_one_stop_or_a_station() {
     assert!(!stops(&a, b).iter().any(|c| c[5] == s1), "B is out of its reach");
     // C crosses A 100 m east of the station and reaches it too: the two change there, and neither stops at the crossing
     let c = a.new_line_id();
-    assert_eq!(a.set_bus_line(c, &[2100.0, 2000.0, 1.0, 2100.0, -2000.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "C".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(c, &[2100.0, 2000.0, 1.0, 2100.0, -2000.0, 1.0], 480, 600, 1200, 0, "C".into()), 0, "{}", a.issues());
     assert!(stops(&a, c).iter().any(|x| x[5] == s1), "C stops at the station");
     let at_c = |a: &TrackApi, l: u32| cross(a, l).into_iter().filter(|x| (x[1] - 2100.0).abs() < 1.0 && (x[2] - 150.0).abs() < 1.0).count();
     assert_eq!((at_c(&a, ln), at_c(&a, c)), (0, 0), "{:?} {:?}", cross(&a, ln), cross(&a, c));
@@ -214,9 +214,9 @@ fn a_bus_route_needs_length_and_lines_without_buses_save_as_before() {
     let plain = a.save();
     assert!(!plain.windows(4).any(|w| w == b"LBS2"));
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 500.0, 1.0, 50.0, 500.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Short".into()), 1);
-    assert_eq!(a.set_bus_line(b, &[0.0, 500.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "One".into()), 1);
-    assert_eq!(a.set_bus_line(b, &[0.0, 500.0, 1.0, 3000.0, 500.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Ok".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 500.0, 1.0, 50.0, 500.0, 1.0], 480, 600, 1200, 0, "Short".into()), 1);
+    assert_eq!(a.set_bus_line(b, &[0.0, 500.0, 1.0], 480, 600, 1200, 0, "One".into()), 1);
+    assert_eq!(a.set_bus_line(b, &[0.0, 500.0, 1.0, 3000.0, 500.0, 1.0], 480, 600, 1200, 0, "Ok".into()), 0, "{}", a.issues());
     assert!(a.save().windows(4).any(|w| w == b"LBS2"));
     // the quote agrees with the line
     let q = a.bus_quote(u32::MAX, &[0.0, 500.0, 1.0, 3000.0, 500.0, 1.0]);
@@ -237,7 +237,7 @@ fn stop_spacing_is_one_undoable_edit_kept_through_a_redraw_and_a_save() {
     let b = a.new_line_id();
     // along the rail line, 100 m from its 11 stations
     let route = [-500.0, 100.0, 1.0, 20_500.0, 100.0, 3.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "Far".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "Far".into()), 0, "{}", a.issues());
     let auto = stops(&a, b);
     let auto_bits = bits(&a, b);
     assert_eq!(auto.iter().filter(|c| c[4] == KIND_STATION as f64).count(), st.len());
@@ -289,7 +289,7 @@ fn a_by_hand_lines_first_stop_comes_out_and_goes_back() {
     let mut a = api();
     let b = a.new_line_id();
     let route = [-500.0, 100.0, 1.0, 20_500.0, 100.0, 3.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "First".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "First".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0);
     assert!(!a.bus_first_off(b));
     // two stops: the start stays
@@ -342,7 +342,7 @@ fn first_off_clears_when_start_is_a_stop_again_or_leaving_manual() {
         let mut a = api();
         let b = a.new_line_id();
         let route = [-500.0, 100.0, 1.0, 20_500.0, 100.0, 3.0];
-        assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "First".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "First".into()), 0, "{}", a.issues());
         assert_eq!(a.set_bus_hand(b), 0);
         assert_eq!(a.set_bus_stop(b, 9000.0, 100.0, true), 0);
         assert_eq!(a.set_bus_stop(b, -500.0, 100.0, false), 0);
@@ -389,7 +389,7 @@ fn stops_by_hand_clear_the_automatic_ones_and_keep_through_undo_a_redraw_and_a_s
     let (_, st) = rail(&mut a, 20, 2000.0);
     let b = a.new_line_id();
     let route = [-500.0, 100.0, 1.0, 20_500.0, 100.0, 3.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "Hand".into()), 0, "{}", a.issues());
     let auto_bits = bits(&a, b);
     let auto_trip = a.stop_times(b, 0, 0);
     let plain_save = a.save();
@@ -489,7 +489,7 @@ fn a_route_laid_along_roads_counts_its_drawn_length_and_keeps_its_corners() {
     // corner, road, road+corner, then a straight stretch to the last corner: 1000 m of road at 1.0
     // and 500 m straight at 1.2
     let route = [0.0, 0.0, 1.0, 500.0, 0.0, 2.0, 1000.0, 0.0, 3.0, 1000.0, 500.0, 1.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "R".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "R".into()), 0, "{}", a.issues());
     let road = 1000.0 + 500.0 * ROAD_FACTOR;
     assert!((a.bus_road_m(b) - road).abs() < 1e-6);
     assert!((a.bus_quote(u32::MAX, &route)[0] - road).abs() < 1e-6);
@@ -515,7 +515,7 @@ fn a_long_road_route_is_thinned_for_demand_and_still_covers_its_ends() {
     for i in 0..=400 {
         route.extend([i as f64 * 20.0, if i % 2 == 0 { 0.0 } else { 0.5 }, if i == 0 || i == 400 { 3.0 } else { 2.0 }]);
     }
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "L".into()), 0, "{}", a.issues());
     let c = a.bus_catches(b);
     let mut k = 0;
     while k < c.len() {
@@ -533,7 +533,7 @@ fn a_bus_in_dense_streets_runs_slower_and_needs_more_buses() {
     let mut a = api();
     let b = a.new_line_id();
     // 6 km of straight route east from the origin: 7.2 km of road, timed as open country
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     let road = 6000.0 * ROAD_FACTOR;
     let flat = *a.stop_times(b, 0, 0).last().unwrap();
     assert!((flat - bus::Pace::default().auto_time(0.0, road)).abs() < 1e-6);
@@ -562,7 +562,7 @@ fn a_bus_in_dense_streets_runs_slower_and_needs_more_buses() {
 fn a_built_bus() -> (TrackApi, u32) {
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 900, 1800, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 900, 1800, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(b), 0, "{}", a.issues());
     (a, b)
 }
@@ -703,7 +703,7 @@ fn a_bus_line_runs_five_periods() {
     let mut a = api();
     assert_eq!(a.set_game_periods(5), 0, "{}", a.issues());
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 900, 1800, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 900, 1800, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(b), 0, "{}", a.issues());
     assert_eq!(a.line_period_count(b), 5);
     assert_eq!(a.line_row_headways(b), vec![480, 480, 480, 900, 1800]);
@@ -734,7 +734,7 @@ fn a_bus_line_follows_the_games_hours() {
     let mut a = api();
     assert_eq!(a.set_game_periods(5), 0, "{}", a.issues());
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 300, 900, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 300, 900, 1200, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(b), 0, "{}", a.issues());
     assert!((a.w.net.line_tph[b as usize][4] - 3.0).abs() < 1e-3);
     assert_eq!(a.set_game_hours(vec![5, 10, 16, 20, 24]), 0, "{}", a.issues());
@@ -755,7 +755,7 @@ fn a_bus_line_follows_the_games_hours() {
 fn an_older_saves_bus_lines_keep_three_rows() {
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 900, 1800, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 900, 1800, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(b), 0, "{}", a.issues());
     assert_eq!(a.set_game_periods(5), 0, "{}", a.issues());
     assert_eq!(a.set_game_hours(vec![5, 10, 16, 20, 24]), 0, "{}", a.issues());
@@ -771,7 +771,7 @@ fn an_older_saves_bus_lines_keep_three_rows() {
     // a game of three rows at the default hours is left as it was
     let mut c = api();
     let b = c.new_line_id();
-    assert_eq!(c.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 900, 1800, 30.0, 120.0, 0, "B".into()), 0, "{}", c.issues());
+    assert_eq!(c.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 900, 1800, 0, "B".into()), 0, "{}", c.issues());
     let saved = c.save();
     c.set_load_level(crate::track::save::OLD_BUS_ROWS);
     assert!(c.load(&saved));
@@ -787,7 +787,7 @@ fn a_brt_line_runs_at_its_floor_is_paid_for_saved_and_undone() {
     use crate::track::streets::{bus_kmh, lane_kmh};
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     let road = 6000.0 * ROAD_FACTOR;
     // the first 3.6 km of road dense, the rest open country (as `a_bus_in_dense_streets_runs_slower_and_needs_more_buses`)
     let (pop, jobs) = ([30_000.0f32, 30_000.0, 50.0], [20_000.0f32, 20_000.0, 5.0]);
@@ -882,7 +882,7 @@ fn brt_lines_on_one_road_share_its_lanes() {
     assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
     let line = |a: &mut TrackApi, pts: &[f64]| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(l, pts, 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_line(l), 0, "{}", a.issues());
         l
     };
@@ -922,7 +922,7 @@ fn brt_lines_on_one_road_share_its_lanes() {
     assert!((a.upkeep()[5] - want).abs() < 1e-9, "{} {want}", a.upkeep()[5]);
     // a planned third line on the first's road: no blueprint row for its lanes
     let l3 = a.new_line_id();
-    assert_eq!(a.set_bus_line(l3, &[100.0, 0.0, 1.0, 2900.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "C".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(l3, &[100.0, 0.0, 1.0, 2900.0, 0.0, 1.0], 480, 600, 1200, 0, "C".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_brt(l3, true), 0, "{}", a.issues());
     let rows = a.w.net.blueprint_cost_items();
     assert!(rows.chunks_exact(7).filter(|r| r[0] == 16.0).all(|r| r[5] <= 100.0), "{rows:?}");
@@ -953,7 +953,7 @@ fn brt_lane_has_no_bus_cap() {
     // a bus every 50 s each: 72 an hour each way, 144 on the shared road
     let line = |a: &mut TrackApi, pts: &[f64]| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, pts, 50, 50, 50, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(l, pts, 50, 50, 50, 0, "B".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_line(l), 0, "{}", a.issues());
         l
     };
@@ -974,7 +974,7 @@ fn brt_lane_has_no_bus_cap() {
 fn a_brt_line_stops_at_each_of_two_close_brt_stations() {
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(b), 0, "{}", a.issues());
     assert_eq!(a.set_bus_brt(b, true), 0, "{}", a.issues());
     let mut ids = vec![];
@@ -999,7 +999,7 @@ fn old_manual_plain_bus_stops_keep_their_places() {
     let mut a = api();
     let (_, stations) = rail(&mut a, 8, 2000.0);
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[500.0, 100.0, 1.0, 7500.0, 100.0, 3.0], 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0);
+    assert_eq!(a.set_bus_line(b, &[500.0, 100.0, 1.0, 7500.0, 100.0, 3.0], 480, 600, 1200, 0, "Hand".into()), 0);
     assert_eq!(a.set_bus_hand(b), 0);
     assert_eq!(a.construct_line(b), 0);
     for x in [3000.0, 4100.0] {
@@ -1032,7 +1032,7 @@ fn a_brt_station_serves_all_bus_lines() {
     let mut a = api();
     let line = |a: &mut TrackApi, y: f64| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, &[0.0, y, 1.0, 6000.0, y, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(l, &[0.0, y, 1.0, 6000.0, y, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_line(l), 0, "{}", a.issues());
         l
     };
@@ -1093,7 +1093,7 @@ fn brt_stations_and_blueprint_lanes_save_together() {
     let mut a = api();
     let line = |a: &mut TrackApi, y: f64| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, &[0.0, y, 1.0, 6000.0, y, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(l, &[0.0, y, 1.0, 6000.0, y, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_line(l), 0, "{}", a.issues());
         l
     };
@@ -1127,7 +1127,7 @@ fn brt_lane_has_no_weekend_bus_cap() {
     assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
     let line = |a: &mut TrackApi, pts: &[f64]| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, pts, 50, 50, 50, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(l, pts, 50, 50, 50, 0, "B".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_line(l), 0, "{}", a.issues());
         l
     };
@@ -1156,7 +1156,7 @@ fn a_busway_over_built_brt_lanes_quotes_what_construct_charges() {
     let (pop, jobs) = ([30_000.0f32, 30_000.0, 50.0], [20_000.0f32, 20_000.0, 5.0]);
     assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
     let l = a.new_line_id();
-    assert_eq!(a.set_bus_line(l, &[0.0, 0.0, 1.0, 3000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(l, &[0.0, 0.0, 1.0, 3000.0, 0.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     brt_on(&mut a, l);
     let lanes = a.w.net.brt_lane_m(true);
@@ -1202,7 +1202,7 @@ fn a_busway_costs_runs_buses_at_its_speed_and_saves() {
     let pts = [0.0, 50.0, k, 3000.0, 50.0, k];
     let mk = |a: &mut TrackApi, brt: bool| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, &pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(l, &pts, 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_line(l), 0, "{}", a.issues());
         if brt {
             brt_on(a, l);
@@ -1257,7 +1257,7 @@ fn a_busway_extension_beyond_the_last_stop_does_not_hold_or_charge_the_line() {
     let end = a.w.net.edge_b[*a.w.net.blueprint_edges().last().unwrap() as usize];
     let pts = [0.0, 50.0, K_CORNER as f64, 3000.0, 50.0, (K_CORNER | K_ROAD | K_BUSWAY) as f64];
     let l = a.new_line_id();
-    assert_eq!(a.set_bus_line(l, &pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0);
+    assert_eq!(a.set_bus_line(l, &pts, 480, 600, 1200, 0, "B".into()), 0);
     assert_eq!(a.construct_line(l), 0);
     assert!(a.w.svc.lines[l as usize].running);
 
@@ -1283,7 +1283,7 @@ fn t6427_a_bus_line_needs_the_busway_it_was_drawn_along() {
     let route = |y: f64, mark: u8| [0.0, y, K_CORNER as f64, 3000.0, y, (K_CORNER | K_ROAD | mark) as f64];
     let add = |a: &mut TrackApi, pts: &[f64]| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(l, pts, 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
         l
     };
     let time = |a: &TrackApi, l| *a.stop_times(l, 0, 0).last().unwrap();
@@ -1350,7 +1350,7 @@ fn a_bus_line_pays_its_share_of_the_busway() {
     let pts = route(50.0, K_BUSWAY);
     let add = |a: &mut TrackApi, gap| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, &pts, gap, gap, gap, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(l, &pts, gap, gap, gap, 0, "B".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_line(l), 0, "{}", a.issues());
         l
     };
@@ -1421,7 +1421,7 @@ fn manual_stop_reach_is_the_same_when_the_station_is_built_later() {
         }
         let b = a.new_line_id();
         let route = [1850.0, 100.0, 1.0, 7500.0, 100.0, 3.0];
-        assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "Hand".into()), 0, "{}", a.issues());
         assert_eq!(a.set_bus_hand(b), 0);
         for x in [4100.0, 6150.0] {
             assert_eq!(a.set_bus_stop(b, x, 100.0, true), 0, "{}", a.issues());
@@ -1448,7 +1448,7 @@ fn an_exact_stop_beside_a_station_stays_a_plain_stop_through_a_redraw_and_a_save
     let (_, _st) = rail(&mut a, 20, 2000.0);
     let b = a.new_line_id();
     let route = [-500.0, 100.0, 1.0, 20_500.0, 100.0, 3.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "Hand".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0);
     assert!(!a.save().windows(4).any(|w| w == b"LBE1"), "none placed exactly: no block");
     // 120 m off the station at 6000: plain, it is the station's; exact, it stays where it was
@@ -1484,7 +1484,7 @@ fn undoing_a_redraw_puts_the_stops_back_where_they_were() {
     let mut a = api();
     rail(&mut a, 6, 1700.0);
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[-500.0, 90.0, 1.0, 7300.0, 90.0, 3.0], 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[-500.0, 90.0, 1.0, 7300.0, 90.0, 3.0], 480, 600, 1200, 0, "Hand".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0);
     for x in [1700.0, 3400.0, 2500.0] {
         assert_eq!(a.set_bus_stop(b, x, 90.0, true), 0, "{}", a.issues());
@@ -1518,7 +1518,7 @@ fn bus_stop_only_per_direction_remaps_and_round_trips() {
     let mut a = api();
     rail(&mut a, 3, 1700.0);
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[-500.0, 90.0, 1.0, 5000.0, 90.0, 3.0], 480, 600, 1200, 30.0, 120.0, 0, "BusOnly".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[-500.0, 90.0, 1.0, 5000.0, 90.0, 3.0], 480, 600, 1200, 0, "BusOnly".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0);
     assert_eq!(a.set_bus_stop(b, 1700.0, 90.0, true), 0, "{}", a.issues());
@@ -1573,7 +1573,7 @@ fn bus_stop_only_per_direction_remaps_and_round_trips() {
 fn t7623_a_copied_bus_line_is_in_the_money_before_its_owed_work() {
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 2400.0, 0.0, 3.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 2400.0, 0.0, 3.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(b), 0, "{}", a.issues());
     a.set_answer_first(true);
     let hours = [4.0, 6.0, 4.0, 6.0, 4.0];
@@ -1612,7 +1612,7 @@ fn bus_stop_only_survives_station_build_brt_redraw_and_copy() {
     let mut a = api();
     let b = a.new_line_id();
     // 2400 m route with auto street stops every 400 m (x = 0, 400, 800, 1200, 1600, 2000, 2400)
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 2400.0, 0.0, 3.0], 480, 600, 1200, 30.0, 120.0, 0, "AutoBus".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 2400.0, 0.0, 3.0], 480, 600, 1200, 0, "AutoBus".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let only_of = |a: &TrackApi, l: u32, s: u32| a.line_stop_only(l).chunks_exact(2).find(|c| c[0] == s).map_or(0, |c| c[1] as u8);
 
@@ -1683,7 +1683,7 @@ fn bus_circle_and_loopback_street_stop_only_applies_to_all_visits() {
     let mut a = api();
     let b = a.new_line_id();
     let circle = [0.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 1000.0, 1000.0, 1.0, 0.0, 1000.0, 1.0, 0.0, 0.0, 1.0];
-    assert_eq!(a.set_bus_line(b, &circle, 480, 600, 1200, 30.0, 120.0, 0, "Circle".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &circle, 480, 600, 1200, 0, "Circle".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
     assert_eq!(a.set_bus_stop(b, 1000.0, 0.0, true), 0, "{}", a.issues());
@@ -1744,7 +1744,7 @@ fn bus_circle_and_loopback_street_stop_only_applies_to_all_visits() {
     // 2. Route that loops back (T-3109): out 2 km, round a 1 km square and back; placed stop at (1500, 0) appears on both passes
     let lb = a.new_line_id();
     let loopback = [0.0, 0.0, 1.0, 2000.0, 0.0, 1.0, 3000.0, 0.0, 1.0, 3000.0, 1000.0, 1.0, 2000.0, 1000.0, 1.0, 2000.0, 0.0, 1.0, 0.0, 0.0, 1.0];
-    assert_eq!(a.set_bus_line(lb, &loopback, 480, 600, 1200, 30.0, 120.0, 0, "Loopback".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(lb, &loopback, 480, 600, 1200, 0, "Loopback".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(lb), 0, "{}", a.issues());
     assert_eq!(a.set_bus_stop(lb, 1500.0, 0.0, true), 0, "{}", a.issues());
     let lbst = stops(&a, lb);
@@ -1779,7 +1779,7 @@ fn articulated_buses_carry_buy_run_save_and_undo() {
     let k = (K_CORNER | K_ROAD) as f64;
     let pts = [0.0, 50.0, k, 3000.0, 50.0, k];
     let l = a.new_line_id();
-    assert_eq!(a.set_bus_line(l, &pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(l, &pts, 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     let plain = a.save();
     assert!(!plain.windows(4).any(|w| w == b"LBZ1"));
@@ -1823,7 +1823,7 @@ fn t6512_set_stops_refuses_bus_ferry_and_non_station() {
     let ns: Vec<u32> = a.nodes_info().chunks(10).map(|c| c[0] as u32).collect();
     let (s0, s1) = (tool_station(&mut a, ns[0], 200, "A"), tool_station(&mut a, ns[1], 200, "B"));
     let rail = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(rail, &[s0, s1], 2, 1, 1, 30.0, 180.0, 4, 0, "R".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(rail, &[s0, s1], 2, 1, 1, 4, 0, "R".into()), 0, "{}", a.issues());
 
     let extra: Vec<f64> = free(0.0, 1000.0).into_iter().chain(free(1000.0, 1000.0)).collect();
     assert_eq!(a.add_route(&extra, &[], 2, false), 0, "{}", a.issues());
@@ -1831,7 +1831,7 @@ fn t6512_set_stops_refuses_bus_ferry_and_non_station() {
     assert!(!a.w.net.is_station(plain));
 
     let bus = a.new_line_id();
-    assert_eq!(a.set_bus_line(bus, &[0.0, 2000.0, 1.0, 2000.0, 2000.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Bus".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(bus, &[0.0, 2000.0, 1.0, 2000.0, 2000.0, 1.0], 480, 600, 1200, 0, "Bus".into()), 0, "{}", a.issues());
     let bus_stops = a.line_stops(bus);
     assert!(bus_stops.len() >= 2 && !a.w.net.is_station(bus_stops[0]));
 
@@ -1841,7 +1841,7 @@ fn t6512_set_stops_refuses_bus_ferry_and_non_station() {
     let p1 = a.last_port();
     let ferry = a.new_line_id();
     let route = [0.0, -400.0, crate::track::ferry::K_PORT as f64, 25.0 / 3.6, 2000.0, -400.0, crate::track::ferry::K_PORT as f64, 25.0 / 3.6];
-    assert_eq!(a.set_ferry_line(ferry, &[p0, p1], &route, 900, 1200, 1800, 60.0, 300.0, 0, "F".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_ferry_line(ferry, &[p0, p1], &route, 900, 1200, 1800, 0, "F".into()), 0, "{}", a.issues());
 
     assert_ne!(a.set_stops(bus, &bus_stops), 0);
     assert!(matches!(a.issues.as_slice(), [Issue::LinePath { line }] if *line == bus), "{:?}", a.issues);
@@ -1858,13 +1858,13 @@ fn a_train_line_refuses_a_brt_station_as_a_stop() {
     let mut a = api();
     let (l, st) = rail(&mut a, 4, 2000.0);
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 200.0, 1.0, 4000.0, 200.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 200.0, 1.0, 4000.0, 200.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_brt(b, true), 0, "{}", a.issues());
     assert_eq!(a.add_brt_station(2000.0, 220.0, 0.0, "Mid".into()), 0, "{}", a.issues());
     let brt = a.last_brt_station();
 
     let fresh = a.new_line_id();
-    assert_ne!(a.set_line_with_trains(fresh, &[brt], 2, 1, 0, 30.0, 180.0, 0, 0, "T".into()), 0);
+    assert_ne!(a.set_line_with_trains(fresh, &[brt], 2, 1, 0, 0, 0, "T".into()), 0);
     assert!(a.issue_kinds().contains("BrtStop"), "{}", a.issue_kinds());
     assert!(!a.w.net.line_ok(fresh));
 
@@ -1895,7 +1895,7 @@ fn a_saved_train_lines_brt_stop_is_dropped_on_load() {
     let mut a = api();
     let (l, st) = rail(&mut a, 2, 2000.0);
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 200.0, 1.0, 2000.0, 200.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 200.0, 1.0, 2000.0, 200.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_brt(b, true), 0, "{}", a.issues());
     assert_eq!(a.add_brt_station(1000.0, 220.0, 0.0, "Mid".into()), 0, "{}", a.issues());
     let brt = a.last_brt_station();
@@ -1948,7 +1948,7 @@ fn a_built_bus_line_says_which_brt_stations_it_skips() {
     let mut a = api();
     let line = |a: &mut TrackApi, y: f64, brt: bool| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, &[0.0, y, 1.0, 6000.0, y, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(l, &[0.0, y, 1.0, 6000.0, y, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
         if brt {
             assert_eq!(a.set_bus_brt(l, true), 0, "{}", a.issues());
         }
@@ -1997,7 +1997,7 @@ fn a_manual_bus_line_stops_at_a_station_on_each_pass() {
     let s_turn = add_st(&mut a, 2650.0, 75.0, "Turn");
     let b = a.new_line_id();
     let route = [0.0, 0.0, 1.0, 3000.0, 0.0, 3.0, 3000.0, 150.0, 3.0, 0.0, 150.0, 3.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "U".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "U".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_brt(b, true), 0, "{}", a.issues());
 
     let reach_rows = |a: &TrackApi, l: u32| -> Vec<(u32, f64, f64, u8)> {
@@ -2048,7 +2048,7 @@ fn a_station_near_a_manual_loops_closing_corner_has_one_pass() {
     let b = a.new_line_id();
     // closed 2 km square loop; (150, 150) is ~212 m from closing corner (0, 0) (not anchor) and 150 m from both legs (300 m apart around the corner)
     let route = [0.0, 0.0, 1.0, 2000.0, 0.0, 3.0, 2000.0, 2000.0, 3.0, 0.0, 2000.0, 3.0, 0.0, 0.0, 3.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "Loop".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "Loop".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_brt(b, true), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
 
@@ -2065,7 +2065,7 @@ fn a_station_near_a_manual_loops_closing_corner_has_one_pass() {
 fn manual_beside_rail(a: &mut TrackApi) -> (Vec<u32>, u32) {
     let (_, st) = rail(a, 8, 2000.0);
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[500.0, 100.0, 1.0, 7500.0, 100.0, 3.0], 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[500.0, 100.0, 1.0, 7500.0, 100.0, 3.0], 480, 600, 1200, 0, "Hand".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0);
     (st, b)
 }
@@ -2132,7 +2132,7 @@ fn an_older_saves_bus_stops_are_stored_at_the_stations_they_are_at() {
     let mut a = api();
     let b = a.new_line_id();
     let route = [0.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 1000.0, 20.0, 1.0, 0.0, 20.0, 1.0, 0.0, 0.0, 1.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 30.0, 120.0, 0, "Loop".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0, "Loop".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0);
     let two = [-50.0, 70.0].map(|y| {
         assert_eq!(a.add_brt_station(800.0, y, 0.0, "Side".into()), 0, "{}", a.issues());
@@ -2155,7 +2155,7 @@ fn an_older_saves_bus_stops_are_stored_at_the_stations_they_are_at() {
 fn a_bus_stop_follows_its_station_and_comes_out_there() {
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 0, "Hand".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0);
     assert_eq!(a.add_brt_station(2000.0, 20.0, 0.0, "Road".into()), 0, "{}", a.issues());
     let s = a.last_brt_station();
@@ -2182,7 +2182,7 @@ fn a_bus_stop_follows_its_station_and_comes_out_there() {
 fn deleting_a_station_leaves_its_bus_stop_on_the_street() {
     let mut a = api();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Hand".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 0, "Hand".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0);
     assert_eq!(a.add_brt_station(2000.0, 20.0, 0.0, "Road".into()), 0, "{}", a.issues());
     let s = a.last_brt_station();
@@ -2224,7 +2224,7 @@ fn a_boarding_mark_keeps_its_stop_through_a_save_with_two_close_stations() {
 /// An Auto bus line through `route`'s points on the street.
 fn bus_over(a: &mut TrackApi, route: &[[f64; 2]]) -> u32 {
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &street(route), 480, 600, 1200, 30.0, 120.0, 0, "Ends".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, &street(route), 480, 600, 1200, 0, "Ends".into()), 0, "{}", a.issues());
     b
 }
 

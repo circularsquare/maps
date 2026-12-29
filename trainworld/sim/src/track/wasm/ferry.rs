@@ -57,10 +57,9 @@ impl TrackApi {
 
     /// Add a planned ferry line over `ports` (in route order) and a route (x, y, kind, m/s per point
     /// in the network frame), its boats following a headway in seconds per demand level (0: none).
-    /// The headways a new line starts with are the app's (`NEW_LINE` in app/src/game/newLine.ts); `dwell_s` and
-    /// `turnaround_s`, here and on the bus's and trains' setters, count in tests alone (`Network::stands`).
+    /// The headways a new line starts with are the app's (`NEW_LINE` in app/src/game/newLine.ts).
     #[allow(clippy::too_many_arguments)]
-    pub fn set_ferry_line(&mut self, id: u32, ports: &[u32], points: &[f64], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, colour: u32, name: String) -> u32 {
+    pub fn set_ferry_line(&mut self, id: u32, ports: &[u32], points: &[f64], high: u32, medium: u32, low: u32, colour: u32, name: String) -> u32 {
         let r = route_from(points);
         if let Err(i) = ferry::check_drawn(&self.w.net, id, ports, &r) {
             return self.refuse(i);
@@ -71,7 +70,6 @@ impl TrackApi {
         };
         // T-3767: as a bus line's (`set_bus_line`)
         data.x = crate::track::net::Extra::of_high(&data);
-        self.w.net.keep_odd_stands(id, &data, (dwell_s, turnaround_s));
         self.run(Op::Line { id, data: Some(data) })
     }
     /// Draw a ferry line's route again, with its ports, keeping everything else. The route is free;

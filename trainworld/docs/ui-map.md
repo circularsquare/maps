@@ -186,7 +186,7 @@ and follows the blueprint width on planned single and double track.
   Blueprint track and the ghost follow the same rule at
   blueprint's width (`bpTrackPx`: its middle 0.71 of its full width, easing to all of it as 4 m goes from 4 to 7 px,
   between its two rails), parting where built track does. High-speed blueprints and ghosts keep their centre stripe. A
-  station's split on single track is drawn as a double where it has parted. A station on double track has a
+  station on double track has a
   platform each side ("Stations").
 - **Each track at its own offset**. The sim gives the map the rails and the lines on them
   (`rail_polylines` and `line_polylines` in `sim/src/track/wasm/polylines.rs`). A rail follows its
@@ -237,17 +237,7 @@ and follows the blueprint width on planned single and double track.
   a pale riders band fades in underneath as bundles open, even on single track (the greater of riders'
   and eased width, plus the spread, 60% toward the casing). See `trafficWidth` and `VIEW_DIFFERENCES`
   in `map/strokeWidth.ts`.
-- **Single track at stations**. Through a station where trains can pass, two-way single track splits
-  into two tracks as double track's are [T-3212,
-  `singleSplitEnds` in `map/terminalBays.ts`]: two along the platform (half of it each side of a
-  through station, all of a dead end's), easing back to one over 60 m past each end, carried on
-  through plain nodes. Tram stops split too. The two tracks are drawn at their true places at every
-  zoom (`F_SPLIT`), so far out the stroke is a track's width plus 4 m. Trains of opposite directions meet there
-  and stand on the two tracks; the station has a platform each side, as on double track (T-3564). A split
-  that reaches double track within its 60 m stays two tracks to it, and double track meeting
-  single at such a station does not narrow; one that reaches a junction first eases over what
-  room there is. At a one-track station there is no split. One-way single track, and single track joining one track of a double at the
-  station, stay one track. Quad
+- **Single track at stations**. Single track stays one track through a station. Where trains pass, the station has a loop of real double track. Quad
   track is four tracks 4 m apart at standard spacing; a crossover between double tracks is two double tracks in an
   X. Clicks and the hover reach half the pair's width from the centre line once it has grown.
 
@@ -618,14 +608,14 @@ number) and shows n as its symbol.
   box (drawn where a stencil marks the white, without casing, each track capped at 30% of the white (at least 1 CSS px) before adding the spacing). With places, Line view's lines run through as wide as outside, casing included, so from zoom 14 to about 15.5 they can cover the crowd fill (`lineCapPx`).
   Zoomed in (from zoom 14.5), faint grey platform strips show each station's side or island layout [T-5092], with chevrons along any edge set to boarding only (pointing toward its track) or disembarking only (pointing away) [T-4998].
   Where strips from one or more stations overlap, the map paints the grey once so it stays the same shade [T-6775]. Where track spacing changes along an anchored platform, its strips follow the tracks and the white box covers the widest span.
-- **A platform each side, close in** [T-658c]: on a double-track station, or one where single track splits (T-3212, T-3564; flag 16 in the
+- **A platform each side, close in** [T-658c]: at a double-track station (flag 16 in the
   station buffer), each direction's riders stand on their own platform, from the outer edge of its track (2 m off
   the middle plus half a track, at every zoom, T-6143) out to the rim [T-1121], instead of filling half the box:
   the + side is the right of the platform axis, so with trains keeping right those travelling along the
   axis stand there, and with trains keeping left those travelling against it (T-3297).
 - **One-platform stations** [T-5891, Anita 2026-12-08: "every one platform station to look the same"]: a station
-  whose platforms are all on one track (`ClockNode.slots`), with edges laid on at most one side of it and its track not
-  splitting round a passing loop there, is one box over that track (`oneBox`, `ST_ONE`): any number of tracks, a one
+  whose platforms are all on one track (`ClockNode.slots`), with edges laid on at most one side of it,
+  is one box over that track (`oneBox`, `ST_ONE`): any number of tracks, a one
   way station on double track (T-3332), a stop on single track (T-3540), rail or tram. The platform side is open unless
   the next track holds it back. The opposite side stays closed. It reaches 4 m (2.8 m for trams) or at most half the gap to a neighbouring track
   on the ground (`spanForRun`). A bulge sits on the platform's side over the middle half of the platform
@@ -726,8 +716,8 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   platform's middle, where the line's color ends on both cables. Zooming out past 14 ends following a cabin.
 - **On its own track** [T-6201]. Each sample and bend point gives the train's rail position. On paired tracks
   it gives the middle and signed distance to the rail instead, so a mirrored return can use the same row
-  with the opposite sign. At a reversal on the same rail the path stays on that rail. Only a single track
-  drawn split at a station gets its separation from the map. As the lanes part, trains narrow to their true width.
+  with the opposite sign. At a reversal on the same rail the path stays on that rail.
+  As the lanes part, trains narrow to their true width.
   A train turning back leaves from the platform where it stood. A train held where it
   reverses (a shunt past the last stop, whose timetable jumps across the turn) is drawn at its stand after the turn,
   every frame: a trip time within 1/32 s of a phase's start is in that phase (`PHASE_EPS_S`, T-6088). Clicks
@@ -789,17 +779,16 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   opposite directions on two-way single track (the capacity's single-track stretches between
   passing points, `TrackApi.guard_singles`) take a stretch in turn. Each train's time on it comes
   from its timetable and lag, from leaving the stop before it to coming to rest at the stop after
-  it (stops within 300 m of its ends, excluding no-passing one-track stops inside the stretch). One
-  already on it keeps it; the rest go in the order they first became due (waiting trains keep their
+  it (stops within 300 m of its ends, excluding stops inside the stretch). A train already on
+  the stretch keeps it. If it reverses there, it holds the way back out too, so a following
+  train waits outside. The rest go in the order they first became due (waiting trains keep their
   first arrival time so later trains cannot cut in), and one coming the other way stands at its stop
   until 5 s after the other is in, so on a two-station line with two trains one runs while the other
   waits, about a run time late. Trains the same way go together (the train ahead holds them), and a
   train held for single track absorbs a later timetabled capacity hold once the stretch ahead is
   free. Every train of a line on single track in view is looked at, wherever it is, since the one
   coming the other way is often far out of the view. Lag is made up and capped as above (a train
-  dropped past 20 minutes does not reserve the stretch). At a station on single track a train is drawn
-  on its own track of the split ("Close in, trains keep to their side"; its lane is the drawn track's,
-  T-3212), so two meeting there stand side by side.
+  dropped past 20 minutes does not reserve the stretch).
   Drawing only: no figure moves.
 - **Waiting at flat crossings** [T-1966, `map/trainGuard.ts`]: zoomed in to `CONFLICT_ZOOM` (14,
   where trains are drawn as cars at about their true length), trains in or near the view wait for

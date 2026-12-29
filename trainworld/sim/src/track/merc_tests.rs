@@ -138,7 +138,7 @@ const STEPS: &[Step] = &[
     }),
     ("line", |s| {
         let (l, stops) = (s.a.new_line_id(), [s.station("West"), s.station("Mid"), s.station("East")]);
-        s.a.set_line_with_trains(l, &stops, 6, 3, 2, 30.0, 180.0, 6, 0xcc0000, "L".into())
+        s.a.set_line_with_trains(l, &stops, 6, 3, 2, 6, 0xcc0000, "L".into())
     }),
     ("construct", |s| s.a.construct_all()),
     ("track over it on a ramp", |s| {
@@ -185,7 +185,7 @@ const STEPS: &[Step] = &[
     ("a bus line", |s| {
         let (l, p) = (s.a.new_line_id(), s.at(&[-900.0, 700.0, 1.0, 100.0, 800.0, 0.0, 1300.0, 650.0, 1.0], 3));
         assert!(s.a.bus_quote(u32::MAX, &p)[2] == 1.0);
-        s.a.set_bus_line(l, &p, 480, 600, 1200, 30.0, 120.0, 0, "B".into())
+        s.a.set_bus_line(l, &p, 480, 600, 1200, 0, "B".into())
     }),
     ("the bus line drawn again", |s| {
         let (l, p) = (s.a.bus_lines()[0], s.at(&[-900.0, 700.0, 1.0, 100.0, 800.0, 0.0, 1500.0, 700.0, 1.0], 3));
@@ -212,7 +212,7 @@ const STEPS: &[Step] = &[
         use super::ferry::{K_PORT, K_ROUTE};
         let (l, ports, kinds) = (s.a.new_line_id(), [s.station("A"), s.station("B"), s.station("C")], [K_PORT as f64, K_ROUTE as f64]);
         let p = s.at(&[-3990.0, -5100.0, kinds[0], 7.0, -900.0, -5600.0, kinds[1], 7.0, 20.0, -5100.0, kinds[0], 7.0, 3990.0, -5100.0, kinds[0], 7.0], 4);
-        s.a.set_ferry_line(l, &ports, &p, 900, 1200, 1800, 60.0, 300.0, 0, "F".into())
+        s.a.set_ferry_line(l, &ports, &p, 900, 1200, 1800, 0, "F".into())
     }),
     ("delete the bus line", |s| { let l = s.a.bus_lines()[0]; s.a.remove_line(l) }),
     ("bring it back", |s| s.a.undo()),
@@ -256,7 +256,7 @@ fn scene_round(lon: f64, seams: &[f64], late: bool) -> (Vec<Vec<String>>, Vec<f6
         s.a.last_stations()[0]
     });
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &stops, 6, 3, 2, 30.0, 180.0, 6, 0xcc, "Far".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_with_trains(l, &stops, 6, 3, 2, 6, 0xcc, "Far".into()), 0, "{}", s.a.issue_text());
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
     out.push(s.picture());
     let seam = s.a.w.net.seam;
@@ -344,7 +344,7 @@ fn over_ground(lon: f64, seam: f64, before: bool) -> Vec<String> {
     assert_eq!(s.a.add_route(&ends(up(s.end(-3000.0, 0.0)), up(s.end(2500.0, 100.0))), &v, 2, false), 0, "{}", s.a.issue_text());
     assert_eq!(s.a.add_route(&ends(s.end(-3000.0, 4000.0), s.end(2800.0, 3900.0)), &[], 2, false), 0, "{}", s.a.issue_text());
     let (l, p) = (s.a.new_line_id(), s.at(&[-3500.0, 500.0, 1.0, 100.0, 520.0, 0.0, 3300.0, 450.0, 1.0], 3));
-    assert_eq!(s.a.set_bus_line(l, &p, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_bus_line(l, &p, 480, 600, 1200, 0, "B".into()), 0, "{}", s.a.issue_text());
     if !before {
         let dry = s.picture();
         s.a.add_pack_water(100.0, -1000.0, -1000.0, 1, 1, &[0, 2], &[0, 1], if lon < 0.0 { lon + 3.0 } else { lon - 3.0 }, lat);

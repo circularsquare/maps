@@ -16,7 +16,7 @@ fn build(a: &mut TrackApi) {
 /// A new line from clicks on `order`, each as the line tool sends it.
 fn clicked(a: &mut TrackApi, order: &[u32]) -> u32 {
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &order[..1], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &order[..1], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     for &s in &order[1..] {
         assert_eq!(a.add_stop(id, s), 0, "{}", a.issues());
     }

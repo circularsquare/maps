@@ -784,10 +784,9 @@ impl Network {
             && self.platform_len(n) > 0
             && (self.one_track(n) || self.node_tracks(n) == 1 || crate::track::loops::on_loop(self, n, self.station_built(n)))
     }
-    /// T-3332: a one-track station where trains cannot pass: on single track. A tram stop is the
-    /// same (T-3563): one placed as a passing station is a loop its trams meet at.
+    /// Extra platforms on the same track give opposing trains no room to pass.
     pub fn no_passing(&self, n: u32) -> bool {
-        self.node_ok(n) && self.node_tracks(n) == 1 && self.one_track(n)
+        self.node_ok(n) && self.node_tracks(n) == 1
     }
     /// Whether the node's heading points along the axis a one-track station's way is stored against
     /// (`one_for_travel`).

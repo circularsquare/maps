@@ -559,7 +559,7 @@ fn t6081_opposite_ways_join_shows_unusable_badge() {
     assert_eq!(b.add_station_as(2, east_d, 3000.0, 0.0, 120, "East".into(), 0, 2, 3000.0, 0.0), 0, "east station: {}", b.issues());
     let st_e = b.last_stations()[0];
     let lid = b.new_line_id();
-    assert_ne!(b.set_line_with_trains(lid, &[st_w, st_e], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "line across dead 2+ join refused");
+    assert_ne!(b.set_line_with_trains(lid, &[st_w, st_e], 4, 2, 1, 0, 0, "L".into()), 0, "line across dead 2+ join refused");
     assert!(b.issue_kinds().contains("OneWayReach"), "dead 2+ join reports OneWayReach, got: {}", b.issue_kinds());
 
     // 3. T-7829: two double pieces with one track deleted from each on opposite sides leave two unjoined singles and no badge

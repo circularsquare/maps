@@ -20,7 +20,7 @@ use trainworld_sim::demand::api::{DemandApi, NetIn};
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::network::{LineKind, BUS_SIZE_CARS, PERIODS};
 use trainworld_sim::track::frame::{merc_k, Frame};
-use trainworld_sim::track::params::{TrainType, BUS_DWELL_S, BUS_TURN_S, ECONOMY, PERIOD_HOURS};
+use trainworld_sim::track::params::{TrainType, ECONOMY, PERIOD_HOURS};
 use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
 
 /// A cell: the H3 resolution 9 mean area as a square (`demand::synth::CELL_M`).
@@ -131,7 +131,7 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
             let kind = (if k == 0 || k == n { 1.0 } else { 0.0 }) + if k > 0 { 2.0 } else { 0.0 };
             pts.extend([ox - half + 2.0 * half * k as f64 / n as f64, oy, kind]);
         }
-        if a.set_bus_line(line, &pts, hw[0], hw[1], hw[2], BUS_DWELL_S, BUS_TURN_S, 0xc0392b, "Bus".into()) != 0 {
+        if a.set_bus_line(line, &pts, hw[0], hw[1], hw[2], 0xc0392b, "Bus".into()) != 0 {
             return Err(format!("bus line: {}", a.issue_kinds()));
         }
         let sp = num(run, "spacing_m");
@@ -177,9 +177,8 @@ fn build(city: &City, run: &Value, line_km: f64) -> Result<(TrackApi, u32, f64),
         if a.construct_all() != 0 {
             return Err(format!("construct: {}", a.issue_kinds()));
         }
-        let spec = TrainType::of_line(tram as u8, TrainType::Train).spec();
         let cars = num(run, "cars") as u8;
-        if a.set_line_with_trains(line, &stations, 0, 0, 0, spec.dwell_s, spec.turnaround_s, cars, 0x0a7d3b, "Line".into()) != 0 {
+        if a.set_line_with_trains(line, &stations, 0, 0, 0, cars, 0x0a7d3b, "Line".into()) != 0 {
             return Err(format!("line: {}", a.issue_kinds()));
         }
         if run["fast"].as_bool().unwrap_or(false) && a.set_line_type(line, TrainType::HighSpeed as u8) != 0 {

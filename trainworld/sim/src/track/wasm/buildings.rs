@@ -220,7 +220,7 @@ mod tests {
         let (mut a, st) = net();
         a.set_auto_crossovers(false);
         let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, &[st[0], st[1]], 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issue_kinds());
+        assert_eq!(a.set_line_with_trains(id, &[st[0], st[1]], 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issue_kinds());
         assert_eq!(a.construct_line(id), 0, "{}", a.issue_kinds());
         let before = a.upkeep();
         assert_eq!(before[9], 0.0);
@@ -255,7 +255,7 @@ mod tests {
     fn t6345_building_edits_drop_the_hover_pick() {
         let (mut a, st) = net();
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[st[0], st[1]], 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 0);
+        assert_eq!(a.set_line_with_trains(l, &[st[0], st[1]], 4, 2, 0, 0, 0, "Line".into()), 0);
         let hover = |a: &mut TrackApi| {
             a.click_path(l, st[2]);
             assert!(a.w.stop_memo.pick.is_some());
@@ -517,7 +517,7 @@ mod tests {
         let (p, q) = (port(&mut a, 0.0, "A"), port(&mut a, 2000.0, "B"));
         let l = a.new_line_id();
         let route = [0.0, -3000.0, K_PORT as f64, 3.0, 2000.0, -3000.0, K_PORT as f64, 3.0];
-        assert_eq!(a.set_ferry_line(l, &[p, q], &route, 900, 1200, 1800, 60.0, 300.0, 0x1f77b4, "Ferry 1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_ferry_line(l, &[p, q], &route, 900, 1200, 1800, 0x1f77b4, "Ferry 1".into()), 0, "{}", a.issues());
         let ferries = a.save();
         assert!(ferries.windows(4).any(|w| w == b"LFR3") && !ferries.windows(4).any(|w| w == b"BLD1"));
         assert_eq!(a.add_building(&rect(-100.0, -25.0, 100.0, 25.0), "Hall".into()), 0, "{}", a.issue_kinds());

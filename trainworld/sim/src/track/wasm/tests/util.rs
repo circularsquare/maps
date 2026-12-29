@@ -34,6 +34,16 @@ pub(crate) fn legacy_held_single(a: &mut TrackApi, e: u32) {
     a.w.apply(lay_piece(&a.w.net, e, d)).unwrap();
 }
 
+impl TrackApi {
+    /// `set_line_with_trains` for a test about how long a line stands: `times` are the seconds at a stop and where it turns
+    /// back, in place of its type's (`Network::stands`). They stay with the line's id.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn set_line_timed(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, times: (f32, f32), cars: u8, colour: u32, name: String) -> u32 {
+        self.w.net.set_odd_stands(id, times);
+        self.set_line_with_trains(id, stops, high, medium, low, cars, colour, name)
+    }
+}
+
 /// Sets ways, as (piece, slot, way), on those pieces alone. `set_tracks_way` carries each on past the crossovers at a
 /// terminal, which leaves no stretch between two terminals to set by itself.
 #[track_caller]
@@ -240,7 +250,7 @@ pub(crate) fn three_row_line() -> (TrackApi, u32) {
     let s0 = tool_station(&mut a, n0, 200, "West");
     let s1 = tool_station(&mut a, n1, 200, "East");
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 3, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 3, 1, 0, 0xd7263d, "Line".into()), 0);
     assert_eq!(a.construct_all(), 0);
     assert_eq!(a.line_period_count(id), 3);
     (a, id)
@@ -504,7 +514,7 @@ fn enrich_nyc(a: &mut TrackApi) {
         assert_eq!(a.add_station_as(2, e3, x0 + 1000.0, y, 200, format!("BrkB {i}"), TEMPLATE_SIDE, 2, x0 + 1000.0, y), 0, "brk stB {i}: {}", a.issues());
         let sb = a.last_stations()[0];
         let lid = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(lid, &[sa, sb], 2, 2, 1, 20.0, 120.0, 4, 0xcc3333, format!("Broken {i}")), 0, "brk line {i}: {}", a.issues());
+        assert_eq!(a.set_line_with_trains(lid, &[sa, sb], 2, 2, 1, 4, 0xcc3333, format!("Broken {i}")), 0, "brk line {i}: {}", a.issues());
         assert_eq!(a.delete_edge(mid), 0, "delete mid {i}: {}", a.issues());
         assert!(a.w.net.line_broken[lid as usize], "line {lid} should be broken");
     }
@@ -561,7 +571,7 @@ fn enrich_nyc(a: &mut TrackApi) {
         let y = by + i as f64 * 250.0;
         let lid = a.new_line_id();
         let pts = [x0, y, K_CORNER as f64, x0 + 1000.0, y, road_pt];
-        assert_eq!(a.set_bus_line(lid, &pts, 600, 900, 1200, 20.0, 120.0, 0x2288cc, format!("Bus {i}")), 0, "bus {i}: {}", a.issues());
+        assert_eq!(a.set_bus_line(lid, &pts, 600, 900, 1200, 0x2288cc, format!("Bus {i}")), 0, "bus {i}: {}", a.issues());
         bus_ids.push(lid);
         assert_eq!(a.name_keep(u32::MAX, x0 + 500.0, y, format!("Keep {i}")), 0, "keep {i}: {}", a.issues());
     }
@@ -580,7 +590,7 @@ fn enrich_nyc(a: &mut TrackApi) {
         a.set_route_kind(TrackKind::Regular as u8);
         let lid = a.new_line_id();
         let pts = [x0, y, K_CORNER as f64, x0 + 1000.0, y, busway_pt];
-        assert_eq!(a.set_bus_line(lid, &pts, 480, 720, 960, 20.0, 120.0, 0x22aa66, format!("Busway {i}")), 0, "busway line {i}: {}", a.issues());
+        assert_eq!(a.set_bus_line(lid, &pts, 480, 720, 960, 0x22aa66, format!("Busway {i}")), 0, "busway line {i}: {}", a.issues());
         busway_lines.push(lid);
     }
     assert_eq!(a.construct_with_buses(&busway_edges, &[], &busway_lines), 0, "construct busways: {}", a.issues());
@@ -597,7 +607,7 @@ fn enrich_nyc(a: &mut TrackApi) {
         let pb = a.last_port();
         let lid = a.new_line_id();
         let pts = [x0, y + 20.0, K_PORT as f64, 15.0, x0 + 1000.0, y + 20.0, K_PORT as f64, 15.0];
-        assert_eq!(a.set_ferry_line(lid, &[pa, pb], &pts, 900, 1200, 1800, 45.0, 180.0, 0x3366dd, format!("Ferry {i}")), 0, "ferry {i}: {}", a.issues());
+        assert_eq!(a.set_ferry_line(lid, &[pa, pb], &pts, 900, 1200, 1800, 0x3366dd, format!("Ferry {i}")), 0, "ferry {i}: {}", a.issues());
         ferry_ports.extend([pa, pb]);
         ferry_lines.push(lid);
     }

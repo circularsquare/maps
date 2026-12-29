@@ -44,7 +44,7 @@ fn flyover_game(right_hand: bool) -> (TrackApi, u32) {
         st.push(tool_station(&mut a, n, 200, &format!("S{k}")));
     }
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[st[0], st[2]], 6, 4, 2, 30.0, 180.0, 0, 0, "Branch".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[st[0], st[2]], 6, 4, 2, 0, 0, "Branch".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     (a, l)
 }

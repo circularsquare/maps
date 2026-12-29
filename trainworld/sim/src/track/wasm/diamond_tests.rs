@@ -50,7 +50,7 @@ fn construct_all(a: &mut TrackApi) {
 
 fn add_line(a: &mut TrackApi, name: &str, stops: &[u32], trains: u32) -> u32 {
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, stops, trains, trains, trains, 30.0, 120.0, 6, 0xe00000, name.into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, stops, trains, trains, trains, 6, 0xe00000, name.into()), 0, "{}", a.issues());
     id
 }
 

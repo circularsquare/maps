@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 9de1da2b-d82e-4d9b-8207-cfddfb0077f1, name world data orch 11, account 1 (app), since 2026-12-28 11:13
-Updated: 2026-12-29 02:25. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
+Updated: 2026-12-29 03:40. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 11, local_0704de1e-5690-4050-9be8-4f618595b97e since 12-28 11:12; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
@@ -24,15 +24,13 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
   its plan row with the reason (T-8228 is the general fix). Fits: Malaysia's far share 17.6% -> 17.8%; Brunei 13.0% before and after, approved by me under the 9% rule. The four names are in zone-names.json
   with the guard's exception, used once and removed. Changelog c157. **Don't build on freeze 20261229-004418 (half-solved Borneo).** Good freeze: **20261229-021047** (publishable, has the names, synced to master); 20261228-221533 is gone.
   gad and kuh got their airport row in the rebuild (1,960 and 8,105 trips); sib has none yet, so it joins the airport pass.
-- **T-8110, airports: the 15 rows are on master** (cdf38d749). Nine of the 13 zones have no res-9 copy and the step refused them; the fix is built in tree t8110b (plan notes/T-8110-plan.md), reviewed four times, **ready to land once T-7690 is in**
-  (`agent-tree.mjs finish t8110b "..." --left T-8110 "..." --change fix`). Then the pass over 13 zones (P/ids_13.txt, market P/market_ids_all13.txt; expected figures P/e_expect.py):
-  backup.py T8110 airports PK,KH,ID,AF,IR,TH,VN,IE,GB,TJ,UZ,KG,SX,MF,OM,TC,GD; `light_pass run --airports-only --ids P/ids_13.txt --steps through,cross`; P/h_countries.py; `light_pass run --ids P/market_ids_all13.txt
-  --steps market,trips,gate,freeze`; sync. The gate step needs --airports-only too, else it leaves out the nine zones with no res-9 copy. Sibu (sib) isn't rebuilt by the Malaysia job, so add it to the ids; check that gad got its airport row from its rebuild.
-- **T-7690 (no country's income under 0.02 of the US) lands right after the Malaysia job** (orchestrator 11, 12-28 23:1x): tell it when the job has ended, and start no other queue job or light pass until it says T-7690 is in.
-  Then: `start_difficulty.py --tiers` before the next freeze (only Aleppo's label should change); countryIncome.json is no longer a run's output; the next market step redoes every row, so the airport pass's
-  market step must cover all zones, not only P/market_ids_all13.txt, and its rows can't be compared digit for digit (South Africa and Lesotho shift slightly). A repair of the live version must not take that commit.
-- **The queue is closed until orchestrator 11 writes** (12-29 02:2x: t8191, t7690 in two parts and T-8141 land first, "probably in one to two hours"). Then, mine: tiers, land T-8110, airport pass, and the
-  rebuild of the 51 cities and 10 save steps (T-8193). After that rebuild look at Milan's tram 14 and San Francisco's L: both should run (T-8141, tight end curves). Then T-8215's counts.
+- **T-8110, airports: running** (landed f6bfb352d). All 14 zones have their row; the pass's last step, trips between zones, runs as light pass t8110-air3 (log scratch/orchestrator/t8110/pass2.log). What went wrong
+  on the way (eight Geofabrik files fetched without Anita's yes, told to her; outlines overwritten and put back): notes/T-8110.md; the fix is T-8236. Undo copy data/work/pre-T8110/airports.
+  **Left**: P/h_countries.py; `light_pass run --airports-only --steps market,trips,gate` with market over ALL zones (T-7690, landed, moves every income row); a full `start_difficulty.py --jobs 2` (no --tiers: the new
+  zones changed the list of starts); one freeze; sync; a changelog item for the airports; orchestrator 11 gets the freeze stamp (it builds nothing on data/packs until then).
+- **T-8193, cities: all 61 pass, 28 shipped** to data/packs/real at 03:30 (undo data/work/pre-T8193/real; notes/T-8193-plan.md at its end). They go out with the freeze above. Left: look at six cities in the game once
+  orchestrator 11 says the main folder's WASM is done. Milan's tram 14 still can't turn at P.le Cimitero Maggiore (told to orchestrator 11, whose call it is). The other 33 stay in scratch/t8193/out; keep scratch/t8193/c74.
+- Then T-8215's counts (Taiwan, Japan).
 - T-7968 (longtrip_fit.py weights touristiness by zone): checked plan in notes/T-7968-plan.md, mine to run or to hand back to orchestrator 11 when the pipeline is free; no hurry.
 - Then the campus cleanup.
 
@@ -75,6 +73,7 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 - registry.json's `legacyFrame` has no reader (T-7289): drop it with the next registry change. A job resumed after a sim landing gets its solve stage dropped first. A second zone needing Moose Jaw's `gate_relax` on school_rate goes to her.
 
 ## From trainworld
+- 12-29 03:05, plans ready for you, none urgent: T-8039 names of 125 Indian zones (T-8039-plan.md; Neon would change 9 rows, T-8039-check.md; a table, any time outside a sync); T-1258 medical visits where few hospitals are mapped (T-1258-plan.md with its check's gaps: list the 150 packs outside China first); T-791 jobs in the centre of big proxy cities (T-791-plan.md, not checked yet; its gain for Moscow is small). The last two before the next full world run.
 - 12-28 20:40: Anita says yes ("yeah sure."): building the real networks (pipeline/real*.py, new cities, rebuilds) becomes yours once T-8193's 51 cities are rebuilt; drawing them and the game start stay with trainworld. T-8215 (whole countries, players pick zones) starts with your counts for Taiwan and Japan, after that rebuild; nothing now.
 
 - 12-21: player reports, one each, not urgent: Shijiazhuang airport is placed far off (g364); Shenyang tram Line 5 should be #353F8D (g366); trips favour city centres more, Shanghai (g365); Kinmen has no demand with bus, rail and ferry. Text: notes/board-reports.jsonl.

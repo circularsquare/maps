@@ -1242,9 +1242,9 @@ mod station_timetable_tests {
         let ns: Vec<u32> = ns.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 200, &format!("NS{i}"))).collect();
 
         let l_ew = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l_ew, &ew, 2, 2, 1, 30.0, 120.0, 0, 0, "EW".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l_ew, &ew, 2, 2, 1, 0, 0, "EW".into()), 0, "{}", a.issues());
         let l_ns = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l_ns, &ns, 2, 2, 1, 30.0, 120.0, 0, 0, "NS".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l_ns, &ns, 2, 2, 1, 0, 0, "NS".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         let t0 = 4.0 * 3600.0;
@@ -1292,7 +1292,7 @@ mod station_timetable_tests {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         let bus = a.new_line_id();
-        assert_eq!(a.set_bus_line(bus, &[0.0, 0.0, 1.0, 2000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Bus1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_line(bus, &[0.0, 0.0, 1.0, 2000.0, 0.0, 1.0], 480, 600, 1200, 0, "Bus1".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         let t0 = 4.0 * 3600.0;
@@ -1331,7 +1331,7 @@ mod station_timetable_tests {
 
         let ferry = a.new_line_id();
         let route = [0.0, 0.0, K_PORT as f64, 3.0, 0.0, 2000.0, K_PORT as f64, 3.0];
-        assert_eq!(a.set_ferry_line(ferry, &[p0, p1], &route, 1200, 1200, 1200, 10.0, 300.0, 0x1f77b4, "F1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_ferry_line(ferry, &[p0, p1], &route, 1200, 1200, 1200, 0x1f77b4, "F1".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         let t0 = 4.0 * 3600.0;
@@ -1355,7 +1355,7 @@ mod station_timetable_tests {
         let n_start = tool_station(&mut a, n_start, 100, "TramTerm");
         let n_end = tool_station(&mut a, n_end, 100, "TramSouth");
         let tram = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(tram, &[n_start, n_end], 2, 2, 1, 15.0, 120.0, 1, 0, "T1".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(tram, &[n_start, n_end], 2, 2, 1, 1, 0, "T1".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
         // Complex [p0, n_start]: ferry goes north (dir 0 = Northbound), tram departs SSW (dir 1 = Southbound).

@@ -308,7 +308,7 @@ fn t6316_outer_station_lines_stop_outer_and_pass_inner() {
     let st_m = s.a.last_stations()[0];
     assert_eq!(slots(&s.a, st_m, s.main), vec![0, 3]);
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
-    assert_eq!(s.a.set_line_with_trains(s.local, &[s.st_a, st_m, s.st_b, s.st_c], 4, 2, 1, 30.0, 180.0, 0, 0x1f77b4, "Local".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_with_trains(s.local, &[s.st_a, st_m, s.st_b, s.st_c], 4, 2, 1, 0, 0x1f77b4, "Local".into()), 0, "{}", s.a.issues());
     // Put Express onto the inner tracks (slot 2 eastbound at C, slot 1 westbound at A) if not already on them.
     let inner_e = s.a.w.net.edge_recs[s.main as usize].recs()[2].key;
     let inner_w = s.a.w.net.edge_recs[s.main as usize].recs()[1].key;

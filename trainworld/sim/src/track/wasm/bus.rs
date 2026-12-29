@@ -40,8 +40,8 @@ impl TrackApi {
     /// following a headway in seconds per demand level (0: none); its stops place themselves
     /// (`bus::plan`).
     #[allow(clippy::too_many_arguments)]
-    pub fn set_bus_line(&mut self, id: u32, points: &[f64], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, colour: u32, name: String) -> u32 {
-        if let Some(r) = self.entered(&xs_of(points, 3, 0), |a| a.set_bus_line(id, &a.home_rows(points, 3, 0), high, medium, low, dwell_s, turnaround_s, colour, name.clone())) {
+    pub fn set_bus_line(&mut self, id: u32, points: &[f64], high: u32, medium: u32, low: u32, colour: u32, name: String) -> u32 {
+        if let Some(r) = self.entered(&xs_of(points, 3, 0), |a| a.set_bus_line(id, &a.home_rows(points, 3, 0), high, medium, low, colour, name.clone())) {
             return r;
         }
         let (pts, kinds) = points_from(points);
@@ -56,7 +56,6 @@ impl TrackApi {
         };
         // T-3767: in a game of four or five rows its high headway runs at midday and in the afternoon too
         data.x = crate::track::net::Extra::of_high(&data);
-        self.w.net.keep_odd_stands(id, &data, (dwell_s, turnaround_s));
         self.run(Op::Line { id, data: Some(data) })
     }
     /// Draw a bus line's route again, keeping everything else. A constructed route stays

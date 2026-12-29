@@ -289,9 +289,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **What the player builds**: a **route** drawn as one stroke, **double track by default** (4 m
   apart, trains keeping right everywhere, T-319). (Anita, 2026-10-08; not individually
   drawn tracks.) **Single track** is the track bar's other count (except busways and cables, T-3352; high-speed track costs 0.9x double and upkeep 0.9x, single tram 0.6x its price): cheaper, one
-  track for both directions unless it runs one way (below), with sections split at stations; a
-  station on it with a platform each way stands on its passing loop, real double track ("Station templates", T-3971), and a one-track
-  station is a stop where trains cannot pass. Built or blueprint single track can be rebuilt as double ("Rebuilding constructed track", 6.4).
+  track for both directions unless it runs one way (below). A new station with a platform each way
+  gets a passing loop of real double track ("Station templates", T-3971). At a station with just one track,
+  trains cannot pass, however many platforms it has. Built or blueprint single track can be rebuilt as double ("Rebuilding constructed track", 6.4).
 - **Single track meeting double track** (T-3137, notes/T-3137.md "C2 as built"; T-5172; T-7286; T-7360): where a single-track
   piece's end meets one track at a junction, it **joins that track alone** (`Join::Link` plus a track-to-track
   `Op::Conns` pair; older saves' legacy left/right join codes load as `Join::Auto`, keeping stored pairs and player-set
@@ -902,8 +902,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station. In a save a 0.4 build wrote (T-7350, `Network::legacy_04`), a station where double track becomes two-way single
   gets the second track on its single side too, and the new tracks bend only past the platform ends, except where the piece
   ends too soon after the platform for the run-out. Where a loop cannot be
-  laid (a cut on a ramp, or a line that ran would break), the station keeps the drawn loop: one platform track both ways,
-  the single-track section cut there. An island on standalone single track (`lanes.len() == 1`, no parallel track and no other track the island rule below reaches) is refused (`IslandHere`); a single platform is the one-track station below.
+  laid (a cut on a ramp, or a line that ran would break), the station stays on its one track and trains cannot pass there.
+  An island on standalone single track (`lanes.len() == 1`, no parallel track and no other track the island rule below reaches) is refused (`IslandHere`); a single platform is the one-track station below.
   On standalone one-way single track every template places one platform (T-4675). For all track counts and parallel
   bundles (T-4774, T-5062, T-6316), `lane_window` picks `count` tracks side by side (`1` for Single, `2..=16` for Side and
   Island, `3..=16` for Outer, putting platforms on the window's first and last track only and matching Side on 1–2 tracks), centred on the pointer and kept inside the bundle, a track still in the blueprint counting as built (T-4849:
@@ -1032,7 +1032,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   not the physical side, so the running side picks the track and a running-side switch turns the way
   round to keep the platform on its track (listed after the switch). It is drawn as every one-platform station is: one
   box over its own track, wider on the platform's side, with a bulge there (ui-map.md "One-platform stations"). On two-way single track it is a
-  stop where trains cannot pass: drawn as plain single track (no T-3212 split), and the single-track
+  stop where trains cannot pass: drawn as plain single track, and the single-track
   section runs on through it (6.2); on one-way single track it is the one platform that track's
   station naturally is (players, 2026-11-13). Placed only on track running through, the same tracks
   both sides, or at the end of single track (`OneTrackHere`; T-3411). Priced as a single-track station; switching a built one to both
@@ -1402,7 +1402,7 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   160, 16 at 320 (T-517). Tram track (both kinds) holds 60 s + v / 0.6 (41 an hour at the street
   tram's 60 km/h), its platform dwell + 60 s (40 an hour at the 30 s dwell), its own crossings
   and junction moves 45 s (T-3125, Anita 2026-11-10)
-- single-track section between passing points (every station but a one-track one, T-3332; T-3971: held from the stop of
+- single-track section between passing points (every station with two tracks, T-3332; T-3971: held from the stop of
   the loop station at each end, as while loops were only drawn, `loop_reach`: where the run's entry next to the section is
   directed track from a station within its platform's reach, `loop_run_out` and `CUT_ROOM_M` of the joint): run time + 120 s (`SINGLE_TRACK_MARGIN_S`, T-3112, halved by T-4662), each pass on its own unless the train is off the section no longer than that margin (T-7557), counting both directions (a line with one train, on track no other line uses, has no train to keep the margin from and takes the run time alone; T-3201): a headway each way of
   about 6 minutes over 1 km, 8 over 2 km, 10 over 5 km, 16 over 10 km; single track that every

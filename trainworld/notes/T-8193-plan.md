@@ -187,3 +187,11 @@ Stations named for their trains, no blank stations, whole lines where stops were
 - Extracting 74 cities: about 15 minutes on 2 cores. Building 51: about an hour at T-8135's rate (16 cities in 17 minutes). Looking at six cities: about 45 minutes.
 
 VERDICT: simplest. If less is wanted, landings 1 and 2 without T-8191; Boston, Bucharest and one Milan pattern then still fail.
+
+## Built and shipped, 2026-12-29 (world data orch 11)
+
+- All 61 pass (scratch/t8193/out). Milan runs 58 of 59: tram 14 from P.le Cimitero Maggiore finds no way back, also with its end 30 m farther out. San Francisco's L, Boston, Bucharest, Montreal and Moscow's tram 43 run.
+- Shipped with `--force` after reading every loss: the 25 rebuilt ones plus Melbourne, Madrid and the third name-only city, chs. Undo copy: data/work/pre-T8193/real. Not looked at in the game yet.
+- Over 3% of station names gone, all explained: Istanbul (the unopened Üsküdar to Cevizli tram), Xi'an (the sightseeing tram; the others are one station under another name), St Petersburg and Melbourne (one direction's
+  stop names go since T-8145 lists a service once, and Melbourne's renamed stops).
+- Fukuoka's NK row in realnet_ends.json matched no line end any more and was taken out.

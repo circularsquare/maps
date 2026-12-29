@@ -198,13 +198,13 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
         st.push(st_node);
     }
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[st[0], st[1], st[2], st[0]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(l, &[st[0], st[1], st[2], st[0]], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.w.svc.lines[l as usize].kind, LoopKind::Circle);
     assert!(!a.line_one_way(l), "run 1 goes round by its own leg");
     assert!(termini(&a).is_empty(), "{:?}", termini(&a));
     // a stop on the westbound leg too (a tram stop on one of a pair of one-way streets)
     let k = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(k, &[st[0], st[1], st[2], st[0]], 4, 2, 0, 30.0, 180.0, 0, 0, "K".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(k, &[st[0], st[1], st[2], st[0]], 4, 2, 0, 0, 0, "K".into()), 0, "{}", a.issue_kinds());
     // the station only run 1's leg passes: the circle goes round that way, one lap
     assert_eq!(a.add_stop(k, st[3]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(k).len(), 5, "one lap, not three: {:?}", a.w.net.line_stops(k));
@@ -248,7 +248,7 @@ fn t6122_loop_closed_on_one_way_track_is_set_one_way() {
     let (mut a, n, e) = triangle();
     assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[n[0], n[1]], 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[n[0], n[1]], 4, 2, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     let tiers = a.loop_tiers(l);
     let close_offered = tiers.chunks_exact(2).any(|c| c[0] as u32 == n[0] && c[1] as u32 == 5);
     assert!(close_offered, "loop_tiers offers close at A (tier 5): {tiers:?}");
@@ -274,14 +274,14 @@ fn t6122_loop_closed_on_one_way_track_is_set_one_way() {
 
     // Creating a closed loop directly on one-way track also sets it One way.
     let l_dir = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l_dir, &[n[0], n[1], n[2], n[0]], 4, 2, 2, 30.0, 180.0, 0, 0, "LD".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l_dir, &[n[0], n[1], n[2], n[0]], 4, 2, 2, 0, 0, "LD".into()), 0, "{}", a.issues());
     assert!(a.w.svc.lines[l_dir as usize].running && !a.w.net.line_broken[l_dir as usize]);
     assert!(a.w.net.line_one_way[l_dir as usize] && a.line_one_way(l_dir), "created closed on one-way track is set One way");
 
     // Two-way triangle: the same close stays Both ways with two laps.
     let (mut b, n2, _) = triangle();
     let l2 = b.new_line_id();
-    assert_eq!(b.set_line_with_trains(l2, &[n2[0], n2[1], n2[2]], 4, 2, 2, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_line_with_trains(l2, &[n2[0], n2[1], n2[2]], 4, 2, 2, 0, 0, "L2".into()), 0, "{}", b.issues());
     assert_eq!(b.set_stops(l2, &[n2[0], n2[1], n2[2], n2[0]]), 0, "{}", b.issues());
     b.settle_owed();
     assert!(b.w.svc.lines[l2 as usize].running && !b.w.net.line_broken[l2 as usize]);
