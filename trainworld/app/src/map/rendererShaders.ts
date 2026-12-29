@@ -1805,7 +1805,7 @@ void main() {
     }
     float seats = ${SEATS_PER_CAR.toFixed(1)} * held, rated = ${RATED_PER_CAR.toFixed(1)} * held, crush = ${CRUSH_PER_CAR.toFixed(1)} * held;
     // T-2186: half full at seats, 1 at rated, then a second band to 2 at crush (red rim, T-207)
-    v_fill = aboard <= seats ? (seats > 0.0 ? 0.5 * max(0.0, aboard) / seats : 0.0) : aboard <= rated ? 0.5 + 0.5 * (aboard - seats) / (rated - seats) : aboard < crush - 0.5 && crush > rated ? min(1.99, 1.0 + (aboard - rated) / (crush - rated)) : 2.0;
+    v_fill = aboard >= crush - 0.5 ? 2.0 : cabin ? aboard / crush : aboard <= seats ? (seats > 0.0 ? 0.5 * max(0.0, aboard) / seats : 0.0) : aboard <= rated ? 0.5 + 0.5 * (aboard - seats) / (rated - seats) : crush > rated ? min(1.99, 1.0 + (aboard - rated) / (crush - rated)) : 2.0;
   } else {
     // no account for this train (its line's stops just changed, or demand is not in yet): no
     // gauge, rather than the forecast's average train in its place (T-230, Anita); striped as

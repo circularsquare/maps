@@ -404,7 +404,12 @@ function DefaultHeadways({ id, n, auto }: { id: string; n: number; auto: readonl
     </div>
   );
 }
-const KIND_TITLE = { rail: "schedule.defaultTitle", tram: "schedule.defaultTitleTram", fast: "schedule.defaultTitleFast", bus: "schedule.defaultTitleBus", ferry: "schedule.defaultTitleFerry" } as const;
+const KIND_TITLE = {
+  rail: "schedule.defaultTitle", tram: "schedule.defaultTitleTram", fast: "schedule.defaultTitleFast",
+  monorail: "schedule.defaultTitleMonorail", rubberTyred: "schedule.defaultTitleRubberTyred",
+  maglev: "schedule.defaultTitleMaglev", cable: "schedule.defaultTitleCable",
+  bus: "schedule.defaultTitleBus", ferry: "schedule.defaultTitleFerry",
+} as const;
 
 /** T-3521: the schedule panel's table body: a Weekdays section and a Weekends section, each a row a
  * row of the line's (T-3542). Today's kind of day bolds its row now (`now`), as the line panel does, and has `crowd`'s dots;

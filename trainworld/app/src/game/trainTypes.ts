@@ -27,6 +27,10 @@ export const pickable = (type: TrainType | undefined): boolean => !!type && TRAI
 /** The player's pick behind a line's type, "train" where the stops give the type. */
 export const pickOf = (type: TrainType | undefined): TrainType | undefined => (type && !pickable(type) ? "train" : type);
 
-/** The default headways a new line of this type takes (`NewHeadways`). */
-export type HeadwayKind = "rail" | "fast" | "tram";
-export const headwayKind = (type: TrainType | undefined): HeadwayKind => (type === "tram" ? "tram" : type === "highSpeed" || type === "maglev" ? "fast" : "rail");
+/** Train and high speed keep their original save keys. */
+export const HEADWAY_KEYS = {
+  train: "rail", hsr: "fast", tram: "tram", bus: "bus", ferry: "ferry",
+  monorail: "monorail", rubberTyred: "rubberTyred", maglev: "maglev", cable: "cable",
+} as const satisfies Record<TransitMode, string>;
+export type HeadwayKind = typeof HEADWAY_KEYS[TransitMode];
+export const headwayKind = (type: TrainType | undefined): HeadwayKind => HEADWAY_KEYS[modeOfLineType(LINE_TYPE_OF[type ?? "train"])];

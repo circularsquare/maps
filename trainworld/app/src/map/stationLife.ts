@@ -36,7 +36,7 @@ import { lineNote, popsFor, StationSound } from "./stationSound";
 import { stationZone } from "../game/listScope";
 import { moneyState } from "../game/money";
 import { zonesLoaded } from "../game/zones";
-import { profileLine, profileRun } from "./profiles";
+import { nextTrip, profileLine, profileRun } from "./profiles";
 import { hidden, stationOff } from "./visibility";
 
 /** Samples a second. */
@@ -257,7 +257,10 @@ export function startStationLife(map: MlMap, overlay: Overlay, post: (notes: Rec
     if (board) {
       const stretch = (seg: number) => run0Stretch(vl.line.stops, st.backRun, run, seg);
       const before = k > 0 ? tripLoad(board, i, stretch(k - 1)) : 0;
-      const after = k < n - 1 ? tripLoad(board, i, stretch(k)) : staysOn ?overlay.renderer.tripStands?.[i * 4 + 3] ?? 0 : 0;
+      const r = overlay.renderer;
+      const j = staysOn ? nextTrip(r.trips, r.tripEnds, r.tripNexts, i) : -1;
+      const after = k < n - 1 ? tripLoad(board, i, stretch(k)) : !staysOn ? 0
+        : (j >= 0 ? tripLoad(board, j, run0Stretch(vl.line.stops, st.backRun, st.runsOn![run], 0)) : null) ?? before;
       if (before !== null && after !== null) {
         const b = q >= 0 ? boardedAt(board, q, tEpoch) : { boarded: 0, waited: 0, left: 0 };
         on = b.boarded;

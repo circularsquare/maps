@@ -11,7 +11,7 @@
 // - A ridership circle away from any station: the same count, for the circle's complex.
 
 import { t, tNumber } from "../i18n";
-import { capacity, crowdAt, QUEUE_STRIDE, standLoad, tripLoad } from "../game/boarding";
+import { vehicleRoom, crowdAt, QUEUE_STRIDE, standLoad, tripLoad } from "../game/boarding";
 import { clock } from "../game/clock";
 import { run0Stretch, runStops } from "../game/lineRuns";
 import { complexes } from "../game/complexView";
@@ -19,7 +19,7 @@ import { membersOf } from "../game/complexes";
 import { demandView } from "../game/demand";
 import { exact, forecast } from "../game/format";
 import type { LineInput, WorldView } from "../game/types";
-import { nameBeforeNoun, stationVehicle, vehicleCars, vehicleOf } from "../game/vehicle";
+import { nameBeforeNoun, stationVehicle, vehicleOf } from "../game/vehicle";
 import { hasUpgrade, UPGRADE, UPGRADE_TEXT } from "../game/upgrades";
 import { display, purposeFilter, shownDayPhrase } from "../game/ui";
 import { tripAt } from "./networkEval";
@@ -97,9 +97,9 @@ export function trainTip(ov: Overlay, w: WorldView, line: string, profile: numbe
   let seg = 0;
   while (seg + 1 < n - 1 && stopS[seg + 1] <= at.gone + 1) seg++;
   const atEnd = at.gone >=(stopS[n - 1] ?? Infinity) - 1;
-  const load = r.board && i >= 0 ? tripLoad(r.board, i, run0Stretch(l.stops, st.backRun, run, seg)) : null;
+  const load = r.drawn && i >= 0 ? tripLoad(r.drawn, i, run0Stretch(l.stops, st.backRun, run, seg)) : null;
   const own = load !== null && atEnd ? standLoad(r.tripStands, i, clock.now() - r.tripsEpoch) : load;
-  const { crush } = capacity(vehicleCars(st));
+  const { crush } = vehicleRoom(st);
   // full: drawn with a red edge (T-207)
   // T-324: a new or changed line's first figures, from an estimate the solve is still refining
   const est = !!demandView.peek()?.lines.get(l.id)?.estimate;

@@ -444,7 +444,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   it is on existing track. A third line names the roughest terrain class charged with its
   surcharge ("Mountains +3.0x", "Hills +1.2x", "Hills +0.5x") and "Water +2.5x" when the segment
   crosses water, and the roads it crosses at ground level with what they add ("12 crossings
-  +$72M" beside the road icon, 6.4) [T-2226], each with an icon. The crossings chip is coloured by
+  +$72M" beside the road icon, 6.4) [T-2226], each with an icon. Both the tag and the blueprint price breakdown omit terrain and water charges of zero. The crossings chip is coloured by
   what they make cheapest for the segment's stretch at ground level (its length from the ghost's
   heights, the route's mean terrain surcharge): tan where a viaduct would cost less (cut and cover
   costs the same), light red-brown where a bored tunnel would, else at grade, the tan thinned toward
@@ -902,7 +902,7 @@ switch on, the track tool follows the real network the layer draws.
   until its replacement arrives. With trips off, a failed load or only zones outside that set,
   the tag omits the row if it has no count.
   A refused spot shows only the reason. Two thin rings at 1 km and
-  2 km of ground distance (0.5 and 1 km for a tram stop, T-3001; one at 500 m for a bus station), each labelled at its top, follow the spot under the ghost
+  2 km of ground distance (0.5 and 1 km for a tram stop or cable car station, T-3001; one at 500 m for a bus station), each labelled at its top, follow the spot under the ghost
   (`stationRings` in `map/tools.ts`, an SVG layer, fixed grey ink at 35%).
 - **On open ground** [T-794, T-907; taken out by T-1820, back with T-3999 at players' asking; `map/stationFree.ts`]:
   with the pointer further than the snap radii from track and nodes, a ring marks the spot and the tag says "Click to

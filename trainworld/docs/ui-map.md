@@ -721,7 +721,7 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   in 2-32 equal parts, `run_samples`), so trains, trams and buses are drawn on their track or road.
   A click on any car selects the train unless a higher layer such as a station takes it (see [Picking](#picking)).
 - **Cable cars** [T-7883]: a cabin is a rounded square, 0.7 of a train's width (3 m once that is wider), filled by its
-  riders of 10. Cabins are drawn only from zoom 14, where trains show their cars; further out they would run together. A
+  share of the 10 seats in one band (3 riders fill 30%, full has a red edge). Cabins are drawn only from zoom 14, where trains show their cars; further out they would run together. A
   cabin creeps through each station and, at the last one, goes round to the other cable in a half circle. It turns at the
   platform's middle, where the line's color ends on both cables. Zooming out past 14 ends following a cabin.
 - **On its own track** [T-6201]. Each sample and bend point gives the train's rail position. On paired tracks
@@ -822,7 +822,13 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   (track-and-service.md 6.2), so the drawn wait changes no run time, boarding or demand.
 - **How full** [T-103, T-207, T-218, T-230, T-2186]: the core fills from its back like a gauge across the
   whole consist, in the dark shade of the line colour (48% of the line RGB) over an 18% white tint.
-  Half full is every seat taken, full is the rated load (160 a car, 100%), from the boarding account
+  **Shown riders** [T-8212]. Each departure of any vehicle varies by a stable fraction from -1 to 1 of
+  1.5 times the square root of its riders, limited by the nearer boundary (zero, rated or half a rider
+  below crush), also bounded at the panel's crowded mark half a rider over rated. Empty and full stay fixed.
+  The gauge, hover, panel and disembarking figures use the displayed load. Boardings at upcoming stops,
+  statistics, money and station activity use the boarding account. The typical vehicle uses the account
+  too, except at the last stop where it averages the displayed departing loads.
+  Apart from cabins, half full is every seat taken, full is the rated load (160 a car, 100%), from the boarding account
   ([track-and-service.md](track-and-service.md) 6.6): this train's riders on the stretch it is
   drawn on, empty at its last stop. Past 100% a second band, the dark shade 65% of the way to the
   warning red, fills from the back again, whole at crush (240 a car, 150%), where the train has a

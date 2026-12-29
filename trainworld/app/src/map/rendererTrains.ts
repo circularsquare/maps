@@ -1,6 +1,6 @@
 // Train GPU slot tables, staging, trip buffer sync, and transform-feedback probe (T-5108, moved out of renderer.ts).
 
-import { readBoardHour, trainStands } from "../game/boarding";
+import { readBoardHour, shownLoads, trainStands } from "../game/boarding";
 import { linesById, world } from "../game/world";
 import type { WorldView } from "../game/types";
 import { placeRefs } from "./bandConstants";
@@ -365,10 +365,12 @@ export function sync(rnd: NetworkRenderer, time: number): number {
     gl.bindBuffer(gl.ARRAY_BUFFER, rnd.loadBuf);
     gl.bufferData(gl.ARRAY_BUFFER, offs?.length ? offs : new Float32Array(Math.max(1, t.data.length / 2) * 2).fill(-1), gl.DYNAMIC_DRAW);
     const w = world.peek(), lines = w && linesById(w);
-    const stands = t.board ? trainStands(t.board, t.data, t.ends ?? null, t.nexts ?? null, (line) => {
+    const lineOf = (line: number) => {
       const l = lines?.get(String(line)), st = l && w!.lineStats[l.id];
       return st ? { stops: l.stops, st } : null;
-    }) : null;
+    };
+    const drawn = t.board ? { ...t.board, loads: shownLoads(t.board, t.data, lineOf) } : null;
+    const stands = drawn ? trainStands(drawn, t.data, t.ends ?? null, t.nexts ?? null, lineOf) : null;
     gl.bindBuffer(gl.ARRAY_BUFFER, rnd.standBuf);
     gl.bufferData(gl.ARRAY_BUFFER, stands ?? new Float32Array(Math.max(1, t.data.length / 2) * 4), gl.DYNAMIC_DRAW);
     // where each stands at its ends (T-2980), -1 none
@@ -380,11 +382,12 @@ export function sync(rnd: NetworkRenderer, time: number): number {
     rnd.lagDirty = true;
     rnd.lagBufStale = false;
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    if (t.board?.loads.length) {
+    if (drawn?.loads.length) {
       if (rnd.loadTex) gl.deleteTexture(rnd.loadTex);
-      rnd.loadTex = texture(rnd, t.board.loads, "r32f", TEX_W, []);
+      rnd.loadTex = texture(rnd, drawn.loads, "r32f", TEX_W, []);
     }
     rnd.board = t.board ?? null;
+    rnd.drawn = drawn;
     if (rnd.fullTraffic) rnd.writeFull(); // view: crowdedMarks
     rnd.tripEpoch = epoch;
     rnd.tripVersion = t.version;

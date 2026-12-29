@@ -18,8 +18,8 @@ import { zonesLoaded } from "./zones";
 import { LINE_TYPE_BY_ID } from "./modes";
 import { t } from "../i18n";
 
-/** In bar order: Anita's teal to blueish purple (T-3695). */
-export const TRANSIT_TYPES = ["ferry", "monorail", "cable", "tram", "rubberTyred", "maglev", "metro", "train", "hsr", "intercity", "bus"] as const;
+/** In bar order: raspberry farthest from car red, then teal to blueish purple (T-3695). */
+export const TRANSIT_TYPES = ["cable", "ferry", "monorail", "tram", "rubberTyred", "maglev", "metro", "train", "hsr", "intercity", "bus"] as const;
 /** What lines, departures and the statistics tell lines by. */
 export type LineType = typeof TRANSIT_TYPES[number];
 /** What track, stations, the map's Show and owned cars go by: metro and intercity run as trains there. */
@@ -28,7 +28,8 @@ export type TransitMode = Exclude<LineType, "metro" | "intercity">;
  * intercity are their icon colours, near train's and high speed's: every bar's hover names the types (Anita, 12-27).
  * The others are at least 15
  * apart in OKLab (x100) from each other and 17 from walking's green (notes/T-3695.md). Monorail is the exception: it is
- * 21 from ferries and 19 from walking but 10 from trams, as teal to purple already holds five (notes/T-8001.md). Rubber-tyred's is a guess between tram's and train's. */
+ * 21 from ferries and 19 from walking but 10 from trams, as teal to purple already holds five (notes/T-8001.md). Rubber-tyred's is a guess between tram's and train's.
+ * Cable is 16.5 or more from the car reds and 13.7 from bus purple, at the opposite end of the transit bar. */
 export const TRANSIT_COLOURS: Record<LineType, string> = {
   metro: LINE_TYPE_BY_ID.metro.colour,
   intercity: LINE_TYPE_BY_ID.intercity.colour,
@@ -37,7 +38,7 @@ export const TRANSIT_COLOURS: Record<LineType, string> = {
   tram: "#72c2f2",
   rubberTyred: "#2f77c9",
   maglev: LINE_TYPE_BY_ID.maglev.colour,
-  cable: "#32adc8",
+  cable: "#c53998",
   train: "#1e3ce6",
   hsr: "#1d2a8c",
   bus: "#9145d2",

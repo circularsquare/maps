@@ -11,10 +11,10 @@ import type { LineInput } from "../../game/types";
 import { linesById, stationNames, world } from "../../game/world";
 import { live } from "../../map/live";
 import { tripAt } from "../../map/networkEval";
-import { accountVersion, capacity, standLoad, tripLoad } from "../../game/boarding";
+import { accountVersion, vehicleRoom, standLoad, tripLoad } from "../../game/boarding";
 import type { LineAlight } from "../../game/riderSample";
 import { useClockQuery } from "../useClockQuery";
-import { nameBeforeNoun, vehicleCars, vehicleOf, type Vehicle } from "../../game/vehicle";
+import { nameBeforeNoun, vehicleOf, type Vehicle } from "../../game/vehicle";
 import { following, toggleFollow } from "../../map/cameraFollow";
 import { Chip, Icon, Row } from "../widgets";
 import { OneRider } from "./OneRider";
@@ -68,7 +68,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
         <p class="muted">{t("trainInspector.finished", { vehicle: vehicleOf(st) })}</p>
       )}
       {/* keyed by the train's departure day, so that midnight changes nothing in it */}
-      {at && <OnBoard key={`${l.id}:${Math.floor((dep + (st.shift ?? 0)) / 86400)}`} line={l} run={run} s={at.gone} stopS={stopS} cars={vehicleCars(st)} what={vehicleOf(st)} profile={profile} dep={dep} />}
+      {at && <OnBoard key={`${l.id}:${Math.floor((dep + (st.shift ?? 0)) / 86400)}`} line={l} run={run} s={at.gone} stopS={stopS} what={vehicleOf(st)} profile={profile} dep={dep} />}
     </>
   );
 }
@@ -78,7 +78,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
  * from the boarding account (game/boarding.ts), against seats and crush load; and the typical
  * train of the period, demand's riders on the stretch shared among the trains then.
  */
-function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: LineInput; run: number; s: number; stopS: number[]; cars: number; what: Vehicle; profile: number; dep: number }) {
+function OnBoard({ line, run, s, stopS, what, profile, dep }: { line: LineInput; run: number; s: number; stopS: number[]; what: Vehicle; profile: number; dep: number }) {
   const dm = lineDemand(line.id);
   const st = world.value?.lineStats[line.id];
   const n = stopS.length;
@@ -89,7 +89,7 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
   const r = live.overlay?.renderer;
   const i = r?.board ? r.tripIndex(profile, dep - r.tripsEpoch) : -1;
   const stretch = run0Stretch(line.stops, st?.backRun, run, seg);
-  const own = r?.board && i >= 0 ? tripLoad(r.board, i, stretch) : null;
+  const own = r?.drawn && i >= 0 ? tripLoad(r.drawn, i, stretch) : null;
   const answer = useClockQuery({ what: "lineAlight", line: line.num, run, dep },[accountVersion.value], (d) => d);
   // (an answer from before an edit changed the line's stops no longer fits)
   const nodes = line.stops.length + (st?.backRun?.length ?? line.stops.length);
@@ -98,7 +98,7 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
     const rows = (from: number) => PERIODS.map((_, k) => answer.subarray((from + k) * nodes, (from + k + 1) * nodes));
     riders = { board: rows(0), shares: rows(PERIODS.length) };
   }
-  if (own === null)
+  if (own === null || !st)
     return (
       <ul class="rows">
         <Row label={t("trainInspector.riders")}>
@@ -123,8 +123,8 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
   const aboard = atEnd ? standLoad(r!.tripStands, i, clock.now() - r!.tripsEpoch) : own;
   // T-2186: the bar runs to crush, with a mark at the seats and at the rated load (100%), and past
   // it a second band to crush
-  const { seats, rated, crush } = capacity(cars);
-  const state = t("trainInspector.state", { state: aboard <= 0.5 ? "empty" : aboard <= seats ? "seats" : aboard < crush - 0.5 ? (aboard <= rated + 0.5 ? "standing" : "crowded") : "full" });
+  const { seats, rated, crush } = vehicleRoom(st);
+  const state = t("trainInspector.state", { state: aboard >= crush - 0.5 ? "full" : aboard <= 0.5 ? "empty" : aboard <= seats ? "seats" : aboard <= rated + 0.5 ? "standing" : "crowded" });
   const pct = (x: number) => (Math.min(x, crush) / crush) * 100 + "%";
   return (
     <>
@@ -139,7 +139,7 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
             <span class="board-bar" data-tip={t("trainInspector.barTip", { aboard: exact(aboard), crush: exact(crush) })}>
               <i class="fill" style={{ width: pct(Math.min(aboard, rated)) }} />
               {aboard > rated && <i class="fill over" style={{ left: pct(rated), width: `calc(${pct(aboard)} - ${pct(rated)})` }} />}
-              <i class="seats" style={{ left: pct(seats) }} />
+              {seats < crush && <i class="seats" style={{ left: pct(seats) }} />}
               {rated < crush && <i class="seats" style={{ left: pct(rated) }} />}
             </span>
           </span>
@@ -147,7 +147,7 @@ function OnBoard({ line, run, s, stopS, cars, what, profile, dep }: { line: Line
         </li>
         <Row label={t("trainInspector.fullAt")}>{exact(crush)}</Row>
       </ul>
-      {!atEnd && riders && <TrainStops line={line} shares={riders.shares} board={b} trip={i} run={run} seg={seg} stopS={stopS} profile={profile} dep={dep} />}
+      {!atEnd && riders && <TrainStops line={line} shares={riders.shares} board={b} drawn={r!.drawn!} trip={i} run={run} seg={seg} stopS={stopS} profile={profile} dep={dep} />}
       {!atEnd && riders && demandView.value && aboard > 0.5 && <OneRider key={`${profile}:${dep}`} line={line} riders={riders} run={run} seg={seg} p={p} vehicle={what} />}
     </>
   );

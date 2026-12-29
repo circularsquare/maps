@@ -129,6 +129,7 @@ export class NetworkRenderer {
   tex: Record<TexName, WebGLTexture | null> = { phases: null, meta: null, samples: null, bendAt: null, bends: null, lines: null, colours: null, fill: null, cars: null, stretch: null, stationLine: null, platformOffsets: null, lane: null, curve: null, slevel: null, tail: null };
   /** The boarding account's hour the trip buffer holds (T-164), or null before demand has riders. */
   board: BoardHour | null = null;
+  drawn: BoardHour | null = null;
   crowds = new PlatformCrowds(0);
   crowdBuf: WebGLBuffer | null = null;
   dotCrowdBuf: WebGLBuffer | null = null;

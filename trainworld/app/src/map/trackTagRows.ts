@@ -149,9 +149,9 @@ const addText = (v: number) => v.toFixed(Math.abs(v * 10 - Math.round(v * 10)) >
 
 /** The icon and a chip for the roughest terrain class a route crosses where it is charged (T-1394),
  * with what it adds to the multiplier (T-1890; times `scale`, street tram track's half, T-2928), from
- * the preview's metres per class (`TrackApi.preview_ground`, flat to mountains); null on flat ground only. */
+ * the preview's metres per class (`TrackApi.preview_ground`, flat to mountains); null without a surcharge. */
 export function terrainFact(ground: ArrayLike<number> | undefined, scale = 1): HTMLSpanElement | null {
-  if (!ground) return null;
+  if (!ground || !scale) return null;
   const k = [3, 2, 1].find((c) => (ground[c] ?? 0) >= 1);
   if (k === undefined) return null;
   const s = document.createElement("span");
@@ -161,9 +161,9 @@ export function terrainFact(ground: ArrayLike<number> | undefined, scale = 1): H
 }
 
 /** The icon and what water adds (any level) where a route crosses water (T-1887, the preview's
- * fifth figure); null on land only. */
+ * fifth figure); null without a surcharge. */
 export function waterFact(ground: ArrayLike<number> | undefined, scale = 1): HTMLSpanElement | null {
-  if (!ground || (ground[4] ?? 0) < 1) return null;
+  if (!ground || !scale || (ground[4] ?? 0) < 1) return null;
   const s = document.createElement("span");
   s.className = "tag-fact";
   s.append(icon(WATER_PATH, t("trackTagRows.water")), chip(t("trackTagRows.waterAdds", { mult: addText(WATER_SURCHARGE * scale) }), WATER_COLOUR, 0.6));

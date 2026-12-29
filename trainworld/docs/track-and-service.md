@@ -1163,7 +1163,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **Train length** (T-733, `TrackApi::set_line_cars`, `build_line` in `service.rs`): each line
   stores its cars, 0 for the most its shortest platform fits; a new line starts at the length last
   set on any line in the game (5 cars until one is set, `NEW_LINE_CARS`, so a crowded line is the player's cue to
-  lengthen it, Anita T-2271; the save keeps it, `newCars` in its header, and a save from before T-1094 starts at 5 too) [T-1094]; headways the player made the default in the schedule window ([ui-panels.md](ui-panels.md#schedule-panel), `newHeadway` in the header) are put on each new line after it is made [T-3543]; a set length
+  lengthen it, Anita T-2271; the save keeps it, `newCars` in its header, and a save from before T-1094 starts at 5 too) [T-1094]; headways the player made the default in the schedule window ([ui-panels.md](ui-panels.md#schedule-panel), `newHeadway` in the header) apply separately to each mode [T-3543, T-8212]. Train, Metro and Intercity are choices on a single mode and share its default; a set length
   runs as set, at most that cap and its type's longest train (`max_cars`; 12 for metro), which never changes the setting either,
   so a line switched to metro and back runs its old length again [T-7984]. A platform later shortened below it caps the trains while the
   setting stays, so lengthening the platform brings the set length back. Riders a train holds

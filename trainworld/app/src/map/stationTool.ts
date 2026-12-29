@@ -8,7 +8,7 @@ import { packToLngLat } from "../game/coords";
 import { describeIssues, roomMarks } from "../game/issues";
 import { count, length, unitMetres, unitShort } from "../game/format";
 import { legsRevision, near } from "./cellLegs";
-import { stationChoice, stationKind, stationOnTram, stationTemplate, tool } from "../game/ui";
+import { stationChoice, stationKind, stationOnTram, stationTrack, stationTemplate, tool } from "../game/ui";
 import { modeShown } from "../game/modes";
 import { buswaysOf } from "./buswayLines";
 import { compass } from "../game/oneTrack";
@@ -815,9 +815,14 @@ export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<numb
   return shape;
 }
 
+function stationRingStep() {
+  const track = stationTrack.peek();
+  return track === TRACK_SPECS.tram || track === TRACK_SPECS.cable ? 0.5 : 1;
+}
+
 export function stationRings(tk: Tools, h: Snap) {
   // T-4135: a BRT station has one ring, at the bus corridor's width
-  const bus = stationKind.peek() === "bus", step = stationOnTram.peek() ? 0.5 : 1;
+  const bus = stationKind.peek() === "bus", step = stationRingStep();
   if (!tk.rings) {
     tk.rings=svgMark(tk, ["circle","text","circle","text"],true);
     tk.rings.setAttribute("class","station-rings");

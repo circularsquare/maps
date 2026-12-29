@@ -1,8 +1,5 @@
-// T-868: a selected train's next few stops with the riders getting off at each. The train's own
-// loads on each stretch come from the boarding account (game/boarding.ts); the riders getting off
-// at a stop are its load arriving times the line's alighting share there, the sim's own
-// (`Boarding::line_alight`), so the figures agree with the train's loads: arriving less getting
-// off plus boarding is the load leaving.
+// A vehicle's displayed load varies by stretch. Count boardings from the account so the
+// change in that variation cannot put extra riders on a vehicle at a stop.
 
 import { ridesOn, run0Stretch, runStops } from "../../game/lineRuns";
 import { metaAt, tripSeconds } from "../../map/profiles";
@@ -38,8 +35,8 @@ function reachAt(profile: number, s: number, from: number, to: number): number {
   return hi;
 }
 
-export function TrainStops({ line, shares, board, trip, run, seg, stopS, profile, dep }: {
-  line: LineInput; shares: Float64Array[]; board: BoardHour; trip: number; run: number; seg: number; stopS: number[]; profile: number; dep: number;
+export function TrainStops({ line, shares, board, drawn, trip, run, seg, stopS, profile, dep }: {
+  line: LineInput; shares: Float64Array[]; board: BoardHour; drawn: BoardHour; trip: number; run: number; seg: number; stopS: number[]; profile: number; dep: number;
 }) {
   const w = world.value;
   if (!w) return null;
@@ -50,7 +47,7 @@ export function TrainStops({ line, shares, board, trip, run, seg, stopS, profile
   // a circle's trip ends at its first stop again and carries on round as the next trip
   const last = st?.loop === "circle" ? n - 2 : n - 1;
   const names = stationNames(w);
-  const load = (t: number) => tripLoad(board, trip, run0Stretch(line.stops, st?.backRun, run, t)) ?? 0;
+  const load = (h: BoardHour, t: number) => tripLoad(h, trip, run0Stretch(line.stops, st?.backRun, run, t)) ?? 0;
   const net = live.overlay?.renderer.net;
   const tripS = net ? tripSeconds(net.meta, metaAt(net.meta, profile)) : 0;
   const now = clock.now() - dep;
@@ -60,13 +57,13 @@ export function TrainStops({ line, shares, board, trip, run, seg, stopS, profile
   const transfers = (s: string) => sortLines([...new Map(membersOf(cx, s).flatMap((m) => linesAt.get(m) ?? []).filter((l) => l.id !== line.id).map((l) => [l.id, l])).values()]);
   const rows: { name: string; inS: number; off: number; on: number; arriving: number; last: boolean; lines: LineInput[] }[] = [];
   for (let k = seg + 1; k <= last && rows.length < AHEAD; k++) {
-    const arriving = load(k - 1);
+    const arriving = load(drawn, k - 1);
     const at = reachAt(profile, (stopS[k] ?? 0) - 1, Math.max(0, now), tripS);
     const inS = Number.isFinite(at) ? Math.max(0, at - now) : NaN;
     const p = periodAt(clock.minute.value * 60 + shift + (Number.isFinite(inS) ? inS : 0));
     const end = k === n - 1 && !ridesOn(st, run);
-    const off = arriving * shares[p][run * line.stops.length + k];
-    const on = k === n - 1 ? 0 : Math.max(0, load(k) - (arriving - off));
+    const share = shares[p][run * line.stops.length + k], off = arriving * share;
+    const on = k === n - 1 ? 0 : Math.max(0, load(board, k) - load(board, k - 1) * (1 - share));
     rows.push({ name: names.get(stops[k]) ?? tr("trainStops.aStation"), inS, off, on, arriving, last: end, lines: transfers(stops[k]) });
   }
   if (!rows.length) return null;

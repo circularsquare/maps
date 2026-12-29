@@ -152,8 +152,8 @@ date moves nothing.
   before that), and over dead space. The zone named is the focused zone ([ui-demand-views.md](ui-demand-views.md)).
 - **Transit by mode** (`game/transitModes.ts`): with Settings' "Show transit by mode" (off
   by default) every such bar (this one and the World's, the Cities tab's, the city view's two, the far-zoomed city's
-  hover, both trip explorers') draws its transit part as ferry, monorail, cable car, tram, rubber-tired metro, maglev, metro, train, high speed,
-  intercity and bus (high speed: a line of high-speed trains), teal to blueish purple, the same in both themes and every
+  hover, both trip explorers') draws its transit part as cable car, ferry, monorail, tram, rubber-tired metro, maglev, metro, train, high speed,
+  intercity and bus (high speed: a line of high-speed trains), raspberry then teal to blueish purple, the same in both themes and every
   bubble scheme. Metro and intercity take their icon colors, close to train's and high speed's, so every hoverable bar
   names the types (Anita, 12-27: "nearly identical colors is fine. like people can just mosue over it to see the
   breakdown"); the two bars inside the far-zoomed city's hover have no names, and that city's panel has them. The hovers
