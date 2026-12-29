@@ -76,7 +76,8 @@ the render tiles are plain arithmetic, and the globe takes the same coordinates.
   game too: a ferry is never refused at 180. A save, and everything that asks for longitude and latitude, gets -180 to 180
   (`frame::fold`). The model can cut any network anywhere without changing it, and moves the cut out of the way of what is laid
   over it (`net/seam.rs`, `wasm/seam.rs`): on in the Rust tests, off in the game (`frame::seam_open`) but with a developer's
-  `?debug=1&seam=<longitude>`, which cuts every network there from the start, where nothing crosses it.
+  `?debug=1&seam=<longitude>`, which cuts every network there from the start, where nothing crosses it. A save with something over 180 is cut
+  elsewhere without the flag too (`seam_moves`).
 - **The map with a moved seam** [T-4248]. Only the clock worker knows of it. Its world units are cut where the network is
   (`cutWorld`, asked after every message by `followSeam`: when the cut moves, all it keeps drawn is read again), so a piece over
   180 is whole in them. It holds such a network round its draw anchor in every view (`netAnchor`; "Over 180" below), and round

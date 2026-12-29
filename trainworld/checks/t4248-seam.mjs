@@ -197,10 +197,14 @@ same('the lines', a.stats, b.stats);
 same('the riders', a.riders, b.riders);
 
 // the save: the same network to the byte, and the same header but for the game's clock and what it counts
-const SAVE_CLOCK = new Set(['clock']);
+// (`lineage` has the game's random name; the demand worked out so far, which --bare does not wait for)
+const SAVE_CLOCK = new Set(['clock', 'lineage', ...(BARE ? ['demandFine', 'demandBuilt'] : [])]);
 const [sa, sb] = runs.map((r) => (r.bytes.length ? gunzipSync(Buffer.from(r.bytes)) : Buffer.alloc(0)));
 const parts = (b) => { const n = b.length ? b.readUInt32LE(4) : 0; return [n ? JSON.parse(b.subarray(8, 8 + n)) : {}, b.subarray(8 + n)]; };
 const [[ha, ta], [hb, tb]] = [parts(sa), parts(sb)];
+// (the network keeps the moment of some edits, the header's `clock` to the bit)
+const f64 = (v) => { const q = Buffer.alloc(8); q.writeDoubleLE(v); return q; };
+if (ha.clock !== undefined) for (let i = ta.indexOf(f64(ha.clock)); i >= 0; i = ta.indexOf(f64(ha.clock), i + 8)) if (tb.length >= i + 8 && tb.subarray(i, i + 8).equals(f64(hb.clock))) f64(hb.clock).copy(ta, i);
 const headers = [...new Set([...Object.keys(ha), ...Object.keys(hb)])].filter((k) => JSON.stringify(ha[k]) !== JSON.stringify(hb[k])), wrong = headers.filter((k) => !SAVE_CLOCK.has(k));
 const off = ta.length === tb.length ? [...ta.keys()].filter((i) => ta[i] !== tb[i]) : [];
 console.log(`the save: a network of ${ta.length} and ${tb.length} bytes, ${off.length} of them differ (${off.slice(0, 40)}); in the header ${headers.join(', ') || 'nothing'}`);
@@ -212,10 +216,11 @@ if (b.again !== b.cut || a.again !== a.cut) fails.push(`the save opened again: d
 // every number posted, by step and kind of message, from the last of each backwards (a first one may come before the script)
 const TIMED = new Set(['saved', 'ground', 'error', 'workedFigures', 'saveSlots', 'exported', 'busy', 'working']), CLOCK = new Set(['slot', 'ms', 'timing', 'at', 'version', 'epoch', 'seq', 'serial', 'base', 'generation', 'bendGeneration', 'effectiveAt', 'why', 'anchor', 'edit', 'upTo']);
 const MAP_W = 40075016.686, NEAR = 0.1;
-const by = (r) => { const m = new Map(); for (const [step, kind, text] of r.rec) if (!TIMED.has(kind) && !(kind === 'answer' && +/"seq":(\d+)/.exec(text)[1] < 5e6)) { const k = `${step} | ${kind}${/"redone":\d+/.exec(text)?.[0] ?? ''}`; m.set(k, [...(m.get(k) ?? []), text]); } return m; };
+const by = (r) => { const m = new Map(); for (const [step, kind, text] of r.rec) if (!TIMED.has(kind) && !(kind === 'answer' && +/"seq":(\d+)/.exec(text)[1] < 5e6)) { const k = `${step} | ${kind}${(kind === 'trips' && /"epoch":\d+/.exec(text)?.[0]) || ''}`; m.set(k, [...(m.get(k) ?? []), text]); } return m; };
 const [ma, mb] = [by(a), by(b)], worst = new Map();
 let numbers = 0, now = '';
 const note = (path, d, x, y) => { const w = worst.get(path) ?? { n: 0, d: 0, steps: new Set() }; w.n++; w.steps.add(now); if (d >= w.d) Object.assign(w, { d, x, y }); worst.set(path, w); };
+// (`board`: the trips' riders, there once the demand is, which --bare does not wait for)
 const compare = (x, y, path) => {
   if (typeof x === 'number' && typeof y === 'number') {
     numbers++;
@@ -225,11 +230,11 @@ const compare = (x, y, path) => {
     if (d > 1e-3) note(path, d, x, y);
   } else if (x && y && typeof x === 'object' && typeof y === 'object') {
     if (Array.isArray(x) && x.length !== y.length) note(`${path}.length`, Infinity, x.length, y.length);
-    else for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (!CLOCK.has(k) && !/(Ms|Max)$/.test(k) && k !== 'moneyPatch' && !(k === 'patch' && path.endsWith('.net'))) compare(x[k] ?? null, y[k] ?? null, Array.isArray(x) ? `${path}[]` : `${path}.${k}`);
+    else for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (!CLOCK.has(k) && !/(Ms|Max)$/.test(k) && k !== 'moneyPatch' && !(BARE && k === 'board') && !(k === 'patch' && path.endsWith('.net'))) compare(x[k] ?? null, y[k] ?? null, Array.isArray(x) ? `${path}[]` : `${path}.${k}`);
   } else if (x !== y && !(path.startsWith('trips') && (x === null || y === null))) note(path, Infinity, x, y); // (riders come with the trips or after them)
 };
-// (a network in full ahead of its rows, and trips of an hour the clock is at the end of, come or not by the time there is)
-const EITHER = /\| (netAhead|trips("redone":\d+)?)$/;
+// (a network ahead of its rows, trips sent again and what the demand is told come once or not for several edits, by the time there is)
+const EITHER = /\| (netAhead|snapshot|trips("epoch":\d+)?)$/;
 let missing = 0;
 for (const k of new Set([...ma.keys(), ...mb.keys()])) {
   const x = ma.get(k) ?? [], y = mb.get(k) ?? [];
@@ -241,8 +246,8 @@ for (const k of new Set([...ma.keys(), ...mb.keys()])) {
     continue;
   }
   now = k.split(' | ')[0];
-  // (of the states of one step the last: how many come before it is a matter of time)
-  for (let i = 1; i <= (k.endsWith('| state') ? 1 : Math.min(x.length, y.length)); i++) compare(JSON.parse(x.at(-i)), JSON.parse(y.at(-i)), k.split('| ')[1]);
+  // (of the states and an hour's trips of one step the last: how many come before it is a matter of time)
+  for (let i = 1; i <= (/\| (state|trips.*)$/.test(k) ? 1 : Math.min(x.length, y.length)); i++) compare(JSON.parse(x.at(-i)), JSON.parse(y.at(-i)), k.split('| ')[1]);
 }
 // a segment's words: an angle in 32767ths, none at a point where two tracks meet (the last bit says which); a place in 256ths; a
 // schematic's shape is cut to its corners within 15 m, and the last bit says which of two corners as far out is kept

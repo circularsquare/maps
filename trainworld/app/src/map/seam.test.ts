@@ -2,7 +2,9 @@
 // network cut at 180 is, and whatever the clock worker posts of it lies in -180 to 180.
 import "../game/bubbleTestEnv";
 import { foldRows, foldX, makeFrame, nearX } from "../game/frame";
-import { anchorWanted, cutWorld, fromCut, makeAnchor, netAnchor, toLngLat, toLocal, WORLD_ANCHOR, worldToLocal } from "./geo";
+import { alongLine, anchorWanted, askedAnchor, cutWorld, fromCut, makeAnchor, netAnchor, toLngLat, toLocal, WORLD_ANCHOR, worldToLocal } from "./geo";
+import { buildingAt } from "../game/buildings";
+import { groundDist, lngLatToPack } from "../game/coords";
 import { foldMovePlan, parseMovePlan } from "./movePlan";
 
 function same(got: unknown, want: unknown, what: string) {
@@ -68,4 +70,22 @@ const flat = (v: unknown): number[] => typeof v === "number" ? [v] : v && typeof
 const folded = flat(parsed(foldMovePlan(plan(plane)))), want = flat(parsed(plan(0)));
 same(folded.length, want.length, "the move plan's numbers");
 close(folded, want, 2e-3, "the move plan");
+
+// the page pans as the cut moves: it asks for an anchor it numbers as the one the worker has just made, and for the next
+const held = makeAnchor(-74, 40, 6, true, 100), to = (lng: number, version: number) => ({ lng, lat: 40, version, round: false });
+const one = askedAnchor(to(-60, 6), held, 1)!, two = askedAnchor(to(-50, 7), one, one.version - 6)!;
+same([one.lng, one.version, two.lng, two.version], [-60, 7, -50, 8], "both pans are taken");
+same(askedAnchor(to(-60, 6), held, 0), null, "one overtaken by an opening is not");
+same(askedAnchor(to(-60, 9), held, 1)!.version, 9, "a later one keeps its number");
+
+// a line's stops, over 180 or not
+same(alongLine([179, -179, -178]), [179, 181, 182], "east over 180");
+same(alongLine([-179, 179, 178]), [-179, -181, -182], "west over 180");
+same(alongLine([-74, 0, 100]), [-74, 0, 100], "elsewhere as they are");
+
+// a building over 180, its outline running on, under a point on either side of it
+const by180 = (m: number) => plane / 2 + m, hall = { id: 3, corners: [by180(-50), 0, by180(50), 0, by180(50), 80, by180(-50), 80], members: [], name: "", built: true } as unknown as Parameters<typeof buildingAt>[0][number];
+same([-20, 20 - plane, 70 - plane].map((m) => buildingAt([hall], by180(m), 40)?.id ?? null), [3, 3, null], "a click on a building over 180");
+const [e0, e1] = [lngLatToPack(179.999, 0), lngLatToPack(-179.999, 0)];
+close([groundDist(e0.x, e0.y, e1.x, e1.y)], [222.4], 1, "ground metres over 180");
 console.log("PASS seam");
