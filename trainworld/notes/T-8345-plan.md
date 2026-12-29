@@ -24,7 +24,7 @@ every other achievement. Nothing new runs per edit except two small checks on th
 | 3 | `tourist` | Tourist | attractions within 500 m of a served station (below) | each final result |
 | 4 | `equator` | Equator | a piece of the line's path whose ends have latitudes of different sign | per changed line, `netPartOf` |
 | 5 | `town` | Trains town | a zone view with `tripsPerDay` under 1M and `split.train` of 20 or more | each final result, in the loop over built cities |
-| 6 | `oneSeat` | One seat ride | `railTripsPerDay` of 10M or more, transfers per trip under 0.1 | each final result |
+| 6 | `oneSeat` | One seat ride | `railTripsPerDay` of 10M or more, transfers per trip under 0.2 | each final result |
 | 7 | `everything` | Everything station | the modes of the running lines at one complex | each final result |
 | 8 | `octuple` | Octuple tracks | used tracks side by side (below) | each final result |
 | 9 | `cableCity` | Cable car city | `boardingsByMode` with one more mode, cable, at 6% | each final result |
@@ -153,7 +153,7 @@ node trainworld/checks/gates.mjs --change feature
   `edgePts` isn't there yet.
 - `running` handed to `placeFeats` is `w.running` and `w.buses` together (ferries sit in `w.buses`); buses still don't count for Stations world and Tourist.
 - `attractionsNear`: scale the cell's width by cos(latitude), as busLinks.ts does.
-- Two thresholds are asked (12-29: Stations world, a-2026-12-29-57 One seat ride): read Anita's answers in the task or the asks log before building.
+- **Both thresholds are settled (Anita, 12-29): Stations world is 1,000 stations ("ok lets raise to 1000"), One seat ride is under 0.2 transfers per trip ("okay lets do 0.2").** Wherever this plan still says 300 or 0.1, these count.
 
 ## Production files
 
