@@ -2,6 +2,16 @@
 
 Anita, 12-29: "idk when it feels choppy. but its jst on big saves. maybe i could just play normally and we could record everything?"
 
+## Calls of 12-29 (orchestrator, after notes/T-8269-check.md; they win over the text below)
+
+1. **Step 7 is dropped.** 8800's build tools stay as they are: extra files there could be published with the game. When a file comes in, that commit is built apart with `--sourcemap hidden`, as perf_bench does. So `diag_report.mjs --dist <folder>` matches a script by its name without the hash when the hash differs, says so in one line, and refuses if two files fit.
+2. A script's file is kept as `assets/<name>.js`, without address or query.
+3. `freezeTrace.ts` imports nothing from the map or the panels (demandClient.ts reaches it, and its imports are part of the trips' cache key). `main.ts` hands in one function that returns what the player was doing, the way `setDemandSnapshot` is handed in. `frameTrace.ts` is started from `main.ts` only while recording.
+4. Stop recording disconnects the observer and cancels the loop.
+5. Step 4: the worker already sums `trains:steady:*` for the session. The minute's event carries how much each of hide, back and jump grew in that minute. They are the drawn trains' own corrections; clock re-bases are not in them.
+6. The unit test's comment cites a real heading: make "Freeze diagnostics" a `####` heading in architecture.md.
+7. Two short game checks, with and without the flag, are approved.
+
 **Rule.** While the freeze recorder is on (`?diagnostics=1`), every slow frame is kept with what ran in it and what the player was doing, and every minute of play has a count of its frames. With the recorder off nothing runs: no observer, no frame loop. Exceptions: none.
 
 **Simplest model.** The recorder that exists (`game/freezeTrace.ts` on the page, `workers/freezeTrace.worker.ts` for the log) gets one more source. No second log, no upload, no new button: she plays, then Download diagnostics as today.
@@ -32,6 +42,6 @@ Anita, 12-29: "idk when it feels choppy. but its jst on big saves. maybe i could
 - `trainworld/app/src/game/frameTrace.ts` (new)
 - `trainworld/app/src/workers/freezeTrace.worker.ts`
 - `trainworld/tools/diag_report.mjs`
-- `trainworld/tools/ops/snap8800.py`
+- `trainworld/app/src/main.ts`
 - `trainworld/docs/architecture.md`
 - `trainworld/docs/code-map.md`
