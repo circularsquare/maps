@@ -8,6 +8,12 @@ station takes two edge ends, one each way), or several side by side where its tr
 platform tracks than one (PLAT_LOAD: a terminus fed by one pair, London Bridge, Clapham
 Junction); where more than one end or platform meets on a side, a junction node stands past the
 platforms' end, as the drawing tool puts one (nearer, where the next node that side is closer).
+A line that runs through a junction leaves it by another side than it came in; it reverses only where the real line
+does. Where lines run between a junction's ends in a way two sides can't hold (three ends, a line between each two),
+it is built end by end (`arms`, T-8240): a junction node on each end's own track, facing along it, and a track of its
+own between two of them for each pair of ends with a line, with its own platforms halfway where lines stop. Lines that
+end there, or turn back at the stop on one end, get a dead-end track straight on from it. The other groups with a pair
+beside one of its ends are built the same way, so the pairs leave it in the order they lie on their piece.
 A line end with under TURN_CLEAR between its platform and the next node or platform, where trains
 turn, stands farther out by what is missing, its track running on past the stop (T-8135).
 A group with no stops is one
@@ -19,7 +25,7 @@ platform tracks) carries `beside`: [its group, its place across], which `realsav
 nodes and stretches of edge on their real levels (T-1773). Every edge is grade separated (`sep`).
 
 No node gets more than a game node's 8 edge ends (MAX_PORTS), the limit a player's junction has too
-(T-3790), and no line turns back where a player's line couldn't:
+(T-3790):
 - A group with no stops and more than 8 ends is split (`fabric`): on each side, junctions of at most
   FABRIC_G neighbouring ends (in order across the heading), each joined to the other side's junctions
   its lines run to by as many links as their trains need (PLAT_LOAD a link: one direct edge, then more
@@ -27,9 +33,6 @@ No node gets more than a game node's 8 edge ends (MAX_PORTS), the limit a player
   junction it links to. Each move keeps to one link, binned by load.
 - A station side with 8 ends or more leaves half its junction's ports for platforms and takes its ends
   on the rest, neighbouring ends sharing a port through a fan farther out (`fan_out`).
-- A line turning back at a stop-less node with two or more ends (which the game refuses) turns as a
-  player's line does, at a track end: a short dead end (half its longest train plus STUB_CLEAR) leaves
-  the node on the other side, and the line runs into it and back.
 A group that needs none of these is built exactly as before."""
 import math
 from collections import Counter, defaultdict
@@ -42,6 +45,9 @@ BRANCH_CLEAR = 20.0
 TURN_CLEAR = BRANCH_CLEAR + 10
 JUNCTION_MIN = 15.0
 LEAD_TURN_COS = math.cos(math.radians(45))
+# T-8240: a piece from a junction built arm by arm keeps its points up to its other end, so a lead there that strays off the
+# piece this far ends, at LEAD_MIN or more
+LEAD_STRAY, LEAD_MIN = 4.0, 15.0
 NUDGE = 6.0
 LEVEL = -1
 LEAD_MAX = 80.0
@@ -51,11 +57,10 @@ MAX_PORTS = 8
 DWELL_S, MARGIN_S, PASSING_S, TURN_S, TRAM_TURN_S = 30.0, 60.0, 40.0, 180.0, 120.0
 SECTION_S = 144.0
 PLAT_LOAD = 0.8
-# T-3790: a split junction's junctions stand at most LINK_OFF either side of its centre; a fan at most
-# FAN_OFF beyond its junction; a turn-back stub reaches half the longest train turning plus STUB_CLEAR
+# T-3790: a split junction's junctions stand at most LINK_OFF either side of its centre (T-8240: so do the arms' nodes of
+# one built arm by arm where nobody stops); a fan at most FAN_OFF beyond its junction
 LINK_OFF = 40.0
 FAN_OFF = 40.0
-STUB_CLEAR = 40.0
 # at most this many neighbouring ends to a junction of a split one (fewer where the links need the ports)
 FABRIC_G = 3
 
@@ -190,10 +195,19 @@ def track_model(doc, polys, net, farther=frozenset()):
             return (turn + MARGIN_S) / (2 if dead else 1)
         return DWELL_S + MARGIN_S
 
+    def tram_only(g):
+        return bool(visits[g]) and all(lines[li].get("kind") == "tram" for li, *_ in visits[g])
+
+    def station_of(stops, tram):
+        """A stopping group's station, and its platforms' length: its longest train's."""
+        li, k = stops[0]
+        return stations[lines[li]["stops"][k]], platform_len(max(lines[li]["cars"] for li, _ in stops), tram=tram)
+
     nodes, edges = [], []
     placed, reoriented = [], []
     g_chain, g_side, node_of, plat_of = {}, {}, {}, {}
-    fan_up, link_edges, stub_of, route_of = {}, [], {}, {}
+    fan_up, link_edges, route_of = {}, [], {}
+    arm_head, leg_edges = {}, []
 
     def across(e, base, perp):
         """Where an end lies across the heading, HEAD_M out from the node."""
@@ -319,7 +333,146 @@ def track_model(doc, polys, net, farther=frozenset()):
         st["junctions split (over 8 ends)"] += 1
         st["nodes at split junctions"] += len(set(jn.values()))
 
+    def colour(ends):
+        """The ends in sets that lines join, each set on two sides (0, 1), and whether every line running through
+        changes side. A line turning back on its own arm (the same end, or the other pair of it) can't, and needn't."""
+        sets, seen, ok = [], set(), True
+        for e0 in sorted(ends, key=lambda e: -len(through[e])):
+            if e0 in seen:
+                continue
+            comp, todo = {e0: 0}, [e0]
+            while todo:
+                a = todo.pop()
+                for b in through[a]:
+                    if b not in comp:
+                        comp[b] = 1 - comp[a]
+                        todo.append(b)
+                    elif comp[b] == comp[a] and (a[0], a[2]) != (b[0], b[2]):
+                        ok = False
+            seen |= comp.keys()
+            sets.append(comp)
+        return sets, ok
+
+    def share(moves, side, dead, most, tram):
+        """How many platform tracks the moves' trains need, at most `most`, and the one each visit takes: a move's
+        lines (same ends, stopping or not) keep to one."""
+        def hold_s(m, li, j):
+            # the platform track, or the edge to it from the junction, which a train holds as
+            # long as a section of its piece (docs 6.2), whichever is longer
+            occ = clines[li]["occ"]
+            sec = max([occ[x] for x in (j - 1, j) if 0 <= x < len(occ)], default=SECTION_S)
+            return max(platform_s(*m, side, dead, tram=tram), sec)
+        mload = {m: sum(max(clines[li]["tph"][:2]) * hold_s(m, li, j) for li, j in v) / 3600 for m, v in moves.items()}
+        n = min(max(1, math.ceil(sum(mload.values()) / PLAT_LOAD - 1e-9)), most, len(moves))
+        if n > 1:
+            st["stations with more than one platform track"] += 1
+            st["platform tracks added"] += n - 1
+        bins, track = [0.0] * n, {}
+        for m in sorted(moves, key=lambda m: -mload[m]):
+            k = int(np.argmin(bins))
+            bins[k] += mload[m]
+            for v in moves[m]:
+                track[v] = k
+        return n, track
+
+    def lay_platforms(mid, perp, n, plat, s):
+        """n platform tracks of a station side by side about mid: their nodes."""
+        first = len(nodes)
+        for k in range(n):
+            q = mid + perp * PAIR_GAP * (k - (n - 1) / 2)
+            nodes.append({"xy": q.round(3).tolist(), "level": LEVEL, "station": {"platform": plat, "name": s["name"], "key": s["key"]}})
+        return list(range(first, len(nodes)))
+
+    def arms(g, ends):
+        """T-8240: a junction whose arms can't lie on two sides, built arm by arm: a node on each arm's own track, and a
+        track for each pair of arms with a line (a leg) and for each arm where lines end or turn back. False, with
+        nothing laid, where it can't be."""
+        legs = defaultdict(lambda: defaultdict(list))  # (arm, arm), or (arm,) for an end track -> its moves' visits
+        for li, j, a, b, stop in visits[g]:
+            if a is not None and b is not None and a != b:
+                if (a[0], a[2]) == (b[0], b[2]):
+                    st["junctions not built arm by arm (a line changes pair and turns)"] += 1
+                    return False
+                legs[tuple(sorted((a, b)))][(a, b, stop)].append((li, j))
+            elif stop:
+                legs[(a or b,)][(a, b, stop)].append((li, j))
+        n_legs = Counter(e for k in legs for e in k)
+        if max(n_legs.values(), default=0) >= MAX_PORTS:
+            st["junctions not built arm by arm (over 8 ends)"] += 1
+            return False
+        stops, tram = gstops.get(g, []), tram_only(g)
+        if stops:
+            s, plat = station_of(stops, tram)
+        base = np.array([pair_poly[e[:2]][0] if e[2] == 0 else pair_poly[e[:2]][-1] for e in ends]).mean(0)
+        node = {}
+        for e in ends:
+            line = LineString(pair_poly[e[:2]][::-1] if e[2] == 1 else pair_poly[e[:2]])
+            # under half the piece, so the nodes at the two ends of a short block can't cross
+            off = min(plat / 2 + TURN_CLEAR if stops else LINK_OFF, 0.4 * line.length)
+            if stops and off < plat / 2 + BRANCH_CLEAR:
+                st["junctions inside a platform's clearance (no room)"] += 1
+            u = np.subtract(line.interpolate(min(off + 10, line.length)).coords[0], line.interpolate(max(off - 10, 0)).coords[0])
+            arm_head[e] = u / max(np.hypot(*u), 1e-9)
+            node[e] = node_of[e] = len(nodes)
+            nodes.append({"xy": np.round(line.interpolate(off).coords[0], 3).tolist(), "level": LEVEL, "station": None})
+        free = {e: MAX_PORTS - 1 - n_legs[e] for e in ends}
+        trains = {k: sum(max(clines[li]["tph"][:2]) for v in m.values() for li, _ in v) for k, m in legs.items()}
+        for k in sorted(legs, key=lambda k: -trains[k]):  # the busiest first to the ports left
+            moves, a, b = legs[k], k[0], k[-1]
+            A, B = np.array(nodes[node[a]]["xy"]), np.array(nodes[node[b]]["xy"])
+            if a != b and not any(stop for _, _, stop in moves):
+                leg_edges.append((node[a], node[b], -arm_head[a], arm_head[b], None))
+                for (p, q, _), vs in moves.items():
+                    route_of.update({v: [node[p], node[q]] for v in vs})
+                continue
+            if a == b:
+                # the platform past the room its trains turn in, as at any line end
+                more = TURN_CLEAR if any((li, line_stops[li][j]) in farther for v in moves.values() for li, j in v) else 0
+                h = -arm_head[a]
+                mid = A + (plat + TURN_CLEAR + more) * h
+            else:
+                h = (B - A) / max(np.hypot(*(B - A)), 1e-9)
+                mid = 0.25 * A + 0.5 * base + 0.25 * B
+            n, track = share(moves, {a: 0, b: 1}, a == b, 1 + min(free[a], free[b]), tram)
+            for e in k:
+                free[e] -= n - 1
+            perp = np.array([-h[1], h[0]])
+            while any(np.hypot(*(mid - q)) < NUDGE for q in placed):
+                mid = mid + 8.0 * perp
+            sids = lay_platforms(mid, perp, n, plat, s)
+            placed.extend(np.array(nodes[sid]["xy"]) for sid in sids)
+            for i, sid in enumerate(sids):
+                beside = [f"a{sids[0]}", i] if n > 1 else None
+                leg_edges.append((node[a], sid, -arm_head[a], h, beside))
+                if a != b:
+                    leg_edges.append((sid, node[b], h, arm_head[b], beside))
+            plat_of.update({v: sids[i] for v, i in track.items()})
+        g_chain[g] = ([], [])
+        # each arm a side of its own; `arm_head` has the headings
+        g_side[g] = (None, {e: i for i, e in enumerate(ends)})
+        by_arms.append(s["name"] if stops else "a junction")
+        return True
+
+    by_arms = []
+    coloured = {g: colour(ends) for g, ends in groups.items()}
+    # the groups to build arm by arm: those two sides can't hold, and any with a pair beside one of their arms. A
+    # station at the junction's middle has a heading between its arms', which would swing its pair across the others
+    at_end = defaultdict(set)
     for g, ends in groups.items():
+        for pid, _, end in ends:
+            at_end[(pid, end)].add(g)
+    armed, todo = set(), [g for g, (_, crosses) in coloured.items() if not crosses]
+    while todo:
+        g = todo.pop()
+        if g not in armed:
+            armed.add(g)
+            todo += [h for pid, _, end in groups[g] for h in at_end[(pid, end)]]
+    for g, ends in groups.items():
+        sets, crosses = coloured[g]
+        if g in armed and arms(g, ends):
+            continue
+        if not crosses:
+            st["through moves that cannot all be on opposite sides"] += 1
         pts = np.array([pair_poly[e[:2]][0] if e[2] == 0 else pair_poly[e[:2]][-1] for e in ends])
         us = [along_dir(pair_poly[e[:2]], e[2] == 1) for e in ends]
         h0 = math.atan2(us[0][1], us[0][0])
@@ -331,18 +484,7 @@ def track_model(doc, polys, net, farther=frozenset()):
         # end geometry says (a node joining cut points apart can point an end backwards); geometry
         # picks only which way round each connected set lies
         side = {}
-        for e0 in sorted(ends, key=lambda e: -len(through[e])):
-            if e0 in side:
-                continue
-            comp, todo = {e0: 0}, [e0]
-            while todo:
-                a = todo.pop()
-                for b in through[a]:
-                    if b not in comp:
-                        comp[b] = 1 - comp[a]
-                        todo.append(b)
-                    elif comp[b] == comp[a]:
-                        st["through moves that cannot all be on opposite sides"] += 1
+        for comp in sets:
             agree = sum(1 for e, c in comp.items() if geo[e] == c)
             flip = agree * 2 < len(comp)
             for e, c in comp.items():
@@ -372,43 +514,18 @@ def track_model(doc, polys, net, farther=frozenset()):
             far = [float((pair_poly[e[:2]][-1 if e[2] == 0 else 0] - base) @ (sgn * hv)) for e in ends if side[e] == sd]
             room = min([f for f in far if f > 1.0], default=math.inf)
             return min(most, max(0.4 * room, JUNCTION_MIN)), room
-        # a node with one end is a track end already, where a train may turn
-        stub_sides = sorted({1 - side[a] for _, _, a, b, stop in visits[g] if a is not None and b is not None and side[a] == side[b] and not stop}) if len(ends) > 1 else []
-        tram_group = bool(visits[g]) and all(lines[li].get("kind") == "tram" for li, _, _, _, _ in visits[g])
+        tram = tram_only(g)
         if stops:
-            li0, k0 = stops[0]
-            s = stations[lines[li0]["stops"][k0]]
-            plat = platform_len(max(lines[li]["cars"] for li, _ in stops), tram=tram_group)
+            s, plat = station_of(stops, tram)
             # platform tracks: as many as the trains need (a terminus fed by one pair, London
-            # Bridge's through lines), each a station node side by side with a junction each side;
-            # a move's lines (same ends, stopping or not) keep to one
+            # Bridge's through lines), each a station node side by side with a junction each side
             dead = min(per_side) == 0
             moves = defaultdict(list)
             for li, j, a, b, stop in visits[g]:
                 moves[(a, b, stop)].append((li, j))
-
-            def hold_s(m, li, j):
-                # the platform track, or the edge to it from the junction, which a train holds as
-                # long as a section of its piece (docs 6.2), whichever is longer
-                occ = clines[li]["occ"]
-                sec = max([occ[x] for x in (j - 1, j) if 0 <= x < len(occ)], default=SECTION_S)
-                return max(platform_s(*m, side, dead, tram=tram_group), sec)
-            mload = {m: sum(max(clines[li]["tph"][:2]) * hold_s(m, li, j) for li, j in v) / 3600 for m, v in moves.items()}
-            n_plat = min(max(1, math.ceil(sum(mload.values()) / PLAT_LOAD - 1e-9)), max(1, MAX_PORTS - max(per_port)), len(moves))
-            bins = [0.0] * n_plat
-            for m in sorted(moves, key=lambda m: -mload[m]):
-                k = int(np.argmin(bins))
-                bins[k] += mload[m]
-                for v in moves[m]:
-                    plat_of[v] = k
-            if n_plat > 1:
-                st["stations with more than one platform track"] += 1
-                st["platform tracks added"] += n_plat - 1
-            sids = []
-            for k in range(n_plat):
-                q = base + perp * PAIR_GAP * (k - (n_plat - 1) / 2)
-                sids.append(len(nodes))
-                nodes.append({"xy": q.round(3).tolist(), "level": LEVEL, "station": {"platform": plat, "name": s["name"], "key": s["key"]}})
+            n_plat, track = share(moves, side, dead, max(1, MAX_PORTS - max(per_port)), tram)
+            sids = lay_platforms(base, perp, n_plat, plat, s)
+            plat_of.update({v: sids[k] for v, k in track.items()})
             sid = sids[0]
             chain = []
             for sd in (0, 1):
@@ -426,7 +543,7 @@ def track_model(doc, polys, net, farther=frozenset()):
                 node_of[e] = j
             g_chain[g] = (chain, sids)
             fan_out(g, chain, sids, ends, side, hv, perp, base, side_off)
-        elif len(ends) + len(stub_sides) <= MAX_PORTS or min(per_side) == 0:
+        elif len(ends) <= MAX_PORTS or min(per_side) == 0:
             nid = len(nodes)
             nodes.append({"xy": base.round(3).tolist(), "level": LEVEL, "station": None})
             for e in ends:
@@ -434,20 +551,9 @@ def track_model(doc, polys, net, farther=frozenset()):
             g_chain[g] = ([], [])
             if len(ends) > MAX_PORTS:
                 st["nodes over 8 ends"] += 1
-            elif len(ends) + len(stub_sides) <= MAX_PORTS:
-                # T-3790: a line turning back here, at no stop, turns as a player's line does: at a track end,
-                # a short dead end leaving on the other side
-                for sd in stub_sides:
-                    turners = [li for li, _, a, b, _ in visits[g] if a is not None and b is not None and side[a] == side[b] == 1 - sd]
-                    q = base + (1 if sd == 1 else -1) * (max(platform_len(lines[li]["cars"], tram=tram_group) for li in turners) / 2 + STUB_CLEAR) * hv
-                    stub_of[(g, 1 - sd)] = (nid, len(nodes), sd)
-                    nodes.append({"xy": q.round(3).tolist(), "level": LEVEL, "station": None})
-                    st["turn-back stubs"] += 1
         else:
             fabric(g, ends, side, hv, perp, base, side_off)
             g_chain[g] = ([], [])
-            if stub_sides:
-                st["turns back at a split junction (no stub)"] += 1
         g_side[g] = (hv, side)
 
     def one_sided(g):
@@ -487,16 +593,28 @@ def track_model(doc, polys, net, farther=frozenset()):
     moved_ends = [{"nodes": sids, "m": round(float(np.hypot(*by)), 1), "from": at.tolist()} for sids, at, by in moved_ends]
     st["line ends moved out"] = len(moved_ends)
 
-    def add_edge(a, b, ha, da, hb, db, poly):
-        """An edge a to b leaving a along da * ha and b along db * hb, the polyline between."""
+    def add_edge(a, b, ha, da, hb, db, poly, stray=math.inf):
+        """An edge a to b leaving a along da * ha and b along db * hb, the polyline between. A lead stops where it would
+        stand `stray` further off the polyline than its node does."""
         A, B = np.array(nodes[a]["xy"]), np.array(nodes[b]["xy"])
-        lead = min(np.hypot(*(B - A)) / 4, LEAD_MAX)
-        la, lb = A + lead * da * ha, B + lead * db * hb
+        lead, line = min(np.hypot(*(B - A)) / 4, LEAD_MAX), LineString(poly)
+
+        def kept(P, u):
+            if stray == math.inf or lead <= LEAD_MIN:
+                return lead
+            off, good = line.distance(Point(P)) + stray, LEAD_MIN
+            for x in (*np.arange(LEAD_MIN + 5, lead, 5), lead):
+                if line.distance(Point(P + x * u)) > off:
+                    break
+                good = x
+            return good
+        lead_a, lead_b = kept(A, da * ha), kept(B, db * hb)
+        la, lb = A +lead_a * da * ha, B + lead_b * db * hb
         seg = np.hypot(*np.diff(poly, axis=0).T)
         cum = np.concatenate([[0.0], np.cumsum(seg)])
         # how far along the piece each lead ends: a node moved out past the piece's end takes nothing off it
-        lo = (A - poly[0]) @ (da * ha) + lead + 10
-        hi = cum[-1] - ((B - poly[-1]) @ (db * hb) + lead + 10)
+        lo = (A - poly[0]) @ (da * ha) + lead_a + 10
+        hi = cum[-1] - ((B - poly[-1]) @ (db * hb) + lead_b + 10)
         inner = [p for p in poly[(cum > lo) & (cum < hi)]]
         # points that would turn the track sharply off a lead (a node away from the piece's end,
         # a short piece) go: the trace would fit them with the tightest curve and trains crawl
@@ -530,19 +648,25 @@ def track_model(doc, polys, net, farther=frozenset()):
     # T-3790: fans and split junctions' links, each from the node behind along the heading to the one ahead
     for a, b in link_edges:
         conn[(a, b)] = add_edge(a, b, link_hv[(a, b)], 1, link_hv[(a, b)], -1, np.array([nodes[a]["xy"], nodes[b]["xy"]], float))
-    for (g, _), (n, t, sd) in stub_of.items():
-        hv, da = g_side[g][0], (1 if sd == 1 else -1)
-        conn[(n, t)] = add_edge(n, t, hv, da, hv, -da, np.array([nodes[n]["xy"], nodes[t]["xy"]], float))
+    for a, b, ha, hb, beside in leg_edges:  # both headings the way the edge runs
+        conn[(a, b)] = add_edge(a, b, ha, 1, hb, -1, np.array([nodes[a]["xy"], nodes[b]["xy"]], float))
+        if beside:
+            edges[conn[(a, b)]]["beside"] = beside
+
+    def leaves(e):
+        """The heading at the node a piece's end is on, and which way along it the piece leaves."""
+        if e in arm_head:
+            return arm_head[e], 1
+        hv, side = g_side[find(e)]
+        return hv, 1 if side[e] == 1 else -1
 
     piece_edge = {}
     for (pid, k), poly in pair_poly.items():
         ea, eb = (pid, k, 0), (pid, k, 1)
         a, b = node_of[ea], node_of[eb]
-        ha, sa = g_side[find(ea)]
-        hb, sb = g_side[find(eb)]
-        da, db = (1 if sa[ea] == 1 else -1), (1 if sb[eb] == 1 else -1)
+        (ha, da), (hb, db) = leaves(ea), leaves(eb)
         if a != b:
-            piece_edge[(pid, k)] = [add_edge(a, b, ha, da, hb, db, poly)]
+            piece_edge[(pid, k)] = [add_edge(a, b, ha, da, hb, db, poly, LEAD_STRAY if ea in arm_head or eb in arm_head else math.inf)]
             continue
         # both ends on one node (a loop, or a line turning back onto it): a plain node halfway
         st["pieces through a node at their middle"] += 1
@@ -587,8 +711,7 @@ def track_model(doc, polys, net, farther=frozenset()):
             fan_in, fan_out_to = arrive, leave
             arrive, leave = fan_up.get(arrive, arrive), fan_up.get(leave, leave)
             hop(fan_in, arrive, path)
-            sids = g_chain[find(ends[j - 1][1] if j > 0 else ends[j][0])][1]
-            sid = sids[plat_of.get((li, j), 0)] if sids else None
+            sid = plat_of.get((li, j))
             if here:
                 if sid is None:
                     st["stops on a node with no station"] += 1
@@ -599,9 +722,10 @@ def track_model(doc, polys, net, farther=frozenset()):
                 a_end, b_end = ends[j - 1][1], ends[j][0]
                 sd = g_side[find(a_end)][1]
                 if sd[a_end] == sd[b_end]:
-                    nm = nodes[sid]["station"]["name"] if sid is not None and nodes[sid]["station"] else "a junction"
-                    stub = stub_of.get((find(a_end), sd[a_end]))
-                    reversals.append(f"{lines[li]['feed']} {lines[li]['name']} (line {li}) at {nm}{'' if here else ', not a stop'}{', at a stub' if stub and not here else ''}")
+                    nm = nodes[sid]["station"]["name"] if sid is not None else "a junction"
+                    reversals.append(f"{lines[li]['feed']} {lines[li]['name']} (line {li}) at {nm}{'' if here else ', not a stop'}")
+                    if not here:
+                        st["turns back at a node it does not stop at"] += 1
             if sid is not None and (here or arrive != leave):
                 hop(arrive, sid, path)
                 hop(sid, leave, path)
@@ -609,16 +733,6 @@ def track_model(doc, polys, net, farther=frozenset()):
                 r = route_of[(li, j)]
                 for u, v in zip(r, r[1:]):
                     hop(u, v, path)
-            elif arrive is not None and leave is not None:
-                g = find(ends[j - 1][1])
-                hv, side = g_side[g]
-                if arrive == leave and side[ends[j - 1][1]] == side[ends[j][0]]:
-                    stub = stub_of.get((g, side[ends[j - 1][1]]))
-                    if stub:
-                        hop(stub[0], stub[1], path)
-                        hop(stub[1], stub[0], path)
-                    else:
-                        st["turns back at a node it does not stop at"] += 1
             hop(leave, fan_out_to, path)
             if j < n_path:
                 pid, d, k = L["path"][j]
@@ -637,6 +751,9 @@ def track_model(doc, polys, net, farther=frozenset()):
         n = nodes[sids[0] if sids else node_of[groups[g][0]]]
         names = sorted({lines[li]["name"] for li, _ in gstops.get(g, [])})
         print(f"  sides set by the lines: {n['station']['name'] if n['station'] else 'junction'} at {n['xy']} {names}")
+    if by_arms:
+        st["junctions built arm by arm"] = len(by_arms)
+        print("  arm by arm:", ", ".join(by_arms))
     print("model:", dict(st))
     for r in reversals:
         print("  reverses:", r)

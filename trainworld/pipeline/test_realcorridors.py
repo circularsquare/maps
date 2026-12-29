@@ -1,14 +1,18 @@
 """Closed corridors on real networks such as Chengdu Metro Line 7."""
 import contextlib
 import io
+import math
 import os
 import sys
 import unittest
 
 import numpy as np
+from shapely.geometry import LineString
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from realcorridors import Union, join_stops, line_items, map_chains, print_moved_ends, station_places  # noqa: E402
+from reallevels import edge_line  # noqa: E402
+from realshared import track_model  # noqa: E402
 from test_real_tram import _fake_graph  # noqa: E402
 
 
@@ -136,6 +140,63 @@ class OneStopPerTrackTests(unittest.TestCase):
         pieces, nodes = self.pieces([[0, 0], [900, 0]], [[900, 0], [900, 100]], [[900, 100], [900, 900]]), Union()
         join_stops(pieces, [{0: 7, 1: 8}, {2: 8, 3: 9}], nodes)
         self.assertNotEqual(nodes.find(1), nodes.find(2))
+
+
+class JunctionTests(unittest.TestCase):
+    """docs/architecture.md, "Real networks": a line through a junction leaves it by another side than it came in (T-8240)."""
+
+    def model(self, *runs, to_a=None):
+        """Three pieces from a stop in the middle to A, B and C; each run "AB" is a line A to B by the middle, "A" one that
+        ends there, "AA" one that turns back there. In small letters it runs on a second double track beside.
+        `to_a`: the piece to A, where it isn't straight."""
+        at = [math.radians(d) for d in (90, 210, 330)]
+        doc = {"pieces": [{"id": i, "ends": [0, i + 1], "pairs": 2 if any(r.islower() for r in runs) else 1} for i in range(3)], "lines": []}
+        net = {"stations": [{"name": n, "key": n} for n in ("middle", "A", "B", "C")], "lines": []}
+        for run in runs:
+            a, *b = ("ABC".index(c) for c in run.upper())
+            k = int(run.islower())
+            stops = [a + 1, 0] + [i + 1 for i in b]
+            doc["lines"].append({"path": [(a, -1, k)] + [(i, 1, k) for i in b], "stops": stops, "tph": [6, 4, 2]})
+            net["lines"].append({"feed": "t", "name": run, "kind": "tram", "cars": 2, "stops": stops})
+        polys = [np.linspace([0, 0], [600 * math.cos(t), 600 * math.sin(t)], 31) for t in at]
+        if to_a is not None:
+            polys[0] = np.array(to_a, float)
+        with contextlib.redirect_stdout(io.StringIO()):
+            return track_model(doc, polys, net)
+
+    def middles(self, model):
+        return [i for i, n in enumerate(model["nodes"]) if n["station"] and n["station"]["name"] == "middle"]
+
+    def test_lines_between_all_three_arms(self):
+        model = self.model("AB", "AC", "BC", "A")
+        self.assertEqual(model["reversals"], [])
+        self.assertEqual(len(self.middles(model)), 4)
+        for l in model["lines"]:
+            nodes = [model["edges"][c >> 1]["b" if c & 1 else "a"] for c in l["path"]]
+            ends = [model["edges"][c >> 1]["a" if c & 1 else "b"] for c in l["path"]]
+            self.assertEqual(nodes[1:], ends[:-1])
+        end = model["lines"][3]["stops"][-1]
+        self.assertEqual(sum(end in (e["a"], e["b"]) for e in model["edges"]), 1)
+
+    def test_tracks_side_by_side_do_not_cross(self):
+        model = self.model("AB", "AC", "BC", "ab")
+        tracks = {tuple(e["beside"]): LineString(edge_line(model, e)) for e in model["edges"] if e.get("beside")}
+        for piece in ("p0", "p1"):
+            self.assertGreater(tracks[(piece, 0)].distance(tracks[(piece, 1)]), 4)
+
+    def test_the_straight_run_from_the_far_station_ends_where_the_piece_bends_away(self):
+        # 45 m from A the piece swings 20 m out, and is back in line 75 m from it
+        model = self.model("AB", "AC", "BC", to_a=[[0, 0], [0, 300], [0, 525], [20, 540], [0, 555], [0, 600]])
+        end = next(i for i, n in enumerate(model["nodes"]) if n["station"] and n["station"]["name"] == "A")
+        edge = next(e for e in model["edges"] if e["b"] == end)
+        self.assertLess(math.dist(edge["lead_b"], model["nodes"][end]["xy"]), 55)
+
+    def test_two_sides_where_they_do(self):
+        for runs in (("AB", "AC"), ("AB", "AC", "AA")):
+            with self.subTest(runs):
+                model = self.model(*runs)
+                self.assertEqual(len(self.middles(model)), 1)
+                self.assertEqual(len(model["reversals"]), runs.count("AA"))
 
 
 class MovedEndTests(unittest.TestCase):

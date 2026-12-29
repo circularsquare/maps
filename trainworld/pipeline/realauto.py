@@ -60,7 +60,8 @@ JSON after `net` (with the lines the keep list does not pick), and the city is b
 corridors are kept (`<id>_first_real.json`, `<id>_first_real_corridors.json`) when another follows. It writes
 $REALNET_OUT/auto_<id>.json: stations, lines, the first build's lines (`lines_first`), those not running (`left_out`:
 name, ends, reason, refused turnback), routes with none running (`routes_lost`), lines running, names in Latin letters,
-track km off the real-network graph, high-demand holds against the free run, the network's price, the save's size, and
+track km off the real-network graph, high-demand holds against the free run, the network's price, the save's size,
+`detours` (hops the save runs much longer than the corridor model does; `pass` doesn't read them, `ship` prints them), and
 `pass`: the save was written, 2 or more lines, at least 90% of the first build's running and no route lost.
 """
 import json
@@ -75,6 +76,7 @@ import time
 import unicodedata
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from itertools import accumulate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -115,6 +117,8 @@ PLATFORMED = 2
 # T-3790: leaving lines out changes the track model, so other lines can stop running (Saint Petersburg: 19 left out,
 # then 9 more broken in the save); the city is built again until every line runs, at most this many times in all
 BUILD_PASSES = 4
+# T-8240: a hop this much longer in the save than in the corridor model, in metres and in proportion, is a detour
+DETOUR_M, DETOUR_RATIO = 300.0, 1.5
 # T-3265: a light-rail route on main-line track (Berlin's and Hamburg's S-Bahn, Copenhagen's S-tog:
 # `railway=light_rail` with `usage` main or branch, or plain rail) with stops this far apart on
 # average and this many inside runs commuter trains at commuter speed; it keeps light rail's own
@@ -1626,6 +1630,70 @@ def build_one(city, exe):
     return report(city, times)
 
 
+def hop_metres(stops, chain):
+    """Along a line's track, the length from each stop to the next: stops as (x, y, the edges its platforms are on),
+    chain as (edge, points) in running order. None when a stop isn't on the track."""
+    from shapely.geometry import LineString, Point
+    track = [(e, LineString(pts)) for e, pts in chain]
+    start = [0.0, *accumulate(t.length for _, t in track)]
+    at, i, last = [], 0, 0.0
+    for x, y, on in stops:
+        p = Point(x, y)
+        hits = ((k, start[k] + t.project(p)) for k, (e, t) in enumerate(track[i:], i) if e in on or t.distance(p) < 1)
+        hit = next(((k, d) for k, d in hits if d >= last - 1), None)
+        if hit is None:
+            return None
+        i, last = hit
+        at.append(last)
+    return [b - a for a, b in zip(at, at[1:])]
+
+
+def detours(city):
+    """The hops trains run far longer in the city's save than in its corridor model (T-8240: a line that can't turn or
+    run through where the model has it goes round), once for each line name and pair of stations. None when the two
+    don't hold the same lines and stops, or a stop isn't on its line's track."""
+    import reallevels
+    from readsave import read
+    save = read(os.path.join(OUT, f"{city}_real.save"))
+    with open(os.path.join(OUT, f"{city}_real_corridors.json"), encoding="utf-8") as f:
+        model = json.load(f)["model"]
+    with open(os.path.join(OUT, f"{city}_real.json"), encoding="utf-8") as f:
+        net = json.load(f)
+    # the save's lines are the model's in order, without those the model left out
+    pairs = [(l, m) for l, m in zip(net["lines"], model["lines"]) if m]
+    if [len(m["stops"]) for _, m in pairs] != [len(s["stops"]) for s in save["lines"]]:
+        return None
+    laid = [reallevels.edge_line(model, e) for e in model["edges"]]
+    found = {}
+    for (l, m), s in zip(pairs, save["lines"]):
+        want = hop_metres([(*model["nodes"][n]["xy"], ()) for n in m["stops"]], [(c >> 1, laid[c >> 1][::-1 if c & 1 else 1]) for c in m["path"]])
+        nodes = [save["nodes"][n] for n in s["stops"]]
+        path = [p for p, before in zip(s["path"], [None, *s["path"]]) if p != before]  # a station off the track cuts an edge in parts
+        got = hop_metres([(n["x"], n["y"], {t["bundle"] for t in n.get("platform_tracks", [])}) for n in nodes],
+                         [(e, save["edges"][e]["pts"][::-1 if back else 1]) for e, back in path])
+        if want is None or got is None:
+            return None
+        # the save is in the map's projection, stretched by its latitude
+        k = math.cos(math.radians(net["stations"][l["stops"][0]]["lat"]))
+        for a, b, g, w in zip(nodes, nodes[1:], got, want):
+            if g * k <= max(w + DETOUR_M, DETOUR_RATIO * w):
+                continue
+            hop = {"line": s["name"], "from": a["name"], "to": b["name"], "save_m": round(g * k), "model_m": round(w)}
+            key = (s["name"], frozenset((a["name"], b["name"])))
+            if key not in found or found[key]["save_m"] < hop["save_m"]:
+                found[key] = hop
+    return sorted(found.values(), key=lambda h: h["model_m"] - h["save_m"])
+
+
+def print_detours(r):
+    hops = r.get("detours")
+    if hops is None:
+        print(f"{r['city']}: detours not checked")
+        return
+    print("\n".join([f"{r['city']}: {len(hops)} hops with a detour"] + [
+        f"   {h['line']}, {h['from']} to {h['to']}: {h['save_m']} m, {h['model_m']} in the model" for h in hops]))
+
+
 def report(city, times=None, failed=None):
     """The city's figures from its files and log -> auto_<city>.json."""
     log = open(os.path.join(OUT, f"auto_{city}.log"), encoding="utf-8", errors="replace").read()
@@ -1676,6 +1744,9 @@ def report(city, times=None, failed=None):
         r["crossings"], r["flat"], r["cost_busd"] = int(m[-1][0]), int(m[-1][1]), round(int(m[-1][2]) / 1000, 1)
     p = os.path.join(OUT, f"{city}_real.save")
     r["save_bytes"] = os.path.getsize(p) if os.path.exists(p) and not failed else None
+    if r["save_bytes"]:
+        r["detours"] = detours(city)
+        print_detours(r)
     r["pass"] = bool(r["save_bytes"]) and r.get("lines", 0) >= 2 and not r.get("routes_lost") and \
         r.get("running", 0) >= PASS_RUNNING * r.get("lines_first", 1)
     json.dump(r, open(os.path.join(OUT, f"auto_{city}.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
@@ -1750,6 +1821,7 @@ def cmd_ship(ids, force=False):
         if i not in ok or not r.get("pass"):
             print(f"{i}: not shipped ({'not listed to ship' if i not in ok else 'did not pass'})")
             continue
+        print_detours(r)
         routes, stations = lost_service(i)
         if (routes or stations) and not force:
             print(f"{i}: not shipped, the new save loses {len(routes)} routes and {len(stations)} stations the shipped one serves (--force ships it anyway)")
