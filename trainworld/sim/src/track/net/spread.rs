@@ -1417,9 +1417,8 @@ impl Network {
     }
 
     fn clearance_neighbor(&self, e: u32, f: u32) -> bool {
-        let (a, b) = (self.edge_a[e as usize], self.edge_b[e as usize]);
         self.edge_ok(f) && !self.is_crossover_single(f)
-            && (e == f || ![self.edge_a[f as usize], self.edge_b[f as usize]].iter().any(|&n| n == a || n == b))
+            && (e == f || !self.piece_nodes(e).any(|n| self.piece_nodes(f).any(|m| m == n)))
     }
 
     /// T-5088: whether every moved track of `pushes` keeps clearance from every other track in the network (at the same
