@@ -4,13 +4,18 @@
 
 1. **A new flat crossing is allowed, on built track with lines too.** Anita, 12-28 (T-8166): "yes allow flat crossings when change level, unelss its really hard." A level or type change is checked by the same rules as drawing, and by nothing else; a moved end and a bridge too.
 2. **But a place without one comes first.** Between two levels one side of the crossed track usually gives a flat crossing and the other passes a full level clear, and `clear_of` takes whichever is nearer. Someone who raises track to get over another would then get a flat crossing with room
-   for the bridge. So: the nearest place where nothing crosses flat, and only when there is none, the nearest place with a flat crossing. A junction's own crossing on one level counts as clear. This goes into `clear_of` itself, so drawn track gets it too (T-8186, not released yet).
+   for the bridge. So each ramp takes the place with the fewest flat crossings, and of those the nearest. (Fewest, since a flat crossing elsewhere on the piece must not let this ramp choose a flat one.) A junction's own crossing on one level isn't a flat crossing: `to_clear` knows which those are but drops it, so `Crossed` has to carry it. This goes into `clear_of` itself, so drawn track gets it too (T-8186, not released yet).
 3. **Only after a refusal: yes.** An accepted edit keeps its ramps where they are now.
-4. **One search for the four acts, not one each.** The helper of step 2 owns the order: every allowed length without a flat crossing, longest first, then every allowed length with one. An act hands it the ramps it laid, the stretches they may not enter, the lengths allowed, and (type) that no
-   crossing may change between flat and clear. No act has a loop of its own. The bridge's "every length as placed first" is the refusal it starts from.
+4. **One search for the four acts, not one each.** The helper of step 2 owns the order: fewest flat crossings first, then the longest ramp, then the nearest place. An act hands it the ramps it laid, the stretches they may not enter, the lengths allowed, and (type) that no
+   crossing may change between flat and clear. No act has a loop of its own. The bridge's "every length as placed first" is the refusal it starts from; its last length has to be sketched too, which `route_op` skips today, water with its shore is a stretch it may not enter, and the length stored is the one that fitted.
 5. **Tests to add,** as rows in the same test: both sides have room and the flat one is nearer, for a level change on built track with a line, a moved end and a drawn branch: the clear side is taken. Only the flat side has room: accepted, and the price has the crossing in it.
-   By reading, no row of `t8186_a_ramp_beside_a_junction_clears_what_it_crosses` changes. If one does, stop and report it. `docs/track-and-service.md`'s ramp paragraph says "clear first, then flat".
+   By reading, no expected result changes: in `t8186_a_ramp_beside_a_junction_clears_what_it_crosses` one drawing with a tie now passes clear instead of flat, and the row still holds. If one does change, stop and report it. `docs/track-and-service.md`'s ramp paragraph says "fewest flat crossings first".
 6. The second act being narrower than the task said: agreed, the plan has it right.
+7. **From the check (`T-8192-check.md`, pass with fixes, read before these calls):**
+   - A moved ramp on the piece whose level was asked for leaves at least 1 m of that piece at that level (between the two ramps, where both ends keep theirs). No place left: refused as today.
+   - `move_draw.rs`: `laid_drawing` and `bent_back` call the same helper on the ops they return, as the moved end does. The builder says in the report where the sketch is made.
+   - Its question to Anita about flat crossings on built track is answered by call 1. The price carries the crossing, as for any level change since T-8166; no new words in the confirm dialog.
+   - Checked again with these calls (`T-8192-check2.md`, pass with fixes): worked into calls 2, 4, 5 and the first point here.
 
 Cloud, 12-29, on master 177765662. [T] = tried with a prototype, since removed; [R] = only read.
 

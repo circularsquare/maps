@@ -1,0 +1,74 @@
+# T-8221 plan: a flyover goes once, to the level the branch ends on
+
+By the track lead, 12-28. [R] = read on master (after T-8186), nothing run. **After T-8192**, which it uses. Checked (`T-8221-check.md`, pass with fixes, worked in).
+
+**Hers, 12-28:** "if we are auto flyovering, say, from a 0 level track and then want to ramp to a -1 level, it flies over when itwould be more intuitive if it flied under and the track that has to pass just lowered to -1 and stayed there. and the track that doesnt have to pass maybe lowers a bit early. or like on
+the other hand, even if we're ramping up to +1 would be nice if we didn't like fly over, go back to 0, then back up to 1."
+
+## Cause [R]
+A drawn route is one stretch between two clicks (the drawing tool sends no corners in between), so a level change is one ramp, in the middle of it. The flyover (`wasm/flyover.rs`) lets the two one-way legs meet again (J3) only on the main's own level, so always before that ramp. The leg that crosses
+therefore has to come back to the main's level, and it goes up first from ground, whatever the route does later.
+
+## Rule
+**Where the drawn route ends a level or more from the main, both legs go to the first level that way and meet there; the crossing leg ramps once.** Where that doesn't fit, and where the route ends on the main's level: as today. No track rule row changes.
+
+## Change, all in `wasm/flyover.rs`
+1. **`lay_flyover` gets one more value: `meet`, the level the legs meet on.** Today it is always the main's. It is what the J3 spot must be level at, what the cut's node must be on, and the level of the leg's last point. `plan_flyover` tries `meet` one level toward the route's end first, through all speeds and ramp lengths, and then the main's level.
+   No second copy of the search.
+2. **The route's ramp comes early.** For the first try, the ramp nearest J moves toward J: it starts where the route is `GAP` (12 m) off the main, or where it was drawn if that is nearer. T-8192's search then finds the place at or after that point where it clears other track, only one without a flat crossing. It goes in at its drawn length first, then at each shorter length `ramp_tries` has, before the search falls back to the main's level: otherwise a long ramp that doesn't fit gives over and back where a shorter one would have fitted. Where it climbs more
+   than one level, only its first level moves; the rest stays where it was drawn, and J3 goes between the two.
+   The moved ramp is one op on the route's piece, ahead of the cut, sketched in before the search, so the search reads heights as they will be. If no flyover fits, it is dropped and the route keeps the ramp as drawn.
+3. **`ramp_leg` with `meet` off the main's level:** only toward `meet`, and level at it from the crossing to J3. One span from the crossing to the leg's end does that in `bridge::over`, which already takes an end that is up; without that span it comes back down wherever there is room.
+   The leg's last point is now on `meet`, so fitting it puts a ramp at its end. Look for the track it crosses at the main's level (`flat_spans`) with the leg level all the way, as today, or crossings under that ramp are missed.
+4. **Room at J3:** a leg that needs no ramp after the crossing needs only the level track beside the main and the 20 m `ramp_room` adds, without the ramp's length. At J nothing changes: `room_j` keeps the whole `ramp_room`, it may not shrink with `room_j3`.
+5. **The hover must show the moved ramp.** `preview_drawn` reads the ramps' marks and speeds from `route_line`, set before flyovers are laid. `with_flyovers` puts the moved ramp there too, in drawing order. A route laid as several pieces (the real network snap) keeps today's flyover.
+
+A route drawn into the main is walked from J as well, so it needs nothing of its own, but its piece runs the other way: turn the ramps with `heights::flip`, keep the ramp off the `GAP` stretch at the piece's J end whichever end that is, and write op and `route_line` unturned.
+
+6. **The second junction of a route between two lines.** [R] `with_flyovers` names the route's pieces once, before the first flyover cuts the route, so the far half (`e3b`) isn't among them, and a junction there stays flat without the "No room" note. The docs say each end gets its own flyover. Add the cut half to the list.
+   The first junction takes the route's level change; the second then sees a route on its own main's level and gets today's flyover. If this is more than adding the piece, leave it out and report it.
+
+## Readers
+- `ramp_leg`: `flyover.rs` only. `with_flyovers`: `wasm/route.rs` `route_op_at` only, for each ramp length `route_op` tries. `route_line`: set in `wasm/route.rs` `route_op_ramped`, read in `wasm/draw.rs` `preview_drawn`.
+- `bridge::over`: `wasm/bridges.rs` three times, `flyover.rs` once. It doesn't change.
+
+## Deletes
+Nothing is replaced: over and back stays for a route that ends on the main's level.
+
+## What the player will see
+- A double-track branch from level 0 to -1: the track that crosses dips under the main once and stays at -1, and the other one starts down a little earlier than before. From 0 to +1 the same, upward. Both join at the new level.
+- It takes less room, so some branches that said "No room for a flyover here" now get one.
+- Track drawn from one double track to another gets a flyover at both ends where they fit. Today the second end stays flat.
+- A branch that ends on the main's level looks as today. Where the new shape doesn't fit (water, a track in the way at that level, a very short branch), it is laid as today. Track already placed doesn't change.
+
+## Not asked for
+The flyover at the second end: a fault against the docs, in the same function. Report it as its own line, with its own picture.
+
+## Edit time
+Drawing only, with ramps on, and only where the route ends on another level: one more search of at most twice `RAMP_TRIES` legs for each ramp length tried (three at most), before today's, and none after one fits. No whole-world scan. Derived state: none. In the game run, on the big save: count the edits sketched for one hover of a 0 to -1 branch off a busy double, before and after, with a counter that is taken out again. Report both, also for a branch too short for either shape.
+
+## Tests
+Rows in `t3092_flyover_lays_two_one_way_legs` (R11 names it), no new test:
+- 0 to -1 and 0 to +1, both running sides, the branch on both sides, drawn out of the main and into it: the crossing leg has one ramp, J3 is on the new level, the plain leg has one ramp, no flat crossing, no moves crossing at J or J3, the route's far end as drawn. A line out and back runs on different legs. Must fail on master.
+- 0 to -2: J3 at -1, the rest of the ramp where it was drawn.
+- Track in the way at -1 under the crossing: today's flyover, the ramp where it was drawn.
+- A branch where the drawn ramp's length doesn't fit but a shorter one does: still one ramp on the crossing leg.
+- A level route between two doubles: a flyover at each end.
+- The preview's ramp marks equal the laid ramps, drawn out and drawn in.
+- **Must stay:** every row there now, `t8186_a_ramp_beside_a_junction_clears_what_it_crosses`, `t4484_monorail_ramps_over_rail_and_never_under`. If any expected result changes, stop and report it.
+- One picture in the game of each of her two cases, before and after.
+
+**Stop and report** if step 2 needs more of T-8192's helper than the ramp, its piece and where it may not go.
+
+Docs: the Flyovers paragraph of `docs/track-and-service.md` (its "No room" list says J3 can't be on another level). The wiki says nothing about this. Changelog, area `track`: "automatic flyovers ramp straight to the level the branch ends on". No text in the game changes. Rust tests, one game run; about 75 minutes, Opus.
+
+## Production files
+- `trainworld/sim/src/track/wasm/flyover.rs#ramp_leg#with_flyovers#plan_flyover#lay_flyover`
+- `trainworld/sim/src/track/wasm/flyover_tests.rs#t3092_flyover_lays_two_one_way_legs`
+- `trainworld/docs/track-and-service.md`
+
+VERDICT: simplest (one more value in the search there is, and a ramp moved by T-8192's search)
+edit time: ok
+derived state: none
+visible: as asked
+goals: none further away
