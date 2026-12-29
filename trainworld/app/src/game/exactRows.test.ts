@@ -148,6 +148,23 @@ same(finds(both, 3, less("B1", "C1", "D1")), null, "gone, and the way back's D i
 same(finds(["A1", "B1", "B2", "C1"], 1, ["B1", "B2", "C1"]), "B1", "a station's two platforms one after the other: the one clicked");
 same(finds(["A1", "B1", "B2", "C1"], 1, ["A1", "B2", "C1"]), null, "a double click leaves the other platform");
 same(finds(["A1", "B1", "C1", "B1", "D1"], 3, ["C1", "B1", "D1"]), null, "one of two alike gone: neither can be told");
+// a line shortened from its end inward, before the first click is answered: the next stop is the end by then, one stop on the
+// platform trains arrive at
+const ended = (names: string) => {
+  const s = [...names].map((c) => c.charCodeAt(0)), z = s.length - 1;
+  return { visits: visits([...s.map((c, i): Row => [0, i, c, i ? 0 : 1, 1, PIN]), ...s.map((c, i): Row => [1, z - i, c, i === z ? 0 : 1, 1, PIN]).reverse()]), vias: [] };
+};
+const shortened = (from: string, at: number, to: string) => {
+  const n = placeNow(ended(to), { n: ended(from).visits[7 * at + 3], seen: ended(from) });
+  return n === null ? null : [...ended(to).visits].flatMap((x, k, all) => k % 7 === 3 && x === n ? [String.fromCharCode(all[k - 1])] : []).join("");
+};
+same(shortened("ABCD", 1, "BCD"), "BB", "x on A, then on B of the way out: B is the end");
+same(shortened("ABCD", 6, "BCD"), "BB", "x on A, then on B of the way back");
+same(shortened("ABCD", 2, "ABC"), "CC", "x on D, then on C of the way out");
+same(shortened("ABCD", 5, "ABC"), "CC", "x on D, then on C of the way back");
+same(shortened("ABCD", 0, "BCD"), null, "a double click on the end takes one stop");
+same(shortened("ABCD", 1, "ACD"), null, "B gone, both ways");
+same(shortened("ABCD", 0, "ABC"), "AA", "the other end is still the end");
 const wps = (vias: LineStats["vias"]) => places(["A1", "B1"], vias);
 same(placeNow(wps([via(1, 0.75)]), { n: 2, seen: wps([via(1, 0.25), via(2, 0.75)]) }), 1, "a waypoint before it taken out");
 same(placeNow(wps([via(1, 0.75)]), { n: 1, seen: wps([via(1, 0.25), via(2, 0.75)]) }), null, "a waypoint gone, another on its track");

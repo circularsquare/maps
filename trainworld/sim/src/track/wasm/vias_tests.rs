@@ -1223,9 +1223,12 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     let e = path_edge(a.w.net.line_path(l)[1]);
     assert_eq!(a.add_line_via(l, e, 0, 0.5), 0, "{}", a.issues());
     assert!(!a.line_broken(l), "{}", a.issues());
-    for off in [st_a, st_b, st_c, st_d] {
+    assert_eq!(a.w.net.line_vias(l)[0].hop, (st_c, st_d));
+    // (between the nearest left of A, B, C before it and of D, A after it; where that is two hops, the first)
+    for (off, hop, idx) in [(st_a, (st_c, st_b), 2), (st_b, (st_c, st_a), 2), (st_c, (st_b, st_d), 2), (st_d, (st_c, st_b), 4)] {
         assert_eq!(a.take_stop(l, off), 0, "{}", a.issues());
         assert!(!a.line_broken(l), "{off} taken off: {:?}, {:?}", a.w.net.line_run_stops(l), a.w.net.line_vias(l));
+        assert_eq!(a.w.net.line_vias(l).iter().map(|v| (v.run, v.hop, v.hop_idx)).collect::<Vec<_>>(), [(0, hop, idx)], "{off} taken off: {:?}", a.w.net.line_run_stops(l));
         let by_map = a.w.net.line_data(l);
         assert_eq!(a.undo(), 0);
         let mut left: Vec<u32> = ring.into_iter().filter(|&s| s != off).collect();
