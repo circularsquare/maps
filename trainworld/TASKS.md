@@ -478,7 +478,7 @@ T-1345's LODES lumps (T-043).
   - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
-- T-8039 [P3] {L:region-redraws} {waits:world data: a names table, any time outside a sync} Indian zones carry their main town's name (taking, 2026-12-29, agent t8039)
+- T-8039 [P3] {L:region-redraws} {waits:world data: a names table, any time outside a sync} Indian zones carry their main town's name
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
 - T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside
@@ -512,9 +512,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
-- T-315 [P3] {L:jobs-places} {waits:world data: a rebuild of the US zones; plan T-315-plan.md} Tier 0 universities sized by their own enrolment (taking, 2026-12-29, agent t315)
-  - Context: Campuses are matched to universities by name now (895 US sites). Left: official enrolment (IPEDS) for the 228 US rows, as the built US packs do (T-1019), and campuses in France and Germany that have no published count yet.
-  - Goal: Students on the right campuses: official counts in the US rows, and per institution in France and Germany.
+- T-315 [P3] {L:jobs-places} {waits:world data: a rebuild of the US zones; plan T-315-plan.md} Tier 0 universities sized by their own enrolment
+  - Context: The US rule is on master. Left: rebuild the 228 US zones with the next data run and compare students per zone (the ten that move most), then look for official counts per institution in France and Germany.
+  - Goal: Students on the right campuses: official counts in the US zones, and per institution in France and Germany.
   - Other: notes/T-315.md
 
 ## Someday
