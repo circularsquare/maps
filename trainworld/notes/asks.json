@@ -61,5 +61,13 @@
     "since": "2026-12-29",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-37",
+    "title": "Download three files in your browser?",
+    "text": "Two sites refuse our downloads, so these three need your browser; leave them in Downloads. (1) https://www.bitre.gov.au/publications/ongoing/airport_traffic_data : the Excel file 'Airport traffic data 1985 to 2025 (calendar years)', 1.1 MB. (2) https://www.abs.gov.au/census/find-census-data/datapacks : 2016, Working Population Profile, SA2, Australia, short headers, 23 MB. (3) the same page: 2016 boundaries, SA2, ESRI shapefile, 22 MB.",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
   }
 ]
