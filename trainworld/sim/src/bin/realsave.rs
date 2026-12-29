@@ -902,8 +902,19 @@ fn named_by(groups: &[Vec<Joined>]) -> Result<Vec<u32>, String> {
     Ok(out)
 }
 
+/// `name` without a bracket at its end ("Hauptbahnhof (Tief)" is "Hauptbahnhof"), where something is left.
+fn without_bracket(name: &str) -> &str {
+    let mut depth = 0;
+    let opens = name.trim_end().rfind(|c| {
+        depth += i32::from(c == ')') - i32::from(c == '(');
+        depth == 0
+    });
+    let left = opens.filter(|&i| name[i..].starts_with('(')).map_or("", |i| name[..i].trim_end());
+    if left.is_empty() { name } else { left }
+}
+
 /// T-8193: mark the station that each joined one with several kinds of train goes by (`named_by`) as named, which the game
-/// puts before its oldest. `line_ids`: each line's index in `lines` and its number in `net`.
+/// puts before its oldest, and take a bracket off the end of its name. `line_ids`: each line's index in `lines` and its number in `net`.
 fn name_joined(net: &mut Network, line_ids: &[(usize, u32)], lines: &[Value]) {
     let mut kinds: std::collections::HashMap<u32, Vec<&str>> = Default::default();
     for &(li, id) in line_ids.iter().filter(|l| net.line_ok(l.1)) {
@@ -922,11 +933,12 @@ fn name_joined(net: &mut Network, line_ids: &[(usize, u32)], lines: &[Value]) {
     for &n in &marked {
         let mut d = net.station_data(n).unwrap();
         d.named = true;
-        net.set_station(n, Some(d)).unwrap();
-        let oldest = joined.members(n).next().unwrap();
-        if net.station_name(oldest) != net.station_name(n) {
-            eprintln!("joined station named {:?}, not {:?}", net.station_name(n), net.station_name(oldest));
+        d.name = without_bracket(&d.name).to_string();
+        let oldest = net.station_name(joined.members(n).next().unwrap());
+        if oldest != d.name {
+            eprintln!("joined station named {:?}, not {oldest:?}", d.name);
         }
+        net.set_station(n, Some(d)).unwrap();
     }
     eprintln!("joined stations with several kinds of train: {} named by their main trains", marked.len());
 }
@@ -1001,12 +1013,14 @@ mod tests {
         assert_eq!(pick(&[("Shared", &["commuter", "metro"])]), [0u32; 0], "a station joined to no other");
         let two = [group(&[("Alone", &["tram"])]), group(&[("Tram stop", &["tram"]), ("Metro", &["metro"])])];
         assert_eq!(named_by(&two).unwrap(), [1], "each group by itself");
+        let left = ["Berlin Hauptbahnhof (Tief)", "Hill (North (upper))", "(Tief)", "Hill (North) Road", "Hill)"].map(without_bracket);
+        assert_eq!(left, ["Berlin Hauptbahnhof", "Hill", "(Tief)", "Hill (North) Road", "Hill)"], "a bracket at the end");
         let e = named_by(&[group(&[("Hill", &["funicular"])])]).unwrap_err();
         assert!(e.contains("funicular"), "{e}");
     }
 
     /// A tram line laid first and a commuter line 60 m from it, both with three stops: each pair of stations is one, named by
-    /// the commuter station, in the saved bytes too.
+    /// the commuter station without the bracket at its end, in the saved bytes too.
     #[test]
     fn t8193_the_main_station_is_marked_in_the_save() {
         let mut net = Network::new(145.0, -37.8, false);
@@ -1016,7 +1030,7 @@ mod tests {
             let stops: Vec<u32> = [0.0, 2000.0, 4000.0].map(|x| {
                 let id = net.alloc_node();
                 net.set_node(id, Some(NodeData { x, y, level: Lv::of(0), flying: false })).unwrap();
-                let name = format!("{} {x}", if tram { "Stop" } else { "Station" });
+                let name = if tram { format!("Stop {x} (Road)") } else { format!("Station {x} (Tief)") };
                 net.set_station(id, Some(StationData { platform: 60, name, named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
                 id
             }).to_vec();
