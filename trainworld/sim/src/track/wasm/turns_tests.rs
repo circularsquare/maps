@@ -1,5 +1,5 @@
 use crate::track::stubturn::Passed;
-use crate::track::wasm::test_util::lay_piece;
+use crate::track::wasm::test_util::{lay_piece, lay_ramp_at};
 use super::*;
 use crate::track::wasm::test_util::{api_rich as api, draw_xo, edge_at, free, scenes};
 
@@ -275,6 +275,8 @@ fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
         for &x in &ramps {
             let (op, ..) = a.route_op(&[0.0, 0.0, x, -400.0, 0.0, 0.0, 0.0, x, 400.0, 1.0], &[], 1, false).unwrap();
             a.w.sketch(op, false).unwrap();
+            let over = scenes::piece_near(&a, x, 300.0);
+            lay_ramp_at(&mut a, over, 300.0, 500.0);
         }
         let had = singles(&a);
         let id = a.w.net.alloc_line();

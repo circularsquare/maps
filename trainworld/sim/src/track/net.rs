@@ -907,6 +907,20 @@ pub enum CrossKind {
     Overlap,
 }
 
+impl CrossKind {
+    /// How two tracks pass at chainages `s1` and `s2`, where their lines cross, by their heights `v1` and `v2`
+    /// (`Fit::vert`): None a full level apart (R11).
+    pub(crate) fn at(v1: &[[f64; 2]], s1: f64, v2: &[[f64; 2]], s2: f64) -> Option<CrossKind> {
+        let z = geom::height_at(v1, s1);
+        let dz = (z - geom::height_at(v2, s2)).abs();
+        if dz >= LEVEL_H - 1e-6 {
+            return None;
+        }
+        let level = dz < 1e-6 && !geom::on_ramp(v1, s1 - 1.0, s1 + 1.0) && !geom::on_ramp(v2, s2 - 1.0, s2 + 1.0);
+        Some(if level { CrossKind::Flat(cost::level_of(z)) } else { CrossKind::Bad })
+    }
+}
+
 /// Where two edges cross without being separated by a level. Derived from geometry, never saved.
 #[derive(Clone, Copy, Debug)]
 pub struct Crossing {
@@ -1161,6 +1175,8 @@ pub struct Touch {
     pub(crate) cuts: Vec<crate::track::world::TrackRemap>,
     /// The splits in the op itself, made before those: for a note that hasn't counted them by reading the op.
     pub(crate) op_cuts: Vec<crate::track::world::TrackRemap>,
+    /// The pieces this edit joined into one, each with the pieces that went into it (`Op::JoinSpread`).
+    pub(crate) joins: Vec<(u32, Vec<u32>)>,
 }
 
 /// What `derive` rebuilt.
@@ -1779,7 +1795,7 @@ pub(crate) use service::{kept_slice, LineAsk, LineSchedule, LineTables};
 mod store;
 pub(crate) mod rail_end;
 pub use rail_end::{EndShift, NodePlace};
-pub(crate) use rail_end::{parts_across, RailEnd, StraightJoint};
+pub(crate) use rail_end::{junctions_own, parts_across, RailEnd, StraightJoint};
 mod beside;
 mod stations;
 pub(crate) use stations::PlatformOn;

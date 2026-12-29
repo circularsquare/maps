@@ -78,6 +78,16 @@ pub(crate) fn from_old_save(id: u32, data: EdgeData) -> Op {
     Op::Edge { id, data: Some(data) }
 }
 
+/// Lays the one ramp of piece `e` from `s0` to `s1` whatever it crosses, as an older save or imported track can have it: a
+/// drawing's ramp keeps clear.
+#[track_caller]
+pub(crate) fn lay_ramp_at(a: &mut TrackApi, e: u32, s0: f64, s1: f64) {
+    let mut d = a.w.net.edge_data(e).unwrap();
+    assert_eq!(d.ramps.len(), 1, "piece {e}");
+    d.ramps[0] = crate::track::heights::LaidRamp::new(s0, s1, d.ramps[0].to);
+    a.w.sketch(from_old_save(e, d), false).unwrap();
+}
+
 pub(crate) fn mid_of(a: &TrackApi, e: u32) -> (f64, f64) {
     let len = a.w.net.edge_len[e as usize];
     let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), len / 2.0);
@@ -241,6 +251,46 @@ pub(crate) fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;
     let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
     (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+}
+
+/// R11 with no exceptions: each place more than `SHARED_NODE_CLEAR` from a node two pieces share where their center lines
+/// and rails cross less than a level apart, one of them not on one level, and `net.crossings` doesn't have it.
+pub(crate) fn unlisted_crossings(net: &Network) -> Vec<String> {
+    use crate::track::{cross, frame, geom, net::CrossKind, params::SHARED_NODE_CLEAR};
+    let mut out = vec![];
+    for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)) {
+        for f in net.grid.near(net.edge_pieces(e)).into_iter().filter(|&f| f > e && net.edge_ok(f)) {
+            let moved = cross::same_copy(net.edge_pieces(e), net.edge_pieces(f));
+            let mut hits = vec![];
+            cross::intersect_alignments(net.edge_pieces(e), moved.as_deref().unwrap_or(net.edge_pieces(f)), false, &mut hits);
+            let shared: Vec<u32> = net.piece_nodes(e).filter(|&n| net.piece_nodes(f).any(|m| m == n)).collect();
+            let far = |x: f64, y: f64| shared.iter().all(|&n| frame::wrap_dx(net.node_x[n as usize] - x).hypot(net.node_y[n as usize] - y) > SHARED_NODE_CLEAR * net.k_at(y));
+            let kind = |s: f64, t: f64| CrossKind::at(net.edge_vert(e), s, net.edge_vert(f), t);
+            let mut centers = hits.clone();
+            hits.retain(|&(s, t, _)| {
+                let (x, y, _) = geom::pos_at(net.edge_pieces(e), s);
+                far(x, y) && kind(s, t).is_some() && !net.crossings.iter().any(|c| (c.e1, c.e2) == (e, f) && (c.s1 - s).abs() < 1.0)
+            });
+            if hits.is_empty() {
+                continue;
+            }
+            // Each rail crossing belongs to the nearest one of the center lines.
+            centers.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let rails: Vec<_> = net.rail_hits(e, f).into_iter().filter(|r| far(r.3, r.4))
+                .map(|r| (r, centers.iter().map(|c| c.0).min_by(|a, b| (a - r.0).abs().total_cmp(&(b - r.0).abs())).unwrap())).collect();
+            for (s, t, _) in hits {
+                let mine: Vec<_> = rails.iter().filter(|r| r.1 == s).map(|r| (r.0.0, r.0.1)).collect();
+                for (s, t) in mine.iter().copied().chain((!mine.is_empty()).then_some((s, t))) {
+                    if matches!(kind(s, t), Some(CrossKind::Bad)) {
+                        let (x, y, _) = geom::pos_at(net.edge_pieces(e), s);
+                        let apart = (geom::height_at(net.edge_vert(e), s) - geom::height_at(net.edge_vert(f), t)).abs();
+                        out.push(format!("pieces {e} and {f} cross {apart:.2} m apart at ({x:.1}, {y:.1}), nodes {shared:?}"));
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Every live piece.

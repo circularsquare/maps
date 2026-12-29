@@ -884,6 +884,7 @@ impl TrackWorld {
             Op::Outer { .. } => Op::Batch(vec![]),
             Op::Spread { node, pushes } => Op::Spread { node, pushes: n.set_station_spread(node, pushes) },
             Op::JoinSpread { target, parts } => {
+                n.touch.joins.push((target, parts.iter().map(|p| p.piece).collect()));
                 let mut changes: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = vec![];
                 for st in n.stations.iter().flatten() {
                     if !st.spread.iter().any(|p| parts.iter().any(|x| x.piece == p.piece)) {

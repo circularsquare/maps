@@ -732,6 +732,8 @@ fn t6518_held_saves_keep_station_pushes() {
         let net = &api.w.net;
         let unmet = net.unmet_joins(&net.stored_joins(), crate::track::ends::LEAD_M);
         assert!(unmet.is_empty(), "{name} unmet 2+ joins: {unmet:?}");
+        let unlisted = super::test_util::unlisted_crossings(net);
+        assert!(unlisted.is_empty(), "{name}: {unlisted:?}");
         let empty = std::collections::HashMap::new();
         let met = met_old_joins(&world.net, net);
         if level >= ENDS_LEVEL {

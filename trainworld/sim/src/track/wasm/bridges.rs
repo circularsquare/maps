@@ -127,11 +127,23 @@ impl TrackApi {
     }
 
     /// The drawing `shape` as the line it is laid as: its corners, and its levels as ramps. It is bridged over water, or
-    /// ramped over or under track it crosses (`ramped`), else as drawn, a ramp in the middle of each leg that changes level.
+    /// ramped over or under track it crosses (`ramped`), else as drawn, a ramp in the middle of each leg that changes level,
+    /// or beside the middle where that clears track it crosses (`heights::clear_of`).
     /// `full`: over water, require full-length ramps so a blueprint loose end can be lifted before shortening.
     pub(super) fn shaped(&mut self, shape: &[Pi], lift: [bool; 2], on: [&[u32]; 2], full: bool) -> Line {
-        self.ramped(shape, lift, on, full)
-            .unwrap_or_else(|| Line { v: geom::corners(shape), from: shape[0].level, ramps: self.w.net.decide(shape, geom::ramps()) })
+        if let Some(line) = self.ramped(shape, lift, on, full) {
+            return line;
+        }
+        let net = &self.w.net;
+        let mut line = Line { v: geom::corners(shape), from: shape[0].level, ramps: net.decide(shape, geom::ramps()) };
+        if !line.ramps.is_empty() {
+            let f = net.fit_line(&line);
+            let crossed = to_clear(net, &f, on, self.route_kind_of(self.route_tracks), self.route_tracks, self.route_pitch);
+            if let Some(ramps) = heights::clear_of(line.from, &line.ramps, f.len, &crossed) {
+                line.ramps = ramps;
+            }
+        }
+        line
     }
 
     /// `shape` as `bridged` makes it; with a ramp to try (T-1615) and track crossed at the shape's
@@ -205,29 +217,57 @@ pub(super) enum Ramp {
     Second,
 }
 
-/// Where alignment `f`, at height `own` there, crosses other track within `LEVEL_H` of level `base`
-/// (flat, fractional or on a ramp, T-5118), as spans of no length; none within `SHARED_NODE_CLEAR`
-/// of its ends, where it meets the track it leaves, or where it parts from that track across its line (`parts_across`).
-/// `on`: the pieces it meets at each end.
-pub(super) fn flat_spans(net: &Network, f: &geom::Fit, base: Lv, own: f64, on: [&[u32]; 2]) -> Vec<[f64; 2]> {
-    let z = base.m();
+/// Where line `f` crosses other track: the piece, and how far along the line and the piece.
+fn crossed(net: &Network, f: &geom::Fit) -> Vec<(u32, f64, f64)> {
     let (mut out, mut hits) = (vec![], vec![]);
-    for e in net.grid.near(&f.pieces) {
-        if !net.edge_ok(e) {
-            continue;
-        }
+    for e in net.grid.near(&f.pieces).into_iter().filter(|&e| net.edge_ok(e)) {
         hits.clear();
         crate::track::cross::intersect_alignments(&f.pieces, net.edge_pieces(e), false, &mut hits);
+        out.extend(hits.iter().filter(|h| !h.2).map(|&(s, t, _)| (e, s, t)));
+    }
+    out
+}
+
+/// Where a drawing of `tracks` tracks of `kind` `pitch` m apart, laid as `f`, crosses track its ramps have to clear, measured as
+/// `find_crossings` does: where the center lines cross, and at a junction's own crossing where the rails do too. None
+/// within `SHARED_NODE_CLEAR` of a node the two share. `on`: the pieces it meets at each end.
+fn to_clear<'a>(net: &'a Network, f: &geom::Fit, on: [&[u32]; 2], kind: TrackKind, tracks: u8, pitch: f64) -> Vec<heights::Crossed<'a>> {
+    let ends = [0.0, f.len].map(|s| geom::pos_at(&f.pieces, s));
+    let past_node = |e: u32, x: f64, y: f64| !(0..2).any(|w| on[w].contains(&e) && (x - ends[w].0).hypot(y - ends[w].1) < SHARED_NODE_CLEAR * net.k_at(y));
+    let mut all = crossed(net, f);
+    all.retain(|&(e, s, _)| {
+        let (x, y, _) = geom::pos_at(&f.pieces, s);
+        past_node(e, x, y)
+    });
+    let own = |&&(e, s, _): &&(u32, f64, f64)| (0..2).any(|w| on[w].contains(&e) && crate::track::net::parts_across(&f.pieces, w, s, net.edge_pieces(e)));
+    let mut rails = vec![];
+    for &(e, at, _) in all.iter().filter(own) {
+        // Each rail crossing belongs to the nearest one of the center lines.
+        let nearest = |s: f64| all.iter().filter(|c| c.0 == e).map(|c| c.1).min_by(|a, b| (a - s).abs().total_cmp(&(b - s).abs()));
+        let hits = net.drawing_hits(f, tracks, pitch, e);
+        // A metre either way: a curve's chords start elsewhere once its ramp has moved, and the crossing with them.
+        rails.extend(hits.into_iter().filter(|&(s, _, _, x, y)| past_node(e, x, y) && nearest(s) == Some(at)).flat_map(|(s, t, ..)| [(e, s - 1.0, t), (e, s + 1.0, t)]));
+    }
+    all.extend(rails);
+    all.into_iter().map(|(e, s, t)| heights::Crossed { s, vert: net.edge_vert(e), t, flat: kind.crosses_flat(net.edge_kind[e as usize]) }).collect()
+}
+
+/// Where alignment `f`, at height `own` there, crosses other track within `LEVEL_H` of level `base`
+/// (flat, fractional or on a ramp, T-5118), as spans of no length; none within `SHARED_NODE_CLEAR`
+/// of its ends, where it meets the track it leaves, or at that junction's own crossing (`junctions_own`).
+/// `on`: the pieces it meets at each end.
+pub(super) fn flat_spans(net: &Network, f: &geom::Fit, base: Lv, own: f64, on: [&[u32]; 2]) -> Vec<[f64; 2]> {
+    let mut out = vec![];
+    for (e, s, t) in crossed(net, f) {
         let v = net.edge_vert(e);
-        for &(s, t, overlap) in &hits {
-            if overlap || s < SHARED_NODE_CLEAR || s > f.len - SHARED_NODE_CLEAR {
-                continue;
-            }
-            if (geom::height_at(&f.vert, s) - own).abs() < 1e-6 && (geom::height_at(v, t) - z).abs() < LEVEL_H - 1e-6
-                && !(0..2).any(|w| on[w].contains(&e) && crate::track::net::parts_across(&f.pieces, w, s, net.edge_pieces(e)))
-            {
-                out.push([s, s]);
-            }
+        if s < SHARED_NODE_CLEAR || s > f.len - SHARED_NODE_CLEAR || (geom::height_at(&f.vert, s) - own).abs() >= 1e-6
+            || (geom::height_at(v, t) - base.m()).abs() >= LEVEL_H - 1e-6
+        {
+            continue;
+        }
+        let kind = CrossKind::at(&f.vert, s, v, t);
+        if !(0..2).any(|w| on[w].contains(&e) && kind.is_some_and(|k| crate::track::net::junctions_own(k, &f.pieces, w, s, net.edge_pieces(e)))) {
+            out.push([s, s]);
         }
     }
     out.sort_by(|a, b| a[0].total_cmp(&b[0]));

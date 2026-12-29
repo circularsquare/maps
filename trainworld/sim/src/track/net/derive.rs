@@ -28,14 +28,14 @@ impl Touch {
     pub(crate) fn is_empty(&self) -> bool {
         let Touch {
             built_edges, built_nodes, built_lines, nodes, edges, stations, lines, route_lines, schedules, weekend, backs, paths_changed, busways,
-            keeps, station_places, bus_routes, ports_before, spread_edges, joined, laid, cuts, op_cuts,
+            keeps, station_places, bus_routes, ports_before, spread_edges, joined, laid, cuts, op_cuts, joins,
         } = self;
         built_edges.is_empty() && built_nodes.is_empty() && built_lines.is_empty()
             && nodes.is_empty() && edges.is_empty() && stations.is_empty() && lines.is_empty() && route_lines.is_empty()
             && schedules.is_empty() && weekend.is_empty() && backs.is_empty() && !paths_changed
             && !busways && keeps.is_empty() && station_places.is_empty() && bus_routes.is_empty()
             && ports_before.is_empty() && spread_edges.is_empty() && joined.is_empty()
-            && laid.is_empty() && cuts.is_empty() && op_cuts.is_empty()
+            && laid.is_empty() && cuts.is_empty() && op_cuts.is_empty() && joins.is_empty()
     }
 }
 
@@ -622,49 +622,49 @@ impl Network {
             .map(|(p, w)| { let (x, y, _) = geom::pos_at(self.edge_pieces(p), if w == 0 { 0.0 } else { self.edge_len[p as usize] }); (p, w, x, y) })
             .collect();
         let (v1, v2) = (self.edge_vert(e), self.edge_vert(f));
-        // Its cabins wait for nothing, so nothing crosses a ring on its level.
-        let ring = [ie, i_f].iter().any(|&p| self.edge_kind[p].spec().ring);
+        let may_be_flat = self.edge_kind[ie].crosses_flat(self.edge_kind[i_f]);
         let eligible = |s1, s2, x: f64, y: f64| {
             if ends.iter().any(|&(_, _, nx, ny)| frame::wrap_dx(nx - x).hypot(ny - y) < SHARED_NODE_CLEAR * self.k_at(y)) {
                 return None;
             }
-            let (z1, z2) = (geom::height_at(v1, s1), geom::height_at(v2, s2));
-            let dz = (z1 - z2).abs();
-            (dz < LEVEL_H - 1e-6).then_some((z1, dz))
+            CrossKind::at(v1, s1, v2, s2)
         };
         let mut candidates = vec![];
         for (s1, s2, overlap) in hits {
             let (x, y, _) = geom::pos_at(self.edge_pieces(e), s1);
-            let Some((z1, dz)) = eligible(s1, s2, x, y) else { continue };
+            let Some(kind) = eligible(s1, s2, x, y) else { continue };
             let own = |&(p, w, ..): &(u32, usize, f64, f64)| {
                 let (s, o) = if p == e { (s1, f) } else { (s2, e) };
-                parts_across(self.edge_pieces(p), w, s, self.edge_pieces(o))
+                junctions_own(kind, self.edge_pieces(p), w, s, self.edge_pieces(o))
             };
-            if ends.iter().any(own) {
-                continue;
-            }
+            let own = ends.iter().any(own);
             let kind = if overlap {
                 CrossKind::Overlap
-            } else if !ring && dz < 1e-6 && !geom::on_ramp(v1, s1 - 1.0, s1 + 1.0) && !geom::on_ramp(v2, s2 - 1.0, s2 + 1.0) {
-                CrossKind::Flat(cost::level_of(z1))
+            } else if may_be_flat {
+                kind
             } else {
                 CrossKind::Bad
             };
             let x = if self.frame.scaled() { frame::canon_x(x) } else { x };
-            candidates.push((Crossing { e1: e, s1, e2: f, s2, x, y, kind }, false));
+            candidates.push((Crossing { e1: e, s1, e2: f, s2, x, y, kind }, false, own));
         }
         if candidates.is_empty() {
             return;
         }
         // Several rails can confirm the same crossing, but one rail hit cannot confirm two.
         for (s, t, _, x, y) in self.rail_hits(e, f) {
-            if eligible(s, t, x, y).is_some() {
+            if let Some(kind) = eligible(s, t, x, y) {
                 let distance = |c: &Crossing| (c.s1 - s).abs();
-                candidates.iter_mut().min_by(|a, b| distance(&a.0).total_cmp(&distance(&b.0))).unwrap().1 = true;
+                let (c, confirmed, own) = candidates.iter_mut().min_by(|a, b| distance(&a.0).total_cmp(&distance(&b.0))).unwrap();
+                *confirmed = true;
+                // A junction's own crossing is on one level at each rail too, which lie further out than the center lines.
+                if *own && !matches!(kind, CrossKind::Flat(_)) {
+                    (c.kind, *own) = (CrossKind::Bad, false);
+                }
             }
         }
-        for (c, confirmed) in candidates {
-            if confirmed {
+        for (c, confirmed, own) in candidates {
+            if confirmed && !own {
                 changed.push([c.x, c.y, self.crossing_trams(e, f) as f64]);
                 self.crossings.push(c);
             }

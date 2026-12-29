@@ -5,6 +5,7 @@
 
 use super::geom::{self, Corner, Fit, GeomIssue, Lv, Pi, Piece, Ramps};
 use super::lateral::{q64, EASE_SCALE};
+use super::net::CrossKind;
 
 /// How far a ramp may pass its piece's end, or fall short of the kind's shortest, m: a cut's node lies on the millimetre
 /// grid, so each cut and join may leave a piece a hair shorter than its ramps say.
@@ -133,6 +134,50 @@ pub fn decide(v: &[Pi], f: &Fit) -> Vec<LaidRamp> {
     }
     let to = v.windows(2).filter(|w| w[0].level != w[1].level).map(|w| w[1].level);
     f.vert[1..f.vert.len() - 1].chunks_exact(2).zip(to).map(|(r, to)| LaidRamp::new(r[0][0], r[1][0], to)).collect()
+}
+
+/// A place `s` m along a line where other track crosses it, that track's heights and how far along it that is, and whether
+/// the two may cross on one level.
+pub struct Crossed<'a> {
+    pub s: f64,
+    pub vert: &'a [[f64; 2]],
+    pub t: f64,
+    pub flat: bool,
+}
+
+/// A line's ramps moved along it so that all track it crosses is on one level with it or a full level away, each by the
+/// least that does and at its own length. None where they do as they are, or can't.
+pub fn clear_of(from: Lv, ramps: &[LaidRamp], len: f64, crossed: &[Crossed]) -> Option<Vec<LaidRamp>> {
+    let clear = |ramps: &[LaidRamp], lo: i64, hi: i64| {
+        let own = vert(from, ramps, len);
+        crossed.iter().filter(|c| (lo..=hi).contains(&q64(c.s))).all(|c| match CrossKind::at(&own, c.s, c.vert, c.t) {
+            None => true,
+            Some(kind) => c.flat && matches!(kind, CrossKind::Flat(_)),
+        })
+    };
+    let end = q64(len);
+    if clear(ramps, 0, end) {
+        return None;
+    }
+    let mut out = ramps.to_vec();
+    for i in 0..out.len() {
+        let (lo, hi) = (if i == 0 { 0 } else { out[i - 1].s1 }, out.get(i + 1).map_or(end, |r| r.s0));
+        if clear(&out, lo, hi) {
+            continue;
+        }
+        let was = out[i];
+        // Just past each crossing or just short of it: rounded away from it, as a crossing on one level is a metre off a ramp.
+        let past = |c: &Crossed| ((c.s + 1.0) * EASE_SCALE).ceil() as i64 - was.s0;
+        let short = |c: &Crossed| ((c.s - 1.0) * EASE_SCALE).floor() as i64 - was.s1;
+        let mut by: Vec<i64> = crossed.iter().flat_map(|c| [past(c), short(c)]).filter(|by| was.s0 + by >= lo && was.s1 + by <= hi).collect();
+        by.sort_by_key(|by| by.abs());
+        let fits = by.into_iter().map(|by| was.moved(by)).find(|&r| {
+            out[i] = r;
+            clear(&out, lo, hi)
+        });
+        out[i] = fits.unwrap_or(was);
+    }
+    clear(&out, 0, end).then_some(out)
 }
 
 /// The ramps between `s0` and `s1` of a piece, from `s0`, and the level there: neither is on a ramp.

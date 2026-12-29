@@ -140,7 +140,7 @@ fn inside_tight(r: f64, inward: f64, min_r: f64) -> bool {
 impl Network {
     fn crossing_issue(&self, c: &Crossing) -> Issue {
         let overlap = c.kind == CrossKind::Overlap;
-        if !overlap && [c.e1, c.e2].iter().any(|&e| self.edge_kind[e as usize].spec().ring) {
+        if !overlap && !self.edge_kind[c.e1 as usize].crosses_flat(self.edge_kind[c.e2 as usize]) {
             return Issue::FlatCrossing { e1: c.e1, e2: c.e2 };
         }
         Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap }

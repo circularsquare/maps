@@ -254,7 +254,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   speed cap, down to the 160 m / 5% aimed floor; only if nothing fits at any aimed speed do they
   retry at the 120 m / 6.7% floor); other tools keep the piece's own (a rebuild's, a split's,
   a bridge laid again). A drawing has a level per PI, the one selected when it was clicked, and its ramps are centred
-  between vertices of different levels. Laid track stores where its ramps are (`EdgeData::ramps`, `track/heights.rs`, R114):
+  between vertices of different levels, or as near the centre as puts them on one level with, or a full level from, all track the
+  drawing crosses (`heights::clear_of`). Laid track stores where its ramps are (`EdgeData::ramps`, `track/heights.rs`, R114):
   a cut or join carries them as they are, a reshape keeps each over the same ground, moved over or shortened only where
   the piece leaves it too little room, and a new level, kind or target speed lays them again. A drawn ramp longer than its leg spreads into the legs either
   side at its two levels, as near its centre as they allow, so it starts sooner and a corner
@@ -1178,7 +1179,8 @@ shared node and less than a full level apart. A flat crossing within 1 m of a pl
 but splits nothing, so dragging a PI
 across track never rewrites the graph or line paths. Track a full level (8 m) or more apart passes
 freely; nearer than that the crossing is refused (`Crossing`, "One track is still on its ramp where they cross."). A refusal is at a ramp: one passing track less than a level from it, two tracks at one level within
-1 m of a ramp's foot, or (T-4754, flat track at other fifths) flat track under a full level from other track it crosses (`Network::find_crossings`, `CrossKind::Bad`) [T-2226]. **Tracks** (T-3137,
+1 m of a ramp's foot, or (T-4754, flat track at other fifths) flat track under a full level from other track it crosses (`Network::find_crossings`, `CrossKind::Bad`) [T-2226]. The one
+crossing left to its junction instead is a branch's over the track it leaves, on one level there and at each rail (`junctions_own`). **Tracks** (T-3137,
 T-3444 stage 3a1, `compile.rs`): an edge stays one piece to place, price and delete. It holds its
 tracks as records (T-4031, `tracks.rs`): 1 to 16, each with a key naming it in the piece (kept by a split, a join
 of pieces and an undo), a way (single track's the player's or its run's, 6.1; a bundle's either all by the running

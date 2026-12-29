@@ -530,9 +530,8 @@ impl TrackWorld {
     fn new_faults_rechecked(&self, faults: Vec<Fault>) -> Vec<Issue> {
         let (mut edges, mut nodes, mut lines) = (vec![], vec![], vec![]);
         for f in &faults {
-            match f.was {
-                Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } | Issue::Cable { edge, .. } => edges.push(edge),
-                Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2, .. } => edges.extend([e1, e2]),
+            edges.extend(f.on.iter().flat_map(|p| &p.was));
+            match f.issue {
                 Issue::NodeHeading { node, .. }
                 | Issue::JoinsOwnOnly { node, .. }
                 | Issue::BuswayStation { node }

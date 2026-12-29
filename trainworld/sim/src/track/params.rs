@@ -734,6 +734,11 @@ impl TrackKind {
         self == TrackKind::HighSpeed
     }
 
+    /// Whether it and `other` may cross on one level: a ring's cabins wait for nothing, so nothing crosses one (R116).
+    pub fn crosses_flat(self, other: TrackKind) -> bool {
+        !self.spec().ring && !other.spec().ring
+    }
+
     /// T-3378: a busway (family 2), for buses only.
     pub fn is_busway(self) -> bool {
         self.spec().family == 2

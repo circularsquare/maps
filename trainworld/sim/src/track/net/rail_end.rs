@@ -99,10 +99,16 @@ impl RailEnd {
     }
 }
 
-/// Whether lines `a` and `b`, which share the node at `a`'s end `w`, crossing at chainage `s` of `a` only part there from it:
-/// their ends lie apart, so a branch off the far rail crosses the other line as it leaves, never farther from it on the
-/// way than where it left. That crossing is the junction's own, whose moves count it already. The node can't tell this
-/// alone: a branch that swings away and comes back over the line crosses it for real.
+/// Whether the crossing `kind` of lines `a` and `b`, which share the node at `a`'s end `w`, at chainage `s` of `a` is that
+/// junction's own, whose moves count it already: on one level, and the lines only part there (`parts_across`).
+pub(crate) fn junctions_own(kind: CrossKind, a: &[geom::Piece], w: usize, s: f64, b: &[geom::Piece]) -> bool {
+    matches!(kind, CrossKind::Flat(_)) && parts_across(a, w, s, b)
+}
+
+/// Whether lines `a` and `b`, crossing at chainage `s` of `a`, only part there from the node at `a`'s end `w`, whatever
+/// their heights. Their ends lie apart, so a branch off the far rail crosses the other line as it leaves, never farther
+/// from it on the way than where it left. The node can't tell this alone: a branch that swings away and comes back over
+/// the line crosses it for real.
 pub(crate) fn parts_across(a: &[geom::Piece], w: usize, s: f64, b: &[geom::Piece]) -> bool {
     let from = if w == 0 { 0.0 } else { a.last().map_or(0.0, |p| p.s0 + p.len) };
     let apart = |t: f64| {
