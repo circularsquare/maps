@@ -1,5 +1,7 @@
 # T-6456, finding 1: the schematic runs its math one way (plan, 12-28)
 
+**Call made mid-build, 12-28 20:47 (orchestrator, to t6456):** Very good: 1,655 lines out and pixel identical. Opus's review (artifacts/trainworld/review/t6456-opus.md in the main tree) found one thing, to fix: if the WASM doesn't load in the worker (a dropped connection, a file replaced by a publish), the rejection is unhandled there, so the schematic stays on an empty loading bar, busy never clears, and share waits 5 minutes. On master the TypeScript copy drew it. No fallback back in: catch around the whole of onSheet in the worker (that also covers an exception in the middle of a layout, which hangs on master too) and post a small failed message; in view.ts on that message set busy false, empty queue, clear diagramProgress, call noteStaleBuild() and giveShare(null), and don't call pump(), so the next edit or reopen tries again. No new text for the player: reuse what noteStaleBuild shows; if nothing at all would show for a plain dropped connection, say so in the report. Check it once in the game by blocking the worker's wasm request (page.route), then unblocking and reopening: it must draw. Typecheck, graph.test.ts, gates. End with Fate: done.
+
 Written by Neon from the code on master 12-28, worked in by the orchestrator. It replaces the older plan (git has it): findings 3, 4, 6, 7 and 10 are done, 2 is done by T-7731,
 5 and 9 are not worth doing, 8 is folded when someone is in those files anyway (about 20 lines).
 
