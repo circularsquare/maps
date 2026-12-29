@@ -251,8 +251,10 @@ impl Network {
             let start = g.at;
             let mut arm = Way { legs: vec![g], admitted: true, ..Way::default() };
             let end = self.walk_legs(&mut arm, allow, |leg| other_hit(leg, start), reach, &mut seen, &mut pending);
-            arm.profile = Some(profile(start, end)?);
+            let fit = profile(start, end);
+            arm.profile = fit.as_ref().ok().copied();
             out.branches.push(arm);
+            fit?;
         }
         Ok(stop)
     }
@@ -327,12 +329,13 @@ impl Network {
 
     /// Under a platform the push owns the entire shift. Only the end entered by the walk
     /// should lose its copy, including on tracks pushed beside the platform tracks.
-    pub(crate) fn covered_shift_ends(&self, n: u32) -> LaidEnds {
+    /// `planned`: under its planned sides too.
+    pub(crate) fn covered_shift_ends(&self, n: u32, planned: bool) -> LaidEnds {
         let mut laid = LaidEnds::default();
         let Some((e, mid)) = self.anchor_of(n) else { return laid };
         let mut keys = self.anchor_keys(n, e);
         keys.retain(|&k| self.node_platforms(n).any(|(_, p)| matches!(p.at(),
-            Some(PlatformAt::On { piece, key, face, .. }) if piece == e && key == k && face_laid(face))));
+            Some(PlatformAt::On { piece, key, face, .. }) if piece == e && key == k && (planned || face_laid(face)))));
         if keys.is_empty() { return laid; }
         let half = self.platform_len(n) as f64 / 2.0;
         let Some(sides) = self.platform_walk_from(e, mid, &keys, half, self.over_crossovers(n)) else { return laid };
