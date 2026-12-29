@@ -1,5 +1,7 @@
 # Cable cars, after Anita's first line: default headways per mode, cabin gauge, uneven riders, rings, color, no "Hills +0.0x" (plan, 12-28)
 
+**Call made mid-build, 12-28 22:20 (orchestrator, answering t8212's question 1):** Run both here at the end, once each, at their own default claims (3): the core ledger makes them wait until there is room, and that is all my cap of 2 was for. Forget the cap from here on. Question: "T-8212 changes cleanNewHeadways via its save keys so the brief requires agent_cargo.py wasm and held-saves.mjs --landing. agent_cargo.py WANT is 3, held-saves defaults to 3 and the brief caps at 2. Is the launcher already capping these to 2 or should the orchestrator run those at landing? I would run both here if capped."
+
 New modes planning session. Task T-8212. From reading master on 12-28; nothing was run. [R] read in the code, [I] inferred, check first.
 App only: no Rust, no price, no trip figure moves. The round station and the wire's loop are the other plan, notes/T-8213-plan.md (T-8213).
 
