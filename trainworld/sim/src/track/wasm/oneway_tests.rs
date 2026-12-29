@@ -1030,3 +1030,37 @@ fn t7253_sao_paulo_line2_reaches_its_middle_stop() {
     assert!(c.load(&edited));
     assert_eq!(all_ways(&a), all_ways(&c), "ways after edit match reload");
 }
+
+/// T-7791: trains going opposite ways have a track each on a passing loop, and nowhere else on single track, a stop on one
+/// track included (`run_tracks`, what the timetable chart takes for a place to meet).
+#[test]
+fn t7791_opposing_trains_have_a_track_each_only_on_the_loop() {
+    use crate::track::wasm::test_util::scenes::{piece_near, single_loop, station_named, straight, TEMPLATE_SINGLE};
+    // the stretches of one track run 0 shares with run 1, and those it has alone, m along run 0
+    let ways = |a: &TrackApi, l: u32| {
+        let d = a.run_tracks(l);
+        let n = d[0] as usize;
+        let rows = |at: usize, n: usize| -> Vec<[f64; 3]> { (0..n).map(|i| [d[at + 3 * i], d[at + 3 * i + 1], d[at + 3 * i + 2]]).collect() };
+        let (out, back) = (rows(1, n), rows(2 + 3 * n, d[1 + 3 * n] as usize));
+        assert_eq!(d.len(), 2 + 3 * (out.len() + back.len()));
+        out.into_iter().partition::<Vec<_>, _>(|x| back.iter().any(|y| y[2] == x[2]))
+    };
+    let s = single_loop();
+    let (shared, own) = ways(&s.a, s.line);
+    let run = &s.a.w.svc.lines[s.line as usize].runs[0];
+    assert!(!own.is_empty() && shared.len() >= 2, "{shared:?} {own:?}");
+    assert!(own.iter().all(|x| x[0] < run.stop_s[1] + 200.0 && x[1] > run.stop_s[1] - 200.0), "only at Loop: {own:?}");
+    assert!(own.iter().any(|x| x[0] <= run.stop_s[1] && x[1] >= run.stop_s[1]), "the train stands on it: {own:?}");
+    let singles = s.a.guard_singles();
+    assert_eq!(singles[0], 2.0, "a stretch either side of the loop");
+
+    let mut one = straight(1, 6000.0, &[(300.0, "West"), (5700.0, "East")]);
+    let e = piece_near(&one.a, 3000.0, 0.0);
+    assert_eq!(one.a.add_station_as(3, e, 3000.0, 0.0, 120, "Mid".into(), TEMPLATE_SINGLE, 1, 3000.0, -10.0), 0, "{}", one.a.issues());
+    let l = one.a.new_line_id();
+    let stops = [one.stations[0], station_named(&one.a, "Mid"), one.stations[1]];
+    assert_eq!(one.a.set_line_with_trains(l, &stops, 2, 1, 1, 0, 0, "L".into()), 0, "{}", one.a.issues());
+    assert_eq!(one.a.construct_all(), 0);
+    let (shared, own) = ways(&one.a, l);
+    assert!(!one.a.line_broken(l) && own.is_empty() && !shared.is_empty(), "a stop on one track: {own:?}");
+}

@@ -461,7 +461,8 @@ fn norm_vec(v: &mut Vec<u32>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{DailySchedule, Spacing};
+    use super::{DailySchedule, Spacing, DAY_U};
+    use crate::track::params::PERIOD_HOURS;
     use crate::track::tests::{edge, node, station, world};
     use crate::track::wasm::TrackApi;
 
@@ -536,6 +537,20 @@ mod tests {
         let dem = api.line_demand_tph(l);
         assert!(dem[0] > 0.0 && dem[2] > 0.0, "morning and afternoon have service: {dem:?}");
         assert_eq!((dem[1], dem[3], dem[4]), (0.0, 0.0, 0.0), "other periods have 0: {dem:?}");
+        // the slot a departure would run in, asked before it is moved, is the one it runs in after (each period's first and last second)
+        let slots = api.exact_slots(l);
+        assert_eq!(slots.len(), 2 * PERIOD_HOURS.len());
+        let from: Vec<(u32, u32)> = slots.chunks(2).map(|c| (c[0] as u32, c[1] as u32)).collect();
+        let said = |sec: u32| from.iter().filter(|x| x.0 <= sec).max().or(from.iter().max()).unwrap().1;
+        let runs_in = |api: &TrackApi, sec: u32| {
+            let day = (10.0 * 86400.0 + sec as f64) - api.w.svc.lines[l as usize].shift;
+            api.w.svc.line_trips(&api.w.net, l as usize, day - 0.5, day + 0.5).iter().find(|t| t.run == 0 && (t.draw - day).abs() < 0.5).unwrap().level as u32
+        };
+        for sec in from.iter().flat_map(|x| [x.0, (x.0 + DAY_U - 1) % DAY_U]) {
+            assert_eq!(api.add_daily_train(l, 0, sec, false), 0);
+            assert_eq!(runs_in(&api, sec), said(sec), "a departure at {sec} s");
+            assert_eq!(api.undo(), 0);
+        }
         // Nudge the 08:00 train freely by +2 hours (an exact line keeps no stand)
         assert_eq!(api.move_daily_train(l, 0, t0, t0 + 7200, false), 0);
         let after = api.line_daily_deps(l, false);
