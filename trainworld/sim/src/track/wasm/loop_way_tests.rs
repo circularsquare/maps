@@ -264,6 +264,23 @@ fn a_loops_ways_start_at_one_station() {
             let runs = |a: &TrackApi| a.w.net.line_runs(l).each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>());
             assert_eq!(runs(a), [vec![r.st_b, r.st_c, r.st_d, ones[0], ones[1], r.st_b], vec![r.st_b, ones[2], ones[3], r.st_d, r.st_c, r.st_b]], "{case}");
             assert!(!a.line_broken(l), "{case}: {}", a.issues());
+            // T-8232: a click on a station adds that stop alone, each way where its platforms serve both, else the way they serve
+            if exact {
+                let [_, back] = runs(a);
+                assert_eq!(a.toggle_stop(l, r.st_a), 0, "{}", a.issues());
+                let mut with_a = back.clone();
+                with_a.insert(if back_x < 0.0 { 1 } else { 2 }, r.st_a);
+                assert_eq!(runs(a), [vec![r.st_b, r.st_c, r.st_d, r.st_a, ones[0], ones[1], r.st_b], with_a], "{case}: A clicked");
+                assert!(!a.line_broken(l), "{case}, A clicked: {}", a.issues());
+                assert_eq!(a.undo(), 0);
+                for (way, gone) in [(0, ones[1]), (1, ones[3]), (1, ones[2])] {
+                    let was = runs(a);
+                    assert_eq!(a.toggle_stop(l, gone), 0, "{}", a.issues());
+                    assert!(!runs(a)[way].contains(&gone) && runs(a)[1 - way] == was[1 - way], "{case}: {:?}", runs(a));
+                    assert_eq!(a.toggle_stop(l, gone), 0, "{}", a.issues());
+                    assert_eq!(runs(a), was, "{case}: taken off and clicked again");
+                }
+            }
             // (an exact line lists each way's stops in rows of its own)
             assert!(exact || ones.iter().all(|s| a.w.net.line_stops(l).contains(s)), "{case}: {:?}", a.w.net.line_stops(l));
             for s in [r.st_b, r.st_c, r.st_d] { assert_eq!(a.take_stop(l, s), 0, "{}", a.issues()); }

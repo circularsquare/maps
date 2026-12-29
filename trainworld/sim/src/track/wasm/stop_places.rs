@@ -1,13 +1,13 @@
 //! Where a clicked stop goes on a rail line: its quickest place, then the next ones where that can't be built.
 
 use super::lines::tapped_stop;
-use super::platforms::{with_runs, PlatReach, StopPick};
+use super::platforms::{slot_fits, with_runs, PlatReach, StopPick};
 use super::slot_price::{choose_runs, choose_slots, Choice, Slots};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::net::{HopBounds, NewStop};
 use crate::track::ring::RingEdit;
-use crate::track::runs::{stops_closed, PathHint, RunStop, Runs};
+use crate::track::runs::{exact_closed, stops_closed, PathHint, RunStop, Runs};
 
 #[cfg(test)]
 thread_local! {
@@ -29,7 +29,7 @@ pub(super) struct StopPlaces<'a> {
     /// For a one-way station on an open line, each interior place is two candidates (run 0 or run 1) built directly
     /// from `d.runs` without `autofill_in`; `None` for ends or other stations.
     run_of: Vec<Option<usize>>,
-    /// Empty for an open exact line, whose places are `ring_places`, all filled.
+    /// Empty for an exact line whose places are `ring_places` or `lap_places`, all filled.
     pub(super) orders: Vec<Vec<u32>>,
     pub(super) filled: Vec<std::cell::OnceCell<LineData>>,
     /// Past each end of an open exact line: the line as it is priced against the places between two stops, the old end
@@ -42,7 +42,8 @@ pub(super) struct StopPlaces<'a> {
 impl<'a> StopPlaces<'a> {
     pub(super) fn new(net: &'a Network, id: u32, d: &'a LineData, station: u32, cx: &'a ComplexesOnce) -> Self {
         let new = NewStop { station, ways: new_ways(net, station) };
-        if let Some((lines, past_ends)) = ring_places(net, d, station) {
+        let laps = || Some((lap_places(d, RunStop::auto(station), !net.one_way_station(station))?.into_iter().map(|runs| with_runs(net, d, runs)).collect(), vec![]));
+        if let Some((lines, past_ends)) = ring_places(net, d, station).or_else(laps) {
             return StopPlaces { net, id, d, cx, new, run_of: vec![], orders: vec![], filled: lines.into_iter().map(Into::into).collect(), past_ends, cut_off: Default::default() };
         }
         let raw_orders = super::route_search::slot_orders(&d.stops, station, d.balloon());
@@ -110,7 +111,7 @@ impl<'a> StopPlaces<'a> {
 
     /// Seconds no trip with the stop in each place can beat, 0 where unknown. None for a loop, whose stops alone don't
     /// tell: its ends may stand at another station of their complex, and it may be routed as an open line. None too for an
-    /// open exact line, whose places have their runs already.
+    /// exact line whose places have their runs already.
     pub(super) fn floors(&self) -> Option<Vec<f64>> {
         let (net, d) = (self.net, self.d);
         if self.orders.is_empty() {
@@ -253,6 +254,41 @@ fn ring_places(net: &Network, d: &LineData, station: u32) -> Option<(Vec<LineDat
         }
     }
     Some((edits.iter().map(line).collect(), past_ends))
+}
+
+/// Every place `stop` can take on exact loop `d` with a lap each way, whose other stops stay as they are: in one lap or, with
+/// `both`, in each, between the same two of the stops the laps share; on a balloon also past the stop it turns back at. None
+/// for any other line.
+pub(super) fn lap_places(d: &LineData, stop: RunStop, both: bool) -> Option<Vec<Runs>> {
+    let runs = d.circuit.runs();
+    if !d.exact || !runs.iter().all(|lap| exact_closed(lap)) {
+        return None;
+    }
+    let hops = [0, 1].map(|r| (1..runs[r].len()).filter(|&i| slot_fits(d, r, i, &stop)).collect::<Vec<_>>());
+    let put = |at: &[(usize, usize)]| {
+        let mut laps = runs.clone();
+        at.iter().for_each(|&(r, i)| laps[r].insert(i, stop));
+        laps
+    };
+    if !both {
+        return Some((0..2).flat_map(|r| hops[r].iter().map(move |&i| (r, i))).map(|at| put(&[at])).collect());
+    }
+    // (round the lap from its hop `i`, back and on)
+    let between = |r: usize, i: usize| {
+        let shared = |s: &&RunStop| runs[1 - r].iter().any(|x| x.serves == s.serves);
+        let (before, after) = runs[r].split_at(i);
+        let back = before.iter().rev().chain(after.iter().rev()).find(shared);
+        [back, after.iter().chain(before).find(shared)].map(|s| s.map(|s| s.serves))
+    };
+    let mut out: Vec<Runs> = hops[0].iter()
+        .flat_map(|&i| hops[1].iter().map(move |&j| (i, j)))
+        .filter(|&(i, j)| { let [a, b] = between(1, j); between(0, i) == [b, a] })
+        .map(|(i, j)| put(&[(0, i), (1, j)]))
+        .collect();
+    if d.balloon() {
+        out.push(d.circuit.grow_stem(stop).runs().clone());
+    }
+    Some(out)
 }
 
 /// Insert `station` into whichever stored lap of a closed loop passes it at a usable platform (`path_stands`).
