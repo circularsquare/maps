@@ -425,7 +425,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
   - Context: T-7617's exception for a junction's own crossing skipped the height check too, so track under a level apart went live. Look at every place that skips a track check whole. Anita 12-28: never stop refusing by overriding all refusals.
   - Goal: Each exception names the one case it allows; everything else is still refused.
-- T-8192 [P2] {L:track-rework} Ramps are laid clear of crossings wherever there is room
+- T-8192 [P2] {L:track-rework} {waits:cloud builder A, branch claude/t-8192} Ramps are laid clear of crossings wherever there is room
   - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
   - Goal: They use T-8186's function. Lands before the update that carries T-8186 goes out.
 - T-8201 [P2] {L:track-rework} A line with an end loop shows its real headway
@@ -440,10 +440,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8218 [P3] {L:track-rework} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
-- T-8220 [P2] {L:track-rework} A one-way ring with a waypoint survives losing a stop
+- T-8220 [P2] {L:track-rework} {waits:cloud builder B, branch claude/t-8220} A one-way ring with a waypoint survives losing a stop
   - Context: A one-way simple ring of 4 stations with a waypoint: taking one station off leaves the same list of stops working from the line panel and broken from the map. From T-7783's comparison (notes/T-7783-plan.md section 6). Has to be right before T-7783 part B. Read by cloud builder B.
   - Goal: Taking a stop off a ring gives a working line where one exists, the same from the panel, the map and the group view
-- T-8221 [P2] {L:track-rework} Automatic flyovers go toward the level the branch ends on
+- T-8221 [P2] {L:track-rework} {waits:T-8192 on master, whose search it uses} Automatic flyovers go toward the level the branch ends on
   - Context: Anita 12-28: a branch from 0 to -1 flies over (0, +1, -1); it should fly under and stay there. One going to +1 shouldn't go up, down and up again. Cause (flyover.rs, read only): ramp_leg never looks at the end level; lay_flyover only joins the legs on the main's level. Her words and an idea: notes/T-8221.md. After T-8192.
   - Goal: A crossing leg ramps once, toward the level the drawn route ends on, and stays there where it fits
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
@@ -465,7 +465,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out
   - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
   - Goal: Boston and Bucharest run all their lines, and no other city's ends move
-- T-8193 [P2] {L:real-networks} Real networks' stations have their own right names (taking, 2026-12-28, agent t8193b)
+- T-8193 [P2] {L:real-networks} Real networks' stations have their own right names
   - Context: Looking at 8 of 40 cities: Melbourne's Flinders Street station is called Stop 11: Collins Street, since tram stops near a station give it their name; Parliament, Caulfield and State Library too. Unnamed stops: Melbourne 15, Washington 8, Hamburg 3, Budapest and Rome 2, Stockholm's Arlanda, Kyiv, Mumbai, Rio, Riyadh 1. notes/T-8073-look40.md.
   - Goal: No station in a built network is blank or carries a tram stop's name where trains stop
 - T-8194 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run} Real networks' lines call at stops in the real order
@@ -489,7 +489,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
-- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
+- T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search (taking, 2026-12-28, agent t7697)
   - Context: In: demand-worldwide (step 1), demand-runtime (step 2), ui-panels with the new ui-windows (step 3), ui-inspectors (T-8063). Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-map, architecture, ui-building and code-map, last track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
