@@ -39,6 +39,23 @@ fn make_line(a: &mut TrackApi, stops: &[u32], name: &str) -> u32 {
     id
 }
 
+fn nested_restores_report_original_stop_loss() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0);
+    let west = add_st(&mut a, 500.0, 0.0, "A");
+    let mid = add_st(&mut a, 2000.0, 0.0, "B");
+    let east = add_st(&mut a, 3500.0, 0.0, "C");
+    let l = make_line(&mut a, &[west, mid, east], "L");
+    let was = Frozen::capture(&a.w.net, &OpInfo::default(), &[], |_| false);
+    let original = Op::RestoreLine { id: l, data: a.w.net.line_data(l) };
+    assert_eq!(a.remove_station(mid), 0, "{}", a.issue_text());
+    let later = Op::RestoreLine { id: l, data: a.w.net.line_data(l) };
+    let inv = Op::Batch(vec![later, Op::Batch(vec![original])]);
+    let mut rows = vec![LineImpact { line: l, kind: Impact::Rerouted, at: 0 }];
+    a.w.diff_impact(&[l], &was, &inv, &mut rows);
+    assert_eq!(rows, [LineImpact { line: l, kind: Impact::LostStop, at: mid }]);
+}
+
 /// A line's run 0 and kept return as the (far node, track key) of each entry, with its runs.
 type Route = (Vec<(u32, u8)>, Option<Vec<(u32, u8)>>, [Vec<RunStop>; 2]);
 
@@ -376,6 +393,7 @@ fn t5417_no_silent_change() {
 /// (broken) and `vias`, covering every `line_broken` flip (including with one-way tracks present).
 #[test]
 fn t5496_removal_report_parity() {
+    nested_restores_report_original_stop_loss();
     let mut rng = 0x5496_u64;
     let mut next = || {
         rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
