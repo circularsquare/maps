@@ -52,7 +52,7 @@ pub(super) fn drawn_loops(a: &mut TrackApi, st: &[u32]) {
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(id, stops, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issue_kinds());
     id
 }
 

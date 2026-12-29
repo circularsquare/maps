@@ -69,7 +69,7 @@ fn t6492_lengthen_over_new_legs_and_run_both_ways() {
     }
     let l = a.new_line_id();
     let stops = [station_named(&a, "A"), p, station_named(&a, "B")];
-    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 1, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(!a.line_broken(l));
     let net = &a.w.net;

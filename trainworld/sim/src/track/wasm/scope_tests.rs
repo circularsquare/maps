@@ -27,7 +27,7 @@ fn rail(a: &mut TrackApi, km: usize, step: f64) -> (u32, Vec<u32>) {
     }
     let st: Vec<u32> = nodes.iter().enumerate().map(|(i, &s)| tool_station(a, s, 120, &format!("S{i}"))).collect();
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Rail".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 0, 0xd7263d, "Rail".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     (l, st)
 }
@@ -35,7 +35,7 @@ fn rail(a: &mut TrackApi, km: usize, step: f64) -> (u32, Vec<u32>) {
 /// A planned bus line over `pts` (x, y, kind each).
 fn bus(a: &mut TrackApi, pts: &[f64]) -> u32 {
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, pts, 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     b
 }
 
@@ -204,7 +204,7 @@ fn ring(a: &mut TrackApi) -> (u32, [u32; 2]) {
         st.push(st_node);
     }
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[st[0], st[1], st[2], st[0]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(l, &[st[0], st[1], st[2], st[0]], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
     assert!(!a.line_one_way(l), "run 1 goes round by its own leg");
     assert!(a.w.net.line_back[l as usize].is_some(), "a way back of its own");
     (l, [legs[0], legs[1]])
@@ -871,9 +871,9 @@ fn t7316_delete_five_row_line_exchanges_slot_tables() {
         let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&k| a.w.net.edge_ok(k)).collect();
         assert_eq!(a.construct(&edges, &[w, e]), 0, "{}", a.issues());
         let x = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(x, &[w, e], 6, 4, 2, 30.0, 180.0, 0, 0, "Five".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(x, &[w, e], 6, 4, 2, 0, 0, "Five".into()), 0, "{}", a.issues());
         let y = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(y, &[w, e], 6, 4, 2, 30.0, 180.0, 0, 0, "Three".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(y, &[w, e], 6, 4, 2, 0, 0, "Three".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         assert_eq!(a.set_line_periods(x, 5), 0, "{}", a.issues());
         assert_eq!(a.set_line_periods(y, 3), 0, "{}", a.issues());

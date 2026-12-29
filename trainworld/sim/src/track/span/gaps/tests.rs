@@ -118,9 +118,9 @@ fn two_lines_on_one_track(on: bool) -> (TrackApi, u32) {
     let n0 = crate::track::wasm::test_util::tool_station(&mut a, n0, 200, "West");
     let n1 = crate::track::wasm::test_util::tool_station(&mut a, n1, 200, "East");
     let l4 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l4, &[n0, n1], 2, 2, 2, 30.0, 180.0, 0, 0x00933c, "4".into()), 0);
+    assert_eq!(a.set_line_with_trains(l4, &[n0, n1], 2, 2, 2, 0, 0x00933c, "4".into()), 0);
     let l5 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l5, &[n0, n1], 2, 2, 2, 30.0, 180.0, 0, 0x00933c, "5".into()), 0);
+    assert_eq!(a.set_line_with_trains(l5, &[n0, n1], 2, 2, 2, 0, 0x00933c, "5".into()), 0);
     assert_eq!(a.construct_line(l4), 0);
     (a, l5)
 }

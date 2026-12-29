@@ -241,7 +241,7 @@ function makeModel(seed) {
       const l = pick(m.lines); const stops = [...api.line_stops(l.id)];
       if (stops.length < 3) return -1;
       const from = Math.floor(rnd() * (stops.length - 2)), to = from + 2 + Math.floor(rnd() * (stops.length - from - 1));
-      return api.set_line_with_trains(api.new_line_id(), Uint32Array.from(stops.slice(from, to)), 6, 6, 3, 30, 180, 8, 0x3366cc, 'Test ' + Math.floor(rnd() * 99));
+      return api.set_line_with_trains(api.new_line_id(), Uint32Array.from(stops.slice(from, to)), 6, 6, 3, 8, 0x3366cc, 'Test ' + Math.floor(rnd() * 99));
     },
     copyLine: (m) => api.copy_line(pick(m.lines).id, api.new_line_id(), 'Copy ' + Math.floor(rnd() * 99)),
     removeLine: (m) => api.remove_line(pick(m.lines).id),
@@ -263,7 +263,7 @@ function makeModel(seed) {
     undo: () => (api.can_undo() ? api.undo() : -1),
     redo: () => api.redo(),
     preview: (m) => { const [x, y] = nearby(m), [x2, y2] = nearby(m); api.preview_route(new Float64Array([...free(x, y), ...free(x2, y2)]), new Float64Array(), 2, false); return 0; },
-    busLine: (m) => { const [x, y] = nearby(m); const ang = rnd() * 2 * Math.PI; return api.set_bus_line(api.new_line_id(), Float64Array.from([x, y, 1, x + Math.cos(ang) * 2500, y + Math.sin(ang) * 2500, 1]), 480, 600, 1200, 30, 120, 0x2d7dd2, 'Bus ' + Math.floor(rnd() * 99)); },
+    busLine: (m) => { const [x, y] = nearby(m); const ang = rnd() * 2 * Math.PI; return api.set_bus_line(api.new_line_id(), Float64Array.from([x, y, 1, x + Math.cos(ang) * 2500, y + Math.sin(ang) * 2500, 1]), 480, 600, 1200, 0x2d7dd2, 'Bus ' + Math.floor(rnd() * 99)); },
     busRoute: (m) => { const l = m.lines.filter((x) => x.bus); if (!l.length) return -1; const [x, y] = nearby(m); return api.set_bus_route(pick(l).id, Float64Array.from([x, y, 1, x + 2200, y - 900, 1])); },
     fleet: () => { const fleets = api.fleets(); fleets[0] = Math.floor(rnd() * 400); api.set_fleets(fleets); return 0; },
     // T-4113: what only an edge's own calls answer (its one-way setting, its kind)
@@ -428,7 +428,7 @@ function leftDone(seed, rows, A, B, eA, eB) {
   if (!was) return;
   const ids = was.lines.filter((l) => l.ok && l.running && !l.bus && l.stops.length >= 4).slice(0, 4).map((l) => l.id);
   for (const id of ids) {
-    both(`line ${id}'s mate`, (a) => a.set_line_with_trains(a.new_line_id(), a.line_stops(id), 6, 6, 3, 30, 180, 8, 0x3366cc, `Mate ${id}`));
+    both(`line ${id}'s mate`, (a) => a.set_line_with_trains(a.new_line_id(), a.line_stops(id), 6, 6, 3, 8, 0x3366cc, `Mate ${id}`));
   }
   settle();
   was = compare('mates added');

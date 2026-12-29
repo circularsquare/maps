@@ -18,7 +18,7 @@ fn t6566_island_on_built_double_holds_until_construct() {
         let e = edge_at(&a, 1500.0);
         assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 0, 30.0, 180.0, 6, 0, "Local".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &s.stations, 4, 2, 0, 6, 0, "Local".into()), 0, "{}", a.issues());
         (a, l)
     };
     let add = |a: &mut TrackApi, template| {
@@ -81,7 +81,7 @@ fn t6566_island_on_built_double_holds_until_construct() {
     let stopping = |a: &mut TrackApi, middle| {
         let stops = [station_named(a, "West"), middle, station_named(a, "East")];
         let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, &stops, 4, 2, 0, 30.0, 180.0, 6, 0, "Stops".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(id, &stops, 4, 2, 0, 6, 0, "Stops".into()), 0, "{}", a.issues());
         let path = a.w.net.line_data(id).unwrap().path;
         assert_eq!(a.undo(), 0);
         path

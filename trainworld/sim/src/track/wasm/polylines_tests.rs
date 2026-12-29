@@ -41,7 +41,7 @@ fn station_at(a: &TrackApi, x: f64) -> u32 {
 /// A line over `stations`, running.
 fn line(a: &mut TrackApi, stations: &[u32]) -> u32 {
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, stations, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, stations, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l), "line routed");
     l
 }
@@ -1011,7 +1011,7 @@ fn t7008_double_cut_on_one_track_is_one_pair() {
     xs.a.set_auto_crossovers(true);
     let xo = draw_xo(&mut xs.a, 450.0, 2.0, 520.0, -2.0);
     let line = xs.a.new_line_id();
-    assert_eq!(xs.a.set_line_with_trains(line, &[xs.stations[0], xs.stations[1]], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", xs.a.issues());
+    assert_eq!(xs.a.set_line_with_trains(line, &[xs.stations[0], xs.stations[1]], 6, 4, 2, 0, 0, "L".into()), 0, "{}", xs.a.issues());
     {
         let lv = xs.a.line_polylines_of(&[line]);
         let (all, _) = unpack(&lv, LINE_STRIDE);
