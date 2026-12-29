@@ -1,6 +1,6 @@
 //! The ring of an open line's stops (R48, R110): what an edit changes, and the two stops the line is cut at.
 
-use super::circuit::{laps_with, passed_before, Circuit, Ground};
+use super::circuit::{laps_with, passed_before, Circuit, Entry, Ground};
 use super::net::{CycleInput, LineData, Network, PathEntry, RoutedBack};
 use super::runs::{drop_stops_where, exact_closed, remove_at, serve_walk, stand_list, Pin, RunStop, Runs};
 use super::vias::TrackSpot;
@@ -229,8 +229,8 @@ impl LineData {
                     } else if let Some(split) = split {
                         (split as usize).min(vias.len())
                     } else {
-                        let node = |i: usize| edit.stops[i % m].node;
-                        let added = |v: &TrackSpot, i: usize| net.added(v, node(i), node(i + 1));
+                        let stop = |i: usize| Entry::Stop(edit.stops[i % m]);
+                        let added = |v: &TrackSpot, i: usize| net.added(v, stop(i), stop(i + 1));
                         passed_before(&vias.iter().map(|v| (added(v, at), added(v, next))).collect::<Vec<_>>())
                     };
                     after[at].extend(&vias[..before]);

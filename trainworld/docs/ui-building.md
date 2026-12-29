@@ -1394,8 +1394,8 @@ running line's trains stop at then wins over one they do; then the nearest.
   through the rest), and dragging it (mouse or touch) onto another track moves it as one undoable edit (dropped off track or
   refused, it goes back). Each waypoint also appears as a **Waypoint** row in the line's stop list between its two stops
   with buttons to add a waypoint, add a stop and remove the waypoint while editing stops. In both plain and exact lists,
-  the next track or station picked goes immediately after that waypoint in displayed order. Escape or pressing the active
-  button again cancels. Deleting track that drops a line's waypoint asks first saying the line will
+  the next track or station picked goes next to that waypoint in displayed order, a waypoint on the same stretch of track
+  before or after it, as trains pass them. Escape or pressing the active button again cancels. Deleting track that drops a line's waypoint asks first saying the line will
   lose it. Bus lines have none.
   **Pick platforms** (T-4749, Anita 2026-11-29; a toggle in the bar at the bottom left for train and tram lines,
   remembered in the browser, mouse and touch alike; `platformStop`, `TrackApi::platform_stop`, `line_platforms`): on open

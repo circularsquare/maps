@@ -1971,8 +1971,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   crossovers off, and when a save opens, existing track is searched without that limit first. A crossover that saves more than 20 s is laid once the place is picked,
   as for a stop (D1), so a hop that would win only with a new crossover isn't found. A waypoint on a piece that a new
   crossover cuts stays at its spot on the ground. The stop lists' "Add waypoint" (`add_line_via_at`) pins the
-  hop between the two stops it names. A waypoint row in either stop list also fixes the insertion slot among that hop's waypoints. Both searches
-  use only that slot. Adding a stop there splits the waypoints between the two new hops at the same slot and keeps the
+  hop between the two stops it names. A waypoint row in either stop list also asks for the place next to it among that hop's waypoints, and both
+  searches use only that place. Whatever was asked, the waypoints of a hop are kept in the order the line's route passes them, worked out when the route is
+  written to the line (`Network::set_line`, `passing_order`): two on one stretch of track go the way trains run there, since a search takes them in
+  either order. Adding a stop there splits the waypoints between the two new hops at the same slot and keeps the
   requested stop order. Taking a stop off an open line takes it off the line's ring (`ring.rs` `drop_stops`, `drop_visits`)
   and leaves every waypoint in its place in the trip: between the stops on each side, or past the new end, first on the
   way that leaves it. Trains run on to it and turn there. Any other edit compares each run with itself, by station, when the
@@ -1982,14 +1984,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   does, right after P or right before Q if stops come between them. Else it goes where its run has Q right before P, two
   of them in reverse order, else right after P, else right before Q, else after the nearest stop before it that is left.
   No edit is refused over the way a waypoint faces: where no train passes it so, the line stops and says why.
-  Its place never comes from the line's route: only a waypoint whose track is gone is dropped, and a live one
-  its path no longer passes stays as it is. The line's rows also list stops only the other run makes, so one hop can
+  The route decides only the order within a hop, never the run, the hop or the spot on the track. Only a waypoint whose track is gone is
+  dropped, and a hop with one the path no longer passes keeps its order. Where the line has no route, and where the other run's waypoints come into a
+  hop, each goes where it adds least straight distance between those already there. The line's rows also list stops only the other run makes, so one hop can
   span several rows: a plain list shows the waypoint after the nearest of them (`via_row`), and an exact list, which has
   the run's own stops, after its own. A loop the player set to One way, and a line set so that then closes, has no way
   back (`Circuit::run_once`): the way back's waypoints that also work forward move to the forward run and the rest come off.
   On setting it, those that moved come off too when the loop has a route only without them; one undo brings them back. On load of an old save, any waypoint whose own run's path does not
   pass its track moves onto the other run when that run's path passes it, or onto its track's partner on a one-way loop
-  (`vias_to_passing_run`); on a running-side switch, each one-way waypoint follows its run onto the track `rekeyed`
+  (`vias_to_passing_run`), and a hop's waypoints saved in another order than the path passes them are put in it; on a running-side switch, each one-way waypoint follows its run onto the track `rekeyed`
   gives. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run
   waypoints are saved in `LRW1` (save level 53) and return-run waypoints in `LRW2` (after `LEX1`,
   `save-levels/T-5175.level`), both counted in the line's rows; a load puts them in the line's lists once (`own_vias`), those of a run still without stops when it gets them. The line tool puts one with a Shift click on track and takes it out with a click on its

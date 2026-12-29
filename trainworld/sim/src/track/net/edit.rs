@@ -573,6 +573,9 @@ impl Network {
                 if d.exact && crate::track::runs::fill_exact_blanks(self, &mut d.circuit, balloon) && balloon {
                     d.circuit.update_runs(self, |runs| crate::track::runs::share_ends(runs, d.loop_kind));
                 }
+                if let Some(circuit) = self.passing_order(d) {
+                    d.circuit = circuit;
+                }
             }
         }
         self.write_line_with_service(id, data, old, running)

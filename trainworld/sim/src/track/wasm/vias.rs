@@ -3,8 +3,10 @@
 
 use super::*;
 use super::stop_places::HOVER_PAUSED;
+use crate::track::circuit::Ground;
 use crate::track::hover::Pointed;
 use crate::track::net::{Candidates, Cycle, CycleInput, EditFrom, HopBounds, LineView, RouteCost};
+use crate::track::runs::RunStop;
 use crate::track::save::SavedVia;
 use crate::track::vias::TrackSpot;
 
@@ -311,8 +313,11 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
             }
         }
     }
-    let xy = net.via_xy(&spot);
-    let added = |p: &ViaPlace| net.via_hop_added_m(xy, own[p.run][p.hop], own[p.run][p.hop + 1]);
+    // (no trip says where trains pass it, so its place among the hop's waypoints is a straight line's too)
+    let added = |p: &ViaPlace| {
+        let held: Vec<TrackSpot> = d.circuit.vias(p.run).filter(|x| x.0 == p.hop).map(|x| x.1).collect();
+        net.added_behind(&spot, [0, 1].map(|i| RunStop::auto(own[p.run][p.hop + i])), &held, p.slot)
+    };
     places.into_iter().min_by(|a, b| added(a).total_cmp(&added(b))).map(ViaSlot::Unrouted)
 }
 

@@ -104,8 +104,7 @@ fn t6910_via_path_is_the_click() {
     // A fifth waypoint in a gap goes in like any other, and the line passes all five in order.
     let legs = [x1, x2].map(|n| detour_leg(&a, n, far));
     for (run, [from, to], legs, shares) in [(0, [sa, sb], legs, [0.3, 0.7]), (1, [sb, sa], [legs[1], legs[0]], [0.7, 0.3])] {
-        // (from the last to the first: each goes in first in its gap)
-        for (e, t) in legs.into_iter().flat_map(|e| shares.map(|t| (e, t))).rev() {
+        for (e, t) in legs.into_iter().flat_map(|e| shares.map(|t| (e, t))) {
             assert_eq!(a.add_line_via_at(l, e, detour_slot(&a, e, run), t, run, 0, from as i32, to as i32, None), 0, "{}", a.issues());
         }
     }
@@ -120,6 +119,35 @@ fn t6910_via_path_is_the_click() {
     assert_eq!(on(1), [(east, 7), (east, 3), (west, 7), (west, 3)]);
     let passed = a.w.net.line_path(l).iter().map(|&p| path_edge(p)).filter(|e| [west, far, east].contains(e)).collect::<Vec<_>>();
     assert_eq!(passed, [west, far, east]);
+
+    // Two on one piece, which is then cut between them. A save from before they were kept in order has them the other way
+    // round, and gets the order on load. One more goes in, and the line runs.
+    for (run, shares, saved, cut) in [(0, [0.2, 0.8], false, true), (1, [0.8, 0.2], false, true), (0, [0.2, 0.8], true, false), (1, [0.8, 0.2], true, true)] {
+        let (mut a, l, _, far) = detour_line();
+        let slot = detour_slot(&a, far, run);
+        for t in shares {
+            assert_eq!(a.add_line_via(l, far, slot, t), 0, "{}", a.issues());
+        }
+        if cut {
+            assert_eq!(a.add_point(far, 6000.0, 15000.0), 0, "{}", a.issues());
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        a.settle_owed();
+        let vias = a.w.net.line_vias(l);
+        assert_eq!(vias.iter().map(|v| (v.run as u32, v.piece != far)).collect::<Vec<_>>(), shares.map(|t| (run, cut && t > 0.5)));
+        if saved {
+            let path = a.w.net.line_path(l).to_vec();
+            a.w.net.line_circuit[l as usize].set_vias(&[vias[1], vias[0]]);
+            let bytes = a.save();
+            a = TrackApi::new(-73.985, 40.758, true);
+            assert!(a.load(&bytes));
+            assert_eq!(a.w.net.line_vias(l).iter().map(|v| v.hop_via()).collect::<Vec<_>>(), [vias[0].hop_via(), vias[1].hop_via()], "run {run}, cut {cut}: loaded");
+            assert_eq!(a.w.net.line_path(l), path);
+        }
+        assert_eq!(a.add_line_via(l, far, slot, 0.1), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(!a.line_broken(l), "run {run}, saved {saved}, cut {cut}: {:?}", a.w.net.line_vias(l));
+    }
 }
 
 #[test]
@@ -253,6 +281,44 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
         let slots = slot_price::Slots { n: 1, line: &|_| Some(&d), floors: None, left_out: &[], allow_dup: false };
         let (_, price, ..) = slot_price::choose_slots(net, l, &d, &slots, true, None, None).unwrap();
         assert!(price.on_track && (price.cost.secs - trip).abs() < 0.1, "a stop there costs {} s, not {trip}", price.cost.secs);
+        // The way there passes the track past X2 twice, with the loop between. What the list says of a waypoint there stands,
+        // the way there or the way back, also where two on the loop's own track are the wrong way round.
+        if let Some(around) = around.filter(|_| !by_stop) {
+            let piece = |from, to| (0..net.edge_count() as u32).find(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]] == [from, to]).unwrap();
+            let mut round = net.line_path(l).iter().map(|&p| path_edge(p)).filter(|e| [piece(q, p), around].contains(e));
+            let [one, two] = [(); 2].map(|_| round.next().unwrap());
+            let key = |e: u32| net.edge_recs[e as usize].recs()[0].key;
+            let first = net.line_vias(l)[0];
+            let list = |pieces: &[u32]| {
+                let mut d = d.clone();
+                d.circuit.set_vias(&pieces.iter().map(|&e| Via { spot: TrackSpot { piece: e, key: key(e), s: 100.0 }, ..first }).collect::<Vec<_>>());
+                d
+            };
+            let order = |pieces: &[u32]| net.passing_order(&list(pieces)).map(|c| c.all_vias().map(|v| v.2.piece).collect::<Vec<_>>());
+            let back = piece(q0, p0);
+            for good in [[past_x2, one, two, back], [past_x2, back, one, two], [one, two, back, past_x2]] {
+                assert_eq!(order(&good), None, "{good:?}");
+            }
+            assert_eq!(order(&[past_x2, two, one, back]), Some(vec![past_x2, one, two, back]));
+        }
+    }
+
+    // Two in one gap of a line with no way through. It runs once the track is opened, whichever was clicked first.
+    for back_to_front in [false, true] {
+        let (mut a, l, _, _, long_way) = single_bypass_line();
+        assert_eq!(a.set_edges_oneway(&long_way, &[1, 1, 2]), 0, "{}", a.issues());
+        let mut clicks = [long_way[0], long_way[1]];
+        if back_to_front {
+            clicks.reverse();
+        }
+        for e in clicks {
+            assert_eq!(a.add_line_via(l, e, 0, 0.5), 0, "{}", a.issues());
+            assert!(a.line_broken(l));
+        }
+        assert_eq!(a.w.net.line_vias(l).iter().map(|v| v.piece).collect::<Vec<_>>(), long_way[..2], "back to front {back_to_front}");
+        assert_eq!(a.set_edges_oneway(&long_way, &[1, 1, 1]), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(!a.line_broken(l), "back to front {back_to_front}");
     }
 
     // A running line that turns past B: at the end of a double stub, or sooner round a blueprint loop or over a new crossover
@@ -346,6 +412,24 @@ fn waypoint_row_insertion() {
             assert_eq!(t.add_exact_stop_after(l, run, 0, stop, 2, 255, Some(1)), 0, "{}", t.issues());
             let vias = t.w.net.line_vias(l);
             assert_eq!(vias.iter().map(|v| (v.run as u32, v.hop)).collect::<Vec<_>>(), [(run, (from, stop)), (run, (stop, to))]);
+
+            // On one stretch of track a waypoint goes where trains pass it, whichever row asked.
+            let (mut t, l, ..) = detour_line();
+            if exact {
+                assert_eq!(t.set_line_exact(l, true), 0);
+            }
+            let shares = if run == 0 { [0.2, 0.5, 0.8] } else { [0.8, 0.5, 0.2] };
+            let slot = detour_slot(&t, middle, run);
+            for (share, row) in [(shares[0], None), (shares[2], Some(1))] {
+                assert_eq!(t.add_line_via_at(l, middle, slot, share, run, 0, from as i32, to as i32, row), 0, "{}", t.issues());
+            }
+            for row in 0..=2 {
+                assert_eq!(t.add_line_via_at(l, middle, slot, shares[1], run, 0, from as i32, to as i32, Some(row)), 0, "{}", t.issues());
+                let len = t.w.net.edge_len[middle as usize];
+                let at = t.w.net.line_vias(l).iter().map(|v| (v.s as f64 / len * 10.0).round() / 10.0).collect::<Vec<_>>();
+                assert_eq!(at, shares, "exact {exact}, run {run}, row {row}");
+                assert_eq!(t.undo(), 0);
+            }
         }
     }
 }
@@ -1766,8 +1850,11 @@ fn waypoints_keep_their_place() {
         }
     }
     impl Ground for Along {
-        fn added(&self, v: &TrackSpot, a: u32, b: u32) -> f64 {
-            let [v, a, b] = [v.piece, a, b].map(along);
+        fn added(&self, v: &TrackSpot, a: Entry, b: Entry) -> f64 {
+            let [v, a, b] = [Entry::Via(*v), a, b].map(|e| along(match e {
+                Entry::Stop(s) => s.node,
+                Entry::Via(v) => v.piece,
+            }));
             (a - v).abs() + (v - b).abs() - (a - b).abs()
         }
     }
@@ -1800,6 +1887,8 @@ fn waypoints_keep_their_place() {
         (["AvBCwA", ""], ["BCB", ""], ["BCwvB", ""]),
         (["ABvCD", "DCBA"], ["ACBD", "DBCA"], ["ACBD", "DBvCA"]),
         (["ABvCDBC", "CBDCBA"], ["ABDBC", "CBDBA"], ["ABvDBC", "CBDBA"]),
+        (["AcDEA", "AEDbA"], ["ADEA", ""], ["AbcDEA", ""]),
+        (["AbDEA", "AEDcA"], ["ADEA", ""], ["AbcDEA", ""]),
     ] {
         let mut line = Circuit::of(before.map(lap));
         line.set_runs(&Along, Circuit::of(after.map(lap)).runs().clone());

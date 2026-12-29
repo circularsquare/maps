@@ -338,13 +338,19 @@ impl Circuit {
 
 /// What placing a waypoint asks of its track.
 pub trait Ground {
-    /// Straight-line distance it adds to the way from node `a` to node `b`, m.
-    fn added(&self, spot: &TrackSpot, a: u32, b: u32) -> f64;
+    /// Straight-line distance it adds to the way from `a` to `b`, m.
+    fn added(&self, spot: &TrackSpot, a: Entry, b: Entry) -> f64;
+
+    /// What it adds behind the first `slot` of the waypoints `held` between stops `a` and `b`.
+    fn added_behind(&self, spot: &TrackSpot, [a, b]: [RunStop; 2], held: &[TrackSpot], slot: usize) -> f64 {
+        let before = slot.checked_sub(1).map_or(Entry::Stop(a), |k| Entry::Via(held[k]));
+        self.added(spot, before, held.get(slot).map_or(Entry::Stop(b), |v| Entry::Via(*v)))
+    }
 }
 
 impl Ground for Network {
-    fn added(&self, spot: &TrackSpot, a: u32, b: u32) -> f64 {
-        if self.via_live(spot) { self.via_hop_added_m(self.via_xy(spot), a, b) } else { 0.0 }
+    fn added(&self, spot: &TrackSpot, a: Entry, b: Entry) -> f64 {
+        if self.via_live(spot) { self.added_between_m(self.via_xy(spot), a, b) } else { 0.0 }
     }
 }
 
@@ -410,10 +416,11 @@ pub(crate) fn find_hop(stops: &[u32], (p, q): (Option<u32>, Option<u32>), idx: u
 
 /// `laps`' waypoints among the stops of `runs`. A change at one place moves none: each run is held against itself by the
 /// stations it stops for, and a waypoint between two stops of the common start or end stays between them. Only where stops
-/// come in another order is a waypoint looked up by its two stops, in its own run first.
+/// come in another order is a waypoint looked up by its two stops, in its own run first. The other run's say nothing of
+/// where they are among a run's own, so each goes where it adds least straight way, behind the one before it.
 fn place(laps: &Laps, runs: &Runs, ground: &impl Ground) -> Laps {
     let stops = runs.each_ref().map(|run| run.iter().map(|s| s.serves).collect::<Vec<_>>());
-    let mut out: Vec<(usize, usize, bool, TrackSpot)> = vec![];
+    let mut out: Vec<(usize, usize, bool, usize, TrackSpot)> = vec![];
     for r in 0..2 {
         let was: Vec<u32> = stops_of(&laps[r]).map(|s| s.serves).collect();
         let now = &stops[r];
@@ -443,21 +450,36 @@ fn place(laps: &Laps, runs: &Runs, ground: &impl Ground) -> Laps {
                 let p = pair.0.filter(left).or_else(|| if pair.1.is_some_and(|q| left(&q)) { None } else { earlier() });
                 (to, find_hop(&stops[to], (p, pair.1), idx))
             };
-            let added = |k: usize, v: &TrackSpot| ground.added(v, runs[to][k].node, runs[to][k + 1].node);
+            let added = |k: usize, v: &TrackSpot| ground.added(v, Entry::Stop(runs[to][k]), Entry::Stop(runs[to][k + 1]));
             let before = if found.first == found.last {
                 vias.len()
             } else {
                 passed_before(&vias.iter().map(|(_, v)| (added(found.first, v), added(found.last, v))).collect::<Vec<_>>())
             };
             let at = out.len();
-            out.extend(vias.iter().enumerate().map(|(i, x)| (to, if i < before { found.first } else { found.last }, found.behind, x.1)));
+            out.extend(vias.iter().enumerate().map(|(i, x)| (to, if i < before { found.first } else { found.last }, found.behind, r, x.1)));
             if found.turned {
                 out[at..].reverse();
             }
         }
     }
     out.sort_by_key(|o| (o.0, o.1, o.2));
-    laps_with(runs, out.into_iter().map(|o| (o.0, o.1, o.3)))
+    let hops = out.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)).flat_map(|hop| {
+        let (to, k, ..) = hop[0];
+        let of = |own: bool| hop.iter().filter(move |o| (o.3 == to) == own).map(|o| o.4);
+        let mut vias: Vec<TrackSpot> = of(true).collect();
+        let mut from = 0;
+        for v in of(false) {
+            let slot = runs[to].get(k..k + 2).map_or(vias.len(), |ends| {
+                let added = |slot: usize| ground.added_behind(&v, [ends[0], ends[1]], &vias, slot);
+                (from..=vias.len()).rev().min_by(|&i, &j| added(i).total_cmp(&added(j))).unwrap()
+            });
+            vias.insert(slot, v);
+            from = slot + 1;
+        }
+        vias.into_iter().map(move |v| (to, k, v))
+    });
+    laps_with(runs, hops)
 }
 
 impl Network {

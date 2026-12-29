@@ -3,11 +3,11 @@
 //! line's own lists (`Circuit`). A fresh route goes through it between the two stops it stands between
 //! (`Network::route_cycle`). One whose track is gone is dropped (`TrackWorld::gone_ops`).
 
-use super::circuit::{laps_with, Circuit};
+use super::circuit::{laps_with, Circuit, Entry};
 use super::compile::{WAY_AB, WAY_BA};
 use super::geom;
-use super::net::{path_edge, path_key, LineData, Network, PathEntry, StopRules};
-use super::runs::service_rows;
+use super::net::{path_dir, path_edge, path_key, run_stop_nodes, LineData, Network, PathEntry, StopRules};
+use super::runs::{serve_walk, service_rows, stand_list, Stand};
 use std::ops::Range;
 
 /// Where a waypoint is on the track.
@@ -136,13 +136,76 @@ impl Network {
 
     /// Straight-line distance `(x, y)` adds to the hop `(a, b)`, m.
     pub(crate) fn via_hop_added_m(&self, xy: (f64, f64), a: u32, b: u32) -> f64 {
-        if !self.node_ok(a) || !self.node_ok(b) {
-            return f64::INFINITY;
-        }
-        let p = (self.node_x[a as usize], self.node_y[a as usize]);
-        let q = (self.node_x[b as usize], self.node_y[b as usize]);
+        self.added_m(xy, self.stop_xy(a), self.stop_xy(b))
+    }
+
+    /// Straight-line distance `xy` adds between two entries of a line's list, m.
+    pub(crate) fn added_between_m(&self, xy: (f64, f64), a: Entry, b: Entry) -> f64 {
+        let at = |e: Entry| match e {
+            Entry::Stop(s) => self.stop_xy(s.node),
+            Entry::Via(v) => self.via_live(&v).then(|| self.via_xy(&v)),
+        };
+        self.added_m(xy, at(a), at(b))
+    }
+
+    fn stop_xy(&self, n: u32) -> Option<(f64, f64)> {
+        self.node_ok(n).then(|| (self.node_x[n as usize], self.node_y[n as usize]))
+    }
+
+    fn added_m(&self, xy: (f64, f64), a: Option<(f64, f64)>, b: Option<(f64, f64)>) -> f64 {
+        let (Some(p), Some(q)) = (a, b) else { return f64::INFINITY };
         let d = |u: (f64, f64), v: (f64, f64)| (u.0 - v.0).hypot(u.1 - v.1);
         d(p, xy) + d(xy, q) - d(p, q)
+    }
+
+    /// `d`'s lists with the waypoints of each hop in the order its route passes them. None where they are in it, or have no
+    /// route to say. A route is found and checked by the piece a train is on, so it says nothing of two on one stretch.
+    pub(crate) fn passing_order(&self, d: &LineData) -> Option<Circuit> {
+        let shares_hop = |r: usize| d.circuit.vias(r).zip(d.circuit.vias(r).skip(1)).any(|(a, b)| a.0 == b.0);
+        if !shares_hop(0) && !shares_hop(1) {
+            return None;
+        }
+        let own = run_stop_nodes(d);
+        let e = self.shunt_m(&own);
+        let paths = [&d.path[..], d.back.as_ref().map_or(&[], |b| &b.path[..])];
+        let sorted = [0, 1].map(|r| {
+            let mut vias: Vec<_> = d.circuit.vias(r).collect();
+            self.sort_passed(e, &stand_list(&own[r], &d.circuit.runs()[r]), paths[r], &mut vias);
+            vias
+        });
+        if (0..2).all(|r| d.circuit.vias(r).eq(sorted[r].iter().copied())) {
+            return None;
+        }
+        let vias = sorted.into_iter().enumerate().flat_map(|(r, vias)| vias.into_iter().map(move |(hop, v)| (r, hop, v)));
+        Some(Circuit::of(laps_with(d.circuit.runs(), vias)))
+    }
+
+    /// Put `vias` (hop, waypoint) of a run standing at `stands` in the order its `path` passes them, its trains shunting `e` m
+    /// in. Each is passed where the list says, as a search takes them; one the list puts too late, in a save whose track was cut
+    /// while its waypoints were the wrong way round, where the hop first passes it. A hop with one it never passes stays as it is.
+    fn sort_passed(&self, e: f64, stands: &[Stand], path: &[PathEntry], vias: &mut [(usize, TrackSpot)]) {
+        let stops: Vec<u32> = stands.iter().map(|s| s.node).collect();
+        let listed: Vec<_> = vias.iter().filter(|x| self.via_live(&x.1)).map(|(k, v)| (*k, v.hop_via())).collect();
+        let served = |vias: &[(usize, HopVia)]| Some(serve_walk(self, stands, vias, e, path)).filter(|v| !v.served.contains(&false));
+        let Some(visits) = served(&listed).or_else(|| served(&[])) else { return };
+        for hop in vias.chunk_by_mut(|a, b| a.0 == b.0) {
+            let Some(&[start, end]) = visits.at.get(hop[0].0..hop[0].0 + 2) else { continue };
+            let pass = |v: &TrackSpot, from: usize| (from..end as usize).find(|&i| self.via_hits(v.hop_via(), e, &stops, path, i));
+            let mut at = start as usize;
+            let passed: Option<Vec<_>> = hop.iter().map(|&(k, v)| {
+                let on = match pass(&v, at) {
+                    Some(i) => {
+                        at = i;
+                        i
+                    }
+                    None => pass(&v, start as usize)?,
+                };
+                Some((on, if path_dir(path[on]) == 0 { v.s } else { -v.s }, (k, v)))
+            }).collect();
+            let Some(mut passed) = passed else { continue };
+            passed.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+            hop.iter_mut().zip(passed).for_each(|(x, p)| *x = p.2);
+        }
     }
 
     /// Run `r`'s waypoints as a search over `stops` goes through them, (hop, waypoint) in running order: those whose
