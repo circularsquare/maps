@@ -90,7 +90,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
-- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute (taking, 2026-12-29, agent t8217)
+- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute
   - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
 - T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md); after T-8311's run} Deleting a long track on a big save doesn't hang
@@ -445,7 +445,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8345 [P2] {L:achievements} Thirteen new achievements
+- T-8345 [P2] {L:achievements} Thirteen new achievements (taking, 2026-12-29, agent t8345)
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
   - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
 - T-8346 [P3] {L:achievements} Pale medals for achievements from your other games
@@ -475,13 +475,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once
   - Context: Code health 12-29, track 2 and 4 (notes/code-health-2026-12-29-track.md): nine wrappers with true/false in a row, and ten fields copied by hand. After T-7911 and T-8272.
   - Goal: One options struct and one shared station struct
-- T-8356 [P2] {L:cleanup} The shader file gets room for the next change
+- T-8356 [P2] {L:cleanup} The shader file gets room for the next change (taking, 2026-12-29, agent t8356)
   - Context: Code health 12-29, drawing 1: rendererShaders.ts is one line under the 2,000 line limit, so the next change to it fails. Plan notes/T-8356-plan.md. The markers half was dropped: T-8169 and T-8209 change that code anyway.
   - Goal: The line shaders have their own file, nothing looks different
 - T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names
   - Context: Code health 12-29, drawing 2, 4 and 6. Plan notes/T-8357-plan.md. Also deletes a station flag that every edit fills and nothing reads. After T-8356.
   - Goal: One copy of each, about 75 lines fewer
-- T-8358 [P2] {L:cleanup} One table of blueprint prices, no kind left out (taking, 2026-12-29, agent t8358)
+- T-8358 [P2] {L:cleanup} One table of blueprint prices, no kind left out
   - Context: Code health 12-29, game 1 (notes/code-health-2026-12-29-game.md): four tables list the kinds of price, and four kinds the game sends (12, 13, 14, 17) aren't shown by Blueprint.tsx. Check first what a player misses.
   - Goal: Every price kind is shown, and a new mode adds one row
 - T-8359 [P3] {L:cleanup} A setting reaches the simulation through one message
