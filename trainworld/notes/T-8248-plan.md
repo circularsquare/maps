@@ -18,6 +18,8 @@
 
 **Call made mid-build, 12-29 12:37 (orchestrator, answering t8248's question 1):** Yes, both beside the full suite, one core each. If your time runs out in the queue, report with what has run and what hasn't; I resume you for the rest. The full suite comes first. Question: "Rebased, last fixture failed creating Early and removed as directed, full suite started. Last session you asked for one claim at a time. Queue took 20 min for filtered, about 60 min remain for 4 more claims. Can I queue manual 1-core pipeline discovery and save scan alongside agent_cargo auto claims? I propose yes, both with their own core claims to finish in time."
 
+**Call made mid-build, 12-29 13:08 (orchestrator, answering t8248's question 2):** Yes: into app/src/game, as the sim's tests already read other files there. After the move: agent_cargo.py check, the Rust shared-letter test alone, lineLetter.test.ts, test_freeze_app and the typecheck. No second full run; the landing does one. Question: "Pipeline discovery failed only test_every_path_the_app_and_sim_reach_is_in_their_copy: app copy lacks sim/fixtures/line-letter.tsv. I will move it into app/src/game and point Rust include_str there once the full suite finishes. No behaviour or cases change. I propose running agent_cargo.py check and the app/pipeline checks after that instead of a second full run as brief says once. OK?"
+
 VERDICT: simplest. One pass sets the trains of the lines that stand at a full place, one rule names lines. No list of cities, no save format change.
 
 **Changed since the check (2026-12-29):**
