@@ -133,10 +133,10 @@ from its origin (`fromLonLatNear`, sim `Frame::from_lonlat_near`); the market's 
 the market has no walk between two stations on either side of it. A stop outside every zone charges the fares of the nearest
 one, whichever side it is on: New Zealand's in Tonga and Samoa, Petropavlovsk's in the western Aleutians (Adak, Atka).
 
-The network is drawn once. For a flat view that nears 180 and is narrower than the world, the draw anchor becomes a round one
+The network is drawn once. For a flat view over 180 and narrower than the world, the draw anchor becomes a round one
 (`Anchor.round`, `anchorWanted` in `map/geo.ts`): every place is held the short way round from it, a piece of track whole by its
-first point, so both sides of 180 are one piece, as exact as anywhere, and drawing and picking know nothing of 180. It is asked
-for ahead, while the map still moves. Any other anchor holds places at their longitude, so a view as wide as the world shows the
+first point, so both sides of 180 are one piece, as exact as anywhere, and drawing and picking know nothing of 180. A view under
+40 degrees wide asks for it a little ahead, while the map still moves; a wider one only once it stops over 180. Any other anchor holds places at their longitude, so a view as wide as the world shows the
 network as it lies, once. The camera is turned by whole worlds to where a round anchor's network is (`heldWorlds` in `map/gl.ts`).
 A label or a mark, given by longitude, goes to the side nearest the middle of a view over 180 (`worldsEast`), and `mapView.ts`
 `followOver180` gives MapLibre's own `project` the same rule; `unproject` answers in -180 to 180. What a map shows runs on past
