@@ -352,9 +352,10 @@ impl TrackApi {
         out
     }
 
-    /// The buttons of `line_platforms` that are signs that trains turn back there, `[node, side, place, kind]` each: kind 0
+    /// The buttons of `line_platforms` that are signs that trains turn back there, `[node, side, place, kind, several]` each: kind 0
     /// where a click on the station's other platforms adds a stop, so they stay buttons as at any station; else 1, or 2
-    /// where the platform's track runs against trains arriving there, and no stop could be added by it.
+    /// where the platform's track runs against trains arriving there, and no stop could be added by it. `several` is 1 where
+    /// trains turn back there on others too, so a click takes only this one off (R93).
     pub fn line_turn_signs(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         let Some(d) = net.line_data(line).filter(|d| d.bus.is_none() && d.ferry.is_none()) else { return vec![] };
@@ -370,7 +371,8 @@ impl TrackApi {
             let arrow = stop_places(net, &d, s, side);
             for p in end.places.iter().copied().filter(|&p| end.click != EndClick::AddsStop || stop.place == Some(p)) {
                 let kind = if end.click == EndClick::AddsStop { 0.0 } else if arrow.contains(&p) { 1.0 } else { 2.0 };
-                out.extend([s as f64, side as f64, p as f64, kind]);
+                let several = end.takes_one_off(&d, p as u32) && end.clicked(&d, s, side, p).is_some();
+                out.extend([s as f64, side as f64, p as f64, kind, f64::from(several)]);
             }
         }
         out

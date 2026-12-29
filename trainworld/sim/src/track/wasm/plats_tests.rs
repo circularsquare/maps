@@ -148,7 +148,7 @@ fn lit_at(a: &TrackApi, l: u32, n: u32) -> Vec<(u32, u32)> {
 
 /// The signs that line `l`'s trains turn back at station `n`: side, place and kind.
 fn signs_at(a: &TrackApi, l: u32, n: u32) -> Vec<(u32, u32, u32)> {
-    a.line_turn_signs(l).chunks_exact(4).filter(|p| p[0] as u32 == n).map(|p| (p[1] as u32, p[2] as u32, p[3] as u32)).collect()
+    a.line_turn_signs(l).chunks_exact(5).filter(|p| p[0] as u32 == n).map(|p| (p[1] as u32, p[2] as u32, p[3] as u32)).collect()
 }
 
 #[test]

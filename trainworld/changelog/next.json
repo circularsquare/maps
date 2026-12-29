@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c183",
+      "text": "at a terminal, click the platforms a line turns back on, as many as you like",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7911",
+      "by": "l4",
+      "at": "2026-12-29T19:11:33Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "t8183-2",
       "text": "fixed the planned position of track beside a blueprint station disappearing when you draw a branch partway along it",
       "edited": null,

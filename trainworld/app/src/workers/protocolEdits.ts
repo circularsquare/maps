@@ -607,6 +607,7 @@ export type ToClock =
         | { what: "loopTiers"; line: number; clicked: boolean }
         | { what: "linePlatformsAgainst"; line: number }
         | { what: "linePlatforms"; line: number }
+        | { what: "lineTurnSigns"; line: number }
         | { what: "linePlatformUsers"; line: number }
         | { what: "linePlatformVisits"; line: number }
         | { what: "platformReach"; line: number; station: number; side: number; place: number; path?: boolean }
