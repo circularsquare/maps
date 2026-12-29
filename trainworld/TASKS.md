@@ -450,8 +450,8 @@ T-1345's LODES lumps (T-043).
 - T-5721 [P2] {L:region-redraws} {waits:world data's run synced: it changes pack_gate.py} Gate warns when a pack drives on the no-road fallback
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
-- T-6033 [P3] {L:region-redraws} Tiny exclaves join the zone around them everywhere
-  - Context: Her 12-10 rule: tiny exclaves always move into the zone that surrounds them, everywhere, whenever convenient. T-3033's Dagestan build adds the rule for named rows only. About 270 pieces under 25 km2 in about 190 zones, most under 5 km2. Needs a way to never leave a piece in neither zone when its owner rebuilds before its host.
+- T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first
+  - Context: Her 12-29: fix exclaves generally, no confirmation. Players report them near Seremban and Rembau, and missing coast in Selangor. Malaysia has six pieces enclosed by another zone (0.4 to 47 km2), Tanjung Tuan cut off by the sea, and coast in no zone at Kuala Selangor. World: about 270 pieces under 25 km2 in about 190 zones.
   - Goal: Every rebuild moves tiny enclosed pieces to the zone around them, with no land left in neither zone; then checks/split_zones.py lists only rows with a known cause.
   - Other: Plan: notes/T-3033-absorb-plan.md (Dagestan version); check notes/T-3033-absorb-check.md case (c)
 - T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside
