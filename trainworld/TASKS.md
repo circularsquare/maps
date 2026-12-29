@@ -499,6 +499,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points
   - Context: From T-8333. Each frame of a box drag works out every track point again, 24 ms in replays of the big save.
   - Goal: A point's place is worked out once per network; box and picks stay the same
+- T-8365 [P3] {L:track-rework} Rails kink beside platforms with no room for a curve
+  - Context: player-big, built track at two stations: Riyadh piece 4494 (24.67838, 46.68811) and Dammam piece 6186. The 160 m platform fills a 163 m piece, so the outer rails turn in hard corners just outside it. Same in 0.5.2; the I8 check on opening shows it since T-8185. Picture: artifacts/trainworld/scratch/i8-player-big.png.
+  - Goal: Such mouths are drawn as smooth curves with no built track moved, or a stated reason to leave them
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
