@@ -85,8 +85,7 @@ KEEP = 3
 MOVED_BAR = 0.2
 CARRIED_GAME = ("registry.json", "market-rows.json", "zone-aliases.json", "zone-names.json", "zone-shown.json")
 # T-5897 (S1): one list of every app/src/game file the pipeline writes; frozen, synced to master, and overlaid on builds.
-GAME = (*CARRIED_GAME, "local-splits.json", "realms.json", "start-difficulty.json",
-        "countryIncome.json", "zone-successors.json")
+GAME = (*CARRIED_GAME, "local-splits.json", "realms.json", "start-difficulty.json", "zone-successors.json")
 ZONE_FILES = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")
 SHIPPED = "pipeline/zones_shipped.json"
 STEP_TAIL = 30
