@@ -1,5 +1,8 @@
 # The big data run: denser city centers (T-791), with T-6033 and T-1258
 
+**From T-8271 (12-29):** the trips across zones store a share of people who would walk without rail, worked out with the car's old weight for airport trips (at most 0.152% of the airport trips across zones). The run's own trips-across-zones step works them out again for the regions it touches; the rest keep the old share, which no player can see. Nothing extra to run.
+
+
 **From t791's proof (12-29):** Navi Mumbai's airport (NMI) has no saved passenger answer; the solve no longer asks by itself and would stop there. Before a batch is queued, look for every airport code of its zones without a saved answer and fill them in one go (`enrich_airports.fill_wikidata_boardings`, a small query, no file). Changelog draft for the first batch: "Big cities have more jobs in the center, so expect more riders on lines into downtown".
 
 
