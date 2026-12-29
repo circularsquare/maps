@@ -658,7 +658,7 @@ impl TrackApi {
                 }
             }
             if !closed(stops) {
-                let fwd_stops = crate::track::runs::run_nodes(line_d.circuit.runs(), stops, 0);
+                let fwd_stops = crate::track::runs::way_rows(line_d.circuit.runs(), stops, 0).nodes;
                 // After an end turn past the first stop (end_back), start the back walk where run 0 last leaves it.
                 let stop1 = fwd_stops.get(1).and_then(|&s1| old.iter().position(|&p| net.path_nodes(p).1 == s1).map(|i| i + 1)).unwrap_or(old.len());
                 let start_p = fwd_stops.first().and_then(|&s0| old[..stop1].iter().rev().copied().find(|&p| net.path_nodes(p).0 == s0)).unwrap_or(old[0]);

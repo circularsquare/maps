@@ -1513,7 +1513,7 @@ pub(crate) struct WayRows {
     pub nodes: Vec<u32>,
 }
 
-/// `WayRows` of run `r`; a run not worked out yet makes every stop of the line's list `stops`.
+/// `WayRows` of run `r`. A way out not worked out yet makes every stop of the line's list `stops`, a way back the way out's.
 pub(crate) fn way_rows(runs: &Runs, stops: &[u32], r: usize) -> WayRows {
     if !runs[r].is_empty() {
         let (nodes, rows) = own_rows(&runs[r], |s| s.serves, |s| s.node);

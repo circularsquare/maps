@@ -667,17 +667,20 @@ fn crossover_before_the_loop(a: &mut TrackApi) {
 fn end_loop_with_stops_past_one_laps_end() {
     use super::test_util::scenes::{piece_near, station_named, teardrop, TeardropShape, TEMPLATE_SIDE};
     let (out, back) = (-10.0, 10.0);
-    // whether a station both ways serve comes before them, the way each of `H` and `G` is served, and the runs left
-    for (both, sides, left) in [
+    // whether a station both ways serve comes before them, the way each of `F`, `H` and `G` is served, and the runs left
+    let cases: [(bool, [Option<f64>; 3], [&str; 2]); 6] = [
         (false, [None, Some(back), Some(out)], ["A G A", "A H A"]),
         (false, [Some(out), None, Some(back)], ["A F A", "A G A"]),
         (true, [None, None, Some(back)], ["A B G", "G B A"]),
         (true, [None, None, Some(out)], ["A B G", "G B A"]),
         (true, [None, Some(out), Some(back)], ["A B H B A", "A B G B A"]),
         (true, [Some(back), None, None], ["A B", "B F A"]),
-    ] {
+    ];
+    // (trains keeping left, the platforms on the other side serve each way)
+    for ((both, sides, left), right_hand) in cases.into_iter().flat_map(|case| [(case, true), (case, false)]) {
         let mut s = teardrop(TeardropShape::default());
         let a = &mut s.a;
+        if !right_hand { let _ = a.flip_right_hand(); }
         let mut stops = vec![s.first];
         if both {
             let e = piece_near(a, 1300.0, 0.0);
@@ -688,7 +691,7 @@ fn end_loop_with_stops_past_one_laps_end() {
         for ((x, name), side) in [(900.0, "F"), (1500.0, "H"), (1900.0, "G")].into_iter().zip(sides) {
             let Some(side) = side else { continue };
             let e = piece_near(a, x, 0.0);
-            a.set_station_one(&[x, side]);
+            a.set_station_one(&[x, if right_hand { side } else { -side }]);
             assert_eq!(a.add_station(2, e, x, 0.0, 60, name.into()), 0, "{}", a.issues());
             a.set_station_one(&[]);
             ones.push(station_named(a, name));
@@ -713,7 +716,7 @@ fn end_loop_with_stops_past_one_laps_end() {
             }
             assert_eq!(a.take_stop(l, s.k), 0, "{}", a.issues());
             let runs = named(a);
-            assert_eq!(runs, left, "{pick:?}");
+            assert_eq!(runs, left, "{pick:?}, right hand {right_hand}");
             assert!(!a.line_broken(l), "{runs:?}: {}", a.issues());
             // (each stop of either way has its own place in the line's list)
             for r in 0..2 {

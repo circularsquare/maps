@@ -251,7 +251,7 @@ pub(super) fn unturn_at(net: &Network, line: u32) -> Option<u32> {
     if !closed(stops) || net.line_loop(line) != LoopKind::Balloon || path.is_empty() {
         return None;
     }
-    let fwd = crate::track::runs::run_nodes(net.line_runs(line), stops, 0);
+    let fwd = crate::track::runs::way_rows(net.line_runs(line), stops, 0).nodes;
     let sn = net.stop_nodes_for(path, &net.line_run_stops(line)[0]);
     let (at, stopped) = net.match_rows(&sn.nodes, &fwd, &net.line_stands(line), &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr)?;
     // Skip any turnaround tail behind `fwd[0]` before the outbound stem begins.
