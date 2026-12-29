@@ -57,7 +57,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Both copies are measured after T-7302, and what isn't needed is no longer kept
   - Other: notes/T-7397.md
 - T-8196 [P3] {L:loading} Find why the big Korea save takes minutes to open
-  - Context: Found by T-8185's save scan: a-realistic-united-korea day 1737 took about 450 s to open in Node, on a busy computer, with master's build and the tree's alike. Not timed in the browser yet: check that first, then what the time goes on.
+  - Context: a-realistic-united-korea day 1737 takes about 450 s to open in Node on a busy computer. Read 12-28 (notes/T-8196.md): it is the conversion of a 0.4 save (level 41), so once per old save. Three suspects, each with a counter: next, one counting run when the computer has room, then fix the one that dominates. The browser isn't timed yet.
   - Goal: The Korea save opens about as fast for its size as the other big saves, or the cause is named
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
@@ -453,7 +453,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
   - Goal: Boston and Bucharest run all their lines, and no other city's ends move
 - T-8193 [P2] {L:real-networks} Real networks' stations have their own right names
-  - Context: Looking at 8 of 40 cities: Melbourne's Flinders Street station is called Stop 11: Collins Street, since tram stops near a station give it their name; Parliament, Caulfield and State Library too. Unnamed stops: Melbourne 15, Washington 8, Hamburg 3, Budapest and Rome 2, Stockholm's Arlanda, Kyiv, Mumbai, Rio, Riyadh 1. notes/T-8073-look40.md.
+  - Context: Landing 1 is in: the pipeline gives every stop its place's name, fills or drops unnamed ones, and calls at stops in the order along the track. Left: landing 2 (a joined station goes by its main trains, tree t8193b), landing 3, and the rebuild of the cities.
   - Goal: No station in a built network is blank or carries a tram stop's name where trains stop
 - T-8194 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run} Real networks' lines call at stops in the real order
   - Context: Melbourne's Bendigo line has its stops out of order in the extract: trains zigzag between Macedon, Kyneton and Woodend, one leg cuts across country, and the line never joins the city. Kolkata lines 4 and 11 may have it too; Boston CR-Franklin and Milan RE2 flag, perhaps rightly. Picture: scratch/cities40look/mel_bendigo.png.
@@ -493,12 +493,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8207 [P3] {L:checks} One board test expects seven working agents
-  - Context: board/test_running_now.py fails on master since before T-8197: it expects '1 of 7 working', the code says 6. Read which is right. Fold into the next task that touches the board.
-  - Goal: The board's tests all pass on master
-- T-8222 [P3] {L:checks} Game checks say when they move a click (taking, 2026-12-28, agent t8222)
-  - Context: trackPoint in checks/lib/reads.mjs quietly tries up to 30% further along the piece when the asked spot is covered. A T-8129 run clicked 285 m off that way, most likely, and it looked like a game fault. artifacts/trainworld/review/waypoint-285m-astra.md
-  - Goal: A check on exact placing fails when its spot is covered; any other moved click is printed with the reason
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
@@ -511,8 +505,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5904 [P3] {L:airports} Changi and Fukuoka airport points
   - Context: Discord bug reports (triage 12-09): Changi has a second airport demand point on a runway; Fukuoka's two terminals are placed apart. Data fix. artifacts/trainworld/scratch/triage/triage-2026-12-09.md
   - Goal: Each airport's demand points sit at its real terminals
-- T-8110 [P2] {L:airports} {waits:world data's word tonight, 12-28 (its big run)} Dublin and 24 other airports get airport trips
-  - Context: The pack builder skips an airport with no passenger count. Counts with sources for Dublin (T-5640's plan, with its 0.95) and nine others are in scratch/orchestrator/t8110; four more wait for Anita's download OK, three have a rough figure, eight none. Left: the rows in airport_passengers.csv, then one airports pass, after the border run.
+- T-8110 [P2] {L:airports} {waits:world data's word tonight, 12-28 (its big run)} Dublin and 24 other airports get airport trips (taking, 2026-12-28, agent t8110)
+  - Context: Counts for 15 airports and Dublin's 0.95 are in the table. Left: one airports pass over their zones, cross_everyday, freeze and sync. Eleven airports still have no row: UBN, AVV and VVI have a rough figure, the other eight none (notes/T-8110.md).
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
@@ -553,7 +547,7 @@ T-1345's LODES lumps (T-043).
 - T-8039 [P3] {L:region-redraws} Indian zones carry their main town's name
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
-- T-8162 [P2] {L:region-redraws} {waits:world data's word tonight, 12-28 (its big run)} Fill the empty land in Malaysia and Brunei
+- T-8162 [P2] {L:region-redraws} {waits:world data's word tonight, 12-28 (its big run)} Fill the empty land in Malaysia and Brunei (taking, 2026-12-28, agent t8162)
   - Context: Anita 12-28: gaps near Brunei and in the center of the peninsula. 1.4M people are in no zone, nearly all because districts under 20 people a km2 are skipped. Studied: six new zones, and Kuching and Bandar Seri Begawan grow a little. Needs her look at the map and her OK for a 256 MB map file. After T-8110.
   - Goal: Malaysia and Brunei have no empty land where people live, and no existing zone loses land.
 - T-1258 [P3] {L:jobs-places} Medical sites in China's countryside
