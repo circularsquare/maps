@@ -46878,6 +46878,38 @@
       {
         "name": "Singapore",
         "regionName": "Singapore region"
+      },
+      {
+        "name": "Kuching",
+        "regionName": "Kuching region"
+      },
+      {
+        "name": "Gadong",
+        "regionName": "Gadong region"
+      },
+      {
+        "name": "Tatau",
+        "regionName": "Tatau region"
+      },
+      {
+        "name": "Jerantut",
+        "regionName": "Jerantut region"
+      },
+      {
+        "name": "Nabawan",
+        "regionName": "Nabawan region"
+      },
+      {
+        "name": "Hulu Perak",
+        "regionName": "Hulu Perak region"
+      },
+      {
+        "name": "Subis",
+        "regionName": "Subis region"
+      },
+      {
+        "name": "Lawas",
+        "regionName": "Lawas region"
       }
     ],
     "rule": {
@@ -57817,7 +57849,7 @@
       ],
       "place": 4031,
       "country": "MY",
-      "localTrips": 4531883.0,
+      "localTrips": 4472842.0,
       "realm": "malaysia"
     },
     {
@@ -57843,7 +57875,7 @@
       ],
       "place": 4032,
       "country": "MY",
-      "localTrips": 4252158.0,
+      "localTrips": 4342587.0,
       "realm": "malaysia"
     },
     {
@@ -57869,7 +57901,7 @@
       ],
       "place": 4033,
       "country": "MY",
-      "localTrips": 3631279.0,
+      "localTrips": 3610299.0,
       "realm": "malaysia"
     },
     {
@@ -57895,7 +57927,7 @@
       ],
       "place": 4034,
       "country": "MY",
-      "localTrips": 3392240.0,
+      "localTrips": 3436136.0,
       "realm": "malaysia"
     },
     {
@@ -57947,34 +57979,8 @@
       ],
       "place": 4037,
       "country": "MY",
-      "localTrips": 2730838.0,
+      "localTrips": 2764343.0,
       "realm": "malaysia"
-    },
-    {
-      "id": "kuh",
-      "name": "Kuching",
-      "kind": "zone",
-      "origin": {
-        "lon": 110.3531,
-        "lat": 1.5165
-      },
-      "center": [
-        110.3531,
-        1.5165
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        109.91,
-        0.833,
-        110.881,
-        1.825
-      ],
-      "place": 4038,
-      "country": "MY",
-      "localTrips": 2841727.0,
-      "realm": "borneo"
     },
     {
       "id": "koe",
@@ -57999,7 +58005,7 @@
       ],
       "place": 4039,
       "country": "MY",
-      "localTrips": 2798790.0,
+      "localTrips": 2874038.0,
       "realm": "malaysia"
     },
     {
@@ -58025,7 +58031,7 @@
       ],
       "place": 4040,
       "country": "MY",
-      "localTrips": 2270055.0,
+      "localTrips": 2289052.0,
       "realm": "malaysia"
     },
     {
@@ -58051,7 +58057,7 @@
       ],
       "place": 4041,
       "country": "MY",
-      "localTrips": 2412158.0,
+      "localTrips": 2414784.0,
       "realm": "malaysia"
     },
     {
@@ -58129,7 +58135,7 @@
       ],
       "place": 4044,
       "country": "MY",
-      "localTrips": 1326330.0,
+      "localTrips": 1338412.0,
       "realm": "malaysia"
     },
     {
@@ -58155,7 +58161,7 @@
       ],
       "place": 4045,
       "country": "MY",
-      "localTrips": 1071820.0,
+      "localTrips": 1093036.0,
       "realm": "malaysia"
     },
     {
@@ -58181,7 +58187,7 @@
       ],
       "place": 4046,
       "country": "MY",
-      "localTrips": 1453007.0,
+      "localTrips": 1449154.0,
       "realm": "malaysia"
     },
     {
@@ -58233,7 +58239,7 @@
       ],
       "place": 4048,
       "country": "MY",
-      "localTrips": 1274721.0,
+      "localTrips": 1295286.0,
       "realm": "malaysia"
     },
     {
@@ -58311,7 +58317,7 @@
       ],
       "place": 4051,
       "country": "MY",
-      "localTrips": 873722.0,
+      "localTrips": 899031.0,
       "realm": "malaysia"
     },
     {
@@ -58363,7 +58369,7 @@
       ],
       "place": 4054,
       "country": "MY",
-      "localTrips": 586216.0,
+      "localTrips": 591561.0,
       "realm": "malaysia"
     },
     {
@@ -58415,7 +58421,7 @@
       "place": 4060,
       "country": "MY",
       "realm": "malaysia",
-      "localTrips": 26553630.0
+      "localTrips": 26113584.0
     },
     {
       "id": "sur",
@@ -96828,33 +96834,7 @@
       "place": 7087,
       "country": "MY",
       "realm": "malaysia",
-      "localTrips": 252273.0
-    },
-    {
-      "id": "gad",
-      "name": "Gadong",
-      "kind": "zone",
-      "origin": {
-        "lon": 114.9179,
-        "lat": 4.8913
-      },
-      "center": [
-        114.9179,
-        4.8913
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        114.003,
-        3.984,
-        115.114,
-        5.065
-      ],
-      "place": 7088,
-      "country": "BN",
-      "realm": "borneo",
-      "localTrips": 1184236.0
+      "localTrips": 258716.0
     },
     {
       "id": "alg",
@@ -103435,7 +103415,7 @@
       ],
       "place": 7612,
       "country": "MY",
-      "localTrips": 5177559.0,
+      "localTrips": 5085458.0,
       "realm": "malaysia"
     },
     {
@@ -103461,7 +103441,7 @@
       ],
       "place": 7613,
       "country": "MY",
-      "localTrips": 2941259.0,
+      "localTrips": 2967242.0,
       "realm": "malaysia"
     },
     {
@@ -103487,7 +103467,7 @@
       ],
       "place": 7614,
       "country": "MY",
-      "localTrips": 550881.0,
+      "localTrips": 567755.0,
       "realm": "malaysia"
     },
     {
@@ -103513,7 +103493,7 @@
       ],
       "place": 7615,
       "country": "MY",
-      "localTrips": 257039.0,
+      "localTrips": 267675.0,
       "realm": "malaysia"
     },
     {
@@ -175243,6 +175223,188 @@
       "place": 11714,
       "localTrips": 17011142.0,
       "realm": "malaysia"
+    },
+    {
+      "id": "kuh",
+      "name": "Kuching",
+      "country": "MY",
+      "kind": "zone",
+      "origin": {
+        "lon": 110.3531,
+        "lat": 1.5165
+      },
+      "center": [
+        110.3531,
+        1.5165
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        109.52,
+        0.833,
+        111.137,
+        2.1
+      ],
+      "place": 11715,
+      "localTrips": 3017102.0,
+      "realm": "borneo"
+    },
+    {
+      "id": "gad",
+      "name": "Gadong",
+      "country": "BN",
+      "kind": "zone",
+      "origin": {
+        "lon": 114.9179,
+        "lat": 4.8913
+      },
+      "center": [
+        114.9179,
+        4.8913
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        114.003,
+        3.984,
+        115.395,
+        5.065
+      ],
+      "place": 11716,
+      "localTrips": 1229573.0,
+      "realm": "borneo"
+    },
+    {
+      "id": "jea",
+      "name": "Jerantut",
+      "country": "MY",
+      "kind": "zone",
+      "origin": {
+        "lon": 102.3669,
+        "lat": 3.9439
+      },
+      "center": [
+        102.3669,
+        3.9439
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        101.425,
+        3.721,
+        103.248,
+        5.5
+      ],
+      "place": 11718,
+      "localTrips": 537917.0,
+      "realm": "malaysia"
+    },
+    {
+      "id": "nba",
+      "name": "Nabawan",
+      "country": "MY",
+      "kind": "zone",
+      "origin": {
+        "lon": 116.4348,
+        "lat": 5.0452
+      },
+      "center": [
+        116.4348,
+        5.0452
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        115.883,
+        4.14,
+        117.92,
+        6.776
+      ],
+      "place": 11719,
+      "localTrips": 388536.0,
+      "realm": "borneo"
+    },
+    {
+      "id": "huk",
+      "name": "Hulu Perak",
+      "country": "MY",
+      "kind": "zone",
+      "origin": {
+        "lon": 101.1301,
+        "lat": 5.4259
+      },
+      "center": [
+        101.1301,
+        5.4259
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        100.848,
+        4.528,
+        102.685,
+        5.93
+      ],
+      "place": 11720,
+      "localTrips": 371395.0,
+      "realm": "malaysia"
+    },
+    {
+      "id": "skz",
+      "name": "Subis",
+      "country": "MY",
+      "kind": "zone",
+      "origin": {
+        "lon": 113.7568,
+        "lat": 3.8063
+      },
+      "center": [
+        113.7568,
+        3.8063
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        112.968,
+        2.652,
+        115.671,
+        4.549
+      ],
+      "place": 11721,
+      "localTrips": 272332.0,
+      "realm": "borneo"
+    },
+    {
+      "id": "lwa",
+      "name": "Lawas",
+      "country": "MY",
+      "kind": "zone",
+      "origin": {
+        "lon": 115.4054,
+        "lat": 4.867
+      },
+      "center": [
+        115.4054,
+        4.867
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        114.751,
+        3.79,
+        115.881,
+        5.173
+      ],
+      "place": 11722,
+      "localTrips": 288287.0,
+      "realm": "borneo"
     }
   ]
 }
