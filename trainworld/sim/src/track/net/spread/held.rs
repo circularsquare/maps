@@ -209,6 +209,11 @@ impl Network {
         Reads { pieces: near, stations: stations.into_iter().map(|n| self.spread_node(n)).collect() }
     }
 
+    /// When Construct lays the group of `held`, solving it from that station.
+    pub(super) fn first_of(&self, held: impl Iterator<Item = u32>) -> Option<When> {
+        held.map(|m| Turns::order(self.station_built(m), m)).min()
+    }
+
     /// What an edit of `edges` and `nodes` reaches. A held group that read any of it can come out differently.
     fn edit_reach(&self, edges: &[u32], nodes: &[u32]) -> Reads {
         let mut pieces: BTreeSet<u32> = edges.iter().copied().collect();
@@ -256,7 +261,7 @@ impl Network {
             ask.extend(grown.values().flat_map(|g| g.active.iter().copied()));
             was.extend(grown);
             let laid = || active.iter().copied().filter(|&m| self.is_held(m));
-            let when = laid().map(|m| Turns::order(self.station_built(m), m)).min().unwrap_or(Turns::order(false, n));
+            let when = self.first_of(laid()).unwrap();
             let moves = laid().flat_map(|m| self.station_of(m).map_or_else(|| vec![m], |s| self.station_nodes(s).to_vec()))
                 .flat_map(|m| self.covered_shift_ends(m, true).moves).collect();
             asked.insert(when, HeldGroup { active, off, covers: LaidEnds { moves, ..LaidEnds::default() }, ..HeldGroup::default() });
@@ -289,9 +294,8 @@ impl Network {
                 continue;
             }
             let old = if new.contains(when) { was.remove(when) } else { Some(g.clone()) };
-            let root = g.active.iter().copied().find(|&m| self.is_held(m)).unwrap_or(when.1);
             let reads = RefCell::default();
-            self.lay_held(&mut turns, &g.active, &g.off, root, None, Some(&reads));
+            self.lay_held(&mut turns, &g.active, when.1, None, Some(&reads));
             g.turn = turns.last().clone();
             let place = self.group_place(g);
             if old.as_ref().is_none_or(|o| !o.is_like(g) || o.turn.pushes != g.turn.pushes) {
@@ -306,8 +310,8 @@ impl Network {
             solved.push(i);
         }
         turns.finish(self);
-        for (i, g) in groups.values_mut().enumerate().filter(|(i, g)| solved.contains(i) && g.turn.pushes.is_some()) {
-            g.meets = turns.meets(self, i).into_keys().collect();
+        for (i, g) in groups.values_mut().enumerate().filter(|(i, _)| solved.contains(i)) {
+            g.meets = if g.turn.pushes.is_some() { turns.meets(self, i).into_keys().collect() } else { BTreeSet::new() };
         }
 
         let met: BTreeSet<u32> = groups.values().flat_map(|g| g.meets.iter().copied()).collect();

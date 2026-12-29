@@ -391,7 +391,6 @@ impl Tracks {
         &self.1
     }
 
-    /// T-5401: whether track `key` has any stored record (its profile: `lateral::ease_sum`).
     /// T-5401: replace stored end-tapers/eases on this piece (drops zero entries).
     pub fn set_eases(&mut self, mut eases: Vec<TrackEase>) {
         eases.retain(|e| !e.is_zero());
