@@ -213,7 +213,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8213 [P3] {L:other-modes} {waits:cloud builder B has it (claude/t-8213)} Cable cars go round at the end station
+- T-8213 [P3] {L:other-modes} {waits:reviewed, pictures clean (claude/t-8213 23acadb7a); goes in with T-8181 after T-8179} Cable cars go round at the end station
   - Context: Anita 12-28, after building her first cable cars: a rounded station, and the wire goes round in a half circle past the station's middle with the cabins on it. Drawing only. notes/T-8213-plan.md.
   - Goal: At an end station the wire and the cabins go round a half circle
 - T-8224 [P3] {L:other-modes} {waits:Anita picks the sounds herself, reminder 12-29} Arrival sounds per mode, and a sound for settings clicks
