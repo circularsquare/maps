@@ -200,6 +200,13 @@ Counted, on player-big, the look's scene (edit Line 5, pan to Cairo, then Toront
 
 If the last point fails, the rule is wrong and it doesn't land.
 
+**Step 1, measured 12-29** (T-8327's repeat look: player-big.save, tree t8327, idle edit of Line 5 to 6 trains, view
+moved to Cairo for 2.5 s and then to Toronto; times in seconds since the page opened). v6 was sent 1917 and final 2228;
+v7 was sent 2234 and final 2380. The only difference in `coarse` is "cai": coarse in v6, not in v7. `edited` is
+`["cai"]`. The view was Toronto, with Line 5 selected. Console: "T1223 levels change: cai:0" and "T1609 local refine of
+cai in a cluster of 96 zones: 145606 ms", no restart line. So the changed city is Cairo, edited, and neither in view nor
+selected: go on. The hover said 5 s left when v6 was final and 315 s four seconds later, with about 150 s really left.
+
 ## Production files
 
 - `trainworld/app/src/workers/demandLodState.ts`
