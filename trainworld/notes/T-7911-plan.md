@@ -4,6 +4,14 @@
 
 Order step 1 of `notes/platforms-per-line-design.md`. Read-only plan, 2026-12-28; nothing was run. [R] = read in the code, [I] = inferred, so check it first. Rust paths are under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. T-8157 is read as built in `.tw-trees/t8157`. It hasn't landed; landing 2 needs it first (`Run::stands`, `rail_line`, `station_rows`).
 
+## Calls by the track lead, 12-29, on landing 4 (868a49351)
+- **Between its ends a normal line keeps the plain stop marker**, as built. Choosing a platform there takes Exact stops; platforms already picked stay. Circles everywhere would let one ordinary click make a stop one way. Counted
+  on 36 players' saves (`e218.mjs` in the lead's scratch folder): of 690 normal lines one has a platform picked partway along, 2 stops of the 485 where the station had another platform to choose.
+- **7 crossovers for four platforms, until landing 6:** fine, since 4 isn't published without 6.
+- **Taking a platform off is refused with automatic crossovers off: fine until landing 6, not after it.** R93 says a click on a lit platform takes it off. So landing 6 asks the same question when a platform is added: could the line
+  run on this platform alone? If not, that click offers the crossovers it lacks, at their price. Then no order of taking off can end in a refusal. Test for landing 6: four platforms, automatic crossovers off, taken off
+  down to each one of the four in turn, every click works. Where a list came from an old save or track was deleted since, the click offers the missing crossovers, and is refused only where none fit.
+
 ## Calls by the track lead, 12-28
 - **D1's new wording and D2 going**: her yes 12-28: "these changes are fine. yes new crossover rule".
 - **Buying a Terminal** lights a second platform for lines whose end was never clicked. Settled: it is what buying one does today.

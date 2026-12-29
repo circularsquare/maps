@@ -39,7 +39,7 @@ the hover says "Build a terminal to use more than one platform".
 7. **Terminal.** More than one platform needs the upgrade (hers, 12-24: "yes using both platforms at end of line needs terminal"). At a station without one, a click on another platform moves the stop there and
    buys nothing: on a built station a Terminal is paid at once and is final. The hover's second line says to build one. A new stop there gets one platform, a free one if there is one.
 
-At stations in the middle of a line a click moves the stop, as now (with Exact stops it adds one). Several platforms there can use the same list later.
+At stations in the middle of a normal line there are no platform circles, only the plain marker (12-29, on the count in `T-7911-plan.md`); picking a platform there takes Exact stops, where a click adds a stop. Several platforms there can use the same list later.
 
 **Changes her yes of this morning** ("yeah they can do every platform"): with every platform by default, red and blue would both spread over all six. Now it is two free ones, and one
 click for each one more.
