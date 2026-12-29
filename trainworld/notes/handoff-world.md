@@ -17,7 +17,7 @@ Running (Astra, `--pool world`; briefs in artifacts/trainworld/scratch/orchestra
 - T-6033 landed (3c22e3661, 14:29); stays open for the big data run.
 - T-791 landed (8699f00f0, 15:05); stays open for the big data run. T-8341 (weekend trips between cities) changes longtrip_fit.py day_factors() and lands today, before the big run.
 - **t8271** (T-8271): **Anita picked 1.5 times** (12-29), no flat fee. Landing written in its tree; left: Tokyo, London, full Rust tests, Seoul if time. Lands BEFORE T-8341 (which waits for it): review, then orchestrator 11. Seoul dropped for now. Anita gets the last cities' shares.
-- US run (T-315): not in rebuildq (it never gets a turn there, T-8332). `artifacts/trainworld/scratch/nextrun/run_part.py first 2 --first` runs since 14:03, log part-first.log. When it is right: `run_part.py rest 4` in the background (no --first), log part-rest.log; it ends in the freeze. Orchestrator 11 wants one line when both have ended. Undo copies in data/undo/T-315 (hand copies in more/).
+- US run (T-315): not in rebuildq (it never gets a turn there, T-8332). First part ended clean at 16:05 (all checks pass; scripts sums.py, reg.py in artifacts/trainworld/scratch/nextrun). Second part started 16:08: `run_part.py rest 4`, log part-rest.log, step logs in artifacts/trainworld/light_pass/t315-b-*; it ends in the freeze. Then: section 8 of notes/next-data-run.md, `run_commit.py sync`, the changelog item, one line to orchestrator 11. Undo copies in data/undo/T-315 (hand copies in more/).
 
 Next, in this order:
 1. US run (about an hour, notes/next-data-run.md): copy the lists to data/work/nextrun, undo copies, tell orchestrator 11, queue, check, freeze, sync, changelog.
