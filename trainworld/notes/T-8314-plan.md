@@ -2,88 +2,76 @@
 
 ## Simplest model
 
-**Store one optional number of seconds on each `RunStop`.** The stop already belongs to a run and survives edits. No station lookup table, saved visit numbers, matching after reroutes or second timetable.
+Store `stop_s: Option<u32>` once on the arriving `RunStop`. The stop already belongs to a direction and follows the player's edits. No station lookup, saved visit numbers, matching after reroutes or second timetable. `trainworld/sim/src/track/runs.rs:66–80,213–230`.
 
-“A stop's standing time is the larger of the train type's dwell and the player's stop time. Passing waits are added on top, as now.” `trainworld/notes/T-8314-design.md:45`.
+A train stands for the longer of its normal stop time and the player's time. Passing waits come on top. Untouched stops keep today's times. `trainworld/notes/T-8314-design.md:22–27,45`.
 
-## Order with T-7791
+## Order and scope
 
-- Land T-7791 first, then build against its merged schedule window. `trainworld/TASKS.md:419,430–432`, `trainworld/notes/T-8314-design.md:63`.
-- Both use `trainworld/app/src/ui/inspector/SchedulePanel.tsx:334–345`, `trainworld/app/src/ui/inspector/TrainTable.tsx:889–893` and `trainworld/app/src/ui/inspector/MareyChart.tsx:90–108`.
-- T-7791 must read actual arrival and departure times separately at each visit, including the destination period's profile. Leave room for unequal stops, repeated visits and a changed profile with unchanged departures. Never save a meeting or assume one dwell throughout the line. `trainworld/notes/T-7791-plan.md:27–35,41–46`.
-- A longer stop can make or break a meeting. Refresh its suggestions and conflicts. Keep the player's departures. Opposing single-track waits remain drawing-only.
-- I could not find `claude/t-7791` in this checkout. These are requirements on its planned implementation, which I could not verify.
+- Land T-7791 first. Use its schedule window and separate arrival and departure times, including the destination period's profile. Recheck its merged files before briefing. `trainworld/TASKS.md:419,430–432`, `trainworld/notes/T-7791-plan.md:27–46`.
+- Include trains and trams in Exact. Exclude buses, ferries, cable cars, waypoints, passed stations and reversals.
+- With T-8203, read `Network::mode` and its app value. Until then, read `daily_of`, `line_holds_track` and the actual line type in Rust, `lineDaily`, `charted` and `holdsTrack(lineSt.type)` in the app. Apply the same eligibility on writes and loads. Never infer mode from size or speed. `trainworld/sim/src/track/net/edit.rs:165–178`, `trainworld/app/src/ui/inspector/SchedulePanel.tsx:417–423`, `trainworld/notes/T-8203-plan.md:17–18`.
 
-## Stops and saves
+## Stops, edits and saves
 
-- Add `stop_s: Option<u32>` to `RunStop`. Unset means normal. Entering the normal time clears it. Keep a larger saved choice through train-type changes, applying the new minimum. `trainworld/sim/src/track/runs.rs:66–80,213–230`.
-- “It can be different in each direction.” “It is the same for every train on the line.” One value covers weekdays, weekends and all periods. `trainworld/notes/T-8314-design.md:24,31`.
-- Edit the arriving stop through `Circuit::change_stop`. A shared end has one arrival. A one-way stop offers one field, both ways offer two, and two visits on one run have independent fields. `trainworld/sim/src/track/circuit.rs:165–177,309–320`.
-- Carry the existing stop through a platform move, reroute, reorder or swap of ends. Fresh visits, including a newly added return stop, start unset. Check constructors which currently copy or replace stops. `trainworld/sim/src/track/runs.rs:183–189,647–669,704–731`, `trainworld/sim/src/track/ring.rs:146–151`.
-- “If you take the stop off the line, its stop time goes too.” Removing and adding it again starts fresh. Waypoints and passed stations get nothing. `trainworld/notes/T-8314-design.md:26,61`.
-- Keep reversals on their turnaround. A continuing end uses its arriving visit's minimum once. Preserve the existing distinction between a turnaround and a stop. `trainworld/sim/src/track/service.rs:722–731`.
-- Add flag 64 and optional seconds after the existing fields of `LRS1`. Read absent flags as unset, reject invalid values and retain unknown-bit checks. `trainworld/sim/src/track/save/blocks/late.rs:240–299`.
-- Add `trainworld/sim/save-levels/T-8314.level`, no new block or body version. Today BASE 59 plus 69 files gives 128, hence **129 if landed next**. Let the build count intervening changes. `trainworld/sim/src/track/save.rs:439–448`.
-- Older saves retain today's times without migration. Older builds refuse the higher header level and leave the save intact. `trainworld/app/src/workers/saveFile.ts:409–416,673–683`.
-- Copy starts with the existing empty Simple schedule, so clear choices on the copy alone. Leaving Exact clears all choices in the same confirmed undoable edit. Undo restores departures, choices and money together. `trainworld/sim/src/track/wasm/lines.rs:265–306`, `trainworld/sim/src/track/world/ops.rs:810–842,873–877`, `trainworld/notes/T-8314-design.md:27`.
+- One value per arriving visit covers every train, period, weekday and weekend. Two directions or two visits can have different times. A shared end has one arrival. Read `Circuit::arriving` and edit through `Circuit::change_stop`. `trainworld/sim/src/track/circuit.rs:165–177,309–320`.
+- Entering the normal time clears the choice. Keep a saved choice through train-type changes and apply the current normal minimum.
+- Carry the visit through platform moves, reroutes, reordering and swapping ends. New visits, including a new return stop, start unset. Removing and adding again starts fresh. Preserve the arriving choice when sharing ends. `trainworld/sim/src/track/runs.rs:183–189,647–669,704–731`, `trainworld/sim/src/track/ring.rs:146–151`, `trainworld/sim/src/track/circuit.rs:115–130`.
+- Add `Op::StopTime { id, run, stop, stop_s }`. Validate the arriving visit, record its previous value as the inverse and classify it as a service edit. `op_lines` returns `Some(vec![*id])`. Never use `Op::Line` for this edit. `trainworld/sim/src/track/world.rs:104`, `trainworld/sim/src/track/world/ops.rs:22–29`, `trainworld/sim/src/track/world/history.rs:111–118`.
+- Rebuild the edited line's free profile and platform use. Settle only that line and its platform-sharing group through the existing scope. Include changed visit stands in `timed` so `FirstCome` sees them. No rerouting or work per keystroke. `trainworld/sim/src/track/world/history.rs:1729`, `trainworld/sim/src/track/world/settle.rs:275–287,389–408`.
+- Copy and paste into Simple clear all choices on the new line alone. Confirming Simple clears them with the daily schedule in one undoable edit. Undo and redo restore choices, departures and money together. `trainworld/sim/src/track/wasm/lines.rs:265–306`, `trainworld/sim/src/track/wasm/copy.rs:325`, `trainworld/sim/src/track/world/ops.rs:810–842,873–877`.
+- Add flag 64 and optional seconds after the existing `LRS1` fields. Absent means unset. Reject malformed values and unknown bits. Read Exact status from `LEX1` before placing runs. Older saves and migrated stops start unset. `trainworld/sim/src/track/save/blocks/late.rs:240–299,388–394`, `trainworld/sim/src/track/save.rs:418–431`.
+- Add `T-8314.level`. BASE 59 plus 69 files gives 128 today, hence 129 if landed next. Let the build count intervening changes. Older builds refuse the newer save intact. `trainworld/sim/src/track/save.rs:439–448`, `trainworld/app/src/workers/saveFile.ts:409–416,673–683`.
 
 ## Running times, platforms and riders
 
-- Carry the effective seconds through the existing served-visit expansion, before repeated visits are grouped. Keep each revisit's own seconds. Use them in free, held and varied profiles. `trainworld/sim/src/track/service/build.rs:102–123,301–319,385–423,452–458,870–877`.
-- Sum actual scheduled stops for the inspector instead of multiplying their count by one dwell. Keep passing holds under delay. `trainworld/sim/src/track/service/build.rs:491`, `trainworld/sim/src/track/wasm.rs:718–730`.
-- “A longer stop makes the trip longer.” A 30-second stop changed to four minutes adds 210 seconds before other waits change. Running between stations stays the same. `trainworld/notes/T-8314-design.md:5,25`, `trainworld/sim/src/track/service.rs:536–544`.
-- Preserve departure counts and origin gaps. Recalculate period assignment, rates, round trips, downstream gaps, returning trains and empty runs. Show the larger weekday/weekend fleet and charge any purchase before leaving the panel. `trainworld/sim/src/track/service/lattice.rs:526–527,557–574`, `trainworld/docs/track-and-service.md:2495–2503`.
-- Keep Simple's count and headway controls untouched. Exact's existing count edits retain their own spacing rules. `trainworld/docs/track-and-service.md:2483–2493`.
-- Charge the actual arriving platform for the whole scheduled stand plus its existing margin, including revisits and continuing ends. `trainworld/sim/src/track/capacity.rs:461–504`, `trainworld/sim/src/track/service.rs:163–165`.
-- **Proposed upper limit, on the edge.** Use the shortest actual gap to the following train on that platform across both day lists, including midnight, less the platform margin. Never shorten normal dwell. With no following train inside the day, include the next day's first one. `trainworld/notes/T-8314-design.md:58–60`.
-- Preserve the passing allowance of at most the headway less `max(stand + 30 s, 60 s)`, also bounded by the faster train's limit. Check both calculations. `trainworld/sim/src/track/overtake.rs:531,565–570`, `trainworld/sim/src/track/timing.rs:1271–1281`.
-- The unsettled case is a later departure edit that consumes that room. The design promises a minimum and fixed departures. It doesn't authorize silently shortening the stop, moving trains or refusing later count changes. Settle that conflict before shipping.
-- Through riders already get the longer dwell from departure minus arrival. Boarding and alighting riders must not pay it twice. `trainworld/app/src/workers/clockDemand.ts:502–507`, `trainworld/sim/src/track/span/gaps.rs:95–102`.
-- Continuing ends are an exception. Carry their two closing times separately through demand instead of today's single `onS`. `trainworld/app/src/workers/clockDemand.ts:542–560`, `trainworld/app/src/workers/demandPack.ts:177–178`.
-- “Buses and ferries are out.” Trams already have Exact, so include them. Cable cars lack track occupancy and stay out. Require T-8203's stored `Network::mode` and its app value for every eligibility check, including writes and loads. `trainworld/notes/T-8203-plan.md:8,17–18`, `trainworld/sim/src/track/params.rs:889–896,980–987`, `trainworld/app/src/ui/inspector/SchedulePanel.tsx:420–421`.
-- The design's `build.rs:660,775` are bus and ferry calculations. Leave both alone. `trainworld/sim/src/track/service/build.rs:651–665,763–778`.
+- Carry effective seconds through served visits before grouping repeats. Use each visit's time in free, held and varied profiles. Sum scheduled seconds for the inspector, keeping passing holds under delay. Leave bus and ferry calculations alone. `trainworld/sim/src/track/service/build.rs:385–458,491,660,775,870–877`, `trainworld/sim/src/track/wasm.rs:718–730`.
+- Reversals keep their turnaround. A continuing end stands once for the longer of its present stand and the player's time. Use one shared calculation for the least time it must stand. A moved train or early departure cannot eat into the player's time. `trainworld/sim/src/track/service.rs:672,722–735,1399`, `trainworld/sim/src/track/timing.rs:571,652,727,877`, `trainworld/sim/src/track/gap_pass.rs:699`, `trainworld/sim/src/track/move_train.rs:139`.
+- Charge the arriving platform for the whole stand and its usual margin, including revisits and continuing ends. If the timetable no longer fits, keep its Exact departures. The map's capacity gauge turns red and hovering shows `>100%`, trains per hour against capacity and any wait. `trainworld/sim/src/track/capacity.rs:461–504`, `trainworld/docs/track-and-service.md:1688,1744–1754`.
+- Work out room for an extra passing wait from the actual stand. Keep the existing headway less `max(stand + 30 s, 60 s)` and the faster train's allowance. `trainworld/sim/src/track/overtake.rs:531,565–570`, `trainworld/sim/src/track/timing.rs:1271–1281`.
+- Include visit times in profile and timing comparisons. Moving equal seconds between stops can leave the trip length unchanged. `trainworld/sim/src/track/service/build.rs:840–853`, `trainworld/sim/src/track/timing.rs:109–124,203–239`, `trainworld/sim/src/track/gap_pass.rs:545–564`.
+- Keep origin departures and count rules. Recalculate period assignment, downstream gaps, returns, empty runs and fleet. Show the larger weekday/weekend fleet and charge purchases before leaving the panel. `trainworld/docs/track-and-service.md:2483–2503`.
+- Through riders get the longer stop from departure minus arrival. Boarding and alighting riders pay it only where they ride through. Export both closing stands from the simulation and carry `onS` as a pair through demand, one per arriving run. `trainworld/sim/src/track/wasm/snapshot.rs:409`, `trainworld/app/src/workers/clockDemand.ts:502–507,542–560`, `trainworld/app/src/workers/demandPack.ts:177–178`.
 
-## Window, drawing and cost
+## Window and player text
 
-- Add a Stop time column beside the schedule's stop names in Exact. Show the current minimum, accept a duration, commit once on Enter or blur and cancel on Escape. Reuse the fleet figure. `trainworld/app/src/ui/inspector/SchedulePanel.tsx:271–296,334–345`.
-- Draw the longer horizontal stand from the same profile the map uses. Refresh trips, passing previews and guard times. No second animation timer. `trainworld/app/src/ui/inspector/MareyChart.tsx:1–3,108–136`, `trainworld/app/src/map/trainGuard.ts:172–183,1207–1215`.
-- A committed edit costs more than moving a departure because the line's free profile and platform use change. Rebuild that line and affected services only. No routing, network scan per keystroke or extra work for untouched lines. `trainworld/sim/src/track/world/settle.rs:336–350,389–407`.
-- Include visit times in profile reuse comparisons. Moving equal seconds between stops can leave total duration unchanged. `trainworld/sim/src/track/service/build.rs:844–853`, `trainworld/sim/src/track/timing.rs:109–124,203,239`, `trainworld/sim/src/track/gap_pass.rs:545–564`.
+- Add **Stop time** beside each eligible visit in Exact. Show the effective time. Accept a duration, commit once on Enter or blur and cancel on Escape. Reuse duration formatting and the fleet figure. `trainworld/app/src/ui/inspector/SchedulePanel.tsx:262–296,334–345`.
+- Refresh the chart, map, passing previews, meeting suggestions and conflicts from the new profiles. Keep opposing single-track waits drawing-only. `trainworld/app/src/ui/inspector/MareyChart.tsx:108–136,218–232`, `trainworld/app/src/map/trainGuard.ts:172–185`.
+- Below normal → “Trains need at least {time} here.” / “Trams need at least {time} here.”
+- Leaving Exact → “Your moved, added and removed trains and your stop times will be lost.” Use “trams” for trams. Keep “Drop train changes”, “Drop tram changes” and “Stay”. `trainworld/app/src/i18n/messages/en.json:2236–2249`.
 
-## Player text
+## Rules for Anita's yes
 
-Follow `trainworld/docs/text-style.md:23–32,130–139`. Reuse duration formatting and ICU vehicle choices from `trainworld/app/src/i18n/messages/en.json:2236–2249`.
+R95 old → new, `trainworld/docs/track-rules.md:145,191`, landing with `--rules-ok`.
 
-| Old | New |
-|---|---|
-| Simple / Exact | Reuse both |
-| Daily trains / Daily trams and fleet count | Reuse both |
-| — | Stop time |
-| — | Trains need at least {time} here. |
-| — | Trams need at least {time} here. |
-| Your moved, added and removed trains will be lost. | Your moved, added and removed trains and your stop times will be lost. |
-| Your moved, added and removed trams will be lost. | Your moved, added and removed trams and your stop times will be lost. |
-| Drop train changes / Drop tram changes / Stay | Reuse all three |
+“At an end where trains carry on without reversing, they wait the normal stop time and the platform counts them as stopping there.” → “At a continuing end, trains wait the longer of their normal stop time and the player's time, and the platform counts them as stopping there.”
 
-Approved column and minimum message from `trainworld/notes/T-8314-design.md:35–39`. Show the upper bound on the input using the existing duration formatter.
+Keep R18, R49, R44, R24, R25, R67, R71, R28, R35 and R102. Preserve R21, R100, R61 and R117. `trainworld/docs/track-rules.md:78,103–115,128–129,140,144–145,163,173`.
 
 ## Production files
 - `trainworld/sim/save-levels/T-8314.level`
 - `trainworld/sim/src/track/runs.rs`
 - `trainworld/sim/src/track/ring.rs`
+- `trainworld/sim/src/track/circuit.rs`
 - `trainworld/sim/src/track/save/blocks/late.rs`
 - `trainworld/sim/src/track/save/migrate_runs.rs`
 - `trainworld/sim/src/track/service.rs`
 - `trainworld/sim/src/track/service/build.rs`
 - `trainworld/sim/src/track/capacity.rs`
+- `trainworld/sim/src/track/overtake.rs`
 - `trainworld/sim/src/track/timing.rs`
+- `trainworld/sim/src/track/gap_pass.rs`
+- `trainworld/sim/src/track/move_train.rs`
 - `trainworld/sim/src/track/wasm.rs`
 - `trainworld/sim/src/track/wasm/lines.rs`
+- `trainworld/sim/src/track/wasm/copy.rs`
 - `trainworld/sim/src/track/wasm/stopchip.rs`
 - `trainworld/sim/src/track/wasm/schedule.rs`
+- `trainworld/sim/src/track/wasm/snapshot.rs`
 - `trainworld/sim/src/track/world.rs`
 - `trainworld/sim/src/track/world/ops.rs`
 - `trainworld/sim/src/track/world/history.rs`
+- `trainworld/sim/src/track/world/settle.rs`
 - `trainworld/app/src/workers/protocolEdits.ts`
 - `trainworld/app/src/workers/clockEdits.ts`
 - `trainworld/app/src/workers/editTraits.ts`
@@ -96,16 +84,28 @@ Approved column and minimum message from `trainworld/notes/T-8314-design.md:35�
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/context.json`
 
-## Landings and checks
+## Landings and tests
 
-Estimate 650–900 production lines. Land 1, invisible storage, save and undo. Land 2, invisible service, capacity, demand and drawing support. Land 3, editor, limits, text and documentation. Recheck the file list against merged T-7791.
+Estimate 650–900 production lines. Land storage, saves and undo first, then service and riders, then the editor, text and docs. Recheck against merged T-7791, whose final implementation I could not verify.
 
-Track rows in `trainworld/docs/track-rules.md:78,103–115,128–129,140,144–145,163,173` — R18, R49, R44, R24, R25, R67, R71, R28, R95, R35 and R102. Clarify R95's configurable minimum. Preserve R21, R100, R61 and R117. Attach new Rust tests to their rows.
+- Three new Rust tests only. R71 `t8314_repeat_and_one_way` in `trainworld/sim/src/track/wasm/plats_tests.rs` (also fix the literal at :941). R95 `t8314_continuing_end_and_platform` and `t8314_two_closing_stands` in `trainworld/sim/src/track/wasm/balloon_tests.rs`. Fill the three available slots. `trainworld/checks/track-rules.mjs:104–109`.
+- Extend `t6029_one_way_keeps_picked_platform` for moves, swaps, reroutes and removal (`trainworld/sim/src/track/runs_tests.rs:1351`), `t7883_what_a_cable_refuses` for mode checks (`trainworld/sim/src/track/wasm/edit_table_tests.rs:1280`) and `t7203_copy_and_construct_on_full_track_keep_the_first_lines_trains` for copying and pasting (`trainworld/sim/src/track/wasm/t1071_tests.rs:1060`).
+- Extend `exact_daily_save_roundtrip_and_fleet` for old saves, Simple and undo, `exact_daily_ignores_timed_partner_and_stored_moves` for equal totals and sharing scope, `exact_daily_fleet_counts_each_slot_trip` and `exact_daily_draws_no_more_than_it_bought` for fleet, periods and overload. `trainworld/sim/src/track/daily.rs:554,851–905,922`.
+- Extend `t6855_an_open_line_carries_riders_through_a_carry_on_end_only` for through riders (`trainworld/sim/src/track/boarding/tests.rs:417`).
+- Add `stop time refreshes meeting` and `stop time commits once` in `trainworld/app/src/ui/inspector/stopTime.test.ts`. Above each put `// docs/track-and-service.md "Scheduling"` and document the feature under that heading at `trainworld/docs/track-and-service.md:2230,2478`.
 
-- New tests `t8314_visit_survives_move_and_swap`, `t8314_repeat_and_one_way`, `t8314_old_save_copy_simple_undo`, `t8314_stored_modes`, `t8314_platform_and_next_train`, `t8314_through_rider_and_end`, `t8314_equal_total_different_stops`.
-- Extend `exact_daily_fleet_counts_each_slot_trip` and `exact_daily_draws_no_more_than_it_bought`, `trainworld/sim/src/track/daily.rs:851–905`. Add app tests `stop time refreshes meeting` and `stop time commits once`.
-- **Done when** the four-minute Kikuna example works, the following train clears, fleet and riders agree with the chart and map, reload and undo agree, untouched figures match, and a large-save comparison shows no new whole-network work. Run Rust, WASM, typecheck, focused app tests and the game check. Read-only review, none run.
+## Commands and acceptance
 
-**Changelog** — In Exact, set how long trains stand at each stop.
+Budget rows by landing are **Trip figures, sim** for capacity and **App logic** for the editor. Use **Edit speed** for the scoped-work comparison. No timed benchmark or worker figure diff. `trainworld/CLAUDE.md:114–128`. Commands from the tree root, using tree name `t8314`, per `trainworld/tools/worker_allowlist.py:294–295,497–499,585–602,852–853`.
 
-VERDICT: on the edge — the single stored visit time is sound. The upper limit after later timetable changes remains unresolved.
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full`
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`
+- `npx --prefix trainworld/app tsc --noEmit`
+- `npm run test:ts --prefix trainworld/app src/ui/inspector/stopTime.test.ts`
+- `node trainworld/checks/edit-work.mjs t8314 --saves typical` then `node trainworld/checks/edit-work.mjs t8314 --saves big` once each. Report the comparison with master and verify the stop edit separately leaves unrelated lines untouched.
+- `node trainworld/checks/play.mjs do 'see.panel()'` and `node trainworld/checks/play.mjs do 'wait.final()'` in the worker's game. Use `four_track()` with Local A–B–C and Express A–C (`trainworld/docs/test-scenes.md:34`). If it doesn't reproduce in two runs, stop and report the shape needed.
+- Master baseline from source, `trainworld/checks/t3556-play.mjs:141–143`, expects Simple counts `3 2 2` and headways in minutes. A previous Chromium pass is recorded at `trainworld/notes/T-3705.md:50`. Current master result unverified in this read-only review.
+- Done when changing B from 30 seconds to four minutes adds 210 seconds before changed waits, the express can pass, overload shows normally, and fleet, riders, drawing, reload and undo agree. Untouched lines retain their figures.
+- `venv/Scripts/python.exe trainworld/tools/changelog.py add "In Exact, set how long trains stand at each stop." --area scheduling --task T-8314 --by t8314` (`trainworld/docs/changelog-style.md:9–12`).
+
+VERDICT: PASS — one stored time per arriving visit. R95 awaits Anita's yes.
