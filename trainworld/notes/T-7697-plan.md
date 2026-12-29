@@ -32,8 +32,8 @@ report), docs another tree is changing, and the wording of what stays (Anita: sh
 
 ## Production files
 
-- `trainworld/docs/code-map.md`
-- `trainworld/notes/T-7697-code-map.md`
+- `trainworld/docs/demand-runtime.md`
+- `trainworld/notes/T-7697-demand-runtime.md`
 
 ## Checks
 
