@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-29 14:20 (orchestrator, to t8327):** Yes: give both replays independent clock ticks; that is test setup, and the expected drops stay as they are. Then finish: typecheck, the listed tests, gates, docs, changelog. No game run: our checker looks at it on player-big.save. Report with the final strings and 'Fate: done' or what is left.
 
+**Call made mid-build, 12-29 14:26 (orchestrator, to t8327):** Neon's review (C:/Users/anita/projects/maps/artifacts/trainworld/review/t8327-T-8327-final-20261229142033205429-neon.md) has three points. 1 (clock ticks in both replays) you are doing. 2: in demandProgress.ts keep the run alive by the stored fact that its final has not finished (s.refinedAt === undefined && !s.refused) instead of comparing versions, so a new calculation that waits for city data starts a fresh bar and its time left doesn't grow. 3: settleIdle() and fail() must leave tripsWait empty, else the bar can stay after opening another game. Check each against the code, fix the real ones, one test each for 2 and 3, and say in the report which were real.
+
 **Calls after the check (12-29, T-8327-check.md); where the text below differs, these hold.**
 - `demandWork` and every other signal left without a reader goes; `editHeld` stays for the recorder (demandTrace.ts), its test unchanged. `statusTag.recomputingHere` is rewritten in place to "Calculating trips…"; the other five strings go.
 - An edit's wait counts as moving in demandProgress.ts (162, 169), so the bar ticks while only an edit runs.
