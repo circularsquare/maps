@@ -53,7 +53,7 @@ export function setCrossoverOfferHandler(f: (offer: CrossoverOffer, accept: () =
 }
 /** Stop/route edits whose success supersedes any prior error notice in `ToolNotes` (T-5181). */
 const CLEAR_BAD_OPS = new Set<EditOp["op"]>([
-  "moveVia", "busHandStop", "acceptCrossoverOffer", "finalizeLineCrossovers",
+  "busHandStop", "acceptCrossoverOffer", "finalizeLineCrossovers",
 ]);
 
 /** T-1659: told of every refusal (map/buildSound.ts plays the knock). */

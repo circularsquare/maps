@@ -374,7 +374,7 @@ export interface ClockLine {
   ways: number[];
   /** T-3711: the stops the player made one way with a shift-click (`TrackApi::line_one_stops`) */
   oneStops: number[];
-  /** T-4929, T-4984, T-5175: the rail line's waypoints, six numbers each: piece, slot, share along the piece, index, hop gap, run (`TrackApi::line_vias`); absent for none */
+  /** T-4929, T-4984, T-5175: the rail line's waypoints, six numbers each: piece, slot, share along the piece, place on the line (`LineVia.n`), hop gap, run (`TrackApi::line_vias`); absent for none */
   vias?: number[];
   /** T-4013: `[station, kind]` pairs, kind 1 boarding only, 2 getting off only (`TrackApi::line_stop_only`); absent for none */
   stopOnly?: number[];
@@ -383,7 +383,7 @@ export interface ClockLine {
   /** T-4896: on exact stops (`TrackApi::line_exact`); absent when not */
   exact?: true;
   /** T-5244, T-5416: a rail line's stops per run in running order, seven numbers each (`TrackApi::line_visits`: run,
-   * place, node, stops here, side, platform place, pin 1 Pinned / 0 Auto); absent for none */
+   * place, node, place on the line, side, platform place, pin 1 Pinned / 0 Auto); absent for none */
   visits?: number[];
   /** a loop (`TrackApi::line_loop`, T-798): 0 none, 1 a circle, 2 a balloon */
   loopKind: number;

@@ -1,8 +1,8 @@
-// T-5416: `line_visits` rows (seven numbers: run, place, node, stops here, side, platform place, pin) as the exact list
+// T-5416: `line_visits` rows (seven numbers: run, place, node, place on the line, side, platform place, pin) as the exact list
 // and the platform circles read them, and a simple line's stop count while every rail line carries its visits.
 // Run with: npx vite-node src/game/exactRows.test.ts
 import type { LineStats } from "./types";
-import { displayedStopCount, exactRows, lastRowAt, platNumbers, type Visit } from "./exactRows";
+import { displayedStopCount, exactRows, lastRowAt, placeNow, platNumbers, type Visit } from "./exactRows";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -11,13 +11,28 @@ const same = (a: unknown, b: unknown, msg: string) => assert(JSON.stringify(a) =
 
 const PIN = 1, AUTO = 0;
 type Row = [run: number, place: number, node: number, side: number, plat: number, pin: number];
-const visits = (rows: Row[]) => rows.flatMap(([run, place, node, side, plat, pin]) => [run, place, node, 1, side, plat, pin]);
+/** Rows with their places on the line as the sim counts them: a lap's first stop is its last one, and an open line's run
+ * starts at the other's end. */
+function visits(rows: Row[]) {
+  const runs = [0, 1].map((r) => rows.filter((x) => x[0] === r));
+  const end = (r: number) => {
+    const lap = runs[r], own = lap[lap.length - 1], other = runs[1 - r][runs[1 - r].length - 1];
+    if (lap.length >= 3 && lap[0][2] === own[2]) return own;
+    return other && [2, 3, 4].every((i) => other[i] === lap[0][i]) ? other : null;
+  };
+  const kept = runs.flatMap((lap, r) => lap.slice(lap.length && end(r) ? 1 : 0));
+  return rows.flatMap((x) => {
+    const [run, place, node, side, plat, pin] = x;
+    return [run, place, node, kept.indexOf(kept.includes(x) ? x : end(run)!), side, plat, pin];
+  });
+}
 
 // a two-way exact line 10-20-30, its far end 30 one platform both ways: 30 is listed once
 const line = visits([[0, 0, 10, 0, 1, PIN], [0, 1, 20, 0, 1, PIN], [0, 2, 30, 0, 1, PIN], [1, 2, 30, 0, 1, PIN], [1, 1, 20, 1, 2, AUTO], [1, 0, 10, 1, 2, PIN]]);
 const rows = exactRows(line);
 same(rows.map((r) => r.node), [10, 20, 30, 20, 10], "out then back, the far end once");
-same(rows.map((r) => [r.run, r.runIdx]), [[0, 0], [0, 1], [0, 2], [1, 1], [1, 2]], "each row keeps its run and index for dropExactStop");
+same(rows.map((r) => r.stops[0]), [[0, 0], [0, 1], [0, 2], [1, 1], [1, 2]], "each row keeps its run and index");
+same(rows.map((r) => r.n), [0, 1, 2, 3, 4], "each row keeps its place on the line");
 same(rows.map((r) => r.pin), [PIN, PIN, PIN, AUTO, PIN], "the seventh number is the row's pin");
 same(rows.map((r) => [r.side, r.platPlace]), [[0, 1], [0, 1], [0, 1], [1, 2], [1, 2]], "side and platform place");
 // flipped, the way back first: 10's two platforms are two rows, and 30 closes the cycle so it is not listed again
@@ -32,7 +47,7 @@ same(exactRows(one).map((r) => [r.node, r.run, r.side]), [[10, 0, 0], [10, 1, 1]
 // with only run 0 so far: one row
 same(exactRows(visits([[0, 0, 10, 0, 1, PIN]])).length, 1, "1-stop line, side 0 only");
 
-// T-6207: every stored `(run, runIdx)` in `raw` sits in exactly one `exactRows` row
+// T-6207: every stored `(run, index)` in `raw` sits in exactly one `exactRows` row
 function checkStopPartition(raw: number[], rows: Visit[], label: string) {
   const expected: string[] = [];
   const counts = [0, 0];
@@ -40,7 +55,7 @@ function checkStopPartition(raw: number[], rows: Visit[], label: string) {
     const run = raw[k];
     if (run !== 0 && run !== 1) continue;
     const idx = counts[run]++;
-    if (raw[k + 3] === 1) expected.push(`${run}/${idx}`);
+    expected.push(`${run}/${idx}`);
   }
   const got = rows.flatMap((r) => r.stops.map(([run, idx]) => `${run}/${idx}`));
   same(got.slice().sort(), expected.slice().sort(), `${label}: every stored stop in exactly one row`);
@@ -67,7 +82,7 @@ const twicePairs = [20, 0, 1, 0, 1, 20, 0, 1, 1, 1, 10, 0, 1, 0, 0];
 for (const [flip, nums, stop] of [[false, "2, 4", [1, 1]], [true, "2, 5", [0, 1]]] as const) {
   const shown = exactRows(line, flip), last = lastRowAt(shown, twicePairs, "20/0/1");
   same(platNumbers(shown, twicePairs).get("20/0/1"), nums, `flip ${flip}: the circle's numbers`);
-  same([last?.run, last?.runIdx], stop, `flip ${flip}: the last row's stop`);
+  same(last?.stops[0], stop, `flip ${flip}: the last row's stop`);
 }
 same(lastRowAt(rows, twicePairs, "10/0/1"), undefined, "a circle with one number names no stop");
 
@@ -88,21 +103,21 @@ const ringTwoWay = visits([
 ]);
 const ringRows = exactRows(ringTwoWay);
 same(ringRows.map((r) => [r.node, r.run, r.side]), [[10, 0, 0], [20, 0, 0], [30, 0, 0], [10, 1, 1], [30, 1, 1], [20, 1, 1]], "two-way ring: 6 rows, both laps without closing copies");
-same([ringRows[2].afterTo, ringRows[5].afterTo], [10, 10], "two-way ring: each closed lap's last kept row still leads to its closing stop");
-// one-way ring (single closed lap) still drops its closing copy and keeps afterTo
+same([ringRows[2].next, ringRows[5].next], [{ run: 0, hop: 2, n: 1 }, { run: 1, hop: 2, n: 4 }], "two-way ring: each closed lap's last kept row still leads to its closing stop");
+// one-way ring (single closed lap) still drops its closing copy and keeps the hop to it
 const ringOneWay = visits([[0, 0, 10, 0, 1, AUTO], [0, 1, 20, 0, 1, AUTO], [0, 2, 30, 0, 1, AUTO], [0, 3, 10, 0, 1, AUTO]]);
 const ringOneRows = exactRows(ringOneWay);
 same(ringOneRows.map((r) => [r.node, r.run, r.side]), [[10, 0, 0], [20, 0, 0], [30, 0, 0]], "one-way ring: 3 rows");
-same(ringOneRows[2].afterTo, 10, "one-way ring: last kept row leads to closing stop");
+same(ringOneRows[2].next, { run: 0, hop: 2, n: 1 }, "one-way ring: last kept row leads to closing stop");
 checkStopPartition(ringTwoWay, ringRows, "two-way ring");
 checkStopPartition(ringOneWay, ringOneRows, "one-way ring");
 same(platNumbers(ringOneRows, [10, 0, 1, 0, 3]).get("10/0/1"), "1", "one-way ring: closing copy (0, 3) maps to row 1");
 
 // T-6207 Path D (Helsinki day-113 line 45): departing copy (0, 0) is 863/1/0, closing copy (0, 7) lights 863/0/1
-const line45Visits = [
-  0, 0, 863, 1, 1, 0, 1,  0, 1, 864, 1, 0, 1, 1,  0, 2, 854, 1, 1, 0, 1,  0, 3, 855, 1, 0, 1, 1,
-  0, 4, 857, 1, 0, 1, 1,  0, 5, 856, 1, 0, 1, 1,  0, 6, 854, 1, 0, 1, 1,  0, 7, 863, 1, 0, 1, 1,
-];
+const line45Visits = visits([
+  [0, 0, 863, 1, 0, 1], [0, 1, 864, 0, 1, 1], [0, 2, 854, 1, 0, 1], [0, 3, 855, 0, 1, 1],
+  [0, 4, 857, 0, 1, 1], [0, 5, 856, 0, 1, 1], [0, 6, 854, 0, 1, 1], [0, 7, 863, 0, 1, 1],
+]);
 const line45Pairs = [
   863, 0, 1, 0, 7,  864, 0, 1, 0, 1,  854, 0, 1, 0, 6,  854, 1, 0, 0, 2,
   855, 0, 1, 0, 3,  857, 0, 1, 0, 4,  856, 0, 1, 0, 5,
@@ -113,5 +128,19 @@ const line45Nums = platNumbers(line45Rows, line45Pairs);
 same(line45Nums.get("863/0/1"), "1", "Helsinki line 45: ring start circle 863/0/1 gets 1");
 same(line45Nums.get("854/1/0"), "3", "Helsinki line 45: first visit to 854 gets 3");
 same(line45Nums.get("854/0/1"), "7", "Helsinki line 45: second visit to 854 gets 7");
+
+// T-7783: a click names what it was on, and its place is looked up once the edits sent before it are in
+const placed = (nodes: number[], vias: LineStats["vias"] = []) => ({ visits: visits(nodes.map((node, i) => [0, i, node, 0, 1, PIN])), vias });
+const via = (n: number, at: number) => ({ edge: 7, slot: 0, at, n, gap: 0, run: 0 });
+same(placeNow(placed([10, 20, 30]), { n: 3, node: 30 }), 2, "a stop before it taken out");
+same(placeNow(placed([10, 15, 20, 30]), { n: 1, node: 20 }), 2, "a stop put in before it");
+same(placeNow(placed([10, 30]), { n: 1, node: 20 }), null, "gone");
+same(placeNow(placed([10, 20, 30, 20, 40]), { n: 3, node: 20 }), 3, "the visit clicked, of two");
+same(placeNow(placed([10, 30, 20, 40]), { n: 3, node: 20 }), 2, "its first visit taken out before it");
+same(placeNow(placed([10, 20, 30, 20, 40]), { n: 2, node: 20 }), 1, "the lower of two as near");
+same(placeNow(placed([10, 20], [via(1, 0.25), via(2, 0.75)]), via(3, 0.75)), 2, "a waypoint before it taken out");
+same(placeNow(placed([10, 20], [via(1, 0.75)]), via(1, 0.25)), null, "a waypoint gone, another on its track");
+same(placeNow(placed([10, 20], [via(1, 0.2501)]), via(1, 0.25)), 1, "a waypoint just moved, now on the sim's decimetre");
+same(placeNow(undefined, via(1, 0.25)), null, "the line gone");
 
 console.log("exactRows.test: ok");

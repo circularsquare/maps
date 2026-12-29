@@ -215,7 +215,7 @@ test('STATE.lines keeps its default fields and adds kind, cars, issue and km onl
           ],
         },
         lineStats: {
-          1: { status: 'broken', trainsNeeded: [2, 1, 1], exact: true, vias: [{ index: 0, edge: 9, slot: 1, at: 0.5, gap: 0 }], type: 'highSpeed', tram: false, cars: 8, issue: 'NoWayBack', km: 12.5 },
+          1: { status: 'broken', trainsNeeded: [2, 1, 1], exact: true, vias: [{ n: 0, edge: 9, slot: 1, at: 0.5, gap: 0 }], type: 'highSpeed', tram: false, cars: 8, issue: 'NoWayBack', km: 12.5 },
           2: { status: 'running', trainsNeeded: [1, 1, 1], exact: false, vias: [], type: 'tram', tram: true, cars: 2, km: 3 },
           3: { status: 'running', trainsNeeded: [1, 1, 1], bus: { ferry: false }, cars: 1, km: 4 },
           4: { status: 'running', trainsNeeded: [1, 1, 1], bus: { ferry: true }, cars: 1, km: 2 },

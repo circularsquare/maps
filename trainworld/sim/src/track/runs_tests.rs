@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::save::{decode_read, encode};
-use crate::track::wasm::test_util::{api_rich as api, draw_xo, saved_row, scenes};
+use crate::track::wasm::test_util::{api_rich as api, draw_xo, saved_row, scenes, place_of, via_at};
 use crate::track::wasm::{PlatReach, TrackApi, REACH_STRIDE};
 
 #[test]
@@ -181,7 +181,7 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     // Each waypoint is past a stop only the other way makes. Clicked in again, both go back where they were.
     let clicks: Vec<_> = a.line_vias(l).chunks(6).map(|v| (v[0] as u32, v[1] as u32, v[2])).collect();
     for _ in 0..2 {
-        assert_eq!(a.drop_line_via(l, 0), 0, "{}", a.issue_text());
+        assert_eq!(a.take_place(l, via_at(&a, l, 0)), 0, "{}", a.issue_text());
     }
     for (e, slot, at) in clicks {
         assert_eq!(a.add_line_via(l, e, slot, at), 0, "{}", a.issue_text());
@@ -250,7 +250,7 @@ fn t5416_can_equals_click_and_dry_is_clean() {
             assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
         }
         if break_first {
-            assert_eq!(t.remove_exact_stop(l, 0, 2), 0, "{}", t.issue_text());
+            assert_eq!(t.take_place(l, place_of(&t, l, 0, 2)), 0, "{}", t.issue_text());
         }
         let rows = t.line_platforms(l);
         for c in rows.chunks_exact(7) {
@@ -304,7 +304,7 @@ fn t5475_previews_leave_the_game_as_it_was() {
         };
         assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
         // Leave a real edit on the redo stack so any preview that clears redo is caught.
-        assert_eq!(t.remove_exact_stop(l, 0, 2), 0, "{}", t.issue_text());
+        assert_eq!(t.take_place(l, place_of(&t, l, 0, 2)), 0, "{}", t.issue_text());
         assert_eq!(t.undo(), 0, "{}", t.issue_text());
         assert!(t.can_redo(), "redo stack non-empty before previews");
 
@@ -628,7 +628,7 @@ fn t5467_run_on_end_stands_where_it_arrives() {
     assert_ne!(t.w.net.leave_side(back[0]), Some(end.side), "the train runs on past C to turn");
     assert_ne!(t.w.net.start_stand(None, &back), Some((end.side, end.place)), "turning at the platform would stand elsewhere");
 
-    assert_eq!(t.remove_exact_stop(l, 1, 0), 0, "{}", t.issue_text());
+    assert_eq!(t.take_place(l, place_of(&t, l, 1, 0)), 0, "{}", t.issue_text());
     let runs = t.w.net.line_runs(l);
     assert!(runs.iter().flatten().all(|s| s.node != st[2]), "C gone from both runs: {runs:?}");
     assert_eq!(runs[0].last().map(|s| s.node), runs[1].first().map(|s| s.node), "the route still closes: {runs:?}");

@@ -19,6 +19,13 @@ pub type Laps = [Vec<Entry>; 2];
 
 type Starts = [Option<usize>; 2];
 
+/// What stands at a place of the line: the stop `(run, index)` of `runs`, or waypoint `k` of `all_vias`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum At {
+    Stop(usize, usize),
+    Via(usize),
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Circuit {
     laps: Laps,
@@ -172,6 +179,46 @@ impl Circuit {
 
     pub fn has_vias(&self) -> bool {
         !self.laps.iter().flatten().all(is_stop)
+    }
+
+    /// What stands at place `n`. The places count the lists of run 0 and then run 1, stops and waypoints alike, so an end
+    /// and a loop's first stop are one place, where trains arrive at them.
+    pub fn nth(&self, n: usize) -> Option<At> {
+        let (r, at) = if n < self.laps[0].len() { (0, n) } else { (1, n - self.laps[0].len()) };
+        let stops = |lap: &[Entry]| lap.iter().filter(|e| is_stop(e)).count();
+        Some(if is_stop(self.laps[r].get(at)?) {
+            At::Stop(r, stops(&self.laps[r][..at]) + self.left_out(r))
+        } else {
+            At::Via(self.laps.iter().flatten().take(n).filter(|e| !is_stop(e)).count())
+        })
+    }
+
+    /// The place of `at`, either copy of an end.
+    pub fn number(&self, at: At) -> Option<usize> {
+        let places = self.laps.iter().flatten().enumerate();
+        match at {
+            At::Via(k) => places.filter(|(_, e)| !is_stop(e)).nth(k).map(|x| x.0),
+            At::Stop(r, i) => {
+                let (r, i) = self.arrival(r, i);
+                let before = if r == 0 { 0 } else { stops_of(&self.laps[0]).count() };
+                places.filter(|(_, e)| is_stop(e)).nth(before + i - self.left_out(r)).map(|x| x.0)
+            }
+        }
+    }
+
+    /// The gap a new stop or waypoint next to place `n` goes in, after it unless `before`: its run and hop, and beside a
+    /// waypoint behind how many of the hop's. After the last stop of a run that none goes on from, the hop is one past its last.
+    pub fn gap_beside(&self, n: usize, before: bool) -> Option<(usize, usize, Option<usize>)> {
+        match self.nth(n)? {
+            At::Via(k) => {
+                let (r, hop, _) = self.all_vias().nth(k)?;
+                let ahead = self.all_vias().take(k).filter(|v| (v.0, v.1) == (r, hop)).count();
+                Some((r, hop, Some(ahead + usize::from(!before))))
+            }
+            At::Stop(r, i) if before => Some((r, i.checked_sub(1)?, None)),
+            At::Stop(r, i) if i + 1 < self.runs[r].len() => Some((r, i, None)),
+            At::Stop(r, i) => Some((0..2).find(|&to| self.starts[to] == Some(r)).map_or((r, i, None), |to| (to, 0, None))),
+        }
     }
 
     /// Run `r`'s waypoints in running order, each with its hop among the run's stops, from 0.

@@ -42,14 +42,9 @@ impl TrackApi {
         self.path_after(Pointed::Track { line, edge, slot, at }, line, Adds::Via(edge), |a| a.add_line_via(line, edge, slot, at))
     }
 
-    /// `drop_line_via`'s.
-    pub fn drop_via_path(&mut self, line: u32, k: u32) -> Vec<f64> {
-        self.path_after(Pointed::Via { line, k }, line, Adds::Nothing, |a| a.drop_line_via(line, k))
-    }
-
-    /// `remove_exact_stop`'s.
-    pub fn drop_stop_path(&mut self, line: u32, run: u32, idx: u32) -> Vec<f64> {
-        self.path_after(Pointed::Stop { line, run, idx }, line, Adds::Nothing, |a| a.remove_exact_stop(line, run, idx))
+    /// `take_place`'s.
+    pub fn place_path(&mut self, line: u32, n: u32) -> Vec<f64> {
+        self.path_after(Pointed::Place { line, n }, line, Adds::Nothing, |a| a.take_place(line, n))
     }
 
     /// Whether the last `*_path` or `platform_reach_at` stopped on the way (`Hover`): what it gave is no answer, and asked

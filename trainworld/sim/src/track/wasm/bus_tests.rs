@@ -1881,7 +1881,7 @@ fn a_train_line_refuses_a_brt_station_as_a_stop() {
     assert!(a.issue_kinds().contains("BrtStop"), "{}", a.issue_kinds());
     assert_eq!(a.line_stops(l), st);
 
-    assert_ne!(a.add_exact_stop_after(l, 0, 0, brt, 2, 255, Some(0)), 0);
+    assert_ne!(a.put_stop_by(l, 0, false, brt, 2, 255), 0);
     assert!(a.issue_kinds().contains("BrtStop"), "{}", a.issue_kinds());
     assert_eq!(a.line_stops(l), st);
 

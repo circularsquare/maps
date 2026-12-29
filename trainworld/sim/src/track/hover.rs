@@ -25,11 +25,9 @@ pub(super) const LOOK_MASK: usize = if cfg!(test) { 0 } else { 63 };
 pub enum Pointed {
     Station { line: u32, station: u32 },
     Platform { line: u32, station: u32, side: u32, place: u32 },
-    /// A stop of an exact line, by its run and place there.
-    Stop { line: u32, run: u32, idx: u32 },
+    /// The stop or waypoint at place `n` (`Circuit::nth`).
+    Place { line: u32, n: u32 },
     Track { line: u32, edge: u32, slot: u32, at: f64 },
-    /// A waypoint by its place in `line_vias`.
-    Via { line: u32, k: u32 },
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]

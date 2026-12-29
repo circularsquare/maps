@@ -4,8 +4,7 @@
 use super::*;
 use super::stop_places::HOVER_PAUSED;
 use crate::track::hover::Pointed;
-use crate::track::net::{Candidates, Cycle, CycleInput, EditFrom, HopBounds, LineView, RouteCost};
-use crate::track::save::SavedVia;
+use crate::track::net::{At, Candidates, Cycle, CycleInput, EditFrom, HopBounds, LineView, RouteCost};
 use crate::track::vias::{TrackSpot, MAX_HOP_VIAS};
 
 #[wasm_bindgen]
@@ -15,30 +14,21 @@ impl TrackApi {
     /// cycle costs least in seconds (`route_cycle` / `propose_cycle`); its stops stay as they are. One undoable edit.
     /// An unreachable waypoint stays on the line, which then has no route.
     pub fn add_line_via(&mut self, id: u32, edge: u32, slot: u32, at: f64) -> u32 {
-        self.clicked(Pointed::Track { line: id, edge, slot, at }, |a| a.put_line_via(id, None, None, None, edge, slot, at))
+        self.clicked(Pointed::Track { line: id, edge, slot, at }, |a| a.recorded(id, |a| a.put_via_in(id, None, None, edge, slot, at)))
     }
 
-    /// T-5175: `add_line_via` pinned to one hop of run `run` (0 forward, 1 return), as the stop lists' waypoint buttons
-    /// use: the one between `from` and `to` nearest place `after`, which an earlier queued stop edit may have shifted
-    /// (refused if there is none), or the one shown after `after` where they are negative (`asked_hop`).
-    pub fn add_line_via_at(&mut self, id: u32, edge: u32, slot: u32, at: f64, run: u32, after: u32, from: i32, to: i32, insert: Option<u32>) -> u32 {
-        if run > 1 {
-            return self.refuse(Issue::LinePath { line: id });
+    /// A waypoint moved, or put in next to a stop or waypoint: `out` is the place of the one that moves, `by` the place the
+    /// new one goes next to, after it unless `before` (`Circuit::nth`). In the gap beside a stop it goes where it adds
+    /// least, beside a waypoint right there. With neither it is `add_line_via`'s. One undoable edit.
+    pub fn put_via(&mut self, id: u32, edge: u32, slot: u32, at: f64, out: Option<u32>, by: Option<u32>, before: bool) -> u32 {
+        match (out, by) {
+            (None, None) => self.add_line_via(id, edge, slot, at),
+            (Some(_), Some(_)) => self.refuse(Issue::LinePath { line: id }),
+            _ => self.recorded(id, |a| a.put_via_in(id, out, by.map(|n| (n, before)), edge, slot, at)),
         }
-        let expected = (from >= 0 && to >= 0).then(|| (from as u32, to as u32));
-        self.put_line_via(id, None, Some((run as usize, after, expected)), insert, edge, slot, at)
     }
 
-    /// T-4984: move line `id`'s waypoint `k` to track `slot` of piece `edge` at share `at`, as one undoable edit.
-    pub fn move_line_via(&mut self, id: u32, k: u32, edge: u32, slot: u32, at: f64) -> u32 {
-        self.put_line_via(id, Some(k), None, None, edge, slot, at)
-    }
-
-    fn put_line_via(&mut self, id: u32, replace: Option<u32>, after: Option<After>, insert: Option<u32>, edge: u32, slot: u32, at: f64) -> u32 {
-        self.recorded(id, |a| a.put_line_via_in(id, replace, after, insert, edge, slot, at))
-    }
-
-    fn put_line_via_in(&mut self, id: u32, replace: Option<u32>, after: Option<After>, insert: Option<u32>, edge: u32, slot: u32, at: f64) -> u32 {
+    fn put_via_in(&mut self, id: u32, out: Option<u32>, by: Option<(u32, bool)>, edge: u32, slot: u32, at: f64) -> u32 {
         if !at.is_finite() {
             return self.refuse(Issue::LinePath { line: id });
         }
@@ -54,14 +44,15 @@ impl TrackApi {
             return self.refuse(if net.edge_tram(edge) { Issue::TramTrack { line: id } } else { Issue::LinePath { line: id } });
         }
         let mut prefer = None;
-        if let Some(k) = replace {
-            let Some((run, hop, _)) = d.circuit.remove_via(k as usize) else { return self.refuse(Issue::LinePath { line: id }) };
+        if let Some(n) = out {
+            let was = match d.circuit.nth(n as usize) { Some(At::Via(k)) => d.circuit.remove_via(k), _ => None };
+            let Some((run, hop, _)) = was else { return self.refuse(Issue::LinePath { line: id }) };
             prefer = Some((run, hop));
         }
         // The save's decimetre grid keeps the waypoint in place across a load.
         let len = net.edge_len[edge as usize];
         let s = ((at.clamp(0.0, 1.0) * len * 10.0).round().min((len * 10.0).floor()) / 10.0) as f32;
-        let ask = ViaAsk { id, replace, after, insert, spot: TrackSpot { piece: edge, key, s }, auto_xo: self.auto_crossovers };
+        let ask = ViaAsk { id, out, by, spot: TrackSpot { piece: edge, key, s }, auto_xo: self.auto_crossovers };
         let from = net.edit_from(id);
         let untried = self.untried();
         let kept = self.w.stop_memo.via.take().filter(|(k, _)| untried && *k == ask);
@@ -132,26 +123,19 @@ impl TrackApi {
         far.and_then(|cy| on_track(self, &mut d, &cy.runs)).ok_or(PlatReach::NoRoute)
     }
 
-    /// T-4929: line `id`'s waypoint `k` (its place in `line_vias`) taken out, and the line routed again through its
-    /// stops and the waypoints left (where that finds no route its path stays). One undoable edit.
-    pub fn drop_line_via(&mut self, id: u32, k: u32) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.circuit.remove_via(k as usize).is_none() {
-            return self.refuse(Issue::LinePath { line: id });
+    /// The stop or waypoint at place `n` of line `id` (`Circuit::nth`) taken out. One undoable edit.
+    pub fn take_place(&mut self, id: u32, n: u32) -> u32 {
+        let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        match d.circuit.nth(n as usize) {
+            Some(At::Via(k)) => self.take_via(id, d, k),
+            Some(At::Stop(r, i)) => self.exact_edit(id, None, |a| a.take_visit(id, d, (r, i))),
+            None => self.refuse(Issue::LinePath { line: id }),
         }
-        if self.row_back(id, crate::track::world::LineClick::ViaOut(k as usize)) { return 0; }
-        let from = self.w.net.edit_from(id);
-        if let Some(cy) = route_via_cand(&self.w.net, id, &d, false, f64::INFINITY, from.see(&self.w.net, &d))
-            .filter(|cy|!cy.runs[0].is_empty() && (closed(&d.stops) || (!cy.runs[1].is_empty() && self.w.net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_none())))
-        {
-            d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, cy.runs);
-        }
-        self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Removal, None))
     }
 
     /// T-4929, T-4984, T-5175: line `id`'s waypoints in running order, six numbers each: the piece, its track's slot,
-    /// its share of the way along the piece from end a, its place among the line's waypoints (`drop_line_via`,
-    /// `move_line_via`), the hop it shows after in its run's list (`via_gap`, -1 if none), and its run (0 forward, 1 return).
+    /// its share of the way along the piece from end a, its place on the line (`Circuit::nth`),
+    /// the hop it shows after in its run's list (`via_gap`, -1 if none), and its run (0 forward, 1 return).
     /// Those whose track is gone are left out.
     pub fn line_vias(&self, id: u32) -> Vec<f64> {
         let net = &self.w.net;
@@ -165,44 +149,33 @@ impl TrackApi {
                 let slot = net.edge_ok(v.piece).then(|| net.edge_recs[v.piece as usize].slot_of(v.key)).flatten()?;
                 let len = net.edge_len[v.piece as usize];
                 let gap = net.via_gap(d, via).filter(|_| hop + 1 < own[run].len()).map_or(-1.0, f64::from);
-                Some([v.piece as f64, slot as f64, if len > 0.0 { (v.s as f64 / len).clamp(0.0, 1.0) } else { 0.5 }, k as f64, gap, run as f64])
+                Some([v.piece as f64, slot as f64, if len > 0.0 { (v.s as f64 / len).clamp(0.0, 1.0) } else { 0.5 }, d.circuit.number(At::Via(k))? as f64, gap, run as f64])
             })
             .flatten()
             .collect()
     }
 }
 
-/// A place asked for from a stop list: the run, the hop's place in the list, and the stops either side where it names them.
-type After = (usize, u32, Option<(u32, u32)>);
-
-/// The hop of run `after.0`'s own stops `own` that `after` asks for, and its place in the line's list (`via_gap`) now, None
-/// where no one place in the list has both stops. It is the nearest between the two stops named (a picked stand-in also goes
-/// by its station), counted along the list; with none named, the hop shown after that place. `spot` is the waypoint asked for.
-fn asked_hop(net: &Network, d: &LineData, own: &[u32], spot: TrackSpot, (run, at, pair): After) -> Option<(usize, Option<u32>)> {
-    let hops = own.len().saturating_sub(1);
-    let rows = crate::track::vias::listed_stops(&d.stops, d.back.as_ref(), run);
-    let row = |k: usize| Some((*rows.get(k)?, *rows.get(k + 1)?));
-    let row_hop = |k: usize| {
-        let hop = net.own_hop(d, &SavedVia { run: run as u8, row: k as u32, stops: row(k)?, spot })?;
-        Some((hop, Some(if d.exact { hop } else { k } as u32)))
-    };
-    let k = at as usize;
-    let Some(pair) = pair else {
-        return if d.exact { (k < hops).then_some((k, Some(at))) } else { row(k).and_then(|_| row_hop(k)) };
-    };
-    let serves = |i: usize| d.circuit.runs()[run].get(i).map(|s| s.serves);
-    let named = |i: usize| (own[i], own[i + 1]) == pair || (serves(i), serves(i + 1)) == (Some(pair.0), Some(pair.1));
-    let own_hop = || (0..hops).filter(|&i| named(i)).min_by_key(|&i| i.abs_diff(k)).map(|i| (i, d.exact.then_some(i as u32)));
-    let listed = || (0..rows.len()).filter(|&i| row(i) == Some(pair)).min_by_key(|&i| i.abs_diff(k)).and_then(row_hop);
-    if d.exact { own_hop().or_else(listed) } else { listed().or_else(own_hop) }
+impl TrackApi {
+    /// Waypoint `k` taken out, and the line routed again through its stops and the waypoints left (where that finds no route
+    /// its path stays).
+    fn take_via(&mut self, id: u32, mut d: LineData, k: usize) -> u32 {
+        d.circuit.remove_via(k);
+        if self.row_back(id, crate::track::world::LineClick::ViaOut(k)) { return 0; }
+        let from = self.w.net.edit_from(id);
+        if let Some(cy) = route_via_cand(&self.w.net, id, &d, false, f64::INFINITY, from.see(&self.w.net, &d))
+            .filter(|cy|!cy.runs[0].is_empty() && (closed(&d.stops) || (!cy.runs[1].is_empty() && self.w.net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_none())))
+        {
+            d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, cy.runs);
+        }
+        self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Removal, None))
+    }
 }
 
-/// Every hop `(run, hop)` of run `run`'s own stops `own` in order, `prefer` first on ties, or only `asked`.
-fn run_hop_cands(run: usize, own: &[u32], asked: Option<usize>, prefer: Option<(usize, usize)>) -> Vec<(usize, usize)> {
+/// Every hop `(run, hop)` of run `run`'s own stops `own` in order, `prefer` first on ties.
+fn run_hop_cands(run: usize, own: &[u32], prefer: Option<(usize, usize)>) -> Vec<(usize, usize)> {
     let mut out: Vec<(usize, usize)> = (1..own.len()).map(|k| (run, k - 1)).collect();
-    if let Some(k) = asked {
-        out.retain(|x| x.1 == k);
-    } else if let Some(pos) = out.iter().position(|x| Some(*x) == prefer) {
+    if let Some(pos) = out.iter().position(|x| Some(*x) == prefer) {
         out[..=pos].rotate_right(1);
     }
     out
@@ -232,9 +205,8 @@ const TIE_S: f64 = 0.001;
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::track) struct ViaAsk {
     id: u32,
-    replace: Option<u32>,
-    after: Option<After>,
-    insert: Option<u32>,
+    out: Option<u32>,
+    by: Option<(u32, bool)>,
     spot: TrackSpot,
     /// Whether Auto-build crossovers is on, which decides the order `price_vias` looks in.
     auto_xo: bool,
@@ -266,23 +238,19 @@ pub(in crate::track) struct ViaPick {
 
 /// None where the ask names no place, `left_out` leaves none, or the hover pauses.
 fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, usize)>, from: &EditFrom, left_out: &[ViaPlace]) -> Option<ViaSlot> {
-    let &ViaAsk { id, after, insert, spot, auto_xo, .. } = ask;
+    let &ViaAsk { id, by, spot, auto_xo, .. } = ask;
     let own = crate::track::net::run_stop_nodes(d);
-    let asked = after.and_then(|ask| asked_hop(net, d, &own[ask.0], spot, ask));
-    let hops: Vec<_> = match after {
-        None => [0, 1].into_iter().flat_map(|r| run_hop_cands(r, &own[r], None, prefer)).collect(),
-        Some((run, ..)) => asked.map_or_else(Vec::new, |k| run_hop_cands(run, &own[run], Some(k.0), None)),
+    let gap = match by {
+        Some((n, before)) => Some(d.circuit.gap_beside(n as usize, before).filter(|&(run, hop, _)| hop + 1 < own[run].len())?),
+        None => None,
     };
-    let insert = match (insert, after, asked) {
-        (Some(j), Some((run, ..)), Some((hop, gap))) => Some(slot_of_shown(net, d, (run, hop), gap?, j as usize)?),
-        _ => insert.map(|j| j as usize),
-    };
-    let (places, full) = via_places(d, spot, hops, insert, left_out);
+    let hops = gap.map_or_else(|| (0..2).flat_map(|r| run_hop_cands(r, &own[r], prefer)).collect(), |(run, hop, _)| vec![(run, hop)]);
+    let (places, full) = via_places(d, spot, hops, gap.and_then(|g| g.2), left_out);
     if places.is_empty() {
         return full.then_some(ViaSlot::Full);
     }
     let price = |places: &[ViaPlace]| HopBounds::scoped(net, || price_vias(net, id, d, from, places, auto_xo));
-    let other_run = |run: usize| via_places(d, spot, run_hop_cands(1 - run, &own[1 - run], None, None), None, &[]).0;
+    let other_run = |run: usize| via_places(d, spot, run_hop_cands(1 - run, &own[1 - run], None), None, &[]).0;
     // No search finds a way to track that none joins to the line, and each would run to its limit looking. (A place is
     // left out only after a trip to it, so then it is joined.)
     let joined = !left_out.is_empty() || {
@@ -292,7 +260,7 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
     #[cfg(test)]
     if !joined && crate::track::net::bound_mode() == crate::track::net::Bound::Check {
         assert_eq!(price(&places), None, "a trip to unjoined track on line {id}");
-        if let Some((run, ..)) = after {
+        if let Some((run, ..)) = gap {
             assert_eq!(price(&other_run(run)), None, "a trip to unjoined track on line {id}, other run");
         }
     }
@@ -304,7 +272,7 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
             return None;
         }
         // A disconnected one-way piece is unreachable in both directions. Only refuse a row if the other run can take it.
-        if let Some((run, _, _)) = after.filter(|_| !net.via_two_way(&spot)) {
+        if let Some((run, ..)) = gap.filter(|_| !net.via_two_way(&spot)) {
             if price(&other_run(run)).is_some() {
                 return Some(ViaSlot::WrongWay);
             }
@@ -318,27 +286,16 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
     places.into_iter().min_by(|a, b| added(a).total_cmp(&added(b))).map(ViaSlot::Unrouted)
 }
 
-/// Behind how many of its hop's waypoints a place behind the first `j` of those shown after row `gap` is: a row's can be
-/// only some of its hop's. None where the row shows no waypoint, or fewer.
-pub(super) fn slot_of_shown(net: &Network, d: &LineData, (run, hop): (usize, usize), gap: u32, j: usize) -> Option<usize> {
-    let held = d.circuit.vias(run).filter(|x| x.0 == hop).enumerate();
-    let mut shown = held.filter(|&(_, (_, v))| net.via_gap(d, (run, hop, v)) == Some(gap)).map(|x| x.0);
-    Some(shown.nth(j.saturating_sub(1))? + j.min(1))
-}
-
-fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usize, usize)>, insert: Option<usize>, left_out: &[ViaPlace]) -> (Vec<ViaPlace>, bool) {
+fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usize, usize)>, slot: Option<usize>, left_out: &[ViaPlace]) -> (Vec<ViaPlace>, bool) {
     let mut full = false;
     let mut places = vec![];
     for (run, hop) in hops {
         let held = d.circuit.vias(run).filter(|x| x.0 == hop).count();
-        if insert.is_some_and(|j| held == 0 || j > held) {
-            continue;
-        }
         if held >= MAX_HOP_VIAS {
             full = true;
             continue;
         }
-        for slot in (0..=held).filter(|&j| insert.is_none_or(|slot| slot == j)) {
+        for slot in slot.map_or(0..=held, |j| j..=j) {
             let place = ViaPlace { run, hop, slot, spot };
             if !left_out.contains(&place) {
                 places.push(place);

@@ -286,8 +286,8 @@ export const BOARD_ONLY = 1, ALIGHT_ONLY = 2;
 export type StopOnly = typeof BOARD_ONLY | typeof ALIGHT_ONLY;
 /** T-4333: read run `r`'s stop-only kind (0 both, 1 boarding only, 2 disembarking only) from a packed byte. */
 export const onlyFor = (packed: number | undefined, r: 0 | 1): 0 | StopOnly => (((packed ?? 0) >> (r ? 2 : 0)) & 3) as 0 | StopOnly;
-/** T-4929, T-4984, T-5175: a waypoint of a rail line, as `TrackApi::line_vias` lists it; `gap` is its exact hop index in `run` (0 forward, 1 return; -1 if none) */
-export interface LineVia { edge: number; slot: number; at: number; index: number; gap: number; run: number }
+/** T-4929, T-4984, T-5175: a waypoint of a rail line, as `TrackApi::line_vias` lists it; `n` is its place on the line (`PlaceRef`), `gap` its exact hop index in `run` (0 forward, 1 return; -1 if none) */
+export interface LineVia { edge: number; slot: number; at: number; n: number; gap: number; run: number }
 
 /** an Exact line's trains a day on run 0 and run 1 */
 export type DailyTrains = readonly [number, number];
@@ -356,7 +356,7 @@ export interface LineStats {
   /** T-3711: the stops the player made one way with a shift-click; absent for none */
   oneStops?: string[];
   /** T-4929: the waypoints a rail line passes without stopping, in running order; absent for none. `edge` the piece,
-   * `slot` its track (0 for single track), `at` the share along the piece from its first end, `index` for `dropVia` */
+   * `slot` its track (0 for single track), `at` the share along the piece from its first end */
   vias?: LineVia[];
   /** T-4013, T-4333: the stops where riders only board or only disembark, by stop id (`TrackApi::line_stop_only`),
    * packed per direction (sim `pack_only(run0, run1)`, read with `onlyFor`); absent for none */

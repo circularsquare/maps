@@ -5,13 +5,25 @@ use super::TrackApi;
 use crate::track::bus::HandAt;
 use crate::track::ends::LaidEnds;
 use crate::track::world::Op;
-use crate::track::net::{EdgeData, Network, SavedStops};
+use crate::track::net::{At, EdgeData, Network, SavedStops};
 use crate::track::params::SLOTS;
 use crate::track::runs::ones_of;
 use crate::track::timing::PROFILE_VARS;
 
 #[path = "scenes.rs"]
 pub(crate) mod scenes;
+
+/// The place (`Circuit::nth`) of stop `(run, index)` of line `l`.
+#[track_caller]
+pub(crate) fn place_of(a: &TrackApi, l: u32, run: u32, index: u32) -> u32 {
+    a.w.net.circuit(l).number(At::Stop(run as usize, index as usize)).unwrap() as u32
+}
+
+/// The place of line `l`'s waypoint `k` in running order.
+#[track_caller]
+pub(crate) fn via_at(a: &TrackApi, l: u32, k: usize) -> u32 {
+    a.w.net.circuit(l).number(At::Via(k)).unwrap() as u32
+}
 
 /// Older saves held the original single two-way only until its planned neighbour was built.
 pub(crate) fn legacy_held_single(a: &mut TrackApi, e: u32) {

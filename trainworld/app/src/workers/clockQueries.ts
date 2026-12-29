@@ -34,9 +34,7 @@ function tailToWorld(data: Float64Array, prefix: number): Float64Array {
 function editPath(a: TrackApi, op: HoverEdit): Float64Array {
   switch (op.op) {
     case "toggleStop": return a.click_path(op.line, op.station);
-    case "lineVia": return a.via_path(op.line, op.edge, op.slot, op.at);
-    case "dropVia": return a.drop_via_path(op.line, op.index);
-    case "dropExactStop": return a.drop_stop_path(op.line, op.run, op.index);
+    case "linePlace": return "edge" in op ? a.via_path(op.line, op.edge, op.slot, op.at) : a.place_path(op.line, op.out);
   }
 }
 

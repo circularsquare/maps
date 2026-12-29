@@ -1922,7 +1922,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Exact stops** (T-3980, stage 11a of notes/T-3444-design/04-stops.md; `LineData::exact`, `TrackApi::set_line_exact`,
   saved in `LXS1`, notes/T-3980.md): a rail line can be switched to exact stops, its stops as stop points in running order,
   out and back (`TrackApi::line_visits`: per visit the run, the stop's place in the list, the station the run stops at there
-  and whether it stops or goes by). A stop point is what a run already has: the station it stops at (the stop's own
+  and its number, below). A stop point is what a run already has: the station it stops at (the stop's own
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
   stop time, path, train or demand array (an end the player set no platform at stays open to any platform), and switching back restores the line's data exactly. What exact changes is
   pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md). No bus or ferry line is exact. A copy of an exact line is. The line
@@ -1970,9 +1970,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   line ends up with no trip leaves none behind (`lay_line`). With Auto-build
   crossovers off, and when a save opens, existing track is searched without that limit first. A crossover that saves more than 20 s is laid once the place is picked,
   as for a stop (D1), so a hop that would win only with a new crossover isn't found. A waypoint on a piece that a new
-  crossover cuts stays at its spot on the ground. The stop lists' "Add waypoint" (`add_line_via_at`) pins the
-  hop between the two stops it names. A waypoint row in either stop list also fixes the insertion slot among that hop's waypoints. Both searches
-  use only that slot. Adding a stop there splits the waypoints between the two new hops at the same slot and keeps the
+  crossover cuts stays at its spot on the ground. Every stop and waypoint of a line has one number, its place in
+  running order, stops and waypoints counted alike and each once (`Circuit::nth`), and one message takes a place off, moves it or puts a stop
+  or waypoint in next to it (`linePlace`; `take_place`, `put_via`, `put_stop_by`). Next to a stop, a new waypoint goes in the
+  hop after it. Next to a waypoint, it goes right there, and both searches use only that slot. Adding a stop there splits the waypoints between the two new hops at the same slot and keeps the
   requested stop order. Taking a stop off an open line takes it off the line's ring (`ring.rs` `drop_stops`, `drop_visits`)
   and leaves every waypoint in its place in the trip: between the stops on each side, or past the new end, first on the
   way that leaves it. Trains run on to it and turn there. Any other edit compares each run with itself, by station, when the

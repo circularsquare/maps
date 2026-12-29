@@ -14,7 +14,7 @@ import { stopRowAdd, selection, loopTap, viaTap, type RailAddPosition } from "..
 import { setListHot } from "../../map/hovered";
 import type { EditOp } from "../../workers/protocol";
 import { Icon } from "../widgets";
-import { exactRows } from "../../game/exactRows";
+import { exactRows, type PlaceRef } from "../../game/exactRows";
 import { StopToday } from "./LineInspector";
 
 /** The switch, sent through the panel's stop edit queue (`send`) so it lands after the stop clicks before it */
@@ -65,7 +65,7 @@ export function RowAddingLine({ text }: { text: string }) {
 }
 
 function WaypointRow({ via, inArc, drop, children }: {
-  via: LineVia; inArc: boolean; drop?: (index: number) => void; children: ComponentChildren;
+  via: LineVia; inArc: boolean; drop?: (ref: PlaceRef) => void; children: ComponentChildren;
 }) {
   return (
     <li class="via">
@@ -74,7 +74,7 @@ function WaypointRow({ via, inArc, drop, children }: {
         <span class="stop-name" onClick={() => { selection.value = { kind: "track", edge: via.edge }; }}>{tr("lineInspector.waypoint")}</span>
       </span>
       {children}
-      {drop && <RowRemoveButton onClick={() => drop(via.index)} />}
+      {drop && <RowRemoveButton onClick={() => drop(via)} />}
     </li>
   );
 }
@@ -95,13 +95,13 @@ export function useRailRows(line: number, stops: number, vias: LineVia[] | undef
       hint: editing && kind && <RowAddingLine text={tr(kind === "waypoint" ? "exactStops.addWaypointHint" : "exactStops.addStopHint")} />,
     };
   };
-  const waypointRows = (run: number, gap: number, reverse: boolean, inArc: boolean, drop?: (index: number) => void) => {
+  const waypointRows = (run: number, gap: number, reverse: boolean, inArc: boolean, drop?: (ref: PlaceRef) => void) => {
     if (!vias?.length) return [];
     const held = vias.filter((v) => v.run === run && v.gap === gap);
     if (reverse) held.reverse();
-    return held.map((v, i) => {
-      // Station rows use nonnegative indices. The slot always counts from the start of this run's hop.
-      const add = controls(-1 - v.index, { via: v, insert: reverse ? held.length - i - 1 : i + 1 });
+    return held.map((v) => {
+      // (station rows use the indices from 0 up)
+      const add = controls(-1 - v.n, { by: v, before: reverse });
       return (
         <>
           <WaypointRow via={v} inArc={inArc} drop={editing ? drop : undefined}>{add.buttons}</WaypointRow>
@@ -113,8 +113,8 @@ export function useRailRows(line: number, stops: number, vias: LineVia[] | undef
   return { controls, waypointRows };
 }
 
-export function ExactStops({ line, lineNum, visits, flip = false, colour, name, editing, vias, onDropVia, onDropStop }: {
-  line: string; lineNum: number; visits: number[]; flip?: boolean; colour: string; name: ReadonlyMap<string, string>; editing: boolean; vias?: LineVia[]; onDropVia?: (index: number) => void; onDropStop?: (run: number, index: number) => void;
+export function ExactStops({ line, lineNum, visits, flip = false, colour, name, editing, vias, onDrop }: {
+  line: string; lineNum: number; visits: number[]; flip?: boolean; colour: string; name: ReadonlyMap<string, string>; editing: boolean; vias?: LineVia[]; onDrop: (ref: PlaceRef) => void;
 }) {
   const rows = exactRows(visits, flip);
   const w = world.value, input = w && linesById(w).get(line);
@@ -129,8 +129,7 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
         const label = name.get(s) ?? "";
         const first = !editing && r.place >= 0 && !counted.has(r.place);
         if (first) counted.add(r.place);
-        const { afterRun, afterHop, afterFrom, afterTo } = r;
-        const add = controls(k, { afterRun, afterHop, afterFrom, afterTo }, label);
+        const add = controls(k, { by: { n: r.next.n, node: r.node } }, label);
         return (
           <>
             <li data-station={s} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
@@ -142,14 +141,12 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
               {editing && (
                 <>
                   {add.buttons}
-                  {onDropStop && (
-                    <RowRemoveButton name={label} tip={tr("lineInspector.removeStop", { name: label })} onClick={() => onDropStop(r.run, r.runIdx)} />
-                  )}
+                  <RowRemoveButton name={label} tip={tr("lineInspector.removeStop", { name: label })} onClick={() => onDrop({ n: r.n, node: r.node })} />
                 </>
               )}
             </li>
             {add.hint}
-            {waypointRows(afterRun, afterHop, false, false, onDropVia)}
+            {waypointRows(r.next.run, r.next.hop, false, false, onDrop)}
           </>
         );
       })}

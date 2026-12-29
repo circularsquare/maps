@@ -27,7 +27,7 @@ function rowFigsOf(r: ClockLine["rows"]): RowFigs {
 /** T-4929, T-4984, T-5175: `TrackApi.line_vias`, six numbers a waypoint */
 function viasOf(v: number[]): LineVia[] {
   return Array.from({ length: Math.floor(v.length / 6) }, (_, k) => ({
-    edge: v[6 * k], slot: v[6 * k + 1], at: v[6 * k + 2], index: v[6 * k + 3], gap: v[6 * k + 4], run: v[6 * k + 5],
+    edge: v[6 * k], slot: v[6 * k + 1], at: v[6 * k + 2], n: v[6 * k + 3], gap: v[6 * k + 4], run: v[6 * k + 5],
   }));
 }
 

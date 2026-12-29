@@ -2,7 +2,7 @@ use crate::track::wasm::test_util::lay_piece;
 use super::platpic::PICTURE_ROW;
 use super::*;
 use crate::track::tests::{edge, node, station, world};
-use crate::track::wasm::test_util::{api_bare as api, ones_at, tool_station};
+use crate::track::wasm::test_util::{api_bare as api, ones_at, tool_station, place_of};
 
 /// T-6486: stop list edits keep the pick of every stop they keep.
 fn picks_survive_stop_list_edits() {
@@ -875,7 +875,7 @@ fn t7863_a_stop_is_where_the_train_can_stand() {
         assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
         for (i, &(n, side)) in clicks.iter().enumerate() {
             let place = a.w.net.side_places(n, side as u8).first().map_or(super::platforms::NO_PLACE as u32, |&p| p as u32);
-            let code = if i == 0 { a.platform_stop(l, n, side, place) } else { a.add_exact_stop_after(l, 0, i as u32 - 1, n, side, place, None) };
+            let code = if i == 0 { a.platform_stop(l, n, side, place) } else { a.put_stop_by(l, place_of(&a, l, 0, i as u32 - 1), false, n, side, place) };
             assert_eq!(code, 0, "{clicks:?} #{i}: {}", a.issues());
         }
         let stops_after_loop = |a: &TrackApi| {
@@ -1234,7 +1234,7 @@ fn t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way() {
     let (w_side, w_place) = first_plat(&s.a, l1, s.west);
     assert_eq!(s.a.platform_stop(l1, s.west, w_side, w_place), 0, "{}", s.a.issues());
     let (ia_side, ia_place) = first_plat(&s.a, l1, iso_a);
-    assert_eq!(s.a.add_exact_stop_after(l1, 0, 0, iso_a, ia_side, ia_place, None), 0, "{}", s.a.issues());
+    assert_eq!(s.a.put_stop_by(l1, place_of(&s.a, l1, 0, 0), false, iso_a, ia_side, ia_place), 0, "{}", s.a.issues());
     assert!(s.a.line_broken(l1), "unroutable + after must leave line broken");
     let r = s.a.w.net.line_runs(l1);
     assert_eq!(r[0].iter().map(|x| x.node).collect::<Vec<_>>(), vec![s.west, iso_a]);
@@ -1242,7 +1242,7 @@ fn t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way() {
 
     // 2. `+ after` on an unrouted exact line with no track between commits broken and keeps the stop.
     let (ib_side, ib_place) = first_plat(&s.a, l1, iso_b);
-    assert_eq!(s.a.add_exact_stop_after(l1, 0, 1, iso_b, ib_side, ib_place, None), 0, "{}", s.a.issues());
+    assert_eq!(s.a.put_stop_by(l1, place_of(&s.a, l1, 0, 1), false, iso_b, ib_side, ib_place), 0, "{}", s.a.issues());
     assert!(s.a.line_broken(l1), "unroutable + after on broken line stays broken");
     assert_eq!(s.a.w.net.line_runs(l1)[0].iter().map(|x| x.node).collect::<Vec<_>>(), vec![s.west, iso_a, iso_b]);
 
@@ -1266,7 +1266,7 @@ fn t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way() {
     let wrong = against.chunks_exact(7).find(|r| r[0] as u32 == iso_b).expect("IsoB has against platform");
     assert_ne!(s.a.platform_stop(l2, iso_b, wrong[1] as u32, wrong[4] as u32), 0);
     assert_eq!(s.a.issue_kinds(), "OneWayReach");
-    assert_ne!(s.a.add_exact_stop_after(l2, 0, 0, iso_b, wrong[1] as u32, wrong[4] as u32, None), 0);
+    assert_ne!(s.a.put_stop_by(l2, place_of(&s.a, l2, 0, 0), false, iso_b, wrong[1] as u32, wrong[4] as u32), 0);
     assert_eq!(s.a.issue_kinds(), "OneWayReach");
 }
 
@@ -1492,7 +1492,7 @@ fn t7864_a_click_changes_one_stop() {
         // An end taken off leaves the others as they are, and so does the same stop put back.
         let runs = a.w.net.line_runs(line).clone();
         for (r, end) in [(0, *runs[0].last().unwrap()), (1, *runs[1].last().unwrap())] {
-            assert_eq!(a.remove_exact_stop(line, r, runs[r as usize].len() as u32 - 1), 0, "{}", a.issues());
+            assert_eq!(a.take_place(line, place_of(&a, line, r, runs[r as usize].len() as u32 - 1)), 0, "{}", a.issues());
             runs_as(&a, &round.iter().copied().filter(|x| *x != (end.node, end.side)).collect::<Vec<_>>());
             assert_eq!(a.platform_stop(line, end.node, end.side as u32, end.place.map_or(255, u32::from)), 0, "{}", a.issues());
             runs_as(&a, &round);
@@ -1503,7 +1503,7 @@ fn t7864_a_click_changes_one_stop() {
         assert_eq!(a.add_line_via(line, s.loop_out, 0, 0.5), 0, "{}", a.issues());
         let hop = a.w.net.line_vias(line)[0].hop;
         let (r, i) = laps_at(&a, line, (d, 1));
-        assert_eq!(a.remove_exact_stop(line, r, i), 0, "{}", a.issues());
+        assert_eq!(a.take_place(line, place_of(&a, line, r, i)), 0, "{}", a.issues());
         assert_eq!(a.w.net.line_vias(line).iter().map(|v| v.hop).collect::<Vec<_>>(), [hop]);
         let place = a.w.net.side_places(d, 1)[0];
         assert_eq!(a.platform_stop(line, d, 1, place as u32), 0, "{}", a.issues());
@@ -1518,7 +1518,7 @@ fn t7864_a_click_changes_one_stop() {
     let ring = |a: &TrackApi| laps(&a.w.net.line_data(l).unwrap()).remove(0).iter().map(|x| x.plat_key()).collect::<Vec<_>>();
     let out = s.a.w.net.line_runs(l)[0][1].plat_key();
     let place = out.2.map_or(255, u32::from);
-    assert_eq!(s.a.add_exact_stop_after(l, 1, 1, s.mid, out.1 as u32, place, None), 0, "{}", s.a.issues());
+    assert_eq!(s.a.put_stop_by(l, place_of(&s.a, l, 1, 1), false, s.mid, out.1 as u32, place), 0, "{}", s.a.issues());
     for left in [1, 0] {
         let mut want = ring(&s.a);
         want.remove(want.iter().rposition(|&x| x == out).unwrap());
@@ -1559,7 +1559,7 @@ fn waypoints_keep_their_order_without_a_stop() {
         assert_eq!(line.circuit.rows().iter().map(|v| (v.run as usize, v.hop_idx)).collect::<Vec<_>>(), [(run, hop), (run, 2)], "{split} waypoints before it");
     }
 
-    assert_eq!(s.a.remove_exact_stop(l, run as u32, 1), 0, "{}", s.a.issues());
+    assert_eq!(s.a.take_place(l, place_of(&s.a, l, run as u32, 1)), 0, "{}", s.a.issues());
     let hop = if run == 0 { (a, c) } else { (c, a) };
     assert_eq!(s.a.w.net.line_vias(l).iter().map(|v| (v.s, v.hop)).collect::<Vec<_>>(), before.circuit.rows().iter().map(|v| (v.s, hop)).collect::<Vec<_>>());
 }

@@ -93,6 +93,16 @@ export interface RouteAsk {
  * index of the list once more, a loop's closing port (T-2899) */
 export type FerryPortIn = { node: number } | { x: number; y: number; bx: number; by: number; name: string } | { again: number };
 
+/** One place of a rail line, a stop or a waypoint, by its number in `TrackApi::line_visits` and `line_vias` (`Circuit::nth`).
+ * `out`: the one taken off. */
+export type PlaceOut = { op: "linePlace"; line: number; out: number };
+/** A stop put in next to place `by`, after it unless `before` (`TrackApi::put_stop_by`). */
+export type PlaceStop = { op: "linePlace"; line: number; by: number; before?: boolean; station: NodeId; side: number; place: number };
+/** A waypoint on the track in `slot` of piece `edge`, `at` its share of the way along it: next to place `by`, or the one at
+ * `out` moved there (`TrackApi::put_via`), or where the line passes it at least cost (`TrackApi::add_line_via`). One trains can't reach
+ * leaves the line broken. */
+export type PlaceVia = { op: "linePlace"; line: number; out?: number; by?: number; before?: boolean; edge: number; slot: number; at: number };
+
 /** One edit. Blueprint edits are undoable; construct and removing constructed things are final
  * (SPEC 6.4). Line ids are the track model's numbers. */
 export type EditOp =
@@ -240,23 +250,13 @@ export type EditOp =
   | { op: "stopPassed"; line: number; station: NodeId }
   /** T-4896: the line on exact stops or back on simple stops (`TrackApi::set_line_exact`): one edit, no run or figure moves */
   | { op: "lineExact"; line: number; on: boolean }
-  /** T-5263 / T-5244 Stage 3: remove a single exact stop at `(run, index)` (`TrackApi::remove_exact_stop`) */
-  | { op: "dropExactStop"; line: number; run: number; index: number }
-  /** A waypoint row fixes the insertion slot within the hop so the route cannot reorder the new stop. */
-  | { op: "addExactStopAfter"; insert?: number; line: number; run: number; after: number; station: NodeId; side: number; place: number }
+  | PlaceOut | PlaceStop | PlaceVia
   /** T-5049: finalize auto-placed blueprint crossovers on exiting Edit stops (promotes built-host crossovers and cleans up stale blueprints) */
   | { op: "finalizeLineCrossovers"; line: number }
   /** T-5054: accept the pending manual crossover offer and apply its line edit in one undoable edit (`TrackApi::accept_crossover_offer`) */
   | { op: "acceptCrossoverOffer" }
   /** T-6127 / T-5834: drop whichever proposed blueprint auto crossover of `line` passes through plane spot `at` so the game never lays one through that spot for `line` again (`TrackApi::drop_auto_crossover`) */
   | { op: "dropCrossover"; line: number; at: [number, number] }
-  /** T-4929, T-4984, T-5175: a shift click on track in the line tool (or "Add waypoint after" on a row): a waypoint on
-   * the track in `slot` of piece `edge`, `at` its share of the way along it, optionally pinned to exact `(run, after)` hop
-   * (`TrackApi::add_line_via` / `add_line_via_at`). An unreachable waypoint leaves the line broken. `dropVia`: the
-   * waypoint at `index` among the line's (`line_vias`) taken out; `moveVia`: moved as one edit */
-  | { op: "lineVia"; insert?: number; line: number; edge: number; slot: number; at: number; run?: number; after?: number; from?: number; to?: number }
-  | { op: "dropVia"; line: number; index: number }
-  | { op: "moveVia"; line: number; index: number; edge: number; slot: number; at: number }
   /** T-3021: the line's end turned round the loop past `station`, the stop before the branch, run one way (`TrackApi::turn_end`); `openLoop` makes a loop line open again: a circle less its closing stop, a turned line less its way back (`open_loop`). An offered turn is refused only for one-way track the wrong way. */
   | { op: "turnEnd"; line: number; station: NodeId }
   | { op: "openLoop"; line: number }
@@ -377,7 +377,7 @@ export type EditOp =
   | { op: "redo"; after?: number };
 
 /** The line tool's edits a hover asks for as a dry run ("editPath"). */
-export type HoverEdit = Extract<EditOp, { op: "toggleStop" | "lineVia" | "dropVia" | "dropExactStop" }>;
+export type HoverEdit = Extract<EditOp, { op: "toggleStop" }> | PlaceOut | PlaceVia;
 
 /** Whether two edits are the same but for `autoFast`, which moves no stop. */
 export function sameOp(a: EditOp, b: EditOp): boolean {

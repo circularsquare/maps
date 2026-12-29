@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::wasm::test_util::{api_bare as api, free, live};
+use crate::track::wasm::test_util::{api_bare as api, free, live, via_at};
 
 fn route(a: &mut TrackApi, from: (f64, f64), to: (f64, f64), tracks: u8) -> u32 {
     let ends: Vec<f64> = free(from.0, from.1).iter().chain(free(to.0, to.1).iter()).copied().collect();
@@ -2708,7 +2708,7 @@ fn t7352_waypoint_and_one_way_stop_keep_a_running_line_on_built_track() {
     let piece = edge_at(&a, 1300.0, 0.0);
     t7352_click_as_hovered(&mut a, l, |a| a.via_path(l, piece, 0, 0.5), |a| a.add_line_via(l, piece, 0, 0.5));
     t7352_assert_off_bypass(&mut a, l, &bypass);
-    assert_eq!(a.drop_line_via(l, 0), 0, "{}", a.issues());
+    assert_eq!(a.take_place(l, via_at(&a, l, 0)), 0, "{}", a.issues());
     t7352_assert_off_bypass(&mut a, l, &bypass);
     let second = station_at(&a, 1600.0, 0.0);
     assert_eq!(a.one_way_stop(l, second), 0, "{}", a.issues());

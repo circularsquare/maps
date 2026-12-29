@@ -5,7 +5,7 @@ use super::draw::{TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::*;
 use crate::track::geom;
 use crate::track::net::PlatformAt;
-use crate::track::wasm::test_util::{api_rich as api, hover_is_click, pick_rows};
+use crate::track::wasm::test_util::{api_rich as api, hover_is_click, pick_rows, via_at};
 
 /// A straight piece of `tracks` along y = `y` (ground m left of y = 0) from x = 0 to 4,000, its id.
 fn route(a: &mut TrackApi, tracks: u8, y: f64) -> u32 {
@@ -452,7 +452,7 @@ fn t6318_tram_beside_train_joins_one_station_and_shared_strip() {
     let apart = route(&mut a, 2, -2000.0);
     assert_eq!(a.add_line_via(lm, apart, 0, 0.5), 0, "{}", a.issues());
     assert!(a.line_broken(lm), "premise: no way to the waypoint");
-    assert_eq!(a.move_line_via(lm, 0, tram, 0, 0.25), 0, "{}", a.issues());
+    assert_eq!(a.put_via(lm, tram, 0, 0.25, Some(via_at(&a, lm, 0)), None, false), 0, "{}", a.issues());
     assert!(!a.line_broken(lm), "{:?}", a.w.net.check_line(lm));
 }
 
