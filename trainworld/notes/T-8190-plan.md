@@ -1,5 +1,7 @@
 # T-8190 plan: an exception to a refusal lets through only its own case
 
+**Call made mid-build, 12-28 23:42 (orchestrator, to t8190):** Go on: find why t8186_a_ramp_beside_a_junction_clears_what_it_crosses fails at world/history.rs:1501 (kept rise 27, whole rise 0). First run that one test in the tree as it was before your change (keep your diff as a patch in scratch, take reroute.rs back with it, run, put it back): does it pass there? If it does, the likely cause is that a Construct which is now refused, or one that asks the new piece check, leaves the kept heights changed (a trial that isn't put back) or reads them before they are laid again; read what the check at 1501 compares and which step wrote the 27. Fix it at that cause, never by leaving the case out of the check. Then the four planned cases, the track tests by filter, one full run with agent_cargo.py test --full, gates. If the cause turns out to be a fault master has without your change, stop with the shortest scene that shows it. Report as before, Fate: done or what is left.
+
 By the track lead, 12-28, from the scan (`T-8190-scan.md`) and Neon's list of 12 (`T-8190-list.md`). [M] = measured by the scan or by me on copies of the same 59 saves, [R] = read on master, [I] = inferred. One small landing, and one addition to T-8179's landing 1. Astra can build it. Checked 12-28 (`T-8190-check.md`, pass with fixes); the version it read had a second landing, dropped below.
 
 **Hers, 12-28:** "we should never be stopping refusing by just like overriding all refusals. thats ridiculous."
