@@ -201,6 +201,11 @@ impl Frame {
         self.from_lonlat(if d.abs() > 360.0 - NEAR_LON { lon - 360.0 * d.signum() } else { lon }, lat)
     }
 
+    /// The plane's width once round the world, metres, where it is as wide everywhere; infinite for a cone.
+    pub fn round_m(&self) -> f64 {
+        if self.kind == FrameKind::Lcc { f64::INFINITY } else { EARTH_R * 2.0 * PI * self.cos_lat0 }
+    }
+
     /// How much longer a metre on the ground is drawn in the plane, east-west and north-south,
     /// at a latitude (degrees). Ground length = plane length / scale. Lcc is the same both ways.
     pub fn scale_at(&self, lat: f64) -> (f64, f64) {
@@ -229,7 +234,8 @@ impl Frame {
 /// How far round from its origin `from_lonlat_near` looks over 180, degrees: more than any pack reaches.
 const NEAR_LON: f64 = 45.0;
 
-fn wrap_lon(d: f64) -> f64 {
+/// A difference of longitudes the short way round, degrees.
+pub fn wrap_lon(d: f64) -> f64 {
     let mut d = d % 360.0;
     if d > 180.0 {
         d -= 360.0;

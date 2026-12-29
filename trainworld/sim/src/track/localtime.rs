@@ -42,11 +42,7 @@ impl TimeZones {
     /// nominal one. The same rule as `utcOffsetAt` (app/src/game/localTime.ts).
     pub fn utc_offset_at(&self, lon: f64, lat: f64) -> f64 {
         let cos = (lat * std::f64::consts::PI / 180.0).cos();
-        // the short way round
-        let gap = |to: f64| {
-            let d = lon - to;
-            if d.abs() > 180.0 { d - 360.0 * d.signum() } else { d }
-        };
+        let gap = |to: f64| crate::shared::frame::wrap_lon(lon - to);
         let near = self
             .zones
             .iter()

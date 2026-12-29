@@ -2794,6 +2794,25 @@ fn corridor_mode_two_ways(m: &Market, a: usize, b: usize) -> [f32; 2] {
 pub(super) fn near_and_far(w: PairRates) -> (PairRates, PairRates) {
     (PairRates { t: 0., ..w }, PairRates { g: 0., ..w })
 }
+/// T-4248 (docs/world.md "Demand packs and the market"): a place over 180 degrees finds its zones from a point on either side.
+#[test]
+fn a_zone_over_180_is_found_from_both_sides() {
+    let find = |lon0: f64, lon: f64| {
+        let m = IntercityApi::new(&composition(&[zpack(0, (lon0, 50.), "AA", 1.0, 0, &[(-9., 0., 3e5, 2e5), (9., 0., 1e5, 3e4)])], None)).unwrap();
+        let (x, y) = Frame::equirect(0., 50.).from_lonlat(lon, 50.);
+        m.zone_near(0, x, y, 6000.)
+    };
+    for (off, zone) in [(-0.12, 0.), (0.12, 1.)] {
+        let plain = find(10., 10. + off);
+        assert_eq!(plain[0], zone);
+        for lon0 in [180., -180.] {
+            let lon = crate::shared::frame::wrap_lon(180. + off);
+            let over = find(lon0, lon);
+            assert!(over.len() == 2 && over[0] == zone && (over[1] - plain[1]).abs() < 5., "{lon0} from {lon}: {over:?}, {plain:?}");
+        }
+        assert!(find(180., 10.).is_empty());
+    }
+}
 /// T-7797 (docs/regional.md "Sites, pairs and what is solved"): a pack's `near_open` reaches its row, a pack without
 /// it leaves its row without. Only domestic neighbors and trips beyond the ground curve are present.
 #[test]

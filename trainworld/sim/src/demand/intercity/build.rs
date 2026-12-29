@@ -481,6 +481,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         world,
         from_rows,
         anchor: groups.first().and_then(|g| g.frame),
+        round_m: out_frame.as_ref().map_or(f64::INFINITY, |f| f.round_m()),
         places,
         countries,
         rules,

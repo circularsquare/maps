@@ -126,11 +126,13 @@ like Toronto's. A Europe market later is a second market entry in the registry (
 world-sampler.md, open call 4); the registry's single `market` becomes a list then, not before.
 
 **Over 180** [T-4248]. Longitudes come as -180 to 180. The box, outline and cells of a zone that lies over 180 run on past it,
-and every lookup takes the copy of a place on the zone's side (`lonGap`, `lonNear`, `lonsMeet` in `game/frame.ts`), so a zone's
-stations, distances, road tiles and local time are the same there as anywhere. A pack's frame looks over 180 up to 45 degrees
+and lookups take the copy of a place on the zone's side (`lonGap`, `lonNear`, `lonsMeet` in `game/frame.ts`; sim `wrap_lon`), so a
+zone's stations, distances, road tiles, bus speeds, local time and the trip explorer's clicked point are the same there as anywhere.
+Three lookups in the page still measure in world metres, cut at 180: the station tool's nearby trips (`cellLegs.ts`), an
+attraction's cell (`attractionMarks.ts`) and the trip explorer's nearest place centre (`tripView.ts`). A pack's frame looks over 180 up to 45 degrees
 from its origin (`fromLonLatNear`, sim `Frame::from_lonlat_near`); the market's holds the whole world and stays cut at 180, so
 the market has no walk between two stations on either side of it. A stop outside every zone charges the fares of the nearest
-one, whichever side it is on: New Zealand's in Tonga and Samoa.
+one, whichever side it is on: New Zealand's in Tonga and Samoa, Petropavlovsk's in the western Aleutians (Adak, Atka).
 
 App code that compares world metres with a metre figure goes through `groundScale` or
 `groundDist` (`game/coords.ts`, T-306): station complexes (`Network::near_shapes` takes the scale),

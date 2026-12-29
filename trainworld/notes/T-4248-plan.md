@@ -68,6 +68,7 @@ Under `sim/src/` and `app/src/`; the number is the landing.
 | `track/roads.rs` `crossings`, `crossings_in_tile` | tiles cut at 180: run on, wrap the key | 1 |
 | `track/localtime.rs`, with `localTime.ts` (one rule in both, so they change together) | zones cut at 180 | 2 |
 | `game/frame.ts` `lonGap` (new), `metresBetween`, `equirect`; `game/cities.ts`, `zones.ts`, `trackZones.ts`, `marketRule.ts`, `localTime.ts`; `workers/cityReach.ts`, `demandClusters.ts`, `roadFeed.ts`; `map/coarseOutlines.ts`, `realStations.ts` | lookups that miss the other side of 180 | 2 |
+| `map/cellLegs.ts` (the station tool's nearby trips), `map/attractionMarks.ts` (an attraction's cell), `map/tripView.ts` (the nearest place centre) | world metres compared, cut at 180: the short way | 3 |
 | `map/gl.ts` `localCamera`, `viewPlanes`, `mercToCss`; `map/rendererDraw.ts` `frameSetup`; `map/demandOverlay.ts`, `toolMarks.ts` | the flat map repeats the world: take the copy nearest the view's middle, and draw a second only where the view holds both. This covers layers of world data and labels with no change in each | 3 |
 | `map/geo.ts`: `Anchor.seam`, `toLocal`, `toMerc01`, and `WORLD_ANCHOR` as a function; `workers/clockClient.ts`, `clock.worker.ts` | map units are homed; the seam comes with the network's post as the anchor does; a thumbnail's anchor has its own. `forget(true)` (`clockMain.ts`) clears the five drawn caches | 5 |
 | `diagram/graph.ts`, `regions.ts`, `waterReal.ts`; `ui/locate.ts`; `ui/inspector/ComplexMap.tsx` | boxes of longitude: from homed positions | 5 |
