@@ -12,3 +12,5 @@
 
 **Call made mid-build, 12-29 15:04 (orchestrator, to t8271):** Keep your present claim, it is third in line. For the full Rust tests you may once go ahead of the line: cores.py claim ... --first, or agent_cargo.py's own flag for it if it has one (on orchestrator 11's word). Only that one time.
 
+**Call made mid-build, 12-29 15:06 (orchestrator, to t8271):** Turned round once more: you land BEFORE T-8341, which waits for you. So after Tokyo and London: rebase on master yourself (agent-tree.mjs rebase t8271), the full Rust tests with --first, typecheck, gates, then report. No Seoul now.
+
