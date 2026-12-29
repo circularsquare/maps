@@ -476,6 +476,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8338 [P2] {L:edit-speed} Profit colors no longer stutter while trips come in
   - Context: T-8267, 12-29: in the Profit coloring every trip result works out the money of all track again, 55-138 ms, 22 times in 3.5 s on Anita's save.
   - Goal: At most one full count every 3 s while results arrive, the last one always counted
+- T-8339 [P2] {L:edit-speed} No freeze when the map stops with a build tool
+  - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
+  - Goal: Stopping the map redraws only shading that is new on the screen, in slices
+- T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen
+  - Context: T-8267, 12-29: a recording lacks the coloring, globe or flat, focus and visibility, and a slow map frame isn't split into its parts, so shares had to be inferred.
+  - Goal: A recording names coloring, projection, focus and the slow frame's parts
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server

@@ -86,7 +86,7 @@ takes any question with a sign), `Hover::called_off` in the sim.
 
 Tests: `app/src/workers/stopSign.test.ts` (new), `sim/src/track/wasm/tests/blueprint_tests.rs`, `sim/src/track/world_tests.rs`.
 Docs: one sentence in docs/architecture.md "Workers" (T-8310 holds that file now: add it after that lands).
-No builder's tree changes these four files (checked 12-29). T-8326 changes impact.rs beside history.rs: rebase on it if it lands first.
+No builder's tree changes these four files (checked 12-29). T-8326's tree changes the file beside history.rs: rebase on it if it lands first.
 
 ## Commands
 
