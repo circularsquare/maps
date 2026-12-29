@@ -90,9 +90,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8217 [P3] {L:edit-speed} {waits:T-8179 on master, same files; plan notes/T-8217-plan-2.md} Far waypoints on big networks take up to a minute
   - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
-- T-8267 [P2] {L:edit-speed} Find what still makes the game feel choppy
-  - Context: Anita 12-29: earlier smoothness work helped a lot, but it still feels a little choppy sometimes. Earlier profiles covered panning only (notes/T-6946.md, T-6976-bench.md). Profile ordinary play: trains running, building, panels open, trips calculating.
-  - Goal: A ranked list of what causes slow or uneven frames in ordinary play, each with its cost and a fix
 - T-8269 [P1] {L:edit-speed} The diagnostics recorder logs slow frames
   - Context: Anita 12-29: the game feels choppy only on big saves, she can't say when, and offered to play normally while everything is recorded. The recorder logs freezes and edits, not frames. Plan: notes/T-8269-plan.md.
   - Goal: A diagnostics file says when frames were slow, what ran in them and what the player was doing
@@ -109,7 +106,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8312 [P2] {L:edit-speed} No graphics wait after an edit on big saves
   - Context: T-8267, causes 1 and 3: 100-167 ms with the page idle after 5 of 6 placed pieces and each undo, rows of 50-150 ms after line edits. Whole network drawn while the copy is made, or the uploads: the quiet run tells.
   - Goal: Placing six pieces on the North America save gives no frame over 50 ms
-- T-8313 [P3] {L:edit-speed} Traffic view and trip results don't stall the map
+- T-8313 [P3] {L:edit-speed} {waits:after T-8310, which takes most of its frames} Traffic view and trip results don't stall the map
   - Context: T-8267, causes 5, 7 and the rest of 6: fresh riders bring a whole new network in the Traffic view (seen once), trip results are added up on the main thread in 40-117 ms bursts, and four readers each pick under the pointer (6 ms a move).
   - Goal: No frame over 50 ms from these on the North America save
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -289,7 +286,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out
   - Context: Anita 12-28: 'we should move the zoom level at which we start bundling out by 2x. so like keep lines drawing on their track for 2x more zoomed out. might actually want 4x tbh but lets do 2 for now.' One zoom level; keep it one figure, so 4x is a one-number change.
   - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
-- T-8261 [P2] {L:map-look} Bus arrows only where the way back is elsewhere (taking, 2026-12-29, agent t8261)
+- T-8261 [P2] {L:map-look} Bus arrows only where the way back is elsewhere
   - Context: Anita 12-29, with a picture of Waterloo Road: where a bus goes back and forth along literally the exact same road, draw no chevrons, it is two way there; where the two ways are very close but apart, such as opposite sides of a street, keep them, so a low tolerance.
   - Goal: A bus line shows arrows only on road it uses in one direction
 - T-8262 [P2] {L:map-look} The Direction map view shows buses and ferries
@@ -401,7 +398,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8251 [P2] {L:track-rework} {after:T-8179 and T-8181 and T-8235} A planned station stays put when its track is reshaped
   - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
   - Goal: You drag a corner and the station stays where you put it; only the bend moves
-- T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such
+- T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such (taking, 2026-12-29, agent t8252)
   - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
   - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
 - T-8272 [P2] {L:track-rework} {waits:starts after the T-8179 stack (T-8235, T-8183) is on master; its rule becomes R120} Flat track crosses small water without a bridge
