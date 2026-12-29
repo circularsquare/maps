@@ -59,6 +59,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-8196 [P3] {L:loading} Find why the big Korea save takes minutes to open
   - Context: a-realistic-united-korea day 1737 takes about 450 s to open in Node on a busy computer. Read 12-28 (notes/T-8196.md): it is the conversion of a 0.4 save (level 41), so once per old save. Three suspects, each with a counter: next, one counting run when the computer has room, then fix the one that dominates. The browser isn't timed yet.
   - Goal: The Korea save opens about as fast for its size as the other big saves, or the cause is named
+- T-8226 [P2] {L:loading} Loading card shows a bar without the percent
+  - Context: Anita 12-28, after a long hang on the card: 'it was frozen for most of the time so i guess we cant really rely on it being animated. so lets drop the % text (since itll mostly be stationary) and just have a bar. lets also replace Loading with Loading...'
+  - Goal: The card shows the bunny car, 'Loading...' and the bar, with no percent under it
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -227,7 +230,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8182 [P2] {L:other-modes} Trains cost 50 cents more per car-km to run
   - Context: Anita, 12-28, on raising running costs: 'ok we can try 50 cent per car km iguess.' Every train type but maglev: Train 2 to 2.50, Metro 2.50 to 3, High speed 3 to 3.50. About 4 to 9% off profit in six games. Shares params.rs with T-8181 and T-8137. Plan: notes/T-7581-running-costs.md
   - Goal: Every train type but maglev costs 0.50 dollars more per car-km, everywhere the game shows or uses it
-- T-8198 [P3] {L:other-modes} {waits:T-8117, T-8055, T-8129 and T-8179 part 1 on master, same files} Shift click makes a bus stop serve one direction
+- T-8198 [P2] {L:other-modes} {waits:T-8117, T-8055, T-8129 and T-8179 part 1 on master, same files} Shift click makes a bus stop serve one direction
   - Context: Anita 12-28: where a one-way loop uses a road both ways, shift click could add a stop for one direction, and again to flip it. Discord players also find one-way loops clunky, and can't give the way back another road. Her words, the design and the later part: notes/T-8198.md. Related: requests g030, g238.
   - Goal: A bus stop can serve either direction or both, by shift click. What else players find clunky is read and planned.
 - T-8203 [P2] {L:other-modes} {waits:T-8129, T-8055 and T-8179 part 1 on master: it touches 35 files they change} Each line stores its own mode
@@ -304,6 +307,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8223 [P3] {L:map-look} Mode icons have matching line widths (taking, 2026-12-28, agent t8223)
   - Context: Anita 12-28, with a picture of the build bar: 'the mode icons are a bit weird lookin cuz theyre not all the same line width. would like to try to bring those mostly in line. the tire icon's tire can still be slightly thicker sinec it represents a black tire.' map/icons.tsx.
   - Goal: The mode icons look like one set at the size they are shown, the tire slightly thicker
+- T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out
+  - Context: Anita 12-28: 'we should move the zoom level at which we start bundling out by 2x. so like keep lines drawing on their track for 2x more zoomed out. might actually want 4x tbh but lets do 2 for now.' One zoom level; keep it one figure, so 4x is a one-number change.
+  - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -406,7 +412,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
+- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case (taking, 2026-12-28, agent t8190)
   - Context: Scan of 59 saves done 12-28 (notes/T-8190-scan.md). The track lead's plan: one landing, notes/T-8190-plan.md: Construct refuses every kind of fault that drawing refuses, stations included, and one arm of same_fault goes (world/reroute.rs). The rest is closed there with its reasons; rails that jump 3 m at two New York stations are looked at in T-8179.
   - Goal: Each exception names the one case it allows; everything else is still refused.
 - T-8192 [P2] {L:track-rework} {waits:cloud builder A, branch claude/t-8192} Ramps are laid clear of crossings wherever there is room
