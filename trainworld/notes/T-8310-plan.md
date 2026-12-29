@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-29 14:31 (orchestrator, to t8310):** Before you report: app/src/map/pick.ts still has debug probes (probe8310, about lines 75-149). Take them out, and anything else left from measuring.
 
+**Call made mid-build, 12-29 14:32 (orchestrator, to t8310):** One more small piece in this tree, since you hold overlay.ts: T-8335, plan C:/Users/anita/projects/maps/trainworld/notes/T-8335-plan.md (checked; about 15 lines in Overlay.screenToLocal plus overlay.test.ts). First finish T-8310 with its checks, then build T-8335 and check it as its plan says, one game run on the globe on the save it names. One report for both, each with its own strings, changelog item (T-8335: dragging the map on the globe with a build tool is smooth on big networks, in our plain style) and Fate line. If T-8335 doesn't go as planned, report T-8310 alone and say why.
+
 ## Calls after the check (12-29), these win over the text below
 
 1. **C the simpler way:** one synchronous scope, `hoverOnly(fn)`, in `map/pick.ts`, around the places where a hover begins (`hoverMap` in main.ts, `update` in trackHover.ts, `show` in demandHover.ts, `rest` in hoverRest.ts). Inside it a pending grid answers nothing; outside it every query is exact as today. No new argument through the readers; toolDelete.ts, blueprintBox.ts and tripView.ts stay as they are, and busLayer.ts is covered by itself. The flag is put back in a `finally`. The cached first hit (`netFirstAt`) is read and written only inside a hover.
