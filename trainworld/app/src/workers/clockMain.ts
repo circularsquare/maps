@@ -1,7 +1,7 @@
 // The state built for the main thread, and sending it (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { anchor, EARTH_C, eastStep, kAtY, worldToLocal, WORLD_ANCHOR, toLocal, writeLocal } from "../map/geo";
+import { anchor, cutWorld, EARTH_C, eastStep, kAtY, netAnchor, setAnchor, worldToLocal, westEdge, WORLD_ANCHOR, toLocal, writeLocal } from "../map/geo";
 import { mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { BUSY_MS } from "../game/busy";
@@ -13,7 +13,7 @@ import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
-import { parseMovePlan } from "../map/movePlan";
+import { foldHeldRails, foldMovePlan, parseMovePlan } from "../map/movePlan";
 import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails, TrafficWidths } from "./protocol";
 import { askPlaces, placeFigures, setTrafficWidths, settlePass, type PlacePass } from "./linePlaces";
 import { keepPlaces, lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
@@ -98,7 +98,8 @@ function readRun(a: TrackApi, id: number, run: number, k0 = 0, k1 = 0xffffffff, 
   }
   const bends = bendsOf(raw.subarray(1 + count * 3), m);
   // a ferry over 180 runs on in the sim; here each sample is at its own place in the world
-  for (let i = k0 * 3, end = i + count * 3; i < end; i += 3) m[i] = eastStep(m[i]);
+  const middle = westEdge(WORLD_ANCHOR) + EARTH_C / 2;
+  for (let i = k0 * 3, end = i + count * 3; i < end; i += 3) m[i] -= EARTH_C * Math.round((m[i] - middle) / EARTH_C);
   return { m, count, bends };
 }
 
@@ -133,6 +134,17 @@ function bendTables(nSamples: number, runs: [number, Float32Array][]): { sampleB
     at += m;
   }
   return { sampleBend, bends: at * 3 === bends.length ? bends : bends.slice(0, at * 3) };
+}
+/** Whether the track model has cut the world elsewhere since this was last asked (docs/world.md "The seam"): everything kept in
+ * world units is then read again, and the next state is a whole one. */
+export function followSeam(): boolean {
+  const cut = cs.api!.seam_lon();
+  if (cut === WORLD_ANCHOR.cut) return false;
+  cutWorld(cut);
+  const a = anchor();
+  setAnchor(netAnchor(a.lng, a.lat, a.version + 1, a.round));
+  forget(true);
+  return true;
 }
 export function forget(all = false) {
   if (all) {
@@ -354,7 +366,7 @@ let planReadAt = -1, planRows: Float64Array | undefined;
 export function readPlan(a: TrackApi): Float64Array | undefined {
   if (planReadAt === cs.changes) return planRows;
   planReadAt = cs.changes;
-  planRows = a.has_move_plan() ? a.move_plan_rows() : undefined;
+  planRows = a.has_move_plan() ? foldMovePlan(a.move_plan_rows()) : undefined;
   if (!planRows && !planned.size) return undefined;
   const plan = parseMovePlan(planRows), was = new Map(planned);
   planned.clear();
@@ -666,6 +678,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     return start;
   }
   const a = cs.api!;
+  followSeam();
   if (!rowsOnly) {
     cs.timing.sAhead = cs.timing.sKeptAhead = cs.timing.nAhead = 0;
     if (pieces) {
@@ -792,11 +805,11 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   cs.timing.sPhases = performance.now() - phasesAt; cs.timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
   if (postCfg.patchMode === "check" && !rowsOnly && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
   const since = posted.read !== undefined ? stateRows.log.since(posted.read) : null;
-  const heldRailsRows = !since
+  const heldRailsRows = foldHeldRails(!since
     ? a.held_rails_rows(new Uint32Array(0), new Uint32Array(0))
     : since.ids[0].size || since.ids[1].size
       ? a.held_rails_rows(new Uint32Array(since.ids[0]), new Uint32Array(since.ids[1]))
-      : undefined;
+      : undefined);
   const state: ClockState = {
     version: ++version,
     loads, markers: [], flatLoads: [],

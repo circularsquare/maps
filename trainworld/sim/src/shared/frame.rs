@@ -24,6 +24,7 @@
 //!   So lengths, radii and costs are true anywhere between 85 S and 85 N.
 
 use std::f64::consts::PI;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 pub const EARTH_R: f64 = 6371008.8;
 
@@ -67,8 +68,28 @@ pub const WORLD_W: f64 = 40_030_228.884;
 /// `[seam, seam + WORLD_W)`, and no track, bus route or building of it crosses the cut, so a plain difference
 /// between two of them is right; the seam moves out of the way of one that would (`wasm/seam.rs`). A ferry's points run on from its first instead, and a port's berth from
 /// its landing, across it if they must, wherever it is. Saves, and everything that asks about the world, get x in -180 to 180 (`fold`). In the game the seam stays at 180,
-/// where `SEAM_180` is, until the map can draw a network cut elsewhere; tests put it anywhere.
-pub const SEAM_OPEN: bool = cfg!(test);
+/// where `SEAM_180` is, until track may cross 180; tests put it anywhere, and a developer's address `?seam=<longitude>`
+/// (`put_first_seam`) at one longitude.
+#[inline]
+pub fn seam_open() -> bool {
+    cfg!(test) || !dev_seam().is_nan()
+}
+static DEV_SEAM: AtomicU64 = AtomicU64::new(u64::MAX); // the bits of a NaN
+#[inline]
+fn dev_seam() -> f64 {
+    f64::from_bits(DEV_SEAM.load(Relaxed))
+}
+/// Where a network is cut while nothing of it is in the way.
+pub fn first_seam() -> f64 {
+    let at = dev_seam();
+    if at.is_nan() { SEAM_180 } else { at }
+}
+/// Cut every network made or loaded from now on at longitude `lon`, where it can be, and let the seam move.
+pub fn put_first_seam(lon: f64) {
+    if lon.is_finite() {
+        DEV_SEAM.store(fold((EARTH_R * lon.to_radians() * 1000.0).round() * 0.001).to_bits(), Relaxed);
+    }
+}
 pub const SEAM_180: f64 = -WORLD_W / 2.0;
 
 /// The copy of a stored `x` in `[seam, seam + WORLD_W)`: `x` itself (bit for bit) when that is it, else on the

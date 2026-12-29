@@ -6,7 +6,7 @@ import { TRACK_SPECS } from "../game/trackKinds";
 import { LEVEL_M } from "../game/types";
 import { t as tr } from "../i18n";
 import type { MapMouseEvent } from "maplibre-gl";
-import { EARTH_R } from "../game/frame";
+import { EARTH_R, lonGap } from "../game/frame";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { length, moneyShort } from "../game/format";
@@ -88,7 +88,7 @@ function heading(tk: Tools, a: Free): number {
   const [sx, sy] = tk.screen(a.lx, a.ly);
   if (Math.hypot(p.px - sx, p.py - sy) < SAME_PX) return lastHeading;
   const [lng0, lat0] = toLngLat(a.lx, a.ly);
-  return Math.atan2(p.lat - lat0, (p.lng - lng0) * Math.cos((lat0 * Math.PI) / 180));
+  return Math.atan2(p.lat - lat0, lonGap(lng0, p.lng) * Math.cos((lat0 * Math.PI) / 180));
 }
 
 function piece(h: Free, phi: number) {

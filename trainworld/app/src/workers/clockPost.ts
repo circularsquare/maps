@@ -2,7 +2,7 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { packMeta } from "../map/profiles";
-import { anchor, worldToLocal, EARTH_C, localToMerc, WORLD_ANCHOR, toLngLat, makeAnchor, toMerc01, type Anchor } from "../map/geo";
+import { anchor, worldToLocal, EARTH_C, localToMerc, WORLD_ANCHOR, toLngLat, netAnchor, toMerc01, type Anchor } from "../map/geo";
 import { cutEdgeLinks, drawSetSince, localEdges, localNetwork, pointsSetSince, writesOf } from "../map/network";
 import { DrawMap, type DrawnEdge, type NetworkBuffers } from "../map/networkTypes";
 import { fault } from "../map/selfTest";
@@ -43,7 +43,7 @@ function diagramFrame(world: ReadonlyMap<number, Float64Array>, keep: Map<number
     for (let k = 0; k < m.length; k += 3) (x0 = Math.min(x0, m[k])), (x1 = Math.max(x1, m[k])), (y0 = Math.min(y0, m[k + 1])), (y1 = Math.max(y1, m[k + 1]));
   }
   const [lng, lat] = world.size ? toLngLat((x0 + x1) / 2, (y0 + y1) / 2, WORLD_ANCHOR).map(Math.round) : [a.lng, a.lat];
-  const at = makeAnchor(lng, lat, 0), from = `${lng},${lat}`;
+  const at = netAnchor(lng, lat, 0), from = `${lng},${lat}`;
   const out = new Map<number, Float32Array>();
   for (const [id, m] of world) {
     const had = diagramPts.get(id);
@@ -109,7 +109,8 @@ function diagramGraphs(diagramIn: DiagramIn, cx: Uint32Array, ends: Map<number, 
     for (const [id, q] of diagramIn.pts) {
       if (q.length < 3) continue;
       const [x, y] = localToMerc(q[0], q[1], WORLD_ANCHOR);
-      boxes.forEach((b, r) => { if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && !pts[r].has(id)) pts[r].set(id, q); });
+      // (the box is round the whole graph's origin, the point where the network is cut)
+      boxes.forEach((b, r) => { const at = x + Math.round((b[0] + b[2]) / 2 - x); if (at >= b[0] && at <= b[2] && y >= b[1] && y <= b[3] && !pts[r].has(id)) pts[r].set(id, q); });
     }
     graphs = groups.map((_, r) => build(ls[r], pts[r]));
   }

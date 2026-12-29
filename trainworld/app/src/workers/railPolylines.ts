@@ -3,7 +3,7 @@ import { placeLooks, PLACE_STRIDE } from "../map/linePlace";
 // notes/T-5473-s5a.md) read for the clock worker: every rail, a line's entries over single-lead crossovers, and the
 // rows the I5 invariant checks.
 import { LANE_ONE } from "../map/networkTypes";
-import type { Frame } from "../game/frame";
+import { foldRows, type Frame } from "../game/frame";
 import type { TrackApi } from "../wasm/track/sim";
 import type { InvariantBreak } from "./protocolState";
 import { axisAngle, mixAxis } from "../map/bandConstants";
@@ -103,6 +103,15 @@ export function sameRails(a: PlaneRails, b: PlaneRails): boolean {
     sameNumbers(a.leadClose, b.leadClose) && sameNumbers(a.leadEnd, b.leadEnd) &&
     a.leadBuilt.length === b.leadBuilt.length && a.leadBuilt.every((built, i) => built === b.leadBuilt[i]) &&
     samePaths(a.tracks, b.tracks) && samePaths(a.leads, b.leads);
+}
+
+/** `rail_polylines` in place with each track's points in -180 to 180 (`foldRows`). */
+export function foldRailRows(buf: Float64Array) {
+  const p = packed(buf, RAIL_STRIDE);
+  for (let k = 0; k < p.n; k++) {
+    const r = p.row(k), first = buf[r + 9];
+    foldRows(buf, 3, p.pt(first), p.pt(first + buf[r + 10]));
+  }
 }
 
 /** `rail_polylines` by piece. */

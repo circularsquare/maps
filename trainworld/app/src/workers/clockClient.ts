@@ -433,7 +433,7 @@ export class ClockClient {
   followView(lng: number, lat: number, zoom: number, width: number, moving: boolean) {
     const to = anchorWanted(lng, lat, zoom, this.wantedAnchor, width, moving);
     if (!to) return;
-    const a = makeAnchor(to.lng, to.lat, this.wantedAnchor.version + 1, to.round);
+    const a = makeAnchor(to.lng, to.lat, this.wantedAnchor.version + 1, to.round, this.wantedAnchor.cut);
     this.anchors.set(a.version, a);
     for (const v of this.anchors.keys()) if (v < a.version - 8 && v !== anchor().version) this.anchors.delete(v);
     this.wantedAnchor = a;
@@ -451,10 +451,10 @@ export class ClockClient {
   }
 
   /** The anchor of `version`, as the worker reported it. */
-  private anchorOf(spec: Pick<Anchor, "lng" | "lat" | "version" | "round">): Anchor {
+  private anchorOf(spec: Pick<Anchor, "lng" | "lat" | "version" | "round" | "cut">): Anchor {
     let a = this.anchors.get(spec.version);
-    if (!a || a.lng !== spec.lng || a.lat !== spec.lat || a.round !== spec.round) {
-      this.anchors.set(spec.version, (a = makeAnchor(spec.lng, spec.lat, spec.version, spec.round)));
+    if (!a || a.lng !== spec.lng || a.lat !== spec.lat || a.round !== spec.round || a.cut !== spec.cut) {
+      this.anchors.set(spec.version, (a = makeAnchor(spec.lng, spec.lat, spec.version, spec.round, spec.cut)));
     }
     return a;
   }
@@ -487,13 +487,14 @@ export class ClockClient {
     const readFails = q.get("debug") === "1" ? Number(q.get("readFails")) || undefined : undefined;
     const maskWaitMs = q.get("debug") === "1" && q.has("maskWaitMs") ? Number(q.get("maskWaitMs")) : undefined;
     const loadPanic = q.get("debug") !== "1" ? undefined : q.get("loadPanic") === "1" ? true : q.get("loadPanic") === "late" ? "late" as const : undefined;
+    const seam = q.get("debug") === "1" && q.has("seam") ? Number(q.get("seam")) : undefined;
     const room = q.get("debug") === "1" ? q.get("saveRoom") : null;
     const saveRoom = room === "big" || room === "all" ? room : undefined;
     this.patchMode = q.get("patch") ?? "1";
     const files = new MessageChannel();
     serveDataFiles(files.port1);
     // (first, before any message posted ahead of the start)
-    this.waiting.unshift([{ kind: "init", pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, data: DATA_BASE, files: files.port2, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), readFails, maskWaitMs, loadPanic, saveRoom, heapStep: heapStep(), published, channel, ...(INVARIANTS_ON ? { invariants: true } : {}) } satisfies ToClock, [files.port2, ...(choice.game?.real ? [choice.game.real] : [])]]);
+    this.waiting.unshift([{ kind: "init", pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, data: DATA_BASE, files: files.port2, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), readFails, maskWaitMs, seam, loadPanic, saveRoom, heapStep: heapStep(), published, channel, ...(INVARIANTS_ON ? { invariants: true } : {}) } satisfies ToClock, [files.port2, ...(choice.game?.real ? [choice.game.real] : [])]]);
     // T-2802, T-984: send loaded realm outlines to the clock worker as they arrive (and null if unavailable)
     let sentOutlines: PackedOutlines | null | undefined;
     const sendOutlines = () => {

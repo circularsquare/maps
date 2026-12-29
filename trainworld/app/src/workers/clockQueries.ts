@@ -1,5 +1,6 @@
 // Inspector query dispatch extracted from workers/clock.worker.ts (T-5109).
 import type { TrackApi } from "../wasm/track/sim";
+import { foldRows, foldX } from "../game/frame";
 import { trainTypeCode } from "../game/trainTypes";
 import { packStationUpgradeCost, packUpgradeCosts } from "../game/upgrades";
 import { lineProfile, type WaterDepth } from "./lineProfile";
@@ -38,6 +39,24 @@ function editPath(a: TrackApi, op: HoverEdit): Float64Array {
   }
 }
 
+/** `station_picture` (game/stationPicture.ts reads it) with each track's place in -180 to 180. */
+export function stationPicture(a: TrackApi, node: number): Float64Array {
+  const d = new Float64Array(a.station_picture(node));
+  for (let g = 0, k = 2; g < d[1]; g++) {
+    const n = d[k + 4];
+    k += 5;
+    for (let i = 0; i < n; i++, k += 11 + d[k + 7]) d[k + 4] = foldX(d[k + 4]);
+  }
+  return d;
+}
+
+/** `line_marks` the same. */
+function lineMarks(a: TrackApi, line: number): Float64Array {
+  const d = a.line_marks(line);
+  for (let i = 0; i + 5 < d.length; i += 6 + d[i + 5]) d[i + 3] = foldX(d[i + 3]);
+  return d;
+}
+
 const QUERY_HANDLERS: QueryHandlers = {
   trackReach: (a, q) => Float64Array.from(a.track_reach(q.edge, q.slot, q.at)),
   editPath: (a, q) => tailToWorld(editPath(a, q.op), 3),
@@ -55,13 +74,19 @@ const QUERY_HANDLERS: QueryHandlers = {
   routeFaults: (a, q) => a.route_faults(new Uint32Array(q.lines), new Uint32Array(q.stations)),
   lineDetours: (a, q) => a.line_detours(q.line),
   passedStations: (a, q) => a.passed_stations(q.line),
-  droppableCrossovers: (a, q) => new Float64Array(a.droppable_crossovers(q.line)),
+  droppableCrossovers: (a, q) => new Float64Array(a.droppable_crossovers(q.line)).map((v, i) => (i % 3 === 1 ? foldX(v) : v)),
   junction: (a, q) => a.junction_info(q.node),
-  edgePis: (a, q) => a.edge_pis(q.edge),
+  edgePis: (a, q) => {
+    // (three places a corner, `parseEdgePis`; all by the first corner's side of the world)
+    const d = a.edge_pis(q.edge), first = d[0];
+    foldRows(d, 9, 0, undefined, true);
+    if (d[0] !== first) for (const at of [5, 7]) for (let k = at; k < d.length; k += 9) d[k] = Math.round((d[k] + (d[0] - first)) * 1000) * 0.001;
+    return d;
+  },
   flyover: (a, q) => new Float64Array([a.flyover_cost(q.node)]),
   upgradeCosts: (a, q) => packUpgradeCosts(q.nodes, q.bit, (n, b) => a.station_upgrade_cost(n, b), (n) => a.station_passing_state(n)),
   // T-3964: the station panel's platform picture (`TrackApi.station_picture`)
-  stationPicture: (a, q) => new Float64Array(a.station_picture(q.node)),
+  stationPicture: (a, q) => stationPicture(a, q.node),
   // T-3982: Copy layout (`TrackApi.station_layout`)
   stationLayout: (a, q) => new Float64Array(a.station_layout(q.node)),
   upgradeCost: (a, q) => packStationUpgradeCost(q.node, (n, b) => a.station_upgrade_cost(n, b), (n) => a.station_passing_state(n)),
@@ -89,7 +114,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineTypesCars: (a, q) => new Float64Array(a.line_types_cars(new Uint32Array(q.lines), trainTypeCode(q.type))),
   lineDaily: (a, q) => a.line_daily_deps(q.line, !!q.weekend),
   trainRoom: (a, q) => a.train_room(q.line, q.run, q.dep),
-  lineMarks: (a, q) => a.line_marks(q.line),
+  lineMarks: (a, q) => lineMarks(a, q.line),
   lineStopPicks: (a, q) => a.line_stop_picks(q.line),
   lineRelated: (a, q) => a.line_related(q.line),
   // T-2603: the line's timetable and chart, `TRIP_STRIDE` numbers a trip (`TrackApi.line_trips`, ui/inspector/lineTrips.ts)
@@ -119,7 +144,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   busStopTry: (a, q) => {
     const d = a.bus_stop_try(q.line, q.x, q.y, !!q.exact, q.station ?? 0xffffffff);
     if (d.length < 3) return new Float64Array(0);
-    return new Float64Array([d[0], d[1], d[2], ...packLngLat(d[1], d[2])]);
+    return new Float64Array([d[0], foldX(d[1]), d[2], ...packLngLat(d[1], d[2])]);
   },
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
   rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind),

@@ -63,7 +63,7 @@ export function shownNameAt(_tk: Tools, lng: number, lat: number): string | unde
   const k = Math.cos((lat * Math.PI) / 180);
   let best: string | undefined, bd = 4e-8;
   for (const s of w.save.stations) {
-    const d = ((s.lng - lng) * k) ** 2 + (s.lat - lat) ** 2;
+    const d = (lonGap(lng, s.lng) * k) ** 2 + (s.lat - lat) ** 2;
     if (d < bd) (bd = d), (best = s.id);
   }
   return best === undefined ? undefined : stationNames(w).get(best);

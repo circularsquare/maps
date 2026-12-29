@@ -24,6 +24,7 @@ import { meet, ontoLine, snapCorner, snapLine, SNAP_RAD } from "../game/building
 import { buildingById, buildingDraft } from "../game/buildingView";
 import { segmentGap } from "../game/complexes";
 import { groundScale, lngLatToPack, packToLngLat } from "../game/coords";
+import { nearX, worldStep } from "../game/frame";
 import { area, money } from "../game/format";
 import { t } from "../i18n";
 import { describeIssue, describeIssues } from "../game/issues";
@@ -162,7 +163,9 @@ export class BuildingDraw implements DrawTool {
 
   private toPack(px: number, py: number): Pt {
     const ll = this.map.unproject([px, py]);
-    return lngLatToPack(ll.lng, ll.lat);
+    const p = lngLatToPack(ll.lng, ll.lat);
+    // (over 180 the outline runs on)
+    return this.pts.length ? { x: nearX(p.x, this.pts[0].x), y: p.y } : p;
   }
 
   /** pack units per CSS px at a screen point */
@@ -210,9 +213,9 @@ export class BuildingDraw implements DrawTool {
     const k = groundScale(p.y);
     let best = PLATFORM_NEAR_M * k, axis: number | null = null;
     for (const s of world.peek()?.save.stations ?? []) {
-      if (!(s.length > 0) || Math.abs(s.x - p.x) > 2000 * k || Math.abs(s.y - p.y) > 2000 * k) continue;
-      const h = (s.length / 2) * k, dx = Math.cos(s.heading) * h, dy = Math.sin(s.heading) * h;
-      const d = segmentGap(s.x - dx, s.y - dy, s.x + dx, s.y + dy, p.x, p.y, p.x, p.y);
+      if (!(s.length > 0) || Math.abs(worldStep(s.x - p.x)) > 2000 * k || Math.abs(s.y - p.y) > 2000 * k) continue;
+      const h = (s.length / 2) * k, dx = Math.cos(s.heading) * h, dy = Math.sin(s.heading) * h, sx = nearX(s.x, p.x);
+      const d = segmentGap(sx - dx, s.y - dy, sx + dx, s.y + dy, p.x, p.y, p.x, p.y);
       if (d < best) [best, axis] = [d, s.heading];
     }
     return axis;

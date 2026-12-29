@@ -2,7 +2,7 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { asProfileMeta } from "../map/profiles";
-import { lonHome, mercK } from "../game/frame";
+import { foldRows, foldX, mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { headwaysFor, headwaysIn } from "../game/newLine";
 import { accountCars } from "../game/boarding";
@@ -333,6 +333,7 @@ const DEMAND_ROW = 7, ROW_IN_BUILDING = 1;
 function buildingsOf(a: TrackApi) {
   const info = a.buildings_info();
   if (!info.length) return [];
+  for (let k = 0; k + 1 < info.length; k += 2 + 2 * info[k + 1]) foldRows(info, 2, k + 2, k + 2 + 2 * info[k + 1], true);
   return buildingsFrom(info, a.building_memberships(), (id) => (a.building_named(id) ? a.building_name(id) : ""));
 }
 /** The station buildings as shown: one nobody named shows its first member's complex's name (`StateRows.complexName`;
@@ -401,7 +402,7 @@ export function keptStops(a: TrackApi): KeepInput[] {
   const flat = a.keeps(), list: KeepInput[] = [];
   for (let k = 0; k + 2 < flat.length; k += 3) {
     const name = a.keep_name(flat[k]), links = Array.from(a.keep_links(flat[k]));
-    if (name || links.length) list.push({ id: flat[k], x: flat[k + 1], y: flat[k + 2], name, links });
+    if (name || links.length) list.push({ id: flat[k], x: foldX(flat[k + 1]), y: flat[k + 2], name, links });
   }
   keepsRead = { epoch, list };
   return list;
@@ -443,7 +444,7 @@ export function buildSnapshot(): NetworkSnapshot {
     const street = rows[i + 3] === 0 && a.node_kind(id) === 2;
     // T-2220: a change inside a station building is quicker; the bit is the snapshot's alone, never saved
     const up = (u ?? 0) | (rows[i + 6] & ROW_IN_BUILDING ? IN_BUILDING : 0);
-    stations.push({ id, name: stateRows.nameOf(a, id, cs.frame), x: rows[i + 1], y: rows[i + 2], level: rows[i + 3] as any, platform: rows[i + 4], complex: rows[i + 5], ...(up ? { upgrades: up } : {}), ...(z ? { fare: z } : {}), ...(street ? { street: true as const } : {}) });
+    stations.push({ id, name: stateRows.nameOf(a, id, cs.frame), x: foldX(rows[i + 1]), y: rows[i + 2], level: rows[i + 3] as any, platform: rows[i + 4], complex: rows[i + 5], ...(up ? { upgrades: up } : {}), ...(z ? { fare: z } : {}), ...(street ? { street: true as const } : {}) });
   }
 
   // T-3378: a wait at a BRT station counts as in a waiting room; this bit too is the snapshot's alone
@@ -654,12 +655,12 @@ export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
   for (let k = 0; k + 5 < rs.length; k += 6) {
     reachAt.set(rs[k], [rs[k + 1], rs[k + 2]]);
     const [lng, lat] = packLngLat(rs[k + 3], rs[k + 4]);
-    reach.push({ node: rs[k], x: rs[k + 3], y: rs[k + 4], lng, lat, unbuilt: rs[k + 5] === 1 });
+    reach.push({ node: rs[k], x: foldX(rs[k + 3]), y: rs[k + 4], lng, lat, unbuilt: rs[k + 5] === 1 });
   }
   const stops: ClockBus["stops"] = [];
   for (let k = 0; k + 7 < st.length; k += 8) {
     const [lng, lat] = packLngLat(st[k + 1], st[k + 2]);
-    const s: ClockBus["stops"][number] = { id: st[k], x: st[k + 1], y: st[k + 2], lng, lat, kind: st[k + 4], station: st[k + 5] };
+    const s: ClockBus["stops"][number] = { id: st[k], x: foldX(st[k + 1]), y: st[k + 2], lng, lat, kind: st[k + 4], station: st[k + 5] };
     const sxy = s.station >= 0 ? reachAt.get(s.station) : undefined;
     if (sxy) s.at = packLngLat(sxy[0], sxy[1]);
     stops.push(s);
@@ -668,7 +669,7 @@ export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
     }
   }
   // the route is x, y, kind per point (T-1465); a long road-following one is worth converting once
-  const route: number[] = [], kinds: number[] = [], street = Array.from(a.bus_street(id));
+  const route: number[] = [], kinds: number[] = [], street = foldRows(Array.from(a.bus_street(id)), 2);
   for (let k = 1; k + 2 < r.length; k += 3) {
     route.push(r[k], r[k + 1]);
     kinds.push(r[k + 2]);
@@ -678,6 +679,7 @@ export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
   const same = had && had.route.length === route.length && had.route.every((v, i) => v === route[i]);
   const routeLL = same ? had.ll : ll(route);
   if (!same) busRouteLL.set(id, { route, ll: routeLL });
+  foldRows(route, 2);
   const hand = a.bus_hand(id);
   const [townM, newM, laneM] = a.bus_lanes(id);
   // T-3944: the lanes' runs with their points as longitude, latitude
@@ -695,7 +697,7 @@ function ferryRow(a: TrackApi, id: number): ClockBus {
   const r = a.ferry_route(id), st = a.bus_stops(id), stops: ClockBus["stops"] = [];
   for (let k = 0; k + 7 < st.length; k += 8) {
     const [lng, lat] = packLngLat(st[k + 1], st[k + 2]);
-    stops.push({ id: st[k], x: st[k + 1], y: st[k + 2], lng: lonHome(lng), lat, kind: st[k + 4], station: st[k + 5] });
+    stops.push({ id: st[k], x: foldX(st[k + 1]), y: st[k + 2], lng, lat, kind: st[k + 4], station: st[k + 5] });
   }
   const route: number[] = [], kinds: number[] = [], speeds: number[] = [];
   for (let k = 1; k + 3 < r.length; k += 4) {
@@ -703,6 +705,7 @@ function ferryRow(a: TrackApi, id: number): ClockBus {
     kinds.push(r[k + 2]);
     speeds.push(r[k + 3]);
   }
+  foldRows(route, 2);
   const had = busRouteLL.get(id);
   const same = had && had.route.length === route.length && had.route.every((v, i) => v === route[i]);
   let routeLL = had?.ll ?? [];
@@ -710,7 +713,7 @@ function ferryRow(a: TrackApi, id: number): ClockBus {
     routeLL = [];
     for (let k = 0; k + 1 < route.length; k += 2) {
       const [lng, lat] = packLngLat(route[k], route[k + 1]);
-      routeLL.push(lonHome(lng), lat);
+      routeLL.push(lng, lat);
     }
     busRouteLL.set(id, { route, ll: routeLL });
   }
@@ -780,10 +783,10 @@ export function nextBusName(a: TrackApi, word = "Bus "): string { // i18n-ignore
 export function busQuoteLL(a: TrackApi, line: number, route: number[]): Float64Array {
   const q = a.bus_quote(line, Float64Array.from(route)), out = [q[0], q[1], q[2], q[3]];
   let k = 4;
-  for (let i = 0; i < q[3]; i++, k += 4) out.push(q[k], q[k + 1], q[k + 2], q[k + 3], ...packLngLat(q[k], q[k + 1]));
+  for (let i = 0; i < q[3]; i++, k += 4) out.push(foldX(q[k]), q[k + 1], q[k + 2], q[k + 3], ...packLngLat(q[k], q[k + 1]));
   const m = q[k++];
   out.push(m);
-  for (let i = 0; i < m; i++, k += 2) out.push(q[k], q[k + 1], ...packLngLat(q[k], q[k + 1]));
+  for (let i = 0; i < m; i++, k += 2) out.push(foldX(q[k]), q[k + 1], ...packLngLat(q[k], q[k + 1]));
   for (; k < q.length; k++) out.push(q[k]);
   return Float64Array.from(out);
 }
@@ -795,14 +798,14 @@ function busSnapshot(a: TrackApi, id: number, stations: NetworkSnapshot["station
   const st = a.bus_stops(id), have = new Set(stations.map((s) => s.id)), keeps = keepOf ? a.bus_stop_keeps(id) : null;
   for (let k = 0; k + 7 < st.length; k += 8) {
     if (st[k + 5] >= 0 || have.has(st[k])) continue;
-    stations.push({ id: st[k], name: "", x: st[k + 1], y: st[k + 2], level: 0, platform: 0, bus: true });
+    stations.push({ id: st[k], name: "", x: foldX(st[k + 1]), y: st[k + 2], level: 0, platform: 0, bus: true });
     have.add(st[k]);
     if (keeps && keeps[k / 8] >= 0) keepOf!.set(st[k], keeps[k / 8]);
   }
   const c = a.bus_catches(id), out: number[][] = [];
   for (let k = 0; k < c.length; ) {
     const n = c[k];
-    out.push(Array.from(c.subarray(k + 1, k + 1 + 2 * n)));
+    out.push(foldRows(Array.from(c.subarray(k + 1, k + 1 + 2 * n)), 2));
     k += 1 + 2 * n;
   }
   return out;
@@ -820,7 +823,7 @@ function stationsKey(ni = cs.api!.nodes_info(), ids?: Set<number>): string {
   const axis = (h: number) => `${Math.round(Math.cos(2 * h) * 1e3)};${Math.round(Math.sin(2 * h) * 1e3)}`;
   for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + NODE_COL.platform] > 0) {
     ids?.add(ni[i]);
-    if (ni[i + NODE_COL.built] === 1) out.push(ni[i], ni[i + NODE_COL.x], ni[i + NODE_COL.y], ni[i + NODE_COL.level], ni[i + NODE_COL.platform], axis(ni[i + NODE_COL.heading]));
+    if (ni[i + NODE_COL.built] === 1) out.push(ni[i], foldX(ni[i + NODE_COL.x]), ni[i + NODE_COL.y], ni[i + NODE_COL.level], ni[i + NODE_COL.platform], axis(ni[i + NODE_COL.heading]));
   }
   // T-3740: and their fare zones, where the fares have areas (the snapshot's only then)
   return `${out.join(",")}|${cs.api!.station_upgrades().join(",")}${cs.fares.zones ? `|${cs.api!.station_fares().join(",")}` : ""}`;

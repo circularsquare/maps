@@ -81,7 +81,7 @@ impl Network {
             origin_lat,
             frame_kind: FrameKind::Merc,
             frame: Frame::new(FrameKind::Merc, origin_lon, origin_lat),
-            seam: super::frame::SEAM_180,
+            seam: super::frame::first_seam(),
             right_hand,
             node_alive: vec![],
             node_x: vec![],

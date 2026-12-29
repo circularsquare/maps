@@ -2,15 +2,16 @@
 // geometry (the sim's rails of the pieces it changes, station boxes), hit-testing, and planned handle positions.
 
 import { groundScale, packToLngLat } from "../game/coords";
+import { foldRows, foldX } from "../game/frame";
 import type { MovePlanAnchor, MovePlanEdge, MovePlanNode, MovePlanView, TrackEdge, TrackNode, WorldView } from "../game/types";
-import { railsByPiece, type PlaneRails } from "../workers/railPolylines";
+import { foldRailRows, railsByPiece, type PlaneRails } from "../workers/railPolylines";
 import { kAtY, toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
 import { drawnEdge } from "./networkEdges";
 import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
 import { oneBox, slotLines, stationSpans, strokesFromRows } from "./trackStrokes";
-import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { boxKind, insideStation, PLATFORM_POINTS, PLATFORM_WAY_STRIDE, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */
 const ST_OFF = 8;
@@ -53,6 +54,35 @@ export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
   const nRails = rows[k] ?? 0;
   const rails = railsByPiece(rows.subarray(k + 1, k + 1 + nRails));
   return { groupCount, edges, nodes, anchors, rails };
+}
+
+/** `move_plan_rows` with everything in -180 to 180, each thing moved whole (`foldRows`). */
+export function foldMovePlan(rows: Float64Array): Float64Array {
+  if (rows.length < 4) return rows;
+  let k = 4;
+  for (let i = 0; i < rows[1] && k + 5 < rows.length; i++) {
+    const n = rows[k + 5];
+    foldRows(rows, 3, k + 6, k + 6 + n * 3);
+    k += 6 + n * 3 + Math.max(0, n - 1);
+  }
+  for (let i = 0; i < rows[2] && k + 8 < rows.length; i++) {
+    rows[k + 3] = foldX(rows[k + 3]);
+    k += 9 + rows[k + 8];
+  }
+  for (let i = 0; i < rows[3] && k + 10 < rows.length; i++) {
+    foldRows(rows, 2, k + 5, k + 7);
+    k += 11 + rows[k + 10];
+    const n = rows[k] ?? 0, points = k + 2 + Math.round(rows[k + 1] ?? 0) * PLATFORM_WAY_STRIDE;
+    if (n) foldRows(rows, 3, points, k + 1 + n);
+    k += 1 + n;
+  }
+  if (rows[k]) foldRailRows(rows.subarray(k + 1, k + 1 + rows[k]));
+  return rows;
+}
+/** `held_rails_rows` the same. */
+export function foldHeldRails(rows?: Float64Array): Float64Array | undefined {
+  for (let k = 1; rows && k + 1 < rows.length; k += 2 + rows[k + 1]) if (rows[k + 1]) foldRailRows(rows.subarray(k + 2, k + 2 + rows[k + 1]));
+  return rows;
 }
 
 /** Parse `TrackApi.held_rails_rows(edges, nodes)` into `{ full, entries }`: `full` clears the per-station cache first;

@@ -1278,7 +1278,7 @@ pub struct Network {
     /// Which frame the metres are in: `Equirect` for every network made before T-125.
     pub frame_kind: FrameKind,
     frame: Frame,
-    /// T-4248: where the plane is cut open, plane x, -180 to 180 (`frame::SEAM_OPEN`). Not saved: a load picks it.
+    /// T-4248: where the plane is cut open, plane x, -180 to 180 (`frame::seam_open`). Not saved: a load picks it.
     pub(crate) seam: f64,
     /// Running side from the city pack: right in the US, left in Japan and the UK.
     pub right_hand: bool,

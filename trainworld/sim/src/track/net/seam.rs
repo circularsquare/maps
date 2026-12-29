@@ -1,4 +1,4 @@
-//! T-4248: where the network's plane is cut open (`frame::SEAM_OPEN` has the rule).
+//! T-4248: where the network's plane is cut open (`frame::seam_open` has the rule).
 
 use super::*;
 use crate::track::world::Op;
@@ -35,7 +35,7 @@ impl Network {
     /// one past 180 is refused.
     #[inline]
     pub fn take(&self, x: f64) -> f64 {
-        if frame::SEAM_OPEN { self.home(x) } else { x }
+        if frame::seam_open() { self.home(x) } else { x }
     }
 
     /// The same for each of `pts`.
@@ -53,7 +53,7 @@ impl Network {
 
     /// Whether the short way between `a` and `b` lies over the network's seam.
     pub fn crosses(&self, a: f64, b: f64) -> bool {
-        frame::SEAM_OPEN && self.frame.scaled() && (self.home(a) - self.home(b)).abs() > frame::WORLD_W / 2.0
+        frame::seam_open() && self.frame.scaled() && (self.home(a) - self.home(b)).abs() > frame::WORLD_W / 2.0
     }
 
     /// The berth of a port at node `n` as the network stores it: beside its landing, over the seam if it must.
@@ -256,16 +256,17 @@ impl Network {
         (best.1 > 0.0).then(|| (frame::fold(quant(best.0)), best.1))
     }
 
-    /// Where a loaded network is cut: at 180 unless something crosses it, else in the widest gap there is. There is one,
+    /// Where a loaded network is cut: at `first_seam` unless something crosses it, else in the widest gap there is. There is one,
     /// since nothing crossed the seam it was saved with.
     pub(crate) fn pick_seam(&self) -> f64 {
-        use frame::SEAM_180;
-        if !frame::SEAM_OPEN || !self.frame.scaled() {
+        use frame::{SEAM_180, WORLD_W};
+        if !frame::seam_open() || !self.frame.scaled() {
             return SEAM_180;
         }
+        let first = frame::first_seam();
         let spans = self.spans();
-        if spans.iter().all(|b| b[0] >= SEAM_180 && b[1] < -SEAM_180) {
-            return SEAM_180;
+        if spans.iter().all(|b| frame::home(b[0], first) + (b[1] - b[0]) < first + WORLD_W) {
+            return first;
         }
         Self::widest_gap(&spans).map_or(SEAM_180, |g| g.0)
     }
