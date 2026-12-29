@@ -25,8 +25,8 @@ VERDICT: simplest
 
 ## Landing 1 — Work out the times (about 350 lines)
 
-- Use midday service, 10:00–16:00 (`trainworld/app/src/game/periods.ts:19–25`). Share the free-flow graph construction before crowding in `trainworld/sim/src/demand/intercity/exports.rs:97–115`. Include ordinary waits, riding, changes and platform walks. Leave out extra waits for full vehicles.
-- Use the existing demand subzone containing the pin and its walk entries. The same entries serve origins. `trainworld/sim/src/demand/kernel/subzones.rs:16–27,40,56–66,615–635` already stores the real minutes, including the water and bus access rules. No fresh station search per cell.
+- Use midday service, 10:00–16:00. Build a temporary Service on the current cluster with the pin city's fares, including its transfer fare. Share FareInputs::free_flow with local and regional solves. Drop the graph and service after computing station times. Never read the installed market network. It may be absent or still on the previous edit.
+- Use the existing demand subzone's real walk minutes at both ends. Where a cell has no commute subzone, use its own trip-explorer walks only if its stored cheapest station walk is finite.
 - Find the pin's cell once using `trainworld/sim/src/demand/trip.rs:562–575`. Never call `cell_subzones` for every origin. Its station loop at `:585–614` would repeat across the map.
 - For each distinct destination station in those walks, run `DestSearch::run_for(dst, false)` once. Share the real-minute calculation and initial walk adjustment in `trainworld/sim/src/demand/kernel/search.rs:840–849,906–909,1375–1386`. Discard each strategy after reading it.
 - At each origin station keep the least real minutes plus the final walk. At each origin subzone take the least of its access walk plus those times. Follow `trainworld/sim/src/demand/trip.rs:107–119` for valid station pairs. Fare and perceived change penalties can affect route choice but never add minutes to the display.
@@ -38,7 +38,12 @@ VERDICT: simplest
 
 ## Landing 2 — Ask for and draw the picture (about 500 lines)
 
-- One versioned demand query, sent to one worker holding the current network. Reuse `trainworld/app/src/workers/demandProtocol.ts:212–222,392,661`, `trainworld/app/src/workers/demandQueries.ts:42–49,281–282` and `trainworld/app/src/workers/demandWorkerQuery.ts:154–173,218,469–499`. No new worker or passenger solve.
+- One versioned request split between the pin's holder and visible cities' holders, including the helper for bare cities. No new worker or passenger solve.
+- Call `DemandApi.travel_pin(x, y)` once in the destination pack frame. Empty means no cell. The first three values are cell index and centre x,y. The rest are local snapshot station and walk-minute pairs. With no finite walks, skip the station query.
+- Remap those pairs through the pin view's and cluster's `stLocal` using the common whole-network index. On the pin's DemandApi call `travel_stations(entries, xy, m.lineN, m.stops, m.times, m.tph, m.cars, netIn(m, busPoints), m.hopKm, prices)` with `m = c.net` for the current version. Transform stations and bus points into the pin city's frame as in `setUpPops`. The result is one f32 per cluster snapshot station. A stale installed market must never supply the network.
+- Build `prices = new TravelFares()` from `popFares(m, pinCity)`. Set weight, base, per_km, transfer, per_stop (0 when absent), limit (Float32Array), mul, base_mul, base_at, stop_at (empty when absent), curve and the flattened zone fields st, off, usd, dist, pass_off and pass. Snake case corresponds to the app's camel case. The query consumes both prices and NetIn.
+- Map times back to each city's local snapshot order via the same whole-network indices. Call `DemandApi.travel_cells(cells, times, pin, x, y, walkable)` on its holder with visible cell indices. Empty times request walks alone. In the destination city give the pin cell index and empty flags. Else pass undefined for pin, its cell centre transformed into this city's frame for x,y, and one walk flag per cell. Results follow cells in order. Infinity means unreachable. Empty for a nonempty request means invalid inputs, never colour it as unreachable.
+- Across cities use `IntercityApi.travel_walkable(originGids, pinGid)` with global zone ids when available. Closed zones use their places' road ids. Without a market use the standalone `travel_walkable(roads, pinRoad)` with registry place road ids (Float64Array and number). Expand flags to cell order on the holder. No local land-part index crosses packs.
 - Keep at most one outstanding request and the latest wanted pin. Ignore superseded replies, including after closing. A pan or zoom reuses the station answer. Calculate only the newly needed picture from already loaded demand areas.
 - **Edit while open.** Keep the pin and old picture. Show “Updating travel times” when the demand network changes. Replace the picture and its hover values together when the newest network answers. Use `trainworld/app/src/game/demand.ts:389–398` for network progress. No request on previews, individual solver rounds or unrelated redraws.
 - **Drawing.** Reuse the demand map's existing cell grouping and zoom levels (`trainworld/app/src/workers/commutersProtocol.ts:7–9,55–73`, `trainworld/app/src/map/bubbles.ts:27–74`). Reduce by minimum instead of summing trips. No demand weighting, smoothing or folding small groups into neighbours.
@@ -65,14 +70,16 @@ Use the game's minute formatter for `{time}`, e.g. “38 min to the pin”. Frag
 ## Cost and checks
 
 - **Big save.** `trainworld/checks/player-saves.json:8–12` has 103 cities and 336 saved lines. I counted 5,855 station coordinate pairs in `artifacts/trainworld/scratch/t7842/big-net.json:1`.
-- Six ordinary plus two bus entries (`trainworld/sim/src/demand/kernel.rs:27–30`, `trainworld/sim/src/demand/kernel/access.rs:88–95`). At most eight destination searches, 46,840 station minimum comparisons and 23,420 bytes retained for station times. One graph preparation per fresh answer. No searches per origin, hover or zoom.
-- For V visible subzones and C visible cells, at most 8V access comparisons and one C-cell drawing pass per picture, plus direct walking. I could not establish V or C from the packed network. Count both, graph builds, searches and peak temporary bytes on `player-big.save`. No timing.
+- Six ordinary plus two bus entries before mapping to snapshot stations. Search once per distinct cluster demand destination after merging. A different merge can split an entry. Keep one f32 per snapshot station (23,420 bytes for 5,855). One service and graph preparation per fresh answer. No route searches per origin, hover or zoom.
+- Count visible cells and subzones on the big save first, including cells with no commute weight that require their own walks. Count graph builds, searches and peak temporary bytes. No timing.
 - **Done when.** Typecheck, gates and the existing TypeScript suite with the mode temporarily enabled in test setup, restoring the shipped default off. One app game run on the big save covering a one-way circle, distant station, water, zoom, rapid pin changes, edit during calculation and closing. Master has no such mode. If it doesn't reproduce in 2 runs, stop and report the shape you need.
 - I verified both worker allowlists for `t3418` accept `agent_cargo.py test`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `node trainworld/checks/gates.mjs` and `node trainworld/checks/ts-test.mjs`. Follow `trainworld/CLAUDE.md:114–128` for the budgets and `trainworld/tools/brief.py:466–468` for reporting.
 
 ## Production files
 
 - `trainworld/sim/src/demand/mod.rs`
+- `trainworld/sim/src/demand/api/{fares,pass,setup,solve}.rs`
+- `trainworld/sim/src/demand/intercity.rs` and `intercity/{logsum,market}.rs`
 - `trainworld/sim/src/demand/travel_time.rs` (new)
 - `trainworld/sim/src/demand/kernel/search.rs`
 - `trainworld/sim/src/demand/intercity/exports.rs`
@@ -94,6 +101,6 @@ Use the game's minute formatter for `{time}`, e.g. “38 min to the pin”. Frag
 edit time ok for routing. Visible-area work still needs its count.
 derived state: only the open view's answer, replaced on pin or network change and released on close.
 visible: as asked. limits: ok. goals: none further away (`trainworld/GOALS.md:3–58`). No numbered goal on this task.
-gaps: I found reusable demand colouring and terrain raster code, but no dedicated travel-time heat layer. I am unsure whether every worker holding the cluster also holds all visible cities' access data. Verify that ownership and the visible-area count before building landing 2. No files changed.
+The caller must use the city holders across a split solve. Count visible work before building the layer.
 
 CHECK: PASS WITH FIXES
