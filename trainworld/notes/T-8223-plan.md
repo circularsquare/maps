@@ -14,3 +14,5 @@
 
 **Call made mid-build, 12-28 23:57 (orchestrator, to t8223):** Set C gets a few last changes from Anita (set D, icons-D.svg.txt in the same folder, in about ten minutes). Finish the size rule and the order now; I send you a line when D is there, and only the markup in icons.tsx changes then.
 
+**Call made mid-build, 12-28 23:59 (orchestrator, to t8223):** Set D is there: artifacts/trainworld/scratch/mode-icons-claude/icons-D.svg.txt (all twelve, filled lights, the two width rules on top). Put it into icons.tsx as it is; then your screenshots and report.
+
