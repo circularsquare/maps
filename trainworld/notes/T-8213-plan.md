@@ -58,7 +58,8 @@ radius is 2 m, its far point is 7 m past the middle, and a 3 m cabin on it stays
 - Every place that draws or measures the box takes it: `boxSdf` in the station shader (rim, white, waiting riders); the selection's outline (`SEL_FS`), whose packed shape is full, so `drawGlow` (`rendererDraw.ts`) gets one more
   texel; `CUT_FS` (`demandOverlay.ts`); the hover; `stationShape` and `stationPath` (`stationGeometry.ts`: straight segments today, rounded corners now), so the ghost and the move preview (`movePlan.ts`) follow.
 - The flag goes wherever `ST_TRAM` does: `networkStations.ts` 593's mask, `lineAhead.ts` 311, `stationAhead.ts` 63. Without it a station would flash square for a moment after a click.
-- The pale platforms on the map are already cut to the white by the stencil. The ghost's (`platformStripPath`, `stationTool.ts`) are not: clip them to its outline. Clicking may keep the square.
+- **No gray platforms in a cable station**, on the map or in the ghost: Anita, 12-28, "i also think the "gray "platforms' are a bit ugly and we can maybe just drop them." The strips are left out where they are made (`networkStations.ts`, `stationTool.ts`
+  609), by the same flag; the platforms themselves stay in the simulation. Clicking may keep the square.
 - The waiting room joins at the middle of a side, which stays straight. Zoomed-out dots stay.
 
 ## Not done, and why
@@ -73,7 +74,7 @@ radius is 2 m, its far point is 7 m past the middle, and a 3 m cabin on it stays
 ## Done when
 Budget row: App logic, with the Rust tests for the drawing rows; no benchmarks. `agent_cargo.py test --full`; `agent_cargo.py test write_track_specs --ignored`; `agent_cargo.py wasm`; `npm run check --prefix trainworld/app`;
 `npm run test:ts --prefix trainworld/app src/map/networkEval.test.ts`, the same for `src/map/stationWidth.test.ts`; `node trainworld/checks/gates.mjs --change feature`.
-One game run on a new game, a cable of 3 stops with a line on it and one without, drawn the player's way: an end station at zoom 14, 15, 17 and 19 with cabins on the loop, a middle station, a planned one, one selected, dark theme, the ghost, and `checkPrecision`'s figure.
+One game run on a new game, a cable of 3 stops with a line on it and one without, drawn the player's way: an end station at zoom 14, 15, 17 and 19 with cabins on the loop, a middle station, a planned one, one selected, dark theme, the ghost (no gray platforms in any), and `checkPrecision`'s figure.
 If it doesn't show in 2 runs, stop and report the shape you need.
 
 Docs: `ui-map.md` "Cable cars" (where a cabin turns, the round station), `track-and-service.md` "A cable". No text a player reads. No changelog line: cable cars are new in 0.6.
