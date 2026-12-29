@@ -1470,6 +1470,9 @@ impl TrackApi {
     }
 }
 
+#[path = "i5.rs"]
+mod i5;
+
 #[cfg(test)]
 #[path = "polylines_tests.rs"]
 pub(super) mod polylines_tests;
