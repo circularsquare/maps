@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-28 22:00 (orchestrator, to t7697):** Neon checked every correction in your note against the code and found them right, which is the part that mattered most. Three small things (artifacts/trainworld/review/t7697-architecture-neon.md): (1) put back in one sentence that a pack that starts opening while a solve runs leaves that solve's figures shown but its network waiting, so the next solve's final is the final (demandClientPublish.ts and demandClientSolve.ts still do it, and no other doc says it). (2) Put back that a damaged-save report has one exception, an account game whose current rev has no check because it was stored before the server's check, or name the doc that holds it. (3) 'get one solving worker on Settings' reads wrong: small devices get one solving worker whatever Settings picks, and ?demandWorkers=N still overrides it. Gates, then report. For Fate write 'done' for this landing: what is left of T-7697 stays in the task's text, which I keep.
 
+**Call made mid-build, 12-28 22:32 (orchestrator, to t7697m):** Neon found every correction in your note right. Small points left (artifacts/trainworld/review/t7697-uimap-neon.md, sections 2 to 5): put back the one sentence on a bare track's parted width (still live in rendererDraw.ts, stated nowhere else); finalWorld is defined in demand.ts; say plainly that below zoom 13 a complex has one label, its complex name, at the station with the most lines; say that the tag on bare track has a row that no trains run and the daily upkeep; 'station complex' in track-and-service.md is prose, so name its section instead; and where the tag's words follow the mode since T-8117 (cabins on cable track), say vehicles or name the rule once. Gates, then report, Fate: done.
+
 The cut plans are in notes/docs-review/ (12-24). Each row there is one agent and one sitting; this file says which go now and how.
 
 **Rule:** no rule, number that decides something, or reason a reader needs is lost. What goes: history, measurements, second copies, quoted
@@ -28,8 +30,8 @@ report), docs another tree is changing, and the wording of what stays (Anita: sh
 
 ## Production files
 
-- `trainworld/docs/ui-map.md`
-- `trainworld/notes/T-7697-ui-map.md`
+- `trainworld/docs/code-map.md`
+- `trainworld/notes/T-7697-code-map.md`
 
 ## Checks
 
