@@ -1,11 +1,18 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
+import h3
 import numpy as np
 import pandas as pd
 from shapely.geometry import box
 
+import canada
 import enrich_universities as u
+import tier0
+import usa
 
 
 class UniversitySources(unittest.TestCase):
@@ -56,6 +63,12 @@ class UniversitySources(unittest.TestCase):
         rows, _ = u.institutions(directory, now, box(0, 0, 10, 10))
         self.assertEqual({r["unitid"]: r["enrollment"] for r in rows}, {1: 1000, 4: 50})
 
+        index = {h3.str_to_int(h3.latlng_to_cell(x, x, 9)): i for i, x in enumerate([5, 6, 7])}
+        with patch.object(u, "source", side_effect=[(frame, "") for frame in (directory, now, before)]):
+            weights, meta, _, _ = u.university_inputs(box(0, 0, 10, 10), index, len(index))
+        np.testing.assert_array_equal(weights, [200, 300, 50])
+        self.assertEqual(meta["source_total"], 550)
+
     def test_adults_exclude_all_under18_and_use_full_county_fallback(self):
         rows = []
         for key, children in [("36001000002",20),("34001000002",40),("09-000002",60)]:
@@ -68,6 +81,74 @@ class UniversitySources(unittest.TestCase):
             weights, fallback = u.adult_weights(blocks)
         np.testing.assert_allclose(weights,[80,60,60])
         self.assertEqual(fallback,3)
+
+
+# docs/country-data.md, Universities: an official count replaces the estimate even when the zone has no sites.
+class PlannedUniversities(unittest.TestCase):
+    def setUp(self):
+        directory = pd.DataFrame([dict(UNITID=1, INSTNM="One", LATITUDE=5., LONGITUD=5.,
+                                       ACT="A", CYACTIVE=1, NEWID=-2, DEGGRANT=1, F1SYSNAM="")])
+        enrollment = pd.DataFrame([dict(UNITID=1, EFDELEV=3, EFDETOT=600, EFDEEXC=100)])
+        inputs = iter([(directory, ""), (enrollment, ""), (enrollment, "")] * 2)
+        source = patch.object(u, "source", side_effect=inputs)
+        source.start()
+        self.addCleanup(source.stop)
+        self.boundary = box(0, 0, 10, 10)
+        self.cell = h3.latlng_to_cell(5, 5, 9)
+        self.index = {h3.str_to_int(self.cell): 0}
+
+    def test_empty_and_unplaceable(self):
+        weights, meta, _, _ = u.university_inputs(box(0, 0, 1, 1), self.index, 1)
+        np.testing.assert_array_equal(weights, [0])
+        self.assertEqual(meta["location_match_share"], 1)
+        with self.assertRaisesRegex(ValueError, "coverage below 95%"):
+            u.university_inputs(self.boundary, {}, 0)
+
+    def test_largest_outline_and_point_fallback(self):
+        index = {h3.str_to_int(c): i for i, c in enumerate(h3.grid_disk(self.cell, 1))}
+        ed = pd.DataFrame([dict(kind="college", m2=area, wkt=box(5-d, 5-d, 5+d, 5+d).wkt)
+                           for d, area in [(0.0001, 500), (0.005, 1200000)]])
+        locate = tier0.campus_locator(ed, index, {})
+        weights, meta, audit, _ = u.university_inputs(self.boundary, index, len(index), locate)
+        self.assertEqual(np.count_nonzero(weights), len(index))
+        self.assertAlmostEqual(meta["enrolled"], 500, places=4)
+        self.assertEqual(meta["location_match_share"], 1)
+        self.assertEqual(audit["institutions"][0]["cells"], len(index))
+        self.assertIsNone(locate(6, 6))
+        self.assertIsNone(tier0.campus_locator(ed, {}, {})(5, 5))
+
+    def education(self, unit):
+        cfg = usa.plan_hooks(dict(id="test", units={unit: ["01001" if unit == "USA" else "72001"]}))
+        cfg["iso2"] = "US" if unit == "USA" else "PR"
+        ed = pd.DataFrame([dict(kind=k, name=k, m2=10000, lat=5., lon=5., wkt="", wikidata="")
+                           for k in ("school", "college")])
+        header = {"arrays": [dict(name="pop", count=1, offset=0, dtype="f32")]}
+        pack = ("test", header, np.array([1000], "<f4").tobytes(), list(self.index))
+        with (tempfile.TemporaryDirectory() as work, patch.object(u.b, "WORK", work),
+              patch.object(u.b, "CITIES", {"test": cfg}), patch.object(tier0, "osm_education", return_value=ed),
+              patch.object(canada, "pack_cells", return_value=pack), patch.object(canada, "rewrite") as write,
+              patch.object(tier0, "tertiary_share", return_value=(0.05, 2023)),
+              patch.object(tier0, "wikidata_students", return_value={}),
+              patch.object(tier0, "wikidata_parents", return_value={}), patch("campus_pools.load", return_value=None)):
+            tier0.education_osm("test", self.boundary, 0.2)
+            audit = json.loads(Path(work, "test.universities.audit.json").read_text())
+        buf = write.call_args.args[2]
+        return header, {a["name"]: np.frombuffer(buf, "<f4", a["count"], a["offset"]) for a in header["arrays"]}, audit
+
+    def test_official_destinations_keep_planned_origins_and_schools(self):
+        hand, _, _, _ = u.university_inputs(self.boundary, self.index, 1)
+        header, arrays, audit = self.education("USA")
+        np.testing.assert_array_equal(arrays["university_enrollment"], hand)
+        self.assertEqual(header["university"]["enrolled"], 500)
+        self.assertEqual(header["university"], audit["metadata"])
+        np.testing.assert_array_equal(arrays["university_adults"], [800])
+        np.testing.assert_array_equal(arrays["school_children"], [200])
+        np.testing.assert_allclose(arrays["school_enrollment"], [200 * tier0.SCHOOL_ENROL])
+
+    def test_puerto_rico_keeps_world_estimate(self):
+        header, arrays, _ = self.education("PRI")
+        self.assertIn("Wikidata", header["university"]["coverage"])
+        np.testing.assert_array_equal(arrays["university_enrollment"], [50])
 
 
 if __name__ == "__main__":

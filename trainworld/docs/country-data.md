@@ -110,7 +110,15 @@ where every pack of a country has one share, that leaves its distance shares as 
 
 ### Universities
 
-Universities are OSM campuses with Wikidata student counts, which few OSM campuses carry,
+Planned US zones use the same IPEDS 2023 counts and merger shares as hand-built US packs
+([data register](data-register.md), Universities). Each site contributes only its own share inside
+the zone. Spread it across the largest OSM university or college outline containing its address
+as described below. If no outline covers it or no sample reaches a pack cell, use the address
+cell or the nearest cell within 500 m. At least 95% of eligible students must land in cells.
+A zone with no eligible sites has no university destinations. There is no national scaling,
+campus cap or allocation near home. Homes keep the planned weights for ages 15 and over.
+
+The worldwide estimate, including Puerto Rico, uses OSM campuses with Wikidata student counts, which few OSM campuses carry,
 so most are sized by area. The education cache keeps university and college ways even when
 they form part of a larger relation, since a member may hold the only Wikidata link.
 A relation split between two extracts is in neither one's read: `pipeline/split_campuses.csv` holds eight of the

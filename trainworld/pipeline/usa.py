@@ -318,7 +318,9 @@ def plan_hooks(row):
     }
     if "USA" not in units:
         return keys
+    from enrich_universities import university_inputs
     return {**keys,
+            "universities": university_inputs,
             "jobs": lambda city, boundary, sig, weight: jobs(cid, counties, sig, weight),
             "jobs_url": "https://lehd.ces.census.gov/data/lodes/LODES8/",
             "everyday": lambda city, lat, lon, j: everyday(cid, lat, lon, j),

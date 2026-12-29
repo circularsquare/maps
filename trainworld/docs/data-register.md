@@ -451,7 +451,7 @@ unconfirmed), not fetched; Italy has no all-mode set beyond Milan - Rome.
 
 | Country | Schools | Universities | Medical | Airports |
 |---|---|---|---|---|
-| United States | U NCES CCD public schools (planned rows OSM until T-1019); N NCES PSS private, T-142 | U IPEDS (planned rows OSM until T-1019) | U OSM (relations mapped at a row's build; the nine hand metros from T-6814's, T-203) | U FAA enplanements, DB1B connecting share (planned rows: Wikidata passengers until T-1019, DB1B connecting share from the next rebuild, T-2896) |
+| United States | U NCES CCD public schools (planned rows OSM until T-1019); N NCES PSS private, T-142 | U IPEDS (planned US rows from their next rebuild, T-315) | U OSM (relations mapped at a row's build; the nine hand metros from T-6814's, T-203) | U FAA enplanements, DB1B connecting share (planned rows: Wikidata passengers until T-1019, DB1B connecting share from the next rebuild, T-2896) |
 | Canada | U Ontario school file (per province) | U COU and Ontario college files (per province, tor only); N partner campuses, T-282; planned rows tier 0 (UBC Vancouver's Wikidata item has no count; from its next rebuild it takes UBC's by occupant, T-3216); ? Universities Canada enrolment by university (national), T-3213 | U OSM | U StatCan 23-10-0253-01; connecting by judgement |
 | England | U GIAS | N HESA Table 1 by provider, T-382 | U OSM | U Wikidata; Heathrow 0.7 by judgement; U CAA Passenger Survey 2023 tables 4.1 and 5 (terminating passengers by region and county) set the big-airport reach, T-3502 |
 | France | N ministry directory with pupils, T-385 | ? ministry students by site, T-505 | U OSM | U Wikidata; CDG 0.75 by judgement |
@@ -600,8 +600,9 @@ city: notes/T-142.md, T-196.md, T-234.md.
   only taught at a distance. A blank online count is zero only where IPEDS marks it not applicable and reports the whole cohort as
   in person; an unknown one leaves the institution out. Each reporting UNITID sits at its directory point, so a multi-campus institution with one
   UNITID (Northern Virginia, Montgomery and Rhode Island's community colleges) is at one place. One that absorbed others in the data
-  year (`ACT` "C", `NEWID`) is split over their points by the year before's enrolment: Connecticut State. Homes: block population by the
-  tract's share aged 18 and over. Staff are in the commutes.
+  year (`ACT` "C", `NEWID`) is split over their points by the year before's enrolment: Connecticut State. Planned US rows spread each point's
+  students over its campus where mapped ([country data](country-data.md#universities)). Homes use the national share
+  aged 15 and over in planned rows and block population by the tract's share aged 18 and over in hand-built packs. Staff are in the commutes.
 - **Airports** (T-142). OurAirports' airports with scheduled service in the pack's counties, or the nearest zone of the country within 1 km (T-6245).
   Boardings are the FAA's for 2024 (Wikidata's passengers halved where it has none), times the share starting there (BTS DB1B, 2024 Q2, domestic),
   times the pack's share of the airport's people: every county within 300 km by its people, halving every 14 km. Trips sit on the passenger terminals

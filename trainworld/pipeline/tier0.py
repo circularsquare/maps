@@ -1443,6 +1443,11 @@ def institution_of(q, counts, parents, pools=None):
     return "", np.nan, "area"
 
 
+def campus_tree(wkt):
+    # Rounding the cached outline can make its rings touch or cross.
+    return shapely.STRtree(shapely.make_valid(shapely.from_wkt(wkt)))
+
+
 def site_inside(uni):
     """Each site's smallest bigger site (index into `uni`) whose outline (column wkt) holds its
     point, or -1."""
@@ -1452,7 +1457,7 @@ def site_inside(uni):
     k_poly = [k for k, w in enumerate(uni.wkt) if w]
     if not k_poly:
         return out
-    tree = shapely.STRtree(shapely.make_valid(shapely.from_wkt([uni.wkt.iloc[k] for k in k_poly])))
+    tree = campus_tree(uni.wkt.iloc[k_poly].to_numpy())
     pt, g = tree.query(shapely.points(uni.lon.to_numpy(float), uni.lat.to_numpy(float)), predicate="within")
     m2 = uni.m2.to_numpy(float)
     best = np.full(len(uni), np.inf)
@@ -1571,6 +1576,103 @@ def campus_fill(total, weight, cap):
     return out, max(left, 0.0)
 
 
+def estimated_universities(cfg, boundary, uni, pop, adults, index, nres_of, cell_of):
+    ids = uni.wikidata[uni.wikidata != ""].tolist()
+    wd = wikidata_students(ids)
+    parents = wikidata_parents([q for q in set(ids) if not wd.get(q, (None,))[0]])
+    import campus_pools
+    rows, left_out = university_sizes(uni, wd, parents, campus_pools.load(), boundary)
+    how = rows.sized_by.astype(str)  # an empty column (every site left out by name) is not str dtype
+    n_count = int(how.str.startswith("count").sum())
+    n_parent = int(how.str.startswith("parent").sum())
+    n_named = int(how.str.startswith("named").sum())
+    n_inside = int(how.str.startswith(("inside", "around")).sum())
+    n_world = int(how.str.contains("for the world").sum())
+    n_cut = int(how.str.contains("cut").sum())
+    # T-288: the total from the national tertiary enrolment a resident; Wikidata counts and site
+    # areas only spread it. Unscaled, London's counted institutions were dense central buildings
+    # (1,925 students a hectare at the median), which put 50-150k students on suburban campuses.
+    # T-3226: no site past its cap (a count is one), the students no site can take study near home.
+    ter, ter_year = tertiary_share(cfg["iso2"])
+    weight, ucap = rows.weight.to_numpy(float), rows.cap.to_numpy(float)
+    raw_total = float(weight.sum())
+    uni_home = 0.0
+    if ter and raw_total > 0:
+        site_students, uni_home = campus_fill(pop.sum() * ter, weight, ucap)
+    else:
+        site_students = np.minimum(weight, ucap)
+    rows["students"] = site_students
+    n_capped = int((site_students >= ucap * (1 - 1e-9)).sum())
+    at = cell_of(rows)
+    acc = np.zeros(len(pop), np.float64)
+    n_u = n_spread = 0
+    site_cells = []
+    for k, r in enumerate(rows.itertuples()):
+        sp = campus_spread(r.wkt, r.m2, index, nres_of)
+        if sp is not None:
+            np.add.at(acc, sp[0], site_students[k] * sp[1])
+            n_spread += 1
+            site_cells.append(len(sp[0]))
+        elif at[k] >= 0:
+            acc[at[k]] += site_students[k]
+            site_cells.append(1)
+        else:
+            site_cells.append(0)
+            continue
+        n_u += 1
+    if uni_home > 0:
+        acc += adults * (uni_home / max(adults.sum(), 1e-9))
+    uenr = acc.astype("<f4")
+    metadata = dict(
+        coverage="tier 0: OSM amenity=university|college less open and distance universities and research centres by name, a site inside "
+                 "a bigger one's outline its building (of its institution, else left out), one drawn around a counted site that "
+                 "site's; Wikidata P2196 "
+                 "students by institution (or its counted parent's: part of, parent organisation, occupant, operator; or a counted site's "
+                 "whose name the site's holds), less its counted members' and shared by area over its sites in the world, the pack's part cut to "
+                 f"{CAMPUS_SIZE_SPREAD:.0f} times {CAMPUS_SIZE_C:.0f} x hectares^{CAMPUS_SIZE_POW} and to {CAMPUS_SITE_MAX:,.0f}, split over its sites "
+                 f"by area; other sites by area at the counted ones' median students a m², at most {CAMPUS_AREA_SPREAD} times that curve and "
+                 f"{CAMPUS_AREA_MAX:,.0f}; a mapped campus's students over the cells under its outline, "
+                 f"{CAMPUS_BUILT_SHARE:.0%} by GHSL non-residential volume and the rest by area ({n_spread} sites; the others at their point)"
+                 + (f"; scaled to population x {ter:.4f} tertiary students a resident ({tertiary_source(cfg['iso2'])[0]}, {ter_year}), "
+                    f"no site past its cap (a count is one: {n_capped} sites at theirs), {uni_home:,.0f} students no site can take near home" if ter else ""),
+        enrolled=float(uenr.sum(dtype=np.float64)), institutions=int(rows.inst[rows.inst != ""].nunique()), sites=int(n_u),
+        sized=dict(count=n_count, parent=n_parent, named=n_named, inside=n_inside,
+                   area=int(len(rows) - n_count - n_parent - n_named - n_inside), cut=n_cut,
+                   world_share=n_world, left_out=int(len(left_out)), at_cap=n_capped), near_home=float(uni_home),
+        location_match_share=1.0,
+        attendance_factor=0.6, decay_m=6000, limitations="Wikidata counts are of mixed years and definitions; sites without a count sized by area",
+        sources=["https://www.openstreetmap.org/copyright", WIKIDATA, tertiary_source(cfg["iso2"])[1]])
+    audit = [dict(name=r.name, wikidata=r.wikidata, m2=r.m2, students=s, weight=r.weight, cap=r.cap,
+                  sized_by=r.sized_by, institution=r.inst, cells=n)
+             for r, s, n in zip(rows.itertuples(), site_students, site_cells)]
+    audit.extend(dict(name=r.name, wikidata=r.wikidata, m2=r.m2, students=0.0, sized_by=r.why)
+                 for r in left_out.itertuples())
+    report = (f"{n_count} sites by their Wikidata count, {n_parent} by a parent's, {n_named} by a counted site's in their name, "
+              f"{n_inside} inside or around a counted site, {metadata['sized']['area']} by area ({n_world} on a part of "
+              f"a world count, {n_cut} counts cut, {len(left_out)} sites left out), {raw_total:,.0f} students before "
+              f"scaling, {uenr.sum():,.0f} after")
+    report += (f" ({ter:.4f} a resident, {ter_year}; {n_capped} sites at their cap, {uni_home:,.0f} near home)"
+               if ter else " (no national figure, unscaled)")
+    report += f"; {n_spread} campuses spread over their outlines"
+    return uenr, metadata, audit, report
+
+
+def campus_locator(ed, index, nres_of):
+    outlines = ed[ed.kind.isin(CAMPUS_KINDS) & (ed.wkt != "")]
+    tree = campus_tree(outlines.wkt.to_numpy())
+    areas = outlines.m2.to_numpy(float)
+
+    def spread_at(lat, lon):
+        hits = tree.query(shapely.Point(lon, lat), predicate="within")
+        if not len(hits):
+            return None
+        # A relation can contain both the directory point and a member building.
+        i = hits[areas[hits].argmax()]
+        return campus_spread(outlines.wkt.iloc[i], areas[i], index, nres_of)
+
+    return spread_at
+
+
 def education_osm(city, boundary, kids, extract=None):
     import canada
     cfg = b.CITIES[city]
@@ -1621,60 +1723,20 @@ def education_osm(city, boundary, kids, extract=None):
         if near_home > 0:
             enr = (enr + children * (near_home / max(children.sum(), 1e-9))).astype("<f4")
             coverage += f"; the {near_home / pupils:.1%} of pupils the sites cannot hold by children, at school where they live"
-    # universities and colleges: Wikidata students by institution (or its parent's), other sites by area
-    uni = ed[ed.kind.isin(CAMPUS_KINDS).to_numpy() & inb].copy()
-    ids = uni.wikidata[uni.wikidata != ""].tolist()
-    wd = wikidata_students(ids)
-    parents = wikidata_parents([q for q in set(ids) if not wd.get(q, (None,))[0]])
-    import campus_pools
-    rows, left_out = university_sizes(uni, wd, parents, campus_pools.load(), boundary)
-    how = rows.sized_by.astype(str)  # an empty column (every site left out by name) is not str dtype
-    n_count = int(how.str.startswith("count").sum())
-    n_parent = int(how.str.startswith("parent").sum())
-    n_named = int(how.str.startswith("named").sum())
-    n_inside = int(how.str.startswith(("inside", "around")).sum())
-    n_world = int(how.str.contains("for the world").sum())
-    n_cut = int(how.str.contains("cut").sum())
-    # T-288: the total from the national tertiary enrolment a resident; Wikidata counts and site
-    # areas only spread it. Unscaled, London's counted institutions were dense central buildings
-    # (1,925 students a hectare at the median), which put 50-150k students on suburban campuses.
-    # T-3226: no site past its cap (a count is one), the students no site can take study near home.
-    ter, ter_year = tertiary_share(cfg["iso2"])
-    weight, ucap = rows.weight.to_numpy(float), rows.cap.to_numpy(float)
-    raw_total = float(weight.sum())
-    uni_home = 0.0
-    if ter and raw_total > 0:
-        site_students, uni_home = campus_fill(pop.sum() * ter, weight, ucap)
-    else:
-        site_students = np.minimum(weight, ucap)
-    rows["students"] = site_students
-    n_capped = int((site_students >= ucap * (1 - 1e-9)).sum())
     sig_path = os.path.join(b.WORK, row_caches.SIGNALS.format(city))
     nres_of = {}
     if os.path.exists(sig_path):
         with np.load(sig_path) as z:
             nres_of = dict(zip(z["h3"].astype(np.int64).tolist(), z["nres_v"].tolist()))
-    at = cell_of(rows)
-    acc = np.zeros(len(cells), np.float64)
-    n_u = n_spread = 0
-    site_cells = []
-    for k, r in enumerate(rows.itertuples()):
-        sp = campus_spread(r.wkt, r.m2, index, nres_of)
-        if sp is not None:
-            np.add.at(acc, sp[0], site_students[k] * sp[1])
-            n_spread += 1
-            site_cells.append(len(sp[0]))
-        elif at[k] >= 0:
-            acc[at[k]] += site_students[k]
-            site_cells.append(1)
-        else:
-            site_cells.append(0)
-            continue
-        n_u += 1
     adults = pop * (1 - kids)
-    if uni_home > 0:
-        acc += adults * (uni_home / max(adults.sum(), 1e-9))
-    uenr = acc.astype("<f4")
+    if cfg.get("universities"):
+        uenr, metadata, audit, report = cfg["universities"](boundary, index, len(cells), campus_locator(ed, index, nres_of))
+        metadata["coverage"] += (f"; largest OSM campus containing the address, {CAMPUS_BUILT_SHARE:.0%} by GHSL "
+                                 "non-residential volume and the rest by area, otherwise at the address")
+        metadata["sources"].extend(["https://www.openstreetmap.org/copyright", WORLDBANK.format(iso2=cfg["iso2"])])
+    else:
+        uni = ed[ed.kind.isin(CAMPUS_KINDS).to_numpy() & inb].copy()
+        uenr, metadata, audit, report = estimated_universities(cfg, boundary, uni, pop, adults, index, nres_of, cell_of)
     buf = packio.replace_cell_arrays(header, buf, {"school_children": children.astype("<f4"), "school_enrollment": enr,
                                                       "university_adults": adults.astype("<f4"), "university_enrollment": uenr})
     header["school"] = {
@@ -1682,38 +1744,13 @@ def education_osm(city, boundary, kids, extract=None):
         "enrolled": float(enr.sum(dtype=np.float64)), "matched_buildings": int(n_s), "location_match_share": float(enr.sum() / max(pupils, 1)),
         "child_weight": float(children.sum()), "child_origin": f"population x {kids:.3f} (World Bank, ages 0-14)",
         "attendance_factor": 0.9, "sources": school_src}
-    header["university"] = dict(
-        coverage="tier 0: OSM amenity=university|college less open and distance universities and research centres by name, a site inside "
-                 "a bigger one's outline its building (of its institution, else left out), one drawn around a counted site that "
-                 "site's; Wikidata P2196 "
-                 "students by institution (or its counted parent's: part of, parent organisation, occupant, operator; or a counted site's "
-                 "whose name the site's holds), less its counted members' and shared by area over its sites in the world, the pack's part cut to "
-                 f"{CAMPUS_SIZE_SPREAD:.0f} times {CAMPUS_SIZE_C:.0f} x hectares^{CAMPUS_SIZE_POW} and to {CAMPUS_SITE_MAX:,.0f}, split over its sites "
-                 f"by area; other sites by area at the counted ones' median students a m², at most {CAMPUS_AREA_SPREAD} times that curve and "
-                 f"{CAMPUS_AREA_MAX:,.0f}; a mapped campus's students over the cells under its outline, "
-                 f"{CAMPUS_BUILT_SHARE:.0%} by GHSL non-residential volume and the rest by area ({n_spread} sites; the others at their point)"
-                 + (f"; scaled to population x {ter:.4f} tertiary students a resident ({tertiary_source(cfg['iso2'])[0]}, {ter_year}), "
-                    f"no site past its cap (a count is one: {n_capped} sites at theirs), {uni_home:,.0f} students no site can take near home" if ter else ""),
-        enrolled=float(uenr.sum(dtype=np.float64)), institutions=int(rows.inst[rows.inst != ""].nunique()), sites=int(n_u),
-        sized=dict(count=n_count, parent=n_parent, named=n_named, inside=n_inside,
-                   area=int(len(rows) - n_count - n_parent - n_named - n_inside), cut=n_cut,
-                   world_share=n_world, left_out=int(len(left_out)), at_cap=n_capped), near_home=float(uni_home),
-        location_match_share=1.0, adult_weight=float(adults.sum()), adult_origin=f"population x {1 - kids:.3f} (ages 15+, World Bank)",
-        attendance_factor=0.6, decay_m=6000, limitations="Wikidata counts are of mixed years and definitions; sites without a count sized by area",
-        sources=["https://www.openstreetmap.org/copyright", WIKIDATA, tertiary_source(cfg["iso2"])[1]])
+    metadata.update(adult_weight=float(adults.sum()), adult_origin=f"population x {1 - kids:.3f} (ages 15+, World Bank)")
+    header["university"] = metadata
     canada.rewrite(stem, header, buf)
     with open(os.path.join(b.WORK, city + ".universities.audit.json"), "w") as f:
-        json.dump([dict(name=r.name, wikidata=r.wikidata, m2=r.m2, students=s, weight=r.weight, cap=r.cap, sized_by=r.sized_by,
-                        institution=r.inst, cells=n) for r, s, n in zip(rows.itertuples(), site_students, site_cells)]
-                  + [dict(name=r.name, wikidata=r.wikidata, m2=r.m2, students=0.0, sized_by=r.why) for r in left_out.itertuples()],
-                  f, indent=1)
-    print(f"schools: {len(sch):,} sites, {enr.sum():,.0f} pupils of {pupils:,.0f} ({near_home:,.0f} near home); universities: "
-          f"{n_count} sites by their Wikidata count, {n_parent} by a parent's, {n_named} by a counted site's in their name, "
-          f"{n_inside} inside or around a counted site, {len(rows) - n_count - n_parent - n_named - n_inside} by area ({n_world} on a part of "
-          f"a world count, {n_cut} counts cut, {len(left_out)} sites left out), {raw_total:,.0f} students before "
-          f"scaling, {uenr.sum():,.0f} after" + (f" ({ter:.4f} a resident, {ter_year}; {n_capped} sites at their cap, "
-                                                 f"{uni_home:,.0f} near home)" if ter else " (no national figure, unscaled)")
-          + f"; {n_spread} campuses spread over their outlines", flush=True)
+        json.dump(audit, f, indent=1)
+    print(f"schools: {len(sch):,} sites, {enr.sum():,.0f} pupils of {pupils:,.0f} ({near_home:,.0f} near home); "
+          f"universities: {report}", flush=True)
 
 
 # ---------------------------------------------------------------- airports, medical, parks

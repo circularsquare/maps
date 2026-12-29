@@ -9,8 +9,8 @@ wherever the next run finds it wrong; timings and older worked-example detail ar
 
 Rules that apply: CLAUDE.md "Working here" (pragmatic metro extent, basic checks, no extent study or
 calibration for plan rows) and "General sources and methods only". A US city uses US national sources
-(LODES, Census blocks, ACS, TIGER, NCES, IPEDS, FAA; a planned US row the `usa` module's, `docs/world-run.md` "A planned city", with
-tier 0's schools, universities and airports until T-1019). A city in another country uses tier 0 from global
+(LODES, Census blocks, ACS, TIGER, NCES, IPEDS, FAA; a planned US row the `usa` module's, `docs/world-run.md` "A planned city", with IPEDS
+for universities from the next rebuild and tier 0 for schools and airports). A city in another country uses tier 0 from global
 sources, with a country module replacing inputs one at a time ("Outside the US").
 
 Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps root
