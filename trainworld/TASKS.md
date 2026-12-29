@@ -377,6 +377,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8235 [P2] {L:track-rework} {waits:built (claude/t-8235), in review; goes in after T-8179} Joined track beside a station meets after an edit
   - Context: Seven joins between doubles or wider stand 3 or 6 m apart, all beside a station, in two players' games: six in the New York save, one in a big Italian one. Plan T-8235-plan.md (track lead): mend at nodes where the edit changes a push; I8 compares partners after an edit; one run tells why 200 m is refused.
   - Goal: Joined track meets after its station is edited, and why 200 m is refused is known
+- T-8251 [P2] {L:track-rework} {after:T-8179 and T-8181 and T-8235} {waits:after T-8179, T-8181 and T-8235, which change edits.rs} A planned station stays put when its track is reshaped
+  - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
+  - Goal: You drag a corner and the station stays where you put it; only the bend moves
 - T-7791 [P3] {L:timetables} {waits:her answer on the design (asks.py)} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -478,9 +481,9 @@ T-1345's LODES lumps (T-043).
 - T-8039 [P3] {L:region-redraws} {waits:world data: a names table, any time outside a sync} Indian zones carry their main town's name (taking, 2026-12-29, agent t8039)
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
-- T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside (taking, 2026-12-29, agent t1258)
-  - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
-  - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.
+- T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside
+  - Context: The rule is on master and changes 89 zones in rural China and 25 in North Korea at their next rebuild. Left: rebuild them with the next data run, then compare the same homes before and after.
+  - Goal: After the rebuild most medical trips in those zones stay in their own county and fewer cross into other zones.
   - Other: notes/someday.md
 
 ### Korea's next rebuild, and Toronto's (tor was only re-solved in T-1239)
