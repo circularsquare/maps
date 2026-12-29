@@ -505,7 +505,7 @@ map.on("moveend", () => {
 });
 bounds();
 client.onAnchor = () => {
-  follow(true); // (a game opened while the view was over 180)
+  follow(map.isMoving()); // (a game opened while the view was over 180)
   map.triggerRepaint();
   overlay.invalidate();
 };

@@ -160,7 +160,9 @@ export interface Camera {
   plane: ArrayLike<number>;
   /** 0 the flat map, 1 the globe; between from zoom 11 to 12 (MapLibre's "globe" projection) */
   t: number;
-  /** the middle of a flat view over 180 (`middleOver180`) */
+  /** the view's middle, mercator x */
+  mid?: number;
+  /** that of a flat view over 180 (`middleOver180`) */
   over?: number | null;
 }
 
@@ -172,8 +174,9 @@ export function cameraFrom(d: { mainMatrix: ArrayLike<number>; fallbackMatrix?: 
   const cam: Camera = t > 0 && d.fallbackMatrix
     ? { merc: Array.from(d.fallbackMatrix), globe: Array.from(d.mainMatrix), plane: Array.from(d.clippingPlane ?? NO_PLANE), t }
     : { merc: Array.from(d.mainMatrix), globe: null, plane: NO_PLANE, t: 0 };
-  const mid = t < FULL_GLOBE ? viewCentreMerc(cam) : null;
-  if (mid) {
+  const mid = viewCentreMerc(cam);
+  if (mid) cam.mid = mid[0];
+  if (mid && t < FULL_GLOBE) {
     // the map is never tilted, so clip x and y of 1 are the same ground distance all over the view
     const m = cam.merc, half = ((Math.abs(m[4]) + Math.abs(m[5])) * Math.abs(m[15])) / Math.abs(m[0] * m[5] - m[4] * m[1]);
     cam.over = middleOver180(mid[0] - half, mid[0] + half);
@@ -181,7 +184,7 @@ export function cameraFrom(d: { mainMatrix: ArrayLike<number>; fallbackMatrix?: 
   return cam;
 }
 /** How many worlds east a camera shows what anchor `a` holds: with a round one, nearest the view's middle. */
-export const heldWorlds = (cam: Camera, a: Anchor): number => (a.round ? worldsEast(viewCentreMerc(cam)?.[0] ?? null, a.merc[0]) : 0);
+export const heldWorlds = (cam: Camera, a: Anchor): number => (a.round ? worldsEast(cam.mid ?? null, a.merc[0]) : 0);
 
 /** Mercator 0..1 through a camera to CSS px, as `clipToCss` (the same arithmetic on the flat map) and
  * the shaders' `project` (PROJECT_GLSL) on the globe, `k` worlds east. False, with NaN written, for a point

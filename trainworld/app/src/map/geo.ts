@@ -157,21 +157,21 @@ export function anchorGrid(lng: number, lat: number): [number, number] | null {
   ];
 }
 
-/** How far past its sides, degrees, a view is taken to reach 180, so that the network is held round it by the time a
- * drag gets there. */
-const OVER_AHEAD_DEG = 20;
+/** A view narrower than this, degrees, is taken to reach half its width past its sides, so that the network is held round
+ * 180 by the time a drag gets there. A wider one would post the network again and again while it is zoomed or dragged. */
+const AHEAD_DEG = 40;
 
 /** Where the anchor should go for a view centred at (lng, lat) at `zoom`, `width` degrees wide, or null to stay at `a`.
- * `moving`: only where `a` doesn't hold what the view shows on one side of it. */
+ * `moving`: only where a narrow view comes to 180. */
 export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor, width = 0, moving = false): Pick<Anchor, "lng" | "lat" | "round"> | null {
   const grid = anchorGrid(lng, lat);
   if (!grid) return null;
-  const turnTo = (d: number) => Math.abs(d - 360 * Math.round(d / 360)), narrow = width < 360;
-  const round = narrow && turnTo(lng - 180) < width / 2 + Math.min(width / 2, OVER_AHEAD_DEG);
-  const holds = a.round ? narrow && turnTo(lng - a.lng) + width / 2 <= 180 : !round;
+  const turnTo = (d: number) => Math.abs(d - 360 * Math.round(d / 360)), ahead = width < AHEAD_DEG;
+  const round = width < 360 && turnTo(lng - 180) < (ahead ? width : width / 2);
+  const holds = a.round ? width < 360 && turnTo(lng - a.lng) + width / 2 <= 180 : !round;
   const to = { lng: grid[0], lat: grid[1], round };
   if (to.lng === a.lng && to.lat === a.lat && round === a.round) return null;
-  if (!holds) return to;
+  if (!holds) return moving && (a.round || !ahead) ? null : to;
   if (moving) return null;
   if (Math.hypot(...toLocal(lng, lat, a)) * pxPerUnitAt(zoom) <= ANCHOR_REACH_PX) return null;
   if (greatCircleM(lng, lat, a.lng, a.lat) <= ANCHOR_REACH_M) return null;

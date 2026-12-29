@@ -90,8 +90,15 @@ const plainAt = makeAnchor(170, 52, 1), roundAt = makeAnchor(180, 52, 1, true);
 same(anchorWanted(170, 52, 9, plainAt, 1, true), null, "a drag away from 180");
 same(anchorWanted(179.2, 52, 9, plainAt, 1, true), { lng: 179, lat: 52, round: true }, "a drag that nears 180");
 same(anchorWanted(-179.2, 52, 9, roundAt, 1), null, "over 180 from the anchor");
-same(anchorWanted(-100, 52, 1, roundAt, 300, true)?.round, true, "a wide view the anchor holds only part of");
-same(anchorWanted(179, 52, 0, roundAt, 400, true), { lng: 179, lat: 52, round: false }, "a view wider than the world");
-same(anchorWanted(170, 52, 0, plainAt, 400, true), null, "a view wider than the world, drawn as it lies");
+same(anchorWanted(-100, 52, 1, roundAt, 300)?.round, true, "a wide view the anchor holds only part of");
+same(anchorWanted(179, 52, 0, roundAt, 400), { lng: 179, lat: 52, round: false }, "a view wider than the world");
+same(anchorWanted(170, 52, 0, plainAt, 400), null, "a view wider than the world, drawn as it lies");
+// away from 180 nothing is posted however far the view goes out, unless it stops over 180; nor while a wide view moves
+for (const [lng, lat] of [[-73.98, 40.73], [-0.13, 51.5]]) for (let zoom = 12; zoom > 1; zoom -= 0.25) {
+  const width = (1920 * 360) / (512 * 2 ** zoom), at = makeAnchor(Math.round(lng), Math.round(lat), 1);
+  same(anchorWanted(lng, lat, zoom, at, width, true), null, `zooming out from ${lng} at ${zoom}`);
+  same(anchorWanted(lng, lat, zoom, at, width)?.round ?? false, width < 360 && 180 - Math.abs(lng) < width / 2, `a stop at ${zoom} over ${lng}`);
+}
+for (let lng = 180; lng > 60; lng -= 5) same(anchorWanted(lng, 52, 2, roundAt, 340, true), null, `a view 340 degrees wide dragged to ${lng}`);
 const f = makeFrame({ kind: "merc", lon: 0, lat: 0 });
 close([worldStep(f.fromLonLat(-179.9, 0)[0] - f.fromLonLat(179.9, 0)[0])], [f.fromLonLat(0.2, 0)[0]], 1e-3, "a step east over 180");
