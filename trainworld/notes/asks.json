@@ -6,5 +6,13 @@
     "since": "2026-12-28",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-3",
+    "title": "Lines on their tracks farther out: overlap or narrower?",
+    "text": "You asked for lines to stay on their tracks 2x farther out. At that zoom neighbouring lines overlap into one thick band (second column); today that already happens around zoom 16.7. On 12-21 you said lines should not get very thin and should keep their normal width, which means the second column. The third column narrows them so each still shows. Is the overlap fine, or do you want the narrower lines here after all? Picture: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\lines-farther-out.png",
+    "since": "2026-12-29",
+    "by": "orch11",
+    "role": "main"
   }
 ]
