@@ -4,6 +4,7 @@
 // own `off` (T-333): saved with the game, left out of the quote and of Construct.
 
 import { signal } from "@preact/signals";
+import { worldStep } from "./frame";
 import { LEVEL_CAP, type Level, type TrackEdge, type WorldView } from "./types";
 import { edit } from "./world";
 import { t } from "../i18n";
@@ -89,7 +90,7 @@ export function blueprintParts(w: WorldView, pieces: ArrayLike<number>): BpPart[
     let best: string | null = null, bd = NEAR_STATION_M;
     if (at) for (const s of w.save.stations) {
       const sn = w.nodes.get(s.num);
-      const d = sn ? Math.hypot(sn.x - at.x, sn.y - at.y) : Infinity;
+      const d = sn ? Math.hypot(worldStep(sn.x - at.x), sn.y - at.y) : Infinity;
       if (d < bd && !s.port && s.name) bd = d, best = s.name;
     }
     if (best) return { name: best, station: true };
@@ -185,7 +186,7 @@ export function blueprintParts(w: WorldView, pieces: ArrayLike<number>): BpPart[
   for (const [a, b, c, on] of passages) addTo(rowOfStation.get(a) ?? rowOfStation.get(b), c, on, false);
   const near = (a: number, b: number) => {
     const x = w.nodes.get(a), y = w.nodes.get(b);
-    return !!x && !!y && Math.hypot(x.x - y.x, x.y - y.y) < TWIN_M && stationByNum.get(a)?.name === stationByNum.get(b)?.name;
+    return !!x && !!y && Math.hypot(worldStep(x.x - y.x), x.y - y.y) < TWIN_M && stationByNum.get(a)?.name === stationByNum.get(b)?.name;
   };
   for (const p of parts) mergeTwins(p, near);
   return parts.sort((a, b) => b.cost - a.cost);

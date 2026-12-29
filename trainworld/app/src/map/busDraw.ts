@@ -42,7 +42,7 @@ import { edit, say, world } from "../game/world";
 import { BUS_KEY, keyIsTheirs } from "../game/keys";
 import { modeShown } from "../game/modes";
 import type { ClockClient } from "../workers/clockClient";
-import { metresBetween } from "../game/frame";
+import { lonGap, metresBetween } from "../game/frame";
 import { LONG_PRESS_MS, SAME_TAP_PX, suppressTap, TOUCH_HANDLE_PX, TOUCH_SLOP_PX, touchInput, type TouchCtl } from "./touch";
 import type { Overlay } from "./overlay";
 import { K_TRUNK, K_BUSWAY } from "./roadGraph";
@@ -1381,7 +1381,7 @@ export class BusDraw implements DrawTool {
 
 /** metres from `q` to the segment (x0, y0)-(x1, y1), longitude and latitude */
 function segM(x0: number, y0: number, x1: number, y1: number, q: Pt): number {
-  const k = Math.cos((q.lat * Math.PI) / 180), ax = (x1 - x0) * k, ay = y1 - y0, bx = (q.lng - x0) * k, by = q.lat - y0;
+  const k = Math.cos((q.lat * Math.PI) / 180), ax = lonGap(x0, x1) * k, ay = y1 - y0, bx = lonGap(x0, q.lng) * k, by = q.lat - y0;
   const l2 = ax * ax + ay * ay, f = l2 > 0 ? Math.max(0, Math.min(1, (ax * bx + ay * by) / l2)) : 0;
   return Math.hypot(bx - f * ax, by - f * ay) * 111000;
 }

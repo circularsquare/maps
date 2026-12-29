@@ -1,7 +1,7 @@
 // Save encoding, memory-pressure retries, slot thumbnails, save opening, new game, and
 // import/export whole-game handlers extracted from workers/clock.worker.ts (T-5109).
 import { TrackApi } from "../wasm/track/sim";
-import { anchor, anchorGrid, EARTH_C, makeAnchor, setAnchor, toLocal, westEdge } from "../map/geo";
+import { anchor, anchorGrid, EARTH_C, makeAnchor, netAnchor, setAnchor, toLocal, westEdge } from "../map/geo";
 import { CITIES, cityWithin, isCity, WORLD_ID } from "../game/cities";
 import { MERC_FRAME_KIND } from "../game/frame";
 import { activeBuilds, inactiveAt, inactiveCities, isActive } from "../game/inactiveCities";
@@ -399,7 +399,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
     // Start the first network on the busiest station cell so the first deep zoom avoids a full re-anchor.
     const at = busiestAnchorCell(st);
     const cur = anchor();
-    if (at && (at[0] !== cur.lng || at[1] !== cur.lat)) setAnchor(makeAnchor(at[0], at[1], cur.version + 1));
+    if (at && (at[0] !== cur.lng || at[1] !== cur.lat)) (cs.anchorAhead = 0), setAnchor(netAnchor(at[0], at[1], cur.version + 1));
     send({ kind: "stationsAhead", ...activeStations(st.slice(3), TrackApi.save_line_stops(net)), fine: cs.demandFine?.filter(isActive) ?? null, built: cs.demandBuilt ? activeBuilds(cs.demandBuilt) : null, home: h.home, costs: cs.demandCosts ?? null });
   }
   // T-1539: the demand result kept for this save's network can show while the network is worked out

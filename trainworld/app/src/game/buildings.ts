@@ -1,4 +1,5 @@
 import { BOX_TOUCH_M, platformOffsets } from "./complexes";
+import { nearX } from "./frame";
 import type { BuildingInput, StationId, StationInput } from "./types";
 
 export type { BuildingInput };
@@ -29,6 +30,10 @@ export function buildingsFrom(info: ArrayLike<number>, memberships: Uint32Array,
   return out;
 }
 
+/** The one of `list` whose floor holds a pack point, or null. An outline over 180 runs on past it, so it is asked of the point's copy beside it. */
+export function buildingAt(list: readonly BuildingInput[], x: number, y: number): BuildingInput | null {
+  return list.find((b) => insideOutline(b.corners, nearX(x, b.corners[0]), y)) ?? null;
+}
 /** (x, y) inside the outline (even-odd). */
 export function insideOutline(c: ArrayLike<number>, x: number, y: number): boolean {
   const n = c.length / 2;

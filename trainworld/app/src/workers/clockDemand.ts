@@ -674,12 +674,12 @@ export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
     route.push(r[k], r[k + 1]);
     kinds.push(r[k + 2]);
   }
+  foldRows(route, 2);
   const ll = (xy: number[]) => { const out: number[] = []; for (let k = 0; k + 1 < xy.length; k += 2) out.push(...packLngLat(xy[k], xy[k + 1])); return out; };
   const had = busRouteLL.get(id);
   const same = had && had.route.length === route.length && had.route.every((v, i) => v === route[i]);
   const routeLL = same ? had.ll : ll(route);
   if (!same) busRouteLL.set(id, { route, ll: routeLL });
-  foldRows(route, 2);
   const hand = a.bus_hand(id);
   const [townM, newM, laneM] = a.bus_lanes(id);
   // T-3944: the lanes' runs with their points as longitude, latitude

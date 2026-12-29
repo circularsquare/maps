@@ -2,7 +2,7 @@
 // Lines tabs' double click and the inspectors' locate button. A jump, never a flight (T-182). It
 // only moves the camera; selecting is the caller's.
 
-import { fromCut } from "../map/geo";
+import { alongLine, fromCut } from "../map/geo";
 import { effect, untracked } from "@preact/signals";
 import { activeCity, CITIES, getWorldFrame, viewedZone, type City } from "../game/cities";
 import { home } from "../game/home";
@@ -34,9 +34,10 @@ export function jumpToZone(c: City) {
   live.map?.jumpTo({ center: c.center, zoom: c.zoom });
 }
 
-/** The box, west south and east north, round places held from where the network is cut open eastward (`fromCut`). */
-function boxOf(lng: number[], lat: number[]): [[number, number], [number, number]] {
-  const held = fromCut(lng), by = Math.min(...held) >= 180 ? 360 : 0;
+/** The box, west south and east north, round places held from where the network is cut open eastward (`fromCut`); of a line's
+ * stops in order (`along`), round the line, over 180 or not. */
+function boxOf(lng: number[], lat: number[], along = false): [[number, number], [number, number]] {
+  const held = along ? alongLine(lng) : fromCut(lng), by = Math.min(...held) >= 180 ? 360 : 0;
   return [[Math.min(...held) - by, Math.min(...lat)], [Math.max(...held) - by, Math.max(...lat)]];
 }
 
@@ -220,7 +221,7 @@ export function locateLine(stopIds: readonly string[]) {
   if (!map || !stops.length) return;
   if (stops.length === 1) return locateStation(stops[0].lng, stops[0].lat);
   const lng = stops.map((s) => s.lng), lat = stops.map((s) => s.lat);
-  map.fitBounds(boxOf(lng, lat), { padding: 60, maxZoom: 15, duration: 0 });
+  map.fitBounds(boxOf(lng, lat, true), { padding: 60, maxZoom: 15, duration: 0 });
   const c = map.getCenter();
   activeCity.value = zoneAt(c.lng, c.lat);
 }

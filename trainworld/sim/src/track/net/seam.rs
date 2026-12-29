@@ -31,11 +31,18 @@ impl Network {
         if self.frame.scaled() { frame::home(x, self.seam) } else { x }
     }
 
+    /// Whether the seam may move: under `frame::seam_open`, and in a network with something over 180 already, however it
+    /// was opened, as it has to be cut elsewhere.
+    #[inline]
+    pub fn seam_moves(&self) -> bool {
+        (frame::seam_open() || self.seam != frame::SEAM_180) && self.frame.scaled()
+    }
+
     /// An `x` handed in, as the network takes it: any copy, homed, while the seam can move; until then as given, so that
     /// one past 180 is refused.
     #[inline]
     pub fn take(&self, x: f64) -> f64 {
-        if frame::seam_open() { self.home(x) } else { x }
+        if self.seam_moves() { self.home(x) } else { x }
     }
 
     /// The same for each of `pts`.
@@ -53,7 +60,7 @@ impl Network {
 
     /// Whether the short way between `a` and `b` lies over the network's seam.
     pub fn crosses(&self, a: f64, b: f64) -> bool {
-        frame::seam_open() && self.frame.scaled() && (self.home(a) - self.home(b)).abs() > frame::WORLD_W / 2.0
+        self.seam_moves() && (self.home(a) - self.home(b)).abs() > frame::WORLD_W / 2.0
     }
 
     /// The berth of a port at node `n` as the network stores it: beside its landing, over the seam if it must.
@@ -242,7 +249,15 @@ impl Network {
     /// go all the way round.
     pub(crate) fn widest_gap(spans: &[[f64; 2]]) -> Option<(f64, f64)> {
         use frame::{SEAM_180, WORLD_W};
-        let mut v: Vec<[f64; 2]> = spans.iter().map(|b| { let a = frame::home(b[0], SEAM_180); [a, a + (b[1] - b[0])] }).collect();
+        // (one over 180 in its two parts, as its far one can cover what lies between those east of 180)
+        let mut v: Vec<[f64; 2]> = vec![];
+        for b in spans {
+            let (from, to) = (frame::home(b[0], SEAM_180), frame::home(b[0], SEAM_180) + (b[1] - b[0]));
+            v.push([from, to.min(-SEAM_180)]);
+            if to > -SEAM_180 {
+                v.push([SEAM_180, to - WORLD_W]);
+            }
+        }
         v.sort_by(|p, q| p[0].total_cmp(&q[0]));
         let Some(first) = v.first().map(|b| b[0]) else { return Some((0.0, WORLD_W)) };
         let mut to = first;
@@ -256,11 +271,11 @@ impl Network {
         (best.1 > 0.0).then(|| (frame::fold(quant(best.0)), best.1))
     }
 
-    /// Where a loaded network is cut: at `first_seam` unless something crosses it, else in the widest gap there is. There is one,
-    /// since nothing crossed the seam it was saved with.
+    /// Where a loaded network is cut: at `first_seam` unless something crosses it, else in the widest gap there is, with or
+    /// without the flag. There is one, since nothing crossed the seam it was saved with.
     pub(crate) fn pick_seam(&self) -> f64 {
         use frame::{SEAM_180, WORLD_W};
-        if !frame::seam_open() || !self.frame.scaled() {
+        if !self.frame.scaled() {
             return SEAM_180;
         }
         let first = frame::first_seam();

@@ -5,6 +5,7 @@
 
 import { busPlaces, type BusPlace, type PlaceStop } from "./busLinks";
 import { groundDist, groundScale } from "./coords";
+import { worldStep } from "./frame";
 import type { KeepInput, StationInput, WorldView } from "./types";
 import { busStopsById, KEEP_M, stationsById } from "./world";
 
@@ -33,7 +34,7 @@ function held(w: WorldView) {
     const r = KEEP_M * groundScale(p.y) * 1.1;
     let best: KeepInput | null = null, d = KEEP_M;
     for (const k of keeps) {
-      if (Math.abs(k.x - p.x) > r || Math.abs(k.y - p.y) > r) continue;
+      if (Math.abs(worldStep(k.x - p.x)) > r || Math.abs(k.y - p.y) > r) continue;
       const e = groundDist(k.x, k.y, p.x, p.y);
       if (e <= d) (d = e), (best = k);
     }

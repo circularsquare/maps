@@ -138,10 +138,10 @@ function bendTables(nSamples: number, runs: [number, Float32Array][]): { sampleB
 /** Whether the track model has cut the world elsewhere since this was last asked (docs/world.md "The seam"): everything kept in
  * world units is then read again, and the next state is a whole one. */
 export function followSeam(): boolean {
-  const cut = cs.api!.seam_lon();
-  if (cut === WORLD_ANCHOR.cut) return false;
+  const cut = cs.api!.seam_lon(), a = anchor();
+  if (cut === WORLD_ANCHOR.cut && cut === a.cut) return false;
   cutWorld(cut);
-  const a = anchor();
+  cs.anchorAhead++;
   setAnchor(netAnchor(a.lng, a.lat, a.version + 1, a.round));
   forget(true);
   return true;
@@ -366,7 +366,8 @@ let planReadAt = -1, planRows: Float64Array | undefined;
 export function readPlan(a: TrackApi): Float64Array | undefined {
   if (planReadAt === cs.changes) return planRows;
   planReadAt = cs.changes;
-  planRows = a.has_move_plan() ? foldMovePlan(a.move_plan_rows()) : undefined;
+  planRows = a.has_move_plan() ? a.move_plan_rows() : undefined;
+  if (planRows && WORLD_ANCHOR.cut !== -180) foldMovePlan(planRows);
   if (!planRows && !planned.size) return undefined;
   const plan = parseMovePlan(planRows), was = new Map(planned);
   planned.clear();
@@ -805,11 +806,12 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   cs.timing.sPhases = performance.now() - phasesAt; cs.timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
   if (postCfg.patchMode === "check" && !rowsOnly && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
   const since = posted.read !== undefined ? stateRows.log.since(posted.read) : null;
-  const heldRailsRows = foldHeldRails(!since
+  const heldRailsRows = !since
     ? a.held_rails_rows(new Uint32Array(0), new Uint32Array(0))
     : since.ids[0].size || since.ids[1].size
       ? a.held_rails_rows(new Uint32Array(since.ids[0]), new Uint32Array(since.ids[1]))
-      : undefined);
+      : undefined;
+  if (WORLD_ANCHOR.cut !== -180) foldHeldRails(heldRailsRows);
   const state: ClockState = {
     version: ++version,
     loads, markers: [], flatLoads: [],

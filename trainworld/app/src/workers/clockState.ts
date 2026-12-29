@@ -313,6 +313,8 @@ export function anchorSpec() {
 export const cs = {
   /** Includes changes outside edits so an older state cannot clear a later re-price or station name. */
   changes: 0,
+  /** the anchors made as the cut moved since the page last asked for one (`askedAnchor`) */
+  anchorAhead: 0,
   api: null as TrackApi | null,
   frame: getWorldFrame(),
   epoch: NaN,

@@ -1411,7 +1411,7 @@ impl TrackApi {
         if !redo && self.take_back_owed(true) {
             return 0;
         }
-        if crate::track::frame::seam_open() {
+        if self.w.net.seam_moves() {
             for op in self.w.step_ops(redo) {
                 self.make_room_for_op(&op);
             }

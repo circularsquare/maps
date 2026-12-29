@@ -195,6 +195,15 @@ export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor, 
 
 /** Longitudes for a box round places of the drawn network, held from where it is cut open eastward (docs/world.md "The seam"). */
 export const fromCut = (lng: number[], a: Anchor = current): number[] => (a.cut === -180 ? lng : lng.map((l) => (l < a.cut ? l + 360 : l)));
+/** An anchor the page asked for, as the clock worker takes it: null for one overtaken by an anchor of the worker's own. `ahead`:
+ * how many versions `held` is past the last the page can have known, one for each time the cut moved since; what it asks for
+ * then is still where the view is. */
+export function askedAnchor(to: Pick<Anchor, "lng" | "lat" | "version" | "round">, held: Anchor, ahead: number): Anchor | null {
+  return to.version > held.version - ahead ? netAnchor(to.lng, to.lat, Math.max(to.version, held.version + 1), to.round) : null;
+}
+/** Longitudes of places one after the other along a line, each the short way from the last, so past 180 where the line is. */
+export const alongLine = (lng: readonly number[]): number[] => lng.reduce<number[]>((out, l) => (out.push(out.length ? lonOn(l, out[out.length - 1]) : l), out), []);
+const lonOn = (l: number, by: number) => l + 360 * Math.round((by - l) / 360);
 /** A step east in world or local units, the short way round. */
 export const eastStep = (dx: number): number => dx - EARTH_C * Math.round(dx / EARTH_C);
 /** The local x of the west edge of the world as anchor `a` holds it; the east one is EARTH_C on. */

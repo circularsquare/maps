@@ -284,6 +284,8 @@ fn the_same_scene_across_the_meridian_is_the_same_network() {
     ferries_lie_over_180();
     ground_is_read_the_same();
     seam_moves_only_for_what_it_would_part();
+    opened_as_players_have_it();
+    the_gap_is_clear();
     poles_are_refused();
 }
 
@@ -511,6 +513,47 @@ fn seam_moves_only_for_what_it_would_part() {
     assert_ne!(s.lay((-3000.0, 0.0), (3000.0, 0.0)), 0);
     assert!(s.a.issue_kinds().contains("OutsideWorld") && s.seam() == seam, "{}", s.a.issue_kinds());
     assert_eq!(s.lay((-9000.0, 900.0), (-7000.0, 900.0)), 0, "{}", s.a.issue_text());
+}
+
+/// A save with a bus, or track, over 180 opened in the game as players have it, where the seam stays at 180 but for one.
+fn opened_as_players_have_it() {
+    let bus: Step = ("a bus line", |s| {
+        let (l, p) = (s.a.new_line_id(), s.at(&[-900.0, 700.0, 1.0, 100.0, 800.0, 0.0, 1500.0, 700.0, 1.0], 3));
+        s.a.set_bus_line(l, &p, 480, 600, 1200, 0, "B".into())
+    });
+    for (what, lon, step) in [("a bus over 180", 180.0f64, bus), ("track over 180", 180.0, STEPS[0]), ("a bus elsewhere", 100.0, bus)] {
+        let mut s = Scene { a: api_rich(), x0: quant(frame::EARTH_R * lon.to_radians()) };
+        assert_eq!((step.1)(&mut s), 0, "{what}: {}", s.a.issue_text());
+        assert_eq!(s.a.construct_all(), 0, "{what}: {}", s.a.issue_text());
+        let (was, bytes, moved) = (s.picture(), s.a.save(), lon == 180.0);
+        assert_eq!(s.seam() != frame::SEAM_180, moved, "{what}");
+        frame::SHUT.set(true);
+        let mut t = Scene { a: api_rich(), x0: s.x0 };
+        assert!(t.a.load(&bytes), "{what}");
+        assert_eq!(t.seam() != frame::SEAM_180, moved, "{what}, opened");
+        assert_same(&format!("{what}, opened"), &[was], &[t.picture()]);
+        assert!(t.a.save() == bytes, "{what}, saved again");
+        // one with nothing over 180 stays at 180, and takes nothing over it
+        let (near, l) = (quant(-frame::SEAM_180 - 500.0), t.a.new_line_id());
+        let r = t.a.set_bus_line(l, &[near, Y0 - 900.0, 1.0, near + 1500.0, Y0 - 900.0, 1.0], 480, 600, 1200, 0, "C".into());
+        assert_eq!(r == 0, moved, "{what}, another over 180: {}", t.a.issue_text());
+        frame::SHUT.set(false);
+    }
+}
+
+/// The gap in a network that goes nearly all the way round is clear of a piece over 180 too.
+fn the_gap_is_clear() {
+    use frame::{home, SEAM_180, WORLD_W};
+    let deg = |d: f64| quant(frame::EARTH_R * d.to_radians());
+    // from -100 east to 60, then 70 to 175; and 170 over 180 to -164, over a place at -175
+    let spans = [[deg(-100.0), deg(60.0)], [deg(-175.0), deg(-175.0)], [deg(-160.0), deg(-105.0)], [deg(65.0), deg(175.0)], [deg(170.0), deg(196.0)]];
+    let (at, wide) = Network::widest_gap(&spans).unwrap();
+    assert!((at - deg(-102.5)).abs() < 1.0 || (at - deg(62.5)).abs() < 1.0, "cut at {at}");
+    assert!((wide - deg(5.0)).abs() < 1.0);
+    for b in spans {
+        assert!(home(b[0], at) + (b[1] - b[0]) < at + WORLD_W, "{b:?}");
+    }
+    assert_eq!(Network::widest_gap(&[[SEAM_180, SEAM_180 + WORLD_W]]), None);
 }
 
 fn poles_are_refused() {

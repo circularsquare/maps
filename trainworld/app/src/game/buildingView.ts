@@ -2,7 +2,7 @@
 // building of a complex, the building under a point. The geometry is game/buildings.ts.
 
 import { computed, signal } from "@preact/signals";
-import { insideOutline, type BuildingInput } from "./buildings";
+import { buildingAt, type BuildingInput } from "./buildings";
 import type { StationId } from "./types";
 import { world } from "./world";
 
@@ -28,8 +28,7 @@ export function buildingOf(stations: readonly StationId[]): BuildingInput | null
 
 /** The building whose floor holds a pack point, or null. */
 export function buildingAtPack(x: number, y: number): BuildingInput | null {
-  for (const b of world.peek()?.save.buildings ?? []) if (insideOutline(b.corners, x, y)) return b;
-  return null;
+  return buildingAt(world.peek()?.save.buildings ?? [], x, y);
 }
 
 export function buildingById(id: number): BuildingInput | null {

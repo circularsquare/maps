@@ -10,7 +10,7 @@ import { checkPlaceLayout } from "../map/linePlace";
 import init, { set_heap_step, TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import trackWasmUrl from "../wasm/track/sim_bg.wasm?url";
 import { initWasm } from "./wasmInit";
-import { anchor, netAnchor, setAnchor } from "../map/geo";
+import { anchor, askedAnchor, setAnchor } from "../map/geo";
 import { isCity, zonesTouching } from "../game/cities";
 import { setDataBase } from "../game/dataBase";
 import { dataFilesFrom } from "../game/dataFiles";
@@ -1212,9 +1212,11 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   anchor: (msg) => {
     // the view travelled far (T-307): every drawn position again, relative to the new anchor
-    if (msg.version > anchor().version) {
+    const a = askedAnchor(msg, anchor(), cs.anchorAhead);
+    if (a) {
       cs.timing = {};
-      setAnchor(netAnchor(msg.lng, msg.lat, msg.version, msg.round));
+      cs.anchorAhead = a.version - msg.version;
+      setAnchor(a);
       redrawNetwork();
     }
   },

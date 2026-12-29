@@ -72,7 +72,16 @@ pub const WORLD_W: f64 = 40_030_228.884;
 /// (`put_first_seam`) at one longitude.
 #[inline]
 pub fn seam_open() -> bool {
-    cfg!(test) || !dev_seam().is_nan()
+    #[cfg(test)]
+    let test = !SHUT.get();
+    #[cfg(not(test))]
+    let test = false;
+    test || !dev_seam().is_nan()
+}
+#[cfg(test)]
+thread_local! {
+    /// A test of the game as players have it.
+    pub static SHUT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 static DEV_SEAM: AtomicU64 = AtomicU64::new(u64::MAX); // the bits of a NaN
 #[inline]

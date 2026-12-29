@@ -7,6 +7,7 @@
 import { computed, effect, signal } from "@preact/signals";
 import { activeCity, cityById, viewedZone } from "./cities";
 import { clock } from "./clock";
+import { worldStep } from "./frame";
 import { AVERAGE_DAY } from "./days";
 import { cityDemandViews, demandByDay, zoneView } from "./demand";
 import { moneyState } from "./money";
@@ -82,7 +83,7 @@ export const GUIDE_SPLIT = "#topbar .split-row";
 function spaced(list: readonly { x: number; y: number }[]): number {
   const kept: { x: number; y: number }[] = [];
   for (const s of list) {
-    if (kept.every((k) => Math.hypot(k.x - s.x, k.y - s.y) >= GUIDE_APART_M) && kept.push(s) >= GUIDE_STATIONS) break;
+    if (kept.every((k) => Math.hypot(worldStep(k.x - s.x), k.y - s.y) >= GUIDE_APART_M) && kept.push(s) >= GUIDE_STATIONS) break;
   }
   return kept.length;
 }

@@ -1,7 +1,7 @@
 //! T-4248: positions coming in from the page, and the seam (`Network::seam`) making room for them.
 
 use super::*;
-use crate::track::frame::{self, seam_open, WORLD_W};
+use crate::track::frame::{self, WORLD_W};
 use crate::track::net::seam::{SEAM_GAP, SEAM_REACH};
 
 /// The x of each of `rows` of `wide` numbers, at `at`.
@@ -77,7 +77,7 @@ impl TrackApi {
     /// again if what it makes of them crosses the seam still (a loop, a flyover, the pieces at a moved node). None inside
     /// such an answer, where the call goes on as written, and in the game while the seam stays at 180.
     pub(super) fn entered<R>(&mut self, xs: &[f64], homed: impl Fn(&mut Self) -> R) -> Option<R> {
-        if !seam_open() || self.entering || !self.w.net.frame().scaled() {
+        if self.entering || !self.w.net.seam_moves() {
             return None;
         }
         self.entering = true;
@@ -145,7 +145,7 @@ impl TrackApi {
 
     /// Room for what `op` puts back or lays, before it does.
     pub(super) fn make_room_for_op(&mut self, op: &Op) {
-        if seam_open() && !self.entering && self.w.net.frame().scaled() {
+        if !self.entering && self.w.net.seam_moves() {
             let spans = self.w.net.op_spans(op);
             self.make_room_for(spans);
         }

@@ -156,7 +156,15 @@ async function play([lng, lat]) {
   await sleep(2500);
   const bytes = [];
   for (const p of window.__export ?? []) bytes.push(...new Uint8Array(p.buffer ?? p));
-  return { log, bytes, cut: tw.anchor().cut, stats: Object.values(tw.world.value.lineStats).map((s) => [s.status, s.riders ?? null, s.lengthM ?? null]) };
+  const cut = tw.anchor().cut;
+  // the save opened again, as the second of the session: the map is held as before (an opening sets an anchor of its own)
+  tw.map.jumpTo({ center: [lng + 20, lat], zoom: 13 });
+  await idle(1500);
+  step('open again');
+  c.post({ kind: 'import', bytes: new Uint8Array(bytes).buffer });
+  for (let i = 0; i < 600 && !window.__rec.some(([s, kind]) => s === window.__step && kind === 'loaded'); i++) await sleep(100);
+  await idle(3000);
+  return { log, bytes, cut, again: tw.anchor().cut, stats: Object.values(tw.world.value.lineStats).map((s) => [s.status, s.riders ?? null, s.lengthM ?? null]) };
 }
 
 const games = await launchGames({ prefix: 'tw-seam-' });
@@ -188,15 +196,21 @@ same('the answers to the edits', a.log, b.log);
 same('the lines', a.stats, b.stats);
 same('the riders', a.riders, b.riders);
 
-// the save: the same bytes but for the game's clock and the times taken from it
+// the save: the same network to the byte, and the same header but for the game's clock and what it counts
+const SAVE_CLOCK = new Set(['clock']);
 const [sa, sb] = runs.map((r) => (r.bytes.length ? gunzipSync(Buffer.from(r.bytes)) : Buffer.alloc(0)));
-const off = [...sa].filter((v, i) => v !== sb[i]).length;
-console.log(`the save: ${sa.length} and ${sb.length} bytes, ${off} of them differ (the clock's)`);
-if (!sa.length || sa.length !== sb.length || off > 200) fails.push('the save differs');
+const parts = (b) => { const n = b.length ? b.readUInt32LE(4) : 0; return [n ? JSON.parse(b.subarray(8, 8 + n)) : {}, b.subarray(8 + n)]; };
+const [[ha, ta], [hb, tb]] = [parts(sa), parts(sb)];
+const headers = [...new Set([...Object.keys(ha), ...Object.keys(hb)])].filter((k) => JSON.stringify(ha[k]) !== JSON.stringify(hb[k])), wrong = headers.filter((k) => !SAVE_CLOCK.has(k));
+const off = ta.length === tb.length ? [...ta.keys()].filter((i) => ta[i] !== tb[i]) : [];
+console.log(`the save: a network of ${ta.length} and ${tb.length} bytes, ${off.length} of them differ (${off.slice(0, 40)}); in the header ${headers.join(', ') || 'nothing'}`);
+if (!ta.length || !ta.equals(tb)) fails.push('the saved network differs');
+if (wrong.length) fails.push(`the save's ${wrong.join(', ')} differ`);
+if (b.again !== b.cut || a.again !== a.cut) fails.push(`the save opened again: drawn as cut at ${a.again} and ${b.again}, not ${a.cut} and ${b.cut}`);
 
 // (answers to the page's own questions come at any time, so only the script's are compared)
 // every number posted, by step and kind of message, from the last of each backwards (a first one may come before the script)
-const TIMED = new Set(['ground', 'error', 'workedFigures', 'saveSlots', 'exported', 'busy', 'working']), CLOCK = new Set(['ms', 'timing', 'at', 'version', 'epoch', 'seq', 'serial', 'base', 'generation', 'bendGeneration', 'effectiveAt', 'why', 'anchor', 'edit', 'upTo']);
+const TIMED = new Set(['saved', 'ground', 'error', 'workedFigures', 'saveSlots', 'exported', 'busy', 'working']), CLOCK = new Set(['slot', 'ms', 'timing', 'at', 'version', 'epoch', 'seq', 'serial', 'base', 'generation', 'bendGeneration', 'effectiveAt', 'why', 'anchor', 'edit', 'upTo']);
 const MAP_W = 40075016.686, NEAR = 0.1;
 const by = (r) => { const m = new Map(); for (const [step, kind, text] of r.rec) if (!TIMED.has(kind) && !(kind === 'answer' && +/"seq":(\d+)/.exec(text)[1] < 5e6)) { const k = `${step} | ${kind}${/"redone":\d+/.exec(text)?.[0] ?? ''}`; m.set(k, [...(m.get(k) ?? []), text]); } return m; };
 const [ma, mb] = [by(a), by(b)], worst = new Map();
@@ -214,10 +228,18 @@ const compare = (x, y, path) => {
     else for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (!CLOCK.has(k) && !/(Ms|Max)$/.test(k) && k !== 'moneyPatch' && !(k === 'patch' && path.endsWith('.net'))) compare(x[k] ?? null, y[k] ?? null, Array.isArray(x) ? `${path}[]` : `${path}.${k}`);
   } else if (x !== y && !(path.startsWith('trips') && (x === null || y === null))) note(path, Infinity, x, y); // (riders come with the trips or after them)
 };
+// (a network in full ahead of its rows, and trips of an hour the clock is at the end of, come or not by the time there is)
+const EITHER = /\| (netAhead|trips("redone":\d+)?)$/;
 let missing = 0;
 for (const k of new Set([...ma.keys(), ...mb.keys()])) {
   const x = ma.get(k) ?? [], y = mb.get(k) ?? [];
-  if (!x.length || !y.length) { missing++; console.log(`only in one: ${k}`); continue; }
+  if (!x.length || !y.length) {
+    missing++;
+    const fine = EITHER.test(k);
+    console.log(`${fine ? '  ' : '! '}only in one: ${k}`);
+    if (!fine) fails.push(`${k} came in one game only`);
+    continue;
+  }
   now = k.split(' | ')[0];
   // (of the states of one step the last: how many come before it is a matter of time)
   for (let i = 1; i <= (k.endsWith('| state') ? 1 : Math.min(x.length, y.length)); i++) compare(JSON.parse(x.at(-i)), JSON.parse(y.at(-i)), k.split('| ')[1]);

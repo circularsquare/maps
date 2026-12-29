@@ -3,6 +3,7 @@
 // renderer's hour of the account, the same numbers the map draws, so the complex view and the map agree.
 
 import { clock } from "./clock";
+import { worldStep } from "./frame";
 import { crowdAt, platformRoom, QUEUE_STRIDE } from "./boarding";
 import { run0Stop, runStops } from "./lineRuns";
 import type { LineId, LineInput, StationId, StationInput } from "./types";
@@ -47,7 +48,7 @@ function runDir(stops: readonly StationId[], run: number, k: number, s: StationI
   const ux = Math.cos(s.heading), uy = Math.sin(s.heading);
   const along = (j: number) => {
     const o = j >= 0 && j < n ? byId.get(stops[j]) : undefined;
-    return o ? (o.x - s.x) * ux + (o.y - s.y) * uy : NaN;
+    return o ? worldStep(o.x - s.x) * ux + (o.y - s.y) * uy : NaN;
   };
   const p = k >= 0 ? along(k - 1) : NaN;
   if (Number.isFinite(p) && Math.abs(p) > 1) return p < 0 ? 1 : -1;
