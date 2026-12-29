@@ -395,7 +395,6 @@ impl Network {
         let mut asked: BTreeSet<u32> = reach.stations.iter().copied().filter(|&n| self.is_held(n)).collect();
         asked.extend(nodes.iter().flat_map(|&n| [n, self.spread_node(n)]));
         let mut out = BTreeMap::new();
-        let mut seen = BTreeSet::new();
         for g in self.held.groups.values() {
             let moved = self.held.moved.get(&g.active[0]);
             if !full && !g.reads.meets(&reach) && !moved.is_some_and(|m| !m.pieces.is_disjoint(&on)) {
@@ -404,14 +403,15 @@ impl Network {
             let touched: Vec<_> = moved.into_iter().flat_map(|m| m.pieces.iter().copied()).filter(|&e| self.edge_ok(e)).collect();
             // A station need not push any track itself to stand on one that moves.
             let ends = touched.iter().flat_map(|&e| self.piece_nodes(e)).filter(|&n| self.is_station(n));
-            let mut boxes: Vec<_> = self.anchors_covering(&touched).into_iter().chain(ends).chain(g.active.iter().copied())
+            let boxes: BTreeSet<_> = self.anchors_covering(&touched).into_iter().chain(ends).chain(g.active.iter().copied())
                 .filter_map(|n| self.station_of(n)).flat_map(|s| self.station_nodes(s).iter().copied())
-                .filter(|&n| self.is_laid(Shown::Station(n)) && seen.insert(n)).collect();
+                .filter(|&n| self.is_laid(Shown::Station(n))).collect();
             let pieces: Vec<_> = touched.into_iter().filter(|&e|
                 self.piece_tracks(e).any(|t| self.is_laid(Shown::Track(e, self.track(t).key)))).collect();
             for &n in g.active.iter().filter(|&&n| self.is_held(n)) {
                 asked.remove(&n);
-                out.insert(n, (pieces.clone(), std::mem::take(&mut boxes)));
+                // Each entry can outlive any other station pushing the same tracks.
+                out.insert(n, (pieces.clone(), boxes.iter().copied().collect()));
             }
         }
         out.extend(asked.into_iter().map(|n| (n, Default::default())));

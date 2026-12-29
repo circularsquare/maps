@@ -730,11 +730,7 @@ impl TrackApi {
             let at = out.len();
             out.push(0.0);
             for n in boxes {
-                let today = held_box(net, n, self.station_faces(n));
-                let future = self.planned_platform_box(n);
-                if !today.iter().map(|x| x.to_bits()).eq(future.iter().map(|x| x.to_bits())) {
-                    out.extend(future);
-                }
+                out.extend(self.planned_platform_box(n));
             }
             out[at] = (out.len() - at - 1) as f64;
         }

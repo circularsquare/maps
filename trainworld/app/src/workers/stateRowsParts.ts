@@ -1,8 +1,8 @@
 // Pure row types, list patchers, model-set readers, and edge/node/line row builders
 // extracted from workers/stateRows.ts (T-5109).
 import { heldBox } from "./railPolylines";
-import { mercK } from "../game/frame";
-import { platformWayLine, type PlatformLine } from "../map/stationGeometry";
+import { heldFrame } from "./heldRails";
+import type { PlatformLine } from "../map/stationGeometry";
 import type { TrackApi } from "../wasm/track/sim";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
 import type { DailyTrains, OuterGroup } from "../game/types";
@@ -597,8 +597,7 @@ export function nodeOwnOf(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<nu
   let plannedFrame: ClockNode["plannedFrame"];
   if (plannedSlots) {
     const { station } = heldBox(a.planned_platform_box(id));
-    const way = "way" in station ? platformWayLine(station.way, station.x, station.y, mercK(station.y)) : undefined;
-    plannedFrame = { slotOffs: station.slotOffs, faces: station.faces, beside: station.beside, ...way };
+    plannedFrame = heldFrame(station);
   }
   return { plannedFrame, port, brtStation, kind, oneHeading, anchor, anchorM, slotsOn, placeSlots, slots, slotOffs, plannedSlots, faces, legacy, line: line?.line, lineOffs: line?.lineOffs };
 }

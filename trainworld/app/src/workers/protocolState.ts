@@ -698,7 +698,7 @@ export interface ClockState {
   /** T-4864: pending geometry moves for built track and stations, with the rails they lay (`TrackApi.move_plan_rows`); absent when empty */
   movePlanRows?: Float64Array;
   /** Built rails and boxes moved by held stations (`TrackApi.held_rails_rows`); absent when nothing to update */
-  heldRailsRows?: Float64Array;
+  heldPatch?: ReturnType<typeof import("./heldRails").parseHeldRails>;
   /** the draw anchor its local units are relative to (T-307, map/geo.ts) */
   anchor?: { lng: number; lat: number; version: number };
 }

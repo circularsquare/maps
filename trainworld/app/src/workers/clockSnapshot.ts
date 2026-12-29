@@ -10,7 +10,7 @@ import type { ClockLine, ClockState } from "./protocol";
 import { lineStatus } from "./clockPatchLines";
 import { ROW_FIGS_STRIDE } from "./infoRows";
 import { backPathOf } from "../map/runRows";
-import { parseHeldRails, parseMovePlan } from "../map/movePlan";
+import { parseMovePlan } from "../map/movePlan";
 import type { HeldOverlay } from "../game/types";
 import { letterOf } from "../game/lineLetter";
 import { PERIODS } from "../game/periods";
@@ -616,7 +616,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       lastNodeMap = nodes;
     }
   }
-  const parsedHeld = s.heldRailsRows?.length ? parseHeldRails(s.heldRailsRows) : null;
+  const parsedHeld = s.heldPatch;
   let heldRails = s.touched?.all || parsedHeld?.full ? new Map<number, HeldOverlay>() : lastHeldRails;
   if (parsedHeld?.entries.size) {
     let copied = heldRails !== lastHeldRails;
