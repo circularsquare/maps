@@ -475,6 +475,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8195 [P3] {L:real-networks} Montreal's commuter trains reach Lucien-L'Allier again
   - Context: Built from an extract of a 2024 closure: exo1, exo2 and exo4 end at Vendome. Service downtown came back in December 2024. A newer extract, or the city stays out until then. No script finds such stale closures; look at each city's main terminus once.
   - Goal: Montreal's three lines end downtown
+- T-8215 [P3] {L:real-networks} {waits:T-8193's city rebuild; then world data counts} Real networks built by country, players pick the zones
+  - Context: Anita 12-28 wonders about building whole countries at a time toward a whole world network, players choosing which zones to include; today each of 42 cities is its own start. First step, world data: count lines, stations and lines left out for Taiwan, then Japan. No building before she has seen the counts.
+  - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
 
 ## Held features
 

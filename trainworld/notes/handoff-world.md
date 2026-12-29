@@ -63,6 +63,7 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 - registry.json's `legacyFrame` has no reader (T-7289): drop it with the next registry change. A job resumed after a sim landing gets its solve stage dropped first. A second zone needing Moose Jaw's `gate_relax` on school_rate goes to her.
 
 ## From trainworld
+- 12-28 20:40: Anita says yes ("yeah sure."): building the real networks (pipeline/real*.py, new cities, rebuilds) becomes yours once T-8193's 51 cities are rebuilt; drawing them and the game start stay with trainworld. T-8215 (whole countries, players pick zones) starts with your counts for Taiwan and Japan, after that rebuild; nothing now.
 
 - 12-21: player reports, one each, not urgent: Shijiazhuang airport is placed far off (g364); Shenyang tram Line 5 should be #353F8D (g366); trips favour city centres more, Shanghai (g365); Kinmen has no demand with bus, rail and ferry. Text: notes/board-reports.jsonl.
 - 12-18: every built dist logs a 404 for pack "nig" (Niigata) at load; its files are there. Look again on a fresh dist.
