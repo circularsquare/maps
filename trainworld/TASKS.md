@@ -415,6 +415,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
   - Context: 12-29, Nagoya's rebuilt network on 8800: a new game opens with 'Track at 100% of capacity' near Centrair, each train waiting 4 min 19 s, and the list has two lines called JC and two called E. Not checked whether other cities do the same, or whether real trains run that close. Pictures: artifacts/trainworld/scratch/look8800-1229.
   - Goal: A fresh real network opens without track alerts the real one wouldn't have, and lines sharing a letter can be told apart in the list
+- T-8256 [P3] {L:real-networks} Real networks store their track joins when built
+  - Context: 12-29: realsave.rs lays raw pieces without storing join ids, so a trial edit beside such a joint raises the dev warning I6 'unstored track end id at joint' (Hiroshima 7, Moscow 6, Hong Kong 1). Trains run by the fallback rule. Fix: run store_joins_ops over all nodes before the turnback loop, as track/bench.rs does. Notes: T-8240 diagnosis.
+  - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops
 
 ## Held features
 
@@ -604,6 +607,9 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: You want it, not urgent.
   - Goal: A city's real network can be added to a running game.
   - Other: notes/someday.md
+- T-8257 [P4] {L:real-networks} Two trams overshoot a stop and come back
+  - Context: 12-29, both in players' files too: Melbourne tram 72 runs 600 m past Stop 57 High Street before Stop 58 Bell Street (1,524 m, map 291); St Petersburg T1 passes Vasileostrovskaya and returns (1,725 m, map 1,117). Not three-armed junctions, so T-8240 doesn't reach them. Munich N20, S3, S5, Prague 23, Budapest N19 have such hops too.
+  - Goal: Those hops follow the map's track, and a rebuild of the cities lists no detour that isn't a real loop
 - T-803 [P4] {L:map-look} More station faces by time of day
   - Context: Your idea.
   - Goal: More faces by time of day.
