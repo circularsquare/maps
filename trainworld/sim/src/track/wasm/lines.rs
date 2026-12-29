@@ -5,7 +5,7 @@ use crate::track::service::LineSvc;
 use std::borrow::Cow;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::hover::Pointed;
-use crate::track::runs::{PathHint, RunStop, Runs, Stand};
+use crate::track::runs::{exact_closed, PathHint, RunStop, Runs, Stand};
 use crate::track::world::LineClick;
 use super::hop_way::HopWay;
 use super::*;
@@ -1292,16 +1292,18 @@ fn line_without_in(net: &Network, l: u32, d: &LineData, keep: impl Fn(&RunStop) 
     let simple = super::platforms::routes_simply(d) && !net.exact_asymmetric(l);
     let mut left = d.clone();
     left.drop_stops(net, |_, _, s| keep(s));
-    // A loop that still closes without the stop keeps what its two laps stop at, unless its track now only goes out and back
+    // A loop that still closes without the stop is asked whether its track goes round, or only out and back now
     // (`edited_stops`). An exact line's laps stay as the player set them: its trains go round to the platforms they had.
-    let laps_left = left.circuit.runs().iter().all(|r| crate::track::runs::exact_closed(r));
-    if laps_left && !d.exact {
+    let [out, back] = left.circuit.runs();
+    let laps_left = exact_closed(out) && (back.is_empty() || exact_closed(back));
+    if simple || laps_left && !d.exact {
         // (a list with the way back's one-way stops too would ask for a path the way out can't take)
-        let out: Vec<u32> = left.circuit.runs()[0].iter().map(|s| s.serves).collect();
-        let runs = refill(net, l, &left, &out, true, cx);
-        left.circuit.set_runs(net, runs);
-    } else if simple {
-        let runs = refill(net, l, &left, &without_stops(&d.stops, |st| keep(&RunStop::auto(st))), false, cx);
+        let order: Vec<u32> = if laps_left {
+            out.iter().map(|s| s.serves).collect()
+        } else {
+            without_stops(&d.stops, |st| keep(&RunStop::auto(st)))
+        };
+        let runs = refill(net, l, &left, &order, laps_left, cx);
         left.circuit.set_runs(net, runs);
     }
     left
@@ -1338,13 +1340,19 @@ fn keep_cut_run(
 }
 
 /// Simple line `d`'s runs, some stops taken off, filled for the stations `order` it has left, in the order they had.
-fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], keep_laps: bool, cx: &ComplexesOnce) -> Runs {
+fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], laps_left: bool, cx: &ComplexesOnce) -> Runs {
     let from = net.edit_from(l);
     let view = from.see_stops(net, &Runs::default(), order, &d.circuit);
     let edited = edited_stops_in(net, order, Some(l), Some(d), None, view, cx);
     let order = edited.as_deref().unwrap_or(order);
-    if keep_laps && closed(order) {
-        return d.circuit.runs().clone();
+    let runs = d.circuit.runs();
+    // (a loop run one way may go round more than once for a waypoint, with a stop at each pass)
+    if laps_left && closed(order) && !runs[1].is_empty() {
+        return runs.clone();
+    }
+    if laps_left && !closed(order) && order.len() > 1 {
+        let (was, order) = crate::track::runs::opened_at(runs, order[order.len() - 1]);
+        return crate::track::runs::autofill_in(net, &was, &order, d.one_way, PathHint::Search(view), cx);
     }
     crate::track::runs::autofill_in(net, d.circuit.runs(), order, d.one_way, PathHint::Search(view), cx)
 }

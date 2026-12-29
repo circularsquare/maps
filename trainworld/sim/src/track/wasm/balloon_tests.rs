@@ -583,28 +583,38 @@ fn t6544_end_loop_runs_both_ways() {
     assert!(net.line_breaks(id).is_empty(), "I1/I2: {:?}", net.line_breaks(id));
     // Without the loop's own station the track says what is left: trains that turn back at the last stop make an open line,
     // past a crossover too, and those that go round to turn are a loop still. The click and the list agree.
-    for stem in ["short", "long", "one-way stop"] {
+    for stem in ["short", "long", "stop out", "stop back"] {
         for picked in [false, true] {
             for crossover in [false, true] {
-                end_loop_without_its_station(stem, picked, crossover);
+                for one_way in [false, true] {
+                    end_loop_without_its_station(stem, picked, crossover, one_way);
+                }
             }
         }
     }
 }
 
-/// `stem`: the stations before the loop, two or with one between, which on "one-way stop" the line serves on its way out
-/// alone. `picked`: the player chose the last one's platform on the way out.
-fn end_loop_without_its_station(stem: &str, picked: bool, crossover: bool) {
+/// `stem`: the stations before the loop, two or with one between, which on "stop out" and "stop back" has a platform for that
+/// way alone. `picked`: the player chose the last one's platform on the way out. `one_way`: the loop is run one way.
+fn end_loop_without_its_station(stem: &str, picked: bool, crossover: bool, one_way: bool) {
     use super::test_util::scenes::{piece_near, station_named, teardrop, TeardropShape, TEMPLATE_SIDE};
-    let case = format!("{stem} picked {picked} crossover {crossover}");
+    let case = format!("{stem}, picked {picked}, crossover {crossover}, one way {one_way}");
     let mut s = teardrop(TeardropShape::default());
     let a = &mut s.a;
     let (mut out, mut back) = (vec![s.first, s.mid], vec![s.mid, s.first]);
     if stem != "short" {
         let e = piece_near(a, 1500.0, 0.0);
-        assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 120, "Near".into(), TEMPLATE_SIDE, 2, 1500.0, 0.0), 0, "{}", a.issues());
-        out.insert(1, station_named(a, "Near"));
-        if stem == "long" { back.insert(1, out[1]); }
+        let code = if stem == "long" {
+            a.add_station_as(3, e, 1500.0, 0.0, 120, "Near".into(), TEMPLATE_SIDE, 2, 1500.0, 0.0)
+        } else {
+            a.set_station_one(&[1500.0, if stem == "stop out" { -10.0 } else { 10.0 }]);
+            a.add_station(2, e, 1500.0, 0.0, 120, "Near".into())
+        };
+        a.set_station_one(&[]);
+        assert_eq!(code, 0, "{}", a.issues());
+        let near = station_named(a, "Near");
+        if stem != "stop back" { out.insert(1, near); }
+        if stem != "stop out" { back.insert(1, near); }
     }
     if crossover {
         let (e0, e1) = (piece_near(a, 2050.0, 0.0), piece_near(a, 2250.0, 0.0));
@@ -614,24 +624,35 @@ fn end_loop_without_its_station(stem: &str, picked: bool, crossover: bool) {
     }
     if a.blueprint_cost() > 0.0 { assert_eq!(a.construct_all(), 0, "{}", a.issues()); }
     let l = a.new_line_id();
-    let both_ways: Vec<u32> = back.iter().rev().copied().chain([s.k]).chain(back.iter().copied()).collect();
-    assert_eq!(a.set_line_with_trains(l, &both_ways, 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
-    if stem == "one-way stop" { assert_eq!(a.one_way_stop(l, out[1]), 0, "{}", a.issues()); }
+    let there_and_back: Vec<u32> = out.iter().copied().chain([s.k]).chain(back.iter().copied()).collect();
+    let clicked = stem.starts_with("stop") && !one_way;
+    let list = if clicked { vec![s.first, s.mid, s.k, s.mid, s.first] } else { there_and_back };
+    assert_eq!(a.set_line_with_trains(l, &list, 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
+    if clicked { let near = station_named(a, "Near"); assert_eq!(a.add_stop(l, near), 0, "{}", a.issues()); }
+    if one_way { assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues()); }
     if picked {
         let mut d = a.w.net.line_data(l).unwrap();
         d.circuit.change_stop(0, out.len() - 1, |s| s.pin = crate::track::runs::Pin::Pinned);
         a.w.net.set_line(l, Some(d)).unwrap();
     }
-    let there_and_back: Vec<u32> = out.iter().chain(&back[1..]).copied().collect();
-    let left = if stem == "short" || crossover { &out } else { &there_and_back };
+    let opens = stem == "short" || crossover;
+    let mut without = a.w.net.line_stops(l).to_vec();
+    without.retain(|&x| x != s.k);
+    without.dedup();
     for by_list in [false, true] {
-        // (without a crossover a list set by hand makes the one-way stop both ways)
-        if by_list && stem == "one-way stop" && !crossover { continue; }
-        let code = if by_list { a.set_stops(l, &there_and_back) } else { a.take_stop(l, s.k) };
+        // (a list set by hand can't say which way makes a stop on one track)
+        if by_list && stem.starts_with("stop") { continue; }
+        let code = if by_list { a.set_stops(l, &without) } else { a.take_stop(l, s.k) };
         assert_eq!(code, 0, "{}", a.issues());
-        assert!(!a.line_broken(l), "{case} list {by_list}: {}", a.issues());
-        assert_eq!(a.w.net.line_stops(l), left, "{case} list {by_list}");
-        assert_eq!(a.w.net.line_runs(l)[0].iter().any(|s| s.is_pinned()), picked, "{case} list {by_list}: the platform picked");
+        assert!(!a.line_broken(l), "{case}, list {by_list}: {}", a.issues());
+        let runs = a.w.net.line_runs(l).each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<_>>());
+        if opens {
+            assert_eq!(runs, [out.clone(), back.clone()], "{case}, list {by_list}: out and back");
+        } else {
+            assert_eq!((runs[0].first() == runs[0].last(), runs[1].is_empty()), (true, one_way), "{case}, list {by_list}: a loop still");
+            assert!(without.iter().all(|st| a.w.net.line_stops(l).contains(st)), "{case}, list {by_list}: every stop left");
+        }
+        assert_eq!(a.w.net.line_runs(l)[0].iter().any(|s| s.is_pinned()), picked, "{case}, list {by_list}: the platform picked");
         assert_eq!(a.undo(), 0);
     }
 }

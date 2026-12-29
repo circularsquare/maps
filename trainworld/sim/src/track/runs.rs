@@ -411,6 +411,34 @@ pub fn opened(runs: &Runs, p: usize, kind: crate::track::net::LoopKind) -> Runs 
     [r0, r1]
 }
 
+/// A loop's laps as the runs of the line left when its trains turn back at station `turn`, and its stations in order. Each
+/// lap goes the whole way out and back, so a stop one of them makes is a stop of that way, at the platform picked in either.
+pub(crate) fn opened_at(laps: &Runs, turn: u32) -> (Runs, Vec<u32>) {
+    let add = |to: &mut Vec<RunStop>, from: &[RunStop]| {
+        for (i, s) in from.iter().enumerate() {
+            let place = |x: &RunStop| to.iter().position(|y| y.serves == x.serves);
+            match place(s) {
+                Some(k) => to[k] = to[k].prefer_pinned(*s),
+                None => {
+                    let after = from[..i].iter().rev().find_map(place);
+                    to.insert(after.map_or(0, |k| k + 1), *s);
+                }
+            }
+        }
+    };
+    let mut runs: Runs = [vec![], vec![]];
+    for lap in laps {
+        if let Some(p) = lap.iter().position(|s| s.serves == turn) {
+            add(&mut runs[0], &lap[..=p]);
+            add(&mut runs[1], &lap[p..]);
+        }
+    }
+    let mut order = runs[0].clone();
+    add(&mut order, &runs[1].iter().rev().copied().collect::<Vec<_>>());
+    let order = order.iter().map(|s| s.serves).collect();
+    (runs, order)
+}
+
 /// A train visits both runs of an open line, but only one lap of a loop. Count the most visits
 /// to a platform on any one trip, each stop where trains arrive at it.
 fn exact_platform_counts(line: &Circuit) -> Vec<((u32, u8, Option<u8>), usize)> {
