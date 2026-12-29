@@ -1,5 +1,10 @@
 # T-8163: a waypoint clicked on a one-way loop's other rail
 
+**Closed, 12-28. Anita, on R53's new wording, 19:31 (to the orchestrator): "waypoint: no.... it goes where you click..."** This counts over everything below.
+A waypoint stays on the track that was clicked and never moves to the one beside it. R53 stays as it is, and the build (`claude/t-8163-waypoint`) doesn't land.
+Only the guard against the panic lands. On a loop set to One way, a click on the rail its trains don't use keeps the waypoint there, and the trains reach it by a long lap. That stays:
+no player has reported it, the hover shows the lap before the click, and undo takes it back. Refusing the click isn't it either: trains can get there, and she wants the click obeyed.
+
 **Verdict, 12-28 (track lead). This counts over everything below.** From reading; nothing run.
 1. **Move the click**, as recommended. The rail beside is a miss of about 4 m, and on this loop no train can take it, so nothing the player could have
    meant is lost. The rest as planned: only where `line_runs_once(d)`, only within the clicked piece, and a rail trains can take stays as clicked.
