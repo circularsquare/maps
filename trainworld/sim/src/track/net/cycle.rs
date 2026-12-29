@@ -1492,14 +1492,10 @@ impl Network {
     }
 
     pub(in crate::track) fn route_cycle_bounded(&self, c: &CycleRuns, ub: f64) -> (Option<Cycle>, bool) {
-        let limited = ub.is_finite();
         #[cfg(test)]
         let ub = if bound_mode() == Bound::Off { f64::INFINITY } else { ub };
         let mut cut = false;
-        let search = if limited { Self::route_cycle_search } else { Self::route_cycle_listed };
-        let cycle = search(self, c, None, CYCLE_SETTLE_MAX, ub, &mut cut).map(|p| p.cycle);
-        // (without its lists there may still be a way)
-        cut |= limited && cycle.is_none() && c.unlisted().is_some();
+        let cycle = self.route_cycle_listed(c, None, CYCLE_SETTLE_MAX, ub, &mut cut).map(|p| p.cycle);
         // Either can admit a balloon up to one dwell above the limit.
         cut |= cycle.as_ref().is_some_and(|cy| cy.cost_s >= ub);
         (cycle.filter(|cy| cy.cost_s < ub), cut)
@@ -1558,8 +1554,7 @@ impl Network {
     /// cycle is returned (E26). Each search starts from the candidates `cands` disables; those the kept searches disable
     /// go back to it.
     fn route_cycle_in(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize, ub: f64) -> Option<Proposal> {
-        let search = if ub.is_finite() { Self::route_cycle_search } else { Self::route_cycle_listed };
-        search(self, c, cands, cap, ub, &mut false)
+        self.route_cycle_listed(c, cands, cap, ub, &mut false)
     }
 
     fn route_cycle_search(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize, ub: f64, cut: &mut bool) -> Option<Proposal> {

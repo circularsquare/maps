@@ -1654,22 +1654,33 @@ fn seven_platforms_off_a_double_share_an_x() {
     }
     assert_eq!(a.undo(), 0, "{}", a.issues());
 
-    // An unbuilt station on the joint before the X, as an old save can hold one, doesn't stop a running line's ways.
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.w.settle_owed();
     let running = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.stored_paths(l), View::AsBuilt);
     let built = running(&a);
     assert!(built.iter().flatten().all(Option::is_some), "{built:?}");
-    crate::track::tests::set_old_station(&mut a.w, joint, crate::track::tests::old_station(40, "Mid", false, 0));
-    assert!(a.w.net.is_station(joint) && !a.w.net.station_built(joint));
-    assert_eq!(running(&a), built);
 
-    // Every platform lit and trains turning on two at W: the track they arrive on is the limit, not the stations.
+    // Every platform lit: with the track paired with the one they arrive on not built, the others stay.
     let mut d = a.w.net.line_data(l).unwrap();
     let last = d.circuit.runs()[0].len() - 1;
     let all = a.w.net.station_places(es).into_iter().fold(0, |keys, p| keys | 1u16 << p);
     d.circuit.change_stop(0, last, |s| s.light(all));
     assert_eq!(a.run(crate::track::world::Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let used = a.w.net.edge_recs[e as usize].slot_of(crate::track::net::path_key(*a.w.net.line_path(l).last().unwrap())).unwrap() as usize;
+    let pair = crate::track::net::other_platform_slot(&a.w.net, es, e, used).unwrap();
+    let places = |a: &TrackApi| crate::track::service::build_line(&a.w.net, l).ends[0].places();
+    assert_eq!(places(&a), 7);
+    a.w.net.edge_recs[e as usize].recs_mut()[pair].planned = true;
+    assert_eq!(places(&a), 6);
+    a.w.net.edge_recs[e as usize].recs_mut()[pair].planned = false;
+
+    // An unbuilt station on the joint before the X, as an old save can hold one, doesn't stop a running line's ways.
+    crate::track::tests::set_old_station(&mut a.w, joint, crate::track::tests::old_station(40, "Mid", false, 0));
+    assert!(a.w.net.is_station(joint) && !a.w.net.station_built(joint));
+    assert_eq!(running(&a), built);
+
+    // Trains turning on two at W too: the track they arrive on is the limit, not the stations.
     assert_eq!(a.set_station_upgrade(&[w], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     crate::track::wasm::test_util::light_all_ends(&mut a);
     a.w.settle_owed();

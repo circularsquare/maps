@@ -94,8 +94,8 @@ pub struct EndTurn {
     pub station: Option<u32>,
     /// Arrival platform track key.
     pub arrival_key: Option<u8>,
-    /// The other platforms its trains use, each with a way in and out. Empty without a Terminal (E30) or a list
-    /// (`RunStop::lit`).
+    /// The other platforms its trains use, each with a way in and out. Empty without a Terminal (E30), or without a list
+    /// (`RunStop::lit`) at a station whose platforms name their tracks.
     pub alts: Vec<EndAlt>,
     /// Why its trains use one platform; `None` where they use more, the end has no list or no second platform, or
     /// neither a Terminal nor a crossover would open one.
@@ -299,10 +299,8 @@ impl Network {
             }
             let recs = &self.edge_recs[e_stub as usize];
             let slot_used = recs.slot_of(path_key(arrive))? as usize;
-            let slot_alt = other_platform_slot(self, station, e_stub, slot_used)?;
-            if (built_only && recs.recs()[slot_alt].planned) || !self.slot_has_platform(station, e_stub, slot_alt, built_only) {
-                return None;
-            }
+            let usable = |slot: usize| !(built_only && recs.recs()[slot].planned) && self.slot_has_platform(station, e_stub, slot, built_only);
+            let partner = other_platform_slot(self, station, e_stub, slot_used).filter(|&slot| usable(slot));
             let set = || stop.is_some_and(|s| s.stand().fixed());
             let lacks_room = |slot| {
                 let need = TurnNeed::at(self, station, e_stub, path_dir(arrive), slot_used, slot);
@@ -313,7 +311,7 @@ impl Network {
             if !self.turns_back(arrive, depart) {
                 // reversing before it is back at the station: the turn was moved past it (a loop reverses nowhere)
                 let moved = || line[1].windows(2).take_while(|w| self.path_nodes(w[0]).1 != station).any(|w| self.turns_back(w[0], w[1]));
-                why = Some(if is_terminal && !set() && moved() && lacks_room(slot_alt) { EndWhy::NoRoom } else { EndWhy::Past });
+                why = partner.map(|slot| if is_terminal && !set() && moved() && lacks_room(slot) { EndWhy::NoRoom } else { EndWhy::Past });
                 return None;
             }
             if path_edge(depart) != e_stub || path_key(depart) != path_key(arrive) {
@@ -321,18 +319,21 @@ impl Network {
             }
             if !is_terminal {
                 // the game's words never offer a tram stop a terminal
-                why = (!self.tram_stop(station)).then_some(EndWhy::NoTerminal);
+                why = partner.filter(|_| !self.tram_stop(station)).map(|_| EndWhy::NoTerminal);
                 return None;
             }
-            let stop = stop.filter(|s| s.lit != 0)?;
             let side = self.arrive_side(arrive)?;
+            // (platforms that name no track can't be in a list: trains use the pair unless the player set the end)
+            let by_track = self.by_track(station);
+            let uses = |slot: usize, t: TrackId| if by_track {
+                stop.is_some_and(|s| self.arrive_place(station, side, t).is_some_and(|p| s.lights(p)))
+            } else {
+                partner == Some(slot) && !set()
+            };
             let mut listed: Vec<(usize, TrackId)> = self
                 .piece_tracks(e_stub)
-                .filter(|&t| self.arrive_place(station, side, t).is_some_and(|p| stop.lights(p)))
                 .filter_map(|t| Some((recs.slot_of(self.track(t).key)? as usize, t)))
-                .filter(|&(slot, _)| {
-                    slot != slot_used && !(built_only && recs.recs()[slot].planned) && self.slot_has_platform(station, e_stub, slot, built_only)
-                })
+                .filter(|&(slot, t)| slot != slot_used && usable(slot) && uses(slot, t))
                 .collect();
             listed.sort_unstable_by_key(|x| x.0);
             let tracks: Vec<TrackId> = listed.iter().map(|x| x.1).collect();

@@ -358,11 +358,8 @@ impl TrackRemap {
         if let Some((side, place)) = self.stop_place(s.node, s.side, s.place) {
             s.put(s.node, side, place);
         }
-        // (a list goes with the stop's own platform)
         s.lit = 0;
-        if s.place.is_some() == was.place.is_some() {
-            s.light(lit);
-        }
+        s.light(lit);
         *s != was
     }
 

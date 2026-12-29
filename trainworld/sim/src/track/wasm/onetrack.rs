@@ -205,8 +205,14 @@ impl TrackApi {
         let cx = crate::track::complexes::ComplexesOnce::new();
         for (l, mut d, running) in affected {
             let net = &self.w.net;
+            let old_runs = d.circuit.runs().clone();
+            if net.by_track(node) {
+                let there = net.station_places(node).into_iter().fold(0, |keys, p| keys | 1u16 << p);
+                d.circuit.each_stop(|s| if s.node == node { s.keep_listed(there) });
+            }
             // Q1 (notes/T-5416.md §2.3): a stop whose run's arrival side has no platform left leaves that run, Auto or
             // Pinned; a Pinned stop also goes with its own platform, while an Auto one is settled again (stale place cleared).
+            // A listed stop goes when trains can come to none of its platforms from either side.
             let stop_valid = |rs: &crate::track::runs::RunStop| -> bool {
                 if rs.node != node {
                     return true;
@@ -214,12 +220,15 @@ impl TrackApi {
                 if !net.node_ok(node) || !net.is_station(node) {
                     return false;
                 }
+                if rs.lit != 0 && net.by_track(node) {
+                    return (0..2).any(|side| net.reachable_places(node, side).into_iter().any(|p| rs.lights(p)));
+                }
                 if rs.side >= 2 {
                     return true;
                 }
                 if net.by_track(node) {
                     let sp = net.reachable_places(node, rs.side);
-                    !sp.is_empty() && (!rs.is_pinned() || rs.any_place(|p| sp.contains(&p)))
+                    !sp.is_empty() && (!rs.is_pinned() || rs.place.is_none_or(|p| sp.contains(&p)))
                 } else {
                     net.one_side(node).map_or(true, |w| w == rs.side)
                 }
@@ -231,7 +240,6 @@ impl TrackApi {
                 let once = net.runs_once(l, &d.stops, &d.path);
                 let back = net.line_back[l as usize].as_ref();
                 let back_path = net.back_path(l).unwrap_or_default();
-                let old_runs = d.circuit.runs().clone();
                 let hint = crate::track::runs::PathHint::Run0(&d.path, (!back_path.is_empty() && net.path_runs(&back_path)).then_some(&back_path));
                 let next_runs = crate::track::runs::autofill_in(net, d.circuit.runs(), &d.stops, d.one_way, hint, &cx);
                 if net.check_route_with(l, &d.stops, &d.path, once, back, net.line_rules(l), &next_runs).is_ok() {
@@ -258,10 +266,10 @@ impl TrackApi {
                         net.one_side(node).is_some_and(|w| w != rs.side)
                     };
                     if stale {
-                        // (what is left of a list waits for the new route)
-                        let left = net.station_places(node).into_iter().filter(|&p| rs.lights(p)).fold(0, |keys, p| keys | 1 << p);
+                        // (a list waits for the new route)
+                        let listed = rs.lit;
                         rs.put(node, crate::track::runs::EXACT_ONLY, None);
-                        rs.light(left);
+                        rs.light(listed);
                     }
                 }
             });

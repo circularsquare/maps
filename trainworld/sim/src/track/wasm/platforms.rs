@@ -118,9 +118,8 @@ impl OpenEnd {
     pub(super) fn open(&self, net: &Network, d: &mut LineData) {
         for (r, i) in self.visits() {
             let keys = net.end_pair(&d.circuit.runs()[r][i]);
-            let pin = if d.exact { Pin::Pinned } else { Pin::Auto };
             d.circuit.change_stop(r, i, |s| {
-                s.pin = pin;
+                s.pin = Pin::Pinned;
                 s.light(keys);
             });
         }
