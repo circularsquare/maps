@@ -489,7 +489,7 @@ impl<'a> Poly<'a> {
         for (i, p) in pts.iter().enumerate() {
             if i > 0 {
                 let q = pts[i - 1];
-                let dx = if crate::track::frame::SEAM_OPEN { net.step_x(q[0], p[0]) } else { p[0] - q[0] };
+                let dx = if net.seam_moves() { net.step_x(q[0], p[0]) } else { p[0] - q[0] };
                 let d = dx.hypot(p[1] - q[1]) / net.k_at(0.5 * (p[1] + q[1]));
                 g += d;
                 r += d * road_factor(kinds.get(i).copied().unwrap_or(0));

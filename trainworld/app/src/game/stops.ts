@@ -5,6 +5,7 @@
 
 import { t } from "../i18n";
 import { groundDist, groundScale } from "./coords";
+import { nearX, worldStep } from "./frame";
 import { busPlaces } from "./busLinks";
 import { runsOf } from "./lineRuns";
 import { checkPatches, freshly, freshNow, sameBuilt, worldDiff } from "./worldDiff";
@@ -42,7 +43,9 @@ function namedNear(stations: readonly StationInput[], x: number, y: number, r: n
     namedGrids.set(stations, g);
   }
   const out: number[] = [];
-  for (let cx = Math.floor((x - r) / NAMED_CELL); cx <= Math.floor((x + r) / NAMED_CELL); cx++)
+  const xs = [x];
+  for (const e of [x - r, x + r]) if (worldStep(e) !== e) xs.push(x + worldStep(e) - e); // (those over 180 are on the other side)
+  for (const x of xs) for (let cx = Math.floor((x - r) / NAMED_CELL); cx <= Math.floor((x + r) / NAMED_CELL); cx++)
     for (let cy = Math.floor((y - r) / NAMED_CELL); cy <= Math.floor((y + r) / NAMED_CELL); cy++) out.push(...(g.get(cellKey(cx, cy)) ?? []));
   return out.sort((a, b) => a - b).map((i) => stations[i]);
 }
@@ -62,7 +65,7 @@ function namedBus(w: WorldView, b: NonNullable<LineStats["bus"]>, plain: string)
     if (w.save.keeps) {
       const rk = KEEP_M * groundScale(p.y) * 1.1;
       for (const k of w.save.keeps) {
-        if (!k.name || Math.abs(k.x - p.x) > rk || Math.abs(k.y - p.y) > rk) continue;
+        if (!k.name || Math.abs(worldStep(k.x - p.x)) > rk || Math.abs(k.y - p.y) > rk) continue;
         const d = groundDist(k.x, k.y, p.x, p.y);
         if (d <= away) { away = d; kept = k.name; keep = k; }
       }
@@ -73,7 +76,8 @@ function namedBus(w: WorldView, b: NonNullable<LineStats["bus"]>, plain: string)
       if (d < best) { best = d; near = s.name; }
     }
     stops.push({ id, stop, name: kept || (near ? t("world.busStopNear", { name: near }) : plain), custom: !!kept, keep });
-    box[0] = Math.min(box[0], p.x - r); box[1] = Math.min(box[1], p.y - r); box[2] = Math.max(box[2], p.x + r); box[3] = Math.max(box[3], p.y + r);
+    const x = nearX(p.x, b.stops[0].x);
+    box[0] = Math.min(box[0], x - r); box[1] = Math.min(box[1], p.y - r); box[2] = Math.max(box[2], x + r); box[3] = Math.max(box[3], p.y + r);
   }
   return { bus: b, plain, keeps: w.save.keeps, box, stops };
 }
@@ -95,7 +99,7 @@ function stopsOf(w: WorldView) {
   for (const [lid, st] of Object.entries(w.lineStats)) {
     if (!st.bus) continue;
     let e = d ? was!.lines.get(lid) : undefined;
-    if (!e || e.bus !== st.bus || e.plain !== plain || e.keeps !== w.save.keeps || moved.some(([x, y]) => x >= e!.box[0] && x <= e!.box[2] && y >= e!.box[1] && y <= e!.box[3])) { e = namedBus(w, st.bus, plain); busKept = false; }
+    if (!e || e.bus !== st.bus || e.plain !== plain || e.keeps !== w.save.keeps || moved.some(([at, y]) => { const x = nearX(at, (e!.box[0] + e!.box[2]) / 2); return x >= e!.box[0] && x <= e!.box[2] && y >= e!.box[1] && y <= e!.box[3]; })) { e = namedBus(w, st.bus, plain); busKept = false; }
     lines.set(lid, e);
   }
   // T-4284: the last world's stops with the stations its diff names laid in, while every bus line's stops are as they were

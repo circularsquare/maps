@@ -68,7 +68,28 @@ export function greatCircleM(lng1: number, lat1: number, lng2: number, lat2: num
 
 /** A step east in world metres (the Mercator frame), the short way round. */
 export const worldStep = (dx: number): number => dx - WORLD_M * Math.round(dx / WORLD_M);
+/** The copy of plane x nearest `by`, x itself where that is the nearest. */
+export const nearX = (x: number, by: number): number => x - WORLD_M * Math.round((x - by) / WORLD_M);
 const WORLD_M = 2 * Math.PI * EARTH_R;
+
+// The track model may cut the world elsewhere than at 180 (docs/world.md "The seam", sim `frame::seam_open`): its x then runs
+// on past 180. The clock worker makes map positions of that as it comes, so that no piece is torn, and folds every x it posts
+// in metres, so the page never knows of it.
+/** sim `frame::WORLD_W` */
+const PLANE_W = 40_030_228.884;
+/** A stored world x in -180 to 180 (sim `frame::fold`): itself, to the bit, when it is. */
+export const foldX = (x: number): number =>
+  x >= -PLANE_W / 2 && x <= PLANE_W / 2 ? x : Math.round((x - Math.floor((x + PLANE_W / 2) / PLANE_W) * PLANE_W) * 1000) * 0.001;
+/** The points of one thing, x every `stride` numbers of `rows` from `from`, moved whole in place so that the first is folded:
+ * one over 180 runs on past it. `stored`: on the model's millimetres, not worked out along a curve. */
+export function foldRows<T extends Float64Array | number[]>(rows: T, stride: number, from = 0, to = rows.length, stored = false): T {
+  const worlds = from < to ? Math.floor((rows[from] + PLANE_W / 2) / PLANE_W) : 0;
+  if (worlds) for (let k = from; k < to; k += stride) {
+    const x = rows[k] - worlds * PLANE_W;
+    rows[k] = stored ? Math.round(x * 1000) * 0.001 : x;
+  }
+  return rows;
+}
 
 const cache = new Map<string, Frame>();
 
@@ -93,7 +114,7 @@ function merc({ lon, lat }: FrameSpec): Frame {
   };
   return {
     kind: "merc", lon, lat, fromLonLat, fromLonLatNear: fromLonLat,
-    toLonLat: (x, y) => [x / (EARTH_R * RAD), Math.atan(Math.sinh(y / EARTH_R)) / RAD],
+    toLonLat: (x, y) => [foldX(x) / (EARTH_R * RAD), Math.atan(Math.sinh(y / EARTH_R)) / RAD],
     scaleAt: (lat) => { const k = 1 / Math.cos(lat * RAD); return [k, k]; },
   };
 }

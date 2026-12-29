@@ -210,7 +210,7 @@ pub fn piece_cells(p: &Piece, out: &mut Vec<(i32, i32)>) {
 }
 
 /// T-4248: box `b`, and its copy a world over when it reaches past the Mercator plane's seam,
-/// so track on either side of 180 degrees shares cells (frame::SEAM_OPEN).
+/// so track on either side of 180 degrees shares cells (frame::seam_open).
 fn seam_copies(b: [f64; 4]) -> impl Iterator<Item = [f64; 4]> {
     let shift = if b[2] >= WORLD_W / 2.0 {
         -WORLD_W

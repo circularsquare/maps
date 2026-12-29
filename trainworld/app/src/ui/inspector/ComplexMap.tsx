@@ -15,6 +15,7 @@ import { figuresFit, runStops, stretchIndex } from "../../game/lineRuns";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useLatestAnswer } from "../useClockQuery";
 import { complexTransfers, demandView, lineDemand, type LineDemand } from "../../game/demand";
+import { nearX, worldStep } from "../../game/frame";
 import { count, length, scaleBars } from "../../game/format";
 import { segmentGap } from "../../game/complexes";
 import type { LineInput, StationInput } from "../../game/types";
@@ -78,7 +79,8 @@ function overlaps(st: StationInput[]): Map<string, StationInput[]> {
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   const ends = st.map((s) => {
     const h = s.length / 2, dx = Math.cos(s.heading) * h, dy = Math.sin(s.heading) * h;
-    return [s.x - dx, s.y - dy, s.x + dx, s.y + dy];
+    const x = nearX(s.x, st[0].x);
+    return [x - dx, s.y - dy, x + dx, s.y + dy];
   });
   for (let i = 0; i < n; i++)
     for (let j = i + 1; j < n; j++) {
@@ -100,10 +102,14 @@ function platforms(members: string[]): Map<string, { a: [number, number]; b: [nu
   const n = live.overlay?.renderer.net;
   if (!n) return out;
   const o = (n.anchor ?? anchor()).merc, S = n.stations, sh = n.stationShape, ax = n.stationAxis;
+  let first: number | undefined;
   for (const m of members) {
     const i = stationIndexOf(n, m);
     if (i < 0) continue;
-    const cx = S[i * 3] + (sh?.[i * 4] ?? 0), cy = S[i * 3 + 1] + (sh?.[i * 4 + 1] ?? 0);
+    let cx = S[i * 3] + (sh?.[i * 4] ?? 0);
+    first ??= cx;
+    cx -= EARTH_C * Math.round((cx - first) / EARTH_C); // (all of them on one side of the world, however the anchor holds them)
+    const cy = S[i * 3 + 1] + (sh?.[i * 4 + 1] ?? 0);
     const dx = ax?.[i * 2] ?? 0, dy = ax?.[i * 2 + 1] ?? 0;
     const at = (x: number, y: number): [number, number] => [o[0] + x / EARTH_C, o[1] + y / EARTH_C];
     out.set(m, { a: at(cx - dx, cy - dy), b: at(cx + dx, cy + dy), half: (sh?.[i * 4 + 3] ?? 0) / EARTH_C });
@@ -266,7 +272,7 @@ export function ComplexMap({ id, members, stations, lines, now, onOpen }: {
   const links = (world.value?.save.links ?? []).filter(([a, b]) => inside.has(a) && inside.has(b) && plat.has(a) && plat.has(b)).map(([a, b]) => {
     const sa = stations.get(a)!, sb = stations.get(b)!, pa = plat.get(a)!, pb = plat.get(b)!;
     const [x1, y1] = px([(pa.a[0] + pa.b[0]) / 2, (pa.a[1] + pa.b[1]) / 2]), [x2, y2] = px([(pb.a[0] + pb.b[0]) / 2, (pb.a[1] + pb.b[1]) / 2]);
-    return { x1, y1, x2, y2, title: tr("complexMap.linked", { a: sa.name, b: sb.name, length: length(Math.hypot(sa.x - sb.x, sa.y - sb.y)) }) };
+    return { x1, y1, x2, y2, title: tr("complexMap.linked", { a: sa.name, b: sb.name, length: length(Math.hypot(worldStep(sa.x - sb.x), sa.y - sb.y)) }) };
   });
 
   // the selected station's platform last, so its hover wins where platforms cross

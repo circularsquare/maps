@@ -306,13 +306,15 @@ export function packLocal(x: number, y: number): [number, number] {
 }
 export function anchorSpec() {
   const a = anchor();
-  return { lng: a.lng, lat: a.lat, version: a.version, round: a.round };
+  return { lng: a.lng, lat: a.lat, version: a.version, round: a.round, cut: a.cut };
 }
 
 /** Owned mutable clock-worker core state. */
 export const cs = {
   /** Includes changes outside edits so an older state cannot clear a later re-price or station name. */
   changes: 0,
+  /** the anchors made as the cut moved since the page last asked for one (`askedAnchor`) */
+  anchorAhead: 0,
   api: null as TrackApi | null,
   frame: getWorldFrame(),
   epoch: NaN,

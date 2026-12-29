@@ -35,8 +35,11 @@ export interface Anchor {
   merc: [number, number];
   version: number;
   /** For a view over 180: places are held the short way round from the anchor, where any other holds them at their
-   * longitude from -180 to 180. */
+   * longitude from -180 to 180. Where the network is cut elsewhere, for every view. */
   round: boolean;
+  /** The longitude the network is cut at, the track model's seam (docs/world.md "The seam"): -180 but for one with track over
+   * 180, which `WORLD_ANCHOR` holds from there eastward. */
+  cut: number;
 }
 
 function mercY(lat: number) {
@@ -44,15 +47,24 @@ function mercY(lat: number) {
   return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
 }
 
-export function makeAnchor(lng: number, lat: number, version: number, round = false): Anchor {
-  return { lng, lat, merc: [(lng + 180) / 360, mercY(lat)], version, round };
+export function makeAnchor(lng: number, lat: number, version: number, round = false, cut = -180): Anchor {
+  return { lng, lat, merc: [(lng + 180) / 360, mercY(lat)], version, round, cut };
 }
 
 /** Local units from a place `x` east of anchor `a` to where `a` holds it. */
-const toHeld = (x: number, a: Anchor) => (a.round ? -EARTH_C * Math.round(x / EARTH_C) : 0);
+const toHeld = (x: number, a: Anchor) =>
+  a.round ? -EARTH_C * Math.round(x / EARTH_C) : a.cut === -180 ? 0 : -EARTH_C * Math.floor(a.merc[0] + x / EARTH_C - (a.cut + 180) / 360);
 
-/** Layout measures from the equator so its distances and cache keys survive a camera move. */
-export const WORLD_ANCHOR = makeAnchor(0, 0, 0);
+/** Layout measures from the equator so its distances and cache keys survive a camera move. World units: the clock worker keeps
+ * the network in them, cut where the track model has it cut, so that every piece is whole in them (`cutWorld`). */
+export let WORLD_ANCHOR = makeAnchor(0, 0, 0);
+/** The world units from now on are of a network cut at `cut`. */
+export function cutWorld(cut: number) {
+  WORLD_ANCHOR = makeAnchor(0, 0, 0, false, cut);
+}
+/** In the clock worker: a draw anchor for the network in hand. One cut elsewhere than at 180 is always held round it. */
+export const netAnchor = (lng: number, lat: number, version: number, round = false): Anchor =>
+  makeAnchor(lng, lat, version, round || WORLD_ANCHOR.cut !== -180, WORLD_ANCHOR.cut);
 
 /** What a map shows, as degrees west, south, east, north, `pad` more each way. Over 180 a side runs on past it: compare
  * with `boxHolds` and `boxesMeet` (game/frame.ts). */
@@ -162,12 +174,15 @@ export function anchorGrid(lng: number, lat: number): [number, number] | null {
 const AHEAD_DEG = 40;
 
 /** Where the anchor should go for a view centred at (lng, lat) at `zoom`, `width` degrees wide, or null to stay at `a`.
- * `moving`: only where a narrow view comes to 180. */
+ * `moving`: only where a narrow view comes to 180. A network cut elsewhere (`Anchor.cut`) is held round every anchor, and for
+ * a view as wide as the world round longitude 0, so at -180 to 180 as any other. */
 export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor, width = 0, moving = false): Pick<Anchor, "lng" | "lat" | "round"> | null {
   const grid = anchorGrid(lng, lat);
   if (!grid) return null;
   const turnTo = (d: number) => Math.abs(d - 360 * Math.round(d / 360)), ahead = width < AHEAD_DEG;
-  const round = width < 360 && turnTo(lng - 180) < (ahead ? width : width / 2);
+  const cut = a.cut !== -180;
+  if (cut && width >= 360) return moving || (a.round && a.lng === 0) ? null : { lng: 0, lat: grid[1], round: true };
+  const round = cut || (width < 360 && turnTo(lng - 180) < (ahead ? width : width / 2));
   const holds = a.round ? width < 360 && turnTo(lng - a.lng) + width / 2 <= 180 : !round;
   const to = { lng: grid[0], lat: grid[1], round };
   if (to.lng === a.lng && to.lat === a.lat && round === a.round) return null;
@@ -178,10 +193,21 @@ export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor, 
   return to;
 }
 
+/** Longitudes for a box round places of the drawn network, held from where it is cut open eastward (docs/world.md "The seam"). */
+export const fromCut = (lng: number[], a: Anchor = current): number[] => (a.cut === -180 ? lng : lng.map((l) => (l < a.cut ? l + 360 : l)));
+/** An anchor the page asked for, as the clock worker takes it: null for one overtaken by an anchor of the worker's own. `ahead`:
+ * how many versions `held` is past the last the page can have known, one for each time the cut moved since; what it asks for
+ * then is still where the view is. */
+export function askedAnchor(to: Pick<Anchor, "lng" | "lat" | "version" | "round">, held: Anchor, ahead: number): Anchor | null {
+  return to.version > held.version - ahead ? netAnchor(to.lng, to.lat, Math.max(to.version, held.version + 1), to.round) : null;
+}
+/** Longitudes of places one after the other along a line, each the short way from the last, so past 180 where the line is. */
+export const alongLine = (lng: readonly number[]): number[] => lng.reduce<number[]>((out, l) => (out.push(out.length ? lonOn(l, out[out.length - 1]) : l), out), []);
+const lonOn = (l: number, by: number) => l + 360 * Math.round((by - l) / 360);
 /** A step east in world or local units, the short way round. */
 export const eastStep = (dx: number): number => dx - EARTH_C * Math.round(dx / EARTH_C);
 /** The local x of the west edge of the world as anchor `a` holds it; the east one is EARTH_C on. */
-export const westEdge = (a: Anchor = current): number => (a.round ? -EARTH_C / 2 : -a.merc[0] * EARTH_C);
+export const westEdge = (a: Anchor = current): number => (a.round ? -EARTH_C / 2 : ((a.cut + 180) / 360 - a.merc[0]) * EARTH_C);
 /** Where a leg from local (x0, y0) to (x1, y1) leaves the world as anchor `a` holds it and where it comes back in, or null
  * for one that stays inside. A ferry's points are held one by one, so a leg over that edge is drawn in two pieces. */
 export function tornAt(x0: number, y0: number, x1: number, y1: number, a: Anchor = current): { out: number; back: number; y: number } | null {
@@ -221,7 +247,7 @@ export function localToMerc(x: number, y: number, a: Anchor = current): [number,
 export function toLngLat(x: number, y: number, a: Anchor = current): [number, number] {
   const [mx, my] = localToMerc(x, y, a);
   const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * my))) * 180) / Math.PI;
-  return [(a.round ? mx - Math.floor(mx) : mx) * 360 - 180, lat];
+  return [(a.round || a.cut !== -180 ? mx - Math.floor(mx) : mx) * 360 - 180, lat];
 }
 
 /** Column-major 4x4: local units of anchor `a` -> mercator 0..1. */
@@ -243,7 +269,7 @@ export function kAtY(y: number, a: Anchor = current): number {
  * `from`'s units, near `x` there, to get `to`'s. */
 export function anchorShift(from: Anchor, to: Anchor, x = 0): [number, number] {
   const dx = (from.merc[0] - to.merc[0]) * EARTH_C;
-  const held = to.round ? toHeld(x + dx, to) : from.round ? -EARTH_C * Math.floor(from.merc[0] + x / EARTH_C) : 0;
+  const held = to.round || to.cut !== -180 ? toHeld(x + dx, to) : from.round || from.cut !== -180 ? -EARTH_C * Math.floor(from.merc[0] + x / EARTH_C) : 0;
   return [dx + held, (from.merc[1] - to.merc[1]) * EARTH_C];
 }
 /** Local units per metre of ground at a latitude. */

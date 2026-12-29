@@ -1,7 +1,7 @@
 // The state built for the main thread, and sending it (T-2374).
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
-import { anchor, EARTH_C, eastStep, kAtY, worldToLocal, WORLD_ANCHOR, toLocal, writeLocal } from "../map/geo";
+import { anchor, cutWorld, EARTH_C, eastStep, kAtY, netAnchor, setAnchor, worldToLocal, westEdge, WORLD_ANCHOR, toLocal, writeLocal } from "../map/geo";
 import { mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { BUSY_MS } from "../game/busy";
@@ -99,7 +99,8 @@ function readRun(a: TrackApi, id: number, run: number, k0 = 0, k1 = 0xffffffff, 
   }
   const bends = bendsOf(raw.subarray(1 + count * 3), m);
   // a ferry over 180 runs on in the sim; here each sample is at its own place in the world
-  for (let i = k0 * 3, end = i + count * 3; i < end; i += 3) m[i] = eastStep(m[i]);
+  const middle = westEdge(WORLD_ANCHOR) + EARTH_C / 2;
+  for (let i = k0 * 3, end = i + count * 3; i < end; i += 3) m[i] -= EARTH_C * Math.round((m[i] - middle) / EARTH_C);
   return { m, count, bends };
 }
 
@@ -134,6 +135,17 @@ function bendTables(nSamples: number, runs: [number, Float32Array][]): { sampleB
     at += m;
   }
   return { sampleBend, bends: at * 3 === bends.length ? bends : bends.slice(0, at * 3) };
+}
+/** Whether the track model has cut the world elsewhere since this was last asked (docs/world.md "The seam"): everything kept in
+ * world units is then read again, and the next state is a whole one. */
+export function followSeam(): boolean {
+  const cut = cs.api!.seam_lon(), a = anchor();
+  if (cut === WORLD_ANCHOR.cut && cut === a.cut) return false;
+  cutWorld(cut);
+  cs.anchorAhead++;
+  setAnchor(netAnchor(a.lng, a.lat, a.version + 1, a.round));
+  forget(true);
+  return true;
 }
 export function forget(all = false) {
   if (all) {
@@ -667,6 +679,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     return start;
   }
   const a = cs.api!;
+  followSeam();
   if (!rowsOnly) {
     cs.timing.sAhead = cs.timing.sKeptAhead = cs.timing.nAhead = 0;
     if (pieces) {

@@ -425,6 +425,8 @@ export type ToClock =
       maskWaitMs?: number;
       /** T-3773: the next game opened panics after its decode, for checks (dev server, `?debug=1&loadPanic=1`); "late": the first load after the game has opened (T-3788) */
       loadPanic?: boolean | "late";
+      /** T-4248 (`?debug=1&seam=<longitude>`): the track model cuts every network there, where it can, instead of at 180 */
+      seam?: number;
       /** T-3869, checks (dev server, `?debug=1&saveRoom=`): the buffers a save asks for refused as a browser short of
        * memory refuses them, "big" those of 1 MB or more, "all" every one, until the page has made room ("roomMade") */
       saveRoom?: "big" | "all";

@@ -2,7 +2,7 @@
 // import/export whole-game handlers extracted from workers/clock.worker.ts (T-5109).
 import { knownPurchases } from "../game/shop";
 import { TrackApi } from "../wasm/track/sim";
-import { anchor, anchorGrid, EARTH_C, makeAnchor, setAnchor, toLocal, westEdge } from "../map/geo";
+import { anchor, anchorGrid, EARTH_C, makeAnchor, netAnchor, setAnchor, toLocal, westEdge } from "../map/geo";
 import { CITIES, cityWithin, isCity, WORLD_ID } from "../game/cities";
 import { MERC_FRAME_KIND } from "../game/frame";
 import { activeBuilds, inactiveAt, inactiveCities, isActive } from "../game/inactiveCities";
@@ -175,6 +175,12 @@ async function drawSummary(): Promise<SlotSummary> {
   await Promise.race([cs.outlinesRead, new Promise((go) => setTimeout(go, 3000))]);
   await afterRebuild();
   const a = cs.api!;
+  // A network cut elsewhere than at 180 (docs/world.md "The seam") is drawn whole, held from there eastward. Nothing waits
+  // before `anchorBack`.
+  const drawAnchor = anchor(), { lng: lng0, lat: lat0, cut } = drawAnchor;
+  let moved = cut !== -180;
+  if (moved) setAnchor(makeAnchor(lng0 < cut ? lng0 + 360 : lng0, lat0, drawAnchor.version, false, cut));
+  const anchorBack = () => { if (moved) setAnchor(drawAnchor); moved = false; };
   const ni = a.nodes_info();
   const byCity = new Map<string, number>();
   const stationXY: { city: string | null; x: number; y: number }[] = [], cityAt = new Map<string, number>();
@@ -207,7 +213,7 @@ async function drawSummary(): Promise<SlotSummary> {
   };
   try {
     // T-3705: a browser that makes up a canvas's pixels gets no picture rather than a made-up one
-    if (typeof OffscreenCanvas === "undefined" || !canvasReadsTrue()) return summary;
+    if (typeof OffscreenCanvas === "undefined" || !canvasReadsTrue()) return anchorBack(), summary;
     // track (grey) and each line's route (its colour), in local units: what the renderer draws
     const track: ArrayLike<number>[] = [];
     const ei = a.edges_info();
@@ -236,6 +242,7 @@ async function drawSummary(): Promise<SlotSummary> {
     // with a ferry that runs on over 180, or a city on both sides of it, each piece is held on the side of the world nearest the rest
     const west = westEdge();
     over ||= drawn.some((p) => p.box[0] < west - 1 || p.box[2] > west + EARTH_C + 1);
+    anchorBack();
     const middle = (b: Box) => (b[0] + b[2]) / 2;
     const east = (b: Box, to: Box) => (over ? EARTH_C * Math.round((middle(to) - middle(b)) / EARTH_C) : 0);
     const all = drawn.slice(1).reduce<Box>((b, { box }) => {
@@ -308,7 +315,7 @@ async function drawSummary(): Promise<SlotSummary> {
     let bin = "";
     for (let k = 0; k < png.length; k += 0x8000) bin += String.fromCharCode(...png.subarray(k, k + 0x8000));
     summary.thumb = "data:image/png;base64," + btoa(bin);
-  } catch { /* no picture */ }
+  } catch { anchorBack(); /* no picture */ }
   return summary;
 }
 
@@ -393,7 +400,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
     // Start the first network on the busiest station cell so the first deep zoom avoids a full re-anchor.
     const at = busiestAnchorCell(st);
     const cur = anchor();
-    if (at && (at[0] !== cur.lng || at[1] !== cur.lat)) setAnchor(makeAnchor(at[0], at[1], cur.version + 1));
+    if (at && (at[0] !== cur.lng || at[1] !== cur.lat)) (cs.anchorAhead = 0), setAnchor(netAnchor(at[0], at[1], cur.version + 1));
     send({ kind: "stationsAhead", ...activeStations(st.slice(3), TrackApi.save_line_stops(net)), fine: cs.demandFine?.filter(isActive) ?? null, built: cs.demandBuilt ? activeBuilds(cs.demandBuilt) : null, home: h.home, costs: cs.demandCosts ?? null });
   }
   // T-1539: the demand result kept for this save's network can show while the network is worked out

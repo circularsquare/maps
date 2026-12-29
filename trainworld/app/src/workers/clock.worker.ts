@@ -11,12 +11,12 @@ import { checkPlaceLayout } from "../map/linePlace";
 import init, { set_heap_step, TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import trackWasmUrl from "../wasm/track/sim_bg.wasm?url";
 import { initWasm } from "./wasmInit";
-import { anchor, makeAnchor, setAnchor } from "../map/geo";
+import { anchor, askedAnchor, setAnchor } from "../map/geo";
 import { isCity, zonesTouching } from "../game/cities";
 import { setDataBase } from "../game/dataBase";
 import { dataFilesFrom } from "../game/dataFiles";
 import { blocksTouching } from "../game/terrainBlocks";
-import { M_PER_DEG, MERC_FRAME_KIND, mercK } from "../game/frame";
+import { foldRows, M_PER_DEG, MERC_FRAME_KIND, mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { editViolations, invariants } from "../game/invariants";
 import { strengths } from "../game/moneyTiming";
@@ -42,7 +42,7 @@ import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_BOX_HEADER, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
-import { forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
+import { followSeam, forget, game, mainState, planeToLocal, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
 import { whenPlaced, type PlacePass } from "./linePlaces";
 import { bookTrains, canSettle, gameNow, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
 import { regionEntries } from "./ledgerStore";
@@ -54,7 +54,7 @@ import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } fro
 import { postCfg, postDiagram, posted, postWhole } from "./clockPost";
 import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
-import { handleQuery } from "./clockQueries";
+import { handleQuery, stationPicture } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
 import { takeFeed } from "./clockWorked";
 
@@ -294,6 +294,7 @@ async function dispatch(msg: ToClock) {
       // its decoder leaves over are a newer build's, as the load finds them
       setNetworkCheck((track) => !/^TWT[4-7]$/.test(new TextDecoder().decode(track.subarray(0, 4))) ? "intact"
         : TrackApi.save_stations(track).length < 3 ? "damaged" : TrackApi.save_unread(track) > 0 ? "other" : "intact");
+      if (msg.seam !== undefined) TrackApi.put_first_seam(msg.seam);
       const model = newModel();
       if (msg.invariants) startInvariants();
       loadHolidays(sendTrips);
@@ -771,7 +772,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     const info = a.crossover_offer_info();
     const savedS = a.crossover_offer_saved_s();
     if (info.length < 3 || (r === 0 && !(savedS > 0))) return;
-    return { line: info[0], count: info[1], price: info[2], verts: Array.from(a.crossover_offer_verts()), ...(savedS > 0 ? { savedS } : {}) };
+    return { line: info[0], count: info[1], price: info[2], verts: foldRows(Array.from(a.crossover_offer_verts()), 4), ...(savedS > 0 ? { savedS } : {}) };
   };
   let crossoverOffer: ReturnType<typeof readOffer>;
   const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, issueNodes, charge, purchase, line, node, stations, paid: paidFor(op), skipped, pasted, crossovers, crossoverOffer, autoSpaceWhy, clickTier, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
@@ -781,6 +782,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   }
   if (r === 0) successfulEdits++;
   placedNameless(a, msg.op, game);
+  const cutMoved = followSeam();
   // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
   // T-4170: and whether a network follows (`later`'s `net` below: none for a service edit or a rename sent as rows)
   const word = wordAfter(a, op, applied, posted, before, charge);
@@ -795,7 +797,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   let settled = false;
   // A new line needs settled services for a full map patch. Its word and panel rows can go ahead.
   const owedRows = TRAITS[op.op].rowsFirst && a.owes();
-  const skipPatch = service || named || msg.rows || owedRows;
+  const skipPatch = cutMoved || service || named || msg.rows || owedRows;
   // The line's stops and path go ahead of the trains it owes, and the answer with them: a stop click, and an undo or redo of one
   // whose trains aren't worked out.
   const stopsFirst = !!TRAITS[op.op].lineStops || (op.op === "undo" || op.op === "redo") && a.owes_trains();
@@ -805,7 +807,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   if (import.meta.env.DEV && !patch && !skipPatch) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
   const picture = msg.picture;
   if (patch && picture && (patch.nodes.some(n => picture.stations.includes(n.id)) || patch.goneNodes.some(id => picture.stations.includes(id)))) {
-    word.picture = { id: picture.id, data: new Float64Array(a.station_picture(picture.node)) };
+    word.picture = { id: picture.id, data: stationPicture(a, picture.node) };
   }
   const patchFirst = !!patch && TRAITS[op.op].patchFirst;
   if (patchFirst) word.canRedo = a.can_redo();
@@ -952,7 +954,7 @@ async function handlePreviewTrack(msg: Extract<ToClock, { kind: "preview" | "pre
     dots.set([x, y, dotRows[k + 2]], k);
   }
   // I-6028: the reshape squares as the trial draws them, pack metres like `edge_pis`' so both reach the map one way
-  const corners = msg.kind === "preview" ? undefined : a.preview_corners();
+  const corners = msg.kind === "preview" ? undefined : foldRows(a.preview_corners(), 2, 0, undefined, true);
   send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, startRows, arc, anchor: anchor().version, marks, ...(ways ? { ways } : {}), ...(slotWays?.length ? { slotWays } : {}), ...(member ? { member: true as const } : {}), ...(offLine ? { offLine: true as const } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}), ...(dots.length ? { dots } : {}), ...(corners?.length ? { corners } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer, ...(startRows ? [startRows.buffer] : [])]);
 }
 
@@ -1218,9 +1220,11 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   anchor: (msg) => {
     // the view travelled far (T-307): every drawn position again, relative to the new anchor
-    if (msg.version > anchor().version) {
+    const a = askedAnchor(msg, anchor(), cs.anchorAhead);
+    if (a) {
       cs.timing = {};
-      setAnchor(makeAnchor(msg.lng, msg.lat, msg.version, msg.round));
+      cs.anchorAhead = a.version - msg.version;
+      setAnchor(a);
       redrawNetwork();
     }
   },
@@ -1233,6 +1237,8 @@ async function handleMessage(msg: ToClock) {
   cs.api.set_now(gameNow());
   const fn = MESSAGE_HANDLERS[msg.kind] as ((m: ToClock) => void | Promise<void>) | undefined;
   if (fn) await fn(msg);
+  // (a preview may move the seam: the network follows it)
+  if (cs.api && !cs.midLoad && followSeam()) sendState();
 }
 
 /** A node drag's preview (`TrackApi.preview_move_node`, T-093): every edge at the node, its

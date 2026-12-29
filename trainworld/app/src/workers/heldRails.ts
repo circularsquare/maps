@@ -4,7 +4,7 @@ import type { HeldBox, HeldOverlay } from "../game/types";
 import { facesBySlot, LAYOUT_EPS_M, offAlong, PLATFORM_POINTS, platformWayLine } from "../map/stationGeometry";
 import { oneBox, stationSpans } from "../map/trackStrokes";
 import type { ClockNode } from "./protocol";
-import { heldBox, railsByPiece, type PlaneRails } from "./railPolylines";
+import { foldRailRows, heldBox, railsByPiece, type PlaneRails } from "./railPolylines";
 
 export function heldFrame(box: HeldBox) {
   const way = "way" in box ? platformWayLine(box.way, box.x, box.y, mercK(box.y)) : undefined;
@@ -54,7 +54,9 @@ export function parseHeldRails(rows: Float64Array, node: (id: number) => ClockNo
   let k = 2;
   for (let i = 0; i < rows[1]; i++) {
     const id = rows[k++], len = rows[k++];
-    const r = railsByPiece(rows.subarray(k, k + len)).get(id)!;
+    const part = rows.subarray(k, k + len);
+    foldRailRows(part);
+    const r = railsByPiece(part).get(id)!;
     pieces.set(id, r);
     k += len;
   }

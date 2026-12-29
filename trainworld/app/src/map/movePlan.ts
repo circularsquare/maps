@@ -2,8 +2,9 @@
 // geometry (the sim's rails of the pieces it changes, station boxes), hit-testing, and planned handle positions.
 
 import { groundScale, packToLngLat } from "../game/coords";
+import { foldRows } from "../game/frame";
 import type { HeldBox, MovePlanAnchor, MovePlanEdge, MovePlanNode, MovePlanView, TrackEdge, TrackNode, WorldView } from "../game/types";
-import { railsByPiece, stationRow, type PlaneRails } from "../workers/railPolylines";
+import { foldRailRows, railsByPiece, stationRow, type PlaneRails } from "../workers/railPolylines";
 import { anchor, kAtY, toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
 import { drawnEdge } from "./networkEdges";
@@ -15,7 +16,8 @@ import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape,
 /** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */
 const ST_OFF = 8;
 
-/** Parse `TrackApi.move_plan_rows()` into a `MovePlanView`, or undefined when empty. */
+/** Parse `TrackApi.move_plan_rows()` into a `MovePlanView`, or undefined when empty. Every x in `rows` is put in -180 to 180
+ * on the way, each thing moved whole (`foldRows`): the clock worker reads them first and posts them so. */
 export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
   if (!rows || rows.length < 4) return undefined;
   const groupCount = rows[0], edgeCount = rows[1], nodeCount = rows[2], anchorCount = rows[3];
@@ -27,7 +29,7 @@ export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
   for (let i = 0; i < edgeCount && k + 5 < rows.length; i++) {
     const id = rows[k], root = rows[k + 1], off = rows[k + 2] !== 0, tracks = rows[k + 3], kind = rows[k + 4], n = rows[k + 5];
     k += 6;
-    const pts = rows.subarray(k, k + n * 3);
+    const pts = foldRows(rows.subarray(k, k + n * 3), 3);
     k += n * 3;
     const speeds = Float32Array.from(rows.subarray(k, k + Math.max(0, n - 1)));
     k += speeds.length;
@@ -44,7 +46,9 @@ export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
     k = next;
   }
   const nRails = rows[k] ?? 0;
-  const rails = railsByPiece(rows.subarray(k + 1, k + 1 + nRails));
+  const railRows = rows.subarray(k + 1, k + 1 + nRails);
+  foldRailRows(railRows);
+  const rails = railsByPiece(railRows);
   return { groupCount, edges, nodes, anchors, rails };
 }
 

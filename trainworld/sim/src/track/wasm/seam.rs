@@ -1,7 +1,7 @@
 //! T-4248: positions coming in from the page, and the seam (`Network::seam`) making room for them.
 
 use super::*;
-use crate::track::frame::{self, SEAM_OPEN, WORLD_W};
+use crate::track::frame::{self, WORLD_W};
 use crate::track::net::seam::{SEAM_GAP, SEAM_REACH};
 
 /// The x of each of `rows` of `wide` numbers, at `at`.
@@ -13,6 +13,21 @@ pub(super) fn xs_of(rows: &[f64], wide: usize, at: usize) -> Vec<f64> {
 pub(super) fn ring(mut xs: Vec<f64>) -> Vec<f64> {
     xs.extend(xs.first().copied());
     xs
+}
+
+#[wasm_bindgen]
+impl TrackApi {
+    /// `frame::put_first_seam`, for a developer: before a game is made or loaded.
+    pub fn put_first_seam(lon: f64) {
+        frame::put_first_seam(lon);
+    }
+
+    /// The longitude the network is cut at (`Network::seam`), -180 to 180: every x given out lies in the world's width east
+    /// of it, but a ferry's points and a port's berth, which run on.
+    pub fn seam_lon(&self) -> f64 {
+        let at = self.w.net.seam;
+        if at == frame::SEAM_180 { -180.0 } else { (at / frame::EARTH_R).to_degrees() }
+    }
 }
 
 impl TrackApi {
@@ -62,7 +77,7 @@ impl TrackApi {
     /// again if what it makes of them crosses the seam still (a loop, a flyover, the pieces at a moved node). None inside
     /// such an answer, where the call goes on as written, and in the game while the seam stays at 180.
     pub(super) fn entered<R>(&mut self, xs: &[f64], homed: impl Fn(&mut Self) -> R) -> Option<R> {
-        if !SEAM_OPEN || self.entering || !self.w.net.frame().scaled() {
+        if self.entering || !self.w.net.seam_moves() {
             return None;
         }
         self.entering = true;
@@ -130,13 +145,13 @@ impl TrackApi {
 
     /// Room for what `op` puts back or lays, before it does.
     pub(super) fn make_room_for_op(&mut self, op: &Op) {
-        if SEAM_OPEN && !self.entering && self.w.net.frame().scaled() {
+        if !self.entering && self.w.net.seam_moves() {
             let spans = self.w.net.op_spans(op);
             self.make_room_for(spans);
         }
     }
 
-    /// Cut the network's plane at `seam` instead (`frame::SEAM_OPEN`): the same network and the same trains, its points
+    /// Cut the network's plane at `seam` instead (`frame::seam_open`): the same network and the same trains, its points
     /// in the range from there.
     pub(crate) fn move_seam(&mut self, seam: f64) {
         self.pay_owed();

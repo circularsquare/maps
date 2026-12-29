@@ -3,6 +3,7 @@
 // carries trains b to a with right-hand running (the sim's `compile::default_way`), unless it runs ways of its own.
 
 import type { TrackEdge, WorldView } from "./types";
+import { lonGap } from "./frame";
 import { rightHand } from "./world";
 import type { OneTrack } from "../map/trackPick";
 import { pointAlong } from "../map/stationSnap";
@@ -30,7 +31,7 @@ export function defaultWay(slot: number, n: number, quadByDirection: boolean): 1
 export function boundOf(w: WorldView, e: TrackEdge, dir: 0 | 1): Bound {
   const a = w.nodes.get(dir === 0 ? e.a : e.b), b = w.nodes.get(dir === 0 ? e.b : e.a);
   if (!a || !b) return "east";
-  const east = (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), north = b.lat - a.lat;
+  const east = lonGap(a.lng, b.lng) * Math.cos((a.lat * Math.PI) / 180), north = b.lat - a.lat;
   return Math.abs(east) >= Math.abs(north) ? (east >= 0 ? "east" : "west") : north >= 0 ? "north" : "south";
 }
 

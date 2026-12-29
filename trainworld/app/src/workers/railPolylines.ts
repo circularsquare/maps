@@ -3,28 +3,31 @@ import { placeLooks, PLACE_STRIDE } from "../map/linePlace";
 // notes/T-5473-s5a.md) read for the clock worker: every rail, a line's entries over single-lead crossovers, and the
 // rows the I5 invariant checks.
 import { LANE_ONE } from "../map/networkTypes";
-import type { Frame } from "../game/frame";
+import { foldRows, foldX, type Frame } from "../game/frame";
 import type { TrackApi } from "../wasm/track/sim";
 import type { InvariantBreak } from "./protocolState";
 import { axisAngle, mixAxis } from "../map/bandConstants";
+import { PLATFORM_WAY_STRIDE } from "../map/stationGeometry";
 import { edgeBox, kAtY, WORLD_ANCHOR } from "../map/geo";
 import { sameBytes, sameNumbers } from "../same";
 import { backStretches, run0Stretch } from "../game/lineRuns";
 import type { ClockLine, DrawnLineRow, LineRails } from "./protocol";
 import type { HeldBox, MovePlanAnchor, MovePlanNode } from "../game/types";
 
+/** One station of `move_plan_rows` or a held box from `rows[k]`, its x put in -180 to 180 in `rows` too, its way with it. */
 export function stationRow(rows: Float64Array, k: number, anchor: true): { station: MovePlanAnchor; next: number };
 export function stationRow(rows: Float64Array, k: number, anchor: boolean): { station: MovePlanNode | MovePlanAnchor; next: number };
 export function stationRow(rows: Float64Array, k: number, anchor: boolean) {
   const id = rows[k++], root = rows[k++], off = rows[k++] !== 0;
   const piece = rows[k], mid = rows[k + 1];
   if (anchor) k += 2;
-  const x = rows[k++], y = rows[k++], level = rows[k++], heading = rows[k++], platformLen = rows[k++], nOff = rows[k++];
+  const was = rows[k], x = rows[k++] = anchor ? foldRows([was], 1)[0] : foldX(was), y = rows[k++], level = rows[k++], heading = rows[k++], platformLen = rows[k++], nOff = rows[k++];
   const slotOffs = Array.from(rows.subarray(k, k + nOff));
   k += nOff;
   const node = { id, root, off, x, y, level, heading, platformLen, slotOffs };
   if (!anchor) return { station: node, next: k };
   const nWay = rows[k++] ?? 0;
+  if (x !== was) for (let i = k + 1 + Math.round(rows[k] ?? 0) * PLATFORM_WAY_STRIDE; i < k + nWay; i += 3) rows[i] += x - was;
   return { station: { ...node, piece, mid, way: rows.slice(k, k + nWay) }, next: k + nWay };
 }
 
@@ -130,6 +133,15 @@ export function sameRails(a: PlaneRails, b: PlaneRails): boolean {
     sameNumbers(a.leadClose, b.leadClose) && sameNumbers(a.leadEnd, b.leadEnd) &&
     a.leadBuilt.length === b.leadBuilt.length && a.leadBuilt.every((built, i) => built === b.leadBuilt[i]) &&
     samePaths(a.tracks, b.tracks) && samePaths(a.leads, b.leads);
+}
+
+/** `rail_polylines` in place with each track's points in -180 to 180 (`foldRows`). */
+export function foldRailRows(buf: Float64Array) {
+  const p = packed(buf, RAIL_STRIDE);
+  for (let k = 0; k < p.n; k++) {
+    const r = p.row(k), first = buf[r + 9];
+    foldRows(buf, 3, p.pt(first), p.pt(first + buf[r + 10]));
+  }
 }
 
 /** `rail_polylines` by piece. */

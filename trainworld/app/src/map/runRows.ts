@@ -6,6 +6,8 @@
  * `pair` the lower slot of the pair of tracks the piece draws as one (two tracks keeping to their sides), -1 for a
  * track drawn alone.
  */
+import { foldRows } from "../game/frame";
+
 export const ROW = 7;
 
 /** Alternate-platform way or past-stop platform walk, in plane coordinates (as `run_samples`). */
@@ -73,7 +75,7 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
     const count = v[at++];
     for (let w = 0; w < count; w++) {
       const run = v[at++] as 0 | 1, end = v[at++] as 0 | 1, place = v[at++], s0 = v[at++], s1 = v[at++], n = v[at++];
-      const pts = Array.from({ length: n * 2 }, (_, i) => v[at + i]);
+      const pts = foldRows(Array.from({ length: n * 2 }, (_, i) => v[at + i]), 2);
       at += n * 2;
       out.push({ run, end, place, s0, s1, pts });
     }

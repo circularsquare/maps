@@ -6,6 +6,7 @@ import type { PlatformLine } from "../map/stationGeometry";
 import type { TrackApi } from "../wasm/track/sim";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
 import type { DailyTrains, OuterGroup } from "../game/types";
+import { foldX } from "../game/frame";
 import { hexOf } from "../game/palette";
 import { nameSource } from "../game/complexLead";
 import { trainTypeOf } from "../game/trainTypes";
@@ -608,7 +609,7 @@ export function nodeRow(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<numb
   const { stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep } = f, { port, brtStation, kind, oneHeading, anchor, anchorM, slotsOn, placeSlots, slots, slotOffs, plannedSlots, faces, legacy, line, lineOffs } = o;
   const [lng, lat] = env.lngLat(ni[i + NODE_COL.x], ni[i + NODE_COL.y]);
   const berth = port ? a.port_berth(id) : null;
-  return { id, ...(f.complex !== undefined ? { complex: f.complex } : {}), ...(f.dots !== undefined ? { dots: f.dots } : {}), x: ni[i + NODE_COL.x], y: ni[i + NODE_COL.y], lng, lat, level: ni[i + NODE_COL.level], ports: ni[i + NODE_COL.ports], builtPorts: ni[i + NODE_COL.builtPorts], flying, ...(crosses ? { crosses: true as const } : {}), ...(geomCrosses ? { geomCrosses: true as const } : {}), ...(unusable ? { unusable } : {}), platform: ni[i + NODE_COL.platform], stationBuilt: ni[i + NODE_COL.built] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + NODE_COL.heading], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(lineOffs ? { lineOffs } : {}), ...(kind ? { kind } : {}),
+  return { id, ...(f.complex !== undefined ? { complex: f.complex } : {}), ...(f.dots !== undefined ? { dots: f.dots } : {}), x: foldX(ni[i + NODE_COL.x]), y: ni[i + NODE_COL.y], lng, lat, level: ni[i + NODE_COL.level], ports: ni[i + NODE_COL.ports], builtPorts: ni[i + NODE_COL.builtPorts], flying, ...(crosses ? { crosses: true as const } : {}), ...(geomCrosses ? { geomCrosses: true as const } : {}), ...(unusable ? { unusable } : {}), platform: ni[i + NODE_COL.platform], stationBuilt: ni[i + NODE_COL.built] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + NODE_COL.heading], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(lineOffs ? { lineOffs } : {}), ...(kind ? { kind } : {}),
     ...(one ? { one } : {}), ...(oneHeading !== undefined ? { oneHeading } : {}), ...(onePlatform ? { onePlatform: true as const } : {}), ...(anchor !== undefined ? { anchor, anchorM } : {}), ...(slotsOn !== undefined ? { slotsOn } : {}), ...(placeSlots ? { placeSlots } : {}), ...(slots ? { slots } : {}), ...(slotOffs ? { slotOffs } : {}), ...(plannedSlots ? { plannedSlots, plannedFrame: o.plannedFrame } : {}), ...(faces ? { faces } : {}), ...(f.beside ? { beside: f.beside } : {}), ...(legacy ? { legacy: true as const } : {}), ...(upgradeUpkeep ? { upgradeUpkeep } : {}),
     ...(berth && berth.length === 2 ? { port: env.lngLat(berth[0], berth[1]) } : {}), ...(brtStation ? { brtStation: true as const } : {}) };
 }
@@ -616,7 +617,7 @@ export function nodeRow(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<numb
 /** whether kept row `r` is what `nodeRow` would make now from these */
 export function nodeSame(r: ClockNode, ni: ArrayLike<number>, i: number, f: NodeFields, o: NodeOwn): boolean {
   const flags = ni[i + NODE_COL.flags];
-  return r.complex === f.complex && r.dots === f.dots && r.beside?.[0] === f.beside?.[0] && r.beside?.[1] === f.beside?.[1] && r.x === ni[i + NODE_COL.x] && r.y === ni[i + NODE_COL.y] && r.level === ni[i + NODE_COL.level] && r.ports === ni[i + NODE_COL.ports] && r.builtPorts === ni[i + NODE_COL.builtPorts] && r.flying === ((flags & 1) === 1) && !!r.crosses === ((flags & 2) === 2) && !!r.geomCrosses === ((flags & 16) === 16)
+  return r.complex === f.complex && r.dots === f.dots && r.beside?.[0] === f.beside?.[0] && r.beside?.[1] === f.beside?.[1] && r.x === foldX(ni[i + NODE_COL.x]) && r.y === ni[i + NODE_COL.y] && r.level === ni[i + NODE_COL.level] && r.ports === ni[i + NODE_COL.ports] && r.builtPorts === ni[i + NODE_COL.builtPorts] && r.flying === ((flags & 1) === 1) && !!r.crosses === ((flags & 2) === 2) && !!r.geomCrosses === ((flags & 16) === 16)
     && (r.unusable ?? 0) === ((flags >> 2) & 3) && r.platform === ni[i + NODE_COL.platform] && r.stationBuilt === (ni[i + NODE_COL.built] === 1) && r.stationOff === f.stationOff && r.upgrades === f.upgrades && r.name === f.name && !!r.named === f.named
     && (r.plannedFrame === o.plannedFrame || (!!r.plannedFrame && !!o.plannedFrame && sameNumbers(r.plannedFrame.slotOffs, o.plannedFrame.slotOffs)
       && sameNumbers(r.plannedFrame.faces, o.plannedFrame.faces)

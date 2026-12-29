@@ -79,6 +79,7 @@ import {
 } from "./stateRowsParts";
 import { StatePhases } from "./stateRowsPhases";
 import { sameNumbers } from "../same";
+import { foldX } from "../game/frame";
 import { trainTypeCode } from "../game/trainTypes";
 
 export {
@@ -671,7 +672,7 @@ export class StateRows {
       let r = kept.get(id);
       // T-4113: the node's own calls where the read takes it again, or anything bulk about it moved
       const was = this.nodeOwn.get(id);
-      const deep = !r || !was || sc.all || sc.nodes.has(id) || (r.x !== ni[i + NODE_COL.x] || r.y !== ni[i + NODE_COL.y] || r.level !== ni[i + NODE_COL.level] || r.ports !== ni[i + NODE_COL.ports] || r.builtPorts !== ni[i + NODE_COL.builtPorts] || r.flying !== flying || !!r.crosses !== crosses || !!r.geomCrosses !== geomCrosses || (r.unusable ?? 0) !== unusable || r.platform !== platform
+      const deep = !r || !was || sc.all || sc.nodes.has(id) || (r.x !== foldX(ni[i + NODE_COL.x]) || r.y !== ni[i + NODE_COL.y] || r.level !== ni[i + NODE_COL.level] || r.ports !== ni[i + NODE_COL.ports] || r.builtPorts !== ni[i + NODE_COL.builtPorts] || r.flying !== flying || !!r.crosses !== crosses || !!r.geomCrosses !== geomCrosses || (r.unusable ?? 0) !== unusable || r.platform !== platform
         || r.stationBuilt !== stationBuilt || r.stationOff !== stationOff || r.upgrades !== upgrades || r.name !== name || !!r.named !== named || (r.own ?? "") !== own || !Object.is(r.heading, ni[i + NODE_COL.heading]) || (r.one ?? 0) !== one || !!r.onePlatform !== onePlatform || (r.fare ?? 0) !== fare || (r.upgradeUpkeep ?? 0) !== upgradeUpkeep);
       let o: NodeOwn;
       if (deep) {

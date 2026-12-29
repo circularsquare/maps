@@ -81,7 +81,7 @@ impl Network {
             origin_lat,
             frame_kind: FrameKind::Merc,
             frame: Frame::new(FrameKind::Merc, origin_lon, origin_lat),
-            seam: super::frame::SEAM_180,
+            seam: super::frame::SEAM_180, // as a save's places are cut; `TrackWorld::opened` moves it
             right_hand,
             node_alive: vec![],
             node_x: vec![],
