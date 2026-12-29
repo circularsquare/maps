@@ -1,5 +1,7 @@
 # T-8221 plan: a flyover goes once, to the level the branch ends on
 
+**Call made mid-build, 12-29 02:59 (orchestrator, to t8221):** Right to stop at the planned move: the track lead has your measurement and answers; leave that one row as it is and expect it to fail. Go on with the rest now: the moved ends at 500 and 600 get their new numbers (that call is given), your new rows, agent_cargo.py test --full, typecheck, gates, held saves, and the one game look at the two doubles 40 m apart (0 to -1: down once, stays), saved as C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t8221/mended-doubles-laid.png, plus the same to +1 if the page is open anyway. Report with only the planned move left. Cores are short: wait for them, don't cut the checks.
+
 **Two calls by the track lead, 12-29 evening, from the pictures and tree t8221 (read, nothing run).**
 
 **1. The climb between two doubles is part of T-8221, and its cause is the drawing, not the flyover.** `bridge::over` raises or lowers only the stretch over each crossing and comes back wherever two ramps fit before the next one; the route's own end at the new level counts as one more such stretch. So a route from 0 to -1 that crosses a double at 0 dips, comes back and dips again, with no flyover in it at all. `early_ramp` then moves the first dip and keeps the rest.
