@@ -1003,6 +1003,18 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         assert!(f0 && all0.is_empty(), "unbuilt no-move held change must not appear in full pass");
     }
 
+    // The last waiting station deleted: its entry comes back empty, so the page drops its rails.
+    {
+        let mut c = straight(2, 3000.0, &[(300.0, "W 2nd St")]).a;
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        let ec = edge_at(&c, 1500.0);
+        assert_eq!(c.add_station_as(3, ec, 1500.0, 0.0, 120, "Av E".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", c.issues());
+        let avc = station_named(&c, "Av E");
+        assert!(!parse(&c.held_rails_rows(&[], &[avc])).1[&avc].is_empty());
+        assert_eq!(c.remove_station(avc), 0, "{}", c.issues());
+        assert_eq!(parse(&c.held_rails_rows(&[], &[avc])).1.get(&avc).map(Vec::as_slice), Some(&[][..]));
+    }
+
     // T-7249: built station with held changes (add a side, add a platform, and a change that moves nothing).
     let pic_rows = |a: &TrackApi, st: u32| -> (f64, Vec<(u8, Option<u32>)>) {
         let v = a.station_picture(st);

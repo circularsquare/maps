@@ -429,6 +429,10 @@ impl Network {
     /// A group sharing a piece with one reached comes with it, as one layout has both. Empty lists remove old overlays.
     pub(crate) fn held_reads(&self, edges: &[u32], nodes: &[u32]) -> BTreeMap<u32, (Vec<u32>, Vec<u32>)> {
         let full = edges.is_empty() && nodes.is_empty();
+        // With nothing waiting an edit looks nothing up; the empty entries drop the last station's rails.
+        if !full && self.held.groups.is_empty() {
+            return nodes.iter().flat_map(|&n| [n, self.spread_node(n)]).map(|n| (n, Default::default())).collect();
+        }
         let reach = self.edit_reach(edges, nodes);
         let moving = || self.held.groups.values().filter_map(|g| self.held.moved.get(&g.active[0]).map(|m| (g, m)));
         let on: BTreeSet<u32> = moving().filter(|(g, m)| full || g.reads.meets(&reach) || !m.pieces.is_disjoint(&reach.pieces)).flat_map(|(_, m)| m.pieces.iter().copied()).collect();
