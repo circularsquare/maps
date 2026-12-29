@@ -1,109 +1,93 @@
-# T-8170 plan: a station's pretend second track never stands beside real track that has narrowed
+# T-8170 plan: the map draws one track where there is one, and trains don't pass there
 
-Written 2026-12-28 against master 210d47670. Nothing was run. Each cause is marked read (in the code) or inferred.
-T-8172 (bare rails at merges) is a different fault with its own plan. One rule doesn't cover both.
+By the track lead, 12-29, on master 338535498. Replaces the plan of 12-28, which wasn't built. The decision and its counts: `T-8170-call.md`. [R] = read, [M] = counted on saves, [I] = inferred. One landing. Astra can build it, with an Opus review. Checked (`T-8170-check.md`, pass with fixes, worked in).
 
-A "split" is the second track the map draws at a station on two-way single track (T-3212, `singleSplitEnds`). The sim has one track there.
+## Cause [R]
+At a station on two-way single track the map draws two tracks along the platform, easing back to one over 60 m (`singleSplitEnds`, T-3212). The sim has one track there. It is from before passing loops were real track: since T-3971 a new station with a platform each way gets a real loop, and old ones got it on load where it fitted.
+Where the pretend pair meets double track that really narrows to one, the two don't fit together: Sao Paulo's notch, and the banners "I5 parted rails" and "I5 drawn gap".
 
-## Cause
-- **Read:** the app draws the split at full width (4 m) at the station's node, for each single-track piece that ends there (`stationSplit`, `splitsAt`). It doesn't look at what is on the station's other side.
-- **Read:** the sim narrows double track to a point where it meets single track (`end_eases`, stored on the track).
-- **Read:** the two used to agree. The app kept the double wide at such a station (`own`, from `splits.stations` and `splits.full`). ed40cbb54 (T-5473 stage 5b) moved rails to the sim's and deleted that. The split stayed. `full` is still worked out and patched, but draws nothing.
-- **Inferred, from the picture and the banner:** Rio Grande da Serra is such a station. Piece 364 is the double, which narrows to the node in the middle of the platform. Piece 443 is the single, whose split starts there 2 m to each side. That is the notch.
-- **Read:** the dev check also misreads a correct split. A line's row lies on the single's middle, and `drawnEnd` expects it on one of the two drawn rails, so it says "parted rails, 2.00 m" at every split, right or wrong. T-8019 found this at Rydultowy (Poland, line 19). So some of line 6's 5 "parted rails" may be false. Its 3 "drawn gap" are the real step.
+The sim has the other half: it lets opposite trains pass at such a station, because `no_passing` asks for one track **and** one platform.
 
 ## The rule
-**A split is as wide at each end as the track it meets there.**
+**Trains pass where there are two tracks, and the map draws the tracks there are.** Track rules: 0 rows added, removed or reworded. R37 gets truer. Nothing simpler: the drawing alone would let two trains run through each other on one track.
 
-At its station that means all of the station's track splits, or none does. At a split's far end it means it has closed, unless the next station splits too.
+## Change
+**Sim**
+1. `net/stations.rs` `no_passing`: a station on one track (`node_tracks == 1`), however many platforms. Its one caller, `capacity/sections.rs` (the `join` line), needs no edit: it only joins two-way track, and the train guard reads the capacity's sections, so the map's trains wait by themselves.
 
-- Nothing simpler works. Checking for a double on the other side would be one more branch and would miss the cousins: a one-way single there, or a single joined to one track of a double. Both make the same step today.
-- Not chosen: keeping the double wide again. The sim has it narrow, and R4 and R37 say the map draws the sim's track.
-- Track rules: 0 rows added, 0 removed, none reworded. R37 is enforced.
+**App**
+2. `map/terminalBays.ts`: out go `SINGLE_SPLIT_LEAD_M`, `splitsAt`, `SplitEnd`, `splitValue`, `singleSplitEnds`, `SplitEnds`, `StationSplit`, `SplitState`, `stationSplit`, `splitsWhole`, `putSplit`, `patchSplits`, and what only they use. The rest of the file (where trains stand at a line's end) stays.
+3. `map/network.ts`: the kept split state and its patching, `splits`, `splitEdge`. The timing label "pre.counts+splits" becomes "pre.counts". `endsAtRows` and `nodeAt` go if nothing else reads them.
+4. `map/networkEdges.ts`: `splitPoints`, the split key and its cache field, `F_SPLIT` in `baseFlags`, `splitEdge`, the `splits` parameters of `buildEdges` and `edgePieceDirty`. A piece's points are then `railPoints`' own (`lp = tp`).
+5. `map/networkStations.ts`: the `splits` parameter, its two dirty marks, `split` in `isOne` and in flag 16. Flag 16 is then a double-track station.
+   Rydultowy (slots [0], no faces [M]) so gets the box of a one-platform station, on one side of its track. That is right as it is: it now works like one. The station panel still lists its two platforms.
+6. `map/networkLines.ts`: `F_SPLIT` in `strokeFlags`, and the block "Only the map splits single track at a station" with its copy of `sampleSide`, and in 960-965 the branch for one rail whose lane isn't a number, which only `splitPoints` made (keep the `else` body). `LANE_HALF_M`'s import goes if unused.
+7. `map/lineAhead.ts` and `map/networkTypes.ts`: `F_SPLIT`. Leave its bit unused; renumber nothing.
+8. `map/stationTool.ts` `outsideSide`: it borrowed `splitsAt` to say "new stations on two-way single track have no outer side", which stays true (side platforms there lay a loop). Write that condition there: one track, not one-way, not joined to one track of a double at that end. The ghost doesn't change.
+9. `map/trainGuard.ts` `singleSpan`: `splitAt` asks whether the track splits where a train stands inside a single-track stretch, and `laneAt` there serves only that. With no split the answer is always no, so both go and the two conditions keep `s <= a + 1` and `s >= b - 1`.
+   First check by reading that a line working one track of a double both ways has no lane over 0.5 there. If it can, leave `splitAt`, correct its comment and say so in the report.
+10. `checks/t4153-net.mjs`: the `splits` fault (`FAULTS`, `SCENES.splits`, its header line), with `fault !== "splits"` in `network.ts` and the `fault` import if nothing else there uses it.
+11. Comments and labels that name the split: `trainGuard.ts` (top), `rendererShaders.ts` (450), `networkTypes.ts` (295), `trackStrokes.ts` (402 and `oneTrack`), `strokeWidth.test.ts` (518), and the label "network: counts and splits" in `workers/clockMain.ts` (951).
 
-## The change
-- `terminalBays.ts`:
-  - `splitsAt` becomes one question about a station: does every piece of track at it qualify? The per-piece conditions stay as they are.
-  - `stationSplit` asks it once for its own station, and for a station at a walk's far end. The far station's pieces join the walk's read `edges`, so an edit there works this split out again.
-  - The "reaches double track, stays two tracks all the way" case goes. A split that meets anything but another split closes before it. Where the platform itself reaches that node, it closes over the last half of the room it has.
-- `stationTool.ts` `outsideSide` (the caller at :779) asks the same question, so the ghost and the placed station agree.
-- `networkEdges.ts` `edgePieceDirty`: loses its `full` part.
-- `drawnJoins.ts` `drawnEnd`: on a split stroke (`F_SPLIT`) the row's distance is measured to the stroke's middle, where the sim's one track is. The gap between two strokes is still measured on the drawn rails, so a notch still reports as "drawn gap".
+**Not this:** `splitEdge` in `demandOverlay.ts` and `intercityView.ts` is about bubbles.
 
-## Who reads it (grep on master)
+## Readers (grep on master)
 ```
-splitsAt:         terminalBays.ts:72, :84; stationTool.ts:779
-splits.ends:      networkEdges.ts:425, :429, :561, :569
-splits.stations:  networkEdges.ts:430; networkStations.ts:434, :435, :467 (the station's box)
-splits.full:      networkEdges.ts:430 only (which pieces to make again)
-split state:      network.ts:235-237 (patchSplits, splitsWhole)
-F_SPLIT, splitEdge: networkLines.ts:887, :1123 (trains stand to the side on a split); lineAhead.ts:97; the stroke shader
-drawnEnd:         drawnJoins.ts drawnJoinBreaks, from clockInvariants.ts:47
+no_passing:        capacity/sections.rs:132. (load_no_passing and mend.no_passing are another thing: stations that lost passing tracks on load)
+splitsAt:          terminalBays.ts; stationTool.ts:778
+splits.ends/.full: networkEdges.ts edgePieceDirty, buildEdges
+splits.stations:   networkEdges.ts edgePieceDirty; networkStations.ts:416, :417, :449
+SplitState:        network.ts:225-236, cache.loop
+splitEdge:         networkEdges.ts:694-763; network.ts:281; networkLines.ts:816, :891, :1127
+fault "splits":    network.ts:232; checks/t4153-net.mjs:62, :636
+lane of a split:   trainGuard.ts:1569-1587, :1648
+F_SPLIT:           networkEdges.ts:557, :726, :753; networkLines.ts:891; lineAhead.ts:97; networkTypes.ts:58; strokeWidth.test.ts:269
+flag 16:           still set for double-track stations, readers unchanged
 ```
-Owner: `terminalBays.ts` for where a split is. Everything else follows from its answer, with no edit.
-
-## The same fault elsewhere
-- **A split that reaches double track at a plain node within its 60 m:** the same step there today. Fixed by the rule.
-- **A station with one-way single, or a single joined to a double, on one side:** fixed by the rule.
-- **Trams:** same function, same fix. **Buses:** a busway is one road and never splits. **Cable cars:** nothing of their own here.
-- **Waypoints:** no platform, so no split. They need nothing.
-- **Dark mode:** the same shapes.
-- **Schematic:** nothing under `app/src/diagram` reads splits.
 
 ## Deletes
-`SplitEnds.full`, `StationSplit.full`, `SplitState.fullN`, `fullMoved` in `patchSplits`, the `all` branch in `stationSplit`, and `full` in `edgePieceDirty`.
-
-No old model stays beside a new one. The split itself stays at stations with single track on both sides, where opposite trains stand side by side.
+Everything in steps 2 to 7, 9 and 10: the second model of a passing station, and its own patch path. Nothing is kept beside it.
 
 ## What the player will see
-At a station where double track becomes single, the line's two tracks come together in the middle of the platform and go on as one, with no step. That is the track that is there. The station's box may get narrower on its single side, since the box covers the split. Two trains meeting there stand on the one track where it is single, as the sim has them, where today they are moved 2 m apart on that half. Stations with single track on both sides look as they do now.
+Only old stations change that have no real loop: 3 in all the saves we have (Rydultowy in Poland, Rio Grande da Serra and Teleferico da Providencia in Sao Paulo). Counted 12-28 by the sim's rule in 41 saves and 12-29 by the map's in 58, buses and cable cars included [M].
+- Such a station is drawn on the one track that is there. Rydultowy's box becomes one track wide; the two in Sao Paulo have double track on one side, so theirs stay as wide as now. There the line's two tracks come together at the station and go on as one, without the notch.
+- Where the station has one track on both sides, trains no longer pass there: one waits, as at a station with one platform. That is Rydultowy, on line 19. The line may run fewer trains.
+- Every station with a real passing loop, and every new station, stays as it is.
+- At Teleferico da Providencia two trams that stand there at once may overlap on the half with one track. Known and left: one station in one save.
 
-**Not asked for** (an idea, out of the build): drop the pretend track everywhere, so the map draws only real track. New stations already get a real passing loop, and old ones get it on load where it fits. Before asking her, someone would count how many stations in the held saves still have only the pretend one. T-8019 names one, Rydultowy.
-
-**Goals:** none less true. Lines 2 ("no gaps at joins, on any save") and Lines 4 come nearer.
+## Not asked for
+Nothing. Anita is told, not asked (settled 12-28: no rule changes and one station loses passing).
 
 ## Edit time and derived state
-- One look at a station's own few pieces, and at the far station's when a walk ends at one. No scan. The patch path stays and does less.
-- Derived state: none new, one kept set fewer.
+Less work: no walks from stations, no split patching. Derived state: one kept state fewer.
 
-## Must be on master first
-- **T-7911 landing 1, required:** it changes `terminalBays.ts` (`terminalEnds`, `assignBays`, `trainRowAt`) and all of `networkLines.ts`, whose `runSamples` reads `splitEdge` to place trains. This plan edits other functions of `terminalBays.ts` and doesn't edit `networkLines.ts`. The game run must judge landing 1's trains.
-- **T-8172, either order:** both edit `networkEdges.ts`, in different functions (`edgePieceDirty` here, `buildEdges` there).
-- **T-8019:** no shared function. It left Sao Paulo as it was.
-- **T-7883 stage 4 and T-8140:** no shared function. T-8140 changes no map drawing.
+## First step, before the app side
+Change `no_passing` in the tree and load the Polska save (`artifacts/trainworld/held-saves/saves/`, day 15922). Write down line 19's trains an hour and round trip, before and after. **Stop and report if the line stops running or loses over a quarter of its trains.**
 
-## Tests: what fails today
-The brief says `checks/held-saves.mjs` counts "I5 parted rails" and "I5 drawn gap" on opening a save. On master it doesn't: it reads the sim only, and neither name is in it. The counts come from the app (`drawnJoinBreaks`, through `clockInvariants.ts`), so they need an open game.
+## Tests
+- `wasm/onetrack_tests.rs` `on_single_track_it_is_a_stop_with_no_passing`, one more case: a station with two platforms on its one two-way track and no loop has the same sections as one with one platform. It must fail on master. Say how it was laid without a loop; the player's way is a loop that doesn't fit.
+  If the test's own "passing" station turns out to have no loop, its count drops by one. That is the change, and it is an approved change of expected result: give it a real loop, so that the test still compares the two.
+- `strokeWidth.test.ts`: the "split" shape goes. It is drawn exactly as the "double" beside it.
+- Any other expected result that changes: stop and report it.
+- One game run, on the Sao Paulo save at Rio Grande da Serra (line 6, zoom 18, [-46.39183, -23.74340]) and at Teleferico da Providencia: one picture of each, no notch. The "I5 drawn gap" banner is gone for line 6. "I5 parted rails" should be too, since both came from the split [I]; if any is left, say which pieces.
+  In the same run: a new side-platform station hovered over two-way single track, whose ghost is as on master.
+- Rust tests with `--full` (it moves capacity), typecheck, app unit tests. The landing runs the trip figures: only the Polska save should change.
 
-1. `trackWorld.test.ts`, extended:
-   - a station between a double that narrows and a two-way single: the single's stroke has lane 0 at the node (today full);
-   - a station with single track on both sides: full at the node, as today;
-   - a split that reaches a double at a plain node within its 60 m: 0 there (today full);
-   - an edit that turns the far side from single to double gives the same through the patch path as a whole build.
-2. `drawnJoins.test.ts`, extended: a line through a split on both sides reports nothing (today "parted rails", 2.00 m). A split beside a narrowed double still reports "drawn gap", which shows the check can still see this fault.
-3. One game run: `artifacts/trainworld/held-saves/saves/trainsworld-sao-paulo-day-925.save`, opened with `--banner-task T-8170`. Before: 5 parted rails and 3 drawn gaps on line 6 (T-8019, 12-28). After: none on line 6. One picture at zoom 18 at `[-46.391835, -23.743397]`, against `artifacts/trainworld/scratch/t8019/saopaulo-tree.png`.
+## Docs and changelog
+- `docs/track-and-service.md`: near 1032 "(no T-3212 split)" goes. Near 1402, "every station but a one-track one" becomes every station with two tracks. The sentence near 901, "Where a loop cannot be laid ..., the station keeps the drawn loop: one platform track both ways, the single-track section cut there", becomes: the station stays on its one track, and trains don't pass there. Near 290, check that "a one-track station is a stop where trains cannot pass" also covers two platforms on one track.
+- `docs/ui-map.md`: the paragraph "Single track at stations" becomes one sentence: single track stays one track through a station; where trains pass there, it is a loop of real double track. Keep that paragraph's last sentences (quad track, clicks and the hover), which aren't about it. In "A platform each side, close in", "One-platform stations" (627) and "Taking single track in turn", the split goes.
+- `wiki/tracks.md` "Stations on single track", last sentence, now "A station with its platform on one track has no loop, so trains can't pass there.": it says that already. Leave it.
+- Changelog, area `track`, fix: "single track is drawn as one track at old stations without a passing loop, and trains wait for each other there".
+- No text in the game changes.
 
 ## Production files
-- `trainworld/app/src/map/terminalBays.ts#splitsAt#stationSplit#SplitEnds#StationSplit#SplitState#splitsWhole#putSplit#patchSplits`
-- `trainworld/app/src/map/stationTool.ts#outsideSide`
-- `trainworld/app/src/map/networkEdges.ts#edgePieceDirty`
-- `trainworld/app/src/map/drawnJoins.ts#drawnEnd`
-- `trainworld/app/src/map/trackWorld.test.ts#*`
-- `trainworld/app/src/map/drawnJoins.test.ts#*`
-- `trainworld/docs/ui-map.md` (the split paragraph: the sentence on reaching double track, and the one that says a double doesn't narrow there)
+trainworld/sim/src/track/net/stations.rs#no_passing, trainworld/app/src/map/terminalBays.ts#splitsAt#splitValue#singleSplitEnds#stationSplit#splitsWhole#putSplit#patchSplits, trainworld/app/src/map/network.ts#networkStepsFrom, trainworld/app/src/map/networkEdges.ts#splitPoints#edgePieceDirty#buildEdges, trainworld/app/src/map/networkStations.ts#buildStations, trainworld/app/src/map/networkLines.ts#buildLines, trainworld/app/src/map/lineAhead.ts#F_SPLIT, trainworld/app/src/map/networkTypes.ts#F_SPLIT, trainworld/app/src/map/stationTool.ts#outsideSide, trainworld/app/src/map/trainGuard.ts#singleSpan#laneAt, trainworld/app/src/map/rendererShaders.ts#comments, trainworld/app/src/map/trackStrokes.ts#oneTrack, trainworld/app/src/workers/clockMain.ts#label
+Tests: trainworld/sim/src/track/wasm/onetrack_tests.rs#on_single_track_it_is_a_stop_with_no_passing, trainworld/app/src/map/strokeWidth.test.ts#shapes, trainworld/checks/t4153-net.mjs
+Docs: trainworld/docs/track-and-service.md, trainworld/docs/ui-map.md, trainworld/changelog/next.json
 
-## Done command
-- `npm run test:ts --prefix trainworld/app src/map/trackWorld.test.ts`, and the same for `drawnJoins.test.ts`
-- `npm run check --prefix trainworld/app` (for a Gemini builder the orchestrator runs it)
-- the game run above. No Rust change, so no new WASM beyond the tree's own.
-
-**Stop rule:** before changing code, open the save once and read every break's detail (`do 'see.invariants()'`, or the banner's Copy text). If 364 isn't the double and 443 the split single, the inferred part is wrong: stop and report the list. After the change, if line 6 still has a break, report its detail and don't widen the check to hide it.
-
-**Changelog:** `--area schematic --fix`: "fixed a sideways step in a line at a station where double track becomes single"
-
-**Estimate:** 50 minutes, a guess from the size: about 30 lines added and 40 removed, 4 code files. **Builder:** Gemini Neon.
+About 80 minutes.
 
 VERDICT: simplest
-edit time ok
-derived state: none (one kept set removed)
-visible: as asked
+derived state: one kept state fewer
+visible: a few old stations are drawn on their one track, and at one of them trains wait for each other
+goals: none less true; Lines 2 ("no gaps at joins, on any save") gets truer
