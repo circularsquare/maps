@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 11:22 (orchestrator, answering t8227's question 1):** The ledger is fine: I checked at 11:21, cores.py list answered in a second and there is no lock left behind. It was only busy with a long queue. Claim again the normal way; the queue is shorter now. Question: "Two cores.py claim 1 t8227 calls ended with cores.json.lock held for 45 s after a long queue. Both the game and my app tests need cores. Can you check and clear a stale shared lock if appropriate? I will leave the shared file alone and retry the normal claim once you confirm."
 
+**Call made mid-build, 12-29 11:24 (orchestrator, answering t8227's question 2):** The hosted game gave up while waiting in a long queue for cores. Use a small probe of your own instead: lib/play.mjs openGame against the Vite on 6128 that is already up, cores claimed by the checks runner, the script in your scratch folder. One picture of the Defaults area is all it needs. If Vite on 6128 is down too, report with the picture named as missing and I have it taken here; don't hold the report for it. Question: "The hosted NYC game on :6128 shows failed in play.mjs status and reload answers no core from the ledger. Please restart the hosted game for t8227 so I can capture the required new Defaults screenshot. The brief prohibits starting it myself. I am separately queued for one core for the full app tests."
+
 Orchestrator plan, 12-29. Read-only review of master. No files changed.
 
 ## Calls of 12-29 (orchestrator; they win over the text below)
