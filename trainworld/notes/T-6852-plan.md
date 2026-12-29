@@ -1,5 +1,7 @@
 # T-6852 plan: demand rules in one doc with a rules table
 
+**Call made mid-build, 12-29 06:31 (orchestrator, to t6852):** Opus read both old files against the new ones and the code: artifacts/trainworld/review/t6852-3a-opus.md in the main folder. Mend FIX 1 to 8 as each says; check each against the code line it names before you write it. demand-market.md may be touched for point 6. Add research/post-framing.md:140 to your list for the later pass, and the stale comment at sim/src/demand/api/service.rs:291. The two likely code bugs stay out of this landing. Then wiki check, docs lint and gates again, and report: this landing is complete, so end with 'Fate: left: 3b, the Rust comment pass, landings 4 and 5'.
+
 Planner t6852p, 12-17; Neon's check (notes/T-6852-check.md, pass with fixes) folded in. Read-only pass over the 11 demand docs, docs/track-rules.md, zones.md 4-5, the code where two docs
 disagreed, and every reader of the old names. Her 12-17 follow-up: "get docs files count down to as few as makes sense".
 
