@@ -402,7 +402,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   so an undo puts it back); `back_run` reads only that store (and `None` for a line that runs once), and `build_run`
   builds the return run from it (a rail line runs only when all its track, stations and platforms are built; a loop that runs one way
   has no return run and needs none). On load and reload
-  (`Network::keep_backs`, which also lists each return's stops as the line's mode has them), any two-way rail line saved without a return — or with a stale one that fails the route check
+  (`Network::keep_backs`, which also puts each line's stop list in the order its two runs give it, so that no later edit moves it, and lists each return's stops as the line's mode has them), any two-way rail line saved without a return — or with a stale one that fails the route check
   while the worked-out return passes — stores its return (`Network::partner_back`
   where every step is a valid move or turn, else the cycle router). A return that passes the route and gap
   checks stays put. After repairs, a running line whose return failed those checks or whose route was repaired

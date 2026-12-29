@@ -711,11 +711,13 @@ impl Network {
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
                 continue;
             }
-            // Saves up to 0.5.1 list only the stops a loop's way back makes, and later ones may hold a line switched to or
-            // from exact stops with the list it had before.
+            // Saves up to 0.5.1 list only the stops a loop's way back makes, later ones may hold a line switched to or from
+            // exact stops with the list it had before, and any may have a stop of the way back alone in a place the list no
+            // longer gives it. Put right here, no later edit of the line moves its list.
             if !self.line_circuit[i].runs()[1].is_empty() && self.line_back[i].is_some() {
                 let mut d = self.line_data(l).unwrap();
-                if d.sync_back(self) {
+                if d.sync_kept(self) {
+                    self.line_stops[i] = self.stops.replace(self.line_stops[i], &d.stops);
                     self.line_back[i] = d.back;
                     changed = true;
                 }

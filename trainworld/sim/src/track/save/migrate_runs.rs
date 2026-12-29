@@ -18,7 +18,8 @@ pub struct SavedVia {
 
 /// Waypoints of saves, until each has its place in the line's own lists.
 impl Network {
-    /// The hop of its run's own stops that `v` of `d` is in. None on a run without stops yet.
+    /// The hop of its run's own stops that `v` of `d` is in: of those its row spans, the one it lies nearest to (more than
+    /// one where the list, in another order than the run's, has no row for a stop). None on a run without stops yet.
     pub(crate) fn own_hop(&self, d: &LineData, v: &SavedVia) -> Option<usize> {
         let r = usize::from(v.run);
         let own = &d.circuit.runs()[r];
@@ -29,7 +30,11 @@ impl Network {
         if rows.len() != listed_stops(&d.stops, d.back.as_ref(), r).len() {
             return Some(self.hop_of_stops(own, v));
         }
-        Some(rows.iter().take(v.row as usize + 1).filter(|r| !r.is_empty()).last().map_or(0, |r| r.end - 1).min(own.len() - 2))
+        let (to, after) = rows.split_at((v.row as usize + 1).min(rows.len()));
+        let first = to.iter().rfind(|r| !r.is_empty()).map_or(0, |r| r.end - 1).min(own.len() - 2);
+        let last = after.iter().find(|r| !r.is_empty()).map_or(first, |r| r.start.saturating_sub(1)).min(own.len() - 2);
+        let added = |k: &usize| self.added(&v.spot, Entry::Stop(own[*k]), Entry::Stop(own[*k + 1]));
+        (first..=last.max(first)).min_by(|i, j| added(i).total_cmp(&added(j)))
     }
 
     fn hop_of_stops(&self, run: &[RunStop], v: &SavedVia) -> usize {

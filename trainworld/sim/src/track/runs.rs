@@ -1359,18 +1359,16 @@ pub(super) fn serve_unserved(runs: &mut Runs, stops: &[u32]) {
 
 impl LineData {
     /// Which stations this line lists with `runs`: run 0's in order, and the stops only run 1
-    /// makes, each by its place from that run's end. An exact line lists only a return-side one-way stop so (`one`), and
+    /// makes, from that run's end. An exact line lists only a return-side one-way stop so (`one`), and
     /// only where run 1 stops at all of run 0's stations: its other stops of run 1 only are a route of its own. Lines
     /// whose runs share no order list run 0's alone.
-    fn listed(&self, net: &Network, runs: &Runs) -> (Vec<u32>, Vec<usize>) {
+    fn listed(&self, net: &Network, runs: &Runs) -> (Vec<u32>, Vec<u32>) {
         let mut stops: Vec<u32> = runs[0].iter().map(|s| s.serves).collect();
         stops.dedup();
-        let mut back_only: Vec<usize> = vec![];
-        let back = |k: usize| &runs[1][runs[1].len() - 1 - k];
-        for idx in 0..runs[1].len() {
-            let s = back(idx);
-            if !stops.contains(&s.serves) && (!self.exact || s.one) && !back_only.iter().any(|&k| back(k).serves == s.serves) {
-                back_only.push(idx);
+        let mut back_only: Vec<u32> = vec![];
+        for s in runs[1].iter().rev() {
+            if !stops.contains(&s.serves) && (!self.exact || s.one) && !back_only.contains(&s.serves) {
+                back_only.push(s.serves);
             }
         }
         // (asked last: few lines have such a stop, and every candidate of a hover comes through here)
@@ -1384,7 +1382,7 @@ impl LineData {
     /// The stations `sync_stops` would list for this line with `runs`, in no set order.
     pub(crate) fn stations(&self, net: &Network, runs: &Runs) -> Vec<u32> {
         let (mut stops, back_only) = self.listed(net, runs);
-        stops.extend(back_only.iter().map(|&k| runs[1][runs[1].len() - 1 - k].serves));
+        stops.extend(back_only);
         stops
     }
 
@@ -1396,9 +1394,12 @@ impl LineData {
         // run 1's neighbouring stop.
         let (mut stops, back_only) = self.listed(net, self.circuit.runs());
         if !back_only.is_empty() {
-            let closed0 = exact_closed(&self.circuit.runs()[0]);
-            let r1_rev: Vec<u32> = self.circuit.runs()[1].iter().rev().map(|s| s.serves).collect();
-            let start = usize::from(closed0);
+            let start = usize::from(exact_closed(&self.circuit.runs()[0]));
+            // The way back as the list has it: its stations from the far end of the line, one that is two platforms in a
+            // row once.
+            let own_or_back = |st: &u32| stops.contains(st) || back_only.contains(st);
+            let mut back: Vec<u32> = self.circuit.runs()[1].iter().rev().map(|s| s.serves).filter(own_or_back).collect();
+            back.dedup();
             let [own, _] = crate::track::net::run_stop_nodes(self);
             let sn = net.stop_nodes_for(&self.path, &own);
             let ones = ones_of(net, self.circuit.runs());
@@ -1410,9 +1411,6 @@ impl LineData {
                 let mut list = self.stops.iter();
                 run.iter().all(|s| list.any(|x| x == s))
             };
-            let mut back = r1_rev.clone();
-            back.retain(|st| stops.contains(st) || back_only.iter().any(|&k| r1_rev[k] == *st));
-            back.dedup();
             let fits = self.stops.len() == stops.len() + back_only.len() && in_order(&stops) && in_order(&back);
             // Partway through an edit the path can name split pieces and match nothing: that says nothing of the order.
             if fits && matched.is_none() {
@@ -1421,14 +1419,18 @@ impl LineData {
             // Each stop's place on the path; all 0 where the path doesn't match, which leaves no room to look in.
             let mut at = matched.map_or_else(|| vec![0; stops.len()], |m| m.0);
             // From the far end, each at the last pass before its next stop: the place that leaves the most room. A station
-            // the lap comes by twice is that stop at the visit run 1 makes next, counted from the end too.
-            let mut next = stops.len().saturating_sub(start);
-            for (idx, &st) in r1_rev.iter().enumerate().rev() {
-                if !back_only.contains(&idx) {
+            // the lap comes by twice is that stop at the visit run 1 makes next, counted from the end too. A lap's closing
+            // stop is the list's closing row, which leaves the first station's other visits to the stops that make them.
+            let mut next = stops.len() - start;
+            if start == 1 && back.last() == stops.last() {
+                back.pop();
+            }
+            for (idx, &st) in back.iter().enumerate().rev() {
+                if !back_only.contains(&st) || back[..idx].contains(&st) {
                     next = stops[start..next.max(start)].iter().rposition(|&x| x == st).map_or(next, |p| p + start);
                     continue;
                 }
-                let prev = r1_rev[..idx].iter().rev()
+                let prev = back[..idx].iter().rev()
                     .find_map(|&prev| stops[..next].iter().rposition(|&x| x == prev))
                     .unwrap_or(next);
                 let place = |i: usize| at.get(i).copied().unwrap_or(0);
@@ -1441,21 +1443,20 @@ impl LineData {
                 at.insert(ins, k);
                 next = ins;
             }
-            if fits && stops != self.stops {
-                // The runs are as they were, so nothing need route the line again: the return's list moves with
-                // this one here.
-                self.stops = stops;
-                self.sync_back(net);
-                return;
-            }
         }
-        self.stops = stops;
+        if stops != self.stops {
+            // (no routing need follow to write the way back's list)
+            self.stops = stops;
+            self.sync_back(net);
+        }
     }
 
-    /// `sync_stops` for an edit that keeps both paths: no routing follows to write the return's list.
-    pub(crate) fn sync_kept(&mut self, net: &Network) {
+    /// `sync_stops`, and the way back's list with it even where the line's own stays (`exact` can have changed). Whether
+    /// either differed.
+    pub(crate) fn sync_kept(&mut self, net: &Network) -> bool {
+        let was = self.stops.clone();
         self.sync_stops(net);
-        self.sync_back(net);
+        self.sync_back(net) || self.stops != was
     }
 
     /// Write the stored return's list as `return_rows` has it, which the service matches it against: a normal line's has
