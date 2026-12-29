@@ -10,6 +10,8 @@
 
 **Call made mid-build, 12-29 10:20 (orchestrator, answering t8259's question 3):** Yes, both: point TW at the test's temp tree in setUp, no expectation changes, and read the solved lists with pair_files.files on built_dirs.pairs(TW). If an existing expectation then differs because the temp tree has no pair files, stop and tell me which one. Name the setup change in your report. Question: "Existing LightPassTests mocks REG and MAPS but not TW, so the market test reads 634 MB of real pair files twice. I propose pointing TW to its temp tree in setUp (no expectation changes) so no test touches live pairs, then using pair_files.files on built_dirs.pairs(TW) for the existing solved-list index. Do you approve this extra fixture setup change?"
 
+**Call made mid-build, 12-29 10:41 (orchestrator, to t8259):** Reviewed by Neon: no fault in the code, one test missing. In test_university_sources.py add the neighbouring refusal: two of three colleges out of reach, so placed > 0 but under 95% and more than max(1, 5%) of colleges left out, still raises 'university location coverage below 95%'. Run that test file and the gates, no rebase, and report in 5 lines.
+
 ## Settled by world data (2026-12-29), wins over the text below
 
 - A college's count is shared over its campuses only when the official file classes it as two-year or mostly two-year (321 colleges, about 563,000 students moved). A university keeps its count at its address: its outlying land (RELLIS, Sugar Land, South Boulder) holds far fewer students than its area says.
