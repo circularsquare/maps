@@ -682,7 +682,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   ordinary flat crossing.
 - **Junctions** (T-080): with the ramp switch off, a new junction is built flat (the branch crosses
   the other direction's track at the same level: cheaper, trains may wait for each other).
-- **Flyovers** (T-3092, T-3120, T-3169, T-3170, T-3188, T-5246, `wasm/flyover.rs`): with the ramp switch on, a
+- **Flyovers** (T-3092, T-3120, T-3169, T-3170, T-3188, T-5246, T-8221, `wasm/flyover.rs`): with the ramp switch on, a
   double-track regular or high-speed route that makes a new junction **J** on double rail track (a split, or a plain two-end node) lays
   it as a flying junction of real track, all of it ahead of J, the point clicked: a branch clicked
   just past a station's platform gets one. Mid-way branches/merges involving 3+ track bundles stay flat (no automatic flyover). The route's first stretch, as drawn, J to **J3** (a new
@@ -691,15 +691,22 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   single track that leaves the main at J too, on its far side (J then has four ends, and no move
   through it crosses another), jogs 12 m out and runs beside the main, turns across
   it and goes a level over it (or under, from -1 or where the level above is taken), and comes down
-  between the main and the plain leg to J3. Into J3 it runs along the route, 12 m from the plain leg
+  between the main and the plain leg to J3. **Where the route ends a level or more from the main** (T-8221), both legs go to
+  the first level that way and meet there: the crossing leg ramps once, over or under the main, and stays at that level to
+  J3. The route's ramp moves toward J onto the plain leg: it starts where the route is 12 m off the main, or where it was
+  drawn if that is nearer, or past that where it clears all other track with no flat crossing (`early_ramp`), at the drawn
+  length or else a shorter one of `ramp_tries`. Of a ramp of more levels only the first moves; the rest stays where it was
+  drawn, past J3. Where that doesn't fit, or the route is laid as several pieces, the legs meet on the main's level and the
+  route keeps its ramp as drawn. Into J3 the crossing leg runs along the route, 12 m from the plain leg
   before it, in an S of two equal curves (T-3117, T-3120). On a high-speed route both legs are
-  one-way single high-speed track, the only single high-speed track there is (T-3170). Its two
+  one-way single high-speed track, the only single high-speed track there is (T-3170). Its
   ramps follow the track tool's grade rule (`ramp_for` at each aimed speed, capped at the track's
   speed cap, down to 160 m / 5% at 128 km/h and below; only if no aimed speed fits does it retry
   at 120 m / 6.7%) and set the least length:
   each needs the ramp plus 14.5 m level each side of the main and 20 m for the ramp to clear a curve
   (`ramp_room`, 194.5 m at 160 m, 154.5 m at the 120 m floor; 234.5 m at 160 km/h), and the J end also clears `RANK_D + shore`
-  (214.5 m) so `derive_node` ranks the leg on the main's far side. **Flyover speed** (the track bar's
+  (214.5 m) so `derive_node` ranks the leg on the main's far side; a leg that stays on J3's level needs only the 14.5 m and
+  the 20 m on that side. **Flyover speed** (the track bar's
   Advanced row, 80 km/h by default; T-3169): every curve of the leg, the jog and the S at J3 too, is
   at least the radius for that speed, or for the target max speed where that is lower (the route's
   own curves hold it to that), where the room allows; where it does not, the leg aims 20 km/h
@@ -724,8 +731,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`preview_route`), and undo takes the whole route. **No room:** the junction stays flat and the
   drawing tag says "No room for a flyover here" (`route_flyovers_flat`) when no candidate fits
   within 8 ramp tries across every speed (`RAMP_TRIES`): no J3 with a leg that fits within 3 km of
-  J and before 50 m from the route's far end (or a station's platform less 40 m), J3 landing on the
-  branch's own ramp or another level or snapping away, the main ahead too short for the crossing (a
+  J and before 50 m from the route's far end (or a station's platform less 40 m), J3 landing on a
+  ramp or off the level the legs meet on or snapping away, the main ahead too short for the crossing (a
   station's platform, junction, crossover or track end within 40 m of it), no ramps that fit either
   way (including low over water), a move crossing another at J or J3, or the edit's checks failing
   with the leg (all judged per candidate, so a failed spot or shape tries the next). A route the checks refuse anyway gets no note; single, quad and

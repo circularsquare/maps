@@ -193,7 +193,7 @@ type FlyoverPlan = (Vec<Op>, Vec<u32>, Vec<u32>, Line);
 /// piece with that level's ramp moved toward `j`, `per_level` m long. It starts where the route is GAP off the main (`fwd`
 /// its piece ahead), or where it was drawn if that is nearer, or past that where it clears all other track with no crossing
 /// on one level. The rest of a ramp of more levels stays where it was drawn. None where it has no such place.
-fn early_ramp(net: &Network, [j, re, fwd]: [u32; 3], rside: u8, per_level: geom::Ramps) -> Option<(Lv, EdgeData)> {
+pub(super) fn early_ramp(net: &Network, [j, re, fwd]: [u32; 3], rside: u8, per_level: geom::Ramps) -> Option<(Lv, EdgeData)> {
     let mut d = net.edge_data(re)?;
     let (line, len, level) = (net.edge_line(re), net.edge_len[re as usize], net.node_level[j as usize]);
     // as walked from `j`, which a route drawn into the main ends at
@@ -231,7 +231,7 @@ fn early_ramp(net: &Network, [j, re, fwd]: [u32; 3], rside: u8, per_level: geom:
     let line = Line { ramps: turned(level, ramps), ..net.edge_line(re) };
     let mut room = super::bridges::room_on(net, re, &line, old, &BTreeSet::new());
     room.taken.push(if back { [len - start, len] } else { [0.0, start] });
-    d.ramps = heights::clear_of(from, &line.ramps, len, per_level, &[per_level], &room)?.0;
+    d.ramps = heights::clear_of(from, len, vec![(per_level, line.ramps)], &room)?.0;
     if per_level != net.edge_ramps(re) {
         d.ramp = super::draw::stored_ramp(per_level.per_level.round() as u16, d.kind);
     }
@@ -348,6 +348,7 @@ impl TrackApi {
         }
         let mut ids = max_end_id(&self.w.net, &ops);
         let (saved_bridge, saved_short) = (self.bridge_refused, self.bridge_short.clone());
+        let mut moved = false;
         for j in js {
             let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { break };
             let plan = self.plan_flyover(j, &route_edges, one_piece, &mut ids);
@@ -360,6 +361,8 @@ impl TrackApi {
                 }
                 None => continue,
             };
+            // (a moved ramp is laid before the cut)
+            moved |= matches!(more.first(), Some(Op::Edge { .. }));
             ops.extend(more);
             // the cut's far half, which can hold the route's other junction, in the order drawn
             let cut = ops.iter().rev().find_map(|o| if let Op::Split { edge, new_edge, .. } = o { Some((*edge, *new_edge)) } else { None });
@@ -374,7 +377,7 @@ impl TrackApi {
         }
         (self.bridge_refused, self.bridge_short) = (saved_bridge, saved_short);
         // the preview reads the drawing's ramps from its line
-        if one_piece && route_edges.len() > 1 {
+        if moved {
             if let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) {
                 let net = &self.w.net;
                 let ramps = heights::concat(route_edges.iter().map(|&e| (net.edge_len[e as usize], net.laid_ramps(e))));

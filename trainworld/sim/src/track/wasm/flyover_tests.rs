@@ -244,6 +244,10 @@ fn t8221_flyovers_go_to_the_branchs_level() {
             assert_eq!((net.node_level[j as usize], net.node_level[j3 as usize]), (Lv::of(level), Lv::of(end)), "{id}");
             assert_eq!([leg, plain].map(|e| levels(&from_main(&a, e, j))), [vec![end], vec![end]], "{id}: one ramp each");
             assert!(from_main(&a, rest, j3).is_empty(), "{id}: level from J3 on");
+            // (the route is looked at every 5 m)
+            let start = from_main(&a, plain, j)[0].0;
+            let y = geom::pos_at(net.edge_pieces(plain), if net.edge_a[plain as usize] == j { start } else { net.edge_len[plain as usize] - start }).1.abs();
+            assert!((12.0..13.0).contains(&y), "{id}: the route's ramp starts {y} m off the main");
             let far = other_end(&a, rest, j3);
             assert!((net.node_x[far as usize] - 3500.0).abs() < 0.1 && (net.node_y[far as usize] - side * 1500.0).abs() < 0.1 && net.node_level[far as usize] == Lv::of(end), "{id}: the far end");
             // A line out and back runs on different legs.
@@ -260,6 +264,13 @@ fn t8221_flyovers_go_to_the_branchs_level() {
             assert!(used == [[true, false], [false, true]] || used == [[false, true], [true, false]], "{id}: {used:?}");
         }
     }
+
+    // A steep branch, with room on the crossing leg to come back up after the main: it stays down.
+    let mut a = world(true);
+    let main = double(&mut a, free(-3000.0, 0.0), free(5000.0, 0.0));
+    draw(&mut a, main, 0.0, to(2500.0, 2500.0, -1.0), false);
+    let (j, _, _, leg, _) = parts(&a);
+    assert!(a.w.net.edge_len[leg as usize] > 900.0 && levels(&from_main(&a, leg, j)) == [-1], "{:?}", from_main(&a, leg, j));
 
     // Two levels down: the first of them early, the legs meet, and the rest is where it is drawn without a flyover.
     for into in [false, true] {
@@ -289,6 +300,33 @@ fn t8221_flyovers_go_to_the_branchs_level() {
     assert_eq!((levels(&from_main(&a, leg, j)), levels(&from_main(&a, plain, j))), (vec![1, 0], vec![]), "other track at -1");
     let ramp = from_main(&a, rest, j3)[0];
     assert!((ramp.0 + a.w.net.edge_len[plain as usize] - drawn.0).abs() < 0.1, "{ramp:?}, drawn {drawn:?}");
+
+    // A branch that crosses other track on its own new level, further on: no flyover on that level, and its ramp as drawn.
+    for end in [-1i8, -2] {
+        let mut a = world(true);
+        let main = double(&mut a, free(-3000.0, 0.0), free(5000.0, 0.0));
+        double(&mut a, to(2800.0, 400.0, end as f64), to(2800.0, 1800.0, end as f64));
+        draw(&mut a, main, 0.0, to(3500.0, 1500.0, end as f64), false);
+        let (leg, j) = (a.route_flyover_edges[1], junction_near(&a, 1000.0, 0.0));
+        let rest = a.route_flyover_edges[0];
+        let [up_and_back, ramp] = [from_main(&a, leg, j), from_main(&a, rest, other_end(&a, leg, j))].map(|l| levels(&l));
+        assert_eq!((up_and_back, ramp), (vec![1, 0], vec![end]), "crossing track at {end}");
+    }
+
+    // The moved ramp starts no nearer the main than where the route is 12 m off it, though a place 150 m nearer would keep
+    // it clear of the ground track it then meets on one level.
+    let mut a = world(true);
+    let main = double(&mut a, free(-3000.0, 0.0), free(5000.0, 0.0));
+    let e = double(&mut a, [2.0, main as f64, 1000.0, 0.0, 0.0], to(4500.0, 250.0, -1.0));
+    double(&mut a, to(1300.0, -400.0, 0.0), to(1300.0, 400.0, 0.0));
+    let j = junction_near(&a, 1000.0, 0.0);
+    let net = &a.w.net;
+    let p = net.ports_at(j);
+    let at_j = || (0..3).map(|k| (p.end[k] >> 1, p.side[k]));
+    let side = at_j().find(|x| x.0 == e).unwrap().1;
+    let ahead = at_j().find(|x| x.0 != e && x.1 == side).unwrap().0;
+    let (level, d) = flyover::early_ramp(net, [j, e, ahead], side, geom::Ramps::of(200, net.edge_kind[e as usize])).unwrap();
+    assert_eq!((level, d.ramps.len(), d.ramps[0].span().0.round()), (Lv::of(-1), 1, 302.0), "{:?}", d.ramps);
 
     // Too short for a 200 m ramp before J3: a shorter one, and the preview marks it where it is laid.
     for into in [false, true] {
