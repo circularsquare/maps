@@ -1,5 +1,7 @@
 # T-8333 A: the blueprint's price never holds up the next click
 
+**Call made mid-build, 12-29 16:11 (orchestrator, to t8334):** Opus reviewed it: one real fault, trainworld/notes/T-8334-review.md in the main checkout. A price stopped right after the trial edit (history.rs:1443) goes back by roll_back alone, and writing a line twice flattens its hourly rates (line_tph): a running bus route with planned BRT lanes loses its midday rate, in the save too. The rule: every stop goes back by one way, the one that puts the recorded rates back as well (restore). Use that for the early stop too; if it can't be used before the services, keep line_tph beside line_broken and put both back in the one function. Look for anything else that writing a line and its inverse doesn't bring back (write_line_with_service and its callers) and name it. Tests: (1) the cut test on the scene of the review (a running 3-row bus route with planned BRT lanes, a second line on 5 rows), cut at every point, comparing the whole save, train timetables, the weekend service and undo; (2) the same cut with automatic crossovers on and a running rail line. Neon's review is still out: its points come by message if it finds any. Then the full Rust run, WASM, typecheck, app tests, gates. The computer is full: claim with --min 2. The count on the clicks is ours. Fate line as before.
+
 Found by reading code and by counting in Anita's recording (play2-2026-12-29.json). No build or game run was made.
 
 ## What happens now
