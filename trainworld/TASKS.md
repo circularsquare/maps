@@ -52,12 +52,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The test switches ?split=0 and ?split=all keep two older worker layouts alive. T-6260 may still compare with them; after it closes nothing needs them. Players see nothing. Left by T-7656.
   - Goal: Both switches and the layouts behind them are gone
   - Other: After T-6260
-- T-8196 [P3] {L:loading} Find why the big Korea save takes minutes to open
+- T-8196 [P3] {L:loading} Find why the big Korea save takes minutes to open (taking, 2026-12-29, agent t8196)
   - Context: a-realistic-united-korea day 1737 takes about 450 s to open in Node on a busy computer. Read 12-28 (notes/T-8196.md): it is the conversion of a 0.4 save (level 41), so once per old save. Three suspects, each with a counter: next, one counting run when the computer has room, then fix the one that dominates. The browser isn't timed yet.
   - Goal: The Korea save opens about as fast for its size as the other big saves, or the cause is named
-- T-8226 [P2] {L:loading} Loading card shows a bar without the percent
-  - Context: Anita 12-28, after a long hang on the card: 'it was frozen for most of the time so i guess we cant really rely on it being animated. so lets drop the % text (since itll mostly be stationary) and just have a bar. lets also replace Loading with Loading...'
-  - Goal: The card shows the bunny car, 'Loading...' and the bar, with no percent under it
 - T-3215 [P3] {L:jobs-places} Canada's planned rows take census jobs
   - Context: The four Canadian metro rows (van mon cag edm) use the tier 0 jobs proxy. Census place of work by tract and home-end commuters would replace it, like England's BRES (T-3213 option B). Needs the Canada rebuild.
   - Goal: Campuses and job centres at their census jobs: UBC about 12,500 (6,360 now), SFU about 10,000 (3,400).
@@ -80,10 +77,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8021 [P3] {L:edit-speed} {waits:T-8125, T-8055 and T-8179 part 1 on master, same files} Stored route price differs from its search
   - Context: A stored route costs 1 to 5 s more than its search says (Sao Paulo day 925 line 17, Warsaw line 5). Read 12-28, notes/T-8021.md: only the stored price charges slow wrong-way running inside a shunt. One probe confirms it, then one function prices a piece for all. Needs a plan; same files as T-8125.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
-- T-8125 [P2] {L:edit-speed} The route estimate reverses a train only where it could
-  - Context: Big save: pointing at joined track 5.7 km off line 227 takes about 80 s (piece 5248), a waypoint a row off its place 48-114 G, and one on a planned way round 556-594 G (built: 400-434 G), left by T-8142. The estimate that aims the search lets a train reverse anywhere, ruling nothing out. notes/T-8125-plan.md counts first.
-  - Goal: All three take a few seconds at most on the big save, with the same answers
-  - Other: notes/T-7805-plan.md, last part; notes/T-8115-plan.md, What stays slow; net/aims.rs SideTable. Plan by the track lead
 - T-8210 [P3] {L:edit-speed} Laying a crossover replans every overtake it touches
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is overtake::Plan::sweep_held: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
@@ -101,7 +94,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8170 [P3] {L:small-fixes} {waits:part 1 of T-7911 on master; then the track lead's plan} Sao Paulo's line 6 doesn't step sideways
+- T-8170 [P3] {L:small-fixes} {waits:the track lead's plan} Sao Paulo's line 6 doesn't step sideways
   - Context: Found by T-8019, 12-28: trainsworld-sao-paulo-day-925 opens with 'I5 parted rails' (5 places, 2.00 m) and 'I5 drawn gap' (3) on line 6, pieces 364 to 443: the drawn pair jumps from the middle onto its rails, a square notch. App side. Picture: artifacts/trainworld/scratch/t8019/saopaulo-tree.png.
   - Goal: The line is drawn without a notch there, and the banner is gone
 - T-8227 [P2] {L:small-fixes} Settings for how new stations get their names
@@ -220,15 +213,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
   - Context: The Exact schedules panel, its train table and Use exact stops say train on tram lines too, while the rest of a tram line's texts say tram. Found planning T-8117.
   - Goal: A tram line's exact schedule says trams, in every language
-- T-8137 [P2] {L:other-modes} Monorail cars hold 130 riders
-  - Context: New modes' plan has 130 riders a car, 195 at crush; the game still gives a metro's 160 / 240, which the Modes window showed (12-28). One figure in params.rs, notes/T-8137-plan.md {after:T-8002}.
-  - Goal: A monorail car holds 130 riders, 195 at crush, everywhere the game shows or uses it, before 0.6
-- T-8181 [P2] {L:other-modes} {waits:T-7911 part 1, T-8175 and T-8182 on master, same files} A cable runs straight between its towers and stations
+- T-8181 [P2] {L:other-modes} {waits:T-8214 on master (fleet_tests.rs)} A cable runs straight between its towers and stations
   - Context: Anita, 12-28: 'i see the line bends a little befoe and after the like main towers. i'd prefer if they were perfectly straight until they reached a waypoint or station, as thatshow cables work. still rounded caps ofc.' Cable cars aren't published before this.
   - Goal: A cable has a corner at each tower or station and no curve, where it is laid and where it is drawn
-- T-8182 [P2] {L:other-modes} Trains cost 50 cents more per car-km to run
-  - Context: Anita, 12-28, on raising running costs: 'ok we can try 50 cent per car km iguess.' Every train type but maglev: Train 2 to 2.50, Metro 2.50 to 3, High speed 3 to 3.50. About 4 to 9% off profit in six games. Shares params.rs with T-8181 and T-8137. Plan: notes/T-7581-running-costs.md
-  - Goal: Every train type but maglev costs 0.50 dollars more per car-km, everywhere the game shows or uses it
 - T-8198 [P2] {L:other-modes} {waits:T-8117, T-8055, T-8129 and T-8179 part 1 on master, same files} Shift click makes a bus stop serve one direction
   - Context: Anita 12-28: where a one-way loop uses a road both ways, shift click could add a stop for one direction, and again to flip it. Discord players also find one-way loops clunky, and can't give the way back another road. Her words, the design and the later part: notes/T-8198.md. Related: requests g030, g238.
   - Goal: A bus stop can serve either direction or both, by shift click. What else players find clunky is read and planned.
@@ -244,10 +231,10 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8213 [P3] {L:other-modes} {waits:T-8181 on master, same drawing code} Cable cars go round at the end station
   - Context: Anita 12-28, after building her first cable cars: a rounded station, and the wire goes round in a half circle past the station's middle with the cabins on it. Drawing only. notes/T-8213-plan.md.
   - Goal: At an end station the wire and the cabins go round a half circle
-- T-8214 [P3] {L:other-modes} A cable car counts as crowded only when full (taking, 2026-12-28, agent t8214)
+- T-8214 [P3] {L:other-modes} A cable car counts as crowded only when full (taking, 2026-12-29, agent t8214)
   - Context: The simulation rates a cabin at 6.7 of 10 riders, so the crowding dots, the Traffic view and Average load call a cable crowded from 7 a cabin, though everyone in a cabin sits. One figure in params.rs; a very busy cable's trips move a little. Also the trip crowding tooltip, left from T-8117: "Once a train is 70% full..." shows for a ride by cable only (tripInspector.crowdingTip, trip.ts:523, TripInspector.tsx:201). From New modes, 12-28.
   - Goal: Crowding dots, Traffic view and Average load on a cable agree with its cabins' gauge, and the crowding tooltip says what is true for a cable car
-- T-8219 [P2] {L:other-modes} A second cable shares an existing cable car station
+- T-8219 [P2] {L:other-modes} A second cable shares an existing cable car station (taking, 2026-12-29, agent t8219)
   - Context: Anita ran into it on her first cable (12-28). A click on a middle cable station joins the old cable and is refused with 'A cable can't branch.' Hers on levels: 'they'd have to be at different levels, stations at a point. since they can't intersect.' App only; three things to check first are in the plan.
   - Goal: A new cable can start or end at a station that has one, at the same point on the nearest free level, with its own station and line
 - T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks
@@ -300,10 +287,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8223 [P3] {L:map-look} Mode icons have matching line widths (taking, 2026-12-28, agent t8223)
+- T-8223 [P3] {L:map-look} Mode icons have matching line widths
   - Context: Anita 12-28, with a picture of the build bar: 'the mode icons are a bit weird lookin cuz theyre not all the same line width. would like to try to bring those mostly in line. the tire icon's tire can still be slightly thicker sinec it represents a black tire.' map/icons.tsx.
   - Goal: The mode icons look like one set at the size they are shown, the tire slightly thicker
-- T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out (taking, 2026-12-28, agent t8225)
+- T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out
   - Context: Anita 12-28: 'we should move the zoom level at which we start bundling out by 2x. so like keep lines drawing on their track for 2x more zoomed out. might actually want 4x tbh but lets do 2 for now.' One zoom level; keep it one figure, so 4x is a one-number change.
   - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
 
@@ -408,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case (taking, 2026-12-28, agent t8190)
+- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
   - Context: Scan of 59 saves done 12-28 (notes/T-8190-scan.md). The track lead's plan: one landing, notes/T-8190-plan.md: Construct refuses every kind of fault that drawing refuses, stations included, and one arm of same_fault goes (world/reroute.rs). The rest is closed there with its reasons; rails that jump 3 m at two New York stations are looked at in T-8179.
   - Goal: Each exception names the one case it allows; everything else is still refused.
 - T-8192 [P2] {L:track-rework} {waits:cloud builder A, branch claude/t-8192} Ramps are laid clear of crossings wherever there is room
@@ -417,9 +404,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8202 [P2] {L:track-rework} {waits:T-8201 and T-7911's change to the stop list; the track lead plans it then, from section T-8202 of notes/T-8200-plan.md} Exact stops look like the normal stop list
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
-- T-8208 [P2] {L:track-rework} {waits:cloud builder A builds it (claude/t-8208), then review and one game run here} Track whose ramp starts at a station can be deleted
-  - Context: At Tong Mi the delete tool refuses the red piece with 'Can't place a junction on a ramp.': removal keeps 4 m of track past the platform, and that cut lands on the ramp. Anita has to redraw this piece after T-8186, so it matters in the same update. Found in T-8186's game run; not tried on the released version.
-  - Goal: A piece whose ramp starts right at a platform can be deleted like any other
 - T-8218 [P3] {L:track-rework} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
@@ -482,7 +466,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7306 [P2] {L:checks} {waits:the laptop being free and a release build} First speed comparison on the laptop
   - Context: compare has not run with --on laptop yet, nor its core hold around each timed opening.
   - Goal: A release gets a verdict from the laptop too
-- T-7524 [P3] {L:checks} {goal:T7} {waits:the read-only trial in notes/T-7524-plan.md step 1; then the track lead} Drawn crossovers that are not real track are counted
+- T-7524 [P3] {L:checks} {goal:T7} Drawn crossovers that are not real track are counted
   - Context: Counted 12-28: 9 of 41 held saves, all old, draw a grey diagonal from single track onto double track that carries on: 343 at 125 places, most in one save. About half carry a line's route, so they can't simply go. Table: artifacts/trainworld/scratch/t7524/T-7524.md. The check lands once those saves open clean.
   - Goal: The check counts them where single track meets a double too, and each one found is real track or gone
   - Other: leads_at in ends.rs, diagonalLeads in checks/held-saves.mjs
@@ -588,6 +572,9 @@ Short fields; the full context is in each task's notes file.
   - Context: Her 12-16: someone in Yakutsk with no city nearby 'will probably just not go to other cities very often', yet income alone sets how many trips of 25-300 km people make: Yakutsk's make 2.3 times Russia's average. Long trips by purpose is dropped (Anita 12-27); holidays are a purpose of their own already. notes/T-6742.md, notes/T-6754.md
   - Goal: Isolated places make a believable number of long trips, by a design she agrees with before any fit or build.
   - Other: notes/T-6742.md
+- T-8228 [P4] {L:world-rebuild} The water check ignores rivers a big zone can't keep
+  - Context: The gate samples water polygons from 80 m across, but zones with a 50 m water mask keep nothing under 100 m wide. Kapit was parked for four 80 m river stretches (T-8162) and let through by hand. Sample only polygons wider than the mask's own min_width_m.
+  - Goal: No zone is parked for water its mask can't hold.
 - T-7248 [P4] {L:small-fixes} Street and real-route ghosts don't wait on trip calculating
   - Context: Her 12-20: not high priority, file for later. Street and real-route track ghosts can lag up to a quarter second while trips are calculating; the two seem like separate things.
   - Goal: Ghosts keep up with the pointer while trips are calculating
