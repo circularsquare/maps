@@ -1,5 +1,7 @@
 # The percent is back on the loading card over the map
 
+**Call made mid-build, 12-29 12:55 (orchestrator, answering t8323's question 1):** One run is fine: log the original stage beside the new title at every percent, with the seconds each stage lasts and what the page is doing in it. If that run shows the first stage taking most of the wait, say so in the report with those seconds. If it does not explain her picture (17%, about 3 min left, still Loading...), you may do one second run; that is allowed over the budget. Question: "Draft step 6 asks for a big save trace before editing and step 5 for both cards after edits, but budget is one game run. I recommend tracing every shown percent on the one post-edit big save run, since history shows the same stage selector since Dec 20 and I can log the original stages alongside new titles. Or do you want a separate pre-edit trace?"
+
 Anita, 12-29, about the card over the map (tram drawing, "Loading...", bar, "About 3 min left"): "wait why did we get rid of the % from this loading card..? i only wanted it removed for the one that shows while opening the page and waiting to enter the main menu."
 
 1. 338535498 (T-8226) took the percent off every loading card. Put back exactly what it removed for the card over the map (`git show 338535498`: LoadingScreen.tsx, loading-card.css, ui-panels.md): same place, size and wording as before that commit.
