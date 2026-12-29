@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-29 11:24 (orchestrator, answering t8227's question 2):** The hosted game gave up while waiting in a long queue for cores. Use a small probe of your own instead: lib/play.mjs openGame against the Vite on 6128 that is already up, cores claimed by the checks runner, the script in your scratch folder. One picture of the Defaults area is all it needs. If Vite on 6128 is down too, report with the picture named as missing and I have it taken here; don't hold the report for it. Question: "The hosted NYC game on :6128 shows failed in play.mjs status and reload answers no core from the ledger. Please restart the hosted game for t8227 so I can capture the required new Defaults screenshot. The brief prohibits starting it myself. I am separately queued for one core for the full app tests."
 
+**Call made mid-build, 12-29 11:24 (orchestrator, to t8227):** Correction: a probe through openGame can't claim cores from inside your sandbox either (t8261 just hit that), so don't try it. Finish the app tests, then report with the picture of the Defaults area named as missing; a helper here takes it.
+
 Orchestrator plan, 12-29. Read-only review of master. No files changed.
 
 ## Calls of 12-29 (orchestrator; they win over the text below)
