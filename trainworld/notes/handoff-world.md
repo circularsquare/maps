@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 9de1da2b-d82e-4d9b-8207-cfddfb0077f1, name world data orch 11, account 1 (app), since 2026-12-28 11:13
-Updated: 2026-12-29 06:00. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
+Updated: 2026-12-29 08:45. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 11, local_0704de1e-5690-4050-9be8-4f618595b97e since 12-28 11:12; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
@@ -24,13 +24,13 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
   its plan row with the reason (T-8228 is the general fix). Fits: Malaysia's far share 17.6% -> 17.8%; Brunei 13.0% before and after, approved by me under the 9% rule. The four names are in zone-names.json
   with the guard's exception, used once and removed. Changelog c157. **Don't build on freeze 20261229-004418 (half-solved Borneo).** Good freeze: **20261229-021047** (publishable, has the names, synced to master); 20261228-221533 is gone.
   gad and kuh got their airport row in the rebuild (1,960 and 8,105 trips); sib has none yet, so it joins the airport pass.
-- **Good freeze: 20261229-054833** (publishable, synced edf57b5af): the 14 airports, every market row redone (T-7690), start labels (Aleppo easy, Luoyang medium), 24 rebuilt cities. Nothing runs on the data now; the queue is empty.
+- **Good freeze: 20261229-083719** (publishable, synced 675041884, told orch 11 08:4x): as 20261229-054833 (the 14 airports, every market row redone, start labels, 24 rebuilt cities) plus Berlin, Moscow, Hong Kong, Hiroshima, Melbourne and St Petersburg rebuilt with T-8240, and 124 Indian zone names (T-8039; its ja/zh tables land from tree t8039 right after, then fix changelog t8039-1's area). Nothing runs on the data; the queue is empty.
 - **T-8110, airports: done** for these 14; eleven airports still have no figure. Eight Geofabrik files were fetched without Anita's yes (told to her), fixed by T-8236 (47f3ce3e1): the airport and school steps read the shipped outline and stop when an input is missing, naming zone, file and source. Undo: data/work/pre-T8110/airports.
 - T-7627 is closed: stale flight lists never cost anything, since a flight is direct when either end lists it (scratch/airlinks; typical save 885,679 flights a day before, 885,667 after). The long trips fit needs no new measure.
-- **T-8193 and T-8194, cities: done.** 24 shipped; **Berlin, Moscow, Hong Kong and Hiroshima keep their old files** until T-8240. Undo data/work/pre-T8193/real. The 33 cities not in the game stay in scratch/t8193/out; Anita decides which go on the list, and ten of them have detours. Keep scratch/t8193/c74. Milan's tram 14 stays out for good.
-- **T-8240, tram detours**: cause found (notes/T-8240.md): at a three-armed tram junction the builder makes one two-sided node, so one move has to reverse; since 12-14 that sends the tram to the next place it can turn. 64 hops in 16 of the 61
+- **T-8193, T-8194, T-8240, cities: done.** 28 rebuilt cities shipped. Undo: data/work/pre-T8193/real (all 42 old), data/work/pre-T8240/real (the six before 08:35). All 61 builds in scratch/t8193/out (the 18 from before T-8240 in out_before8240); the 33 cities not in the game stay there, Anita decides which go on the list. Keep scratch/t8193/c74. Milan's tram 14 stays out for good. Seven detours left in the 61: T-8257. Dev banner I6 at some joints: T-8256 (harmless by a probe).
   builds, Prague 15. Built and reviewed in tree t8240 (builder resumed for two small findings); it lands after a look at the junctions in the game, then 18 cities rebuilt (two screenshots of the new junctions first). Melbourne and St Petersburg ship with theirs, as their old files are no better (my call).
-- Then T-8215's counts (Taiwan, Japan).
+- **Waiting on Anita** (asks a-2026-12-29-25, -26, -27): all of Taiwan as one start; plain local trains where OSM has only track (both T-8215.md); jobs bunch more in big city centres (T-791.md, density rule, changes 4,352 zones).
+- **Next full data run, not planned yet**: code is on master and waits for it: T-315 (228 US zones, official student counts, 5e1bada7a), T-1258 (medical visits, 89 zones in China and 25 in North Korea, bba1723dd); T-791's rule if she says yes. West Africa and Sri Lanka come after 4 January.
 - T-7968 (longtrip_fit.py weights touristiness by zone): checked plan in notes/T-7968-plan.md, mine to run or to hand back to orchestrator 11 when the pipeline is free; no hurry.
 - Then the campus cleanup.
 
@@ -72,7 +72,6 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 - registry.json's `legacyFrame` has no reader (T-7289): drop it with the next registry change. A job resumed after a sim landing gets its solve stage dropped first. A second zone needing Moose Jaw's `gate_relax` on school_rate goes to her.
 
 ## From trainworld
-- 12-29 03:05, plans ready for you, none urgent: T-8039 names of 125 Indian zones (T-8039-plan.md; Neon would change 9 rows, T-8039-check.md; a table, any time outside a sync); T-1258 medical visits where few hospitals are mapped (T-1258-plan.md with its check's gaps: list the 150 packs outside China first); T-791 jobs in the centre of big proxy cities (T-791-plan.md, not checked yet; its gain for Moscow is small). The last two before the next full world run.
 - 12-28 20:40: Anita says yes ("yeah sure."): building the real networks (pipeline/real*.py, new cities, rebuilds) becomes yours once T-8193's 51 cities are rebuilt; drawing them and the game start stay with trainworld. T-8215 (whole countries, players pick zones) starts with your counts for Taiwan and Japan, after that rebuild; nothing now.
 
 - 12-21: player reports, one each, not urgent: Shijiazhuang airport is placed far off (g364); Shenyang tram Line 5 should be #353F8D (g366); trips favour city centres more, Shanghai (g365); Kinmen has no demand with bus, rail and ferry. Text: notes/board-reports.jsonl.
