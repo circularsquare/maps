@@ -1,0 +1,97 @@
+# T-8252 plan: a stop only one direction makes is marked as such
+
+By the track lead, 12-29, after `T-8065-line50-review.md` (Opus) and `T-8252-lines.md`. Master as of 86cd9dc41 (T-8065 landed). My runs are on copies in memory, on the WASM built 12-29 07:23, before that landing. Checked (`T-8252-check.md`, pass with fixes, all worked in). Scripts: `artifacts/trainworld/scratch/track-lead/e183.mjs` to `e192.mjs`.
+
+## What was found
+
+- **The fault, on a running line** (`e190.mjs`, Helsinki day 121): a new station is built on Line 36's own track, where both ways run, and added to the line. The way back then no longer calls at Southwest Väike-Õismäe and Kadaka. The line runs on. The only notice is "stop moved" for another station (Väike-Õismäe). The same after a rename and after Exact on and off. A new stop on track only the way out uses changes nothing else.
+- **Line 50** (Rohu to Tallinn Baltic station, way back also at Toompuiestee): the same edit makes the way out call at Toompuiestee too, 1 of 1 where both ways took the new stop. On that build a rename, or Exact on and off, took it off the list; the rename is mended by T-8065, Exact on and off is not (read from `listed`, not run).
+- **The mark cures it** (`e185.mjs`): Line 50's stop marked by the game's own click for one-way stops, then a rename and Exact on and off: list and runs unchanged. An added stop elsewhere (that line then had no route, so only its lists count) left Toompuiestee on the way back alone.
+- **How many:** 59 saves, about 2,750 two-way lines not on Exact. Only these two, both in one player's game. The 16 entries are 5 lines, 4 of them on Exact (Helsinki 49, two in São Paulo, one in Seoul). Those four don't lose the stop: Exact off keeps the runs on all four, and taking a stop off and putting it back lost nothing on the three tried.
+- **How a line gets there today** (read, not run): Exact on, a stop taken out of one way, Exact off. `set_line_exact` marks nothing.
+- **No stop fails `can_one_stop`** among the third-case stops in those saves.
+
+## The rule underneath
+
+**On a line not on Exact, a stop that only one way makes is marked (`RunStop::one`), unless its track forces it.** The list then follows from the runs alone. `docs/track-rules.md` already says shift-clicked one-way stops are set and stay, so no rule row is added, changed or dropped.
+
+Nothing simpler works: without the mark, a stop the player gave one way and one the track once forced look the same, and `autofill_in` has to work the second out again.
+
+## Changes
+
+1. **`runs.rs`, new `mark_ones(net, runs) -> bool`.** For a line with two runs: every stop, not an end of its run, that serves a station the other run doesn't, gets `one` where `can_one_stop(station)` and its track doesn't force it: not `way_limited(station)`, asked only of a built station (`station_built`). `way_limited` counts constructed platforms only, so it calls every planned station limited, and a planned line would lose its marks. The second half matters: a station with a platform on one track only passes `can_one_stop` in some layouts, and marking it would keep a split its track no longer forces after the player adds the second platform. Says whether anything changed.
+2. **`wasm/lines.rs#set_line_exact`:** going off, call it right after the stops' pins are set, before the return for a line with no route, so a line without a route gets its marks too.
+3. **On load, once:** a save below a new level (`save-levels/T-8252.level`, `ONE_WAY_MARKS_LEVEL` in `save.rs`) has it called on every rail line not on Exact with two runs, in `wasm/saves.rs` beside the `CUT_JOINED_LEVEL` step and before `rebuild_service`, and each changed line is written by `set_line`, then `settle_net` once if any changed. A pasted clip loads through the same step with its own level. Not on every load: a split the track forced and no longer does must not turn into the player's by saving and opening.
+4. **`runs.rs#simple_asymmetric`:** the third case goes. What is left is `shared_order_differs`; call that directly and drop the `net` and `path` parameters from `asymmetric`. That function also says yes for two laps that start at different stations: today the third case covers those, and without it `check_route_with` refuses them with `NoLapBack`, which would stop a loop on opening.
+5. **`runs.rs#listed`:** T-8065's `retain` goes; lines whose ways share no order clear `back_only`, as before T-8065.
+6. **`runs.rs#resplit`:** the guard's second half (a stop of run 1 missing from `stops`) goes, since the list has them all now. The first half (`shared_order_differs`) stays.
+
+**A stop that can't be marked** (`can_one_stop` false and the track doesn't force it, such as a dead-end station only the way back runs into; none in the saves): the builder writes this one as a test first: an Exact line with such a way back, Exact off. If it stops running once the third case is gone, the case stays for exactly those stops (`!can_one_stop`), with a comment, and the report says so. No other kept branch.
+
+## Every reader (grep, master)
+
+- `simple_asymmetric`: runs.rs 1278, 1285, 1359.
+- `asymmetric`: net/paths.rs 442, net/validate.rs 755, perdir.rs 735, runs.rs 1271, 1456.
+- `exact_asymmetric`: net/paths.rs 437, net/validate.rs 790, service/build.rs 535, wasm/lines.rs 173, 218, 1303, wasm/route_search.rs 230, wasm/snapshot.rs 575. All ask "do the ways run in orders one list can't hold"; for the two lines the answer becomes no, and they read the way back's rows from the one list, as for every shift-clicked one-way stop today.
+- `one`: written in runs.rs (`autofill_in` clears it at an end, `ones_from_old_pins`), ring.rs 88, wasm/lines.rs (`one_way_stop_in`), wasm/platforms.rs, wasm/stopchip.rs; read in `autofill_in`, `ones_of`, `listed`, wasm/order_table.rs.
+- `one_way_by_track`: after change 4 only wasm/order_table.rs reads it.
+
+`ones_of` stays as it is: it also counts stops the track forces, which the matching needs.
+
+## Deletes
+
+The third case of `simple_asymmetric` and the function's name with it, T-8065's `retain` in `listed`, the second half of `resplit`'s guard, two parameters of `asymmetric`.
+
+## What the player will see
+
+On the two Helsinki lines: Kadaka and Southwest Väike-Õismäe are back in Line 36's stop list, marked one way, and stay when a stop is added. Toompuiestee stays on Line 50's way back only. On any line: after switching Exact off, a stop only one way makes keeps being one way, and Shift click changes it as on any other line. No new text.
+
+## Not asked for
+
+None.
+
+## Trip figures
+
+Demand packs the two lines as one line with a passed stop, where today it packs two one-way lines. Trains, ways and times are the same: the runs don't change. The orchestrator's figure comparison for this landing is on Helsinki day 121 (the typical save has no such line). If riders on Line 36 or 50 move by more than 1%, or any other line by more than that, it comes back to me with the figures.
+
+## Edit time and derived state
+
+One pass over a line's own stops when Exact goes off. On load one pass over the lines, once per old save. `listed` gets cheaper. No derived state: the mark is stored already (`LRS1`, flag 16), so the level changes no bytes.
+
+## Left as it is
+
+A line whose two ways make their shared stops in different orders (after Exact off) lists only the way out's. Adding a stop there may still rebuild the way back from that list. None in the 59 saves; a player who meets it makes it a task.
+
+## Tests (the first three fail on master, say so in the report)
+
+All inside `t7500_staggered_one_sided_stops_keep_street_order` in `runs_tests.rs` (rows R18, R49 and D3 have their five tests, so no new `#[test]`), on the double ring its T-8065 half uses, whose save is then read as one from below the new level:
+- loaded from the old level with the stop in the list, and with it missing: the stop is listed and marked;
+- a rename, then Exact on and off: list, runs and mark unchanged;
+- a new station both ways pass is added: the way back still calls at its own stop, the way out doesn't, the line runs;
+- a loop run both ways whose laps start at different stations, neither on the other lap: loads and runs as before;
+- a planned line on planned stations, Exact off: the mark is set;
+- a station whose track forces one way isn't marked, and becomes a stop both ways when its track allows both (an existing test may show this already; then name it).
+
+Plus the test of the stop that can't be marked. Expected results on existing tests that change: the premise `line_exact_asymmetric` in the T-8065 half (true, now false). `t6537_open_oval_runs_one_lap` and `t5416_*` are on Exact and must not change. Any other changed expectation is a stop.
+
+Done: Rust tests (`agent_cargo.py test --full`), typecheck, `held-saves.mjs` (its result beside master's), `node trainworld/checks/edit-work.mjs <tree> --saves typical` after the tree's WASM is built, and one game run on Helsinki day 121: add a new station to Line 36 and show its stop list before and after. If building the station by play is slow, the orchestrator can do it on 8800 after landing.
+
+`held-saves.mjs` counts a line's listed stops, so Line 36 (L39) may fail there with a changed stop count in the held saves of Helsinki days 113 to 121. Its trains don't change. Only that line, only its stop count, may be approved at landing (`--stop-count`, reason: T-8252, its two way-back stops are listed again); any changed route is a stop.
+
+## Production files
+
+- `trainworld/sim/src/track/runs.rs#mark_ones#simple_asymmetric#shared_order_differs#asymmetric#listed#resplit` (`mark_ones` new)
+- `trainworld/sim/src/track/net/paths.rs#exact_asymmetric`
+- `trainworld/sim/src/track/net/validate.rs#*` (the two calls of `asymmetric`)
+- `trainworld/sim/src/track/perdir.rs#keep_backs`
+- `trainworld/sim/src/track/wasm/lines.rs#set_line_exact`
+- `trainworld/sim/src/track/wasm/saves.rs#load`
+- `trainworld/sim/src/track/save.rs#ONE_WAY_MARKS_LEVEL` (new)
+- `trainworld/sim/save-levels/T-8252.level` (new)
+- `trainworld/sim/src/track/runs_tests.rs`
+- `trainworld/docs/track-rules.md` (row D3's code column names `simple_asymmetric`; its wording stays)
+- `trainworld/docs/track-and-service.md` (the sentence naming `simple_asymmetric`, and the one on switching Exact off)
+
+Changelog: one item, "Adding a stop could make trains skip stops that only one direction makes" (the orchestrator words it). Estimate: 60 to 80 minutes. Astra can build it, with an Opus review.
+
+VERDICT: simplest
