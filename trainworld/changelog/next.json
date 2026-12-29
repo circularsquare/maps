@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c169",
+      "text": "track that jumped sideways just past a station joins up again when you change the station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8235",
+      "by": "t-8235",
+      "at": "2026-12-29T12:54:43Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "t8179c-1",
       "text": "fixed planned track showing twice when a planned station moves it",
       "edited": null,

@@ -152,8 +152,16 @@ type TrackAt = (u32, u8);
 #[derive(Clone, Default)]
 pub(super) struct MeetingPairs {
     pub pieces: HashSet<u32>,
-    /// The rails that meet at each node, and for a planned joint its host and where on it.
-    nodes: std::collections::BTreeMap<u32, (Option<(u32, f64)>, HashSet<[TrackAt; 2]>)>,
+    nodes: std::collections::BTreeMap<u32, MeetingNode>,
+}
+
+#[derive(Clone, Default)]
+struct MeetingNode {
+    /// Where it is a planned node: the piece that runs on through it, and how far along.
+    host: Option<(u32, f64)>,
+    /// Its joined rails that met, and those apart that are to meet once a push moves them (`Network::wide_join`), with
+    /// where each lay.
+    joins: HashMap<[TrackAt; 2], Option<[LineOff; 2]>>,
 }
 
 impl MeetingPairs {
@@ -162,18 +170,31 @@ impl MeetingPairs {
         if self.pieces.contains(&edge) {
             self.pieces.insert(new_edge);
         }
-        for (host, pairs) in self.nodes.values_mut() {
-            // Which ends of the piece at this node are the new piece's now: at a planned joint both halves of the host end.
-            let moved = match *host {
-                Some((e, s)) if e == edge && (s - len1).abs() <= MEET_M => { *host = None; [true, false] }
-                Some((e, s)) if e == edge && s > len1 => { *host = Some((new_edge, s - len1)); [true; 2] }
-                Some((e, _)) if e == edge => [false; 2],
+        for met in self.nodes.values_mut() {
+            // Which ends of the piece at this node are the new piece's now.
+            let moved = match met.host {
+                Some((e, s)) if e == edge => {
+                    if (s - len1).abs() <= MEET_M {
+                        met.host = None;
+                        [true, false]
+                    } else if s > len1 {
+                        met.host = Some((new_edge, s - len1));
+                        [true, true]
+                    } else {
+                        continue;
+                    }
+                }
                 _ => [false, true],
             };
-            *pairs = pairs.drain().map(|mut p| {
-                for r in p.iter_mut().filter(|r| r.0 >> 1 == edge && moved[(r.0 & 1) as usize]) { r.0 = new_edge << 1 | r.0 & 1; }
-                p.sort_unstable();
-                p
+            met.joins = met.joins.drain().map(|(mut pair, mut lay)| {
+                for r in pair.iter_mut().filter(|r| r.0 >> 1 == edge && moved[(r.0 & 1) as usize]) {
+                    r.0 = new_edge << 1 | r.0 & 1;
+                }
+                if pair[0] > pair[1] {
+                    pair.reverse();
+                    if let Some(l) = &mut lay { l.reverse(); }
+                }
+                (pair, lay)
             }).collect();
         }
     }
@@ -236,26 +257,38 @@ impl Network {
         })
     }
 
+    fn rails_at_join(&self, n: u32, pair: [TrackAt; 2]) -> [LineOff; 2] {
+        pair.map(|(c, key)| self.track_off_at(c >> 1, key, self.port_s(n, c)))
+    }
+
     pub(super) fn rail_gap_at_join(&self, n: u32, pair: [TrackAt; 2]) -> f64 {
-        let [a, b] = pair.map(|(c, key)| self.track_off_at(c >> 1, key, self.port_s(n, c)));
+        let [a, b] = self.rails_at_join(n, pair);
         self.off_across(n, pair[0].0, a, pair[1].0).gap(b).abs()
+    }
+
+    /// Whether `pair` is a stored join at node `n` between two pieces of 2+ tracks: its rails are to meet, where a single's
+    /// onto a double can stay apart (its lead).
+    fn wide_join(&self, n: u32, pair: [TrackAt; 2]) -> bool {
+        let [a, b] = pair.map(|(c, key)| self.end_id_at(n, c >> 1, key, (c & 1) as usize));
+        pair.iter().all(|r| self.edge_tracks[(r.0 >> 1) as usize] >= 2) && self.conns_at(n).binary_search(&(a.min(b), a.max(b))).is_ok()
     }
 
     pub(super) fn unmet_joins(&self, joined: &[[u32; 3]], over: f64) -> Vec<([u32; 3], [TrackAt; 2], [bool; 2])> {
         joined.iter().filter_map(|&join @ [node, a, b]| {
-            // A later batch can replace the pair or remove one of its ends.
-            self.conns_at(node).binary_search(&(a, b)).ok()?;
             let ends = self.node_ends(node);
             // A blueprint host meets its branch partway along the piece.
-            let find = |id| ends.iter().find(|x| x.at.id == id && self.edge_tracks[x.edge as usize] >= 2);
+            let find = |id| ends.iter().find(|x| x.at.id == id);
             let pair = [find(a)?, find(b)?];
+            let rails = pair.map(|x| (x.edge << 1 | x.w as u32, self.edge_recs[x.edge as usize].recs()[x.slot].key));
             let [left, right] = pair.map(|x| self.end_pos_m(node, x));
-            (left.gap(right).abs() > over).then(|| {
-                let rails = pair.map(|x| (x.edge << 1 | x.w as u32, self.edge_recs[x.edge as usize].recs()[x.slot].key));
-                let real = pair.map(|x| self.end_node(x.edge, x.w as u32) == node);
-                (join, rails, real)
-            })
+            // A later batch can replace the pair or remove one of its ends.
+            (left.gap(right).abs() > over && self.wide_join(node, rails)).then(|| (join, rails, self.real_ends(node, rails)))
         }).collect()
+    }
+
+    /// Which of `rails` end at node `n`: at a planned node the host runs on through it.
+    fn real_ends(&self, n: u32, rails: [TrackAt; 2]) -> [bool; 2] {
+        rails.map(|(c, _)| self.end_node(c >> 1, c & 1) == n)
     }
 
     pub(super) fn stored_joins(&self) -> Vec<[u32; 3]> {
@@ -287,9 +320,15 @@ impl Network {
     /// Capture each node before its first push changes, including station removal before the spread batches.
     pub(super) fn meeting_pairs(&self, pieces: impl Iterator<Item = u32>, met: &mut MeetingPairs) {
         for e in pieces.filter(|&e| self.edge_ok(e) && met.pieces.insert(e)) {
-            for n in self.piece_nodes(e) {
-                met.nodes.entry(n).or_insert_with(|| (self.blueprint_host(n).map(|(e, _, b)| (e, b.chainage())),
-                    self.joined_rails(n).filter(|&p| self.rail_gap_at_join(n, p) <= MEET_M).collect()));
+            let planned = self.edge_recs[e as usize].blueprint_nodes().iter().map(|b| b.node);
+            for n in [self.edge_a[e as usize], self.edge_b[e as usize]].into_iter().chain(planned) {
+                met.nodes.entry(n).or_insert_with(|| MeetingNode {
+                    host: self.blueprint_host(n).map(|(host, _, b)| (host, b.chainage())),
+                    joins: self.joined_rails(n).filter_map(|p| {
+                        if self.rail_gap_at_join(n, p) <= MEET_M { return Some((p, None)); }
+                        self.wide_join(n, p).then(|| (p, Some(self.rails_at_join(n, p))))
+                    }).collect(),
+                });
             }
         }
     }
@@ -297,20 +336,44 @@ impl Network {
     /// Existing lead gaps stay open. A removal can also take tracks away, so match surviving joins by key.
     pub(super) fn stale_ends(&self, met: MeetingPairs) -> LaidEnds {
         let mut laid = LaidEnds::default();
-        for (node, (_, pairs)) in met.nodes {
-            for pair @ [a, b] in self.joined_rails(node) {
-                if pairs.contains(&pair) && self.rail_gap_at_join(node, pair) > MEET_M {
-                    // The extension follows the station, even when its old ramp outlives the last push.
-                    for (from, to) in [(a, b), (b, a)] {
-                        // (a host's end at a planned joint is no end of its own to lay)
-                        if met.pieces.contains(&(from.0 >> 1)) && self.end_node(to.0 >> 1, to.0 & 1) == node {
-                            laid.tracks.push(to);
-                        }
-                    }
+        let mut open = vec![];
+        for (node, was) in met.nodes {
+            let mut mends = vec![];
+            for pair in self.joined_rails(node).filter(|&p| self.rail_gap_at_join(node, p) > MEET_M) {
+                let Some(lay) = was.joins.get(&pair) else { continue };
+                let real = self.real_ends(node, pair);
+                // The extension follows the station, even when its old ramp outlives the last push.
+                let follows = [1, 0].map(|from: usize| met.pieces.contains(&(pair[from].0 >> 1)));
+                let Some(lay) = lay else {
+                    laid.tracks.extend((0..2).filter(|&i| follows[i] && real[i]).map(|i| pair[i]));
+                    continue;
+                };
+                if self.rails_at_join(node, pair).iter().zip(lay).all(|(now, was)| now.gap(*was).abs() <= MEET_M) {
+                    continue;
                 }
+                // Where one end was eased off, it is the one to lay again: the other lies as its station pushes it.
+                let eased = [0, 1].map(|i| real[i] && self.eased_end(pair[i]));
+                let follows = if eased[0] != eased[1] { eased } else { follows };
+                mends.extend((0..2).filter(|&i| follows[i] && real[i]).map(|i| pair[i]));
+            }
+            open.push(mends);
+        }
+        // No edit is refused for a join that was apart before it.
+        for mends in open.into_iter().filter(|m| !m.is_empty()) {
+            let mut with = laid.clone();
+            with.tracks.extend(mends);
+            if !self.laid_tight(&with) {
+                laid = with;
             }
         }
         laid
+    }
+
+    fn eased_end(&self, (c, key): TrackAt) -> bool {
+        let e = c >> 1;
+        let laid = self.eases_laid(e);
+        let eases = laid.as_deref().unwrap_or_else(|| self.edge_recs[e as usize].eases());
+        ease_sum(eases, key, if c & 1 == 0 { 0.0 } else { self.edge_len[e as usize] }).out() > MEET_M
     }
 
     /// Track `t`'s offset at its piece's end `w` plus `owed`.
