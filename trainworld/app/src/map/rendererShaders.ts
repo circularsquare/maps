@@ -598,11 +598,11 @@ void main() {
   if (pairXo && lm < 2) {
     // Open only past the pair's white casing (~0.14 * u_width.x per side) and fade over ~0.3 * u_width.x so colour appears with master's grey crossover in both views.
     float casHalf = casing ? 0.0 : ${PAIR_XO_CAS} * u_width.x;
-    float g0 = strokeEnd(pairLane0, narrowed0).innerGap - casHalf;
-    float g1 = strokeEnd(pairLane1, narrowed1).innerGap - casHalf;
+    float g0 = strokeEnd(pairLane0, narrowed0).innerGap - casHalf, g1 = strokeEnd(pairLane1, narrowed1).innerGap - casHalf;
     float xo0 = smoothstep(${PAIR_XO_FADE[0]} * u_width.x, ${PAIR_XO_FADE[1]} * u_width.x, g0);
     float xo1 = smoothstep(${PAIR_XO_FADE[0]} * u_width.x, ${PAIR_XO_FADE[1]} * u_width.x, g1);
     if (max(xo0, xo1) <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (cable) xo0 = xo1 = 1.0; // its way round, not a crossover: half faded, its short curve would look darker than its straights
     v_alpha *= clamp(mix(xo0, xo1, u), 0.0, 1.0);
     solid = min(solid, min(xo0, xo1));
   }
