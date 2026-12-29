@@ -243,7 +243,7 @@ fn beside_ends_inside_a_curve() {
     let obs = live(&c)[0];
     let (obs_a, obs_b) = (c.w.net.edge_a[obs as usize], c.w.net.edge_b[obs as usize]);
     assert_eq!(
-        c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 2000.0, 1.0], &[2000.0, 0.0, 1800.0, 0.0], 2, true),
+        c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 2000.0, 0.0], &[2000.0, 0.0, 1800.0, 0.0], 2, true),
         0,
         "ramped curve: {}",
         c.issues()
@@ -295,9 +295,8 @@ fn beside_ends_inside_a_curve() {
         } else {
             None
         };
-        let end_lv = if split { 1.0 } else { 0.0 };
         assert_eq!(
-            d.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1250.0, 2165.0635, end_lv], &[2500.0, 0.0, 1000.0, 0.0], 2, split),
+            d.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1250.0, 2165.0635, 0.0], &[2500.0, 0.0, 1000.0, 0.0], 2, split),
             0,
             "{label} curve: {}",
             d.issues()

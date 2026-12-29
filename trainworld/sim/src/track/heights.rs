@@ -35,6 +35,10 @@ impl LaidRamp {
     fn moved(self, by: i64) -> Self {
         Self { s0: self.s0 + by, s1: self.s1 + by, ..self }
     }
+    /// Whether this is the same ramp, to a millimetre: laying a piece's ramps again rounds each place.
+    fn same(&self, o: &Self) -> bool {
+        self.to == o.to && (self.s0 - o.s0).abs() <= 10 && (self.s1 - o.s1).abs() <= 10
+    }
     fn within(self, len: i64) -> Self {
         Self { s0: self.s0.clamp(0, len), s1: self.s1.clamp(0, len), ..self }
     }
@@ -136,48 +140,151 @@ pub fn decide(v: &[Pi], f: &Fit) -> Vec<LaidRamp> {
     f.vert[1..f.vert.len() - 1].chunks_exact(2).zip(to).map(|(r, to)| LaidRamp::new(r[0][0], r[1][0], to)).collect()
 }
 
-/// A place `s` m along a line where other track crosses it, that track's heights and how far along it that is, and whether
-/// the two may cross on one level.
+/// A place `s` m along a line where other track crosses it, that track's heights and how far along it that is, whether
+/// the two may cross on one level, and whether that is their junction's own crossing.
 pub struct Crossed<'a> {
     pub s: f64,
     pub vert: &'a [[f64; 2]],
     pub t: f64,
     pub flat: bool,
+    pub own: bool,
 }
 
-/// A line's ramps moved along it so that all track it crosses is on one level with it or a full level away, each by the
-/// least that does and at its own length. None where they do as they are, or can't.
-pub fn clear_of(from: Lv, ramps: &[LaidRamp], len: f64, crossed: &[Crossed]) -> Option<Vec<LaidRamp>> {
-    let clear = |ramps: &[LaidRamp], lo: i64, hi: i64| {
-        let own = vert(from, ramps, len);
-        crossed.iter().filter(|c| (lo..=hi).contains(&q64(c.s))).all(|c| match CrossKind::at(&own, c.s, c.vert, c.t) {
-            None => true,
-            Some(kind) => c.flat && matches!(kind, CrossKind::Flat(_)),
-        })
-    };
-    let end = q64(len);
-    if clear(ramps, 0, end) {
-        return None;
-    }
-    let mut out = ramps.to_vec();
-    for i in 0..out.len() {
-        let (lo, hi) = (if i == 0 { 0 } else { out[i - 1].s1 }, out.get(i + 1).map_or(end, |r| r.s0));
-        if clear(&out, lo, hi) {
-            continue;
+/// What the ramps of a line have to respect wherever they go.
+#[derive(Default)]
+pub struct Room<'a> {
+    pub crossed: Vec<Crossed<'a>>,
+    /// Stretches no ramp may enter or pass: platforms and planned joints.
+    pub taken: Vec<[f64; 2]>,
+    /// The same for a ramp that touches the ground: water with its shores. On either side of it the line may not lie low over it.
+    pub water: Vec<[f64; 2]>,
+    /// The ramps that were there before, which stay (`with_starts`).
+    pub old: &'a [(Lv, LaidRamp)],
+    /// The line's heights before, where no crossing may change between one level and a full level apart.
+    pub was: Option<&'a [[f64; 2]]>,
+    /// The level at least `LEFT_M` of the line stays on.
+    pub keeps: Option<Lv>,
+}
+
+/// How much of a piece put on a level is on it once its ramps have moved, m.
+const LEFT_M: f64 = 1.0;
+
+impl Room<'_> {
+    /// How many crossings the line has on one level from `lo` to `hi`, junctions' own aside. None where one is too close.
+    fn flat_ones(&self, vert: &[[f64; 2]], lo: i64, hi: i64) -> Option<usize> {
+        let mut n = 0;
+        for c in self.crossed.iter().filter(|c| (lo..=hi).contains(&q64(c.s))) {
+            let flat = match CrossKind::at(vert, c.s, c.vert, c.t) {
+                None => false,
+                Some(CrossKind::Flat(_)) if c.flat => true,
+                Some(_) => return None,
+            };
+            let switched = self.was.is_some_and(|w| match CrossKind::at(w, c.s, c.vert, c.t) {
+                None => flat,
+                Some(CrossKind::Flat(_)) => !flat,
+                Some(_) => false,
+            });
+            if switched {
+                return None;
+            }
+            n += usize::from(flat && !c.own);
         }
-        let was = out[i];
-        // Just past each crossing or just short of it: rounded away from it, as a crossing on one level is a metre off a ramp.
-        let past = |c: &Crossed| ((c.s + 1.0) * EASE_SCALE).ceil() as i64 - was.s0;
-        let short = |c: &Crossed| ((c.s - 1.0) * EASE_SCALE).floor() as i64 - was.s1;
-        let mut by: Vec<i64> = crossed.iter().flat_map(|c| [past(c), short(c)]).filter(|by| was.s0 + by >= lo && was.s1 + by <= hi).collect();
-        by.sort_by_key(|by| by.abs());
-        let fits = by.into_iter().map(|by| was.moved(by)).find(|&r| {
-            out[i] = r;
-            clear(&out, lo, hi)
-        });
-        out[i] = fits.unwrap_or(was);
+        Some(n)
     }
-    clear(&out, 0, end).then_some(out)
+
+    /// Whether all track the line crosses is on one level with it or a full level away.
+    pub fn clear(&self, from: Lv, ramps: &[LaidRamp], len: f64) -> bool {
+        self.flat_ones(&vert(from, ramps, len), 0, q64(len)).is_some()
+    }
+
+    fn stays(&self, from: Lv, r: &LaidRamp) -> bool {
+        self.old.iter().any(|o| o.0 == from && o.1.same(r))
+    }
+
+    fn level_left(&self, from: Lv, ramps: &[LaidRamp], len: f64) -> bool {
+        self.keeps.is_none_or(|l| {
+            let starts = std::iter::once((from, 0)).chain(ramps.iter().map(|r| (r.to, r.s1)));
+            let ends = ramps.iter().map(|r| r.s0).chain([q64(len)]);
+            starts.zip(ends).any(|((at, s0), s1)| at == l && s1 - s0 >= q64(LEFT_M))
+        })
+    }
+
+    /// `ramps`, each moved by the least that gives it the fewest crossings on one level, and how many the line then has.
+    fn placed(&self, from: Lv, mut ramps: Vec<LaidRamp>, len: f64) -> Option<(usize, Vec<LaidRamp>)> {
+        let end = q64(len);
+        for i in 0..ramps.len() {
+            let was = ramps[i];
+            let before = if i == 0 { from } else { ramps[i - 1].to };
+            if self.stays(before, &was) {
+                continue;
+            }
+            let (lo, hi) = (if i == 0 { 0 } else { ramps[i - 1].s1 }, ramps.get(i + 1).map_or(end, |r| r.s0));
+            let ground = before.min(was.to) < Lv::of(1) && before.max(was.to) > Lv::of(-1);
+            let water = || self.water.iter().filter(|w| ground && q64(w[1]) > lo && q64(w[0]) < hi);
+            let (first, last) = self.taken.iter().fold((lo, hi), |(a, b), s| {
+                if s[0] + s[1] <= 2.0 * was.mid() { (a.max(q64(s[1])), b) } else { (a, b.min(q64(s[0]))) }
+            });
+            // As it is or as near as it may be, just past or short of each crossing and all water, rounded away from it: right
+            // at a crossing a level apart, a metre off one on one level.
+            let near = (first - was.s0).max(0) + (last - was.s1).min(0);
+            let past = |s: f64| (s * EASE_SCALE).ceil() as i64 - was.s0;
+            let short = |s: f64| (s * EASE_SCALE).floor() as i64 - was.s1;
+            let crossed = self.crossed.iter().flat_map(|c| [past(c.s), past(c.s + 1.0), short(c.s), short(c.s - 1.0)]);
+            let by = std::iter::once(near).chain(crossed).chain(water().flat_map(|w| [past(w[1]), short(w[0])]));
+            let mut best: Option<(usize, i64, LaidRamp)> = None;
+            for by in by.filter(|by| was.s0 + by >= first && was.s1 + by <= last) {
+                ramps[i] = was.moved(by);
+                let now = vert(from, &ramps, len);
+                let (s0, s1) = ramps[i].span();
+                // (a neighbour not placed yet may still stand in water of its own)
+                let whole = |w: &[f64; 2]| q64(w[0]) >= lo && q64(w[1]) <= hi;
+                if water().any(|w| s0 < w[1] - 1e-4 && s1 > w[0] + 1e-4 || whole(w) && geom::low_wet(&now, &[*w]).is_some()) {
+                    continue;
+                }
+                let Some(n) = self.flat_ones(&now, lo, hi) else { continue };
+                if self.level_left(from, &ramps, len) && best.is_none_or(|b| (n, by.abs()) < (b.0, b.1)) {
+                    best = Some((n, by.abs(), ramps[i]));
+                }
+            }
+            ramps[i] = best?.2;
+        }
+        let n = self.flat_ones(&vert(from, &ramps, len), 0, end)?;
+        self.level_left(from, &ramps, len).then_some((n, ramps))
+    }
+}
+
+/// `clear_of`, where the line isn't clear with `ramps` as they stand: an edit's ramps move only then, and so a station's ramp
+/// is looked for elsewhere only then.
+pub fn moved_clear(from: Lv, ramps: &[LaidRamp], len: f64, tries: Vec<(Ramps, Vec<LaidRamp>)>, room: &Room) -> Option<(Vec<LaidRamp>, Ramps)> {
+    if room.clear(from, ramps, len) { None } else { clear_of(from, len, tries, room) }
+}
+
+/// A line's ramps moved along it so that all track it crosses is on one level with it or a full level away, and the length
+/// they have: the best of `clear_places`. None where there is no such place.
+pub fn clear_of(from: Lv, len: f64, tries: Vec<(Ramps, Vec<LaidRamp>)>, room: &Room) -> Option<(Vec<LaidRamp>, Ramps)> {
+    clear_places(from, len, tries, room).into_iter().next()
+}
+
+/// `clear_of` at each length that has a place, best first: the fewest crossings on one level, then the longest ramps, each
+/// at its nearest place. `tries`: the lengths they may have, longest first, each with the ramps where it starts from.
+pub fn clear_places(from: Lv, len: f64, tries: Vec<(Ramps, Vec<LaidRamp>)>, room: &Room) -> Vec<(Vec<LaidRamp>, Ramps)> {
+    let placed = tries.into_iter().filter_map(|(r, laid)| room.placed(from, laid, len).map(|(n, laid)| (n, laid, r)));
+    let mut out: Vec<_> = placed.collect();
+    out.sort_by_key(|p| p.0);
+    out.into_iter().map(|(_, laid, r)| (laid, r)).collect()
+}
+
+/// What `clear_of` tries for `ramps`, laid as `now` says: them, and them laid again about their middles at each other one of
+/// the `lengths` they have room for. One of `old` stays as it is, and with it the length of all.
+pub fn tries(from: Lv, ramps: &[LaidRamp], len: f64, now: Ramps, lengths: impl Iterator<Item = Ramps>, old: &[(Lv, LaidRamp)]) -> Vec<(Ramps, Vec<LaidRamp>)> {
+    let some_stay = with_starts(from, ramps).iter().any(|r| old.iter().any(|o| o.0 == r.0 && o.1.same(&r.1)));
+    lengths.filter_map(|r| {
+        if r.per_level == now.per_level {
+            return Some((r, ramps.to_vec()));
+        }
+        let laid = lay_again(from, ramps, len, r);
+        (!some_stay && issues(from, &laid, r.floor, Lv::MIN).is_empty()).then_some((r, laid))
+    }).collect()
 }
 
 /// The ramps between `s0` and `s1` of a piece, from `s0`, and the level there: neither is on a ramp.
@@ -293,9 +400,14 @@ pub fn broken(from: Lv, ramps: &[LaidRamp], to: Lv, len: f64) -> Option<&'static
     }
 }
 
+/// A piece's ramps, each with the level it starts from.
+pub fn with_starts(from: Lv, ramps: &[LaidRamp]) -> Vec<(Lv, LaidRamp)> {
+    std::iter::once(from).chain(ramps.iter().map(|r| r.to)).zip(ramps.iter().copied()).collect()
+}
+
 /// Whether two pieces' ramps are the same to a millimetre.
 pub fn same(a: &[LaidRamp], b: &[LaidRamp]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(p, q)| p.to == q.to && (p.s0 - q.s0).abs() <= 10 && (p.s1 - q.s1).abs() <= 10)
+    a.len() == b.len() && a.iter().zip(b).all(|(p, q)| p.same(q))
 }
 
 /// The ramps of a piece `len` m long laid again as `r` says, each about its own middle.

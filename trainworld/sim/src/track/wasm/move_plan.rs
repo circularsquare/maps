@@ -3,7 +3,6 @@
 use super::*;
 use crate::track::lateral::q64;
 use crate::track::net::{face_plan, face_planned, MovePlan, PlatformAt};
-use std::collections::{BTreeMap, BTreeSet};
 
 impl TrackApi {
     /// Refuse an edit with multiple issues (e.g. from `TrackWorld::trial`), keeping `self.issues`
@@ -165,6 +164,7 @@ impl TrackApi {
             let (op, lines, _) = self.moved_by_inner(&[j], dx, dy, Some((way, now)), true)?;
             let net = &self.w.net;
             let mut ops = if let Op::Batch(v) = op { v } else { vec![op] };
+            let mut laid = BTreeMap::new();
             if level != old {
                 ops.extend(net.node_data(j).map(|d| Op::Node { id: j, data: Some(NodeData { x: quant(d.x + dx), y: quant(d.y + dy), level, ..d }) }));
                 for (id, line, _, _, r) in lines {
@@ -174,7 +174,8 @@ impl TrackApi {
                     });
                     let Some(mut d) = moved.or_else(|| net.edge_data(id)) else { continue };
                     let ends = [d.a, d.b].map(|n| if n == j { level } else { net.node_level[n as usize] });
-                    d.ramps = heights::between(line.from, &d.ramps, ends, net.fit_line(&line).len, r);
+                    let ramps = heights::between(line.from, &d.ramps, ends, net.fit_line(&line).len, r);
+                    laid.insert(id, RampsLaid { old: heights::with_starts(line.from, &std::mem::replace(&mut d.ramps, ramps)), ..Default::default() });
                     ops.push(Op::Edge { id, data: Some(d) });
                 }
             }
@@ -184,8 +185,12 @@ impl TrackApi {
                     branches.push(*id);
                 }
             }
+            let before = if laid.is_empty() { BTreeSet::new() } else { super::bridges::too_close(net, &laid) };
             if let Ok(inv) = self.w.sketch(Op::Batch(ops), false) {
                 undo.push(inv);
+                for (e, d) in self.clear_laid_ramps(&laid, &before, undo) {
+                    next.shape(&self.w.net, e, &d.pis, &d.ramps, d.kind);
+                }
             }
         }
         // (a crossover's corners change with its track's even where neither of its joints moves)
