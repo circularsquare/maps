@@ -323,7 +323,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
 - T-7911 [P1] {L:track-rework} Terminals work the way players expect
-  - Context: Landings 3 to 5 are landing 12-29 evening. Landing 6 is being built in the cloud; nothing of 3 to 5 is published without it.
+  - Context: Landings 3 to 5 are on master. Landing 6 is being built in the cloud; nothing of 3 to 5 is published without it.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
 - T-7961 [P3] {L:track-rework} {waits:T-7229} Crossovers where trains must turn away from a stop
@@ -502,6 +502,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8365 [P3] {L:track-rework} Rails kink beside platforms with no room for a curve
   - Context: player-big, built track at two stations: Riyadh piece 4494 (24.67838, 46.68811) and Dammam piece 6186. The 160 m platform fills a 163 m piece, so the outer rails turn in hard corners just outside it. Same in 0.5.2; the I8 check on opening shows it since T-8185. Picture: artifacts/trainworld/scratch/i8-player-big.png.
   - Goal: Such mouths are drawn as smooth curves with no built track moved, or a stated reason to leave them
+- T-8366 [P3] {L:track-rework} Waypoints stay put when their track is reshaped
+  - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
+  - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
