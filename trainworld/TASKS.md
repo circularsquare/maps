@@ -396,6 +396,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8240 [P2] {L:real-networks} {waits:world data, who takes it itself} Rebuilt trams don't take kilometres of detour between neighbouring stops (taking, 2026-12-29, agent t8240)
   - Context: 12-29: rebuilt Berlin, Moscow, Hong Kong and Hiroshima gained 15 tram hops of 1.4 to 8 km between stops 230-830 m apart; their old files are back. Hiroshima's 5 and 8 kept their stops, so it's the routing over the track. Six cities not in the game show long hops too. Details: end of notes/T-8193-plan.md.
   - Goal: The four ship with no new detour, and a build that gains one isn't shipped.
+- T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
+  - Context: 12-29, Nagoya's rebuilt network on 8800: a new game opens with 'Track at 100% of capacity' near Centrair, each train waiting 4 min 19 s, and the list has two lines called JC and two called E. Not checked whether other cities do the same, or whether real trains run that close. Pictures: artifacts/trainworld/scratch/look8800-1229.
+  - Goal: A fresh real network opens without track alerts the real one wouldn't have, and lines sharing a letter can be told apart in the list
 
 ## Held features
 
