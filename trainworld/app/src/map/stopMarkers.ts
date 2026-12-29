@@ -1223,7 +1223,7 @@ export class StopMarkers {
   private addWords(op: Op<"toggleStop" | "lineVia">, head: string[], offer: string, more: string[] = []) {
     const target = targetOf(op), dry = target && hoverAnswer(target), via = op.op === "lineVia";
     if (dry?.routed === null) {
-      const why = dry.code === 9 ? t("issues.tramTrack") : dry.code === 11 ? t("stopMarkers.wrongWay") : dry.code === 13 ? t("issues.viaFull") : via && dry.code === 3 ? t("issues.linePath") : null;
+      const why = dry.code === 9 ? t("issues.tramTrack") : dry.code === 11 ? t("stopMarkers.wrongWay") : via && dry.code === 3 ? t("issues.linePath") : null;
       if (why) return [...head, why];
       return this.withWarning([...head, offer, ...more], !via && (dry.code === 3 || dry.code === 12) ? t("stopMarkers.unreachable") : null);
     }

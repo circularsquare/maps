@@ -127,7 +127,6 @@ fn refusal_tier(issues: &[Issue]) -> (f64, f64, f64) {
         Issue::TramTrack { .. } => Some((9.0, -1.0, -1.0)),
         Issue::OneWayReach { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. } => Some((11.0, -1.0, -1.0)),
         Issue::NoRoomForCrossovers { from, to, .. } => Some((12.0, *from as f64, *to as f64)),
-        Issue::ViaFull { .. } => Some((13.0, -1.0, -1.0)),
         _ => None,
     }).unwrap_or((-1.0, -1.0, -1.0))
 }

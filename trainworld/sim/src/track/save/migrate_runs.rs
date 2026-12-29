@@ -1,6 +1,6 @@
 //! T-5416 / T-5677: load-time migration of pre-level-72 saves from `load_table` into `line_runs`, before `keep_backs`.
 
-use crate::track::circuit::{find_hop, laps_with, passed_before, Circuit, Ground};
+use crate::track::circuit::{find_hop, laps_with, passed_before, Circuit, Entry, Ground};
 use crate::track::net::{run_stop_nodes, EXACT_ONLY, LineData, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules};
 use crate::track::runs::{has_unserved, serve_unserved, stops_at, stops_closed, Stand};
 use crate::track::vias::{listed_stops, TrackSpot};
@@ -35,7 +35,7 @@ impl Network {
     fn hop_of_stops(&self, run: &[RunStop], v: &SavedVia) -> usize {
         let stops: Vec<u32> = run.iter().map(|s| s.node).collect();
         let found = find_hop(&stops, (Some(v.stops.0), Some(v.stops.1)), v.row as usize);
-        let side = |k: usize| self.added(&v.spot, stops[k], stops[k + 1]);
+        let side = |k: usize| self.added(&v.spot, Entry::Stop(RunStop::auto(stops[k])), Entry::Stop(RunStop::auto(stops[k + 1])));
         if passed_before(&[(side(found.first), side(found.last))]) == 1 { found.first } else { found.last }
     }
 
@@ -125,6 +125,7 @@ impl Network {
     /// Load conversion for old saves: on a two-run line, move any waypoint whose own run's stored path does not pass
     /// its track onto the other run when that run's stored path does; on a runs-once line (one-way loop), move a
     /// waypoint run 0 misses onto its track's partner when run 0's stored path passes that partner in the same hop.
+    /// Lines whose waypoints a save holds in another order than its route passes them get that order.
     /// Returns whether any line changed.
     pub fn vias_to_passing_run(&mut self) -> bool {
         let mut changed = false;
@@ -164,6 +165,9 @@ impl Network {
             if moved {
                 out.sort_by_key(|x| (x.0, x.1));
                 d.circuit = Circuit::of(laps_with(d.circuit.runs(), out.into_iter().map(|x| (x.0, x.2, x.3))));
+            }
+            // (written, it takes the order its route passes them in)
+            if moved || self.passing_order(&d).is_some() {
                 changed |= self.set_line(l, Some(d)).is_ok();
             }
         }
