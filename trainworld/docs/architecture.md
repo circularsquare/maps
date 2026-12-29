@@ -1119,7 +1119,9 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   pairs, as many as their trains need; a station has one stop on a track, midway between the places
   its lines stop at, and a line end with under 30 m between its platform (all of it on one side there) and the
   next node or platform runs on past its stop by what is missing (the two ends of a line of two stops by half each), so trains have
-  room to turn; a hop with no real track near (trams, monorails, people
+  room to turn. If an automatic build still cannot run a line because that end alone lacks room
+  for a crossover, it tries once more with that end another 30 m out before dropping the line.
+  A hop with no real track near (trams, monorails, people
   movers, most of Toronto's streetcars) keeps its GTFS shape or a straight line. Track lies on its
   real level [`pipeline/reallevels.py`]: OSM's `layer` order, else -1 in a tunnel and +1 on a
   bridge, clamped to -3..3, with bridges and cuts under 400 m dropped where no other line crosses, and

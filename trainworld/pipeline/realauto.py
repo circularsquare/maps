@@ -53,7 +53,9 @@ track, terminals and pacing as for the hand-made ones (realcorridors.py, reallev
 in $REALNET_OUT/auto_<id>.log. A city with a keep list (`realauto_keep/<id>.json`, written by `keep`
 from a save: each line's name and stop names) is built from the lines it picks only (`kept`: each
 listed line picks the line of its name sharing the most stop names), so it keeps the size it had
-(T-3790: Moscow keeps v0.4.2's lines, not the extract's ~358). Lines the track model still cannot run go into auto_<id>_drop.json, `drop` takes them out of the network
+(T-3790: Moscow keeps v0.4.2's lines, not the extract's ~358). An end refused for lack of crossover
+room gets one retry farther out (auto_<id>_farther.json). Lines the track model still cannot run go into
+auto_<id>_drop.json, `drop` takes them out of the network
 JSON after `net` (with the lines the keep list does not pick), and the city is built again, until every line runs (at most BUILD_PASSES builds). The first build's network and
 corridors are kept (`<id>_first_real.json`, `<id>_first_real_corridors.json`) when another follows. It writes
 $REALNET_OUT/auto_<id>.json: stations, lines, the first build's lines (`lines_first`), those not running (`left_out`:
@@ -1526,6 +1528,35 @@ def not_running(city):
     return out
 
 
+def farther_path(out_dir, city):
+    return os.path.join(out_dir, f"auto_{city}_farther.json")
+
+
+def retry_ends(city, bad, farther):
+    """Map each newly refused terminal to its stop index. Node ids, unlike names, distinguish
+    the two ends even when stations share a name or realsave tidies it."""
+    model = None
+    retry = {}
+    for key, failure in bad.items():
+        if key in farther:
+            continue
+        # A reversal at an end names the same node twice (turns.rs no_room_stops).
+        match = re.fullmatch(r"NoRoomForCrossovers \{ line: \d+, from: (\d+), to: \1 \} (.+) to \2", failure["refused"] or "")
+        if not match:
+            continue
+        if model is None:
+            with open(os.path.join(OUT, f"{city}_real.json"), encoding="utf-8") as f:
+                net = json.load(f)
+            with open(os.path.join(OUT, f"{city}_real_corridors.json"), encoding="utf-8") as f:
+                lines = json.load(f)["model"]["lines"]
+            model = {line_key(net, l): m["stops"] for l, m in zip(net["lines"], lines) if m}
+        stops = model[key]
+        node = int(match[1])
+        if stops[0] != stops[-1] and node in (stops[0], stops[-1]):
+            retry[key] = 0 if node == stops[0] else -1
+    return retry
+
+
 def first_path(city, name):
     """Where the first build's `<city>_<name>` is kept when the city is built again without some lines."""
     return os.path.join(OUT, f"{city}_first_{name}")
@@ -1554,8 +1585,10 @@ def build_one(city, exe):
              ("realsave", [str(exe), "--dir", OUT, "--city", city, "--out", OUT, "--shared", "--slow"] + (["--left"] if left else [])),
              ("gamesave", py(os.path.join(HERE, "realnet.py"), "gamesave", city))]
     times = {}
-    # a drop list from an earlier build would leave out lines this one could run
-    for p in (os.path.join(OUT, f"auto_{city}_drop.json"), *(first_path(city, n) for n in FIRST_KEPT)):
+    farther = {}
+    ends_path = farther_path(OUT, city)
+    drop_path = os.path.join(OUT, f"auto_{city}_drop.json")
+    for p in (drop_path, ends_path, *(first_path(city, n) for n in FIRST_KEPT)):
         if os.path.exists(p):
             os.remove(p)
     for attempt in range(BUILD_PASSES):
@@ -1575,10 +1608,21 @@ def build_one(city, exe):
         if not attempt:
             for n in FIRST_KEPT:
                 shutil.copyfile(os.path.join(OUT, f"{city}_{n}"), first_path(city, n))
-        drop = {**dropped(city), **bad}
-        json.dump(drop, open(os.path.join(OUT, f"auto_{city}_drop.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+        retry = retry_ends(city, bad, farther)
+        drop = {k: v for k, v in bad.items() if k not in retry}
+        if retry:
+            farther.update(retry)
+            with open(ends_path, "w", encoding="utf-8") as f:
+                json.dump(farther, f, indent=1, ensure_ascii=False)
+        if drop:
+            all_dropped = {**dropped(city), **drop}
+            with open(drop_path, "w", encoding="utf-8") as f:
+                json.dump(all_dropped, f, indent=1, ensure_ascii=False)
         with open(log, "a", encoding="utf-8") as f:
-            f.write(f"== again without {len(bad)} lines that did not run: {sorted(x['name'] for x in bad.values())}\n")
+            if retry:
+                f.write(f"== again with ends farther out: {sorted(bad[k]['name'] for k in retry)}\n")
+            if drop:
+                f.write(f"== again without {len(drop)} lines that did not run: {sorted(x['name'] for x in drop.values())}\n")
     return report(city, times)
 
 

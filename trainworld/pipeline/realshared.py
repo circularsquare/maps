@@ -83,7 +83,7 @@ def along_dir(poly, at_end):
     return v / n if n > 1e-9 else np.array([1.0, 0.0])
 
 
-def track_model(doc, polys, net):
+def track_model(doc, polys, net, farther=frozenset()):
     from shapely.geometry import LineString, Point
     pieces, clines = doc["pieces"], doc["lines"]
     lines, stations = net["lines"], net["stations"]
@@ -475,8 +475,12 @@ def track_model(doc, polys, net):
                 shared = one_sided(find(far))
                 free -= platform_reach(b["station"]["platform"], shared)
         want = TURN_CLEAR - (free - platform_reach(nodes[sids[0]]["station"]["platform"], True))
-        if want >= 1.0:  # nan on a piece of no length
-            moved_ends.append((sids, at, (want / 2 if shared else want) * inward))
+        by = (want / 2 if shared else want) if want >= 1.0 else 0.0
+        # A bend can leave too little usable track even after sharing out the measured shortfall.
+        if farther and not farther.isdisjoint(gstops[g]):
+            by += TURN_CLEAR
+        if by:
+            moved_ends.append((sids, at, by * inward))
     for sids, _, by in moved_ends:
         for n in sids:
             nodes[n]["xy"] = (np.array(nodes[n]["xy"]) - by).round(3).tolist()

@@ -1,12 +1,17 @@
 """A stop's name is its place's, a line's colour and side the map's (docs/architecture.md "Real networks"): the next
 city's data can break them unseen."""
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import numpy as np
 
 import realauto
 import realcolour
+import realcorridors
+import realshared
 
 
 def named(rows, routes=()):
@@ -281,6 +286,50 @@ class Ends(unittest.TestCase):
         self.assertEqual(self.ends({"name": "Express"}), ["A", "B"])
         self.assertEqual(self.ends({"name": "Line 1"}, spacing=12000), ["A", "B"])
         self.assertEqual(self.ends({"name": "Express", "to": "End"}), ["A", "B", "End"])
+
+
+class Turnbacks(unittest.TestCase):
+    def test_only_the_refused_end_moves_once(self):
+        line = {"kind": "tram", "cars": 2, "stops": [0, 1], "feed": "osm", "route": "r", "name": "11"}
+        net = {"lines": [line], "stations": [{"name": c, "key": c} for c in "ab"]}
+        doc = {"pieces": [{"id": 0, "pairs": 1, "ends": [0, 1]}],
+               "lines": [{"path": [[0, 1, 0]], "stops": [0, 1], "tph": [6, 6, 6]}]}
+        key = realauto.line_key(net, line)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(realauto, "OUT", tmp), \
+                mock.patch.object(realauto, "side", return_value={"left": False}), mock.patch.object(realauto, "report"):
+            root = Path(tmp)
+            (root / "osm_x.json").write_text("{}")
+            (root / "x_real.json").write_text(json.dumps(net))
+            moves = []
+
+            def step(cmd, stdout, **kwargs):
+                if cmd[0] == "realsave":
+                    farther = realcorridors.farther_stops("x", tmp, net)
+                    model = realshared.track_model(doc, [[[0, 0], [73, 0]]], net, farther)
+                    moves.append([model["nodes"][n]["xy"][0] for n in model["lines"][0]["stops"]])
+                    (root / "x_real_corridors.json").write_text(json.dumps({"model": model}))
+                    running = [{"index": 0}]
+                    if not realauto.dropped("x") and len(moves) <= refusals:
+                        running = []
+                        n = model["lines"][0]["stops"][-1]
+                        stdout.write(f"line 0 (11) turnbacks refused: NoRoomForCrossovers {{ line: 0, from: {n}, to: {n} }} b to b\n")
+                    (root / "x_real_track.json").write_text(json.dumps({"lines": running}))
+                return mock.Mock(returncode=0)
+
+            for refusals in (2, 1, 0):
+                with self.subTest(refusals=refusals), mock.patch.object(realauto.subprocess, "run", side_effect=step):
+                    moves.clear()
+                    realauto.build_one("x", "realsave")
+                    self.assertEqual(len(moves), refusals + 1)
+                    self.assertEqual(moves[0], [-18.5, 91.5])
+                    if refusals:
+                        self.assertEqual(moves[1], [-18.5, 121.5])
+                    self.assertEqual(key in realauto.dropped("x"), refusals == 2)
+
+    def test_other_refusals_do_not_retry(self):
+        room = "NoRoomForCrossovers { line: 0, from: 1, to: 1 } A to A"
+        for refusal in (None, "LinePath", room + ", LinePath", room.replace("to: 1", "to: 2")):
+            self.assertEqual(realauto.retry_ends("x", {"r": {"refused": refusal}}, {}), {})
 
 
 if __name__ == "__main__":
