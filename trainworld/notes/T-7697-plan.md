@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-28 23:32 (orchestrator, to t7697d):** Opus checked the new demand-runtime.md against the old one and the code: artifacts/trainworld/review/t7697d-opus.md. Check each numbered fault against the code yourself, then mend it with its right text (where the reviewer is wrong, say so with the line), and bring back the old lines it quotes that a grep wouldn't give, in as few words as they need. Gates, then five lines, Fate: done.
 
+**Call made mid-build, 12-29 01:54 (orchestrator, to t7697):** Neon compared old and new ui-building.md rule by rule (artifacts/trainworld/review/t7697-ui-building-neon2.md, in the main folder). The new sentences of points 5 to 13 are true: add one line for each to your record in notes/T-7697.md. Points 1 to 4: put back the rules and numbers of drawing cable (near 20 m, station or loose end, keeping or changing the picked level), the station tool over cable, and the tie-breaking of stop markers over cable (short, in the old words where they fit), and correct 'Any level steps by 0.2': a plain click steps by 1, Shift by 0.2. Check each against the code. Also read master's ui-building.md changes since your base and take them in: T-8219 and T-7783 A landed at 01:26. Then gates and report, Fate: done for this round.
+
 The cut plans are in notes/docs-review/ (12-24). Each row there is one agent and one sitting; this file says which go now and how.
 
 **Rule:** no rule, number that decides something, or reason a reader needs is lost. What goes: history, measurements, second copies, quoted
