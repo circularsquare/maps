@@ -145,6 +145,16 @@ node trainworld/checks/gates.mjs --change feature
 
 **Done when** the goal of T-8345 holds: each can be earned, none adds a scan per edit, and the report lists the strings above.
 
+## From the plan check (wins over the text above)
+
+- **Octuple tracks, the cheap skip:** sum the largest `e.tracks` per distinct `e.slot` of the bundle and skip under 8. Counting the tracks of all pieces would let every
+  four-track corridor into the slow comparison. Beside "not an end point", ask that the near point lies within the bundle's width, so branches that have split don't count.
+- `usedAcross` would be the first runtime import from map/ in game/: put the function where both can read it, or hand its result in from the page, and answer "no" while
+  `edgePts` isn't there yet.
+- `running` handed to `placeFeats` is `w.running` and `w.buses` together (ferries sit in `w.buses`); buses still don't count for Stations world and Tourist.
+- `attractionsNear`: scale the cell's width by cos(latitude), as busLinks.ts does.
+- Two thresholds are asked (12-29: Stations world, a-2026-12-29-57 One seat ride): read Anita's answers in the task or the asks log before building.
+
 ## Production files
 
 - `trainworld/app/src/game/achievements.ts`
