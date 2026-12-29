@@ -1949,15 +1949,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   clicks on a stop point's circle, a station stopped at twice.
 - **Waypoints** (T-4929, T-5175, T-6488, notes/T-4929.md, notes/T-5175.md; `track/vias.rs`, `LineData::circuit`): a rail line may
   hold points it passes through without stopping, each on one single track (a piece's track at a place along it). A
-  line has one list per run, out and back, with its stops and waypoints in the order trains pass them (`Circuit`), at
-  most 4 waypoints between two stops. A waypoint belongs to its own run alone, like an exact stop: a fresh route of that run's hop goes
+  line has one list per run, out and back, with its stops and waypoints in the order trains pass them (`Circuit`), any
+  number of waypoints between two stops. A waypoint belongs to its own run alone, like an exact stop: a fresh route of that run's hop goes
   through its waypoints in order without repeating a directed `(piece, window, dir)` segment across sub-legs, each the
   first arrival on its own track. It counts only on the stretch the trains travel (`travelled`): one farther along the
   piece than they go before reversing past a switch is not passed, and they never shunt farther to reach it. A new
   route is judged as if the drawn crossovers it turns by were built. One whose
   track is gone is passed over, and one no loop-free route reaches leaves the hop with no route and the line broken.
   Trains cannot take waypoints on tram track, and neither trains nor trams can take one on a busway (R26).
-  An unreachable waypoint on allowed track goes where it adds the least straight-line distance. A full hop or a row pinned to the wrong
+  An unreachable waypoint on allowed track goes where it adds the least straight-line distance. A row pinned to the wrong
   direction on one-way track still refuses the click. Where the quickest place cannot be built, the same trials as for
   a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) prices every hop on both runs,
   picking the cheapest cycle in seconds (run 0 wins ties). For a line with a waypoint, where the game may build crossovers, a

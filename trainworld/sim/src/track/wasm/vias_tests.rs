@@ -75,7 +75,7 @@ fn t6910_via_path_is_the_click() {
     }
 
     // Every other click that has a hover, one after the other on one line.
-    let (mut a, l, [sa, x1, _, sb], far) = detour_line();
+    let (mut a, l, [sa, x1, x2, sb], far) = detour_line();
     let far_slot = detour_slot(&a, far, 0);
     type Hover<'a> = &'a dyn Fn(&mut TrackApi) -> Vec<f64>;
     type Click<'a> = &'a dyn Fn(&mut TrackApi) -> u32;
@@ -101,16 +101,25 @@ fn t6910_via_path_is_the_click() {
     }
 
     let (mut a, ..) = detour_line();
-    // (both ways: a free click takes the gap that has room)
-    for (run, [from, to]) in [(0, [sa, sb]), (1, [sb, sa])] {
-        let slot = detour_slot(&a, far, run);
-        for t in [0.2, 0.4, 0.6, 0.8] {
-            assert_eq!(a.add_line_via_at(l, far, slot, t, run, 0, from as i32, to as i32, None), 0, "{}", a.issues());
+    // A fifth waypoint in a gap goes in like any other, and the line passes all five in order.
+    let legs = [x1, x2].map(|n| detour_leg(&a, n, far));
+    for (run, [from, to], legs, shares) in [(0, [sa, sb], legs, [0.3, 0.7]), (1, [sb, sa], [legs[1], legs[0]], [0.7, 0.3])] {
+        // (from the last to the first: each goes in first in its gap)
+        for (e, t) in legs.into_iter().flat_map(|e| shares.map(|t| (e, t))).rev() {
+            assert_eq!(a.add_line_via_at(l, e, detour_slot(&a, e, run), t, run, 0, from as i32, to as i32, None), 0, "{}", a.issues());
         }
     }
-    assert_eq!(a.via_path(l, far, far_slot, 0.5), [13.0, -1.0, -1.0]);
-    assert_ne!(a.add_line_via(l, far, far_slot, 0.5), 0);
-    assert_eq!(a.issue_kinds(), "ViaFull");
+    let hover = a.via_path(l, far, far_slot, 0.5);
+    assert_eq!(a.add_line_via(l, far, far_slot, 0.5), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[l]));
+    assert!(!a.line_broken(l));
+    let on = |run: u8| a.w.net.line_vias(l).iter().filter(|v| v.run == run).map(|v| (v.piece, (v.s as f64 / a.w.net.edge_len[v.piece as usize] * 10.0).round() as u8)).collect::<Vec<_>>();
+    let [west, east] = legs;
+    assert_eq!(on(0), [(west, 3), (west, 7), (far, 5), (east, 3), (east, 7)]);
+    assert_eq!(on(1), [(east, 7), (east, 3), (west, 7), (west, 3)]);
+    let passed = a.w.net.line_path(l).iter().map(|&p| path_edge(p)).filter(|e| [west, far, east].contains(e)).collect::<Vec<_>>();
+    assert_eq!(passed, [west, far, east]);
 }
 
 #[test]

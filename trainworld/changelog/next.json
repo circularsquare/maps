@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "t8129-1",
+      "text": "any number of waypoints between two stops",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8129",
+      "by": "cloud2",
+      "at": "2026-12-29T01:10:51Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "was at most 4"
+    },
+    {
       "id": "c133",
       "text": "an old save can switch lines with close stations to Metro when you open it",
       "edited": null,

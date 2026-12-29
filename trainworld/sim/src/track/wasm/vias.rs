@@ -6,7 +6,7 @@ use super::stop_places::HOVER_PAUSED;
 use crate::track::hover::Pointed;
 use crate::track::net::{Candidates, Cycle, CycleInput, EditFrom, HopBounds, LineView, RouteCost};
 use crate::track::save::SavedVia;
-use crate::track::vias::{TrackSpot, MAX_HOP_VIAS};
+use crate::track::vias::TrackSpot;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -82,7 +82,6 @@ impl TrackApi {
         use crossovers::EditKind::Add;
         let first = match slot {
             None => return self.refuse(Issue::LinePath { line: id }),
-            Some(ViaSlot::Full) => return self.refuse(Issue::ViaFull { line: id }),
             Some(ViaSlot::WrongWay) => return self.refuse(Issue::OneWayReach { line: id }),
             Some(ViaSlot::Unrouted(place)) => return self.commit_unrouted(id, &with_via(&d, place), vec![], Add),
             Some(ViaSlot::Trip(pick)) => pick,
@@ -251,7 +250,6 @@ pub(in crate::track) struct ViaPlace {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::track) enum ViaSlot {
-    Full,
     WrongWay,
     Unrouted(ViaPlace),
     Trip(ViaPick),
@@ -277,12 +275,12 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
         (Some(j), Some((run, ..)), Some((hop, gap))) => Some(slot_of_shown(net, d, (run, hop), gap?, j as usize)?),
         _ => insert.map(|j| j as usize),
     };
-    let (places, full) = via_places(d, spot, hops, insert, left_out);
+    let places = via_places(d, spot, hops, insert, left_out);
     if places.is_empty() {
-        return full.then_some(ViaSlot::Full);
+        return None;
     }
     let price = |places: &[ViaPlace]| HopBounds::scoped(net, || price_vias(net, id, d, from, places, auto_xo));
-    let other_run = |run: usize| via_places(d, spot, run_hop_cands(1 - run, &own[1 - run], None, None), None, &[]).0;
+    let other_run = |run: usize| via_places(d, spot, run_hop_cands(1 - run, &own[1 - run], None, None), None, &[]);
     // No search finds a way to track that none joins to the line, and each would run to its limit looking. (A place is
     // left out only after a trip to it, so then it is joined.)
     let joined = !left_out.is_empty() || {
@@ -326,16 +324,11 @@ pub(super) fn slot_of_shown(net: &Network, d: &LineData, (run, hop): (usize, usi
     Some(shown.nth(j.saturating_sub(1))? + j.min(1))
 }
 
-fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usize, usize)>, insert: Option<usize>, left_out: &[ViaPlace]) -> (Vec<ViaPlace>, bool) {
-    let mut full = false;
+fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usize, usize)>, insert: Option<usize>, left_out: &[ViaPlace]) -> Vec<ViaPlace> {
     let mut places = vec![];
     for (run, hop) in hops {
         let held = d.circuit.vias(run).filter(|x| x.0 == hop).count();
         if insert.is_some_and(|j| held == 0 || j > held) {
-            continue;
-        }
-        if held >= MAX_HOP_VIAS {
-            full = true;
             continue;
         }
         for slot in (0..=held).filter(|&j| insert.is_none_or(|slot| slot == j)) {
@@ -345,7 +338,7 @@ fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usi
             }
         }
     }
-    (places, full)
+    places
 }
 
 fn with_via(d: &LineData, at: ViaPlace) -> LineData {

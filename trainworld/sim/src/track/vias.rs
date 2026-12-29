@@ -10,9 +10,6 @@ use super::net::{path_edge, path_key, LineData, Network, PathEntry, StopRules};
 use super::runs::service_rows;
 use std::ops::Range;
 
-/// Most waypoints one hop goes through.
-pub const MAX_HOP_VIAS: usize = 4;
-
 /// Where a waypoint is on the track.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrackSpot {

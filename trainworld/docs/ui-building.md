@@ -1383,7 +1383,7 @@ running line's trains stop at then wins over one they do; then the nearest.
   under the pointer (`viaTrack`'s slot, its share along the piece), a point the line passes without stopping.
   Shift over track (or over a circle or marker in exact mode) previews the band as a stop does, using the first spot hovered
   on that track of the piece, and its tag has a stop's rows: where trains newly reverse, the red warnings, and in place of
-  "Add waypoint" the reason it would be refused (tram track, one-way track, four already between two stops). On touch, the
+  "Add waypoint" the reason it would be refused (tram track, one-way track). On touch, the
   **Waypoint** button beside Loop in the editing bar arms the next tap on a track, or holding a finger 500 ms on a track
   places one. It waits its turn among the stop edits. The worker keeps the route through the stops that passes it at least cost;
   an unreachable waypoint stays on the map and the line shows as broken. The reason for a refusal appears
