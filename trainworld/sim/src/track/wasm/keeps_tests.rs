@@ -25,7 +25,7 @@ fn rail(a: &mut TrackApi, km: usize, step: f64) -> Vec<u32> {
     }
     let st: Vec<u32> = ns.iter().enumerate().map(|(i, &s)| tool_station(a, s, 120, &format!("S{i}"))).collect();
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Rail".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 0, 0xd7263d, "Rail".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     st
 }
@@ -33,7 +33,7 @@ fn rail(a: &mut TrackApi, km: usize, step: f64) -> Vec<u32> {
 /// A planned bus line over straight stretches between `pts` (x, y, kind each).
 fn line(a: &mut TrackApi, pts: &[f64]) -> u32 {
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, pts, 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     b
 }
 

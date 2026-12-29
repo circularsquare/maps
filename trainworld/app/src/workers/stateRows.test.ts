@@ -128,7 +128,7 @@ console.log("stateRows: edits after a water mask keep their quick reply; ok");
   };
   const p = stationNear(s1.nodes, 0, 0), q = stationNear(s1.nodes, 4000, 0), m = stationNear(s1.nodes, 1500, 0);
   const line = a.new_line_id();
-  assert(a.set_line_with_trains(line, Uint32Array.of(p, m, q), 4, 2, 0, 30, 180, 0, 0, "L") === 0, "line L");
+  assert(a.set_line_with_trains(line, Uint32Array.of(p, m, q), 4, 2, 0, 0, 0, "L") === 0, "line L");
   a.settle_owed();
   readKept();
   const picksBefore = [...a.line_stop_picks(line)];

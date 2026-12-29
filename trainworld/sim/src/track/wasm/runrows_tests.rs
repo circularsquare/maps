@@ -111,7 +111,7 @@ fn t7749_first_stop_removed() {
     }
     let stations = anchors(a);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &stations, 4, 4, 4, 30.0, 60.0, 4, 0, "Mid".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_timed(l, &stations, 4, 4, 4, (30.0, 60.0), 4, 0, "Mid".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     a.settle_owed();
     a.set_answer_first(true);
@@ -184,7 +184,7 @@ fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
     assert_eq!(a.add_station(3, lp, x, y, 200, "K2".into()), 0, "{}", a.issues());
     let an = anchors(&a).into_iter().find(|&n| a.w.net.station_name(n) == "K2").expect("K2 an anchor");
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[a0, b, m, an], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[a0, b, m, an], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
@@ -226,7 +226,7 @@ fn t4811_a_ring_of_one_way_track_sends_both_halves() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let an = anchors(&a);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &an, 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &an, 6, 4, 2, 0, 0, "R".into()), 0, "{}", a.issues());
     let s = sent(&a, l);
     // run 0 over the second half of the first piece and the first half of the next; run 1 over the rest of the second, the third
     // and the first half of the first: both halves, none of it mirrored, trains carry on at both ends
@@ -258,7 +258,7 @@ fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
     let lines = [0, 1, 2].map(|k| {
         let l = a.new_line_id();
         let stops = if k == 1 { [st_e, st_w] } else { [st_w, st_e] };
-        assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, colours[k], format!("L{k}")), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 0, colours[k], format!("L{k}")), 0, "{}", a.issues());
         assert_eq!(a.add_line_via(l, xm, k as u32, 0.5), 0, "{}", a.issues());
         if k < 2 {
             assert_eq!(a.add_line_via_at(l, xm, k as u32, 0.5, 1, 0, -1, -1, None), 0, "{}", a.issues());
@@ -311,7 +311,7 @@ fn t4814_by_track_return_sends_back_rows() {
     assert_eq!(b.construct_all(), 0, "{}", b.issues());
     let an = anchors(&b);
     let l = b.new_line_id();
-    assert_eq!(b.set_line_with_trains(l, &an, 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_line_with_trains(l, &an, 6, 4, 2, 0, 0, "R".into()), 0, "{}", b.issues());
     let s = sent(&b, l);
     assert!(!s.has(MIRROR) && !s.back.is_empty(), "same track on paired double must send back rows: {}", s.show());
     assert!(
@@ -368,7 +368,7 @@ fn t6477_curved_mid_piece_and_joint_own_walks() {
     // 2. Curved double-track mid-piece anchor terminus (double_ring with an open 2-stop line A -> B)
     let mut dr = double_ring();
     let l = dr.a.new_line_id();
-    assert_eq!(dr.a.set_line_with_trains(l, &[dr.st_a, dr.st_b], 6, 4, 2, 30.0, 180.0, 0, 0, "C".into()), 0, "{}", dr.a.issues());
+    assert_eq!(dr.a.set_line_with_trains(l, &[dr.st_a, dr.st_b], 6, 4, 2, 0, 0, "C".into()), 0, "{}", dr.a.issues());
     if dr.a.blueprint_cost() > 0.0 {
         assert_eq!(dr.a.construct_all(), 0, "{}", dr.a.issues());
     }
@@ -389,7 +389,7 @@ fn t6477_curved_mid_piece_and_joint_own_walks() {
     // whose platform crosses the joint onto M-Y)
     let mut js = joint_station();
     let l2 = js.a.new_line_id();
-    assert_eq!(js.a.set_line_with_trains(l2, &[js.west, js.mid], 6, 4, 2, 30.0, 180.0, 0, 0, "J".into()), 0, "{}", js.a.issues());
+    assert_eq!(js.a.set_line_with_trains(l2, &[js.west, js.mid], 6, 4, 2, 0, 0, "J".into()), 0, "{}", js.a.issues());
     if js.a.blueprint_cost() > 0.0 {
         assert_eq!(js.a.construct_all(), 0, "{}", js.a.issues());
     }
@@ -412,7 +412,7 @@ fn t6477_curved_mid_piece_and_joint_own_walks() {
     assert_eq!(da.set_station(nb, 200, "DeadB".into()), 0, "{}", da.issues());
     assert_eq!(da.construct_all(), 0, "{}", da.issues());
     let ld = da.new_line_id();
-    assert_eq!(da.set_line_with_trains(ld, &[na, nb], 6, 4, 2, 30.0, 180.0, 0, 0, "D".into()), 0, "{}", da.issues());
+    assert_eq!(da.set_line_with_trains(ld, &[na, nb], 6, 4, 2, 0, 0, "D".into()), 0, "{}", da.issues());
     if da.blueprint_cost() > 0.0 {
         assert_eq!(da.construct_all(), 0, "{}", da.issues());
     }
@@ -461,7 +461,7 @@ fn t6477_scissors_terminal_other_walk() {
     let mut st = straight(2, 2400.0, &[(400.0, "W"), (1800.0, "E")]);
     let es = st.stations[1];
     let l = st.a.new_line_id();
-    assert_eq!(st.a.set_line_with_trains(l, &st.stations, 6, 4, 2, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", st.a.issues());
+    assert_eq!(st.a.set_line_with_trains(l, &st.stations, 6, 4, 2, 0, 0, "X".into()), 0, "{}", st.a.issues());
     assert_eq!(st.a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", st.a.issues());
     assert_eq!(st.a.construct_all(), 0, "{}", st.a.issues());
     let s = sent(&st.a, l);
@@ -498,7 +498,7 @@ fn t6477_runs_on_sends_no_walk() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let an = anchors(&a);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &an, 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &an, 6, 4, 2, 0, 0, "R".into()), 0, "{}", a.issues());
     let s = sent(&a, l);
     assert_eq!(s.flags, (RUNS_ON_0 + RUNS_ON_1) as u32);
     assert!(s.walks.is_empty(), "runs-on ends send no walk, got {}", s.walks.len());

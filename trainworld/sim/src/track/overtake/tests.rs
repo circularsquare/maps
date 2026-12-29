@@ -986,7 +986,7 @@ fn t7658_a_line_turning_back_beyond_its_last_station_passes_nothing_there() {
         assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
         let l = a.new_line_id();
         let stops: Vec<u32> = stops.iter().map(|&k| n[k]).collect();
-        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_text());
         let mut data = a.w.net.line_data(l).unwrap();
         data.pick = crate::track::params::TrainType::HighSpeed;
         a.w.apply(Op::Line { id: l, data: Some(data) }).unwrap();
@@ -1030,7 +1030,7 @@ fn t7404_locals_keep_off_the_express_track() {
         };
         let draw = |a: &mut TrackApi, stops: &[u32]| {
             let l = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "rh={rh}: {}", a.issue_text());
+            assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 0, 0, "L".into()), 0, "rh={rh}: {}", a.issue_text());
             l
         };
         // the platform beside the track a line is on at `n`, out and back

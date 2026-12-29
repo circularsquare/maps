@@ -133,7 +133,7 @@ mod tests {
         let mut ids = vec![];
         for _ in 0..2 {
             let id = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(id, &[w, e], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            assert_eq!(a.set_line_with_trains(id, &[w, e], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
             assert_eq!(a.set_train_counts(id, 2, 2, 2), 0, "{}", a.issues());
             ids.push(id);
         }

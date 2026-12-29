@@ -35,7 +35,7 @@ fn add_st(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
 
 fn make_line(a: &mut TrackApi, stops: &[u32], name: &str) -> u32 {
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, stops, 4, 2, 1, 30.0, 180.0, 0, 0xff0000, name.into()), 0, "{name}: {}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(id, stops, 4, 2, 1, 0, 0xff0000, name.into()), 0, "{name}: {}", a.issue_text());
     id
 }
 
@@ -272,7 +272,7 @@ fn broken_across_stubs() -> (TrackApi, u32) {
     let sb = add_st(&mut a, 2600.0, 0.0, "B");
     let lb = a.new_line_id();
     // Create a broken line with path = []
-    assert_eq!(a.set_line_with_trains(lb, &[], 4, 2, 1, 30.0, 180.0, 0, 0xff0000, "B".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(lb, &[], 4, 2, 1, 0, 0xff0000, "B".into()), 0, "{}", a.issue_text());
     let mut d = a.w.net.line_data(lb).unwrap();
     d.stops = vec![sa, sb];
     d.circuit.set_runs(&a.w.net, crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[sa, sb], false, crate::track::runs::PathHint::Search(crate::track::net::View::Planned.into())));
@@ -497,7 +497,7 @@ fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_loads_broke
     let s1 = add_st(&mut a, 5000.0, 0.0, "S1");
     let s2 = add_st(&mut a, 3000.0, 3000.0, "S2");
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[s0, s1, s2, s0], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l, &[s0, s1, s2, s0], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_text());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     assert!(partner_back_of(&a.w.net, l, a.w.net.line_path(l)).is_err(), "setup: partner lookup fails");
     a.w.net.line_back[l as usize] = None;

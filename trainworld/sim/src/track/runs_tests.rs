@@ -26,7 +26,7 @@ fn t7508_a_run_passes_by_a_stop_only_the_other_run_makes() {
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
 
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[west, out, back, east], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l, &[west, out, back, east], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_text());
     let runs_both_ways = |a: &TrackApi| {
         let net = &a.w.net;
         let served = net.line_runs(l).each_ref().map(|run| run.iter().map(|x| x.serves).collect::<Vec<_>>());
@@ -73,7 +73,7 @@ fn t7554_both_laps_of_a_loop_list_every_stop() {
     let side = scenes::station_named(&a, "Side");
     let l = a.new_line_id();
     let stops = [s.st_a, side, s.st_b, s.st_c, s.st_d, s.st_a];
-    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0, "L".into()), 0, "{}", a.issue_text());
     assert_eq!(a.w.net.line_stops(l), stops);
     let made = a.w.net.line_runs(l).each_ref().map(|run| run.iter().any(|x| x.serves == side));
     assert_eq!(made, [true, false], "premise: only the way out stops at Side");
@@ -116,7 +116,7 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
 
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &street, 4, 2, 0, 30.0, 180.0, 0, 0, "Street".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_with_trains(l, &street, 4, 2, 0, 0, 0, "Street".into()), 0, "{}", s.a.issue_text());
     let net = &s.a.w.net;
     let served = net.line_runs(l).each_ref().map(|run| run.iter().map(|x| x.serves).collect::<Vec<_>>());
     assert_eq!(served, [
@@ -133,7 +133,7 @@ fn t7500_staggered_one_sided_stops_keep_street_order() {
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
     let next = scenes::station_named(&s.a, "Next");
     let order = [s.west, s.mid, next, s.east];
-    assert_eq!(s.a.set_line_with_trains(l, &order, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_with_trains(l, &order, 4, 2, 0, 0, 0, "L".into()), 0, "{}", s.a.issue_text());
     for (r, x) in [(0, 2300.0), (1, 1750.0)] {
         let net = &s.a.w.net;
         let e = scenes::piece_near(&s.a, x, 0.0);
@@ -214,7 +214,7 @@ fn t5416_click_edits_one_run() {
     let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
     let (a, b, c, d) = (st[0], st[1], st[2], st[3]);
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[a, d], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_with_trains(l, &[a, d], 6, 4, 2, 0, 0, "L".into()), 0, "{}", t.issue_text());
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
 
     // Click B's side-1 platform: adds a Pinned stop to run 1 only; run 0 is untouched element-for-element.
@@ -245,7 +245,7 @@ fn t5416_can_equals_click_and_dry_is_clean() {
     for &(tracks, exact, break_first) in layouts {
         let (mut t, st) = corridor(tracks, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
         let l = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l, &[st[0], st[1], st[3]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+        assert_eq!(t.set_line_with_trains(l, &[st[0], st[1], st[3]], 4, 2, 0, 0, 0, "L".into()), 0, "{}", t.issue_text());
         if exact {
             assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
         }
@@ -287,7 +287,7 @@ fn t5475_previews_leave_the_game_as_it_was() {
         } else {
             let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
             let l = t.new_line_id();
-            assert_eq!(t.set_line_with_trains(l, &[st[0], st[1], st[3]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+            assert_eq!(t.set_line_with_trains(l, &[st[0], st[1], st[3]], 4, 2, 0, 0, 0, "L".into()), 0, "{}", t.issue_text());
             // A second line broken before the previews so mending trials and `line_broken` restore are exercised.
             let broken = t.new_line_id();
             assert_eq!(t.add_route(&crate::track::wasm::test_util::ends(crate::track::wasm::test_util::free(0.0, 1000.0), crate::track::wasm::test_util::free(2000.0, 1000.0)), &[], 2, false), 0, "{}", t.issue_text());
@@ -295,7 +295,7 @@ fn t5475_previews_leave_the_game_as_it_was() {
             assert_eq!(t.add_station_as(3, b_edge, 400.0, 1000.0, 120, "X".into(), 0, 2, 400.0, 1000.0), 0, "{}", t.issue_text());
             assert_eq!(t.add_station_as(3, b_edge, 1600.0, 1000.0, 120, "Y".into(), 0, 2, 1600.0, 1000.0), 0, "{}", t.issue_text());
             let (sx, sy) = (scenes::station_named(&t, "X"), scenes::station_named(&t, "Y"));
-            assert_eq!(t.set_line_with_trains(broken, &[sx, sy], 4, 2, 0, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", t.issue_text());
+            assert_eq!(t.set_line_with_trains(broken, &[sx, sy], 4, 2, 0, 0, 0, "B".into()), 0, "{}", t.issue_text());
             assert_eq!(t.set_line_exact(broken, true), 0, "{}", t.issue_text());
             let b_mid = scenes::piece_near(&t, 1000.0, 1000.0);
             assert_eq!(t.delete_track(b_mid, 0), 0, "{}", t.issue_text());
@@ -387,7 +387,7 @@ fn migrated_ring_with_one_way_stops() -> (TrackApi, u32, [u32; 5]) {
     let (mut t, a, b, c, d) = (s.a, s.st_a, s.st_b, s.st_c, s.st_d);
     let l = t.new_line_id();
     let stops = [a, b, c, d, a];
-    assert_eq!(t.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_with_trains(l, &stops, 6, 4, 2, 0, 0, "L".into()), 0, "{}", t.issue_text());
     assert_eq!(t.set_line_one_way(l, false), 0, "{}", t.issue_text());
     let net = &mut t.w.net;
     let arrival = |path: &[PathEntry], st| {
@@ -439,7 +439,7 @@ fn t7256_shift_click_on_a_two_way_ring() {
     };
     let new_line = |t: &mut TrackApi, stops: &[u32]| {
         let l = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+        assert_eq!(t.set_line_with_trains(l, stops, 6, 4, 2, 0, 0, "L".into()), 0, "{}", t.issue_text());
         l
     };
     // `mid`'s stops made one way, then both ways again, in every order.
@@ -532,7 +532,7 @@ fn t6128_old_one_way_mark_on_an_end_keeps_it_in_both_runs() {
     let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
     let a = st[0];
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 0, 0, 0, "L".into()), 0, "{}", t.issue_text());
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
     assert!(t.w.net.can_one_stop(a), "end station A can hold a one-way mark");
 
@@ -600,7 +600,7 @@ pub(crate) fn end_line(tail: f64, xo: [f64; 2], one_y: Option<f64>) -> (TrackApi
     draw_xo(&mut t, 420.0, -2.0, 350.0, 2.0);
     draw_xo(&mut t, xo[0], 2.0, xo[1], -2.0);
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 0, 0, "L".into()), 0, "{}", t.issue_text());
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
     let (net, c) = (&t.w.net, st[2]);
     let runs = net.line_runs(l).clone();
@@ -680,7 +680,7 @@ fn t5674_resplit_invariant_across_leg_flips() {
         let (mut a, [p, q, n, s]) = kerbside_complex(right_hand);
         let mk = |a: &mut TrackApi, stops: &[u32]| {
             let l = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+            assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_text());
             l
         };
         let l_pnq = mk(&mut a, &[p, n, q]);
@@ -774,7 +774,7 @@ fn t7764_a_line_drawn_on_past_a_one_way_end_stops_there_one_way() {
         let (near, far) = if from_west { (s.west, s.east) } else { (s.east, s.west) };
         let l = s.a.new_line_id();
         let start = &[near, s.mid][..1 + mid_too as usize];
-        assert_eq!(s.a.set_line_with_trains(l, start, 4, 2, 0, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", s.a.issue_text());
+        assert_eq!(s.a.set_line_with_trains(l, start, 4, 2, 0, 0, 0, "X".into()), 0, "{}", s.a.issue_text());
         let first = s.a.toggle_stop(l, st);
         // (without Auto-build trains can't turn back at One, so the click is refused and the line stays as it was)
         let want = if auto { [start, &[st]].concat() } else { start.to_vec() };
@@ -830,7 +830,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         assert!(net.serves_heading(w_st, PI) && !net.serves_heading(e_st, PI), "rh={right_hand}: westbound served at W, not E");
 
         let l = s.a.new_line_id();
-        assert_eq!(s.a.set_line_with_trains(l, &[s.west, e_st, s.east], 4, 2, 0, 30.0, 180.0, 0, 0, "EW".into()), 0, "rh={right_hand}: {}", s.a.issue_text());
+        assert_eq!(s.a.set_line_with_trains(l, &[s.west, e_st, s.east], 4, 2, 0, 0, 0, "EW".into()), 0, "rh={right_hand}: {}", s.a.issue_text());
         // R44: clicking/listing one-way E adds only E (no automatic stand-in at linked W).
         let runs = s.a.w.net.line_runs(l);
         assert!(runs[0].iter().any(|rs| rs.node == e_st && rs.serves == e_st), "rh={right_hand}: run 0 stops at E: {runs:?}");
@@ -847,7 +847,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         // T-7869: with the other platform picked for the other way, the pair is one stop and neither is a station passed.
         for (stop, other, way) in [(e_st, w_st, PI), (w_st, e_st, 0.0)] {
             let l = s.a.new_line_id();
-            assert_eq!(s.a.set_line_with_trains(l, &[s.west, stop, s.east], 4, 2, 0, 30.0, 180.0, 0, 0, "Pair".into()), 0, "rh={right_hand}: {}", s.a.issue_text());
+            assert_eq!(s.a.set_line_with_trains(l, &[s.west, stop, s.east], 4, 2, 0, 0, 0, "Pair".into()), 0, "rh={right_hand}: {}", s.a.issue_text());
             let offers = |a: &TrackApi| a.passed_stations(l).chunks_exact(2).map(|c| (c[0] as u32, c[1] as u32)).collect::<Vec<_>>();
             assert!(offers(&s.a).iter().any(|x| x.1 == other), "rh={right_hand}: offered until picked: {:?}", offers(&s.a));
             assert_eq!(s.a.set_stop_pick(l, stop, way, other), 0, "rh={right_hand}: {}", s.a.issue_text());
@@ -858,7 +858,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         }
         // An end's platform picked at the station the line's other end stands at makes a loop, whose laps start at their own ends.
         let lap = s.a.new_line_id();
-        assert_eq!(s.a.set_line_with_trains(lap, &[e_st, s.east, w_st], 4, 2, 0, 30.0, 180.0, 0, 0, "Loop".into()), 0, "rh={right_hand}: {}", s.a.issue_text());
+        assert_eq!(s.a.set_line_with_trains(lap, &[e_st, s.east, w_st], 4, 2, 0, 0, 0, "Loop".into()), 0, "rh={right_hand}: {}", s.a.issue_text());
         assert_eq!(s.a.w.net.circuit(lap).arrival(0, 0), (1, 2), "rh={right_hand}: open: {:?}", s.a.w.net.line_runs(lap));
         assert_eq!(s.a.set_stop_pick(lap, e_st, PI, w_st), 0, "rh={right_hand}: {}", s.a.issue_text());
         let c = s.a.w.net.circuit(lap);
@@ -873,7 +873,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         }
         let (near, far) = (scenes::station_named(&a, "Near"), scenes::station_named(&a, "Far"));
         let l_pq = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l_pq, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "PQ".into()), 0, "{}", a.issue_text());
+        assert_eq!(a.set_line_with_trains(l_pq, &[p, q], 4, 2, 0, 0, 0, "PQ".into()), 0, "{}", a.issue_text());
         let (out, back) = if a.w.net.serves_heading(n, 0.0) { (n, south) } else { (south, n) };
         let got = a.passed_stations(l_pq);
         assert!(got.chunks_exact(2).any(|c| c[1] as u32 == out), "rh={right_hand}: {got:?}");
@@ -919,7 +919,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         // Clicking a stored stand-in (alone, in a batch of two clicks, and via platform button) promotes it to its own stop (one platform on double track).
         for mode in ["click", "batch", "platform", "shift"] {
             let ls = s.a.new_line_id();
-            assert_eq!(s.a.set_line_with_trains(ls, &[s.west, e_st, s.east], 4, 2, 0, 30.0, 180.0, 0, 0, "SI".into()), 0, "{}", s.a.issue_text());
+            assert_eq!(s.a.set_line_with_trains(ls, &[s.west, e_st, s.east], 4, 2, 0, 0, 0, "SI".into()), 0, "{}", s.a.issue_text());
             crate::track::wasm::test_util::store_stand_in(&mut s.a, ls, e_st, w_st);
             match mode {
                 "click" => assert_eq!(s.a.toggle_stop(ls, w_st), 0, "rh={right_hand} {mode}: {}", s.a.issue_text()),
@@ -945,7 +945,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         // Shift-click table on one-way station (double track single platform):
         // - off line -> adds it one way; on line in 1 run -> refused (OneTrackStop); on line in 2 runs (stand-in) -> drops stand-in.
         let lsh = s.a.new_line_id();
-        assert_eq!(s.a.set_line_with_trains(lsh, &[s.west, s.east], 4, 2, 0, 30.0, 180.0, 0, 0, "Sh".into()), 0, "{}", s.a.issue_text());
+        assert_eq!(s.a.set_line_with_trains(lsh, &[s.west, s.east], 4, 2, 0, 0, 0, "Sh".into()), 0, "{}", s.a.issue_text());
         assert_eq!(s.a.one_way_stop(lsh, e_st), 0, "rh={right_hand}: shift-click off-line one-way adds it: {}", s.a.issue_text());
         assert!(s.a.w.net.line_runs(lsh)[0].iter().any(|rs| rs.node == e_st) && s.a.w.net.line_runs(lsh)[1].iter().all(|rs| rs.serves != e_st));
         assert_ne!(s.a.one_way_stop(lsh, e_st), 0, "rh={right_hand}: shift-click one-run one-way refused");
@@ -959,7 +959,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         let (mut ka, [kp, kq, kn, ks]) = kerbside_complex(right_hand);
         for mode in ["click", "platform"] {
             let kl = ka.new_line_id();
-            assert_eq!(ka.set_line_with_trains(kl, &[kp, kn, kq], 4, 2, 0, 30.0, 180.0, 0, 0, "K".into()), 0, "{}", ka.issue_text());
+            assert_eq!(ka.set_line_with_trains(kl, &[kp, kn, kq], 4, 2, 0, 0, 0, "K".into()), 0, "{}", ka.issue_text());
             crate::track::wasm::test_util::store_stand_in(&mut ka, kl, kn, ks);
             if mode == "click" {
                 assert_eq!(ka.toggle_stop(kl, ks), 0, "rh={right_hand} {mode}: {}", ka.issue_text());
@@ -979,12 +979,12 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         let orig_w = tw.w.net.edge_way(leg_e);
         assert_eq!(tw.set_edge_oneway(leg_e, 3), 0, "rh={right_hand}: {}", tw.issue_text());
         let twl = tw.new_line_id();
-        assert_eq!(tw.set_line_with_trains(twl, &[twp, twn, twq], 4, 2, 0, 30.0, 180.0, 0, 0, "TW".into()), 0, "{}", tw.issue_text());
+        assert_eq!(tw.set_line_with_trains(twl, &[twp, twn, twq], 4, 2, 0, 0, 0, "TW".into()), 0, "{}", tw.issue_text());
         assert_eq!(tw.w.net.line_runs(twl).iter().filter(|r| r.iter().any(|s| s.serves == twn)).count(), 2, "rh={right_hand}: two-way leg serves both runs");
         assert_eq!(tw.set_edge_oneway(leg_e, orig_w), 0, "rh={right_hand}: {}", tw.issue_text());
         assert!(tw.w.net.line_broken[twl as usize], "rh={right_hand}: kerbside line breaks without end crossovers");
         let twl2 = tw.new_line_id();
-        assert_eq!(tw.set_line_with_trains(twl2, &[twp, twq], 4, 2, 0, 30.0, 180.0, 0, 0, "XO".into()), 0, "rh={right_hand}: {}", tw.issue_text());
+        assert_eq!(tw.set_line_with_trains(twl2, &[twp, twq], 4, 2, 0, 0, 0, "XO".into()), 0, "rh={right_hand}: {}", tw.issue_text());
         assert!(!tw.w.net.line_broken[twl as usize], "rh={right_hand}: kerbside line mends once crossovers exist: {:?}", tw.w.net.check_line(twl));
         assert_eq!(tw.w.net.line_runs(twl).iter().filter(|r| r.iter().any(|s| s.serves == twn)).count(), 1, "rh={right_hand}: mended kerbside line stops at N in 1 run");
 
@@ -1014,7 +1014,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
             assert_eq!(a.set_edge_oneway(south_e, 3), 0, "{}", a.issue_text());
             assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
             let sl = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(sl, &[p, n, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+            assert_eq!(a.set_line_with_trains(sl, &[p, n, q], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_text());
             assert!(!a.w.net.one_way_station(n), "rh={right_hand}: N is not one-way before edit");
             assert_eq!(a.w.net.line_runs(sl).iter().filter(|r| r.iter().any(|s| s.serves == n)).count(), 2, "rh={right_hand}: both runs stop at N before edit");
             let (u, v) = (a.w.net.edge_a[north_e as usize], a.w.net.edge_b[north_e as usize]);
@@ -1056,7 +1056,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
             }
             assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
             let l = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(l, &[p, n, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+            assert_eq!(a.set_line_with_trains(l, &[p, n, q], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_text());
             let at_n = |a: &TrackApi| a.w.net.line_runs(l).each_ref().map(|r| r.iter().find(|s| s.serves == n).map(|s| s.node));
             assert_eq!(at_n(&a), [Some(n); 2], "{tag}: premise: both runs stop on one track");
             if pinned {
@@ -1107,7 +1107,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         let de = scenes::station_named(&det.a, "DE");
         assert_eq!(det.a.construct_all(), 0, "{}", det.a.issue_text());
         let dl = det.a.new_line_id();
-        assert_eq!(det.a.set_line_with_trains(dl, &[det.west, de, det.east], 4, 2, 0, 30.0, 180.0, 0, 0, "Det".into()), 0, "{}", det.a.issue_text());
+        assert_eq!(det.a.set_line_with_trains(dl, &[det.west, de, det.east], 4, 2, 0, 0, 0, "Det".into()), 0, "{}", det.a.issue_text());
         crate::track::wasm::test_util::store_stand_in(&mut det.a, dl, de, de);
         assert_eq!(det.a.w.net.line_runs(dl).iter().filter(|r| r.iter().any(|s| s.serves == de && s.node == de)).count(), 2, "rh={right_hand}: detour stored in both runs");
         assert_eq!(det.a.toggle_stop(dl, det.mid), 0, "rh={right_hand}: {}", det.a.issue_text());
@@ -1142,7 +1142,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
             let st_x = scenes::station_named(&ring.a, "X");
             assert_eq!(ring.a.construct_all(), 0, "{}", ring.a.issue_text());
             let rl = ring.a.new_line_id();
-            assert_eq!(ring.a.set_line_with_trains(rl, &[ring.st_a, ring.st_b, ring.st_c, ring.st_d, ring.st_a], 4, 2, 0, 30.0, 180.0, 0, 0, "Ring".into()), 0, "{}", ring.a.issue_text());
+            assert_eq!(ring.a.set_line_with_trains(rl, &[ring.st_a, ring.st_b, ring.st_c, ring.st_d, ring.st_a], 4, 2, 0, 0, 0, "Ring".into()), 0, "{}", ring.a.issue_text());
             assert!(!ring.a.w.net.line_runs(rl)[1].is_empty(), "rh={right_hand}: ring runs two ways");
             if !rm_first {
                 Network::take_search_counts();
@@ -1217,7 +1217,7 @@ fn t5674_reload_resplits_and_routes_predating_line() {
     for right_hand in [true, false] {
         let (mut a, [p, q, n, s]) = kerbside_complex(right_hand);
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[p, n, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+        assert_eq!(a.set_line_with_trains(l, &[p, n, q], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_text());
         // Simulate a predating save: N listed in both runs (no stand-in at S) while N's leg is one-way.
         let saved_runs = a.w.net.line_runs(l).clone();
         a.w.net.set_line_runs(l, [
@@ -1258,7 +1258,7 @@ fn t5674_reload_resplits_and_routes_predating_line() {
         assert_eq!(dp.a.link_stations(pe, pw), 0, "{}", dp.a.issue_text());
         assert_eq!(dp.a.construct_all(), 0, "{}", dp.a.issue_text());
         let dl = dp.a.new_line_id();
-        assert_eq!(dp.a.set_line_with_trains(dl, &[dp.west, pe, dp.east], 4, 2, 0, 30.0, 180.0, 0, 0, "Pair".into()), 0, "{}", dp.a.issue_text());
+        assert_eq!(dp.a.set_line_with_trains(dl, &[dp.west, pe, dp.east], 4, 2, 0, 0, 0, "Pair".into()), 0, "{}", dp.a.issue_text());
         let saved_r = dp.a.w.net.line_runs(dl).clone();
         let saved_b = dp.a.w.net.line_back[dl as usize].clone();
         dp.a.w.net.set_line_runs(dl, Default::default());
@@ -1275,7 +1275,7 @@ fn t5674_reload_resplits_and_routes_predating_line() {
 
         // A 0.4 line whose one-way stop only the way back stands at keeps both ways as the file's way out has them.
         let rev_l = dp.a.new_line_id();
-        assert_eq!(dp.a.set_line_with_trains(rev_l, &[dp.east, pe, dp.west], 4, 2, 0, 30.0, 180.0, 0, 0, "Rev04".into()), 0, "{}", dp.a.issue_text());
+        assert_eq!(dp.a.set_line_with_trains(rev_l, &[dp.east, pe, dp.west], 4, 2, 0, 0, 0, "Rev04".into()), 0, "{}", dp.a.issue_text());
         let saved_r = dp.a.w.net.line_runs(rev_l).clone();
         let saved_b = dp.a.w.net.line_back[rev_l as usize].clone();
         dp.a.w.net.set_line_runs(rev_l, Default::default());
@@ -1301,7 +1301,7 @@ fn t6029_one_way_keeps_picked_platform() {
     let (mut t, st) = corridor(4, &[(600.0, "A"), (1800.0, "B"), (3000.0, "C")]);
     let (a, b, c) = (st[0], st[1], st[2]);
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[a, b, c], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_with_trains(l, &[a, b, c], 4, 2, 0, 0, 0, "L".into()), 0, "{}", t.issue_text());
 
     let b0_before = t.w.net.line_runs(l)[0][1];
     let places_b0 = t.w.net.side_places(b, 0);

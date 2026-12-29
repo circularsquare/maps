@@ -27,7 +27,7 @@ fn detour_line() -> (TrackApi, u32, [u32; 4], u32) {
     t.set_cash(1e9);
     t.w = w;
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 0, 0, "L".into()), 0, "{}", t.issues());
     let far = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e) && [t.w.net.edge_a[e as usize], t.w.net.edge_b[e as usize]] == [x1, x2]).unwrap();
     (t, l, [a, x1, x2, b], far)
 }
@@ -254,7 +254,7 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
         t.set_auto_crossovers(false);
         let l = t.new_line_id();
         let stops = if by_stop { vec![a, x2] } else { vec![a, x1, x2] };
-        assert_eq!(t.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_with_trains(l, &stops, 6, 4, 2, 0, 0, "L".into()), 0, "{}", t.issues());
         let via = |t: &mut TrackApi| {
             let n = stops.len();
             assert_eq!(t.add_line_via_at(l, past_x2, 0, 0.5, 0, n as u32 - 2, stops[n - 2] as i32, x2 as i32, None), 0, "{}", t.issues());
@@ -336,7 +336,7 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
     t.w = w;
     (t.auto_crossovers, t.auto_turnbacks) = (false, false);
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 0, 0, "L".into()), 0, "{}", t.issues());
     assert_eq!(t.add_line_via_at(l, past_b, 0, 0.5, 0, 0, a as i32, b as i32, None), 0, "{}", t.issues());
     let net = &t.w.net;
     let d = net.line_data(l).unwrap();
@@ -611,7 +611,7 @@ fn single_bypass_line() -> (TrackApi, u32, [u32; 4], u32, Vec<u32>) {
     t.set_cash(1e9);
     t.w = w;
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 0, 0, "L".into()), 0, "{}", t.issues());
     (t, l, [a, x1, x2, b], far, vec![d1, far, d3])
 }
 
@@ -637,7 +637,7 @@ fn stop_twice_line_binds_waypoint_to_exact_hop_occurrence() {
     t.set_cash(1e9);
     t.w = w;
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_with_trains(l, &[a, b], 6, 4, 2, 0, 0, "L".into()), 0, "{}", t.issues());
     let (mut a_api, sa, sb) = (t, a, b);
     assert_eq!(a_api.set_stops(l, &[sa, sb, sa, sb]), 0, "{}", a_api.issues());
     assert_eq!(a_api.set_line_exact(l, true), 0, "{}", a_api.issues());
@@ -730,7 +730,7 @@ fn t7735_the_estimate_counts_waypoints_and_is_never_too_high() {
     });
     assert_eq!(t.w.net.edge_recs[host as usize].blueprint_nodes().len(), 2, "premise: the piece stays whole");
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &stops, 2, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_with_trains(l, &stops, 2, 2, 2, 0, 0, "L".into()), 0, "{}", t.issues());
     let between_branches = floor_and_cost(&t, l, host, &[0.5], 0).1.is_some();
     assert!(on_tail.contains(&true) && between_stops.contains(&true) && between_branches,
         "premise: trains pass the waypoint: {on_tail:?}, {between_stops:?}, {between_branches}");
@@ -994,7 +994,7 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
 
     // 1. Unpaired 1-way eastbound waypoint on run 1 of CCW loop [C, B, A, C]: making it one-way (CCW only) takes it off.
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[c, b, a, c], 6, 4, 2, 30.0, 180.0, 0, 0, "CCW".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_with_trains(l, &[c, b, a, c], 6, 4, 2, 0, 0, "CCW".into()), 0, "{}", t.issues());
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
     assert_eq!(t.set_stops(l, &[c, b, a, c]), 0, "{}", t.issues());
     assert_eq!(t.add_line_via(l, pass, 0, 0.5), 0, "{}", t.issues());
@@ -1011,7 +1011,7 @@ fn t6022_runs_once_moves_or_refuses_return_via() {
 
     // The same on a line set One way while it was open, once it closes.
     let open = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(open, &[c, b, a], 6, 4, 2, 30.0, 180.0, 0, 0, "Open".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_with_trains(open, &[c, b, a], 6, 4, 2, 0, 0, "Open".into()), 0, "{}", t.issues());
     assert_eq!(t.set_line_one_way(open, true), 0, "{}", t.issues());
     assert_eq!(t.add_line_via(open, pass, 0, 0.5), 0, "{}", t.issues());
     assert_eq!(t.w.net.line_vias(open)[0].run, 1, "premise: on the way back");
@@ -1092,7 +1092,7 @@ fn t6022_one_way_by_track_loop_with_forward_via_stays_running() {
     add_bypass_crossovers(&mut t, a_ja, jb_b, ja, jb);
 
     let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[a, b, c, a], 6, 4, 2, 30.0, 180.0, 0, 0, "CW".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_with_trains(l, &[a, b, c, a], 6, 4, 2, 0, 0, "CW".into()), 0, "{}", t.issues());
     assert!(!t.line_one_way(l));
     assert_eq!(t.add_line_via(l, pass, 0, 0.5), 0, "{}", t.issues());
     assert_eq!(t.w.net.line_vias(l)[0].run, 0);
@@ -1171,7 +1171,7 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
         t.w = w;
         assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[1, 1, 1]), 0, "{}", t.issues());
         let l2 = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l2, &[na, nb, nc, na], 6, 4, 2, 30.0, 180.0, 0, 0, "CW".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_with_trains(l2, &[na, nb, nc, na], 6, 4, 2, 0, 0, "CW".into()), 0, "{}", t.issues());
         if one_way {
             assert_eq!(t.set_line_one_way(l2, true), 0, "{}", t.issues());
         }
@@ -1208,7 +1208,7 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     let side = test_util::scenes::station_named(&a, "Side");
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[st_a, side, st_b, st_c, st_d, st_a], 4, 2, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l, &[st_a, side, st_b, st_c, st_d, st_a], 4, 2, 2, 0, 0, "L".into()), 0, "{}", a.issue_text());
     let own = a.w.net.line_run_stops(l);
     let r = own.iter().position(|run| !run.contains(&side)).expect("premise: one lap passes Side");
     assert!(own[1 - r].contains(&side), "premise: the other lap stops at Side");
@@ -1434,7 +1434,7 @@ fn t6488_an_old_return_track_waypoint_loads_on_the_return() {
     let crate::track::wasm::test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } =
         crate::track::wasm::test_util::scenes::double_ring();
     let rl = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(rl, &[st_a, st_b, st_c, st_d, st_a], 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(rl, &[st_a, st_b, st_c, st_d, st_a], 6, 4, 2, 0, 0, "R".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_one_way(rl, true), 0, "{}", a.issues());
     let (pe, used_key, other_key) = a
         .w
@@ -1521,7 +1521,7 @@ fn t7618_a_waypoint_click_builds_what_its_hover_showed() {
     let line = || {
         let (mut a, _, b) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
         let w = add_west_feeder_station(&mut a);
-        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 30.0, 180.0, 4, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(1, &[w, b], 2, 2, 2, 4, 0, "L".into()), 0, "{}", a.issues());
         (a, b)
     };
     let add = |a: &mut TrackApi| {
@@ -1747,7 +1747,7 @@ fn t7785_broken_line_waypoint_survives_stop_edit_and_save() {
         t.set_cash(1e9);
         t.w = w;
         let l = t.new_line_id();
-        assert_eq!(t.set_line_with_trains(l, &[a, b, c, a], 6, 4, 2, 30.0, 180.0, 0, 0, "LP".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_with_trains(l, &[a, b, c, a], 6, 4, 2, 0, 0, "LP".into()), 0, "{}", t.issues());
         assert_eq!(t.add_line_via_at(l, bc, 0, 0.5, 1, 1, c as i32, b as i32, None), 0, "{}", t.issues());
         assert_eq!((t.w.net.line_vias(l)[0].run, t.w.net.line_vias(l)[0].hop), (1, (c, b)));
 
@@ -1835,7 +1835,7 @@ fn a_saved_waypoint_waits_for_its_stops() {
         assert_eq!(t.add_line_via_at(l, e, detour_slot(&t, e, run), 0.5, run, run, from as i32, to as i32, None), 0, "{}", t.issues());
     }
     let bus = t.new_line_id();
-    assert_eq!(t.set_bus_line(bus, &[0.0, 200.0, 1.0, 2000.0, 200.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_bus_line(bus, &[0.0, 200.0, 1.0, 2000.0, 200.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", t.issues());
     assert_eq!(t.set_bus_brt(bus, true), 0, "{}", t.issues());
     assert_eq!(t.add_brt_station(1000.0, 220.0, 0.0, "Bus".into()), 0, "{}", t.issues());
     let brt = t.last_brt_station();

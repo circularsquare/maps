@@ -89,7 +89,7 @@ fn t5787_station_stays_where_clicked_near_a_joint() {
         assert_eq!(a.add_station_as(3, e[1], 1001.0, 2.0, 200, "M".into(), TEMPLATE_SINGLE, 1, 1001.0, 2.0), 0, "{}", a.issues());
         let mid_st = a.last_stations()[0];
         assert!(a.w.net.anchor_of(mid_st).is_some());
-        assert_eq!(a.set_line_with_trains(0, &[st_west, mid_st, st_east], 2, 1, 1, 30.0, 120.0, 4, 0x1188ff, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_timed(0, &[st_west, mid_st, st_east], 2, 1, 1, (30.0, 120.0), 4, 0x1188ff, "L".into()), 0, "{}", a.issues());
         // Add a crossover next to the station on e[1] (clear of the 200 m platform reaching 1101 m)
         a.set_route_join(&[1250.0, 2.0, 1310.0, -2.0]);
         assert_eq!(a.add_route(&[2.0, e[1] as f64, 1250.0, 2.0, 0.0, 2.0, e[1] as f64, 1310.0, -2.0, 0.0], &[], 1, false), 0, "{}", a.issues());

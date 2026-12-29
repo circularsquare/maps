@@ -110,7 +110,7 @@ fn her_r3_reverse_right_past_a_switch() {
     assert!(a.w.net.node_compiled(sw).ends.iter().all(|x| x.arrive && x.leave), "tracks at switch are two-way");
     let build_line = |a: &mut TrackApi, stops: &[u32], name: &str| {
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{name}: {}", a.issue_text());
+        assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 1, 0, 0, name.into()), 0, "{name}: {}", a.issue_text());
         assert!(!a.line_broken(l), "{name} runs");
         (l, a.line_plan_info(l)[0])
     };
@@ -284,7 +284,7 @@ fn her_t5348_turn_past_crossover() {
         let add_line = |a: &mut TrackApi| {
             let (w, es) = (node_near(a, 2100.0, 0.0), node_near(a, 3900.0, 0.0));
             let l = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
+            assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
             l
         };
         let bare = a.save();
@@ -337,7 +337,7 @@ fn her_t5348_turn_past_crossover() {
         assert!(a.w.net.turnless(w), "{label}: stop 0 W is turnless");
         let before = singles(&a).len();
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
         check_shunts(&a, l, &drawn, before - drawn.len(), true, label);
     }
 }
@@ -393,7 +393,7 @@ fn her_t5348_shunt_through_plain_joint() {
         let before = singles(&a).len();
         let (w, es) = (node_near(&a, 2100.0, 0.0), node_near(&a, 3900.0, 0.0));
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{label}: {}", a.issue_text());
         let net = &a.w.net;
         assert!(!a.line_broken(l), "{label}: line runs");
         assert_eq!(net.line_breaks(l), vec![], "{label}: all invariants hold");

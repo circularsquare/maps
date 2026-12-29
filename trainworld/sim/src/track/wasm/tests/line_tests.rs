@@ -18,7 +18,7 @@ fn copy_defaults_are_one_answered_edit() {
     let ends = [a.nodes_info()[0] as u32, last];
     let stops = ends.map(|n| tool_station(&mut a, n, 200, "S"));
     let source = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(source, &stops, 0, 0, 0, 30.0, 180.0, 0, 0, "Line 1".into()), 0);
+    assert_eq!(a.set_line_with_trains(source, &stops, 0, 0, 0, 0, 0, "Line 1".into()), 0);
     assert_eq!(a.set_line_periods(source, 5), 0);
     assert_eq!(a.line_ground(source), a.blueprint_ground());
     assert_eq!(a.construct_all(), 0);
@@ -104,7 +104,7 @@ fn an_express_added_over_constructed_track_runs() {
     }
     let st: Vec<u32> = nodes.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 400, &format!("S{i}"))).collect();
     let all = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(all, &st, 4, 3, 1, 30.0, 180.0, 0, 0, "All".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(all, &st, 4, 3, 1, 0, 0, "All".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_type(all, TrainType::HighSpeed as u8), 0, "{}", a.issues());
     assert_eq!(a.set_line_cars(all, 10), 0, "{}", a.issues());
     assert_eq!(a.set_auto_headway(all, 900, 1200, 3600), 0, "{}", a.issues());
@@ -112,7 +112,7 @@ fn an_express_added_over_constructed_track_runs() {
     assert!(a.w.svc.lines[all as usize].running);
     let ex = a.new_line_id();
     // as the app adds a line: no trains, then straight to headways (the edit API's setHeadway)
-    assert_eq!(a.set_line_with_trains(ex, &[st[0], st[2], st[4]], 0, 0, 0, 30.0, 180.0, 0, 0, "Ex".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(ex, &[st[0], st[2], st[4]], 0, 0, 0, 0, 0, "Ex".into()), 0, "{}", a.issues());
     assert!(a.w.svc.lines[ex as usize].running, "over constructed track the line runs at once");
     assert_eq!(a.set_line_type(ex, TrainType::HighSpeed as u8), 0, "{}", a.issues());
     assert_eq!(a.set_line_cars(ex, 10), 0, "{}", a.issues());
@@ -145,7 +145,7 @@ fn insert_stop_infill_ends_and_reduce_to_empty() {
     let station = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0 && a.w.net.node_x[n as usize] == x).unwrap();
     let (left, first, second, right) = (station(&a, 1000.0), station(&a, 2000.0), station(&a, 4000.0), station(&a, 5000.0));
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[first, right], 0, 0, 0, 30.0, 180.0, 0, 0, "Test".into()), 0);
+    assert_eq!(a.set_line_with_trains(id, &[first, right], 0, 0, 0, 0, 0, "Test".into()), 0);
     assert_eq!(a.add_stop(id, second), 0, "{}", a.issues());
     assert_eq!(a.line_stops(id), [first, second, right]);
     assert_eq!(a.undo(), 0);
@@ -207,9 +207,9 @@ fn render_segment_speeds_and_whole_line_fleet_charge() {
     let s0 = tool_station(&mut a, n0, 200, "West");
     let s1 = tool_station(&mut a, n1, 200, "East");
     let id = a.new_line_id();
-    assert_ne!(a.set_line_with_trains(id, &[n0, n1], 2, 2, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_ne!(a.set_line_with_trains(id, &[n0, n1], 2, 2, 1, 0, 0xd7263d, "Line".into()), 0);
     assert!(matches!(a.issues.as_slice(), [Issue::StopNotStation { line, node }] if *line == id && *node == n0), "{:?}", a.issues);
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 2, 2, 1, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 2, 2, 1, 0, 0xd7263d, "Line".into()), 0);
     assert_eq!(slots_to_rows(a.w.svc.lines[id as usize].trains), [2, 2, 1]);
     let before = a.save();
     let (cash_before, undo_before) = (a.cash(), a.can_undo());
@@ -242,7 +242,7 @@ fn mixed_hours_none_low_reads_zero_trains_and_tph() {
     let s0 = tool_station(&mut a, n0, 200, "West");
     let s1 = tool_station(&mut a, n1, 200, "East");
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 4, 0, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 4, 0, 0, 0xd7263d, "Line".into()), 0);
     assert_eq!(a.construct_all(), 0);
     assert_eq!(a.set_auto_headway(id, 360, 360, 0), 0);
     // High 5-20, Medium 20-24, Low 0-5 -> night slot (0-6) mixes 1h High + 5h Low

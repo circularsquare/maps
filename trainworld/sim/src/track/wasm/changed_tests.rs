@@ -30,9 +30,9 @@ pub(in crate::track::wasm) fn two_lines() -> (TrackApi, u32, u32) {
     let first: Vec<u32> = (0..3).map(|j| by_name(&a, &format!("S0{j}"))).collect();
     let second: Vec<u32> = (0..3).map(|j| by_name(&a, &format!("S1{j}"))).collect();
     let (big, small) = (a.new_line_id(), a.new_line_id());
-    assert_eq!(a.set_line_with_trains(big, &first, 6, 4, 2, 30.0, 180.0, 0, 0, "Big".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(big, &first, 6, 4, 2, 0, 0, "Big".into()), 0, "{}", a.issues());
     // 70% of 3/2/1 rounds up to 3/2/1: weekend rates and phases stay as on weekdays
-    assert_eq!(a.set_line_with_trains(small, &second, 3, 2, 1, 30.0, 180.0, 0, 0, "Small".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(small, &second, 3, 2, 1, 0, 0, "Small".into()), 0, "{}", a.issues());
     (a, big, small)
 }
 
@@ -41,7 +41,7 @@ fn load_hands_over_each_train_line_once() {
     use crate::track::scans;
     let (mut a, big, small) = two_lines();
     let bus = a.new_line_id();
-    assert_eq!(a.set_bus_line(bus, &[0.0, 1000.0, 1.0, 3000.0, 1000.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(bus, &[0.0, 1000.0, 1.0, 3000.0, 1000.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
     let mut loaded = TrackApi::new(-73.985, 40.758, true);
     assert!(loaded.load(&a.save()));
     assert!(loaded.is_bus(bus));

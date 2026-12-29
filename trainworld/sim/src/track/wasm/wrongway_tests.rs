@@ -51,7 +51,7 @@ fn t6124_shared_crossover_only_while_quicker() {
         }
         a.set_auto_crossovers(true);
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[sa, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[sa, sb], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert!(!a.line_broken(l), "b_x {b_x} drawn {drawn}");
         assert_eq!(singles(&a), want_singles, "b_x {b_x} drawn {drawn}");
         if want_singles == 1 {
@@ -76,7 +76,7 @@ fn t6124_train_runs_wrong_way_at_40_past_450() {
     crate::track::wasm::test_util::auto_off(&mut a);
     a.set_cash(1e9);
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_line(l), 0, "{}", a.issues());
     assert_eq!(singles(&a), 2, "no auto-crossover laid; line uses the drawn crossover 1,200 m behind E");
     let cap = &a.w.svc.cap;
@@ -114,7 +114,7 @@ fn t6124_shunt_through_plain_joint_not_capped() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let (w, es) = (node_near(&a, 2100.0), node_near(&a, 3900.0));
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     let net = &a.w.net;
     let back = net.line_back[l as usize].as_ref().expect("return run");
     let paths = [net.line_path(l).to_vec(), back.path.clone()];

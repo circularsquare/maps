@@ -426,7 +426,7 @@ fn t7750_removing_crossover_keeps_player_directions() {
         }
         let l = s.a.new_line_id();
         assert_eq!(
-            s.a.set_line_with_trains(l, &[s.stations[0], s.stations[1]], 4, 2, 1, 30.0, 120.0, 4, 0xff0000, "L".into()),
+            s.a.set_line_timed(l, &[s.stations[0], s.stations[1]], 4, 2, 1, (30.0, 120.0), 4, 0xff0000, "L".into()),
             0,
             "{}",
             s.a.issues()

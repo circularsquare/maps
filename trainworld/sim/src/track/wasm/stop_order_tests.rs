@@ -23,7 +23,7 @@ fn passed_stations_and_stop_passed_allow_stopping_twice() {
     let mut a = api();
     a.w = w;
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[sa, y, j, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[sa, y, j, sb], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(id), &[sa, y, j, sb]);
     let path0 = a.w.net.line_path(id).to_vec();
     // gap 2 (between J and B) passes Y again even though Y is already stop 1

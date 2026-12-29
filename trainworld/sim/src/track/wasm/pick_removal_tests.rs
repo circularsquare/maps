@@ -112,7 +112,7 @@ fn t7190_delete_parts_clears_broken_line_path_and_undo_restores() {
     let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
     a.set_auto_crossovers(true);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(id));
     let orig_path = a.w.net.line_path(id).to_vec();
     let orig_back = a.w.net.line_back[id as usize].clone();
@@ -140,7 +140,7 @@ fn t7190_delete_pick_chain_with_station_clears_broken_line_path() {
     let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(800.0, "W"), (3000.0, "M"), (5200.0, "E")]);
     a.set_auto_crossovers(true);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(id));
 
     let p_m = edge_at(&a, 3000.0);
@@ -173,7 +173,7 @@ fn t7190_mend_after_clear_by_redraw_and_station_removal() {
     // 1) Redrawing the deleted piece mends the empty-path broken line.
     let scenes::Straight { mut a, stations } = scenes::straight(1, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     let mid_piece = scenes::piece_near(&a, 2000.0, 0.0);
     let parts: &[u32] = if a.w.net.pick_cuts(mid_piece).is_empty() { &[] } else { &[1] };
     assert_eq!(a.delete_parts(&[mid_piece], parts, &[]), 0, "{}", a.issues());
@@ -192,7 +192,7 @@ fn t7190_mend_after_clear_by_redraw_and_station_removal() {
     // 2) On a 3-station line broken by deleting an end piece, removing the unreachable station mends it.
     let scenes::Straight { mut a, stations } = scenes::straight(1, 6000.0, &[(800.0, "W"), (3000.0, "M"), (5200.0, "E")]);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &stations, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     let piece = scenes::piece_near(&a, 2000.0, 0.0);
     let parts: &[u32] = if a.w.net.pick_cuts(piece).is_empty() { &[] } else { &[1] };
     assert_eq!(a.delete_parts(&[piece], parts, &[]), 0, "{}", a.issues());

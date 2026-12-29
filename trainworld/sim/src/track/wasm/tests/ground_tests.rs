@@ -254,7 +254,7 @@ fn the_quote_after_the_ground_lands_is_what_construct_all_charges() {
     let s0 = tool_station(&mut a, n0, 200, "West");
     let s1 = tool_station(&mut a, n1, 200, "East");
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[s0, s1], 4, 2, 0, 30.0, 180.0, 0, 0xd7263d, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &[s0, s1], 4, 2, 0, 0, 0xd7263d, "L".into()), 0, "{}", a.issues());
     let total = |a: &mut TrackApi| a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum::<f64>();
     let stale = total(&mut a);
     let ll = a.to_lonlat(1500.0, 0.0);
@@ -341,7 +341,7 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     let st: Vec<u32> = nodes.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 120, &format!("S{i}"))).collect();
     assert_eq!(a.upkeep(), vec![0.0; 10], "blueprint costs nothing");
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "L1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l1, &st, 6, 4, 2, 0, 0xd7263d, "L1".into()), 0, "{}", a.issues());
     // by headway, 6, 4 and 2 an hour
     assert_eq!(a.set_auto_headway(l1, 600, 900, 1800), 0, "{}", a.issues());
     assert_eq!(a.set_line_cars(l1, 6), 0, "{}", a.issues());
@@ -362,7 +362,7 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     assert!(s.len() == 4 && s[0] == l1 as f64 && (s[1] - (all - turn)).abs() < 1e-9 && (s[3] - unrun).abs() < 1e-9, "{s:?}");
     // a second line as busy over the first half shares that half's track and stations
     let l2 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l2, &st[..6], 6, 4, 2, 30.0, 180.0, 0, 0x2d7dd2, "L2".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l2, &st[..6], 6, 4, 2, 0, 0x2d7dd2, "L2".into()), 0, "{}", a.issues());
     assert_eq!(a.set_auto_headway(l2, 600, 900, 1800), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let xo2 = 0.05813 * single;
@@ -397,7 +397,7 @@ fn a_partly_built_line_pays_no_upkeep_until_constructed() {
     }
     let st: Vec<u32> = nodes.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 120, &format!("S{i}"))).collect();
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 30.0, 180.0, 0, 0xd7263d, "L1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l, &st, 6, 4, 2, 0, 0xd7263d, "L1".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     // S5 back to blueprint: the line is Planned and does not run until Construct
     let mut s5 = a.w.net.station_data(st[5]).unwrap();

@@ -42,7 +42,7 @@ fn t6283_hover_leaves_out_the_reorder() {
     let id = a.new_line_id();
     // An old save can contain a manually ordered detour.
     order_table::with_order(false, || {
-        assert_eq!(a.set_line_with_trains(id, &[x1, sa, x2], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(id, &[x1, sa, x2], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     });
     let hover = a.click_path(id, sb);
     assert_eq!(order_table::with_order(false, || a.toggle_stop(id, sb)), 0, "{}", a.issues());
@@ -125,7 +125,7 @@ fn stop_tiers_follow_the_line_tool() {
     let facing_back = station(&mut a, 3700.0, -1300.0, "Z");
     let other = station(&mut a, 6000.0, 5000.0, "E");
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[first, last], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[first, last], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     let raw = a.stop_tiers(id);
     let tiers: std::collections::HashMap<u32, f64> = raw.chunks(3).map(|c| (c[0] as u32, c[1])).collect();
     assert_eq!(tiers.len(), 9);
@@ -188,7 +188,7 @@ fn stop_tiers_follow_the_line_tool() {
     }
     // with no route yet, every station counts as on-route (tier 1.0), including disconnected stations (T-7162)
     let lone = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(lone, &[first], 0, 0, 0, 30.0, 180.0, 0, 0, "One".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(lone, &[first], 0, 0, 0, 0, 0, "One".into()), 0, "{}", a.issues());
     let tiers: std::collections::HashMap<u32, f64> = a.stop_tiers(lone).chunks(3).map(|c| (c[0] as u32, c[1])).collect();
     assert_eq!((tiers[&past_end], tiers[&bypass], tiers[&other]), (1.0, 1.0, 1.0));
 }
@@ -203,7 +203,7 @@ fn removing_a_loops_first_station_keeps_the_loop() {
     let id = a.new_line_id();
     let mut stops = ns[..4].to_vec();
     stops.push(ns[0]);
-    assert_eq!(a.set_line_with_trains(id, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &stops, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_loop(id), crate::track::net::LoopKind::Circle);
     assert_eq!(a.remove_station(ns[0]), 0, "{}", a.issues());
     a.settle_owed();
@@ -246,7 +246,7 @@ fn uneven_double_ring() -> (TrackApi, [u32; 4]) {
 fn t6073_ring_clicked_in_order_keeps_its_order() {
     let (mut a, [sa, sb, sc, sd]) = uneven_double_ring();
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[sa], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[sa], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.add_stop(id, sb), 0, "{}", a.issues());
     assert_eq!(a.add_stop(id, sc), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(id), &[sa, sb, sc], "after clicking A, B, C");

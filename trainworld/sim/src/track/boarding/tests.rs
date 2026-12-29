@@ -418,7 +418,7 @@ fn t6855_an_open_line_carries_riders_through_a_carry_on_end_only() {
     let mut s = crate::track::wasm::test_util::scenes::teardrop_tail();
     crate::track::wasm::test_util::auto_off(&mut s.a);
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid, s.k], 6, 4, 2, 30.0, 180.0, 0, 0, "Tail".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_with_trains(l, &[s.first, s.mid, s.k], 6, 4, 2, 0, 0, "Tail".into()), 0, "{}", s.a.issue_text());
     let w = &s.a.w;
     let ls = &w.svc.lines[l as usize];
     assert_eq!(ls.carries_on, [true, false], "run 0 carries on, run 1 turns back");
@@ -1849,7 +1849,7 @@ fn t6957_the_way_back_boards_on_its_own_stops() {
         let mut s = double_line();
         let l = s.line;
         assert_eq!(
-            s.a.set_line_with_trains(l, &[s.west, s.mid, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()),
+            s.a.set_line_with_trains(l, &[s.west, s.mid, s.east], 4, 2, 1, 0, 0, "L".into()),
             0,
             "{label}: {}",
             s.a.issue_text()
@@ -1947,7 +1947,7 @@ fn t6957_return_trip_loads_cover_skipped_and_split_stretches() {
         let mut s = double_line();
         let l = s.line;
         assert_eq!(
-            s.a.set_line_with_trains(l, &[s.west, s.mid, s.east], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()),
+            s.a.set_line_with_trains(l, &[s.west, s.mid, s.east], 4, 2, 1, 0, 0, "L".into()),
             0,
             "{label}: {}",
             s.a.issue_text()

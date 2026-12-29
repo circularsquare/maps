@@ -22,7 +22,7 @@ fn line_between(end: f64) -> (TrackApi, u32) {
     let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&k| a.w.net.edge_ok(k)).collect();
     assert_eq!(a.construct(&edges, &[w, e]), 0, "{}", a.issues());
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[w, e], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[w, e], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.set_train_counts(id, 2, 2, 2), 0, "{}", a.issues());
     (a, id)
@@ -83,7 +83,7 @@ fn count_undo_is_a_service_edit_and_joined_edits_undo_with_the_first() {
     let (mut a, id) = line_api();
     let first = a.new_line_id();
     let stops = a.line_stops(id);
-    assert_eq!(a.set_line_with_trains(first, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "N".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(first, &stops, 6, 4, 2, 0, 0, "N".into()), 0, "{}", a.issues());
     a.join_edit(true);
     assert_eq!(a.set_line_badge(first, "N2".into(), 5, "Z".into()), 0, "{}", a.issues());
     assert_eq!(a.set_train_counts(first, 3, 3, 3), 0, "{}", a.issues());
@@ -118,11 +118,11 @@ fn a_stop_added_at_an_end_moves_no_train() {
     assert_eq!(a.construct(&edges, &ns), 0, "{}", a.issues());
     let id = a.new_line_id();
     // Pre-lay and construct the east terminus turnback so extending onto ns[2] stays wholly constructed.
-    assert_eq!(a.set_line_with_trains(id, &ns, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &ns, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
-    assert_eq!(a.set_line_with_trains(id, &ns[..2], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &ns[..2], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.set_train_counts(id, 4, 4, 4), 0, "{}", a.issues());
     let now = 2.0 * 86400.0 + 11.0 * 3600.0 + 417.0;
@@ -142,7 +142,7 @@ fn a_stop_added_at_an_end_moves_no_train() {
     };
     let before = at_now(&a);
     assert!(before.iter().any(|t| t.0 == 1), "a train on the way back: {before:?}");
-    assert_eq!(a.set_line_with_trains(id, &ns, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &ns, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
     }
@@ -633,7 +633,7 @@ fn t7517_blueprints_constructed_together_share_alike_in_either_order() {
         if mid_first { lines.reverse(); }
         let ids = lines.map(|s| {
             let l = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(l, &s, 1, 1, 1, 30.0, 180.0, 0, 0, "P".into()), 0, "{}", a.issues());
+            assert_eq!(a.set_line_with_trains(l, &s, 1, 1, 1, 0, 0, "P".into()), 0, "{}", a.issues());
             run_every(&mut a, l, vec![240; 3]);
             l
         });
@@ -691,7 +691,7 @@ fn t7517_a_line_rerouted_onto_full_track_takes_nothing() {
     // `b` runs on the short stretch only, and the first line fills the rest
     run_every(&mut a, x, vec![600; 3]);
     let b = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(b, &stops[..2], 1, 1, 1, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(b, &stops[..2], 1, 1, 1, 0, 0, "B".into()), 0, "{}", a.issues());
     run_every(&mut a, x, vec![120; 3]);
     let was = (first_row_tph(&a, x), a.line_row_headways(x));
     assert!(first_row_tph(&a, b)[0] > 0.0);
@@ -1063,7 +1063,7 @@ fn t7203_copy_and_construct_on_full_track_keep_the_first_lines_trains() {
     let (rate, cars) = (first_row_tph(&a, x)[0], cars_needed(&a.w)[0]);
     let mid = station_midway(&mut a);
     let p = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(p, &[stops[0], mid, stops[2]], count[0], count[1], count[2], 30.0, 180.0, 0, 0, "P".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(p, &[stops[0], mid, stops[2]], count[0], count[1], count[2], 0, 0, "P".into()), 0, "{}", a.issues());
     a.settle_owed();
     assert_eq!((a.line_row_trains(p), cars_needed(&a.w)[0]), (count.clone(), cars), "planned: no trains yet");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -1088,7 +1088,7 @@ fn t7499_constructed_lines_buy_only_trains_that_fit() {
     let mid = station_midway(&mut a);
     let planned = ["P", "Q"].map(|name| {
         let l = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(l, &[stops[0], mid, stops[2]], 1, 1, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &[stops[0], mid, stops[2]], 1, 1, 1, 0, 0, name.into()), 0, "{}", a.issues());
         run_every(&mut a, l, vec![240; 3]);
         l
     });

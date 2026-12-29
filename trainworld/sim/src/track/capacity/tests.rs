@@ -1318,11 +1318,11 @@ fn t6542_terminal_platforms_turn_separately() {
     assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issue_text());
     let (ws, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &[ws, es], 1, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l1, &[ws, es], 1, 2, 0, 0, 0, "L1".into()), 0, "{}", a.issue_text());
     assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, true), 0, "{}", a.issue_text());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     let l2 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l2, &[ws, es], 1, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l2, &[ws, es], 1, 2, 0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
     assert_eq!(a.set_line_exact(l1, true), 0, "{}", a.issue_text());
     set_end(&mut a, l1);
     let p_edge = a.w.net.home_of(es).unwrap().0;
@@ -1362,7 +1362,7 @@ fn t6542_terminal_platforms_turn_separately() {
 
     // Deduplicated turning delay: add a 3rd line on the other platform so both {p} and {all} have positive delay.
     let l3 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l3, &[ws, es], 1, 2, 0, 30.0, 180.0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l3, &[ws, es], 1, 2, 0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
     assert_eq!(a.platform_stop(l3, es, side0, k1 as u32), 0, "set L3 at k1: {}", a.issue_text());
     assert_eq!(a.set_line_exact(l3, true), 0, "{}", a.issue_text());
     a.w.settle_owed();
@@ -1416,7 +1416,7 @@ fn overlapping_platform_sets_share_their_union() {
     assert_eq!(s.a.remove_line(s.express), 0, "{}", s.a.issue_text());
     assert_eq!(s.a.set_station_upgrade(&[s.st_c], upgrades::TERMINAL, true), 0, "{}", s.a.issue_text());
     let other = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(other, &[s.st_a, s.st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Other".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_with_trains(other, &[s.st_a, s.st_c], 4, 2, 1, 0, 0, "Other".into()), 0, "{}", s.a.issue_text());
     s.a.w.settle_owed();
     let net = &s.a.w.net;
     let mut lines = s.a.w.svc.lines.clone();
@@ -1488,11 +1488,11 @@ fn t6542_update_scissors_diamond_run1_parity() {
     assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issue_text());
     let (ws, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l1, &[ws, es], 4, 2, 0, 0, 0, "L1".into()), 0, "{}", a.issue_text());
     assert_eq!(a.set_station_upgrade(&[es], upgrades::TERMINAL, true), 0, "{}", a.issue_text());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     let l2 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l2, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l2, &[ws, es], 4, 2, 0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
     assert_eq!(a.set_line_exact(l1, true), 0, "{}", a.issue_text());
     let p_edge = a.w.net.home_of(es).unwrap().0;
     let keys: Vec<u8> = a.w.net.edge_recs[p_edge as usize].recs().iter().map(|r| r.key).collect();
@@ -1504,7 +1504,7 @@ fn t6542_update_scissors_diamond_run1_parity() {
     }
     assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
     let l3 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l3, &[ws, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_line_with_trains(l3, &[ws, es], 4, 2, 0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
     if a.w.net.line_runs(l3)[0].last().unwrap().place != Some(k1) {
         assert_eq!(a.platform_stop(l3, es, side0, k1 as u32), 0, "{}", a.issue_text());
     }
@@ -1557,7 +1557,7 @@ fn t7000_quad_end_counts_its_own_platforms() {
     // gets its own 1-place resource and also counts toward Local's 2-place pair (subset pooling) and the 4-place pool.
     assert_eq!(s.a.set_station_upgrade(&[s.st_c], upgrades::TERMINAL, true), 0, "{}", s.a.issue_text());
     let picked = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(picked, &[s.st_a, s.st_c], 4, 2, 1, 30.0, 180.0, 0, 0, "Picked".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_with_trains(picked, &[s.st_a, s.st_c], 4, 2, 1, 0, 0, "Picked".into()), 0, "{}", s.a.issue_text());
     let local_arr_key = s.a.w.svc.lines[s.local as usize].ends[0].arrival_key.expect("Local arrival key at C");
     let end_p = *s.a.w.net.line_runs(picked)[0].last().unwrap();
     if end_p.place != Some(local_arr_key) {

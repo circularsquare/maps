@@ -78,7 +78,7 @@ fn a_bus_and_a_ferry_stop_and_come_back() {
     let _r = Reset;
     let mut a = api_rich();
     let b = a.new_line_id();
-    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 5200.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_bus_line(b, &[0.0, 0.0, 1.0, 5200.0, 0.0, 1.0, 6000.0, 0.0, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issue_text());
     assert_eq!(a.construct_line(b), 0, "{}", a.issue_text());
     stops_and_comes_back(a, b, 5000.0);
 
@@ -90,7 +90,7 @@ fn a_bus_and_a_ferry_stop_and_come_back() {
     });
     let f = a.new_line_id();
     let port = crate::track::ferry::K_PORT as f64;
-    assert_eq!(a.set_ferry_line(f, &ports, &[0.0, 0.0, port, 7.0, 8000.0, 0.0, port, 7.0], 900, 1200, 1800, 60.0, 300.0, 0, "F".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.set_ferry_line(f, &ports, &[0.0, 0.0, port, 7.0, 8000.0, 0.0, port, 7.0], 900, 1200, 1800, 0, "F".into()), 0, "{}", a.issue_text());
     assert_eq!(a.construct_line(f), 0, "{}", a.issue_text());
     stops_and_comes_back(a, f, 5000.0);
 }
@@ -100,7 +100,7 @@ fn undoing_a_stop_in_an_inactive_city_leaves_the_line_running() {
     let _r = Reset;
     let mut s = double_line();
     let l = s.a.new_line_id();
-    let set = |a: &mut TrackApi, stops: &[u32]| assert_eq!(a.set_line_with_trains(l, stops, 2, 2, 1, 30.0, 180.0, 0, 0, "Two".into()), 0, "{}", a.issue_text());
+    let set = |a: &mut TrackApi, stops: &[u32]| assert_eq!(a.set_line_with_trains(l, stops, 2, 2, 1, 0, 0, "Two".into()), 0, "{}", a.issue_text());
     set(&mut s.a, &[s.west, s.mid]);
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
     let save = s.a.save();
@@ -131,7 +131,7 @@ fn two_lines_on_full_track_keep_their_trains_through_an_inactive_spell() {
         let mut s = straight(2, 18000.0, &[(500.0, "West"), (9000.0, "Mid"), (17000.0, "East")]);
         let [long, short] = [("Long", vec![0, 1, 2]), ("Short", vec![0, 1])].map(|(name, at)| {
             let (l, stops) = (s.a.new_line_id(), at.iter().map(|&k: &usize| s.stations[k]).collect::<Vec<u32>>());
-            assert_eq!(s.a.set_line_with_trains(l, &stops, 1, 1, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{}", s.a.issue_text());
+            assert_eq!(s.a.set_line_with_trains(l, &stops, 1, 1, 1, 0, 0, name.into()), 0, "{}", s.a.issue_text());
             l
         });
         assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
@@ -168,7 +168,7 @@ fn an_inactive_line_takes_no_room_on_shared_track_and_keeps_its_trains() {
     let _r = Reset;
     let mut s = double_line();
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &[s.west, s.mid], 2, 2, 1, 30.0, 180.0, 0, 0, "Two".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_with_trains(l, &[s.west, s.mid], 2, 2, 1, 0, 0, "Two".into()), 0, "{}", s.a.issue_text());
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
     let shared = s.a.save();
     let (mut on, mut off) = (load(&shared, None), load(&shared, Some(2000.0)));
@@ -205,7 +205,7 @@ fn a_line_through_an_inactive_city_stops() {
     // (track in pieces 2 km long, a station at each end)
     let mut s = chain(api_rich(), None);
     let l = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(l, &s.stations, 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_with_trains(l, &s.stations, 4, 2, 1, 0, 0, "L".into()), 0, "{}", s.a.issue_text());
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
     let save = s.a.save();
     let mut on = load(&save, None);
@@ -240,7 +240,7 @@ fn a_line_through_an_inactive_city_stops() {
     // a city with only the middle (2021) of the piece under Mid (1500): the line past it stops, one that ends at Mid runs
     let mut s = double_line();
     let short = s.a.new_line_id();
-    assert_eq!(s.a.set_line_with_trains(short, &[s.west, s.mid], 2, 2, 1, 30.0, 180.0, 0, 0, "S".into()), 0, "{}", s.a.issue_text());
+    assert_eq!(s.a.set_line_with_trains(short, &[s.west, s.mid], 2, 2, 1, 0, 0, "S".into()), 0, "{}", s.a.issue_text());
     assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
     let border = load_between(&s.a.save(), Some([2010.0, 2030.0]));
     assert_eq!([s.line, short].map(|l| runs(&border, l)), [[true, false], [true, true]]);
@@ -253,7 +253,7 @@ fn a_bus_through_an_inactive_city_pays_nothing_for_its_road_there() {
     let route = |xs: &[f64]| xs.iter().flat_map(|&x| [x, 0.0, 1.0]).collect::<Vec<f64>>();
     let bus = |a: &mut TrackApi, xs: &[f64]| {
         let l = a.new_line_id();
-        assert_eq!(a.set_bus_line(l, &route(xs), 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issue_text());
+        assert_eq!(a.set_bus_line(l, &route(xs), 480, 600, 1200, 0, "B".into()), 0, "{}", a.issue_text());
         assert_eq!(a.set_bus_hand(l), 0, "{}", a.issue_text());
         l
     };

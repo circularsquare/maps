@@ -72,7 +72,7 @@ impl Build {
 
     fn line(&mut self, name: &str, stops: &[u32]) -> u32 {
         let l = self.a.new_line_id();
-        let r = self.a.set_line_with_trains(l, stops, 4, 2, 1, 30.0, 180.0, 0, 0, name.into());
+        let r = self.a.set_line_with_trains(l, stops, 4, 2, 1, 0, 0, name.into());
         self.ok(r, &format!("line {name}"));
         l
     }

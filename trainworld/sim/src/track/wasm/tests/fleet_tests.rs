@@ -72,7 +72,7 @@ fn four_minute_line() -> (TrackApi, u32) {
     let s1 = tool_station(&mut a, n1, 200, "East");
     crate::track::tests::terminals_at_dead_ends(&mut a.w); // both platforms at each end (T-2986)
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 2, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_timed(id, &[s0, s1], 2, 2, 2, (30.0, 420.0), 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     (a, id)
 }
@@ -91,7 +91,7 @@ fn full_track_lists_the_edges_of_full_sections() {
     let s1 = tool_station(&mut a, n1, 200, "East");
     crate::track::tests::terminals_at_dead_ends(&mut a.w); // both platforms at each end (T-2986)
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 60, 2, 2, 30.0, 0.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_timed(id, &[s0, s1], 60, 2, 2, (30.0, 0.0), 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let full = a.full_track(0);
     assert!(!full.is_empty() && full.chunks(3).all(|c| c[1] >= FULL_RHO && c[2] > 20.0), "{full:?}");
@@ -154,7 +154,7 @@ fn a_balloon_never_drops_trains_as_headway_shortens() {
     a.w = w;
     a.set_cash(6000.0);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s, m, k, m, s], 2, 2, 2, 30.0, 420.0, 0, 0xd7263d, "Balloon".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_timed(id, &[s, m, k, m, s], 2, 2, 2, (30.0, 420.0), 0, 0xd7263d, "Balloon".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_one_way(id, false), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let l = id as usize;
@@ -221,7 +221,7 @@ fn headway_lines_follow_their_round_trip() {
     assert_eq!(a.add_station(2, e, 3000.0, 30.0, 200, "Middle".into()), 0, "{}", a.issues());
     let mid = a.nodes_info().chunks(10).find(|c| (c[1] - 3000.0).abs() < 1.0).unwrap()[0] as u32;
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 2, 2, 2, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 2, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.line_auto(id).is_empty());
     let manual = slots_to_rows(a.w.svc.lines[id as usize].trains);
@@ -299,7 +299,7 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     let s0 = tool_station(&mut a, n0, 200, "West");
     let s1 = tool_station(&mut a, n1, 200, "East");
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Line 1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 4, 2, 0, 0xd7263d, "Line 1".into()), 0, "{}", a.issues());
     assert_eq!(a.line_type(id), TrainType::Train as u8);
     // a planned line's train quote follows its kind
     let ordinary_quote = a.line_train_cost(id);
@@ -387,7 +387,7 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
     let s0 = tool_station(&mut a, n0, 120, "West");
     let s1 = tool_station(&mut a, n1, 120, "East");
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 4, 2, 30.0, 180.0, 0, 0xd7263d, "Monorail 1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 4, 2, 0, 0xd7263d, "Monorail 1".into()), 0, "{}", a.issues());
     assert_eq!(a.line_type(id), TrainType::Monorail as u8);
     // before construction: quote has kind-5 row of monorail cars at 3.0 and track rows with code 10 (none 1 or 2)
     let quote = a.blueprint_cost_items();
@@ -459,7 +459,7 @@ fn t7883_cabins_go_round_at_both_ends() {
             [(nodes[0], "West"), (nodes[1], "East")].map(|(n, name)| tool_station(&mut a, n, 20, name))
         };
         let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xd7263d, "Cable".into()), 0, "{shape}: {}", a.issues());
+        assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 0, 0xd7263d, "Cable".into()), 0, "{shape}: {}", a.issues());
         let quote = a.blueprint_quote();
         let rows: Vec<_> = quote[1..].chunks_exact(7).collect();
         assert!(rows.iter().any(|r| r[0] == 19.0 && r[5] == 2.0) && !rows.iter().any(|r| r[0] == 5.0), "{shape}: {rows:?}");
@@ -554,7 +554,7 @@ fn t7883_cabins_go_round_at_both_ends() {
     let end = [a.w.net.edge_a[f as usize], a.w.net.edge_b[f as usize]].into_iter().find(|&n| n != nodes[1]).unwrap();
     let stops = [tool_station(&mut a, nodes[0], 20, "West"), mid, tool_station(&mut a, end, 20, "East")];
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xd7263d, "Cable".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 0, 0xd7263d, "Cable".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let left = &planned[1..planned.len() - 1];
     let built = towers(&a, 1.0);
@@ -641,7 +641,7 @@ fn t7691_a_lines_type_follows_its_stops_and_pick() {
     let nodes = a.nodes_info();
     let stops = [tool_station(&mut a, nodes[0] as u32, 400, "West"), tool_station(&mut a, nodes[10] as u32, 400, "East")];
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let runs = |a: &mut TrackApi, cap: u32, cars: u32| {
         assert_eq!((a.line_cars_cap(id)[0], a.w.svc.lines[id as usize].cars), (cap, cars));
@@ -686,7 +686,7 @@ fn faster_lines_checks_stop_spacing_and_car_limit() {
     a.set_cash(1e8);
     let add = |a: &mut TrackApi, stops: &[u32], cars: u8, kind: TrainType, name: &str| -> u32 {
         let id = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(id, stops, 2, 2, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{name}: {}", a.issues());
+        assert_eq!(a.set_line_timed(id, stops, 2, 2, 1, (30.0, 180.0), 0, 0, name.into()), 0, "{name}: {}", a.issues());
         if kind != TrainType::Train && kind != TrainType::Tram {
             assert_eq!(a.set_line_type(id, kind as u8), 0, "{name}: {}", a.issues());
         }
@@ -740,12 +740,12 @@ fn set_line_types_batch_undo_and_cars_quote() {
     a.set_cash(1e8);
     let s1 = lay_corridor(&mut a, 0.0, &[0.0, 1000.0, 2000.0], TrackKind::Regular, 200);
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &s1, 2, 2, 1, 30.0, 180.0, 0, 0, "Close".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l1, &s1, 2, 2, 1, 0, 0, "Close".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_cars(l1, 6), 0);
 
     let s2 = lay_corridor(&mut a, 3000.0, &[0.0, 8000.0], TrackKind::Regular, 200);
     let l2 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l2, &s2, 2, 2, 1, 30.0, 180.0, 0, 0, "Long".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l2, &s2, 2, 2, 1, 0, 0, "Long".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_cars(l2, 6), 0);
     assert_eq!(a.set_auto_headway(l2, 300, 300, 300), 0, "{}", a.issues());
 
@@ -781,7 +781,7 @@ fn t6512_line_held_and_running_on_dead_line_id() {
     assert!(!a.line_running(dead));
 
     // A refused line edit leaves its allocated id dead and past svc.lines.
-    assert_ne!(a.set_line_with_trains(dead, &[9998, 9999], 2, 1, 1, 30.0, 180.0, 4, 0, "Bad".into()), 0);
+    assert_ne!(a.set_line_with_trains(dead, &[9998, 9999], 2, 1, 1, 4, 0, "Bad".into()), 0);
     assert!(!a.w.net.line_ok(dead));
     assert_eq!(a.line_held(dead), vec![0.0; ROWS * service::HELD_STRIDE]);
     assert!(!a.line_running(dead));

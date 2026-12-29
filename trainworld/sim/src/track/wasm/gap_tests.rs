@@ -26,7 +26,7 @@ fn station(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, stops, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     id
 }
 
@@ -310,7 +310,7 @@ fn t6139_one_way_single_refusal_marks_track() {
     assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issues());
 
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s1], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[s1], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     let rc = a.add_stop(id, s2);
     assert_ne!(rc, 0, "adding second stop on one-way single must be refused");
     let issues = a.issues();
@@ -520,7 +520,7 @@ fn seoul_joint_marks_crossover_gap() {
     let k1_e = a.w.net.edge_recs[ye as usize].recs()[1].key;
 
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.platform_stop(id, st_w, 1, k1_w as u32), 0, "{}", a.issues());
     assert_eq!(a.platform_stop(id, st_e, 0, k1_e as u32), 0, "{}", a.issues());
     assert!(!a.line_broken(id), "line should run around the unjoined slot via automatic crossovers");
@@ -563,7 +563,7 @@ fn joined_gap_clears_mark_and_keeps_crossover() {
     let k1_w = a.w.net.edge_recs[edge_at(&a, 1200.0) as usize].recs()[1].key;
     let k1_e = a.w.net.edge_recs[edge_at(&a, 2800.0) as usize].recs()[1].key;
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.platform_stop(id, sw, 1, k1_w as u32), 0, "{}", a.issues());
     assert_eq!(a.platform_stop(id, se, 0, k1_e as u32), 0, "{}", a.issues());
     assert!(!a.line_broken(id), "line should run via automatic crossovers across the single-track bridge");
@@ -681,7 +681,7 @@ fn t7199_other_track_of_a_double_names_the_hop() {
     a.set_auto_crossovers(false);
     let [sw, se] = [station(&mut a, 800.0, 0.0, "W"), station(&mut a, 3200.0, 0.0, "E")];
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(id, true), 0, "{}", a.issues());
 
     let plats = |a: &TrackApi, st: u32| -> Vec<(u32, u32)> {

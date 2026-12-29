@@ -168,9 +168,9 @@ fn t3092_flyover_lays_two_one_way_legs() {
         let (w, e, b) = (at(-3000.0, 0.0), at(5000.0, 0.0), at(to.0, side * to.1));
         let (w, e, b) = (tool_station(&mut a, w, 200, "W"), tool_station(&mut a, e, 200, "E"), tool_station(&mut a, b, 200, "B"));
         let branch = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(branch, &[w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "Branch".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(branch, &[w, b], 4, 2, 0, 0, 0, "Branch".into()), 0, "{}", a.issues());
         let main = a.new_line_id();
-        assert_eq!(a.set_line_with_trains(main, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "Main".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(main, &[w, e], 4, 2, 0, 0, 0, "Main".into()), 0, "{}", a.issues());
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let ls = &a.w.svc.lines[branch as usize];
         let used = |r: usize| -> Vec<u32> { ls.runs[r].piece_path(&a.w.net).iter().map(|&p| crate::track::net::path_edge(p)).filter(|e| a.w.net.edge_tracks[*e as usize] == 1).collect() };

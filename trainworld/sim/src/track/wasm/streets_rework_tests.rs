@@ -9,7 +9,7 @@ use crate::track::wasm::test_util::{api_bare as api, tool_station};
 fn bus(a: &mut TrackApi, x: f64) -> u32 {
     let id = a.new_line_id();
     let pts = [x, 0.0, bus::K_CORNER as f64, x + 6000.0, 0.0, bus::K_CORNER as f64];
-    assert_eq!(a.set_bus_line(id, &pts, 600, 600, 600, 20.0, 60.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line_timed(id, &pts, 600, 600, 600, (20.0, 60.0), 0, "B".into()), 0, "{}", a.issues());
     id
 }
 
@@ -116,7 +116,7 @@ fn save_bus_points_and_line_stops_are_the_loaded_ones() {
         let st: Vec<u32> = ns.iter().enumerate().map(|(i, &n)| tool_station(&mut a, n, 120, &format!("S{y}-{i}"))).collect();
         let l = a.new_line_id();
         let calls: Vec<u32> = calls.into_iter().map(|k: usize| st[k]).collect();
-        assert_eq!(a.set_line_with_trains(l, &calls, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_with_trains(l, &calls, 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
         lines.push(l);
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issues());

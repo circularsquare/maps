@@ -699,7 +699,7 @@ fn plain_pieces(n: u8) -> Layout {
 
 fn three_lines(a: &mut TrackApi, stops: &[u32]) {
     for l in 0..3 {
-        assert_eq!(a.set_line_with_trains(l, stops, 3, 2, 1, 30.0, 120.0, 6, 0xff0000 + l, format!("L{l}")),
+        assert_eq!(a.set_line_timed(l, stops, 3, 2, 1, (30.0, 120.0), 6, 0xff0000 + l, format!("L{l}")),
             0, "{}", a.issue_kinds());
     }
     assert!((0..3).all(|l| a.line_running(l)));
@@ -827,17 +827,17 @@ fn t7883_what_a_cable_refuses() {
     let other = [tool_station(&mut a, apart[0], 20, "Other West"), tool_station(&mut a, apart[1], 20, "Other East")];
     let line = |a: &mut TrackApi, stops: [u32; 2]| {
         let id = a.new_line_id();
-        a.set_line_with_trains(id, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xff0000, format!("L{id}"))
+        a.set_line_timed(id, &stops, 2, 2, 2, (30.0, 60.0), 0, 0xff0000, format!("L{id}"))
     };
     let bill = a.w.net.blueprint_cost_items();
     let stations: Vec<_> = bill.chunks_exact(7).filter(|r| r[0] == 1.0 && r[1] == 1.0).collect();
     assert_eq!(stations.len(), 2, "{stations:?}");
     assert!(stations.iter().any(|r| r[5] == 6.0 && r[6] == 60.0), "{stations:?}");
     let cable_line = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(cable_line, &stops[..1], 2, 2, 2, 30.0, 60.0, 0, 0xff0000, "West".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(cable_line, &stops[..1], 2, 2, 2, 0, 0xff0000, "West".into()), 0, "{}", a.issue_kinds());
     assert!(a.w.net.line_path(cable_line).is_empty());
     assert_ne!(a.set_line_exact(cable_line, true), 0);
-    assert_eq!(a.set_line_with_trains(cable_line, &stops, 2, 2, 2, 30.0, 60.0, 0, 0xff0000, "West".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_with_trains(cable_line, &stops, 2, 2, 2, 0, 0xff0000, "West".into()), 0, "{}", a.issue_kinds());
     for s in [other, rail_stops, rail_stops] {
         assert_eq!(line(&mut a, s), 0, "{}", a.issue_kinds());
     }
