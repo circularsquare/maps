@@ -446,6 +446,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8110 [P2] {L:airports} Eleven more airports get airport trips
   - Context: 14 airports have their trips, in freeze 20261229-054833. Two more rows found 12-29: Ulaanbaatar 2,180,000 (2024) and St Kitts 337,676 (estimate), in scratch/orchestrator/t8110/rows2.csv; they join the next data run. Avalon, Santa Cruz and Freeport wait for three small files (asked 12-29). Nothing usable published for Vientiane, Yangon, Kabul, Alexandria, Paro and St Vincent after two searches.
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
+- T-8271 [P3] {L:airports} Fewer airport trips go by car
+  - Context: Anita 12-29: 'maybe make airport trips less likely to drive? or like charge way higher parking cost'. School weighs the car twice (purpose.rs car_mul); airports once. Parking follows job density, so airports park nearly free. Rail share now 25 to 40% with a link, really 7 to 60% (notes/T-4244.md): low in London and Tokyo, high in New York.
+  - Goal: One worldwide rule brings airport rail shares closer to real ones; tried on London, Tokyo, New York and Hong Kong.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
