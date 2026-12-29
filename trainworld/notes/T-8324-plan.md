@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 12:59 (orchestrator, answering t8324's question 2):** That is enough: leave the bar as it is, the breakdown in its hover covers it. Question: "Blueprint.tsx shows the total selected count on the bar and the station breakdown in its hover at every zoom. I recommend keeping that same breakdown as the plan says to match zoom 9 up, checking the hover text in game. Is this sufficient or should the bar itself change?"
 
+**Call made mid-build, 12-29 13:11 (orchestrator, answering t8324's question 3):** Leave the game check to us: stop your waiting game, release its claim and report code complete now, with the exact steps for the look (zoom levels, what to box, expected counts and prices). Question: "T-8324 app, docs, changelog, gates and typecheck done. Hosted game is still waiting-core after four play reload timeouts before loading, with t8322 and t8323 also queued since 12:48 and 12:50. I recommend waiting if the ledger will free up soon. Is there a known block or should I continue waiting?"
+
 ## Cause
 
 - The Select tool owns the box. The track drawing tool does not. Dragging previews and finishes the same pick (`trainworld/app/src/map/blueprintBox.ts:330-337,389-402`).
