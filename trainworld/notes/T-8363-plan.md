@@ -24,7 +24,7 @@ Kept today: the finished numbers of a stroke set (`sigCache`, by the `Strokes` o
 
 | Must drop it | How it is seen |
 |---|---|
-| An edit, undo, redo, load, new game, side flip, a move of the draw anchor | a new network has new `Strokes` objects, and the unfinished work is held by the object (a WeakMap) |
+| An edit, undo, redo, load, new game, side flip, a move of the draw anchor | a new network has new `Strokes` objects, but its arrays can be the last one's, written over at `netIn`: see "After the check" |
 | A newer edit while it works | `last !== l`, asked before each slice, as now before each half. What was done stays: that network is the next undo's "before" |
 | The network drawn changed under it | `netNow() !== n`, asked before each slice |
 | Hidden levels, theme | they don't change `Strokes`, and the numbers don't hold them, as now |
@@ -59,12 +59,28 @@ map/lineAhead.test.ts: a set of 20,000 segments in which keys come again later; 
 
 One game run on the big save, place six pieces and undo one: `twSteps()` shows no whole pass (`undo.warm` counted in many slices, their number about segments / 4,096 or fewer), the undo is drawn at its click (`undoMiss` empty), no console errors with `?patch=check`.
 
-Docs: architecture.md "Drawing ahead", one sentence: the undo's comparison is made in idle slices after the network is in. Commands: `node trainworld/checks/ts-test.mjs <tree>/trainworld/app/src/map/lineAhead.test.ts`, `npm run check --prefix trainworld/app`. No Rust. Sonnet, 1-2 h.
+Docs: architecture.md "Drawing ahead", one sentence: the undo's comparison is made in idle slices after the network is in. Commands: `npm run test:ts --prefix trainworld/app src/map/lineAhead.test.ts`, `npm run check --prefix trainworld/app`. No Rust. Sonnet, 1-2 h.
+
+## After the check (this wins over the steps)
+
+The check is right that the first row of the table was wrong: a patched network's strokes are views of the last one's arrays, and `netIn` writes the new pieces into them (`planStrokes`' `write`, strokePost.ts). An unfinished pass over the last network would go on in changed data.
+
+- **Unfinished work ends at any write.** strokePost.ts keeps one number, raised by every `write()`. The unfinished pass remembers it and starts from nothing when it has moved. An undo finishes it first, as step 1 says, and never reads it unfinished. Finished numbers stay, as today: they were made while their network was the one drawn.
+- **The network drawn now goes first, then the one before.** The one before is nearly always finished already, from when it was the drawn one. If it isn't, its arrays have been written over, and the undo shows what it shows today in that case (T-7874: a removed piece can stay away until the answer). So that this doesn't become more common, a slice's idle call has a 200 ms limit in place of 3 s, and uses the idle time left, at least 4 ms.
+- **`warmLater` takes the network from `pendingTaken` (`what.net`)**: it is called before `setNetwork`, when `netNow()` is still the old one. Each slice then asks `last === l` and `netNow() === n`.
+- **The check under `?patch=check`** runs when a set's slices are done: the numbers made in one go, compared. Not at the undo: the older network's arrays have changed by then, and every edit that removes or splits track would report a false error.
+- **The speeds step** stays one pass: a plain loop over the segments, once an edit. `strokes.speeds` counts it. If it alone is over 8 ms on the big save, `shownSpeed` gets a from and a to and joins the slices.
+- **Tests** cite architecture.md "Drawing ahead". One more: a pass stopped halfway, a patch written, and the pass gives what one go over the written arrays gives.
+- **Done when**, besides: two edits placed within half a second, then an undo, and the picture after the answer equals the one before the edit. The run also zooms out to 12, since `workLod` works only below 15 (`LOD_TOP_ZOOM`), and reads `strokes.speeds`.
+
+Turned down: nothing.
 
 ## Production files
 
 - `trainworld/app/src/map/lineAhead.ts`
 - `trainworld/app/src/map/lineAhead.test.ts`
+- `trainworld/app/src/map/strokePost.ts`
 - `trainworld/app/src/map/aheadShow.ts`
 - `trainworld/app/src/map/rendererStrokes.ts`
 - `trainworld/app/src/game/pending.ts`
+- `trainworld/docs/architecture.md`

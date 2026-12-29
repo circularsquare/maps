@@ -57,7 +57,17 @@ map/areaPoints.test.ts, with the fake overlay of crossoverPick.test.ts: a box ov
 
 One replay of the box drag on the big save: calls of `nodeHandleLocal` per box frame after the first are 0 (now one per visible point), and with a pick of 100 pieces 0 per pointer move and map frame. The picks are the same, no console errors with `?patch=check`, flat and globe.
 
-Docs: none, no rule changes. Commands: `node trainworld/checks/ts-test.mjs <tree>/trainworld/app/src/map/areaPoints.test.ts`, `npm run check --prefix trainworld/app`. No Rust. Sonnet, 2 h. T-8357 (planned) also changes movePlan.ts and overlay.ts, which this one doesn't.
+Docs: none, no rule changes. Commands: `npm run test:ts --prefix trainworld/app src/map/areaPoints.test.ts`, `npm run check --prefix trainworld/app`. No Rust. Sonnet, 2 h. T-8357 (planned) also changes movePlan.ts and overlay.ts, which this one doesn't.
+
+## After the check (this wins over the steps)
+
+- **The pick's points are worked out one by one, as they are asked for.** During a box drag every frame makes a new pick, and its effect calls `place()`. Working out all of a pick's points there would cost more than today, where `place` stops at 400 squares (`MAX_SQUARES`) and skips points off the screen before asking for the handle. So `pickPoints` starts empty and `handle` fills in a point after that same test. Both limits stay.
+- **`startBox` sets `bpPicked` only when the pick differs** from the one it holds (pieces, stations, nodes and narrowed tracks compared in order). A frame that adds nothing then does no highlight and no squares. A frame that does change the pick works out at most 400 handles.
+- **`Float64Array`** for the kept points, so the comparison under `?patch=check` is to the bit.
+- **Done when** is then: `within` asks `nodeHandleLocal` 0 times a frame after the first; `handle` at most 400 times in a frame whose pick changed, else 0; with a pick of 100 pieces, 0 per pointer move and map frame. Counted by a probe in the agent's own tree, taken out before the report.
+- The test cites docs/ui-building.md "The Select tool". Budget row: App logic (typecheck and one game run).
+
+Turned down: dropping the box's points in `BlueprintBox.cancel()` for a tool switch (point 3). main.ts:525 cancels the box on every tool change, and `DragBox.cancel` calls the box's own `cancel`, where step 3 drops them. Esc and a lost pointer go the same way.
 
 ## Production files
 

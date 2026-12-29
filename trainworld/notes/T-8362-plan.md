@@ -53,12 +53,42 @@ kept_tests.rs, beside `t7738_kept_pricing_and_money_refusal`, each with `TotalCo
 edit-work, `big` and `typical`: `station-hover`, `beside-hover` and `blueprint-quote` ask `pieces_near_within` only for stations near the edit (now 673M instructions a step for all of them), and no other step does more. A line in edit-work fails a hover step that calls `station_price` more often than it has stations near.
 Docs: architecture.md, the paragraph "Player edits charge from these kept sums": questions do too. Commands: the Rust tests by name, `agent_cargo.py wasm`, `node trainworld/checks/edit-work.mjs <tree>`, `npm run check --prefix trainworld/app`. Opus, 3-4 h.
 
+## After the check (this wins over the steps)
+
+**One rule for putting the kept prices back.** Every reader of `Kept` brings it up to date first (`kept_now`, or the reader's `before`). So a trial that `after` may have seen only notes what it touched, once it is taken back, and the next reader reads those records again. A stopped question does no more work than that note.
+
+| Way out of a question | What stands then | What puts the kept prices back |
+|---|---|---|
+| Called off before it starts (`begin_quote`; the look after `settle_owed_here`) | nothing applied | nothing to do |
+| Called off after the sum before (first look in `commit_with`) | nothing applied; `before` read the real network | nothing to do |
+| Refused by `apply_checked`, in either trial | taken back inside it, `after` not run | nothing to do |
+| Called off after the apply (second look) | `roll_back` ran, `after` not run | nothing to do |
+| Called off in or after the services (`settle.rs`, third look: `unpriced`) | the trial, until `restore` | the note |
+| Called off during or after the sum after (`off`) | the trial, and `Kept` holds its prices | the note |
+| Priced to the end | the same | the note |
+| `restore` itself refused (either of the three above) | the trial stays on the network, as today | the note, made whether or not `restore` succeeded: `Kept` then reads what stands |
+| `trial_light`, track (`use_partial`) | rolled back | `after` and `rollback` are not called, so a track hover costs what it does now |
+| `trial_light`, whole sum | rolled back | the note, then `before`, since its sum before is made after the rollback |
+
+- **The note** in `trial_with_bill` stands in the one closure all of these pass, right after `restore`, and takes `r.dirty` (`unpriced` carries it too). After `put_back` and before `retime`, `note_changed` gets the trial's lines (`dirty.lines` and those in `timing_held`): `after` read them without their timing, and `put_back` names no line. No `before` follows there.
+- **What stands without a note**: `TrackWorld` counts it, and the one helper on `TrackApi` that makes a trial's reader gives none while the count is above 0, a plan is on (`plans_on`, no longer test only) or a dry run is open (`self.dry`: its edits stay applied until its end, which the check didn't name). The count goes up as a public `sketch*` returns Ok or `keep_trial` keeps its first edit, down in `unsketch` and `roll_back_kept`. `sketch_cuts` and `sketch_spread` take their own tries back with the raw call, so it can't go below 0. tests/util.rs:110 lays an old save's piece for good: the raw call too. In the test build `commit_edit` and `trial_cost` assert the count is 0, so a missed `unsketch` shows as a failing test.
+- **Callers**: `trial_drawn` (draw.rs:663) passes the reader. draw.rs:774 uses no price and runs on a sketch: `trial_check`.
+- **Tests**: extend `kept_money_is_what_a_whole_rebuild_gives_after_each_edit` and T-8334's loop in stop_edit_tests.rs, which stops a question after 0, 1, 2... looks until one runs through. For `blueprint_quote`, at each stop: `kept_check` empty, the same quote asked again gives the same bits, and Construct charges it. Assert `TotalCost` 0, and that `scans::count("kept.nodes", ..)` doesn't grow with stations added far away. None for a refused `restore`: it applies without checks, so it isn't expected, and the note covers it.
+- **No line in edit-work**: it counts instructions, not calls. Judge `station-hover`, `beside-hover`, `blueprint-quote` and `open-hover` by instructions against master, `--saves typical` first, then `--saves big`.
+
+Turned down: a `before` at the end of `trial_with_bill` (point 3). The order it warns of is real, but with the note alone nothing is read before `retime`, and a stopped question stays short. Turned down: one counter in place of `plans_on`. `roll_back`'s own test reads `plans_on` to know whether the lines' flags can be checked, and sketches on the same number would switch that check off.
+
 ## Production files
+
 - `trainworld/sim/src/track/net/costs.rs`
 - `trainworld/sim/src/track/world/history.rs`
+- `trainworld/sim/src/track/world/reroute.rs`
+- `trainworld/sim/src/track/world/load.rs`
 - `trainworld/sim/src/track/world.rs`
 - `trainworld/sim/src/track/wasm/kept.rs`
 - `trainworld/sim/src/track/wasm/kept_tests.rs`
+- `trainworld/sim/src/track/wasm/stop_edit_tests.rs`
+- `trainworld/sim/src/track/wasm/tests/util.rs`
 - `trainworld/sim/src/track/wasm/stations.rs`
 - `trainworld/sim/src/track/wasm/money.rs`
 - `trainworld/sim/src/track/wasm/crossings.rs`
@@ -67,4 +97,4 @@ Docs: architecture.md, the paragraph "Player edits charge from these kept sums":
 - `trainworld/sim/src/track/wasm/move_plan.rs`
 - `trainworld/sim/src/track/wasm/onetrack.rs`
 - `trainworld/sim/src/track/wasm/draw.rs`
-- `trainworld/checks/edit-work.mjs`
+- `trainworld/docs/architecture.md`
