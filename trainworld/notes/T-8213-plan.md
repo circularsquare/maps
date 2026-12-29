@@ -40,7 +40,7 @@ radius is 2 m, its far point is 7 m past the middle, and a 3 m cabin on it stays
 ## 2. The wire follows it
 - **Two pieces: the 5 m straight, and the half circle.** The straight is the two tracks' own rows carried on, a pair like the rest of the wire. The half circle is **one single stroke** of about 17 points from the end of one wire to the
   end of the other, with a single wire's width. Not the pair narrowed to nothing: a pair's thickness is measured across the track, so the wire would thin out toward the far point [I, from the stroke shader].
-  It needs no merging far out: it is 4 m across, under 2 px from zoom 16 down, and lies under the merged wire's round end.
+  It is 4 m across: 3 to 7 px at zoom 16 and 1 to 2 px at zoom 14 (equator to 60 degrees). Far out it should lie under the merged wire's round end [I]; between, it could show as a small knob. "Check first" looks for that. If it does, hide the half circle below the zoom where the two wires merge.
 - **The line** goes round at its last stop at each end, wherever that is (`wasm/polylines.rs`): block (b), which skips a cable
   today, takes it with its window cut at 5 m; the half circle is added after the groups as one more `LINE_STROKE` row without `LINE_PAIR`, with the flags of the row it ends.
 - **The bare wire** goes round at a station with nothing beyond it, and no longer runs on to the platform's end. A cable's end with no station, and a middle station, stay as they are. Its two drawn rails end at 5 m, and the half circle goes in
@@ -50,7 +50,7 @@ radius is 2 m, its far point is 7 m past the middle, and a 3 m cabin on it stays
 - Colored, bare, planned, selected and dimmed alike. Zoomed out, the two wires merge as they do now.
 - The simulation's rail, the platform and the station's length stay straight.
 
-**Check first:** part 2 for one end, one picture at zoom 14, 16 and 18. If the half circle doesn't meet the wires, or shows as a knob on the merged wire further out, stop and report with the picture.
+**Check first:** part 2 for one end, one picture at zoom 14, 15, 16 and 18. If the half circle doesn't meet the wires, or still shows as a knob further out once hidden below the merge, stop and report with the picture.
 
 ## 3. The rounded station
 - A cable car station's box has rounded corners, **0.42 of its half width** (70% of the first sketch's 0.6). All cable stations, middle ones too.
@@ -104,6 +104,6 @@ Docs: `ui-map.md` "Cable cars" (where a cabin turns, the round station), `track-
 - `trainworld/docs/track-and-service.md`
 
 ## The check's points (notes/T-8213-check.md)
-All taken but one: it asked for the line's half circle as a paired row that narrows, so that it merges far out. That thins the wire at the far point; a single stroke does not, and is too small to need merging. "Check first" in part 2 looks at exactly that.
+All taken but one: it asked for the line's half circle as a paired row that narrows, so that it merges far out. That thins the wire at the far point; a single stroke does not. "Check first" in part 2 looks at exactly that.
 
 VERDICT: simplest
