@@ -28,8 +28,11 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
 - **Agent count:** `TARGET_AGENTS`, `MAX_AGENTS`, `UPNEXT_MIN`, `BACKLOG_AT` and `BACKLOG_TARGET` in `tools/tasks.py`. Below the target, start more. While more than `BACKLOG_AT` finished tasks can land now, the target drops to `BACKLOG_TARGET` (plans and reading only). Never start more
   than the cap. Keep plans ahead of free slots.
 - **Which model does what** (`tools/worker_models.py`):
-  - Code follows `code_model` there: Neon (`gemini_agent.py`) for sim-only tasks, Astra (`codex_agent.py`) for the rest, Opus only when
-    neither can. Neon and Astra need no rationing.
+  - Code: Astra (`codex_agent.py`), sim-only tasks and big track builds with a checked plan too (Anita, 12-28: "yes astra"). Opus only
+    where the cause isn't understood yet or the plan leaves calls open. Neon (`gemini_agent.py`) when Astra can't. Neither needs rationing, and over the
+    holidays Astra is as good as free (hers, 12-28): use it for extra plans, second reviews and scans too.
+  - An Astra build that changes track rules, routing or saves gets an Opus review beside Neon's, until a few have gone well.
+  - Game checks and scans (a game run on a cloud branch, a scan over saves): Astra in a tree of its own, no longer a Sonnet helper.
   - **Opus effort is medium for everything.** Pass `effort: medium` in the Agent call as printed. A task that fails its review twice or
     spins moves to high, and she is told.
   - **Helium** (`--model helium`, a trial): a task of about 45 minutes or less whose plan or finding names the files and the
