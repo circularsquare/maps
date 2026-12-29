@@ -707,7 +707,8 @@ impl TrackApi {
         .unwrap_or_default()
     }
 
-    /// [full, pieces, (piece, length, packed rails)..., (station, count, piece ids..., box length, boxes...)...].
+    /// [full, pieces, (piece, length, packed rails)..., boxes, (node, length, box)...,
+    /// (station, piece count, piece ids..., box count, node ids...)...].
     /// Empty inputs request all groups. An empty station entry drops it from the page.
     pub fn held_rails_rows(&self, edges: &[u32], nodes: &[u32]) -> Vec<f64> {
         let full = edges.is_empty() && nodes.is_empty();
@@ -724,15 +725,18 @@ impl TrackApi {
             out.extend([e as f64, rails.len() as f64]);
             out.extend(rails);
         }
+        let stations: BTreeSet<_> = held.values().flat_map(|(_, boxes)| boxes.iter().copied()).collect();
+        out.push(stations.len() as f64);
+        for n in stations {
+            let frame = self.planned_platform_box(n);
+            out.extend([n as f64, frame.len() as f64]);
+            out.extend(frame);
+        }
         for (station, (ids, boxes)) in held {
             out.extend([station as f64, ids.len() as f64]);
             out.extend(ids.into_iter().map(f64::from));
-            let at = out.len();
-            out.push(0.0);
-            for n in boxes {
-                out.extend(self.planned_platform_box(n));
-            }
-            out[at] = (out.len() - at - 1) as f64;
+            out.push(boxes.len() as f64);
+            out.extend(boxes.into_iter().map(f64::from));
         }
         out
     }

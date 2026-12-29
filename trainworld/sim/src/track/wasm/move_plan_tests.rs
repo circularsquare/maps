@@ -835,31 +835,43 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     assert!(a.w.net.station_planned(av));
     assert!(a.w.net.stored_spread(av).is_empty());
 
+    fn table<'a>(buf: &'a [f64], k: &mut usize) -> BTreeMap<u32, &'a [f64]> {
+        let count = buf[*k] as usize;
+        *k += 1;
+        let mut rows = BTreeMap::new();
+        for _ in 0..count {
+            let (id, len) = (buf[*k] as u32, buf[*k + 1] as usize);
+            *k += 2;
+            assert!(rows.insert(id, &buf[*k..*k + len]).is_none(), "id {id} sent twice");
+            *k += len;
+        }
+        rows
+    }
     let parse = |buf: &[f64]| -> (bool, BTreeMap<u32, Vec<f64>>) {
         let mut out = BTreeMap::new();
         if buf.is_empty() {
             return (false, out);
         }
         let full = buf[0] != 0.0;
-        let mut k = 2;
-        let mut pieces = BTreeMap::new();
-        for _ in 0..buf[1] as usize {
-            let (e, len) = (buf[k] as u32, buf[k + 1] as usize);
-            k += 2;
-            assert!(pieces.insert(e, buf[k..k + len].to_vec()).is_none(), "piece {e} sent twice");
-            k += len;
-        }
+        let mut k = 1;
+        let pieces = table(buf, &mut k);
+        let boxes = table(buf, &mut k);
         while k + 1 < buf.len() {
             let id = buf[k] as u32;
             let len = buf[k + 1] as usize;
             k += 2;
-            let parts = buf[k..k + len].iter().map(|&e| pieces[&(e as u32)].clone()).collect();
+            let parts = buf[k..k + len].iter().map(|&e| pieces[&(e as u32)].to_vec()).collect();
             // A full list of rails excludes box-only entries. Patches also carry drops.
             if !full || len != 0 {
                 out.insert(id, if len == 0 { vec![] } else { super::polylines::join_packed(parts, RAIL_STRIDE, PT_STRIDE) });
             }
             k += len;
-            k += 1 + buf[k] as usize;
+            let count = buf[k] as usize;
+            k += 1;
+            for &n in &buf[k..k + count] {
+                assert!(boxes.contains_key(&(n as u32)));
+            }
+            k += count;
         }
         assert_eq!(k, buf.len());
         (full, out)
@@ -1014,7 +1026,11 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         let before = snapshot_rails(&a.w.net, 2.0);
         let rows = a.held_rails_rows(&[], &[st]);
         let planned_box = a.planned_platform_box(st);
-        assert!(rows[rows.len() - planned_box.len()..].iter().zip(&planned_box).all(|(x, y)| x.to_bits() == y.to_bits()),
+        let mut k = 1;
+        table(&rows, &mut k);
+        let boxes = table(&rows, &mut k);
+        assert_eq!(boxes[&st].len(), planned_box.len());
+        assert!(boxes[&st].iter().zip(&planned_box).all(|(x, y)| x.to_bits() == y.to_bits()),
             "{label}: the overlay and planned platforms use one box");
         let (fn_, by_n) = parse(&rows);
         let (fe_, by_e) = parse(&a.held_rails_rows(&[piece], &[]));
@@ -1104,7 +1120,7 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         assert!(fa && by_a.is_empty(), "no-move held change must not appear in full pass");
         assert!(c.held_rails_rows(&[], &[])[4] > 0.0);
         assert_eq!(c.undo(), 0);
-        assert_eq!(c.held_rails_rows(&[], &[st]), vec![0.0, 0.0, st as f64, 0.0, 0.0]);
+        assert_eq!(c.held_rails_rows(&[], &[st]), vec![0.0, 0.0, 0.0, st as f64, 0.0, 0.0]);
     }
 
     // 4. Built station whose stored spread was carried through a track cut inside its S-curve: a no-move outer edge still gives no rows.
