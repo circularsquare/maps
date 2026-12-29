@@ -1,5 +1,7 @@
 # Resuming a builder counts against the limit too
 
+**Call made mid-build, 12-29 13:26 (orchestrator, answering t8325's question 1):** Yes, exactly: those roles are outside the three worker CLIs and the board, so keep counting every board row and add no marker. Restore a released worker's row as you describe, and leave MAX_AGENTS at 8. Question: "T-8325 draft point 4 says docs-only and landing stay excluded as at launch. cmd_launch and startlist count every board row, with no such role marker. Are these roles entirely outside the three worker CLIs and board (I would keep counting all rows and restore released workers by name, tree, model and task without retaking tasks), or is there another signal to exclude them? The tree uses MAX_AGENTS=8, which I would leave as configured."
+
 12-29: t6033 was released from the board, then resumed while t8324 started, so ten builders ran with a limit of nine. `tasks.py launch` refuses over MAX_AGENTS (`trainworld/tools/tasks.py:1011`); a resume never looks.
 
 1. One owner for the rule: move the check at tasks.py:1011 into one function (who counts, the limit, the message) and call it from the launch and from the resume of `codex_agent.py`, `gemini_agent.py` and `claude_agent.py` (their shared `resume_run`, if all three go through it).
