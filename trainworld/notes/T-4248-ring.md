@@ -87,3 +87,6 @@ has the same riders (Anita asked on 12-29 whether passengers can cross the cut).
 A network can go all the way round the Earth; one line doesn't have to ("i just want peoples *networks* to be able to go around the entire world").
 So nothing crosses the cut, and the gap may be as short as a walk between two stations: track ends at a station on each side, riders change on foot.
 The full ring for one line and the hidden joint above are dropped. The count for the short gap: notes/T-4248-walk-gap.md.
+
+She added (12-29): "ideally players would be able to just draw a track across and it would automatically build this sort of setup so that they dont
+have to think about it lol." Counted apart in notes/T-4248-auto-gap.md, so the walkable gap can go in first.
