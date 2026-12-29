@@ -12,7 +12,7 @@ import { metresBetween } from "../game/frame";
 import { portReachM } from "../ferry/route";
 import type { PortSnap } from "../ferry/ferryWater";
 import { newStationName } from "./stationNames";
-import { nameLater, placedSay, roadCheck, takenNames } from "./stationTool";
+import { nameLater, placedSay, roadCheck } from "./stationTool";
 import { playBuild } from "./buildSound";
 import { withName } from "./toolParts";
 import type { Tools } from "./tools";
@@ -121,7 +121,7 @@ export async function portClick(tk: Tools, e: MapMouseEvent) {
   if (portNear(tk, landing)) return void say(tr("issues.stationHere"), true);
   playBuild("station");
   // T-4214: sent at once, its name after it
-  const naming = nameLater(tk, () => newStationName(tk.map, landing.lng, landing.lat, null, takenNames, false).catch(() => tr("ferryDraw.port")));
+  const naming = nameLater(tk, snap.landing, () => newStationName(tk.map, landing.lng, landing.lat, null, "port").catch(() => () => tr("ferryDraw.port")));
   const a = lngLatToPack(landing.lng, landing.lat), b = lngLatToPack(snap.berth[0], snap.berth[1]);
   const r = await edit({ op: "addPort", x: a.x, y: a.y, bx: b.x, by: b.y, name: "", ticket: naming.ticket }, true, true, "click");
   naming.placed(r.ok);

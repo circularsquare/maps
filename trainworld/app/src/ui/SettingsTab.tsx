@@ -11,7 +11,7 @@ import { exact } from "../game/format";
 import { awayNear, rushRun, whenAway, whenBack, whenOut } from "../game/days";
 import { lighter } from "../game/lighter";
 import { ownSettings } from "../game/oomRetry";
-import { ask, display, marketChanged, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
+import { ask, display, marketChanged, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, STATION_NAME_SOURCES, type StationNameSource, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
 import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
@@ -234,11 +234,6 @@ export function SettingsTab() {
         <LanguageRow />
         <Segmented<Units> options={worded(UNIT_OPTIONS)} value={d.usUnits ? "us" : "metric"} onChange={(v) => setDisplay("usUnits", v === "us")} />
         <CurrencyRow />
-        {/* T-2586: language for new station names (Auto follows game language; English prefers English/Latin; Local prefers local names) */}
-        <div class="slider" data-tip={t("settingsTab.stationNameLangTip")}>
-          <span>{t("settingsTab.stationNameLang")}</span>
-          <Segmented<StationNameLang> options={worded(STATION_NAME_LANG_OPTIONS)} value={d.stationNameLang} onChange={(v) => setDisplay("stationNameLang", v)} />
-        </div>
       </SettingsSection>
       <SettingsSection title="settingsTab.performance">
         <div class="checks">
@@ -256,13 +251,30 @@ export function SettingsTab() {
         <MemoryRow />
       </SettingsSection>
       <SettingsSection title="settingsTab.lineShapes">
-        <div class="shape-grid">
-          {SHAPE_MODES.filter(({ mode }) => modeShown(mode)).map(({ mode, vehicle: m, name }) => (
-            <div class="slider" key={mode}>
-              <span>{t(name)}</span>
-              <ShapePicker value={d.modeShapes[m]} onChange={(s) => setDisplay("modeShapes", { ...display.peek().modeShapes, [m]: s })} />
-            </div>
-          ))}
+        <div>
+          <strong>{t("settingsTab.stationNameLang")}</strong>
+          <NameSourceRow label={t("settingsTab.nameRail")} setting="railNameSource" />
+          <NameSourceRow label={t("settingsTab.nameTram")} setting="tramNameSource" />
+          <div class="slider" data-tip={t("settingsTab.stationNameLangTip")}>
+            <span>{t("settingsTab.language")}</span>
+            <Segmented<StationNameLang> options={worded(STATION_NAME_LANG_OPTIONS)} value={d.stationNameLang} onChange={(v) => setDisplay("stationNameLang", v)} />
+          </div>
+          <div class="checks">
+            <Check checked={bindShown()} onChange={bindNew}>
+              {t("settingsTab.bindNew")}
+            </Check>
+          </div>
+        </div>
+        <div>
+          <strong>{t("settingsTab.bulletShapes")}</strong>
+          <div class="shape-grid">
+            {SHAPE_MODES.filter(({ mode }) => modeShown(mode)).map(({ mode, vehicle: m, name }) => (
+              <div class="slider" key={mode}>
+                <span>{t(name)}</span>
+                <ShapePicker value={d.modeShapes[m]} onChange={(s) => setDisplay("modeShapes", { ...display.peek().modeShapes, [m]: s })} />
+              </div>
+            ))}
+          </div>
         </div>
         <LineOrderRow />
       </SettingsSection>
@@ -311,6 +323,16 @@ function MemoryRow() {
     <span>{t("settingsTab.memory")}</span>
     <span class={"num" + (kind !== "unknown" && used > 0.85 * budget ? " memory-bad" : "")}>{t(kind === "cap" ? "settingsTab.memoryValueCap" : kind === "unknown" ? "settingsTab.memoryValueUnknown" : "settingsTab.memoryValue", vars)}</span>
   </div>;
+}
+
+function NameSourceRow({ label, setting }: { label: string; setting: "railNameSource" | "tramNameSource" }) {
+  const names = {
+    real: t("settingsTab.realStation"),
+    street: t("settingsTab.crossStreet"),
+    hood: t("search.placeKind", { kind: "neighborhood" }),
+  };
+  return <SelectRow<StationNameSource> label={label} value={display.value[setting]}
+    options={STATION_NAME_SOURCES.map((k) => [k, names[k]])} set={(v) => setDisplay(setting, v)} />;
 }
 
 /** A labelled dropdown, a select as the purpose's. */
@@ -398,9 +420,6 @@ function GameMode() {
   // the player's own, in every game and before one is loaded
   const playerChecks = (
     <div class="checks">
-      <Check checked={bindShown()} onChange={bindNew}>
-        {t("settingsTab.bindNew")}
-      </Check>
       <Check checked={display.value.autoCrossovers} onChange={(v) => setDisplay("autoCrossovers", v)}>
         <span data-tip={t("settingsTab.autoCrossoversTip")}>{t("settingsTab.autoCrossovers")}</span>
       </Check>

@@ -1,19 +1,19 @@
 // The station tool (T-023): the name, the trips near, the ghost and its verdict, and the click that places a station (T-2374, moved out of tools.ts).
 
 import { isTram, TRACK_SPECS } from "../game/trackKinds";
-import { t as tr, tNumber } from "../i18n";
+import { language, t as tr, tNumber } from "../i18n";
 import { type MapMouseEvent } from "maplibre-gl";
 import { M_PER_DEG, metresBetween } from "../game/frame";
 import { packToLngLat } from "../game/coords";
 import { describeIssues, roomMarks } from "../game/issues";
 import { count, length, unitMetres, unitShort } from "../game/format";
 import { legsRevision, near } from "./cellLegs";
-import { stationChoice, stationKind, stationOnTram, stationTrack, stationTemplate, tool } from "../game/ui";
+import { display, type StationKind, stationChoice, stationKind, stationOnTram, stationTrack, stationTemplate, tool } from "../game/ui";
 import { modeShown } from "../game/modes";
 import { buswaysOf } from "./buswayLines";
 import { compass } from "../game/oneTrack";
 import { CORRIDOR_M } from "./busLayer";
-import { newStationName, trackDirection } from "./stationNames";
+import { type ChooseName, type NamedPoint, nameSource, newStationName, numberedStation, trackDirection } from "./stationNames";
 import { clicksMoved, edit, rightHand, say, stationNames, world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import { gameStamp } from "../workers/clockClient";
@@ -38,9 +38,9 @@ import { ahead } from "../game/pending";
 import { freeClick, freeStart, freeStarted } from "./stationFree";
 import type { Tools } from "./tools";
 
-export function nameKey(tk: Tools, px: number, py: number) {
-  const c = tk.map.getCenter();
-  return `${px},${py},${c.lng},${c.lat},${tk.map.getZoom()},${tk.map.getBearing()},${tk.map.getPitch()},${clickWorld()?.version}`;
+export function nameKey(tk: Tools, px: number, py: number, kind: StationKind) {
+  const c = tk.map.getCenter(), d = display.peek();
+  return `${kind},${nameSource(kind)},${d.stationNameLang},${language.peek()},${d.realNetwork},${px},${py},${c.lng},${c.lat},${tk.map.getZoom()},${tk.map.getBearing()},${tk.map.getPitch()},${clickWorld()?.version}`;
 }
 
 export function nameAhead(tk: Tools, px: number, py: number) {
@@ -50,8 +50,13 @@ export function nameAhead(tk: Tools, px: number, py: number) {
   tk.namedTimer = setTimeout(() => {
     whenIdle(() => {
       if (tool.peek() !== "station" || !tk.map.areTilesLoaded()) return;
-      const key = nameKey(tk, px, py);
-      if (tk.named?.key !== key) tk.named = { key, name: nameFor(tk, px, py, tk.hover) };
+      const kind = stationKind.peek();
+      if (!kind || kind === "port" || freeStarted()) return;
+      const point = tk.map.unproject([px, py]);
+      const spot = kind === "bus" ? brtSpot(tk, point.lng, point.lat, brtRoads()) : tk.hover?.kind === "free" ? null : tk.hover;
+      if (!spot) return;
+      const key = nameKey(tk, px, py, kind);
+      if (tk.named?.key !== key) tk.named = { key, name: nameFor(tk, kind, toLngLat(spot.lx, spot.ly)) };
     });
   }, 350) as unknown as number;
 }
@@ -185,8 +190,8 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
     playBuild("station");
     // T-4146: drawn at the click, gone again if refused
     const shown = ahead({ stations: [{ lx: b.lx, ly: b.ly, ways: b.ways, perM: b.perM, plat: BRT_STATION_PLATFORM, side: 0, tram: false }] });
-    const hover = hoverName(tk, e), px = e.point.x, py = e.point.y;
-    const naming = nameLater(tk, () => hover ?? nameFor(tk, px, py));
+    const at = toLngLat(b.lx, b.ly), hover = hoverName(tk, e, kind);
+    const naming = nameLater(tk, at, () => hover ?? nameFor(tk, kind, at));
     const r = await shown.send(() => edit({ op: "addBrtStation", x: b.x, y: b.y, heading: b.heading, name: "", ticket: naming.ticket }, true, true, "click"));
     naming.placed(r.ok);
     if (r.ok) placedSay(tk, toLngLat(b.lx, b.ly), naming.name);
@@ -194,7 +199,10 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
     return;
   }
   // T-3999: on open ground the first click is the platform's first end and the second its direction
-  if (freeStarted()) return freeClick(tk, e, (px, py) => nameLater(tk, () => nameFor(tk, px, py)));
+  if (freeStarted()) return freeClick(tk, e, (mid, phi) => {
+    const at = toLngLat(mid.lx, mid.ly);
+    return nameLater(tk, at, () => newStationName(tk.map, ...at, [Math.cos(phi), Math.sin(phi)], kind));
+  });
   const first = tk.snap(e.point.x, e.point.y, e.lngLat);
   if (first.kind === "free") return freeStart(tk, first);
   // T-671, T-695: the spot the ghost shows, else the first the track model takes of what is under the pointer
@@ -222,8 +230,9 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
   const confirmed = tk.answer && tk.answer === v && v.ok && v.spot && !v.held ? v.spot : null;
   const tries = [...(confirmed ? [confirmed] : []), ...tk.alts];
   // T-4214: sent at once, its name after it (`nameLater`)
-  const hover = hoverName(tk, e), px = e.point.x, py = e.point.y;
-  const naming = nameLater(tk, () => hover ?? nameFor(tk, px, py, first));
+  const hover = hoverName(tk, e, kind), spot = confirmed ?? first;
+  const at = toLngLat(spot.lx, spot.ly);
+  const naming = nameLater(tk, at, () => hover ?? nameFor(tk, kind, at));
   const one = tk.pickAt(), platform = tk.platFor(first);
   const stationAt = (p: Exclude<Snap, { kind: "free" }>) => ({ op: "addStation" as const, at: p.kind === "node" ? { kind: "node" as const, node: p.node } : { kind: "edge" as const, edge: p.edge, ...tk.pack(p.lx, p.ly) }, platform, name: "", ticket: naming.ticket });
   const stationAt1 = (p: Exclude<Snap, { kind: "free" }>) => { const o = stationAt(p); return { ...o, at: { ...o.at, ...one } }; };
@@ -240,8 +249,8 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
 }
 
 /** the name the hover worked out for the click's spot, if it is the one clicked */
-function hoverName(tk: Tools, e: MapMouseEvent): Promise<string> | null {
-  const key = nameKey(tk, e.point.x, e.point.y), named = tk.named?.key === key && tk.map.areTilesLoaded() ? tk.named.name : null;
+function hoverName(tk: Tools, e: MapMouseEvent, kind: StationKind): Promise<ChooseName> | null {
+  const key = nameKey(tk, e.point.x, e.point.y, kind), named = tk.named?.key === key && tk.map.areTilesLoaded() ? tk.named.name : null;
   tk.named = null;
   return named;
 }
@@ -258,47 +267,51 @@ let tickets = 0;
 /** lookups not yet sent: undo and redo wait for them (map/toolWait.ts), so a name never comes after its station's undo */
 let lookups = 0;
 export const namesPending = () => lookups;
-/** names sent, when and for which ticket, until the world has them: a station looked up meanwhile takes another */
-const namesOut = new Map<string, { at: number; ticket: number }>();
+const namesOut = new Map<number, NamedPoint & { at: number }>();
 const NAME_OUT_MS = 60_000;
 
-/** The names in use for a new station to avoid: the tools' world's, and those sent and not yet in it. */
-export function takenNames(): Set<string> {
-  const taken = new Set(clickWorld()?.save.stations.map((st) => st.name) ?? []), now = performance.now();
-  for (const [n, o] of namesOut) if (taken.has(n) || now - o.at > NAME_OUT_MS) namesOut.delete(n); else taken.add(n);
-  return taken;
+export function* takenNames(): Iterable<NamedPoint> {
+  const now = performance.now();
+  const byName = new Map<string, number[]>();
+  for (const [ticket, pending] of namesOut) {
+    if (now - pending.at > NAME_OUT_MS) namesOut.delete(ticket);
+    else (byName.get(pending.name) ?? byName.set(pending.name, []).get(pending.name)!).push(ticket);
+  }
+  for (const st of clickWorld()?.save.stations ?? []) {
+    const tickets = byName.get(st.name);
+    if (tickets) for (const ticket of tickets) {
+      const pending = namesOut.get(ticket);
+      if (pending && metresBetween(st.lng, st.lat, pending.lng, pending.lat) < 5) namesOut.delete(ticket);
+    }
+    yield st;
+  }
+  yield* namesOut.values();
 }
 
-/** The name `look` finds, sent for the station edits that carry the returned ticket. The lookup starts after the next
- * paint: its first part runs at once and reads the basemap's tiles (tens of ms with none read yet), which would hold
- * back the edit's send and the station drawn at the click. A failed lookup takes the fallback "Station N", as
- * `newStationName` would. `placed`, once the edits are answered: whether one placed a station; a name none took is not
- * held from the next station. */
 export type Naming = { ticket: number; name: Promise<string>; placed: (ok: boolean) => void };
-export function nameLater(tk: Tools, look: () => Promise<string>): Naming {
+export function nameLater(tk: Tools, [lng, lat]: [number, number], look: () => Promise<ChooseName>): Naming {
   const ticket = ++tickets, game = gameStamp.peek();
   lookups++;
-  const named = new Promise<string>((res) => {
+  // Cold tiles can take tens of ms to read. Let the click paint first, even without a hover.
+  const named = new Promise<ChooseName>((res) => {
     let started = false;
     const go = () => { if (!started) { started = true; res(look()); } };
     requestAnimationFrame(() => setTimeout(go, 0));
-    // (no frame comes in a hidden tab)
-    setTimeout(go, 100);
-  }).catch(() => "").then((n) => {
-    if (n) return n;
-    const t = takenNames();
-    // i18n-ignore: the default name is saved with the station
-    for (let k = 1; ; k++) if (!t.has(`Station ${k}`)) return `Station ${k}`;
+    setTimeout(go, 100); // no frame in a hidden tab
+  }).catch(() => () => "").then((choose) => {
+    let name = "";
+    try {
+      name = choose(takenNames());
+    } catch { /* use the same fallback as an empty lookup */ }
+    if (!name) name = numberedStation(new Set(Array.from(takenNames(), (s) => s.name)));
+    namesOut.set(ticket, { name, lng, lat, at: performance.now() });
+    return name;
   });
-  void named.then((n) => {
-    namesOut.set(n, { at: performance.now(), ticket });
-    tk.client.post({ kind: "stationName", ticket, name: n, game });
-  }).finally(() => {
+  void named.then((name) => tk.client.post({ kind: "stationName", ticket, name, game })).finally(() => {
     lookups--;
     clicksMoved();
   });
-  // (after the hold above, which was asked first)
-  const placed = (ok: boolean) => { if (!ok) void named.then((n) => { if (namesOut.get(n)?.ticket === ticket) namesOut.delete(n); }); };
+  const placed = (ok: boolean) => { if (!ok) void named.then(() => namesOut.delete(ticket)); };
   return { ticket, name: named, placed };
 }
 
@@ -337,14 +350,10 @@ export function lastPlacedName(tk: Tools): { name: string; lng: number; lat: num
   return best;
 }
 
-/** A name for a new station where the pointer is (map/stationNames.ts): the cross street, a
- * small neighbourhood, or the fallbacks, skipping names in use. */
-export function nameFor(tk: Tools, px: number, py: number, at?: { lx: number; ly: number } | null): Promise<string> {
-  const s = at ?? tk.snap(px, py, tk.map.unproject([px, py]));
-  const [lng, lat] = toLngLat(s.lx, s.ly);
+export function nameFor(tk: Tools, kind: StationKind, [lng, lat]: [number, number]): Promise<ChooseName> {
   const net = tk.pickNet;
   const track = net ? trackDirection(net, ...toLocal(lng, lat, net.anchor)) : null;
-  return newStationName(tk.map, lng, lat, track, takenNames);
+  return newStationName(tk.map, lng, lat, track, kind);
 }
 
 export function el(tk: Tools, i: number, cls: string): HTMLDivElement {

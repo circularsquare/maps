@@ -28,6 +28,8 @@ export type Tab = "build" | "lines" | "stations" | "money" | "cities" | "setting
 export type TrackLevels = "three" | "five" | "any";
 export const TRACK_LEVELS: readonly TrackLevels[] = ["three", "five", "any"];
 /** T-2586: Settings' New station names: follow the game's language, English/Latin, or local names */
+export const STATION_NAME_SOURCES = ["real", "street", "hood"] as const;
+export type StationNameSource = typeof STATION_NAME_SOURCES[number];
 export type StationNameLang = "auto" | "english" | "local";
 export const STATION_NAME_LANGS: readonly StationNameLang[] = ["auto", "english", "local"];
 /** T-5703: Settings' Sort lines by (game/placeLineOrder.ts); Default is each list's own order */
@@ -146,6 +148,8 @@ export interface DisplaySettings {
   bindNew: boolean;
   /** T-2586: language for new station names: Auto (match game language), English, or Local */
   stationNameLang: StationNameLang;
+  railNameSource: StationNameSource;
+  tramNameSource: StationNameSource;
   /** T-3691, T-4711: the level buttons offer -3 to +3, -5 to +5, or any level (one level between a down and an up
    * arrow, to `LEVEL_CAP`), and the game's own tools (a ramp over track, a flyover) may go as far. Track already
    * further up or down draws and works whichever is picked */
@@ -238,6 +242,8 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   // T-3814: a new player names stations independently (an existing one keeps on, below)
   bindNew: false,
   stationNameLang: "auto",
+  railNameSource: "real",
+  tramNameSource: "street",
   trackLevels: "three",
   chartOtherLines: true,
   scheduleOffsets: false,
@@ -329,6 +335,8 @@ if (_moreCores && migratedDisplay.cores === undefined) migratedDisplay.cores = M
 // T-4711: "Use levels −5 to +5" ticked became Track levels' −5 to +5
 if (!TRACK_LEVELS.includes(migratedDisplay.trackLevels as TrackLevels)) migratedDisplay.trackLevels = _allLevels ? "five" : undefined;
 if (migratedDisplay.trackLevels === undefined) delete migratedDisplay.trackLevels;
+for (const key of ["railNameSource", "tramNameSource"] as const)
+  if (!STATION_NAME_SOURCES.includes(migratedDisplay[key] as StationNameSource)) delete migratedDisplay[key];
 if (!STATION_NAME_LANGS.includes(migratedDisplay.stationNameLang as StationNameLang)) delete migratedDisplay.stationNameLang;
 if (!PLACE_LINE_ORDERS.includes(migratedDisplay.placeLineOrder as PlaceLineOrder)) delete migratedDisplay.placeLineOrder;
 if (migratedDisplay.foldedSettings !== undefined && !(Array.isArray(migratedDisplay.foldedSettings) && migratedDisplay.foldedSettings.every((k) => typeof k === "string"))) {

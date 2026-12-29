@@ -171,9 +171,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`PlatformCrossing`): a crossing that close would sit at the platform's end. A station's name
   suggestions (T-534, `map/stationNames.ts`, worked out when asked and never stored) are:
   - **the real station** [T-3571]: the real station (noritetsu's, `map/realStations.ts`) nearest the spot
-    within 150 m, in Latin letters as the game writes place names: its own name where that is in them,
+    within 300 m for trains and metros (including monorail, rubber-tired metro, maglev and cable cars),
+    150 m for trams and bus stations. The name is in Latin letters as the game writes place names: its own name where that is in them,
     else its English one, else Cyrillic transliterated (in Japanese, Chinese or Korean, its own name
-    first: below); one with none of those (some of Japan's, China's, Greece's) or a name in use gives no suggestion. A ferry port never takes one. The region's
+    first: below). Skip a missing name or one already in use. A new station within 150 m of the real station
+    can reuse its name if another station of that name lies within 500 m of the new one and has the same
+    nearest real station. A ferry port never takes a real station name automatically. The region's
     stations are fetched when the station tool is picked; a click before they arrive names as if there
     were none;
   - **the cross street**: the nearest named street on the basemap within 400 m ("W 42nd St"), when
@@ -192,7 +195,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   a stop's own label in OSM) is suggested; the next candidate takes its place. A city, town,
   village or hamlet keeps its name even then (Huntington Station is a place) [T-568].
 
-  **In the player's script and English/local setting** [T-3631, T-2586]: Settings > Localization > **New station names**
+  **In the player's script and English/local setting** [T-3631, T-2586]: Settings > Defaults > **New station names** > Language
   (`display.stationNameLang`, default **Auto**) picks **Auto**, **English** or **Local**. Under **Auto**, with the
   game in Japanese, Chinese (either) or Korean, each suggestion takes the local name (the real station's own, the
   tile's `name:<lang>` / `name`, the place list's OSM name) where every letter of it is in a script the language reads:
@@ -208,8 +211,12 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   東世田谷 / 上海南 / 동대구, else 世田谷2. A station's own footbridge, passage or exit on the basemap
   (保土ヶ谷駅東口歩道橋) is suggested in no language; 駅前通り still is. Stations already named keep their names.
 
-  A new station takes the real station, else the cross street, else the neighbourhood, else the nearest place of any kind
-  on the place list (neighbourhoods within 2.5 km of their label point, towns 5 km), else a place
+  In Settings > Defaults > **New station names**, choose **Real station**, **Cross street** or **Neighborhood**
+  separately for train and metro stations (starts on Real station) and tram stops (starts on Cross street).
+  The 300 m kinds above all follow the train setting. Try that source first, then the remaining sources in
+  the order listed. Bus stations and ports use the listed order. After the neighbourhood, try the nearest
+  place of any kind on the place list (neighbourhoods within 2.5 km of their label point, towns 5 km),
+  then the city or town, else a place
   on the loaded tiles, else "Station N". A place name in use gives way to another place at most
   800 m further, else the way the station lies from it ("North Williamsburg"), else a number
   ("Williamsburg 2"). The player can rename it or cycle through the suggestions

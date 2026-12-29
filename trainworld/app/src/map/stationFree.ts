@@ -154,7 +154,7 @@ export function freeGhost(tk: Tools, box: (lx: number, ly: number, ways: ArrayLi
 export const freeHint = () => tr(first ? "tools.freeTurn" : "tools.freeStart", { touch: touchInput.peek() });
 
 /** The second click: the station and its own piece of track, one edit. */
-export async function freeClick(tk: Tools, e: MapMouseEvent, nameLater: (px: number, py: number) => Naming) {
+export async function freeClick(tk: Tools, e: MapMouseEvent, nameLater: (mid: { lx: number; ly: number }, phi: number) => Naming) {
   const h = firstAt();
   if (!h) return;
   tk.pointer = { px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat };
@@ -169,7 +169,7 @@ export async function freeClick(tk: Tools, e: MapMouseEvent, nameLater: (px: num
   const shown = ahead(bad ? {} : { stations: [{ lx: p.mid.lx, ly: p.mid.ly, ways: p.ways, perM: p.perM, plat: p.plat, side: 0, tram: stationOnTram.peek(), span: p.span }], track: [p.track(false)] });
   tk.place();
   // T-4214: sent at once, its name after it
-  const naming = nameLater(...tk.screen(p.mid.lx, p.mid.ly));
+  const naming = nameLater(p.mid, phi);
   const r = await shown.send(() => edit({ op: "addStation", at: p.stationAt, platform: p.plat, name: "", ticket: naming.ticket }, true, true, "click"));
   naming.placed(r.ok);
   if (r.ok) {

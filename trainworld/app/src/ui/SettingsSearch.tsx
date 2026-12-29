@@ -33,7 +33,7 @@ const ALIASES: [MessageKey, MessageKey][] = [
   ["settingsTab.localization", "settingsSearch.aliasUnits"],
   ["settingsTab.currency", "settingsSearch.aliasCurrency"],
   ["settingsTab.performance", "settingsSearch.aliasPerformance"],
-  ["settingsTab.lineShapes", "settingsSearch.aliasShapes"],
+  ["settingsTab.bulletShapes", "settingsSearch.aliasShapes"],
   ["settingsTab.stations", "settingsSearch.aliasStations"],
   ["accountPanel.account", "settingsSearch.aliasAccount"],
   ["accountPanel.signIn", "settingsSearch.aliasAccount"],

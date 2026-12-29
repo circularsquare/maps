@@ -8,12 +8,13 @@
 // snapping), which takes the region's lines.json too (only while the marks are on); as rings, tram stops
 // show always, smaller (T-3802).
 //
-// Names: a station placed within NAME_M of a real one is first suggested its name (map/stationNames.ts),
+// Names: the nearest real station supplies a candidate (map/stationNames.ts),
 // written as the game writes place names: Latin letters, the local name where it is in them, else the
 // English one, else Cyrillic transliterated (pipeline/realauto.py `pick_name`); a station with none of those
 // gives no name, and naming goes on as before. For a Japanese, Chinese or Korean player the local name comes
 // first where it is in a script they read (i18n/nativeNames.ts, T-3631).
 
+import { canShareRealName, NAME_M } from "./realStationNames";
 import type { Feature } from "geojson";
 import * as maplibregl from "maplibre-gl";
 import { effect } from "@preact/signals";
@@ -21,7 +22,7 @@ import { SHADES } from "../game/shadeTable";
 import { modeShown } from "../game/modes";
 import { display, mapShade, snapMode, snapping, tool } from "../game/ui";
 import { inRing, ringBox } from "../game/rings";
-import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
+import { M_PER_DEG, M_PER_DEG_LAT, metresBetween } from "../game/frame";
 import { keepUnlessRejected, patientFetch } from "../workers/patientFetch";
 import { realExtraBase, realExtraManifest, regionsJson } from "./regionsJson";
 import { shadeColours } from "../game/shades";
@@ -35,10 +36,7 @@ import { hiddenOnGlobe } from "./live";
 import { language } from "../i18n";
 import { isLatin, nativeLang, readable } from "../i18n/nativeNames";
 
-/** A new station this close to a real one takes its name: half a long platform from the real station's
- * point, and under the gap between neighbouring stations of different names almost everywhere (the
- * nearest such neighbour is under 150 m for 3% of Japan's stations, 4% of Germany's; notes/T-3570.md). */
-export const NAME_M = 150;
+export { NAME_M } from "./realStationNames";
 /** further out, a city's stations are a dust of dots */
 const MIN_ZOOM = 10;
 const HOVER_PX = 6;
@@ -218,15 +216,16 @@ function pickRealName(st: Stations, i: number): string | null {
   return lang === "en" ? st.english[i] : st.name[i];
 }
 
-/** The name of the real station nearest (lng, lat) within NAME_M, unless it is taken or has no name the
- * game can show. `wait`: fetch the region's stations first; otherwise only what is loaded counts, so a
- * click never waits on a download. */
-export async function realStationName(lng: number, lat: number, taken: Set<string>, wait: boolean): Promise<string | null> {
+export async function realStationName(lng: number, lat: number, reach: number, wait: boolean) {
   const load = loadRealStationsAt(lng, lat);
   if (wait) await load;
-  const near = nearby(lng, lat, NAME_M, display.peek().realNetwork === "all")[0];
-  const name = near ? pickRealName(near.st, near.i) : null;
-  return name && !taken.has(name) ? name : null;
+  const all = display.peek().realNetwork === "all";
+  const near = nearby(lng, lat, reach, all)[0];
+  const name = near && pickRealName(near.st, near.i);
+  if (!name) return null;
+  const shares = (other: { lng: number; lat: number }) =>
+    canShareRealName(near, metresBetween(lng, lat, other.lng, other.lat), (m) => nearby(other.lng, other.lat, m, all)[0]);
+  return { name, shares };
 }
 
 /** what the marks show: the passenger lines' stations, with the tram lines' too, or every station */

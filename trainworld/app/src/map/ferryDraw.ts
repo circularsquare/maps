@@ -777,9 +777,11 @@ export class FerryDraw implements DrawTool {
       const checked = await this.checkPortNow(landing, berth);
       if (!this.active) return;
       if (!checked.ok) return void say(checked.why, true);
-      const taken = () => new Set([...(world.peek()?.save.stations.map((s) => s.name) ?? []), ...this.ports.map((p) => p.name)]);
       const p: DraftPort = { node: null, landing, berth, name: "" };
-      p.naming = newStationName(this.map, landing.lng, landing.lat, null, taken, false).then((n) => (p.name = n), () => (p.name = t("ferryDraw.port")));
+      p.naming = newStationName(this.map, landing.lng, landing.lat, null, "port").then((choose) => {
+        const ports = this.ports.map(({ landing, name }) => ({ ...landing, name }));
+        return p.name = choose([...(world.peek()?.save.stations ?? []), ...ports]);
+      }).catch(() => (p.name = t("ferryDraw.port")));
       void p.naming.then(() => { if (this.ports.includes(p)) this.publish(); });
       this.add(p);
     } finally {

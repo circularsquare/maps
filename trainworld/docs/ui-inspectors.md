@@ -844,7 +844,7 @@ instead.
   symbol widens each the same way, a diamond into a hexagon with the diamond's slopes. So the shapes look one size side by side, a
   square's side is 0.94 of a circle's height and a diamond 1.14 times it, reaching past the bullet's box above and below (rows of
   bullets clip only sideways). A line's shape is its own when the player gave it one in the line editor, else its mode's from
-  Settings (train and tram a circle, bus a square, ferry a pill by default; ui-panels.md "Default bullet shapes"); picking the mode's shape
+  Settings (train and tram a circle, bus a square, ferry a pill by default; ui-panels.md "Bullet shapes"); picking the mode's shape
   in the editor gives the line back to its mode, so it follows Settings again. Its own shape is saved with the game (the header's
   `shapes`, by line id; older saves have none), outside the undo history as the hand order is; a copied line takes its source's, a
   new line none. The shape is every `Chip` and `lineBullet` and the group view's hovers; the group pill and the track on the map
@@ -952,7 +952,7 @@ instead.
 - **Renaming** [`ui/inspector/NameEdit.tsx`]: a station's and a line's name both edit in place from a double click on the name or
   the pencil beside it (R), its text selected; Enter or leaving the box keeps it, Escape drops it, an empty name is ignored. A
   station's title also has the locate button (the same move as a double click on its row) and the cycle button: each click renames
-  it to the next of its suggestions, the real station it stands on, the cross street, the neighbourhood and the city or town,
+  it to the next of its suggestions, the nearest real station within 150 m with an unused name, the cross street, the neighbourhood and the city or town,
   wrapping round, worked out then from where it stands (map/stationNames.ts, [track-and-service.md](track-and-service.md) "Placing
   stations"). The cross street needs the station on screen at zoom 13 or closer; with nothing else to offer it says so.
   - **A name the player typed stays**: a rename or a pick of the cycle button marks the station's name as the player's (saved), and
@@ -970,7 +970,7 @@ instead.
   - In a complex of several stations, each station except a port has a link button beside its name in the complex's list and
     in its own panel. The button is lit while bound. Unbinding shows the station's stored name again, binding shows the
     complex's name. Each takes one undo.
-  - New stations start bound while Settings, Game "Name new stations after their complex" is ticked (the player's own, remembered in
+  - New stations start bound while Settings, Defaults "Name new stations after their complex" is ticked (the player's own, remembered in
     the browser and used in every game, `DisplaySettings.bindNew`; off for a new player, a browser with no settings stored, and on
     for one with settings stored from before it was chosen, the old default); a change applies to stations placed from then on.
     Changing it in a game with any station asks first, both ways: Cancel, Escape or a click outside leaves the setting; "Apply to new

@@ -688,9 +688,8 @@ with every section showing while searching.
   the map's own easing, `ui/ZoomButtons.tsx`; no hover, just aria labels),
 - Theme (Light or Dark, light by default, over Pink, Blue or Green, then "Day/Night shading", on by default, no hover;
   [ui-map.md](ui-map.md)),
-- Panel and text size, Localization (Language, Metric / US units, Currency, New station names), Performance (Cores, Run in
-  background, Recalculate trips while paused, Calculate intercity trips, Calculate trips in less detail, Memory), Default bullet
-  shapes (below),
+- Panel and text size, Localization (Language, Metric / US units, Currency), Performance (Cores, Run in
+  background, Recalculate trips while paused, Calculate intercity trips, Calculate trips in less detail, Memory), Defaults (below),
 - then, when accounts are on, Account: who is signed in ("Signed in as alice", "Signed in with Google" or "Not signed in") and a
   button, Account settings or Sign in, that opens the same account panel as the icon at the top and the start menu's (sign in,
   recovery email, change password, sign out, delete; [Account and leaderboards](#account-and-leaderboards)),
@@ -715,7 +714,12 @@ with every section showing while searching.
 
 ### Panels, text and language
 
-**Default bullet shapes**: after the Performance section, a row per shown mode (Tram, Train, Bus and Ferry), each a row of the
+**Defaults** follows Performance. Under **New station names**, choose what to name train and metro stations
+and tram stops after, set the language (Auto, English or Local), and choose whether to name new stations after
+their complex (off for new players). These settings are available before opening a game and remembered in the
+browser. See [track-and-service.md](track-and-service.md) "Placing stations" and [ui-inspectors.md](ui-inspectors.md) "Renaming".
+
+**Bullet shapes** has a row per shown mode (Tram, Train, Bus and Ferry), each a row of the
 four bullet shapes, the buttons touching in one compact grid (no gaps between rows or buttons) (circle, square, diamond,
 outline; no hovers, aria labels only), the shape of that mode's lines that have none of their own
 ([ui-inspectors.md](ui-inspectors.md) "Line shapes"). Train and Tram start on the circle, Bus on the square, Ferry on the pill,
@@ -743,8 +747,7 @@ browser's language when offered; [localization.md](localization.md) "Choosing a 
 (Metric by default): "US units" shows every distance, length and speed in miles, mph and feet instead of kilometres, km/h and
 metres (panels, inspectors, hovers, the track, station and line tools' readouts, the placing rings, the scale bar of a station
 complex, and prices per mile; all go through the distance functions in `game/format.ts`; the game itself stays metric). Then
-Currency (it changes only how money is shown, `game/currency.ts`; [localization.md](localization.md)), then New station names
-(Auto, English or Local; [track-and-service.md](track-and-service.md)).
+Currency (it changes only how money is shown, `game/currency.ts`; [localization.md](localization.md)).
 
 **Sort lines by** [`game/placeLineOrder.ts`], a dropdown under the bullet shapes, remembered in the browser: Default, Line name,
 Line symbol, Mode, then name (the Lines tab's Type order), or Riders (most first: the boardings at the place where the list has
@@ -822,8 +825,7 @@ A row "Tutorial" with a Start again button (restarts the [tutorial card](#tutori
 In a game with legacy stations, a "Redraw v0.4 stations" button comes next: the same free, one-undo redraw offered once on
 loading a v0.4 save (never in a Community view), with the same notice after; it goes once no legacy station is left.
 
-Then "Auto-build crossovers", and "Name new stations after their complex", off for a new player and remembered in the browser,
-shown before a game is loaded too ([ui-inspectors.md](ui-inspectors.md) "Renaming").
+Then "Auto-build crossovers".
 
 Then "Buses obey one-way streets", off by default and remembered in the browser: a bus route runs a one-way street only its way,
 with arrows on those streets in the bus tool. It shows before a game is loaded too (while Bus is shown).

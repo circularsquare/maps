@@ -31,7 +31,7 @@ import { reachOn, reachPointer, toggleReach } from "./trackReach";
 import { ask, autoRamp, buildLevel, levelReach, buildWays, designSpeed, stopRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, STATION_TRACKS, stationChoice, stationKind, stationLength, stationTemplate, stationTracks, TEMPLATE_CODE, tool, drawingSpacing, trackSettings, type Tool } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
-import { warmStreetNames } from "./stationNames";
+import { warmStreetNames, type ChooseName } from "./stationNames";
 import type { PlaceRef } from "../game/exactRows";
 import { loadRealStationsAt } from "./realStations";
 import { clickNet, clickWorld, plannedMap, type ToolMap } from "./clickMap";
@@ -791,7 +791,7 @@ export class Tools {
   /** The name a station placed where the pointer rests would get, worked out while it rests, so a
    * click does not wait 10-20 ms for it (T-496); used only if the view, world and tiles are as they
    * were, so it is the name the click would have found. */
-  named: { key: string; name: Promise<string> } | null = null;
+  named: { key: string; name: Promise<ChooseName> } | null = null;
   namedTimer = 0;
   nearKept: { revision: number; lng: number; lat: number; r: number; out: { text: string; legs: number; coming: boolean } | null } | null = null;
   lastKept: { at: [number, number]; world: ReturnType<typeof clickWorld>; out: { name: string; lng: number; lat: number } | null } | null = null;
