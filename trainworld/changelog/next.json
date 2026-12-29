@@ -3,6 +3,31 @@
   "line": "",
   "items": [
     {
+      "id": "t8211-1",
+      "text": "a line no longer breaks when you add a waypoint after cutting track between two others",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8211",
+      "by": "cloud2",
+      "at": "2026-12-29T01:36:50Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "t8129-1",
+      "text": "any number of waypoints between two stops",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8129",
+      "by": "cloud2",
+      "at": "2026-12-29T01:10:51Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false,
+      "note": "was at most 4"
+    },
+    {
       "id": "t8055-1",
       "text": "fixed clicking the other direction's platform at the first stop of a loop with Exact stops on being refused: it now adds a stop there",
       "edited": null,

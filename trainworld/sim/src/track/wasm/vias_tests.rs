@@ -75,7 +75,7 @@ fn t6910_via_path_is_the_click() {
     }
 
     // Every other click that has a hover, one after the other on one line.
-    let (mut a, l, [sa, x1, _, sb], far) = detour_line();
+    let (mut a, l, [sa, x1, x2, sb], far) = detour_line();
     let far_slot = detour_slot(&a, far, 0);
     type Hover<'a> = &'a dyn Fn(&mut TrackApi) -> Vec<f64>;
     type Click<'a> = &'a dyn Fn(&mut TrackApi) -> u32;
@@ -101,16 +101,53 @@ fn t6910_via_path_is_the_click() {
     }
 
     let (mut a, ..) = detour_line();
-    // (both ways: a free click takes the gap that has room)
-    for run in [0, 1] {
-        let slot = detour_slot(&a, far, run);
-        for t in [0.2, 0.4, 0.6, 0.8] {
-            assert_eq!(a.put_via(l, far, slot, t, None, Some(place_of(&a, l, run, 0)), false), 0, "{}", a.issues());
+    // A fifth waypoint in a gap goes in like any other, and the line passes all five in order.
+    let legs = [x1, x2].map(|n| detour_leg(&a, n, far));
+    for (run, legs, shares) in [(0, legs, [0.3, 0.7]), (1, [legs[1], legs[0]], [0.7, 0.3])] {
+        for (e, t) in legs.into_iter().flat_map(|e| shares.map(|t| (e, t))) {
+            assert_eq!(a.put_via(l, e, detour_slot(&a, e, run), t, None, Some(place_of(&a, l, run, 0)), false), 0, "{}", a.issues());
         }
     }
-    assert_eq!(a.via_path(l, far, far_slot, 0.5), [13.0, -1.0, -1.0]);
-    assert_ne!(a.add_line_via(l, far, far_slot, 0.5), 0);
-    assert_eq!(a.issue_kinds(), "ViaFull");
+    let hover = a.via_path(l, far, far_slot, 0.5);
+    assert_eq!(a.add_line_via(l, far, far_slot, 0.5), 0, "{}", a.issues());
+    a.settle_owed();
+    assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[l]));
+    assert!(!a.line_broken(l));
+    let on = |run: u8| a.w.net.line_vias(l).iter().filter(|v| v.run == run).map(|v| (v.piece, (v.s as f64 / a.w.net.edge_len[v.piece as usize] * 10.0).round() as u8)).collect::<Vec<_>>();
+    let [west, east] = legs;
+    assert_eq!(on(0), [(west, 3), (west, 7), (far, 5), (east, 3), (east, 7)]);
+    assert_eq!(on(1), [(east, 7), (east, 3), (west, 7), (west, 3)]);
+    let passed = a.w.net.line_path(l).iter().map(|&p| path_edge(p)).filter(|e| [west, far, east].contains(e)).collect::<Vec<_>>();
+    assert_eq!(passed, [west, far, east]);
+
+    // Two on one piece, which is then cut between them. A save from before they were kept in order has them the other way
+    // round, and gets the order on load. One more goes in, and the line runs.
+    for (run, shares, saved, cut) in [(0, [0.2, 0.8], false, true), (1, [0.8, 0.2], false, true), (0, [0.2, 0.8], true, false), (1, [0.8, 0.2], true, true)] {
+        let (mut a, l, _, far) = detour_line();
+        let slot = detour_slot(&a, far, run);
+        for t in shares {
+            assert_eq!(a.add_line_via(l, far, slot, t), 0, "{}", a.issues());
+        }
+        if cut {
+            assert_eq!(a.add_point(far, 6000.0, 15000.0), 0, "{}", a.issues());
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        a.settle_owed();
+        let vias = a.w.net.line_vias(l);
+        assert_eq!(vias.iter().map(|v| (v.run as u32, v.piece != far)).collect::<Vec<_>>(), shares.map(|t| (run, cut && t > 0.5)));
+        if saved {
+            let path = a.w.net.line_path(l).to_vec();
+            a.w.net.line_circuit[l as usize].set_vias(&[vias[1], vias[0]]);
+            let bytes = a.save();
+            a = TrackApi::new(-73.985, 40.758, true);
+            assert!(a.load(&bytes));
+            assert_eq!(a.w.net.line_vias(l).iter().map(|v| v.hop_via()).collect::<Vec<_>>(), [vias[0].hop_via(), vias[1].hop_via()], "run {run}, cut {cut}: loaded");
+            assert_eq!(a.w.net.line_path(l), path);
+        }
+        assert_eq!(a.add_line_via(l, far, slot, 0.1), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(!a.line_broken(l), "run {run}, saved {saved}, cut {cut}: {:?}", a.w.net.line_vias(l));
+    }
 }
 
 #[test]
@@ -244,6 +281,44 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
         let slots = slot_price::Slots { n: 1, line: &|_| Some(&d), floors: None, left_out: &[], allow_dup: false };
         let (_, price, ..) = slot_price::choose_slots(net, l, &d, &slots, true, None, None).unwrap();
         assert!(price.on_track && (price.cost.secs - trip).abs() < 0.1, "a stop there costs {} s, not {trip}", price.cost.secs);
+        // The way there passes the track past X2 twice, with the loop between. What the list says of a waypoint there stands,
+        // the way there or the way back, also where two on the loop's own track are the wrong way round.
+        if let Some(around) = around.filter(|_| !by_stop) {
+            let piece = |from, to| (0..net.edge_count() as u32).find(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]] == [from, to]).unwrap();
+            let mut round = net.line_path(l).iter().map(|&p| path_edge(p)).filter(|e| [piece(q, p), around].contains(e));
+            let [one, two] = [(); 2].map(|_| round.next().unwrap());
+            let key = |e: u32| net.edge_recs[e as usize].recs()[0].key;
+            let first = net.line_vias(l)[0];
+            let list = |pieces: &[u32]| {
+                let mut d = d.clone();
+                d.circuit.set_vias(&pieces.iter().map(|&e| Via { spot: TrackSpot { piece: e, key: key(e), s: 100.0 }, ..first }).collect::<Vec<_>>());
+                d
+            };
+            let order = |pieces: &[u32]| net.passing_order(&list(pieces)).map(|c| c.all_vias().map(|v| v.2.piece).collect::<Vec<_>>());
+            let back = piece(q0, p0);
+            for good in [[past_x2, one, two, back], [past_x2, back, one, two], [one, two, back, past_x2]] {
+                assert_eq!(order(&good), None, "{good:?}");
+            }
+            assert_eq!(order(&[past_x2, two, one, back]), Some(vec![past_x2, one, two, back]));
+        }
+    }
+
+    // Two in one gap of a line with no way through. It runs once the track is opened, whichever was clicked first.
+    for back_to_front in [false, true] {
+        let (mut a, l, _, _, long_way) = single_bypass_line();
+        assert_eq!(a.set_edges_oneway(&long_way, &[1, 1, 2]), 0, "{}", a.issues());
+        let mut clicks = [long_way[0], long_way[1]];
+        if back_to_front {
+            clicks.reverse();
+        }
+        for e in clicks {
+            assert_eq!(a.add_line_via(l, e, 0, 0.5), 0, "{}", a.issues());
+            assert!(a.line_broken(l));
+        }
+        assert_eq!(a.w.net.line_vias(l).iter().map(|v| v.piece).collect::<Vec<_>>(), long_way[..2], "back to front {back_to_front}");
+        assert_eq!(a.set_edges_oneway(&long_way, &[1, 1, 1]), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(!a.line_broken(l), "back to front {back_to_front}");
     }
 
     // A running line that turns past B: at the end of a double stub, or sooner round a blueprint loop or over a new crossover
@@ -356,6 +431,26 @@ fn waypoint_row_insertion() {
             assert_eq!(t.put_stop_by(l, by, false, stop, 2, 255), 0, "{}", t.issues());
             let vias = t.w.net.line_vias(l);
             assert_eq!(vias.iter().map(|v| (v.run as u32, v.hop)).collect::<Vec<_>>(), [(run, (from, stop)), (run, (stop, to))]);
+
+            // On one stretch of track a waypoint goes where trains pass it, whichever row asked.
+            let (mut t, l, ..) = detour_line();
+            if exact {
+                assert_eq!(t.set_line_exact(l, true), 0);
+            }
+            let shares = if run == 0 { [0.2, 0.5, 0.8] } else { [0.8, 0.5, 0.2] };
+            let slot = detour_slot(&t, middle, run);
+            let by = place_of(&t, l, run, 0);
+            assert_eq!(t.put_via(l, middle, slot, shares[0], None, Some(by), false), 0, "{}", t.issues());
+            let by = via_at(&t, l, 0);
+            assert_eq!(t.put_via(l, middle, slot, shares[2], None, Some(by), false), 0, "{}", t.issues());
+            for (row, (k, before)) in [(0, true), (0, false), (1, false)].into_iter().enumerate() {
+                let by = via_at(&t, l, k);
+                assert_eq!(t.put_via(l, middle, slot, shares[1], None, Some(by), before), 0, "{}", t.issues());
+                let len = t.w.net.edge_len[middle as usize];
+                let at = t.w.net.line_vias(l).iter().map(|v| (v.s as f64 / len * 10.0).round() / 10.0).collect::<Vec<_>>();
+                assert_eq!(at, shares, "exact {exact}, run {run}, row {row}");
+                assert_eq!(t.undo(), 0);
+            }
         }
     }
 }
@@ -1775,8 +1870,11 @@ fn waypoints_keep_their_place() {
         }
     }
     impl Ground for Along {
-        fn added(&self, v: &TrackSpot, a: u32, b: u32) -> f64 {
-            let [v, a, b] = [v.piece, a, b].map(along);
+        fn added(&self, v: &TrackSpot, a: Entry, b: Entry) -> f64 {
+            let [v, a, b] = [Entry::Via(*v), a, b].map(|e| along(match e {
+                Entry::Stop(s) => s.node,
+                Entry::Via(v) => v.piece,
+            }));
             (a - v).abs() + (v - b).abs() - (a - b).abs()
         }
     }
@@ -1809,6 +1907,8 @@ fn waypoints_keep_their_place() {
         (["AvBCwA", ""], ["BCB", ""], ["BCwvB", ""]),
         (["ABvCD", "DCBA"], ["ACBD", "DBCA"], ["ACBD", "DBvCA"]),
         (["ABvCDBC", "CBDCBA"], ["ABDBC", "CBDBA"], ["ABvDBC", "CBDBA"]),
+        (["AcDEA", "AEDbA"], ["ADEA", ""], ["AbcDEA", ""]),
+        (["AbDEA", "AEDcA"], ["ADEA", ""], ["AbcDEA", ""]),
     ] {
         let mut line = Circuit::of(before.map(lap));
         line.set_runs(&Along, Circuit::of(after.map(lap)).runs().clone());

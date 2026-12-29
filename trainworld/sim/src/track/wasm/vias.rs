@@ -3,9 +3,11 @@
 
 use super::*;
 use super::stop_places::HOVER_PAUSED;
+use crate::track::circuit::Ground;
 use crate::track::hover::Pointed;
 use crate::track::net::{At, Candidates, Cycle, CycleInput, EditFrom, HopBounds, LineView, RouteCost};
-use crate::track::vias::{TrackSpot, MAX_HOP_VIAS};
+use crate::track::runs::RunStop;
+use crate::track::vias::TrackSpot;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -73,7 +75,6 @@ impl TrackApi {
         use crossovers::EditKind::Add;
         let first = match slot {
             None => return self.refuse(Issue::LinePath { line: id }),
-            Some(ViaSlot::Full) => return self.refuse(Issue::ViaFull { line: id }),
             Some(ViaSlot::WrongWay) => return self.refuse(Issue::OneWayReach { line: id }),
             Some(ViaSlot::Unrouted(place)) => return self.commit_unrouted(id, &with_via(&d, place), vec![], Add),
             Some(ViaSlot::Trip(pick)) => pick,
@@ -223,7 +224,6 @@ pub(in crate::track) struct ViaPlace {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::track) enum ViaSlot {
-    Full,
     WrongWay,
     Unrouted(ViaPlace),
     Trip(ViaPick),
@@ -245,12 +245,12 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
         None => None,
     };
     let hops = gap.map_or_else(|| (0..2).flat_map(|r| run_hop_cands(r, &own[r], prefer)).collect(), |(run, hop, _)| vec![(run, hop)]);
-    let (places, full) = via_places(d, spot, hops, gap.and_then(|g| g.2), left_out);
+    let places = via_places(d, spot, hops, gap.and_then(|g| g.2), left_out);
     if places.is_empty() {
-        return full.then_some(ViaSlot::Full);
+        return None;
     }
     let price = |places: &[ViaPlace]| HopBounds::scoped(net, || price_vias(net, id, d, from, places, auto_xo));
-    let other_run = |run: usize| via_places(d, spot, run_hop_cands(1 - run, &own[1 - run], None), None, &[]).0;
+    let other_run = |run: usize| via_places(d, spot, run_hop_cands(1 - run, &own[1 - run], None), None, &[]);
     // No search finds a way to track that none joins to the line, and each would run to its limit looking. (A place is
     // left out only after a trip to it, so then it is joined.)
     let joined = !left_out.is_empty() || {
@@ -281,20 +281,18 @@ fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, us
             }
         }
     }
-    let xy = net.via_xy(&spot);
-    let added = |p: &ViaPlace| net.via_hop_added_m(xy, own[p.run][p.hop], own[p.run][p.hop + 1]);
+    // (no trip says where trains pass it, so its place among the hop's waypoints is a straight line's too)
+    let added = |p: &ViaPlace| {
+        let held: Vec<TrackSpot> = d.circuit.vias(p.run).filter(|x| x.0 == p.hop).map(|x| x.1).collect();
+        net.added_behind(&spot, [0, 1].map(|i| RunStop::auto(own[p.run][p.hop + i])), &held, p.slot)
+    };
     places.into_iter().min_by(|a, b| added(a).total_cmp(&added(b))).map(ViaSlot::Unrouted)
 }
 
-fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usize, usize)>, slot: Option<usize>, left_out: &[ViaPlace]) -> (Vec<ViaPlace>, bool) {
-    let mut full = false;
+fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usize, usize)>, slot: Option<usize>, left_out: &[ViaPlace]) -> Vec<ViaPlace> {
     let mut places = vec![];
     for (run, hop) in hops {
         let held = d.circuit.vias(run).filter(|x| x.0 == hop).count();
-        if held >= MAX_HOP_VIAS {
-            full = true;
-            continue;
-        }
         for slot in slot.map_or(0..=held, |j| j..=j) {
             let place = ViaPlace { run, hop, slot, spot };
             if !left_out.contains(&place) {
@@ -302,7 +300,7 @@ fn via_places(d: &LineData, spot: TrackSpot, hops: impl IntoIterator<Item = (usi
             }
         }
     }
-    (places, full)
+    places
 }
 
 fn with_via(d: &LineData, at: ViaPlace) -> LineData {
@@ -340,6 +338,7 @@ fn via_trip_ok(net: &Network, id: u32, d: &LineData, run: usize, runs: &[Vec<Pat
 /// (`auto_xo`) only a near one is (`near_limit`, one limit for all the places), and a longer one only where they give none
 /// quicker. None too where the hover pauses.
 fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[ViaPlace], auto_xo: bool) -> Option<ViaPick> {
+    if places.is_empty() { return None; }
     let is_loop = closed(&d.stops);
     let one_way_loop = crate::track::net::line_runs_once(d);
     #[derive(Clone)]

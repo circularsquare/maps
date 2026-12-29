@@ -1,0 +1,607 @@
+diff --git a/trainworld/sim/src/track/net/aims.rs b/trainworld/sim/src/track/net/aims.rs
+index 04ab0a7d7..deb7187fb 100644
+--- a/trainworld/sim/src/track/net/aims.rs
++++ b/trainworld/sim/src/track/net/aims.rs
+@@ -16,27 +16,111 @@ pub(super) fn distance_to(net: &Network, n: u32, [a, b]: StopNodes) -> f64 {
+     if a == b { d } else { d.min(net.passage_m(n, b)) }
+ }
+ 
++/// Where a table's search starts, going backward.
++enum Onward {
++    Stop(Vec<Seed>),
++    /// At a waypoint's nodes, with what is left from them in the table after it.
++    Waypoint(Vec<u32>, Rc<RefCell<SideTable>>),
++}
++
++/// Where trains may turn round on a hop, away from the stop it goes to (`Network::may_reverse`).
++#[derive(Clone, PartialEq, Eq, Hash)]
++struct TurnsAt {
++    /// Whether a run's end lends the hop its turnaround (`Lends`).
++    lent: bool,
++    /// The bits of how far in the line's shunts reverse, m.
++    shunt_m: u64,
++    /// Where the trip may make a stop that its floor leaves out (`Network::order_floor`): trains turn at any stop.
++    stops: Vec<u32>,
++}
++
++/// Whether some train may turn round at a node (`Network::may_reverse`), by the node and what that is asked with.
++type Turns = Rc<RefCell<HashMap<(u32, bool, u64), bool>>>;
++
+ /// The least time to the end of the round trip for a train arriving at a node by a side: over track taken either way,
+-/// each change of ends costing `turn`. A search backward from the next stop or waypoint, carried on only as far as each
+-/// question needs, towards `from`.
++/// each change of ends costing `turn`, and only where some train may turn round. A search backward from the next stop or
++/// waypoint, carried on only as far as each question needs, towards `from`.
+ pub(super) struct SideTable {
+     from: StopNodes,
+     turn: f64,
++    at: TurnsAt,
++    turns: Turns,
+     v_top: f64,
+     /// Each state's time, and whether it is finished. One still waiting can be too dear, so only finished ones may be read.
+     best: HashMap<(u32, u8), (f64, bool)>,
++    /// The least time through a state, the state, and its time: endless for one of a waypoint's, whose time `after` has.
+     open: BinaryHeap<std::cmp::Reverse<(u64, u32, u8, u64)>>,
++    /// The table past the waypoint this one starts at.
++    after: Option<Rc<RefCell<SideTable>>>,
+ }
+ 
+ impl SideTable {
+-    fn new(net: &Network, from: StopNodes, to: &[Seed], turn: f64, v_top: f64) -> Self {
+-        let mut t = SideTable { from, turn, v_top, best: HashMap::new(), open: BinaryHeap::new() };
+-        for &(n, by_side) in to {
+-            for (s, time) in by_side.into_iter().enumerate() {
+-                t.push(net, (n, s as u8), time);
++    fn seed(mut self, net: &Network, to: &Onward) -> Self {
++        match to {
++            Onward::Stop(seeds) => for &(n, by_side) in seeds {
++                for (s, time) in by_side.into_iter().enumerate() {
++                    self.push(net, (n, s as u8), time);
++                }
++            },
++            Onward::Waypoint(nodes, after) => {
++                self.after = Some(Rc::clone(after));
++                for &n in nodes {
++                    for side in 0..2 {
++                        self.ask_later(net, (n, side), 0.0);
++                    }
++                }
++            }
++        }
++        self
++    }
++
++    fn way_on(&self, net: &Network, n: u32) -> f64 {
++        distance_to(net, n, self.from) / self.v_top
++    }
++
++    /// Leaves a waypoint's state, whose time is at least `least`, to be asked for when the search gets to it.
++    fn ask_later(&mut self, net: &Network, (n, side): (u32, u8), least: f64) {
++        let f = least + self.way_on(net, n);
++        self.open.push(std::cmp::Reverse((f.to_bits(), n, side, f64::INFINITY.to_bits())));
++    }
++
++    /// The least time through any state still open.
++    fn next_f(&self) -> f64 {
++        self.open.peek().map_or(f64::INFINITY, |x| f64::from_bits(x.0.0))
++    }
++
++    /// The time from `at`, or, once that is over `past`, a figure over `past` that it is no less than.
++    fn time_past(&mut self, net: &Network, at: (u32, u8), past: f64) -> Result<f64, f64> {
++        let way_on = self.way_on(net, at.0);
++        loop {
++            if let Some(time) = self.finished(at) {
++                return Ok(time);
++            }
++            let least = self.next_f() - way_on;
++            if least > past && least.is_finite() {
++                return Err(least);
++            }
++            if self.finish_next(net).is_none() {
++                return Ok(f64::INFINITY);
++            }
++        }
++    }
++
++    /// Whether a train at one of `nodes` has any way on.
++    fn reaches(&mut self, net: &Network, nodes: &[u32]) -> bool {
++        loop {
++            if nodes.iter().any(|&n| (0..2).any(|s| self.finished((n, s)).is_some())) {
++                return true;
++            }
++            if self.finish_next(net).is_none() {
++                return false;
+             }
+         }
+-        t
++    }
++
++    fn may_reverse(&self, net: &Network, n: u32) -> bool {
++        let TurnsAt { lent, shunt_m, ref stops } = self.at;
++        stops.contains(&n) || *self.turns.borrow_mut().entry((n, lent, shunt_m)).or_insert_with(|| net.may_reverse(n, lent, f64::from_bits(shunt_m)))
+     }
+ 
+     fn push(&mut self, net: &Network, at: (u32, u8), time: f64) {
+@@ -46,19 +130,38 @@ fn push(&mut self, net: &Network, at: (u32, u8), time: f64) {
+         let old = self.best.entry(at).or_insert((f64::INFINITY, false));
+         if time < old.0 && !old.1 {
+             old.0 = time;
+-            let f = time + distance_to(net, at.0, self.from) / self.v_top;
++            let f = time + self.way_on(net, at.0);
+             // Nonnegative seconds sort in bit order.
+             self.open.push(std::cmp::Reverse((f.to_bits(), at.0, at.1, time.to_bits())));
+         }
+     }
+ 
++    fn finished(&self, at: (u32, u8)) -> Option<f64> {
++        self.best.get(&at).filter(|x| x.1).map(|x| x.0)
++    }
++
+     fn time(&mut self, net: &Network, want: (u32, u8)) -> f64 {
+-        if let Some(&(t, true)) = self.best.get(&want) {
+-            return t;
+-        }
++        while self.finished(want).is_none() && self.finish_next(net).is_some() {}
++        self.finished(want).unwrap_or(f64::INFINITY)
++    }
++
++    /// Finishes the next state, and says which. None when there are no more.
++    fn finish_next(&mut self, net: &Network) -> Option<(u32, u8)> {
+         while let Some(std::cmp::Reverse((_, n, side, bits))) = self.open.pop() {
+             let at = (n, side);
+             let time = f64::from_bits(bits);
++            if time.is_infinite() {
++                if self.finished(at).is_none() {
++                    let past = self.next_f() - self.way_on(net, n);
++                    let after = Rc::clone(self.after.as_ref().expect("only a waypoint's states are asked for"));
++                    let asked = after.borrow_mut().time_past(net, at, past);
++                    match asked {
++                        Ok(time) => self.push(net, at, time),
++                        Err(least) => self.ask_later(net, at, least),
++                    }
++                }
++                continue;
++            }
+             if self.best[&at] != (time, false) {
+                 continue;
+             }
+@@ -71,15 +174,16 @@ fn time(&mut self, net: &Network, want: (u32, u8)) -> f64 {
+             });
+             for (m, left_by, t) in steps {
+                 for s in 0..2u8 {
+-                    let turn = if left_by == Some(s) { self.turn } else { 0.0 };
+-                    self.push(net, (m, s), time + t + turn);
++                    if left_by != Some(s) {
++                        self.push(net, (m, s), time + t);
++                    } else if self.may_reverse(net, m) {
++                        self.push(net, (m, s), time + t + self.turn);
++                    }
+                 }
+             }
+-            if at == want {
+-                return time;
+-            }
++            return Some(at);
+         }
+-        f64::INFINITY
++        None
+     }
+ 
+     pub(super) fn arriving(&mut self, net: &Network, p: PathEntry) -> f64 {
+@@ -90,31 +194,50 @@ pub(super) fn arriving(&mut self, net: &Network, p: PathEntry) -> f64 {
+         }
+     }
+ 
+-    /// The least time on for a train leaving `n` by each side.
+-    fn leaving(&mut self, net: &Network, n: u32) -> [f64; 2] {
+-        let mut steps = vec![];
+-        net.undirected_steps(n, |p, t| steps.push((p, t)));
++    /// The least time on for a train leaving `n`, one of `from`, by each side. A side dearer than the other by `turn` or more
++    /// may be given too dear or as endless: a train would turn round at `n` instead.
++    fn leaving(&mut self, net: &Network, n: u32, turn: f64) -> [f64; 2] {
++        let mut wanted = vec![];
++        net.undirected_steps(n, |p, t| {
++            let sides = net.arrive_side(p).map_or(0..2, |s| s..s + 1);
++            wanted.extend(sides.map(|s| ((net.path_nodes(p).1, s), net.leave_side(p), t)));
++        });
+         let mut best = [f64::INFINITY; 2];
+-        for (p, t) in steps {
+-            let time = t + self.arriving(net, p);
+-            for (s, b) in best.iter_mut().enumerate() {
+-                if net.leave_side(p).is_none_or(|x| x as usize == s) {
+-                    *b = b.min(time);
++        loop {
++            wanted.retain(|&(at, left_by, t)| {
++                let Some(time) = self.finished(at) else { return true };
++                for (s, b) in best.iter_mut().enumerate() {
++                    if left_by.is_none_or(|x| x as usize == s) {
++                        *b = b.min(t + time);
++                    }
++                }
++                false
++            });
++            // What is still open counts the way on to `from`, so no answer still to come is under the next one's.
++            let enough = best[0].min(best[1]) + turn;
++            loop {
++                if wanted.is_empty() || self.next_f() >= enough {
++                    return best;
++                }
++                if self.finish_next(net).is_some_and(|at| wanted.iter().any(|w| w.0 == at)) {
++                    break;
+                 }
+             }
+         }
+-        best
+     }
+ }
+ 
+ /// A hop's table, and what the rest of the round trip costs on top of what it holds.
+ pub(super) type HopAim = (Rc<RefCell<SideTable>>, f64);
+-type TableKey = (StopNodes, Vec<(u32, [u64; 2])>, u64);
++/// (a waypoint's nodes stand with the address of the table after it, which `HopBounds` keeps)
++type TableKey = (StopNodes, Vec<(u32, [u64; 2])>, usize, u64, TurnsAt);
+ 
+-/// What searches on one unchanged network share: hop tables, the lines at each station's platforms, and built parts.
++/// What searches on one unchanged network share: hop tables, where trains may turn round, the lines at each station's
++/// platforms, and built parts.
+ pub struct HopBounds {
+     v_top: [f64; crate::track::params::TRACK_KINDS],
+     tables: HashMap<TableKey, Rc<RefCell<SideTable>>>,
++    turns: Turns,
+     plats: HashMap<u32, Rc<PlatUses>>,
+     built_parts: HashMap<Vec<u32>, Vec<std::collections::HashSet<u32>>>,
+ }
+@@ -131,16 +254,23 @@ fn new(net: &Network) -> Self {
+             let top = &mut v_top[kind.spec().join_group as usize];
+             *top = top.max(kind.v_cap());
+         }
+-        Self { v_top, tables: HashMap::new(), plats: HashMap::new(), built_parts: HashMap::new() }
++        Self { v_top, tables: HashMap::new(), turns: Turns::default(), plats: HashMap::new(), built_parts: HashMap::new() }
+     }
+ 
+-    fn table(&mut self, net: &Network, from: StopNodes, to: &[Seed], turn: f64) -> Rc<RefCell<SideTable>> {
+-        let key = (from, to.iter().map(|&(n, s)| (n, s.map(f64::to_bits))).collect(), turn.to_bits());
++    fn table(&mut self, net: &Network, from: StopNodes, to: &Onward, turn: f64, at: &TurnsAt) -> Rc<RefCell<SideTable>> {
++        let (seeds, after): (Vec<_>, usize) = match to {
++            Onward::Stop(seeds) => (seeds.iter().map(|&(n, s)| (n, s.map(f64::to_bits))).collect(), 0),
++            Onward::Waypoint(nodes, after) => (nodes.iter().map(|&n| (n, [0; 2])).collect(), Rc::as_ptr(after) as usize),
++        };
++        let nodes: Vec<u32> = seeds.iter().map(|x| x.0).collect();
++        let key = (from, seeds, after, turn.to_bits(), at.clone());
+         Rc::clone(self.tables.entry(key).or_insert_with(|| {
+             // The backward search can visit any seed's group, even when the origin is disconnected.
+-            let top = to.iter().map(|&(n, _)| self.v_top[net.node_kind(n).spec().join_group as usize])
++            let v_top = nodes.iter().map(|&n| self.v_top[net.node_kind(n).spec().join_group as usize])
+                 .fold(TrackKind::Regular.v_cap(), f64::max);
+-            Rc::new(RefCell::new(SideTable::new(net, from, to, turn, top)))
++            let turns = Rc::clone(&self.turns);
++            let table = SideTable { from, turn, at: at.clone(), turns, v_top, best: HashMap::new(), open: BinaryHeap::new(), after: None };
++            Rc::new(RefCell::new(table.seed(net, to)))
+         }))
+     }
+ 
+@@ -222,8 +352,9 @@ pub(super) struct Trip {
+ 
+ impl Trip {
+     /// `c` is an open line's two runs, or one lap of a loop line (`one_way`) as a circle or a balloon. None where it
+-    /// doesn't close or some hop has no way at all. `prefs`: `append_layers`.
+-    pub(super) fn new(net: &Network, c: &CycleRuns, prefs: bool, circle: bool, bounds: &mut HopBounds) -> Option<Trip> {
++    /// doesn't close or some hop has no way at all. Its shunts reverse `shunt_m` in. `prefs`: `append_layers`.
++    /// `left_out`: `cycle_floor_in`.
++    pub(super) fn new(net: &Network, c: &CycleRuns, shunt_m: f64, left_out: &[Vec<u32>], prefs: bool, circle: bool, bounds: &mut HopBounds) -> Option<Trip> {
+         let (mut layers, mut laps) = (vec![], vec![]);
+         for r in 0..if c.one_way { 1 } else { 2 } {
+             append_layers(net, c, r, prefs, &mut layers);
+@@ -236,7 +367,7 @@ pub(super) fn new(net: &Network, c: &CycleRuns, prefs: bool, circle: bool, bound
+         let k0 = laps[0];
+         let kind = if circle { LoopKind::Circle } else if c.one_way { LoopKind::Balloon } else { LoopKind::None };
+         let lends = stretch_lends(net, c, &layers, &laps, kind);
+-        let (aims, floor) = build_aims(net, c, &layers, k0, circle, &lends, bounds)?;
++        let (aims, floor) = build_aims(net, c, shunt_m, left_out, &layers, k0, circle, &lends, bounds)?;
+         Some(Trip { layers, k0, lends, aims, floor })
+     }
+ }
+@@ -268,7 +399,8 @@ pub(super) fn end_turns(prev: Option<usize>, k0: usize, circle: bool, lends: u8)
+ /// A train passes a waypoint on an entry of its piece, which ends at a node on that piece (`nodes_on`), so the way there and
+ /// on from the best of those nodes is never dearer than the train's. Every node on it counts, not only its two ends: a
+ /// train can stop, turn or branch off partway along it.
+-fn build_aims(net: &Network, c: &CycleRuns, layers: &[Layer], k0: usize, circle: bool, lends: &[u8], bounds: &mut HopBounds) -> Option<(Vec<HopAim>, f64)> {
++#[allow(clippy::too_many_arguments)]
++fn build_aims(net: &Network, c: &CycleRuns, shunt_m: f64, left_out: &[Vec<u32>], layers: &[Layer], k0: usize, circle: bool, lends: &[u8], bounds: &mut HopBounds) -> Option<(Vec<HopAim>, f64)> {
+     let first = *c.runs[0].first()?;
+     let stops: Vec<(usize, StopNodes)> = layers.iter().enumerate().filter_map(|(k, l)| match l {
+         Layer::Stop { stand, .. } => Some((k, [stand.node, stand.serves])),
+@@ -286,24 +418,26 @@ fn build_aims(net: &Network, c: &CycleRuns, layers: &[Layer], k0: usize, circle:
+         let (from, hop0) = if j == 0 { ([first; 2], 0) } else { (stops[j - 1].1, stops[j - 1].0 + 1) };
+         let prev = (j > 0).then(|| stops[j - 1].0);
+         let turn = if end_turns(prev, k0, circle, lends[k]) { 0.0 } else { c.turn_s.change_ends(false) };
++        let turns_at = TurnsAt { lent: lends[k] != 0, shunt_m: shunt_m.to_bits(), stops: left_out.get(j).cloned().unwrap_or_default() };
+         // Rounded down, so that hops with the same way on share a table.
+         let rel = seeds.map(|s| s.map(|x| if x.is_finite() { ((x - least) * 1e6).floor() / 1e6 } else { x }));
+         let base = least + if end { c.turn_s.terminus_s } else { 0.0 };
+-        let mut to: Vec<Seed> = to.into_iter().zip(rel).collect();
++        let mut to = Onward::Stop(to.into_iter().zip(rel).collect());
+         for at in (hop0 + 1..=k).rev() {
+             let Layer::Via((e, ..)) = layers[at - 1] else { unreachable!() };
+-            let table = bounds.table(net, [net.edge_a[e as usize], net.edge_b[e as usize]], &to, turn);
+-            let on: Vec<Seed> = net.nodes_on(e).map(|n| (n, [0, 1].map(|s| table.borrow_mut().time(net, (n, s))))).collect();
+-            aims[at] = Some((table, base));
++            let table = bounds.table(net, [net.edge_a[e as usize], net.edge_b[e as usize]], &to, turn, &turns_at);
++            let on: Vec<u32> = net.nodes_on(e).collect();
++            aims[at] = Some((Rc::clone(&table), base));
+             // (a waypoint on track joined to nothing is the search's to refuse, which says how far trains get)
+-            if on.iter().any(|x| x.1.iter().any(|t| t.is_finite())) {
+-                to = on;
++            let joined = table.borrow_mut().reaches(net, &on);
++            if joined {
++                to = Onward::Waypoint(on, table);
+             }
+         }
+-        let table = bounds.table(net, from, &to, turn);
++        let table = bounds.table(net, from, &to, turn, &turns_at);
+         let at_stop = c.turn_s.change_ends(true);
+         seeds = from.map(|n| {
+-            let [a, b] = table.borrow_mut().leaving(net, n).map(|x| x + base);
++            let [a, b] = table.borrow_mut().leaving(net, n, at_stop).map(|x| x + base);
+             [b.min(a + at_stop), a.min(b + at_stop)]
+         });
+         aims[hop0] = Some((table, base));
+@@ -399,23 +533,73 @@ pub(super) fn undirected_steps(&self, n: u32, mut visit: impl FnMut(PathEntry, f
+             step(e, k, 1, ix);
+         }
+     }
++
++    /// Every entry arriving at node `n`.
++    pub(super) fn into_node(&self, n: u32) -> Vec<PathEntry> {
++        let mut out = vec![];
++        self.undirected_steps(n, |p, _| {
++            for t in self.piece_tracks(path_edge(p)) {
++                let q = with_field(self.track_entry(t, 1 - path_dir(p)), part_field(p));
++                if self.path_nodes(q).1 == n && self.entry_d(q).is_some() {
++                    out.push(q);
++                }
++            }
++        });
++        out.sort_unstable();
++        out.dedup();
++        out
++    }
++
++    /// Whether some train may turn round at node `n`, away from its hop's own stop: at a track end, at a platform where a
++    /// run's end lends its turnaround (`lent`), or `shunt_m` in past a switch. A shunting train passes waypoints on its way
++    /// in, which count at the nodes of their pieces (`build_aims`), so every node that near a switch is one. Only metres
++    /// count, so it errs towards yes.
++    fn may_reverse(&self, n: u32, lent: bool, shunt_m: f64) -> bool {
++        use std::cmp::Reverse;
++        if self.turn_end(n) || (lent && self.into_node(n).into_iter().any(|p| self.turn_point(p))) {
++            return true;
++        }
++        let mut best = HashMap::from([(n, 0.0)]);
++        let mut open = BinaryHeap::from([Reverse((0u64, n))]);
++        while let Some(Reverse((bits, at))) = open.pop() {
++            let metres = f64::from_bits(bits);
++            if best[&at] != metres {
++                continue;
++            }
++            if self.into_node(at).into_iter().any(|p| self.shunts_from(p).next().is_some()) {
++                return true;
++            }
++            self.undirected_steps(at, |p, _| {
++                let (m, far) = (self.path_nodes(p).1, metres + self.entry_len(p));
++                if far <= shunt_m && best.get(&m).is_none_or(|&b| far < b) {
++                    best.insert(m, far);
++                    open.push(Reverse((far.to_bits(), m)));
++                }
++            });
++        }
++        false
++    }
++
+     /// Never more than a line's cycle costs, s, on existing track or over new crossovers (`build_aims`): the sum over its
+     /// trips, a loop's laps both of the cheaper kind it may run. None where some stop can't be reached.
+     pub fn cycle_floor(&self, c: &CycleRuns) -> Option<f64> {
+-        HopBounds::with(self, |bounds| self.cycle_floor_in(c, bounds))
++        HopBounds::with(self, |bounds| self.cycle_floor_in(c, &[], bounds))
+     }
+ 
+-    pub(super) fn cycle_floor_in(&self, c: &CycleRuns, bounds: &mut HopBounds) -> Option<f64> {
++    /// `left_out`: for each hop, in order, the stations where a trip may make a stop that `c` leaves out there.
++    pub(super) fn cycle_floor_in(&self, c: &CycleRuns, left_out: &[Vec<u32>], bounds: &mut HopBounds) -> Option<f64> {
++        // (over all the runs, as the search has it: each lap alone would give its own)
++        let shunt_m = self.shunt_m(&c.runs);
+         let (trips, kinds) = trips(c);
+         kinds.iter()
+-            .filter_map(|&circle| trips.iter().map(|t| Trip::new(self, t, false, circle, bounds).map(|t| t.floor)).sum::<Option<f64>>())
++            .filter_map(|&circle| trips.iter().map(|t| Trip::new(self, t, shunt_m, left_out, false, circle, bounds).map(|t| t.floor)).sum::<Option<f64>>())
+             .min_by(f64::total_cmp)
+     }
+ 
+     /// `cycle_floor` for line `line` running `order` out and back with the stop `new` put in, before its runs are filled
+     /// in: the least of the ways its runs may make that stop. Another stop between the ends counts only where `both_ways`
+-    /// says both runs make it at its own station. None for a loop, whose floor needs its runs (`Placed::floor`).
+-    pub fn order_floor(&self, line: u32, order: &[u32], both_ways: impl Fn(u32) -> bool, new: &NewStop) -> Option<f64> {
++    /// says both runs make it at its own station; for any other, trains may turn round at `stands`, where they may make it. None for a loop, whose floor needs its runs (`Placed::floor`).
++    pub fn order_floor(&self, line: u32, order: &[u32], both_ways: impl Fn(u32) -> bool, stands: impl Fn(u32) -> Vec<u32>, new: &NewStop) -> Option<f64> {
+         if order.len() < 2 || stops_closed(order) {
+             return None;
+         }
+@@ -425,22 +609,35 @@ pub fn order_floor(&self, line: u32, order: &[u32], both_ways: impl Fn(u32) -> b
+         let motion = self.run_type([order, &[]], self.line_pick[line as usize]).spec().motion();
+         let turn_s = self.stands_on(line, [order, &[]]).into();
+         ways.iter().filter_map(|way| {
+-            let run = |r: usize| -> Vec<RunStop> {
+-                order.iter().enumerate().filter_map(|(i, &s)| {
+-                    if s == new.station {
+-                        return way[r];
++            let mut left_out = vec![];
++            let mut run = |r: usize| -> Vec<RunStop> {
++                let (mut stops, mut skipped) = (vec![], vec![]);
++                for k in 0..=last {
++                    let i = if r == 0 { k } else { last - k };
++                    let s = order[i];
++                    let made = if s == new.station {
++                        way[r]
++                    } else {
++                        (i == 0 || i == last || (both_ways(s) && !(self.node_ok(s) && self.way_limited(s)))).then(|| RunStop::auto(s))
++                    };
++                    let Some(stop) = made else {
++                        skipped.extend(stands(s));
++                        continue;
++                    };
++                    if !stops.is_empty() {
++                        left_out.push(std::mem::take(&mut skipped));
+                     }
+-                    let counts = i == 0 || i == last || (both_ways(s) && !(self.node_ok(s) && self.way_limited(s)));
+-                    counts.then(|| RunStop::auto(s))
+-                }).collect()
++                    stops.push(stop);
++                }
++                stops
+             };
+-            let (out, mut back) = (run(0), run(1));
+-            back.reverse();
++            let (out, back) = (run(0), run(1));
+             let [out_at, back_at] = [&out, &back].map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>());
+-            self.cycle_floor(&CycleRuns {
++            let c = CycleRuns {
+                 runs: [&out_at, &back_at], motion, vias: [&[], &[]], one_way: false, tram: self.stops_tram(&out_at), line: Some(line), turn_s,
+                 exact: [&out, &back], lap: LapMode::Either, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]],
+-            })
++            };
++            HopBounds::with(self, |bounds| self.cycle_floor_in(&c, &left_out, bounds))
+         }).min_by(f64::total_cmp)
+     }
+ }
+diff --git a/trainworld/sim/src/track/net/cycle.rs b/trainworld/sim/src/track/net/cycle.rs
+index 6150f7b7b..b0e67b102 100644
+--- a/trainworld/sim/src/track/net/cycle.rs
++++ b/trainworld/sim/src/track/net/cycle.rs
+@@ -852,7 +852,7 @@ fn run(&self, layer: usize) -> usize {
+     /// reverse `shunt_m` in.
+     #[allow(clippy::too_many_arguments)]
+     fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, shunt_m: f64, prefs: bool, any_room: bool, circle: bool, mirror: &[LapBan], fixed: &[Candidate], bounds: &mut HopBounds) -> Option<Pass<'a>> {
+-        let Trip { layers, k0, lends, aims, .. } = Trip::new(net, c, prefs, circle, bounds)?;
++        let Trip { layers, k0, lends, aims, .. } = Trip::new(net, c, shunt_m, &[], prefs, circle, bounds)?;
+         let plats = bounds.plats_of(net, &layers);
+         let first_stop = layers.iter().position(|l| matches!(l, Layer::Stop { .. }))?;
+         let last_stretch = layers.iter().enumerate().rev().filter(|(_, l)| matches!(l, Layer::Stop { .. })).nth(1).map_or(0, |(k, _)| k + 1);
+@@ -1061,21 +1061,8 @@ fn last_stop(&self, served: usize) -> (usize, usize, usize, bool) {
+         (run, stop, next, turn)
+     }
+ 
+-    /// Every entry arriving at node `n`.
+     fn into_node(&self, n: u32) -> Vec<PathEntry> {
+-        let net = self.net;
+-        let mut out = vec![];
+-        net.undirected_steps(n, |p, _| {
+-            for t in net.piece_tracks(path_edge(p)) {
+-                let q = with_field(net.track_entry(t, 1 - path_dir(p)), part_field(p));
+-                if net.path_nodes(q).1 == n && net.entry_d(q).is_some() {
+-                    out.push(q);
+-                }
+-            }
+-        });
+-        out.sort_unstable();
+-        out.dedup();
+-        out
++        self.net.into_node(n)
+     }
+ 
+     fn stop_layers(&self) -> Vec<usize> {
+@@ -1617,7 +1604,7 @@ fn route_cycle_search(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap:
+             };
+             #[cfg(test)]
+             if let Some((p, _)) = found.as_ref().filter(|_| bound_mode() != Bound::On) {
+-                let (floor, cost) = (self.cycle_floor_in(c, bounds), p.cycle.cost_s);
++                let (floor, cost) = (self.cycle_floor_in(c, &[], bounds), p.cycle.cost_s);
+                 assert!(floor.is_some_and(|f| f <= cost + 1e-5), "floor {floor:?} over a trip of {cost} on line {:?}", c.line);
+             }
+             found
+diff --git a/trainworld/sim/src/track/wasm/stop_edit_tests.rs b/trainworld/sim/src/track/wasm/stop_edit_tests.rs
+index b5269ec06..8ab50d369 100644
+--- a/trainworld/sim/src/track/wasm/stop_edit_tests.rs
++++ b/trainworld/sim/src/track/wasm/stop_edit_tests.rs
+@@ -252,7 +252,7 @@ fn t7618_a_bound_drops_no_winner() {
+                 assert!(filled.contains(&won), "{tag}: won {won} not in filled {filled:?}");
+             }
+             for (i, floor) in places.floors().unwrap().into_iter().enumerate().filter(|&(i, _)| !is_end(i)) {
+-                let without = net.order_floor(s.line, &places.orders[i], |_| true, &NewStop { station: s.stop, ways: vec![[None; 2]] }).unwrap();
++                let without = net.order_floor(s.line, &places.orders[i], |_| true, |_| vec![], &NewStop { station: s.stop, ways: vec![[None; 2]] }).unwrap();
+                 assert!(if tag.starts_with("four") { floor == without } else { floor > without + 1.0 }, "{tag}: place {i}, {floor} over {without}");
+                 if let Some((_, cost, ..)) = super::slot_price::choose_runs_in(net, s.line, &d, std::slice::from_ref(places.line(i).unwrap()), true, None) {
+                     assert!(floor <= cost.cost.secs + 0.001, "{tag}: place {i}, {floor} over its price {cost:?}");
+@@ -503,6 +503,46 @@ fn t7618_a_bound_drops_no_winner() {
+     }
+ }
+ 
++/// Trains from A to B reverse at M past the junction, on track not built yet, where no shunt can: going back they do so at
++/// M's other platform, so the floors for a new stop leave M out, and still allow for a reversal there.
++#[test]
++fn t8125_a_floor_allows_a_reversal_at_a_stop_it_leaves_out() {
++    use crate::track::net::{with_bound, Bound};
++    use crate::track::tests::edge_with;
++    use crate::track::wasm::test_util::scenes;
++    let mut w = world();
++    let [west, junction, far] = [-6000.0, 0.0, 16000.0].map(|x| node(&mut w, x, 0.0, 0));
++    let branch = node(&mut w, -6000.0, -2000.0, 0);
++    for (from, to, by) in [(west, junction, vec![]), (junction, far, vec![]), (branch, junction, vec![(-2000.0, 0.0)])] {
++        edge_with(&mut w, from, to, &by, 0, crate::track::tracks::Tracks::new(1), false).unwrap();
++    }
++    let mut a = api();
++    a.w = w;
++    let [st_a, new, m, other, b] = [(-5000.0, 0.0, "A"), (-3000.0, 0.0, "N"), (3000.0, 0.0, "M"), (3300.0, 0.0, "M2"), (-5000.0, -1500.0, "B")].map(|(x, y, name)| {
++        let e = scenes::piece_near(&a, x, y);
++        assert_eq!(a.add_station(3, e, x, y, 120, name.into()), 0, "{}", a.issues());
++        scenes::station_named(&a, name)
++    });
++    assert_eq!(a.link_stations(m, other), 0, "{}", a.issues());
++    let s = one_way_line(a, &[st_a, m, b], new);
++    let net = &s.a.w.net;
++    let mut d = net.line_data(s.line).unwrap();
++    d.circuit.change_stop(1, 1, |x| *x = crate::track::runs::RunStop { serves: m, ..crate::track::runs::RunStop::pinned(other, x.side, None) });
++    let cx = crate::track::complexes::ComplexesOnce::new();
++    let places = stop_places::StopPlaces::new(net, s.line, &d, new, &cx);
++    let mut priced = 0;
++    for (i, floor) in places.floors().unwrap().into_iter().enumerate() {
++        let line = places.line(i).unwrap();
++        if let Some((_, cost, ..)) = super::slot_price::choose_runs_in(net, s.line, &d, std::slice::from_ref(line), true, None) {
++            assert!(floor > 0.0 && floor <= cost.cost.secs + 0.001, "place {i}, {floor} over its price {cost:?}");
++            priced += 1;
++        }
++    }
++    assert!(priced > 0, "premise: some place has a route");
++    let [on, off, _] = [Bound::On, Bound::Off, Bound::Check].map(|bound| with_bound(bound, || places.choose(&[], true).unwrap().0));
++    assert_eq!(on, off);
++}
++
+ /// Clicks a platform trains can't come to: no place is priced, and the stop goes in where it is nearest, with no route.
+ fn click_out_of_reach(s: &mut OneWayStop, side: u32, want: [&str; 2], tag: &str) {
+     use crate::track::net::{with_bound, Bound};
+diff --git a/trainworld/sim/src/track/wasm/stop_places.rs b/trainworld/sim/src/track/wasm/stop_places.rs
+index 57b49525e..d35cbf8a8 100644
+--- a/trainworld/sim/src/track/wasm/stop_places.rs
++++ b/trainworld/sim/src/track/wasm/stop_places.rs
+@@ -118,6 +118,14 @@ pub(super) fn floors(&self) -> Option<Vec<f64>> {
+         }
+         // A stop the line passes one way, or makes at another station of its complex, may be no part of both ways.
+         let both_ways = |s: u32| d.circuit.runs().iter().all(|r| r.iter().any(|x| x.node == s && x.serves == s));
++        // Where `autofill_in` may have a run make stop `s`.
++        let stands = |s: u32| {
++            let stored = d.circuit.runs().iter().flatten().filter(|x| x.serves == s).map(|x| x.node);
++            let mut at: Vec<u32> = stored.chain([s]).chain(net.complexes_in(self.cx).members(s)).collect();
++            at.sort_unstable();
++            at.dedup();
++            at
++        };
+         let at = Some(RunStop::auto(self.new.station));
+         (!stops_closed(&d.stops)).then(|| {
+             self.orders.iter().zip(&self.run_of).map(|(o, &r)| {
+@@ -127,7 +135,7 @@ pub(super) fn floors(&self) -> Option<Vec<f64>> {
+                     Some(_) => { single = NewStop { station: self.new.station, ways: vec![[None, at]] }; &single }
+                     None => &self.new,
+                 };
+-                net.order_floor(self.id, o, both_ways, new_stop).unwrap_or(0.0)
++                net.order_floor(self.id, o, both_ways, stands, new_stop).unwrap_or(0.0)
+             }).collect()
+         })
+     }
