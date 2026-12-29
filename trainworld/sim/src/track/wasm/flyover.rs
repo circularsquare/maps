@@ -190,12 +190,12 @@ fn set_radii(verts: &mut [Pi], scaled: bool, cap: f64, floor: f64) -> Option<geo
 type FlyoverPlan = (Vec<Op>, Vec<u32>, Vec<u32>, Line);
 
 /// T-8221: where the route `re` drawn from junction `j` ends a level or more from there: the first level that way, and the
-/// piece with that level's ramp moved toward `j`, `per_level` m long. It starts where the route is GAP off the main (`fwd`
-/// its piece ahead), or where it was drawn if that is nearer, or past that where it clears other track with the fewest
-/// crossings on one level, and reaches its level no later than drawn; so it has no more of those than drawn. The rest of a ramp of more levels stays where it was
-/// drawn. None where it has no such place.
-pub(super) fn early_ramp(net: &Network, [j, re, fwd]: [u32; 3], rside: u8, per_level: geom::Ramps) -> Option<(Lv, EdgeData)> {
-    let mut d = net.edge_data(re)?;
+/// piece with that level's ramp moved toward `j`, at each of `lengths` that has a place, best first
+/// (`heights::clear_places`). It starts where the route is GAP off the main (`fwd` its piece ahead), or where it was drawn if
+/// that is nearer, or past that where it clears other track with the fewest crossings on one level, and reaches its level no
+/// later than drawn; so it has no more of those than drawn. The rest of a ramp of more levels stays where it was drawn.
+pub(super) fn early_ramp(net: &Network, [j, re, fwd]: [u32; 3], rside: u8, lengths: &[geom::Ramps]) -> Option<(Lv, Vec<EdgeData>)> {
+    let d = net.edge_data(re)?;
     let (line, len, level) = (net.edge_line(re), net.edge_len[re as usize], net.node_level[j as usize]);
     // as walked from `j`, which a route drawn into the main ends at
     let back = d.a != j;
@@ -223,22 +223,27 @@ pub(super) fn early_ramp(net: &Network, [j, re, fwd]: [u32; 3], rside: u8, per_l
         start += 5.0;
     }
     let start = start.min(s0);
-    ramps[0] = LaidRamp::new(start, start + per_level.per_level.min(drawn), meet);
+    ramps[0] = LaidRamp::new(start, start + drawn, meet);
     if first.to != meet {
         ramps.insert(1, LaidRamp::new(s0 + drawn, s1, first.to));
     }
-    let line = Line { ramps: turned(level, ramps), ..net.edge_line(re) };
+    let line = Line { ramps: turned(level, ramps.clone()), ..net.edge_line(re) };
     let mut old = heights::with_starts(from, &line.ramps);
     old.remove(if back { old.len() - 1 } else { 0 });
     let mut room = super::bridges::room_on(net, re, &line, &old, &BTreeSet::new());
     // past the main, and never later than drawn
     let reached = s0 + drawn;
     room.taken.extend(if back { [[len - start, len], [0.0, len - reached]] } else { [[0.0, start], [reached, len]] });
-    d.ramps = heights::clear_of(from, len, vec![(per_level, line.ramps)], &room)?.0;
-    if per_level != net.edge_ramps(re) {
-        d.ramp = super::draw::stored_ramp(per_level.per_level.round() as u16, d.kind);
-    }
-    Some((meet, d))
+    let tries = lengths.iter().map(|&r| {
+        let mut ramps = ramps.clone();
+        ramps[0] = LaidRamp::new(start, start + r.per_level.min(drawn), meet);
+        (r, turned(level, ramps))
+    });
+    let places = heights::clear_places(from, len, tries.collect(), &room).into_iter().map(|(ramps, r)| {
+        let ramp = if r == net.edge_ramps(re) { d.ramp } else { super::draw::stored_ramp(r.per_level.round() as u16, d.kind) };
+        EdgeData { ramps, ramp, ..d.clone() }
+    });
+    Some((meet, places.collect()))
 }
 
 /// Build the ops for one flyover candidate: split the route at J3, narrow its J side to one-way
@@ -404,8 +409,10 @@ impl TrackApi {
         let level = net.node_level[i];
         if one_piece {
             let (now, kind) = (net.edge_ramps(re), net.edge_kind[re as usize]);
-            for m in super::bridges::ramp_tries(self.route_kmh, kind).into_iter().filter(|&m| m as f64 <= now.per_level) {
-                let Some((meet, d)) = early_ramp(&self.w.net, [j, re, fwd], rside, geom::Ramps::of(m, kind)) else { continue };
+            let lengths = super::bridges::ramp_tries(self.route_kmh, kind).into_iter().filter(|&m| m as f64 <= now.per_level);
+            let lengths: Vec<_> = lengths.map(|m| geom::Ramps::of(m, kind)).collect();
+            let (meet, places) = early_ramp(net, [j, re, fwd], rside, &lengths).unwrap_or((level, vec![]));
+            for d in places {
                 let op = Op::Edge { id: re, data: Some(d) };
                 let Ok(inv) = self.w.sketch(op.clone(), true) else { continue };
                 let net = &self.w.net;

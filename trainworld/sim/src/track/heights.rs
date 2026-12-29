@@ -260,16 +260,18 @@ pub fn moved_clear(from: Lv, ramps: &[LaidRamp], len: f64, tries: Vec<(Ramps, Ve
 }
 
 /// A line's ramps moved along it so that all track it crosses is on one level with it or a full level away, and the length
-/// they have: the fewest crossings on one level, then the longest ramps, then the nearest place. `tries`: the lengths they
-/// may have, longest first, each with the ramps where it starts from. None where there is no such place.
+/// they have: the best of `clear_places`. None where there is no such place.
 pub fn clear_of(from: Lv, len: f64, tries: Vec<(Ramps, Vec<LaidRamp>)>, room: &Room) -> Option<(Vec<LaidRamp>, Ramps)> {
-    let mut best: Option<(usize, Vec<LaidRamp>, Ramps)> = None;
-    for (r, laid) in tries {
-        if let Some((n, laid)) = room.placed(from, laid, len).filter(|p| best.as_ref().is_none_or(|b| p.0 < b.0)) {
-            best = Some((n, laid, r));
-        }
-    }
-    best.map(|(_, laid, r)| (laid, r))
+    clear_places(from, len, tries, room).into_iter().next()
+}
+
+/// `clear_of` at each length that has a place, best first: the fewest crossings on one level, then the longest ramps, each
+/// at its nearest place. `tries`: the lengths they may have, longest first, each with the ramps where it starts from.
+pub fn clear_places(from: Lv, len: f64, tries: Vec<(Ramps, Vec<LaidRamp>)>, room: &Room) -> Vec<(Vec<LaidRamp>, Ramps)> {
+    let placed = tries.into_iter().filter_map(|(r, laid)| room.placed(from, laid, len).map(|(n, laid)| (n, laid, r)));
+    let mut out: Vec<_> = placed.collect();
+    out.sort_by_key(|p| p.0);
+    out.into_iter().map(|(_, laid, r)| (laid, r)).collect()
 }
 
 /// What `clear_of` tries for `ramps`, laid as `now` says: them, and them laid again about their middles at each other one of

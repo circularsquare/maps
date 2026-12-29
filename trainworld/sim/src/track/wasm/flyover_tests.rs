@@ -319,8 +319,8 @@ fn t8221_flyovers_go_to_the_branchs_level() {
     }
 
     // A double beside the main on the main's level, which the branch crosses on one level as drawn: one ramp on each leg,
-    // under it where a ramp of the first length fits before it.
-    for (y, crossed) in [(40.0, 1), (100.0, 0), (300.0, 0)] {
+    // under it, though 40 m away only a ramp shorter than the drawn one fits before it.
+    for y in [40.0, 100.0, 300.0] {
         let mut a = world(true);
         let main = double(&mut a, free(-3000.0, 0.0), free(5000.0, 0.0));
         double(&mut a, free(-1000.0, y), free(5000.0, y));
@@ -331,7 +331,7 @@ fn t8221_flyovers_go_to_the_branchs_level() {
         assert_eq!((a.add_route(&line, &[], 2, true), a.route_flyovers_flat()), (0, 0), "{}", a.issues());
         let (leg, j) = (a.route_flyover_edges[1], junction_near(&a, 1000.0, 0.0));
         let rest = from_main(&a, a.route_flyover_edges[0], other_end(&a, leg, j));
-        assert_eq!((levels(&from_main(&a, leg, j)), rest.len(), flat_crossings(&a)), (vec![-1], 0, crossed), "a double {y} m beside the main");
+        assert_eq!((levels(&from_main(&a, leg, j)), rest.len(), flat_crossings(&a)), (vec![-1], 0, 0), "a double {y} m beside the main");
     }
 
     // The moved ramp starts no nearer the main than where the route is 12 m off it, though a place 150 m nearer would keep
@@ -346,7 +346,8 @@ fn t8221_flyovers_go_to_the_branchs_level() {
     let at_j = || (0..3).map(|k| (p.end[k] >> 1, p.side[k]));
     let side = at_j().find(|x| x.0 == e).unwrap().1;
     let ahead = at_j().find(|x| x.0 != e && x.1 == side).unwrap().0;
-    let (level, d) = flyover::early_ramp(net, [j, e, ahead], side, geom::Ramps::of(200, net.edge_kind[e as usize])).unwrap();
+    let (level, d) = flyover::early_ramp(net, [j, e, ahead], side, &[geom::Ramps::of(200, net.edge_kind[e as usize])]).unwrap();
+    let d = &d[0];
     assert_eq!((level, d.ramps.len(), d.ramps[0].span().0.round()), (Lv::of(-1), 1, 302.0), "{:?}", d.ramps);
 
     // Too short for a 200 m ramp before J3: a shorter one, and the preview marks it where it is laid.
