@@ -1,5 +1,7 @@
 # T-8085 plan: the finished line layout's working arrays go
 
+**Call made mid-build, 12-28 23:09 (orchestrator, answering t8085's question 1):** I'm running it now from your tree; don't run it yourself. Finish the note's part on the workers' empty WASM and report; leave one line in the note, 'Measured by the orchestrator: ...', which I fill in. Question: "T-8085 close check wants the missing t8085-drop-layout proof. The launch Decision reserved measurement for you and forbade extra measuring. Should I now run node trainworld/checks/memory-breakdown.mjs big --snap --label t8085-drop-layout once and compare it here, or are you running it? I recommend I run it now if you have not started it, to satisfy Proof without duplicating the run."
+
 By Astra, 2026-12-28, on a fresh measurement of the big save.
 
 ## T-8085 — settled big save
