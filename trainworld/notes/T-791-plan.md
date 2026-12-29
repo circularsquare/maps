@@ -1,61 +1,72 @@
 # T-791 plan: more jobs where jobs are already dense
 
-World data, 2026-12-29. Replaces the plan that wasn't built (10 million people threshold). Anita's yes 12-29; full strength is the orchestrator's pick. Evidence: `T-791.md`. The run: `big-data-run.md`. One landing, one builder, pipeline files and one gate limit.
-**Measured** = read-only replay of 257 of the 4,352 zones on 12-29, one core (`../artifacts/trainworld/scratch/bigrun/`: `inplace.py`, `inplace.json`, `ana.py`). **Needs a run** marks what isn't measured.
+**What changed (12-29, after `T-791-check.md`):** jobs are worked out afresh; the ratio is gone, since the drift behind it was a fault in my replay script. Guests keep their jobs, the order before the solve is fixed, one distance rule covers all routed drives, errands work on merged packs, and the gate's place limit stays at 1%.
+
+World data. Anita's yes 12-29; full strength is the orchestrator's pick. Evidence: `T-791.md`. The run: `big-data-run.md`. One landing, one builder. **To run** = waits until T-8259 has landed.
 
 ## The rule
 **An OpenStreetMap job place counts 1 + D / 10,000, D being the jobs per km2 around it. The OSM part is then scaled back to its share of all jobs.**
-- It holds where all of a zone's jobs come from the proxy. That is the existing `capped=True` case, so there is no new flag, size threshold, city list or Moscow exception.
-- D is the proxy's own first pass (the three parts before any cap, times the zone's jobs), smoothed by a 2 km Gaussian. The new pack's jobs are never fed back in, so building twice gives the same answer.
+- It holds where a zone's jobs come from the proxy alone, the existing `capped=True` case. No new flag, size threshold or city list.
+- D is the proxy's own first pass (the three parts before any cap, times the zone's jobs), smoothed by a 2 km Gaussian. The result is never fed back in, so building twice gives the same answer.
+
+## The drift is solved
+The check was right. `inplace.py` looked up a building cell only under its own index or its parent's, so it lost the jobs of cells merged with a neighbour and spread them by population. Replayed without the factor, each cell placed by its 2 km zone:
+
+| Zone | Old mapping, off | Jobs it dropped | By 2 km zone, off |
+|---|---|---|---|
+| Verona (no signal cache) | 11.1% | 14.5% | 0.010% |
+| Montreal (no signal cache) | 8.1% | 10.6% | 0.001% |
+| Lethbridge | 8.0% | 10.2% | 0.007% |
+| Geelong | 9.1% | 11.5% | 0.000% |
+
+("Off" = share of jobs in another 2 km zone than in today's pack, before airport staff.) So the proxy still gives today's jobs from the files on disk, with or without a signal cache. Fresh needs no more code than the ratio: both need the cell mapping, the guest mask and the airport step. **Build it fresh.**
 
 ## Code
-1. **`tier0.job_shares`, capped only:** after the three shares are made and before the cell cap, `s_osm *= f`, then `s_osm` is scaled back to its sum. What the place cap took off stays off. The cell cap (500 x the square root of jobs in thousands) then holds as today: with the factor after the cap, 13 of 285 zones passed 600; before it, none did.
-2. **`tier0.jobs_from`** goes through `job_shares` in both cases. Its second copy of the blend is deleted. Uncapped results stay byte-equal.
-3. **The jobs source text** says the rule was applied. That text is the only record of which packs have it.
-4. **Shipped packs take it at their next solve**, as they take a new work-from-home share (`work_from_home.put_at_share`, called in `world_run.solve_staged` before the snapshot). A sibling call finds the unit's proxy packs whose source text lacks the rule and rewrites them inside the solve's stage. A fault leaves the live packs alone. No new runner.
-   - Work the proxy out twice on resolution 9 cells, with and without the factor. Sum both to the pack's own cells. Multiply today's jobs by the ratio and scale to today's total.
-   - Then `enrich_airports.airport_staff`; `commute_work` = jobs x (1 - the header's home share); `zone_work` and `zone_col` to match; errand and leisure jobs again by `everyday_fallback` or the country's own source.
-   - `everyday_pack` refuses merged packs today (`tier0.py:1012`): it gets the same in-place path T-8259 gave universities. Packs with a fine copy go through `merge_cells`, as `put_at_share` does.
-5. **`market_drives.zone_centres` keeps a place's stored zone centres while none has moved 1 km** and the zone count is the same. Today a 1 m move gives a new hash and every place within 400 km is routed again. This rule moves nearly all of them: about 8 hours in all (4-6 s a place in the 12-21 and 12-24 logs), and China alone would pass the step's 60-minute limit, as it did on 12-16. Largest centre move measured: 0.70 km (Ho Chi Minh City); 3 of 257 zones pass 0.5 km. The lie: road detours are measured from a point up to 1 km off.
+1. **`tier0.job_shares`, capped only:** after the three shares and before the cell cap, `s_osm *= f`, then scaled back to its sum. What the place cap took off stays off.
+2. **`tier0.jobs_from`** goes through `job_shares` in both cases; its second copy of the blend goes. Uncapped results stay byte-equal.
+3. **`tier0.host_people_and_jobs`** is split: its jobs half takes the people as given, so a build and the step below share it.
+4. **New step `tier0.py <ids> --jobs`**, for a proxy pack whose jobs source text lacks the rule (that text is the only record of who has it):
+   - Building volumes and job places on resolution 9 cells: the signal cache, else worked out from the tiles and the job-place list by a helper cut out of `signals()`. No people, water mask or OSM extract is read.
+   - Each such cell goes to a pack cell **inside its own 2 km zone**: itself, else its parent, else the nearest. Zone sums are exact, and the solve reads only those. People are the pack's.
+   - **Guests** (St. Gallen, Cadiz, Lleida and Ravenna hold Liechtenstein, Gibraltar, Andorra and San Marino): pack cells where `cfg["guests"].unit_at` finds a guest keep today's jobs untouched. The rule runs on the host's cells with the host's total. Nice, with Monaco, has published counts and is out.
+   - `airport_staff` once, after the proxy, on the pack cells' own points, so lengths match. It never lowers an airport.
+   - `commute_work` = jobs x (1 - the header's home share). Total jobs and `commute_home` don't move.
+   - **Errands and leisure:** the step sums its own OSM shop and leisure weights to the pack cells and hands them to `everyday_pack(city, osm=...)`. With them given, that function allows a merged pack and never calls `osm_on_cells`. One path for merged, fine, cached and uncached.
+   - `zone_work`, `zone_row` and `zone_col` are not touched or repaired.
+5. **Order, in `world_run.solve_staged`, inside the stage, before its snapshot:** `put_at_share` as today; the pre-solve rates; undo the merge of packs with a fine copy; `tier0 --jobs`; merge them again; snapshot; then as today undo, solve, merge, re-gate. `put_at_share` already does its own change this way. The rates move ahead of the rewrite, so the re-gate compares with the pack as players have it.
+   - It can't go later. The re-gate's `own_pack_unchanged` fails a pack when anything but its gravity changed since the snapshot.
+   - The first merge would stop on `read_pack.check_gravity`, because jobs have moved and the balance hasn't been made yet. So `merge_cells --unsolved` skips only the balance test. The solve then writes the balance, and the merge and the re-gate after it check in full. An unbalanced pack never leaves the stage.
+6. **`market_drives.build`:** right after the rows are read, a place takes back its stored own centre and stored zone centres when none has moved 1 km and the zone count is the same. Pairs, zone hashes, the check at line 763 and the table's ratios then all use the stored points. The lie: road detours are measured from points up to 1 km off.
+7. **`checks/pack_gate.py`, `--joint`:** a proxy pack is also judged on `top_cell_jobs`, `top_cell_jobs_vs_size` and `top_zone_jobs_share`. Today the re-gate skips them because a solve never moved jobs.
 
-**Why the ratio, and not the proxy afresh.** My replay without the factor differs from today's pack by a median 0.7% of jobs at 2 km, over 2% in 56 of 257 zones and 8% at most (Verona, Geelong, Lethbridge, Montreal). Airport staff explain little of it. Not the blend: it matches the pack's text. **The cause isn't known.** The ratio moves only what Anita agreed to. A later full rebuild of such a zone will still bring the drift, as it would today.
+## Routed drives: how many places route anew
+- None, as long as no place moves 1 km. As the code stands: all 4,319 in the run plus every place within 400 km of one, about 8 hours, and China would hit the step's 60-minute limit.
+- Not settled: how many do move 1 km. Geelong's own centre moves 0.32 km. My earlier 0.70 km maximum used the faulty mapping and only looked at zone centres. One place that passes 1 km also makes its neighbours within 400 km route again. **To run:** the count over the 257 sample zones.
 
-## The place cap (0.75% of jobs for one mapped place)
-- It sits in the signal cache, before the factor. **With the factor, 109 of 257 zones have a place over 0.75%, and 5 over the gate's 1% limit:** Quanzhou 1.28%, Anshan 1.23%, Kanpur 1.09%, Xichang 1.04%, Taizhou 1.04%. At most about 85 zones of 4,352 (the sample leans to big cities).
-- Holding each cell at 0.75% didn't help: these five are the same with it, since a large mapped area covers many cells.
-- **Choice:** the cap stays on a place's mapped size. `osm_signal_line` reports the share with the factor, so the gate reads the true figure, and `osm_top_place_jobs_share` goes from 1% to 1.5%. What that lets through: a place at 1-1.5% lifted by a dense surrounding. Without the factor none passes 0.75%. An exact cap needs the place list inside `job_shares`, for a difference of at most half a percent of a city's jobs.
+## The gate's place limit stays at 1%
+- `osm_top_place_jobs_share` asks whether one mapped place is drawn too big. Keep it on the place's own weight, before the factor, where the cap holds it at 0.75%. Then `osm_signal_line` and `pack_gate.py:547` don't change, need no job total or density, and published-count zones aren't touched.
+- It shouldn't run on packs that are only solved again: it reads the map list, which doesn't change. What does change is how many jobs sit together, and code item 7 checks that.
+- With the factor, five of 257 sample zones had a place over 1% (Quanzhou 1.28%; old mapping). That is now for information only.
 
 ## Which zones
-- **In: 4,352 zones, 5.73 billion people**, everything whose jobs source starts "tier 0 proxy".
-- **Out: 598 zones with published workplace counts.** US 237, Brazil 178, Mexico 105, Japan 41, Germany 11, UK 9, France 7, New Zealand 6, Shanghai, Hong Kong, Singapore, Toronto. The published count already fixes each district, block or address.
-- Worth a later look, not in this landing: 20 of those zones where one published unit can be a whole big city, so the proxy alone decides its centre: 11 German, 7 French, Shanghai, Hong Kong. Not measured.
-- Guest countries inside a zone (Monaco, Andorra) keep their own uncapped spread.
-
-## Signal caches and OpenStreetMap files
-- Signal cache: 2,098 zones have it, 2,254 don't. **All 4,352 still have their OSM job-place list, and every GHSL building tile the 2,254 need is on disk. No download.**
-- Without the cache, only the building volumes and job places are worked out again. People come from the pack. No water mask or extract is read. About 1.3 s a zone, 0.8 s with the cache, plus reading the pack.
-- 3 zones stopped my replay on a self-crossing outline (Kolkata, Kuwait, one in the UK): `shapely.make_valid` first.
-- Optional and not advised: 2,246 of the lists are older and don't mark industrial land, which should count a quarter. Refreshing them means up to 257 OSM files, largest groups India (752 zones), Pakistan (190), Indonesia (116), Germany (62). Sizes are known for 35 files: 10.3 GB; the rest aren't in the logs. They stay as they are until a zone is rebuilt.
-
-## Airports
-Airport staff are apart from the proxy: `airport_staff` runs after it, tops the land within 3 km up to the staff figure, and never takes jobs away from an airport that has more. Istanbul Airport's -38% came from a replay without that step. In the run its jobs can fall only as far as its staff figure. **Needs a run:** the final Istanbul figure.
+- **In the run: 4,319 zones, 5.71 billion people.** Code covers all 4,352 proxy zones.
+- **33 proxy zones have no neighbour and so no joint solve** (23 million people: Lagos, Cyprus, Mallorca, Tenerife, Malta, Iceland's capital, nine remote Indonesian zones and others). `world_run solve` doesn't touch them. They take the rule at their next rebuild.
+- **Out: 598 zones with published workplace counts**, Shanghai, Hong Kong, the US and Japan among them.
+- Signal cache: 2,098 have it, 2,254 don't. All have their job-place list, and the building tiles are on disk. **No download.** 2,246 lists are older and don't mark industrial land; they stay so until a rebuild.
+- Airport staff for packs built before that step may ask Wikidata for a passenger count not in the cache (Verona does). A small query, no file. Fill it before each batch.
 
 ## Tests (`trainworld/pipeline`)
-- New `test_job_density.py`: OSM share unchanged by the factor; even density changes nothing; two equal places, the one in the denser area gets more; the cell cap holds after the factor; uncapped `jobs_from` byte-equal to before.
-- In-place step on a small merged fixture and one with a fine copy: total jobs, people, `commute_home` and every unrelated array equal; `commute_work` and `zone_work` agree; `read_pack.check` passes; a second run changes nothing; a pack with published jobs is left alone; an airport ends at or above its staff figure.
-- `market_drives`: a 900 m move keeps the stored centres, 1,100 m or a new zone count doesn't.
-- No existing expected result should change except the gate limit's. If `test_guests.py` or another does, stop and report it.
+- New `test_job_density.py` (cites `docs/country-data.md` "Jobs"): OSM share unchanged by the factor; even density changes nothing; of two equal places the denser area's gets more; the cell cap holds; uncapped `jobs_from` byte-equal.
+- The step with the factor off gives back a pack's jobs by zone, on a merged fixture with a parent split between two zones, a cell joined to a neighbour, and no signal cache. With it on: totals, people, `commute_home`, guest cells and unrelated arrays equal; an airport at or above its staff figure; a second run changes nothing; a published-count pack is refused.
+- `merge_cells`: an unbalanced pack merges with `--unsolved` and is still refused without it. `solve_staged`: the order above. `market_drives`: 900 m routes nothing, 1,100 m or a new zone count does. `--joint`: a top cell over the limit fails.
+- No existing expected result should change. If one does, stop and report it.
 
-## Done
-`C:/Users/anita/projects/maps/venv/Scripts/python.exe -m unittest discover -s trainworld/pipeline`, `C:/Users/anita/projects/maps/venv/Scripts/python.exe -m ruff check trainworld/pipeline`, `node trainworld/checks/gates.mjs` (all three pass `worker_allowlist.py --tree t791`). No solve, freeze or live pack. Docs: `docs/country-data.md` "Jobs", `docs/world-run.md` on the solve's stage and routed drives.
-
-## What players see
-- About 2.3% of the jobs in these zones move to another 2 km square (T-791.md). Median in the replay: 0.6% under 0.5M people, 1.2% at 1-2M, 3.9% over 5M; most 8.9%. Homes and totals stay.
-- Lines into centres gain, outer lines lose (estimates, `scratch/t791riders/result.md`): Seoul Airport Railroad +16%, Gimpo Goldline -11%; Moscow's best line +12%, worst -9%. Downtown parking costs a little more.
-- Known to get worse: Toronto's fit (18.5 to 20.2% misplaced), though Toronto itself is out; 19 of 94 small test zones by over half a point.
-- **Changelog draft** (area demand, added with the first batch): "Big cities have more jobs in the center, so expect more riders on lines into downtown". No in-game string changes.
+## Done, docs, players
+- `C:/Users/anita/projects/maps/venv/Scripts/python.exe -m unittest discover -s trainworld/pipeline`, `C:/Users/anita/projects/maps/venv/Scripts/python.exe -m ruff check trainworld/pipeline`, `node trainworld/checks/gates.mjs` (all allowed for workers). Docs: `docs/country-data.md` "Jobs", `docs/world-run.md` on the solve's stage and routed drives.
+- Players: about 2.3% of these zones' jobs move to another 2 km square; most in Seoul, 8.9% (T-791.md, not my replay). Lines into centers gain, outer ones lose: Seoul's Airport Railroad +16%, Gimpo Goldline -11% (estimates). 19 of 94 small test zones fit worse by over half a point.
+- **Changelog draft** (area demand, with the first batch): "Big cities have more jobs in the center, so expect more riders on lines into downtown". No in-game string changes.
 
 ## Production files
-- `trainworld/pipeline/tier0.py#job_shares#jobs_from#osm_signal_line#everyday_pack`, `trainworld/pipeline/world_run.py#solve_staged`, `trainworld/pipeline/market_drives.py#zone_centres`, `trainworld/checks/pack_gate.py#THRESHOLDS`, `trainworld/docs/country-data.md`, `trainworld/docs/world-run.md`
+- `trainworld/pipeline/tier0.py#job_shares#jobs_from#signals#host_people_and_jobs#everyday_pack`, `trainworld/pipeline/world_run.py#solve_staged`, `trainworld/pipeline/merge_cells.py#run`, `trainworld/pipeline/read_pack.py#check`, `trainworld/pipeline/market_drives.py#build`, `trainworld/checks/pack_gate.py#joint_checks_of`, `trainworld/docs/country-data.md`, `trainworld/docs/world-run.md`
 
 VERDICT: simplest
