@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8198 [P2] {L:other-modes} What else players find clunky about one-way buses (2026-12-29): closed without code: One-direction stops are on master (016787072). The rest was a road of its own for the way back: Anita 12-29, no, too much work.
 - T-3070 [P3] {L:demand-ideas} Trips between two destinations (2026-12-29): closed without code: Her 12-29: ok to leave trips from work to shops out.
 - T-3854 [P3] {L:demand-ideas} Only-intercity game mode (2026-12-29): closed without code: Her 12-29: 'lets drop this entirely.'.
 - T-3855 [P3] {L:demand-ideas} Better errand modelling (2026-12-29): closed without code: Her 12-29: ok to close. One errand in five goes farther since October 24, which was the wish.
