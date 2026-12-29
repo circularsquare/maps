@@ -245,7 +245,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418b)
+- T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Landing 1 is on master: travel times toward a point in sim/src/demand/travel_time.rs. Landing 2: the map asks for and draws the picture (notes/T-3418-plan.md).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
@@ -424,9 +424,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too (taking, 2026-12-29, agent t8328)
-  - Context: T-8183's game check, 12-29: with blueprints hidden, a planned track's direction arrow stays on the map. The arrow draw has no blueprint filter; read in code on master, not tried there.
-  - Goal: With blueprints hidden, nothing of a planned track is drawn
 - T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks
   - Context: Older fault, found again 12-29: a single track with a direction set, started from a double, can begin on the other rail than the one its ring marks.
   - Goal: The new track starts on the rail the ring shows, in both directions
@@ -448,7 +445,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8339 [P2] {L:edit-speed} {after:T-3418} No freeze when the map stops with a build tool
   - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
   - Goal: Stopping the map redraws only shading that is new on the screen, in slices
-- T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen
+- T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen (taking, 2026-12-29, agent t8340)
   - Context: T-8267, 12-29: a recording lacks the coloring, globe or flat, focus and visibility, and a slow map frame isn't split into its parts, so shares had to be inferred.
   - Goal: A recording names coloring, projection, focus and the slow frame's parts
 - T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains
@@ -469,15 +466,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8346 [P3] {L:achievements} Pale medals for achievements from your other games
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Each save's entry in the saves list carries its achievements and goals. Copies, modded games and sandboxes don't count.
   - Goal: An achievement earned in another game shows a pale medal here, with that game's name on hover
-- T-8348 [P2] {L:edit-speed} Kept train paths are right after a stop edit (taking, 2026-12-29, agent t8348)
+- T-8348 [P2] {L:edit-speed} Kept train paths are right after a stop edit
   - Context: Found 12-29 by ?patch=check on player-big.save: Cairo Line 5, Edit stops, remove the last stop with its x: 'T-4149 check: the kept run samples of lines 4 differ from the model's' (clockMain.ts). Whether a player sees trains drawn off is not known yet.
   - Goal: No edit leaves a line's kept train paths different from ones worked out from nothing
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8350 [P2] {L:edit-speed} Panning while trips calculate doesn't make them calculate twice
-  - Context: T-8327's look, 12-29: an edit, then a pan to other cities: a pack opened during the solve makes it stale, so the whole network is solved again after it (demandClientPublish.ts, T-4055). 5 minutes became 7 on player-big. On master too.
-  - Goal: A city opened by panning is added without solving the rest again, or the running solve takes it in
+- T-8350 [P2] {L:edit-speed} {after:T-8327} An edited city out of view waits for the quiet calculation
+  - Context: T-8327's look, 12-29: once an edit's trips are final, a coarse city elsewhere is opened at full detail and solved at once: 135 s after 271 s on player-big, very probably Cairo. Plan notes/T-8350-plan.md; step 1 is one look that prints which city and why.
+  - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
