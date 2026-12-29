@@ -1,5 +1,7 @@
 # Is there room to raise running costs or upkeep? (12-28)
 
+**Call made mid-build, 12-28 21:24 (orchestrator, to t8182):** Opus's review: PASS, no findings. Now the last steps. (1) Rebase the tree onto master (agent-tree.mjs rebase). (2) The changelog, two items without a dollar sign: 'trains cost 50 cents more per car-km to run', area fares, note 'maglev doesn't change', task T-8182; and 'monorail cars hold 130 riders', task T-8137, only if the monorail is already named in a changelog of a released version, else none (new modes come as one item). If changelog.py is refused again, don't try another spelling: name it in the report. (3) agent_cargo.py test --full, the WASM, npm --prefix trainworld/app run check, app tests, gates. The computer is full: the full run waits for its cores, let it. Report the counts and end with Fate: done.
+
 **Checked 12-28 (notes/T-8182-check.md, Check 1, pass with four fixes): its item 6 is part of this plan.** T-8137 (a monorail car holds 130 riders, notes/T-8137-plan.md) goes in the same run: both change `params.rs` and the generated tables once.
 
 Anita, 12-28: "im wondering if theres room to increase running cost or upkeep slightly tho since i feel like theyre maybe a bit unrealistically low.
