@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 08:21 (orchestrator, to t8254):** Your game starts fresh with this resume. Use a new sandbox game in a small city (Phnom Penh opened in under a minute this morning), not nyc. Three pictures: a wrapped diamond badge with a long word beside a wide one-line diamond, the drawing tag with the dotted direction going down and right and then up and left, the Saves panel with the pencil on a save that isn't being played. If the page doesn't open within its first try, look at what it waits for (play.mjs status, console, cores) and say so instead of trying again. A Neon review runs beside you; if it finds something I send it.
 
+**Call made mid-build, 12-29 08:24 (orchestrator, to t8254):** Neon's review: one fix. A bus line with manual stops shows StopToday (BusInspector.tsx:591) under StopsHead (287-292), which has no boardings header, so those counts lost their explanation. Put the same BoardingsHeader above that list too; the rule is that every column of boardings has its header once. Check there is no other list with StopToday without one. Everything else passes.
+
 Orchestrator, 12-29, from Neon's reading (artifacts/trainworld/review/small-player-bugs-1229.md, items 2 to 6 and 8). Check each cause in the code first; where it is another one, say so.
 
 1. **A symbol whose text wraps keeps its shape.** `ui/widgets.tsx` (`Chip`) and `game/bullet.ts` (`bulletChip`) drop the diamond when the text is wider than `BULLET_WRAP_W`, and `.chip.wrap` in `ui/style.css` breaks words anywhere. Rule: a wrapped symbol has the outline of its shape, and a word is split only if it alone doesn't fit. A diamond gets the outline of the wide diamond, taller. Every shape, not only the diamond.
