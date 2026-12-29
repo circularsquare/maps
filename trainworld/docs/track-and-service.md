@@ -1513,7 +1513,7 @@ trains are timetabled:
         + 1800 x (1 - 1/rho)                     when rho > 1 (the queue builds for an hour)
 
 One line alone has no queueing delay (its trains are evenly spaced) until it is over capacity. On
-two-way single track that holds for both its directions together: they are timetabled to meet, the
+two-way single track that holds for both its directions together: they are taken as timetabled to meet, the
 margin being the meeting, so a line alone there waits for nothing and the trains past what the stretch
 carries are held at the ends, as at a terminal (T-3526, Anita 2026-11-17). The lie: a real pair of
 trains also waits at the meeting station whenever the round trip is not a whole number of headways
@@ -2509,7 +2509,8 @@ Greedy on
   train each way, the one whose neighbours are closest together, never the first or last (of two trains, the later). A typed
   number adds or takes out until each way has that many; 0, then a number, spaces a changed day evenly. An exact line in an older
   save counts as changed. Individual trains may be added on the chart
-  (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap), or
+  (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap; close to one where it meets a train coming the other way at
+  a station on single track it takes that, [ui-inspectors.md](ui-inspectors.md) "The timetable chart"), or
   nudged freely anywhere in the 24-hour day (`move_train`, 1 min / 15 s Shift / 10 min Ctrl). Each departure takes the profile of
   the slot in force at the line's middle (`sec + lead`); slot and demand period rates (`Service::demand_tph`) are exact counts per
   period hour, and the physical fleet needed (`Service::daily_fleet`, `DailySchedule::fleet_needed`) is counted by running
