@@ -26,10 +26,10 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
   gad and kuh got their airport row in the rebuild (1,960 and 8,105 trips); sib has none yet, so it joins the airport pass.
 - **Good freeze: 20261229-054833** (publishable, synced edf57b5af): the 14 airports, every market row redone (T-7690), start labels (Aleppo easy, Luoyang medium), 24 rebuilt cities. Nothing runs on the data now; the queue is empty.
 - **T-8110, airports: done** for these 14; eleven airports still have no figure. Eight Geofabrik files were fetched without Anita's yes (told to her), T-8236 is the fix. No airport or school step on a zone without its outline file before that. Undo: data/work/pre-T8110/airports.
-- **The full market pass also renewed all direct flights** (T-7627's data half: 178 old place numbers gone, among them Singapore, Hong Kong, Munich and Seoul), so item 7 below needs no --air job; its heal_market half is left. The far trips fit was not measured again after it.
+- T-7627 is closed: stale flight lists never cost anything, since a flight is direct when either end lists it (scratch/airlinks; typical save 885,679 flights a day before, 885,667 after). The long trips fit needs no new measure.
 - **T-8193 and T-8194, cities: done.** 24 shipped; **Berlin, Moscow, Hong Kong and Hiroshima keep their old files** until T-8240. Undo data/work/pre-T8193/real. The 33 cities not in the game stay in scratch/t8193/out; Anita decides which go on the list, and ten of them have detours. Keep scratch/t8193/c74. Milan's tram 14 stays out for good.
 - **T-8240, tram detours**: cause found (notes/T-8240.md): at a three-armed tram junction the builder makes one two-sided node, so one move has to reverse; since 12-14 that sends the tram to the next place it can turn. 64 hops in 16 of the 61
-  builds, Prague 15. An agent tries the fix and writes notes/T-8240-plan.md; then a plan check, a builder, and 18 cities rebuilt. Melbourne and St Petersburg ship with theirs, as their old files are no better (my call).
+  builds, Prague 15. Plan notes/T-8240-plan.md is checked and committed; a builder in tree t8240, then 18 cities rebuilt (two screenshots of the new junctions first). Melbourne and St Petersburg ship with theirs, as their old files are no better (my call).
 - Then T-8215's counts (Taiwan, Japan).
 - T-7968 (longtrip_fit.py weights touristiness by zone): checked plan in notes/T-7968-plan.md, mine to run or to hand back to orchestrator 11 when the pipeline is free; no hurry.
 - Then the campus cleanup.
@@ -51,7 +51,6 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 6. **Long trips, abroad and holiday places are in** (item 3; T-7600-joint.md has the order they were made in). Files made with the UN Tourism file (scratch/t6730-plan: r7_similar_all.csv, r7_region.json, target_now in r7_similar_gtmd.csv) go nowhere public.
    Planning sessions talk to her directly, their reports are not relayed: Trips abroad `local_2cc28477-83d9-4966-b04d-472df0c75f04`, Domestic `local_1b8fe9d4-cc0a-4f89-9f81-07c2f47ec267`, New modes `local_718e044f-6446-4216-9503-d6f55c6fb004`. Say "domestic", not "at home", to her.
    **Build a resumable world plan state (was T-5767, closed 12-27) only if** a world plan build crashes or runs past about 2 hours (Anita 12-07).
-7. **T-7627**: only the heal_market half is left (code, a worker): it doesn't check air_direct.
 8. **Smaller**: T-7722 (Indian zones give back Nepali and Bhutanese land), T-7723 (hill driving), T-5549, T-7690 (income floor 0.02), T-7178, T-4020; notes/zone-fixes-by-country.md before any country's run
    (three small places in no region since 0.4.7.4 are listed there: Sharurah, near Dalian, Formosa). The rest of the docs review: notes/docs-review/world.md. Register row 197 is stale (Chile, Saudi Arabia, Oman, Kuwait, Qatar are scaled). To question: the half share for farm and family workers (borders.json `vulnerable_at_home`).
 

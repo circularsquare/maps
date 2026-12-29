@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7627 [P3] {L:world-rebuild} A redrawn zone's direct flights heal with its other rows (2026-12-29): closed without code: Measured 12-29 (artifacts/trainworld/scratch/airlinks): a flight counts as direct when either end lists it, and the redrawn zones' own lists were current, so stale numbers changed no pair (552,927 direct pairs before and after). The full market pass renewed the lists anyway.
 - T-8194 [P2] {L:real-networks} Real networks' lines call at stops in the real order (2026-12-29): Counted over all 61 builds: no line doubles back between stops except Moscow's Povarovo-2 trains, which really do. Melbourne's Bendigo line runs in order, as far as Kyneton, where the zone ends. notes/T-8193-plan.md.
 - T-8193 [P2] {L:real-networks} Real networks' stations have their own right names (2026-12-29): All 61 cities rebuilt; no blank station in any, and joined stations go by their main trains. 24 ship in freeze 20261229-054833; Berlin, Moscow, Hong Kong and Hiroshima keep their old files until T-8240. notes/T-8193-plan.md. Rest: T-8240.
 - T-8242 [P3] {L:track-simplify} Pressing Shift changes the stop tag at once (2026-12-29): Pressing or letting go of Shift, Ctrl or Cmd updates the preview under a still pointer, for every tool, through one handler instead of one per tool. Close check (Neon): done.

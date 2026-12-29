@@ -80,7 +80,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
-- T-8217 [P3] {L:edit-speed} {waits:a counting run on the big save once the computer has room (T-8217-plan.md)} Far waypoints on big networks take up to a minute
+- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute (taking, 2026-12-29, agent t8217)
   - Context: Big save, line 227: placing a waypoint far off the line on planned track still takes 415-452 G, about a minute; far ones on built track 10 to 40 G. The estimate says 19,000-23,000 s where the real trip is 26,500, so about 220 places are searched for nothing. Two designs missed their bars; patches and counts in notes/T-8125.md.
   - Goal: Those clicks take a few seconds at most, with ordinary waypoint hovers no slower
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -154,7 +154,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Trips between nearby islands come out about 4 times real: Honolulu to Hawaii County 45.8 thousand a day against about 12.4 by air, Honolulu to Kauai 15.5 against 3.8 (live already 33.5 and 11.4). The nearby rule doesn't know there is sea between. Only Hawaii was looked at (domestic session, 12-26).
   - Goal: First a count of how many island pairs are this far off, then trips across water near the real counts
   - Other: notes/T-7600-list.md (its end); docs/demand-worldwide.md 'Islands no road reaches' (T-2214). Not before 0.6; after the switch's rows are settled.
-- T-7968 [P3] {L:demand-ideas} {waits:world data's pipeline free again (plan checked, notes/T-7968-plan.md)} longtrip_fit.py takes touristiness by zone
+- T-7968 [P3] {L:demand-ideas} longtrip_fit.py takes touristiness by zone (taking, 2026-12-29, agent t7968)
   - Context: The script gives a whole city one touristiness, but visits sit in a few zones (Beijing 0.74 as a place, 0.24 over its people), so its average days come out 3-12% too high on eight of ten pairs. Its limits were set with the old factor.
   - Goal: The script's average day matches the game's riders, and its limits are set again on that
   - Other: notes/T-7600-pairs.md (end). Tooling only, no trips change.
@@ -324,7 +324,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
   - Context: Built on claude/t-8239 and lands with T-8232 and T-8065 (tree t8065). Left after that: the tests' click guard (only_clicked_changed, rule R48: every click changes just one stop) refuses this click, since the next station's stop on the way out goes too. An exception in R48's words needs Anita's yes; then one test makes the real click.
   - Goal: The new end's arriving stop keeps its own platform
-- T-8245 [P3] {L:track-simplify} Delete only offers track that is drawn there (taking, 2026-12-29, agent t8245)
+- T-8245 [P3] {L:track-simplify} Delete only offers track that is drawn there
   - Context: Where Delete finds no drawn track it falls back to the piece's centre line (app/src/map/toolDelete.ts:73, 99), so between widely spread tracks, beside an island platform for example, it can offer a piece where nothing is drawn. Read in the code 12-29, not seen in play. Measuring with railAt for every tool but Station would fix it.
   - Goal: Delete's hover and click take only what is drawn under the pointer
 - T-6195 [P3] {L:track-rework} {waits:T-7911, and the track goals to be done (her 12-16 rule)} Add passing tracks lays the crossovers locals need
@@ -368,7 +368,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once (taking, 2026-12-29, agent t8179c)
+- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once
   - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
@@ -447,7 +447,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8110 [P2] {L:airports} Eleven more airports get airport trips
   - Context: Done 12-29: 14 airports have their trips, in freeze 20261229-054833. Left: eleven airports without a row; UBN, AVV and VVI have a rough figure, the other eight none (notes/T-8110.md).
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
-- T-8236 [P3] {L:airports} {waits:world data's jobs, which use these files; plan checked} Airport and school steps use the zone's own shipped outline
+- T-8236 [P3] {L:airports} Airport and school steps use the zone's own shipped outline (taking, 2026-12-29, agent t8236)
   - Context: On a zone without an outline work file, tier0 --airports and --education build the outline again: they download the country's Geofabrik file, overwrite the live outline, and collide when two zones share a file. The 12-29 pass did this for nine zones (put back by hand). See notes/T-8110.md.
   - Goal: The steps read data/packs' outline, download nothing and write no outline.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
@@ -514,9 +514,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-7075 [P4] {L:world-rebuild} Attraction visitors come from nearer
   - Context: Attraction trips use one 14.4 km decay, social outings 1 km (her 12-18). Visitors from far away already arrive at hotels (T-7840); their trip to the sight is left: Mount Rushmore draws 0.3M a year of 2.4M, also Jiuzhaigou, Chichen Itza. Locals' half: a shorter decay, by tourist share. Not urgent, her 12-25. Sim change plus one data column.
   - Goal: Tourists come from hotels near the sights, locals from across town, and remote sights like Mount Rushmore and Jiuzhaigou come near their real visitor numbers.
-- T-7627 [P3] {L:world-rebuild} A redrawn zone's direct flights heal with its other rows
-  - Context: The data half is done: 12-29's market pass over every zone rebuilt all direct flights (scratch/orchestrator/t8110/air.py: 15,355 links to 178 old place numbers gone, 17,465 in), so no --air job is needed. Left, code: heal_market checks only commute_place and everyday_place, so a redrawn zone's flights go stale again until the next full market pass.
-  - Goal: heal_market checks air_direct too
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
