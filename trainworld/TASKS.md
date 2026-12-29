@@ -84,7 +84,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8021 [P3] {L:edit-speed} Stored route price differs from its search
+- T-8021 [P3] {L:edit-speed} Stored route price differs from its search (taking, 2026-12-29, agent t8021)
   - Context: A stored route costs 1 to 5 s more than its search says (Sao Paulo day 925 line 17, Warsaw line 5). Read 12-28, notes/T-8021.md: only the stored price charges slow wrong-way running inside a shunt. One probe confirms it, then one function prices a piece for all. Needs a plan; same files as T-8125.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
@@ -280,12 +280,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
-- T-3377 [P3] {L:open-source} Mod support beyond forks
+- T-3377 [P3] {L:open-source} Mod support beyond forks (taking, 2026-12-29, agent t3377)
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
-- T-3836 [P3] {L:real-networks} Real network names in the player's language (taking, 2026-12-29, agent t3836c)
+- T-3836 [P3] {L:real-networks} Real network names in the player's language
   - Context: Landing B is on master. World data writes the 42 names files again, then our look at four cities.
   - Goal: A new game on a real network has station and line names in the game's language where the map has them; codes and later language changes leave names alone.
   - Other: Plan: notes/T-3836-plan.md
@@ -430,7 +430,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8336 [P2] {L:edit-speed} Handles and snapping look only near the pointer
   - Context: T-8333 package B, 12-29: with a build tool out, pointer moves go through every station and track piece (stationEnds, NodeDrag.hit, snap's lists).
   - Goal: A pointer move's work stays the same with 2,000 more pieces far away; a unit test guards it
-- T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer (taking, 2026-12-29, agent t8337)
+- T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer
   - Context: T-8333 package C, 12-29: what T-8310 leaves of the pointer's 20% of long frames; its first step measures. After T-8310 and T-8181.
   - Goal: Marks, trains and junctions under the pointer come from an index, none from a walk of all
 - T-8339 [P2] {L:edit-speed} {after:T-3418} No freeze when the map stops with a build tool
@@ -445,7 +445,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8345 [P2] {L:achievements} Thirteen new achievements
+- T-8345 [P2] {L:achievements} Thirteen new achievements (taking, 2026-12-29, agent t8345)
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
   - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
 - T-8346 [P3] {L:achievements} Pale medals for achievements from your other games
@@ -490,7 +490,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8360 [P3] {L:cleanup} One function decides when an edit is answered
   - Context: Code health 12-29, game 3 and 4 (notes/code-health-2026-12-29-game.md): handleEdit steers by 7 flags; saveFile.ts, 1,865 lines, mixes the format with the storage. The second after T-8343.
   - Goal: The choice has its own tests, and the save format its own file
-- T-8361 [P2] {L:small-fixes} Star points, a shop button and smiling faces under Achievements (taking, 2026-12-29, agent t8361)
+- T-8361 [P2] {L:small-fixes} Star points, a shop button and smiling faces under Achievements
   - Context: Anita 12-29, with two pictures (artifacts/trainworld/scratch/achievements-panel): a star as the points icon, 'Total 41 [star]', 'Unspent 31 [star]'; the shop's faces all smiling in three colors, one long hair, one short; a small square shop button right of the total; a tad more space under the title.
   - Goal: The achievements window looks as she described it
 - T-8362 [P2] {L:edit-speed} Asking a price no longer prices every station again
