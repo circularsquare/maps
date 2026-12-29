@@ -24,7 +24,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} {waits:T-3744, which holds a file it changes} Mode choice, long trips and borders in the demand rules
+- T-6852 [P2] {L:world-tooling} Mode choice, long trips and borders in the demand rules
   - Context: Who travels, where to and the calendar stand in docs/demand-rules.md with 54 rows (12-28). Left: mode choice and capacity, long trips and borders, then counting it like track's; six comments in sim/ still name the old docs. Plan: notes/T-6852-plan.md
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
@@ -110,7 +110,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita signed off 12-01 on design in notes/T-3744.md (signed Fare per stop, step ~0.01, default 0, intermediate stops across modes/zones, base floor before transfers, under Transfer fare); held post-0.5.
   - Goal: Build signed Fare per stop in the advanced fares panel per notes/T-3744.md.
   - Other: notes/T-3739.md (section 2); research/fares-zones-2026-11-18.md; notes/T-3744.md
-- T-8244 [P3] {L:fares} {waits:T-3744 on master} Trips start at a stop where riders only board
+- T-8244 [P3] {L:fares} Trips start at a stop where riders only board (taking, 2026-12-29, agent t8244)
   - Context: A station with one line where one direction is boarding only starts no trips that way: search.rs leaves the stop off its leaf list unless Fare per stop is set. Seen 12-29 in T-3744's tree; master reads the same, not run there. Drop the per_stop condition once T-3744 is on master.
   - Goal: Those trips exist at every fare setting
 - T-3729 [P4] {L:steam} Steam store page
@@ -368,7 +368,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once
+- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once (taking, 2026-12-29, agent t8179c)
   - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
@@ -407,7 +407,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8215 [P3] {L:real-networks} {waits:T-8193's city rebuild; then world data counts} Real networks built by country, players pick the zones
   - Context: Anita 12-28 wonders about building whole countries at a time toward a whole world network, players choosing which zones to include; today each of 42 cities is its own start. First step, world data: count lines, stations and lines left out for Taiwan, then Japan. No building before she has seen the counts.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
-- T-8240 [P2] {L:real-networks} {waits:world data, who takes it itself} Rebuilt trams don't take kilometres of detour between neighbouring stops
+- T-8240 [P2] {L:real-networks} {waits:world data, who takes it itself} Rebuilt trams don't take kilometres of detour between neighbouring stops (taking, 2026-12-29, agent t8240)
   - Context: 12-29: rebuilt Berlin, Moscow, Hong Kong and Hiroshima gained 15 tram hops of 1.4 to 8 km between stops 230-830 m apart; their old files are back. Hiroshima's 5 and 8 kept their stops, so it's the routing over the track. Six cities not in the game show long hops too. Details: end of notes/T-8193-plan.md.
   - Goal: The four ship with no new detour, and a build that gains one isn't shipped.
 
