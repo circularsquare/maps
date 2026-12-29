@@ -1959,7 +1959,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   out and back (`TrackApi::line_visits`: per visit the run, the stop's place in the list, the station the run stops at there
   and its number, below). A stop point is what a run already has: the station it stops at (the stop's own
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
-  stop time, path, train or demand array (an end the player set no platform at stays open to any platform), and switching back restores the line's data exactly. What exact changes is
+  stop time, path or train (an end the player set no platform at stays open to any platform). Switching back keeps the runs
+  but can change the line's ridership when demand counts both ways on one list with a passed stop.
+  On switching back, an intermediate stop served in only one direction keeps that direction through later edits
+  where the player can set it one way and the track does not force it. What exact changes is
   pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md). No bus or ferry line is exact. A copy of an exact line is. The line
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). A line holds each stop once,
   where trains arrive at it, with the player's platform: an open line's runs start at each other's last stop, a loop's laps
@@ -2187,8 +2190,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   they start coming back (a circle's closing stop off, a turned line's way back), keeping the way back's stops as
   stored (`runs::opened`, T-6030). On a loop set both ways, run 0 goes around one way and run 1 the other.
   As on an open line, a stop only one lap makes has an empty row in the other's list (`return_rows`), and laps that make
-  their stops in different orders, or share no stop, each have their own list and count as two one-way lines (`simple_asymmetric`).
-  Each lap has its own trains and starts and ends at A. A circle stands the dwell there and a balloon
+  their shared stops in different orders or start at different stations each have their own list and count as two one-way lines (`shared_order_differs`).
+  Each lap has its own trains and ends at its starting station. A circle stands the dwell there and a balloon
   stands the turnaround. Where both laps share track in the same direction (an end loop's stem or a
   barbell's middle, `LineSvc::loop_meet`), lap 1 is offset so it passes the exit of their first shared
   track entry half a headway after lap 0 (for headway/count periods, weekends, and exact daily counts

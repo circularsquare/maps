@@ -752,7 +752,7 @@ impl Network {
             }
             // (the line's one list has no row for the first stop of a lap that starts at another station)
             let starts = runs.each_ref().map(|run| run.first().map(|s| s.serves));
-            if closed && !runs[1].is_empty() && starts[0] != starts[1] && !crate::track::runs::asymmetric(self, runs, self.line_exact.get(l as usize) == Some(&true), stops, path, once) {
+            if closed && !runs[1].is_empty() && starts[0] != starts[1] && !crate::track::runs::asymmetric(runs, self.line_exact.get(l as usize) == Some(&true), stops, once) {
                 return Err(Issue::NoLapBack { line: l });
             }
             Some((k, back_at))

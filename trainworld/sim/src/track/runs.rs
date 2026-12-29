@@ -1028,6 +1028,29 @@ fn has_open_return(runs: &Runs) -> bool {
     !runs[1].is_empty() && !exact_closed(&runs[0])
 }
 
+/// A split dictated by the track may disappear when a platform is built. Planned stations
+/// have no built platforms yet, so way_limited cannot tell their directions apart.
+pub(crate) fn mark_ones(net: &Network, runs: &mut Runs) -> bool {
+    let mut changed = false;
+    if runs.iter().all(|run| !run.is_empty()) {
+        for r in 0..2 {
+            let served: std::collections::HashSet<_> = runs[1 - r].iter().map(|s| s.serves).collect();
+            let run = &mut runs[r];
+            let len = run.len();
+            for (i, s) in run.iter_mut().enumerate() {
+                let st = s.serves;
+                if i != 0 && i + 1 < len && !s.one && !served.contains(&st)
+                    && net.can_one_stop(st) && (!net.station_built(st) || !net.way_limited(st))
+                {
+                    s.one = true;
+                    changed = true;
+                }
+            }
+        }
+    }
+    changed
+}
+
 /// The `ones` view of a line's runs: on a closed line, every stop carrying the player's `one` mark (from either lap);
 /// on an open line, each station stopped at in one run only that a player can make one-way, with its side.
 pub fn ones_of(net: &Network, runs: &Runs) -> Vec<(u32, u8)> {
@@ -1143,14 +1166,14 @@ pub(crate) fn picks_of(runs: &Runs) -> Vec<(u32, u32)> {
     picks
 }
 
-/// Whether `runs[0]` and `runs[1]` reversed list their shared stations in different order, or are laps that share none.
+/// Whether `runs[0]` and `runs[1]` reversed list their shared stations in different order, or are laps with different starts.
 fn shared_order_differs(runs: &Runs) -> bool {
     let in_run = |r: &[RunStop], st: u32| r.iter().any(|x| x.serves == st);
     let mut out: Vec<u32> = runs[0].iter().map(|s| s.serves).filter(|&st| in_run(&runs[1], st)).collect();
     let mut back: Vec<u32> = runs[1].iter().rev().map(|s| s.serves).filter(|&st| in_run(&runs[0], st)).collect();
     out.dedup();
     back.dedup();
-    out != back || out.is_empty() && runs.iter().all(|r| exact_closed(r))
+    out != back || runs.iter().all(|r| exact_closed(r)) && runs[0][0].serves != runs[1][0].serves
 }
 
 /// Where both runs of an open simple line stop at one node between its ends and it no longer serves one of them, move
@@ -1206,8 +1229,7 @@ pub(crate) fn resplit(net: &Network, runs: &Runs, exact: bool, stops: &[u32], on
     if exact || matches!(paths, Some([[], _])) || stops.len() < 2 || (stops_closed(stops) && (one_way || runs[1].is_empty())) {
         return None;
     }
-    // Skip genuinely asymmetric simple lines (shared stops in another order, or run-1-only stations not merged into `stops`).
-    if !runs[1].is_empty() && (shared_order_differs(runs) || runs[1].iter().any(|s| !stops.contains(&s.serves))) {
+    if !runs[1].is_empty() && shared_order_differs(runs) {
         return None;
     }
     let same_serves = !runs[1].is_empty()
@@ -1272,39 +1294,14 @@ pub(crate) fn resplit_routed<T>(
 }
 
 /// Whether rail line `runs` share no common stop order, so demand packs the line as two one-way lines.
-/// Exact lines compare run 1's stations reversed with `stops`; simple lines use `simple_asymmetric`.
-pub fn asymmetric(net: &Network, runs: &Runs, exact: bool, stops: &[u32], path: &[PathEntry], once: bool) -> bool {
+pub fn asymmetric(runs: &Runs, exact: bool, stops: &[u32], once: bool) -> bool {
     if once || runs[1].is_empty() {
         return false;
     }
     if exact {
         return runs[1].len() != stops.len() || runs[1].iter().rev().zip(stops).any(|(r, &s)| r.serves != s);
     }
-    simple_asymmetric(net, runs, path)
-}
-
-/// Whether simple-mode `runs` share no common stop order, so the one-way-stop model (`stops` + `ones`) can't describe
-/// them and they run as two one-way lines (T-4897), as an exact line's do (T-5416 Q2: switching Exact off keeps
-/// asymmetric runs): the stations both runs stop at come in another order, two laps share none, or run 1 stops at a station run 0 neither
-/// lists nor passes on `path` that neither its track nor the player makes one-way.
-pub fn simple_asymmetric(net: &Network, runs: &Runs, path: &[PathEntry]) -> bool {
-    if runs[1].is_empty() {
-        return false;
-    }
-    if shared_order_differs(runs) {
-        return true;
-    }
-    if path.is_empty() {
-        return false;
-    }
-    let in_run = |r: &[RunStop], st: u32| r.iter().any(|x| x.serves == st);
-    let passes = |st: u32| path.iter().any(|&p| {
-        let (a, b) = net.path_nodes(p);
-        a == st || b == st
-    });
-    // a one-way stop the player set may sit on a leg run 0 never takes
-    let player_one = |s: &RunStop| s.one;
-    runs[1].iter().any(|s| !in_run(&runs[0], s.serves) && !player_one(s) && !passes(s.serves) && !passes(s.node) && !one_way_by_track(net, s.serves) && !one_way_by_track(net, s.node))
+    shared_order_differs(runs)
 }
 
 /// Make a balloon lap's closing and first stops one stop, a chosen platform before an automatic arrival, Any included.
@@ -1345,9 +1342,8 @@ impl LineData {
     /// Which stations this line lists with `runs`: run 0's in order, and the stops only run 1
     /// makes, from that run's end. An exact line lists only a return-side one-way stop so (`one`), and
     /// only where run 1 stops at all of run 0's stations: its other stops of run 1 only are a route of its own. Lines
-    /// whose runs share no order list run 0's, and of run 1's others those the list has already: an older build's save
-    /// lists them, and neither loading it nor an edit may take a stop off the list.
-    fn listed(&self, net: &Network, runs: &Runs) -> (Vec<u32>, Vec<u32>) {
+    /// whose runs share no order list only run 0's stops.
+    fn listed(&self, runs: &Runs) -> (Vec<u32>, Vec<u32>) {
         let mut stops: Vec<u32> = runs[0].iter().map(|s| s.serves).collect();
         stops.dedup();
         let mut back_only: Vec<u32> = vec![];
@@ -1358,19 +1354,15 @@ impl LineData {
         }
         // (asked last: few lines have such a stop, and every candidate of a hover comes through here)
         let r0_in_r1 = || runs[0].iter().all(|s| runs[1].iter().any(|x| x.serves == s.serves));
-        if !back_only.is_empty() {
-            if crate::track::net::line_runs_once(self) || self.exact && !r0_in_r1() {
-                back_only.clear();
-            } else if simple_asymmetric(net, runs, &self.path) {
-                back_only.retain(|st| self.stops.contains(st));
-            }
+        if !back_only.is_empty() && (crate::track::net::line_runs_once(self) || self.exact && !r0_in_r1() || shared_order_differs(runs)) {
+            back_only.clear();
         }
         (stops, back_only)
     }
 
     /// The stations `sync_stops` would list for this line with `runs`, in no set order.
-    pub(crate) fn stations(&self, net: &Network, runs: &Runs) -> Vec<u32> {
-        let (mut stops, back_only) = self.listed(net, runs);
+    pub(crate) fn stations(&self, runs: &Runs) -> Vec<u32> {
+        let (mut stops, back_only) = self.listed(runs);
         stops.extend(back_only);
         stops
     }
@@ -1381,7 +1373,7 @@ impl LineData {
         // Merge run-1-only stations (e.g. opposite-leg or return-side one-way stops) into `stops` where run 0 passes
         // them, since every reader matches the whole list against each run's path; one it doesn't pass goes just before
         // run 1's neighbouring stop.
-        let (mut stops, back_only) = self.listed(net, self.circuit.runs());
+        let (mut stops, back_only) = self.listed(self.circuit.runs());
         if !back_only.is_empty() {
             let start = usize::from(exact_closed(&self.circuit.runs()[0]));
             // The way back as the list has it: its stations from the far end of the line, one that is two platforms in a
@@ -1446,19 +1438,19 @@ impl LineData {
 
     /// Exact and asymmetric returns have their own order. A simple return shares the
     /// line's station rows in reverse, including stations served only on the way out.
-    pub(crate) fn return_rows(&self, net: &Network) -> (Vec<u32>, Vec<Range<usize>>) {
-        return_rows(net, self.circuit.runs(), &self.stops, &self.path, self.exact, self.one_way)
+    pub(crate) fn return_rows(&self) -> (Vec<u32>, Vec<Range<usize>>) {
+        return_rows(self.circuit.runs(), &self.stops, &self.path, self.exact, self.one_way)
     }
 }
 
 /// `LineData::return_rows` of a line's fields.
-fn return_rows(net: &Network, runs: &Runs, stops: &[u32], path: &[PathEntry], exact: bool, one_way: bool) -> (Vec<u32>, Vec<Range<usize>>) {
+fn return_rows(runs: &Runs, stops: &[u32], path: &[PathEntry], exact: bool, one_way: bool) -> (Vec<u32>, Vec<Range<usize>>) {
     let back = &runs[1];
     if back.is_empty() {
         let [_, nodes] = crate::track::net::stop_nodes_of(runs, one_way);
         return own_rows(&nodes, |&n| n, |&n| n);
     }
-    if exact || path.is_empty() || stops.is_empty() || asymmetric(net, runs, exact, stops, path, exact_closed(&runs[0]) && one_way) {
+    if exact || path.is_empty() || stops.is_empty() || asymmetric(runs, exact, stops, exact_closed(&runs[0]) && one_way) {
         own_rows(back, |s| s.serves, |s| s.node)
     } else {
         let (mut nodes, mut rows) = service_rows(back, stops, true);
@@ -1506,7 +1498,7 @@ impl Network {
             return vec![];
         }
         let i = l as usize;
-        return_rows(self, self.line_runs(l), self.line_stops(l), self.line_path(l), self.line_exact[i], self.line_one_way[i]).0
+        return_rows(self.line_runs(l), self.line_stops(l), self.line_path(l), self.line_exact[i], self.line_one_way[i]).0
     }
 
     /// The `plats` view of `used`: `(node, side, place)` at stations with 2 or more platforms on that side.

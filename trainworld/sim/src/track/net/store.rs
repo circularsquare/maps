@@ -255,6 +255,7 @@ impl Network {
             axes_turned: [0; 2],
             faces_old: false,
             conns_old: false,
+            one_way_marks_old: false,
             links_old: false,
             old_side_joins: vec![],
             move_plan: MovePlan::default(),
