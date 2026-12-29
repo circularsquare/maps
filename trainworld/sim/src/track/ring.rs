@@ -71,7 +71,7 @@ fn ring_run(n: usize, [a, b]: [usize; 2], i: usize) -> usize {
 }
 
 /// The two runs of a ring of stops with its `ends` as the line's, and the run and index each stop is left from. An end's
-/// pin is stored on its arriving copy. An end open to any platform that is one no longer keeps the platform it had.
+/// pin is stored on its arriving copy.
 pub fn cut(stops: &[RunStop], ends: [usize; 2]) -> (Runs, Vec<(usize, usize)>) {
     let (n, a) = (stops.len(), ends[0]);
     if n == 0 {
@@ -86,8 +86,6 @@ pub fn cut(stops: &[RunStop], ends: [usize; 2]) -> (Runs, Vec<(usize, usize)>) {
         let mut s = stops[(a + k) % n];
         if k == 0 || k == out || k == n {
             s.one = false;
-        } else if s.pin == Pin::Any {
-            s.pin = if s.side < 2 { Pin::Pinned } else { Pin::Auto };
         }
         s
     };

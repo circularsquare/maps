@@ -535,6 +535,10 @@ const _: () = assert!(LEVEL >= CUT_JOINED_LEVEL);
 /// Older lines may have a stop on just one run without its LRS1 one-way mark.
 pub const ONE_WAY_MARKS_LEVEL: u32 = 129;
 const _: () = assert!(LEVEL >= ONE_WAY_MARKS_LEVEL);
+/// First level whose `LRS1` lists hold the platforms trains turn back on at a line's end; in saves below it one is an end
+/// open to any platform, and their ends are given the platforms their trains used once on load (`light_old_ends`).
+pub const LIT_LEVEL: u32 = 130;
+const _: () = assert!(LEVEL >= LIT_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.

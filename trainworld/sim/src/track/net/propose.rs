@@ -546,9 +546,51 @@ impl CycleRuns<'_> {
     fn targets<'b>(&'b self, net: &'b Network) -> impl Iterator<Item = HopVia> + 'b {
         (0..if self.one_way { 1 } else { 2 }).flat_map(move |r| (1..self.runs[r].len()).flat_map(move |i| hop_targets(net, self.vias[r], i - 1)))
     }
+
+    /// Its stops without the lists of Auto ends, None where none has one. Only an arrival says who chose the list: the
+    /// copy of it that the other run starts at is Auto either way.
+    pub(in crate::track) fn unlisted(&self) -> Option<[Vec<RunStop>; 2]> {
+        let listed = |r: usize| self.exact[r].last().is_some_and(|s| self.exact[r].len() > 1 && s.lit != 0 && !s.is_pinned());
+        (listed(0) || listed(1)).then(|| {
+            [0, 1].map(|r| {
+                let mut run = self.exact[r].to_vec();
+                if let Some(s) = run.last_mut().filter(|_| listed(r)) {
+                    s.lit = 0;
+                }
+                if let Some(s) = run.first_mut().filter(|_| listed(1 - r)) {
+                    s.lit = 0;
+                }
+                run
+            })
+        })
+    }
 }
 
 impl Network {
+    /// `route_cycle_search`, and where the lists of Auto ends leave no way, once more without them. A search `ub` cut short
+    /// doesn't say there is none, so a way without the lists then counts only where a search without the bound finds none
+    /// with them.
+    pub(super) fn route_cycle_listed(&self, c: &CycleRuns, mut cands: Option<&mut Candidates>, cap: usize, ub: f64, cut: &mut bool) -> Option<Proposal> {
+        let mut short = false;
+        let found = self.route_cycle_search(c, cands.as_deref_mut(), cap, ub, &mut short);
+        let Some([a, b]) = c.unlisted().filter(|_| found.is_none()) else {
+            *cut |= short;
+            return found;
+        };
+        let before = cands.as_deref().filter(|_| short).cloned();
+        let mut free_short = false;
+        let free = self.route_cycle_search(&CycleRuns { exact: [&a, &b], ..*c }, cands.as_deref_mut(), cap, ub, &mut free_short);
+        let slower = short && (free.is_none() || self.route_cycle_search(c, before.clone().as_mut(), cap, f64::INFINITY, &mut false).is_some());
+        *cut |= free_short || slower;
+        if slower {
+            if let Some((cands, before)) = cands.zip(before) {
+                *cands = before;
+            }
+            return None;
+        }
+        free
+    }
+
     /// The cheapest full cycle of `c` over existing track and the unbuilt crossovers it may lay
     /// (`Candidates::disabled` apart); None where no cycle closes. Auto stops are free to move so no crossover is laid
     /// just to keep one. For any line, a crossover leads onto unbuilt track only where no way over built track, with

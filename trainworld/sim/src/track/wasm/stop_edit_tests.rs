@@ -72,8 +72,8 @@ fn t7165_removal_keeps_two_platforms_of_one_station() {
     assert!(drop_b(&mut ring));
     assert_eq!(ring[0], [leave, other, c, a]);
 
-    for pin in [Pin::Any, Pin::Auto] {
-        let open = RunStop { pin, ..RunStop::auto(a.node) };
+    let list = RunStop { lit: 3, ..RunStop::pinned(a.node, crate::track::net::EXACT_ONLY, None) };
+    for open in [list, RunStop::auto(a.node)] {
         let mut single = [vec![open, b, a, c], vec![]];
         assert!(drop_b(&mut single));
         assert_eq!(single[0], [a, c]);

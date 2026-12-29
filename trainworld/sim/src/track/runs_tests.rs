@@ -1491,7 +1491,7 @@ fn t6030_share_ends_one_stop_collapses_same_plat() {
     let at = |node: u32, side: u8| RunStop::pinned(node, side, Some(0));
     let auto = |s: RunStop| RunStop { pin: Pin::Auto, ..s };
     let blank = |node: u32| RunStop { side: crate::track::net::EXACT_ONLY, place: None, ..auto(at(node, 0)) };
-    let any = RunStop { pin: Pin::Any, ..at(3, 0) };
+    let any = RunStop { lit: 3, ..at(3, 0) };
     let one = RunStop { one: true, ..at(2, 0) };
     let read = |runs: &Runs| crate::track::net::Circuit::new(runs.clone()).runs().clone();
 

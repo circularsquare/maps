@@ -355,7 +355,7 @@ impl Network {
             stops.iter().all(|&n| station(n))
         } else {
             runs.iter().flatten().all(|s| {
-                station(s.node) && station(s.serves) && s.place.filter(|_| s.is_pinned()).is_none_or(|p| self.place_built(s.node, p))
+                station(s.node) && station(s.serves) && (!s.is_pinned() || s.any_place(|p| self.place_built(s.node, p)))
             })
         };
         if !stops_built {

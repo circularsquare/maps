@@ -30,6 +30,7 @@ fn line_and_blueprint() -> (TrackApi, u32) {
     crate::track::tests::terminals_at_dead_ends(&mut a.w);
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[s0, s1], 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let ends: Vec<f64> = free(0.0, 3000.0).iter().chain(free(6000.0, 3000.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
@@ -438,6 +439,7 @@ fn t6567_line_delete_and_new_are_answered() {
         let stops = a.w.net.line_stops(0).to_vec();
         let l2 = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l2, &stops, 4, 2, 2, 0, 0x1f77b4, "Line 2".into()), 0, "{}", a.issues());
+        crate::track::wasm::test_util::light_all_ends(&mut a);
         a.settle_owed();
         (a, l2)
     };
@@ -485,17 +487,20 @@ fn t6567_line_delete_and_new_are_answered() {
     assert_eq!(a.cash(), b.cash());
     assert_eq!(a.fleet(), b.fleet());
 
-    // 4. T-7318: Click 1 changes an existing line's trains (`set_line_with_trains` -> `run_answered`); once the settle
+    // 4. T-7318: Click 1 changes an existing line's trains (`run_answered`); once the settle
     //    piece (`RATES_SET`) has run, Click 2 arrives and restarts the run (`put_back_run`).
     let (mut a1, blue) = line_and_blueprint();
     let (mut b1, blue_b) = line_and_blueprint();
     assert_eq!(blue, blue_b);
     b1.set_answer_first(false);
 
-    let stops = a1.w.net.line_stops(0).to_vec();
+    let more_trains = |a: &mut TrackApi| {
+        let d = a.w.net.line_data(0).unwrap();
+        a.run_answered(Op::Line { id: 0, data: Some(crate::track::net::LineData { trains: Some([6, 4, 2]), ..d }) })
+    };
     assert_eq!(a1.w.net.line_trains[0], Some([4, 2, 2]));
-    assert_eq!(a1.set_line_with_trains(0, &stops, 6, 4, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a1.issues());
-    assert!(a1.owes(), "existing line stop+trains edit is answered");
+    assert_eq!(more_trains(&mut a1), 0, "{}", a1.issues());
+    assert!(a1.owes(), "an existing line's trains edit is answered");
     while a1.owed_piece() < 3 {
         assert!(a1.settle_owed_step(), "expected settle piece before timing");
     }
@@ -503,7 +508,7 @@ fn t6567_line_delete_and_new_are_answered() {
     assert_eq!(a1.add_station(1, blue, 3000.0, 3000.0, 200, "Mid".into()), 0, "{}", a1.issues());
     a1.settle_owed();
 
-    assert_eq!(b1.set_line_with_trains(0, &stops, 6, 4, 2, 0, 0xd7263d, "Line".into()), 0, "{}", b1.issues());
+    assert_eq!(more_trains(&mut b1), 0, "{}", b1.issues());
     assert_eq!(b1.add_station(1, blue_b, 3000.0, 3000.0, 200, "Mid".into()), 0, "{}", b1.issues());
 
     assert_eq!(a1.w.net.line_trains[0], Some([6, 4, 2]), "second click after settle must keep first click's new train count");
@@ -524,16 +529,15 @@ fn t6567_line_delete_and_new_are_answered() {
     let (mut c, blue_c) = line_and_blueprint();
     let (mut d, blue_d) = line_and_blueprint();
     d.set_answer_first(false);
-    let stops_c = c.w.net.line_stops(0).to_vec();
     assert_eq!(c.add_station(1, blue_c, 3000.0, 3000.0, 200, "Mid".into()), 0, "{}", c.issues());
     while c.owed_piece() < 3 {
         assert!(c.settle_owed_step(), "expected settle piece before timing");
     }
-    assert_eq!(c.set_line_with_trains(0, &stops_c, 6, 4, 2, 0, 0xd7263d, "Line".into()), 0, "{}", c.issues());
+    assert_eq!(more_trains(&mut c), 0, "{}", c.issues());
     c.settle_owed();
 
     assert_eq!(d.add_station(1, blue_d, 3000.0, 3000.0, 200, "Mid".into()), 0, "{}", d.issues());
-    assert_eq!(d.set_line_with_trains(0, &stops_c, 6, 4, 2, 0, 0xd7263d, "Line".into()), 0, "{}", d.issues());
+    assert_eq!(more_trains(&mut d), 0, "{}", d.issues());
     assert_eq!(c.w.net.line_trains[0], Some([6, 4, 2]), "second click changing trains after settle must keep its new count");
     assert_eq!(c.save(), d.save());
 
@@ -748,7 +752,9 @@ fn t7227_terminal_end_turns_over_blueprint_scissors() {
 
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut twin);
     a.settle_owed();
     twin.settle_owed();
 
@@ -793,7 +799,9 @@ fn t7326_line_planned_first_then_blueprint_scissors() {
     test_util::auto_off(&mut twin);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut twin);
     a.settle_owed();
     twin.settle_owed();
     assert_eq!(a.w.svc.lines[l as usize].ends[0].places(), 1);
@@ -837,6 +845,7 @@ fn running_terminal_corridor() -> (TrackApi, u32) {
     assert_eq!(a.run_answered(Op::Batch(p2.ops)), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[s0, s1], 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.settle_owed();
     (a, l)
@@ -910,7 +919,9 @@ fn t7326_blueprint_branch_between_platform_and_scissors() {
 
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut twin);
     a.settle_owed();
     twin.settle_owed();
 
@@ -951,7 +962,9 @@ fn t7326_anchor_terminal_turns_over_blueprint_scissors() {
 
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut twin);
     a.settle_owed();
     twin.settle_owed();
 
@@ -1078,6 +1091,7 @@ fn t7326_running_terminal_x_keeps_second_platform_past_blueprint_station() {
     assert_eq!(a.run(Op::Station { node: term, data: Some(sd) }), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[far, term], 4, 2, 1, 4, 0xff0000, "T".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.settle_owed();
     assert_end_turns_over_an_x(&a, l, 1, "Terminal X");
@@ -1372,7 +1386,9 @@ fn t7227_one_drawn_leg_gets_its_x() {
     // Adding a line lays the second Terminal scissors leg as an X sharing the exact same two nodes.
     let (l, len) = (a.new_line_id(), a.w.net.edge_len[e as usize]);
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut twin);
     a.settle_owed();
     twin.settle_owed();
     assert_eq!((a.w.net.edge_recs[e as usize].blueprint_nodes().len(), a.w.net.edge_len[e as usize]), (2, len), "the second leg leaves the host whole");

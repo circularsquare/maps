@@ -188,6 +188,249 @@ fn t6901_any_marks_the_platforms_it_uses() {
     assert_eq!(b.platform_stop(l, east, side, place), 0);
     b.w.settle_owed();
     assert!(b.line_platforms(l).chunks_exact(7).filter(|r| r[0] as u32 == east).all(|r| r[6] != 2.0));
+    older_saves_keep_the_platforms_ends_used();
+    a_list_without_a_route();
+    a_sold_terminal_takes_the_lists_off();
+    a_removed_platform_leaves_the_list();
+    a_bound_says_no_more_than_the_search();
+    platforms_by_axis_keep_the_pair();
+    old_lists_need_a_terminal();
+}
+
+/// A line out to a Terminal of four platforms on `quad_stations`, its end there on the platform the router picked.
+fn quad_line() -> (TrackApi, u32, u32) {
+    let (mut a, w, stations) = quad_stations(&[1500.0]);
+    assert_eq!(a.set_station_upgrade(&stations, crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l = line(&mut a, &[w, stations[0]]);
+    a.w.settle_owed();
+    (a, l, stations[0])
+}
+
+/// Line `l` with `stop` changed at the end of its way out.
+fn with_end(a: &TrackApi, l: u32, stop: impl FnMut(&mut crate::track::runs::RunStop)) -> crate::track::net::LineData {
+    let mut d = a.w.net.line_data(l).unwrap();
+    let last = d.circuit.runs()[0].len() - 1;
+    d.circuit.change_stop(0, last, stop);
+    d
+}
+
+/// A platform taken off a station leaves the lists it is in, and what is left stays the player's choice, even one alone.
+fn a_removed_platform_leaves_the_list() {
+    let (mut a, l, t) = quad_line();
+    let end = |a: &TrackApi| *a.w.net.line_runs(l)[0].last().unwrap();
+    let own = end(&a).place.unwrap();
+    let places = a.w.net.station_places(t);
+    let far = *places.iter().max_by_key(|p| p.abs_diff(own)).unwrap();
+    let third = places.iter().copied().find(|&p| p != own && p != far).unwrap();
+    let keys = |list: &[u8]| list.iter().fold(0, |keys, p| keys | 1u16 << p);
+    let d = with_end(&a, l, |s| {
+        s.pin_to(t, s.side, Some(own));
+        s.light(keys(&[own, far, third]));
+    });
+    crate::track::tests::edit_line(&mut a.w, l, d).unwrap();
+    let was = end(&a);
+    let take_off = |a: &mut TrackApi, place: u8| {
+        let id = a.w.net.node_platforms(t).find(|x| x.1.at().is_some_and(|at| at.place() == place)).unwrap().0;
+        assert_eq!(a.set_platform_edges(t, id.0, 0.0, 0, 0), 0, "{}", a.issues());
+        a.w.settle_owed();
+    };
+    take_off(&mut a, third);
+    assert_eq!((end(&a).place, end(&a).keys(), end(&a).is_pinned()), (Some(own), keys(&[own, far]), true));
+    take_off(&mut a, own);
+    assert!(end(&a).picked() && !a.line_broken(l), "{:?}", end(&a));
+    assert_eq!(end(&a).place, Some(far));
+    assert_eq!((a.undo(), a.undo()), (0, 0));
+    assert_eq!(end(&a), was);
+}
+
+/// Under a bound, an automatic end's list no train has a way to is dropped as without one, and a list whose way is slower
+/// than the bound is not. A pinned list is never dropped for the automatic copy of it the way back starts at.
+fn a_bound_says_no_more_than_the_search() {
+    use crate::track::net::{CycleInput, View};
+    let scenes::DoubleLine { mut a, line: l, east: t, .. } = scenes::double_line();
+    auto_off(&mut a);
+    lay_tail_crossover(&mut a);
+    // (without the leg its trains don't take, they come to the other platform only over the crossover past the station)
+    let paths = a.stored_paths(l).map(|p| p.to_vec());
+    let taken = |x: u32| paths.iter().flatten().any(|&p| crate::track::net::path_edge(p) == x);
+    let near = |x: u32| a.w.net.project(x, 2700.0, 0.0).1 < 1000.0;
+    let leg = a.line_crossovers(l).into_iter().find(|&x| !taken(x) && near(x)).unwrap();
+    assert_eq!(a.delete_edge(leg), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let input = |a: &TrackApi, keys: u16, pinned: bool| {
+        let mut d = with_end(a, l, |s| {
+            s.put(t, crate::track::runs::EXACT_ONLY, None);
+            s.light(keys);
+        });
+        if pinned {
+            d.exact = true;
+            for r in 0..2 {
+                let last = d.circuit.runs()[r].len() - 1;
+                d.circuit.change_stop(r, last, |s| s.pin = crate::track::runs::Pin::Pinned);
+            }
+        }
+        CycleInput::of(&a.w.net, l, &d, View::Planned).unwrap()
+    };
+    let cost = |keys: u16| a.w.net.route_cycle(&input(&a, keys, false).runs()).unwrap().cost_s;
+    let free = cost(0);
+    let (slow, key) = a.w.net.station_places(t).into_iter().map(|p| (cost(1 << p), 1u16 << p)).max_by(|x, y| x.0.total_cmp(&y.0)).unwrap();
+    assert!(slow > free + 0.01, "premise: a slower platform, {slow} over {free}");
+    let under = |keys: u16, ub: f64| a.w.net.route_cycle_bounded(&input(&a, keys, false).runs(), ub);
+    let (none, cut) = under(key, (free + slow) / 2.0);
+    assert!(none.is_none() && cut, "the list has a slower way");
+    let (found, _) = under(0b11 << 12, slow + 1.0);
+    assert_eq!(found.map(|cy| cy.cost_s), Some(free), "the list has no way");
+    assert!(input(&a, 0b11 << 12, false).runs().unlisted().is_some());
+    assert!(input(&a, 0b11 << 12, true).runs().unlisted().is_none());
+}
+
+/// An end open to any platform in an old save turned trains on one where there is no Terminal, a tram stop too.
+fn old_lists_need_a_terminal() {
+    let mut a = api();
+    a.set_route_kind(3);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let stops = [300.0, 1700.0].map(|x| {
+        let e = scenes::piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station(2, e, x, 0.0, 40, "S".into()), 0, "{}", a.issues());
+        node_near(&a, x, 0.0)
+    });
+    assert!(a.w.net.tram_stop(stops[1]));
+    let l = line(&mut a, &stops);
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let d = with_end(&a, l, |s| s.light(0b11));
+    a.w.net.line_circuit[l as usize] = d.circuit;
+    assert!(a.w.net.line_runs(l)[0].last().unwrap().lit != 0, "premise: a list");
+    let mut b = api();
+    b.set_load_level(crate::track::save::LIT_LEVEL - 1);
+    assert!(b.load(&a.save()));
+    assert!(b.w.net.line_runs(l).iter().flatten().all(|s| s.lit == 0));
+}
+
+/// A station whose platforms name no track holds no list: its Terminal turns trains on the pair, after a load too.
+fn platforms_by_axis_keep_the_pair() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let (w, t) = (node_near(&a, 0.0, 0.0), node_near(&a, 3000.0, 0.0));
+    for (x, y) in [(6000.0, 0.0), (5000.0, 1500.0)] {
+        assert_eq!(a.add_route(&ends(at_node(&a, t), free(x, y)), &[], 2, false), 0, "{}", a.issues());
+    }
+    let main = piece(&a, w, t);
+    TrackApi::lay_test_turnback(&mut a.w, main, false);
+    let w = station(&mut a, w);
+    let st = StationData { upgrades: crate::track::upgrades::TERMINAL, ..crate::track::tests::old_station(120, "T", false, 0) };
+    crate::track::tests::set_old_station(&mut a.w, t, st);
+    assert!(!a.w.net.by_track(t));
+    let l = line(&mut a, &[w, t]);
+    a.w.settle_owed();
+    let places = |a: &TrackApi| a.w.svc.lines[l as usize].ends[0].places();
+    assert_eq!(places(&a), 2, "{:?}", a.w.svc.lines[l as usize].ends);
+    let mut b = api();
+    b.set_load_level(crate::track::save::LIT_LEVEL - 1);
+    assert!(b.load(&a.save()));
+    b.w.settle_owed();
+    assert!(!b.w.net.by_track(t));
+    assert_eq!(places(&b), 2);
+}
+
+/// A save from before the lists held an end open to any platform (`LRS1` flag 32) or, on a normal line, nothing. Its ends
+/// get the platforms trains used, on the same route, a picked one stays alone, and a line without a route gets all.
+fn older_saves_keep_the_platforms_ends_used() {
+    use crate::track::save::LIT_LEVEL;
+    let old = |a: &TrackApi, level: u32| {
+        let mut b = api();
+        b.set_load_level(level);
+        assert!(b.load(&a.save()));
+        b.w.settle_owed();
+        b
+    };
+    let look = |a: &TrackApi, l: u32| (a.w.net.line_runs(l).clone(), a.stored_paths(l).map(|p| p.to_vec()), a.w.net.line_trains[l as usize], a.w.net.line_tph[l as usize], a.w.svc.lines[l as usize].ends.clone());
+
+    let scenes::DoubleLine { mut a, line: l, main, .. } = scenes::double_line();
+    a.w.settle_owed();
+    let ends = look(&a, l);
+    assert!(ends.4.iter().all(|e| e.places() == 2));
+    let bare = |a: &mut TrackApi| {
+        a.w.net.each_line_stop(l, |s| s.lit = 0);
+        a.w.settle_owed();
+    };
+    bare(&mut a);
+    let mut b = old(&a, LIT_LEVEL - 1);
+    assert_eq!(look(&b, l), ends, "normal stops, nothing saved");
+    assert_eq!(look(&old(&b, LIT_LEVEL), l), ends, "saved again as today's");
+    assert_eq!(b.set_line_exact(l, true), 0, "{}", b.issues());
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    b.w.settle_owed();
+    assert_eq!(look(&b, l), ends, "an edit after the load, undone");
+    assert!(look(&old(&a, LIT_LEVEL), l).0.iter().flatten().all(|s| s.lit == 0), "a save of today keeps what the player chose");
+    a.w.net.each_line_stop(l, |s| s.lit = 0);
+    let mut t = scenes::double_line().a;
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    t.w.settle_owed();
+    assert_eq!(look(&old(&t, LIT_LEVEL - 1), l), look(&t, l), "exact stops, open ends");
+    set_end(&mut t, l);
+    t.w.settle_owed();
+    let picked = look(&t, l);
+    assert_eq!(picked.0.each_ref().map(|r| r.last().unwrap().lit != 0), [false, true]);
+    assert_eq!(look(&old(&t, LIT_LEVEL - 1), l), picked, "a picked end stays");
+
+    assert_eq!(a.delete_edge(main), 0, "{}", a.issues());
+    assert!(a.line_broken(l));
+    let b = old(&a, LIT_LEVEL - 1);
+    assert!(b.line_broken(l));
+    for run in b.w.net.line_runs(l) {
+        let end = run.last().unwrap();
+        assert_eq!(end.lit.count_ones() as usize, b.w.net.station_places(end.node).len(), "{end:?}");
+    }
+}
+
+/// A list no train has a way to goes from an automatic end, which runs to another platform; one the player set holds.
+fn a_list_without_a_route() {
+    let scenes::DoubleLine { mut a, line: l, .. } = scenes::double_line();
+    let gone = |a: &TrackApi| {
+        let mut d = a.w.net.line_data(l).unwrap();
+        let last = d.circuit.runs()[0].len() - 1;
+        d.circuit.change_stop(0, last, |s| {
+            s.put(s.node, crate::track::runs::EXACT_ONLY, None);
+            s.light(0b11 << 12);
+        });
+        d
+    };
+    let d = gone(&a);
+    crate::track::tests::edit_line(&mut a.w, l, d).unwrap();
+    assert!(!a.line_broken(l));
+    let end = *a.w.net.line_runs(l)[0].last().unwrap();
+    assert!(end.lit == 0 && end.place.is_some(), "{end:?}");
+
+    let routes = |a: &TrackApi| {
+        let input = crate::track::net::CycleInput::of(&a.w.net, l, &gone(a), crate::track::net::View::Planned).unwrap();
+        a.w.net.route_cycle(&input.runs()).is_some()
+    };
+    assert!(routes(&a));
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    assert!(!routes(&a), "no way to the platforms the player set");
+}
+
+/// E30: without a Terminal trains turn on one platform, so taking one off takes the lists there off, in the same edit.
+fn a_sold_terminal_takes_the_lists_off() {
+    use crate::track::upgrades::TERMINAL;
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let stops = [0.0, 3000.0].map(|x| {
+        let n = node_near(&a, x, 0.0);
+        tool_station(&mut a, n, 120, "S")
+    });
+    let l = line(&mut a, &stops);
+    assert_eq!(a.set_station_upgrade(&stops, TERMINAL, true), 0, "{}", a.issues());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
+    let was = a.w.net.line_runs(l).clone();
+    let lit = |a: &TrackApi| a.w.net.line_runs(l).each_ref().map(|r| r.last().unwrap().lit != 0);
+    assert_eq!(lit(&a), [true; 2]);
+    assert_eq!(a.set_station_upgrade(&stops[1..], TERMINAL, false), 0, "{}", a.issues());
+    assert_eq!(lit(&a), [false, true]);
+    assert_eq!(a.w.net.line_runs(l)[0].last().unwrap().place, was[0].last().unwrap().place);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(*a.w.net.line_runs(l), was);
 }
 
 #[test]
@@ -243,13 +486,13 @@ fn t7908_a_switch_leaves_ends_open() {
         assert_eq!(runs(&mut a), before, "exact {on}");
     }
     assert_eq!(a.take_place(l, place_of(&a, l, 0, 1)), 0, "{}", a.issues());
-    assert!(a.w.net.line_runs(l).iter().all(|r| r.last().unwrap().pin == Pin::Any), "a click elsewhere leaves the ends open");
+    assert!(a.w.net.line_runs(l).iter().all(|r| r.last().unwrap().lit != 0), "a click elsewhere leaves the ends open");
 
     let scenes::DoubleLine { mut a, line: l, .. } = scenes::double_line();
     set_end(&mut a, l);
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
-    let ends = a.w.net.line_runs(l).each_ref().map(|r| r.last().unwrap().pin);
-    assert_eq!(ends, [Pin::Pinned, Pin::Any]);
+    let ends = a.w.net.line_runs(l).each_ref().map(|r| (r.last().unwrap().pin, r.last().unwrap().lit != 0));
+    assert_eq!(ends, [(Pin::Pinned, false), (Pin::Pinned, true)]);
 }
 
 #[test]
@@ -262,7 +505,7 @@ fn t6543_normal_end_clears_pick_then_removes() {
     assert_eq!(a.platform_stop(l, east, side, place as u32), 0);
     assert!(!simple(&a));
     assert_eq!(a.platform_stop(l, east, side, ANY_PLACE), 0);
-    assert!(simple(&a));
+    assert!(!simple(&a), "a click is the player's choice");
     assert_eq!(a.platform_stop(l, east, side, ANY_PLACE), 0);
     assert!(!a.w.net.line_stops(l).contains(&east));
 }
@@ -282,9 +525,8 @@ fn t6543_only_turning_ends_with_extra_room() {
     assert_eq!(any_button(&a, l, w), None);
 }
 
-#[test]
-fn t6902_any_end_turns_from_the_quicker_side() {
-    let scenes::DoubleLine { mut a, line: l, east, .. } = scenes::double_line();
+/// A crossover on `double_line`'s track past East, where trains can turn beyond the station.
+fn lay_tail_crossover(a: &mut TrackApi) {
     let tail = (0..a.w.net.edge_count() as u32)
         .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
         .min_by(|&p, &q| a.w.net.project(p, 2900.0, 0.0).1.total_cmp(&a.w.net.project(q, 2900.0, 0.0).1))
@@ -295,6 +537,12 @@ fn t6902_any_end_turns_from_the_quicker_side() {
     let slots = if a.w.net.right_hand { [0, 1] } else { [1, 0] };
     let plan = a.plan_crossover(tail, [lo, hi], slots, 3, true, Fit::Normal).expect("east tail crossover");
     assert_eq!(a.commit(Op::Batch(plan.ops), EditMode::free(false)), 0, "{}", a.issues());
+}
+
+#[test]
+fn t6902_any_end_turns_from_the_quicker_side() {
+    let scenes::DoubleLine { mut a, line: l, east, .. } = scenes::double_line();
+    lay_tail_crossover(&mut a);
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
     set_end(&mut a, l);
     let old = *a.w.net.line_runs(l)[0].last().unwrap();
@@ -938,7 +1186,7 @@ fn t6205_real_saves_invariant_every_lit_platform_has_visit() {
                 .map(|c| {
                     let place = if c[5] >= 255.0 { None } else { Some(c[5] as u8) };
                     let pin = if c[6] > 0.5 { Pin::Pinned } else { Pin::Auto };
-                    (c[0] as u8, RunStop { node: c[2] as u32, side: c[4] as u8, place, pin, one: false, serves: c[2] as u32 })
+                    (c[0] as u8, RunStop { node: c[2] as u32, side: c[4] as u8, place, pin, lit: 0, one: false, serves: c[2] as u32 })
                 })
                 .collect();
             let made_count = m0.len() + m1.len();

@@ -1452,8 +1452,8 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   per place at the default 3 minutes, 30 an hour across a terminal's pair at 3 minutes and at 2; never
   counted quicker than 240 s, so no turnaround setting beats 30). Each turn carries its own platform
   set (E30, T-7000/T-7005): a run end takes its arrival platform track from `LineSvc::ends` (`Network::end_turn`),
-  plus its partner track where the line ends unpicked (`runs::end_platform_set` false) at a terminal
-  and trains have a way in and a way out of it; a partway reversal stands on its arrival platform track alone.
+  plus, at a terminal, the other platforms in the end stop's list (`RunStop::lit`, T-7911) that trains have a way in to
+  and a way out of. A gives an end its list, its own platform and the one paired with it (`Network::end_pair`); without one it uses its own alone; a partway reversal stands on its arrival platform track alone.
   `Network::turn_ways` finds the ways (T-7911): from the platform outward on the side trains arrive, over the
   fewest crossovers, then the shortest, to where the track meets the line's own run in and its run out, up to 450 m
   or as far as the crossover the line itself turns over. A crossover the player placed counts like any other.
@@ -1957,7 +1957,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   one fewest stop at too (`aimed_platform`, track-rules.md). While crossovers are laid, the lean
   off platforms others run through only decides between equal plans (`RUN_THROUGH_LAYING_S`), so it never moves a
   crossover; the lean toward the platform fewest stop at, or the running side where none do, stays 1.5 s (gap: a line at the station only on its way back isn't
-  counted, running through or stopping, `plat_uses`, T-7420), and exact stops require their pinned platform track except at an end set to A (LRS1 flag 32 with an empty list), which keeps only its station and arrival side (R24). A loop's closing hop arrives on the platform it
+  counted, running through or stopping, `plat_uses`, T-7420), and exact stops require their pinned platform track except at an end with a list of platforms (`RunStop::lit`, `LRS1` flag 32), which takes any of them from either side (R24); an automatic end keeps to its list too, unless that leaves no route. A loop's closing hop arrives on the platform it
   leaves from (`closes_on_track`, checked by `check_route_with` where two or more serve that way). One router finds
   and stores both runs (R21). A way change
   never moves a line silently: the question lists it (above).
@@ -1966,7 +1966,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   out and back (`TrackApi::line_visits`: per visit the run, the stop's place in the list, the station the run stops at there
   and its number, below). A stop point is what a run already has: the station it stops at (the stop's own
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
-  stop time, path or train (an end the player set no platform at stays open to any platform). Switching back keeps the runs
+  stop time, path or train (an end keeps its list of platforms). Switching back keeps the runs
   but can change the line's ridership when demand counts both ways on one list with a passed stop.
   On switching back, an intermediate stop served in only one direction keeps that direction through later edits
   where the player can set it one way and the track does not force it. What exact changes is

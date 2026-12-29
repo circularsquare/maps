@@ -142,6 +142,21 @@ fn insert(lap: &mut Vec<Entry>, before: usize, slot: usize, entry: Entry) {
     lap.insert((start + slot).min(end), entry);
 }
 
+/// Only where a run starts or ends can its trains turn back on a list of platforms (`RunStop::lit`). Which kind of loop
+/// a closed lap is isn't known here: `Network::fit_kind` and `settle_auto` clear a circle's.
+fn end_lists(laps: &mut Laps, starts: Starts) {
+    for (lap, from) in laps.iter_mut().zip(starts) {
+        let mut stops = stops_mut(lap);
+        stops.next_back();
+        if from.is_none() {
+            stops.next();
+        }
+        stops.for_each(|s| s.lit = 0);
+        #[cfg(test)]
+        stops_of(lap).for_each(|s| s.check_list());
+    }
+}
+
 impl Circuit {
     /// A line without waypoints.
     pub fn new(runs: Runs) -> Circuit {
@@ -154,6 +169,7 @@ impl Circuit {
         for (lap, _) in laps.iter_mut().zip(starts).filter(|(_, from)| from.is_some()) {
             lap.remove(lap.iter().position(is_stop).unwrap());
         }
+        end_lists(&mut laps, starts);
         Circuit { runs: runs_of(&laps, starts), laps, starts }
     }
 
@@ -300,6 +316,7 @@ impl Circuit {
     /// The last step of a change to stops where they stand, which can make a loop of an open line.
     fn stood(&mut self) {
         let was_loop = exact_closed(&self.runs[0]);
+        end_lists(&mut self.laps, self.starts);
         self.runs = runs_of(&self.laps, self.starts);
         if exact_closed(&self.runs[0]) != was_loop {
             *self = Circuit::of(laps_with(&self.runs, self.all_vias()));

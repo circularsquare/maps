@@ -351,7 +351,7 @@ impl TrackApi {
     fn stop_tracks(&self, line: &Circuit, r: usize, i: usize, tram: bool) -> Vec<TrackId> {
         let net = &self.w.net;
         let rs = line.arriving(r, i);
-        if rs.is_pinned() && net.by_track(rs.node) {
+        if rs.picked() && net.by_track(rs.node) {
             if let Some(place) = rs.place {
                 let Some((e, slot, _)) = net.place_track(rs.node, rs.side, place) else {
                     return vec![];

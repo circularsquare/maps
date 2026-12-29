@@ -366,8 +366,8 @@ fn a_dead_end_and_a_through_station_turn_alike() {
     set_terminal(&mut w, b, true);
     same_as_global(&w, "through station with a terminal");
     assert_eq!(limit(&w, b), term_b);
-    w.undo().unwrap().unwrap();
-    w.undo().unwrap().unwrap();
+    // (each a Terminal and the line ends there)
+    for _ in 0..4 { w.undo().unwrap().unwrap(); }
     same_as_global(&w, "terminals back");
     assert_eq!((limit(&w, a), limit(&w, b)), (30.0, plain_b));
     // single track: one platform, with a terminal or without
@@ -716,6 +716,9 @@ fn a_reversal_limits_its_line_only_when_tighter_than_its_ends() {
 /// Give station `n` a terminal (T-1281), or take it away, laying its scissors as the game does.
 fn set_terminal(w: &mut TrackWorld, n: u32, on: bool) {
     crate::track::wasm::TrackApi::apply_terminal_with_scissors(w, n, on);
+    if let Some(op) = super::super::tests::light_op(&w.net) {
+        w.apply(op).unwrap();
+    }
 }
 
 /// T-1281, T-3107, T-5800: a terminal at a through station pools its turns over two platforms and pays `CROSS_TURN_S`
@@ -1323,6 +1326,7 @@ fn t6542_terminal_platforms_turn_separately() {
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &[ws, es], 1, 2, 0, 0, 0, "L2".into()), 0, "{}", a.issue_text());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(a.set_line_exact(l1, true), 0, "{}", a.issue_text());
     set_end(&mut a, l1);
     let p_edge = a.w.net.home_of(es).unwrap().0;
@@ -1363,6 +1367,7 @@ fn t6542_terminal_platforms_turn_separately() {
     // Deduplicated turning delay: add a 3rd line on the other platform so both {p} and {all} have positive delay.
     let l3 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l3, &[ws, es], 1, 2, 0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     assert_eq!(a.platform_stop(l3, es, side0, k1 as u32), 0, "set L3 at k1: {}", a.issue_text());
     assert_eq!(a.set_line_exact(l3, true), 0, "{}", a.issue_text());
     a.w.settle_owed();
@@ -1390,6 +1395,7 @@ fn t6542_terminal_platforms_turn_separately() {
 
     // 3. One picked (L1) and one unpicked (L2): L1 held to 1 place, station room holds both at 2 places.
     assert_eq!(a.set_line_exact(l2, false), 0, "{}", a.issue_text());
+    crate::track::wasm::test_util::light_all_ends(&mut a);
     a.w.settle_owed();
     let ts = terms_at(&a, es);
     assert_eq!(ts.len(), 2, "L1 platform + station room: {ts:?}");
@@ -1556,8 +1562,10 @@ fn t7000_quad_end_counts_its_own_platforms() {
     // 4-track Terminal: unpicked Local uses its 2-place pair; a second line picked on Local's arrival platform
     // gets its own 1-place resource and also counts toward Local's 2-place pair (subset pooling) and the 4-place pool.
     assert_eq!(s.a.set_station_upgrade(&[s.st_c], upgrades::TERMINAL, true), 0, "{}", s.a.issue_text());
+    crate::track::wasm::test_util::light_all_ends(&mut s.a);
     let picked = s.a.new_line_id();
     assert_eq!(s.a.set_line_with_trains(picked, &[s.st_a, s.st_c], 4, 2, 1, 0, 0, "Picked".into()), 0, "{}", s.a.issue_text());
+    crate::track::wasm::test_util::light_all_ends(&mut s.a);
     let local_arr_key = s.a.w.svc.lines[s.local as usize].ends[0].arrival_key.expect("Local arrival key at C");
     let end_p = *s.a.w.net.line_runs(picked)[0].last().unwrap();
     if end_p.place != Some(local_arr_key) {

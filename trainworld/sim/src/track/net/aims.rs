@@ -144,10 +144,10 @@ impl HopBounds {
         }))
     }
 
-    /// The lines at the platforms of every station `layers` may stop at with no pick, stand-ins included.
+    /// The lines at the platforms of every station where `layers` leave a platform to choose, stand-ins included.
     pub(super) fn plats_of(&mut self, net: &Network, layers: &[Layer]) -> HashMap<u32, Rc<PlatUses>> {
         let mut nodes: Vec<u32> = layers.iter().filter_map(|l| match l {
-            Layer::Stop { stand, .. } if stand.pinned.is_none() => Some([stand.node, stand.serves]),
+            Layer::Stop { stand, .. } if !stand.fixed() => Some([stand.node, stand.serves]),
             _ => None,
         }).flatten().collect();
         nodes.sort_unstable();
