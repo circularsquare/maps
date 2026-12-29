@@ -104,6 +104,27 @@ Use the existing accessory roll when a face is born. Give each hat its fixed cha
 
 ## Production files
 
+- `trainworld/app/src/game/shop.ts`
+- `trainworld/app/src/game/achievements.ts`
+- `trainworld/app/src/game/sharedSave.ts`
+- `trainworld/app/src/workers/saveFile.ts`
+- `trainworld/app/src/workers/clockState.ts`
+- `trainworld/app/src/workers/clockSaveOpen.ts`
+- `trainworld/app/src/workers/protocolEdits.ts`
+- `trainworld/app/src/workers/protocolState.ts`
+- `trainworld/app/src/workers/clockClient.ts`
+- `trainworld/app/src/workers/clock.worker.ts`
+- `trainworld/app/src/workers/clockMoney.ts`
+- `trainworld/app/src/ui/inspector/AchievementsView.tsx`
+- `trainworld/app/src/ui/achievements.css`
+- `trainworld/app/src/map/riderHats.ts`
+- `trainworld/app/src/map/faces.ts`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
+- `trainworld/sim/save-levels/T-5266.level`
+
+## What changes in each file
+
 Paths below are relative to `trainworld/app/src/`. New files have no existing line numbers.
 
 | File and lines | Change |
