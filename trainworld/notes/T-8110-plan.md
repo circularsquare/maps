@@ -27,7 +27,7 @@ all of them; notes/T-8110-check-1.md item 6 shows why that is wrong).
    (0 m away), else the nearest cell of either size within `limit`. The index of a pack that isn't merged holds no res-8 cell, so nothing changes there: say how you know. Look at how
    `airports` builds `index` when a res-8 parent is split across two zones or land parts (one id, two cells): the terminal must land on the cell of the part it stands in, or the nearer one. If that
    can't be told from the pack, take the one nearest by `x_m, y_m`, never the last written.
-4. `pipeline/merge_cells.py` `through`: for a merged zone with no res-9 copy, run the step on the pack in data/packs with no undo and no merge; the step itself refuses if it can't. Print at the
+4. `pipeline/merge_cells.py` `through`: for a merged zone with no res-9 copy, and only when the step is the airports step alone, run it on the pack in data/packs with no undo and no merge. Every other step keeps the undo path and its refusal. Print at the
    end how many zones ran that way. The pack keeps its `merged` header block. A stale copy is still refused. The failure text "left res-9 in data/packs" must be true for these zones too.
 5. `pipeline/light_pass.py`: with `--airports-only` the res-9 condition goes, for `--ids` and `--with`; every other pass keeps it, and prints how many shipped zones it leaves out for want of a copy. With
    `--airports-only` and `--ids`, the named zones all get the step, also one whose airport audit is missing or empty. An id in `--ids` that is not a shipped, registered zone stops the
