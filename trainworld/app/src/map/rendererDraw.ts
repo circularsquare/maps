@@ -8,7 +8,7 @@ import { SHADES, shadeColours } from "../game/shades";
 import { world } from "../game/world";
 import { MOVING_PLACE_MS } from "./moving";
 import { anchor, anchorPsi, EARTH_C, kAtY, pxPerUnitAt, unitPerPxAt, type Anchor } from "./geo";
-import { clipToCss, copiesOf, interp, localCamera, mercToCss, setCamera, viewCentreMerc, type Camera, type LocalCamera } from "./gl";
+import { clipToCss, heldWorlds, interp, localCamera, mercToCss, setCamera, viewCentreMerc, type Camera, type LocalCamera } from "./gl";
 import { StrokeCache } from "./strokeCache";
 import type { Around, StrokeSet } from "./strokeCheck";
 import { STENCIL_BIT } from "./buildingFloors";
@@ -40,7 +40,7 @@ type Ctx1 = NonNullable<ReturnType<typeof frameSetup>>;
 type Ctx2 = Ctx1 & ReturnType<typeof strokeUniforms>;
 type Ctx3 = Ctx2 & ReturnType<typeof strokeDraws>;
 
-function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: number, dpr: number, opt: DrawOptions, view: readonly [number, number] | undefined, copy: number, first: boolean) {
+function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: number, dpr: number, opt: DrawOptions, view?: readonly [number, number]) {
   const gl = rnd.gl;
   rnd.quiet = false;
   releaseStaged(rnd, time);
@@ -52,12 +52,12 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   rnd.bubbles.hide();
   // the network's buffers are relative to the anchor they were built at (T-307)
   const a = n.anchor ?? anchor();
-  const lc = localCamera(cam, a, copy);
+  const lc = localCamera(cam, a);
   rnd.cam = cam;
   const vp = view ?? ([gl.drawingBufferWidth, gl.drawingBufferHeight] as const);
   const pxPerUnit = pxPerUnitAt(zoom) * dpr;
 
-  if (first) rnd.timer.begin();
+  rnd.timer.begin();
 
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.STENCIL_TEST);
@@ -80,11 +80,11 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   const wl = wLine / dpr;
   const lanes = laneState(zoom);
   rnd.stationStyle = { boxes, halfPitchPx: 0.5 * lanes.gap, radius: stationRadii(zoom, opt.dotScale ?? 1), linePx: wl, ringPx: ring, boxLinePx, boxRingPx, hidden };
-  const project = projector(cam, a, vp[0] / dpr, vp[1] / dpr, copy);
+  const project = projector(rnd, cam, a, vp[0] / dpr, vp[1] / dpr);
   // T-3481: on-screen sizes are measured at the view's middle (local units), never at a station,
   // which can be in another city behind the globe (NaN) or where the globe's blend squeezes it
   const mid = viewCentreMerc(cam);
-  const midX = mid ? (mid[0] - copy - a.merc[0]) * EARTH_C : n.stations[0] ?? 0, midY = mid ? (mid[1] - a.merc[1]) * EARTH_C : n.stations[1] ?? 0;
+  const midX = mid ? (mid[0] - heldWorlds(cam, a) - a.merc[0]) * EARTH_C : n.stations[0] ?? 0, midY = mid ? (mid[1] - a.merc[1]) * EARTH_C : n.stations[1] ?? 0;
   // The track through the boxes (T-236, Anita: "maybe the track on top of the station"): the
   // track and line strokes drawn again, no wider than TRACK_IN_BOX of the box's white and
   // without casing (a Line view line at its stored place as outside, `lineCapPx`), where the stencil marks a station's white (1 the unselected, 2 the selected).
@@ -96,8 +96,7 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   // T-1638: everything up to the stations changes only with the camera, the network and how it is
   // styled, so it is kept in a texture (layer 0, the track through the boxes layer 1) and drawn
   // again only when one of those changes; GL uploads outside the per-frame passes count as a change
-  // (a second copy of the world is in view only over 180 or far out: drawn each frame, with no picture to hold for it)
-  const kept = first && !rnd.gl.isContextLost() && Math.max(vp[0], vp[1]) <= rnd.cacheMax ? (view ? (rnd.snapCache ??= new StrokeCache(gl, 2)) : (rnd.mainCache ??= new StrokeCache(gl, 2))) : null;
+  const kept = !rnd.gl.isContextLost() && Math.max(vp[0], vp[1]) <= rnd.cacheMax ? (view ? (rnd.snapCache ??= new StrokeCache(gl, 2)) : (rnd.mainCache ??= new StrokeCache(gl, 2))) : null;
   // (asked before the key below is put together: remaking the buffers counts in `rnd.uploads`)
   const cache = kept?.fits(vp[0], vp[1]) ? kept : null;
   const buses = !view && rnd.buses.any;
@@ -108,7 +107,7 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   const paintCode: TrackPaint["mode"] = opt.paint === "level" ? 1 : opt.paint === "speed" ? 2 : opt.paint === "profit" ? 3 : opt.paint === "direction" ? 4 : opt.paint === "reach" ? 5 : 0; // view: trackOverlay
   const moved = !cache || cache.stale([zoom, dpr, ...lc.m, ...lc.globe, ...lc.plane, ...lc.at, k, opt.dotScale ?? 1, paintCode, rnd.reachVersion, ...rnd.reachOffsets, opt.selLine, (opt.selLines ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.selEdges.reduce((h, v) => (h * 31 + v + 1) | 0, 7), rnd.pickShapesV, opt.hotLine ?? -1, opt.hotEdge ?? -1, (opt.hotBuses ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), (opt.hotStops ?? []).reduce((h, v) => (h * 31 + v + 1) | 0, 7), opt.dimOthers ?? 1, flat, opt.showOneWayTrack ? 1 : 0, opt.rampMarks !== false ? 1 : 0, buses ? rnd.buses.version : -1, through ? 1 : 0, rnd.uploads, rnd.lineBands ? 1 : 0, stationsOff ? 1 : 0, vis.v], shadeColours()); // view: trackOverlay
   // T-7650: the map's own picture, not the complex map's or one drawn only to be counted
-  const main = first && !view && !opt.recount;
+  const main = !view && !opt.recount;
   const at = `${zoom}/${mid}`;
   const again = main ? rnd.strokeCheck.answer(moved, performance.now()) : null;
   const redraw = moved || !!again;
@@ -1060,9 +1059,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     rnd.detailedTrains = zoom >= STATION_BOX_ZOOM && !opt.hollowTrains;
     const tw = interp(zoom, TRAIN_PX) * dpr * k;
     const wCss = vp[0] / dpr, hCss = vp[1] / dpr;
-    // over every copy at once: the trains in view are held once a frame
-    const over = copiesOf(cam).length > 1;
-    guardTrains(rnd, time, cam, over ? localCamera(cam, a) : lc, over ? projector(cam, a, wCss, hCss) : project, wCss, hCss, zoom >= CONFLICT_ZOOM);
+    guardTrains(rnd, time, cam, lc, project, wCss, hCss, zoom >= CONFLICT_ZOOM);
     const sel = opt.selTrain;
     let gathered = false, pass0Count = rnd.tripCount, pass0Cars = rnd.maxCars, selIdx = -1, selCars = rnd.maxCars;
     const lag = rnd.follow ? rnd.guard.lag : null;
@@ -1165,19 +1162,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
 }
 
 export function drawFrame(rnd: NetworkRenderer, cam: Camera, time: number, zoom: number, dpr: number, opt: DrawOptions, view?: readonly [number, number]) {
-  const copies = copiesOf(cam), gl = rnd.gl;
-  // the copy nearest the middle last, so what picking and the counts read of a draw is its own
-  for (let i = copies.length - 1; i > 0; i--) {
-    drawCopy(rnd, cam, time, zoom, dpr, opt, view, copies[i], false);
-    gl.clearStencil(0);
-    gl.clear(gl.STENCIL_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  }
-  drawCopy(rnd, cam, time, zoom, dpr, opt, view, copies[0], true);
-}
-
-/** One copy of the world (`Camera.copies`); `first`: the one nearest the view's middle. */
-function drawCopy(rnd: NetworkRenderer, cam: Camera, time: number, zoom: number, dpr: number, opt: DrawOptions, view: readonly [number, number] | undefined, copy: number, first: boolean) {
-  const c1 = frameSetup(rnd, cam, time, zoom, dpr, opt, view, copy, first);
+  const c1 = frameSetup(rnd, cam, time, zoom, dpr, opt, view);
   if (!c1) return;
   const gl = c1.gl;
   try {
@@ -1195,7 +1180,7 @@ function drawCopy(rnd: NetworkRenderer, cam: Camera, time: number, zoom: number,
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     throw e;
   } finally {
-    if (first) rnd.timer.end();
+    rnd.timer.end();
     rnd.quiet = false;
   }
 }
@@ -1231,7 +1216,7 @@ export function guardTrainsOn(rnd: NetworkRenderer, time: number, cam: Camera, l
   rnd.lagDirty = false;
   if (rnd.follow) {
     // the flat map's projection without an array a call (`projector` makes one each)
-    const m = cam.globe || copiesOf(cam).length > 1 ? null : lc.m, out = rnd.guardOut;
+    const m = cam.globe ? null : lc.m, out = rnd.guardOut;
     const project = m ? (x: number, y: number) => { clipToCss(m, x, y, w, h, out); return out; } : globeProject;
     const frame = { time, epoch: rnd.tripEpoch, trips: rnd.trips, ends: rnd.tripEnds, nexts: rnd.tripNexts, bays: rnd.tripBays, project, w, h, close };
     changed = rnd.guard.draw(frame, lc, rnd.tripVersion) || changed;
@@ -1259,21 +1244,22 @@ export function useBridges(rnd: NetworkRenderer, lc: LocalCamera, vp: readonly [
   gl.uniform1i(bu.u_no_bp, vis.blueprints ? 1 : 0);
 }
 
-/** Local units of anchor `a` to CSS px on the canvas (y down) through the draw's camera, in copy `copy` of the
- * world, or without it each place in the copy nearest the view's middle; NaN behind the globe's horizon. */
-function projector(cam: Camera, a: Anchor, w: number, h: number, copy?: number): Project {
-  if (!cam.globe && copy !== undefined) {
+/** Local units of anchor `a` to CSS px on the canvas (y down) through the draw's camera; NaN
+ * behind the globe's horizon. */
+export function projector(_rnd: NetworkRenderer, cam: Camera, a: Anchor, w: number, h: number): Project {
+  if (!cam.globe) {
     // the flat map: one matrix, as the shaders' u_matrix
-    const m = localCamera(cam, a, copy).m;
+    const m = localCamera(cam, a).m;
     return (x, y) => {
       const out: [number, number] = [0, 0];
       clipToCss(m, x, y, w, h, out);
       return out;
     };
   }
+  const k = heldWorlds(cam, a);
   return (x, y) => {
     const out: [number, number] = [0, 0];
-    mercToCss(cam, a.merc[0] + x / EARTH_C, a.merc[1] + y / EARTH_C, w, h, out, 0, copy);
+    mercToCss(cam, a.merc[0] + x / EARTH_C, a.merc[1] + y / EARTH_C, w, h, out, 0, k);
     return out;
   };
 }

@@ -17,7 +17,7 @@ import { LANE_ONE, lookWidth, trainsDrawn, vehicleLengthM, LANE_HALF_M, F_BLUEPR
 import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
-import { anchor, EARTH_C, unitPerPxAt } from "./geo";
+import { unitPerPxAt } from "./geo";
 import { LOT_STRIDE } from "./facilityPlace";
 import { acrossAt, BAND_SHARE, bandCount, placeRow } from "./bandConstants";
 import { placeAt } from "./linePlace";
@@ -68,9 +68,7 @@ export function pointerLocal(ov: Overlay, px: number, py: number): [number, numb
   const pxPerUnit = Math.min(Math.hypot(a, d), Math.hypot(b, e));
   if (!det || !Number.isFinite(det) || !(pxPerUnit > 0)) return null;
   const sx = px - p[0], sy = py - p[1];
-  // over 180 from the anchor's copy of the world the pointer is a world off its place
-  const x = x0 + (e * sx - b * sy) / det, off = Math.floor(anchor().merc[0] + x / EARTH_C);
-  return [x - off * EARTH_C, y0 + (a * sy - d * sx) / det, 1.25 / pxPerUnit];
+  return [x0 + (e * sx - b * sy) / det, y0 + (a * sy - d * sx) / det, 1.25 / pxPerUnit];
 }
 
 

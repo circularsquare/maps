@@ -1,7 +1,7 @@
 // WebGL and canvas helpers the map's layers share: shader programs, uniform lookup, the GPU timer,
 // canvas sizing, and the camera: MapLibre's flat map or globe, to clip space or CSS px (T-033).
 
-import { copiesIn, copyOf, EARTH_C, localToMercMatrix, mul4, type Anchor, type Copies } from "./geo";
+import { EARTH_C, localToMercMatrix, middleOver180, mul4, worldsEast, type Anchor } from "./geo";
 
 /** T-4073: the error a program compiled on a lost context throws (every WebGL answer is then null, so a shader would
  * read as failing to compile); the page's setup takes it as its graphics' failure (ui/LoadingScreen.tsx) */
@@ -160,8 +160,8 @@ export interface Camera {
   plane: ArrayLike<number>;
   /** 0 the flat map, 1 the globe; between from zoom 11 to 12 (MapLibre's "globe" projection) */
   t: number;
-  /** the copies of the world in view; without it the world is drawn once, where it lies (a snapshot, the globe) */
-  copies?: Copies;
+  /** the middle of a flat view over 180 (`middleOver180`) */
+  over?: number | null;
 }
 
 const NO_PLANE = [0, 0, 0, 1];
@@ -176,18 +176,17 @@ export function cameraFrom(d: { mainMatrix: ArrayLike<number>; fallbackMatrix?: 
   if (mid) {
     // the map is never tilted, so clip x and y of 1 are the same ground distance all over the view
     const m = cam.merc, half = ((Math.abs(m[4]) + Math.abs(m[5])) * Math.abs(m[15])) / Math.abs(m[0] * m[5] - m[4] * m[1]);
-    cam.copies = copiesIn(mid[0] - half, mid[0] + half);
+    cam.over = middleOver180(mid[0] - half, mid[0] + half);
   }
   return cam;
 }
-/** `Copies.at` of a camera. */
-export const copiesOf = (cam: Camera): readonly number[] => cam.copies?.at ?? HERE;
-const HERE = [0];
+/** How many worlds east a camera shows what anchor `a` holds: with a round one, nearest the view's middle. */
+export const heldWorlds = (cam: Camera, a: Anchor): number => (a.round ? worldsEast(viewCentreMerc(cam)?.[0] ?? null, a.merc[0]) : 0);
 
 /** Mercator 0..1 through a camera to CSS px, as `clipToCss` (the same arithmetic on the flat map) and
- * the shaders' `project` (PROJECT_GLSL) on the globe, in copy `k` of the world. False, with NaN written,
- * for a point behind the globe's horizon. */
-export function mercToCss(cam: Camera, mx: number, my: number, w: number, h: number, out: { [i: number]: number }, at = 0, k = cam.copies ? copyOf(cam.copies, mx) : 0): boolean {
+ * the shaders' `project` (PROJECT_GLSL) on the globe, `k` worlds east. False, with NaN written, for a point
+ * behind the globe's horizon. */
+export function mercToCss(cam: Camera, mx: number, my: number, w: number, h: number, out: { [i: number]: number }, at = 0, k = worldsEast(cam.over ?? null, mx)): boolean {
   const m = cam.merc, g = cam.globe, fx = mx + k;
   let cx = m[0] * fx + m[4] * my + m[12], cy = m[1] * fx + m[5] * my + m[13], cw = m[3] * fx + m[7] * my + m[15];
   if (g) {
@@ -236,10 +235,10 @@ export interface LocalCamera {
   at: Float32Array;
 }
 
-/** `cam` for positions in local units of anchor `a`, in copy `k` of the world (`Camera.copies`). */
-export function localCamera(cam: Camera, a: Anchor, k = copiesOf(cam)[0]): LocalCamera {
+/** `cam` for positions in local units of anchor `a`. */
+export function localCamera(cam: Camera, a: Anchor): LocalCamera {
   const local = localToMercMatrix(a);
-  local[12] += k;
+  local[12] += heldWorlds(cam, a);
   return {
     m: mul4(cam.merc, local),
     globe: new Float32Array(cam.globe ?? IDENTITY),

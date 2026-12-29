@@ -403,25 +403,26 @@ function trackDetails(s: ClockState) {
  * must skip projection too, especially the full table of train samples. */
 export function localNetwork(n: NetworkBuffers<Float64Array>, edges: Pick<NetworkBuffers, "edgePts" | "edgeDraw">, same: readonly (keyof NetworkBuffers)[] = []): NetworkBuffers {
   const { edgePts, edgeDraw, strokePieces, plannedStations, extraBoxes, stationWedges, buildings, ...rest } = n;
-  const at = anchor(), [dx, dy] = anchorShift(WORLD_ANCHOR, at);
-  const local = (p: Float64Array, stride = 2) => worldToLocal(p, at, stride);
+  const at = anchor();
+  // `each`: the numbers held together over 180 (`writeLocal`); a building's or a wedge's are all its own
+  const local = (p: Float64Array, stride = 2, each = stride) => worldToLocal(p, at, stride, each);
+  const hallAt = ([x, y]: readonly [number, number]): [number, number] => { const [dx, dy] = anchorShift(WORLD_ANCHOR, at, x); return [x + dx, y + dy]; };
   for (const k of same) Reflect.deleteProperty(rest, k);
   return {
     ...rest, ...edges, anchor: at,
     stations: rest.stations && local(rest.stations, 3),
     junctions: rest.junctions && local(rest.junctions),
     samples: rest.samples && local(rest.samples),
-    stationLinks: rest.stationLinks && local(rest.stationLinks),
+    stationLinks: rest.stationLinks && local(rest.stationLinks, 2, 4),
     lots: rest.lots && local(rest.lots, LOT_STRIDE),
     marks: rest.marks && local(rest.marks, MARK_STRIDE),
     oneWay: rest.oneWay && local(rest.oneWay, CHEVRON_STRIDE),
     oneWayTrack: rest.oneWayTrack && local(rest.oneWayTrack, CHEVRON_STRIDE),
     plannedStations: plannedStations && { ...plannedStations, st: local(plannedStations.st, 3) },
     extraBoxes: extraBoxes && { ...extraBoxes, st: local(extraBoxes.st, 3) },
-    stationWedges: stationWedges?.map(w => ({ ...w, outer: local(w.outer), inner: local(w.inner) })),
+    stationWedges: stationWedges?.map(w => ({ ...w, outer: local(w.outer, 2, Infinity), inner: local(w.inner, 2, Infinity) })),
     buildings: buildings?.map(b => ({
-      ...b, corners: local(b.corners), shops: local(b.shops, SHOP_STRIDE), cells: local(b.cells, CELL_STRIDE),
-      hall: [b.hall[0] + dx, b.hall[1] + dy],
+      ...b, hall: hallAt(b.hall), corners: local(b.corners, 2, Infinity), shops: local(b.shops, SHOP_STRIDE, Infinity), cells: local(b.cells, CELL_STRIDE, Infinity),
     })),
   };
 }

@@ -6,7 +6,7 @@
 import { clock, SPEEDS } from "../game/clock";
 import { audioOut, soundOn } from "./audioOut";
 import { anchor, EARTH_C } from "./geo";
-import { mercToCss, type Camera } from "./gl";
+import { heldWorlds, mercToCss, type Camera } from "./gl";
 import { arriveS, backSlotOf, lineAt, phaseAt, trainFrameInto } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { metaAt, metaLines, phaseCount, phaseFirst, profileLine, tripDrawn, tripSeconds } from "./profiles";
@@ -378,8 +378,8 @@ export function updateTrainSounds(rnd: NetworkRenderer, cam: Camera, time: numbe
   const h = rnd.gl.canvas.height / Math.max(1, dpr);
   if (w < 2 || h < 2) return;
   const cx = w * 0.5, cy = h * 0.5;
-  const flat = { ...cam, globe: null }, [ax, ay] = (n.anchor ?? anchor()).merc;
-  const onScreen = (x: number, y: number) => mercToCss(flat, ax + x / EARTH_C, ay + y / EARTH_C, w, h, ptScratch);
+  const flat = { ...cam, globe: null }, a = n.anchor ?? anchor(), [ax, ay] = a.merc, east = heldWorlds(cam, a);
+  const onScreen = (x: number, y: number) => mercToCss(flat, ax + x / EARTH_C, ay + y / EARTH_C, w, h, ptScratch, 0, east);
 
   // Cull lines to those whose bounding box overlaps the viewport
   const lines = (n.lineTable.length / 4) | 0;

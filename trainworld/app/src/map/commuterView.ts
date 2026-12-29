@@ -128,7 +128,7 @@ function linesToward(near: Float32Array | null, nearA: Anchor, far: Float32Array
     (sx += near[i] * w), (sy += near[i + 1] * w), (sw += w);
   }
   if (!(sw > 0)) return null;
-  const [dx, dy] = anchorShift(nearA, farA);
+  const [dx, dy] = anchorShift(nearA, farA, sx / sw);
   const tx = sx / sw + dx, ty = sy / sw + dy, tr = near.length === DISC ? near[2] : 0;
   const n = far.length / DISC, out = new Float32Array(n * LINE);
   for (let i = 0; i < n; i++) out.set([far[i * DISC], far[i * DISC + 1], far[i * DISC + 2], tx, ty, tr, 1, STUB_ALPHA, far[i * DISC + 3], far[i * DISC + 4], far[i * DISC + 5]], i * LINE);
@@ -1142,7 +1142,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const st = (world.peek()?.save.stations ?? []).map((s) => ({ name: s.name, at: toLocal(s.lng, s.lat, A) }));
     const sel = selection.peek();
     // everything in the units of `A`, the anchor the far end was summed at
-    const [sx, sy] = anchorShift(city.anchor, A);
+    const [sx, sy] = anchorShift(city.anchor, A, sel?.kind === "commuters" && sel.cells.length ? city.cellX[sel.cells[0]] : 0);
     let cx = 0, cy = 0, n = 0;
     if (sel?.kind === "commuters") for (const c of sel.cells.slice(0, 2000)) (cx += city.cellX[c] + sx), (cy += city.cellY[c] + sy), n++;
     cx /= n || 1;
