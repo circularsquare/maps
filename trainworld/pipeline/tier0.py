@@ -95,6 +95,7 @@ import build_city as b
 from country_rules import NATIONAL, NATIONAL_TERTIARY, WB_STANDIN
 import netget
 from boundary_spikes import without_spikes
+from job_density import DENSITY_RULE, job_xy, nearby_jobs, needs_jobs, proxy_source, signal_targets
 import packio, row_caches
 import shared_lock
 import work_from_home
@@ -655,48 +656,68 @@ def signals(city, cfg, boundary, mask):
         return {k: z[k] for k in z.files}
     t0 = time.time()
     epoch = cfg.get("epoch", 2020)
-    land = land_function(mask)
+    out = signal_cells(city, cfg, boundary, mask)
+    out["pop_ghsl"] = out["pop"].copy()
+    if cfg.get("admin_totals"):
+        scale_to_units(out, boundary, cfg["admin_totals"](boundary), epoch)
+    os.makedirs(b.WORK, exist_ok=True)
+    np.savez_compressed(cache, **out)
+    print(f"signals: {len(out['h3']):,} cells, {time.time() - t0:.0f} s", flush=True)
+    return out
+
+
+def signal_cells(city, cfg, boundary, mask, *, jobs_only=False):
+    """A jobs rewrite needs only the building tiles and the local job-place list."""
+    t0 = time.time()
+    epoch = cfg.get("epoch", 2020)
     near = near_outline(boundary)
     grids = {}
     nres_v, X0, Y0 = ghsl_window("nres_v", near.bounds, epoch)  # one window over the ring too
     grids["nres_v"] = grid_to_cells(nres_v, X0, Y0, cfg["origin"], None, near=near)
-    resv = ghsl_window("tot_v", near.bounds, epoch, dtype=np.float32)[0]
-    resv -= nres_v
-    np.maximum(resv, 0.0, out=resv)
+    if not jobs_only:
+        land = land_function(mask)
+        resv = ghsl_window("tot_v", near.bounds, epoch, dtype=np.float32)[0]
+        resv -= nres_v
+        np.maximum(resv, 0.0, out=resv)
     del nres_v
-    pop = ghsl_window("pop", near.bounds, epoch, dtype=np.float32)[0]
-    bounded = bounded_population(pop, resv)
-    grids["pop"], pop_ghs, res_v = grid_to_cells([bounded, pop, resv], X0, Y0, cfg["origin"], land, near=near)
-    del bounded, pop, resv
+    if not jobs_only:
+        pop = ghsl_window("pop", near.bounds, epoch, dtype=np.float32)[0]
+        bounded = bounded_population(pop, resv)
+        grids["pop"], pop_ghs, res_v = grid_to_cells([bounded, pop, resv], X0, Y0, cfg["origin"], land, near=near)
+        del bounded, pop, resv
     arr, X0, Y0 = ghsl_window("nres_s", near.bounds, epoch)
     grids["nres_s"] = grid_to_cells(arr, X0, Y0, cfg["origin"], None, near=near)
-    print(f"  GHSL: {arr.shape[1]} x {arr.shape[0]} pixels; cells with people {len(grids['pop']):,}, "
-          f"non-residential volume {len(grids['nres_v']):,}, surface {len(grids['nres_s']):,}; {time.time() - t0:.0f} s", flush=True)
+    print(f"  GHSL: {arr.shape[1]} x {arr.shape[0]} pixels; non-residential volume {len(grids['nres_v']):,}, "
+          f"surface {len(grids['nres_s']):,}; {time.time() - t0:.0f} s", flush=True)
     del arr
-    import canada
-    lc = cfg.get("land_cap_km2", LAND_CAP_KM2)
-    places = canada.osm_places(city, boundary, cfg["extract"], cache=raw(row_caches.OSM_JOBS.format(city)),
-                               land_cap_m2=lc * 1e6 if lc else None, land_spread_deg=cfg.get("land_spread_deg", LAND_SPREAD_DEG))
+    path = raw(row_caches.OSM_JOBS.format(city))
+    if jobs_only:
+        places = pd.read_csv(path, keep_default_na=False)
+    else:
+        import canada
+        lc = cfg.get("land_cap_km2", LAND_CAP_KM2)
+        places = canada.osm_places(city, boundary, cfg["extract"], cache=path,
+                                   land_cap_m2=lc * 1e6 if lc else None, land_spread_deg=cfg.get("land_spread_deg", LAND_SPREAD_DEG))
     pids = np.fromiter((h3.str_to_int(h3.latlng_to_cell(la, lo, 9)) for la, lo in zip(places.lat, places.lon)), np.uint64, len(places))
     place_w = place_weights(places)
     extra = []
-    if cfg.get("cell_points"):  # a country's small areas, so each has a cell where GHSL has none (T-1016)
+    if not jobs_only and cfg.get("cell_points"):  # a country's small areas, so each has a cell where GHSL has none (T-1016)
         la, lo = cfg["cell_points"](boundary)
         extra = [np.fromiter((h3.str_to_int(h3.latlng_to_cell(a, o, 9)) for a, o in zip(la, lo)), np.uint64, len(la))]
     cells = np.unique(np.concatenate([np.fromiter(g.keys(), np.uint64) for g in grids.values()] + [pids] + extra))
-    # pop_ghs: GHS-POP as published, per cell; the bounded people keep its total over the pack's cells.
-    # res_v: residential m3 (China's townships)
-    kinds = list(grids) + ["pop_ghs", "res_v"]
-    cells, ll, arrays = gather_cells(cells, boundary, list(grids.values()) + [pop_ghs, res_v], sea_test(near.bounds))
+    if not jobs_only:
+        grids.update(pop_ghs=pop_ghs, res_v=res_v)
+    cells, ll, arrays = gather_cells(cells, boundary, list(grids.values()), sea_test(near.bounds))
     index = {int(c): i for i, c in enumerate(cells)}
-    out = {"h3": cells, "lat": ll[:, 0], "lon": ll[:, 1], **dict(zip(kinds, arrays))}
+    out = {"h3": cells, "lat": ll[:, 0], "lon": ll[:, 1], **dict(zip(grids, arrays))}
     # both of a pack's sums below are its host's alone, so guests (guests.py) move nothing on the host's cells
     host = cfg["guests"].unit_at(out["lat"], out["lon"]) < 0 if cfg.get("guests") else np.ones(len(cells), bool)
-    have = out["pop"][host].sum()
-    if have > 0:
-        out["pop"] *= out["pop_ghs"][host].sum() / have
-    print(f"  GHSL people {out['pop_ghs'].sum():,.0f}; bounded within {POP_BOUND:g}x of the {POP_BOUND_SIGMA_M / 1000:g} km neighbourhood, "
-          f"{0.5 * np.abs(out['pop'] - out['pop_ghs']).sum() / max(out['pop_ghs'].sum(), 1.0):.1%} of them change cell", flush=True)
+    if not jobs_only:
+        have = out["pop"][host].sum()
+        if have > 0:
+            out["pop"] *= out["pop_ghs"][host].sum() / have
+        print(f"  GHSL people {out['pop_ghs'].sum():,.0f}; bounded within {POP_BOUND:g}x of the {POP_BOUND_SIGMA_M / 1000:g} km neighbourhood, "
+              f"{0.5 * np.abs(out['pop'] - out['pop_ghs']).sum() / max(out['pop_ghs'].sum(), 1.0):.1%} of them change cell", flush=True)
     pk = places.kind.to_numpy()
     blend_osm = blend_of(cfg)["osm"]
     if not cfg.get("jobs") and blend_osm > 0:  # jobs from the proxy alone: T-583's place cap
@@ -710,12 +731,6 @@ def signals(city, cfg, boundary, mask):
         np.add.at(out["osm_" + kind], rows[rows >= 0], w[rows >= 0])
     if "use" in places:
         out["nres_k"] = industrial_nres_k(cells, pids, index, places)
-    out["pop_ghsl"] = out["pop"].copy()
-    if cfg.get("admin_totals"):
-        scale_to_units(out, boundary, cfg["admin_totals"](boundary), epoch)
-    os.makedirs(b.WORK, exist_ok=True)
-    np.savez_compressed(cache, **out)
-    print(f"signals: {len(cells):,} cells, {time.time() - t0:.0f} s", flush=True)
     return out
 
 
@@ -826,7 +841,7 @@ def blend_of(cfg):
     return cfg.get("job_blend", JOB_BLEND)
 
 
-def job_shares(sig, blend, height_pow=HEIGHT_POW, capped=False, total=1.0):
+def job_shares(sig, blend, height_pow=HEIGHT_POW, capped=False, total=1.0, *, target=None):
     """Each part of the proxy per cell, as shares of all jobs (the three sum to 1). Capped (T-583):
     the OSM part is read against the weight the pack's places had before `signals` capped each place,
     a cell takes at most cell_job_cap(total) jobs through the two building parts, and what the caps
@@ -836,13 +851,29 @@ def job_shares(sig, blend, height_pow=HEIGHT_POW, capped=False, total=1.0):
     w0 = float(sig["osm_w0"]) if capped and "osm_w0" in sig else osm.sum()
     s_nres = blend["nres"] * nres / max(nres.sum(), 1e-9)
     s_osm = blend["osm"] * osm / max(w0, 1e-9)
-    s_pop = blend["pop"] * sig["pop"] / max(sig["pop"].sum(), 1e-9)
+    pop = sig["pop"] if target is None else target["pop"]
+    s_pop = blend["pop"] * pop / max(pop.sum(), 1e-9)
     if capped:
+        if target is None:
+            sites = points = job_xy(sig["lat"], sig["lon"], (sig["lon"].mean(), sig["lat"].mean()))
+
+            def place(values):
+                return values
+        else:
+            sites, points, place = target["sites"], target["points"], target["place"]
+
+        if s_osm.sum() > 0:
+            first = place(s_nres + s_osm)
+            first += (1 - first.sum()) * pop / max(pop.sum(), 1e-9)
+            active = s_osm > 0
+            weighted = s_osm[active] * (1 + nearby_jobs(points / 1000, first * total, sites[active] / 1000) / 10000)
+            s_osm[active] = weighted * (s_osm.sum() / weighted.sum())
+        # Cap individual res-9 cells before combining siblings in a merged pack.
         build = s_nres + s_osm
         cap = cell_job_cap(total) / total
         k = np.where(build > cap, cap / np.maximum(build, 1e-12), 1.0)
-        s_nres, s_osm = s_nres * k, s_osm * k
-        s_pop = s_pop + (1.0 - s_nres.sum() - s_osm.sum() - s_pop.sum()) * sig["pop"] / max(sig["pop"].sum(), 1e-9)
+        s_nres, s_osm = place(s_nres * k), place(s_osm * k)
+        s_pop = s_pop + (1.0 - s_nres.sum() - s_osm.sum() - s_pop.sum()) * pop / max(pop.sum(), 1e-9)
     return s_nres, s_osm, s_pop
 
 
@@ -851,11 +882,9 @@ def jobs_from(sig, total, blend=None, height_pow=HEIGHT_POW, capped=False):
     is for a pack whose jobs are this proxy alone (see job_shares); a proxy that only spreads a
     table's jobs inside its units is not."""
     blend = blend or JOB_BLEND
-    if capped:
-        return total * sum(job_shares(sig, blend, height_pow, True, total))
-    osm = sig["osm_errand"] + sig["osm_leisure"] + sig["osm_job"] + sig["osm_land"]
-    parts = {"nres": nres_signal(sig, height_pow), "osm": osm, "pop": sig["pop"]}
-    return total * sum(blend[k] * parts[k] / max(parts[k].sum(), 1e-9) for k in blend)
+    shares = job_shares(sig, blend, height_pow, capped, total)
+    parts = dict(zip(("nres", "osm", "pop"), shares))
+    return total * sum(parts[k] for k in blend)
 
 
 def cap_places(places, w, in_pack, blend_osm):
@@ -986,9 +1015,9 @@ def osm_on_cells(city, cells):
     return out
 
 
-def everyday_pack(city, stem=None, dry=False):
+def everyday_pack(city, stem=None, dry=False, osm=None):
     """T-453: the pack's errand_jobs and leisure_jobs from jobs, rewritten in place (the pack at
-    `stem`, default data/packs/<city>, a res-9 pack with its 2 km zones). Per purpose: the config's
+    `stem`, default data/packs/<city>, res-9 or merged with OSM weights supplied). Per purpose: the config's
     `everyday` sector source where it passes sector_check, else everyday_fallback; scaled to
     EVERYDAY_SHARE of the pack's jobs (scale only, the kernel normalises). dry: print and return, write nothing."""
     import canada
@@ -998,7 +1027,7 @@ def everyday_pack(city, stem=None, dry=False):
         header = json.load(f)
     with open(stem + ".bin", "rb") as f:
         buf = bytearray(f.read())
-    assert "merged" not in header, f"{city}: everyday attraction is set on the res-9 pack"
+    assert osm is not None or "merged" not in header, f"{city}: everyday attraction is set on the res-9 pack"
     from read_pack import DTYPES
     arr = {a["name"]: a for a in header["arrays"]}
 
@@ -1008,9 +1037,12 @@ def everyday_pack(city, stem=None, dry=False):
     cells = get("h3").astype(np.uint64)
     pop, jobs = get("pop").astype(np.float64), get("jobs").astype(np.float64)
     zone = get("zone").astype(np.int64)
-    ll = np.array([h3.cell_to_latlng(h3.int_to_str(int(c))) for c in cells])
-    osm = osm_on_cells(city, cells)
-    sectors = cfg["everyday"](city, ll[:, 0], ll[:, 1], jobs) if cfg.get("everyday") else {}
+    if osm is None:
+        osm = osm_on_cells(city, cells)
+    sectors = {}
+    if cfg.get("everyday"):
+        ll = np.array([h3.cell_to_latlng(h3.int_to_str(int(c))) for c in cells])
+        sectors = cfg["everyday"](city, ll[:, 0], ll[:, 1], jobs)
     J = float(jobs.sum())
     texts, tot = [], {}
     for kind, name in (("errand", "errand_jobs"), ("leisure", "leisure_jobs")):
@@ -1082,26 +1114,81 @@ def host_people_and_jobs(city, cfg, boundary, sig):
     pop_name = ghsl_pop_name(sig, cfg.get("epoch", 2020)) + (f", scaled to {getattr(at, 'source', 'admin totals')}" if at else "")
     if cfg.get("population"):
         sig["pop"], pop_name = cfg["population"](city, boundary, sig)
+    jobs, jobs_name = host_jobs(city, cfg, boundary, sig)
+    print(osm_signal_line(city, sig, jobs, blend_of(cfg)), flush=True)
+    return sig["pop"], jobs, pop_name, jobs_name
+
+
+def host_jobs(city, cfg, boundary, sig, target=None, total=None, source=None):
     job_blend = blend_of(cfg)
     blend =", ".join(f"{k} {v:.0%}" for k, v in job_blend.items())
     proxy = f"spread by {blend} (GHSL GHS-BUILT-V NRES x (height up to {HEIGHT_CAP_M:.0f} m / 10 m)^{HEIGHT_POW}, OSM job places, population)"
-    if cfg.get("jobs"):
+    if target is None and cfg.get("jobs"):
         jobs, jobs_name = cfg["jobs"](city, boundary, sig, jobs_from(sig, 1.0, job_blend))
         jobs_name += f", {proxy} inside each unit"
     else:
-        jpr, _, wb_year = worldbank(cfg["iso2"])
-        J = float(sig["pop"].sum()) * jpr
-        jobs = jobs_from(sig, J, job_blend, capped=True)
-        jobs_name = f"tier 0 proxy: population x {jpr:.3f} jobs a resident (World Bank SL.EMP.TOTL.SP.ZS x 15+ share, {wb_year}), {proxy}"
-        s_nres, s_osm, _ = job_shares(sig, job_blend, capped=True, total=J)
+        if target is None:
+            jpr, _, wb_year = worldbank(cfg["iso2"])
+            total = float(sig["pop"].sum()) * jpr
+            source = f"tier 0 proxy: population x {jpr:.3f} jobs a resident (World Bank SL.EMP.TOTL.SP.ZS x 15+ share, {wb_year})"
+        jobs_name = f"{source}, {proxy}; {DENSITY_RULE}"
+        shares = job_shares(sig, job_blend, capped=True, total=total, target=target)
+        jobs = total * sum(shares)
+        s_nres, s_osm, _ = shares
         moved = job_blend["nres"] + job_blend["osm"] - s_nres.sum() - s_osm.sum()
         if moved >= 0.0005:
             jobs_name += f"; {moved:.1%} of the jobs moved to population from places and cells over the caps"
         import enrich_airports
-        jobs, staff_line = enrich_airports.airport_staff(city, cfg, boundary, sig, jobs)
+        jobs, staff_line = enrich_airports.airport_staff(city, cfg, boundary, target or sig, jobs)
         jobs_name += staff_line
-    print(osm_signal_line(city, sig, jobs, job_blend), flush=True)
-    return sig["pop"], jobs, pop_name, jobs_name
+    return jobs, jobs_name
+
+
+def update_jobs(city):
+    """Rebuild the proxy before the joint solve, retaining each guest's published jobs."""
+    with netget.cached_only(city):
+        from read_pack import load_pack
+        header, a = load_pack(city, b.PACKS)
+        source = proxy_source(header)
+        if source is None:
+            raise ValueError(f"{city}: jobs are not from the tier 0 proxy")
+        if not needs_jobs(header):
+            return
+        cfg = b.CITIES[city]
+        boundary = pack_outline(city)
+        origin = header["origin"]
+        lon, lat = (origin["lon"], origin["lat"]) if isinstance(origin, dict) else origin
+        cache = os.path.join(b.WORK, row_caches.SIGNALS.format(city))
+        if os.path.exists(cache):
+            with np.load(cache) as z:
+                sig = dict(z)
+        else:
+            sig = signal_cells(city, dict(cfg, origin=(lon, lat)), boundary, None, jobs_only=True)
+        points = np.column_stack((a["x_m"], a["y_m"])).astype(float)
+        plat = lat + np.degrees(points[:, 1] / b.R_EARTH)
+        plon = lon + np.degrees(points[:, 0] / (b.R_EARTH * np.cos(np.radians(lat))))
+        sites = job_xy(sig["lat"], sig["lon"], (lon, lat))
+        to = signal_targets(header, a, sig, sites, points)
+        valid = to >= 0
+        osm = {k: np.bincount(to[valid], sig["osm_" + k][valid], len(points)) for k in ("errand", "leisure")}
+        host = np.ones(len(points), bool)
+        if guest := cfg.get("guests"):
+            host = guest.unit_at(plat, plon) < 0
+            keep = guest.unit_at(sig["lat"], sig["lon"]) < 0
+            sig = cells_of(sig, keep)
+            sites, to = sites[keep], to[keep]
+        valid = (to >= 0) & host[to]
+        dest = host.cumsum()[to[valid]] - 1
+        jobs = a["jobs"].astype(float)
+        target = dict(lat=plat[host], lon=plon[host], pop=a["pop"][host].astype(float), points=points[host],
+                      sites=sites, place=lambda v: np.bincount(dest, v[valid], int(host.sum())))
+        jobs[host], source["name"] = host_jobs(city, cfg, boundary, sig, target, jobs[host].sum(),
+                                              source["name"].split(", spread by")[0])
+        work = (jobs * (1 - header["commute"]["region_share"])).astype("<f4")
+        header["totals"]["commute_work"] = round(float(work.sum(dtype=float)))
+        stem = os.path.join(b.PACKS, city)
+        packio.put_arrays(stem, header, {"jobs": (jobs, "f32", "cell"), "commute_work": (work, "f32", "cell")})
+        everyday_pack(city, osm=osm)
 
 
 def main(city):
@@ -1894,6 +1981,11 @@ if __name__ == "__main__":
     import sys
     args = [x for x in sys.argv[1:] if not x.startswith("--")]
     _edu, _air, _ev = "--education" in sys.argv, "--airports" in sys.argv, "--everyday" in sys.argv
+    if "--jobs" in sys.argv:
+        for city in args:
+            print(f"{city}: jobs", flush=True)
+            update_jobs(city)
+        sys.exit(0)
     if _ev:  # T-2558: the everyday destinations alone, on a res-9 pack
         print("everyday:", everyday_pack(args[0]), flush=True)
     if _edu or _air or "--universities" in sys.argv:

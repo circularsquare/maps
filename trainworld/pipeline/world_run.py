@@ -1606,12 +1606,11 @@ class Run(Rebuild):
         except OSError as x:
             raise RunFault(f"joint group {name}: its stage was not made ({x}); the live packs are untouched")
         # the re-gate's baseline: the packs just before this solve, and the rates (a member already outside them is not its doing, T-3682)
-        rates = [("pre-solve rates", "pack_gate", ["rates", ",".join(g), "--to", str(solve_stage.rates_before(self.root, name))])] if self.everyday else []
+        from job_density import needs_jobs
+        packs = solve_stage.tree(self.root, name) / "data/packs"
         res9 = solve_stage.tree(self.root, name) / built_dirs.RES9
         back = [i for i in g if (res9 / f"{i}.json").exists()]
-        steps = [("snapshot", "pack_gate", ["snapshot", str(solve_stage.snapshot(self.root, name))]), *rates, ("merge_cells", "merge_cells", back + ["--undo"]),
-                 ("intercity", "intercity", ["--solve", ",".join(g), "--name", name] + (["--fixed", ",".join(fixed)] if fixed else [])),
-                 ("merge_cells", "merge_cells", back)]
+
         def run(what, mod, args, **kw):
             solo = mod == "intercity"  # nothing else runs during the solve: each step takes every core, and a big unit's solve the long limit
             ok, _, tail = self.step(mod, args, f"{tag}.log", threads=1 if what == "snapshot" else None, env=env, big=solo and len(g) > 100, **kw)
@@ -1623,7 +1622,22 @@ class Run(Rebuild):
                 raise RunFault(f"joint group {name}: {why}; the live packs are untouched and its new packs ({' '.join(new)}) stay registered for the next run (see {tag}.log)")
             return tail
         work_from_home.put_at_share(run, g, back)  # T-6307, before the snapshot
-        [run(*s) for s in steps if s[1] != "merge_cells" or back]
+        if self.everyday:
+            run("pre-solve rates", "pack_gate", ["rates", ",".join(g), "--to", str(solve_stage.rates_before(self.root, name))])
+        update = [i for i in g if needs_jobs(shared_lock.read_json(packs / f"{i}.json"))]
+        if update:
+            fine = [i for i in update if i in back]
+            if fine:
+                run("merge_cells", "merge_cells", [*fine, "--undo"])
+            run("jobs", "tier0", [*update, "--jobs"], share_packs=len(update))
+            if fine:
+                run("merge_cells", "merge_cells", [*fine, "--unsolved"])
+        run("snapshot", "pack_gate", ["snapshot", str(solve_stage.snapshot(self.root, name))])
+        if back:
+            run("merge_cells", "merge_cells", [*back, "--undo"])
+        run("intercity", "intercity", ["--solve", ",".join(g), "--name", name] + (["--fixed", ",".join(fixed)] if fixed else []))
+        if back:
+            run("merge_cells", "merge_cells", back)
         solve_stage.mark(self.root, name, "solved")
 
     def regate(self, u, new, tag, env):

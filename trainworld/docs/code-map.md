@@ -548,6 +548,7 @@ Start with [the world run](world-run.md) before a data run. See [adding a countr
 - `simbin.py`, `packio.py`, `shared_lock.py`, `netget.py`: sim runner, atomic pack I/O, locks, retried fetches
 - `read_pack.py`, `look_pack.py`, `look_water.py`, `readsave.py`: pack/save inspection and debug images
 - `coarse_zones.py`, `merge_cells.py`: 4 km coarsening and final res-9 -> res-8 merge (`--undo`, `--through`)
+- `job_density.py`: the proxy jobs source rule, nearby job density and signal placement for `tier0.py --jobs`
 - `work_from_home.py`, `work_from_home.json`: the one reader of the work-from-home share (tier 0's build) and the step that puts a pack at it, first in every join
 - `routes.py`, `parts_run.py`: routed walks/drives and land-part splits
 - `regions.py`, `gap_fill.py`, `boundary_spikes.py`: state regions, gap filling, boundary spikes
@@ -612,7 +613,7 @@ For planned rows follow `world_run.py` and [the runner instructions](world-run.m
 2. **Gate a chunk.** `register.py <id> ... --market` adds the selected packs with boxes and market data before `checks/pack_gate.py` checks them.
    At the join, `register_gated` puts back any gated packs missing from the registry.
 3. **Stage each solve unit.** `intercity.py --groups` lists units and counts. Use the member and fixed ids from `solve_units`.
-   Set the work-from-home share before the snapshot. Undo the merge (`merge_cells.py --undo`) for members with saved resolution-9 inputs.
+   Set the work-from-home share, measure pre-solve rates and update proxy jobs where needed before the snapshot. Undo the merge (`merge_cells.py --undo`) for members with saved resolution-9 inputs.
    Run `intercity.py --solve <ids> [--fixed <neighbours>] --name <unit>` with comma-separated lists (joint gravity then `cross_everyday.py`).
    Pass all still-registered fixed neighbours. They contribute at their own factors and their packs stay untouched. Merge the same members again and check the result before `solve_stage.py` swaps it in.
 4. **Refresh the market.** With changed ids, `register.py <id> ... --market --trips` updates packs and rows, then local trips. With no ids use `market_zones.py --rows`.

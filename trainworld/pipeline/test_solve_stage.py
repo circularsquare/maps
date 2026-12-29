@@ -226,6 +226,18 @@ class StagedSolve(Tree, unittest.TestCase):
         self.assertEqual(merges, [])
         self.assertEqual(self.ran, ["snapshot", "intercity"])
 
+    def test_density_follows_rates_and_precedes_snapshot(self):
+        for i in "ac":
+            replace(self.root / f"data/packs/{i}.json", json.dumps({"sources": [{"what": "jobs", "name": "tier 0 proxy"}]}))
+        self.r.everyday = "rates"
+        env = {"TW_RUN_ROOT": str(solve_stage.tree(self.root, "u1"))}
+        with mock.patch.object(self.r, "step", side_effect=self.step(crash=False)) as step:
+            self.r.solve_staged(U, ["a"], self.root / "L", env)
+        self.assertEqual(self.ran, ["rates", "merge_cells", "tier0", "merge_cells", "snapshot",
+                                    "merge_cells", "intercity", "merge_cells"])
+        self.assertEqual([c.args[1] for c in step.call_args_list[2:5]],
+                         [["a", "--undo"], ["a", "--jobs"], ["a", "--unsolved"]])
+
     def test_members_off_their_share_are_put_there_first(self):
         """T-6307: a res-9 member goes through merge_cells, one with no res-9 copy is scaled where it is, both before the
         snapshot; a member at its share has no step."""

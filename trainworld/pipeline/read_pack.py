@@ -44,7 +44,15 @@ def zone_side(a, nz):
     return a["zone_size"].astype(np.int64) if "zone_size" in a else np.ones(nz, np.int64)
 
 
-def check_gravity(header, a):
+def grid_square(g, x, y):
+    """Use pack precision even for original points just across a square edge in float64."""
+    x0, y0 = g["grid_origin_m"]
+    zm = np.float32(g["zone_m"])
+    return (((np.asarray(x, np.float32) - np.float32(x0)) / zm).astype(np.int64),
+            ((np.asarray(y, np.float32) - np.float32(y0)) / zm).astype(np.int64))
+
+
+def check_gravity(header, a, unsolved=False):
     """The shipped zone gravity, checked from scratch: zone ids against cell positions, and the
     balancing factors against the two constraints (row sums = workers, column sums = jobs)."""
     g = header["gravity"]
@@ -55,7 +63,7 @@ def check_gravity(header, a):
     a_pow = g.get("decay_pow", 0.0) if g["decay"] == "pow_exp" else 0.0
     flat = float(g.get("decay_flat_km", 0.0))  # T-1091: the decay held at its value there inside it
     assert flat >= 0, flat
-    zm, (x0, y0), (w, h) = g["zone_m"], g["grid_origin_m"], g["grid"]
+    zm, (w, h) = g["zone_m"], g["grid"]
     zone = a["zone"].astype(np.int64)
     gx, gy = a["zone_gx"].astype(np.int64), a["zone_gy"].astype(np.int64)
     side = zone_side(a, nz)
@@ -71,10 +79,11 @@ def check_gravity(header, a):
         bad = int((a["region"].astype(np.int64) != zr[zone]).sum())
         assert bad == 0, f"{bad} cells are in a zone of another region"
         assert zr.max() < len(header["regions"]["ids"]), "zone region outside the header's list"
-    cx = ((a["x_m"] - np.float32(x0)) / np.float32(zm)).astype(np.int64)
-    cy = ((a["y_m"] - np.float32(y0)) / np.float32(zm)).astype(np.int64)
+    cx, cy = grid_square(g, a["x_m"], a["y_m"])
     bad = int(((cx - gx[zone] < 0) | (cx - gx[zone] >= side[zone]) | (cy - gy[zone] < 0) | (cy - gy[zone] >= side[zone])).sum())
     assert bad == 0, f"{bad} cells sit outside their zone's square"
+    if unsolved:
+        return None
     # the gravity balances on commuters when the pack has them (T-042), else on pop and jobs
     hw = a["commute_home"] if "commute_home" in a else a["pop"]
     ww = a["commute_work"] if "commute_work" in a else a["jobs"]
@@ -387,7 +396,7 @@ def check_water(city, header, a):
           f"water {m['water_share']:.1%}; {sum(len(p) for p in WATER_TESTS.get(city, {}).values())} test places right; OK")
 
 
-def check(city, packs=PACKS):
+def check(city, packs=PACKS, unsolved=False):
     """Validate the pack and return the mean distance of commutes kept in it, in km."""
     header, a = load_pack(city, packs)
     n = header["cells"]
@@ -460,10 +469,10 @@ def check(city, packs=PACKS):
         s = float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
         assert s > 0, f"{uni['sites']} university sites but no students"
         print(f"  university: {uni['sites']} sites, {s:,.0f} students; OK")
-    mean_km = check_gravity(header, a)
+    mean_km = check_gravity(header, a, unsolved)
     check_water(city, header, a)
     return mean_km
 
 
 if __name__ == "__main__":
-    check(sys.argv[1] if len(sys.argv) > 1 else "nyc")
+    check(next((x for x in sys.argv[1:] if x != "--unsolved"), "nyc"), unsolved="--unsolved" in sys.argv)

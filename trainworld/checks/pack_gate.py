@@ -551,23 +551,11 @@ def osm_signal(city, header, logs):
             "top_place": f["top_place"], "top_place_name": urllib.parse.unquote(f.get("top_place_name", "-"))}
 
 
-def figures(city, reg, logs):
-    """Every figure of one pack, or a reason it could not be read."""
-    import shapely  # noqa: F401
-    with timed(city, "read_pack"):
-        out = fig_read_pack(city, reg)
-    with timed(city, "load"):
-        header, a = load(city)
-    out["header"] = header
-    src = {s.get("what"): s.get("name", "") for s in header.get("sources", [])}
-    out["proxy_jobs"] = src.get("jobs", "").startswith("tier 0 proxy")
-    # GHSL scaled to census totals by unit (tier0's admin_totals) is census-built (T-2038)
-    out["ghsl_pop"] = src.get("population", "").startswith("GHSL") and ", scaled to " not in src.get("population", "")
-    out["osm_mask"] = "OpenStreetMap" in (header.get("water") or {}).get("source", "")
-    pop = a["pop"].astype(np.float64)
+def job_figures(out, header, a):
+    from job_density import proxy_source
+    out["proxy_jobs"] = proxy_source(header) is not None
     jobs = a["jobs"].astype(np.float64)
     zone = a["zone"].astype(np.int64)
-    out["jobs_per_resident"] = jobs.sum() / max(pop.sum(), 1.0)
     out["top_cell_jobs"] = float(jobs.max())
     out["top_cell_jobs_vs_size"] = float(jobs.max() / math.sqrt(max(jobs.sum(), 1.0) / 1000.0))
     out["top_cell_jobs_share"] = jobs.max() / max(jobs.sum(), 1.0)
@@ -579,6 +567,36 @@ def figures(city, reg, logs):
     gx, gy, zm = int(a["zone_gx"][iz]), int(a["zone_gy"][iz]), header["gravity"]["zone_m"]
     x0, y0 = header["gravity"]["grid_origin_m"]
     out["top_zone_at"] = [round(float(v), 4) for v in lonlat(header, x0 + (gx + 0.5) * zm, y0 + (gy + 0.5) * zm)]
+
+
+def job_checks(f):
+    c = []
+    c.append(judge("top_cell_jobs", f["top_cell_jobs"], f"at {f['top_cell_at']}"))
+    if f["proxy_jobs"]:
+        c.append(judge("top_cell_jobs_vs_size", f["top_cell_jobs_vs_size"],
+                       f"{f['top_cell_jobs']:,.0f} jobs, {f['top_cell_jobs_share']:.2%}, at {f['top_cell_at']}"))
+    else:
+        c.append(judge("top_cell_jobs_share_other", f["top_cell_jobs_share"], f"at {f['top_cell_at']}"))
+    c.append(judge("top_zone_jobs_share", f["top_zone_jobs_share"], f"at {f['top_zone_at']}"))
+    return c
+
+
+def figures(city, reg, logs):
+    """Every figure of one pack, or a reason it could not be read."""
+    import shapely  # noqa: F401
+    with timed(city, "read_pack"):
+        out = fig_read_pack(city, reg)
+    with timed(city, "load"):
+        header, a = load(city)
+    out["header"] = header
+    src = {s.get("what"): s.get("name", "") for s in header.get("sources", [])}
+    # GHSL scaled to census totals by unit (tier0's admin_totals) is census-built (T-2038)
+    out["ghsl_pop"] = src.get("population", "").startswith("GHSL") and ", scaled to " not in src.get("population", "")
+    out["osm_mask"] = "OpenStreetMap" in (header.get("water") or {}).get("source", "")
+    pop = a["pop"].astype(np.float64)
+    jobs = a["jobs"].astype(np.float64)
+    out["jobs_per_resident"] = jobs.sum() / max(pop.sum(), 1.0)
+    job_figures(out, header, a)
     if "school_enrollment" in a:
         out["top_school_cell_pupils"] = float(a["school_enrollment"].max())
     out["university_enrollment"] = float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
@@ -798,13 +816,7 @@ def checks_of(city, f, rates, browser, joint=None):
         c.append(judge("near_main_piece_pop_share", f["near_main_piece_pop_share"], f"{f['pieces']} pieces"))
     c.append(judge("area_km2", f["area_km2"]))
     c.append(judge("jobs_per_resident", f["jobs_per_resident"]))
-    c.append(judge("top_cell_jobs", f["top_cell_jobs"], f"at {f['top_cell_at']}"))
-    if f["proxy_jobs"]:
-        c.append(judge("top_cell_jobs_vs_size", f["top_cell_jobs_vs_size"],
-                       f"{f['top_cell_jobs']:,.0f} jobs, {f['top_cell_jobs_share']:.2%}, at {f['top_cell_at']}"))
-    else:
-        c.append(judge("top_cell_jobs_share_other", f["top_cell_jobs_share"], f"at {f['top_cell_at']}"))
-    c.append(judge("top_zone_jobs_share", f["top_zone_jobs_share"], f"at {f['top_zone_at']}"))
+    c += job_checks(f)
     c.append(judge("mean_commute_km", f["mean_commute_km"]))
     c.append(judge("top_school_cell_pupils", f.get("top_school_cell_pupils")))
     h = f["hospital"]
@@ -840,16 +852,16 @@ def relaxed(c, f):
 
 
 def joint_figures(city, reg, rated=False):
-    """T-930: the figures of the re-gate after a joint solve (--joint): only those reading what the
+    """T-930: the figures of the re-gate after a joint solve (--joint): job concentration and what the
     solve writes (GRAVITY_ONLY, the header's gravity block, the joint report). Every other check reads
     the pack's own build or a file beside it (the water cache, GHSL, the FUAs, the plan's people, the
     station file, the audits) and was answered at the pack's own gate; the pack is held to the snapshot
     instead (own_pack_unchanged), so a change outside the gravity still FAILs and a newer cache cannot
     park its group (T-3656: Kuala Terengganu on a water cache rebuilt after its build)."""
     out = fig_read_pack(city, reg)
-    header = shared_lock.read_json(os.path.join(PACKS, f"{city}.json"))
+    header, a = load(city)
+    job_figures(out, header, a)
     if rated:  # what tells a pack with no sites of a purpose from a rate of 0 (rate_checks)
-        a = load(city)[1]
         out["university_enrollment"] = float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
         out["sites"] = purpose_sites(a)
     out["gate_relax"] = (plan_row(city, header) or {}).get("gate_relax") or {}
@@ -864,6 +876,8 @@ def joint_checks_of(city, f, own, joint, rates, before=None):
          {"name": "own_pack_unchanged", "status": "FAIL" if own else "PASS", "value": len(own),
           "detail": ", ".join(own[:10]) or "only its gravity changed"},
          judge("mean_commute_km", f["mean_commute_km"])]
+    if f["proxy_jobs"]:
+        c += job_checks(f)
     rc = rate_checks(city, f, rates, "no built rates program (TW_TRIP_BANDS_EXE): the solve's everyday_kept_* rates were not checked")
     # a rate that was already out of range before the solve is not the solve's doing (an older member against
     # today's thresholds or sim, as T-3656's water cache): a WARN, so it cannot park the group

@@ -331,15 +331,22 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   that differs, none for a member at its share, never a `--fixed` pack: a res-9 member through `merge_cells --through`
   since the merge counts commuters, the others where they are; it scales both commute ends by (1 - share) / (1 - the
   pack's stored share), so with one share in a country the solve that follows is the old one x (1 - share)).
+  It then takes the pre-solve rates. For proxy members whose jobs source lacks the density rule
+  (country-data.md, Jobs), `tier0 --jobs` rebuilds jobs from the signals or the building tiles and job-place
+  list, keeping residents, total jobs, home commuters and guest countries' jobs. It updates commuting
+  jobs, errands and leisure. Each signal goes to its own cell, its parent or the nearest cell in its
+  gravity zone. Members with a fine copy are restored before this step and merged again with
+  `--unsolved` before the snapshot. That merge checks structure while the gravity still has the old balance.
   After the snapshot, the runner restores members with a res-9 copy to res-9 and merges them again after the solve.
   Members without a copy take part on their merged packs.
   The solve uses `intercity.py --solve <members> --fixed <neighbours> --name <unit>` on every core of
   `--jobs`, with four times the step's time limit for a unit of over 100 packs, until its max column error is
-  under `SETTLED`. The second gate checks only what the solve writes (`pack_gate.py --joint`, T-930): `read_pack` (its gravity check
+  under `SETTLED`. The second gate (`pack_gate.py --joint`) checks proxy jobs in the busiest cell
+  (total and relative to pack size) and the busiest zone's share, plus `read_pack` (its gravity check
   included), `joint_borders`, `mean_commute_km`, the rates (`school_rate`, `university_rate`, `every_purpose_trips`: a solve rewrites
   the `everyday_kept_*` arrays they read), every other pack against the snapshot taken before the
   solve (computed once for the gate: any change ends the gate with no verdict, a run fault), and each member against it too, only its gravity allowed to change (`own_pack_unchanged`). The
-  checks of a pack's own build (water, stations, people, jobs, routes, schools, hospitals, OSM signals)
+  checks of a pack's own build (water, stations, people, routes, schools, hospitals, OSM signals)
   are not run again: the pack is held unchanged, and they read files beside it that may be newer than
   its build (a water cache rebuilt since failed Kuala Terengganu, T-3656). The browser check is not part of it. The rates run on
   the program the run built, before the solve too: a rate already outside its range then is a WARN, only a
@@ -355,8 +362,10 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   run over every registered zone whatever the ids (3,545 zones took 26 minutes on a busy machine, T-2595); a hung
   step is told by the quiet-log stack dump, not the limit. After a market step that did not fail, `market_drives.py
   build --jobs N` (T-2054; log `join.drives.log`, limit `DRIVES_S` 3600 s) routes the drives of the places it added or
-  moved over the rows it wrote: each place's searches are cached in `data/built/market_drives/sources/`, so only new
-  places and their partners within 400 km are routed (2 s for New Zealand's 6 zones, about 5 minutes for 540 places).
+  moved over the rows it wrote. Searches are cached in `data/built/market_drives/sources/`. With the same recipe
+  and zone count, the place and all its zone centres keep their stored coordinates if every move is under 1 km.
+  Road detours can therefore start up to 1 km away. Each comparison uses the stored points so small moves add up.
+  New or changed zones also affect partners within 400 km.
   When any cached search is of an older recipe (a routing or ferry change re-searches every place, hours), the step
   stops at once and says so instead of spending its limit (T-5708): the full rebuild is its own queue job. A failure is a report problem that parks nothing and does not stop the freeze: the old table stays, and a zone missing
   from it takes the drive rule. Then `@corridors` (T-4199, `tools/corridor_file.mjs`; log `join.corridors.log`, about
@@ -382,7 +391,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   `zone_outlines.py` too.
   Status `shipped`; a shipped row's build hand-offs (`data/work/<id>.cells.*`, `walk_zone.u8*`) are deleted
   then, since nothing reads them after (T-2554).
-- **A joint solve runs in a stage** (T-5933, `pipeline/solve_stage.py`): the snapshot, pre-solve rates, `merge_cells
+- **A joint solve runs in a stage** (T-5933, `pipeline/solve_stage.py`): the share update, pre-solve rates, jobs update, snapshot, `merge_cells
   --undo`, `intercity --solve`, the merge and the re-gate all run in `data/built/solve/<unit>/tree/` (TW_RUN_ROOT), a
   hard link of every file in `data/packs`, `data/work`, `data/built/res9`, `data/built/pairs` and the `*.json` of `app/src/game` and
   `pipeline`. Every writer replaces a file, never writes it in place, so the live files stay as they were until the

@@ -75,11 +75,12 @@ where every pack of a country has one share, that leaves its distance shares as 
   the GHSL non-residential volume on it, by the share of each cell it covers (`INDUSTRIAL_JOBS` 0.25):
   refineries, tank farms and ports drawn one polygon per plant overdrew; the factor applies before the caps,
   and a pack picks it up once its OSM jobs and signal caches are remade.
-  Where the jobs are this proxy alone, one OSM place takes at
-  most 0.75% of all jobs and one cell at most 500 x the square root of the jobs in thousands
-  (`PLACE_JOBS_CAP`, `CELL_JOBS_K`) through the two building parts; the jobs the caps leave over go
-  to the population part, and the pack's jobs source says how many. Only packs where OSM and GHSL
-  are thin reach them. A country with workplace counts by small area (England's
+  Where the jobs come from the proxy alone, one OSM place starts with at most 0.75% of all jobs
+  (`PLACE_JOBS_CAP`). Each place then counts **1 + D / 10,000** times as much. D is the first
+  blend's jobs per km² nearby, smoothed once with a 2 km Gaussian before the cell cap.
+  The OSM part scales back to its share after the place cap. One resolution 9 cell takes at most
+  500 x the square root of the jobs in thousands (`CELL_JOBS_K`) through the two building parts.
+  The jobs the caps leave over go to the population part. A country with workplace counts by small area (England's
   BRES by LSOA; New Zealand's employees by SA2, with the World Bank's jobs a resident they leave out added by the proxy)
   replaces the total and the proxy only spreads each area's count (tier0's `jobs`
   hook). Why it may not carry over: an old mid-rise centre with a large commuter shed defeats it.

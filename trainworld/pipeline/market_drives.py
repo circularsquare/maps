@@ -687,7 +687,24 @@ def read_zones(args):
     return k, {"key": key, "lon": lon, "lat": lat, "hash": h}
 
 
-def zone_centres(rows, work: Path, packs: Path, jobs: int):
+def keep_centres(row, source, zones, previous):
+    """Measure from the last routed points so a series of small moves cannot accumulate."""
+    if gc_km((row["lon"], row["lat"]), (source["lon"], source["lat"])) >= 1:
+        return False
+    if zones is not None:
+        if previous is None or len(zones["lon"]) != len(previous["lon"]):
+            return False
+        if any(gc_km((x, y), (u, v)) >= 1 for x, y, u, v in
+               zip(zones["lon"], zones["lat"], previous["lon"], previous["lat"])):
+            return False
+        zones.update(lon=previous["lon"], lat=previous["lat"], hash=previous["hash"])
+    elif previous is not None:
+        return False
+    row.update(lon=source["lon"], lat=source["lat"])
+    return True
+
+
+def zone_centres(rows, work: Path, packs: Path, jobs: int, sources=None):
     """{place: (lon list, lat list, hash)} of each place's market zones, cached by file in the work
     folder (zones.json)."""
     cpath = work / "zones.json"
@@ -704,7 +721,7 @@ def zone_centres(rows, work: Path, packs: Path, jobs: int):
             continue
         st = f.stat()
         key = [st.st_mtime_ns, st.st_size]
-        if k in old and old[k]["key"] == key:
+        if k in old and old[k]["key"] == key and (sources is None or k in sources):
             out[k] = old[k]
         else:
             todo.append((k, str(f), key))
@@ -713,6 +730,11 @@ def zone_centres(rows, work: Path, packs: Path, jobs: int):
         with ProcessPoolExecutor(jobs) as ex:
             for k, z in ex.map(read_zones, todo, chunksize=16):
                 out[k] = z
+    if sources is not None:
+        for k in list(sources):
+            if not keep_centres(rows[k], sources[k], out.get(k), old.get(k)):
+                del sources[k]
+    if todo:
         shared_lock.write_atomic(cpath, json.dumps(out))
     bad = [k for k in out if len(out[k]["lon"]) != rows[k].get("zones", len(out[k]["lon"]))]
     if bad:
@@ -728,7 +750,27 @@ def build(a):
     log(f"{len(rows)} places from {a.rows}")
     make_slope(work, a.jobs)
     recipe = RECIPE + " ferries " + hashlib.md5(ferry_cells(work).read_bytes()).hexdigest()[:10]
-    zones = zone_centres(rows, work, Path(a.packs), a.jobs)
+    # cached paths: each source's by its centre and the recipe
+    cdir = work / "sources"
+    cdir.mkdir(exist_ok=True)
+    sources, old = {}, 0
+    for k, r in rows.items():
+        f = cdir / f"{k}.json"
+        if f.exists():
+            try:
+                c = json.loads(f.read_text(encoding="utf-8"))
+                old += c.get("recipe") != recipe
+                if c.get("recipe") == recipe:
+                    sources[k] = {p: c[p] for p in ("lon", "lat", "res")}
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                log(f"drives cache: ignoring unreadable {f.name} ({e})")
+    # a new recipe re-searches every place, hours; inside a run's step (a join, its time limit an hour) that spent the
+    # hour and wrote nothing, every join, until the full build ran
+    if old and os.environ.get("TW_STEP_LOG"):
+        raise SystemExit(f"{old} places' searches are of an older recipe: the old table stays (a missing place takes the "
+                         f"drive rule) until a full build (market_drives.py build, its own queue job) routes them all")
+    zones = zone_centres(rows, work, Path(a.packs), a.jobs, sources)
+    cache = {k: c["res"] for k, c in sources.items()}
     if not (work / WATER_FILE).exists():
         water = read_water()
         log(f"water: {burn_sea(water)} sea cells burnt in")
@@ -750,25 +792,6 @@ def build(a):
     tg = targets_of(rows)
     npairs = sum(len(v) for v in tg.values()) // 2
     log(f"{npairs} place pairs within {MAX_KM:.0f} km on one landmass")
-    # cached paths: each source's by its centre and the recipe
-    cdir = work / "sources"
-    cdir.mkdir(exist_ok=True)
-    cache, old = {}, 0
-    for k, r in rows.items():
-        f = cdir / f"{k}.json"
-        if f.exists():
-            try:
-                c = json.loads(f.read_text(encoding="utf-8"))
-                old += c.get("recipe") != recipe
-                if c.get("recipe") == recipe and abs(c["lon"] - r["lon"]) < 1e-7 and abs(c["lat"] - r["lat"]) < 1e-7:
-                    cache[k] = c["res"]
-            except (OSError, ValueError, KeyError, TypeError) as e:
-                log(f"drives cache: ignoring unreadable {f.name} ({e})")
-    # a new recipe re-searches every place, hours; inside a run's step (a join, its time limit an hour) that spent the
-    # hour and wrote nothing, every join, until the full build ran
-    if old and os.environ.get("TW_STEP_LOG"):
-        raise SystemExit(f"{old} places' searches are of an older recipe: the old table stays (a missing place takes the "
-                         f"drive rule) until a full build (market_drives.py build, its own queue job) routes them all")
     # T-2424: every place is searched from (its search gives its partners' zones' detours towards
     # it), again when a partner within ZONE_MAX_KM is new or its zones moved (a farther one's pair
     # comes from its own search)

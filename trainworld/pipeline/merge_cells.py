@@ -160,14 +160,10 @@ def _place(header, a, e, cells, inv, cand=None):
     first = np.full(ng, len(cells), np.int64)
     np.minimum.at(first, inv, np.arange(len(cells)))
     first = cells[first]
-    # the gravity's own square test, in f32 as read_pack.py makes it
-    g = header["gravity"]
-    zm, (x0, y0) = g["zone_m"], g["grid_origin_m"]
     zg = a["zone"].astype(np.int64)[first]
     gx, gy = a["zone_gx"].astype(np.int64)[zg], a["zone_gy"].astype(np.int64)[zg]
     side = read_pack.zone_side(a, header["zones"])[zg]  # T-852: a block's four squares
-    cx = ((mx32 - np.float32(x0)) / np.float32(zm)).astype(np.int64)
-    cy = ((my32 - np.float32(y0)) / np.float32(zm)).astype(np.int64)
+    cx, cy = read_pack.grid_square(header["gravity"], mx32, my32)
     off_sq = (cx < gx) | (cx >= gx + side) | (cy < gy) | (cy >= gy + side)
     wet = np.zeros(ng, bool)
     idx = np.nonzero(~off_sq & (True if cand is None else cand))[0]
@@ -515,10 +511,14 @@ def write_stamp(city, packs=PACKS, res9=None):
     shared_lock.write_atomic(os.path.join(res9, f"{city}.merged.json"), json.dumps(stamp(packs, city)))
 
 
-def run(city, stats=False, child=None, floor=None):
+def run(city, stats=False, child=None, floor=None, unsolved=False):
     src = res9_copy(city, copy=not stats)
     header, a = load_pack(city, src)
     cells, info = merge(header, a, child=child, floor=floor)
+    # The solve's margins belong to the fine pack's zones, even after the cells move.
+    before, after = (np.bincount(v["zone"], v["jobs"], header["zones"]) for v in (a, cells))
+    if not np.allclose(before, after, rtol=np.finfo(np.float32).eps, atol=0):
+        raise ValueError(f"{city}: merging changed a zone's jobs by more than rounding")
     line = (f"{city}: {info['cells_before']:,} -> {info['cells']:,} cells ({1 - info['cells'] / info['cells_before']:.0%} fewer), "
             f"{info['parents']:,} merged parents from {info['cells_merged']:,}, {info['sparse_groups']:,} merged siblings "
             f"from {info['sparse_cells_merged']:,}; of {info['lone']:,} lone sparse cells {info['lone_joined']:,} joined a "
@@ -557,7 +557,7 @@ def run(city, stats=False, child=None, floor=None):
     size = write_pack(os.path.join(staged, city), header, a, cells, block)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            read_pack.check(city, staged)
+            read_pack.check(city, staged, unsolved=unsolved)
     except Exception as e:  # as the gate's read_pack check counts it
         sys.exit(f"{city}: the merged pack fails read_pack ({type(e).__name__}: {e}); data/packs left as it was, "
                  f"the merged one in {staged}")
@@ -672,7 +672,7 @@ def registered():
     return [c["id"] for c in reg["cities"] if os.path.exists(os.path.join(PACKS, f"{c['id']}.bin"))]
 
 
-def run_many(ids, undo_mode=False, force=False, stats=False, child=None, floor=None):
+def run_many(ids, undo_mode=False, force=False, stats=False, child=None, floor=None, unsolved=False):
     """Run merge or --undo over `ids`, keeping going past a failing pack so one bad id never hides the rest."""
     failed = {}
     for cid in ids:
@@ -680,7 +680,7 @@ def run_many(ids, undo_mode=False, force=False, stats=False, child=None, floor=N
             if undo_mode:
                 undo(cid, force=force)
             else:
-                run(cid, stats=stats, child=child, floor=floor)
+                run(cid, stats=stats, child=child, floor=floor, unsolved=unsolved)
         except (Exception, SystemExit) as x:
             if isinstance(x, SystemExit) and x.code in (0, None):
                 continue
@@ -722,5 +722,6 @@ if __name__ == "__main__":
         sys.exit("--child is for --stats")
     if floor is not None and "--stats" not in args and floor != (FLOOR or 0):
         sys.exit("--floor other than FLOOR is for --stats: every written pack merges by FLOOR")
-    if run_many(ids, undo_mode="--undo" in args, force="--force" in args, stats="--stats" in args, child=child, floor=floor):
+    if run_many(ids, undo_mode="--undo" in args, force="--force" in args, stats="--stats" in args, child=child, floor=floor,
+                unsolved="--unsolved" in args):
         sys.exit(1)
