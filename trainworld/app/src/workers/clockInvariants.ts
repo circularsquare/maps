@@ -41,7 +41,7 @@ function post(result: string | InvariantBreak[]) {
 
 function checkDrawn(model: NonNullable<typeof cs.api>, ids: Uint32Array, kept: ReturnType<typeof keptLineRails>) {
   const fresh = model.line_polylines_of(ids);
-  const breaks = i5Breaks(fresh, model.stop_stand_points_of(ids), cs.frame);
+  const breaks = i5Breaks(model, fresh, model.stop_stand_points_of(ids), cs.frame);
   if (kept) {
     const { rails, entries } = drawnLines();
     // Until their places are in, lines are drawn on their own tracks, with gaps the layout closes.

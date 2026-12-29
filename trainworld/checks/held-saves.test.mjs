@@ -101,6 +101,8 @@ test('preparing a pin leaves the reference alone until publication under the loc
   const check = join(tree, 'trainworld/checks/held-saves.mjs'), wasm = join(tree, 'trainworld/app/src/wasm/track');
   for (const path of [join(held, 'verdicts'), join(tree, 'trainworld/checks'), wasm]) mkdirSync(path, { recursive: true });
   writeFileSync(check, '');
+  mkdirSync(join(tree, 'trainworld/app/src/workers'), { recursive: true });
+  writeFileSync(join(tree, 'trainworld/app/src/workers/railPolylines.ts'), '');
   writeFileSync(join(wasm, 'sim_bg.wasm'), 'build');
   const save = 'Korea.save', file = join(held, 'reference.json');
   const bytes = JSON.stringify({ pins: [], saves: { [save]: { railMetres: 900, lines: { 93: { stops: 3 } } } } });
@@ -213,6 +215,7 @@ test('the app frame and row layouts load in Node without a browser', async () =>
   assert.equal(typeof isMercTrack, 'function');
   assert.ok(Number.isInteger(MERC_FRAME_KIND));
   assert.ok(structuredClone(layout).LINE_INFO_STRIDE > layout.LINE_COL.length);
+  assert.equal(typeof (await import(layout.appUrl)).i5Breaks, 'function');
 });
 
 const dir = fileURLToPath(new URL('../..', import.meta.url));
