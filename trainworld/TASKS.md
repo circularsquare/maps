@@ -24,7 +24,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} Demand rule comments in the code, and the rule counter
+- T-6852 [P2] {L:world-tooling} Demand rule comments in the code, and the rule counter (taking, 2026-12-29, agent t6852e)
   - Context: Landings 1 to 4 are on master: every demand rule has one numbered row. Left: comments in Rust and in six pipeline files that still name the old docs (list in notes/T-6852.md), one pass; landing 5, the checker that counts rules.
   - Goal: Each demand rule is written once, and a session finds it in one read.
   - Other: Plan: notes/T-6852-plan5.md (the comment pass)

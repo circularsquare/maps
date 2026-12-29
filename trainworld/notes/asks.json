@@ -204,5 +204,13 @@
     "since": "2026-12-29",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-29-32",
+    "title": "University trip limit for six US college towns",
+    "text": "Six US college towns go over our check's limit for university trips once they use official student counts. Is that OK? The limit is 0.08 university trips a day per resident; it catches wrong data. Waco comes to about 0.12, and Binghamton, Champaign, State College, Lansing and the Anderson area in South Carolina to 0.083 to 0.095 (estimates). They really are college towns, so my pick is to allow it for these six and keep the limit everywhere else. If no, their students are capped at the limit.",
+    "since": "2026-12-29",
+    "by": "world",
+    "role": "world"
   }
 ]
