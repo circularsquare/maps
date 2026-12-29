@@ -1023,6 +1023,11 @@ pub(crate) fn autofill_in(net: &Network, old: &Runs, order: &[u32], one_way: boo
     [r0, r1]
 }
 
+/// The run a train goes on with at the end of run `r`: the same lap again on a loop, else the way back.
+pub fn run_after(is_loop: bool, r: usize) -> usize {
+    if is_loop { r } else { 1 - r }
+}
+
 /// The run and hop a train on run `r` comes in on at its first stop (`Network::start_stand`): the other run's last
 /// on an open line, this lap's own last on a balloon, none on a circle (whose trains leave the way they came).
 pub fn came_in(kind: crate::track::net::LoopKind, r: usize, paths: [&[PathEntry]; 2]) -> Option<(usize, PathEntry)> {
