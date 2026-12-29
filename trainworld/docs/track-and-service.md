@@ -131,6 +131,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `MovePlan::anchors`): trains keep to the old one, and the branch is drawn from its place on the planned
   track, following each further move and turning with it. Dragged itself, its joint slides along the track.
   Track drawn onto such track joins it at the planned place, where the track tool snaps, and is stored in both places.
+  So does track drawn onto track a planned station pushes: the track tool picks and previews the rails where Construct
+  lays them (`map/movePlan.ts` `plannedRails`, `held.rs` `in_layout_with_new`), while the line is fitted to today's. The
+  preview solves no station, so where the push runs on into the new track, its first 30 m can move up to 25 cm on the click.
   A blueprint's elevation or type changes at the planned place too, by the rules there, and is kept in both.
   Constructing it brings the move, switched off or not; Construct all leaves it with a move that is off. Until then
   its old place, which the map doesn't show, is in no other edit's way. Discarding the move, or deleting or cutting the moved
