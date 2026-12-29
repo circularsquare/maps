@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "t8183-2",
+      "text": "fixed track moved by a blueprint station disappearing when you draw a branch partway along it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8179",
+      "by": "t8183",
+      "at": "2026-12-29T14:25:45Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "t8183-1",
+      "text": "fixed track drawn beside a blueprint station joining where the track is now, not where it will be",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8183",
+      "by": "t8183",
+      "at": "2026-12-29T14:25:45Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c169",
       "text": "track that jumped sideways just past a station joins up again when you change the station",
       "edited": null,
