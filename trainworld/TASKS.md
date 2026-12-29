@@ -575,6 +575,10 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7874, closed 12-25 as brief with a costly fix. Reproduced: undoing a removal, the restored piece stays missing until the new network arrives.
   - Goal: The preview an undo shows at once matches the network that follows
   - Other: notes/T-7874.md
+- T-8307 [P4] {L:small-fixes} Points hold while an only line's end is moved
+  - Context: Was T-8066, closed 12-28 as half a second, unreported. Moving the only running line's end can send the leaderboard a 0 until the next send. Avoid the wait that hid points (T-7865).
+  - Goal: Points and the fare estimate never use a figure from before the edit
+  - Other: artifacts/trainworld/review/fix-study-2026-12-27/finished-figures-plan.md
 - T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
   - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button is dropped. Counted 12-26: 4 of the 10 held-save lines with a detour lose it once the game may lay its own crossover, and nothing says so until the line is edited. Existing track is T-7960.
   - Goal: A line with a long detour gets a shorter way without a click, where one exists
@@ -605,6 +609,14 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7594, closed 12-26 as rare and unreported. Read in code, not run: the remaining lines wait a few seconds too long at each such station until the save is reopened.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md
+- T-8304 [P4] {L:track-rework} {goal:T4} Branch from a station whose platform splits over a fork
+  - Context: Was T-7418, closed 12-26 as unreported; drawing from the arm works. Drawing a branch from the marker or trunk is refused. Anita kept a nearby refusal (a-2026-12-20-21); a new rule needs her OK.
+  - Goal: The branch starts past the platform, on the arm it is drawn towards
+  - Other: notes/T-7222.md
+- T-8306 [P4] {L:track-rework} A copied line gets its headway back once trains fit
+  - Context: Was T-7568, closed 12-24 as read in code only, needing an edit within the second a copy is worked out. A line copied onto full track can keep a lowered headway.
+  - Goal: The copied line runs the headway it was copied with, wherever it fits
+  - Other: notes/T-7568-plan.md
 - T-8278 [P4] {L:passing-tracks} Platform picks count lines on their way back
   - Context: Was T-7420, closed 12-27 as unreported with another platform pickable. Picks count only lines on their way out, so a new line may take a platform a returning train uses.
   - Goal: Platform picks count every line at a station, whichever way it runs
@@ -624,10 +636,18 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7659, closed 12-24 as only 2 of 26 such stations have room to join. The button refuses, though no train can pass. Changing rule R82 needs Anita's OK first.
   - Goal: The button makes a station with loose outer tracks usable for passing
   - Other: notes/T-7631.md, T-7659-plan.md, docs/track-rules.md R82
+- T-8302 [P4] {L:passing-tracks} Lines set by train count also wait at their ends
+  - Context: Was T-7655, closed 12-24 as not worth about 4% of those lines' trains (24% at worst). 49 of 90 such lines need an end wait to let expresses pass and get none. Plan written.
+  - Goal: The end waits Anita agreed to on 12-19 work on lines set by train count
+  - Other: notes/T-7655-plan.md, T-7653.md
 - T-8279 [P4] {L:track-simplify} Crossovers fit where the player can fit them
   - Context: Was T-7962, merged 12-27 into T-7751, which closed with it undone. Counted 12-28: three saved lines still get no crossover for want of a few metres on one piece, though hand drawing works.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7751-count-l3-result.md part 3, T-7960.md
+- T-8305 [P4] {L:track-simplify} Three station refusals say why
+  - Context: Was T-6615, closed 12-26 as hardly reachable in play. Three refusals all say 'That cannot be placed here.', so a player can't tell what to change. Wording goes to Anita first.
+  - Goal: Each of the three refusals gives its own reason in plain words
+  - Other: notes/refusals-2026-12-14.md
 - T-8286 [P4] {L:loading} The slowest 0.4 saves convert in under two minutes
   - Context: Was T-7512, closed 12-27 as minutes only once. C08 took about 187 s on 12-26. T-8196 (12-29): laying passing tracks is half of the Korea save's opening.
   - Goal: Every surveyed save converts in under two minutes
@@ -640,6 +660,10 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7236, closed 12-27 as only 0.2-0.4 s on the big save. Constructing on a busy line was never counted. Count that first.
   - Goal: Construct and New line show up at the click on big saves
   - Other: notes/T-6567-plan.md landing 12b
+- T-8303 [P4] {L:edit-speed} One-way platform lines are rebuilt only by edits near them
+  - Context: Was T-7792, closed 12-27 as unmeasured with whole edits at 0.1-0.3 s. By reading, every edit anywhere rebuilds each line stopping at a one-way platform. Measure on a save with many first.
+  - Goal: An edit far from a one-way platform doesn't rebuild the lines stopping there
+  - Other: artifacts/trainworld/scratch/orchestrator/old-reports-findings.md
 - T-8297 [P4] {L:track-drawing} A line swells where its two tracks close in
   - Context: Was T-7855, closed 12-27 as one place, 7 px. Boston Blue Line east of Washington draws too thick near zoom 16.3. A fix changes how bundles are found and could move other lines.
   - Goal: The line keeps one width there at every zoom
@@ -697,6 +721,10 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Was T-1503, closed 12-24 as very large networks only and unreported. Past 8,192 stations, holiday rush days don't lean the longer trips. The old table is gone, so lifting the limit only costs time.
   - Goal: Holiday rush days behave the same however big the network is
   - Other: notes/T-264.md
+- T-8308 [P4] {L:demand-ideas} Train empties fully mid-line
+  - Context: Was T-873, closed 12-24 as seen once in October and not measured again. The boarding account lets a train empty completely partway along a line. Check it still happens first.
+  - Goal: The boarding account no longer empties trains mid-line
+  - Other: notes/someday.md
 
 ### Performance
 
