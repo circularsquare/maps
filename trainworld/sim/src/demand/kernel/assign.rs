@@ -1,4 +1,5 @@
 use super::*;
+use crate::demand::network::LineKind;
 
 // ---------------------------------------------------------------------------------------------
 // 6. Assignment
@@ -700,17 +701,19 @@ pub fn crowd_factors(g: &Graph, net: &Network, loads: &Loads, p: &Params) -> (Ve
         let tph = net.line_tph(l, p.period);
         let seats = tph * net.line_seats[l];
         let crush = tph * net.line_crush[l];
-        let rated = tph * net.rated(l);
-        // a bus is minded from `BUS_CROWD_START` of its rated load, over the same span as a train's
-        let (start, span) = if net.bus_line(l) {
-            (seats.max(crate::demand::network::BUS_CROWD_START * rated), (1.0 - p.crowd_start) * rated)
-        } else {
-            let start = seats.max(p.crowd_start * rated);
-            (start, rated - start)
-        };
         let hour = loads.seg[r] / p.period_hours * p.peak_hour_factor;
-        let x = ((hour - start) / span).max(0.0);
-        fac[r] = 1.0 + p.crowd_alpha * x * (1.0 + x) / 2.0;
+        // Excess demand for a cabin costs waiting time only. Nobody stands aboard.
+        if net.line_kind.get(l) != Some(&LineKind::Cable) {
+            let rated = tph * net.rated(l);
+            let (start, span) = if net.bus_line(l) {
+                (seats.max(crate::demand::network::BUS_CROWD_START * rated), (1.0 - p.crowd_start) * rated)
+            } else {
+                let start = seats.max(p.crowd_start * rated);
+                (start, rated - start)
+            };
+            let x = ((hour - start) / span).max(0.0);
+            fac[r] = 1.0 + p.crowd_alpha * x * (1.0 + x) / 2.0;
+        }
         if hour > seats {
             st.segs_over_seats += 1;
         }

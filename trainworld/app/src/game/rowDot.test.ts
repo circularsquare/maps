@@ -4,6 +4,8 @@
 import "./testBrowser";
 const { PERIODS, rowsOf } = await import("./periods");
 const { HOURS, PERIOD_STRIDE, rowDot } = await import("./today");
+const { guideVerbose } = await import("./ui");
+const { t } = await import("../i18n");
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -20,6 +22,19 @@ function figures(ran: readonly number[]): Float64Array {
   }
   return v;
 }
+
+const v = figures([0]);
+guideVerbose.value = true;
+for (const vehicle of ["cabin", "train"] as const) {
+  for (const load of [0.9, 0.95, 0.96, 1, 1.005]) {
+    v[N * PERIOD_STRIDE] = load;
+    const dot = rowDot(true, false, v, [0], STOPS, vehicle);
+    assert(dot && dot !== "waiting", "a running line has a dot");
+    const hint = dot.tip.includes(t("today.shortStretch", { vehicle }));
+    assert(hint === (vehicle === "cabin" ? load >= 0.95 : load >= 1.005), `${vehicle} short stretch at ${load}`);
+  }
+}
+guideVerbose.value = false;
 
 const all = PERIODS.map((_, i) => i);
 let cases = 0;

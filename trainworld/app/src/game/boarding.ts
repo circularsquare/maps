@@ -241,10 +241,18 @@ export function capacity(cars: number): { seats: number; rated: number; crush: n
   return { seats: SEATS_PER_CAR * cars, rated: RATED_PER_CAR * cars, crush: CRUSH_PER_CAR * cars };
 }
 
-/** A cabin has one seat per rider. This changes its gauge only, not the account's crowding threshold. */
+/** Everyone in a cabin sits, so its rated load equals its limit. */
 export function vehicleRoom(st: VehicleSize) {
   const room = capacity(accountCars(st));
   return st.type === "cabin" ? { seats: room.crush, rated: room.crush, crush: room.crush } : room;
+}
+
+const fullAt = (crush: number) => crush - 0.5;
+const cabin = vehicleRoom({ type: "cabin", cars: 1 });
+export const CABIN_FULL_SHARE = fullAt(cabin.crush) / cabin.rated;
+
+export function loadShare(riders: number, trips: number, { rated, crush }: ReturnType<typeof vehicleRoom>): number | null {
+  return trips > 0 && rated > 0 ? Math.min(crush / rated, riders / (trips * rated)) : null;
 }
 
 /** Hour-relative float32 departures lose precision across slices. Round to whole seconds
@@ -264,7 +272,7 @@ export function shownLoads(h: Pick<BoardHour, "epoch" | "offs" | "loads">, trips
     if (start < 0) continue;
     const line = profileLine(trips[i]), l = lineOf(line);
     if (!l) continue;
-    const { rated, crush } = vehicleRoom(l.st), full = crush - 0.5;
+    const { rated, crush } = vehicleRoom(l.st), full = fullAt(crush);
     const z = tripVariation(line * 2 + profileRun(trips[i]), h.epoch + trips[i + 1]);
     for (let j = start; j < start + l.stops.length - 1; j++) {
       const load = loads[j];

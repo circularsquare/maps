@@ -4,6 +4,8 @@ Every car has a rated load, and a most it holds when it's as packed as it gets. 
 
 A ride counts one minute a minute until the train is 70% of the way to its rated load. After that each minute feels longer. At the rated load a minute counts 3, and on a train as packed as it gets, 10.8. The extra is a curve that bends upward: take how far along the stretch from the start to the rated load the train is, multiply it by one plus itself, halve it, and scale it. It keeps climbing past the rated load and never flattens. So a crowded line pushes people to other lines, or back to the car.
 
+Everyone in a [cable car](cable-cars.md) sits, so a full cabin only adds time waiting for one with room.
+
 **Waiting for room.** If the train arriving has no space, the wait for one with room counts too, up to 60 minutes.
 
 **No more riders than the trains can take.** People come to the platform and stay only if the trains due in the next 30 minutes have room for them. Everyone else goes by car or on foot and pays no fare. A line short of trains has full platforms and full trains all through the peak.

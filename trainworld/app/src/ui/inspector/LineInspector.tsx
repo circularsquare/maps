@@ -13,7 +13,7 @@ import { t as tr, tList, tListRich, tNumber, tRich, tSeries, type MessageKey } f
 import { tipKeys } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
-import { accountCars, capacity, CAR_M, type CrowdedStretch } from "../../game/boarding";
+import { vehicleRoom, CAR_M, type CrowdedStretch } from "../../game/boarding";
 import { specOf } from "../../game/trackKinds";
 import { holdsTrack, pickable } from "../../game/trainTypes";
 import { carsAs, carsCap, picksFor, TRAIN_PICKS, type TrainPick } from "../../game/trainPicks";
@@ -411,7 +411,7 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   const m = moneyState.value;
   // T-2669: a line priced off the world list says by how much
   const rf = lineRunFactor(l.num), rfText = Math.abs(rf - 1) >= 0.005 ? "\n" + runCostLineFactor(rf) : "";
-  const { rated, crush } = capacity(accountCars({ ...st, cars }));
+  const { rated, crush } = vehicleRoom({ ...st, cars });
   const tip = tr("lineInspector.carry", { cars: carsText(cars), rated: tNumber(rated), crush: tNumber(crush) }) + (m && st.type ? "\n" + trainCostLine(trainKind(m, st.type)) + rfText : "");
   // T-751: a + at the cap offers to lengthen the platforms that stop it
   const step = (d: number) => {
@@ -534,7 +534,7 @@ function trainPickTip(type: TrainPick): string {
     tr(TRAIN_PICKS[type].name),
     tr("lineInspector.typeSpeed", { speed: speed(topKmh), dwell: tNumber(dwellS) }),
     ...(type === "highSpeed" ? [tr("lineInspector.typeNormalTrack", { speed: speed(TRACK_SPECS.regular.vCapKmh) })] : []),
-    tr("lineInspector.typeRiders", { riders: tNumber(capacity(accountCars({ type, cars: 1 })).rated) }),
+    tr("lineInspector.typeRiders", { riders: tNumber(vehicleRoom({ type, cars: 1 }).rated) }),
   ].join("\n");
 }
 

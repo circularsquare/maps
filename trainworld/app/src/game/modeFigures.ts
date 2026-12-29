@@ -1,5 +1,5 @@
 import { t, tNumber, type MessageKey } from "../i18n";
-import { capacity } from "./boarding";
+import { capacity, vehicleRoom } from "./boarding";
 import { BOATS, type Boat } from "./boats";
 import { BUSES, type BusSize } from "./buses";
 import { lineFareMul, railFareOf } from "./fareCurve";
@@ -42,7 +42,7 @@ function trainRow(m: MoneyState, line: LineTypeSpec, type: TrainType) {
     : mode.id === "hsr" ? t("modesSheet.fast") : t("trackInspector.name", { kind: track!.name });
   const name = ferry ? (["moneyTab.ferrySmall", "moneyTab.ferry", "moneyTab.ferryLarge"] as const)[boat] : line.name;
   return {
-    mode, line, name, runs, track, tram, cars: n, room: capacity(s.ridersScale),
+    mode, line, name, runs, track, tram, cars: n, room: vehicleRoom({ type, cars: 1 }),
     top: [s.topKmh], accel: s.accel, dwell: s.dwellS, adds: s.stopAddsS, turn: s.turnaroundS,
     averages: [s.averageKmh], hourly: s.perHour,
     longest: ferry ? boatsText(1) : t(tram ? "modesSheet.sections" : "inspector.cars", { count: s.maxCars }),

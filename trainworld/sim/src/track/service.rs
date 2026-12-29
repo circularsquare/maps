@@ -499,10 +499,13 @@ impl LineSvc {
     pub fn crush(&self) -> f64 {
         self.car_crush * self.cars.max(1) as f64
     }
-    /// Riders a train, bus or boat takes at its rated load (100%, T-2186): two thirds of its crush
-    /// for all three (T-2919).
+    /// A cabin has a seat for every rider, so its rated load is also its limit.
     pub fn rated(&self) -> f64 {
-        self.crush() * super::boarding::RATED_PER_CAR / super::boarding::CRUSH_PER_CAR
+        if self.train == Some(TrainType::Cabin) {
+            self.crush()
+        } else {
+            self.crush() * super::boarding::RATED_PER_CAR / super::boarding::CRUSH_PER_CAR
+        }
     }
     /// The station node of stop `k` of run `run`, where its riders wait: a rail line's or a ferry line's
     /// (a port); None for a bus line, whose stops have no platform.

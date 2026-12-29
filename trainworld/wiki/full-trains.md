@@ -4,6 +4,8 @@ Every car has a rated load, and a most it holds when it's as packed as it gets. 
 
 A ride counts one minute a minute until the train is {{sim/src/demand/kernel.rs:Params.crowd_start*100|0}}% of the way to its rated load. After that each minute feels longer. At the rated load a minute counts {{sim/src/demand/kernel.rs:1+Params.crowd_alpha}}, and on a train as packed as it gets, {{sim/src/demand/kernel.rs:1+Params.crowd_alpha*((crate::shared::CRUSH_PER_CAR/crate::shared::RATED_PER_CAR-Params.crowd_start)/(1-Params.crowd_start))*(1+((crate::shared::CRUSH_PER_CAR/crate::shared::RATED_PER_CAR-Params.crowd_start)/(1-Params.crowd_start)))/2|1}}. The extra is a curve that bends upward: take how far along the stretch from the start to the rated load the train is, multiply it by one plus itself, halve it, and scale it. It keeps climbing past the rated load and never flattens. So a crowded line pushes people to other lines, or back to the car.
 
+Everyone in a [[cable-cars|cable car]] sits, so a full cabin only adds time waiting for one with room.
+
 **Waiting for room.** If the train arriving has no space, the wait for one with room counts too, up to {{sim/src/demand/kernel/stalls.rs:LEFT_WAIT_CAP_MIN|0}} minutes.
 
 **No more riders than the trains can take.** People come to the platform and stay only if the trains due in the next {{sim/src/shared/mod.rs:WAIT_FOR_ROOM_S/60|0}} minutes have room for them. Everyone else goes by car or on foot and pays no fare. A line short of trains has full platforms and full trains all through the peak.

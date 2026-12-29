@@ -5,7 +5,7 @@
 
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { accountVersion, capacity, platformRoom, platformsAt, type PlatformNow } from "../../game/boarding";
+import { accountVersion, vehicleRoom, platformRoom, platformsAt, type PlatformNow } from "../../game/boarding";
 import { busPlaceOf } from "../../game/busLinks";
 import { clock, lineSeconds } from "../../game/clock";
 import { DAY_KIND_NAME } from "../../game/days";
@@ -21,7 +21,7 @@ import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import type { LineInput, LineStats, StationInput, WorldView } from "../../game/types";
 import { display, selection, uiScale } from "../../game/ui";
 import { sortLines } from "../../game/placeLineOrder";
-import { onRails, vehicleCars, vehicleOf } from "../../game/vehicle";
+import { onRails, vehicleOf } from "../../game/vehicle";
 import { linesByNum, namedBusStops, stationNames, stationsById, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
 import { tipKeys } from "../tip";
@@ -520,7 +520,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     }
   }, [initial.line, initial.stretch]);
 
-  const cap = capacity(vehicleCars(st));
+  const cap = vehicleRoom(st);
 
   const leftEndName = columns[0]?.name ?? "";
   const rightEndName = columns[columns.length - 1]?.name ?? "";

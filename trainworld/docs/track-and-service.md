@@ -3357,9 +3357,9 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   the same boarded count as the map (`boardedBy` in game/boarding.ts), pulses and steady arrivals together.
 - **Crowded stretches** (T-2236; `RunAccount::hour_loads`, `Boarding::stretch_hours`, `period_peaks`): per
   stretch between two stops, direction and hour of the day, the mean riders aboard the trains leaving its
-  first stop in that hour; as a share of the line's rated load (`LineSvc::rated`, 160 a car; a bus's or
-  boat's is its crush), the fuller direction's. Worked out once with each account; the account's hour lists
-  the stretches whose busiest hour is at `CROWDED_FROM` (1.005, past 100% as the hover rounds it) or more,
+  first stop in that hour; as a share of the line's rated load (`LineSvc::rated`, two thirds of crush for
+  vehicles with standing room, all 10 seats for a cabin), the fuller direction's. The account's hour lists
+  stretches from 95% for cabins (9.5 riders rounds to full) and `CROWDED_FROM` (1.005) for other vehicles,
   with that load and hour, and the traffic view marks them by the load ([ui-map.md](ui-map.md) "Track
   display"); `line_periods` ends with each period's busiest hour per stretch and then the line's load by hour (the fullest stretch's in each of the 24 hours, `hour_peaks`, T-2337; the hover's plot), and `Boarding::window` with the
   period now's on the fullest stretch (the line panel's crowding dots and the Lines tab's train count).
