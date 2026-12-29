@@ -148,24 +148,25 @@ same(finds(both, 3, less("B1", "C1", "D1")), null, "gone, and the way back's D i
 same(finds(["A1", "B1", "B2", "C1"], 1, ["B1", "B2", "C1"]), "B1", "a station's two platforms one after the other: the one clicked");
 same(finds(["A1", "B1", "B2", "C1"], 1, ["A1", "B2", "C1"]), null, "a double click leaves the other platform");
 same(finds(["A1", "B1", "C1", "B1", "D1"], 3, ["C1", "B1", "D1"]), null, "one of two alike gone: neither can be told");
-// a line shortened from its end inward, before the first click is answered: the next stop is the end by then, one stop on the
-// platform trains arrive at
-const ended = (names: string) => {
-  const s = [...names].map((c) => c.charCodeAt(0)), z = s.length - 1;
-  return { visits: visits([...s.map((c, i): Row => [0, i, c, i ? 0 : 1, 1, PIN]), ...s.map((c, i): Row => [1, z - i, c, i === z ? 0 : 1, 1, PIN]).reverse()]), vias: [] };
+// a two-way line 2-3-4-5 shortened from its end inward, before the first click is answered. With a platform each way the next
+// station keeps both its stops, the way back's the line's end now; with one platform for both, they are one stop.
+const line4 = (stops: number[], back: (s: number) => number) => {
+  const z = stops.length - 1, far = stops[z], near = stops[0];
+  const v = (run: number, s: number, i: number, n: number, side: number) => [run, i, s, n, side, 1, PIN];
+  // the way out's own stop at the new first station stays where it has a platform of its own
+  const both = z === 2 && near === 3 && back(near) !== 0, own = both ? 1 : 0, last = 2 * z + own - 1;
+  return { visits: [v(0, near, 0, last, back(near)), ...(both ? [v(0, near, 0, 0, 0)] : []), ...stops.slice(1).flatMap((s, i) => [v(0, s, i + 1, i + own, 0)]),
+    v(1, far, z, z - 1 + own, 0), ...stops.slice(1, z).reverse().map((s, i) => v(1, s, z - 1 - i, z + own + i, back(s))), v(1, near, 0, last, back(near))].flat(), vias: [] };
 };
-const shortened = (from: string, at: number, to: string) => {
-  const n = placeNow(ended(to), { n: ended(from).visits[7 * at + 3], seen: ended(from) });
-  return n === null ? null : [...ended(to).visits].flatMap((x, k, all) => k % 7 === 3 && x === n ? [String.fromCharCode(all[k - 1])] : []).join("");
-};
-same(shortened("ABCD", 1, "BCD"), "BB", "x on A, then on B of the way out: B is the end");
-same(shortened("ABCD", 6, "BCD"), "BB", "x on A, then on B of the way back");
-same(shortened("ABCD", 2, "ABC"), "CC", "x on D, then on C of the way out");
-same(shortened("ABCD", 5, "ABC"), "CC", "x on D, then on C of the way back");
-same(shortened("ABCD", 0, "BCD"), null, "a double click on the end takes one stop");
-same(shortened("ABCD", 1, "ACD"), null, "B gone, both ways");
-same(shortened("ABCD", 0, "ABC"), "AA", "the other end is still the end");
-const wps = (vias: LineStats["vias"]) => places(["A1", "B1"], vias);
+const whole = (back: (s: number) => number) => line4([2, 3, 4, 5], back), short = (back: (s: number) => number) => line4([3, 4, 5], back);
+const [apart, shared] = [(): number => 1, (): number => 0];
+same([whole(apart).visits.filter((_, k) => k % 7 === 3), short(apart).visits.filter((_, k) => k % 7 === 3)], [[5, 0, 1, 2, 2, 3, 4, 5], [4, 0, 1, 2, 2, 3, 4]], "the places the sim gives");
+const after = (back: () => number, n: number) => placeNow(short(back), { n, seen: whole(back) });
+same([after(apart, 5), after(apart, 0), after(apart, 4)], [null, 0, 4], "x on 2, then on 3 of the way out or of the way back");
+same([after(shared, 5), after(shared, 0), after(shared, 4)], [null, 3, 3], "one platform for both ways: 3 is one stop, the end");
+same(placeNow({ visits: short(apart).visits.filter((_, k) => Math.floor(k / 7) !== 1), vias: [] }, { n: 0, seen: whole(apart) }), null, "a double click on 3 leaves the way back's stop");
+
+const wps = (vias: LineStats["vias"]) => places([], vias);
 same(placeNow(wps([via(1, 0.75)]), { n: 2, seen: wps([via(1, 0.25), via(2, 0.75)]) }), 1, "a waypoint before it taken out");
 same(placeNow(wps([via(1, 0.75)]), { n: 1, seen: wps([via(1, 0.25), via(2, 0.75)]) }), null, "a waypoint gone, another on its track");
 same(placeNow(wps([via(1, 0.2501)]), { n: 1, seen: { vias: [via(1, 0.25)] } }), 1, "a waypoint just moved, now on the sim's decimetre");
