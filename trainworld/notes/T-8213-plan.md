@@ -60,6 +60,9 @@ radius is 2 m, its far point is 7 m past the middle, and a 3 m cabin on it stays
 - The flag goes wherever `ST_TRAM` does: `networkStations.ts` 593's mask, `lineAhead.ts` 311, `stationAhead.ts` 63. Without it a station would flash square for a moment after a click.
 - **No gray platforms in a cable station**, on the map or in the ghost: Anita, 12-28, "i also think the "gray "platforms' are a bit ugly and we can maybe just drop them." The strips are left out where they are made (`networkStations.ts`, `stationTool.ts`
   609), by the same flag; the platforms themselves stay in the simulation. Clicking may keep the square.
+- **No gaps in the outer wire at a sharp turn, at a station or a tower** (12-29, from `bent.png`: dashed at zoom 17 on a right angle, a line pinched at 19). The curve has too few points: `render_chainages` (`geom.rs` 854) steps
+  `sqrt(8 * radius * 0.05)`, 1.1 m or 21 degrees on a cable's 3 m, and the wire 2 m outside it is drawn piece by piece, so each step leaves up to 0.7 m open. On a curve under 10 m radius (only cables have those) the step is at most
+  0.08 of the radius (about 20 points in a right angle). Points only, no shader change. If it needs one, leave it and report.
 - **Every cable station is the same rounded square, also where the cable turns in it** (12-29, from the builder's pictures: the box followed the bend and came out with a notch and a pointed corner, at zoom 14 too).
   Its middle is the platform's middle and it points from one end of the platform to the other; the wire turns inside it. A platform is always 20 m, so a turn and the half circle fit. One helper in
   `stationGeometry.ts` takes a `PlatformShape` and gives it back straight (`phi` 0, no `pts`), used by the look wherever a cable box's shape is made: `networkStations.ts` (built and planned), `movePlan.ts`, the ghost in
