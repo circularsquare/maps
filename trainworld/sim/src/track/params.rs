@@ -235,6 +235,8 @@ pub const CABIN_CREEP_M: f64 = 10.0;
 /// How far past its last stop a cable's wire runs straight on, and its cabins on it, before the half circle over to the other
 /// wire, m: the circle's far point is 7 m out, inside the 10 m of platform.
 pub const CABIN_ROUND_M: f64 = 5.0;
+/// The whole way round an end, from the stop on one wire to the stop on the other, m: 16.3.
+pub const CABIN_WAY_M: f64 = 2.0 * CABIN_ROUND_M + std::f64::consts::PI * TRACK_PITCH_M / 2.0;
 /// The lowest level the terrain surcharge applies to: bored tunnels (-2 and down) cost the same anywhere.
 pub const TERRAIN_MIN_LEVEL: i8 = -1;
 /// Terrain sampling step along track, m: under a quarter of the class grid's ~115 m cell (T-1854).

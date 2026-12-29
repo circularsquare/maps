@@ -1570,8 +1570,9 @@ ivec2 tc(int i, int w) { return ivec2(i % w, i / w); }
 float g_stand = -1.0;
 // set by trainDist: a return run drawn along its own way back (T-3250), as a run 0 of its own row
 bool g_own = false;
-// set by trainDist: what a train's distance to its own rail is multiplied by, 1 but for a cabin going round an end (\`turnAt\`)
-float g_turn = 1.0;
+// set by trainDist: how far ahead of its run's end a train is, what its distance to its own rail is multiplied by, and how far it
+// has turned: none but for a cabin going round an end (\`roundEnd\`)
+vec3 g_round = vec3(0.0, 1.0, 0.0);
 ${TRAIN_EVAL_GLSL(TEX_W, LINES_W)}
 ${TRAIN_ROW_GLSL(TEX_W, LINES_W)}`;
 
@@ -1636,7 +1637,7 @@ int g_run = 0;
 
 // from its own rail (\`side\`) over to its line's stroke (\`lb.y\`) as the line narrows into a slot
 float shiftAt(vec2 lb, float share, float side, float pxm) {
-  return mix((g_run == 0 ? side : -side) * g_turn, lb.y, share * u_place_closed) * pxm;
+  return mix((g_run == 0 ? side : -side) * g_round.y, lb.y, share * u_place_closed) * pxm;
 }
 
 void main() {
@@ -1770,7 +1771,11 @@ void main() {
     k = clamp(k, -0.8 / halfq.y, 0.8 / halfq.y);
   }
   vec2 q = vec2(corner.x * halfq.x * (1.0 + halfq.y * abs(k)), corner.y < 0.0 ? min(0.0, ends) - halfq.y : max(0.0, ends) + halfq.y);
-  c.xy += (sdir * q.x + nrm * (q.y + shift) + move) / half_vp * c.w;
+  // a cabin going round: on from its run's end, and turned towards the other wire (from the right of its way to the left)
+  move += sdir * (g_run == 0 ? g_round.x : -g_round.x) * pxm;
+  float turned = p.z > 0.0 ? -g_round.z : g_round.z;
+  vec2 ahead = sdir * cos(turned) + nrm * sin(turned), left = nrm * cos(turned) - sdir * sin(turned);
+  c.xy += (ahead * q.x + left * q.y + nrm * shift + move) / half_vp * c.w;
   gl_Position = c;
   v_uv = q;
   v_k = k;
@@ -1903,6 +1908,7 @@ void main() {
 export const PROBE_VS = `#version 300 es
 precision highp float;
 precision highp int;
+uniform float u_psi0;
 ${POS_GLSL}
 out vec3 v_pos;
 void main() {
@@ -1915,7 +1921,12 @@ void main() {
     vec4 O, R; int rowL, rowO, rr; float rd; bool cs, ce;
     otherRow(line, gr, a_bay, O, rowL, rowO, cs, ce);
     v_pos = trainRowAt(L, rowL, O, rowO, cs, ce, line, run, gr, runLen, a_bay, d, R, rr, rd);
-    v_pos.z *= g_turn;
+    if (g_round.x > 0.0) {
+      vec2 way = (trainRowAt(L, rowL, O, rowO, cs, ce, line, run, gr, runLen, a_bay, d + 5.0, R, rr, rd)
+        - trainRowAt(L, rowL, O, rowO, cs, ce, line, run, gr, runLen, a_bay, d - 5.0, R, rr, rd)).xy;
+      v_pos.xy += normalize(way) * (gr == 0 ? g_round.x : -g_round.x) * cosh(u_psi0 - v_pos.y * ${PSI_PER_UNIT.toExponential(9)});
+    }
+    v_pos.z *= g_round.y;
   } else v_pos = vec3(1e9);
   gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
 }`;

@@ -10,7 +10,7 @@ import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
 import { otherRow, trainBounds, trainCentre, trainRowAt } from "./terminalBays";
 import { putShownNet } from "./trackStrokes";
-import { backBaseOf, backSlotOf, bendAt, goneS, lineAt, phaseAt, profileS, sampleSegment, TRAIN_EVAL_GLSL, trainFrame, trainFrameInto, turnAt } from "./trainEval";
+import { backBaseOf, backSlotOf, bendAt, goneS, lineAt, phaseAt, profileS, roundAt, type RoundEnd, sampleSegment, TRAIN_EVAL_GLSL, trainFrame, trainFrameInto } from "./trainEval";
 
 export { SPEED_LEVEL, backBaseOf, backSlotOf, bendAt, goneS, lineAt, phaseAt, profileS, TRAIN_EVAL_GLSL, trainFrame, trainFrameInto };
 
@@ -246,16 +246,18 @@ export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: numbe
   // the nearest its middle may come to either end of run 0 (T-3053), as the train shader clamps it
   const [lo, hi] = trainBounds(rowLen, gr, pa, pb, trainM);
   const other = otherRow(n.lineTable, backBaseOf(n.lineTable, n.meta), line, geo, gr, bay, bayAt);
-  const turn = turnAt(n, profile, tau);
-  const point = (x: number) => pointAt(n, line, run, geo, gr, len, other, bay, bayAt, x, place, turn);
-  return { ...point(d), s, gone: turn === 1 ? s : goneS(n, profile, tau), run, line, geo, gr, ex: 0, lo, hi, point, trainM, count };
+  const round = roundAt(n, profile, tau);
+  const point = (x: number) => pointAt(n, line, run, geo, gr, len, other, bay, bayAt, x, place, round);
+  return { ...point(d), s, gone: round ? goneS(n, profile, tau) : s, run, line, geo, gr, ex: 0, lo, hi, point, trainM, count };
 }
 
-function pointAt(n: NetworkBuffers, line: number, run: number, rowL: number, gr: number, runLen: number, other: number, bay: ArrayLike<number> | undefined, bayAt: number, d: number, place: PlaceLook | null | undefined, turn: number) {
+function pointAt(n: NetworkBuffers, line: number, run: number, rowL: number, gr: number, runLen: number, other: number, bay: ArrayLike<number> | undefined, bayAt: number, d: number, place: PlaceLook | null | undefined, round: RoundEnd | null) {
   const evalRow = (r: number, x: number) => lineAt(n, r, x);
+  let right = false;
   const atAt = (x: number) => {
     const p = trainRowAt(n.lineTable, n.lineTail, line, run, rowL, gr, runLen, other, bay, bayAt, x, evalRow);
-    p.pos[2] *= turn;
+    right = p.pos[2] <= 0;
+    if (round) p.pos[2] *= round.side;
     return p;
   };
   const at = atAt(d), atB = atAt(d - 5), atF = atAt(d + 5);
@@ -286,6 +288,16 @@ function pointAt(n: NetworkBuffers, line: number, run: number, rowL: number, gr:
     const k = shift * kM / len;
     ox += dy * k;
     oy -= dx * k;
+  }
+  if (round && len > 1e-9) {
+    // on from its run's end, and turned towards the other wire (from the right of its way to the left, local y points south)
+    const k = (gr === 0 ? round.ahead : -round.ahead) * kAtY(y, n.anchor ?? anchor()) / len, a = right ? round.angle : -round.angle;
+    const mx = dx * k, my = dy * k;
+    ox += mx;
+    oy += my;
+    row[0] += mx;
+    row[1] += my;
+    [dx, dy] = [dx * Math.cos(a) + dy * Math.sin(a), dy * Math.cos(a) - dx * Math.sin(a)];
   }
   return { x: x + ox, y: y + oy, dx, dy, row, way: at.way };
 }
