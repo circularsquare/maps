@@ -1066,7 +1066,7 @@ impl TrackApi {
     /// T-3332: the next station placed has its platform on one track, the one nearer `p` (x, y) on
     /// double track; empty `p` for platforms on both tracks, as before.
     pub fn set_station_one(&mut self, p: &[f64]) {
-        self.station_one = (p.len() >= 2).then(|| [p[0], p[1]]);
+        self.station_one = (p.len() >= 2).then(|| [self.home(p[0]), p[1]]);
     }
 
     /// The slot of piece `e`'s tracks `pt` is over at chainage `s`, fractional: slots run from the left looking a to b,

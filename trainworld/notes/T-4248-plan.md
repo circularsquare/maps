@@ -64,7 +64,7 @@ Under `sim/src/` and `app/src/`; the number is the landing.
 | `track/net/seam.rs` `pick_seam`, `spans`, `op_spans`; `world/load.rs` `move_seam`; `wasm/edits.rs` `step`; `save.rs` `W::step` | the choice, the move, room for an undo, folded bytes | 1 |
 | `track/wasm/*`: the functions that take a place, `building_quote` and `drop_auto_crossover` included | `entered`, or `home` for a lookup | 1 |
 | `track/wasm/world_data.rs` `terrain_box`, `add_road_tile`; `net/edit.rs` `drop_terrain` | home one corner, measure the others from it, and test the box a world over too where it passes the seam (C7) | 1 |
-| `track/cost.rs` `GeoMask::new`, `MaskSet` | the lattice run on from one corner; a point is asked for in the raster's own copy of the world. No seam in it, so a move rebuilds nothing. `Frame`'s flat frames wrap the longitude, for a pack that lies over 180 itself | 1 |
+| `track/cost.rs` `GeoMask::new`, `MaskSet` | the lattice run on from one corner; a point is asked for in the raster's own copy of the world. No seam in it, so a move rebuilds nothing. `Frame::from_lonlat_near` looks over 180 for a pack that lies near it; `from_lonlat` of a flat frame stays cut at 180, as the market's plane holds the whole world | 1 |
 | `track/roads.rs` `crossings`, `crossings_in_tile` | tiles cut at 180: run on, wrap the key | 1 |
 | `track/localtime.rs`, with `localTime.ts` (one rule in both, so they change together) | zones cut at 180 | 2 |
 | `game/frame.ts` `lonGap` (new), `metresBetween`, `equirect`; `game/cities.ts`, `zones.ts`, `trackZones.ts`, `marketRule.ts`, `localTime.ts`; `workers/cityReach.ts`, `demandClusters.ts`, `roadFeed.ts`; `map/coarseOutlines.ts`, `realStations.ts` | lookups that miss the other side of 180 | 2 |
@@ -83,7 +83,7 @@ Under `sim/src/` and `app/src/`; the number is the landing.
 3. **Both sides of 180 in view, 75 min.** The seam is still at 180. *Player:* on the flat map, track on both sides is drawn, labelled and clickable in one view. Drawing without picking would be half done, so they go together.
 4. **Ferries, 75 min** (after 2 and 3). A level file, as a save can now hold a ferry over 180. *Player:* US to Japan by ferry, one of the two requests.
 5. **The map with a moved seam, 80 min** (after 1 and 3). Only a developer's address flag moves it. New York is drawn, picked, edited, saved and given its trips with the seam moved, and is equal to New York without. *Player:* nothing.
-6. **Track, 60 min** (after 5). The constant wakes the moves. Track, stations, cable cars, buildings and kept stops cross 180; buses are still refused. A second level file; the text of the 180 refusal; `docs/world.md`. *Player:* the Aleutian line.
+6. **Track, 60 min** (after 5). The constant wakes the moves. Track, stations, cable cars, buildings and kept stops cross 180; buses are still refused. Room is made in the one path every trial and edit shares (`make_room_for_op`), so a preview says what the click does and several dragged nodes count as an edit does (`T-4248.md`, "Not covered"). A second level file; the text of the 180 refusal; `docs/world.md`. *Player:* the Aleutian line.
 7. **Buses, 75 min** (after 6). *Player:* Taveuni's road.
 8. **Deletes, 45 min** (after 7 and T-8179): `wrap_dx` and `near_x` in some 50 places and nine in `net/spread`, `seam_copies`, `same_copy`, `SEAM_OPEN`, and the two older notes. The run-on in `edge_vertices` stays: it is how a piece over the seam is seen and refused.
 

@@ -1411,8 +1411,10 @@ impl TrackApi {
         if !redo && self.take_back_owed(true) {
             return 0;
         }
-        for op in self.w.step_ops(redo) {
-            self.make_room_for_op(&op);
+        if crate::track::frame::SEAM_OPEN {
+            for op in self.w.step_ops(redo) {
+                self.make_room_for_op(&op);
+            }
         }
         if redo && self.answer_first {
             if let Some(r) = self.w.redo_click() {

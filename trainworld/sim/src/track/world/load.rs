@@ -67,7 +67,9 @@ impl TrackWorld {
 
     /// Load repairs need the network first. Build service only after the last repair.
     pub(crate) fn opened(mut net: Network, merge: bool) -> TrackWorld {
-        net.set_seam(net.pick_seam());
+        if crate::track::frame::SEAM_OPEN {
+            net.set_seam(net.pick_seam());
+        }
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();

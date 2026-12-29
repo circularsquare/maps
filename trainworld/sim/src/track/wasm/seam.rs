@@ -16,9 +16,9 @@ pub(super) fn ring(mut xs: Vec<f64>) -> Vec<f64> {
 }
 
 impl TrackApi {
-    /// The copy of `x` in the network's range.
+    /// `Network::take`.
     pub(super) fn home(&self, x: f64) -> f64 {
-        self.w.net.home(x)
+        self.w.net.take(x)
     }
 
     /// Rows of `wide` numbers with the x of each, at `at`, homed.
@@ -152,6 +152,8 @@ impl TrackApi {
         if let Some(p) = &mut self.test_join {
             (p[0], p[2]) = (self.w.net.home(p[0]), self.w.net.home(p[2]));
         }
+        // the preview lines of a crossover on offer, and the edits it holds, are where the network was
+        self.crossover_offer.take_if(|o| matches!(o, super::crossovers::OfferState::Ready(_)));
         self.touched.everything();
         self.kept.everything();
     }

@@ -91,7 +91,7 @@ impl GeoMask {
         for j in 0..ny {
             for i in 0..nx {
                 let (lon, lat) = world.to_lonlat(bounds[0] + i as f64 * WARP_STEP, bounds[1] + j as f64 * WARP_STEP);
-                let (px, py) = pack.from_lonlat(lon, lat);
+                let (px, py) = pack.from_lonlat_near(lon, lat);
                 warp.push([px, py]);
             }
         }

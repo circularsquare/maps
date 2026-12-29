@@ -402,7 +402,7 @@ impl Network {
                 return Err(Issue::EdgeLoop { edge: id });
             }
             for p in &mut d.pis {
-                p.x = self.home(p.x);
+                p.x = self.take(p.x);
             }
             // T-4033: partners by 01-model's rule, whatever laid the tracks
             d.tracks.repair(self.right_hand);

@@ -777,8 +777,9 @@ impl TrackWorld {
     }
 
     /// T-4248: what the next undo or redo puts back, one after another.
-    pub(crate) fn step_ops(&self, redo: bool) -> Vec<Op> {
+    pub(crate) fn step_ops(&mut self, redo: bool) -> Vec<Op> {
         if !redo {
+            self.drop_done_steps();
             // (with the edits off the history above it)
             let from = self.undo.iter().rposition(|b| b.again.is_none()).unwrap_or(self.undo.len());
             return self.undo[from..].iter().rev().map(|b| b.step.0.clone()).collect();

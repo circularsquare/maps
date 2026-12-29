@@ -38,7 +38,7 @@ impl Network {
                 self.keep_free.push(id);
             }
             Some(mut d) => {
-                d.x = self.home(d.x);
+                d.x = self.take(d.x);
                 if !d.x.is_finite() || !d.y.is_finite() || !self.inside_world(d.x, d.y) || id == u32::MAX {
                     return Err(Issue::NoSuchKeep { keep: id });
                 }

@@ -11,11 +11,11 @@ pub const SEAM_REACH: f64 = 6000.0;
 pub const SEAM_GAP: f64 = 6000.0;
 
 /// Points that run on: the first in the network's range, each other one the short way from the one before. While the seam
-/// stays at 180 a leg over half the world long goes the long way, as it was drawn: here, in `step_x` and in `crosses`.
+/// stays at 180 a leg over half the world long goes the long way, as it was drawn (`home_line`, `step_x`, `crosses`).
 fn run_on(pts: &mut [[f64; 2]], seam: f64) {
     let mut last: Option<f64> = None;
     for p in pts {
-        let at = last.filter(|_| frame::SEAM_OPEN).map_or(seam, |l| l - frame::WORLD_W / 2.0);
+        let at = last.map_or(seam, |l| l - frame::WORLD_W / 2.0);
         p[0] = frame::home(p[0], at);
         last = Some(p[0]);
     }
@@ -28,10 +28,17 @@ impl Network {
         if self.frame.scaled() { frame::home(x, self.seam) } else { x }
     }
 
+    /// An `x` handed in, as the network takes it: any copy, homed, while the seam can move; until then as given, so that
+    /// one past 180 is refused.
+    #[inline]
+    pub fn take(&self, x: f64) -> f64 {
+        if frame::SEAM_OPEN { self.home(x) } else { x }
+    }
+
     /// The same for each of `pts`.
-    pub fn home_all(&self, pts: &mut [[f64; 2]]) {
+    pub fn take_all(&self, pts: &mut [[f64; 2]]) {
         for p in pts {
-            p[0] = self.home(p[0]);
+            p[0] = self.take(p[0]);
         }
     }
 
@@ -48,7 +55,7 @@ impl Network {
 
     /// A line's own points as the network stores them. A ferry's run on, so it may cross the seam.
     pub(super) fn home_line(&self, d: &mut LineData) {
-        if !self.frame.scaled() {
+        if !frame::SEAM_OPEN || !self.frame.scaled() {
             return;
         }
         if let Some(r) = &mut d.bus {
@@ -57,26 +64,26 @@ impl Network {
         if let Some(r) = &mut d.ferry {
             run_on(&mut r.points, self.seam);
         }
-        self.home_all(&mut d.xo_drops);
+        self.take_all(&mut d.xo_drops);
     }
 
     fn home_bus(&self, r: &mut crate::track::bus::BusRoute) {
-        self.home_all(&mut r.points);
+        self.take_all(&mut r.points);
         for h in r.placed_mut() {
-            h.p[0] = self.home(h.p[0]);
+            h.p[0] = self.take(h.p[0]);
         }
         for (p, _) in &mut r.only {
-            p[0] = self.home(p[0]);
+            p[0] = self.take(p[0]);
         }
     }
 
     /// A move plan as the network stores it.
     pub(crate) fn home_plan(&self, plan: &mut MovePlan) {
         for (x, _, _) in plan.nodes.values_mut() {
-            *x = self.home(*x);
+            *x = self.take(*x);
         }
         for p in plan.edges.values_mut().flat_map(|to| &mut to.pis) {
-            p.x = self.home(p.x);
+            p.x = self.take(p.x);
         }
     }
 
@@ -127,14 +134,17 @@ impl Network {
         }
     }
 
-    /// Cut the plane at `seam` (-180 to 180) and store every point in the range from there. What is derived is
+    /// Cut the plane at `seam` (-180 to 180) and store every point in the range from there, a ferry's running on (a save
+    /// has them folded). What is derived is
     /// stale until it is derived again (`TrackWorld::move_seam`).
     pub(crate) fn set_seam(&mut self, seam: f64) {
         if !self.frame.scaled() {
             return;
         }
-        self.seam = seam;
-        self.each_xy(|x, _| *x = frame::home(*x, seam));
+        if seam != self.seam {
+            self.seam = seam;
+            self.each_xy(|x, _| *x = frame::home(*x, seam));
+        }
         for r in self.line_ferry.iter_mut().flatten() {
             run_on(&mut r.points, seam);
         }

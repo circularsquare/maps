@@ -177,11 +177,12 @@ impl Frame {
         }
     }
 
-    /// Longitude and latitude, degrees, to plane metres.
+    /// Longitude and latitude, degrees, to plane metres. An equirectangular plane is cut at 180, wherever its origin is:
+    /// the market's holds the whole world, so its cut must not lie where people live.
     pub fn from_lonlat(&self, lon: f64, lat: f64) -> (f64, f64) {
         match self.kind {
             FrameKind::Equirect => (
-                EARTH_R * wrap_lon(lon - self.lon0).to_radians() * self.cos_lat0,
+                EARTH_R * (lon - self.lon0).to_radians() * self.cos_lat0,
                 EARTH_R * (lat - self.lat0).to_radians(),
             ),
             FrameKind::Lcc => {
@@ -191,6 +192,13 @@ impl Frame {
             }
             FrameKind::Merc => (EARTH_R * wrap_lon(lon).to_radians(), EARTH_R * lat.to_radians().sin().atanh()),
         }
+    }
+
+    /// `from_lonlat` for what lies round the origin, a pack's own cells and what is near them: also over 180 from it. A place
+    /// farther off stays where `from_lonlat` has it.
+    pub fn from_lonlat_near(&self, lon: f64, lat: f64) -> (f64, f64) {
+        let d = lon - self.lon0;
+        self.from_lonlat(if d.abs() > 360.0 - NEAR_LON { lon - 360.0 * d.signum() } else { lon }, lat)
     }
 
     /// How much longer a metre on the ground is drawn in the plane, east-west and north-south,
@@ -217,6 +225,9 @@ impl Frame {
         self.kind == FrameKind::Merc
     }
 }
+
+/// How far round from its origin `from_lonlat_near` looks over 180, degrees: more than any pack reaches.
+const NEAR_LON: f64 = 45.0;
 
 fn wrap_lon(d: f64) -> f64 {
     let mut d = d % 360.0;
@@ -289,6 +300,16 @@ mod tests {
         let rad = std::f64::consts::PI / 180.0;
         assert_eq!(x, 6371008.8 * (-75.1636 + 73.985) * rad * (40.758 * rad).cos());
         assert_eq!(y, 6371008.8 * (39.9526 - 40.758) * rad);
+        // the market's plane goes on over the far side of its origin (106 E for New York), and is cut at 180
+        let x = |lon: f64| f.from_lonlat(lon, 0.0).0;
+        assert!((x(106.1) - x(105.9) - (x(0.2) - x(0.0))).abs() < 1e-6 && x(-179.9) < x(179.9));
+        // a pack near 180 takes what lies near it on both sides, and leaves the rest where the plane has it
+        let p = Frame::equirect(178.0, -17.0);
+        let near = |lon: f64| p.from_lonlat_near(lon, -17.0).0;
+        assert!((near(-179.0) - 3.0 * near(179.0)).abs() < 1e-6);
+        for lon in [-130.0, 0.0, 100.0, 179.0] {
+            assert_eq!(p.from_lonlat_near(lon, 5.0), p.from_lonlat(lon, 5.0));
+        }
     }
 
     /// Values from PROJ 9 (pyproj 3.6.1, `+proj=lcc +lat_1=40.758 +lat_0=40.758 +lon_0=-73.985
