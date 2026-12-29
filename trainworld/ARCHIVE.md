@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7718 [P3] {L:passing-tracks} Slow train waits aside at a 4-track stop (2026-12-29): closed without code: Same case as T-7193 (both lines stop there; notes/T-7718-plan.md): the reports count toward it.
+- T-8231 [P3] {L:small-fixes} One badly written task can't stop the board watch (2026-12-29): A task the parser can't read no longer stops the board watch; tests cover it. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-7524 [P3] {L:checks} {goal:T7} Drawn crossovers that are not real track are counted (2026-12-29): closed without code: Track lead, 12-29: nine old saves keep their drawn crossovers; converting would move 39 running lines (26 change platforms, 22 leave their picked route) to tidy a mark. notes/T-7524-plan.md, T-7524-trial.md. Reopens if a player reports one or new track shows it.
 - T-7883 [P2] {L:other-modes} Cable cars, stages 2 to 6 (2026-12-29): closed without code: All six stages are on master (T-8151, T-8152, T-8117 the last); the changelog item goes with the new modes in 0.6 (plan-0.6.md), T-8181 straightens the cables.
 - T-8196 [P3] {L:loading} Find why the big Korea save takes minutes to open (2026-12-29): closed without code: Cause named: laying passing tracks is half of the opening, once per converted 0.4 save (notes/T-8196.md); not worth a fix.
