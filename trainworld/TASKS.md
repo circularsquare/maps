@@ -410,6 +410,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8215 [P3] {L:real-networks} {waits:T-8193's city rebuild; then world data counts} Real networks built by country, players pick the zones
   - Context: Anita 12-28 wonders about building whole countries at a time toward a whole world network, players choosing which zones to include; today each of 42 cities is its own start. First step, world data: count lines, stations and lines left out for Taiwan, then Japan. No building before she has seen the counts.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
+- T-8240 [P2] {L:real-networks} Rebuilt trams don't take kilometres of detour between neighbouring stops
+  - Context: 12-29: rebuilt Berlin, Moscow, Hong Kong and Hiroshima gained 15 tram hops of 1.4 to 8 km between stops 230-830 m apart; their old files are back. Hiroshima's 5 and 8 kept their stops, so it's the routing over the track. Six cities not in the game show long hops too. Details: end of notes/T-8193-plan.md.
+  - Goal: The four ship with no new detour, and a build that gains one isn't shipped.
 
 ## Held features
 
