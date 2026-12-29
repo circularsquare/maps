@@ -853,11 +853,14 @@ impl TrackApi {
 
     fn service_stop_ways(&self, line: u32, ls: &LineSvc) -> Vec<f64> {
         let net = &self.w.net;
-        if !ls.one_way {
-            return if ls.is_bus() { vec![] } else { two_way_stop_ways(net, ls) };
+        if !ls.one_way && !ls.is_bus() {
+            return two_way_stop_ways(net, ls);
         }
         if let Some(plan) = ls.bus.as_ref() {
             let l = line as usize;
+            if !ls.one_way {
+                return net.line_bus.get(l).and_then(|b| b.as_ref()).map_or(vec![], |r| two_way_bus_stop_ways(&r.points, plan));
+            }
             let pts = net.line_bus.get(l).and_then(|b| b.as_ref()).map(|r| &r.points).or_else(|| net.line_ferry.get(l).and_then(|f| f.as_ref()).map(|r| &r.points));
             return pts.map_or(vec![], |p| route_stop_ways(net, p, plan, ls.ferry));
         }
@@ -1542,6 +1545,19 @@ fn two_way_stop_ways(net: &Network, ls: &crate::track::service::LineSvc) -> Vec<
     })
 }
 
+/// `line_stop_ways` for a bus line run both ways: the stops the player made one way, a station's weighed over every stop
+/// the line makes there.
+fn two_way_bus_stop_ways(pts: &[[f64; 2]], plan: &crate::track::bus::Plan) -> Vec<f64> {
+    if plan.stops.iter().all(|s| s.serves.runs == crate::track::bus::Serves::BOTH.runs) {
+        return vec![];
+    }
+    station_headings(plan.stops.len(), |k, at| {
+        let s = &plan.stops[k];
+        let out = crate::track::bus::heading_at(pts, &plan.cum, s.s);
+        at.extend([(1, 0.0), (2, PI)].into_iter().filter(|x| s.serves.runs & x.0 != 0).map(|x| (s.id, out.map(|h| h + x.1))));
+    })
+}
+
 fn station_headings(n: usize, row: impl Fn(usize, &mut Vec<(u32, Option<f64>)>)) -> Vec<f64> {
     let mut ways: Vec<(u32, Option<f64>)> = vec![];
     let mut at = vec![];
@@ -1584,7 +1600,8 @@ fn stop_heading(net: &Network, path: &[PathEntry], i: usize, node: u32) -> Optio
 /// T-3142: `line_stop_ways` for a bus or ferry loop run one way. A stop is served one way when the route passes its
 /// place once, or every time the same way round, and does not turn back there (a route that loops back turns at its
 /// first stop and passes its way out twice, both ways round; a hairpin at a berth is no turn). `[id, heading]` per
-/// such stop, the heading the route leaves it by, radians in the plane as the rail answer's.
+/// such stop, the heading of the road there (`bus::heading_at`; a ferry's, the way it leaves), radians in the plane as the
+/// rail answer's. A stop the player made one way is never taken with one the other way beside it.
 fn route_stop_ways(net: &Network, pts: &[[f64; 2]], plan: &crate::track::bus::Plan, ferry: bool) -> Vec<f64> {
     let (cum, len) = (&plan.cum, plan.len);
     if pts.len() < 2 || cum.len() != pts.len() || plan.stops.len() < 2 {
@@ -1604,27 +1621,26 @@ fn route_stop_ways(net: &Network, pts: &[[f64; 2]], plan: &crate::track::bus::Pl
     if place(&stops[0], &stops[stops.len() - 1]) {
         stops = &stops[..stops.len() - 1];
     }
-    // a ferry route loops back by its ports (two ports can share a lead-in without it), a bus route by its points
-    let turns_at_start = if ferry {
+    // a ferry route loops back by its ports: two ports can share a lead-in without it
+    let turns_at_start = ferry && {
         let ports: Vec<Option<u32>> = plan.stops.iter().map(|s| s.station).collect();
         let (n, mut k) = (ports.len(), 0);
         while 2 * (k + 1) < n - 1 && ports[k + 1] == ports[n - 2 - k] {
             k += 1;
         }
         k >= 1 && n - 1 - 2 * k >= 3
-    } else {
-        crate::track::bus::loop_back_at(pts).is_some()
     };
     let mut out: Vec<(usize, Option<f64>)> = vec![];
     for (i, s) in stops.iter().enumerate() {
-        let h = (i > 0 || !turns_at_start).then(|| leaving(s.s));
+        let h = if ferry { (i > 0 || !turns_at_start).then(|| leaving(s.s)) } else { crate::track::bus::heading_at(pts, cum, s.s) };
         // a stop on each pass of a road the route runs both ways (drawn out and back by hand, T-3210) is one place
         let opposite = |o: &(usize, Option<f64>)| {
             let (a, b) = (&stops[o.0], s);
-            matches!((o.1, h), (Some(p), Some(q)) if (p - q).cos() < 0.0) && (a.x - b.x).hypot(a.y - b.y) / net.k_at(a.y) < crate::track::bus::NEAR_PASS_M
+            matches!((o.1, h), (Some(p), Some(q)) if crate::track::bus::along(p, q + PI)) && (a.x - b.x).hypot(a.y - b.y) / net.k_at(a.y) < crate::track::bus::NEAR_PASS_M
         };
-        match out.iter_mut().find(|o| place(&stops[o.0], s) || opposite(o)) {
-            Some(o) => o.1 = match (o.1, h) { (Some(a), Some(b)) if (a - b).cos() > 0.0 => Some(a), _ => None },
+        let one_way = |o: &crate::track::bus::BusStop| s.serves.way.is_some() || o.serves.way.is_some();
+        match out.iter_mut().find(|o| if one_way(&stops[o.0]) { s.id == stops[o.0].id } else { place(&stops[o.0], s) || opposite(o) }) {
+            Some(o) => o.1 = match (o.1, h) { (Some(a), Some(b)) if crate::track::bus::along(a, b) => Some(a), _ => None },
             None => out.push((i, h)),
         }
     }

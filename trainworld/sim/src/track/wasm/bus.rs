@@ -15,6 +15,50 @@ enum BusStopVerdict {
     TooClose = 2,
 }
 
+/// What a shift click on a placed stop does.
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BusStopTurn {
+    /// what a click does: the buses come by one way only, or it is the line's first or last stop
+    None = 0,
+    OneWay = 1,
+    OtherWay = 2,
+    Both = 3,
+    /// another stop is in the way of every choice
+    Blocked = 4,
+}
+
+/// Putting a stop on: whether it goes, where on the route, whether it serves one direction only, and the line with it.
+struct BusStopPut {
+    verdict: BusStopVerdict,
+    x: f64,
+    y: f64,
+    one_way: bool,
+    data: LineData,
+}
+
+fn same_place(a: &bus::Place, b: &bus::Place) -> bool {
+    a.0 == b.0 && a.2 == b.2
+}
+
+fn has(list: &[bus::HandPlace], p: &bus::HandPlace) -> bool {
+    list.iter().any(|q| same_place(&q.at, &p.at) && q.serves.way == p.serves.way)
+}
+
+fn all_kept(before: &[bus::HandPlace], after: &[bus::HandPlace]) -> bool {
+    before.iter().all(|b| has(after, b))
+}
+
+fn stop_near(plan: &bus::Plan, x: f64, y: f64) -> Option<usize> {
+    let far = |k: usize| (plan.stops[k].x - x).hypot(plan.stops[k].y - y);
+    (0..plan.stops.len()).min_by(|&a, &b| far(a).total_cmp(&far(b)))
+}
+
+/// A heading as a save holds it, so that one loaded is the same.
+fn whole_heading(h: f64) -> f64 {
+    h as f32 as f64
+}
+
 fn points_from(flat: &[f64]) -> (Vec<[f64; 2]>, Vec<u8>) {
     let pts = flat.chunks_exact(3).map(|c| [quant(c[0]), quant(c[1])]).collect();
     let kinds = flat.chunks_exact(3).map(|c| c[2] as u8).collect();
@@ -86,7 +130,7 @@ impl TrackApi {
                 HandAt::Station(n) => onto(&[net.node_x[n as usize], net.node_y[n as usize]]),
                 HandAt::Near | HandAt::Exact => None,
             };
-            onto(&h.p).or_else(station).map(|p| HandStop { p, at: h.at })
+            onto(&h.p).or_else(station).map(|p| HandStop { p, ..*h })
         };
         r.hand = hand.map(|h| h.iter().filter_map(placed).collect());
         r.hand_kept = kept.iter().filter_map(placed).collect();
@@ -210,105 +254,160 @@ impl TrackApi {
         }
         self.bus_stop_edit(id, x, y, Some(HandAt::Station(station)))
     }
-    /// Dry run of putting a stop on a Manual bus line (`bus_stop_edit`): `[verdict, x, y]` where verdict is
+    /// T-8198: a shift click on a Manual bus line's route: a stop put on as `set_bus_stop`, `set_bus_stop_exact` or
+    /// `set_bus_stop_at` (`station`: u32::MAX for none) does, for one direction where the buses drive both there.
+    pub fn shift_bus_stop(&mut self, id: u32, x: f64, y: f64, exact: bool, station: u32) -> u32 {
+        match self.hand_at(exact, station) {
+            Some(at) => self.put_bus_stop(id, x, y, at, true),
+            None => self.refuse(Issue::StopNotStation { line: id, node: station }),
+        }
+    }
+    /// T-8198: a shift click on a placed stop, the one nearest (x, y): from both ways to the way out, then the way back,
+    /// then both again, passing over a choice another stop is in the way of.
+    pub fn turn_bus_stop(&mut self, id: u32, x: f64, y: f64) -> u32 {
+        match self.try_turn_bus_stop(id, x, y) {
+            Ok((_, Some(data))) => self.run(Op::Line { id, data: Some(data) }),
+            Ok(_) => 0,
+            Err(issue) => self.refuse(issue),
+        }
+    }
+    /// What `turn_bus_stop` would do (`BusStopTurn`).
+    pub fn bus_stop_turn(&self, id: u32, x: f64, y: f64) -> u8 {
+        self.try_turn_bus_stop(id, x, y).map_or(BusStopTurn::None, |t| t.0) as u8
+    }
+    /// Dry run of putting a stop on a Manual bus line (`put_bus_stop`): `[verdict, x, y]` where verdict is
     /// 0 (goes), 1 (already this station's stop), or 2 (too close), and (x, y) is the landing point on the route.
     /// Empty when the line, route, or station is invalid or full.
     pub fn bus_stop_try(&self, id: u32, x: f64, y: f64, exact: bool, station: u32) -> Vec<f64> {
-        let at = if exact {
-            HandAt::Exact
-        } else if station != u32::MAX {
-            if !self.w.net.is_station(station) {
-                return vec![];
-            }
-            HandAt::Station(station)
-        } else {
-            HandAt::Near
-        };
-        match self.try_put_bus_stop(id, x, y, at) {
-            Ok(Some((verdict, lx, ly, _))) => vec![verdict as u8 as f64, lx, ly],
-            _ => vec![],
+        let put = self.hand_at(exact, station).and_then(|at| self.try_put_bus_stop(id, x, y, at, false).ok().flatten());
+        put.map_or(vec![], |p| vec![p.verdict as u8 as f64, p.x, p.y])
+    }
+    /// `bus_stop_try` for `shift_bus_stop`; empty too where the buses come by one way only, so that it does what a click does.
+    pub fn bus_stop_shift_try(&self, id: u32, x: f64, y: f64, exact: bool, station: u32) -> Vec<f64> {
+        let put = self.hand_at(exact, station).and_then(|at| self.try_put_bus_stop(id, x, y, at, true).ok().flatten());
+        put.filter(|p| p.one_way).map_or(vec![], |p| vec![p.verdict as u8 as f64, p.x, p.y])
+    }
+    fn hand_at(&self, exact: bool, station: u32) -> Option<HandAt> {
+        match (exact, station) {
+            (true, _) => Some(HandAt::Exact),
+            (_, u32::MAX) => Some(HandAt::Near),
+            _ => self.w.net.is_station(station).then_some(HandAt::Station(station)),
         }
     }
-    /// Single decision for adding a Manual bus stop (hover and click): returns the verdict, landing point on the
-    /// route, and updated line data. Every existing stop must stay and the clicked place must have a stop after.
-    fn try_put_bus_stop(&self, id: u32, x: f64, y: f64, at: HandAt) -> Result<Option<(BusStopVerdict, f64, f64, LineData)>, Issue> {
+    /// Single decision for adding a Manual bus stop (hover and click), `one_way` for one direction where there are two:
+    /// that of the road clicked, else the other. Every existing stop must stay and the clicked place must have a stop after.
+    fn try_put_bus_stop(&self, id: u32, x: f64, y: f64, at: HandAt, one_way: bool) -> Result<Option<BusStopPut>, Issue> {
         let Some(mut d) = self.w.net.line_data(id) else { return Err(Issue::NoSuchLine { line: id }) };
         let Some(r) = d.bus.as_mut().filter(|r| r.hand.is_some()) else { return Err(Issue::LinePath { line: id }) };
         let net = &self.w.net;
-        let mut hand = r.hand.clone().unwrap_or_default();
-        if hand.len() >= bus::HAND_MAX_STOPS {
+        let placed = r.hand.clone().unwrap_or_default();
+        if placed.len() >= bus::HAND_MAX_STOPS {
             return Ok(None);
         }
         let poly = bus::Poly::new(net, &r.points, &r.kinds);
         let len = poly.road_len();
         let closed = bus::is_closed(&r.points);
         let served = bus::served_stations(net, &poly, r.built, bus::REPASS_M, &r.ends);
-        let on = bus::HandRoute::new(net, &poly, &served.every, &served.kept, &served.fixed, r.first_off && !closed);
-        let mut before = bus::hand_stops(&on, &hand).0;
-        let has = |list: &[bus::Place], p: &bus::Place| list.iter().any(|q| q.0 == p.0 && q.2 == p.2);
-        let all_kept = |before: &[bus::Place], after: &[bus::Place]| before.iter().all(|b| has(after, b));
+        let on = bus::HandRoute::new(net, id, &poly, &served.every, &served.kept, &served.fixed, r.first_off);
+        let before = bus::hand_stops(&on, &placed).0;
         let s_at = poly.project(net, x, y).0;
         let (px, py) = poly.at_road(s_at);
+        let refused = |at: &bus::Place, before: &[bus::HandPlace]| {
+            if before.iter().any(|b| bus::same_pass(at, &b.at, len, closed)) { BusStopVerdict::AlreadyStation } else { BusStopVerdict::TooClose }
+        };
         // T-4380: a click on the route's start puts its stop back (or on its station, where the start's was one), unless
         // the click is on another station's place
         if r.first_off && at != HandAt::Exact && !closed {
             let same = !matches!(at, HandAt::Station(n) if on.first.2 != Some(n));
             if (on.first.0 - s_at).abs() <= bus::HAND_GAP_M && same {
-                let after = bus::hand_stops(&on.with_first_off(false), &hand).0;
-                if all_kept(&before, &after) && has(&after, &on.first) && !has(&before, &on.first) {
+                let after = bus::hand_stops(&on.with_first_off(false), &placed).0;
+                let at_start = |list: &[bus::HandPlace]| list.iter().any(|q| same_place(&q.at, &on.first));
+                if all_kept(&before, &after) && at_start(&after) && !at_start(&before) {
                     r.first_off = false;
-                    let (fx, fy) = poly.at_road(on.first.0);
-                    return Ok(Some((BusStopVerdict::Goes, fx, fy, d)));
+                    let (x, y) = poly.at_road(on.first.0);
+                    return Ok(Some(BusStopPut { verdict: BusStopVerdict::Goes, x, y, one_way: false, data: d }));
                 }
-                let verdict = if before.iter().any(|b| bus::same_pass(&on.first, b, len, closed)) {
-                    BusStopVerdict::AlreadyStation
-                } else {
-                    BusStopVerdict::TooClose
-                };
-                return Ok(Some((verdict, px, py, d)));
+                return Ok(Some(BusStopPut { verdict: refused(&on.first, &before), x: px, y: py, one_way: false, data: d }));
             }
         }
-        let new_stop = HandStop { p: [quant(px), quant(py)], at };
-        let wanted = on.places(&new_stop);
-        let Some(&land) = wanted.iter().min_by(|a, b| (a.0 - s_at).abs().total_cmp(&(b.0 - s_at).abs())) else {
-            return Ok(Some((BusStopVerdict::TooClose, px, py, d)));
-        };
-        // T-3123: a loop's automatic half-way stop becomes a placed stop where plan_by drew it when the new stop
-        // is farther than HAND_GAP_M from it along the road; within that gap the player's stop takes its place
-        if bus::loop_needs_half(closed, &before) && wanted.iter().all(|w| (w.0 - 0.5 * len).abs() >= bus::HAND_GAP_M) {
-            let (mx, my) = poly.at_road(0.5 * len);
-            let half_p = [quant(mx), quant(my)];
-            // Store as Near so a station built later can take it; only use Exact when a station already in reach would pull it off its drawn spot.
-            let half_at = if on.places(&HandStop { p: half_p, at: HandAt::Near }).iter().all(|p| p.2.is_none()) {
-                HandAt::Near
-            } else {
-                HandAt::Exact
-            };
-            hand.push(HandStop { p: half_p, at: half_at });
-            before = bus::hand_stops(&on, &hand).0;
+        let new_stop = HandStop { p: [quant(px), quant(py)], at, way: None };
+        let ways = if one_way { on.ways_from(&new_stop, px, py) } else { None };
+        let mut verdict = None;
+        for way in ways.map_or(vec![None], |w| w.map(|h| Some(whole_heading(h))).to_vec()) {
+            let new_stop = HandStop { way, ..new_stop };
+            let wanted = on.places(&new_stop);
+            let Some(&land) = wanted.iter().min_by(|a, b| (a.at.0 - s_at).abs().total_cmp(&(b.at.0 - s_at).abs())) else { continue };
+            let (mut hand, mut before) = (placed.clone(), before.clone());
+            // T-3123: a loop's automatic half-way stop becomes a placed stop where plan_by drew it when the new stop
+            // is farther than HAND_GAP_M from it along the road; within that gap the player's stop takes its place
+            if bus::loop_needs_half(closed, before.len()) && wanted.iter().all(|w| (w.at.0 - 0.5 * len).abs() >= bus::HAND_GAP_M) {
+                let (mx, my) = poly.at_road(0.5 * len);
+                let half = HandStop { p: [quant(mx), quant(my)], at: HandAt::Near, way: None };
+                // Store as Near so a station built later can take it; only use Exact when a station already in reach would pull it off its drawn spot.
+                let street = on.places(&half).iter().all(|p| p.at.2.is_none());
+                hand.push(if street { half } else { HandStop { at: HandAt::Exact, ..half } });
+                before = bus::hand_stops(&on, &hand).0;
+            }
+            hand.push(new_stop);
+            let after = bus::hand_stops(&on, &hand).0;
+            if all_kept(&before, &after) && has(&after, &land) && !has(&before, &land) {
+                r.hand = Some(hand);
+                let (x, y) = poly.at_road(land.at.0);
+                return Ok(Some(BusStopPut { verdict: BusStopVerdict::Goes, x, y, one_way: way.is_some(), data: d }));
+            }
+            verdict.get_or_insert_with(|| refused(&land.at, &before));
         }
-        hand.push(new_stop);
-        let after = bus::hand_stops(&on, &hand).0;
-        if all_kept(&before, &after) && has(&after, &land) && !has(&before, &land) {
-            r.hand = Some(hand);
-            let (lx, ly) = poly.at_road(land.0);
-            return Ok(Some((BusStopVerdict::Goes, lx, ly, d)));
+        Ok(Some(BusStopPut { verdict: verdict.unwrap_or(BusStopVerdict::TooClose), x: px, y: py, one_way: ways.is_some(), data: d }))
+    }
+    fn put_bus_stop(&mut self, id: u32, x: f64, y: f64, at: HandAt, one_way: bool) -> u32 {
+        match self.try_put_bus_stop(id, x, y, at, one_way) {
+            Ok(Some(BusStopPut { verdict: BusStopVerdict::Goes, data, .. })) => self.run(Op::Line { id, data: Some(data) }),
+            Ok(_) => 0,
+            Err(issue) => self.refuse(issue),
         }
-        let verdict = if before.iter().any(|b| bus::same_pass(&land, b, len, closed)) {
-            BusStopVerdict::AlreadyStation
-        } else {
-            BusStopVerdict::TooClose
+    }
+    /// The next direction the stop nearest (x, y) can serve with every other stop staying, and the line with it. The line's
+    /// first and last stops serve both ways always: the buses turn round there.
+    fn try_turn_bus_stop(&self, id: u32, x: f64, y: f64) -> Result<(BusStopTurn, Option<LineData>), Issue> {
+        let Some(mut d) = self.w.net.line_data(id) else { return Err(Issue::NoSuchLine { line: id }) };
+        let Some(r) = d.bus.as_mut().filter(|r| r.hand.is_some()) else { return Err(Issue::LinePath { line: id }) };
+        let net = &self.w.net;
+        let plan = bus::plan_route(net, id, r, r.built);
+        let Some(k) = stop_near(&plan, x, y).filter(|&k| k > 0 && k + 1 < plan.stops.len()) else { return Ok((BusStopTurn::None, None)) };
+        let mine: Vec<bool> = bus::placed_as(net, id, r, &plan).iter().map(|m| m.contains(&k)).collect();
+        let hand = r.hand.clone().unwrap_or_default();
+        let Some(&stop) = mine.iter().position(|&m| m).and_then(|i| hand.get(i)) else { return Ok((BusStopTurn::None, None)) };
+        let poly = bus::Poly::new(net, &r.points, &r.kinds);
+        let (len, closed) = (poly.road_len(), bus::is_closed(&r.points));
+        let served = bus::served_stations(net, &poly, r.built, bus::REPASS_M, &r.ends);
+        let on = bus::HandRoute::new(net, id, &poly, &served.every, &served.kept, &served.fixed, r.first_off);
+        let Some([out, back]) = on.two_ways(&stop) else { return Ok((BusStopTurn::None, None)) };
+        let (out, back) = (Some(whole_heading(out)), Some(whole_heading(back)));
+        let next = match plan.stops[k].serves.way {
+            None => [(BusStopTurn::OneWay, out), (BusStopTurn::OneWay, back)],
+            Some(w) if out.is_some_and(|o| bus::along(w, o)) => [(BusStopTurn::OtherWay, back), (BusStopTurn::Both, None)],
+            Some(_) => [(BusStopTurn::Both, None), (BusStopTurn::OtherWay, out)],
         };
-        Ok(Some((verdict, px, py, d)))
+        let with = |way: Option<f64>| -> Vec<HandStop> { hand.iter().zip(&mine).map(|(h, &m)| if m { HandStop { way, ..*h } } else { *h }).collect() };
+        let others: Vec<HandStop> = hand.iter().zip(&mine).filter(|x| !x.1).map(|x| *x.0).collect();
+        let before = bus::hand_stops(&on, &hand).0;
+        let own: Vec<bus::HandPlace> = on.places(&stop);
+        let kept: Vec<bus::HandPlace> = bus::hand_stops(&on, &others).0.into_iter().filter(|p| has(&before, p) && !has(&own, p)).collect();
+        for (turn, way) in next {
+            let turned = with(way);
+            let after = bus::hand_stops(&on, &turned).0;
+            let stands = |p: &bus::HandPlace| has(&after, p) || after.iter().any(|q| bus::same_pass(&p.at, &q.at, len, closed));
+            if all_kept(&kept, &after) && on.places(&HandStop { way, ..stop }).iter().all(stands) {
+                r.hand = Some(turned);
+                return Ok((turn, Some(d)));
+            }
+        }
+        Ok((BusStopTurn::Blocked, None))
     }
     /// `on`: what the stop put on is at; None takes one out.
     fn bus_stop_edit(&mut self, id: u32, x: f64, y: f64, on: Option<HandAt>) -> u32 {
         if let Some(at) = on {
-            return match self.try_put_bus_stop(id, x, y, at) {
-                Ok(Some((BusStopVerdict::Goes, _, _, data))) => self.run(Op::Line { id, data: Some(data) }),
-                Ok(_) => 0,
-                Err(issue) => self.refuse(issue),
-            };
+            return self.put_bus_stop(id, x, y, at, false);
         }
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let Some(r) = d.bus.as_mut().filter(|r| r.hand.is_some()) else { return self.refuse(Issue::LinePath { line: id }) };
@@ -317,8 +416,7 @@ impl TrackApi {
         let mut hand = r.hand.clone().unwrap_or_default();
         let closed = bus::is_closed(&r.points);
         let n = plan.stops.len();
-        let far = |k: usize| (plan.stops[k].x - x).hypot(plan.stops[k].y - y);
-        let Some(k) = (0..n).min_by(|&a, &b| far(a).total_cmp(&far(b))) else { return 0 };
+        let Some(k) = stop_near(&plan, x, y) else { return 0 };
         // T-4380: the start is a stop like another unless it is the route's (a loop's closing stop stays); two stops stay
         if k + 1 == n || (k == 0 && !r.first_off && closed) || n < 3 {
             return 0;
@@ -326,7 +424,7 @@ impl TrackApi {
         let take_start = k == 0 && !r.first_off;
         let keeps_two = r.first_off || take_start;
         // every point that made this stop goes, or a stop two points landed on would stay
-        let mut made = bus::placed_as(net, r, &plan).into_iter();
+        let mut made = bus::placed_as(net, id, r, &plan).into_iter();
         hand.retain(|_| !made.next().is_some_and(|m| m.contains(&k)));
         // a line with its start out keeps a stop of its own placing (`hand_stops` would put the start back)
         if (closed || keeps_two) && hand.is_empty() {
@@ -348,7 +446,7 @@ impl TrackApi {
             return 0;
         }
         // T-3123: compared stop by stop, as a loop's first placed stop takes the place of its stop at half its length
-        let same = |a: &bus::Plan, b: &bus::Plan| a.stops.len() == b.stops.len() && a.stops.iter().zip(&b.stops).all(|(p, q)| p.s == q.s && p.station == q.station);
+        let same = |a: &bus::Plan, b: &bus::Plan| a.stops.len() == b.stops.len() && a.stops.iter().zip(&b.stops).all(|(p, q)| p.s == q.s && p.station == q.station && p.serves == q.serves);
         if same(&next, &plan) {
             return 0;
         }

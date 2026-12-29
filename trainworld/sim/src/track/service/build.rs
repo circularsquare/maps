@@ -364,12 +364,17 @@ fn run_profile_planned(run: &Run, dw: &[f64], dwell: f64, turn: f64, plan: &prof
             previous = Some(j);
         }
     }
-    for j in (0..n).filter(|&j| run.passes(j)) {
-        let t = profile::time_at(&p.phases, run.stop_s[j]);
-        (arr[j], dep[j]) = (t, t);
-    }
     (p.arr, p.dep) = (arr, dep);
+    time_passed(&mut p, &run.stop_s, |j| run.passes(j));
     p
+}
+
+/// Times the stops a run passes as it goes by them.
+fn time_passed(p: &mut Profile, stop_s: &[f64], passes: impl Fn(usize) -> bool) {
+    for (j, &s) in stop_s.iter().enumerate().filter(|x| passes(x.0)) {
+        let t = profile::time_at(&p.phases, s);
+        (p.arr[j], p.dep[j]) = (t, t);
+    }
 }
 
 /// A run's stops with the bare track ends it reverses at put in and the stops it passes left out:
@@ -669,8 +674,14 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     // T-4380: a by-hand line whose start is no stop still runs from it: the trip is worked out from the route's end (a point
     // that is no stop, `lead`), and the stops' own times are kept
     let lead = plan.first_off && plan.stops[0].s > 0.0;
-    let make = |s: Vec<f64>, dw: &[f64], cut: &[f64], street: &[f64], pace: &crate::track::bus::Pace, pre: bool, post: bool| {
-        let (mut ps, mut pd, mut pc) = (s.clone(), dw.to_vec(), cut.to_vec());
+    // the stops each run drives by without stopping, none left empty as on a train's run
+    let passed = |bit: u8| -> Vec<bool> { plan.stops.iter().map(|s| s.serves.runs & bit == 0).collect() };
+    let (out_pass, mut back_pass) = (passed(1), passed(2));
+    back_pass.reverse();
+    let make = |s: Vec<f64>, pass: Vec<bool>, dw: &[f64], cut: &[f64], street: &[f64], pace: &crate::track::bus::Pace, pre: bool, post: bool| {
+        // the trip is worked out from the stops it makes
+        let made = |v: &[f64]| -> Vec<f64> { v.iter().zip(&pass).filter(|x| !x.1).map(|x| *x.0).collect() };
+        let (mut ps, mut pd, mut pc) = (made(&s), made(dw), made(cut));
         if pre {
             ps.insert(0, 0.0);
             pd.insert(0, 0.0);
@@ -690,6 +701,11 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
             p.arr.pop();
             p.dep.pop();
         }
+        for k in (0..n).filter(|&k| pass[k]) {
+            p.arr.insert(k, 0.0);
+            p.dep.insert(k, 0.0);
+        }
+        time_passed(&mut p, &s, |k| pass[k]);
         let top = p.phases.iter().map(|x| x.v).fold(0.0, f64::max);
         Run {
             len,
@@ -701,6 +717,7 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
             stop_holds: std::array::from_fn(|_| vec![0.0; n]),
             prof: std::array::from_fn(|s| if net.slot_worked(s) { p.clone() } else { Profile::default() }),
             stop_s: s,
+            pass: if pass.contains(&true) { pass } else { vec![] },
             ..Default::default()
         }
     };
@@ -730,7 +747,7 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
         ls.carries_on = [true; 2];
         ls.one_way = net.line_one_way[l as usize];
     }
-    ls.runs = [make(fwd_s, &fwd_dw, &fwd_cut, &plan.street, &pace, lead, false), make(rev_s, &rev_dw, &rev_cut, &rev_street, &pace.reversed(), false, lead)];
+    ls.runs = [make(fwd_s, out_pass, &fwd_dw, &fwd_cut, &plan.street, &pace, lead, false), make(rev_s, back_pass, &rev_dw, &rev_cut, &rev_street, &pace.reversed(), false, lead)];
     ls.cars = 1;
     ls.train_len = r.size.len_m();
     ls.car_crush = r.size.crush();

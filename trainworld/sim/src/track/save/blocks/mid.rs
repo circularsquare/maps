@@ -281,6 +281,26 @@ pub(crate) fn read_lby1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     Ok(())
 }
 
+// --- LBW1 ---
+
+pub(crate) fn write_lbw1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    let ways = |l: u32| -> Vec<(usize, f64)> { hand(c, l).iter().enumerate().filter_map(|(k, h)| Some((k, h.way?))).collect() };
+    w.lists(tag, c.lines, ways, |w, (k, way)| w.all([k as u64, (way as f32).to_bits() as u64]));
+}
+
+pub(crate) fn read_lbw1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
+    for _ in 0..r.u()? {
+        let i = r.ux()?;
+        for _ in 0..r.u()? {
+            let (k, way) = (r.ux()?, f32::from_bits(r.u32()?) as f64);
+            if let Some(h) = c.net.line_bus.get_mut(i).and_then(|b| b.as_mut()).and_then(|b| b.hand.as_mut()).and_then(|h| h.get_mut(k)) {
+                h.way = Some(way).filter(|w| w.is_finite());
+            }
+        }
+    }
+    Ok(())
+}
+
 // --- LBK1 ---
 
 pub(crate) fn write_lbk1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {

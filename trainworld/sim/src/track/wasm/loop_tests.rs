@@ -318,36 +318,200 @@ fn a_one_way_bus_ring_serves_every_stop_one_way_and_a_two_way_one_none() {
     assert!(ways(&a, b).is_empty(), "run both ways, every stop is both");
 }
 
-#[test]
-fn a_bus_route_that_loops_back_serves_its_loop_one_way_and_its_way_out_both() {
-    let mut a = api();
-    let b = a.new_line_id();
-    let route = [0.0, 0.0, 1.0, 2000.0, 0.0, 1.0, 3000.0, 0.0, 1.0, 3000.0, 1000.0, 1.0, 2000.0, 1000.0, 1.0, 2000.0, 0.0, 1.0, 0.0, 0.0, 1.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
-    assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
-    assert_eq!(a.set_bus_stop(b, 3000.0, 400.0, true), 0, "{}", a.issues());
-    assert_eq!(a.set_bus_stop(b, 1000.0, 10.0, true), 0, "{}", a.issues());
-    let w: Vec<u32> = ways(&a, b).into_iter().map(|x| x.0).collect();
-    assert!(ids_at(&a, b, 3000, 400).iter().all(|i| w.contains(i)), "the loop's stop is one way: {w:?}");
-    assert!(ids_at(&a, b, 1000, 0).iter().all(|i| !w.contains(i)), "the way out is both ways: {w:?}");
-    assert!(ids_at(&a, b, 0, 0).iter().all(|i| !w.contains(i)), "the end the bus turns at is both ways: {w:?}");
+/// A route out 2 km, round a 1 km square and back, its way back `apart` metres beside its way out.
+fn out_round_and_back(apart: f64) -> [f64; 21] {
+    [0.0, 0.0, 1.0, 2000.0, 0.0, 1.0, 3000.0, 0.0, 1.0, 3000.0, 1000.0, 1.0, 2000.0, 1000.0, 1.0, 2000.0, apart, 1.0, 0.0, apart, 1.0]
 }
 
-/// T-3210: a loop whose way out and way back are drawn by hand beside each other (10 m apart, no loop-back): a hand
-/// stop on that road is on both passes and serves both ways; a stop on the loop stays one way.
-#[test]
-fn a_hand_stop_on_a_loops_two_way_road_serves_both_ways() {
-    let mut a = api();
+/// A Manual bus line over `route`, closed or not.
+fn by_hand(a: &mut TrackApi, route: &[f64]) -> u32 {
     let b = a.new_line_id();
-    let route = [0.0, 0.0, 1.0, 2000.0, 0.0, 1.0, 3000.0, 0.0, 1.0, 3000.0, 1000.0, 1.0, 2000.0, 1000.0, 1.0, 2000.0, 10.0, 1.0, 0.0, 0.0, 1.0];
-    assert_eq!(a.set_bus_line(b, &route, 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_line(b, route, 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_hand(b), 0, "{}", a.issues());
-    assert_eq!(a.set_bus_stop(b, 3000.0, 400.0, true), 0, "{}", a.issues());
-    assert_eq!(a.set_bus_stop(b, 1000.0, 5.0, true), 0, "{}", a.issues());
-    let w: Vec<u32> = ways(&a, b).into_iter().map(|x| x.0).collect();
-    assert_eq!(places(&a, b).iter().filter(|p| p.0 == 1000).count(), 2, "{:?}", places(&a, b));
-    assert!(ids_at(&a, b, 3000, 400).iter().all(|i| w.contains(i)), "the loop's stop is one way: {w:?}");
-    assert!(ids_at(&a, b, 1000, 0).iter().all(|i| !w.contains(i)), "the road both ways is both ways: {w:?}");
+    b
+}
+
+/// T-3210: a hand stop on the road a loop's way out and way back share, or drawn by hand beside each other (10 m apart, no
+/// loop-back), is on both passes and serves both ways; a stop on the loop stays one way.
+#[test]
+fn a_stop_on_a_loops_two_way_road_serves_both_ways_and_one_on_its_loop_one() {
+    for loops_back in [true, false] {
+        let mut a = api();
+        let mut route = out_round_and_back(if loops_back { 0.0 } else { 10.0 });
+        route[19] = 0.0;
+        let b = by_hand(&mut a, &route);
+        assert_eq!(a.set_bus_stop(b, 3000.0, 400.0, true), 0, "{}", a.issues());
+        assert_eq!(a.set_bus_stop(b, 1000.0, 5.0, true), 0, "{}", a.issues());
+        let w: Vec<u32> = ways(&a, b).into_iter().map(|x| x.0).collect();
+        assert_eq!(places(&a, b).iter().filter(|p| p.0 == 1000).count(), 2, "{:?}", places(&a, b));
+        assert!(ids_at(&a, b, 3000, 400).iter().all(|i| w.contains(i)), "the loop's stop is one way: {w:?}");
+        assert!(ids_at(&a, b, 1000, 0).iter().all(|i| !w.contains(i)), "the road both ways is both ways: {w:?}");
+        assert!(ids_at(&a, b, 0, 0).iter().all(|i| !w.contains(i)), "the end the bus turns at is both ways: {w:?}");
+    }
+}
+
+/// The headings, to 5 degrees, a line's stops within 30 m of (x, y) serve: one per stop, None for both ways.
+fn degrees_at(a: &TrackApi, l: u32, x: f64, y: f64) -> Vec<Option<i64>> {
+    let w = ways(a, l);
+    let near = stops(a, l).into_iter().filter(|c| (c[1] - x).hypot(c[2] - y) < 30.0);
+    near.map(|c| w.iter().find(|w| w.0 == c[0] as u32).map(|w| ((w.1.to_degrees() / 5.0).round() as i64 * 5).rem_euclid(360))).collect()
+}
+
+/// T-8198: shift click puts a stop on for one direction, then on that stop goes the way out, the way back, both.
+#[test]
+fn shift_click_makes_a_bus_stop_serve_one_direction() {
+    const NO: u32 = u32::MAX;
+    let turn = |a: &mut TrackApi, b: u32, x: f64, y: f64, as_shown: u8| {
+        assert_eq!(a.bus_stop_turn(b, x, y), as_shown, "at {x}, {y}");
+        assert_eq!(a.turn_bus_stop(b, x, y), 0, "{}", a.issues());
+    };
+    // a one-way loop: the road out and back shared, 10 m apart and 20 m apart
+    for apart in [0.0, 10.0, 20.0] {
+        let mut a = api();
+        let mut route = out_round_and_back(apart);
+        route[19] = 0.0;
+        let b = by_hand(&mut a, &route);
+        let there = |a: &TrackApi| degrees_at(a, b, 1000.0, 0.5 * apart);
+        assert_eq!(a.shift_bus_stop(b, 1000.0, 0.0, false, NO), 0, "{}", a.issues());
+        let east = there(&a);
+        assert_eq!(east, vec![Some(0)], "the way out alone, {apart} m apart");
+        // redrawn, run both ways and back, and saved: the same direction on the road
+        assert_eq!(a.set_bus_route(b, &route), 0, "{}", a.issues());
+        assert_eq!(there(&a), east, "redrawn");
+        assert_eq!(a.set_line_one_way(b, false), 0, "{}", a.issues());
+        assert_eq!(there(&a), vec![Some(0); 2], "run both ways, a bus each way round comes by going east");
+        assert_eq!(a.set_line_one_way(b, true), 0, "{}", a.issues());
+        assert_eq!(there(&a), east, "one way again");
+        let saved = a.save();
+        let mut back = api();
+        assert!(back.load(&saved), "{}", back.issues());
+        assert_eq!(there(&back), east, "loaded");
+        assert_eq!(places(&back, b), places(&a, b));
+        assert_eq!(back.save(), saved);
+        // the stop for the way back stands anywhere beside it, by a shift click; the same way it is too close
+        assert_eq!(a.bus_stop_shift_try(b, 1020.0, apart, false, NO)[0], 0.0);
+        assert_eq!(a.shift_bus_stop(b, 1020.0, apart, false, NO), 0, "{}", a.issues());
+        let mut pair = there(&a);
+        pair.sort();
+        assert_eq!(pair, vec![Some(0), Some(180)]);
+        let full = places(&a, b);
+        assert_eq!(a.bus_stop_shift_try(b, 1010.0, 0.0, false, NO)[0], 2.0, "a third is too close to one or the other");
+        assert_eq!(a.shift_bus_stop(b, 1010.0, 0.0, false, NO), 0, "{}", a.issues());
+        assert_eq!(a.bus_stop_turn(b, 1000.0, 0.0), 4, "and neither can turn");
+        assert_eq!(a.turn_bus_stop(b, 1000.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(places(&a, b), full);
+        a.undo();
+        assert_eq!(there(&a), east, "undone in one step");
+        turn(&mut a, b, 1000.0, 0.0, 2);
+        assert_eq!(there(&a), vec![Some(180)], "the way back alone");
+        turn(&mut a, b, 1000.0, apart, 3);
+        assert_eq!(there(&a), vec![None, None], "both");
+        turn(&mut a, b, 1000.0, 0.0, 1);
+        assert_eq!(there(&a), east);
+        // a click takes it out; where the buses come by one way only, and at the line's end, a shift click is a click
+        assert_eq!(a.set_bus_stop(b, 1000.0, 0.0, false), 0, "{}", a.issues());
+        assert!(there(&a).is_empty());
+        assert!(a.bus_stop_shift_try(b, 3000.0, 400.0, false, NO).is_empty());
+        assert_eq!(a.shift_bus_stop(b, 3000.0, 400.0, false, NO), 0, "{}", a.issues());
+        assert_eq!((a.bus_stop_turn(b, 3000.0, 400.0), a.bus_stop_turn(b, 0.0, 0.0)), (0, 0));
+    }
+
+    // a right-angled corner on the shared road: the way out and the way back are exact opposites there too
+    let mut a = api();
+    let corner = [0.0, 0.0, 1.0, 1000.0, 0.0, 1.0, 1000.0, 1000.0, 1.0, 2000.0, 1000.0, 1.0, 2000.0, 2000.0, 1.0, 1000.0, 2000.0, 1.0, 1000.0, 1000.0, 1.0, 1000.0, 0.0, 1.0, 0.0, 0.0, 1.0];
+    let b = by_hand(&mut a, &corner);
+    assert_eq!(a.shift_bus_stop(b, 1000.0, 0.0, false, NO), 0, "{}", a.issues());
+    assert_eq!(degrees_at(&a, b, 1000.0, 0.0), vec![Some(45)]);
+    turn(&mut a, b, 1000.0, 0.0, 2);
+    assert_eq!(degrees_at(&a, b, 1000.0, 0.0), vec![Some(225)]);
+    turn(&mut a, b, 1000.0, 0.0, 3);
+    assert_eq!(degrees_at(&a, b, 1000.0, 0.0), vec![None, None]);
+
+    // a road driven three times, out, back and out again: the first and the third time go together
+    let mut a = api();
+    let thrice = [0.0, 0.0, 1.0, 2000.0, 0.0, 1.0, 2000.0, 300.0, 1.0, 2300.0, 300.0, 1.0, 2300.0, 6.0, 1.0, 500.0, 6.0, 1.0, 500.0, -300.0, 1.0, 200.0, -300.0, 1.0, 200.0, 12.0, 1.0, 2600.0, 12.0, 1.0, 2600.0, 3000.0, 1.0, 0.0, 3000.0, 1.0, 0.0, 0.0, 1.0];
+    let b = by_hand(&mut a, &thrice);
+    assert_eq!(a.shift_bus_stop(b, 1000.0, 0.0, false, NO), 0, "{}", a.issues());
+    assert_eq!(degrees_at(&a, b, 1000.0, 6.0), vec![Some(0); 2]);
+    turn(&mut a, b, 1000.0, 0.0, 2);
+    assert_eq!(degrees_at(&a, b, 1000.0, 6.0), vec![Some(180)]);
+
+    // at a station, by the way out and the way back 10 m apart: one direction of it, on the loop's only stop too, and a
+    // copy of the line keeps it
+    for closed in [true, false] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[0.0, 0.0, 500.0, 60.0, 0.0, 0.0, 0.0, 1500.0, 60.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, 0, 1000.0, 60.0, 200, "S".into()), 0, "{}", a.issues());
+        let st = a.last_stations()[0];
+        let route = if closed { out_round_and_back(10.0).to_vec() } else { vec![0.0, 0.0, 1.0, 4000.0, 0.0, 1.0] };
+        let route = if closed { [&route[..19], &[0.0, 1.0]].concat() } else { route };
+        let b = by_hand(&mut a, &route);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_eq!(a.shift_bus_stop(b, 1000.0, 0.0, false, st), 0, "{}", a.issues());
+        let way = |a: &TrackApi, l: u32| ways(a, l).iter().find(|w| w.0 == st).map(|w| ((w.1.to_degrees() / 5.0).round() as i64 * 5).rem_euclid(360));
+        assert_eq!(way(&a, b), Some(0));
+        let counted = |a: &TrackApi| a.station_departure_counts(&[st], 0.0, 86_400.0).iter().sum::<f64>();
+        let one = counted(&a);
+        assert!(one > 0.0);
+        if closed {
+            assert_eq!(a.set_bus_stop(b, 3000.0, 1000.0, false), 0, "{}", a.issues());
+            assert_eq!(places(&a, b).len(), 3, "the station's is the one stop between the ends");
+        }
+        let c = a.new_line_id();
+        assert_eq!(a.copy_line(b, c, "B2".into(), None, Some(vec![480, 600, 1200]), None), 0, "{}", a.issues());
+        a.settle_owed();
+        assert_eq!(way(&a, c), Some(0), "copied");
+        assert_eq!(a.remove_line(c), 0, "{}", a.issues());
+        turn(&mut a, b, 1000.0, 0.0, 2);
+        if !closed {
+            assert_eq!(way(&a, b), Some(180));
+            assert_eq!(counted(&a), one);
+            turn(&mut a, b, 1000.0, 0.0, 3);
+            assert_eq!(way(&a, b), None);
+            assert!(counted(&a) > 1.9 * one, "the buses of both directions leave from it again");
+        }
+    }
+
+    // a line run out and back over one road: the way back drives by the stop, in less time than with it
+    let mut a = api();
+    a.set_cash(1e9);
+    let b = by_hand(&mut a, &[0.0, 0.0, 1.0, 4000.0, 0.0, 1.0]);
+    assert_eq!(a.construct_line(b), 0, "{}", a.issues());
+    for x in [1000.0, 2000.0] {
+        assert_eq!(a.set_bus_stop(b, x, 0.0, true), 0, "{}", a.issues());
+    }
+    let (out, back) = (a.stop_times(b, 0, 0), a.stop_times(b, 1, 0));
+    let id = ids_at(&a, b, 1000, 0)[0];
+    turn(&mut a, b, 1000.0, 0.0, 1);
+    assert_eq!(degrees_at(&a, b, 1000.0, 0.0), vec![Some(0)]);
+    assert_eq!(a.line_stop_runs(b), vec![id, 1]);
+    assert_eq!(a.stop_times(b, 0, 0), out, "the way out as it was");
+    let passing = a.stop_times(b, 1, 0);
+    assert_eq!(passing.len(), back.len(), "it keeps its place in both runs");
+    let end = |t: &[f64]| t[t.len() - 1];
+    assert!(end(&passing) < end(&back) - 10.0, "{passing:?} {back:?}");
+    let left = |run: f64| a.station_departures(b, id, 0.0, 86_400.0).chunks_exact(3).filter(|c| c[0] == run).count();
+    assert!(left(0.0) > 0);
+    assert_eq!(left(1.0), 0, "no departure where it drives by");
+    let span = a.line_span(b);
+    assert_eq!(span.len() % 8, 0);
+    for q in span.chunks_exact(8) {
+        let passed: Vec<usize> = (0..8).filter(|&k| q[k] == crate::shared::SPAN_PASS).collect();
+        assert_eq!(passed, [4 + 2], "nobody boards or disembarks there on the way back, and everywhere else they do");
+    }
+    // the other direction 20 m on, a click still takes one out, and drawn from its other end it keeps its direction
+    assert_eq!(a.shift_bus_stop(b, 1020.0, 0.0, false, NO), 0, "{}", a.issues());
+    assert_eq!(degrees_at(&a, b, 1010.0, 0.0), vec![Some(0), Some(180)]);
+    assert_eq!(a.set_bus_route(b, &[4000.0, 0.0, 1.0, 0.0, 0.0, 1.0]), 0, "{}", a.issues());
+    assert_eq!(degrees_at(&a, b, 1010.0, 0.0), vec![Some(180), Some(0)]);
+    assert_eq!(a.set_bus_stop(b, 1020.0, 0.0, false), 0, "{}", a.issues());
+    assert_eq!(degrees_at(&a, b, 1010.0, 0.0), vec![Some(0)]);
+    // the line's first stop serves both ways, the start taken out too
+    assert_eq!(a.bus_stop_turn(b, 4000.0, 0.0), 0);
+    assert_eq!(a.set_bus_stop(b, 4000.0, 0.0, false), 0, "{}", a.issues());
+    assert_eq!(a.set_bus_stop(b, 2000.0, 0.0, false), 0, "{}", a.issues());
+    assert_eq!((a.bus_stop_turn(b, 1000.0, 0.0), degrees_at(&a, b, 1000.0, 0.0)), (0, vec![None]));
 }
 
 #[test]

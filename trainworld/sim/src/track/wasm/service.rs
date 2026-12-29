@@ -233,7 +233,7 @@ impl TrackApi {
                 let p = prof(&t);
                 for k in 0..n.saturating_sub(1) {
                     let idx = if t.run == 0 { k } else { n - 1 - k };
-                    if plan.stops[idx].id != node {
+                    if plan.stops[idx].id != node || ls.runs[t.run as usize].passes(k) {
                         continue;
                     }
                     let at = t.draw + p.dep.get(k).copied().unwrap_or(0.0);
@@ -1042,7 +1042,7 @@ impl TrackApi {
             for r in 0..ls.live_runs() {
                 if let Some(plan) = ls.bus.as_ref() {
                     let n = plan.stops.len();
-                    for k in 0..n.saturating_sub(1) {
+                    for k in (0..n.saturating_sub(1)).filter(|&k| !ls.runs[r].passes(k)) {
                         let idx = if r == 0 { k } else { n - 1 - k };
                         let Some(nd) = plan.stops[idx].station.filter(|nd| nodes.contains(nd)) else { continue };
                         let theta = if !need_bearing {
