@@ -27,6 +27,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-6852 [P2] {L:world-tooling} Mode choice, long trips and borders in the demand rules
   - Context: Landings 3a and 3b are on master. Left: the comments in Rust and in six pipeline files that still name the old docs (list in notes/T-6852.md), after world data's rebuild; landing 4, long trips, borders and visitors; landing 5, the checker that counts rules.
   - Goal: Each demand rule is written once, and a session finds it in one read.
+  - Other: Plan: notes/T-6852-plan4.md (landing 4)
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: Missing: Tottori Sand Dunes, Amanohashidate (a player in Japan), Wat Pho; dunes, sandbars and gorges aren't counted. Wat Arun is in, but low. In though nobody can visit: Syonan Jinja 411,000 visits a year, Jurong Bird Park 684,000, The Istana 1.04M. OSM matches a third of the rows, so a place drops only on a positive sign.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
