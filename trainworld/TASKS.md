@@ -317,6 +317,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
+  - Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
 - T-3836 [P3] {L:real-networks} Real network names in the player's language
   - Context: The names files are built by pipeline/real_names.py. Left: world data writes them for the 42 shipped cities, then landing B in app and sim (notes/T-3836-plan.md).
   - Goal: A new game on a real network has station and line names in the game's language where the map has them; codes and later language changes leave names alone.
@@ -465,7 +466,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too
   - Context: Anita 12-29: 'when i select a big track area and then construct the selection it doesnt construct the stations. i feel like itd make more sense if it did.' ui-building.md line 1064 says Construct already takes selected blueprint stations and track.
   - Goal: Construct on a selected area builds the blueprint track and the blueprint stations inside it, at the price shown before the click
-- T-8325 [P2] {L:checks} Resuming a builder counts against the limit too (taking, 2026-12-29, agent t8325)
+- T-8325 [P2] {L:checks} Resuming a builder counts against the limit too
   - Context: 12-29: t6033 was released, then resumed while t8324 started, so ten ran; Anita asked why. tasks.py refuses a launch over MAX_AGENTS (line 1011), but codex_agent.py resume and gemini_agent.py resume never look at the board.
   - Goal: A resume that would put more than MAX_AGENTS on the board is refused with the launch's message; docs-only agents and the landing agent stay outside the count
 - T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too

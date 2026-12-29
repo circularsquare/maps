@@ -72,10 +72,18 @@ New buses start every 8 min by day, 15 min in the evening and 10 min at night. T
 **Done when.** Typecheck, gates, i18n and one App logic game run. Start with the example, check the preview, new bus, fare, mark, save and reopen without the file. Verify another ordinary game stays unmarked. Cover malformed entries, removal, real-network initialization and copies in focused tests. Existing headway tests cite Trains and lines [trainworld/app/src/game/newHeadway.test.ts:1-23]. No benchmarks.
 
 ## Production files
-- [trainworld/app/src/game/modSettings.ts] (new), [trainworld/app/src/ui/NewGame.tsx], [trainworld/app/src/ui/SavesPanel.tsx]
-- [trainworld/app/src/workers/saveFile.ts], [trainworld/app/src/workers/clockSaveOpen.ts], [trainworld/app/src/workers/clockState.ts]
-- [trainworld/app/src/workers/clockMoney.ts], [trainworld/app/src/workers/protocolState.ts], [trainworld/app/src/game/account.ts]
-- [trainworld/app/src/i18n/messages/en.json], [trainworld/app/src/i18n/context.json]
+
+- `trainworld/app/src/game/modSettings.ts`
+- `trainworld/app/src/ui/NewGame.tsx`
+- `trainworld/app/src/ui/SavesPanel.tsx`
+- `trainworld/app/src/workers/saveFile.ts`
+- `trainworld/app/src/workers/clockSaveOpen.ts`
+- `trainworld/app/src/workers/clockState.ts`
+- `trainworld/app/src/workers/clockMoney.ts`
+- `trainworld/app/src/workers/protocolState.ts`
+- `trainworld/app/src/game/account.ts`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
 
 VERDICT: simplest
 edit time ok. Validation happens once on file selection. No new work per edit.
