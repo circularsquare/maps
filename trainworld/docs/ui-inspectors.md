@@ -967,8 +967,9 @@ instead.
     Renaming a port names the port alone. The complex view's title, and a Stations tab row of a complex, show and rename the
     complex's name, which unbound stations keep out of (the worker resolves every rename: `renameStation`, `renameComplex` in
     `workers/clockDemand.ts`). The map labels every distinct name a complex's stations show.
-  - A station opened on its own from its complex's list, in a complex of several, has a toggle beside its name (link icon, lit while
-    bound): unbinding shows its stored name again, binding shows the complex's; each is one undo.
+  - In a complex of several stations, each station except a port has a link button beside its name in the complex's list and
+    in its own panel. The button is lit while bound. Unbinding shows the station's stored name again, binding shows the
+    complex's name. Each takes one undo.
   - New stations start bound while Settings, Game "Name new stations after their complex" is ticked (the player's own, remembered in
     the browser and used in every game, `DisplaySettings.bindNew`; off for a new player, a browser with no settings stored, and on
     for one with settings stored from before it was chosen, the old default); a change applies to stations placed from then on.

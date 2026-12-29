@@ -165,6 +165,20 @@ function ComplexSummary({ id, members, title, shift }: { id: string; members: st
   );
 }
 
+function BindStationName({ s }: { s: StationInput }) {
+  if (s.port) return null;
+  const tip = tr("stationInspector.bound");
+  return (
+    <button class={"btn icon" + (s.unbound ? "" : " on")} aria-pressed={!s.unbound} data-tip={tip} aria-label={tip}
+      onClick={(e) => {
+        e.stopPropagation();
+        void edit({ op: "bindStation", node: s.num, bound: !!s.unbound });
+      }}>
+      <Icon.link />
+    </button>
+  );
+}
+
 /** The complex's stations (T-246, T-250, T-3154; Anita: one row per station, replacing the row per line):
  * name, the chips of its lines, riders waiting now and boardings in the past 24 hours (T-293, T-446), and
  * the station's terminal button. A click on the row opens the station alone; a chip selects its line. Its
@@ -184,7 +198,10 @@ function ComplexStations({ id, members, byId, now }: { id: string; members: stri
       </li>
       {rows.map((r) => (
         <li class={r.station.id === id ? "on" : ""} onClick={() => openStation(r.station.id)}>
-          <span class={"grow" + (r.built ? "" : " muted")}>{r.station.name}</span>
+          <span class="complex-name">
+            <span class={"grow" + (r.built ? "" : " muted")}>{r.station.name}</span>
+            <BindStationName s={r.station} />
+          </span>
           <span class="lines-col">
             <span class="bullets">{r.lines.slice(0, ROW_CHIPS).map((l) => <Chip line={l} size="sm" />)}</span>
             {r.lines.length > ROW_CHIPS && <span class="stop-more" data-tip={r.lines.slice(ROW_CHIPS).map((l) => l.name).join("\n")}>+</span>}
@@ -324,13 +341,7 @@ export function StationInspector({ id }: { id: string }) {
       <div class="title">
         <span class="st-glyph" />
         <NameEdit key={id} name={title} onRename={(n) => rename(n)} hotkey={RENAME_KEY}>
-          {/* T-3759: one station of a complex, bound to the complex's name or not */}
-          {!asComplex && !s.port && members.length > 1 && (
-            <button class={"btn icon" + (s.unbound ? "" : " on")} aria-pressed={!s.unbound} data-tip={tr("stationInspector.bound")} aria-label={tr("stationInspector.bound")}
-              onClick={() => void edit({ op: "bindStation", node: s.num, bound: !!s.unbound })}>
-              <Icon.link />
-            </button>
-          )}
+          {!asComplex && members.length > 1 && <BindStationName s={s} />}
           <button class="btn icon" data-tip={tr("stationInspector.nextName")} aria-label={tr("stationInspector.nextName")} onClick={() => void cycle()}>
             <Icon.cycle />
           </button>
