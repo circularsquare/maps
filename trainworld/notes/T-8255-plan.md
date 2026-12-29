@@ -1,5 +1,7 @@
 # T-8255: the drawn gap check reads folded crossovers right
 
+**Call made mid-build, 12-29 08:29 (orchestrator, to t8255):** Orchestrator's answer, not a question for Anita: Washington's steps are a real, small flaw in the drawing, so the check is right to name them and that banner may stay. The task's goal is reworded: the check names only places where the drawing really steps or breaks. So do Atlantic City: drawnJoins.ts takes the position the shader draws for a folded crossover (the separate zero-spread stroke you found in networkLines.ts and rendererShaders.ts), from the same source, no larger allowance. Then the unit row, typecheck, gates. For Washington: from the code and that piece's rows (12224, 12225, 12042), say in the report whether the steps come from the four tracks splitting 2+1+1 beside a platform or from the check's model, and what a mend in the drawing would be, in a few lines. Change nothing there.
+
 Orchestrator, 12-29, from a look at the Boston save on 8800 (e255df950). Pictures: `artifacts/trainworld/scratch/look8800-1229b/8255_*.png`.
 
 **Seen.** 7 places are 2 spots.
