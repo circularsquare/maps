@@ -21,6 +21,7 @@ Updated: 2026-12-28 22:52
 - **New cities and stop order (T-8193, T-8194):** Anita knows shipped cities lack stations. After "synced": landing 1, landing 3 (T-8191), then one rebuild of 51 cities and 10 save steps through world data. After that, building the real networks is world data's (her yes, 12-28), and T-8215 starts with its counts for Taiwan, then Japan: she sees them before anything is built. Keep artifacts/trainworld/scratch/t8193/c74.
 - **World data's night:** if Europe is undone it may ask for a revert of e10ea72fb (tree t7559 is gone, all of it is in that commit) before the 1.2 goes in. Once the 1.2 is set (T-8086), tell New modes that domestic long trips rose by a fifth.
 - **Player feedback:** swept 12-28 (notes/player-sweep-2026-12-28.md), told to her; tools/recurring.py files it daily from 12-29. Tasks T-8153 to T-8157, T-8092 and T-7911 raised to P2 (T-7911: a design for her first; give it to the track lead).
+- **Remind her on 12-29 around 11:00** (her ask, 12-28 23:15; cron in this session, do it by hand if the session is gone): arrival sounds for ferries, trams, cable cars and buses, and a UI sound for settings clicks (T-8224).
 - **When she asks what waits on her: list every session's asks** (asks.py list). On 12-28 14:00 none is open. "money feels fine." (13:50).
 - T-8040 changes a safety hook: only with her. **The Twitter report (@LimgTW):** two faults fixed; platform 5 without a route is unexplained. Never call the whole report fixed; no reply without her.
 
