@@ -241,17 +241,15 @@ export const profitKnown = (l: LineInput) => {
   return hasTrains(l) && !!dv && (dv.lines.has(l.id) || !linesPending.value.has(l.id));
 };
 
-/** T-2658: why a line's riders show as being worked out: its change not yet solved (`linesCalculating`), or
- * solved with riders the boarding account has not counted yet (seconds on a big game: the figure would
- * read 0 meanwhile), "build" when it has no counts at all. Undefined once its figures show. */
+/** A solve can precede the boarding account by seconds. Once the account arrives, zero is a
+ * valid count before the first departure, even if demand predicts riders. */
 export function pendingOf(l: LineInput): PendingKind | undefined {
   const k = linesCalculating.value.get(l.id);
   if (k) return k;
-  const d = today.value.get(l.id);
-  if (d && d.riders >= 1) return undefined;
+  if (today.value.has(l.id)) return undefined;
   // (the line's trains as set, not as the account last counted them: those may be none yet)
   const runs = l.tphP.some((x) => x > 0);
-  return (demandView.value?.lines.get(l.id)?.ridersPerDay ?? 0) >= 1 && runs ? (d ? "change" : "build") : undefined;
+  return (demandView.value?.lines.get(l.id)?.ridersPerDay ?? 0) >= 1 && runs ? "build" : undefined;
 }
 
 /** T-2678: each line's last riders count of 1 or more (`today`), while the line exists */
@@ -271,7 +269,7 @@ export function pendingRiders(l: LineInput): number | null {
   return r >= 1 ? r : null;
 }
 
-/** Per line id; empty until the first answer (and for a line with no riders yet). */
+/** Per line id, including accounts with zero riders. */
 export const today = signal<Map<string, LineToday>>(new Map());
 /** T-1492: per line id, the running cost (`LineDemand.runCost`) of the service the demand result in force when `today`
  * was asked had solved: the fares in the answer come from that result's riders */

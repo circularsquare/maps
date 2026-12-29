@@ -150,8 +150,8 @@ drawn is ringed in the bar. A network over the station limit has one Long trips 
     counts: each network demand is given carries the world version it was made at (`networkWorld`, and `finalWorld` for the
     whole final shown, in game/demand.ts), and the label stays while the result shown is older than the change, so an
     earlier edit's solve finishing first (the edit waits for it) never reads as the change's figures. The label then stays
-    while the result has riders for the line that the boarding account has not counted yet (no count, or 0; `pendingOf` in
-    game/today.ts), so a figure never reads 0 before its riders show. An edit that brings demand no new network (nothing
+    while the result predicts riders for a line with service but the boarding account has no entry for it (`pendingOf` in
+    game/today.ts). An entry with 0 riders counts, even before the first departure. An edit that brings demand no new network (nothing
     demand reads changed) drops the label after 8 s; demand stopping or trips being off drops it at once.
   - What an edit did to riders and profit is on the map ([ui-map.md](ui-map.md) "Edit note").
 - **Trains to add**: a row's Fleet count is coloured by the line's load in the period now on today's kind of day, otherwise
