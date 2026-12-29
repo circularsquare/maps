@@ -50,6 +50,7 @@ Run commands from the maps root. For Python steps shown by script name, use `ven
 - `net/costs.rs` works out construction and upkeep. `net/derive.rs` updates crossings. `net/move_plan.rs` holds pending moves of built track and stations.
 - `net/paths.rs` covers path searches and splits. `net/detour.rs` defines detours between stops.
 - `net/spread.rs`, `net/spread/`: station platform spread and S-curve caps
+- `net/seam.rs`, `wasm/seam.rs`: where the plane is cut open, and the calls from the page that move the cut out of the way
 - `net/corridor.rs`: which tracks carry on unchanged across a plain joint
 - `net/cycle.rs`, `net/propose.rs`: the full round-trip route search, and the crossovers it proposes
 - `net/turn_end.rs`, `net/xo_room.rs`: a turning end's platforms and crossovers, and the room a crossover needs

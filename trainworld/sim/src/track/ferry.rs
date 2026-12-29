@@ -11,7 +11,6 @@
 //! (`profile::run`), from its row of the type table (`Boat::kind`).
 
 use super::bus::{BusStop, Plan, KIND_STATION};
-use super::frame::SEAM_OPEN;
 use super::net::{Issue, Network};
 use super::params::TrainType;
 
@@ -184,9 +183,7 @@ pub fn check_drawn(net: &Network, l: u32, ports: &[u32], r: &FerryRoute) -> Resu
 /// port's berth, and the route starting and ending at one (no stops: no points).
 pub fn check(net: &Network, l: u32, ports: &[u32], r: &FerryRoute) -> Result<(), Issue> {
     let pts = &r.points;
-    // T-4248: a route may cross the seam, but not 180 until the map can draw it
-    let over = |w: &[[f64; 2]]| !SEAM_OPEN && net.crosses(w[0][0], w[1][0]);
-    if pts.len() > MAX_ROUTE_POINTS || !pts.iter().all(|p| p[0].is_finite() && net.inside_world(net.home(p[0]), p[1])) || pts.windows(2).any(over) {
+    if pts.len() > MAX_ROUTE_POINTS || !pts.iter().all(|p| p[0].is_finite() && net.inside_world(net.home(p[0]), p[1])) {
         return Err(Issue::LinePath { line: l });
     }
     // T-4374: each problem with the ports is its own issue, as a rail line's (`Network::check_route_with`)

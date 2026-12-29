@@ -10,11 +10,12 @@ pub const SEAM_REACH: f64 = 6000.0;
 /// The least a gap may be to take the seam while a game runs, plane m.
 pub const SEAM_GAP: f64 = 6000.0;
 
-/// Points that run on: the first in the network's range, each other one the short way from the one before.
+/// Points that run on: the first in the network's range, each other one the short way from the one before. While the seam
+/// stays at 180 a leg over half the world long goes the long way, as it was drawn: here, in `step_x` and in `crosses`.
 fn run_on(pts: &mut [[f64; 2]], seam: f64) {
     let mut last: Option<f64> = None;
     for p in pts {
-        let at = last.map_or(seam, |l| l - frame::WORLD_W / 2.0);
+        let at = last.filter(|_| frame::SEAM_OPEN).map_or(seam, |l| l - frame::WORLD_W / 2.0);
         p[0] = frame::home(p[0], at);
         last = Some(p[0]);
     }
@@ -37,12 +38,12 @@ impl Network {
     /// The east-west plane step from `a` to `b` the short way round, with the same bits wherever the seam is.
     #[inline]
     pub fn step_x(&self, a: f64, b: f64) -> f64 {
-        if self.frame.scaled() { frame::wrap_dx(frame::fold(b) - frame::fold(a)) } else { b - a }
+        if frame::SEAM_OPEN && self.frame.scaled() { frame::wrap_dx(frame::fold(b) - frame::fold(a)) } else { b - a }
     }
 
     /// Whether the short way between `a` and `b` lies over the network's seam.
     pub fn crosses(&self, a: f64, b: f64) -> bool {
-        self.frame.scaled() && (self.home(a) - self.home(b)).abs() > frame::WORLD_W / 2.0
+        frame::SEAM_OPEN && self.frame.scaled() && (self.home(a) - self.home(b)).abs() > frame::WORLD_W / 2.0
     }
 
     /// A line's own points as the network stores them. A ferry's run on, so it may cross the seam.

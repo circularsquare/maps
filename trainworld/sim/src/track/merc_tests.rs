@@ -280,6 +280,13 @@ fn assert_same(what: &str, was: &[Vec<String>], now: &[Vec<String>]) {
 
 #[test]
 fn the_same_scene_across_the_meridian_is_the_same_network() {
+    scenes_are_the_same();
+    ground_is_read_the_same();
+    seam_moves_only_for_what_it_would_part();
+    poles_are_refused();
+}
+
+fn scenes_are_the_same() {
     let at = |lon: f64| quant(frame::EARTH_R * lon.to_radians());
     // away from 180: the seam in its place, elsewhere from the start, and moved before every edit
     let still = laid_round(100.0, &[frame::SEAM_180], false);
@@ -339,7 +346,14 @@ fn over_ground(lon: f64, seam: f64, before: bool) -> Vec<String> {
     let (l, p) = (s.a.new_line_id(), s.at(&[-3500.0, 500.0, 1.0, 100.0, 520.0, 0.0, 3300.0, 450.0, 1.0], 3));
     assert_eq!(s.a.set_bus_line(l, &p, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", s.a.issue_text());
     if !before {
+        let dry = s.picture();
+        s.a.add_pack_water(100.0, -1000.0, -1000.0, 1, 1, &[0, 2], &[0, 1], if lon < 0.0 { lon + 3.0 } else { lon - 3.0 }, lat);
+        assert!(s.picture() == dry, "water far away changes nothing");
         add_ground(&mut s.a, lon, lat);
+        // as working out the whole network again gives
+        let added = s.picture();
+        s.a.rebuild_water();
+        assert!(s.picture() == added);
     }
     let [up, down] = [0.0, 4000.0].map(|dy| s.piece(0.0, dy));
     let found = [s.a.w.net.edge_water(up).len(), s.a.w.net.edge_roads(down).len(), s.a.w.net.edge_terrain(down).len()];
@@ -347,8 +361,7 @@ fn over_ground(lon: f64, seam: f64, before: bool) -> Vec<String> {
     s.picture()
 }
 
-#[test]
-fn the_ground_is_read_the_same_wherever_the_seam_is() {
+fn ground_is_read_the_same() {
     let at = |lon: f64| quant(frame::EARTH_R * lon.to_radians());
     for (lon, seams) in [(100.0, [frame::SEAM_180, at(20.0), at(100.2)]), (180.0, [0.0, at(-90.0), at(90.0)])] {
         let was = over_ground(lon, seams[0], true);
@@ -377,8 +390,7 @@ impl Scene {
     }
 }
 
-#[test]
-fn the_seam_moves_only_for_what_it_would_part() {
+fn seam_moves_only_for_what_it_would_part() {
     use frame::{SEAM_180, WORLD_W};
     // one thing near 180 leaves it, so does one across it but far; the next near them moves it
     let mut s = at_180();
@@ -431,8 +443,7 @@ fn the_seam_moves_only_for_what_it_would_part() {
     assert_eq!(s.lay((-9000.0, 900.0), (-7000.0, 900.0)), 0, "{}", s.a.issue_text());
 }
 
-#[test]
-fn what_is_refused_at_the_poles_or_with_no_room_says_so() {
+fn poles_are_refused() {
     let pole = frame::EARTH_R * 85.0f64.to_radians().sin().atanh();
     for y in [pole + 50.0, -pole - 50.0] {
         let mut a = api_rich();

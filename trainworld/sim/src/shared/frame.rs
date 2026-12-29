@@ -242,6 +242,7 @@ mod tests {
 
     const NYC: (f64, f64) = (-73.985, 40.758);
 
+    /// docs/world.md "Track model (sim/src/track)"
     #[test]
     fn a_stored_x_homed_anywhere_folds_back_to_itself() {
         for k in [-20_015_114_442i64, -20_015_114_441, -8_235_972_317, -1, 0, 1, 7, 3_333_333_333, 20_015_114_441] {

@@ -52,32 +52,6 @@ fn pack_water_follows_the_frame_of_the_loaded_save() {
     }
 }
 
-/// T-1039: a mask added under drawn track reworks only the track near it, to the same water
-/// and prices as working out the whole network again.
-#[test]
-fn a_mask_added_under_track_matches_a_full_rebuild() {
-    let mut a = api();
-    let (lon, lat) = (a.w.net.origin_lon, a.w.net.origin_lat);
-    let o = a.from_lonlat(lon, lat);
-    let (ox, oy) = (o[0], o[1]);
-    let route = |a: &mut TrackApi, x0: f64, x1: f64| assert_eq!(a.add_route(&[0.0, 0.0, ox + x0, oy, 0.0, 0.0, 0.0, ox + x1, oy, 0.0], &[], 2, false), 0);
-    route(&mut a, -3000.0, 3000.0);
-    route(&mut a, 100_000.0, 106_000.0);
-    let rows: Vec<u32> = (0..=20).map(|r| r * 2).collect();
-    let xs: Vec<u16> = (0..20).flat_map(|_| [8u16, 12]).collect();
-    let state = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).map(|e| (a.w.net.edge_cost[e as usize], a.w.net.edge_water(e).to_vec())).collect::<Vec<_>>();
-    let dry = state(&a);
-    // one far away first, then one under the first route
-    a.add_pack_water(100.0, -1000.0, -1000.0, 20, 20, &rows, &xs, lon + 3.0, lat);
-    assert_eq!(state(&a), dry);
-    a.add_pack_water(100.0, -1000.0, -1000.0, 20, 20, &rows, &xs, lon, lat);
-    let added = state(&a);
-    assert!(added.iter().any(|(_, w)| !w.is_empty()), "the first route crosses water");
-    assert!(added.iter().zip(&dry).any(|(p, q)| p.0 > q.0));
-    a.rebuild_water();
-    assert_eq!(state(&a), added);
-}
-
 #[test]
 fn regional_water_union_survives_legacy_network_load() {
     let mut a = api();
