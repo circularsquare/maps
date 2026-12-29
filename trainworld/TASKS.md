@@ -100,6 +100,18 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
   - Goal: A long delete on a big save answers quickly, and the reported hang is fixed or ruled out
   - Other: notes/T-7184-diagnosis.md
+- T-8310 [P2] {L:edit-speed} Three small causes of uneven frames on big saves
+  - Context: T-8267 measured Anita's North America save (notes/T-8267.md, causes 4, 8 and 6): the simplified track copies are made in 30-80 ms steps, trains are placed by the moment of drawing, and the first pointer moves after loading freeze about 2 s in all.
+  - Goal: None of the three shows in the same recording: steps near 8 ms, even train steps, no freeze at the first hover
+- T-8311 [P2] {L:edit-speed} No freeze when the day's period turns on big saves
+  - Context: T-8267, cause 2: at 16x one freeze of 67-117 ms every 15 to 22 s, exactly at the five period turns. Likely the colour layers rebuilt at once (setLayers, putSlots); the quiet run with them left out proves it first.
+  - Goal: A game day on the North America save has no frame over 33 ms at a period turn
+- T-8312 [P2] {L:edit-speed} No graphics wait after an edit on big saves
+  - Context: T-8267, causes 1 and 3: 100-167 ms with the page idle after 5 of 6 placed pieces and each undo, rows of 50-150 ms after line edits. Whole network drawn while the copy is made, or the uploads: the quiet run tells.
+  - Goal: Placing six pieces on the North America save gives no frame over 50 ms
+- T-8313 [P3] {L:edit-speed} Traffic view and trip results don't stall the map
+  - Context: T-8267, causes 5, 7 and the rest of 6: fresh riders bring a whole new network in the Traffic view (seen once), trip results are added up on the main thread in 40-117 ms bursts, and four readers each pick under the pointer (6 ms a move).
+  - Goal: No frame over 50 ms from these on the North America save
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
@@ -406,6 +418,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7769 (3 players), folded into T-7751, which closed 12-28 after new-game scenes passed. Counted then: 27 lines in older games still turn past their last stop, over 20 s lost, until a stop is edited.
   - Goal: A line that would gain from a crossover at its last station gets it, or an offer, without its stops being edited
   - Other: notes/T-7751-count-l3-result.md
+- T-8309 [P3] {L:track-rework} A builder's hosted game waits out a full core queue
+  - Context: 12-29: three builders in one morning (t8227, t8261, t8269) lost their hosted game: its core claim timed out behind a long queue, status said failed and reload answered 'no core from the ledger'. Each stopped to ask. Tooling only.
+  - Goal: The hosted game keeps its place in the queue, or claims again by itself on the next call
 - T-7791 [P3] {L:timetables} {waits:plan settled; starts after T-8179 is on master} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
