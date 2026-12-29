@@ -353,7 +353,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in (12-28). Eight cities built again: 779 of 783 lines run. Five ship (T-8128); Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways are still left out, two causes, planned in T-8132 (its landing 2 is part of that). Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
-- T-7911 [P2] {L:track-rework} Terminals work the way players expect
+- T-7911 [P1] {L:track-rework} Terminals work the way players expect (taking, 2026-12-29, cloud builder A: landing 3)
   - Context: Landings 1 and 2 of notes/T-7911-plan.md are in: the app and the track code take any number of platforms at a line's end; nothing a player sees. Left, landings 3 to 6: lines use the platforms the player picks, new lines take free ones, and crossovers are laid once per throat. Never publish 3, 4 or 5 without 6.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
@@ -373,7 +373,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} {waits:both halves ready in t8179c; Anita's yes to two rule rows (a-2026-12-29-24)} Blueprint track pushed by a planned station shows once
+- T-8179 [P1] {L:track-rework} {waits:last checks in tree t8183, then the full Rust run and the landing; her yes is a-2026-12-29-24} Blueprint track pushed by a planned station shows once
   - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
@@ -387,7 +387,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8218 [P3] {L:track-rework} {waits:T-8179 part 1 on master, whose code it uses} Overlay shows the built neighbour's new curve
   - Context: A station planned near a built one: Construct lays the built station's curve again too (edit_neighbours, world/ops.rs), but the overlay solves only the planned group, so it draws the track curving in and out between them and Construct lays it straight. Master too. From T-8179 landing 1, notes/T-8179.md.
   - Goal: Built track near a planned station shows the place Construct will give it
-- T-8229 [P3] {L:track-rework} A refused Construct says which piece is at fault (taking, 2026-12-29, agent t8229)
+- T-8229 [P3] {L:track-rework} A refused Construct says which piece is at fault
   - Context: Constructing many blueprints at once builds nothing when one has a fault, and the message names no place (T-8190's review, 12-29). The sim knows the piece or station. A player with 40 blueprint pieces in two cities has to search for it.
   - Goal: The refusal shows or names the piece or station at fault
 - T-8235 [P2] {L:track-rework} {waits:reviewed, both saves pass (claude/t-8235 95c39f3cd); goes in after T-8179} Joined track beside a station meets after an edit
@@ -416,7 +416,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8309 [P3] {L:track-rework} A builder's hosted game waits out a full core queue
   - Context: 12-29: three builders in one morning (t8227, t8261, t8269) lost their hosted game: its core claim timed out behind a long queue, status said failed and reload answered 'no core from the ledger'. Each stopped to ask. Tooling only.
   - Goal: The hosted game keeps its place in the queue, or claims again by itself on the next call
-- T-7791 [P3] {L:timetables} {waits:plan settled; starts after T-8179 is on master} Timetables let trains pass each other on single track
+- T-7791 [P1] {L:timetables} {waits:cloud builder B builds it on claude/t-7791, after its three T-4248 fixes} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
   - Other: DECISIONS.md, T-3526; design to Anita before building
@@ -427,7 +427,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says
-- T-8314 [P3] {L:timetables} {waits:after T-7791 on master, same schedule window; then a plan from its design} Set how long trains stand at each stop, in Exact
+- T-8314 [P2] {L:timetables} {waits:after T-7791 on master, same schedule window; then a plan from its design} Set how long trains stand at each stop, in Exact
   - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Design: notes/T-8314-design.md; after T-7791, same schedule window.
   - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
 - T-8073 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} Offer the 23 trial cities as real networks
