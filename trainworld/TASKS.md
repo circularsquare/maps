@@ -442,7 +442,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8345 [P2] {L:achievements} Thirteen new achievements (taking, 2026-12-29, agent t8345)
+- T-8345 [P2] {L:achievements} Thirteen new achievements
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
   - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
 - T-8346 [P3] {L:achievements} Pale medals for achievements from your other games
@@ -493,15 +493,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8362 [P2] {L:edit-speed} Asking a price no longer prices every station again
   - Context: From T-8333. Each price question adds up the whole network twice and prices every station anew: on the big save a station hover costs 3,297M instructions, a track hover 24M; blueprint prices took 89 s of the clock worker in Anita's recording. After T-8334.
   - Goal: Price questions use the station prices real edits charge from, equal to the bit
-- T-8363 [P2] {L:edit-speed} Work after an edit comes in short steps
+- T-8363 [P2] {L:edit-speed} Work after an edit comes in short steps (taking, 2026-12-29, agent t8363)
   - Context: From T-8333. After most edits the page prepares the undo in one go, 40 ms each, 97 times in Anita's recording; the first step of simplifying strokes adds 23 ms, 38 times.
   - Goal: Neither holds a frame, and an undo is still drawn at its click
 - T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points
   - Context: From T-8333. Each frame of a box drag works out every track point again, 24 ms in replays of the big save.
   - Goal: A point's place is worked out once per network; box and picks stay the same
-- T-8365 [P3] {L:track-rework} Rails kink beside platforms with no room for a curve
-  - Context: player-big, built track at two stations: Riyadh piece 4494 (24.67838, 46.68811) and Dammam piece 6186. The 160 m platform fills a 163 m piece, so the outer rails turn in hard corners just outside it. Same in 0.5.2; the I8 check on opening shows it since T-8185. Picture: artifacts/trainworld/scratch/i8-player-big.png.
-  - Goal: Such mouths are drawn as smooth curves with no built track moved, or a stated reason to leave them
+- T-8365 [P3] {L:track-rework} Opening check accepts old platforms that fill their piece
+  - Context: Track lead 12-29 (notes/T-8365.md): the rails stay as they are. Two stations in one of 55 saves, and today's game refuses to lay such a station. A smooth curve would move built track on opening. Left: the red banner in our own checks on player-big, which players never see.
+  - Goal: player-big opens without the I8 banner, and Boston's three places are still reported
 - T-8366 [P3] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
