@@ -66,3 +66,75 @@ The same model has a smaller fault. `resolve_joint_claims` takes `parent.legs.la
 6. **Tests.** They prove the reported case only. All 12 branch rows leave at 690 m, on the side with 690 m of clear track beyond, and the 13th carries on from an end. None has a loose end or a station past the branch, two branches, a deleted branch, undo, a deleted station, or the station constructed alone. Add the two scenes in finding 1 and the deletion in finding 2.
 
 VERDICT: FIX 2 (findings 1 and 2)
+
+# Second look (12-29 09:40, of d5dc9f9bc)
+
+I read the code and ran nothing. Line numbers are in your copies of claude/t-8183-b, 8a38ca8df; `ops.rs`, `reroute.rs` and `corridor.rs` are in the trees.
+
+## Findings
+
+**1. Where a track is held wide after leaving a wider piece, a planned branch now cuts the push off dead at the joint (new, from this mend).**
+
+- **Player action:** four tracks with a station that spreads them. A double leaves the four tracks just past the platforms, and both its tracks are pushed the same way, so it is held wide instead of curving back. Draw a planned double branch partway along that double, within about 600 m of where it leaves. Then place the station, or construct it alone.
+- **What they see:** the double runs up to 3 m aside as far as the branch, then jumps back to its old line in one step.
+    - The click draws this.
+    - Constructing the station alone stores it on built track, because no cut is made there.
+    - Constructing everything cuts first and comes out right, so the click and the build differ too.
+- **Cause:**
+    - `walk_legs` (`net/spread/way.rs:206-210`) now ends at the planned joint and returns `Stop::Loose(at)`. `even_profile` (`net/spread/parting.rs:152-153`) turns that into "hold to the joint, no curve".
+    - The rest of the double becomes an arm with its own profile (`way.rs:287-295`).
+    - `pushed_legs` (`way.rs:304`) then drops that arm, because "its first leg's push covers it". That isn't so here: the first push stops at the joint with length 0, and `push_at` gives zero beyond it (`push.rs:58-65`).
+    - Before the mend, the walk ran on along the whole piece.
+- **Fix:** where an arm carries on along the same piece past a planned joint, the piece's push takes that arm's hold, length and speed on that side. The last such arm wins when there are several joints. Add a row with a double off four tracks, a planned branch on it, and the station constructed alone.
+
+**2. A second track beside the station still sees the planned joint only after Construct (older, and left by this mend).**
+
+- **Player action:** two doubles drawn separately, about 8 m apart. Draw a planned double branch off the first, inside the station's curve. Place an island on the first, which pushes the second aside too.
+- **What they see:** the click gives the second double its full curve. Construct gives it a much shorter one, or refuses with no room to spread.
+- **Cause:**
+    - `own_way` (`net/spread.rs:1225-1237`) lists the pieces the second double has to stay beside, and reads only `.main.legs`.
+    - Before the cut, the station's own piece is on the list whole.
+    - After it, the main way ends at the fork and the rest of the host is missing. `room_out` then takes the second double to be parting from the first there, and returns `Stop::Hard`.
+- **Fix:** list the legs of `main` and `branches` together. This also mends real forks, so built track there can get a longer curve at its next station edit.
+
+**3. Moving a station can be refused because of a tight planned branch (small, where T-8235 meets the cut; on the edge).**
+
+- **Player action:** slide a station along its track toward a sharp planned branch that starts on its curve.
+- **What they see:** "The curve is too tight". Making the same station longer goes through and leaves the gap.
+- **Cause:** a move changes the anchor, so `apply_host_edit` cuts the host (`ops.rs:622-631`). `host` is then None, either because `follow_cut` clears it (`ends.rs:178`) or because the node is first captured after the cut. `stale_ends` reads None as "built track that met" (`ends.rs:354`), so the mend skips `laid_tight`.
+- **Against its own rule:** T-8235's note says no edit is refused for a planned branch's join.
+- **Fix:** decide it by whether the branch itself is still planned, not by `host`.
+
+## Your questions
+
+**1. Are findings 1, 2 and 4 done?**
+- **Finding 1:** done in the walk itself. Both facings end at the joint, and the old partway cases in `fork_limit` and `cut_at_merge` are gone. The model isn't carried through to writing the pushes (new finding 1) or to `own_way` (new finding 2).
+- **Finding 2:** done.
+- **Finding 4:** done. Joints are looked at nearest first, and none past the one that ends the way.
+- **One partway case is left, the short link in your note.** The 5 mm is for a 100 m link. A link of about 60 m starting near the platform end would leave roughly 1 m of push at its far end, by the curve's formula. Up to 3 m is possible if the link is held wide. The note should say so.
+
+**2. Already built track with real joints, and loading.**
+- **No planned joint on the piece:** nothing changes. `leg` gives the whole piece. `legs_ahead` finds the same partners as `joined_ends`; the two differ only for a piece with both ends at one node, which `edit.rs:396` rejects.
+- **Loading:** stored pushes stay as they are. Only the drawn layout is worked out again, so finding 1 can show in the drawing of a loaded save.
+- **Built track with a planned branch on it:** it can change at the next station edit, as intended apart from finding 1.
+
+**3. `follow_cut` and the deleted station.** I traced these by reading, and the mapping of ends is right in each:
+- one cut, and two cuts on one piece in either order
+- a cut elsewhere on the host, before or after the joint
+- a second cut of either half
+- the branch deleted, with or without the station (the pair is no longer there, so nothing is laid)
+- the station constructed alone, then deleted
+- the branch constructed, then the station deleted
+- undo, which restores the stored pushes and eases and doesn't use this code
+
+The only fault is the lost "planned" mark in finding 3.
+
+**4. The older row.** The proposal is right, and the count should go. It recorded how the branch met the track, and the push now does that job.
+- **A kink at the start:** none that I can see. Host and branch share one curve, measured from the platform, so place and direction both match at the joint.
+- **A branch not eased when the station goes:** the push goes with the station and the branch has no ease of its own, so both return to their own line.
+- **What the comparison can miss:** both sides use the same solve, so a fault common to both would pass. Keep the `apart` check at each step and compare drawn rails along the whole branch, not only the pushes. Then delete the station at the end of the row, check `apart` again, and check that the branch is back on its own line.
+- **Coverage of a branch easing itself:** the tight row at 2190 m still has it.
+
+**5. New faults:** findings 1 to 3. Finding 1 is the only one this mend brought in.
+
+VERDICT: FIX 2 (findings 1 and 2; finding 3 can go to T-8235)
