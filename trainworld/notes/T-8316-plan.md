@@ -1,3 +1,5 @@
+**Call made mid-build, 12-29 12:43 (orchestrator, answering t8316's question 1):** Your pick is right: no game code changed, so the test's own proof is the run. No game check; cancel its claim and report done. Question: "T-8316 test-only change passed the forced delay proof, 20 consecutive runs on the loaded machine, typecheck and gates. Hosted NYC wait.final() could not start after 60, 170 and 170 seconds waiting for 3 free cores, 14 of 14 claimed, checks waiting over 10 minutes. Should I count the test proof as the applicable run because no game code changed (my pick), or continue retrying play.mjs for a game smoke check?"
+
 ## T-8316 — cause
 
 The simplest model already exists. Publications run in order on one promise, `dayQueue`. The test guesses when that promise has finished.
