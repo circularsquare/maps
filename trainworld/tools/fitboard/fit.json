@@ -8671,7 +8671,7 @@
       "accepted": {
         "trips": {
           "real": null,
-          "model": 2.803296460993285,
+          "model": 2.8010236422589325,
           "kind": null,
           "cities": [],
           "source": null,
@@ -8679,7 +8679,7 @@
         },
         "far": {
           "real": null,
-          "model": 0.12990354290788766,
+          "model": 0.1300521463009661,
           "kind": null,
           "source": null,
           "year": null
@@ -8692,9 +8692,9 @@
           "kind": null
         }
       },
-      "accepted_chosen": false,
+      "accepted_chosen": true,
       "default_reach": 10,
-      "held": true,
+      "held": false,
       "drift": [],
       "ranges": {
         "trips": [
@@ -8708,7 +8708,15 @@
       },
       "off": [
         "far"
-      ]
+      ],
+      "approved": {
+        "at": "2026-12-29T07:10:22.292839+00:00",
+        "models": {
+          "trips": 2.8010236422589325,
+          "far": 0.1300521463009661,
+          "between": 0.0
+        }
+      }
     },
     {
       "country": "MY",
