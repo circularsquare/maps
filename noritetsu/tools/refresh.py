@@ -845,6 +845,10 @@ def cmd_run(args):
         if args.refresh_live:
             rc.append("--refresh")
         run_cmd(rc)
+        print("\n==================== REGRESSION AUDIT ====================", flush=True)
+        # Reuses the live snapshot just checked by ride_check (do not pass --refresh again).
+        reg_cmd = [sys.executable, "tools/regression_check.py", str(RIDE_CACHE), "--only", ",".join(ccs)]
+        subprocess.run(reg_cmd, cwd=ROOT)
 
 
 def main():

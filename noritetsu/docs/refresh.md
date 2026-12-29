@@ -48,48 +48,73 @@ What `run` does per country:
    `<cc>_sources.md`, then run with `--skip-extract`.)
 3. Runs `tools/rebuild.py -j 1 <cc>` (model + tiles), `tools/line_types.py <cc>`,
    `tools/compare_lines.py diff <cc>`, and prints the full new/gone/changed line diff.
-4. Runs `tools/build_regions.py` and gates on `tools/ride_check.py`.
+4. Runs `tools/build_regions.py` and gates on `tools/ride_check.py` + `tools/regression_check.py`.
 
 ## 4. Pre-publish verification checklist
 
 Complete every item before asking Anita for a publish yes:
 
-1. **Confirm real-world openings.** For every major newly added metro, light rail, or HSR line,
-   verify via news/official sources that passenger service is actually open (OSM mappers sometimes
-   flip `construction` tags during trial runs). Exclude unopened lines or non-rail guided buses
-   (e.g. ART) in `rules/<cc>.py` `SKIP_ROUTES`.
+1. **Trip-preservation & regression audit (automated + manual scan — #1 gate).**
+   Noritetsu is a trip tracker: keeping already-recorded trips, lines, and segments intact is the
+   most important check. Run BOTH scripts against the live baseline before publishing:
+   ```powershell
+   python tools/ride_check.py ../artifacts/noritetsu/ride_check_cache --only <cc,...> --refresh
+   python tools/regression_check.py ../artifacts/noritetsu/ride_check_cache --only <cc,...>
+   ```
+   (Do **not** pass `--refresh` again after a rebuild until after you publish, or you will overwrite
+   the pre-deploy baseline.)
+
+   `tools/regression_check.py` exits 1 if it finds any standard blocker:
+   - **`LINE_GONE`**: live line vanished with no alias (or aliased to a dropped line). Confirm it is
+     a bad stub/renamed junction curve or restore/alias it before shipping.
+   - **`LINE_TRUNCATED`**: live line lost stops and shrank >= 10% or >= 2 km. Diagnose why (missing
+     OSM station node, station throat unnamed in register builder, closed/suspended terminus).
+   - **`STATION_SWAP_UNALIASED`**: live line kept its route, a station fell off, and a station on
+     the new line sits within 1 km. Should be caught automatically by `carry_aliases` (including
+     junction-to-junction) and `carry_line_station_aliases` (`aliases.json["line_stations"]` for
+     split interchanges where the old id stayed live on another line). Investigate any remaining hit.
+   - **`STOP_DROPPED` (non-service)**: real stop dropped from a line (e.g. KTM ETS Padang Rengas,
+     Kolkata Blue Kavi Subhash). Restore via `rules/<cc>.py` `PAST_STOPS` / `extra_route_stops` so
+     riders who logged it before keep their trip, unless the station never opened to passengers.
+   - **`SPLIT_LINE`**: line broke into more connected components than in live.
+   - **`POSSIBLE_DUPLICATE`**: newly added non-service line overlaps >= 75% of stops with another
+     non-service line (failed twin merge or ungrouped opposite-direction routes). Exclude true
+     duplicates in `rules/<cc>.py` `SKIP_ROUTES` or fix direction-stripping / register filters.
+   - **`SHORTENED_NON_SERVICE` / `SIZE_OR_CLUTTER_JUMP`** warnings: inspect for broken relations,
+     spurious register lines, or named-train regex gaps inflating `lines.json` and "Also on this
+     track" lists.
+
+   **Manual scan** (what the script cannot know automatically):
+   - Review the `[MANUAL SCAN]` list of newly added non-service lines printed by
+     `regression_check.py`. For every major newly added metro, light rail, or HSR line, verify via
+     news/official sources that passenger service is actually open (OSM mappers sometimes flip
+     `construction` tags during trial runs). Exclude unopened lines or non-rail guided buses
+     (e.g. ART) in `rules/<cc>.py` `SKIP_ROUTES`.
+   - Check `ride_check.py`'s km-shift table (>10% and >1 km) for bad track snaps or detours that
+     keep stations connected while distorting recorded trip distances.
+   - If fixing a bad build already sitting in `dist/data/<cc>`, run `build_model.py` with
+     `NORITETSU_PREV_DIR=../artifacts/noritetsu/ride_check_cache/live` so `carry_aliases`,
+     `carry_line_aliases`, and `carry_line_station_aliases` carry over ids from the pre-deploy
+     live baseline rather than the broken local build.
 2. **Length sanity check:** `python check_model.py --region <cc>` for every refreshed country.
    Published operating lengths should stay within ~2-3%, or explain intentional changes (such as an
    OSM line rename) in `<cc>_sources.md` and update `check_model.py`.
-3. **Live-ride safety gate (`tools/ride_check.py`):**
-   ```powershell
-   python tools/ride_check.py ../artifacts/noritetsu/ride_check_cache --only <cc,...> --refresh
-   ```
-   Every station pair a rider could have saved on the live map should still place. Investigate any
-   unplaceable pairs or >10% km shifts:
-   - **Real past stop dropped by OSM** (e.g. KTM ETS Padang Rengas): keep it via `rules/<cc>.py`
-     `PAST_STOPS` / `extra_route_stops` so saved rides stay placeable.
-   - **Old route trimmed to a short-turn beside a new combined route** (e.g. Shenzhen Line 2/8 vs
-     Line 2&8): put the trimmed child routes in `rules/<cc>.py` `SKIP_ROUTES` so
-     `carry_line_aliases` remaps saved rides onto the full combined line.
-   - **Line gone without an alias**: confirm it is a bad stub/bad snap or fix its alias before
-     shipping.
-4. **Unit tests:** `python -m unittest discover -s tests` must pass.
-5. **Data size and memory check:** note any big jump in `lines.json`, `ways.json`, `along.json`,
+3. **Unit tests:** `python -m unittest discover -s tests` must pass.
+4. **Data size and memory check:** note any big jump in `lines.json`, `ways.json`, `along.json`,
    or `geom/` count/size (for example if OSM added many single-train routes) and verify
    `looks_like_service` classifies single trains as `service=True`.
-6. **Page and i18n checks** (always run before deploy; `deploy.py --check` also enforces the last
+5. **Page and i18n checks** (always run before deploy; `deploy.py --check` also enforces the last
    two):
    - If any page file changed: `node --check` on `dist/*.js` and the extracted inline script from
      `dist/index.html`, and verify new visitor strings with Anita and translate every language.
    - `node tools/lint_map_expressions.js dist/index.html`
    - `node tools/i18n_check.js`
-7. **Visual check on `http://localhost:8800/noritetsu/`:**
+6. **Visual check on `http://localhost:8800/noritetsu/`:**
    - Launch headless Chrome with its own `--user-data-dir` and private `CDP_PORT` (never 9222,
      never broad `taskkill`; stop only your own Chrome PID).
    - Capture screenshots of key newly added or restored lines with `tools/screenshot.js` into
      `../artifacts/noritetsu/<run>/`, inspect them, and verify zero console/MapLibre errors.
-8. **Record decisions:** update `<cc>_sources.md`, `HISTORY.md`, and `TASKS.md`.
+7. **Record decisions:** update `<cc>_sources.md`, `HISTORY.md`, and `TASKS.md`.
 
 ## 5. Safe publish procedure (only on Anita's yes)
 

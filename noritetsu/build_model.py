@@ -1290,10 +1290,14 @@ def carry_aliases(out, st, station_alias, log, abroad=None):
     if not prev_st:
         return alias
 
-    # Never onto a junction: nobody gets on or off at one, and a station a border cut left to
-    # the neighbour can lie within reach of the border point that replaced it.
+    # Never map a passenger station onto a junction: nobody gets on or off at one, and a station
+    # a border cut left to the neighbour can lie within reach of the border point that replaced it.
+    # A junction from the last build DOES carry onto a live junction nearby (preferring one on the
+    # same line), so moving a junction node 5-50 m never orphans saved rides on junction-ended lines.
     ids = [i for i in st if not st[i].get("j")]
     pos = np.array([[st[i]["x"], st[i]["y"]] for i in ids]) if ids else np.zeros((0, 2))
+    jids = [i for i in st if st[i].get("j")]
+    jpos = np.array([[st[i]["x"], st[i]["y"]] for i in jids]) if jids else np.zeros((0, 2))
     by_name = defaultdict(list)
     for i in ids:
         by_name[st[i]["n"]].append(i)
@@ -1312,29 +1316,42 @@ def carry_aliases(out, st, station_alias, log, abroad=None):
         t = live(prev_al.get(old, old))
         if t is None:
             rec = prev_st.get(old) or prev_st.get(prev_al.get(old, ""))
-            if rec is None or not ids:
+            if rec is None or (not ids and not jids):
                 lost.append(old)
                 continue
             x, y = rec["x"], rec["y"]
-            dd = np.hypot((pos[:, 0] - x) * math.cos(math.radians(y)) * 111320,
-                          (pos[:, 1] - y) * 110570)
-            # First a live station on one of the old one's lines within CARRY_ANY_M: a ride
-            # names a line and two of its stations, and a station off the line orphans it.
-            # Métro 7's terminus record "La Courneuve - 8 mai 1945" went (the line now ends at
-            # its own platform's record, 25 m off) and was carried to the T1 tram stop 9 m away
-            # (2026-12-03 rebuild).
             mine = set(rec.get("l") or ())
-            near = [(float(dd[k]), ids[k]) for k in np.flatnonzero(dd <= CARRY_ANY_M)
-                    if mine & set(st[ids[k]].get("l") or ())] if mine else []
-            cands = [(dist_m(x, y, st[c]["x"], st[c]["y"]), c) for c in by_name.get(rec["n"], ())]
-            cands = [c for c in cands if c[0] <= CARRY_SAME_NAME_M]
-            if near:
-                t = min(near)[1]
-            elif cands:
-                t = min(cands)[1]
-            else:
-                j = int(np.argmin(dd))
-                t = ids[j] if dd[j] <= CARRY_ANY_M else None
+            if rec.get("j") and jids:
+                jdd = np.hypot((jpos[:, 0] - x) * math.cos(math.radians(y)) * 111320,
+                               (jpos[:, 1] - y) * 110570)
+                jnear = [(float(jdd[k]), jids[k]) for k in np.flatnonzero(jdd <= CARRY_ANY_M)
+                         if mine & set(st[jids[k]].get("l") or ())] if mine else []
+                if jnear:
+                    t = min(jnear)[1]
+                else:
+                    jk = int(np.argmin(jdd))
+                    if jdd[jk] <= CARRY_ANY_M:
+                        t = jids[jk]
+            if t is None and ids:
+                dd = np.hypot((pos[:, 0] - x) * math.cos(math.radians(y)) * 111320,
+                              (pos[:, 1] - y) * 110570)
+                # First a live station on one of the old one's lines within CARRY_ANY_M: a ride
+                # names a line and two of its stations, and a station off the line orphans it.
+                # Métro 7's terminus record "La Courneuve - 8 mai 1945" went (the line now ends at
+                # its own platform's record, 25 m off) and was carried to the T1 tram stop 9 m away
+                # (2026-12-03 rebuild).
+                near = [(float(dd[k]), ids[k]) for k in np.flatnonzero(dd <= CARRY_ANY_M)
+                        if mine & set(st[ids[k]].get("l") or ())] if mine else []
+                cands = [(dist_m(x, y, st[c]["x"], st[c]["y"]), c)
+                         for c in by_name.get(rec["n"], ())]
+                cands = [c for c in cands if c[0] <= CARRY_SAME_NAME_M]
+                if near:
+                    t = min(near)[1]
+                elif cands:
+                    t = min(cands)[1]
+                else:
+                    j = int(np.argmin(dd))
+                    t = ids[j] if dd[j] <= CARRY_ANY_M else None
         if t is None:
             lost.append(old)
         else:
@@ -1372,6 +1389,140 @@ def carry_aliases(out, st, station_alias, log, abroad=None):
         f"their nearest neighbour along an old line, nothing being within reach), "
         f"{len(lost)} with nothing within reach{': ' + ', '.join(sorted(lost)[:10]) if lost else ''}")
     return alias
+
+
+CARRY_LINE_ANY_M = 250     # per-line station swap within this distance (split interchange)
+CARRY_LINE_NAME_M = 1000   # ... or within this distance when names clearly match
+
+
+def _station_name_tokens(rec):
+    """Normalised local & English names for per-line station swap matching."""
+    out = []
+    for k in ("n", "e"):
+        s = (rec.get(k) or "").strip()
+        if not s:
+            continue
+        # Strip parenthetical qualifiers like "(Yellow Line)" and punctuation/spaces.
+        base = re.sub(r"[(\（][^\)\）]*[\)\）]", "", s)
+        for cand in (s, base):
+            t = re.sub(r"[\s\-_.,/'·•]+", "", cand).casefold()
+            if t and t not in out:
+                out.append(t)
+    return out
+
+
+def _names_compat(a_rec, b_rec):
+    ta, tb = _station_name_tokens(a_rec), _station_name_tokens(b_rec)
+    for a in ta:
+        for b in tb:
+            if a == b:
+                return True
+            shorter, longer = (a, b) if len(a) <= len(b) else (b, a)
+            # CJK names can be 2 chars ("西固" in "西固城"); Latin needs >= 4 ("sabarmati" in "sabarmatijunction").
+            has_cjk = any("\u4e00" <= ch <= "\u9fff" for ch in shorter)
+            if len(shorter) >= (2 if has_cjk else 4) and shorter in longer:
+                return True
+    return False
+
+
+def carry_line_station_aliases(out, lines, st, station_alias, line_alias, log):
+    """Per-line station id remapping (`aliases.json["line_stations"]`) for when a line switches to
+    a nearby station id while the old station id remains live on another line (so the global
+    `stations` alias never fires in migrateRide): split interchanges like Vadapalani (Green Line)
+    vs Vadapalani (Yellow Line), or station swaps like Sabarmati -> Sabarmati Junction and
+    Xuchang East -> Xuchangdong."""
+    prev_l, prev_st, prev_ls = {}, {}, {}
+    try:
+        with open(out / "lines.json", encoding="utf-8") as f:
+            prev_l = {l["id"]: l for l in json.load(f)["lines"]}
+        with open(out / "stations.json", encoding="utf-8") as f:
+            prev_st = json.load(f)["stations"]
+        with open(out / "aliases.json", encoding="utf-8") as f:
+            prev_ls = json.load(f).get("line_stations", {}) or {}
+    except (OSError, ValueError, KeyError):
+        pass
+    by_id = {l["id"]: l for l in lines}
+    on_line = {l["id"]: line_stations(l) for l in lines}
+
+    def live_line(lid):
+        seen = set()
+        while lid not in by_id and lid in line_alias and lid not in seen:
+            seen.add(lid)
+            lid = line_alias[lid]
+        return lid if lid in by_id else None
+
+    def resolve_st(sid):
+        seen = set()
+        while sid not in st and sid in station_alias and sid not in seen:
+            seen.add(sid)
+            sid = station_alias[sid]
+        return sid
+
+    out_ls = defaultdict(dict)
+    # Carry forward existing per-line aliases onto live targets first.
+    for old_lid, mp in prev_ls.items():
+        tgt = live_line(old_lid)
+        if not tgt:
+            continue
+        stb = on_line[tgt]
+        for k, v in (mp or {}).items():
+            rv = resolve_st(v)
+            if k not in stb and rv in stb and k != rv:
+                out_ls[tgt][k] = rv
+
+    added = 0
+    for old_lid, a in prev_l.items():
+        tgt = live_line(old_lid)
+        if not tgt or not a.get("sections"):
+            continue
+        stb = on_line[tgt]
+        sta = line_stations(a)
+        for sid in sorted(sta):
+            # Look at the id the app actually has after applying global station aliases.
+            cur = sid if sid in st else resolve_st(sid)
+            if cur in stb or cur in out_ls.get(tgt, {}):
+                continue
+            rec = prev_st.get(sid) or st.get(cur)
+            if not rec:
+                continue
+            is_j = bool(rec.get("j"))
+            best_any, best_nm = None, None
+            for cand in stb:
+                crec = st.get(cand)
+                if not crec or bool(crec.get("j")) != is_j:
+                    continue
+                d = dist_m(rec["x"], rec["y"], crec["x"], crec["y"])
+                if d <= CARRY_LINE_ANY_M and (best_any is None or d < best_any[0]):
+                    best_any = (d, cand)
+                if d <= CARRY_LINE_NAME_M and _names_compat(rec, crec):
+                    if best_nm is None or d < best_nm[0]:
+                        best_nm = (d, cand)
+            hit = best_nm[1] if best_nm else (best_any[1] if best_any else None)
+            if hit and hit != cur:
+                out_ls[tgt][cur] = hit
+                if sid != cur and sid not in stb:
+                    out_ls[tgt][sid] = hit
+                added += 1
+
+    # Flatten chains within each line so migrateRide needs one lookup.
+    clean = {}
+    for lid, mp in out_ls.items():
+        stb = on_line[lid]
+        fixed = {}
+        for k, v in mp.items():
+            seen = {k}
+            while v not in stb and v in mp and v not in seen:
+                seen.add(v)
+                v = mp[v]
+            if k not in stb and v in stb and k != v:
+                fixed[k] = v
+        if fixed:
+            clean[lid] = fixed
+    if clean:
+        tot = sum(len(v) for v in clean.values())
+        log(f"{tot} per-line station aliases across {len(clean)} lines ({added} new) for split "
+            f"interchanges / swapped station ids")
+    return clean
 
 
 def carry_line_aliases(out, lines, line_alias, station_alias, log):
@@ -1634,11 +1785,11 @@ def is_twin(osm_line, reg_line):
 
 
 # Direction parts of an OSM route name: "(行橋 => 延岡)", "(Shibuya -> Chuo-Rinkan)",
-# "（下り）", "(up)", ": 渋谷→押上", and brackets inside them: "(Nishitetsu Fukuoka (Tenjin)
-# => Omuta)".
-_DIR_MARK = re.compile(r"->|=>|→|⇒|↔|<=>|-->|⇄|上り|下り|^\s*(?:up|down|inbound|outbound)\s*$",
+# "（下り）", "（上行）", "(up)", ": 渋谷→押上", " 九峰山->龙泉山", and brackets inside them:
+# "(Nishitetsu Fukuoka (Tenjin) => Omuta)".
+_DIR_MARK = re.compile(r"->|=>|→|⇒|↔|<=>|-->|⇄|上り|下り|上行|下行|^\s*(?:up|down|inbound|outbound)\s*$",
                        re.IGNORECASE)
-_DIR_TAIL = re.compile(r"\s*[:：]\s*[^:：]*(?:->|=>|→|⇒|-->|↔|<=>)[^:：]*$")
+_DIR_TAIL = re.compile(r"(?:\s*[:：]\s*[^:：]*(?:->|=>|→|⇒|-->|↔|<=>)[^:：]*|\s+\S+(?:->|=>|→|⇒|-->|↔|<=>)\S+)$")
 _OPEN, _CLOSE = "(（", ")）"
 
 
@@ -3863,7 +4014,8 @@ def main():
                 gid += 1
         name_border_points(stations, log)
 
-    prev = ROOT / "dist" / "data" / args.region
+    prev_base = os.environ.get("NORITETSU_PREV_DIR")
+    prev = (Path(prev_base) / args.region) if prev_base else (ROOT / "dist" / "data" / args.region)
     out = Path(args.out) if args.out else prev
     (out / "geom").mkdir(parents=True, exist_ok=True)
     # Clear first: a line that existed in the last build and does not now would otherwise
@@ -3888,6 +4040,8 @@ def main():
                                   getattr(split_at_borders, "abroad", None))
     # And line ids the same way, after the stations, whose aliases it reads (B4, 2026-12-02).
     line_alias = carry_line_aliases(prev, lines, line_alias, station_alias, log)
+    # Per-line station swaps (split interchanges where the old station id is still live elsewhere).
+    line_station_alias = carry_line_station_aliases(prev, lines, st, station_alias, line_alias, log)
 
     lines.sort(key=lambda l: (-l["km"], l["id"]))
     idx = {l["id"]: i for i, l in enumerate(lines)}
@@ -3966,8 +4120,11 @@ def main():
     with open(out / "aliases.json", "w", encoding="utf-8") as f:
         # `pieces`: a line split into pieces -> the ids of the pieces split off it, so a ride
         # between two stations of another piece moves there (the app's migrateRide).
+        # `line_stations`: per-line station id swaps where the old station id stayed live on
+        # another line (split interchanges, station renames).
         json.dump({"region": args.region, "stations": station_alias, "lines": line_alias,
-                   **({"pieces": line_pieces} if line_pieces else {})},
+                   **({"pieces": line_pieces} if line_pieces else {}),
+                   **({"line_stations": line_station_alias} if line_station_alias else {})},
                   f, ensure_ascii=False, separators=(",", ":"))
 
     for lid, g in geoms.items():

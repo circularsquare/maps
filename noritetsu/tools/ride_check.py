@@ -84,7 +84,7 @@ class Side:
         self.fold = reg.get("line_aliases", {})
         self.shared = reg.get("shared_lines", {})
         self.lines = defaultdict(dict)            # folded id -> cc -> [line]
-        self.st, self.sal, self.lal, self.pc, self.names = {}, {}, {}, {}, {}
+        self.st, self.sal, self.lal, self.pc, self.ls, self.names = {}, {}, {}, {}, {}, {}
         for cc in ccs:
             base = next((d for d in dirs if (d / cc / "lines.json").exists()), dirs[-1])
             l, s, a = (ld(base / cc / f) for f in FILES)
@@ -92,6 +92,7 @@ class Side:
             self.sal[cc] = a.get("stations", {}) or {}
             self.lal[cc] = {k: self.fo(v) for k, v in (a.get("lines", {}) or {}).items()}
             self.pc[cc] = a.get("pieces", {}) or {}
+            self.ls[cc] = {self.fo(k): v for k, v in (a.get("line_stations", {}) or {}).items()}
             for line in l.get("lines", []):
                 self.names.setdefault(line["id"], (line.get("name_en") or line.get("name") or "", line["km"]))
                 self.lines[self.fo(line["id"])].setdefault(cc, []).append(line)
@@ -186,6 +187,13 @@ def main():
                     to = st[to]
                 if not new.has_line(line, L) and line in ln:
                     line = ln[line]
+                ls = new.ls.get(cc, {}).get(line)
+                if ls and new.has_line(line, L):
+                    adj_l = new.graph(line, L)[0]
+                    if frm not in adj_l and frm in ls:
+                        frm = ls[frm]
+                    if to not in adj_l and to in ls:
+                        to = ls[to]
                 pc = new.pc.get(cc, {}).get(line)
                 if pc and new.has_line(line, L):
                     def on(i):

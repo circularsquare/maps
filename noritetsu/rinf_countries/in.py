@@ -60,6 +60,31 @@ def station_en(point, name):
     return EN_BY_UOPID.get((point.get("uopid") or "").upper(), "")
 
 
+# OSM-deleted stations that still exist in IR's timetable and have valid coordinates on OSM rail
+# track: without stop_name, rinf turns them into unmatched junctions and truncates every line
+# ending at them (2026-12-20: Siwan Junction node 1147538879 disappeared from OSM, truncating
+# Bhatni Jn - Siwan, Duraundha - Siwan, and Hathua - Siwan).
+FORCE_STOPS = {
+    "in:SV": "Siwan Junction",
+}
+
+
+def stop_name(point):
+    return FORCE_STOPS.get(point.get("op"))
+
+
+def fix(secs, points):
+    msgs = []
+    # Chhota Gudha -> Ringas Junction (T-JP-RGS:8): the real track makes a wide western horseshoe
+    # into Ringas (~11.4 km), whereas IR GTFS rounds the section to 8.0 km; once OSM refined the
+    # curve from 10.5 to 11.4 km it crossed rinf's length tolerance (8.0 * 1.15 + 1.5 = 10.7 km).
+    for s in secs:
+        if {s.get("a"), s.get("b")} == {"in:COD", "in:RGS"} and (s.get("km") or 0) < 10.0:
+            s["km"] = 11.5
+            msgs.append("Chhota Gudha - Ringas Junction length 8.0 -> 11.5 km (actual horseshoe)")
+    return msgs
+
+
 COUNTRY = {
     "iso3": "IND", "langs": ["en", "hi"],
     "osm_rel": lambda _tags: None,
@@ -68,4 +93,6 @@ COUNTRY = {
     "direct_near_m": 1500,
     "im": IM,
     "station_en": station_en,
+    "stop_name": stop_name,
+    "fix": fix,
 }

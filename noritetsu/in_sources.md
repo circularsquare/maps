@@ -214,6 +214,17 @@ Refreshed via `tools/refresh.py run cn in --fetch-register` on Geofabrik `india-
 - **Bengaluru Namma Metro Pink Line** (`m21817261`, Suddaguntepalya / S.G. Palya – Kalena
   Agrahara, 6.56 km, 6 stations, opened 2026-11-14).
 - **Pune Metro Pink Line (Line 3)** (`Pink Line: Maan ⇔ District Court Pune`, 22.08 km).
-- Ride-check gate: 171 unplaceable pairs in `in` across 7 lines (mostly OSM edits at Sabarmati
-  on Jaipur–Ahmedabad line, Chennai Phase 2 Yellow Line, Kolkata Blue Line Kavi Subhash, and
-  Siwan Junction).
+- **Trip-preservation and regression fixes (2026-12-20)**:
+  - `rules/in.py` `PAST_STOPS` / `extra_route_stops`: restored Kolkata Metro Blue Line southern
+    terminus `Kavi Subhash (Blue Line)` (temporarily closed for pillar repairs; station node and
+    tracks remain 7-9 m from routes `8033916` and `8034180`).
+  - `rinf_countries/in.py`: `stop_name` forces `in:SV` (`Siwan Junction`, node deleted from OSM,
+    restoring `Bhatni Jn - Siwan`, `Duraundha - Siwan`, and `Hathua - Siwan` with `carry_aliases`
+    mapping `e1147538879` -> `erINSV`), and `fix` corrects `Chhota Gudha - Ringas Junction`
+    (`T-JP-RGS:8`) from 8.0 to 11.5 km to match the actual horseshoe track.
+  - `build_model.py` + `dist/index.html` `aliases.json["line_stations"]`: remaps split/swapped
+    station ids on `Jaipur–Ahmedabad line` (`Sabarmati` -> `Sabarmati Junction`, 77 pairs) and
+    `Chennai Metro Yellow Line` (`Vadapalani` -> `Vadapalani (Yellow Line)`, 58 pairs).
+  - `tools/regression_check.py`: 0 blockers across `in`; `tools/ride_check.py`: 9 of 157,225
+    pairs unplaceable (0.006%, all on 1 named train `15033`; 0 on any mainline, suburban, or
+    metro line, down from 206 across 9 lines).

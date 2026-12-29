@@ -13,6 +13,15 @@ SKIP_ROUTES = {
     21381274, 21381275,     # 地铁 8号线 (m21381276): Shenwai Senior Campus - Xichong short-turn
     # Xi'an Kunming Lake Sightseeing ART (智轨): rubber-tired guided bus tagged railway=tram.
     18140008,               # 昆明池旅游观光智轨线 (m18140009)
+    # Guilin BYD SkyRail demo loop (桂林云轨示范线): test/demonstration monorail, not open transit.
+    10003054, 10003055,     # 桂林云轨示范线 (m10003058)
+    # Hong Kong - Guangzhou HSR OSM duplicate (m21840805 "高速鐵路 高速铁路 High Speed Rail"):
+    # 100% duplicate of CN register line c1d25d1a02a (广深港高速线, 115.4 km, 7/7 stops), missed
+    # by name-based twin merge.
+    *range(21840765, 21840805),
+    # Wuhan Xincheng Express (新城快线) short-turn routes (黄石北<->武汉东, 83.3 km, 4/4 stops
+    # inside full 大冶北<->武汉东 93.2 km routes 23112522/23112523): skip so 新城快线 stays 1 line.
+    23112525, 23112526,
 }
 
 

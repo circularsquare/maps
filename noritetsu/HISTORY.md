@@ -1255,6 +1255,40 @@ my_sources.md, "The East Coast Rail Link" and "The 2026-12-16 extract".
     `artifacts/noritetsu/refresh-2026-12-19/{xian_metro,bengaluru_pink}.png`. Deployed to R2
     2026-12-20 alongside `my` (Malaysia ECRL).
 
+## 2026-12-20: trip-preservation regression audit (`tools/regression_check.py`) and `cn`/`in` drop fixes
+
+After the 2026-12-20 deploy, Anita asked to make zero dropped trips/lines the top refresh gate
+with an automated drop checker plus manual scan (`docs/refresh.md`). Built
+`tools/regression_check.py` (wired into `tools/refresh.py run` and `docs/refresh.md`) covering
+`LINE_GONE`, `LINE_TRUNCATED`, `STATION_SWAP_UNALIASED`, `STOP_DROPPED`, `SPLIT_LINE`,
+`POSSIBLE_DUPLICATE`, `SHORTENED_NON_SERVICE`, `SIZE_OR_CLUTTER_JUMP`, and a `[MANUAL SCAN]`
+list of newly added non-service lines. Auditing `cn,in` against the pre-deploy baseline caught
+37 blockers, fixed cleanly across general + per-country code:
+
+- **General (`build_model.py`, `dist/index.html`, `tools/ride_check.py`, `tests/test_rules.py`)**:
+  - Junction-to-junction aliasing in `carry_aliases` (for `rec.get("j")`).
+  - Per-line station aliases `aliases.json["line_stations"]` (`carry_line_station_aliases` +
+    `migrateRide` in `dist/index.html` + `ride_check.py`) for split interchanges and station
+    swaps where the old station id stayed live on another line (`Sabarmati`, `Vadapalani`,
+    `Xuchang East`, `Xigu`).
+  - `NORITETSU_PREV_DIR` env override in `build_model.py` so fix-up rebuilds carry aliases from a
+    saved pre-deploy baseline rather than an already-overwritten local `dist/data/<cc>`.
+  - `strip_direction`: added Chinese `上行|下行` and space-separated `A->B` tails (merging
+    opposite-direction OSM routes like Optics Valley Sky Rail and Badaling Funicular).
+- **China (`cn_register.py`, `rules/cn.py`)**: metro exclusion (`METRO_NAME`), `绩溪北联络线` ->
+  `宣绩高速线` in `TRACK_OF`, strict vs post-`end_anchors` `extend_ends` (restoring `巴南高速线`,
+  `宇松线`, `新月线`, `嘉峪关环线` without altering existing junctions), and `SKIP_ROUTES` for
+  the HK–GZ HSR duplicate (`m21840805`), Guilin demo monorail, and Wuhan Xincheng Express
+  short-turns.
+- **India (`rules/in.py`, `rinf_countries/in.py`)**: `PAST_STOPS` / `extra_route_stops` keeping
+  Kolkata Metro Blue Line `Kavi Subhash (Blue Line)`, `stop_name` keeping OSM-deleted
+  `Siwan Junction` (`in:SV`) across 3 lines, and `fix` updating `Chhota Gudha - Ringas Junction`
+  from 8.0 to 11.5 km.
+- **Result**: `in` + `my` cleared to **0 blockers** and 0 unplaceable mainline/metro/suburban
+  pairs (9 on 1 named train, down from 206); `cn` cleared from 29 blockers to 4 explained items
+  (unopened Changsha West, suspended Beijing S2 Huangtudian, and 2 single-pair junction curves;
+  74 of 150,181 pairs unplaceable, down from 124). Rebuilt tiles/regions and redeployed to R2.
+
 ## The reader contract's notes, as of 2026-10-01
 
 `HANDOFF.md` keeps the contract itself (what `build()` returns) in short form. The longer notes

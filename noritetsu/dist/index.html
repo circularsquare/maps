@@ -2087,6 +2087,7 @@ const REGISTER_IN = new Set();   // countries whose build has a national registe
 const ALIASES = {};        // cc -> {old station id: new}, for rides saved before a rebuild
 const LINE_ALIASES = {};   // cc -> {OSM line id: the register line it was merged into}
 const LINE_PIECES = {};    // cc -> {line id: ids of the pieces split off it} (aliases.json `pieces`)
+const LINE_STATIONS = {};  // cc -> {line id: {old station id: new}} (aliases.json `line_stations`)
 const LINE_BY_ID = new Map(), SEC_BY_GID = new Map();
 const CLOSED = new Set();  // section gids the register lists but no train runs over
 const OP_EN = new Map();   // raw operator string -> the English name any of its lines gives
@@ -2234,6 +2235,8 @@ function mergeRegion(cc, l, s, f, a, ne, ty) {
   LINE_ALIASES[cc] = {};
   for (const [k, v] of Object.entries((a && a.lines) || {})) LINE_ALIASES[cc][k] = foldLine(v);
   LINE_PIECES[cc] = (a && a.pieces) || {};
+  LINE_STATIONS[cc] = {};
+  for (const [k, v] of Object.entries((a && a.line_stations) || {})) LINE_STATIONS[cc][foldLine(k)] = v;
   // Any source but OpenStreetMap is a register: 'n02' in Japan, 'schienennetz' in Switzerland.
   if (l.lines.some(x => x.src !== 'osm')) REGISTER_IN.add(cc);
   // Line ids folded across countries (LINE_FOLD); `file` keeps the id its geometry is under.
@@ -2729,6 +2732,30 @@ function migrateRide(r) {
       if (nu !== u || nv !== v) { r.via = `${nu}|${nv}`; moved++; }
     }
     if (!LINE_BY_ID.has(r.line) && ln[r.line]) { r.line = ln[r.line]; moved++; }
+    // Per-line station id swaps where the old station id stayed live on another line
+    // (split interchanges, station renames on one line; aliases.json `line_stations`).
+    const ls = (LINE_STATIONS[cc] || {})[r.line];
+    if (ls && LINE_BY_ID.has(r.line)) {
+      const onL = lineStations(LINE_BY_ID.get(r.line));
+      const ml = id => (!onL.has(id) && ls[id] ? ls[id] : id);
+      for (const k of ['from', 'to']) {
+        if (!onL.has(r[k]) && ls[r[k]]) { r[k] = ls[r[k]]; moved++; }
+      }
+      if (r.via) {
+        const [u, v] = r.via.split('|'), nu = ml(u), nv = ml(v);
+        if (nu !== u || nv !== v) { r.via = `${nu}|${nv}`; moved++; }
+      }
+      if (r.cuts) {
+        const out = {};
+        for (const [k, c] of Object.entries(r.cuts)) {
+          if (!Array.isArray(c)) continue;
+          const nc = [ml(c[0]), ml(c[1]), c[2]];
+          if (ml(k) !== k || nc[0] !== c[0] || nc[1] !== c[1]) moved++;
+          out[ml(k)] = nc;
+        }
+        r.cuts = out;
+      }
+    }
     /* A line split into pieces (us_register.split_pieces, aliases.json `pieces`) keeps its id
        on the biggest piece; a ride between two stations of another piece moves to that piece,
        or it would silently stop counting. A whole-line ride stays: it now means the biggest. */
