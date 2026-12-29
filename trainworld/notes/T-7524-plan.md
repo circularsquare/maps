@@ -1,5 +1,7 @@
 # T-7524 plan: the held saves check counts a single track's diagonal onto double track
 
+**Call made mid-build, 12-29 00:15 (orchestrator, answering t7524's question 1):** Yes: the normal filtered test with its own profile and automatic claim, one serial probe thread. The trial counts things, so the profile doesn't matter. Question: "Decision asks release and at most 2 cores. agent_cargo.py test forces profile agent opt-level 1 and claims WANT automatically, worker rules forbid release flags or raw cargo. Which authorized command should run this trial? I prefer the normal filtered test if you approve its profile and automatic claim, with one serial probe thread."
+
 **How such a join opens in an old save (track lead, 12-28). From reading and the count; nothing run. Not ready to build: step 1 first.**
 
 The rule is R13's, no new one: **a single track joins one track of a piece that carries on; changing between that piece's own tracks takes a crossover, a piece you can select and delete.**
