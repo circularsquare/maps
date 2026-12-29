@@ -20,3 +20,7 @@ The model matches `T-8198-review2.md`: `Poly::runs_driving` is the single helper
    - **Player sees:** on an out-and-back line, if a joined stop has different marks per direction (e.g. alight-only outbound, boarding-only return) and the outbound turn is blocked so shift-click skips straight to return-only, the return mark is overwritten with the outbound mark instead of keeping its own.
 
 VERDICT: FIX 1 2 3
+
+## After the mends, 7f6adb53e (12-29)
+
+Neon: points 1 and 3 met. Left on purpose, no player case: two opposite one-way stops within 1 m that belong to different stations, or that sit across a sharp corner, both turn to both ways and both stay. One predicate for facing, joined and as_stop would mend it (review/t8198-neon4.md) if the file is opened again.
