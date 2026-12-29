@@ -10,6 +10,15 @@ Three landings, each its own run. Landing 1 below is split, so the part without 
 2. **T-8250 with the Bus stops row:** steps 4 and 6 (names kept in the save, the crossing street, bus stations and ports follow the Bus stops row). A save level, so it waits for the T-8179 stack. Before it starts, its worker settles the old-save conversion and the crossing test from our road data, and stops with a question if either isn't cheap.
 3. **Landing 2, the list in the name field.** After 1.
 
+**Part 1, settled after the check (notes/T-8227-check.md):**
+
+- **Same name twice:** only when the new station is within 150 m of the real station itself, and your other station within 500 m is nearest to the same one. That keeps two stops in a row on one line from sharing a name, with no rule about lines. The 300 m reach is for a free name.
+- Monorail, rubber-tired metro, maglev and cable cars follow Train and metro stations, 300 m too. Bus stations and ports keep today's order and 150 m until part 2.
+- `nextSuggestion` (the cycle button, StationInspector.tsx) behaves as today until the list replaces it; `endsInStation` and `placeName` stay exported.
+- `namesOut` keeps the position too, so two quick clicks see each other. `NAME_M` stays 150 for its other readers.
+- The settings search aliases for shapes move to the Bullet shapes group.
+- **Done when, part 1:** typecheck, app tests, gates, i18n, one game run (train at 250 m from a real station, a metro stop beside it with the same name, two quick clicks, a tram stop on a street, each choice in the settings, existing names untouched) and a picture of the Defaults area. Nothing from the Rust or bus rows below.
+
 **Context.** [trainworld/TASKS.md:97-102], [trainworld/notes/T-8227.md:112-148], [artifacts/trainworld/review/station-names-design.md:44-96]. Anita's decisions on 12-29 supersede the recommendation against settings.
 
 **Simplest model.** Choose a name once when placing a stop. Keep it with the stop. One function finds nearby names for every kind of stop, both when placing one and when the player asks for suggestions. Nothing recalculates a saved name.
@@ -74,6 +83,10 @@ VERDICT: simplest
 - `trainworld/app/src/map/ferryDraw.ts`
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/context.json`
+- `trainworld/app/src/ui/SettingsSearch.tsx`
+- `trainworld/docs/ui-panels.md`
+- `trainworld/docs/ui-inspectors.md`
+- `trainworld/docs/track-and-service.md`
 
 (part 1 above; the files of the next two, not held yet:)
 
