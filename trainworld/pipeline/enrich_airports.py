@@ -300,6 +300,7 @@ HUB_OD_SHARE = {
     "OTHH": 0.25,  # Doha: 74% transfer (OAG via Gulf Times, 2025)
     "OMDB": 0.5,   # Dubai: 47% connecting (OAG via Gulf Times, 2025)
     "WSSS": 0.7,   # Singapore: no published share found; judgement as Heathrow's
+    "EIDW": 0.95,  # Dublin: 1.7 of 36.43 million transfer (2025, Dublin Airport)
 }
 
 
