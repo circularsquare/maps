@@ -289,6 +289,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8323 [P1] {L:map-look} The map's loading card shows percent and step again (taking, 2026-12-29, agent t8323)
   - Context: Anita 12-29, on the card over the map: 'i only wanted it removed for the one that shows while opening the page and waiting to enter the main menu', and 'undo the change to just say Loading... rather than showing a more specific step'. From T-8226 (338535498).
   - Goal: The card over the map shows its percent and names its step; the one before the main menu shows only the bar
+- T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text
+  - Context: Anita 12-29, with a picture: 'often the bar looks like 95% full but it says like 6 min left', and it 'often flips between' trips here, after your change, and in 356 cities, which 'doesnt always really feel connected to actual player input'. T-7916 mended the loading card's estimate. Her recording logs the bar.
+  - Goal: The bar's fill agrees with its time left, and its text changes only for something the player did or can see
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
