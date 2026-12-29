@@ -149,7 +149,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Your TODO.md, 11-20: "better errand modelling, rather than assigning people to an errands nearby?" Design for you first, since it changes a demand rule.
 - T-3857 [P4] {L:demand-ideas} Sandbox demand scaling control
   - Context: Your TODO.md, 11-20, from player suggestions: "sandbox demand scaling, sandbox border damping controls". Border multipliers are already set in a sandbox's country view (T-4617, 11-28); overall demand scaling is what's left. Design for you first.
-- T-6818 [P3] {L:demand-ideas} Far trips taken from real flights, spread over catchments
+- T-6818 [P3] {L:demand-ideas} {waits:after 0.6, planned with the domestic and trips abroad sessions} Far trips taken from real flights, spread over catchments
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
@@ -220,7 +220,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8213 [P3] {L:other-modes} {waits:T-8181 on master, same drawing code} Cable cars go round at the end station
   - Context: Anita 12-28, after building her first cable cars: a rounded station, and the wire goes round in a half circle past the station's middle with the cabins on it. Drawing only. notes/T-8213-plan.md.
   - Goal: At an end station the wire and the cabins go round a half circle
-- T-8224 [P3] {L:other-modes} Arrival sounds per mode, and a sound for settings clicks
+- T-8224 [P3] {L:other-modes} {waits:Anita picks the sounds herself, reminder 12-29} Arrival sounds per mode, and a sound for settings clicks
   - Context: Anita 12-28: trains keep their sound; ferries, trams, cable cars and buses get their own. Also a UI sound for settings like the track count: 'most ui things should have a sound response.' She finds or makes the sounds herself on 12-29; remind her then. map/stationSound.ts, public/sounds. T-8204 touches the same sound files.
   - Goal: Each of the four modes arrives with its own sound, and most controls answer a click with one
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
@@ -239,7 +239,7 @@ Anita's TODO.md short term, filed 2026-10-27 (night).
   - Context: Design doc in notes/T-1444.md. Your 12-01 call: defer to P4 (long-term feature, like freight and player-built airports).
 Anita's playtest of buses along roads, 2026-10-26 (night), Shenzhen, Bus 13.
 Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
-- T-3413 [P3] {L:community} Save lineage, original author and copies
+- T-3413 [P3] {L:community} {waits:T-4332 (server part)} Save lineage, original author and copies
   - Context: Stage 1 client save lineage, header, snapshot stripping, and tooltips landed after Opus re-review. Stage 2 shonei-server lineage columns wait on T-4332.
   - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
 - T-3850 [P3] {L:community} {waits:built; the switch waits for the release and Anita's yes} Friend requests and messages
@@ -377,9 +377,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8190 [P2] {L:track-rework} Exceptions to track refusals allow only their own case
-  - Context: Scan of 59 saves done 12-28 (notes/T-8190-scan.md). The track lead's plan: one landing, notes/T-8190-plan.md: Construct refuses every kind of fault that drawing refuses, stations included, and one arm of same_fault goes (world/reroute.rs). The rest is closed there with its reasons; rails that jump 3 m at two New York stations are looked at in T-8179.
-  - Goal: Each exception names the one case it allows; everything else is still refused.
 - T-8192 [P2] {L:track-rework} {waits:cloud builder A, branch claude/t-8192} Ramps are laid clear of crossings wherever there is room
   - Context: T-8186 slides the ramps of drawn track off a crossing. Changing a built piece's level, longer ramps for a faster type, moving an end to another level and bridges over water still place ramps without looking, so they are refused beside a junction even with room.
   - Goal: They use T-8186's function. Lands before the update that carries T-8186 goes out.
@@ -409,7 +406,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
 - T-8141 [P2] {L:real-networks} A real network's end track keeps its bends
-  - Context: A traced end track over 6 m off the real line is refused and the real points kept; San Francisco's L runs. Left: Milan's line 3 can't turn back, since its end bends at 13.5 m and the game's minimum is 15 m; the 40 city build shows what else is left. notes/T-8141.md Plan: notes/T-8141-plan-2.md
+  - Context: On master: end track over 6 m off is refused and the real points kept (San Francisco's L runs), and a fallback curve that comes out too tight is tried again at the smallest radius. Left: rebuild Milan and see tram 14 and line 3 run, with end track as long as the real one. Plan: notes/T-8141-plan-2.md
   - Goal: San Francisco's L and Milan's 3 run, with end track as long as the real one
 - T-8191 [P3] {L:real-networks} A line end without room to turn moves farther out
   - Context: Building the 40 cities: Boston's Green-E at Heath Street needs 5 m more, Bucharest 23 at Faur Poarta 4 and one Milan 14 pattern 30 m more, so those lines are left out. An end refused for lack of room could move farther out in the build's second pass. notes/T-8073-build40.md.
@@ -439,7 +436,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search (taking, 2026-12-29, agent t7697e)
-  - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-building, last track-and-service, which splits into seven files.
+  - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture, ui-map, code-map, ui-building. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc) and track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
 - T-7992 [P3] {L:code-health} {waits:cloud builder A has it (claude/t-7992, 100 test files, by its own script)} Take the two unused times out of the line setters
@@ -505,9 +502,6 @@ T-1345's LODES lumps (T-043).
 - T-8039 [P3] {L:region-redraws} Indian zones carry their main town's name
   - Context: Found planning T-8027: many Indian zones carry the name of one small block or tehsil that isn't their main town, such as Airayan (1.8 million people), Bibhutpur (2.8 million), Zikzak, and Chamaria, whose biggest town is Barpeta. The names are plain words, so T-8027's rule for official names doesn't touch them. notes/T-8027-names.md, last paragraph.
   - Goal: Each Indian zone shows the name of the town or district people there would say, and no two share one
-- T-8162 [P2] {L:region-redraws} {waits:world data's word tonight, 12-28 (its big run)} Fill the empty land in Malaysia and Brunei
-  - Context: The rule and both hand edits are in; dry runs give six new zones (1.29M people), and Kuching and Bandar Seri Begawan grow. Left: the live zone plan for Malaysia, both edits, four zone names, one queue job for Malaysia and Brunei, a look at the map (notes/T-8162.md).
-  - Goal: Malaysia and Brunei have no empty land where people live, and no existing zone loses land.
 - T-1258 [P3] {L:jobs-places} Medical sites in China's countryside
   - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
   - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.

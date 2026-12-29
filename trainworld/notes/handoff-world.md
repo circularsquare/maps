@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 9de1da2b-d82e-4d9b-8207-cfddfb0077f1, name world data orch 11, account 1 (app), since 2026-12-28 11:13
-Updated: 2026-12-28 23:10. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
+Updated: 2026-12-29 02:25. The login was switched at 11:09 on 12-28; the session before (01a55796, world data orch 22) is on the old login and can't be messaged. Its work is adopted
 
 State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live: `handoff.py status`, `rebuildq.py status`. Main orchestrator:
 trainworld orchestrator 11, local_0704de1e-5690-4050-9be8-4f618595b97e since 12-28 11:12; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
@@ -20,19 +20,17 @@ Paths below from the maps root; `S` = artifacts/trainworld/scratch/orchestrator/
 **The 1.2 is on master too** (b4fbb1707, rows 3559e5fa3; mult_check PASS: only domestic long trips changed). Start tiers recalculated, no change. **Newest freeze: 20261228-221533** (publishable), given to orchestrator 11 with "synced" at 22:17, so no hold is left. Changelog c139 covers both. Backed up 22:17, disk and Drive.
 
 **Now** (K = artifacts/trainworld/scratch/orchestrator/t8162, P = artifacts/trainworld/scratch/orchestrator/t8110/prep)
-- **T-8162, Malaysia and Brunei: job t8162-malaysia started 23:05**, about 1.5 h (log artifacts/trainworld/rebuildq/t8162-malaysia-20261228-230535.log; orchestrator 11 was told of the start, tell it of the end).
-  Code is on master (9b1c237c9). The live plan has the six zones (huk jea lwa nba skz tbb) and kuh and gad grown, no other row changed; plan before: K/world_plan-before.json. Preflight 0 flags.
-  **Four shown names are not set**: huk Gerik (alias Hulu Perak), lwa Limbang (Lawas), skz Marudi (Subis), tbb Kapit (Tatau). The code guard refuses an orchestrator's edit of app/src/game/zone-names.json although
-  docs/adding-a-country.md gives that file to world data, and landings refuse it too. Her yes is below. The solve may name some by itself (zone-shown.json): look first.
-  After the job: fits and gate, the map, names, freeze, sync, docs/zones.md and data-register.md, strike T-5276 in zone-fixes-by-country.md, changelog item, close the task.
-- **T-8110, airports: the 15 rows are on master** (cdf38d749). Nine of the 13 zones have no res-9 copy and the step refused them; the fix is built in tree t8110b (plan notes/T-8110-plan.md, check passed), reviewed 22:58
-  with three findings, builder resumed 23:03. Then: review again, land, and after the Malaysia job the pass over 13 zones (P/ids_13.txt, market P/market_ids_all13.txt; expected figures P/e_expect.py):
+- **T-8162, Malaysia and Brunei: built** (two runs, 23:05 and 00:52, ended 02:09). All eight zones shipped (huk jea lwa nba skz tbb new, kuh gad grown). Kapit's `water_points_in_water` is relaxed in
+  its plan row with the reason (T-8228 is the general fix). Fits: Malaysia's far share 17.6% -> 17.8%; Brunei 13.0% before and after, approved by me under the 9% rule. The four names are in zone-names.json
+  with the guard's exception, used once and removed. Changelog c157. **Don't build on freeze 20261229-004418 (half-solved Borneo).** Good freeze: **20261229-021047** (publishable, has the names, synced to master); 20261228-221533 is gone.
+  gad and kuh got their airport row in the rebuild (1,960 and 8,105 trips); sib has none yet, so it joins the airport pass.
+- **T-8110, airports: the 15 rows are on master** (cdf38d749). Nine of the 13 zones have no res-9 copy and the step refused them; the fix is built in tree t8110b (plan notes/T-8110-plan.md), reviewed four times, **ready to land once T-7690 is in**
+  (`agent-tree.mjs finish t8110b "..." --left T-8110 "..." --change fix`). Then the pass over 13 zones (P/ids_13.txt, market P/market_ids_all13.txt; expected figures P/e_expect.py):
   backup.py T8110 airports PK,KH,ID,AF,IR,TH,VN,IE,GB,TJ,UZ,KG,SX,MF,OM,TC,GD; `light_pass run --airports-only --ids P/ids_13.txt --steps through,cross`; P/h_countries.py; `light_pass run --ids P/market_ids_all13.txt
   --steps market,trips,gate,freeze`; sync. The gate step needs --airports-only too, else it leaves out the nine zones with no res-9 copy. Sibu (sib) isn't rebuilt by the Malaysia job, so add it to the ids; check that gad got its airport row from its rebuild.
 - **T-7690 (no country's income under 0.02 of the US) lands right after the Malaysia job** (orchestrator 11, 12-28 23:1x): tell it when the job has ended, and start no other queue job or light pass until it says T-7690 is in.
   Then: `start_difficulty.py --tiers` before the next freeze (only Aleppo's label should change); countryIncome.json is no longer a run's output; the next market step redoes every row, so the airport pass's
   market step must cover all zones, not only P/market_ids_all13.txt, and its rows can't be compared digit for digit (South Africa and Lesotho shift slightly). A repair of the live version must not take that commit.
-- **Four Malaysian names: Anita said yes 12-28** (a-2026-12-28-71): after the job ends, use the guard's own exception file (30 min, its message names the path) for these four lines in zone-names.json and nothing else.
 - Then the campus cleanup.
 
 ## Next
