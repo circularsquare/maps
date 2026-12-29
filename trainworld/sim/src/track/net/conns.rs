@@ -260,6 +260,18 @@ impl Network {
         self.next_end = self.next_end.max(self.edge_recs[e as usize].max_end().saturating_add(1));
     }
 
+    pub(crate) fn is_live_joint(&self, n: u32) -> bool {
+        self.node_ok(n) && self.port_count(n) >= 2
+    }
+
+    pub(crate) fn has_unstored_end(&self, n: u32) -> bool {
+        self.node_ends(n).iter().any(|x| x.at.id == 0)
+    }
+
+    pub fn unstored_joint(&self) -> Option<u32> {
+        (0..self.node_count() as u32).find(|&n| self.is_live_joint(n) && self.has_unstored_end(n))
+    }
+
     /// Node `n`'s track ends in port order, each piece's tracks in slot order.
     pub fn node_ends(&self, n: u32) -> Vec<NodeEnd> {
         let p = &self.ports_at(n);
@@ -605,7 +617,7 @@ impl Network {
 
     /// Like `meet_pairs`, skipping loose ends for which `skip_loose(edge << 1 | end, key)` is true.
     pub fn meet_pairs_skip(&self, nodes: &[u32], skip_loose: impl Fn(u32, u8) -> bool) -> MeetPairs {
-        let mut uniq: Vec<u32> = nodes.iter().copied().filter(|&n| self.node_ok(n) && self.port_count(n) >= 2).collect();
+        let mut uniq: Vec<u32> = nodes.iter().copied().filter(|&n| self.is_live_joint(n)).collect();
         uniq.sort_unstable();
         uniq.dedup();
         let mut out = MeetPairs::default();
@@ -690,7 +702,7 @@ impl Network {
     /// One-time load heal for saves below `MET_PAIRS_LEVEL`: pair all meeting ends found by `meet_pairs` and derive.
     pub fn pair_met_ends(&mut self) {
         let nodes: Vec<u32> = (0..self.node_count() as u32)
-            .filter(|&n| self.node_ok(n) && self.port_count(n) >= 2)
+            .filter(|&n| self.is_live_joint(n))
             .collect();
         let met = self.meet_pairs(&nodes);
         if met.pairs.is_empty() {
@@ -781,7 +793,7 @@ impl Network {
     /// - any remaining fresh non-loose track beside placed tracks joins only a free (unjoined, non-loose) rail across
     ///   within `LEAD_M`, or a lone non-branch single across — never merging into an already-joined track of a 2+ piece.
     pub fn store_joins(&self, nodes: &[u32], added: &std::collections::BTreeSet<(u32, u8)>) -> (Vec<(u32, Tracks)>, Vec<(u32, Vec<(u32, u32)>)>) {
-        let mut uniq: Vec<u32> = nodes.iter().copied().filter(|&n| self.node_ok(n) && self.port_count(n) >= 2).collect();
+        let mut uniq: Vec<u32> = nodes.iter().copied().filter(|&n| self.is_live_joint(n)).collect();
         uniq.sort_unstable();
         uniq.dedup();
         let mut next = self.next_end;

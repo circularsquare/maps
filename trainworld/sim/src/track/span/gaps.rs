@@ -1,5 +1,5 @@
-//! T-4514: waits on shared stretches from the real gaps (docs/demand-kernel.md "Lines on one track and stops are one
-//! service", notes/T-4514.md). Where rail lines leave one platform for one platform at the next stop in about the same
+//! Shared waits from actual departures (docs/demand-runtime.md "Station search").
+//! Where rail lines leave one platform for one platform at the next stop in about the same
 //! time (demand's `even_classes`, here by station node), a rider who takes whichever comes waits by the gaps between
 //! their combined departures: the sum of the squared gaps over twice their sum (Anita 11-27). Demand takes it as a
 //! factor on the wait it would have if they were evenly spaced: the gaps' count times the sum of their squares over

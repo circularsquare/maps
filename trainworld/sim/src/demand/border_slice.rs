@@ -1,4 +1,4 @@
-//! Fixed border-commuter slice for cross-border job-magnet hubs (docs/demand-worldwide.md).
+//! Cross-border job centres (docs/demand-rules.md M170–M171, docs/zones.md "4. Commutes between zones").
 //!
 //! Placed before Furness balancing in `demand::joint_solve` from `pipeline/net_commuting.json`:
 //! - Feeder zones `g` in `from_country` within `cut_km` (150 km) of the hub packs are weighted by

@@ -1,8 +1,5 @@
-//! T-279: routed drives between the market's places (pipeline/market_drives.py, docs/regional.md
-//! 5.1): per pair of places on one landmass within 1,500 km, the routed drive's minutes and road km
-//! as ratios to the rule's, and the ferry it takes over open water. A pair with no entry keeps the
-//! rule; the market applies a pair's ratios to each of its zone pairs' own distances, times each
-//! zone's own detour towards the other place (T-2424).
+//! The ratios from `pipeline/market_drives.py` are relative to the base drive, so a
+//! missing entry needs no correction (docs/demand-market.md "Routed drives").
 use super::{Cost, LONG_OCCUPANCY};
 #[cfg(test)]
 use super::FARE_MIN_PER_USD;
@@ -353,7 +350,7 @@ mod tests {
         assert!(Drives::decode(&b[..b.len() - 1], &place_of, 3).is_err());
     }
 
-    /// T-7520 (docs/regional.md "Sites, pairs and what is solved"): a place's detours come with its pack and go with it.
+    /// docs/demand-market.md "Routed drives".
     #[test]
     fn detours_open_and_close_with_their_place() {
         use super::super::tests::{rows_json, world_packs, RULE};

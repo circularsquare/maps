@@ -528,7 +528,94 @@ fn i3_quiet_on_middle_window_split() {
 /// every one breaks I1 at its wrap (as un-mended pre-v0.5 saves do): this test times them and does not judge them.
 #[test]
 fn synthetic_network_lines_hold_and_time() {
-    let w = super::world::TrackWorld::new(super::bench::synth(300.0, 120, 24, 7));
+    use super::net::{EdgeData, Network};
+    use super::params::TrackKind;
+    use super::tracks::Tracks;
+
+    let pairs = |net: &Network, n| {
+        let ports = net.ports_at(n);
+        let ends = net.node_ends(n);
+        let at: Vec<_> = ends.iter().map(|x| x.at).collect();
+        let connected = net.connector(n, &ports, &at, true);
+        let mut pairs = vec![];
+        for (i, a) in ends.iter().enumerate() {
+            for (j, b) in ends.iter().enumerate() {
+                if a.edge < b.edge && connected(i, j) {
+                    pairs.push((a.edge, a.slot, b.edge, b.slot));
+                }
+            }
+        }
+        pairs.sort_unstable();
+        pairs
+    };
+    for beside in [false, true] {
+        let mut net = Network::new(0.0, 0.0, true);
+        let node = |net: &mut Network, x, y| {
+            let n = net.alloc_node();
+            net.set_node(n, Some(NodeData { x, y, level: Lv::of(0), flying: false })).unwrap();
+            n
+        };
+        let joint = node(&mut net, 0.0, 0.0);
+        let mut links = vec![];
+        let mut stops = vec![];
+        for x in [-1000.0, 1000.0] {
+            let mut double = |y| {
+                let other = node(&mut net, x, y);
+                if y == 0.0 {
+                    let mut station = super::tests::station_data(other, 160);
+                    station.upgrades |= super::upgrades::TERMINAL;
+                    net.set_station(other, Some(station)).unwrap();
+                    stops.push(other);
+                }
+                let (a, b) = if x < 0.0 { (other, joint) } else { (joint, other) };
+                let e = net.alloc_edge();
+                net.set_edge(e, Some(EdgeData {
+                    a, b, tracks: Tracks::new(2), pis: vec![], ramps: vec![], built: true, off: false,
+                    kind: TrackKind::Regular, sep: true, day: 0, limit: 0, ramp: 0,
+                    bundle: Default::default(), shift: Default::default(),
+                })).unwrap();
+                e
+            };
+            let first = double(0.0);
+            if beside {
+                links.push((first, double(6.0), 1));
+            }
+        }
+        let mut world = TrackWorld::new(net);
+        super::legacy::lay_bundles(&mut world.net, &links);
+        let line = world.net.alloc_line();
+        let data = super::tests::line_data(&world, &stops, line, Some([2, 1, 0]));
+        let (op, why) = super::wasm::cycle_line(&mut world, line, data);
+        assert!(why.is_none(), "{why:?}");
+        // The ordinary edit would also store joins on the pieces that carry the turnbacks.
+        world.apply_and_derive(op).unwrap();
+        world.reload();
+        let service = |w: &TrackWorld| {
+            let s = &w.svc.lines[line as usize];
+            assert!(s.running);
+            (s.round_trip, s.runs[0].free.duration)
+        };
+        let before = service(&world);
+        assert_eq!(world.net.unstored_joint(), Some(joint));
+        let auto = pairs(&world.net, joint);
+        assert!(!auto.is_empty());
+        world.store_initial_joins().unwrap();
+        assert_eq!(world.net.unstored_joint(), None);
+        assert_eq!(pairs(&world.net, joint), auto);
+        assert_eq!(service(&world), before);
+        world.rebuild_service();
+        assert_eq!(service(&world), before);
+        let stored = super::save::encode(&world.net);
+        world.store_initial_joins().unwrap();
+        assert_eq!(super::save::encode(&world.net), stored);
+    }
+
+    let mut w = TrackWorld::new(super::bench::synth(300.0, 120, 24, 7));
+    assert!((0..w.net.node_count() as u32).any(|n| w.net.is_live_joint(n)));
+    assert_eq!(w.net.unstored_joint(), None);
+    let stored = super::save::encode(&w.net);
+    w.store_initial_joins().unwrap();
+    assert_eq!(super::save::encode(&w.net), stored);
     let lines: Vec<u32> = (0..w.net.line_count() as u32).filter(|&l| w.net.invariant_line(l)).collect();
     assert!(!lines.is_empty());
     let t0 = super::bench::now_ms();

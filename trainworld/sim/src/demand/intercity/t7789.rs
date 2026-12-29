@@ -32,9 +32,8 @@ fn close(x: f64, y: f64) -> bool {
     (x - y).abs() <= 1e-9 * x.abs().max(y.abs())
 }
 
-/// docs/regional.md "Sites, pairs and what is solved": every way of counting a pair's longer trips gives the same trips, for near and faraway pairs, at home and
-/// abroad: zone pairs, places, corridors, closed places, `place_trip_bands`, selections and `zone_legs`, and
-/// the share between zones on two lands. A caller that leaves out `pair_rates` is off once a rate differs by pair.
+/// docs/demand-market.md "The world market". A caller that omits `pair_rates` disagrees
+/// with the other counts once a rate differs by pair.
 #[test]
 fn every_view_of_a_pair_counts_the_same_trips() {
     let mut packs = packs();
@@ -47,7 +46,7 @@ fn every_view_of_a_pair_counts_the_same_trips() {
     check_views(&packs);
 }
 
-/// docs/regional.md "Sites, pairs and what is solved": only domestic faraway arrivals use the destination's th.
+/// docs/demand-market.md "Faraway trips" (M156).
 #[test]
 fn income_draw_changes_only_domestic_faraway_arrivals() {
     let packs = packs();

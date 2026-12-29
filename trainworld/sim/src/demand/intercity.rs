@@ -1,16 +1,8 @@
 //! T-117: the regional market of longer trips and commutes between zones, on the common rail graph.
 //!
-//! T-377 (T-362 stage 3, docs/regional.md 5.1): one world market. Every registered zone is a
-//! *place*; its part of the market is its own pack (`data/packs/<id>.market.json`, written by
-//! pipeline/market_zones.py): its 600 m sites, its 6 km zones and their ground normalisers.
-//! The registry carries a
-//! row per place (the zones' sums, its centre, country, income and landmass, and the trips to each
-//! place under `near_km`), so any pair of places has its trips with no pack open. A market here is
-//! a *composition*: the world rows plus the packs of the places a worker has open; pairs are built
-//! only between 6 km zones some station of its network serves, on one track component, on one
-//! landmass or with air between them. T-378: air is a third mode between far places each with an
-//! airport, by place (the same whatever the network); it is not built, has no capacity and loads
-//! nothing.
+//! A worker can answer place-level queries even for closed packs. Its market combines the
+//! world rows with the packs it has open (docs/demand-market.md "Places and rows").
+//! See docs/demand-market.md "Access and sampling" for which square pairs need a solve.
 //!
 //! A pack in the old single-pack form (`sites` with a market column: test fixtures only) opens as
 //! a closed world over its own zones with the ground curve alone.

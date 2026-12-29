@@ -1,8 +1,6 @@
 use super::*;
 
-// ---------------------------------------------------------------------------------------------
-// The ferry fans (T-2196, T-3892; docs/demand-mode.md): a share of trips count each minute aboard
-// a ferry at `FAN_RIDE_W` of a minute. Each purpose's share is its `purpose::TABLE` row's `fan_share`.
+// docs/demand-runtime.md "Ferry fans" (M129–M130).
 
 pub const FAN_RIDE_W: f32 = 0.1;
 pub const NO_FAN: u16 = u16::MAX;

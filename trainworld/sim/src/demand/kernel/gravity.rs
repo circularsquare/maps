@@ -1027,9 +1027,8 @@ pub fn to_pack_gravity(z: &Zones, g: &Gravity, p: &Params) -> PackGravity {
     }
 }
 
-/// T-1000 (docs/demand-kernel.md 1): the balance's pull cap. A zone's jobs pull workers at most this
-/// many times harder, or more weakly, than their count and distance alone, measured against the
-/// pack's job-weighted geometric mean pull; past it they stay part unfilled, or overfill.
+/// M7 measures pull against the job-weighted geometric mean, so rescaling all
+/// pulls leaves the cap unchanged (docs/demand-runtime.md "Gravity between zones").
 pub const PULL_CAP: f64 = 20.0;
 
 /// Compute one chunk of rows in the Furness row pass, processing 4 rows at a time to share

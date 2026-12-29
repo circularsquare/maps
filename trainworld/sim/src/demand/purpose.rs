@@ -101,8 +101,7 @@ pub struct Purpose {
     /// Few samples a cell (T-142, `Sampling::max_few`): a handful of destinations, or nobody looks
     /// at one cell's trips alone. Each sample costs the same at opening and in `set_network`.
     pub few: bool,
-    /// T-2196, the ferry fans (docs/demand-mode.md): this share of its trips count each minute
-    /// aboard a ferry at `FAN_RIDE_W` of a minute.
+    /// Fraction using the fan choice model (docs/demand-rules.md M129).
     pub fan_share: f32,
     /// The car's weight in its mode choice (time, money and parking alike).
     pub car_mul: f32,

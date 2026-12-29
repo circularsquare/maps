@@ -64,8 +64,19 @@ impl TrackWorld {
         self.apply_rerouted_inner(op, true, false, &[], false, Some(info)).map(|x| x.0)
     }
 
+    /// Raw doubles already run by Auto. Editing here could bend their curves or drop a pair.
+    pub fn store_initial_joins(&mut self) -> Result<(), Vec<Issue>> {
+        let nodes: Vec<_> = (0..self.net.node_count() as u32).collect();
+        let joins = self.store_joins_ops(&nodes, &[]);
+        if !joins.is_empty() {
+            // Fresh doubles copy Auto's pairs exactly, so existing lines keep the same routes and service.
+            self.apply_and_derive_raw(Op::Batch(joins), false)?;
+        }
+        Ok(())
+    }
+
     /// T-6551 (R13): ops storing track-end ids and pairs for any un-id'd track ends at `nodes`.
-    pub(crate) fn store_joins_ops(&self, nodes: &[u32], added: &[Vec<(u32, bool, u8)>]) -> Vec<Op> {
+    fn store_joins_ops(&self, nodes: &[u32], added: &[Vec<(u32, bool, u8)>]) -> Vec<Op> {
         let ends = added.iter().flat_map(|run| LaidEnds::added_ends(run)).collect();
         let (edges, conns) = self.net.store_joins(nodes, &ends);
         let mut ops: Vec<Op> = edges

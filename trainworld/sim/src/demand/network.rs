@@ -709,7 +709,7 @@ mod game_net_tests {
     use serde_json::json;
 
     /// Every network and fare input the game packs reaches its field, and one it gains is refused by name
-    /// (docs/demand-kernel.md "Access and station-to-station times" and "Loading and crowding").
+    /// (docs/demand-runtime.md "Station search" and docs/demand-runtime.md "Loading and crowding").
     #[test]
     fn every_input_is_taken_or_refused() {
         let fare = json!({

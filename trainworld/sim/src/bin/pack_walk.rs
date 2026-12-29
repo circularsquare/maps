@@ -7,7 +7,7 @@
 //! PACK is a finished pack that already has the walking barrier raster (`walk_row`, `walk_x`) and
 //! the `routes` block. Each zone's cells split by bank into at most `--parts` parts (T-700), and
 //! the factor between parts is searched with the game's own walk search (`routes::walk_tables`,
-//! weighted by commuters). OUT gets the factors in the canonical window order (docs/demand.md 4.3),
+//! weighted by commuters). OUT gets the factors in the canonical window order (docs/demand-runtime.md "Routed walking and driving"),
 //! one byte each, `round(64 ln f)`; OUT.part each cell's part, one byte.
 
 use trainworld_sim::demand::{clock::now_ms, kernel, pack, routes};

@@ -336,7 +336,7 @@ fn a_train_slower_than_walking_gets_no_riders_and_a_quicker_one_all() {
 /// A port no commute's strategy is searched to gives the solve no ferry way on from it
 /// (`commute_fans_go_back_by_stations_searched_to`), so the explorer's commute has none either,
 /// though the ferry fans' costs alone would: its chances are those of a city with no ferry
-/// (docs/demand-mode.md "Weights, ferry fans, driving and parking").
+/// (docs/demand-runtime.md "Ferry fans").
 #[test]
 fn a_port_no_commute_is_searched_to_gives_the_explorer_no_ferry_way() {
     let two = |t: f32| [t, 0.0, t, 0.0, t, 0.0, 0.0, t, 0.0, t, 0.0, t];

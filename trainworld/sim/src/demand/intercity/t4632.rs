@@ -1,4 +1,4 @@
-//! docs/regional.md 5.1 The total travel market, then rail's share.
+//! Directed border factors (docs/demand-rules.md M158).
 
 use super::tests::{rows_json, world_packs, RULE};
 use super::*;
@@ -148,7 +148,7 @@ fn a_hand_listed_pack_pair_is_held_at_one_over_its_own_factor() {
     assert_eq!(row(r#"{"AA|CC":[1e6,20,{"p0|p1":1}]}"#).0, base.0);
 }
 
-// docs/regional.md "Sites, pairs and what is solved"
+// docs/demand-rules.md "Between cities" M158.
 #[test]
 fn directed_border_numbers_scale_only_their_pair() {
     let mut p = packs();
@@ -172,7 +172,7 @@ fn directed_border_numbers_scale_only_their_pair() {
     }
 }
 
-// docs/regional.md "Sites, pairs and what is solved"
+// docs/demand-market.md "Nearby trips and borders" (M159–M160).
 #[test]
 fn only_neighbors_abroad_keep_their_border_weight() {
     let p = packs();
@@ -188,7 +188,7 @@ fn only_neighbors_abroad_keep_their_border_weight() {
     }
 }
 
-// docs/regional.md "Sites, pairs and what is solved"
+// docs/demand-rules.md "Between cities" M158.
 #[test]
 fn small_border_numbers_survive_composition() {
     let p = packs();
@@ -198,7 +198,7 @@ fn small_border_numbers_survive_composition() {
     assert!(near(r.bt, 0.00001 * 0.0001 * 1.2, 1e-15));
 }
 
-// docs/regional.md "Sites, pairs and what is solved"
+// docs/demand-market.md "Nearby trips and borders".
 #[test]
 fn border_rule_requires_both_keys_and_square_nonnegative_numbers() {
     let w = world("[]");
@@ -248,7 +248,7 @@ fn a_table_is_composed_without_the_corridor_file() {
     assert_eq!(m.corridors_state(), FILE_OTHER_WORLD);
 }
 
-// docs/regional.md "Sites, pairs and what is solved"
+// docs/demand-market.md "Nearby trips and borders".
 #[test]
 fn bad_tables_are_refused() {
     let p = packs();

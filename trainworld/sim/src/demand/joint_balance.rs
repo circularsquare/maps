@@ -205,7 +205,7 @@ mod tests {
 
     /// Two blocks of 40 zones joined weakly, as packs are: Anderson reaches what plain Furness reaches
     /// after thousands of steps, in a small fraction of them.
-    /// Checks docs/demand-kernel.md "Gravity between zones".
+    /// docs/demand-runtime.md "Gravity between zones".
     #[test]
     fn anderson_matches_long_furness() {
         let n = 80;
@@ -267,7 +267,7 @@ mod tests {
 
     /// T-1000: a far cluster with five times the jobs of its homes. Its columns are held at the
     /// band, short of their jobs; the others share what they leave at one fill; rows exact.
-    /// Checks docs/demand-kernel.md "Gravity between zones".
+    /// docs/demand-runtime.md "Gravity between zones".
     #[test]
     fn pull_cap_holds_far_surplus() {
         let pos: Vec<f64> = (0..40).map(|i| i as f64).chain((0..10).map(|i| 200.0 + i as f64)).collect();
@@ -301,7 +301,7 @@ mod tests {
     /// T-7110: multi-pack unit with many columns at both edges of the 20x pull cap (like
     /// Maharashtra at 5 km reach): safeguarded Anderson settles well inside the step cap and
     /// matches plain Furness's fixed point.
-    /// Checks docs/demand-kernel.md "Gravity between zones".
+    /// docs/demand-runtime.md "Gravity between zones".
     #[test]
     fn many_capped_columns_settle_and_match_furness() {
         let np = 4usize;

@@ -3,7 +3,7 @@
 
 Active degree-granting reporting institutions; degree/certificate-seeking
 undergraduates plus graduates, excluding exclusively distance-education students.
-One enrollment budget per UNITID at its directory coordinate, never per child campus.
+For mergers and campus locations see docs/data-register.md "The United States' sources".
 """
 import hashlib
 import json
