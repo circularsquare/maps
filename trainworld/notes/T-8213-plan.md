@@ -17,43 +17,64 @@ Sketch: `artifacts/trainworld/scratch/t7581/cable/cable-station-2.png` (`loop.py
 ## 1. The way round, in one place
 Past the platform's middle, along the track: **5 m straight on, a half circle from one wire to the other, 5 m straight back.** The wires are 4 m apart (`TRACK_PITCH_M`), so the circle's
 radius is 2 m, its far point is 7 m past the middle, and a 3 m cabin on it stays inside the 10 m half platform. The way is `W = 2 * 5 + 2 * pi`, 16.3 m.
-- Two constants in `params.rs` beside `CABIN_CREEP_M` (the 5 m; the radius is half the pitch), given to the app the way it gets the others (`draw_params` or the generated table).
+- Two constants in `params.rs` beside `CABIN_CREEP_M` (the 5 m; the radius is half the pitch), given to the app in the generated table
+  (`app_tables.rs` to `trackSpecs.ts`): the shaders need them when the page loads, before `draw_params` has come.
 - **`drawn_phases`** (`service.rs`): the last stop's creep runs from `len - h` to `len + W + h` in place of `len + h`, in the same 60 s: 0.6 m/s, the speed of the creep through a middle stop. The
   timetable, the trip's length and the number of cabins don't change.
-- **One function of how far past the end a cabin is**, `roundEnd(past)`: metres ahead of the run's end, the side (1 to -1), and the angle turned (0 to 180 degrees). Straight, then ahead `5 + 2 sin a` and side `cos a`,
-  then straight back. It replaces `TURN_M`, the arithmetic in `profileS` and `turnAt`, and their GLSL copies; `profileS` answers the run's end while the cabin is past it. The run has no samples past its end, so
-  the place is its last point carried on along its last direction. The cabin turns with the wire (its angle is added to its heading), so its filled part keeps its place.
-- Picking, the hover, following a cabin and the guard read `tripAt`, `trainFrame` and `profileS`: list each reader and say it was checked. `goneS` stays.
+- **One function of how far past the end a cabin is**, `roundEnd(past)`, answers four things: where along its run it is drawn, metres ahead of the run's end, the side (1 to -1) and the angle turned:
+
+  | past | along the run | ahead | side | angle |
+  |---|---|---|---|---|
+  | under 0 | len + past | 0 | 1 | 0 |
+  | 0 to 5 | len | past | 1 | 0 |
+  | on the half circle, `a = (past - 5) / 2` | len | 5 + 2 sin a | cos a | a |
+  | then to W | len | W - past | -1 | pi |
+  | over W | len - (past - W) | 0 | -1 | pi |
+
+  The last row matters: on its way back past the middle a cabin is on its run again, so it follows a platform that bends and meets the next trip's start (`h` along) without a jump.
+  It replaces `TURN_M`, the arithmetic in `profileS` and `turnAt`, and their GLSL copies. The run has no samples past its end, so `ahead` goes along its last direction.
+  **Run 1 comes to its end against the row's direction**: `ahead` is + for run 0 and - for run 1, and the angle turns the matching way. The cabin's heading gets the angle added, so its filled part keeps its place.
+- Three places apply it: `TRAIN_VS`, `tripAt`'s `point` (`networkEval.ts`) and **`PROBE_VS`**, which `checkPrecision` (`main.ts`) holds against `tripAt`; without it there the check would report up to 7 m on cabins.
+- Picking, the hover, following a cabin and the guard read `tripAt`, `trainFrame` and `profileS`: the check went through each (`pick.ts` and `trainCull.ts` have the margin, `trainGuard.ts` skips cabins). `goneS` stays.
 
 ## 2. The wire follows it
-- Each of the two wires gets the 5 m and its half of the circle; the two meet at the far point with the round caps every stroke has. So each stays its own track's row and no new kind of stroke is needed [I].
-- **The line** goes round at its last stop at each end, wherever that is (block (b) in `wasm/polylines.rs`, which skips a cable today: "nothing of the line lies beyond it").
-- **The bare wire** goes round at a station with nothing beyond it, and no longer runs on to the platform's end. A cable's end with no station, and a middle station, stay as they are. If a line ends at a middle
+- **Two pieces: the 5 m straight, and the half circle.** The straight is the two tracks' own rows carried on, a pair like the rest of the wire. The half circle is **one single stroke** of about 17 points from the end of one wire to the
+  end of the other, with a single wire's width. Not the pair narrowed to nothing: a pair's thickness is measured across the track, so the wire would thin out toward the far point [I, from the stroke shader].
+  It needs no merging far out: it is 4 m across, under 2 px from zoom 16 down, and lies under the merged wire's round end.
+- **The line** goes round at its last stop at each end, wherever that is (`wasm/polylines.rs`): block (b), which skips a cable
+  today, takes it with its window cut at 5 m; the half circle is added after the groups as one more `LINE_STROKE` row without `LINE_PAIR`, with the flags of the row it ends.
+- **The bare wire** goes round at a station with nothing beyond it, and no longer runs on to the platform's end. A cable's end with no station, and a middle station, stay as they are. Its two drawn rails end at 5 m, and the half circle goes in
+  the piece's own list of extra strokes (`LanePoints.more`, `networkEdges.ts`), its points from the same function in the simulation. The rails the simulation works with stay whole. If a line ends at a middle
   station its color goes round there and the bare wire runs on.
-- The same `5` and radius, from the same constants. About 8 points to a half circle, kept by T-8181's rule for a cable's points.
-- Colored, bare, planned, selected and dimmed alike. Zoomed out, the two wires merge as they do now and the round goes with them.
+- One function in the simulation gives the half circle's points for both, from the two constants. T-8181's rule keeps them all.
+- Colored, bare, planned, selected and dimmed alike. Zoomed out, the two wires merge as they do now.
 - The simulation's rail, the platform and the station's length stay straight.
 
-**Check first:** part 2 for one end, one picture at zoom 14, 16 and 18. If the pair's own drawing pulls the half circles apart or doubles them, stop and report with the picture.
+**Check first:** part 2 for one end, one picture at zoom 14, 16 and 18. If the half circle doesn't meet the wires, or shows as a knob on the merged wire further out, stop and report with the picture.
 
 ## 3. The rounded station
 - A cable car station's box has rounded corners, **0.42 of its half width** (70% of the first sketch's 0.6). All cable stations, middle ones too.
 - One flag beside `ST_TRAM` in `stationGeometry.ts`, set from the station's own track kind (never its size), and one function for the corner, 0 for every other station.
-- Every place that draws or measures the box takes it: `boxSdf` in the station shader (rim, white, waiting riders), the selection outline, `demandOverlay.ts`, the hover, the ghost while placing (`stationShape`,
-  `stationTool.ts`), the move preview (`movePlan.ts`). The pale platforms inside are cut to the white shape, or their corners would cross the rim. Clicking may keep the square.
+- Every place that draws or measures the box takes it: `boxSdf` in the station shader (rim, white, waiting riders); the selection's outline (`SEL_FS`), whose packed shape is full, so `drawGlow` (`rendererDraw.ts`) gets one more
+  texel; `CUT_FS` (`demandOverlay.ts`); the hover; `stationShape` and `stationPath` (`stationGeometry.ts`: straight segments today, rounded corners now), so the ghost and the move preview (`movePlan.ts`) follow.
+- The flag goes wherever `ST_TRAM` does: `networkStations.ts` 593's mask, `lineAhead.ts` 311, `stationAhead.ts` 63. Without it a station would flash square for a moment after a click.
+- The pale platforms on the map are already cut to the white by the stencil. The ghost's (`platformStripPath`, `stationTool.ts`) are not: clip them to its outline. Clicking may keep the square.
 - The waiting room joins at the middle of a side, which stays straight. Zoomed-out dots stay.
 
 ## Not done, and why
 - Cheaper cables in hills: Anita asked and took it back the same evening ("lets not do the -0.1x thing").
 
 ## Tests
-- Extend `t7883_cabins_go_round_at_both_ends` (R115): the drawn way ends at `len + W + h` and the next trip starts there, `h` along the other wire. **Its expected `len + h` changes, approved by this plan.**
-- `networkEval.test.ts`: the TS and GLSL `roundEnd` agree; no jump in place or heading over a whole turn into the next trip (under 0.3 m between two steps of 0.25 s).
-- In one test over both: at every point past the end the cabin's middle is within 0.05 m of its wire.
+- Extend `t7883_cabins_go_round_at_both_ends` (`wasm/tests/fleet_tests.rs`, R115): the drawn way ends at `len + W + h` and the next trip starts there, `h` along the other wire. **Its expected `len + h` changes, approved by this plan.** And: the half
+  circle's points start and end on the two rails, 5 m past the stop, and lie 2 m from its middle.
+- Extend `app/src/map/networkEval.test.ts`: the TS and GLSL `roundEnd` agree at every row of the table; `roundEnd` goes round the same circle within 0.05 m; for both runs, on a straight and on a bent platform, no jump in place or heading over a whole turn into the next
+  trip (under 0.3 m between two steps of 0.25 s). So the cabin is on its wire, each side held to the same two constants.
 
 ## Done when
-`agent_cargo.py test --full`; `agent_cargo.py wasm`; `npm run check --prefix trainworld/app`; the tests above; `node trainworld/checks/gates.mjs --change feature`. One game run: pictures of an end station at zoom 15, 17 and 19 with cabins on the
-loop, a middle station, a planned one, one selected, dark theme, and the ghost. No benchmarks.
+Budget row: App logic, with the Rust tests for the drawing rows; no benchmarks. `agent_cargo.py test --full`; `agent_cargo.py test write_track_specs --ignored`; `agent_cargo.py wasm`; `npm run check --prefix trainworld/app`;
+`npm run test:ts --prefix trainworld/app src/map/networkEval.test.ts`, the same for `src/map/stationWidth.test.ts`; `node trainworld/checks/gates.mjs --change feature`.
+One game run on a new game, a cable of 3 stops with a line on it and one without, drawn the player's way: an end station at zoom 14, 15, 17 and 19 with cabins on the loop, a middle station, a planned one, one selected, dark theme, the ghost, and `checkPrecision`'s figure.
+If it doesn't show in 2 runs, stop and report the shape you need.
 
 Docs: `ui-map.md` "Cable cars" (where a cabin turns, the round station), `track-and-service.md` "A cable". No text a player reads. No changelog line: cable cars are new in 0.6.
 
@@ -62,6 +83,13 @@ Docs: `ui-map.md` "Cable cars" (where a cabin turns, the round station), `track-
 - `trainworld/sim/src/track/service.rs#drawn_phases`
 - `trainworld/sim/src/track/wasm/polylines.rs#*`
 - `trainworld/sim/src/track/wasm/tests/fleet_tests.rs#*`
+- `trainworld/sim/src/track/wasm/snapshot.rs#*`
+- `trainworld/sim/src/app_tables.rs#*`
+- `trainworld/app/src/game/trackSpecs.ts#*`
+- `trainworld/app/src/map/networkEdges.ts#*`
+- `trainworld/app/src/map/rendererDraw.ts#drawGlow`
+- `trainworld/app/src/map/lineAhead.ts#*`
+- `trainworld/app/src/map/stationAhead.ts#*`
 - `trainworld/app/src/map/trainEval.ts#*`
 - `trainworld/app/src/map/networkEval.ts#*`
 - `trainworld/app/src/map/networkEval.test.ts#*`
@@ -74,3 +102,8 @@ Docs: `ui-map.md` "Cable cars" (where a cabin turns, the round station), `track-
 - `trainworld/app/src/map/movePlan.ts#*`
 - `trainworld/docs/ui-map.md`
 - `trainworld/docs/track-and-service.md`
+
+## The check's points (notes/T-8213-check.md)
+All taken but one: it asked for the line's half circle as a paired row that narrows, so that it merges far out. That thins the wire at the far point; a single stroke does not, and is too small to need merging. "Check first" in part 2 looks at exactly that.
+
+VERDICT: simplest
