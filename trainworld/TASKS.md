@@ -473,6 +473,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer
   - Context: T-8333 package C, 12-29: what T-8310 leaves of the pointer's 20% of long frames; its first step measures. After T-8310 and T-8181.
   - Goal: Marks, trains and junctions under the pointer come from an index, none from a walk of all
+- T-8338 [P2] {L:edit-speed} Profit colors no longer stutter while trips come in
+  - Context: T-8267, 12-29: in the Profit coloring every trip result works out the money of all track again, 55-138 ms, 22 times in 3.5 s on Anita's save.
+  - Goal: At most one full count every 3 s while results arrive, the last one always counted
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
