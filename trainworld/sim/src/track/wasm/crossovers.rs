@@ -11,7 +11,7 @@ use crate::track::net::{path_dir, path_edge, path_key, path_part, EditFrom, Path
 pub(super) use manual_crossover::{invert_map, xo_room, ChainSeg, ManualCrossoverReq, NodeEnd, XoCut, XoEnd};
 use manual_crossover::{XoCuts, XoSingle};
 pub(super) use turns::CycleInput;
-pub(super) use turns::{CycleSeed, Laid, LayErr, MidRun, Relay};
+pub(super) use turns::{CycleSeed, EndWays, Laid, LayErr, MidRun, Relay};
 
 #[derive(Default)]
 pub(super) struct MovedCrossovers {
@@ -313,9 +313,9 @@ impl TrackApi {
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
         // Removals never refuse for NoRoomForCrossovers (notes/T-5416.md §2.3).
         let refuse_room = !removal && enabled && (!self.w.net.line_ok(id) || self.line_cycle_closes(id));
-        let old_xos = if enabled && self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
+        let old_xos = if is_rail && self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
         let from = self.w.net.edit_from(id);
-        let before = self.w.net.line_ok(id).then(|| self.w.net.line_runs(id).clone()).unwrap_or_default();
+        let before = self.end_ways(id);
         let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
         let Some(base_inv) = base_inv else {
             let sent = base_ops.last().cloned();
@@ -325,7 +325,11 @@ impl TrackApi {
                     return Err(why);
                 }
             }
-            return self.commit_turnback_op(id, base_op, kind);
+            let op = self.with_cleanup(&base_op, &old_xos);
+            return match op.map(|op| self.commit_turnback_op(id, op, kind)) {
+                Some(Ok(0)) => Ok(0),
+                _ => self.commit_turnback_op(id, base_op, kind),
+            };
         };
         let sent_unrouted = self.w.net.line_path(id).is_empty() && CycleInput::line(&self.w.net, id, crate::track::net::View::Planned).is_some();
         let mut laid = Laid { sketched: vec![base_inv], from, ..Laid::default() };
@@ -387,14 +391,14 @@ impl TrackApi {
 
     /// With turnbacks off, a platform added at a line's end that trains have no way in or out of gets an offer of the
     /// crossovers it needs: `NeedCrossovers`, or `NoRoomForCrossovers` where they don't fit. None where it needs none.
-    fn offer_way_to_platform(&mut self, id: u32, base_op: &Op, edit: PendingLineEdit, from: EditFrom, before: &crate::track::runs::Runs) -> Option<Issue> {
+    fn offer_way_to_platform(&mut self, id: u32, base_op: &Op, edit: PendingLineEdit, from: EditFrom, before: &[Option<EndWays>; 2]) -> Option<Issue> {
         let inv = self.w.sketch(base_op.clone(), false).ok()?;
         let Some(station) = self.lit_without_way(id, before) else {
             self.w.unsketch(inv);
             return None;
         };
         let mut laid = Laid { sketched: vec![inv], from, ..Laid::default() };
-        self.ensure_terminal_scissors(id, false, View::Planned, &mut laid);
+        self.ensure_terminal_scissors(id, |n| n == station, false, View::Planned, &mut laid);
         let fits = self.lit_without_way(id, before).is_none() && laid.specs.len() == laid.singles.len();
         let price = self.price_laid(&mut laid, fits);
         if !fits {
@@ -407,28 +411,24 @@ impl TrackApi {
     /// Sketch `base_op`, clean up any blueprint auto crossovers in `old_xos` left unneeded, and commit both as one
     /// batch (falling back to `base_op` alone if the combined batch fails).
     pub(super) fn run_and_clean(&mut self, base_op: Op, old_xos: &[u32]) -> u32 {
-        if !old_xos.iter().any(|&xo| self.is_blueprint_turnback(xo)) {
-            return self.run_answered(base_op);
+        match self.with_cleanup(&base_op, old_xos).map(|op| self.run_answered(op)) {
+            Some(0) => 0,
+            _ => self.run_answered(base_op),
         }
-        let Ok(base_inv) = self.w.sketch(base_op.clone(), false) else {
-            return self.run_answered(base_op);
-        };
-        let mut sketched = vec![base_inv];
-        let mut extra_ops: Vec<Op> = vec![];
-        self.sketch_cleanup_turnbacks(old_xos, &mut sketched, &mut extra_ops);
+    }
+
+    /// `base_op` and the removal of the blueprint auto crossovers in `old_xos` it leaves unneeded; None where it leaves none.
+    fn with_cleanup(&mut self, base_op: &Op, old_xos: &[u32]) -> Option<Op> {
+        if !old_xos.iter().any(|&xo| self.is_blueprint_turnback(xo)) {
+            return None;
+        }
+        let mut sketched = vec![self.w.sketch(base_op.clone(), false).ok()?];
+        let mut all = vec![base_op.clone()];
+        self.sketch_cleanup_turnbacks(old_xos, &mut sketched, &mut all);
         for inv in sketched.into_iter().rev() {
             self.w.unsketch(inv);
         }
-        if extra_ops.is_empty() {
-            return self.run_answered(base_op);
-        }
-        let mut all = vec![base_op.clone()];
-        all.extend(extra_ops);
-        let r = self.run_answered(Op::Batch(all));
-        if r != 0 {
-            return self.run_answered(base_op);
-        }
-        r
+        (all.len() > 1).then_some(Op::Batch(all))
     }
 
     /// T-4798: run `remove_line` for a rail/tram line, removing any blueprint turnback crossovers left unused by it.
@@ -568,7 +568,7 @@ impl TrackApi {
         if on {
             for l in lines {
                 let built = self.line_turns(l).iter().filter(|n| stations.contains(&n.station)).all(|n| self.w.net.station_built(n.station));
-                self.ensure_terminal_scissors(l, built, View::Planned, &mut laid);
+                self.ensure_terminal_scissors(l, |_| true, built, View::Planned, &mut laid);
                 self.write_cycle_runs(l, false, View::Planned, &mut laid, &mut None);
             }
         } else {
@@ -990,22 +990,16 @@ impl TrackApi {
         let Some((id, mut d)) = build_pending_line(&self.w.net, &offer.edit, &laid) else { return abort(self, laid) };
         self.w.net.fit_kind(id, &mut d);
         let line_op = Op::Line { id, data: Some(d) };
+        let old_xos = if self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
+        let Ok(inv) = self.w.sketch(line_op.clone(), false) else { return abort(self, laid) };
+        laid.sketched.push(inv);
+        laid.ops.push(line_op);
         if self.turnbacks_enabled() {
-            let old_xos = if self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
-            let Ok(inv) = self.w.sketch(line_op.clone(), false) else { return abort(self, laid) };
-            laid.sketched.push(inv);
-            laid.ops.push(line_op);
             let _ = self.lay_edit(id, false, &mut laid, None);
-            self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         } else {
-            if let Ok(inv) = self.w.sketch(line_op.clone(), false) {
-                laid.sketched.push(inv);
-                laid.ops.push(line_op);
-                self.pick_free_platforms(id, &mut laid);
-            } else {
-                laid.ops.push(line_op);
-            }
+            self.pick_free_platforms(id, &mut laid);
         }
+        self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
         let broken = |w: &crate::track::world::TrackWorld| w.net.line_ok(line) && w.net.line_broken[line as usize];
         let r = self.commit(Op::Batch(std::mem::take(&mut laid.ops)), EditMode::free(false));

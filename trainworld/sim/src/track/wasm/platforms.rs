@@ -8,7 +8,7 @@ use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::hover::Pointed;
 use crate::track::net::{At, EditFrom, HopBounds, LineView, PathEntry, RouteCost, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
-use crate::track::runs::{PathHint, RunStop, Runs, autofill, exact_closed, lap_start, matches_plat, serve_walk, stand_list};
+use crate::track::runs::{PathHint, RunStop, Runs, autofill, exact_closed, lap_start, matches_plat, run_after, serve_walk, stand_list};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 pub(super) const NO_PLACE: f64 = 255.0;
@@ -132,13 +132,13 @@ impl TurnEnd {
         }
         let back = d.back.as_ref().map_or(&[][..], |b| &b.path);
         let paths = [d.path.as_slice(), back];
-        // (a line without a route turns where it ends)
-        let turns = |r: usize| paths[r].last().zip(paths[1 - r].first()).is_none_or(|(&a, &b)| net.turns_back(a, b));
+        // (a line without a route turns where it ends, and one with several platforms there has them where its trains turn past it too)
+        let turns = |r: usize| paths[r].last().zip(paths[run_after(d.balloon(), r)].first()).is_none_or(|(&a, &b)| net.turns_back(a, b));
         let made = crate::track::net::made(d);
         let visits: Vec<(usize, usize)> = (0..2)
             .filter(|&r| {
                 let run = made[r];
-                run.len() >= 2 && run.last().is_some_and(|x| x.node == s && x.side == side) && (d.balloon() || !exact_closed(run)) && turns(r)
+                run.len() >= 2 && run.last().is_some_and(|x| x.node == s && x.side == side) && (d.balloon() || !exact_closed(run)) && (turns(r) || run.last().is_some_and(|x| x.lit != 0))
             })
             .map(|r| (r, made[r].len() - 1))
             .collect();
@@ -1705,7 +1705,11 @@ fn station_platforms(
     mut against: Option<&mut Vec<f64>>,
 ) {
     let n = d.stops.len();
-    for &side in platform_sides_for(net, s, d.exact) {
+    // (a line's end has a button on each platform its trains may turn back on, though they come in along one track only)
+    let shown = platform_sides_for(net, s, d.exact);
+    let ends = runs.into_iter().filter_map(|run| run.last()).filter(|x| x.node == s && !shown.contains(&x.side)).map(|x| x.side);
+    let ends: Vec<u8> = ends.filter(|&side| TurnEnd::at(net, d, s, side).is_some_and(|end| end.places.len() > 1)).collect();
+    for &side in shown.iter().chain(ends.first()) {
         let Some(h) = heading(net, s, side) else { continue };
         let row = |on: bool, place: f64, across: f64, pin: f64| {
             let promotes = on && promoted_stand_in(net, d, s).is_some();
