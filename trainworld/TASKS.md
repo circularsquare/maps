@@ -106,6 +106,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8313 [P3] {L:edit-speed} {waits:after T-8310, which takes most of its frames} Traffic view and trip results don't stall the map
   - Context: T-8267, causes 5, 7 and the rest of 6: fresh riders bring a whole new network in the Traffic view (seen once), trip results are added up on the main thread in 40-117 ms bursts, and four readers each pick under the pointer (6 ms a move).
   - Goal: No frame over 50 ms from these on the North America save
+- T-8326 [P2] {L:edit-speed} Hovering with the track tool lists only the touched lines
+  - Context: T-8252's world/impact.rs served_stations lists every line's stops before each hover, about 2.8M instructions (a millisecond) more on the big save: open, crossing, busway and delete hover up to +13%. Anita feels big saves are choppy. T-8273 changes the same function.
+  - Goal: The hover steps of edit-work are back at their figures from before T-8252, with the same notices
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
