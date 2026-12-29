@@ -225,13 +225,14 @@ impl RailCentre {
 
 /// A drawn lead link: along `piece`, from its end `end` (0 a, 1 b) at `node`, from the track at offset `from`
 /// at the node to the one at `to` (metres, `Track::off`); `single` the piece across it serves (a single, or one of a
-/// multi-track junction's pieces), `track` that piece's track it leaves from.
+/// multi-track junction's pieces), `track` that piece's track it leaves from, `to_track` the track on `piece` it reaches.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lead {
     pub node: u32,
     pub piece: u32,
     pub single: u32,
     pub track: TrackId,
+    pub to_track: TrackId,
     pub end: u8,
     pub from: LineOff,
     pub to: LineOff,

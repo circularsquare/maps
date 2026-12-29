@@ -80,21 +80,23 @@ fn sample_mid(net: &Network, a: &LineRow, b: &LineRow, mut ss: Vec<f64>, backwar
     ss.len()
 }
 
-/// A lead's points (`Lead`): along its piece from the node over `lead_len`, its offset moving evenly from `from` to `to`; how many.
+/// A lead's points (`Lead`): along its piece from the node over `lead_len`, matching `Rail::off_at` (`stored_at(s)` of
+/// the reached track plus `(from - to)` fading to 0 over `reach`) so lead, line and cut track meet exactly; how many.
 fn lead_into(net: &Network, l: &Lead, out: &mut Vec<f64>) -> usize {
     let e = l.piece;
     let len = net.edge_len[e as usize];
     let start = net.port_s(l.node, e << 1 | l.end as u32);
     let sign = if l.end == 0 { 1.0 } else { -1.0 };
     let reach = lead_len(if l.end == 0 { len - start } else { start });
+    let rail = net.track_rail(l.to_track);
     let mut ds: Vec<f64> = render_chainages(net.edge_pieces(e), net.edge_vert(e)).into_iter().map(|s| sign * (s - start)).collect();
     ds.extend((0..=(reach / OFFSET_STEP_M).floor() as usize).map(|j| j as f64 * OFFSET_STEP_M));
     let ds = spaced(0.0, reach, ds);
     for &d in &ds {
         let s = start + sign * d;
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), s);
-        let f = if reach > 0.0 { d / reach } else { 1.0 };
-        let o = (l.from + LineOff::left(l.to.gap(l.from) * f)).own_line_m() * net.k_at(y);
+        let f = if reach > 0.0 { 1.0 - d / reach } else { 0.0 };
+        let o = (rail.stored_at(s) + LineOff::left(l.from.gap(l.to) * f)).own_line_m() * net.k_at(y);
         out.extend([x - th.sin() * o, y + th.cos() * o, geom::height_at(net.edge_vert(e), s)]);
     }
     ds.len()
@@ -133,12 +135,29 @@ pub(super) fn rail_polylines_in(net: &Network, pieces: &[u32]) -> Vec<f64> {
             rows.extend([e as f64, t.0 as f64, tr.key as f64, slot, tr.way as f64, RAIL_TRACK, n, built, kind, first, count as f64]);
         }
     }
+    let track_built = |t: TrackId| {
+        let tr = net.track(t);
+        net.edge_ok(tr.piece) && net.edge_built[tr.piece as usize]
+            && !net.edge_recs[tr.piece as usize].recs().iter().any(|r| r.key == tr.key && r.planned)
+    };
+    let lead_built = |l: &Lead| track_built(l.track) && track_built(l.to_track);
     for l in leads.iter().filter(|l| pieces.binary_search(&l.piece).is_ok()) {
         let e = l.piece as usize;
-        let built = net.edge_built[e] && net.edge_ok(l.single) && net.edge_built[l.single as usize];
+        let built = lead_built(l);
+        // A lead closes its target track's end when every track that end moves to arrives over a lead along this piece
+        // (and on a built track, only built leads close it so it keeps its end until Construct).
+        let target_built = track_built(l.to_track);
+        let reached = net.reached_tracks(l.node, l.piece, l.end, l.to_track);
+        let closes = !reached.is_empty() && reached.iter().all(|&other| {
+            leads.iter().any(|m| {
+                m.node == l.node && m.piece == l.piece && m.end == l.end && m.to_track == l.to_track && m.track == other
+                    && (!target_built || lead_built(m))
+            })
+        });
+        let closed_key = if closes { net.track(l.to_track).key as f64 } else { -1.0 };
         let first = (pts.len() / PT_STRIDE) as f64;
         let count = lead_into(net, l, &mut pts);
-        rows.extend([l.piece as f64, l.single as f64, -1.0, -1.0, 0.0, RAIL_LEAD, net.edge_tracks[e] as f64, built as u8 as f64, net.edge_kind[e] as u8 as f64, first, count as f64]);
+        rows.extend([l.piece as f64, l.single as f64, closed_key, -1.0, l.end as f64, RAIL_LEAD, net.edge_tracks[e] as f64, built as u8 as f64, net.edge_kind[e] as u8 as f64, first, count as f64]);
     }
     packed(rows, RAIL_STRIDE, pts)
 }
@@ -258,11 +277,9 @@ pub(super) fn path_entries<'a>(
 /// lead reaches, the line's trains run over the lead: that end moves onto the track it leaves from.
 fn lead_ends<'a>(leads: &[Lead], mut rail: Rail<'a>, across: [Option<TrackId>; 2]) -> (Rail<'a>, u8) {
     let mut moved = 0;
-    let len = rail.len();
     for k in 0..2 {
         let Some(nb) = across[k] else { continue };
-        let at = rail.stored_at(k as f64 * len);
-        if let Some(l) = leads.iter().find(|l| l.piece == rail.e && l.end as usize == k && l.track == nb && (l.to.gap(at).abs() < 0.5 || l.to.gap(rail.own).abs() < 0.5)) {
+        if let Some(l) = leads.iter().find(|l| l.piece == rail.e && l.end as usize == k && l.track == nb && rail.net.track(l.to_track).key == rail.key) {
             rail = rail.moved_to(k, l.from);
             moved |= 1 << k;
         }

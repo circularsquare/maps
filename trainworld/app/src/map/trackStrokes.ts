@@ -170,12 +170,6 @@ export class StrokeBuilder {
     }
     return d;
   }
-  static worldStrokes(calls: Parameters<StrokeBuilder["add"]>[]): Strokes<Float64Array> {
-    const b = new StrokeBuilder();
-    b.seg = new Float64Array(0);
-    for (const call of calls) b.add(...call);
-    return b.finish(b.seg);
-  }
   build(): Strokes {
     return this.finish(this.seg as Float32Array);
   }
@@ -443,7 +437,7 @@ export function previewMarks(pts: ArrayLike<number> | readonly ArrayLike<number>
 }
 
 /** Shared rail-drawing constants owned by `sim/src/track/params.rs` (`TrackApi.draw_params`, T-5171): half the track
- * pitch, and how far a single-lead link runs along its double (`leadStrokes`). */
+ * pitch, and how far a single-lead link runs along its piece. */
 export let HALF_GAP_M = 2;
 export let TAPER_M = 40;
 export let PAIR_COVER_M = 7;

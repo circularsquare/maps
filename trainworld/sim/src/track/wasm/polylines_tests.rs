@@ -456,6 +456,15 @@ fn single_track_with_loops_joins_and_stands_on_its_rails() {
         a.w.net.derive(&t);
         let leads = a.w.net.leads_at(&pieces);
         assert!(leads.len() == moves.len() && leads.iter().all(|l| l.piece == on), "one lead a move: {leads:?}");
+        // T-8172: with one move or both, every lead names the track it reaches and its joint end.
+        let rv = a.rail_polylines();
+        let (rs, _) = unpack(&rv, RAIL_STRIDE);
+        let lead_rows: Vec<_> = rs.iter().filter(|r| r[5] == RAIL_LEAD && r[0] == on as f64).collect();
+        assert_eq!(lead_rows.len(), leads.len(), "lead rows on {on}: {lead_rows:?}");
+        for (l, r) in leads.iter().zip(&lead_rows) {
+            assert_eq!(r[2], a.w.net.track(l.to_track).key as f64, "closed key on {on}: {r:?}");
+            assert_eq!(r[4], l.end as f64, "closed end on {on}: {r:?}");
+        }
     }
     for (x, name) in [(500.0, "West"), (3500.0, "East")] {
         let e = edge_over(&a, x);
@@ -488,6 +497,41 @@ fn single_track_with_loops_joins_and_stands_on_its_rails() {
             }
         }
     }
+
+    // T-8172: a single joined to a double that carries on closes no track (both double tracks meet directly); once the
+    // continuing double is removed, the remaining lead closes the double's second track at its joint end.
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let mid = node_near(&b, 1000.0, 0.0);
+    let d1 = edge_over(&b, 500.0);
+    assert_eq!(b.add_route(&ends(at_node(&b, mid), free(2000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let d2 = edge_over(&b, 1500.0);
+    assert_eq!(b.add_route(&ends(at_node(&b, mid), free(1500.0, 100.0)), &[], 1, false), 0, "{}", b.issues());
+    let s_edge = piece_near(&b, 1250.0, 50.0);
+    let s_id = b.w.net.node_ends(mid).iter().find(|x| x.edge == s_edge).unwrap().at.id;
+    let d1_ids: Vec<u32> = b.w.net.node_ends(mid).iter().filter(|x| x.edge == d1).map(|x| x.at.id).collect();
+    let mut conns = b.w.net.conns_at(mid).to_vec();
+    for id in d1_ids {
+        let pair = if id < s_id { (id, s_id) } else { (s_id, id) };
+        if !conns.contains(&pair) {
+            conns.push(pair);
+        }
+    }
+    b.w.net.set_conns(mid, conns);
+    let t = b.w.net.take_touch();
+    b.w.net.derive(&t);
+    let bv = b.rail_polylines();
+    let (brs, _) = unpack(&bv, RAIL_STRIDE);
+    let branch_leads: Vec<_> = brs.iter().filter(|r| r[5] == RAIL_LEAD).collect();
+    assert!(!branch_leads.is_empty(), "single onto carrying double has a lead");
+    assert!(branch_leads.iter().all(|r| r[2] == -1.0), "lead onto carrying double closes none: {branch_leads:?}");
+
+    assert_eq!(b.delete_edge(d2), 0, "{}", b.issues());
+    let bv = b.rail_polylines();
+    let (brs, _) = unpack(&bv, RAIL_STRIDE);
+    let end_leads: Vec<_> = brs.iter().filter(|r| r[5] == RAIL_LEAD).collect();
+    assert_eq!(end_leads.len(), 1, "single onto double end has one lead: {end_leads:?}");
+    assert!(end_leads[0][2] >= 0.0 && end_leads[0][4] == 1.0, "lead closes double's second track: {:?}", end_leads[0]);
 }
 
 /// Double track with auto crossovers at its ends and island platforms pushing the tracks apart (station spreads).

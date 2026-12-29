@@ -27,7 +27,6 @@ import {
   type EdgeEntry,
   type EdgeSide,
   type LoopKept,
-  type StrokeAdd,
 } from "./networkEdges";
 import { strokeRuns } from "./networkEval";
 import { packMeta } from "./profiles";
@@ -106,8 +105,6 @@ export interface NetCache {
   nodeSlots: Map<number, number>;
   /** T-4153: the station buildings' index of the edges' boxes (map/buildingNet.ts) */
   bldBoxes: EdgeBoxes;
-  /** T-4153: the last build's single-lead crossovers' strokes and the calls they were made from */
-  turnStrokes: { calls: StrokeAdd[]; strokes: Strokes<Float64Array> } | null;
   /** per single-track station, the side its one platform is on (`stationOutside`) and what it was worked out from */
   outside: Map<number, StationOutsideCache>;
   /** T-4153: the stations' arrays as the last finished build's loop left them (before the buildings and facilities mark
@@ -136,7 +133,7 @@ export const newNetCache = (): NetCache => ({
   lines: new Map(), samples: new Map(), tables: null,
   edges: new Map(), speeds: new Map(), trains: new Map(),
   stations: new Map(), passages: new Map(), facilities: newFacilityCache(), bldBoxes: newEdgeBoxes(),
-  turnStrokes: null, outside: new Map(), stArr: null, oneWay: null, last: null,
+  outside: new Map(), stArr: null, oneWay: null, last: null,
   side: null, counts: null, ways: null, lined: null, nodeSlots: new Map(), edgeLines: new Map(), edgeRows: new Map(),
   nodes: null, loop: null, repeats: new Map(), serial: 0,
 });
@@ -288,7 +285,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.stArr = sb.stArr;
   cache.ways = { side, counts: lb.counted.counts, ways: sb.waysAt };
   cache.lined = { side, counts: lb.counted.counts, lined: sb.lined };
-  cache.turnStrokes = sb.turnStrokes;
   cache.oneWay = mb.oneWaySeen;
   cache.repeats = mb.repeatsSeen;
   cache.outside = sb.outsideSeen;
@@ -373,7 +369,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     pathTrack: mb.pathTrack,
     pathFrom: mb.pathFrom,
     pathLen: mb.pathLen,
-    ...trackDetails(s, sb),
+    ...trackDetails(s),
     ...(mb.oneWay.length ? { oneWay: new Float64Array(mb.oneWay) } : {}),
     ...(mb.oneWayTrack?.length ? { oneWayTrack: mb.oneWayTrack } : {}),
     edgePts: eb.edgePts,
@@ -413,20 +409,19 @@ function stationShapes(sb: StationsBuildResult) {
   };
 }
 
-function trackDetails(s: ClockState, sb: StationsBuildResult) {
+function trackDetails(s: ClockState) {
   return {
     conflicts: s.conflicts,
     singles: s.singles,
     platforms: s.platforms,
     keep: s.rightHand === false ? -1 : 1,
-    turnbacks: sb.turnbacks,
   };
 }
 
 /** The worker, direct builds and early track all project the same fields. Omitted patch fields
  * must skip projection too, especially the full table of train samples. */
 export function localNetwork(n: NetworkBuffers<Float64Array>, edges: Pick<NetworkBuffers, "edgePts" | "edgeDraw">, same: readonly (keyof NetworkBuffers)[] = []): NetworkBuffers {
-  const { edgePts, edgeDraw, strokePieces, plannedStations, extraBoxes, stationWedges, buildings, turnbacks, ...rest } = n;
+  const { edgePts, edgeDraw, strokePieces, plannedStations, extraBoxes, stationWedges, buildings, ...rest } = n;
   const at = anchor(), [dx, dy] = anchorShift(WORLD_ANCHOR, at);
   const local = (p: Float64Array, stride = 2) => worldToLocal(p, at, stride);
   for (const k of same) Reflect.deleteProperty(rest, k);
@@ -443,7 +438,6 @@ export function localNetwork(n: NetworkBuffers<Float64Array>, edges: Pick<Networ
     plannedStations: plannedStations && { ...plannedStations, st: local(plannedStations.st, 3) },
     extraBoxes: extraBoxes && { ...extraBoxes, st: local(extraBoxes.st, 3) },
     stationWedges: stationWedges?.map(w => ({ ...w, outer: local(w.outer), inner: local(w.inner) })),
-    turnbacks: turnbacks && { ...turnbacks, seg: local(turnbacks.seg) },
     buildings: buildings?.map(b => ({
       ...b, corners: local(b.corners), shops: local(b.shops, SHOP_STRIDE), cells: local(b.cells, CELL_STRIDE),
       hall: [b.hall[0] + dx, b.hall[1] + dy],
@@ -459,7 +453,7 @@ function trackAheadOf(s: ClockState, cache: NetCache, eb: EdgesBuildResult, sb: 
     lineColours: new Uint8Array(4),
     ...stationBoxes(sb),
     ...stationShapes(sb),
-    ...trackDetails(s, sb),
+    ...trackDetails(s),
     junctions: new Float64Array(0),
     junctionIds: [],
     phases: new Float32Array(0),

@@ -210,15 +210,14 @@ For a lone line in Line view, `WIDTH_CHANGES` in `strokeWidth.ts` lists the exce
   lanes and the Speed view's fastest train read that stretch of the piece alone (`ClockLine.windows`,
   `TrackApi::line_path_windows`). A rail line's strokes are the rows the sim draws it with (`line_polylines`, both spines in full and the branches its trains take off them; `ClockRender.lineRails`, `networkLines.ts` `rowStrokes`, T-5854): one stroke per stretch of track along the row's own points, in its band where it shares track; where two or more of a line's rows run one window of a piece (both runs, a run out and back, a branch over a spine), the sim sends one stroke row for them, in its lead row's band, on their shared rail or midway between two neighbouring rails of a built piece (track-rules E19), and each of those rows takes its stroke. The return run's train samples take the stroke of the return spine's row under where they run (`backStroke`), or the first stroke on the piece where the run does not lie along its spine. A line the sim sends no rows for (a bus, a ferry, a plan it cannot draw) is stroked on whole pieces. Lines sharing the piece still leave its room in their ribbon past the station (bands
   are laid out over whole pieces). A line that passes through a station placed on a piece (T-4644) has that piece's stroke cut at the station into one stroke per stretch (`ClockLine.stopS`, the stop's metres along the run), so the Traffic view's widths by stretch change there; a train sample on such a piece takes the stroke, and so the stretch, of the part it is on (the return run's too, cut by `stopS[1]`). A line cut to a region (`diagram/cut.ts`) places a stop beside the track by its metres, and its run takes the whole piece the stop is on.
-- **Single-lead crossovers** [T-3161, `leadStrokes` in `map/networkEdges.ts`, from `TrackApi::rail_polylines` kind 1]: close in
-  only, where single track that runs both ways joins one track of double track at a junction, the link the move
-  table gives it to the double's other track is drawn in bare-track grey over the double's two tracks: one diagonal
-  40 m long (half the double where that is shorter) along the double leaving the node on the other side, from the
-  joined track at the node to the other track, faded unless both pieces are built. Not picked, no hover of its own. It shows where the flat-junction
-  badge's crossing is. One-way single track draws none. A line whose trains take it (coming off that single track onto
-  the other track, or going on to it) is drawn along it: that track's end of the line's stroke starts on the joined
-  track and crosses over as the diagonal does (T-4750, `lead_ends` in `polylines.rs`). Its trains
-  still keep to their side up to the node.
+- **Single-lead crossovers** [T-3161, T-8172, `buildEdges` in `map/networkEdges.ts`, from `TrackApi::rail_polylines` kind 1]:
+  where two track ends that a train can move between do not meet at a junction, the lead link (`Network::leads_at`) is
+  drawn as ordinary track on its piece's own strokes (taking its piece's look and colours, under any line over it, and
+  faded unless both pieces are built): one diagonal 40 m long (half the piece where that is shorter) leaving the node,
+  from the track it leaves to the track it reaches. Busways draw none. Where every move at a track's end arrives over a
+  lead along that piece (built leads only on a built piece), that track's drawn stroke starts where the leads meet it,
+  leaving no stub; its stored rail stays whole for picking and extending. A line whose trains take a lead is drawn along
+  it (`lead_ends` in `polylines.rs`), and its trains follow the same path.
 - **Passing tracks** [T-3972, `track/passing.rs`] are tracks of their own, drawn as any other.
 - **Close in, trains keep to their side** [T-319, T-3297]: each line's run 0 is drawn on the track on the
   game's running side of its direction (the right, or the left where trains keep left) and run 1 on the other; on a

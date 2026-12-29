@@ -691,11 +691,24 @@ impl Network {
                     let from = self.off_for(n, q, self.place_of(n, j, drawn(t, (c & 1) as usize)));
                     let to = drawn(u, (p.end[q] & 1) as usize);
                     if to.gap(from).abs() > LEAD_M {
-                        out.push(Lead { node: n, piece: p.end[q] >> 1, single: c >> 1, track: t, end: (p.end[q] & 1) as u8, from, to });
+                        out.push(Lead { node: n, piece: p.end[q] >> 1, single: c >> 1, track: t, to_track: u, end: (p.end[q] & 1) as u8, from, to });
                     }
                 }
             }
         }
         out
+    }
+
+    /// The tracks across node `n` that `track`'s end (`end`: 0 a, 1 b) on `piece` moves to (`reached` with `None`).
+    pub(crate) fn reached_tracks(&self, n: u32, piece: u32, end: u8, track: TrackId) -> Vec<TrackId> {
+        if !self.node_ok(n) {
+            return vec![];
+        }
+        let (p, nt) = (self.ports_at(n), self.node_compiled(n));
+        let target = piece << 1 | end as u32;
+        let Some(x) = nt.ends.iter().position(|te| te.track == track && p.end[self.end_at(n, te).port as usize] == target) else {
+            return vec![];
+        };
+        self.reached(n, x, None).into_iter().map(|(_, u)| u).collect()
     }
 }

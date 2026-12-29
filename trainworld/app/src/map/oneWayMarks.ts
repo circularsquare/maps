@@ -6,7 +6,7 @@
 // stop or station. Both are drawn in the passes the stroke cache keeps (renderer.ts), so a frame
 // that redraws nothing draws none of them.
 
-import type { LineStrokes, Strokes } from "./networkTypes";
+import { strokeSpan, type LineStrokes, type Strokes } from "./networkTypes";
 import { type Pts, anchor, kAtY, WORLD_ANCHOR } from "./geo";
 import { BAND_SHARE, BAND_WIDTH_GLSL, placeRefs } from "./bandConstants";
 import { PLACE_GLSL } from "./linePlace";
@@ -362,17 +362,19 @@ export function oneWayTrackRuns(edges: readonly OneWayEdge[], stopList: readonly
 }
 
 function edgeLength(e: OneWayEdge): number {
-  const s = e.strokes, n = s.count;
-  if (!n) return 0;
-  return s.dist[n - 1] + Math.hypot(s.seg[(n - 1) * 4 + 2] - s.seg[(n - 1) * 4], s.seg[(n - 1) * 4 + 3] - s.seg[(n - 1) * 4 + 1]);
+  return strokeSpan(e.strokes);
 }
 
 /** One mark `travel` local units along an edge in its running direction; `keep` gives it no stop clearance. */
 function edgeMarkAt(e: OneWayEdge, travel: number, _m: number, stops: StopGrid, out: number[], keep = false, bpVal = -1, set = true) {
   const s = e.strokes, n = s.count, k = kAtY(s.seg[1]), sign = e.way === 2 ? -1 : 1;
   const L = edgeLength(e), q = e.way === 2 ? L - travel : travel;
-  let lo = 0, hi = n - 1;
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (s.dist[mid] <= q) lo = mid; else hi = mid - 1; }
+  let lo = 0;
+  for (let j = 0; j < n; j++) {
+    const l = Math.hypot(s.seg[j * 4 + 2] - s.seg[j * 4], s.seg[j * 4 + 3] - s.seg[j * 4 + 1]);
+    if (s.dist[j] <= q && q <= s.dist[j] + l) { lo = j; break; }
+    if (s.dist[j] <= q && s.dist[j] >= s.dist[lo]) lo = j;
+  }
   const x0 = s.seg[lo * 4], y0 = s.seg[lo * 4 + 1], dx = s.seg[lo * 4 + 2] - x0, dy = s.seg[lo * 4 + 3] - y0, len = Math.hypot(dx, dy);
   if (!(len > 0)) return;
   const t = Math.min(1, Math.max(0, (q - s.dist[lo]) / len));

@@ -1,4 +1,4 @@
-// Worker-only track edge piece builder, edge diffing/patching, single-lead crossover strokes,
+// Worker-only track edge piece builder, edge diffing/patching,
 // and shared network build diagnostics (`netWork`, `netLaps`). Extracted from `network.ts`.
 
 import { kindOf, trackLook as kindLook } from "../game/trackKinds";
@@ -14,7 +14,6 @@ import {
   F_FADED,
   F_OFF,
   F_SPLIT,
-  F_TURNBACK,
   LOOK_MASK, RAIL_MASK, railFlags,
   MIN_SEG_M,
   TRACK,
@@ -34,6 +33,7 @@ import {
   type LanePoints,
 } from "./trackStrokes";
 import { sameBytes, sameNumbers } from "../same";
+import { reversed } from "./stationGeometry";
 import { fractionAlong } from "./stationSnap";
 
 /** checks/t4153-net.mjs --self-test=stations: a station's numbers kept unless its own node's row changed, which its check
@@ -65,6 +65,8 @@ export interface EdgeEntry extends LanePoints<Float64Array> {
   offs: number[];
   /** T-4038: a double drawn track by track (`ClockEdge.ways`) */
   apart: boolean;
+  /** Whether this piece's strokes are drawn track by track (with per-rail flags). */
+  trackByTrack: boolean;
   /** T-4828: its tracks pushed apart at stations (`ClockEdge.spread`); NO_TRACKS for none */
   spread: readonly number[];
   /** T-5473, T-5837: the sim's rails it was made from (`ClockRender.edgeRails`), each track's points in id order, and
@@ -257,41 +259,27 @@ export function splitPoints(pts: Float64Array, split: readonly SplitEnd[], lenM:
   return { lpts: new Float64Array(out), lane: new Uint8Array(lane), src };
 }
 
-/** One `StrokeBuilder.add` call, kept to make again. */
-export type StrokeAdd = Parameters<StrokeBuilder["add"]>;
-/** A builder that keeps the calls made to it (`StrokeAdd`), for strokes whose inputs stay while the edges do. */
-export class StrokeLog {
-  calls: StrokeAdd[] = [];
-  add(...a: StrokeAdd): number { this.calls.push(a); return 0; }
-}
-
-/** T-4153: two lists of stroke calls alike, number for number */
-export function sameCalls(a: readonly StrokeAdd[], b: readonly StrokeAdd[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    const x = a[i] as unknown[], y = b[i] as unknown[];
-    if (x.length !== y.length) return false;
-    for (let j = 0; j < x.length; j++) {
-      const u = x[j], v = y[j];
-      if (u === v) continue;
-      if (!u || !v || typeof u !== "object" || typeof v !== "object" || !sameNumbers(u as ArrayLike<number>, v as ArrayLike<number>)) return false;
-    }
-  }
-  return true;
-}
-
-/**
- * T-3161, T-3955, T-5473: the sim's single-lead links (`rail_polylines` kind 1, `EdgeRails.leads`: a crossover along a
- * double from the joined track at the node to the other track, as a line taking it is drawn), drawn close in only
- * (`F_TURNBACK`, lane 128: on its points).
- */
-export function leadStrokes(b: StrokeBuilder, edges: readonly ClockEdge[], rails: readonly (EdgeRails | undefined)[] | undefined) {
-  edges.forEach((d, i) => {
-    const r = rails?.[i];
-    r?.leads.forEach((p, k) => {
-      if (p.length >= 6) b.add(p, TRACK, d.id, (r.leadBuilt[k] ? 0 : F_FADED) | F_TURNBACK, false, 0, undefined, 128);
-    });
-  });
+/** Cut polyline `pts` (x, y, z triples) and optional per-point `lane` to fraction `[w0, w1]` of its length. */
+function cutPoints(pts: Float64Array, w0: number, w1: number, lane: number | Uint8Array = 0): { pts: Float64Array; lane: number | Uint8Array } {
+  const n = pts.length / 3;
+  if ((w0 <= 0 && w1 >= 1) || n < 2) return { pts, lane };
+  if (w0 >= w1 - 1e-6) return { pts: new Float64Array(0), lane: typeof lane === "number" ? lane : new Uint8Array(0) };
+  const at = new Float64Array(n);
+  for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
+  const s0 = Math.max(0, w0) * at[n - 1], s1 = Math.max(s0, Math.min(1, w1) * at[n - 1]);
+  const out: number[] = [], ln: number[] = [];
+  const put = (k: number, f: number) => {
+    const j = k + 1;
+    for (let c = 0; c < 3; c++) out.push(pts[k * 3 + c] + (pts[j * 3 + c] - pts[k * 3 + c]) * f);
+    if (typeof lane !== "number") ln.push(Math.round(lane[k] + (lane[j] - lane[k]) * f));
+  };
+  const fOn = (k: number, s: number) => (at[k + 1] > at[k] ? Math.min(1, Math.max(0, (s - at[k]) / (at[k + 1] - at[k]))) : 0);
+  let k = 0;
+  while (k < n - 2 && at[k + 1] <= s0) k++;
+  put(k, fOn(k, s0));
+  for (; k < n - 2 && at[k + 1] < s1; k++) put(k, 1);
+  put(k, fOn(k, s1));
+  return { pts: Float64Array.from(out), lane: typeof lane === "number" ? lane : Uint8Array.from(ln) };
 }
 
 /** T-4153: a node's edges (ids and rows, in edge order, an edge ending there twice listed twice) and what they make it */
@@ -595,11 +583,44 @@ export function buildEdges(
       const sp = split ? splitPoints(tp.lpts, split, e.lengthM) : null;
       // `lp.src` per segment of `lp.lpts`: the segment of the given points it lies on
       const lp: LanePoints<Float64Array> = sp ? { ...sp, src: tp.src || sp.src ? Array.from({ length: sp.lpts.length / 3 - 1 }, (_, j) => { const k = sp.src ? sp.src[j] : j; return tp.src ? tp.src[k] ?? 0 : k; }) : null } : tp;
+      const leads = railsGiven?.leads ?? [];
+      const hasLeads = leads.some((p) => p.length >= 6);
+      const closeWin: [number, number][] = rails.map(() => [0, 1]);
+      let anyClosed = false;
+      if (railsGiven && hasLeads) {
+        for (let k = 0; k < leads.length; k++) {
+          const p = leads[k], closeKey = railsGiven.leadClose[k];
+          if (p.length < 6 || closeKey < 0) continue;
+          const t = railsGiven.keys.indexOf(closeKey);
+          if (t < 0 || t >= rails.length) continue;
+          const f = fractionAlong(rails[t], p[p.length - 3], p[p.length - 2]);
+          if (railsGiven.leadEnd[k] === 0) closeWin[t][0] = Math.max(closeWin[t][0], f);
+          else closeWin[t][1] = Math.min(closeWin[t][1], f);
+          anyClosed = true;
+        }
+      }
+      // Keep `lp` whole for picks and `edgeDraw`; cut only the drawn strokes of closed track ends.
+      let strokeLp = lp;
+      if (anyClosed) {
+        if (rails.length === 1) {
+          const cut = cutPoints(lp.lpts, closeWin[0][0], closeWin[0][1], lp.lane);
+          strokeLp = { lpts: cut.pts, lane: cut.lane, src: segsOn(ownPts, cut.pts) };
+        } else {
+          const cutRails = rails.map((r, t) => cutPoints(r, closeWin[t][0], closeWin[t][1]).pts);
+          strokeLp = {
+            lpts: cutRails[0],
+            lane: 0,
+            src: segsOn(ownPts, cutRails[0]),
+            more: cutRails.slice(1).map((pts) => ({ pts, src: segsOn(ownPts, pts) ?? Array.from({ length: Math.max(0, pts.length / 3 - 1) }, (_, k) => k) })),
+          };
+        }
+      }
+      const trackByTrack = !!strokeLp.more?.length;
       let allLook = looks[0] ?? 0;
       for (let slot = 1; slot < looks.length; slot++) allLook = pairLook(allLook, looks[slot]);
       const railLook = (t: number) => {
         if (!looks.length) return 0;
-        if (!lp.more?.length) return looks.length === 2 ? lookFlags(looks[0], looks[1]) : lookFlags(allLook, allLook);
+        if (!trackByTrack) return looks.length === 2 ? lookFlags(looks[0], looks[1]) : lookFlags(allLook, allLook);
         const slot = order.indexOf(t);
         return lookFlags(allLook, slot >= 0 ? looks[slot] : allLook) | railFlags(slot + 1);
       };
@@ -607,24 +628,46 @@ export function buildEdges(
       const flagsOf = (t: number) => baseFlags | (planned.includes(t) ? F_BLUEPRINT : 0) | railLook(t);
       const f0 = flagsOf(0);
       const b = new StrokeBuilder(false, MIN_SEG_M, true), from: number[] = [];
-      b.add(lp.lpts, TRACK, e.id, f0, false, 0, undefined, lp.lane, from, lp.across);
+      let wholeLen = 0;
+      if (anyClosed || hasLeads) {
+        for (let k = 3; k < lp.lpts.length; k += 3) wholeLen += Math.hypot(lp.lpts[k] - lp.lpts[k - 3], lp.lpts[k + 1] - lp.lpts[k - 2]);
+      }
+      if (strokeLp.lpts.length >= 6) {
+        const dist0 = anyClosed ? fractionAlong(lp.lpts, strokeLp.lpts[0], strokeLp.lpts[1]) * wholeLen : 0;
+        b.add(strokeLp.lpts, TRACK, e.id, f0, false, dist0, undefined, strokeLp.lane, from, strokeLp.across);
+      }
       // per-segment flags kept whenever any rail's flags differ from rail 0's (`TrackStrokes.flags`)
       let segFlags: number[] | null = null;
       // each stroke segment's segment of the edge's given points, for its speed
-      const src = from.length === lp.lpts.length / 3 - 1 && !lp.more ? lp.src : from.map((k) => (lp.src ? lp.src[k] : k));
+      const src = from.length === strokeLp.lpts.length / 3 - 1 && !strokeLp.more && !hasLeads ? strokeLp.src : from.map((k) => (strokeLp.src ? strokeLp.src[k] : k));
       // (T-6169: every rail's `dist` from the piece's end a, a split's other lane starting where it leaves the first)
-      const lptsLen = lp.more?.length && b.count ? b.dist[b.count - 1] + Math.hypot(b.seg[b.count * 4 - 2] - b.seg[b.count * 4 - 4], b.seg[b.count * 4 - 1] - b.seg[b.count * 4 - 3]) : 0;
-      for (const [j, m] of (lp.more ?? []).entries()) {
+      const lptsLen = anyClosed || hasLeads ? wholeLen : strokeLp.more?.length && b.count ? b.dist[b.count - 1] + Math.hypot(b.seg[b.count * 4 - 2] - b.seg[b.count * 4 - 4], b.seg[b.count * 4 - 1] - b.seg[b.count * 4 - 3]) : 0;
+      for (const [j, m] of (strokeLp.more ?? []).entries()) {
+        if (m.pts.length < 6) continue;
         const f: number[] = [], fj = flagsOf(j + 1);
         if (fj !== f0 && !segFlags) segFlags = new Array(b.count).fill(f0);
         b.add(m.pts, TRACK, e.id, fj, false, fractionAlong(lp.lpts, m.pts[0], m.pts[1]) * lptsLen, undefined, 0, f);
         src!.push(...f.map((k) => m.src[k] ?? 0));
         if (segFlags) while (segFlags.length < b.count) segFlags.push(fj);
       }
+      if (railsGiven && hasLeads) {
+        for (let k = 0; k < leads.length; k++) {
+          const p = leads[k];
+          if (p.length < 6) continue;
+          // A b-end lead runs b to a; reverse it so `segsOn` walks a to b with `ownPts`.
+          const pts = railsGiven.leadEnd[k] === 1 ? reversed(p) : p;
+          const leadSrc = segsOn(ownPts, pts);
+          const f: number[] = [], fl = baseFlags | (railsGiven.leadBuilt[k] ? 0 : F_FADED);
+          if (fl !== f0 && !segFlags) segFlags = new Array(b.count).fill(f0);
+          b.add(pts, TRACK, e.id, fl, false, fractionAlong(lp.lpts, pts[0], pts[1]) * lptsLen, undefined, 0, f);
+          src!.push(...f.map((j) => (leadSrc ? leadSrc[j] ?? 0 : j)));
+          if (segFlags) while (segFlags.length < b.count) segFlags.push(fl);
+        }
+      }
       const ramps: number[] = [];
       rampMarks(middleOf(tp, order), e.built ? 0 : 1, ramps, e.tracks >= 2 ? 2 : 1, look === "tram" ? 1 : e.hsr ? 2 : 0);
       const kt = b.keepTrack(), strokes: TrackStrokes = segFlags ? { ...kt.strokes, flags: Float32Array.from(segFlags) } : kt.strokes;
-      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags: f0, offs, apart, spread, railsGiven, rails, order, planned: plannedKey, looks: looksKey, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
+      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags: f0, offs, apart, trackByTrack, spread, railsGiven, rails, order, planned: plannedKey, looks: looksKey, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
       const speed = speedsOf(c.src, new Float32Array(c.strokes.count));

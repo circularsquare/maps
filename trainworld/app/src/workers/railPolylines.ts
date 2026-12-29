@@ -90,14 +90,16 @@ export function pairCrossovers(lr: LineRails): Map<DrawnLineRow, PairCrossover[]
 
 /** A piece's rails in the sim's plane (x, y, height each, a to b): its tracks in id order (`ClockEdge.offsets`' order)
  * and their keys, `order`: per slot from the left looking a to b (the sim's), its track's index in them, and its
- * single-lead links, each with whether it is built (both its pieces are). */
-export interface PlaneRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[] }
+ * single-lead links, each with whether it is built (both its pieces are), the track key it closes (-1 if none), and
+ * the piece end it leaves from (0 a, 1 b). */
+export interface PlaneRails { tracks: Float64Array[]; keys: number[]; order: number[]; leads: Float64Array[]; leadBuilt: boolean[]; leadClose: number[]; leadEnd: number[] }
 
 const samePaths = (a: Float64Array[], b: Float64Array[]) =>
   a.length === b.length && a.every((p, i) => sameBytes(p, b[i]));
 
 export function sameRails(a: PlaneRails, b: PlaneRails): boolean {
   return sameNumbers(a.keys, b.keys) && sameNumbers(a.order, b.order) &&
+    sameNumbers(a.leadClose, b.leadClose) && sameNumbers(a.leadEnd, b.leadEnd) &&
     a.leadBuilt.length === b.leadBuilt.length && a.leadBuilt.every((built, i) => built === b.leadBuilt[i]) &&
     samePaths(a.tracks, b.tracks) && samePaths(a.leads, b.leads);
 }
@@ -108,10 +110,14 @@ export function railsByPiece(buf: Float64Array): Map<number, PlaneRails> {
   for (let k = 0; k < p.n; k++) {
     const r = p.row(k), piece = buf[r], first = buf[r + 9], count = buf[r + 10];
     let v = out.get(piece);
-    if (!v) out.set(piece, (v = { tracks: [], keys: [], order: [], leads: [], leadBuilt: [] }));
+    if (!v) out.set(piece, (v = { tracks: [], keys: [], order: [], leads: [], leadBuilt: [], leadClose: [], leadEnd: [] }));
     const pts = buf.slice(p.pt(first), p.pt(first + count));
-    if (buf[r + 5] === RAIL_LEAD) (v.leads.push(pts), v.leadBuilt.push(buf[r + 7] === 1));
-    else {
+    if (buf[r + 5] === RAIL_LEAD) {
+      v.leads.push(pts);
+      v.leadBuilt.push(buf[r + 7] === 1);
+      v.leadClose.push(buf[r + 2]);
+      v.leadEnd.push(buf[r + 4]);
+    } else {
       const slot = buf[r + 3];
       if (slot >= 0) v.order[slot] = v.tracks.length;
       else if (import.meta.env.DEV) console.error(`T-5837: rail_polylines piece ${piece} track ${v.tracks.length} has slot ${slot}`); // i18n-ignore: dev only

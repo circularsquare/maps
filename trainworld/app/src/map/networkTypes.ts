@@ -44,8 +44,6 @@ export const F_OFF = 64;
 export const F_BAD = 16;
 /** Live placement only: solid body/casing without changing its blueprint status. */
 export const F_PLACEMENT = 32;
-/** A single-lead crossover (T-3161; previously also turnback crossovers): its lane values are signed, drawn close in only. */
-export const F_TURNBACK = 128;
 /** A line's way back beside its way out on one piece, while the line has no places: not drawn until the map's bundles
  * are half open, so the line keeps one width. */
 export const F_WAY_BACK = 512;
@@ -153,6 +151,16 @@ export interface Strokes<P extends Pts = Float32Array> {
  * edge and its flags at every segment (`EdgeEntry.colour`, `edge`, `flags`), filled in as it is posted; T-4085: `flags`
  * per segment where its tracks' differ (a track still in the blueprint on constructed track) */
 export type TrackStrokes = Omit<Strokes, "seg" | "colour" | "edge" | "flags"> & { seg: Float64Array; flags?: Float32Array };
+
+/** Total distance along a piece's strokes: max `dist + segLen` over all segments (handles multi-track and leads). */
+export function strokeSpan(s: { count: number; dist: Float32Array; seg: ArrayLike<number> }): number {
+  let max = 0;
+  for (let j = 0; j < s.count; j++) {
+    const end = s.dist[j] + Math.hypot(s.seg[j * 4 + 2] - s.seg[j * 4], s.seg[j * 4 + 3] - s.seg[j * 4 + 1]);
+    if (end > max) max = end;
+  }
+  return max;
+}
 /** T-4187: a kept line's strokes (`LineEntry.strokes`): no `colour` (all the line's id, `LineEntry.colour`) */
 export type LineStrokes = Omit<Strokes, "colour" | "seg"> & { seg: Float64Array; colour?: Uint32Array };
 
@@ -365,8 +373,6 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   sampleCurve?: Float32Array;
   /** Ground metres left of the row to its rail, negated for a mirrored return. */
   sampleSide?: Float32Array;
-  /** single-lead junction crossovers, drawn close in only (T-3161, `leadStrokes`) */
-  turnbacks?: Strokes<P>;
   /** T-2991: one-way loops' chevrons, `CHEVRON_STRIDE` numbers each (map/oneWayMarks.ts) */
   oneWay?: P;
   /** T-3094: chevrons along one-way single track, the same layout */

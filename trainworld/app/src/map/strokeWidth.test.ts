@@ -806,7 +806,7 @@ for (const z of [0, 0.25, 0.5, 1]) {
   n++;
 }
 // each kind's one width, as the CPU readers take it from strokeWidth.ts: built track trackPx and a Line view line
-// linePx (tram TRAM_WIDTH of rail in Line view, matching rail as bare track); a turn-back crossover its ramp, a preview a line's scale
+// linePx (tram TRAM_WIDTH of rail in Line view, matching rail as bare track); a preview a line's scale
 for (const [view, kind, width, overlay] of views.filter(([, l]) => !l.blueprint && !l.ghost).map(([v, l]) => [v, l.kind, l.width, !!l.overlay] as const)) {
   const c = coreOf(env({ kind, traffic: 0, z: 0, flags: 0, lane: 0, width, overlay }));
   const want = kind === 0 ? trackPx(Z, 1, 1, overlay) : linePx(Z, 1, 1);
@@ -815,8 +815,6 @@ for (const [view, kind, width, overlay] of views.filter(([, l]) => !l.blueprint 
   const wantTram = kind === 1 ? want * TRAM_WIDTH : want;
   assert(near(tram, wantTram), `${view}, tram: ${tram} px != ${wantTram}`);
 }
-const ramp = trackRampPx(Z, 1, 1, false), turnback = coreOf(env({ kind: 0, traffic: 0, z: 0, flags: 128, lane: 1, width: ramp }));
-assert(near(turnback, ramp), `a turn-back crossover ${turnback} px != its ramp ${ramp}`);
 const preview = coreOf(env({ kind: 2, traffic: 0, z: 0, flags: 0, lane: 0, width: lineRampPx(Z, 1, 1) }));
 assert(near(preview, linePx(Z, 1, 1)), `a preview stroke ${preview} px != a line's ${linePx(Z, 1, 1)}`);
 // a line's Traffic view width is its riders' alone while bundles are closed, the same on every shape (T-3580)

@@ -43,6 +43,7 @@ import {
   TRAM_MARK,
   LANE_HALF_M,
   lineDrawOrder,
+  strokeSpan,
   type LineStrokes,
   type TrackStrokes,
 } from "./networkTypes";
@@ -269,7 +270,7 @@ function lineTrainSpeeds(l: ClockState["lines"][number], path: readonly number[]
     if (st && kept[k] < 0) {
       const n = st.count, o = idx[k * 2];
       const segLen = (j: number) => Math.hypot(st.seg[j * 4 + 2] - st.seg[j * 4], st.seg[j * 4 + 3] - st.seg[j * 4 + 1]);
-      const total = n ? st.dist[n - 1] + segLen(n - 1) : 0;
+      const total = strokeSpan(st);
       const on = byPiece?.get(p >> 1)?.runs, bothWays = passes.has(p ^ 1);
       // (over a piece the line passes both ways, a run's track belongs to the pass going its way)
       const uses = (run: 0 | 1, rail: number, f: number) => {
@@ -1223,7 +1224,7 @@ export function buildSpeeds(
     const phSame = !!sp && (sp.ph !== null) === runs && (!runs || samePhasesOf(sp.ph!, l.id, r, phaseBits));
     const tracksOf = () => {
       const byPiece = runs ? runTracks(l.runRows) : undefined;
-      return byPiece ? path.map((p) => (edgesSeen.get(p >> 1)?.more?.length && byPiece.get(p >> 1)?.key) || "") : [];
+      return byPiece ? path.map((p) => (edgesSeen.get(p >> 1)?.trackByTrack && byPiece.get(p >> 1)?.key) || "") : [];
     };
     let same = phSame && sameNumbers(sp!.path, path) && (sp!.windows === lw || sameNumbers(sp!.windows, lw));
     let tracks: string[] | undefined, lens: number[] | undefined, strokes: (TrackStrokes | undefined)[] | undefined, built: boolean[] | undefined;

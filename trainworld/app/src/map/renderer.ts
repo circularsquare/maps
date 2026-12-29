@@ -85,8 +85,6 @@ export class NetworkRenderer {
   previewRes: { del: () => void }[] = [];
   track: StrokeVao | null = null;
   lines: StrokeVao | null = null;
-  /** single-lead junction crossovers (T-3161), drawn close in only */
-  turnback: StrokeVao | null = null;
   preview: StrokeVao | null = null;
   highlightRes: { del: () => void }[] = [];
   refusedRes: { del: () => void }[] = [];
@@ -813,7 +811,6 @@ export class NetworkRenderer {
     }
     // (the picture changed, whatever was uploaded)
     this.uploads++;
-    this.turnback = n.turnbacks?.count ? strokes(this, n.turnbacks) : null;
     // blueprint track sorts last (network.ts)
     this.hasBlueprint = n.track.count > 0 && (n.track.flags[n.track.count - 1] & F_BLUEPRINT) !== 0;
     // and built busways first
