@@ -362,7 +362,7 @@ impl Near {
 /// Why these corners cannot be a building (building `id` reshaped, `u32::MAX` for a new one); None
 /// if they can.
 pub fn refusal(net: &Network, id: u32, c: &[P]) -> Option<Issue> {
-    if c.len() < MIN_CORNERS || c.len() > MAX_CORNERS || c.iter().any(|p| !p[0].is_finite() || !p[1].is_finite() || !net.inside_world(p[0], p[1])) {
+    if c.len() < MIN_CORNERS || c.len() > MAX_CORNERS || c.iter().any(|p| !p[0].is_finite() || !p[1].is_finite() || !net.inside_world(p[0], p[1])) || (0..c.len()).any(|i| net.crosses(c[i][0], c[(i + 1) % c.len()][0])) {
         return Some(Issue::BuildingCorners);
     }
     let k = scale(net, c);

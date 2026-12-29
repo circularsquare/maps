@@ -15,7 +15,7 @@ fn t3553_real_save_water_cost() {
     let bytes = std::fs::read(std::env::var("T3553_TRACK").expect("T3553_TRACK: the save's track bytes")).unwrap();
     let mut net = save::decode(&bytes).unwrap();
     let (seen, b) = pack_mask_in(net.frame(), &mask, -73.985, 40.758);
-    net.set_water_mask(Box::new(MaskSet { rasters: vec![(seen, b)], world: None }));
+    net.set_water_mask(Box::new(MaskSet { rasters: vec![(seen, b)], round: true, world: None }));
     let w = TrackWorld::new(net);
     let (mut wet, mut n, mut edges) = (0.0, 0, 0);
     for e in 0..w.net.edge_count() {

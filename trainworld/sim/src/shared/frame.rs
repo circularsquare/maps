@@ -54,33 +54,46 @@ pub fn merc_k(y: f64) -> f64 {
     (y / EARTH_R).cosh()
 }
 
-/// True if a Mercator plane point is inside the buildable world: within 85 degrees of the
-/// equator and, while the seam is shut (`SEAM_OPEN`), inside the antimeridian.
-pub fn merc_inside(x: f64, y: f64) -> bool {
-    let ymax = EARTH_R * MERC_MAX_LAT.to_radians().sin().atanh();
-    (SEAM_OPEN || (-WORLD_W / 2.0..WORLD_W / 2.0).contains(&x)) && y.abs() <= ymax
+/// True if a Mercator plane `y` is within 85 degrees of the equator.
+pub fn merc_inside(y: f64) -> bool {
+    y.abs() <= EARTH_R * MERC_MAX_LAT.to_radians().sin().atanh()
 }
 
 /// The Mercator plane's width, one turn of the Earth (`2 pi R`), rounded to the save's millimetre
 /// so a node moved by it stays on the grid saves store.
 pub const WORLD_W: f64 = 40_030_228.884;
 
-/// T-4248: track across 180 degrees. Stored node x is canonical (`canon_x`) and an edge's
-/// vertices are unwrapped from its a end (`Network::edge_vertices`), so its pieces, and every
-/// polyline the sim emits, run continuously and may lie up to one edge past +-WORLD_W / 2; single
-/// points the sim emits (nodes, crossings) are canonical. Until the map draws and picks across the
-/// seam an edge reaching past it is refused as `OutsideWorld` (`merc_inside`); tests open it.
+/// T-4248: the plane is a cylinder cut open along the seam, `Network::seam`: a network's points lie in
+/// `[seam, seam + WORLD_W)`, and no track, bus route or building of it crosses the cut, so a plain difference
+/// between two of them is right. A ferry's points run on from its first instead, across it if they must. Saves, and
+/// everything that asks about the world, get x in -180 to 180 (`fold`). In the game the seam stays at 180, where
+/// `SEAM_180` is, until the map can draw a network cut elsewhere; tests put it anywhere.
 pub const SEAM_OPEN: bool = cfg!(test);
+pub const SEAM_180: f64 = -WORLD_W / 2.0;
+
+/// The copy of a stored `x` in `[seam, seam + WORLD_W)`: `x` itself (bit for bit) when that is it, else on the
+/// millimetre grid, so that there and back is `x` again.
+#[inline]
+pub fn home(x: f64, seam: f64) -> f64 {
+    if x >= seam && x < seam + WORLD_W {
+        return x;
+    }
+    ((x - ((x - seam) / WORLD_W).floor() * WORLD_W) * 1000.0).round() * 0.001
+}
+
+/// The copy of a stored `x` in -180 to 180 (`home`).
+#[inline]
+pub fn fold(x: f64) -> f64 {
+    home(x, SEAM_180)
+}
 
 /// An east-west plane difference the short way round. Unchanged (bit for bit) under half a world.
 #[inline]
 pub fn wrap_dx(d: f64) -> f64 {
-    if d > WORLD_W / 2.0 {
-        d - WORLD_W
-    } else if d < -WORLD_W / 2.0 {
-        d + WORLD_W
-    } else {
+    if d.abs() <= WORLD_W / 2.0 {
         d
+    } else {
+        d - (d / WORLD_W).round() * WORLD_W
     }
 }
 
@@ -88,24 +101,10 @@ pub fn wrap_dx(d: f64) -> f64 {
 #[inline]
 pub fn near_x(x: f64, near: f64) -> f64 {
     let d = x - near;
-    if d > WORLD_W / 2.0 {
-        x - WORLD_W
-    } else if d < -WORLD_W / 2.0 {
-        x + WORLD_W
-    } else {
+    if d.abs() <= WORLD_W / 2.0 {
         x
-    }
-}
-
-/// `x` in `[-WORLD_W / 2, WORLD_W / 2)`, the copy nodes are stored in.
-#[inline]
-pub fn canon_x(x: f64) -> f64 {
-    if x >= WORLD_W / 2.0 {
-        x - WORLD_W
-    } else if x < -WORLD_W / 2.0 {
-        x + WORLD_W
     } else {
-        x
+        x - (d / WORLD_W).round() * WORLD_W
     }
 }
 
@@ -147,7 +146,7 @@ impl Frame {
         Frame::new(kind, self.lon0, self.lat0)
     }
 
-    /// Plane metres to longitude and latitude, degrees.
+    /// Plane metres to longitude and latitude, degrees; any copy of a Mercator x, always to -180 to 180.
     pub fn to_lonlat(&self, x: f64, y: f64) -> (f64, f64) {
         match self.kind {
             FrameKind::Equirect => {
@@ -161,7 +160,7 @@ impl Frame {
                 let lat = 2.0 * (self.rf / rho).powf(1.0 / self.n).atan() - PI / 2.0;
                 (self.lon0 + (theta / self.n).to_degrees(), lat.to_degrees())
             }
-            FrameKind::Merc => ((x / EARTH_R).to_degrees(), (y / EARTH_R).sinh().atan().to_degrees()),
+            FrameKind::Merc => ((near_x(x, 0.0) / EARTH_R).to_degrees(), (y / EARTH_R).sinh().atan().to_degrees()),
         }
     }
 
@@ -169,7 +168,7 @@ impl Frame {
     pub fn from_lonlat(&self, lon: f64, lat: f64) -> (f64, f64) {
         match self.kind {
             FrameKind::Equirect => (
-                EARTH_R * (lon - self.lon0).to_radians() * self.cos_lat0,
+                EARTH_R * wrap_lon(lon - self.lon0).to_radians() * self.cos_lat0,
                 EARTH_R * (lat - self.lat0).to_radians(),
             ),
             FrameKind::Lcc => {
@@ -229,6 +228,19 @@ mod tests {
     use super::*;
 
     const NYC: (f64, f64) = (-73.985, 40.758);
+
+    #[test]
+    fn a_stored_x_homed_anywhere_folds_back_to_itself() {
+        for k in [-20_015_114_442i64, -20_015_114_441, -8_235_972_317, -1, 0, 1, 7, 3_333_333_333, 20_015_114_441] {
+            let x = k as f64 * 0.001;
+            for lon in [-179.0f64, -30.0, 0.0, 45.5, 179.0] {
+                let seam = EARTH_R * lon.to_radians();
+                let at = home(x, seam);
+                assert!((seam..seam + WORLD_W).contains(&at), "{x} from {seam}: {at}");
+                assert_eq!(fold(at).to_bits(), x.to_bits(), "{x} from {seam}");
+            }
+        }
+    }
 
     #[test]
     fn origin_maps_to_zero_in_both_frames() {

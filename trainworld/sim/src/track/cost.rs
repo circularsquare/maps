@@ -1,6 +1,6 @@
 //! Build costs (SPEC 6.4) and the water mask interface.
 
-use super::frame::Frame;
+use super::frame::{near_x, Frame};
 use super::lv::Lv;
 use super::params::*;
 use std::collections::{HashMap, HashSet};
@@ -55,7 +55,8 @@ impl WaterMask for TransformedMask {
 /// under 0.1 m, against 25 m raster cells. A point outside the lattice is land.
 pub struct GeoMask {
     pub mask: Arc<RunMask>,
-    /// `[xmin, ymin, xmax, ymax]` of the lattice in the world frame.
+    /// `[xmin, ymin, xmax, ymax]` of the lattice in the world frame, laid out from one corner, so past 180 for a pack
+    /// over it.
     pub bounds: [f64; 4],
     nx: usize,
     /// Pack coordinates at each lattice node, row after row from the south-west corner.
@@ -78,6 +79,7 @@ impl GeoMask {
             for (px, py) in [(u, y0), (u, y1), (x0, v), (x1, v)] {
                 let (lon, lat) = pack.to_lonlat(px, py);
                 let (wx, wy) = world.from_lonlat(lon, lat);
+                let wx = if world.scaled() && b[0].is_finite() { near_x(wx, b[0]) } else { wx };
                 b = [b[0].min(wx), b[1].min(wy), b[2].max(wx), b[3].max(wy)];
             }
         }
@@ -140,12 +142,15 @@ impl WaterMask for UnionMask {
 /// raster covers is what the world's coarse mask says (T-1285), land without one.
 pub struct MaskSet {
     pub rasters: Vec<(Arc<dyn WaterMask>, [f64; 4])>,
+    /// The network's plane goes round the world: a point is looked for in each raster's own copy of it.
+    pub round: bool,
     pub world: Option<Arc<dyn WaterMask>>,
 }
 impl WaterMask for MaskSet {
     fn is_water(&self, x: f64, y: f64) -> bool {
         let mut covered = false;
         for (m, b) in &self.rasters {
+            let x = if self.round { near_x(x, 0.5 * (b[0] + b[2])) } else { x };
             if x >= b[0] && y >= b[1] && x <= b[2] && y <= b[3] {
                 if m.is_water(x, y) {
                     return true;
@@ -219,7 +224,7 @@ impl WorldWater {
 impl WaterMask for WorldWater {
     fn is_water(&self, x: f64, y: f64) -> bool {
         let (lon, lat) = self.frame.to_lonlat(x, y);
-        self.mask.is_water((lon + 180.0).rem_euclid(360.0) - 180.0, lat)
+        self.mask.is_water(wrap_lon(lon), lat)
     }
 }
 
@@ -1091,12 +1096,12 @@ mod tests {
             fn is_water(&self, _: f64, _: f64) -> bool { true }
         }
         let pack = RunMask { x0: 0.0, y0: 0.0, cell: 50.0, w: 2, h: 2, row: vec![0, 2, 4], xs: vec![1, 2, 1, 2], between: false };
-        let set = MaskSet { rasters: vec![(Arc::new(pack), [0.0, 0.0, 100.0, 100.0])], world: Some(Arc::new(Sea)) };
+        let set = MaskSet { rasters: vec![(Arc::new(pack), [0.0, 0.0, 100.0, 100.0])], round: false, world: Some(Arc::new(Sea)) };
         assert!(!set.is_water(25.0, 25.0), "the pack's land wins over the world's water");
         assert!(set.is_water(75.0, 25.0));
         assert!(set.is_water(150.0, 25.0) && set.is_water(-1.0, 50.0), "outside the pack the world decides");
         assert!(!set.is_empty());
-        let none = MaskSet { rasters: vec![], world: None };
+        let none = MaskSet { rasters: vec![], round: false, world: None };
         assert!(none.is_empty() && !none.is_water(0.0, 0.0));
     }
 

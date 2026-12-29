@@ -3,7 +3,7 @@
 //! before a network loads and the same until the next load: a line is built again only when its own track or stops
 //! change, so a list changed under a loaded network would leave the others as they were.
 
-use super::frame::{canon_x, wrap_dx};
+use super::frame::{fold, wrap_dx};
 use super::net::Network;
 use super::service::LineSvc;
 use std::cell::RefCell;
@@ -40,14 +40,14 @@ fn none_inactive() -> bool {
 
 /// Whether the place (world metres) is in an inactive city.
 pub(crate) fn inactive_at(x: f64, y: f64) -> bool {
-    ASK.with(|a| a.borrow().as_ref().is_some_and(|at| at(x, y)))
+    ASK.with(|a| a.borrow().as_ref().is_some_and(|at| at(fold(x), y)))
 }
 
 /// Whether an edge's middle, halfway between its two nodes, is in an inactive city (the app's `edgeZone`). Upkeep and
 /// lines both ask this, so trains run on track that costs nothing only where they turn before such a middle.
 pub(crate) fn edge_inactive(net: &Network, e: usize) -> bool {
     let (a, b) = (net.edge_a[e] as usize, net.edge_b[e] as usize);
-    inactive_at(canon_x(net.node_x[a] + 0.5 * wrap_dx(net.node_x[b] - net.node_x[a])), 0.5 * (net.node_y[a] + net.node_y[b]))
+    inactive_at(net.node_x[a] + 0.5 * wrap_dx(net.node_x[b] - net.node_x[a]), 0.5 * (net.node_y[a] + net.node_y[b]))
 }
 
 /// Whether line `l`, its service `ls`, has a stop or track in an inactive city, on either way (the app's `lineCities`). A

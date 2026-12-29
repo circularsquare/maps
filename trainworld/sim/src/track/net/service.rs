@@ -261,7 +261,7 @@ impl Network {
             line_split, line_phase_rest, line_split_rest, line_offset_rest, line_hold_rest, settle_kept, settle_kept_rest,
             line_end_k, line_daily, line_rows, rows_default, period_slot, slot_list, line_mix, rest_solved,
 
-            origin_lon: _, origin_lat: _, frame_kind: _, frame: _, right_hand: _,
+            origin_lon: _, origin_lat: _, frame_kind: _, frame: _, seam: _, right_hand: _,
             node_alive: _, node_x: _, node_y: _, node_level: _, node_flying: _, stations: _, station_free: _, node_station: _,
             platforms: _, platform_free: _, node_platforms: _, node_ports: _, dg: _, dedges: _, stubs: _, stub_parts: _,
             node_heading: _, node_free: _,

@@ -5,6 +5,7 @@
 //!
 //! Split into `save/{blocks,encode,decode,frame,tests}.rs` (T-5110, T-6464).
 
+use super::frame::fold;
 use super::net::{GroupLook, Join, Network, PlatformAt, SavedStops, TrackRec, Tracks, Where};
 use super::params::*;
 
@@ -636,9 +637,10 @@ impl W {
             prev = x as i64;
         });
     }
-    /// A point as the mm step from `at`, which moves to it.
+    /// A point as the mm step from `at`, which moves to it. Saves hold x in -180 to 180, wherever the seam is.
     fn step(&mut self, at: &mut [f64; 2], p: [f64; 2]) {
-        self.mm(p[0] - at[0]);
+        let p = [fold(p[0]), p[1]];
+        self.mm(p[0] - fold(at[0]));
         self.mm(p[1] - at[1]);
         *at = p;
     }

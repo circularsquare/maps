@@ -66,7 +66,8 @@ impl TrackWorld {
     }
 
     /// Load repairs need the network first. Build service only after the last repair.
-    pub(crate) fn opened(net: Network, merge: bool) -> TrackWorld {
+    pub(crate) fn opened(mut net: Network, merge: bool) -> TrackWorld {
+        net.set_seam(net.pick_seam());
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
@@ -771,12 +772,25 @@ impl TrackWorld {
         } else if self.svc.timing_held.is_none() {
             self.end_k_owed = (0..self.net.line_count() as u32).collect();
         }
+        self.reload_running();
+    }
+
+    /// `reload` in the middle of a game: the rates as they stand and the departures kept.
+    fn reload_running(&mut self) {
         let settled = self.net.rates_settled;
         (self.net.rates_from_save, self.net.phases_placed) = (settled, true);
         // trains already running keep their patterns (each era carries its own slots)
         let (eras, shifts) = (std::mem::take(&mut self.svc.eras), std::mem::take(&mut self.svc.shifts));
         self.reload();
         (self.svc.eras, self.svc.shifts) = (eras, shifts);
+    }
+
+    /// Cut the network's plane at `seam` instead (`Network::set_seam`). What edits owe is worked out first
+    /// (`TrackApi::move_seam`), as `reload` drops it.
+    #[cfg(test)]
+    pub(crate) fn move_seam(&mut self, seam: f64) {
+        self.net.set_seam(seam);
+        self.reload_running();
     }
 
     /// T-3542: the edit that sets the game's rows (`line` None) or line `line`'s own (0: the game's)
@@ -956,8 +970,10 @@ impl TrackWorld {
             let meets = |l: u32| {
                 self.net.line_bus[l as usize].as_ref().is_some_and(|r| {
                     let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+                    let mid = 0.5 * (w + e);
                     for p in &r.points {
                         let (lon, lat) = frame.to_lonlat(p[0], p[1]);
+                        let lon = if (lon - mid).abs() <= 180.0 { lon } else { lon - 360.0 * ((lon - mid) / 360.0).round() };
                         b = [b[0].min(lon), b[1].min(lat), b[2].max(lon), b[3].max(lat)];
                     }
                     b[0] - SLACK <= e && b[2] + SLACK >= w && b[1] - SLACK <= n && b[3] + SLACK >= s

@@ -35,7 +35,8 @@ impl TrackApi {
     /// 0 done (`last_building`, `building_charge`); 1 refused.
     pub fn add_building(&mut self, corners: &[f64], name: String) -> u32 {
         self.building_last = (u32::MAX, 0.0);
-        let c = corners_of(corners);
+        let mut c = corners_of(corners);
+        self.w.net.home_all(&mut c);
         if let Some(i) = building::refusal(&self.w.net, u32::MAX, &c) {
             return self.refuse(i);
         }
@@ -55,7 +56,8 @@ impl TrackApi {
     pub fn reshape_building(&mut self, id: u32, corners: &[f64]) -> u32 {
         self.building_last = (u32::MAX, 0.0);
         let Some(old) = self.building(id).map(|b| b.corners.clone()) else { return self.refuse(Issue::NoSuchBuilding { building: id }) };
-        let c = corners_of(corners);
+        let mut c = corners_of(corners);
+        self.w.net.home_all(&mut c);
         if let Some(i) = building::refusal(&self.w.net, id, &c) {
             return self.refuse(i);
         }
@@ -97,7 +99,8 @@ impl TrackApi {
     /// touches it, constructed ones of them]. Sets the issues to the refusal it would meet, if any
     /// (not money: compare the price with cash). Changes nothing.
     pub fn building_quote(&mut self, id: u32, corners: &[f64]) -> Vec<f64> {
-        let c = corners_of(corners);
+        let mut c = corners_of(corners);
+        self.w.net.home_all(&mut c);
         let net = &self.w.net;
         let area = building::area_m2(net, &c);
         let m2 = match self.building(id) {
