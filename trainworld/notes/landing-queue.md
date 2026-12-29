@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-29 07:40)
+# Trees waiting to land (landing agent, 12-29 07:50)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -10,13 +10,13 @@ Look at `handoff.py status` for a live run before rebasing a tree. A note's `## 
 
 ## Landing now
 
-Master is green at e255df950 (sim/ b4e325e193fa). **No WASM publish until the orchestrator writes that the 8800 build of that commit is done.**
+Master is green at e255df950 (sim/ b4e325e193fa). The 8800 build of that commit is done, so WASM may be published.
 
-**t8179c** (T-8179, both halves, `fix`, closes, changelog item in the tree) with **t8247** (T-8247, tests only, `refactor`, closes) are stack58, sim/ e3588a57aee2. t8179c stops before `finish` for Anita's answer to a-2026-12-29-24 (it adds rules R118 and R119 and rewords none). No other sim/ landing goes in between, unless the orchestrator says so. Its branch is on GitHub as tw/t8179c for the cloud builders. Tree t8179b stays until the orchestrator's word; its work is in t8179c.
+**t8179c** (T-8179, both halves, `fix`, closes, changelog item in the tree) with **t8247** (T-8247, tests only, `refactor`, closes) are tested together on master's sim/ b4e325e193fa (stack58, sim/ e3588a57aee2, removed since): full run green, app tests pass, held saves 0 failures, riders on typical the same to the last digit and both saves' networks byte for byte, edit-work at most +9% (built-platform-sides). Only `finish` is left: the landing agent's scratch folder, `t8179c/finish.sh <ask id>`, after Anita's answer to a-2026-12-29-24 (it adds rules R118 and R119 and rewords none). No other sim/ landing goes in between, unless the orchestrator says so; then both are tested again. The branch is on GitHub as tw/t8179c (81377b084) for the cloud builders. Tree t8179b stays until the orchestrator's word; its work is in t8179c.
 
 **The 18-city rebuild** (world data, T-8240) runs from the main folder: until it says done, nothing that changes pipeline/realauto.py, realshared.py, realcorridors.py or sim's realsave.rs lands, nor a module they load (listed with sys.modules after importing them; they load build_city but none of the enrich_ modules or tier0).
 
-- On master since 12-29 02:15: T-8191 (open until Boston, Bucharest and Milan are rebuilt), T-7690 in two parts, T-7697's country data (open: the track and service docs in seven files), T-8233, T-8170, T-8230, T-7992, T-4020, T-7125 (the long wait at three single branches is T-8234), T-8238, T-8221 with T-8192, T-8242, T-3744, T-8245, T-8236, T-7968, T-8237, T-6852 part 3a (open), T-8240 (open: the rebuilds), T-8249, T-8244, T-1258 and T-315 (both open until their zones are rebuilt).
+- On master since 12-29 02:15: T-8191 (open until Boston, Bucharest and Milan are rebuilt), T-7690 in two parts, T-7697's country data (open: the track and service docs in seven files), T-8233, T-8170, T-8230, T-7992, T-4020, T-7125 (the long wait at three single branches is T-8234), T-8238, T-8221 with T-8192, T-8242, T-3744, T-8245, T-8236, T-7968, T-8237, T-6852 parts 3a and 3b (open), T-8240 (open: the rebuilds), T-8249, T-8244, T-1258 and T-315 (both open until their zones are rebuilt).
 - A tree older than 1b036923d that still passes the stop and turn times to set_line_with_trains, set_bus_line or set_ferry_line gets a compile error at its rebase: drop the two times from the call.
 
 ## Next
