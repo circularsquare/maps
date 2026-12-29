@@ -145,13 +145,11 @@ impl TrackApi {
             let (kind, tracks) = (self.route_kind_of(self.route_tracks), self.route_tracks);
             let crossed = to_clear(net, &f, on, kind, |_| true, |e| net.drawing_hits(&f, tracks, self.route_pitch, e));
             let room = Room { crossed, water: water_on(net, &f, kind), ..Room::default() };
-            if !room.clear(line.from, &line.ramps, f.len) {
-                let lengths = ramp_tries(self.route_kmh, kind).into_iter().filter(|&m| m as f64 <= now.per_level).map(|m| Ramps::of(m, kind));
-                let tries = heights::tries(line.from, &line.ramps, f.len, now, lengths, &[]);
-                if let Some((ramps, r)) = heights::clear_of(line.from, f.len, tries, &room) {
-                    line.ramps = ramps;
-                    self.route_ramp_m = r.per_level.round() as u16;
-                }
+            let lengths = ramp_tries(self.route_kmh, kind).into_iter().filter(|&m| m as f64 <= now.per_level).map(|m| Ramps::of(m, kind));
+            let tries = heights::tries(line.from, &line.ramps, f.len, now, lengths, &[]);
+            if let Some((ramps, r)) = heights::moved_clear(line.from, &line.ramps, f.len, tries, &room) {
+                line.ramps = ramps;
+                self.route_ramp_m = r.per_level.round() as u16;
             }
         }
         line
@@ -275,7 +273,7 @@ fn to_clear<'a>(
 
 /// What a laid line's ramps on piece `e` have to respect: the track it crosses, but for the pairs of pieces in `but`, its
 /// platforms and planned joints, and water. `old`: the ramps that stay.
-pub(super) fn room_on<'a>(net: &'a Network, e: u32, line: &Line, old: &'a [LaidRamp], but: &BTreeSet<(u32, u32)>) -> Room<'a> {
+pub(super) fn room_on<'a>(net: &'a Network, e: u32, line: &Line, old: &'a [(Lv, LaidRamp)], but: &BTreeSet<(u32, u32)>) -> Room<'a> {
     let (f, kind) = (net.fit_line(line), net.edge_kind[e as usize]);
     let on = [0, 1].map(|w| net.ports_at(net.end_node(e, w)).ends().iter().map(|c| c >> 1).filter(|&o| o != e).collect::<Vec<_>>());
     let meets = |o: u32| o != e && !but.contains(&(e.min(o), e.max(o)));
@@ -311,7 +309,7 @@ pub(super) fn too_close(net: &Network, laid: &BTreeMap<u32, RampsLaid>) -> BTree
 #[derive(Default)]
 pub(super) struct RampsLaid {
     /// Those that were there before, which stay.
-    pub old: Vec<LaidRamp>,
+    pub old: Vec<(Lv, LaidRamp)>,
     /// The level the piece was put on.
     pub level: Option<Lv>,
     /// The lengths per level they may have, longest first; none for the piece's own.
@@ -320,6 +318,36 @@ pub(super) struct RampsLaid {
     pub starts: Vec<(u16, Vec<LaidRamp>)>,
     /// Its heights before, for a change that may not turn a crossing on one level into one a level apart, or back.
     pub was: Option<Vec<[f64; 2]>>,
+}
+
+/// The level `ops` put node `n` on, else the one it has.
+fn level_after(net: &Network, ops: &[Op], n: u32) -> Option<Lv> {
+    let laid = ops.iter().rev().find_map(|o| match o {
+        Op::Node { id, data: Some(p) } if *id == n => Some(p.level),
+        _ => None,
+    });
+    laid.or_else(|| net.node_level.get(n as usize).copied())
+}
+
+/// The ramps `op`, a drawing's, lays on each of `pieces`, with the level each starts from.
+pub(super) fn ramps_in(net: &Network, op: &Op, pieces: &[u32]) -> Vec<Vec<(Lv, LaidRamp)>> {
+    let ops = if let Op::Batch(v) = op { &v[..] } else { std::slice::from_ref(op) };
+    let of = |e: u32| ops.iter().rev().find_map(|o| match o {
+        Op::Edge { id, data: Some(d) } if *id == e => Some(heights::with_starts(level_after(net, ops, d.a)?, &d.ramps)),
+        _ => None,
+    });
+    pieces.iter().map(|&e| of(e).unwrap_or_default()).collect()
+}
+
+/// The ramps piece `e` has, each with the level it starts from, and whether it keeps them as `d`, how `ops` lay it: a ramp
+/// from another level is another ramp.
+pub(super) fn ramps_kept(net: &Network, ops: &[Op], e: u32, d: &EdgeData) -> (Vec<(Lv, LaidRamp)>, bool) {
+    if !net.edge_ok(e) {
+        return (vec![], false);
+    }
+    let from = net.node_level[net.edge_a[e as usize] as usize];
+    let kept = level_after(net, ops, d.a) == Some(from) && heights::same(&d.ramps, net.laid_ramps(e));
+    (heights::with_starts(from, net.laid_ramps(e)), kept)
 }
 
 impl TrackApi {
@@ -366,7 +394,7 @@ impl TrackApi {
             let mut tries = heights::tries(line.from, &line.ramps, len, now, lengths.iter().map(|&m| Ramps::of(m, d.kind)), &l.old);
             tries.extend(l.starts.iter().map(|(m, ramps)| (Ramps::of(*m, d.kind), ramps.clone())));
             let room = Room { was: l.was.as_deref(), keeps: l.level, ..room_on(net, e, &line, &l.old, before) };
-            let Some((ramps, r)) = heights::clear_of(line.from, len, tries, &room) else { continue };
+            let Some((ramps, r)) = heights::moved_clear(line.from, &line.ramps, len, tries, &room) else { continue };
             if ramps == d.ramps {
                 continue;
             }

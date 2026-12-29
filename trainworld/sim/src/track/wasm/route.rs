@@ -1,7 +1,7 @@
 //! Route planning and layout for the drawing tool: `route_op`, end shifts, track-to-track linking,
 //! bundle joining/widening and parting.
 
-use super::bridges::{lift_end, ramp_tries, set_node_level, Ramp};
+use super::bridges::{lift_end, ramp_tries, ramps_in, set_node_level, Ramp};
 use super::crossovers::{invert_map, NodeEnd};
 use super::draw::{
     back_on_bare, bare_end, branch_end, end_id_now, end_width, leave_away, narrow_open_ends,
@@ -83,30 +83,47 @@ impl TrackApi {
         }
         let kind = self.route_kind_of(tracks);
         let tries = ramp_tries(self.route_kmh, kind);
+        // the ramps of the route's bridges at each length, and the longest refused only for track it crosses
+        let (mut bridged, mut first) = (vec![], None);
         for (k, &len) in tries.iter().enumerate() {
-            self.route_ramp_m = len;
             self.ramp_last = k + 1 == tries.len();
             self.route_levels = false;
-            let r = geom::with_ramps(Ramps::of(len, kind), || {
-                let r = self.route_op_at(ends, pis, tracks, flying);
-                // only a route with a level change is worth another try
-                let ok = self.ramp_last || !self.route_levels || match &r {
-                    Ok((op, ..)) => self.w.sketch(op.clone(), true).map(|inv| self.w.unsketch(inv)).is_ok(),
-                    Err(_) => false,
-                };
-                (r, ok)
-            });
-            if r.1 {
-                let unchecked = std::mem::replace(&mut self.ramp_last, true);
-                if !unchecked || self.route_bridges.is_empty() || !r.0.as_ref().is_ok_and(|r| self.refused_crossing(&r.0)) {
-                    return r.0;
+            let r = self.route_op_long(ends, pis, tracks, flying, len);
+            let bridges = self.route_bridges.clone();
+            // only a route with a level change is worth another try
+            let last = std::mem::replace(&mut self.ramp_last, true);
+            let refused = match &r {
+                _ if !self.route_levels || last && bridges.is_empty() => None,
+                Ok((op, ..)) => self.w.sketch(op.clone(), true).map(|inv| self.w.unsketch(inv)).err(),
+                Err(_) => Some(vec![]),
+            };
+            let Some(issues) = refused else { return r };
+            if let (Ok((op, ..)), false) = (&r, bridges.is_empty()) {
+                bridged.push((len, ramps_in(&self.w.net, op, &bridges)));
+                if !issues.is_empty() && issues.iter().all(|i| matches!(i, Issue::Crossing { .. })) {
+                    first.get_or_insert(len);
                 }
-                self.release_route(&r.0);
-                return self.route_op_cleared(ends, pis, tracks, flying, &tries);
             }
-            self.release_route(&r.0);
+            if !last {
+                self.release_route(&r);
+                continue;
+            }
+            let Some(first) = first else { return r };
+            self.release_route(&r);
+            let mut r = self.route_op_long(ends, pis, tracks, flying, first);
+            if r.as_mut().is_ok_and(|r| self.bridges_cleared(&mut r.0, first, &bridged)) {
+                return r;
+            }
+            self.release_route(&r);
+            return self.route_op_long(ends, pis, tracks, flying, len);
         }
         unreachable!("ramp_tries is never empty")
+    }
+
+    /// `route_op_at` with ramps of `len` m a level.
+    fn route_op_long(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool, len: u16) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+        self.route_ramp_m = len;
+        geom::with_ramps(Ramps::of(len, self.route_kind_of(tracks)), || self.route_op_at(ends, pis, tracks, flying))
     }
 
     fn release_route(&mut self, r: &Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue>) {
@@ -115,53 +132,28 @@ impl TrackApi {
         }
     }
 
-    fn refused_crossing(&mut self, op: &Op) -> bool {
-        match self.w.sketch(op.clone(), true) {
-            Ok(inv) => {
-                self.w.unsketch(inv);
-                false
-            }
-            Err(issues) => issues.iter().any(|i| matches!(i, Issue::Crossing { .. })),
-        }
-    }
-
-    /// `route_op` for a route with bridges over water, refused at every length in `tries` for what a ramp right beside the
-    /// water crosses: laid at each again, longest first, its ramps moved clear (`bridges_cleared`). The one with the fewest
-    /// crossings on one level is the answer, and the last length's as it was where none is accepted.
-    fn route_op_cleared(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool, tries: &[u16]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
-        let kind = self.route_kind_of(tracks);
-        let mut lay = |a: &mut Self, k: usize| {
-            a.route_ramp_m = tries[k];
-            let mut r = geom::with_ramps(Ramps::of(tries[k], kind), || a.route_op_at(ends, pis, tracks, flying));
-            let flat = r.as_mut().ok().and_then(|r| a.bridges_cleared(&mut r.0, &tries[k..]));
-            (r, flat)
-        };
-        let mut best = (usize::MAX, tries.len() - 1);
-        for k in 0..tries.len() {
-            let (r, flat) = lay(self, k);
-            if flat == Some(0) {
-                return r;
-            }
-            best = best.min((flat.unwrap_or(usize::MAX), if flat.is_some() { k } else { best.1 }));
-            self.release_route(&r);
-        }
-        lay(self, best.1).0
-    }
-
-    /// Moves the ramps of the route's bridges in its edit `op` clear of other track (`clear_ramps`), at the lengths `tries`:
-    /// how many crossings on one level they then have. None where `op` stays as it is, refused.
-    fn bridges_cleared(&mut self, op: &mut Op, tries: &[u16]) -> Option<usize> {
+    /// Moves the ramps of the route's bridges over water in its edit `op`, laid `first` m a level, clear of other track
+    /// (`clear_ramps`), or lays them as at a shorter length and moves those. `bridged`: the ramps of each at each length, a
+    /// shorter one may come down between two waters. False where `op` stays refused.
+    fn bridges_cleared(&mut self, op: &mut Op, first: u16, bridged: &[(u16, Vec<Vec<(Lv, LaidRamp)>>)]) -> bool {
         let bridges = std::mem::take(&mut self.route_bridges);
-        let laid = bridges.iter().map(|&e| (e, RampsLaid { lengths: tries.to_vec(), ..Default::default() })).collect();
+        let now = ramps_in(&self.w.net, op, &bridges);
+        let laid = bridges.iter().enumerate().map(|(i, &e)| {
+            let shorter = bridged.iter().filter(|b| b.0 < first && b.1.len() == bridges.len());
+            // (between the same levels, as its ends are laid)
+            let ends = |r: &[(Lv, LaidRamp)]| (r.first().map(|r| r.0), r.last().map(|r| r.1.to));
+            let starts = shorter.filter(|b| ends(&b.1[i]) == ends(&now[i])).map(|b| (b.0, b.1[i].iter().map(|r| r.1).collect())).collect();
+            (e, RampsLaid { starts, ..Default::default() })
+        });
+        let laid = laid.collect();
         let mut ops = [op.clone()];
         if self.clear_ramps(&mut ops, &laid).is_empty() {
-            return None;
+            return false;
         }
         let [clear] = ops;
-        let inv = self.w.sketch(clear.clone(), true).ok()?;
+        let Ok(inv) = self.w.sketch(clear.clone(), true) else { return false };
         // The preview draws and labels the lines it is given.
         let net = &self.w.net;
-        let flat = net.crossings.iter().filter(|c| matches!(c.kind, CrossKind::Flat(_)) && (bridges.contains(&c.e1) || bridges.contains(&c.e2))).count();
         let (drawn, express): (Vec<u32>, Vec<u32>) = bridges.into_iter().partition(|e| self.route_pieces.contains(e));
         for (pieces, line) in [(drawn, &mut self.route_line), (express, &mut self.route_express)] {
             if let Some(l) = line.as_mut().filter(|_| !pieces.is_empty()) {
@@ -170,7 +162,7 @@ impl TrackApi {
         }
         self.w.unsketch(inv);
         *op = clear;
-        Some(flat)
+        true
     }
 
     /// `route_op` with the ramps the scope lays (`geom::with_ramps`).

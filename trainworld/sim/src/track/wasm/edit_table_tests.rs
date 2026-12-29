@@ -864,14 +864,37 @@ fn t8192_edits_lay_ramps_clear() {
         row(id, &a, code, beyond, &[own, place], 0);
     }
 
+    // The player's ramp just past a line it bridges, far from the station: the station's own ramp is clear right at the
+    // platform, so this one isn't the station's, though a ramp moved past that line would stand there.
+    let mut a = new();
+    let home = route(&mut a, to(0.0, 0.0, 1.0), to(2000.0, 0.0, 1.0), 2);
+    let beyond = extend(&mut a, home, 4000.0, 0.0, 2);
+    lay_ramp_at(&mut a, beyond, 500.0, 700.0);
+    across(&mut a, 2500.0, 0.0);
+    assert_eq!(a.add_station(0, home, 1900.0, 0.0, 200, "S".into()), 0, "{}", a.issue_kinds());
+    let code = a.set_edges_level(&[home], 0.0);
+    row("the player's bridge past a station".into(), &a, code, beyond, &[[2.0, 202.0], [500.0, 700.0]], 0);
+
+    // From -1 to 1 the ramp past the station has the same place and end, but goes the other way: it is a new one, and moves
+    // clear of the track at 1 that the old one passed under.
+    let mut a = new();
+    let home = route(&mut a, free(0.0, 0.0), free(2000.0, 0.0), 2);
+    let beyond = extend(&mut a, home, 4000.0, 0.0, 2);
+    assert_eq!(a.add_station(0, home, 1900.0, 0.0, 200, "S".into()), 0, "{}", a.issue_kinds());
+    across(&mut a, 2100.0, 1.0);
+    let code = a.set_edges_level(&[home], -1.0);
+    row("a station lowered".into(), &a, code, beyond, &[[2.0, 202.0]], 0);
+    let code = a.set_edges_level(&[home], 1.0);
+    row("then raised from -1 to 1".into(), &a, code, beyond, &[[101.0, 301.0]], 1);
+
     // A ramp laid again a rounding off its old place is the old one still, and doesn't move for a crossing it could clear.
     use crate::track::{geom::Ramps, heights};
     let level = crate::track::geom::Lv::of;
     let ramp = |by: f64| heights::LaidRamp::new(300.0 + by, 500.0 + by, level(-1));
     let ground = [[0.0, 0.0], [100.0, 0.0]];
-    let old = [ramp(0.0)];
+    let old = heights::with_starts(level(0), &[ramp(0.0)]);
     let crossed = vec![heights::Crossed { s: 200.0, vert: &ground, t: 50.0, flat: true, own: false }];
-    let moves = |old: &[heights::LaidRamp]| {
+    let moves = |old: &[(crate::track::geom::Lv, heights::LaidRamp)]| {
         let crossed = crossed.iter().map(|c| heights::Crossed { ..*c }).collect();
         let room = heights::Room { crossed, old, ..Default::default() };
         heights::clear_of(level(0), 900.0, vec![(Ramps::exact(150.0), vec![ramp(0.0001)])], &room).unwrap().0
@@ -904,6 +927,20 @@ fn t8192_edits_lay_ramps_clear() {
     let code = a.add_route(&ends(free(0.0, 0.0), to(900.0, 0.0, -1.0)), &[], 2, false);
     let e = a.route_pieces[0];
     row("drawn under a river".into(), &a, code, e, &[[289.0, 489.0]], 1);
+
+    // A narrow river right under the middle of the ramp: before it there is room, up to its shore, and past it the track
+    // would cross the river on the ground.
+    for (others, ramp) in [(&[410.0, 600.0][..], [209.0, 409.0]), (&[540.0], [211.0, 411.0])] {
+        let mut a = new();
+        a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 425.0 && x < 450.0));
+        a.w.reload();
+        for &x in others {
+            across(&mut a, x, -1.0);
+        }
+        let code = a.add_route(&ends(free(0.0, 0.0), to(900.0, 0.0, -1.0)), &[], 2, false);
+        let e = a.route_pieces[0];
+        row(format!("down before a narrow river, other track at {others:?}"), &a, code, e, &[ramp], others.len());
+    }
 
     // Right up to a crossing a level apart: a 260 m piece has 0.5 m to spare.
     let mut a = new();
@@ -994,8 +1031,8 @@ fn t8192_edits_lay_ramps_clear() {
     let labels: Vec<f64> = a.preview_ramp_labels().chunks_exact(3).map(|l| l[0].round()).collect();
     let code = a.add_route(&ends, &[], 2, false);
     let e = a.route_pieces[0];
-    row("shorter for fewer on one level".into(), &a, code, e, &[[306.0, 466.0], [620.0, 780.0]], 1);
-    assert_eq!(labels, [386.0, 700.0], "the hover's speed labels, in the middle of the ramps");
+    row("shorter for fewer on one level".into(), &a, code, e, &[[319.0, 479.0], [615.0, 775.0]], 1);
+    assert_eq!(labels, [399.0, 695.0], "the hover's speed labels, in the middle of the ramps");
 
     // Between close rivers too, where the shorter ones go down under track that the longer ones would stay up to meet.
     let mut a = new();

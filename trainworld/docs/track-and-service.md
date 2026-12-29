@@ -2714,7 +2714,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   platform reaching over it. It uses the piece's own ramp length per level, or the shortest if needed on a piece
   with no other ramps. It goes where the least track changes height, and the piece's corners stay. The nearest ramp
   already on that piece is the station's, and goes first, when it stands where the station would lay one of its length now
-  (as near as it goes, or clear of other track from there), whoever laid it (`stands_at_station`). Any other ramp is placed
+  (as near as it goes or, only where that isn't clear of other track, moved clear of it), whoever laid it (`stands_at_station`). Any other ramp is placed
   track and stays, unless the new one has no room in front of it: then the two become one. Where the
   next piece has no room it moves whole and the ramp runs on through plain joints, up to 8 pieces. A piece
   with a station on it can take the ramp before the platform but never moves whole outside the pick. Track that
