@@ -1362,7 +1362,8 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     }
 
     // 8. T-8179: a planned branch is a joint to the waiting push, wherever it leaves the track, so what the click draws is
-    // what Construct builds. `cut`: a joint of the double, planned track up to it if `ahead`; `at`: where the branch starts.
+    // what Construct builds. `cut`: a joint of the double; `built`: all of it, the part past the joint or none; `at`: where the
+    // branch starts. T-8183: the preview shows it there too, but for the curve that runs on into track leading away.
     use crate::track::world::Op;
     // The left rail of the double at `xs`, and every point of the track `new`.
     fn rails(net: &Network, new: &[u32], xs: &[f64]) -> (Vec<f64>, Vec<f64>) {
@@ -1386,27 +1387,40 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         assert!(far(&drawn, &laid) < 0.001, "{what}: the new track is built {} m from where the click drew it", far(&drawn, &laid));
         beside
     }
-    for (cut, ahead, at) in [(None, false, 690.0), (Some(690.0), false, 690.0), (Some(720.0), true, 690.0), (None, false, 1110.0)] {
+    for (cut, built, at) in [(None, "all", 690.0), (Some(690.0), "all", 690.0), (Some(720.0), "past", 690.0), (None, "none", 690.0), (None, "all", 1110.0)] {
         for (tracks, toward) in [(1, true), (2, true), (1, false), (2, false)] {
             let from_end = at == 1110.0;
             if from_end && (toward || tracks == 1) { continue; }
-            let what = format!("joint at {cut:?}, planned before it {ahead}, {tracks} tracks from {at}, toward the station {toward}");
+            let what = format!("joint at {cut:?}, built {built}, {tracks} tracks from {at}, toward the station {toward}");
             let mut c = straight(2, 1110.0, &[]).a;
             if let Some(x) = cut {
                 let op = Op::Split { edge: edge_at(&c, 900.0), s: x, node: c.w.net.alloc_node(), new_edge: c.w.net.alloc_edge() };
                 assert_eq!(c.run(op), 0, "{}", c.issues());
             }
             let host = edge_at(&c, 900.0);
-            assert_eq!(if ahead { c.construct(&[host], &[]) } else { c.construct_all() }, 0, "{}", c.issues());
+            assert_eq!(match built { "all" => c.construct_all(), "past" => c.construct(&[host], &[]), _ => 0 }, 0, "{}", c.issues());
             assert_eq!(c.add_station_as(3, host, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", c.issues());
             let on = edge_at(&c, at - 1.0);
             let joint = from_end || cut == Some(at);
             let from = if joint { at_node(&c, c.w.net.edge_b[on as usize]) } else { [2.0, on as f64, at, 0.0, 0.0] };
             let to = if from_end { [1600.0, 0.0] } else { [if toward { 1090.0 } else { 290.0 }, 120.0] };
-            assert_eq!(c.add_route(&ends(from, free(to[0], to[1])), &[], tracks, false), 0, "{what}: {}", c.issues());
+            let ends = ends(from, free(to[0], to[1]));
+            let out = c.preview_route(&ends, &[], tracks, false);
+            assert_eq!(out[0], 1.0, "{what}: {}", c.issues());
+            let shown = out[5 + 4 * out[3] as usize..].to_vec();
+            let rings: Vec<f64> = c.preview_dots().chunks_exact(3).map(|d| d[1]).collect();
+            assert_eq!(c.add_route(&ends, &[], tracks, false), 0, "{what}: {}", c.issues());
             let new = c.route_pieces.clone();
             let beside = built_as_clicked(&mut c, &new, &[650.0, 689.0, 700.0, 740.0, 1060.0], &what);
             assert!((beside[3] - 3.997).abs() < 0.01, "{what}: the waiting push shows, {beside:?}");
+            // (track on from the double's end changes the push itself, so there the rails move on the click)
+            if !from_end {
+                let laid = rails(&c.w.net, &new, &[]).1;
+                assert!((shown[1] - laid[1]).abs() < 0.001, "{what}: previewed from {} m, built from {}", shown[1], laid[1]);
+                assert_eq!(rings.len(), usize::from(tracks == 1), "{what}");
+                assert!(rings.iter().all(|y| (y - laid[1]).abs() < 0.001), "{what}: ring {rings:?}, built from {}", laid[1]);
+                assert!(!(toward || built == "none") || far(&shown, &laid) < 0.001, "{what}: built {} m from the preview", far(&shown, &laid));
+            }
         }
     }
 
