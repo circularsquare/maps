@@ -165,5 +165,13 @@
     "since": "2026-12-29",
     "by": "world",
     "role": "world"
+  },
+  {
+    "id": "a-2026-12-29-26",
+    "title": "Local trains the map data doesn't list",
+    "text": "OpenStreetMap has the track but no local trains on much of Taiwan's mainline: 157 of 246 stations would have no train, the whole east coast among them. In Japan it is 660 of 8,980. Should I add a plain local line there, stopping at every station about every half hour, so those stations have service? The frequency would be a guess, not the real timetable. My pick: yes. (T-8215)",
+    "since": "2026-12-29",
+    "by": "world",
+    "role": "world"
   }
 ]
