@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8163 [P3] {L:track-simplify} Waypoint clicked on a one-way loop's other rail (2026-12-28): closed without code: Anita 12-28: 'waypoint: no.... it goes where you click...' A waypoint stays on the track clicked; only the crash guard lands, with t8186's round.
+- T-8206 [P1] {L:map-look} The map never draws the whole network after an edit (2026-12-28): The parts in view are worked out before the draw. On the big save the first draw at zoom 16 went from 4.0M to 0.29M pieces after lost graphics, and from 6.2M to 0.72M (11.6%, the plan aimed for under 10, accepted) after laying track. A graphics loss after a draw of over a million pieces is counted apart. Close check (Neon): done.
 - T-7985 [P3] {L:other-modes} Offer to turn old lines into Metro on first load (2026-12-28): The first time an old save opens under the 0.6 rules, the player can switch its Train lines with close stations to Metro in one click, or keep them; one undo puts them back. Close check (Astra): done.
 - T-8188 [P2] {L:small-fixes} A turning train shows twice at a line's end (2026-12-28): A trip lasts on the map until its train's next trip leaves, and a train's next trip is exactly as late as the train. A late train can still vanish when the hour changes: T-8199. Rest: T-8199. Close check (Neon): done.
 - T-8140 [P2] {L:small-fixes} Terminal button's hover says when no crossover fits (2026-12-28): closed without code: Looked at on 8800 (2dd92a136): the Terminal hover and the notice both say no crossover fits, and that is what the click did.

@@ -350,9 +350,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8147 [P3] {L:track-simplify} A stop added after a station goes right after it
   - Context: Question 2 of notes/T-7783-plan.md: rule D4 says a new stop goes right after the chosen row, but with a waypoint in that gap it may land behind the waypoint. For stops only; after T-7783 landing A.
   - Goal: The row's + always adds the stop next to its row, waypoint or not
-- T-8163 [P3] {L:track-simplify} Waypoint clicked on a one-way loop's other rail
-  - Context: From T-8148's look at the landing build: on a one-way loop over double track, a waypoint put on the rail the line doesn't use is accepted, but goes between two other stops, with empty rows in the list. No player reported it. Steps and pictures: notes/T-8148.md.
-  - Goal: A waypoint on the rail the loop does not use goes between the stops where the player clicked, or is refused there.
 - T-8169 [P2] {L:track-simplify} {waits:Anita} Show and pick each line's platforms without a switch
   - Need from Anita: Yes to the design in notes/platforms-per-line-design.md
   - Context: Anita asked for it 12-28 with the Terminals change. Picking hides behind the Pick platforms button, and other lines' platforms show only with Exact stops. Design: notes/platforms-per-line-design.md. After T-7911's first landing.
@@ -430,7 +427,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8202 [P2] {L:track-rework} {waits:T-8201 and T-7911's change to the stop list; the track lead plans it then, from section T-8202 of notes/T-8200-plan.md} Exact stops look like the normal stop list
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
-- T-8208 [P2] {L:track-rework} Track whose ramp starts at a station can be deleted
+- T-8208 [P2] {L:track-rework} {waits:cloud builder A builds it (claude/t-8208), then review and one game run here} Track whose ramp starts at a station can be deleted
   - Context: At Tong Mi the delete tool refuses the red piece with 'Can't place a junction on a ramp.': removal keeps 4 m of track past the platform, and that cut lands on the ramp. Anita has to redraw this piece after T-8186, so it matters in the same update. Found in T-8186's game run; not tried on the released version.
   - Goal: A piece whose ramp starts right at a platform can be deleted like any other
 - T-7791 [P3] {L:timetables} Timetables let trains pass each other on single track
@@ -465,7 +462,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 ## Held features
 
 ## Code health
-- T-7596 [P1] {L:accounts-server} {waits:the server's counted pass, then Anita's yes to deleting} The account's old backups are deleted on the server
+- T-7596 [P1] {L:accounts-server} {waits:Anita's yes to deleting (asked 12-28; the counted pass finished 12-27)} The account's old backups are deleted on the server
   - Context: Deployed 12-25 18:16: the server counts automatic backups over 30 days old once a day and deletes nothing (TRAINWORLD_EXPIRE). Deadline: 23.1 GB on 12-25 (+767 MB/day), 32 GiB alert about Jan 6, players refused at 40 GiB about Jan 17. Compare a pass with notes/T-3821-plan.md's probe, then Anita's yes to switch deleting on before then.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md, notes/T-3821-plan.md section 2 (if deleting frees too little, packing is designed there); the account's backups are a server landing of their own. After T-7593
