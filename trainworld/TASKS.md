@@ -94,7 +94,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
   - Goal: A long delete on a big save answers quickly, and the reported hang is fixed or ruled out
   - Other: notes/T-7184-diagnosis.md
-- T-8310 [P2] {L:edit-speed} Three small causes of uneven frames on big saves
+- T-8310 [P2] {L:edit-speed} Three small causes of uneven frames on big saves (taking, 2026-12-29, agent t8310)
   - Context: T-8267 measured Anita's North America save (notes/T-8267.md, causes 4, 8 and 6): the simplified track copies are made in 30-80 ms steps, trains are placed by the moment of drawing, and the first pointer moves after loading freeze about 2 s in all.
   - Goal: None of the three shows in the same recording: steps near 8 ms, even train steps, no freeze at the first hover
 - T-8311 [P2] {L:edit-speed} {waits:a49ec25162a7b2866's last recording, then its plan} No freeze when the day's period turns on big saves
@@ -251,11 +251,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418)
+- T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
-- T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades (taking, 2026-12-29, agent t5266)
+- T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
@@ -274,9 +274,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
-- T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings
-  - Context: Anita 12-29: 'while placing bus stops we should show the like distance reference rings, 500m and 1km like tram.' The tram stop tool draws them today; ports and other stations as they are.
-  - Goal: The bus stop tool shows the same 500 m and 1 km rings as the tram stop tool
 - T-8323 [P1] {L:map-look} The map's loading card shows percent and step again
   - Context: Anita 12-29, on the card over the map: 'i only wanted it removed for the one that shows while opening the page and waiting to enter the main menu', and 'undo the change to just say Loading... rather than showing a more specific step'. From T-8226 (338535498).
   - Goal: The card over the map shows its percent and names its step; the one before the main menu shows only the bar
@@ -395,14 +392,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
   - Context: From T-8252's review (Opus, 12-29): an edit can take a station's call away in one direction of an Exact line while the other keeps it, and nothing is said unless the route changes too (world/impact.rs, runs.rs stops_moved).
   - Goal: The note after an edit names a stop lost in one direction
-- T-8274 [P3] {L:track-rework} Filing a P4 task on an empty line works
+- T-8274 [P3] {L:track-rework} Filing a P4 task on an empty line works (taking, 2026-12-29, agent t8274)
   - Context: 12-29: tasks.py add refuses a task on a line without an open task unless --section is given, and the heading 'Track and trains' exists twice, so no value fits. Anita wants small tasks kept at P4, so filing one must be easy. Tooling only.
   - Goal: tasks.py add files a P4 task on any line of LINES.md without a section
 - T-8277 [P3] {L:track-rework} Older games' trains stop running past a last station needlessly
   - Context: Was T-7769 (3 players), folded into T-7751, which closed 12-28 after new-game scenes passed. Counted then: 27 lines in older games still turn past their last stop, over 20 s lost, until a stop is edited.
   - Goal: A line that would gain from a crossover at its last station gets it, or an offer, without its stops being edited
   - Other: notes/T-7751-count-l3-result.md
-- T-8309 [P3] {L:track-rework} A builder's hosted game waits out a full core queue
+- T-8309 [P3] {L:track-rework} A builder's hosted game waits out a full core queue (taking, 2026-12-29, agent t8309)
   - Context: 12-29: three builders in one morning (t8227, t8261, t8269) lost their hosted game: its core claim timed out behind a long queue, status said failed and reload answered 'no core from the ledger'. Each stopped to ask. Tooling only.
   - Goal: The hosted game keeps its place in the queue, or claims again by itself on the next call
 - T-7791 [P1] {L:timetables} {waits:cloud builder B builds it on claude/t-7791, after its three T-4248 fixes} Timetables let trains pass each other on single track
@@ -454,16 +451,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too
   - Context: Anita 12-29: 'when i select a big track area and then construct the selection it doesnt construct the stations. i feel like itd make more sense if it did.' ui-building.md line 1064 says Construct already takes selected blueprint stations and track.
   - Goal: Construct on a selected area builds the blueprint track and the blueprint stations inside it, at the price shown before the click
-- T-8325 [P2] {L:checks} Resuming a builder counts against the limit too
-  - Context: 12-29: t6033 was released, then resumed while t8324 started, so ten ran; Anita asked why. tasks.py refuses a launch over MAX_AGENTS (line 1011), but codex_agent.py resume and gemini_agent.py resume never look at the board.
-  - Goal: A resume that would put more than MAX_AGENTS on the board is refused with the launch's message; docs-only agents and the landing agent stay outside the count
 - T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too (taking, 2026-12-29, agent t8328)
   - Context: T-8183's game check, 12-29: with blueprints hidden, a planned track's direction arrow stays on the map. The arrow draw has no blueprint filter; read in code on master, not tried there.
   - Goal: With blueprints hidden, nothing of a planned track is drawn
 - T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks
   - Context: Older fault, found again 12-29: a single track with a direction set, started from a double, can begin on the other rail than the one its ring marks.
   - Goal: The new track starts on the rail the ring shows, in both directions
-- T-8330 [P2] {L:map-look} Buses, cable cars and ferries arrive with their own sounds (taking, 2026-12-29, agent t8330)
+- T-8330 [P2] {L:map-look} Buses, cable cars and ferries arrive with their own sounds
   - Context: Anita's picks 12-29 on the sounds page: 'dry marimba fine / cable car lets just go with muted string / ferry lets do bell'. Trains and trams keep today's sound. The rest of T-8224 is the interface's clicks, pops and ticks.
   - Goal: In the game each of the three modes has the sound she picked, as loud beside the train as on the page
 - T-8331 [P3] {L:map-look} The loading bar never goes back while converting old saves

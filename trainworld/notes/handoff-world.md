@@ -15,9 +15,9 @@ Good freeze: **20261229-083719** (8800 builds only from it; tell orchestrator 11
 Running (Astra, `--pool world`; briefs in artifacts/trainworld/scratch/orchestrator/<name>-brief.md, plans in notes/T-*-plan.md):
 - **t8248** (T-8248 + T-8257, line names and long turnbacks of the real networks): rebased onto T-8256, full Rust suite running; its rerouting test was dropped, so **Melbourne is the proof**: line 72 1,096 -> 291 m, Cranbourne/Pakenham 68 -> 8.4 km past Dandenong. Then hand to orchestrator 11.
 - **t6033** (T-6033, exclaves and coast): Malaysia right (pictures sent to Anita 12-29), but Neon found seven faults, first that land could cross the India-Pakistan, Ukraine-Russia and Syria-Israel borders (artifacts/trainworld/review/t6033-T-6033-final-20261229124846019682-neon.md). Fixing; second review with `close_check.py T-6033 --review --tree t6033 --hold`, then it lands **before** t791 (same files: tier0.py, world_run.py).
-- **t791** (T-791, jobs rule at full strength): proof zone by zone, Moscow first; new file pipeline/job_density.py approved. Lands rebased on t6033.
+- **t791** (T-791, jobs rule at full strength): done, both review fixes in (r-08189dcf, r-094c2acb, notes/T-791.md). Waits for t6033 to land; then resume it to rebase and settle tier0.py and world_run.py, tests again, and hand it to orchestrator 11.
 - **t8271** (T-8271, airport trips by car): a trial. Anita sees the train shares before anything goes into the game.
-- Agent-tool helper acbefbcaf304b5b1d: small test of light_pass, the airport pass and the queue entries for the US run (T-315).
+- US run (T-315): small first part queued 13:15 (rebuildq jobs t315-a-*; Alaska, Hawaii, Santa Cruz; runner log artifacts/trainworld/scratch/nextrun/runner-a.log). When it is right: `rebuildq.py add artifacts/trainworld/scratch/nextrun/rest.json`, then `rebuildq.py run` in the background. Undo copies in data/undo/T-315 (hand copies in more/).
 
 Next, in this order:
 1. US run (about an hour, notes/next-data-run.md): copy the lists to data/work/nextrun, undo copies, tell orchestrator 11, queue, check, freeze, sync, changelog.
@@ -26,7 +26,7 @@ Next, in this order:
 4. T-8215 Taiwan, landing A: brief ready, starts after T-8248/8257.
 5. Big data run (notes/big-data-run.md, about 29 h): jobs rule, exclaves with ten Geofabrik files (in data/undo/keep-osm, downloaded), medical sites; the other countries' map files with the later batches if the first go well (Anita: "up to you. we should do it eventually tho"). Tell her before it starts.
 
-Open with Anita: only a look at the three Malaysia pictures (nothing waits for it).
+Open with Anita: nothing. The three Malaysia pictures of T-6033 are fine by her (12-29: "yeah malaysia screenshots look fine.").
 
 ## Done 12-28: Europe (T-7559) and the 1.2 (T-8086); now airports and Malaysia
 
