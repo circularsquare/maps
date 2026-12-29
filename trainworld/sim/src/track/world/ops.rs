@@ -389,6 +389,9 @@ impl TrackWorld {
             }
         };
         let net = &self.net;
+        // Two stations laid at once must see each other as they would laid one by one.
+        let together: Vec<u32> = laid.iter().copied().filter(|&n| net.live_stored_spread(net.stored_spread_group(n).0).is_empty()).collect();
+        let with = super::net::LaidWith::These(&together);
         for sn in laid.iter().copied().chain(followed.iter().copied()).chain(surviving) {
             if done.contains(&sn) || !net.node_ok(sn) {
                 continue;
@@ -409,7 +412,7 @@ impl TrackWorld {
                 (SpreadBefore::prior(&was, net, sn), None, None)
             };
             let room = super::net::Room::Others(if laid.contains(&sn) { &skip } else { &[] });
-            let ask = super::net::SpreadAsk { before: before.as_deref(), added, relaid, room, ..Default::default() };
+            let ask = super::net::SpreadAsk { before: before.as_deref(), added, relaid, room, with, ..Default::default() };
             let (cluster, res, seamed) = net.compute_station_spread(sn, ask);
             met.extend(seamed);
             record_result(net, sn, &cluster, res, validate && laid.contains(&sn), &mut done, &mut spread_ops, &mut spread_issues);
@@ -434,7 +437,7 @@ impl TrackWorld {
                 if done.contains(&sm) || !net.station_faced(sm) {
                     continue;
                 }
-                let ask = super::net::SpreadAsk { before: Some(&prev.spread), allowed: Some(covered), ..Default::default() };
+                let ask = super::net::SpreadAsk { before: Some(&prev.spread), allowed: Some(covered), with, ..Default::default() };
                 let (cluster, res, seamed) = net.compute_station_spread(sm, ask);
                 met.extend(seamed);
                 record_result(net, sm, &cluster, res, false, &mut done, &mut spread_ops, &mut spread_issues);

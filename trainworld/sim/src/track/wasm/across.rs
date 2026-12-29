@@ -198,19 +198,10 @@ impl TrackApi {
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), s_ptr);
         let k_ptr = net.k_at(y);
         let lp_m = (crate::track::frame::wrap_dx(pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos()) / k_ptr;
-        let mut piece_offs: Vec<(u32, Vec<crate::track::lateral::LineOff>)> = vec![];
         let offs_m: Vec<f64> = lanes
             .iter()
             .map(|l| {
-                let drawn = match piece_offs.iter().find(|x| x.0 == l.piece) {
-                    Some((_, v)) => v[l.slot],
-                    None => {
-                        let v = net.slot_offs_at(l.piece, l.chain);
-                        let d = v[l.slot];
-                        piece_offs.push((l.piece, v));
-                        d
-                    }
-                };
+                let drawn = net.as_drawn(Shown::Track(l.piece, l.key), |net| net.track_off_at(l.piece, l.key, l.chain));
                 let base = net.edge_recs[l.piece as usize].slot_off_m(l.slot);
                 let delta = drawn.gap(base);
                 l.off / k_s + if l.turned { -delta } else { delta }

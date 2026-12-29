@@ -224,7 +224,7 @@ impl TrackApi {
     /// Drawn lateral offsets (m, left looking a to b) of every slot of station `node`'s piece at the station
     /// (`Network::station_slot_offs`), in slot order; empty for any other node.
     pub fn station_slot_offs(&self, node: u32) -> Vec<f64> {
-        self.w.net.station_slot_offs(node)
+        self.w.net.as_drawn(Shown::Station(node), |net| net.station_slot_offs(node))
     }
 
     /// T-4857, T-5063, T-5429: the slots (from the left looking a to b along `station_slot_place`'s piece,
