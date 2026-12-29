@@ -518,6 +518,7 @@ Network diagram (docs/ui-diagram.md).
 
 - `demand.worker.ts`: demand worker entry and dispatch
 - `demandWorkerState.ts`, `demandWorkerNet.ts`, `demandWorkerPacks.ts`, `demandWorkerMarket.ts`, `demandWorkerQuery.ts`, `demandWorkerTools.ts`, `demandWorkerPlan.ts`, `demandWorkerSolve.ts`: split worker handlers
+- `popFares.ts` calculates each population's fare inputs for the demand worker and the landing's figure comparison.
 - `demandClient.ts`: pool coordinator and `submitNetwork`
 - `demandClientCores.ts`, `demandClientCache.ts`, `demandClientMemory.ts`, `demandClientPacks.ts`, `demandClientPublish.ts`, `demandClientSolve.ts`, `solveGot.ts`: split pool helpers
 - `demandProtocol.ts`, `demandPack.ts`, `demandPlan.ts`, `demandSteps.ts`: messages, packed services, solve plans

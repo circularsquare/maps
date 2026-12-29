@@ -232,7 +232,7 @@ pub struct IntercityApi {
     /// The zones `pairs` was built for (ascending), and each zone's place in it (`u32::MAX` if not).
     pub(super) served: Vec<usize>,
     pub(super) served_at: Vec<u32>,
-    pub(super) base: Params,
+    pub(crate) base: Params,
     pub(super) svc: Option<Service>,
     pub(super) access: Vec<Vec<(usize, f32)>>,
     pub(super) access_work: Vec<Vec<(usize, f32)>>,
@@ -247,10 +247,10 @@ pub struct IntercityApi {
     pub(super) want: Vec<bool>,
     pub(super) per: Vec<Option<Period>>,
     pub(super) shown: Option<selection::Shown>,
-    pub(super) fares: FareInputs,
+    pub(crate) fares: FareInputs,
     /// T-1286: per zone, its country's fare factor less 1 (`set_fare_factors`); empty while every
     /// factor is 1.
-    pub(super) zone_fx: Vec<f32>,
+    pub(crate) zone_fx: Vec<f32>,
     /// T-409: per served zone, the track components its stations lie in.
     pub(super) served_comp: Vec<Vec<u32>>,
     pub(super) st_pat: StPattern,

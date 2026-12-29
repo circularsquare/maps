@@ -562,7 +562,7 @@ def master_game_json():
 FIGURE_FILE_FLAGS = ("--lines", "--network")
 
 
-def player_figures(save):
+def player_figures(save, zones):
     """`figures --player typical|big|<file.save>`: the flags that run demand_mem on the network the game packs for that
     save, written by the tree's own app code and track WASM (checks/figure-net.mjs) to sim/target/figures-<name>.json."""
     if not save or save.startswith("--"):
@@ -575,7 +575,7 @@ def player_figures(save):
     net = os.path.join(SIM, "target", f"figures-{Path(save).stem}.json")
     os.makedirs(os.path.dirname(net), exist_ok=True)
     sys.stdout.flush()
-    subprocess.run(["node", os.path.join(TREE, "trainworld", "checks", "figure-net.mjs"), save, net], cwd=TREE, check=True,
+    subprocess.run(["node", os.path.join(TREE, "trainworld", "checks", "figure-net.mjs"), save, net, *zones], cwd=TREE, check=True,
                    stdout=sys.stdout, stderr=sys.stderr, creationflags=CREATE_NO_WINDOW)
     return ["--network", net]
 
@@ -592,7 +592,8 @@ def figure_args(argv):
                 raise SystemExit(f"agent_cargo.py figures: {why}")
     if "--player" in out:
         i = out.index("--player")
-        out[i:i + 2] = player_figures("".join(out[i + 1:i + 2]))
+        z = out.index("--zones") + 1 if "--zones" in out else len(out)
+        out[i:i + 2] = player_figures("".join(out[i + 1:i + 2]), out[z:z + 1])
     return out
 
 

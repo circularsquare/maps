@@ -1240,6 +1240,8 @@ pub use api::*;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+pub(crate) use tests::fixture_world;
+#[cfg(test)]
 mod t2216;
 #[cfg(test)]
 mod t4199;
