@@ -1,5 +1,7 @@
 # T-8262 — Direction for buses and ferries
 
+**Call made mid-build, 12-29 13:48 (orchestrator, to t8262):** Neon's review found two small faults, C:/Users/anita/projects/maps/artifacts/trainworld/review/t8262-T-8262-final-20261229134349419249-neon.md. (1) lineAt must not let the selected line win while it is muted (being edited), as the shader does. (2) The tie tolerance of 1e-6 is squared pixels on Float32 points: compare in pixels with half a pixel's slack. Fix both, extend the unit test by one case each, typecheck, that test, gates, and report in 8 lines. No game run.
+
 ## Calls after the check (12-29), these win over the text below
 
 1. No tooltip change and no string at all: Speed and Profit don't name buses either. en.json and context.json stay out.
