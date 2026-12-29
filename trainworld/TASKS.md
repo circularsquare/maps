@@ -274,16 +274,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8225 [P2] {L:map-look} Lines stay on their tracks until 2x farther out
   - Context: Anita 12-28: 'we should move the zoom level at which we start bundling out by 2x. so like keep lines drawing on their track for 2x more zoomed out. might actually want 4x tbh but lets do 2 for now.' One zoom level; keep it one figure, so 4x is a one-number change.
   - Goal: Lines leave their tracks for the bundle one zoom level farther out than before, with no gap or jump on the way
-- T-8261 [P2] {L:map-look} Bus arrows only where the way back is elsewhere
-  - Context: Anita 12-29, with a picture of Waterloo Road: where a bus goes back and forth along literally the exact same road, draw no chevrons, it is two way there; where the two ways are very close but apart, such as opposite sides of a street, keep them, so a low tolerance.
-  - Goal: A bus line shows arrows only on road it uses in one direction
 - T-8262 [P2] {L:map-look} {waits:T-8261 on master, it builds on it} The Direction map view shows buses and ferries
   - Context: Anita 12-29: we should probably get the track direction map mode working for buses, and maybe ferries.
   - Goal: In the Direction view a player sees which way each bus route and one way ferry runs
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
-- T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings (taking, 2026-12-29, agent t8322)
+- T-8322 [P2] {L:map-look} Placing bus stops shows the distance rings
   - Context: Anita 12-29: 'while placing bus stops we should show the like distance reference rings, 500m and 1km like tram.' The tram stop tool draws them today; ports and other stations as they are.
   - Goal: The bus stop tool shows the same 500 m and 1 km rings as the tram stop tool
 - T-8323 [P1] {L:map-look} The map's loading card shows percent and step again (taking, 2026-12-29, agent t8323)
@@ -465,7 +462,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too (taking, 2026-12-29, agent t8324)
+- T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too
   - Context: Anita 12-29: 'when i select a big track area and then construct the selection it doesnt construct the stations. i feel like itd make more sense if it did.' ui-building.md line 1064 says Construct already takes selected blueprint stations and track.
   - Goal: Construct on a selected area builds the blueprint track and the blueprint stations inside it, at the price shown before the click
 - T-8325 [P2] {L:checks} Resuming a builder counts against the limit too

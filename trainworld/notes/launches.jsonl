@@ -2847,3 +2847,19 @@
 {"t": "2026-12-29T15:00:24Z", "name": "t8154", "tasks": ["T-8154"], "tree": "t8154", "trivial": "The link button for separate station names exists in the station header; the same button goes in the complex panel."}
 {"t": "2026-12-29T15:07:02Z", "name": "t8229", "tasks": ["T-8229"], "tree": "t8229"}
 {"t": "2026-12-29T15:08:54Z", "name": "t8260", "tasks": ["T-8260"], "tree": "t8260", "trivial": "One display rule in one row: a name that starts with its bullet's text and a space is shown without it in the Lines tab."}
+{"t": "2026-12-29T15:15:45Z", "name": "t8263", "tasks": ["T-8263"], "tree": "t8263", "trivial": "One hint while drawing a bus loop gets clearer words."}
+{"t": "2026-12-29T15:24:37Z", "name": "t8227", "tasks": ["T-8227"], "tree": "t8227"}
+{"t": "2026-12-29T15:25:13Z", "name": "t8261", "tasks": ["T-8261"], "tree": "t8261"}
+{"t": "2026-12-29T15:39:42Z", "name": "t8269", "tasks": ["T-8269"], "tree": "t8269"}
+{"t": "2026-12-29T15:41:31Z", "name": "t8270", "tasks": ["T-8270"], "tree": "t8270", "trivial": "one limit and its comments, plan notes/T-8270-plan.md option A"}
+{"t": "2026-12-29T16:02:10Z", "name": "t8264", "tasks": ["T-8264"], "tree": "t8264"}
+{"t": "2026-12-29T16:19:49Z", "name": "t8224", "tasks": ["T-8224"], "tree": "t8224", "trivial": "a page of sounds to listen to, outside the game; no game file changes"}
+{"t": "2026-12-29T16:37:43Z", "name": "t3418", "tasks": ["T-3418"], "tree": "t3418"}
+{"t": "2026-12-29T16:39:53Z", "name": "t8310", "tasks": ["T-8310"], "tree": "t8310"}
+{"t": "2026-12-29T16:52:05Z", "name": "t5266", "tasks": ["T-5266"], "tree": "t5266"}
+{"t": "2026-12-29T17:04:08Z", "name": "t5520", "tasks": ["T-5520"], "tree": "t5520"}
+{"t": "2026-12-29T17:24:17Z", "name": "t8321", "tasks": ["T-8321"], "tree": "t8321", "trivial": "one figure moves from the recorder to the report, with the fix and its test described in notes/T-8269-clock-check.md"}
+{"t": "2026-12-29T17:28:59Z", "name": "t8316", "tasks": ["T-8316"], "tree": "t8316", "trivial": "one test file, no game code; the plan names the promise to await"}
+{"t": "2026-12-29T17:47:20Z", "name": "t8322", "tasks": ["T-8322"], "tree": "t8322", "trivial": "the same rings from the same code for one more tool"}
+{"t": "2026-12-29T17:49:32Z", "name": "t8323", "tasks": ["T-8323"], "tree": "t8323", "trivial": "puts back what one commit removed, by her words, after finding why the step is missing"}
+{"t": "2026-12-29T17:54:11Z", "name": "t8324", "tasks": ["T-8324"], "tree": "t8324", "trivial": "removes one zoom condition, cause found in the code"}
