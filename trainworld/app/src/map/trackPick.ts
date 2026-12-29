@@ -10,7 +10,7 @@ import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import { kAtY } from "./geo";
 import { live } from "./live";
-import { plannedSlotLines } from "./movePlan";
+import { plannedRails } from "./movePlan";
 import { nearestPoint, slotLines } from "./trackStrokes";
 import { hidden } from "./visibility";
 
@@ -103,7 +103,7 @@ export interface OneTrack { edge: number; slot: number }
  * the pointer (T-4847: one of 15 as one of 2); null for single track. */
 export function trackUnder(edge: number, at: [number, number] | null): OneTrack | null {
   const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, pts = live.overlay?.renderer.net?.edgePts.get(edge);
-  if (!e || e.tracks < 2 || !pts || pts.length < 6) return null;
+  if (!w || !e || e.tracks < 2 || !pts || pts.length < 6) return null;
   const lines = slotLines(pts, e);
   if (lines.length !== e.tracks) return null;
   const [x, y] = at ?? middle(pts);
@@ -113,8 +113,7 @@ export function trackUnder(edge: number, at: [number, number] | null): OneTrack 
     if (d < best) [best, slot] = [d, s];
   };
   lines.forEach(consider);
-  const strokes = live.overlay?.renderer.movePlanSrc;
-  const plan = strokes && !hidden.blueprints ? plannedSlotLines(strokes, edge) : undefined;
+  const plan = e.built && !hidden.blueprints ? plannedRails(w).get(edge) : undefined;
   plan?.order.forEach((t, s) => consider(plan.tracks[t], s));
   return { edge, slot };
 }

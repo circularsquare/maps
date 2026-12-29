@@ -3,8 +3,8 @@
 
 import { groundScale, packToLngLat } from "../game/coords";
 import type { HeldBox, MovePlanAnchor, MovePlanEdge, MovePlanNode, MovePlanView, TrackEdge, TrackNode, WorldView } from "../game/types";
-import { railsByPiece, stationRow, type PlaneRails } from "../workers/railPolylines";
-import { kAtY, toLocal } from "./geo";
+import { railsByPiece, stationRow } from "../workers/railPolylines";
+import { anchor, kAtY, toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
 import { drawnEdge } from "./networkEdges";
 import { platformShapeAt } from "./networkEval";
@@ -192,12 +192,19 @@ export interface MovePlanDraw {
   stationIds: number[];
 }
 
-// The displayed strokes can outlive their world while a new network is staged.
 type PlannedRails = { tracks: Float32Array[]; order: number[] };
-const planRails = new WeakMap<Strokes, Map<number, PlannedRails>>();
+// (the lines are in the local frame, which a long pan moves under the same world)
+const railsOf = new WeakMap<WorldView, { frame: number; by: Map<number, PlannedRails> }>();
 
-export function plannedSlotLines(strokes: Strokes, edge: number) {
-  return planRails.get(strokes)?.get(edge);
+/** The rails of each piece Construct will lay elsewhere, built or planned: a pending move's, else a waiting station push's. */
+export function plannedRails(w: WorldView): Map<number, PlannedRails> {
+  const frame = anchor().version, had = railsOf.get(w);
+  if (had?.frame === frame) return had.by;
+  const by = new Map<number, PlannedRails>();
+  railsOf.set(w, { frame, by });
+  for (const rails of [w.movePlan?.rails, ...[...w.heldRails?.values() ?? []].map(h => h.rails)])
+    for (const [id, r] of rails ?? []) if (r.tracks.length && !by.has(id)) by.set(id, { tracks: r.tracks.map(packPtsToLocal), order: r.order });
+  return by;
 }
 
 /** Pending moves take precedence where a held station also moves the same rails or box. */
@@ -214,26 +221,20 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
 
   // each piece as its rails lie in the plan: a planned edge, or an unmoved one a planned or held station pushes (or no longer does)
   const pieces: Parameters<typeof strokesFromRows>[0][number][] = [];
-  const byPiece = new Map<number, PlannedRails>();
-  const addPiece = (id: number, r: PlaneRails, pe?: MovePlanEdge) => {
-    const laid = edgeById.get(id);
-    if (byPiece.has(id) || !r.tracks.length || (!pe && !laid)) return;
-    if (laid && !laid.built) return;
-    // Picking needs the original slots. Drawing needs only the tracks present in the overlay.
-    const rails = r.tracks.map(packPtsToLocal);
-    byPiece.set(id, { tracks: rails, order: r.order });
+  for (const [id, { tracks: rails, order }] of plannedRails(w)) {
+    const laid = edgeById.get(id), pe = plan?.edges.get(id);
+    // (planned track is drawn once already)
+    if (laid ? !laid.built : !pe) continue;
     const kind = pe ? (pe.kind >= 2 ? pe.kind : 0) : laid!.kind;
     const pts = localEdgePts.get(id) ?? net?.edgePts.get(id) ?? rails[0];
     pieces.push({
       pts,
       row: { id, built: false, off: pe?.off ?? false, hsr: pe ? pe.kind === 1 : laid!.hsr, kind, tracks: rails.length },
-      drawn: drawnEdge(false, pts, rails, r.order.filter(t => t !== undefined)),
+      // Picking needs the original slots. Drawing needs only the tracks present in the overlay.
+      drawn: drawnEdge(false, pts, rails, order.filter(t => t !== undefined)),
     });
-  };
-  if (plan) for (const [id, r] of plan.rails) addPiece(id, r, plan.edges.get(id));
-  if (held) for (const { rails } of held.values()) for (const [id, r] of rails) addPiece(id, r);
+  }
   const strokes = pieces.length ? strokesFromRows(pieces) : null;
-  if (strokes) planRails.set(strokes, byPiece);
 
   // Planned station boxes (anchors + legacy port-node stations)
   const existingIdx = new Map<number, number>();

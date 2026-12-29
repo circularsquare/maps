@@ -8,10 +8,10 @@
 
 import { DrawMap, patchEdgeMap, type DrawnEdge, type NetworkBuffers } from "./networkTypes";
 import { putPlannedRails, setPatchedNetReader } from "./trackStrokes";
-import { packPtsToLocal } from "./movePlan";
+import { packPtsToLocal, plannedRails } from "./movePlan";
 import { drawnEdge } from "./networkEdges";
 import { groundScale, packToLngLat } from "../game/coords";
-import type { MovePlanView, WorldView } from "../game/types";
+import type { WorldView } from "../game/types";
 import { world } from "../game/world";
 import { carryEdgeGrid, edgesNear } from "./snapIndex";
 import { patchEdges, pendingPatches, pendingRows } from "../game/pending";
@@ -101,21 +101,22 @@ export function clickNet(drawn: NetworkBuffers | null): NetworkBuffers | null {
 export interface ToolMap { w: WorldView | null; n: NetworkBuffers | null }
 let planned: { from: ToolMap; map: ToolMap } | null = null;
 
-/** The click map `from` with moved track and stations where their plan puts them (`WorldView.movePlan`). */
+/** The click map `from` with track and stations where Construct will put them (`plannedRails`, `WorldView.movePlan`). */
 export function plannedMap(from: ToolMap): ToolMap {
-  const { w, n } = from, plan = w?.movePlan;
-  if (!w || !n || !plan) return from;
-  if (planned?.from.w !== w || planned.from.n !== n) planned = { from, map: layPlan(w, n, plan) };
+  const { w, n } = from;
+  if (!w || !n || (!w.movePlan && !plannedRails(w).size)) return from;
+  if (planned?.from.w !== w || planned.from.n !== n) planned = { from, map: layPlan(w, n) };
   return planned.map;
 }
 
-function layPlan(w: WorldView, n: NetworkBuffers, plan: MovePlanView): ToolMap {
+function layPlan(w: WorldView, n: NetworkBuffers): ToolMap {
+  const plan = w.movePlan, rails = plannedRails(w);
   const set = new Map<number, Float32Array>(), draw = new Map<number, DrawnEdge | undefined>();
-  for (const id of new Set([...plan.edges.keys(), ...plan.rails.keys()])) {
-    const laid = n.edgePts.get(id), moved = plan.edges.get(id)?.pts, r = plan.rails.get(id);
+  for (const id of new Set([...plan?.edges.keys() ?? [], ...rails.keys()])) {
+    const laid = n.edgePts.get(id), moved = plan?.edges.get(id)?.pts, r = rails.get(id);
     if (!laid) continue;
     const pts = moved && moved.length >= 6 ? packPtsToLocal(moved) : laid.slice();
-    const d = r?.tracks.length ? drawnEdge(false, pts, r.tracks.map(packPtsToLocal), r.order) : null;
+    const d = r ? drawnEdge(false, pts, r.tracks, r.order) : null;
     if (d) putPlannedRails(pts, d);
     set.set(id, pts);
     draw.set(id, d ?? undefined);
@@ -123,6 +124,8 @@ function layPlan(w: WorldView, n: NetworkBuffers, plan: MovePlanView): ToolMap {
   const net: NetworkBuffers = { ...n, edgePts: patchEdgeMap(n.edgePts, set, new Set()), edgeDraw: new DrawMap(n.edgeDraw, draw) };
   edgesNear(n, 0, 0, 1);
   carryEdgeGrid(n, net, false, set.keys());
+  // (a push moves rails only, no line or node)
+  if (!plan) return { w, n: net };
 
   const nodes = new Map(w.nodes), ids = { edges: new Set(plan.edges.keys()), nodes: new Set<number>() };
   for (const { id, x, y, level } of [...plan.nodes.values(), ...plan.anchors.values()]) {
