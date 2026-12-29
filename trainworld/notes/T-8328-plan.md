@@ -1,5 +1,7 @@
 # T-8328: hiding blueprints hides everything drawn for them
 
+**Call made mid-build, 12-29 14:14 (orchestrator, to t8328):** Neon's review found four points, C:/Users/anita/projects/maps/artifacts/trainworld/review/t8328-T-8328-final-20261229140808629560-neon.md: your plan's rule is that with blueprints hidden nothing of a planned piece is drawn, hovered or clicked. Fix all four where the setting is already read: the unit test for the ghost exemption; planned auto crossovers in Edit stops; hidden planned station labels that still reserve room; Edit stops' markers on planned stations. A line's own planned stop may stay reachable in the stop list of its panel. If one needs a file another landing holds, leave that one and name it. Typecheck, unit tests, gates, one screenshot, report in 10 lines.
+
 With "Show blueprints" off (`blueprintsOff`, app/src/main.ts:586, which also covers a viewed community network), a planned track's direction arrow stays on the map.
 
 1. First read every layer that draws something for a planned piece or station (arrows, level and grade marks, crossovers, station plates, pick and hover) and note which obey `blueprintsOff`. The rule: with blueprints hidden, nothing of a planned piece is drawn, and it can't be hovered or clicked. A piece being drawn right now with a tool still shows.
