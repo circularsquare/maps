@@ -65,7 +65,7 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false, 
     for (const patch of pendingPatches()) for (const { id } of patch.edges) {
       if (rnd.net?.edgePts.has(id)) continue;
       const pts = n.edgePts.get(id), e = edgeOf(w, id);
-      if (!pts || !e || edgeOff(e)) continue;
+      if (!pts || !e) continue;
       const r = railAt(rnd, pts, e, lx, ly, unit);
       if (r && r.px < closest) [closest, ed] = [r.px, e];
     }

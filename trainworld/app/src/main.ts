@@ -85,6 +85,7 @@ import { dropOldLoads } from "./map/rendererTrains";
 import { followTrain } from "./map/trainFollow";
 import { rebaseFollow, startFollow } from "./map/cameraFollow";
 import { Tools } from "./map/tools";
+import { clearXoHover } from "./map/xoDrop";
 import { busDraft } from "./map/busDraw";
 import { ferryDraft } from "./map/ferryDraw";
 import { consumeHandledTap, touchInput, watchInput } from "./map/touch";
@@ -627,7 +628,11 @@ effect(() => {
 effect(() => {
   const off = blueprintsOff.value;
   document.documentElement.classList.toggle("no-blueprints", off);
-  if (setBlueprintsHidden(off)) overlay.invalidate();
+  if (setBlueprintsHidden(off)) {
+    if (off) clearXoHover(tools, true);
+    overlay.invalidate();
+    map.triggerRepaint();
+  }
 });
 // Bus lines are drawn from the world's routes (T-1464, map/busLayer.ts)
 effect(() => {

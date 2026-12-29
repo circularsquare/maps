@@ -23,6 +23,7 @@ import { nearestOn } from "./stationSnap";
 import { touchInput } from "./touch";
 import { guessRow, settleRow } from "../game/stopRowGuess";
 import { edgeById, railAt, railReach } from "./trackSnap";
+import { slotHidden } from "./visibility";
 import { hoverPath } from "./lineToolAhead";
 import { clearXoHover, type DroppableXo, xoAt } from "./xoDrop";
 import type { Tools } from "./tools";
@@ -174,9 +175,11 @@ export function trackPoint(tk: Tools, px: number, py: number, skipBusways = fals
     if (r.same && lines.length > 1) {
       let bestRail = Infinity;
       lines.forEach((l, s) => {
+        if (slotHidden(e, s)) return;
         const [f, d] = nearestOn(l, at[0], at[1]);
         if (d < bestRail) [bestRail, slot, frac] = [d, s, f];
       });
+      if (bestRail === Infinity) continue;
     }
     hit = { edge, slot, at: frac };
   }
