@@ -123,6 +123,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
+- T-8316 [P3] {L:small-fixes} The demandKept test sometimes fails on a busy computer
+  - Context: app/src/workers/demandKept.test.ts failed at lines 617, 655 and 749 on 12-29 in different trees, each after settled(), and passed with the same code on other runs. Find what settled() doesn't wait for, or whether a real race in the demand workers shows here.
+  - Goal: The cause is named and mended; the test passes 20 times in a row on a loaded computer
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -255,7 +258,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
   - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
 - T-8264 [P3] {L:community} The server keeps modded scores, marked and hidden
-  - Context: Anita 12-29: modded games not on the leaderboards unqualified; keep them marked and hidden, so it can be decided later whether to show them with a flag. Today the server refuses their figures for good (notes/T-3707.md). In shonei-server; the deploy waits for her word.
+  - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
 - T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418)
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
