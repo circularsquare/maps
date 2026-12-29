@@ -341,7 +341,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-8065 [P3] {L:track-simplify} A line's way back keeps no second stop list
+- T-8065 [P3] {L:track-simplify} {waits:after T-7783 A (tree t7783a) is on master} A line's way back keeps no second stop list
   - Context: {after:T-8055} {after:T-7783} Plans checked 12-28. Landing 1: notes/T-8065-plan.md, 75 min, Neon; the builder prints the 28 refusals first, and the track lead sees them unless all are a loop's second lap. Landing 2: notes/T-8065-plan-L2.md, 110 min, checked again after landing 1. Held saves at both. The loop part is T-8165. Also from T-8055: wasm/platforms.rs keeps a loop's first stop twice while an edit runs; edit the one stored lap instead.
   - Goal: Code that means one way reads that way's own stops, and none are stored twice
 - T-8147 [P3] {L:track-simplify} {waits:T-8055 and T-7783 part A on master, same files} A stop added after a station goes right after it
