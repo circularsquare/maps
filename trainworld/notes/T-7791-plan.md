@@ -4,6 +4,13 @@
 
 Anita approved this first step on December 29, including leaving rider calculations alone. `trainworld/notes/asks-log.jsonl:3576,3608`. The original task is `trainworld/TASKS.md:381–384`. The approved design is `artifacts/trainworld/review/timetables-with-passing-design.md:3–50`.
 
+## Calls of 12-29 (orchestrator, after notes/T-7791-check.md)
+
+- No new Rust test in sim/src/track outside a rule row: extend `daily.rs`'s, or name it in row R61.
+- App tests cite `docs/ui-inspectors.md` "The timetable chart" and `docs/track-and-service.md` "Exact daily trains".
+- Commands: `npm run typecheck`, `npm run test:ts --prefix trainworld/app <test file>`, `agent_cargo.py test`, `agent_cargo.py wasm`, `checks/play.mjs`.
+- Starts after T-8179 is on master, as it reads the same stand and section code.
+
 ## What happens today
 
 - In Exact, the player drags a train horizontally on the timetable chart in 15-second steps. Other lines can be shown, but the chart offers no help finding a passing time. `trainworld/app/src/ui/inspector/MareyChart.tsx:166–186,225–228,406–455`.

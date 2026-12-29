@@ -44,7 +44,7 @@ For years, measure compact lossless ledger records against today's repeated JSON
 
 **On the edge** — a new format may cost more than it saves. Track alone is already 2.36 MiB. Monthly entries still accumulate. No fixed byte limit guarantees years of unlimited building and history. Measure both before committing to a format. Plan disk growth separately.
 
-## Production files
+## Files, both repos
 
 Recommended immediate change, approximately 6–10 changed production lines.
 
