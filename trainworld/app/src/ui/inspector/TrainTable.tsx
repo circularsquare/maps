@@ -478,16 +478,17 @@ export function dayViewStart(l: LineInput, st: LineStats): number | null {
 /** The timetable of `axis` (its stops as rows), or with `others` (a group's, T-4276) every station of theirs too
  * laid out by `groupLook`; `related`'s trains behind on the axis line's rows while other lines are shown
  * (T-3818), and the chart of `axis` under it. `tools` sit at the end of its direction choice. */
-export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools, alert, exact = false, adding = false, onAddAt, onDragMove, onRemove }: {
+export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools, alert, exact = false, ownWeekends = false, adding = false, onAddAt, onDragMove, onRemove }: {
   axis: LineInput; st: LineStats; others?: readonly LineInput[]; related?: readonly Related[]; links: Links | null; group?: ReadonlySet<number>; plotH: number; tools?: ComponentChildren; alert?: string | null;
-  exact?: boolean; adding?: boolean; onAddAt?: (run: number, localSec: number, weekend: boolean) => void; onDragMove?: (run: number, fromLocalSec: number, toLocalSec: number, weekend: boolean) => void; onRemove?: (run: number, localSec: number, weekend: boolean) => void;
+  exact?: boolean; ownWeekends?: boolean; adding?: boolean; onAddAt?: (run: number, localSec: number, weekend: boolean) => void; onDragMove?: (run: number, fromLocalSec: number, toLocalSec: number, weekend: boolean) => void; onRemove?: (run: number, localSec: number, weekend: boolean) => void;
 }) {
   const w = world.value!;
   const names = stationNames(w), byId = stopsById(w);
   const n = axis.stops.length;
   const shift = st.shift ?? 0;
   const country = lineCountry(axis.stops);
-  const isWeekendAt = (gameSec: number) => rowIn(country, Math.floor((gameSec + shift) / DAY)) === 1;
+  /** whether a departure is one of the weekends' own: a line that runs the same trains every day has none */
+  const isWeekendAt = (gameSec: number) => ownWeekends && rowIn(country, Math.floor((gameSec + shift) / DAY)) === 1;
   const dark = uiShade.value === "dark";
   const now = clock.minute.value * 60;
   // from the hour before this one, a day on: what is coming, with the last hour for context

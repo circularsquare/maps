@@ -338,10 +338,10 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
       </div>
       <div class="sp-right">
         <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H} alert={autoSpaceAlert}
-          exact={daily.isDaily} adding={daily.isDaily && adding}
-          onAddAt={daily.isDaily ? (run, sec, weekend) => { setAdding(false); void edit({ op: "addDailyTrain", line: l.num, run, sec, weekend: weekend && daily.hasWeekend }); } : undefined}
-          onDragMove={daily.isDaily ? (run, fromSec, toSec, weekend) => { void edit({ op: "moveDailyTrain", line: l.num, run, fromSec, toSec, weekend: weekend && daily.hasWeekend }); } : undefined}
-          onRemove={daily.isDaily ? (run, sec, weekend) => { void edit({ op: "removeDailyTrain", line: l.num, run, sec, weekend: weekend && daily.hasWeekend }); } : undefined}
+          exact={daily.isDaily} ownWeekends={daily.hasWeekend} adding={daily.isDaily && adding}
+          onAddAt={daily.isDaily ? (run, sec, weekend) => { setAdding(false); void edit({ op: "addDailyTrain", line: l.num, run, sec, weekend }); } : undefined}
+          onDragMove={daily.isDaily ? (run, fromSec, toSec, weekend) => { void edit({ op: "moveDailyTrain", line: l.num, run, fromSec, toSec, weekend }); } : undefined}
+          onRemove={daily.isDaily ? (run, sec, weekend) => { void edit({ op: "removeDailyTrain", line: l.num, run, sec, weekend }); } : undefined}
           tools={daily.isDaily
             ? <><button type="button" class={"btn text mini" + (adding ? " on" : "")} aria-pressed={adding} onClick={() => setAdding(!adding)}>{adding ? t("schedulePanel.addingTrain") : t("schedulePanel.addTrain", { vehicle: rv })}</button><OthersToggle any={any} /></>
             : <><AutoSpace l={l} vehicle={rv} shares={any} onAlert={setAutoSpaceAlert} /><ResetMoves l={l} vehicle={rv} /><OthersToggle any={any} /></>} />

@@ -27,7 +27,7 @@ import { lineTrips, type LineTrip } from "./lineTrips";
 import { metaAt, pathLength, phaseCount, phaseFirst, PROFILE_VARS, profileRun, SLOTS, tripSeconds } from "../../map/profiles";
 import { profileS } from "../../map/networkEval";
 import { timeAt } from "../../map/trainGuard";
-import { canTake, clashes, GRID_S, holdsOf, meets, nearest, onGrid, slotAt, snapsOf, visitsOf, type Course, type Meet, type Snap, type Train } from "./mareyMeet";
+import { boardOf, canTake, clashes, GRID_S, meets, nearest, onGrid, slotAt, snapsOf, visitsOf, windowFor, type Course, type Meet, type Snap, type Train } from "./mareyMeet";
 import { runStops } from "../../game/lineRuns";
 import { backIndices } from "./ttRows";
 
@@ -130,8 +130,8 @@ const SNAP_PX = 6;
 /** The mark where two trains are on single track at once: its size and how near the pointer reads it, px. */
 const CLASH_R = 4;
 
-/** Asks for `Singles`: nothing for a line that shares no single track. The trains of a whole trip before and after the window
- * [t0, t1) are asked for too, as a train moved to its edge meets them. */
+/** Asks for `Singles`: nothing for a line that shares no single track. Of trains, those a train moved
+ * anywhere in the window [t0, t1) can meet, and those that can make them late (`windowFor`). */
 async function askSingles(asked: string, line: number, t0: number, t1: number, wanted: () => boolean): Promise<Singles | null> {
   const r = live.overlay?.renderer, net = r?.net, on = r?.guard.singleLines(line) ?? [];
   const none: Singles = { asked, trips: new Map(), visits: new Map(), slots: new Float64Array(0), timed: false };
@@ -139,11 +139,15 @@ async function askSingles(asked: string, line: number, t0: number, t1: number, w
   const ask = (q: Parameters<typeof queryClock>[0]) => queryClock(q, false, wanted);
   const slots = await ask({ what: "exactSlots", line });
   if (!slots?.length) return slots && none;
-  let long = 0;
-  for (let p = line * 2 * SLOTS; p < (line + 1) * 2 * SLOTS; p++) long = Math.max(long, tripSeconds(net.meta, metaAt(net.meta, p * PROFILE_VARS)));
+  const longest = (o: number) => {
+    let s = 0;
+    for (let p = o * 2 * SLOTS; p < (o + 1) * 2 * SLOTS; p++) s = Math.max(s, tripSeconds(net.meta, metaAt(net.meta, p * PROFILE_VARS)));
+    return s;
+  };
+  const win = windowFor(t0, t1, longest(line), on.map(longest));
   const out: Singles = { ...none, slots: slots.subarray(1), timed: slots[0] === 1 };
   for (const o of on) {
-    const [trips, visits] = await Promise.all([ask({ what: "lineTrips", line: o, t0: t0 - long, t1: t1 + long }), ask({ what: "runVisits", line: o })]);
+    const [trips, visits] = await Promise.all([ask({ what: "lineTrips", line: o, ...win }), ask({ what: "runVisits", line: o })]);
     if (!trips || !visits) return null;
     out.trips.set(o, tripsOf(trips));
     const runs: number[][] = [];
@@ -272,9 +276,11 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   }, [answer, net, w.version, flip, H, dir, toRun0]);
 
   // T-7791: an exact line's trains on single track, against those coming the other way, other lines' too whether or not shown
-  const singles = useLatestAnswer(exact ? (on) => askSingles(asked, l.num, win.t0, win.t1, on) : null, [exact, l.num, w.version, win.t0, win.t1]);
+  // (asked once the network drawn is this world's, as the lines on its single track and their run times are read from it)
+  const netIn = live.overlay?.renderer.netShown.value === w.version;
+  const singles = useLatestAnswer(exact && netIn ? (on) => askSingles(asked, l.num, win.t0, win.t1, on) : null, [exact && netIn, asked]);
   // (an edit brings the world, the trains drawn and the two answers one after another: nothing is said until all are its own)
-  const together = singles?.asked === asked && answer?.asked === asked && live.overlay?.renderer.netVersion === w.version;
+  const together = singles?.asked === asked && answer?.asked === asked && netIn;
   const meeting = useMemo(() => {
     const guard = live.overlay?.renderer.guard;
     if (!exact || !together || !answer || !singles?.trips.has(l.num) || !net || !guard || guard.network !== net) return null;
@@ -297,7 +303,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       const c = courseOf(o, t.p);
       if (c) trains.push({ key: `${o}@${t.p}@${t.dep}`, dep: t.dep, c });
     }
-    const holds = holdsOf(trains), own = `${l.num}@`;
+    const board = boardOf(trains), own = `${l.num}@`;
     /** the profile a departure of `run` at `t` takes, and until when; null where none is known */
     const profileAt = (run: number, t: number) => {
       const s = slotAt(singles.slots, t, shift);
@@ -308,7 +314,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     /** the clashes of a train of profile `p` leaving at `dep`; `all` or once per pair of the line's own */
     const clashMarks = (key: string, p: number, dep: number, skip: string, all: boolean) => {
       const c = courseOf(l.num, p);
-      return !c ? [] : clashes({ key, dep, c }, holds, skip).filter((x) => all || !x.with.key.startsWith(own) || key < x.with.key)
+      return !c ? [] : clashes({ key, dep, c }, board.holds, skip).filter((x) => all || !x.with.key.startsWith(own) || key < x.with.key)
         .map((x) => ({ x: x.at - base, y: yOf(toRun0(profileRun(p), profileS(net, p, x.tau))), keys: [key, x.with.key] }));
     };
     const marks = trains.filter((t) => t.key.startsWith(own)).flatMap((t) => clashMarks(t.key, +t.key.split("@")[1], t.dep, "", false));
@@ -324,7 +330,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
         for (let t = win.t0; c && t < win.t1; ) {
           const s = profileAt(r.run!, t);
           if (!s || s.until <= t) break;
-          if (s.p === r.p) ms.push(...meets(c, trains, holds, r.key, t, Math.min(s.until, win.t1)));
+          if (s.p === r.p) ms.push(...meets(c, board, r.key, t, Math.min(s.until, win.t1)));
           t = s.until;
         }
         known.set(r.key, (out = snapsOf(ms, shift, canTake(taken[r.run!], r.dep!, weekendAt ?? (() => false)))));
