@@ -21,6 +21,7 @@ if str(TOOLS) not in sys.path:
 import claude_agent  # noqa: E402
 import gemini_agent  # noqa: E402
 import run_history  # noqa: E402
+import tasks  # noqa: E402
 import testroot  # noqa: E402
 import worker_messages as wm  # noqa: E402
 
@@ -286,6 +287,8 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
 class ResumeTests(unittest.TestCase):
     def setUp(self):
         self.root = testroot.make(self)
+        self.repo = tasks.Root(self.root)
+        self.repo.save_board({"agents": []})
         closing = mock.patch.object(gemini_agent.brief, "closing_lines", return_value=["Run the checks"])
         closing.start()
         self.addCleanup(closing.stop)
@@ -315,6 +318,32 @@ class ResumeTests(unittest.TestCase):
                 mock.patch.object(claude_agent.handoff, "process_lines", return_value=listed), \
                 mock.patch.object(claude_agent.win_pin, "pin_self"), redirect_stdout(self.out):
             return claude_agent.resume(a), spawn
+
+    def test_released_resume_needs_room_or_approval(self):
+        self.save(self.state)
+        full = [{"name": f"a{i}"} for i in range(tasks.MAX_AGENTS)]
+        self.repo.save_board({"agents": full})
+        rc, spawn = self.resume(her_ok=" ")
+        self.assertEqual(rc, 2)
+        self.assertIn("Not launched:", self.out.getvalue())
+        spawn.assert_not_called()
+        self.assertEqual(self.repo.board()["agents"], full)
+        self.assertEqual(self.resume(her_ok="one more")[0], 0)
+        rows = self.repo.board()["agents"]
+        self.assertEqual(len(rows), len(full) + 1)
+        for key in ("name", "tree", "model", "task"):
+            self.assertEqual(rows[-1][key], self.state[key])
+
+    def test_resume_keeps_listed_worker_at_limit(self):
+        self.save(self.state)
+        self.repo.save_board({"agents": [{"name": f"a{i}"} for i in range(tasks.MAX_AGENTS - 1)]})
+        self.assertEqual(self.resume()[0], 0)
+        full = self.repo.board()
+        self.assertEqual(len(full["agents"]), tasks.MAX_AGENTS)
+        rc, spawn = self.resume()
+        self.assertEqual(rc, 0)
+        spawn.assert_called_once()
+        self.assertEqual(self.repo.board(), full)
 
     def test_resume_records_every_note_and_identifies_unanswered_questions(self):
         plan = self.root / "notes" / "T-1-plan.md"

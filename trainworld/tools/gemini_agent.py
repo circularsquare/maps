@@ -98,6 +98,7 @@ import inbox  # noqa: E402
 import question  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
+import tasks  # noqa: E402
 import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
@@ -737,7 +738,6 @@ def report_held(tree, say, state=None, text=None, run_dir=None, kind=None):
 
 
 def draft_hold(tree, say, ids, text, run_dir, kind):
-    import tasks
     marker = run_dir / "close-check-draft.txt"
     if not ids or not tasks.fate_done(text) or marker.exists():
         return None
@@ -1180,8 +1180,23 @@ def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda 
         print(line, flush=True)
     # The child moves question.json aside as soon as it resumes.
     asked = worker_messages.question_for_answer(r, resume=True) if a.note else None
-    spawn_detached(run_dir, run_args(script, again, run_dir) + extra(r) + ["--resume"] +
-                   (["--note=" + a.note] if a.note else []))
+    args = run_args(script, again, run_dir) + extra(r) + ["--resume"] + (["--note=" + a.note] if a.note else [])
+    root = tasks.Root(twpaths.main())
+    with root.locked():
+        board = root.board()
+        if not tasks.board_allows(board, [a.name], a):
+            return 2
+        added = None
+        if not any(row["name"] == a.name for row in board["agents"]):
+            added = tasks.put_on_board(board, a.name, worker_messages.task_ids(again.task), again.model, again.tree)
+            root.save_board(board)
+        try:
+            spawn_detached(run_dir, args)
+        except OSError:
+            if added:
+                board["agents"].remove(added)
+                root.save_board(board)
+            raise
     if a.note:
         worker_messages.record_message(r, asked, a.note)
     print("resumed %s agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
@@ -1249,6 +1264,7 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
         s.add_argument("--resume", action="store_true", help=argparse.SUPPRESS)   # what `resume` spawns, with --run-dir
         s.add_argument("--note", help=argparse.SUPPRESS)
     r = sub.add_parser("resume", help="continue the conversation of a stopped run")
+    tasks.add_her_ok(r)
     r.add_argument("name")
     r.add_argument("--note", help="what changed: the review's findings, the allow rule added, or where a step's output is")
     r.add_argument("--timeout", type=int, help="minutes (default: the run's)")
