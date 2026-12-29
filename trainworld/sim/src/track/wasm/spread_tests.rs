@@ -744,10 +744,10 @@ fn t6395_a_branch_on_a_station_curve_matches_a_fresh_spread() {
     let laid = |a: &TrackApi, branch: u32| {
         let net = &a.w.net;
         let host = crate::track::wasm::test_util::edge_at(a, 2200.0);
-        let mut pushes: Vec<_> = net.stored_spread(station(a)).iter().filter(|p| p.piece == branch).map(|p| format!("{:?}", (p.key, p.s, p.d, p.l, p.v))).collect();
+        let mut pushes: Vec<_> = a.last_stations().iter().flat_map(|&st| net.stored_spread(st).to_vec()).filter(|p| p.piece == branch).map(|p| format!("{:?}", (p.key, p.s, p.d, p.l, p.v))).collect();
         pushes.sort();
         let rail = |e: u32, key: u8, at: f64| { let (x, y, _) = net.track_pos_at(e, key, at); (x, y) };
-        let rails: Vec<_> = net.edge_recs[branch as usize].recs().iter().map(|r| (0..=50).map(|i| rail(branch, r.key, 10.0 * i as f64)).collect::<Vec<_>>()).collect();
+        let rails: Vec<_> = net.edge_recs[branch as usize].recs().iter().map(|r| (0..=200).map(|i| rail(branch, r.key, net.edge_len[branch as usize] * i as f64 / 200.0)).collect::<Vec<_>>()).collect();
         // (the rails' own direction, over 10 cm each side: `track_pos_at` gives the middle's)
         let dir = |p: (f64, f64), q: (f64, f64)| (q.1 - p.1).atan2(q.0 - p.0);
         for r in net.edge_recs[branch as usize].recs() {
@@ -761,10 +761,12 @@ fn t6395_a_branch_on_a_station_curve_matches_a_fresh_spread() {
         }
         (pushes, rails)
     };
+    let off = |a: &[Vec<(f64, f64)>], b: &[Vec<(f64, f64)>]| a.iter().flatten().zip(b.iter().flatten()).map(|(p, q)| (p.0 - q.0).hypot(p.1 - q.1)).fold(0.0, f64::max);
     let mut first = api();
     route(&mut first, 2);
     let branch = branched(&mut first);
     assert_eq!(first.construct_all(), 0, "{}", first.issues());
+    let own_line = laid(&first, branch).1;
     let e = crate::track::wasm::test_util::edge_at(&first, 2000.0);
     assert_eq!(place_on(&mut first, e, 2000.0, TEMPLATE_ISLAND), 0, "{}", first.issues());
     assert_eq!(first.construct_all(), 0, "{}", first.issues());
@@ -782,33 +784,46 @@ fn t6395_a_branch_on_a_station_curve_matches_a_fresh_spread() {
         assert_eq!(apart(&a.w.net), [], "{step}");
         let now = laid(&a, branch);
         assert_eq!(now.0, pushes, "{step}: the branch is pushed as one constructed first");
-        let off = now.1.iter().flatten().zip(rails.iter().flatten()).map(|(p, q)| (p.0 - q.0).hypot(p.1 - q.1)).fold(0.0, f64::max);
-        assert!(off < 1e-3, "{step}: {off} m from the rails of one constructed first");
+        assert!(off(&now.1, &rails) < 1e-3, "{step}: {} m from the rails of one constructed first", off(&now.1, &rails));
     }
+    assert!(off(&rails, &own_line) > 0.3, "the station moves the branch");
+    assert_eq!(a.remove_station(st), 0, "{}", a.issues());
+    assert_eq!(apart(&a.w.net), [], "station gone");
+    let now = laid(&a, branch).1;
+    assert!(off(&now, &own_line) < 1e-3, "station gone: {} m from the branch's own line", off(&now, &own_line));
 
-    // A planned branch too tight to follow keeps its gap, and the station's edit goes through.
-    let mut a = api();
-    let e = route(&mut a, 2);
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_eq!(place_on(&mut a, e, 2000.0, TEMPLATE_ISLAND), 0, "{}", a.issues());
-    let st = station(&a);
-    assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
-    let host = crate::track::wasm::test_util::edge_at(&a, 2190.0);
-    a.set_route_tangent(true);
-    a.set_design_speed(20.0);
-    let (r, (sin, cos)) = (design_radius(20.0), 60f64.to_radians().sin_cos());
-    let to = [2190.0 + r * sin + 60.0 * cos, r * (1.0 - cos) + 60.0 * sin];
-    assert_eq!(a.add_route(&[2.0, host as f64, 2190.0, 0.0, 0.0, 0.0, 0.0, to[0], to[1], 0.0], &[], 2, false), 0, "{}", a.issues());
-    assert_eq!(a.set_station_props(st, 240, "S".into()), 0, "{}", a.issues());
-    assert_eq!(apart(&a.w.net), [], "room to follow");
-    let eases = a.w.net.edge_recs[a.route_pieces[0] as usize].eases().to_vec();
-    let (r, breaks) = TrackApi::collect_breaks(|| a.set_station_props(st, 280, "S".into()));
-    assert_eq!(r, 0, "{}", a.issues());
-    let branch = a.w.net.edge_a[a.route_pieces[0] as usize];
-    assert!(breaks.len() == 2 && breaks.iter().all(|b| b.inv == "I8" && b.node == branch), "only the two joins left apart: {breaks:?}");
-    let left = apart(&a.w.net);
-    assert!(left.len() == 2 && left.iter().all(|x| x.1 > 0.5), "too tight to follow: {left:?}");
-    assert_eq!(a.w.net.edge_recs[a.route_pieces[0] as usize].eases(), eases, "the branch stays");
+    // A planned branch too tight to follow keeps its gap, and the station's edit goes through: made longer, or moved toward it.
+    for moved in [false, true] {
+        let mut a = api();
+        let e = route(&mut a, 2);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_eq!(place_on(&mut a, e, 2000.0, TEMPLATE_ISLAND), 0, "{}", a.issues());
+        let st = station(&a);
+        assert_eq!(a.construct(&[], &[st]), 0, "{}", a.issues());
+        let host = crate::track::wasm::test_util::edge_at(&a, 2190.0);
+        a.set_route_tangent(true);
+        a.set_design_speed(20.0);
+        let (r, (sin, cos)) = (design_radius(20.0), 60f64.to_radians().sin_cos());
+        let to = [2190.0 + r * sin + 60.0 * cos, r * (1.0 - cos) + 60.0 * sin];
+        assert_eq!(a.add_route(&[2.0, host as f64, 2190.0, 0.0, 0.0, 0.0, 0.0, to[0], to[1], 0.0], &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.set_station_props(st, 240, "S".into()), 0, "{}", a.issues());
+        assert_eq!(apart(&a.w.net), [], "room to follow");
+        let eases = a.w.net.edge_recs[a.route_pieces[0] as usize].eases().to_vec();
+        let (r, breaks) = TrackApi::collect_breaks(|| if moved {
+            let r = a.move_node(st, 2020.0, 0.0);
+            if r != 0 { return r; }
+            let root = a.move_plan_groups()[1] as u32;
+            a.construct_move_group(root)
+        } else {
+            a.set_station_props(st, 280, "S".into())
+        });
+        assert_eq!(r, 0, "moved {moved}: {}", a.issues());
+        let branch = a.w.net.edge_a[a.route_pieces[0] as usize];
+        assert!((moved && !breaks.is_empty() || breaks.len() == 2) && breaks.iter().all(|b| b.inv == "I8" && b.node == branch), "only the two joins left apart: {breaks:?}");
+        let left = apart(&a.w.net);
+        assert!(left.len() == 2 && left.iter().all(|x| x.1 > 0.5), "too tight to follow: {left:?}");
+        assert_eq!(a.w.net.edge_recs[a.route_pieces[0] as usize].eases(), eases, "the branch stays");
+    }
 
     // Rails a save has 3 m apart there meet with the next edit of the station, where the end once eased off is laid again.
     // A single onto a double keeps its lead.
