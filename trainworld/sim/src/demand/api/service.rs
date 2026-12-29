@@ -288,7 +288,7 @@ pub struct NetIn {
     pub bus_pts: Vec<f64>,
     /// LineKind codes, empty for all trains.
     pub kind: Vec<u8>,
-    /// Per stop, 1 where its platform is at grade, which pays no stairs either (T-4041).
+    /// Per stop, 1 for a street tram stop (docs/demand-rules.md M117).
     pub street: Vec<u8>,
     /// Per stop, the station the line's reverse run stops at, the stop's own where it is the same (T-3348). Empty:
     /// every reverse stop is the listed stop.

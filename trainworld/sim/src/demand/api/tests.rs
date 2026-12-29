@@ -1170,7 +1170,7 @@ fn transfer_fare_costs_changes_and_is_income() {
     assert!(seg2.iter().zip(&seg0).all(|(a, b)| a.to_bits() == b.to_bits()), "loads at $0 as before");
 }
 
-/// docs/demand-kernel.md "Loading and crowding". At rated load a train minute still counts as three.
+/// docs/demand-rules.md "Capacity and crowding" M136.
 #[test]
 fn without_cables_capacity_and_crowding_keep_the_train_figures() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
@@ -1317,7 +1317,7 @@ fn reverse_stops_reach_the_graph() {
     println!("rail trips, period 0: {rail:.1} with the platform beside, {:.1} without", api.summary(0)[2]);
 }
 
-/// T-6632 (docs/demand-kernel.md "Access and station-to-station times"): `NetIn::on` reaches the
+/// docs/demand-runtime.md "Station search". `NetIn::on` reaches the
 /// kernel, refuses a length or target mismatch, and marks a layout changed when only a continuation
 /// changes.
 #[test]
@@ -1348,7 +1348,7 @@ fn runs_on_reaches_the_graph_and_checks_length() {
     assert!(DemandApi::period_net(api.svc.as_ref().unwrap(), 0).line_on.is_empty());
 }
 
-/// docs/demand-kernel.md "Access and station-to-station times": a bus stretch belongs to its own line.
+/// docs/demand-runtime.md "Access and walking samples". A bus stretch belongs to its own line.
 #[test]
 fn line_kinds_must_be_known_and_match_bus_stretches() {
     let off = [0, 2, 4];
@@ -1363,8 +1363,7 @@ fn line_kinds_must_be_known_and_match_bus_stretches() {
     assert!(net.check(4, &off).is_ok());
 }
 
-/// T-8034 (docs/demand-kernel.md "Access and station-to-station times"): every field of a `NetIn` reaches its own field
-/// of the network built from it.
+/// docs/demand-runtime.md "Station search".
 #[test]
 fn every_network_input_reaches_its_field() {
     let (mut api, xy, n, stops, times, tph, cars) = small();
@@ -1634,7 +1633,7 @@ fn commute_fans_go_back_by_stations_searched_to() {
 
 /// A ferry port in no subzone's access list still has a place in the tables of the stations trips use:
 /// fans leaving the ferry there and riding on are carried, and every way costs what it does with a table of
-/// every station (docs/demand-mode.md "Weights, ferry fans, driving and parking").
+/// every station (docs/demand-runtime.md "Ferry fans").
 #[test]
 fn a_ferry_port_nobody_walks_or_drives_to_is_ridden_through() {
     let (mut api, mut xy, mut n, mut stops, mut times, mut tph, mut cars) = small();

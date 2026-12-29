@@ -6,7 +6,7 @@
 //! the ferry fans' share in its chances (an ordinary rider's cost of rail is the one shown), and
 //! the routes, an ordinary rider's too, are walked through
 //! the same strategies `kernel::assign` loads. Nothing here changes any state: a query between
-//! solves, like the demand views' (SPEC 4.4, docs/demand.md "The trip explorer").
+//! solves, like the demand views' (docs/demand-views.md "The trip explorer").
 //!
 //! The commute model chooses a mode per (home subzone, work subzone) pair, so a trip is read as a
 //! commute from a home at the first point to work at the second; its return rides the same

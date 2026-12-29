@@ -1,4 +1,4 @@
-//! T-275: routed walking and driving (docs/demand.md 4.3, "Routed walking and driving").
+//! docs/demand-runtime.md "Routed walking and driving".
 //!
 //! What `pipeline/routes.py` adds to a pack, read here:
 //! - the walking barrier raster (`walk_row`, `walk_x`: water, less OSM bridges a person may walk

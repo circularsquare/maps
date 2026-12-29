@@ -1,4 +1,4 @@
-//! Each stop's service span for demand (T-842, notes/T-842.md, docs/demand-kernel.md step 4).
+//! Each stop's service span for demand (docs/demand-runtime.md "Station search").
 //!
 //! Riders differ in how long they would wait for the next train rather than go another way: the
 //! tolerance is spread log-uniformly between `TOL_MIN_S` and `TOL_MAX_S`. For each line, direction,

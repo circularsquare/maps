@@ -929,9 +929,8 @@ impl NoRail {
     }
 }
 
-/// T-2214: the pack's land parts (its `part` per cell, T-2213; demand-mode.md 4.3 "Land parts"):
-/// between two there is no car and no walk, and stations are reached only within one. Each
-/// zone's cells by part are its slots, CSR by zone in part order.
+/// Slots group cells by land part within each zone (CSR in part order) so access
+/// respects road connectivity (docs/demand-runtime.md "Routed walking and driving").
 #[derive(Debug)]
 pub struct Parts {
     pub cell: Vec<u16>,

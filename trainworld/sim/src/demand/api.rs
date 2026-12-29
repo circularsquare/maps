@@ -42,9 +42,7 @@ pub const PEAK_HOUR_FACTOR: [f32; PERIODS] = crate::shared::PEAK_HOUR_FACTOR;
 pub const SEATS_PER_CAR: f32 = crate::shared::SEATS_PER_CAR as f32;
 pub const RATED_PER_CAR: f32 = crate::shared::RATED_PER_CAR as f32;
 pub const CRUSH_PER_CAR: f32 = crate::shared::CRUSH_PER_CAR as f32;
-/// The rail propensity (docs/demand.md 4.3), one worldwide value fitted on six cities' real
-/// networks (T-509), 0 since T-636 (the rail share comes from time and money alone); the everyday
-/// layer adds `Params::everyday_asc_rail`, 0 as well.
+/// Baseline before country and everyday adjustments (docs/demand-rules.md M56).
 pub const ASC_RAIL: f32 = 0.0;
 /// What a country adds to `ASC_RAIL` (ISO 3166-1 alpha-2, the pack's `country`), for its
 /// commutes, everyday trips and the regional layer's commutes from its zones; any other country

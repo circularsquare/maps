@@ -39,11 +39,7 @@ census or registers then upgrade single inputs by replacing one function. What e
   Bank, SE.TER.ENRL / SP.POP.TOTL; T-288), so the counts and areas only spread it, no site past
   its cap (university_sizes, campus_fill: T-3216 parents' counts, T-3226 caps and sites left out).
   A site with an outline spreads its students over the cells under it (campus_spread, T-3214).
-- Airports: OurAirports scheduled-service airports in the boundary, boardings = a national count
-  (enrich_airports.PUBLISHED) or Wikidata patronage (P3872) / 2 (best_boardings), O&D share 1 except the config's judgement values for hubs, pack share
-  from the GHSL population around the airport (exp(-d/20 km), as enrich_airports; people in another
-  country at the border factor, T-3501); the rest goes in the header's airport.sites for cross_everyday
-  (T-2896). The jobs proxy puts each airport's staff on its land (enrich_airports.airport_staff, T-4657).
+- Airports: see docs/country-data.md "Airports" for counts, connecting passengers, reach and staff.
 - Medical and parks: the shared scripts, OSM from the Geofabrik extract's cached features
   (osm_features, through osm_elements). Job places and schools read the same cache.
 - Water: the config's `water_source` (lon/lat polygons, as water.build_mask takes); for any country
@@ -1825,8 +1821,8 @@ def airports(city, boundary):
                 "the lower within one) x O&D share (1, or judgement for hubs) x pack share (GHSL population x exp(-d/20 km); "
                 "over 10M O&D passengers a year the decay and the 80 km reach grow with them, T-3502) / 366",
         limitations="no connecting-share source", sources=[air.OURAIRPORTS, WIKIDATA, "pipeline/airport_passengers.csv"],
-        # per airport, the outings of the people outside the boundary (the pack share's rest) and their GHSL weight
-        # (people x exp(-d/20 km)): cross_everyday draws them over the neighbouring packs (T-2896)
+        # cross_everyday needs the outside population weight to distribute the remaining
+        # outings across neighbouring packs (docs/country-data.md "Airports").
         sites=sites_out)
     canada.rewrite(stem, header, buf)
     with open(os.path.join(b.WORK, city + ".airports.audit.json"), "w") as f:

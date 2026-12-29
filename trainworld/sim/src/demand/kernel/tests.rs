@@ -267,8 +267,8 @@ fn a_short_bus_between_two_train_stations_is_a_bus() {
     assert_eq!((0..4).map(|s| slots.has_train(s)).collect::<Vec<_>>(), vec![false; 4]);
 }
 
-/// docs/demand-kernel.md "Access and station-to-station times" and "Loading and crowding",
-/// docs/demand-mode.md "The boarding cost". A small cabin still waits by its own headway.
+/// docs/demand-runtime.md "Station search" and docs/demand-rules.md "Capacity and crowding" M134.
+/// A small cabin still waits by its own headway.
 #[test]
 fn a_cabin_every_twelve_seconds() {
     let plain = common_test_params();
@@ -976,7 +976,7 @@ fn a_circle_rides_the_short_way_through_its_first_stop() {
     assert_eq!((loads.rn_board[1], loads.rn_alight[5]), (40.0, 40.0));
 }
 
-/// T-6632 (docs/demand-kernel.md "Access and station-to-station times"): an open line whose trains
+/// docs/demand-runtime.md "Station search". An open line whose trains
 /// carry on at an end (split into two one-way lines as `packService` does for an asymmetric exact
 /// line: A 0-1-2 carrying on into A:back 2-4-0): a trip from 1 to 4 rides through 2 with no change
 /// and one boarding; with the continuation off it changes at 2.
@@ -1026,7 +1026,7 @@ fn split_line_rides_through_carry_on_end() {
     assert!((sk0.table_r()[1 * s + 4] - change).abs() < 1e-4, "{} against {change}", sk0.table_r()[1 * s + 4]);
 }
 
-/// T-6632 (docs/demand-kernel.md "Access and station-to-station times"): a plain open line 0-1-2
+/// docs/demand-runtime.md "Station search". A plain open line 0-1-2
 /// whose run 0 carries on into its own run 1 (one-ended carry-on): nobody boards at run 0's last
 /// node, and run 1's end at 0 still lets everyone off.
 #[test]
@@ -1627,7 +1627,7 @@ fn an_inter_city_start_waits_the_planned_wait() {
 }
 
 /// T-7842: two columns in one walk load as two walks of one column each, to the bit, one of them signed (a lean's),
-/// empty towards a station or starting where the other doesn't. docs/demand-kernel.md "Loading and crowding".
+/// empty towards a station or starting where the other doesn't. docs/demand-runtime.md "Loading and crowding".
 #[test]
 fn two_lanes_in_one_walk_equal_two_walks() {
     let p = Params { xfer_walk_m: 2500.0, ..common_test_params() };
@@ -1848,7 +1848,7 @@ fn a_change_off_a_line_takes_the_stations_other_lines() {
     assert!((via_m.1[1].wait_min - 7.5).abs() < 1e-4, "M's own headway: {}", via_m.1[1].wait_min);
 }
 
-/// T-7442 (docs/demand-kernel.md "Access and station-to-station times"): a change node whose arrivals
+/// docs/demand-runtime.md "Changes and walking connections". A change node whose arrivals
 /// have all settled another way takes no more lines and is never settled. Line L 0-3-1-2 (12 tph, 3 minutes a stop), P 2-0 (12 tph, 12 minutes), M and N 1-0 (3 tph;
 /// M 14 minutes); trips to 0. A rider out on L at 1 is barred L back, and rides on to P at 2 for 19.5,
 /// below what M costs there. N is offered at 22, after that rider settled, or at 17, before.
@@ -3121,7 +3121,7 @@ fn graphs_of_one_network_hold_their_arrays_once() {
     assert_eq!((held::<u32>(), held::<f32>()), (u0, f0));
 }
 
-/// T-6545: docs/demand-kernel.md "Access and station-to-station times" (both laps of a two-way
+/// docs/demand-runtime.md "Station search" (both laps of a two-way
 /// end loop share an even-spacing class on the stem and keep their own lap's wait on the loop).
 #[test]
 fn t6545_end_loop_stem_wait_is_half_headway_loop_is_own() {
