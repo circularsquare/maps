@@ -268,7 +268,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8262 [P2] {L:map-look} The Direction map view shows buses and ferries (taking, 2026-12-29, agent t8262)
+- T-8262 [P2] {L:map-look} The Direction map view shows buses and ferries
   - Context: Anita 12-29: we should probably get the track direction map mode working for buses, and maybe ferries.
   - Goal: In the Direction view a player sees which way each bus route and one way ferry runs
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
@@ -457,7 +457,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8325 [P2] {L:checks} Resuming a builder counts against the limit too
   - Context: 12-29: t6033 was released, then resumed while t8324 started, so ten ran; Anita asked why. tasks.py refuses a launch over MAX_AGENTS (line 1011), but codex_agent.py resume and gemini_agent.py resume never look at the board.
   - Goal: A resume that would put more than MAX_AGENTS on the board is refused with the launch's message; docs-only agents and the landing agent stay outside the count
-- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too
+- T-8328 [P3] {L:track-drawing} Hiding blueprints hides their direction arrows too (taking, 2026-12-29, agent t8328)
   - Context: T-8183's game check, 12-29: with blueprints hidden, a planned track's direction arrow stays on the map. The arrow draw has no blueprint filter; read in code on master, not tried there.
   - Goal: With blueprints hidden, nothing of a planned track is drawn
 - T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks
@@ -466,6 +466,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8330 [P2] {L:map-look} Buses, cable cars and ferries arrive with their own sounds (taking, 2026-12-29, agent t8330)
   - Context: Anita's picks 12-29 on the sounds page: 'dry marimba fine / cable car lets just go with muted string / ferry lets do bell'. Trains and trams keep today's sound. The rest of T-8224 is the interface's clicks, pops and ticks.
   - Goal: In the game each of the three modes has the sound she picked, as loud beside the train as on the page
+- T-8331 [P3] {L:map-look} The loading bar never goes back while converting old saves
+  - Context: T-8323's game look, 12-29, typical save (v0.4): the card reached 24%, the conversion showed its own count for 8 s, then the percent began again at 0%. Older than T-8323; saves of the current version don't convert.
+  - Goal: Opening an old save shows one bar that only goes forward, conversion included
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
