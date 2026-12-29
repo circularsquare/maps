@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-28 23:19 (orchestrator, to t8110b):** Third review: C:/Users/anita/projects/maps/artifacts/trainworld/review/t8110b-T-8110-final-20261228231741644872-opus.md. All your fixes are in; one fault is left. Fix it exactly as it says: print the second command in full too, from the pass's own args with only --from replaced by cross, so the original --ids and --with stay; both documentation lines say 'the two printed commands'; a test that the second command carries the original ids file and not failed.txt. Also: cross and market print a line when they skip because the list is empty. Nothing else. Then ruff, gates and the pipeline tests once, and report.
 
+**Call made mid-build, 12-28 23:26 (orchestrator, to t8110b):** Fourth review: C:/Users/anita/projects/maps/artifacts/trainworld/review/t8110b-T-8110-final-20261228232406981003-opus.md. One finding, and I choose a simpler fix than its own: don't rewrite the printed --steps list. Make --from work together with --steps instead: light_pass.py's todo is the chosen list (--steps, or all of STEPS) kept from the --from step on in STEPS order; without --from, --steps runs as given. The printed commands then stay as they are and are right. Print the second command only when a step after through is left to run. Test: --steps through,cross with --from cross runs cross alone, with --from through both, without --from as before, and --steps through prints no second command. Where the docs describe --steps and --from, one short clause. Nothing else. Then ruff, gates and the pipeline tests once, and report.
+
 World data, 2026-12-28. The first landing (cdf38d749: 15 rows and Dublin's 0.95) is on master.
 
 ## Why
