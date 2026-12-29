@@ -75,7 +75,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A stored route costs 1 to 5 s more than its search says (Sao Paulo day 925 line 17, Warsaw line 5). Read 12-28, notes/T-8021.md: only the stored price charges slow wrong-way running inside a shunt. One probe confirms it, then one function prices a piece for all. Needs a plan; same files as T-8125.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8210 [P3] {L:edit-speed} Laying a crossover replans every overtake it touches
-  - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is overtake::Plan::sweep_held: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
+  - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
 - T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute
   - Context: Big save, line 227: placing a waypoint far off the line on planned track still takes 415-452 G, about a minute; far ones on built track 10 to 40 G. The estimate says 19,000-23,000 s where the real trip is 26,500, so about 220 places are searched for nothing. Two designs missed their bars; patches and counts in notes/T-8125.md.
@@ -100,6 +100,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8230 [P2] {L:small-fixes} Boston save opens with branches off their track (taking, 2026-12-29, agent t8230)
   - Context: 8800 (338535498), 12-29: red banner 'I5 branch off its spine, since opening: 30 places, worst line 59 Q, node 4609' (artifacts/trainworld/scratch/look8800-1229/boston-126.png). The same save on 2dd92a136 showed none. First suspect: T-8189 (radius of the first curve off a track). The held saves' run doesn't read I5.
   - Goal: The save opens with no branch away from its track, and the held saves' run would have shown it
+- T-8231 [P3] {L:small-fixes} One badly written task can't stop the board watch
+  - Context: On 12-29 the watch crashed every minute for 45 min, after sending its messages and before saving what it had sent, so it repeated them. PLAN_FIELD in tools/tasks.py read 'overtake::Plan::sweep_held:' in T-8210's context as a plan path, and Windows refuses a colon.
+  - Goal: A task's text can't crash the watch, and what it sent is saved
 - T-4020 [P3] {L:airports} Ground trips at Heathrow, Pudong, Incheon and Hong Kong checked
   - Context: The airport sites are in every pack, London, Shanghai and Seoul included, and people across a border count toward a border airport. Neither was measured afterwards: the 80-150 km share of ground trips at Heathrow, Pudong and Incheon, and Hong Kong's ground trips, against published figures. notes/T-3502.md, notes/T-3485.md
   - Goal: Each is near its published share, or a task says what is off.
