@@ -1,0 +1,4 @@
+# T-8225 plan
+
+**Call made mid-build, 12-28 23:38 (orchestrator, answering t8225's question 1):** Yes, use bandShare: the 1 px gap fades out with the bundle, so no line's width jumps when it reaches its own track. rendererShaders.ts is yours for that line. Check that the fully closed bundle draws exactly as before (bandOn 1), that the picking and hover width follow the same figure if they copy it, and show in the picture one zoom in the middle of the fold, where two neighbours could now touch: say what a player sees there. Question: "T-8225: rendererShaders.ts strokeEnd subtracts the full 1 px separator times stored share until bandOn reaches zero, then drops it, so colour width can jump 1 px at the new endpoint even though centre positions are continuous. May I use existing bandShare (stored share times bandOn) for that subtraction, which I recommend to meet no jump, or keep that existing width behaviour and change only bandFold? No sim or stored places change."
+
