@@ -24,6 +24,8 @@
 
 **Call made mid-build, 12-29 16:02 (orchestrator, to t8248b):** realsave.exe is there: artifacts/trainworld/scratch/t8248b/realsave.exe, master's sim at 736fa1eff. Start building once your comparison gives the known results on mel, hij and mos.
 
+**Call made mid-build, 12-29 17:04 (orchestrator, to t8248b):** Excellent work, thank you. My reading of your eight held cities: names, joined sides of a stop, newer map data, and airport shuttles that route_drop leaves out on purpose; I ship them. Two last looks in the game, the same way as before, one city after the other, nothing else: (1) Hong Kong, Tokyo and New York from the SHIPPED saves (data/packs/real, read only): how many alerts of each kind at final demand, beside your 13, 1 and 1 for the rebuilt ones, and for Hong Kong the lines and how full, old and new. (2) London and Toronto rebuilt: open, final demand, alerts, one shot each; for Toronto say whether trams still stop at both sides where stops were joined. Report in 10 lines: a small table old against new.
+
 VERDICT: simplest. One pass sets the trains of the lines that stand at a full place, one rule names lines. No list of cities, no save format change.
 
 **Changed since the check (2026-12-29):**
