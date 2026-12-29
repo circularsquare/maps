@@ -1364,6 +1364,28 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     // 8. T-8179: a planned branch is a joint to the waiting push, wherever it leaves the track, so what the click draws is
     // what Construct builds. `cut`: a joint of the double, planned track up to it if `ahead`; `at`: where the branch starts.
     use crate::track::world::Op;
+    // The left rail of the double at `xs`, and every point of the track `new`.
+    fn rails(net: &Network, new: &[u32], xs: &[f64]) -> (Vec<f64>, Vec<f64>) {
+        let beside = xs.iter().map(|&x| {
+            let (e, a) = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !new.contains(&e)).find_map(|e| {
+                let [a, b] = [net.edge_a[e as usize], net.edge_b[e as usize]].map(|n| net.node_x[n as usize]);
+                (a <= x && x <= b).then_some((e, a))
+            }).unwrap();
+            net.track_off_at(e, net.edge_recs[e as usize].recs()[0].key, x - a).own_line_m()
+        });
+        (beside.collect(), super::draw::preview_route_pieces(net, new).0)
+    }
+    fn far(a: &[f64], b: &[f64]) -> f64 {
+        if a.len() == b.len() { a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max) } else { f64::INFINITY }
+    }
+    fn built_as_clicked(c: &mut TrackApi, new: &[u32], xs: &[f64], what: &str) -> Vec<f64> {
+        let (beside, drawn) = c.w.net.in_construct_layout(|net| rails(net, new, xs));
+        assert_eq!(c.construct_all(), 0, "{what}: {}", c.issues());
+        let (built, laid) = rails(&c.w.net, new, xs);
+        assert!(far(&beside, &built) < 0.001, "{what}: clicked {beside:?}, built {built:?}");
+        assert!(far(&drawn, &laid) < 0.001, "{what}: the new track is built {} m from where the click drew it", far(&drawn, &laid));
+        beside
+    }
     for (cut, ahead, at) in [(None, false, 690.0), (Some(690.0), false, 690.0), (Some(720.0), true, 690.0), (None, false, 1110.0)] {
         for (tracks, toward) in [(1, true), (2, true), (1, false), (2, false)] {
             let from_end = at == 1110.0;
@@ -1383,25 +1405,59 @@ fn t7230_held_rails_rows_are_constructs_rails() {
             let to = if from_end { [1600.0, 0.0] } else { [if toward { 1090.0 } else { 290.0 }, 120.0] };
             assert_eq!(c.add_route(&ends(from, free(to[0], to[1])), &[], tracks, false), 0, "{what}: {}", c.issues());
             let new = c.route_pieces.clone();
-            let read = |net: &Network| {
-                let beside = [650.0, 689.0, 700.0, 740.0, 1060.0].map(|x| {
-                    let (e, a) = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && !new.contains(&e)).find_map(|e| {
-                        let [a, b] = [net.edge_a[e as usize], net.edge_b[e as usize]].map(|n| net.node_x[n as usize]);
-                        (a <= x && x <= b).then_some((e, a))
-                    }).unwrap();
-                    net.track_off_at(e, net.edge_recs[e as usize].recs()[0].key, x - a).own_line_m()
-                });
-                (beside, super::draw::preview_route_pieces(net, &new).0)
-            };
-            let (beside, drawn) = c.w.net.in_construct_layout(read);
+            let beside = built_as_clicked(&mut c, &new, &[650.0, 689.0, 700.0, 740.0, 1060.0], &what);
             assert!((beside[3] - 3.997).abs() < 0.01, "{what}: the waiting push shows, {beside:?}");
-            assert_eq!(c.construct_all(), 0, "{what}: {}", c.issues());
-            let (built, laid) = read(&c.w.net);
-            assert!(beside.iter().zip(&built).all(|(a, b)| (a - b).abs() < 0.001), "{what}: clicked {beside:?}, built {built:?}");
-            assert_eq!(drawn.len(), laid.len(), "{what}");
-            let far = drawn.iter().zip(&laid).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
-            assert!(far < 0.001, "{what}: the new track is built {far} m from where the click drew it");
         }
+    }
+
+    // What lies past the branch: the double's loose end, another station, a second branch.
+    let on = |c: &TrackApi, x: f64| edge_at(c, x) as f64;
+    let islands = |len: f64, at: &[f64]| {
+        let mut c = straight(2, len, &[]).a;
+        assert_eq!(c.construct_all(), 0, "{}", c.issues());
+        for (i, &x) in at.iter().enumerate() {
+            let e = edge_at(&c, x);
+            assert_eq!(c.add_station_as(3, e, x, 0.0, 200, format!("St {i}"), TEMPLATE_ISLAND, 2, x, 0.0), 0, "{}", c.issues());
+        }
+        c
+    };
+    for (len, stations, branches) in [
+        (1110.0, &[900.0][..], &[(1050.0, 1450.0)][..]), (1110.0, &[900.0], &[(1050.0, 650.0)]),
+        (1700.0, &[500.0, 950.0], &[(725.0, 1125.0)]), (1700.0, &[500.0, 950.0], &[(725.0, 325.0)]),
+        (1500.0, &[900.0], &[(690.0, 290.0), (720.0, 320.0)]), (1500.0, &[900.0], &[(690.0, 290.0), (720.0, 1120.0)]),
+    ] {
+        let mut c = islands(len, stations);
+        let mut new = vec![];
+        for (i, &(x, to)) in branches.iter().enumerate() {
+            let side = if i == 0 { 120.0 } else { -120.0 };
+            assert_eq!(c.add_route(&ends([2.0, on(&c, x), x, 0.0, 0.0], free(to, side)), &[], 2, false), 0, "{}", c.issues());
+            new.extend(c.route_pieces.clone());
+        }
+        let xs = [610.0, 650.0, 700.0, 725.0, 740.0, 780.0, 1010.0, 1040.0, 1060.0, 1100.0];
+        built_as_clicked(&mut c, &new, &xs, &format!("{len} m, stations {stations:?}, branches {branches:?}"));
+    }
+
+    // A branch taken back leaves the push as it was.
+    let mut c = islands(1500.0, &[900.0]);
+    let xs = [650.0, 700.0, 740.0];
+    let was = c.w.net.in_construct_layout(|net| rails(net, &[], &xs)).0;
+    assert_eq!(c.add_route(&ends([2.0, on(&c, 690.0), 690.0, 0.0, 0.0], free(290.0, 120.0)), &[], 2, false), 0, "{}", c.issues());
+    c.undo();
+    assert_eq!(c.w.net.in_construct_layout(|net| rails(net, &[], &xs)).0, was);
+    assert!((was[2] - 3.997).abs() < 0.01, "{was:?}");
+
+    // A station constructed alone, then deleted: each takes a planned branch's end along with the track it leaves.
+    for to in [290.0, 1090.0] {
+        let mut c = islands(1500.0, &[900.0]);
+        assert_eq!(c.add_route(&ends([2.0, on(&c, 690.0), 690.0, 0.0, 0.0], free(to, 120.0)), &[], 2, false), 0, "{}", c.issues());
+        let new = c.route_pieces.clone();
+        let st = station_named(&c, "St 0");
+        // (the points are the first track's where the tracks have rows of their own, else the line's)
+        let start = |c: &TrackApi| rails(&c.w.net, &new, &[]).1[1].abs();
+        assert_eq!(c.construct(&[], &[st]), 0, "to {to}: {}", c.issues());
+        assert!((start(&c) - 2.376).abs() < 0.001, "to {to}: starts at {}", start(&c));
+        assert_eq!(c.delete_pieces(&[], &[st]), 0, "to {to}: {}", c.issues());
+        assert!(start(&c) < 0.001, "to {to}: starts at {} with the station gone", start(&c));
     }
 }
 
