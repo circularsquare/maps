@@ -110,9 +110,9 @@ TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board la
 STALE_MIN = 45  # a board agent whose run log stays unchanged this many minutes is quiet (check, the board watch)
 PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commit that did part of a task (T-4666)
 PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
-# The agent count (at most 9, hers 12-24; all nine are never a must): the board watch's idle line asks for another agent while fewer than TARGET_AGENTS
+# The agent count (at most 8 for now, hers 12-29; all eight are never a must): the board watch's idle line asks for another agent while fewer than TARGET_AGENTS
 # run. Up next keeps UPNEXT_MIN startable tasks. These are the only copy; docs/orchestrator.md "Current settings" names them.
-TARGET_AGENTS, MAX_AGENTS, UPNEXT_MIN = 6, 9, 4
+TARGET_AGENTS, MAX_AGENTS, UPNEXT_MIN = 6, 8, 4
 # While more than BACKLOG_AT finished tasks can land now, the target drops to BACKLOG_TARGET (plans and reading only).
 BACKLOG_AT, BACKLOG_TARGET = 5, 4
 REASON_MIN_CHARS = 5
