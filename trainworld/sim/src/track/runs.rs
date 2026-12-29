@@ -412,17 +412,15 @@ pub fn opened(runs: &Runs, p: usize, kind: crate::track::net::LoopKind) -> Runs 
 }
 
 /// A loop's laps as the runs of the line left when its trains turn back at station `turn`, and its stations in order. Each
-/// lap goes the whole way out and back, so a stop one of them makes is a stop of that way, at the platform picked in either.
-pub(crate) fn opened_at(laps: &Runs, turn: u32) -> (Runs, Vec<u32>) {
+/// lap goes the whole way out and back, so a stop one of them makes is a stop of that way, at the platform picked in either:
+/// `before` holds the laps with the stop taken off still in, since without it one stop is left of the two beside it.
+pub(crate) fn opened_at(laps: &Runs, turn: u32, before: &Runs) -> (Runs, Vec<u32>) {
     let add = |to: &mut Vec<RunStop>, from: &[RunStop]| {
         for (i, s) in from.iter().enumerate() {
             let place = |x: &RunStop| to.iter().position(|y| y.serves == x.serves);
-            match place(s) {
-                Some(k) => to[k] = to[k].prefer_pinned(*s),
-                None => {
-                    let after = from[..i].iter().rev().find_map(place);
-                    to.insert(after.map_or(0, |k| k + 1), *s);
-                }
+            if place(s).is_none() {
+                let after = from[..i].iter().rev().find_map(place);
+                to.insert(after.map_or(0, |k| k + 1), *s);
             }
         }
     };
@@ -431,6 +429,11 @@ pub(crate) fn opened_at(laps: &Runs, turn: u32) -> (Runs, Vec<u32>) {
         if let Some(p) = lap.iter().position(|s| s.serves == turn) {
             add(&mut runs[0], &lap[..=p]);
             add(&mut runs[1], &lap[p..]);
+        }
+    }
+    for s in before.iter().flatten().filter(|s| s.is_pinned()) {
+        for x in runs.iter_mut().flatten().filter(|x| x.serves == s.serves && x.side == s.side) {
+            *x = x.prefer_pinned(*s);
         }
     }
     let mut order = runs[0].clone();
