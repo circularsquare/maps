@@ -1,5 +1,15 @@
 # T-6033 plan: small exclaves, coast and reclaimed land, in every build from now on
 
+**Settled after the second check (world data, 12-29; T-6033-check-2.md). Where the text below differs, this holds.**
+1. **Restart.** `settle` counts every row of the run, also those built or parked in an earlier attempt, as fixed neighbours by the border on disk. When a move of the run has only one side built, the restart builds both sides again; so a piece never has to pass as loose land.
+2. **Between zones of one run, `settle` alone cuts borders against each other**; `cut_packs` keeps doing it against zones outside the run.
+3. **`prepare`** runs after `country_inputs` and holds each extract's lock while it downloads and reads, as `region` does today.
+4. **`split_zones.py --waiting`** calls a piece a fault only when both its zones were built after this landed. An entry in `run.moves` goes away once both sides have shipped and the freeze passed.
+5. **Planned US rows** get the settled outline as their boundary (`usa.py` sets `boundary_drawn`, `tier0.py` writes it). `zone_borders.outline` returns a path and `cfg["boundary_file"]` holds it.
+6. **Country of a piece** for rows without units (Japan, hand-built cities): the config's or registry's country. A piece touching an area left out on purpose is refused whole; that border is never drawn along (its data has no open licence).
+7. **`to_build`**: a zone needs its map file and its admin cache on disk, and a piece needs both its zones in `ids`.
+
+
 **Settled (Anita, 12-29):** "for exclaves that are like... fixing them would break an international border, we dont necessarily have to do those. just exclaves that are within one country should be automatic cleanups". So a piece moves only between two zones of the same country, and never when the piece itself is another country's land, also where a zone holds guest countries. A test covers both. Section 2 already says the first.
 **Settled (world data, 12-29):** no 171 downloads. The big run does the zones whose OpenStreetMap file is on disk (Malaysia) and perhaps a short list Anita says yes to; the rest go with their next rebuild.
 
