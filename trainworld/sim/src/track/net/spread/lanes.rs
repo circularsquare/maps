@@ -451,25 +451,17 @@ impl Network {
     }
 
     /// T-5089, T-5170: how far station `m` pushes track `(piece, key)` aside (ground m, left of `piece` looking a to b).
-    /// Reads stored pushes once `spreads_known` (so an unspread station beside new track reports 0); falls back to
-    /// `lane_shifts` only during legacy load (`!spreads_known`) or for a station laid `with` the ones being solved.
-    pub(super) fn station_track_shift(&self, m: u32, piece: u32, key: u8, with: LaidWith<'_>) -> f64 {
+    /// Reads the layout's pushes once `spreads_known` (so an unspread station beside new track reports 0); works them out
+    /// with `lane_shifts` only on legacy load (`!spreads_known`), and for a planned station nothing has laid (`SpreadAsk::there`).
+    pub(super) fn station_track_shift(&self, m: u32, piece: u32, key: u8, ask: SpreadAsk<'_>) -> f64 {
         if !self.station_faced(m) {
             return 0.0;
         }
-        if self.spreads_known && !self.is_laid_with(with, m) {
-            if let Ok(pushes) = self.station_spread(m) {
-                return pushed_d(&pushes, piece, key, [0.0, self.edge_len[piece as usize]]).unwrap_or_default();
-            }
-            return 0.0;
+        if self.spreads_known && !(ask.planned && ask.there.is_none() && self.station_planned(m)) {
+            return pushed_d(&self.station_pushes(m), piece, key, [0.0, self.edge_len[piece as usize]]).unwrap_or_default();
         }
-        let (all_nodes, plats) = if let LaidWith::Held(_) = with {
-            gather_members(&self.held_members(m, None).0, |s| self.station_plats(s, true))
-        } else {
-            let (nodes, plats) = self.station_plats(m, with.planned());
-            let (nodes, plats, _) = self.expand_cluster(&nodes, plats, with.planned(), None);
-            (nodes, plats)
-        };
+        let (nodes, plats) = self.station_plats(m, ask.planned);
+        let (all_nodes, plats, _) = self.expand_cluster(&nodes, plats, ask.planned, None);
         let gone = self.gone_crossovers(&all_nodes);
         let scope = SpreadScope { allowed: None, gone: &gone };
         let mut found = 0.0;
