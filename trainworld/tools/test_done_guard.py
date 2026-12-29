@@ -70,6 +70,51 @@ class DoneGuard(unittest.TestCase):
             self.assertEqual(tasks.finish(self.r, argparse.Namespace(id="T-7"), "close"), 1)
         self.assertFalse(self.archived())
 
+    def file_task(self, priority, section=None, line="workflow"):
+        (self.tw / "LINES.md").write_text(
+            "## Tools {area:tools}\n- workflow | Workflow\n- checks | Checks\n"
+            "## Track {area:track}\n- rail | Rail\n", encoding="utf-8")
+        path = self.tw / "TASKS.md"
+        path.write_text(TASKS_MD + "\n## Other\n- T-4 [P3] {L:checks} Another task\n\n## Last\n\n"
+                        "## Someday\n### Interface\n- T-5 [P4] {L:checks} Later\n", encoding="utf-8")
+        a = argparse.Namespace(id="T-9", line=line, title="Fix gaps", context="Gap.", priority=priority,
+                               need=None, goal=None, after=None, other=None, section=section, dry_run=False)
+        with redirect_stdout(io.StringIO()) as out:
+            code = tasks.cmd_add(self.r, a)
+        return code, out.getvalue(), path.read_text(encoding="utf-8")
+
+    def test_add_empty_line_follows_largest_area_group(self):
+        code, message, text = self.file_task("P3")
+        self.assertEqual(code, 0, message)
+        self.assertIn("  - Context: y.\n- T-9 [P3] {L:workflow} Fix gaps\n  - Context: Gap.\n\n## Other", text)
+
+    def test_add_empty_area_uses_last_section_before_someday(self):
+        code, message, text = self.file_task("P3", line="rail")
+        self.assertEqual(code, 0, message)
+        self.assertIn("## Last\n- T-9 [P3] {L:rail} Fix gaps\n  - Context: Gap.\n\n## Someday", text)
+
+    def test_add_last_neighbour_precedes_area_choice(self):
+        code, message, text = self.file_task("P3", line="checks")
+        self.assertEqual(code, 0, message)
+        self.assertIn("Another task\n- T-9 [P3]", text)
+
+    def test_add_empty_line_p4_ends_someday(self):
+        code, message, text = self.file_task("P4")
+        self.assertEqual(code, 0, message)
+        self.assertTrue(text.endswith("Later\n- T-9 [P4] {L:workflow} Fix gaps\n  - Context: Gap.\n"))
+
+    def test_add_explicit_p4_uses_first_repeated_heading(self):
+        code, message, text = self.file_task("P4", "Interface")
+        self.assertEqual(code, 0, message)
+        self.assertIn("first 'Interface' heading at line 3", message)
+        self.assertIn("  - Context: y.\n- T-9 [P4]", text)
+
+    def test_add_refusal_returns_error_and_ends_with_reason(self):
+        code, message, text = self.file_task("P3", "Someday")
+        self.assertEqual(code, 1)
+        self.assertEqual(message.splitlines()[-1], "T-9: Someday holds P4 tasks only")
+        self.assertNotIn("T-9", text)
+
     def test_add_checks_goal_ids_before_filing(self):
         (self.tw / "GOALS.md").write_text("## Track\n5. Stay.\n## Lines\n2. No gaps.\n", encoding="utf-8")
         a = argparse.Namespace(id="T-9", line="workflow", title="Fix gaps", context="Gap.", priority="P2",

@@ -13,7 +13,8 @@ speed run and a landing hold nothing and are refused. {waits:Anita} is set by --
 The board watch's idle line (tools/startlist.py) names every Up next task that can start into a free slot, with its command. An agent whose
 run ended, or that reported its code written and has logged nothing since, takes no slot.
 add: files a new task with an id the brief gave you, from anywhere (an agent's tree too): written into the main tree's TASKS.md, beside the
-line's other open tasks (or under --section; Someday takes P4 only). Builds the head line and fields in the format docs/orchestrator/tasks.md gives and refuses,
+line's other open tasks or under --section. Without a neighbour, P4 goes at the end of Someday and P1-P3 follow the line's area.
+Builds the head line and fields in the format docs/orchestrator/tasks.md gives and refuses,
 changing nothing, over the word limits, a title that breaks the rules, an id already open or archived, or a line not in LINES.md. --need adds
 {waits:Anita}. --after takes open task ids, open ask ids and future releases in one tag. Priority defaults to P3.
 A line marked done in LINES.md loses the mark.
@@ -1229,20 +1230,38 @@ def rewrite_open(lines, tid, title, context, goal):
 
 
 def section_bounds(lines):
-    """(heading text, first line index, index after its last line) for every ## and ### heading, trailing blank lines left out."""
+    """Heading, start, end without trailing blanks, and whether the heading is in Someday."""
     heads = [(i, len(m.group(1)), m.group(2).strip()) for i, l in enumerate(lines) if (m := re.match(r"^(##+) (.*)$", l))]
-    out = []
+    out, someday = [], False
     for n, (i, depth, name) in enumerate(heads):
+        if depth == 2:
+            someday = name.lower() == "someday"
         end = heads[n + 1][0] if n + 1 < len(heads) else len(lines)
         while end > i + 1 and not lines[end - 1].strip():
             end -= 1
-        out.append((name, i, end, depth))
+        out.append((name, i, end, someday))
     return out
 
 
-def top_section(bounds, i):
-    """Name of the ## section that line i falls under."""
-    return next((name for name, s, e, d in reversed(bounds) if d == 2 and s < i), None)
+def automatic_position(lines, bounds, areas, a):
+    parked = a.priority == "P4"
+    neighbour = best = None
+    most = 0
+    fallback = len(lines)
+    for _, start, end, someday in bounds or [("", -1, len(lines), False)]:
+        if someday != parked:
+            continue
+        fallback = end
+        count = 0
+        for i in range(start + 1, end):
+            if (head := HEAD.match(lines[i])) and (tag := LTAG.search(head[3])):
+                if tag[1] == a.line:
+                    neighbour = block_end(lines, i)
+                if areas[a.line] and areas.get(tag[1]) == areas[a.line]:
+                    count += 1
+        if count > most and not parked:
+            best, most = end, count
+    return neighbour or best or fallback
 
 
 def line_areas(ltext):
@@ -1264,7 +1283,8 @@ def build_task(lines, bounds, ltext, atexts, a, tw=None):
         return None, None, f"{tid}: an id looks like T-4880 (the one your brief gives you)"
     if find_head(lines, tid) or any(re.search(rf"^- {tid} \[", t, re.M) for t in atexts):
         return None, None, f"{tid}: already open in TASKS.md or archived in ARCHIVE.md; a new task needs an id nobody has used"
-    if a.line not in line_areas(ltext):
+    areas = line_areas(ltext)
+    if a.line not in areas:
         return None, None, f"{tid}: line '{a.line}' is not in LINES.md (a new task joins an existing line or adds one there first)"
     title = " ".join(a.title.split())
     fields = {"Need from Anita": a.need, "Context": a.context, "Goal": a.goal}
@@ -1302,21 +1322,16 @@ def build_task(lines, bounds, ltext, atexts, a, tw=None):
             block.append(f"  - {k}: {fields[k]}")
     if a.other:
         block.append(f"  - Other: {' '.join(a.other.split())}")
-    # where it goes: after the last open task of the same line that sits where this priority belongs (Someday is for P4 only)
     if a.section:
         want = a.section.strip().lower()
         hit = [b for b in bounds if b[0].lower() == want] or [b for b in bounds if b[0].lower().startswith(want)]
-        if len(hit) != 1:
+        if not hit or len({b[0].lower() for b in hit}) > 1:
             return None, None, f"{tid}: --section '{a.section}' matches {len(hit)} headings; headings: " + "; ".join(b[0] for b in bounds)
-        name, s, e, d = hit[0]
-        if top_section(bounds, s + (d == 2)) == "Someday" and a.priority != "P4":
+        name, s, e, someday = hit[0]
+        if someday and a.priority != "P4":
             return None, None, f"{tid}: Someday holds P4 tasks only"
-        return e, block, None
-    sib = [n for n, l in enumerate(lines) if (m := HEAD.match(l)) and (lm := LTAG.search(m.group(3))) and lm.group(1) == a.line
-           and (top_section(bounds, n) == "Someday") == (a.priority == "P4")]
-    if not sib:
-        return None, None, f"{tid}: no open {'P4' if a.priority == 'P4' else 'P1-P3'} task on line '{a.line}' to sit beside; give --section (one of: " + "; ".join(b[0] for b in bounds if b[3] == 2) + ")"
-    return block_end(lines, sib[-1]), block, None
+        return e, block, f"{tid}: using first '{name}' heading at line {s + 1}" if len(hit) > 1 else None
+    return automatic_position(lines, bounds, areas, a), block, None
 
 
 def next_id(r, texts):
@@ -1338,9 +1353,10 @@ def cmd_add(r, a):
     atexts = [read(p)[0] for p in [r.archive] + sorted(glob.glob(os.path.join(r.root, "ARCHIVE-to-*.md")))]
     if a.id == "next":
         a.id = next_id(r, [text, *atexts])
-    at, block, err = build_task(lines, section_bounds(lines), ltext, atexts, a, r.root)
-    if err:
-        print(err)
+    at, block, message = build_task(lines, section_bounds(lines), ltext, atexts, a, r.root)
+    if message:
+        print(message)
+    if block is None:
         return 1
     if a.dry_run:
         print(f"{a.id}: would be filed after line {at}:\n" + "\n".join(block))
