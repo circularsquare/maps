@@ -391,7 +391,8 @@ export class StationLabels {
     const same = (a: number, b: number) => Math.abs(a - b) <= 1e-10 * Math.max(1, Math.abs(a), Math.abs(b));
     // while the camera moves, a full placement at most every MOVING_PLACE_MS (T-1207); a pan between
     // them moves the names as one, past the margin if need be
-    const due = this.throttle.due();
+    // (at a new anchor every name's local units are other ones: placed in full, at once)
+    const due = anchor().version !== this.placedAv || this.throttle.due();
     if ((!this.needsPlacement || !due) && prev && W === this.placedSize[0] && H === this.placedSize[1] && anchor().version === this.placedAv
       && m[3] === 0 && m[7] === 0
       && prev.every((v, i) => i === 12 || i === 13 || i === 14 || same(v, m[i]))) {
