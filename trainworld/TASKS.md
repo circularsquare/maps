@@ -258,7 +258,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
-- T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
+- T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades (taking, 2026-12-29, agent t5266)
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
@@ -467,6 +467,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8335 [P1] {L:edit-speed} Dragging the globe with a build tool stays smooth
   - Context: T-8267, 12-29, Anita's save: 83 ms a frame with the track tool on the globe, 200 with stations, 17 on the flat map; the pointer's place mixes two cameras, so every node and piece is searched.
   - Goal: A map drag with a tool on searches no whole network, globe as flat; counted in work
+- T-8336 [P1] {L:edit-speed} Handles and snapping look only near the pointer
+  - Context: T-8333 package B, 12-29: with a build tool out, pointer moves go through every station and track piece (stationEnds, NodeDrag.hit, snap's lists).
+  - Goal: A pointer move's work stays the same with 2,000 more pieces far away; a unit test guards it
+- T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer
+  - Context: T-8333 package C, 12-29: what T-8310 leaves of the pointer's 20% of long frames; its first step measures. After T-8310 and T-8181.
+  - Goal: Marks, trains and junctions under the pointer come from an index, none from a walk of all
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -541,7 +547,7 @@ T-1345's LODES lumps (T-043).
   - Context: From T-5718's Neon review: a pack built with a wrong or empty road extract now passes the gate silently with flat 1.3x drive tables, where it used to crash. The gate should warn when a pack has drive tables but no road snap distance, so the fallback stays visible. About 20 minutes.
   - Goal: A pack on the no-road fallback shows a warning in its gate report.
 - T-6033 [P3] {L:region-redraws} Small exclaves and missing coast fixed everywhere, Malaysia first
-  - Context: Her 12-29: fix exclaves within one country generally, no confirmation; the whole world eventually ("we should do it eventually tho"). The rule is being built (t6033). The big data run does Malaysia, Kyrgyzstan and ten files' worth first, then each later batch's countries if that goes well (notes/big-data-run.md).
+  - Context: The big data run builds the places with it (notes/big-data-run.md); no changelog item before that.
   - Goal: Every rebuild puts small cut-off pieces, coast and reclaimed land into the right zone; checks/split_zones.py --waiting then lists only rows with a known cause, anywhere in the world.
   - Other: Plan: notes/T-6033-plan.md
 - T-1258 [P3] {L:jobs-places} {waits:world data: before the next full world run} Medical sites in China's countryside
