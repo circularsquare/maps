@@ -324,8 +324,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6873 [P3] {L:track-rework} {waits:the track goals to be done (her 12-16 rule)} Platforms of different lengths on one piece of track
   - Context: Folds in T-6874: a station placed level with a built one joins it as one station (sketch: notes/T-6318-plan-L3.md; its price is open). On 4 tracks drawn as one piece, a 120 m local and a 200 m express station can't stand level (notes/T-6318-plan-L2.md). Held under her 12-16 rule until the track goals are done.
   - Goal: A station click lays platforms of the length the bar shows, and one level with a built station joins it
-- T-6334 [P2] {L:track-rework} {goal:T8} {waits:T-7783, T-8174, T-8175, T-8176 and T-8177; the track lead then finds the last two} Track rules at most 110, by handling more cases alike
-  - Context: Goal Track 8 is 110 rules since 12-28 (hers: 'sure, 110 track rules'), counting each except and unless. 121 today, 119 after T-7911, 112 with T-7783 (R52, R53 and E5 go), T-8174, T-8175 and the two filed beside them. The last two are still to find. Loops with one lap that fits stay broken (hers 12-28).
+- T-6334 [P2] {L:track-rework} {goal:T8} {waits:T-8174, T-8176 and T-8177; the track lead then plans the rest} Track rules at most 110, by handling more cases alike
+  - Context: Goal Track 8 is 110 rules since 12-28 (hers: 'sure, 110 track rules'), counting each except and unless. 123 once T-8179's stack and T-8272 are in, 118 after T-7911, T-8174, T-8176 and T-8177. Waypoints placed by the stops' own code would take 3 more (R52, R53, E5; no task yet). Five still to find.
   - Goal: docs/track-rules.md counts 110 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
 - T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
@@ -381,7 +381,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such
   - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
   - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
-- T-8272 [P2] {L:track-rework} Flat track crosses small water without a bridge
+- T-8272 [P2] {L:track-rework} {waits:starts after the T-8179 stack (T-8235, T-8183) is on master; its rule becomes R120} Flat track crosses small water without a bridge
   - Context: Anita 12-29: tiny lakes shouldn't need ramps; thin rivers may go the same way, still at water's price. Any mapped water refuses ground track today. Up to 100 m of unbroken water, rail and off-street tram; stations stay off water. Her yes to design and rule: 'ok soudns good. lets do it'.
   - Goal: Flat track crosses up to 100 m of water without ramps, at water's price; wider water still gets a bridge.
   - Other: Plan: notes/T-8272-plan.md
