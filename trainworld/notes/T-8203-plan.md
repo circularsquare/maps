@@ -2,8 +2,10 @@
 
 Written by reading only: no test, build or game run. Minutes are estimates. Line numbers are master's on 2026-12-28.
 
+**Hers, 12-28 19:36 (counts over everything below):** "if we remove all the stops it should be as if we just created a new line. and the mode should be decided based on whatever sort of stop you click." So an emptied line has a new line's mode again, and its first stop decides. The train type picker stays as it is: a tram line that should become a train line loses its stops and gets new ones. The picker part of the old Landing 2 is dropped.
+
 ## General rule
-A line's mode is stored on the line and changes only when the player does something that sets it. Every check reads the stored one. Removing stops, deleting a station or track, undo, copying and loading never work it out from stops.
+A line's mode is stored on the line, set by its first stop, and stays while the line has stops. A line with no stops left is a new line again. Every check reads the stored mode; undo, copying and loading never work it out from stops.
 
 ## What the code does today (audit places 1, 5 and 7, checked in the code)
 - **Place 1, true.** `Network::line_type` (`net/edit.rs:170`) calls `run_type` (178), which takes the highest track family among the stops and falls back to `line_pick` only when that is 0. `line_tram` (162) is "any stop is a tram stop". With no stops left, a tram, monorail, rubber-tyred, maglev or cable line becomes a train line.
@@ -17,18 +19,18 @@ A line's mode is stored on the line and changes only when the player does someth
 - A **station's** family stays read from its track (`tram_stop`, `node_kind`, `turn_end.rs:453`, platform prices). That is a fact about the station.
 
 ## What sets the mode
-One function, `fit_mode(old, new)`, replaces `fit_kind` (`net/edit.rs:533`). It acts only when the edit adds a stop, so a rename or a removed stop can't change the mode.
+One function, `fit_mode(old, new)`, replaces `fit_kind` (`net/edit.rs:533`). It acts when the edit adds a stop or takes the last one, so a rename or any other removed stop can't change the mode.
 
 | Player's act | Today | After |
 |---|---|---|
 | New line, no stops | Train | same |
 | Bus or ferry tool | its route | same |
-| First stop on an empty line, or all stops replaced | the station's family | the station's mode. At a train station a Tram or any train type stays; monorail, rubber-tyred, maglev and cable become Train |
+| First stop on an empty line, or all stops replaced | the station's family | the station's mode; at a train station Train, or the train type the player had picked |
 | Train line given a tram stop | becomes Tram, over 4 cars become 2 | same |
 | Tram line given a train station | stays Tram (R26) | same |
 | Stop of another family added to a line with stops | the highest family wins, usually with no route | mode stays; refused or unrouted as today |
 | Some stops removed | mode worked out again from the rest | mode stays |
-| All stops removed, or their stations deleted | becomes Train or the old pick | mode stays |
+| All stops removed, or their stations deleted | becomes Train or the old pick | same: a new line's mode. A picked train type (Metro, Intercity, High speed) stays, it is the player's |
 | Only tram stop of a tram line removed | becomes a train line and stops running over tram track | stays Tram and keeps running |
 | Track converted, rail to tram | line that gains a tram stop becomes Tram | same, written by `family_ops` |
 | Track converted, tram to rail | tram line left with no tram stop becomes Train | same, only when this conversion took its last tram stop |
@@ -67,16 +69,11 @@ One function, `fit_mode(old, new)`, replaces `fit_kind` (`net/edit.rs:533`). It 
 - A bus line with under 2 stops gets a default `LineSvc` today, so it says it is not a bus. Its mode is now set there too.
 
 ## What a player sees
-- A line keeps its mode when its stops are taken off, and a tram line without its tram stop keeps running.
-- **A gap this opens**: the train type picker is hidden for a Tram line, so one whose stops are all train stations could never become a train line again. The picker should also show, with nothing selected, for a non-train line whose stops are all train stations or that has none. No new strings.
-
-Ask Anita: a tram line now stays a tram line after its last tram stop is removed. May the train type picker (Train, Metro, Intercity, High speed) also appear on such a line, so a player can turn it back into a train line? I recommend yes.
+- A line keeps its mode while it has a stop left, so a tram line without its last tram stop keeps running. With every stop taken off it is like a new line: the next stop clicked decides. No new strings.
 
 ## After the check (orchestrator, 12-28; T-8203-check.md has the places)
-- The picker question covers every line on other track than a train's whose stops are all train stations or that has none, not only a tram line. It is Landing 2 and waits for Anita's yes; Landing 1 doesn't.
 - **A new tram line still starts with 2 cars**: the car count is chosen before the line exists, so `set_line_with_trains` gives a brand-new line its mode's `new_cars`, in the same priced edit.
-- Also readers: `app_tables.rs`, `fleet_tests.rs`, `order_table_tests.rs`, and the tests that set `d.pick`; in Landing 2 `mend_tests.rs` and `scope_tests.rs`.
-- `line_can_pick` shares one test with `set_line_type`.
+- Also readers: `app_tables.rs`, `fleet_tests.rs`, `order_table_tests.rs`, and the tests that set `d.pick`.
 - The save checks are `held-saves.mjs --landing` and `load-invariants.mjs`; give master's result beside the tree's.
 
 ## Edit time and derived state
@@ -85,20 +82,20 @@ Ask Anita: a tram line now stays a tram line after its last tram stop is removed
 
 ## Tests (existing ones extended)
 - `tram_tests.rs`, the R26 test. **Changed expected result, lines 105-106**: after the only tram stop is dropped, old "the line does not run", new "it stays Tram and runs". Needs approval with this plan.
-- Same test: an emptied tram line stays Tram through save, load and undo, and a first stop at a train station keeps it Tram.
-- `fleet_tests.rs`, `t4485` (monorail) and `t7883` (cable): emptied lines keep their mode through save, load, copy and undo; a first stop at a train station makes them Train.
+- Same test: a tram line emptied stop by stop, and one emptied by deleting its stations, is a Train line; undo gives Tram back; a first stop at a train station makes it Train with a train's cars, one at a tram stop Tram with 2 cars.
+- `fleet_tests.rs`, `t4485` (monorail) and `t7883` (cable): with some stops left they keep their mode through save, load, copy and undo; emptied, the first stop clicked decides.
 - Load each of those networks at the level before this one: same modes and same running lines as today.
 - **Must stay the same**: a Metro line that loses stops stays Metro; a train line is still refused over tram track; the save hash; `rebuilds_between_rail_and_tram` both ways with undo; `t5685_click_path_is_the_commit`.
 - Assertions on `line_pick` (`tram_tests.rs:154`, `rebuild_tests.rs:1204`) move to the stored type. `station_join_tests.rs:427` sets the type in its data, since it bypasses the edit path.
-- Run `agent_cargo.py test --full`, the typecheck, the save checks, and `edit-work.mjs <tree>` with `--saves typical`, then `--saves big`. Landing 2 adds one game run with a screenshot of the picker.
+- Run `agent_cargo.py test --full`, the typecheck, the save checks, and `edit-work.mjs <tree>` with `--saves typical`, then `--saves big`.
 
 ## Docs and changelog
-- `docs/track-and-service.md` (508-514, 1751-1755, 2718-2721), `docs/ui-building.md` (1101, 1155), `docs/ui-inspectors.md` (picker), the save blocks in `docs/architecture.md`, and `wiki/train-speed.md:23`. R26 stays true; no new track rule.
-- Changelog: one raw item, a line keeps its mode when its stops are removed.
+- `docs/track-and-service.md` (508-514, 1751-1755, 2718-2721), `docs/ui-building.md` (1101, 1155), the save blocks in `docs/architecture.md`, and `wiki/train-speed.md:23`. R26 stays true; no new track rule.
+- Changelog: one raw item, a tram line keeps running as a tram line when its last tram stop is removed and it still stops at train stations.
 
 ## Landings
 1. **Stored mode**: field, `fit_mode`, readers, save, conversion, tests, docs. Opus, about 90 minutes. If it runs over, stop after the readers compile and hand back.
-2. **Picker and `LineSvc`**: `line_can_pick`, the picker, one `mode` in `LineSvc`, `off_track()`. Sonnet, about 55 minutes. Don't publish landing 1 without the picker if Anita says yes.
+2. **`LineSvc`**: one `mode` in `LineSvc`, `off_track()`. Sonnet, about 40 minutes.
 
 T-7911 is changing platforms, crossovers and saves, so start after its current landing. Both land before T-8204 and T-8205. No goal becomes less true.
 
@@ -116,9 +113,8 @@ Landing 1 (Opus, 90 minutes):
 - `trainworld/sim/save-levels/T-8203.level` (new)
 - `trainworld/app/src/workers/clockEdits.ts`
 
-Landing 2 (Sonnet, 55 minutes):
+Landing 2 (Sonnet, 40 minutes):
 - `trainworld/sim/src/track/{service,boarding,inactive}.rs`, `trainworld/sim/src/track/service/build.rs`, `trainworld/sim/src/track/boarding/hour.rs`
 - `trainworld/sim/src/track/wasm/{bus,crossovers,crowding,demand,keeps,kept,lines,money,saves,service,snapshot,touched}.rs`, `trainworld/sim/src/track/world/history.rs`
-- `trainworld/app/src/ui/inspector/LineInspector.tsx`, `trainworld/app/src/workers/stateRowsParts.ts`, `trainworld/app/src/game/trainTypes.ts`
 
 VERDICT: simplest
