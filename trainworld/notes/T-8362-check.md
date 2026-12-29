@@ -1,0 +1,30 @@
+VERDICT: simplest
+1. Reuses `Kept` / `PriceReader` / `CostReader` (`wasm/kept.rs`), stores the 6 `f64` parts `node_now` already computes from `node_cost_parts` ([kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L243)), removes the duplicated formulas in `tally` ([costs.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/costs.rs#L373-L396)), and keeps `partial_cost` for track hovers.
+   rule: Price questions reuse the kept prices of untouched stations and return the same price and bill as a full sum; exceptions: none.
+
+2. edit time ok
+   `station-hover` and `blueprint-quote` drop the whole-network `station_price` loop. In `trial_light` ([history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L354-L373)), when `use_partial` is true, skip `reader.after` and `reader.rollback` so track hovers (`open-hover`, etc.) do not run two `kept.sync` passes (`reader.before` before `apply_checked` hits the early return at [kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L637-L640) when `Kept` is already clean).
+
+3. derived state: `NodeK` adds the 6 `f64` parts from `node_cost_parts` alongside `cost: [Fx; 2]` (same owner and refresh points as today, [kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L72-L85), [kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L243)); `TrackWorld` adds a sketch counter (up in `sketch*`, down in `unsketch`) to disable the reader while un-noted temporary mutations stand.
+   - To keep `Kept` from ever serving stale values:
+     - **`trial_with_bill` rollback order ([history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L505-L525))**: `reader.rollback(&rr.dirty)` and `reader.before(self)` must run **after** `self.set_phases(phases)`, `timing::put_back`, and `self.retime()` (lines 518–523), not right after `self.restore(inv)` inside `.map(...)`. Otherwise `kept.sync` reads un-retimed services and drains `svc.kept`, leaving `meta_rows`/`round_trip`/`plat_spans` stale (and failing `kept_check`). On a T-8334 early stop before `reader.after`, `kept` is still at the pre-trial state; on a stop after `reader.after`, `rollback` + `before` must run after restore + `retime`.
+     - **Other un-noted temporary mutations**: `apply_plan`/`take_back_plans` ([reroute.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/reroute.rs#L12), [history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L631), which already has `#[cfg(test)] plans_on` at [world.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world.rs#L532)) and `keep_trial`/`roll_back_kept` ([history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L465-L485)) also mutate `net` without noting `Kept` — unify them onto the same counter.
+     - **Internal `unsketch` underflow**: `sketch_cuts` ([history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L573)) and `sketch_spread` ([history.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L599-L607)) call `self.unsketch(inv)` internally on recheck/failure; ensure the counter increments before those internal calls (or use a raw helper) so it never underflows.
+
+4. visible: as asked
+   No UI, string, or rule change.
+
+5. limits: ok
+   No fixed speed or memory stop rules; no refusals or track rules loosened.
+
+6. gaps:
+   - **`edit-work.mjs` cannot count `station_price` calls**: `wasm-count.mjs` ([wasm-count.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/lib/wasm-count.mjs#L1-L2)) and `edit-work.mjs` ([edit-work.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/edit-work.mjs#L130-L139)) record only instruction and byte counts per function, not call counts, and `station_price` is generic over `impl FnOnce() -> bool` ([store.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/store.rs#L746)). Replace "A line in edit-work fails a hover step that calls `station_price` more often than it has stations near" with Rust test assertions on `Scan::TotalCost == 0` and the existing `scans::count("kept.nodes", nodes.len())` ([kept.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept.rs#L712)), and judge `edit-work.mjs` on instruction counts vs master (and drop `edit-work.mjs` from Production files unless another check is added).
+   - **Rollback ordering and counter gaps** listed in #3 above (`trial_with_bill` after `retime()`; `apply_plan`/`keep_trial` on the counter; internal `unsketch` in `sketch_cuts`/`sketch_spread`).
+   - **Two missed `trial_light` callers**: [draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L663) (`trial_drawn`, used by `preview_move_nodes` at [edits.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L997) and `preview_edge_plan` at [move_plan.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/move_plan.rs#L295), which hit `!use_partial` when a station moves/slides) should also pass the reader; [draw.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/draw.rs#L774) ignores cost and can be `trial_check`.
+   - **Minor**: `trainworld/docs/architecture.md` (line 440) is named in Done when (plan line 54) but omitted from `## Production files`. All other master claims, line numbers, test extension (`kept_tests.rs` inside `kept_money_is_what_a_whole_rebuild_gives_after_each_edit` at [kept_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/kept_tests.rs#L41-L106), 0 new `#[test]`s), and worker commands match `worker_allowlist.py` and the Edit speed budget row (`CLAUDE.md:120`; run `--saves typical` first, then `--saves big` before reporting).
+
+## Goals
+No goal id in the T-8362 head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L496)).
+goals: none further away
+
+CHECK: PASS WITH FIXES
