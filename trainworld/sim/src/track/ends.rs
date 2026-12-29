@@ -152,24 +152,26 @@ type TrackAt = (u32, u8);
 #[derive(Clone, Default)]
 pub(super) struct MeetingPairs {
     pub pieces: HashSet<u32>,
-    nodes: std::collections::BTreeMap<u32, HashSet<[TrackAt; 2]>>,
+    /// The rails that meet at each node, and for a planned joint its host and where on it.
+    nodes: std::collections::BTreeMap<u32, (Option<(u32, f64)>, HashSet<[TrackAt; 2]>)>,
 }
 
 impl MeetingPairs {
     pub(crate) fn follow_cut(&mut self, cut: &TrackRemap) {
-        let TrackRemap::Split { edge, new_edge, .. } = *cut else { return };
+        let TrackRemap::Split { edge, new_edge, len1, .. } = *cut else { return };
         if self.pieces.contains(&edge) {
             self.pieces.insert(new_edge);
         }
-        let far = edge << 1 | 1;
-        for pairs in self.nodes.values_mut() {
-            if !pairs.iter().any(|p| p[0].0 == far || p[1].0 == far) { continue; }
+        for (host, pairs) in self.nodes.values_mut() {
+            // Which ends of the piece at this node are the new piece's now: at a planned joint both halves of the host end.
+            let moved = match *host {
+                Some((e, s)) if e == edge && (s - len1).abs() <= MEET_M => { *host = None; [true, false] }
+                Some((e, s)) if e == edge && s > len1 => { *host = Some((new_edge, s - len1)); [true; 2] }
+                Some((e, _)) if e == edge => [false; 2],
+                _ => [false, true],
+            };
             *pairs = pairs.drain().map(|mut p| {
-                for r in &mut p {
-                    if let Some((np, nk, Where::End(nw), _)) = cut.end(r.0 >> 1, r.1, (r.0 & 1) as u8) {
-                        *r = (np << 1 | nw as u32, nk);
-                    }
-                }
+                for r in p.iter_mut().filter(|r| r.0 >> 1 == edge && moved[(r.0 & 1) as usize]) { r.0 = new_edge << 1 | r.0 & 1; }
                 p.sort_unstable();
                 p
             }).collect();
@@ -286,7 +288,8 @@ impl Network {
     pub(super) fn meeting_pairs(&self, pieces: impl Iterator<Item = u32>, met: &mut MeetingPairs) {
         for e in pieces.filter(|&e| self.edge_ok(e) && met.pieces.insert(e)) {
             for n in self.piece_nodes(e) {
-                met.nodes.entry(n).or_insert_with(|| self.joined_rails(n).filter(|&p| self.rail_gap_at_join(n, p) <= MEET_M).collect());
+                met.nodes.entry(n).or_insert_with(|| (self.blueprint_host(n).map(|(e, _, b)| (e, b.chainage())),
+                    self.joined_rails(n).filter(|&p| self.rail_gap_at_join(n, p) <= MEET_M).collect()));
             }
         }
     }
@@ -294,7 +297,7 @@ impl Network {
     /// Existing lead gaps stay open. A removal can also take tracks away, so match surviving joins by key.
     pub(super) fn stale_ends(&self, met: MeetingPairs) -> LaidEnds {
         let mut laid = LaidEnds::default();
-        for (node, pairs) in met.nodes {
+        for (node, (_, pairs)) in met.nodes {
             for pair @ [a, b] in self.joined_rails(node) {
                 if pairs.contains(&pair) && self.rail_gap_at_join(node, pair) > MEET_M {
                     // The extension follows the station, even when its old ramp outlives the last push.

@@ -16,7 +16,12 @@ pub(super) struct Leg {
     pub(super) at: f64,
     /// Metres of the way on this piece.
     pub(super) len: f64,
+    /// The planned joint partway along the piece that the way enters it at, and the one that ends it (`Network::leg`).
+    pub(super) joints: [Option<u32>; 2],
 }
+
+/// A track of a piece, from the planned joint and in the direction a way enters it, or None from the piece's end.
+type TrackPart = (u32, usize, Option<(u32, bool)>);
 
 #[derive(Default)]
 pub(super) struct Way {
@@ -27,12 +32,6 @@ pub(super) struct Way {
     pub(super) profile: Option<(f64, f64, f64)>,
     // Index in main followed by branches, so a nested fork can cap its own incoming way.
     pub(super) parent: usize,
-}
-
-impl Way {
-    fn end(&self) -> f64 {
-        self.legs.last().map_or(0.0, |g| g.at + g.len)
-    }
 }
 
 #[derive(Default)]
@@ -50,11 +49,10 @@ impl WayOut {
         let arm = if index == 0 { &mut self.main } else { &mut self.branches[index - 1] };
         arm.legs.truncate(leg);
         arm.ended = false;
-        let end = arm.end();
-        // Children start beyond their parent's last leg, or partway along one. Keep their indices stable for later contests.
+        // Children start beyond their parent's last leg. Keep their indices stable for later contests.
         for i in 0..self.branches.len() {
             let parent = self.branches[i].parent;
-            if parent == index && self.branches[i].legs.first().is_some_and(|g| g.at >= end) || self.arm(parent).legs.is_empty() {
+            if parent == index || self.arm(parent).legs.is_empty() {
                 self.branches[i].legs.clear();
             }
             if self.branches[i].legs.is_empty() {
@@ -78,8 +76,7 @@ impl WayOut {
             let b = &self.branches[i];
             if b.legs.is_empty() { continue; }
             let admitted = self.parent_admitted(b) && covered(b);
-            // (a track runs on past a planned branch partway along it)
-            continued[b.parent] |= admitted || self.arm(b.parent).end() > b.legs[0].at;
+            continued[b.parent] |= admitted;
             self.branches[i].admitted = admitted;
         }
         self.branches.iter()
@@ -97,8 +94,8 @@ fn t6570_lost_merge_caps_only_the_last_continuation() {
     let [a, j, b] = [0.0, 1000.0, 2000.0].map(|x| node(&mut w, x, 0.0, 0));
     let wide = edge_with(&mut w, a, j, &[], 0, Tracks::new(4), true).unwrap();
     let narrow = edge(&mut w, j, b, &[], 0).unwrap();
-    let approach = |slot| Leg { piece: wide, slot, leaves: false, from: 972.0, fwd: true, at: 0.0, len: 28.0 };
-    let target = Leg { piece: narrow, slot: 0, leaves: false, from: 0.0, fwd: true, at: 28.0, len: 1000.0 };
+    let approach = |slot| Leg { piece: wide, slot, leaves: false, from: 972.0, fwd: true, at: 0.0, len: 28.0, joints: [None; 2] };
+    let target = Leg { piece: narrow, slot: 0, leaves: false, from: 0.0, fwd: true, at: 28.0, len: 1000.0, joints: [None; 2] };
     let arm = |legs| Way { legs, admitted: true, ..Way::default() };
     for (main, sibling) in [(true, false), (false, false), (false, true)] {
         let mut straight = WayOut { main: arm(vec![approach(1)]), branches: vec![arm(vec![target])] };
@@ -129,6 +126,9 @@ fn t6570_lost_merge_caps_only_the_last_continuation() {
 }
 
 impl Leg {
+    fn id(&self) -> TrackPart {
+        (self.piece, self.slot, self.joints[0].map(|n| (n, self.fwd)))
+    }
     /// The piece's chainage `w` m along the way (the platforms' end is 0).
     pub(super) fn chain(&self, w: f64) -> f64 {
         if self.fwd { self.from + (w - self.at) } else { self.from - (w - self.at) }
@@ -144,18 +144,38 @@ impl Leg {
 }
 
 impl Network {
-    /// The planned branches that leave a way partway along `g`, each with how far along the way: Construct makes a joint there.
-    fn arms_partway(&self, g: Leg) -> Vec<(f64, (u32, usize, usize))> {
-        let (lo, hi) = g.span();
-        let here = (g.piece, g.fwd as usize, g.slot);
-        let cuts = self.edge_recs[g.piece as usize].blueprint_nodes().iter().filter(|b| b.chainage() > lo && b.chainage() < hi);
-        cuts.flat_map(|b| {
-            let pairs = self.node_at(b.node);
-            let from = pairs.ends.iter().position(|x| (x.edge, x.w, x.slot) == here);
-            let arms: Vec<_> = from.into_iter().flat_map(|i| &pairs.conn[i]).map(|&j| &pairs.ends[j]).map(|x| (x.edge, x.w, x.slot))
-                .filter(|&x| x.0 != g.piece && !self.is_crossover_single(x.0) && !self.shift_at(b.node, here, x)).collect();
-            arms.into_iter().map(move |x| (g.along(b.chainage()), x))
-        }).collect()
+    /// The way along track `slot` of `piece` from chainage `from`, `at` m on, to the piece's end or the first planned joint
+    /// where another track joins this one: Construct cuts the piece there.
+    fn leg(&self, piece: u32, slot: usize, from: f64, fwd: bool, at: f64, leaves: bool) -> Leg {
+        let len = if fwd { self.edge_len[piece as usize] - from } else { from }.max(0.0);
+        let cuts = self.edge_recs[piece as usize].blueprint_nodes();
+        let on = cuts.iter().find(|b| b.chainage() == from).map(|b| b.node);
+        let mut leg = Leg { piece, slot, leaves, from, fwd, at, len, joints: [on, None] };
+        let joins = |n: u32| {
+            let pairs = self.node_at(n);
+            let track = |i: usize| (pairs.ends[i].edge, pairs.ends[i].slot) == (piece, slot);
+            (0..pairs.ends.len()).filter(|&i| track(i)).any(|i| pairs.conn[i].iter().any(|&j| !track(j) && !self.is_crossover_single(pairs.ends[j].edge)))
+        };
+        // (nearest first: the joints past the one that ends the way are never looked at)
+        for i in 0..cuts.len() {
+            let b = &cuts[if fwd { i } else { cuts.len() - 1 - i }];
+            let d = if fwd { b.chainage() - from } else { from - b.chainage() };
+            if d > 0.0 && d < len && joins(b.node) {
+                (leg.len, leg.joints[1]) = (d, Some(b.node));
+                break;
+            }
+        }
+        leg
+    }
+
+    /// The ways on from where `g` ends, along the tracks joined to its track there.
+    fn legs_ahead(&self, g: &Leg) -> Vec<Leg> {
+        let n = g.joints[1].unwrap_or_else(|| self.end_node(g.piece, g.fwd as u32));
+        let (pairs, here) = (self.node_at(n), (g.piece, g.fwd as usize, g.slot));
+        let end = |i: usize| (pairs.ends[i].edge, pairs.ends[i].w, pairs.ends[i].slot);
+        let Some(i) = (0..pairs.ends.len()).find(|&i| end(i) == here) else { return vec![] };
+        pairs.conn[i].iter().map(|&j| end(j)).filter(|&x| !self.is_crossover_single(x.0) && !self.shift_at(n, here, x))
+            .map(|(e, w, slot)| self.leg(e, slot, self.port_s(n, e << 1 | w as u32), w == 0, g.at + g.len, false)).collect()
     }
 
     fn walk_legs(
@@ -164,7 +184,7 @@ impl Network {
         allow: impl Fn(u32, usize) -> bool,
         other_hit: impl Fn(&Leg) -> Option<Stop>,
         reach: f64,
-        seen: &mut std::collections::HashSet<(u32, usize)>,
+        seen: &mut std::collections::HashSet<TrackPart>,
         pending: &mut Vec<Leg>,
     ) -> Stop {
         loop {
@@ -175,32 +195,21 @@ impl Network {
                     return hit;
                 }
             }
-            for (at, (piece, which, slot)) in self.arms_partway(g) {
-                if at < reach && allow(piece, slot) && seen.insert((piece, slot)) {
-                    let len = self.edge_len[piece as usize];
-                    pending.push(Leg { piece, slot, fwd: which == 0, from: if which == 0 { 0.0 } else { len }, at, len, leaves: false });
-                }
-            }
             let at = g.at + g.len;
             if at >= reach { return Stop::Hard(reach); }
-            let mut next = self.joined_ends(g.piece, g.fwd as usize, g.slot);
-            next.retain(|&x| !self.is_crossover_single(x.0) && !self.holds_own_shift((g.piece, g.fwd as usize, g.slot), x));
+            let mut next = self.legs_ahead(&g);
             let loose = next.is_empty();
-            next.retain(|&(piece, _, slot)| allow(piece, slot));
+            next.retain(|g| allow(g.piece, g.slot));
             if next.is_empty() {
                 return if loose { Stop::Loose(at) } else { Stop::Hard(at) };
             }
             let fork = next.len() > 1;
-            next.retain(|&(piece, _, slot)| seen.insert((piece, slot)));
-            let legs = next.into_iter().map(|(piece, which, slot)| {
-                let len = self.edge_len[piece as usize];
-                Leg { piece, slot, fwd: which == 0, from: if which == 0 { 0.0 } else { len }, at, len, leaves: false }
-            });
-            if fork || legs.len() == 0 {
-                pending.extend(legs);
+            next.retain(|g| seen.insert(g.id()));
+            if fork || next.is_empty() {
+                pending.extend(next);
                 return Stop::Loose(at);
             }
-            way.legs.extend(legs);
+            way.legs.extend(next);
         }
     }
 
@@ -271,7 +280,7 @@ impl Network {
             }
         };
         let reach = if allowed.is_none() { out.main.legs[first].at + 4.0 * full + SPREAD_OPEN_CLEAR_M } else { f64::INFINITY };
-        let mut seen: std::collections::HashSet<_> = out.main.legs.iter().map(|g| (g.piece, g.slot)).collect();
+        let mut seen: std::collections::HashSet<_> = out.main.legs.iter().map(Leg::id).collect();
         let mut pending = Vec::new();
         let allow = |piece: u32, slot: usize| allowed.is_none_or(|a| a.has_track(piece, self.edge_recs[piece as usize].recs()[slot].key));
         let stop = self.walk_legs(&mut out.main, allow, |g| other_hit(g, 0.0), reach, &mut seen, &mut pending);
@@ -289,9 +298,10 @@ impl Network {
 
     /// The legs after any already emitted that a push moving its track `reach` m beyond the platforms' end runs on
     /// into: each whose piece the moved stretch enters, so one the platforms themselves run onto (entered before the
-    /// way starts, across an inline node) even with no S beyond (T-5418).
+    /// way starts, across an inline node) even with no S beyond (T-5418). Past a planned joint the piece is the same one,
+    /// which its first leg's push covers.
     pub(super) fn pushed_legs<'a>(&'a self, way: &'a [Leg], reach: f64, skip: usize) -> impl Iterator<Item = &'a Leg> {
-        way.iter().skip(skip).filter(move |g| g.along(if g.fwd { 0.0 } else { self.edge_len[g.piece as usize] }) < reach)
+        way.iter().skip(skip).filter(move |g| g.joints[0].is_none() && g.along(if g.fwd { 0.0 } else { self.edge_len[g.piece as usize] }) < reach)
     }
 
     /// The pieces `pushed_legs` gives on the way out from `s` along track `slot` of `e`, to test it.
@@ -439,51 +449,35 @@ impl Network {
         let mut pending = vec![];
         let mut current = 0;
         // A fork can reach several slots on one piece. Reserve each track once, even in a loop.
-        let mut visited = std::collections::HashSet::from([(e, slot)]);
-        let mut leaves = false;
-        let (mut p, mut slot, mut from, mut fwd, mut at) = (e, slot, s, fwd, 0.0);
+        let mut visited = std::collections::HashSet::from([(e, slot, None)]);
         let through = if !self.spreads_known { Through::PastTurnout } else { Through::PastCrossover };
+        let mut g = self.leg(e, slot, s, fwd, 0.0, false);
         loop {
-            let len = if fwd { self.edge_len[p as usize] - from } else { from }.max(0.0);
-            let leg = Leg { piece: p, slot, from, fwd, at, len, leaves };
-            way.legs.push(leg);
-            for (at, (piece, which, slot)) in self.arms_partway(leg) {
-                if at < reach && movable(piece, slot) && visited.insert((piece, slot)) {
-                    pending.push((piece, slot, which == 0, if which == 0 { 0.0 } else { self.edge_len[piece as usize] }, at, current));
-                }
-            }
-            at += len;
+            way.legs.push(g);
+            let at = g.at + g.len;
             if at < reach {
-                let end = fwd as usize;
-                let here = (p, end, slot);
-                let over = if fwd { from - self.edge_len[p as usize] } else { -from }.max(0.0);
-                if let Some((o, which, s)) = self.track_step(p, end, slot, through)
-                    .filter(|&x| movable(x.0, x.2) && !self.holds_own_shift(here, x) && visited.insert((x.0, x.2)))
+                let (p, end) = (g.piece, g.fwd as usize);
+                let here = (p, end, g.slot);
+                let over = if g.fwd { g.from - self.edge_len[p as usize] } else { -g.from }.max(0.0);
+                if let Some((o, which, s)) = self.track_step(p, end, g.slot, through)
+                    .filter(|&x| g.joints[1].is_none() && movable(x.0, x.2) && !self.holds_own_shift(here, x) && visited.insert((x.0, x.2, None)))
                 {
-                    leaves = self.leaves_bundle(p, end, self.edge_recs[o as usize].recs().len());
-                    (p, slot, fwd) = (o, s, which == 0);
-                    from = if fwd { over } else { self.edge_len[o as usize] - over };
+                    let leaves = self.leaves_bundle(p, end, self.edge_recs[o as usize].recs().len());
+                    g = self.leg(o, s, if which == 0 { over } else { self.edge_len[o as usize] - over }, which == 0, at, leaves);
                     continue;
                 }
-                let n = self.end_node(p, end as u32);
                 way.ended = true;
-                if self.platform_len(n) == 0 && !self.is_loose_end(p, end, slot) {
-                    let pairs = self.node_at(n);
-                    if let Some(i) = pairs.ends.iter().position(|x| (x.edge, x.w, x.slot) == (p, end, slot)) {
-                        for &j in &pairs.conn[i] {
-                            let x = &pairs.ends[j];
-                            if movable(x.edge, x.slot) && !self.is_crossover_single(x.edge) && !self.holds_own_shift(here, (x.edge, x.w, x.slot)) && visited.insert((x.edge, x.slot)) {
-                                pending.push((x.edge, x.slot, x.w == 0, self.port_s(n, x.edge << 1 | x.w as u32), at, current));
-                                way.ended = false;
-                            }
+                if g.joints[1].is_some() || self.platform_len(self.end_node(p, end as u32)) == 0 && !self.is_loose_end(p, end, g.slot) {
+                    for x in self.legs_ahead(&g) {
+                        if movable(x.piece, x.slot) && visited.insert(x.id()) {
+                            pending.push((x, current));
+                            way.ended = false;
                         }
                     }
                 }
             }
-            let Some((next, track, forward, start, dist, parent)) = pending.pop() else { return out };
-            (p, slot, fwd, at) = (next, track, forward, dist);
-            from = start;
-            leaves = false;
+            let Some((next, parent)) = pending.pop() else { return out };
+            g = next;
             out.branches.push(Way { parent, admitted: true, ..Way::default() });
             current = out.branches.len();
             way = out.branches.last_mut().unwrap();
