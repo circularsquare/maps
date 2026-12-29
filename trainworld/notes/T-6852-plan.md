@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-29 07:33 (orchestrator, to t6852b):** Opus reviewed 3b against the old file: 4 fixes, in your tree's trainworld/notes/T-6852-review-3b.md (delete that copy before you report). First rebase onto today's master: node trainworld/checks/agent-tree.mjs rebase t6852b. T-1258 landed meanwhile (missing hospital beds are shared by population): keep master's M30 row, its medical sentence in SPEC.md section 4 and its China paragraph, and move the medical rule it added to demand-worldwide.md into its new home. Then make all four fixes as written, with item 1 read against pipeline/enrich_medical.py on master. T-315 may land too (US universities: enrich_universities.py, tier0.py, usa.py and perhaps docs): if it is on master when you rebase, carry its doc text over the same way. No link to a removed heading may remain (grep demand-worldwide.md#). Then gates, docs gates, wiki check, and report in ten lines, ending with your Fate line.
 
+**Call made mid-build, 12-29 07:36 (orchestrator, to t6852b):** T-315 is on master now too (5e1bada7a): if your rebase was before it, rebase once more and carry over any demand-worldwide.md text it changed.
+
 Planner t6852p, 12-17; Neon's check (notes/T-6852-check.md, pass with fixes) folded in. Read-only pass over the 11 demand docs, docs/track-rules.md, zones.md 4-5, the code where two docs
 disagreed, and every reader of the old names. Her 12-17 follow-up: "get docs files count down to as few as makes sense".
 
