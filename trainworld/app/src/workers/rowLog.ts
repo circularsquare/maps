@@ -8,7 +8,7 @@ export type RowIds = [Set<number>, Set<number>, Set<number>];
 
 interface Entry {
   all: boolean;
-  stations?: readonly number[];
+  touched?: { edges: ReadonlySet<number>; nodes: ReadonlySet<number> };
   ids: [number[], number[], number[]];
   /** per kind: some id came or went, or the list's order moved */
   order: [boolean, boolean, boolean];
@@ -27,8 +27,8 @@ export class RowLog {
   }
 
   /** A read: per kind the ids whose row in the list is another object or is gone, or `all` for anything. */
-  add(all: boolean, ids?: readonly Iterable<number>[], order?: readonly boolean[], stations?: readonly number[]) {
-    this.ring.push({ all, stations, ids: [[...(ids?.[0] ?? [])], [...(ids?.[1] ?? [])], [...(ids?.[2] ?? [])]], order: [!!order?.[0], !!order?.[1], !!order?.[2]] });
+  add(all: boolean, ids?: readonly Iterable<number>[], order?: readonly boolean[], touched?: Entry["touched"]) {
+    this.ring.push({ all, touched, ids: [[...(ids?.[0] ?? [])], [...(ids?.[1] ?? [])], [...(ids?.[2] ?? [])]], order: [!!order?.[0], !!order?.[1], !!order?.[2]] });
     if (this.ring.length > RowLog.SIZE) { this.ring.shift(); this.first++; }
   }
 
@@ -40,7 +40,10 @@ export class RowLog {
     for (let k = from - this.first; k < this.ring.length; k++) {
       const e = this.ring[k];
       if (e.all) return null;
-      if (overlay && e.stations) for (const id of e.stations) ids[1].add(id);
+      if (overlay && e.touched) {
+        for (const id of e.touched.edges) ids[0].add(id);
+        for (const id of e.touched.nodes) ids[1].add(id);
+      }
       for (let j = 0; j < 3; j++) {
         for (const id of e.ids[j]) ids[j].add(id);
         if (e.order[j]) order[j] = true;

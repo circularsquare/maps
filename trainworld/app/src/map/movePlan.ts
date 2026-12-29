@@ -2,8 +2,8 @@
 // geometry (the sim's rails of the pieces it changes, station boxes), hit-testing, and planned handle positions.
 
 import { groundScale, packToLngLat } from "../game/coords";
-import type { HeldBox, HeldOverlay, MovePlanAnchor, MovePlanEdge, MovePlanNode, MovePlanView, TrackEdge, TrackNode, WorldView } from "../game/types";
-import { heldBox, railsByPiece, stationRow, type PlaneRails } from "../workers/railPolylines";
+import type { HeldBox, MovePlanAnchor, MovePlanEdge, MovePlanNode, MovePlanView, TrackEdge, TrackNode, WorldView } from "../game/types";
+import { railsByPiece, stationRow, type PlaneRails } from "../workers/railPolylines";
 import { kAtY, toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
 import { drawnEdge } from "./networkEdges";
@@ -46,36 +46,6 @@ export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
   const nRails = rows[k] ?? 0;
   const rails = railsByPiece(rows.subarray(k + 1, k + 1 + nRails));
   return { groupCount, edges, nodes, anchors, rails };
-}
-
-/** Stations sharing a piece share its rails until the next edit reaches them. */
-export function parseHeldRails(rows?: Float64Array) {
-  const entries = new Map<number, HeldOverlay | null>();
-  if (!rows?.length) return { full: false, entries };
-  const pieces = new Map<number, PlaneRails>();
-  let k = 2;
-  for (let i = 0; i < rows[1]; i++) {
-    const id = rows[k++], len = rows[k++];
-    const r = railsByPiece(rows.subarray(k, k + len)).get(id)!;
-    pieces.set(id, r);
-    k += len;
-  }
-  while (k < rows.length) {
-    const id = rows[k++], count = rows[k++];
-    const rails = new Map<number, PlaneRails>(), boxes: HeldBox[] = [];
-    for (let i = 0; i < count; i++) {
-      const piece = rows[k++];
-      rails.set(piece, pieces.get(piece)!);
-    }
-    const length = rows[k++], end = k + length;
-    while (k < end) {
-      const { station, next } = heldBox(rows, k);
-      boxes.push(station);
-      k = next;
-    }
-    entries.set(id, count || length ? { rails, boxes } : null);
-  }
-  return { full: rows[0] !== 0, entries };
 }
 
 /** Whether node `id` (or its anchor station) has a pending move in `plan`. */
@@ -319,7 +289,7 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     const tram = (oldFlag & ST_TRAM) !== 0;
     const room = "beside" in station ? { lat, beside: station.beside, tram } : undefined;
     const faces = "faces" in station ? station.faces : laidNode?.faces;
-    const one = drawnSide ? oneBox({ slotOffs, lineOffs, slots: laidNode?.slots, faces, ...room }, () => drawnSide, tram, end) : null;
+    const one = oneBox({ slotOffs, lineOffs, slots: laidNode?.slots, faces, ...room }, () => drawnSide, tram, end);
     const spans = one ? [one.span] : stationSpans(slotOffs, laidNode?.slots, (oldFlag & ST_SPAN) !== 0, end, lineOffs, faces, room);
     const sideFlag = one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0;
     for (const span of spans.length ? spans : [null]) {

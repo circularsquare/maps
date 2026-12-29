@@ -17,6 +17,7 @@ import { parseMovePlan } from "../map/movePlan";
 import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, LineRails, TrafficWidths } from "./protocol";
 import { askPlaces, placeFigures, setTrafficWidths, settlePass, type PlacePass } from "./linePlaces";
 import { keepPlaces, lineRailsOf, linesById, railReach, railsByPiece, sameRails, type PlaneRails } from "./railPolylines";
+import { parseHeldRails } from "./heldRails";
 import { publishSlots, saves } from "./slots";
 import { asProfileMeta, metaAt, metaLines, pathLength, profileOf, type ProfileMeta } from "../map/profiles";
 import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
@@ -828,7 +829,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     },
     moneyBody: moneyState(),
     ...(movePlanRows?.length ? { movePlanRows } : {}),
-    ...(heldRailsRows?.length ? { heldRailsRows } : {}),
+    ...(heldRailsRows?.length ? { heldPatch: parseHeldRails(heldRailsRows, id => stateRows.nodeRow(id)!) } : {}),
     anchor: anchorSpec(),
     rowsRead: stateRows.lastRead,
     upTo,
@@ -1076,7 +1077,14 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") cs.timing["w." + k] = v;
   const bufs = networkBuffers(out);
   if (s.movePlanRows?.byteLength) bufs.add(s.movePlanRows.buffer);
-  if (s.heldRailsRows?.byteLength) bufs.add(s.heldRailsRows.buffer);
+  if (s.heldPatch) for (const entry of s.heldPatch.entries.values()) {
+    if (!entry) continue;
+    for (const r of entry.rails.values()) {
+      for (const track of r.tracks) bufs.add(track.buffer);
+      for (const lead of r.leads) bufs.add(lead.buffer);
+    }
+    for (const box of entry.boxes) if ("way" in box) bufs.add(box.way.buffer);
+  }
   const later = trips && loadsLater(boardAt);
   if (later) s.loadsFollow = true;
   postState(s, [...bufs] as Transferable[]);
