@@ -452,7 +452,7 @@ body.resizing, body.resizing * { user-select: none; }
 /* T-1237: no rules between rows within a section (trainworld/CLAUDE.md); the row height spaces them */
 .rows { list-style: none; margin: 0; padding: 0; }
 /* T-1802: a row of plain text is 24 px, one holding a stepper, button or box keeps 28 */
-.rows > li { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.rows > li { --row-gap: 8px; display: flex; align-items: center; gap: var(--row-gap); min-height: 24px; }
 .rows > li:has(:where(.stepper, .btn:not(.mini), input, select, textarea)) { min-height: 28px; }
 .rows .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows .val { font-variant-numeric: tabular-nums; text-align: end; }
@@ -480,20 +480,21 @@ body.resizing, body.resizing * { user-select: none; }
 /* T-735, T-746: the Lines list. The name keeps about six characters (`.line-name`); the columns are
    as wide as their figures, and the money column goes first when the dock is too narrow (each
    width: the bullet, the columns before the name's 56 px and the 8 px gaps between them). */
-.lines-box { container-type: inline-size; container-name: lines; }
+.lines-box { container-type: inline-size; container-name: lines; --line-money-width: 56px; }
 .lines-box .w-riders { width: 40px; }
-.lines-box .w-linemoney { width: 56px; white-space: nowrap; }
+.lines-box .w-linemoney { width: var(--line-money-width); white-space: nowrap; }
 /* T-2730: as wide as its label; its figures are short */
 .lines-box .w-trains { width: 32px; }
 .lines-box .sort-btn.grow { min-width: 56px; }
 /* T-1818: a wide bullet takes room from the name, not from the columns, so they stay in line */
 .lines-box .rows .grow.line-name { min-width: 0; }
-/* T-2152: "calculating..." is wider than the riders column: it takes the room from the name, so
-   the right-aligned columns stay in line and Money keeps its place */
-.lines-box .rows .val.w-riders.pending { width: auto; white-space: nowrap; }
-/* T-2392: a pending line's label sits small above its old riders figure, inside the row's height */
-.rows .val.pending.stacked { display: flex; flex-direction: column; align-items: flex-end; line-height: 13px; }
-.rows .val.pending .pending-label { font-size: 11px; line-height: 11px; }
+/* Only the label can use an empty money cell, so the old rider count stays under its heading. */
+.lines-box .w-riders.pending { line-height: 12px; white-space: nowrap; }
+/* Leave room for descenders inside the clip without pushing the rider count down. */
+.lines-box .pending-label { display: block; font-size: 11px; line-height: 11px; padding-block: 2px; margin-block: -2px; overflow: hidden; text-overflow: ellipsis; }
+.lines-box:not([data-nomoney]) .pending:has(+ .w-linemoney:empty) .pending-label {
+  width: calc(100% + var(--row-gap) + var(--line-money-width));
+}
 .h .pending-note { margin-left: auto; font-weight: 400; font-size: 12px; }
 @container lines (max-width: 360px) { .lines-box.with-city.near-on .w-city { display: none; } }
 /* T-3994: Money hides by what the shown columns need (LinesTab sets data-nomoney) */
@@ -503,16 +504,16 @@ body.resizing, body.resizing * { user-select: none; }
    T-5404: Arabic's ألف, مليون and مليار are as long as German's words, so it is in the long group */
 :root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) { --dock-w: clamp(344px, 26vw, 396px); }
 :root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) :is(.lines-box, .lines-box.with-city) .w-riders { width: 58px; }
-:root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) .lines-box .w-linemoney { width: 84px; }
+:root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) .lines-box { --line-money-width: 84px; }
 :root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) .w-num { width: 58px; }
 /* "1.27 مليون" is 60 px, the riders figure the long group's 58 does not hold */
 :root:lang(ar) :is(.lines-box, .lines-box.with-city) .w-riders { width: 64px; }
 :root:lang(ru) .lines-box .w-trains { width: 44px; }
 :root:lang(ja) :is(.lines-box, .lines-box.with-city) .w-riders, :root:lang(ko) :is(.lines-box, .lines-box.with-city) .w-riders, :root:lang(zh) :is(.lines-box, .lines-box.with-city) .w-riders { width: 48px; }
-:root:lang(ja) .lines-box .w-linemoney, :root:lang(ko) .lines-box .w-linemoney, :root:lang(zh) .lines-box .w-linemoney { width: 62px; }
+:root:is(:lang(ja), :lang(ko), :lang(zh)) .lines-box { --line-money-width: 62px; }
 :root:lang(ja) .w-num, :root:lang(ko) .w-num, :root:lang(zh) .w-num { width: 48px; }
 :root:lang(fr) :is(.lines-box, .lines-box.with-city) .w-riders, :root:lang(es) :is(.lines-box, .lines-box.with-city) .w-riders, :root:lang(pt) :is(.lines-box, .lines-box.with-city) .w-riders { width: 48px; }
-:root:lang(fr) .lines-box .w-linemoney, :root:lang(es) .lines-box .w-linemoney, :root:lang(pt) .lines-box .w-linemoney { width: 70px; }
+:root:is(:lang(fr), :lang(es), :lang(pt)) .lines-box { --line-money-width: 70px; }
 :root:lang(fr) .w-num, :root:lang(es) .w-num, :root:lang(pt) .w-num { width: 48px; }
 @container lines (max-width: 406px) { :root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) .lines-box.with-city.near-on .w-city { display: none; } }
 @container lines (max-width: 384px) { :root:lang(fr) .lines-box.with-city.near-on .w-city, :root:lang(es) .lines-box.with-city.near-on .w-city, :root:lang(pt) .lines-box.with-city.near-on .w-city { display: none; } }
