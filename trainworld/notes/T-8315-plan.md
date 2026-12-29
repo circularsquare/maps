@@ -1,5 +1,7 @@
 # T-8315 — Random rider portrait
 
+**Call made mid-build, 12-29 17:46 (orchestrator, answering t8315's question 1):** Don't wait: the queue won't clear soon. Leave the queue, finish typecheck, nearest tests and gates, and report with 'Left: the two pictures', Fate: done otherwise. Our look agent takes the pictures and tells you what is off. Question: "T-8315 hosted game :6123 still waiting at place 6 for 3 cores after repeated timeouts. Brief says --min 2 and close page but only play do/reload/status allowed. Should I wait for hosted queue or report left for pictures? I prefer waiting if the queue will clear soon."
+
 ## Calls after the check (12-29, these win over the text below)
 
 - `faces.ts` moved with T-5266: line numbers below are old, go by names. `SPRITE` is 84 with `FACE_Y` 55, and `sprite(look, c)` already takes a canvas second: the size becomes its third argument, `size = SPRITE`, and the panel renders a canvas with a ref, the way `AchievementsView.tsx` does.
