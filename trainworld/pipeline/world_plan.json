@@ -123047,7 +123047,7 @@
    "id": "kuh",
    "name": "Kuching",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "MYS"
@@ -123188,8 +123188,7 @@
    "run": {
     "run_batch": "20261228-230614",
     "built": "2026-12-28T23:41:45",
-    "shipped": "2026-11-02T14:33:59",
-    "claim": "20261228-230614",
+    "shipped": "2026-12-29T01:54:12",
     "steps": {
      "build": 368.9,
      "stations": 10.0,
@@ -123208,9 +123207,10 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "b2928ccbb4f1384f3304ba4ee6bbfb8c9ebbf01639dc5d4a22ec57a4cd386807",
-     "bin_sha256": "0ae7bb3573fc2cd8f31d160d8b405ec435b0b955f974ddd176753914cdb67ae3"
-    }
+     "json_sha256": "bcbde6447ed634dd0833915ec65f8717656657e3725706d0039577fe9037697b",
+     "bin_sha256": "4cbba5a2ddb8102e16d15bcad34423296a7330a24cebe3cdd655eea05a74ca74"
+    },
+    "claim": "20261229-005223"
    }
   },
   {
@@ -125825,7 +125825,6 @@
     "run_batch": "20261228-230614",
     "built": "2026-12-28T23:39:16",
     "shipped": "2026-12-29T00:32:42",
-    "claim": "20261228-230614",
     "steps": {
      "build": 190.7,
      "stations": 45.6,
@@ -460977,7 +460976,7 @@
    "id": "tbb",
    "name": "Tatau",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "MYS"
@@ -461159,7 +461158,6 @@
     "rebuilt_for": "T-8162"
    },
    "run": {
-    "claim": "20261228-230614",
     "run_batch": "20261228-230614",
     "steps": {
      "build": 441.9,
@@ -461175,19 +461173,21 @@
      "bin_sha256": "b1780fb4a92ff01b2f0b64e54cd693577c7366ce2ef3d336fd9db6180ab60799"
     },
     "built_on": "8cf499a7f1b5ce83",
-    "reason": "gate: water_points_in_water 0.9 40 points; dry: [[113.44867, 1.52041, 44], [112.49728, 1.70308, 40], [112.34769, 1.67969, 40], [113.40915, 1.48015, 42]]",
     "gate": {
-     "fail": [
-      "water_points_in_water 0.9 40 points; dry: [[113.44867, 1.52041, 44], [112.49728, 1.70308, 40], [112.34769, 1.67969, 40], [113.40915, 1.48015, 42]]"
-     ],
      "warn": [
+      "water_points_in_water 0.9",
       "area_km2 61270.61188491274",
       "drive_factor_median 2.289022796332201",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-12-28T23:53:01",
-    "ran_on": "5e716520c2b22b1d"
+    "claim": "20261229-005223",
+    "gated": "2026-12-29T01:09:37",
+    "gate_sha": {
+     "json_sha256": "399d3d7bb06ee9fb5042631c6ef4e70a9fdb168d8efa6920fbf96b4ab6d1f554",
+     "bin_sha256": "0326fc440e63b2499bf1df1a6e8bbca3060ad6c18da85e9c816df7d8a5c9f965"
+    },
+    "shipped": "2026-12-29T01:54:17"
    },
    "gate_relax": {
     "water_points_in_water": "T-8162: 36 of 40 in water; the four dry points are on upper Rajang and Balleh river stretches about 80 m wide, and this 61,000 km2 zone has a 50 m water mask that keeps nothing under 100 m wide; Bakun, Murum, Batang Ai and the wide rivers are all in"
@@ -461316,7 +461316,6 @@
     "rebuilt_for": "T-8162"
    },
    "run": {
-    "claim": "20261228-230614",
     "run_batch": "20261228-230614",
     "steps": {
      "build": 428.6,
@@ -461348,7 +461347,7 @@
    "id": "nba",
    "name": "Nabawan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "MYS"
@@ -461397,7 +461396,6 @@
     "rebuilt_for": "T-8162"
    },
    "run": {
-    "claim": "20261228-230614",
     "run_batch": "20261228-230614",
     "steps": {
      "build": 375.3,
@@ -461422,9 +461420,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "96bf4607bfd8a1308212434a47663ed59880e09cf9e3b5a8efc5dc57d8dc91a5",
-     "bin_sha256": "67ebf77aeeaf1dd93e1e0b2f7d790a840012d7b4b6314c500241ca1ce3a31524"
-    }
+     "json_sha256": "7a4c66b6b6ec808746d6787c06209efca042863e36af9e9a91216e5a634a012b",
+     "bin_sha256": "ada36cebd706834f221ff74530778f12916059879cef919fc0ba060029379244"
+    },
+    "claim": "20261229-005223",
+    "shipped": "2026-12-29T01:54:13"
    }
   },
   {
@@ -461530,7 +461530,6 @@
     "rebuilt_for": "T-8162"
    },
    "run": {
-    "claim": "20261228-230614",
     "run_batch": "20261228-230614",
     "steps": {
      "build": 425.4,
@@ -461562,7 +461561,7 @@
    "id": "skz",
    "name": "Subis",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "MYS"
@@ -461667,7 +461666,6 @@
     "rebuilt_for": "T-8162"
    },
    "run": {
-    "claim": "20261228-230614",
     "run_batch": "20261228-230614",
     "steps": {
      "build": 156.5,
@@ -461690,9 +461688,11 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "6b51a58d2e9e2226e4caf9b96cfbc490006a0a6142e8d438beaa9450ed38c35f",
-     "bin_sha256": "1e64bafdde072359654d1221e99cca8eef024798695d5bcc59a3336478e1520e"
-    }
+     "json_sha256": "4bb95e2c058cdeb6aa6e6b472fcd2b1d6c254b5f256c00bfbc5555b142dc35de",
+     "bin_sha256": "f190f4c6f31b6d7d11ccd723012d0a562223185c077115a91468bd4ea378be24"
+    },
+    "claim": "20261229-005223",
+    "shipped": "2026-12-29T01:54:14"
    }
   },
   {
@@ -461700,7 +461700,7 @@
    "id": "lwa",
    "name": "Lawas",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "MYS"
@@ -461770,7 +461770,6 @@
     "rebuilt_for": "T-8162"
    },
    "run": {
-    "claim": "20261228-230614",
     "run_batch": "20261228-230614",
     "steps": {
      "build": 109.4,
@@ -461791,9 +461790,11 @@
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "9fa0081b00de93e3f8b417e2ba5dd3a7ce00ab613f7e9d26297df41b914f236b",
-     "bin_sha256": "01addae3c9cbad49038732e5ba248a24de86d0e1e7448ec0eb0e9e95b53368fd"
-    }
+     "json_sha256": "f1d2538bc46d379e1eb67b50a37697414aaacfe9e0a994d063dc7875cb8550cd",
+     "bin_sha256": "f5e5930594661c7e25db6057e8ef2602543df1145e3b68c55020c407c685e3fc"
+    },
+    "claim": "20261229-005223",
+    "shipped": "2026-12-29T01:54:16"
    }
   }
  ],
