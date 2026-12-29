@@ -119,7 +119,7 @@ fn packed(rows: Vec<f64>, stride: usize, pts: Vec<f64>) -> Vec<f64> {
 }
 
 /// `packed` of `parts` one after another.
-fn join_packed(mut parts: Vec<Vec<f64>>, stride: usize, pt_stride: usize) -> Vec<f64> {
+pub(super) fn join_packed(mut parts: Vec<Vec<f64>>, stride: usize, pt_stride: usize) -> Vec<f64> {
     if parts.len() == 1 {
         return parts.remove(0);
     }
@@ -139,7 +139,15 @@ fn join_packed(mut parts: Vec<Vec<f64>>, stride: usize, pt_stride: usize) -> Vec
 /// Every track and lead of live `pieces` in the one layout `net` has.
 pub(super) fn rail_polylines_in(net: &Network, pieces: &[u32]) -> Vec<f64> {
     let pieces = live_unique(pieces, |e| net.edge_ok(e));
-    rail_rows(net, &pieces, &net.leads_at(&pieces), |t| net.track_rail(t), |l| net.track_rail(l.to_track))
+    rail_rows(net, &pieces, &net.leads_at(&pieces), |t| Some(net.track_rail(t)), |l| net.track_rail(l.to_track))
+}
+
+/// Planned tracks already have their Construct rail in the ordinary drawing.
+pub(super) fn held_tracks(net: &Network, piece: u32) -> Vec<f64> {
+    rail_rows(net, &[piece], &[], |t| {
+        let tr = net.track(t);
+        net.is_laid(Shown::Track(piece, tr.key)).then(|| net.track_rail(t))
+    }, |l| net.track_rail(l.to_track))
 }
 
 /// Every track and lead of live `pieces` as `rail_polylines` sends them: built ones in today's layout, planned ones in
@@ -154,18 +162,18 @@ fn rail_polylines_drawn(net: &Network, pieces: &[u32]) -> Vec<f64> {
     }
     rail_rows(net, &pieces, &leads, |t| {
         let tr = net.track(t);
-        net.as_drawn(Shown::Track(tr.piece, tr.key), |net| net.track_rail(t))
+        Some(net.as_drawn(Shown::Track(tr.piece, tr.key), |net| net.track_rail(t)))
     }, |l| net.as_drawn(Shown::Lead(l.track, l.to_track), |net| net.track_rail(l.to_track)))
 }
 
 /// `reached`: the rail of the track a lead runs to, in the lead's own layout.
-fn rail_rows<'a>(net: &'a Network, pieces: &[u32], leads: &[Lead], rail_of: impl Fn(TrackId) -> Rail<'a>, reached: impl Fn(&Lead) -> Rail<'a>) -> Vec<f64> {
+fn rail_rows<'a>(net: &'a Network, pieces: &[u32], leads: &[Lead], rail_of: impl Fn(TrackId) -> Option<Rail<'a>>, reached: impl Fn(&Lead) -> Rail<'a>) -> Vec<f64> {
     let (mut rows, mut pts) = (vec![], vec![]);
     for &e in pieces {
         let (n, built, kind) = (net.edge_tracks[e as usize] as f64, net.edge_built[e as usize] as u8 as f64, net.edge_kind[e as usize] as u8 as f64);
         for t in net.piece_tracks(e) {
             let tr = net.track(t);
-            let rail = rail_of(t);
+            let Some(rail) = rail_of(t) else { continue };
             let slot = net.edge_recs[e as usize].slot_of(tr.key).map_or(-1.0, |s| s as f64);
             let first = (pts.len() / PT_STRIDE) as f64;
             let count = rail.sample(0.0, net.edge_len[e as usize], &mut pts);

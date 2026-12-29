@@ -152,6 +152,8 @@ export class StateRows {
   work = { edges: 0, nodes: 0, lines: 0, buses: 0, leaves: 0, left: 0, busWhy: "", foldMs: 0, takeMs: 0 };
   /** T-4291: what each read changed, numbered (workers/rowLog.ts): the post takes it instead of comparing every row */
   readonly log = new RowLog();
+  // A platform side waiting for Construct changes the overlay even when the laid node row stays identical.
+  private touchedStations: number[] = [];
   /** T-4291: the read in progress (from `begin` to the end of `lines`): per kind the ids whose row in the list is another
    * object or is gone, and whether ids came, went or moved in order; `readAll` for a read that walked every record */
   private chg: [Set<number>, Set<number>, Set<number>] = [new Set(), new Set(), new Set()];
@@ -256,7 +258,7 @@ export class StateRows {
   private commit() {
     if (!this.reading) return;
     this.reading = false;
-    this.log.add(this.readAll, this.chg, this.ord);
+    this.log.add(this.readAll, this.chg, this.ord, this.touchedStations);
   }
 
   /** A kept model node's row (not a bus stop's). */
@@ -380,6 +382,7 @@ export class StateRows {
       for (let k = 1; k <= ne; k++) { R.markEdge(touched[k]); edges.add(touched[k]); mine.add(touched[k]); }
       for (let k = 1 + ne; k < touched.length; k++) { R.markNode(touched[k]); nodes.add(touched[k]); own.push(touched[k]); }
     }
+    this.touchedStations = own.filter(id => this.nodeRows.get(id)?.stationBuilt);
     // the lines read again whole, their heavy parts now: track whose lines changed (a one-way arrow the model works
     // out from them, the order of a platform's ways, a junction's crossing moves) is read again at its ends
     const dirty = new Set<number>(linesAll ? [] : changed);

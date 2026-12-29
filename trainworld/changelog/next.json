@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8179c-1",
+      "text": "fixed planned track showing twice when a planned station moves it",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8179",
+      "by": "t8179c",
+      "at": "2026-12-29T09:22:49Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c182",
       "text": "renamed 124 Indian zones after their main towns",
       "edited": null,

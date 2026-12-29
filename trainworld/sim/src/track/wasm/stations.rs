@@ -249,57 +249,7 @@ impl TrackApi {
     /// side), plus bits 2-3 (left edge) and 4-5 (right edge) for each laid edge's use (`face_use`: 0 both, 1 board, 2
     /// alight). Empty for stations without a home piece, ports, BRT stations and single-track passing loops.
     pub fn station_faces(&self, node: u32) -> Vec<u8> {
-        use crate::track::net::{face_use, with_face_use, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
-        let net = &self.w.net;
-        if !net.node_ok(node) || net.platform_len(node) == 0 || net.station_berth(node).is_some() || net.station_road(node).is_some() {
-            return vec![];
-        }
-        let Some((e, _)) = net.home_of(node) else { return vec![] };
-        let recs = &net.edge_recs[e as usize];
-        let n = recs.n() as usize;
-        let mut by_slot: Vec<(u8, u8)> = vec![];
-        let mut on_single = 0usize;
-        for (_, p) in net.node_platforms(node) {
-            let Some(PlatformAt::On { piece, key, face: pf, .. }) = p.at() else { continue };
-            if piece != e || crate::track::net::face_blueprint(pf) {
-                continue;
-            }
-            on_single += 1;
-            let Some(slot) = recs.slot_of(key) else { continue };
-            let pf = if net.station_built(node) { pf } else { crate::track::net::face_planned(pf) };
-            let f = if pf & FACE_SIDES != 0 {
-                let sides = pf & FACE_SIDES;
-                let mut out = sides;
-                if sides & FACE_LEFT != 0 {
-                    out |= pf & 0x0c;
-                }
-                if sides & FACE_RIGHT != 0 {
-                    out |= pf & 0x30;
-                }
-                out as u8
-            } else if n >= 2 {
-                let side = if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT };
-                let u = face_use(pf, false).max(face_use(pf, true));
-                with_face_use(side, side == FACE_RIGHT, u) as u8
-            } else {
-                (pf & 0x3c) as u8
-            };
-            if let Some(x) = by_slot.iter_mut().find(|x| x.0 == slot) {
-                x.1 |= f;
-            } else {
-                by_slot.push((slot, f));
-            }
-        }
-        if n == 1 && on_single > 1 {
-            return vec![];
-        }
-        by_slot.sort_unstable_by_key(|x| x.0);
-        let mut out = Vec::with_capacity(by_slot.len() * 2);
-        for (slot, f) in by_slot {
-            out.push(slot);
-            out.push(f);
-        }
-        out
+        self.station_faces_as(node, false)
     }
 
     /// T-5226: whether `node` is a legacy unfaced anchor station whose platforms can be upgraded to take up space.
@@ -1874,6 +1824,60 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    pub(super) fn station_faces_as(&self, node: u32, planned: bool) -> Vec<u8> {
+        use crate::track::net::{face_use, with_face_use, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+        let net = &self.w.net;
+        if !net.node_ok(node) || net.platform_len(node) == 0 || net.station_berth(node).is_some() || net.station_road(node).is_some() {
+            return vec![];
+        }
+        let Some((e, _)) = net.home_of(node) else { return vec![] };
+        let recs = &net.edge_recs[e as usize];
+        let n = recs.n() as usize;
+        let mut by_slot: Vec<(u8, u8)> = vec![];
+        let mut on_single = 0usize;
+        for (_, p) in net.node_platforms(node) {
+            let Some(PlatformAt::On { piece, key, face: pf, .. }) = p.at() else { continue };
+            if piece != e || (!planned && crate::track::net::face_blueprint(pf)) {
+                continue;
+            }
+            on_single += 1;
+            let Some(slot) = recs.slot_of(key) else { continue };
+            let pf = if !planned && net.station_built(node) { pf } else { crate::track::net::face_planned(pf) };
+            let f = if pf & FACE_SIDES != 0 {
+                let sides = pf & FACE_SIDES;
+                let mut out = sides;
+                if sides & FACE_LEFT != 0 {
+                    out |= pf & 0x0c;
+                }
+                if sides & FACE_RIGHT != 0 {
+                    out |= pf & 0x30;
+                }
+                out as u8
+            } else if n >= 2 {
+                let side = if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT };
+                let u = face_use(pf, false).max(face_use(pf, true));
+                with_face_use(side, side == FACE_RIGHT, u) as u8
+            } else {
+                (pf & 0x3c) as u8
+            };
+            if let Some(x) = by_slot.iter_mut().find(|x| x.0 == slot) {
+                x.1 |= f;
+            } else {
+                by_slot.push((slot, f));
+            }
+        }
+        if n == 1 && on_single > 1 {
+            return vec![];
+        }
+        by_slot.sort_unstable_by_key(|x| x.0);
+        let mut out = Vec::with_capacity(by_slot.len() * 2);
+        for (slot, f) in by_slot {
+            out.push(slot);
+            out.push(f);
+        }
+        out
+    }
+
     /// `station_slots` (`blueprint` false) or `station_planned_slots` (true) before the built check.
     fn slots_held(&self, node: u32, blueprint: bool) -> Vec<u8> {
         let net = &self.w.net;

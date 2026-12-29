@@ -34,13 +34,13 @@ import { BridgeGather, PlatGather, StationGather, StationIndex } from "./station
 import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
-import { netIn, platformShapeAt, stationIndexOf, type PlaceLook } from "./networkEval";
+import { netIn, platformShapeAt, type PlaceLook } from "./networkEval";
 import { placeReach } from "./linePlace";
 import { BOATS } from "../game/boats";
 import { BUSES } from "../game/buses";
 import { BOAT_CAR, BUS_CAR, BUSWAY_LOOK, carsOf, F_BLUEPRINT, F_LOOK, type NetworkBuffers, type Strokes } from "./networkTypes";
 import type { SlotLayout, SlotTex } from "./trainSlots";
-import type { EditTouched, StationBox } from "../workers/protocol";
+import type { EditTouched } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
 import { BAND_ATTRS } from "./bandConstants";
 import type { Reach } from "./trackReach";
@@ -168,12 +168,6 @@ export class NetworkRenderer {
   extraPlatSelBuf: WebGLBuffer | null = null;
   extraPlatOwners = new Int32Array(0);
   extraPlatCount = 0;
-  /** T-5159: blueprint preview boxes for constructed stations with pending held platform-face edits. */
-  heldVao: WebGLVertexArrayObject | null = null;
-  heldLineTex: WebGLTexture | null = null;
-  heldCount = 0;
-  heldRes: { del: () => void }[] = [];
-  heldStations = new Map<number, StationBox>();
   /** what `stationSelBuf` and `bridgeFlagBuf` were last written for */
   selDrawnKey = "";
   /** the groups the connectors were last worked out for (T-313) */
@@ -956,11 +950,6 @@ export class NetworkRenderer {
         attrib(this, this.platProg, "a_sel", this.extraPlatSelBuf, 1, gl.FLOAT, 1);
       }
     }
-    if (this.heldStations.size) {
-      let pruned = false;
-      for (const id of this.heldStations.keys()) if (stationIndexOf(n, String(id)) < 0) { this.heldStations.delete(id); pruned = true; }
-      if (pruned) this.buildHeldStations();
-    }
     this.selectedAlso = new Set();
     this.selectedAlsoKey = "";
     this.selDrawnKey = "";
@@ -1335,9 +1324,6 @@ export class NetworkRenderer {
     this.movePlan = null;
     this.movePlanStVao = this.movePlanStLineTex = null;
     this.movePlanStCount = 0;
-    this.heldRes = [];
-    this.heldVao = this.heldLineTex = null;
-    this.heldCount = 0;
     this.connRes = [];
     this.connVao = this.connFlagBuf = null;
     this.probeProg = this.probeVao = null;
@@ -1360,35 +1346,9 @@ export class NetworkRenderer {
     this.setHighlight(this.highlightSrc);
     this.setRefused(this.refusedSrc);
     this.setMovePlan(this.movePlanSrc, this.movePlanStSrc, this.movePlanStIds);
-    this.buildHeldStations();
   }
 
-  /** T-5159: set or clear the blueprint preview box for a constructed station with held platform edges. */
-  setHeldStation(node: number, box: StationBox | null) {
-    if (box) this.heldStations.set(node, box);
-    else if (!this.heldStations.delete(node)) return;
-    this.buildHeldStations();
-  }
-
-  /** T-5159: clear all held platform-edge station preview boxes (e.g. after Construct blueprints). */
-  clearHeldStations() {
-    if (!this.heldStations.size && !this.heldCount) return;
-    this.heldStations.clear();
-    this.buildHeldStations();
-  }
-
-  private buildHeldStations() {
-    for (const r of this.heldRes) r.del();
-    this.heldRes = [];
-    this.heldVao = this.heldLineTex = null;
-    this.heldCount = 0;
-    if (!this.heldStations.size || !this.stationProg) return;
-    const s = standInStations([...this.heldStations.values()]);
-    [this.heldVao, this.heldLineTex] = this.uploadRawStations(s, this.heldRes);
-    this.heldCount = s.count;
-  }
-
-  /** Stations drawn apart from the network's (stand-ins, move plans, held boxes): their VAO and platform line texture,
+  /** Stations drawn apart from the network's (stand-ins and move plans): their VAO and platform line texture,
    * freed with `res`. */
   private uploadRawStations(s: RawStations, res: { del: () => void }[]): [WebGLVertexArrayObject, WebGLTexture] {
     const gl = this.gl, prog = this.stationProg, m = Math.max(1, s.count);

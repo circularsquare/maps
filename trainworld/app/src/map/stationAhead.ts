@@ -39,10 +39,7 @@ export function trackGoneShow(edge: number): Show {
   return { hideEdges: [edge] };
 }
 
-/** Station `node` as drawn in `n` with `changes` to its box (`plat` metres, `built`; `side`, the side of its axis its
- * one platform is on in place of its laid faces, 0 none), laid along the drawn track at its node as the station tool's
- * ghost is; null where it is not drawn. */
-export function drawnBox(n: NetworkBuffers, node: number, changes: { plat?: number; side?: number; built?: boolean }): StationBox | null {
+function drawnBox(n: NetworkBuffers, node: number, plat: number): StationBox | null {
   const w = world.peek(), i = stationIndexOf(n, String(node)), nd = w?.nodes.get(node);
   if (!w || !nd || i < 0) return null;
   // (T-4671: a station inside a piece has no track end at it: the two ways out of its place along that piece)
@@ -59,34 +56,17 @@ export function drawnBox(n: NetworkBuffers, node: number, changes: { plat?: numb
   const ae = slotPiece !== undefined ? w.edges.find((e) => e.id === slotPiece) : undefined;
   const slotPts = slotPiece !== undefined ? n.edgePts.get(slotPiece) : undefined;
   const end = !piece && ae && slotPts ? { first: ways[0], pts: slotPts, atA: ae.a === node } : undefined;
-  // (T-5891: one box where the map draws one, or on the side `changes` holds, from the drawn side where no face says)
-  const want = changes.side ?? side, tram = (f & ST_TRAM) !== 0;
-  const one = want ? oneBox(changes.side !== undefined ? { ...nd, faces: undefined } : nd, () => want, tram, end) : null;
+  const tram = (f & ST_TRAM) !== 0;
+  const one = side ? oneBox(nd, () => side, tram, end) : null;
   const spans = one ? [one.span] : stationSpans(nd.slotOffs, nd.slots, (f & ST_SPAN) !== 0, end, nd.lineOffs, nd.faces, { lat: nd.lat, beside: nd.beside, tram });
-  return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat: changes.plat ?? nd.platform, side: one?.side ?? 0, tram, built: changes.built ?? ((f & ST_BLUEPRINT) === 0), ...(spans.length ? { spans } : {}) };
-}
-
-/** T-5159: blueprint preview box for a constructed station with held platform edges (`PlatformPicture` `right`, `edges`). */
-export function heldStationBox(n: NetworkBuffers | null, node: number, right: number, edges: number, rows: number): StationBox | null {
-  if (!n) return null;
-  const i = stationIndexOf(n, String(node));
-  if (i < 0) return null;
-  if (rows === 1 && n.stationAxis) {
-    const up = (edges & 3) > 0, down = (edges >> 2) > 0;
-    const ax = n.stationAxis[i * 2], ay = n.stationAxis[i * 2 + 1];
-    const sameWay = ax * Math.cos(right) - ay * Math.sin(right) >= 0;
-    if (up && down) return drawnBox(n, node, { side: 0, built: false });
-    if (up) return drawnBox(n, node, { side: sameWay ? -1 : 1, built: false });
-    if (down) return drawnBox(n, node, { side: sameWay ? 1 : -1, built: false });
-  }
-  return drawnBox(n, node, { built: false });
+  return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat, side: one?.side ?? 0, tram, built: ((f & ST_BLUEPRINT) === 0), ...(spans.length ? { spans } : {}) };
 }
 
 /** Station `node`'s platform set to `platform` m for `cost` (US$M): the panel's figure, and its box drawn at that length
  * in place of the drawn one. */
 export function platformShow(n: NetworkBuffers | null, node: number, platform: number, cost: number): Show {
   const out: Show = { fields: new Map([[stationRecord(node), { platform }]]), cost };
-  const box = n ? drawnBox(n, node, { plat: platform }) : null;
+  const box = n ? drawnBox(n, node, platform) : null;
   if (box) Object.assign(out, { stations: [box], hideStations: [node] });
   return out;
 }

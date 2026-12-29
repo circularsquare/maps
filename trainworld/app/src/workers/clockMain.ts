@@ -782,7 +782,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
   const phases = rowsOnly ? NO_PHASES : stateRows.phases(a, meta);
   cs.timing.sPhases = performance.now() - phasesAt; cs.timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
   if (postCfg.patchMode === "check" && !rowsOnly && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
-  const since = posted.read !== undefined ? stateRows.log.since(posted.read) : null;
+  const since = posted.read !== undefined ? stateRows.log.since(posted.read, true) : null;
   const heldRailsRows = !since
     ? a.held_rails_rows(new Uint32Array(0), new Uint32Array(0))
     : since.ids[0].size || since.ids[1].size
@@ -1076,6 +1076,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") cs.timing["w." + k] = v;
   const bufs = networkBuffers(out);
   if (s.movePlanRows?.byteLength) bufs.add(s.movePlanRows.buffer);
+  if (s.heldRailsRows?.byteLength) bufs.add(s.heldRailsRows.buffer);
   const later = trips && loadsLater(boardAt);
   if (later) s.loadsFollow = true;
   postState(s, [...bufs] as Transferable[]);
