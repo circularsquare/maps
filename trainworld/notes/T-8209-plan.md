@@ -40,7 +40,7 @@ A stop's or waypoint's place in the line's order is another matter: the quickest
 
 **Stops and waypoints:** both, that is the task. **Edit time:** none. **Derived state:** none. **Goals:** none further away; Track 8's count stays the same.
 
-## The row for `docs/track-rules.md`, for Anita's yes
+## The row for `docs/track-rules.md` (Anita's yes, 12-28)
 
 **R25.** New: "A waypoint stays on the track you clicked, on one run; that run passes it in order, like an exact stop."
 Old: "A waypoint is on one run; that run passes it in order on the waypoint's own track, like an exact stop."
