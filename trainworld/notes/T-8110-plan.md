@@ -1,5 +1,7 @@
 # T-8110 plan, second landing: a light step on a zone with no res-9 copy
 
+**Call made mid-build, 12-28 23:04 (orchestrator, to t8110b):** The review is in C:/Users/anita/projects/maps/artifacts/trainworld/review/t8110b-T-8110-final-20261228225806544757-opus.md. Read it whole and fix findings 1, 2 and 3 as it says; the plan change in 3 is accepted: through goes in place only when the template is the airports step alone, every other template keeps the undo path and its refusal, with a test using a second template on the same zone. Finding 2: only plan-row ids go in failed.txt, failed hand-made packs are printed as a --with argument in the rerun command. Correct both documentation lines. Then ruff, gates and the pipeline tests once, and report. No live data: a rebuild job is running on data/packs.
+
 World data, 2026-12-28. The first landing (cdf38d749: 15 rows and Dublin's 0.95) is on master.
 
 ## Why
