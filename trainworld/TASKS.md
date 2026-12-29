@@ -86,7 +86,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8267 [P2] {L:edit-speed} Find what still makes the game feel choppy
   - Context: Anita 12-29: earlier smoothness work helped a lot, but it still feels a little choppy sometimes. Earlier profiles covered panning only (notes/T-6946.md, T-6976-bench.md). Profile ordinary play: trains running, building, panels open, trips calculating.
   - Goal: A ranked list of what causes slow or uneven frames in ordinary play, each with its cost and a fix
-- T-8269 [P1] {L:edit-speed} The diagnostics recorder logs slow frames (taking, 2026-12-29, agent t8269)
+- T-8269 [P1] {L:edit-speed} The diagnostics recorder logs slow frames
   - Context: Anita 12-29: the game feels choppy only on big saves, she can't say when, and offered to play normally while everything is recorded. The recorder logs freezes and edits, not frames. Plan: notes/T-8269-plan.md.
   - Goal: A diagnostics file says when frames were slow, what ran in them and what the player was doing
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
@@ -100,7 +100,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8227 [P2] {L:small-fixes} Settings for how new stations get their names
+- T-8227 [P2] {L:small-fixes} Settings for how new stations get their names (taking, 2026-12-29, agent t8227)
   - Context: Anita 12-28: 'think about how to offer more settings for automatic station naming since its something players spend a lot of time doing lol. so would be a substantial quality of life. idrk how people name stations, there seem to be a lot of systems.' Start with evidence from player saves and requests, then a design for her.
   - Goal: A player who names stations by a system gets most names right without typing them
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
@@ -300,7 +300,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
-- T-3836 [P3] {L:real-networks} Real network names in the player's language
+- T-3836 [P3] {L:real-networks} Real network names in the player's language (taking, 2026-12-29, agent t3836)
   - Context: In-game feedback 11-20 (1795147183-e2778951, Japanese): on a real network, station and line names should follow the game's language. OSM often has name:ja and name:en. A design call for you: which languages, and what when a name has none. Reach: players on real networks in another language.
 - T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
@@ -378,9 +378,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8251 [P2] {L:track-rework} {after:T-8179 and T-8181 and T-8235} A planned station stays put when its track is reshaped
   - Context: Dragging a corner of blueprint track slides the planned stations on it along the map; one at the track's end refuses the drag with 'The platform would run past the end of the track.' Built track does this right. Plan T-8251-plan.md (track lead), checked.
   - Goal: You drag a corner and the station stays where you put it; only the bend moves
-- T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such (taking, 2026-12-29, agent t8252)
+- T-8252 [P2] {L:track-rework} A stop only one direction makes is marked as such
   - Context: Lines not on Exact stops keep no mark for a stop only one way makes, so an edit can drop it, make it both ways, or lose its list row (Helsinki Line 50, 16 lines in our saves). T-8065 keeps the row only. notes/T-8065-line50-review.md: mark it on load and when Exact goes off, then the list follows from the runs.
   - Goal: You add or edit any stop and trains keep calling at every other stop, in the direction they did before
+- T-8272 [P2] {L:track-rework} Flat track crosses small water without a bridge
+  - Context: Anita 12-29: tiny lakes shouldn't need ramps; thin rivers may go the same way, still at water's price. Any mapped water refuses ground track today. Up to 100 m of unbroken water, rail and off-street tram; stations stay off water. Her yes to design and rule: 'ok soudns good. lets do it'.
+  - Goal: Flat track crosses up to 100 m of water without ramps, at water's price; wider water still gets a bridge.
+  - Other: Plan: notes/T-8272-plan.md
 - T-7791 [P3] {L:timetables} {waits:plan settled; starts after T-8179 is on master} Timetables let trains pass each other on single track
   - Context: Anita 12-24: 'timetables: yes i think so'. Her own idea, split off the old timetable task: on single track with passing places, a timetable is arranged so trains in opposite directions meet at stations. Today the game counts a line's two directions as one stream and leaves out waits for a meeting (T-3526). Needs a design first.
   - Goal: A player can set a timetable on a single track line where trains meet at stations with room to pass, and trains run that way
@@ -414,7 +418,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deployed 12-25 18:16: the server counts automatic backups over 30 days old once a day and deletes nothing (TRAINWORLD_EXPIRE). Deadline: 23.1 GB on 12-25 (+767 MB/day), 32 GiB alert about Jan 6, players refused at 40 GiB about Jan 17. Her yes 12-28; deleting is on since 12-28 19:52 (setting before it: /root/shonei.env.before-expire). The count: 35,573 backups of 17,505 games, 2.65 GB, about three days of growth, so the bigger disk is needed too (T-3821-plan.md): bring Anita the exact price and steps before about January 5.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md, notes/T-3821-plan.md section 2 (if deleting frees too little, packing is designed there); the account's backups are a server landing of their own. After T-7593
-- T-8270 [P1] {L:accounts-server} A long game's account save nears its size limit (taking, 2026-12-29, agent t8270)
+- T-8270 [P1] {L:accounts-server} A long game's account save nears its size limit
   - Context: Found 12-29 (notes/T-5520.md): one player's game is at 3.81 of 4 MiB, up 0.24 in two days. Past the limit the account save stops. The game's cap (cloud.ts) and the server's (MaxTwSaveBytes) must move together, or old region money days be trimmed.
   - Goal: Long games keep saving to the account
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
