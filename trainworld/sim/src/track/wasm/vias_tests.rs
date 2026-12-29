@@ -1391,8 +1391,7 @@ fn t6040_one_way_waypoint_moves_on_reverse_or_refuses() {
         let before = t.w.net.line_data(l).unwrap();
         let keys: Vec<u8> = before.circuit.rows().iter().map(|v| v.key).collect();
         let last = *before.circuit.runs()[0].last().unwrap();
-        let open = last.lit != 0;
-        let place = if open { platforms::ANY_PLACE } else { last.place.map_or(platforms::NO_PLACE as u32, u32::from) };
+        let place = last.place.map_or(platforms::NO_PLACE as u32, u32::from);
         for how in ["take_stop", "end_line_at", "platform_stop", "toggle_stops"] {
             let r = match how {
                 "take_stop" => t.take_stop(l, t.w.net.line_stops(l)[3]),

@@ -1465,7 +1465,7 @@ fn t6966_ghost_rows_are_the_clicks_rows() {
     let plats: Vec<(u8, u32, bool)> = a
         .line_platforms(s.local)
         .chunks_exact(7)
-        .filter(|r| r[0] as u32 == s.st_b && r[4] as u32 != super::platforms::ANY_PLACE)
+        .filter(|r| r[0] as u32 == s.st_b)
         .map(|r| (r[1] as u8, r[4] as u32, r[3] == 1.0))
         .collect();
     let off = plats
@@ -1546,7 +1546,7 @@ fn t7163_stop_click_reports_new_reversal_tier() {
 
     // Adding the stop via `platform_stop` also records `(4, B)`.
     let plat = a.line_platforms(l).chunks_exact(7)
-        .find(|r| r[0] as u32 == st_z && r[4] as u32 != super::platforms::ANY_PLACE)
+        .find(|r| r[0] as u32 == st_z)
         .map(|r| (r[1] as u32, r[4] as u32))
         .expect("platform at Z");
     assert_eq!(a.platform_stop(l, st_z, plat.0, plat.1), 0, "{}", a.issues());

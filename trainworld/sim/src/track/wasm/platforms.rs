@@ -526,7 +526,7 @@ impl TrackApi {
             Ok((d, kind, more)) => {
                 let snap = (self.dry.is_none() && kind != EditKind::Removal)
                     .then(|| self.click_snapshot(id)).flatten();
-                let r = if kind == EditKind::Removal {
+                let r = if matches!(kind, EditKind::Removal | EditKind::Light) {
                     self.commit_line(id, d, vec![], kind, false).unwrap_or_else(|why| self.refuse_reach(id, why))
                 } else {
                     self.put_stop(id, d, false, more, |a, left_out| Some(a.plan_click(id, station, side, place, left_out).ok()?.0))
@@ -1358,7 +1358,9 @@ impl TrackApi {
         }
 
         if let Some(next) = end.as_ref().zip(place_opt).and_then(|(end, p)| end.clicked(&d, station, side, p)) {
-            return Ok((next, EditKind::Add, false));
+            let lists = end.is_some_and(|end| end.click == EndClick::Adds) && !d.path.is_empty();
+            let kind = if lists { EditKind::Light } else { EditKind::Add };
+            return Ok((next, kind, false));
         }
 
         // 1. Off: the stops at `(station, side, place)` come off, an end whole.

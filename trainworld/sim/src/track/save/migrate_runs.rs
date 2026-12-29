@@ -43,7 +43,8 @@ impl Network {
             }
             for &(r, k) in &ends {
                 let s = line.runs()[r][k];
-                let keys = self.end_pair(&RunStop { place: s.place.filter(|_| !broken), ..s });
+                // (E30: a list needs a Terminal)
+                let keys = if terminal(s.node) { self.end_pair(&RunStop { place: s.place.filter(|_| !broken), ..s }) } else { 0 };
                 line.change_stop(r, k, |s| {
                     s.lit = 0;
                     s.light(keys);

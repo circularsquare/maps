@@ -239,12 +239,15 @@ impl RunStop {
             self.lit = 0;
         }
         (self.node, self.side, self.place) = (node, side, place);
+        self.drop_list_of_one();
     }
-    /// Turn back on the platforms `keys` too. A stop without a platform yet waits for a route to one of them, from either side.
+    /// Turn back on the platforms `keys` too. A stop without a platform yet waits for a route to one of them, from either
+    /// side; even one is a list until then.
     pub(crate) fn light(&mut self, keys: u16) {
-        let keys = keys | self.place.map_or(0, bit);
-        self.lit = if keys.count_ones() > 1 { keys } else { 0 };
-        if self.lit != 0 && self.place.is_none() {
+        self.lit = keys | self.place.map_or(0, bit);
+        if self.place.is_some() {
+            self.drop_list_of_one();
+        } else if self.lit != 0 {
             self.side = EXACT_ONLY;
         }
     }
@@ -253,6 +256,23 @@ impl RunStop {
         let place = self.place.filter(|&p| keys & bit(p) != 0).unwrap_or(keys.trailing_zeros() as u8);
         self.pin_to(self.node, self.side, Some(place));
         self.light(keys);
+    }
+    fn drop_list_of_one(&mut self) {
+        if self.lit.count_ones() == 1 {
+            self.lit = 0;
+        }
+    }
+    /// Only the platforms `left` of its list are still there: the others leave it, and what is left stays chosen, waiting
+    /// for a route where the stop's own is gone. One with none left keeps its list, which nothing serves.
+    pub(crate) fn keep_listed(&mut self, left: u16) {
+        let left = self.lit & left;
+        if left == 0 || left == self.lit {
+            return;
+        }
+        if !self.place.is_some_and(|p| left & bit(p) != 0) {
+            self.place = None;
+        }
+        self.light(left);
     }
     /// Whether platform `p` is in the stop's list.
     pub(crate) fn lights(&self, p: u8) -> bool { self.lit & bit(p) != 0 }

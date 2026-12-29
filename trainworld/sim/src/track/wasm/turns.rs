@@ -1456,17 +1456,16 @@ impl TrackApi {
     }
 
     /// Rule 1: at each Terminal terminus of line `l`, both legs of the arrival-side scissors, the trailing one first
-    /// (T-5462: the facing one across its two nodes as an X where it fits there, `lay_turn`). A listed platform other than
-    /// the partner gets them only where trains have no way in or out of it yet.
-    /// `legs` is the view that finds a leg already there.
+    /// (T-5462: the facing one across its two nodes as an X where it fits there, `lay_turn`). Another listed platform gets
+    /// what `lay_ways` lays. `legs` is the view that finds a leg already there.
     pub(super) fn ensure_terminal_scissors(&mut self, l: u32, built: bool, legs: View, out: &mut Laid) {
         for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
+            if !self.is_partner(&need) {
+                self.lay_ways(l, need, built, legs, out);
+                continue;
+            }
             for facing in [false, true] {
                 let need = self.line_turns(l).into_iter().find(|n| (n.station, n.slot_out) == (need.station, need.slot_out)).unwrap_or(need);
-                let line = self.end_runs(l, need.station);
-                if !self.is_partner(&need) && self.need_ways(&need, [&line[0], &line[1]], legs).iter().all(Option::is_some) {
-                    break;
-                }
                 if self.w.net.throat_crossover(&need, Some(facing), Some(self.stored_paths(l)), legs).is_none() {
                     let mark = out.mark();
                     let [p0, p1] = self.stored_paths(l);
@@ -1477,6 +1476,37 @@ impl TrackApi {
                         self.unlay_to(out, mark);
                     }
                 }
+            }
+        }
+    }
+
+    /// Crossovers for the ways in and out of the platform `need` turns to that line `l`'s trains lack: from the track they
+    /// arrive on, else from its partner, which they cross to when they leave. One that opens no way is taken off again.
+    fn lay_ways(&mut self, l: u32, need: TurnNeed, built: bool, legs: View, out: &mut Laid) {
+        let missing = |api: &Self, need: &TurnNeed, line: &[Vec<PathEntry>; 2]| {
+            api.need_ways(need, [&line[0], &line[1]], legs).iter().filter(|w| w.is_none()).count()
+        };
+        for (from_partner, facing) in [(false, false), (false, true), (true, false), (true, true)] {
+            // (each crossover laid can cut the pieces and move the runs)
+            let Some(now) = self.line_turns(l).into_iter().find(|n| (n.station, n.slot_out) == (need.station, need.slot_out)) else { return };
+            let line = self.end_runs(l, need.station);
+            let was = missing(self, &now, &line);
+            if was == 0 {
+                return;
+            }
+            let slot_in = if from_partner { crate::track::net::other_platform_slot(&self.w.net, now.station, now.edge, now.slot_in) } else { Some(now.slot_in) };
+            let Some(slot_in) = slot_in.filter(|&s| s != now.slot_out) else { continue };
+            let turn = TurnNeed { slot_in, ..now };
+            let mark = out.mark();
+            let start = self.w.net.arrival_start(&turn);
+            let laid = self.lay_turn(&turn, start, facing, built, None, None, &[Walk::Throat], Some([&line[0], &line[1]]), out);
+            let open = laid && {
+                let now = self.line_turns(l).into_iter().find(|n| (n.station, n.slot_out) == (need.station, need.slot_out));
+                let line = self.end_runs(l, need.station);
+                now.is_some_and(|now| missing(self, &now, &line) < was)
+            };
+            if !open || self.on_dropped(l, &out.singles[mark[5]..]) {
+                self.unlay_to(out, mark);
             }
         }
     }
@@ -1514,7 +1544,7 @@ impl TrackApi {
     /// there is none.
     fn built_first_scissors(&self, l: u32, at: impl Fn(u32) -> bool, built: View, mut scissors: impl FnMut(u32)) {
         let line = Some(self.stored_paths(l));
-        for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal && at(n.station)) {
+        for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal && at(n.station) && self.is_partner(n)) {
             for facing in [false, true] {
                 let x = self.w.net.throat_crossover(&need, Some(facing), line, built)
                     .or_else(|| self.w.net.throat_crossover(&need, Some(facing), line, View::Planned));
@@ -1528,7 +1558,7 @@ impl TrackApi {
 
     fn line_scissors_in(&self, l: u32, view: View, mut scissors: impl FnMut(u32)) {
         let line = Some(self.stored_paths(l));
-        for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
+        for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal && self.is_partner(n)) {
             for facing in [false, true] {
                 if let Some(x) = self.w.net.throat_crossover(&need, Some(facing), line, view) {
                     scissors(x);

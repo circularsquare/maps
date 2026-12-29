@@ -302,8 +302,8 @@ impl TrackApi {
         let refuse_room = !removal && enabled && (!self.w.net.line_ok(id) || self.line_cycle_closes(id));
         let old_xos = if enabled && self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
         let from = self.w.net.edit_from(id);
-        let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
         let before = self.w.net.line_ok(id).then(|| self.w.net.line_runs(id).clone()).unwrap_or_default();
+        let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
         let Some(base_inv) = base_inv else {
             let sent = base_ops.last().cloned();
             let base_op = if is_rail && !enabled { self.cycle_on_track(id, base_op) } else { base_op };
@@ -722,11 +722,14 @@ fn find_singles_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<((u32, f
 
 /// T-5416 / T-6460: whether a line edit is adding/moving stops, removing stops (always succeeds), or a
 /// priced service-setting edit (`set_line_with_trains` on a new line, `set_line_one_way`) that keeps the money check.
+/// `Light` changes the platforms a running line's trains turn back on: refused where they can't use the new ones, as the
+/// line runs on the ones it has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::track) enum EditKind {
     Add,
     Removal,
     Priced,
+    Light,
 }
 
 /// Build and route `LineData` for `edit` on the current (sketched or live) network using `route_cycle` + `settle_auto`,

@@ -1335,7 +1335,7 @@ fn t6542_terminal_platforms_turn_separately() {
     let end1 = *a.w.net.line_runs(l1)[0].last().unwrap();
     let (side0, k0) = (end1.side as u32, end1.place.expect("L1 pinned at E"));
     let k1 = keys.iter().copied().find(|&k| k != k0).unwrap();
-    assert_eq!(a.platform_stop(l2, es, side0, k1 as u32), 0, "set L2 at k1 ({side0}, {k1}): {}", a.issue_text());
+    assert_eq!(a.platform_stop(l2, es, side0, k0 as u32), 0, "leave L2 at k1 ({side0}, {k1}): {}", a.issue_text());
     assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issue_text());
     assert!(!a.line_broken(l2) && a.w.svc.lines[l2 as usize].running, "L2 must run on k1");
     assert!(a.w.net.blueprint_edges().is_empty(), "no blueprint track left");
@@ -1368,7 +1368,7 @@ fn t6542_terminal_platforms_turn_separately() {
     let l3 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l3, &[ws, es], 1, 2, 0, 0, 0, "L3".into()), 0, "{}", a.issue_text());
     crate::track::wasm::test_util::light_all_ends(&mut a);
-    assert_eq!(a.platform_stop(l3, es, side0, k1 as u32), 0, "set L3 at k1: {}", a.issue_text());
+    assert_eq!(a.platform_stop(l3, es, side0, k0 as u32), 0, "leave L3 at k1: {}", a.issue_text());
     assert_eq!(a.set_line_exact(l3, true), 0, "{}", a.issue_text());
     a.w.settle_owed();
     let ts3 = terms_at(&a, es);
