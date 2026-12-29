@@ -1171,7 +1171,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   runs as set, at most that cap and its type's longest train (`max_cars`; 12 for metro), which never changes the setting either,
   so a line switched to metro and back runs its old length again [T-7984]. A platform later shortened below it caps the trains while the
   setting stays, so lengthening the platform brings the set length back. Riders a train holds
-  (160 a car at its rated load, 100%, and 240 at crush, 150%, T-2186), the cars the fleet needs and the running cost (US$4 a train-km plus US$2 a car-km) follow the cars
+  (160 a car at its rated load, 100%, and 240 at crush, 150%, T-2186), the cars the fleet needs and the running cost (US$4 a train-km plus US$2.50 a car-km) follow the cars
   run. One undoable edit, buying any cars it needs as other fleet growth does (6.4).
 
 ### 6.2 Capacity and junctions
@@ -2789,12 +2789,12 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   owned beyond what the lines need. The three add up to the count. The line
   panel's train buttons say in their hover what a step buys or frees; the blueprint quote and a
   planned line's Construct button include the cars.
-- **Running cost** US$4 per train-km plus US$2 per car-km (trains an hour at the current level
+- **Running cost** US$4 per train-km plus US$2.50 per car-km (trains an hour at the current level
   times the combined distance of the runs carrying trains, including track past a stop used to turn
   back and counting a one-way loop once, `LineSvc::lap_m`,
-  times 4 + 2 x cars: a 4-car train US$12 a train-km, 9 cars US$22, 12 cars US$28; under real
-  figures so fares can cover it, T-805, T-807, real figures in research/running-costs.md;
-  each train type's in `TRAIN_TYPES`; high-speed trains US$5 a train-km plus US$3 a car-km,
+  times 4 + 2.50 x cars: a 4-car train US$14 a train-km, 9 cars US$26.50, 12 cars US$34; under real
+  figures so fares can cover it, T-805, T-807, T-8182, real figures in research/running-costs.md;
+  each train type's in `TRAIN_TYPES`; high-speed trains US$5 a train-km plus US$3.50 a car-km,
   T-817, T-867). Maglev trains pay US$10 per train-km plus US$5 per car-km worldwide. Their distance fare above the base starts at 1.5 times the usual fare.
   **Other running costs follow the country** (T-2669, Anita 2026-11-06,
   notes/T-2668.md option N): these are US prices; a country's are them times (its GDP per head over
@@ -3171,7 +3171,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   per game day count 100 times the real figures (`ECONOMY` in `sim/src/track/params.rs`, the one
   constant; running costs scale in the track model, fares in `app/src/game/money.ts`), so a game
   day earns and spends what a hundred real days would. The fare the player sets and the US$4 a
-  train-km plus US$2 a car-km shown (Money tab, line panel and train length hovers) are the figures
+  train-km plus US$2.50 a car-km shown (Money tab, line panel and train length hovers) are the figures
   before that scaling; upkeep is shown as the game day's figure (US$35k on the ground, real US$350); construction
   and train prices are not scaled.
 

@@ -357,7 +357,7 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     let hours = [8.0, 10.0, 6.0];
     let day: f64 = hours.iter().zip([0, 3, 4]).map(|(h, q)| h * run_hour(&a, q)).sum();
     let len = a.lines_info()[9] / 1000.0;
-    assert!((day - 2000.0 * len / 10.0 * (4.0 + 2.0 * 6.0) * ECONOMY / 1e6).abs() < 1e-6, "{day} for {len} km");
+    assert!((day - 2000.0 * len / 10.0 * (4.0 + 2.5 * 6.0) * ECONOMY / 1e6).abs() < 1e-6, "{day} for {len} km");
     let s = a.line_upkeep(&hours);
     assert!(s.len() == 4 && s[0] == l1 as f64 && (s[1] - (all - turn)).abs() < 1e-9 && (s[3] - unrun).abs() < 1e-9, "{s:?}");
     // a second line as busy over the first half shares that half's track and stations

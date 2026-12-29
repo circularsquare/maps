@@ -323,17 +323,17 @@ fn high_speed_trains_are_a_fleet_of_their_own() {
     assert!(a.stop_times(id, 0, 0)[1] < slow * 0.75, "{} against {slow}", a.stop_times(id, 0, 0)[1]);
     let speeds = a.line_stretch_speeds(id);
     assert!((speeds[0] - 320.0).abs() < 1e-6 && (speeds[1] - 320.0).abs() < 1e-6 && speeds[2] == 0.0, "{speeds:?}");
-    // running costs 5 a train-km plus 3 a car-km
+    // running costs 5 a train-km plus 3.50 a car-km
     let info = a.lines_info();
     let (len_km, tph, cars) = (info[9] / 1000.0, info[5], info[21]);
     let tk = tph * 2.0 * len_km;
-    assert!((run_hour(&a, 0) - (5.0 * tk + 3.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
+    assert!((run_hour(&a, 0) - (5.0 * tk + 3.5 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // back to ordinary trains and forward again: both kinds are owned, nothing is paid
     let cash = a.cash();
     assert_eq!(a.set_line_type(id, TrainType::Train as u8), 0);
     assert_eq!((a.fleet(), a.fleets()[1], a.cash()), (need, hs, cash));
     let tk = a.lines_info()[5] * 2.0 * len_km;
-    assert!((run_hour(&a, 0) - (4.0 * tk + 2.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
+    assert!((run_hour(&a, 0) - (4.0 * tk + 2.5 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // the spare high-speed cars never serve an ordinary line that grows
     assert_eq!(a.set_train_counts(id, 6, 4, 2), 0, "{}", a.issues());
     assert!((cash - a.cash() - (cars_needed(&a.w)[0] - need) as f64 * CAR_PRICE).abs() < 1e-6);
@@ -411,11 +411,11 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
     // stretch speeds 80 with reason 0
     let speeds = a.line_stretch_speeds(id);
     assert!((speeds[0] - 80.0).abs() < 1e-6 && (speeds[1] - 80.0).abs() < 1e-6 && speeds[2] == 0.0, "{speeds:?}");
-    // running cost is 4 a train-km plus 2 a car-km
+    // running cost is 4 a train-km plus 2.50 a car-km
     let info = a.lines_info();
     let (len_km, tph, cars) = (info[9] / 1000.0, info[5], info[21]);
     let tk = tph * 2.0 * len_km;
-    assert!((run_hour(&a, 0) - (4.0 * tk + 2.0 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
+    assert!((run_hour(&a, 0) - (4.0 * tk + 2.5 * tk * cars) * ECONOMY / 1e6).abs() < 1e-9);
     // high-speed option is refused and the line stays ordinary
     assert_ne!(a.set_line_type(id, TrainType::HighSpeed as u8), 0);
     assert_eq!(a.line_type(id), TrainType::Monorail as u8);
@@ -592,17 +592,17 @@ fn t7883_cabins_go_round_at_both_ends() {
 #[test]
 fn t7691_type_rows_hold_todays_values() {
     let rows = [
-        (TrainType::Train, 140.0, 1.0, 0.9, 30.0, 180.0, 0.9375, 20, None, 4.0, 2.0, 0, 2.5, Some(TrackKind::Regular)),
-        (TrainType::HighSpeed, 320.0, 0.8, 0.9, 60.0, 180.0, 0.875, 20, None, 5.0, 3.0, 1, 3.75, Some(TrackKind::HighSpeed)),
-        (TrainType::Tram, 75.0, 1.0, 0.9, 30.0, 120.0, 0.75, 4, Some(2), 4.0, 2.0, 4, 2.0, Some(TrackKind::Tram)),
-        (TrainType::Monorail, 80.0, 1.0, 0.9, 30.0, 180.0, 1.0, 6, None, 4.0, 2.0, 8, 3.0, Some(TrackKind::Monorail)),
+        (TrainType::Train, 140.0, 1.0, 0.9, 30.0, 180.0, 0.9375, 20, None, 4.0, 2.5, 0, 2.5, Some(TrackKind::Regular)),
+        (TrainType::HighSpeed, 320.0, 0.8, 0.9, 60.0, 180.0, 0.875, 20, None, 5.0, 3.5, 1, 3.75, Some(TrackKind::HighSpeed)),
+        (TrainType::Tram, 75.0, 1.0, 0.9, 30.0, 120.0, 0.75, 4, Some(2), 4.0, 2.5, 4, 2.0, Some(TrackKind::Tram)),
+        (TrainType::Monorail, 80.0, 1.0, 0.9, 30.0, 180.0, 0.8125, 6, None, 4.0, 2.5, 8, 3.0, Some(TrackKind::Monorail)),
         // they run on train track with a top speed and longest train of their own
-        (TrainType::Metro, 100.0, 1.2, 0.9, 25.0, 180.0, 1.0, 12, None, 4.0, 2.5, 0, 2.5, None),
-        (TrainType::Intercity, 160.0, 0.9, 0.9, 60.0, 180.0, 0.875, 20, None, 4.0, 2.0, 0, 2.5, None),
+        (TrainType::Metro, 100.0, 1.2, 0.9, 25.0, 180.0, 1.0, 12, None, 4.0, 3.0, 0, 2.5, None),
+        (TrainType::Intercity, 160.0, 0.9, 0.9, 60.0, 180.0, 0.875, 20, None, 4.0, 2.5, 0, 2.5, None),
         (TrainType::SmallBoat, 65.0, 0.25, 0.25, 60.0, 300.0, 1.0, 1, None, 30.0, 0.0, 5, 15.0, None),
         (TrainType::MediumBoat, 45.0, 0.2, 0.2, 60.0, 300.0, 2.0, 1, None, 30.0, 0.0, 3, 8.0, None),
         (TrainType::LargeBoat, 45.0, 0.15, 0.15, 300.0, 1200.0, 8.0, 1, None, 75.0, 0.0, 6, 50.0, None),
-        (TrainType::RubberTyred, 80.0, 1.4, 0.9, 25.0, 180.0, 1.0, 10, None, 4.0, 3.5, 9, 2.5, Some(TrackKind::RubberTyred)),
+        (TrainType::RubberTyred, 80.0, 1.4, 0.9, 25.0, 180.0, 1.0, 10, None, 4.0, 4.0, 9, 2.5, Some(TrackKind::RubberTyred)),
         (TrainType::Cabin, 21.6, 1.0, 1.0, 30.0, 60.0, 10.0 / 240.0, 1, None, 0.3, 0.0, 10, 0.1, Some(TrackKind::Cable)),
         (TrainType::Maglev, 600.0, 1.4, 0.9, 90.0, 180.0, 0.625, 16, None, 10.0, 5.0, 11, 10.0, Some(TrackKind::Maglev)),
     ];

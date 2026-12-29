@@ -20,7 +20,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 const FLAT = 24, LINE = 7, BUS = 8, DAY0 = 10 * 86400;
-// a line set to 4 cars that runs 8, $20 a train-km, and a bus line, each US$2M a game hour all day
+// a line set to 4 cars that runs 8, $24 a train-km, and a bus line, each US$2M a game hour all day
 const HOUR = 2, RUN = 2 * 24 * HOUR;
 const info = new Float64Array(2 * LINE_INFO_STRIDE);
 [LINE, BUS].forEach((id, k) => {
@@ -47,8 +47,8 @@ cs.lineShares.set(LINE, { fare: [["a", 1]], ride: [["a", 0.25], ["b", 0.75]], ru
 cs.upkeep = [["a", 1]];
 const to = (t: number) => { cs.clk = { ...cs.clk, t }; settle(); return cash; };
 
-// of a train-km's $20 of running cost, $0.50 more is the track's
-const wear = 24 * HOUR * 0.5 / 20;
+// of a train-km's $24 of running cost, $0.50 more is the track's
+const wear = 24 * HOUR * 0.5 / 24;
 cs.lineIncome = new Map([[LINE, everyDay(fares)]]);
 cs.lineUse = new Map([[LINE, everyDay(riders)]]);
 replaceLedgers([], [], new Map());

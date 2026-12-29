@@ -225,8 +225,8 @@ for (const [name, want] of Object.entries(kindRates)) [0, 1, -1, -2].forEach((le
   const shares: [string, number][] = [[india, 1]], country = () => "IN";
   assert(lineRunFactorOf("maglev", shares, country) === 1, "maglev uses world prices");
   assert(lineRunFactorOf("train", shares, country) === runFactorOf(shares, country), "ordinary trains use local prices");
-  // trains of 8 cars at $4 a km and $2 a car-km, day money, by the hour
-  const km = 100 * 10, anHour = km * (4 + 2 * 8) * 100 / 24;
+  // trains of 8 cars at $4 a km and $2.50 a car-km, day money, by the hour
+  const km = 100 * 10, anHour = km * (4 + 2.5 * 8) * 100 / 24;
   for (const [type, perKm] of [["train", 50], ["tram", 25], [undefined, 0]] as const) {
     const got = weekdayCost(Array(5).fill(anHour), upkeepFactorOver([[india, 1]])) * wearShare(type, 8);
     const want = km * perKm * upkeepScale("IN");

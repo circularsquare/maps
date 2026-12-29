@@ -11,7 +11,7 @@ Each line has a train length in cars. A new line starts at the length you set la
 | Intercity | 38 | 140 | 210 | 20 cars |
 | High speed | 38 | 140 | 210 | 20 cars |
 | Tram | 33 | 120 | 180 | 4 cars |
-| Monorail | 44 | 160 | 240 | 6 cars |
+| Monorail | 36 | 130 | 195 | 6 cars |
 | Rubber-tired metro | 44 | 160 | 240 | 10 cars |
 | Maglev | 28 | 100 | 150 | 16 cars |
 | Cable car | | 7 | 10 | 1 cabin |
@@ -22,17 +22,17 @@ Each line has a train length in cars. A new line starts at the length you set la
 
 | Type | A car | A train a km | Each car a km |
 |---|---|---|---|
-| Train | US$2.5M | US$4 | US$2 |
-| Metro | US$2.5M | US$4 | US$2.5 |
-| Intercity | US$2.5M | US$4 | US$2 |
-| High speed | US$3.75M | US$5 | US$3 |
-| Tram | US$2M | US$4 | US$2 |
-| Monorail | US$3M | US$4 | US$2 |
-| Rubber-tired metro | US$2.5M | US$4 | US$3.5 |
+| Train | US$2.5M | US$4 | US$2.5 |
+| Metro | US$2.5M | US$4 | US$3 |
+| Intercity | US$2.5M | US$4 | US$2.5 |
+| High speed | US$3.75M | US$5 | US$3.5 |
+| Tram | US$2M | US$4 | US$2.5 |
+| Monorail | US$3M | US$4 | US$2.5 |
+| Rubber-tired metro | US$2.5M | US$4 | US$4 |
 | Maglev | US$10M | US$10 | US$5 |
 | Cable car | US$0.1M | US$0.3 | |
 
-So a four-car train of the Train type runs at US$12 a km. The network owns what its busiest timetable needs: trains times cars. A change that needs more cars, such as longer trains or a shorter headway, buys the difference and is refused if the cash won't cover it. Placing a station, deleting track, or editing a rail line's stops or route is never refused: the cars it needs are bought right after, even if that takes the cash below zero. Cars are never sold. Those a line stops needing wait in the depot for the next line that grows. Train, Metro and Intercity share their cars. High speed, tram, monorail, rubber-tired metro and maglev cars are each kept apart, and so are cable car cabins.
+So a four-car train of the Train type runs at US$14 a km. The network owns what its busiest timetable needs: trains times cars. A change that needs more cars, such as longer trains or a shorter headway, buys the difference and is refused if the cash won't cover it. Placing a station, deleting track, or editing a rail line's stops or route is never refused: the cars it needs are bought right after, even if that takes the cash below zero. Cars are never sold. Those a line stops needing wait in the depot for the next line that grows. Train, Metro and Intercity share their cars. High speed, tram, monorail, rubber-tired metro and maglev cars are each kept apart, and so are cable car cabins.
 
 Running costs are mostly wages, so a poorer country pays less: the US figure times the square root of the country's income per head over the US's. Maglev is the exception: it costs the same everywhere. Each km a train runs also adds to [upkeep](upkeep.md).
 
