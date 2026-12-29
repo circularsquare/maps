@@ -75,11 +75,15 @@ const HOLD_TOL_M = 1;
 const MOVE_KEY = 2 ** 26;
 /** T-3202: a stop this near either end of a single-track stretch, m, is where a train waits for it and
  * where it is clear of it (a dead end's train stands mid-platform, a hold short of the stretch) */
-const SINGLE_STOP_M = 300;
+export const SINGLE_STOP_M = 300;
 /** T-3202: a train goes onto a single-track stretch this long after one coming the other way has
  * reached its stop, game s */
-const SINGLE_AFTER_S = 5;
+export const SINGLE_AFTER_S = 5;
 const BOTH_WAYS = 2;
+
+/** A profile's time on a two-way single-track stretch (T-7791): the way it goes over it (-1: it turns back there), where the
+ * stretch starts and ends along its run (m), and the trip seconds it is on it (`singleSpan`). */
+export interface SingleUse { stretch: number; way: number; a: number; b: number; from: number; to: number }
 
 /** a network's single-track stretches by edge, each stretch's first edge, and each edge's orientation
  * relative to its stretch's first edge (0 same way, 1 opposite, `TrainGuard.readSingles`) */
@@ -848,7 +852,7 @@ export class TrainGuard {
       }
       cand.push(i);
       cs.push(s);
-      half.push(Math.min(vehicleLengthM(n.lineCars?.[line] ?? 8), pathLength(meta, row)) / 2);
+      half.push(halfLength(n, p));
       tauOf.push(tau);
       if (l0 !== li) { lag[i] = li; changed = true; }
     }
@@ -1458,7 +1462,7 @@ export class TrainGuard {
       // the stretches in the order this run meets them
       const step = run === 0 ? 4 : -4;
       for (let q = run === 0 ? 0 : st.length - 4; q >= 0 && q < st.length; q += step) {
-        const a = run === 0 ? st[q + 1] : L - st[q + 2], b = run === 0 ? st[q + 2] : L - st[q + 1];
+        const [a, b] = alongRun(st, q, run, L);
         const [tIn, clear] = this.singleSpan(n, p, a, b, half[c]);
         // (a run that ends on the stretch holds it no longer than its trip lasts)
         const tOut = Math.min(clear, last);
@@ -1478,7 +1482,7 @@ export class TrainGuard {
         // on a short passing loop where the train reaches the next stretch before its back clears
         // this one, register on the next stretch too so it cannot cross that hold point unguarded
         if (on && qn >= 0 && qn < st.length) {
-          const an = run === 0 ? st[qn + 1] : L - st[qn + 2], bn = run === 0 ? st[qn + 2] : L - st[qn + 1];
+          const [an, bn] = alongRun(st, qn, run, L);
           const [tInN] = this.singleSpan(n, p, an, bn, half[c]);
           if (tInN <= tOut + SINGLE_AFTER_S) continue;
         }
@@ -1557,6 +1561,34 @@ export class TrainGuard {
     return changed;
   }
 
+  /** T-7791: what profile `p` takes of two-way single track by its timetable, in the order it meets it, for the timetable
+   * chart. The network must be the guard's (`network`). */
+  singleUses(p: number): SingleUse[] {
+    const n = this.net, out: SingleUse[] = [];
+    if (!n || !phaseCount(n.meta, metaAt(n.meta, p))) return out;
+    if (this.singlePhases !== n.phases) { this.singleCache.clear(); this.singlePhases = n.phases; }
+    const { geo, gr: run } = trainFrame(n, p, 0), st = this.singleOn.get(geo) ?? [];
+    const L = pathLength(n.meta, metaAt(n.meta, p)), half = halfLength(n, p);
+    for (let i = 0; i < st.length; i += 4) {
+      const q = run === 0 ? i : st.length - 4 - i, [a, b] = alongRun(st, q, run, L);
+      const [from, to] = this.singleSpan(n, p, a, b, half);
+      if (to > from) out.push({ stretch: st[q], way: st[q + 3] === BOTH_WAYS ? -1 : st[q + 3] ^ run, a, b, from, to });
+    }
+    return out;
+  }
+
+  /** The network the guard was last given. */
+  get network() { return this.net; }
+
+  /** The lines with trains on the two-way single track `line` runs over, itself included; none where it runs over none. */
+  singleLines(line: number): number[] {
+    const base = this.net ? metaLines(this.net.meta) : 0, lineOf = (r: number) => (base > 0 && r >= base ? r - base : r);
+    const on = new Set<number>(), out = new Set<number>();
+    for (const [r, st] of this.singleOn) if (lineOf(r) === line) for (let i = 0; i < st.length; i += 4) on.add(st[i]);
+    for (const [r, st] of this.singleOn) for (let i = 0; i < st.length; i += 4) if (on.has(st[i])) { out.add(lineOf(r)); break; }
+    return [...out].sort((a, b) => a - b);
+  }
+
   /** Trip times when profile `p` leaves its stop onto the single-track stretch [a, b] along its run
    * (or its front reaches the stretch, `CONFLICT_BEFORE_M` short, where no stop is near) and reaches
    * its stop past it (or its back is `CONFLICT_AFTER_M` past). */
@@ -1620,6 +1652,11 @@ export class TrainGuard {
     return [a, b];
   }
 }
+
+/** Where stretch `q` of a row (`TrainGuard.singleOn`) starts and ends along run `run` of length `L`, m. */
+const alongRun = (st: number[], q: number, run: number, L: number): readonly [number, number] => (run === 0 ? [st[q + 1], st[q + 2]] : [L - st[q + 2], L - st[q + 1]]);
+/** Half the length of profile `p`'s train, m. */
+const halfLength = (n: NetworkBuffers, p: number) => Math.min(vehicleLengthM(n.lineCars?.[profileLine(p)] ?? 8), pathLength(n.meta, metaAt(n.meta, p))) / 2;
 
 /** Numbers per registration on a track: candidate, offset to its coordinate there, the track's length. */
 const REG = 3;
