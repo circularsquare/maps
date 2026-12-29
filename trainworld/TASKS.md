@@ -24,7 +24,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} Mode choice, long trips and borders in the demand rules
+- T-6852 [P2] {L:world-tooling} Mode choice, long trips and borders in the demand rules (taking, 2026-12-29, agent t6852b)
   - Context: Landing 3a is on master: demand-mode.md and demand-kernel.md are folded into demand-rules.md, demand-runtime.md and demand-views.md. Left: 3b (demand-worldwide.md, after T-8240), the Rust comments that still name the old docs (list in notes/T-6852.md), then landings 4 and 5. Plan: notes/T-6852-plan.md
   - Goal: Each demand rule lives in one place, and its size can be counted like track's.
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
@@ -97,9 +97,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8227 [P2] {L:small-fixes} {waits:its design (agent running), then Anita's pick} Settings for how new stations get their names
   - Context: Anita 12-28: 'think about how to offer more settings for automatic station naming since its something players spend a lot of time doing lol. so would be a substantial quality of life. idrk how people name stations, there seem to be a lot of systems.' Start with evidence from player saves and requests, then a design for her.
   - Goal: A player who names stations by a system gets most names right without typing them
-- T-8249 [P3] {L:small-fixes} A new line's calculating trips text ends while paused
-  - Context: Seen on 8800 12-29 with the clock paused: a new line's row says calculating trips after its figures arrived, until the clock runs. pendingOf (app/src/game/today.ts:250) takes riders today below 1 as not ready, and a paused clock has no departures yet. Finding: artifacts/trainworld/review/calculating-paused.md.
-  - Goal: The text goes as soon as the line's figures are in, clock running or not
 - T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
@@ -363,7 +360,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8179 [P2] {L:track-rework} Blueprint track pushed by a planned station shows once (taking, 2026-12-29, agent t8179c)
+- T-8179 [P2] {L:track-rework} {waits:both halves ready in t8179c; Anita's yes to two rule rows (a-2026-12-29-24)} Blueprint track pushed by a planned station shows once
   - Context: Anita saw 4 planned tracks where she drew 2 (12-28): a planned station pushes planned track, and the map draws the old place too. Construct lays it right. One rule for track, lines and station boxes, two landings, Opus, about 4 hours; the first isn't published without the second. Plan: notes/T-8179-plan2.md
   - Goal: Blueprint track is drawn only where Construct will lay it; built track shows both its place now and its new one
   - Other: notes/T-8179-plan.md
