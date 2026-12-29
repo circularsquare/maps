@@ -60,7 +60,7 @@ Rows in `t3092_flyover_lays_two_one_way_legs` (R11 names it), no new test:
 
 **Stop and report** if step 2 needs more of T-8192's helper than the ramp, its piece and where it may not go.
 
-Docs: the Flyovers paragraph of `docs/track-and-service.md` (its "No room" list says J3 can't be on another level). The wiki says nothing about this. Changelog, area `track`: "automatic flyovers ramp straight to the level the branch ends on". No text in the game changes. Rust tests, one game run; about 75 minutes, Opus.
+Docs: the Flyovers paragraph of `docs/track-and-service.md` (its "No room" list says J3 can't be on another level). The wiki says nothing about this. Changelog, area `track`: "automatic flyovers ramp straight to the level the branch ends on". No text in the game changes. Rust tests, one game run; about 75 minutes. Astra can build it, with an Opus review (Anita's yes to Astra on track with a checked plan, 12-28). The review looks hardest at step 2 (op ahead of the cut, turned pieces) and at the fallback leaving the route's ramp as drawn.
 
 ## Production files
 - `trainworld/sim/src/track/wasm/flyover.rs#ramp_leg#with_flyovers#plan_flyover#lay_flyover`
