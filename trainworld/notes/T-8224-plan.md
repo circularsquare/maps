@@ -1,5 +1,7 @@
 # T-8224 · Arrival sounds for cable cars, ferries and buses: a page to pick from
 
+**Call made mid-build, 12-29 11:22 (orchestrator, answering t8224's question 1):** Yes: deliver index.html in artifacts/trainworld/scratch/t8224, I copy it to where Anita opens it. Question: "The requested main artifacts/trainworld/t8224-sounds folder is absent and outside my sandbox write roots. Can I deliver index.html in artifacts/trainworld/scratch/t8224 for you to place in the main folder, or do you prefer a different handoff? I recommend scratch so the tree contains only the note."
+
 Anita, 12-29: "could u have an astra try to come up with sounds for cable cars and ferries and buses arriving? the ones for cable cars and buses should be a little quieter cuz theyre rarer. i was thinking cable car could be some sort of string sound, maybe pluck. and ferry a slightly more sustained sound. tho generally wanna keep these tight and tonic and quite simialr to the current train sound in many ways."
 
 **This step makes only a page she listens to.** No game file changes. The game gets the sounds she picks, in a second step.
