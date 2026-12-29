@@ -206,6 +206,7 @@ def _tile_path(kind, epoch, r, c):
         return path
     if os.path.exists(path + ".none"):
         return None
+    netget.require_download(url, path, f"tier0._tile_path({kind!r}, {epoch}, {r}, {c})")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     print(f"  downloading {url}", flush=True)
     resp = netget.request(url, timeout=600, ok=(404,))
@@ -1273,6 +1274,7 @@ def wikidata_students(qids):
              "?item p:P2196 ?s. ?s ps:P2196 ?v. OPTIONAL { ?s pq:P585 ?t } }")
         # 429 when several builds query at once (T-420 stage 3), and for minutes at a time (T-788)
         r = netget.request(WIKIDATA, method="post", data={"query": q, "format": "json"}, timeout=120,
+                           cache_path=path, prepare=f"tier0.wikidata_students({part!r})",
                            waits=(10, 30, 60, 120, 300, 600))
         best = {}
         for row in r.json()["results"]["bindings"]:
@@ -1315,6 +1317,7 @@ def wikidata_parents(qids):
         q = ("SELECT ?item ?p ?v WHERE { VALUES ?item { " + " ".join(f"wd:{x}" for x in part) + " } "
              "?item wdt:P361|wdt:P749|wdt:P466|wdt:P137 ?p. ?p wdt:P2196 ?v. }")
         r = netget.request(WIKIDATA, method="post", data={"query": q, "format": "json"}, timeout=120,
+                           cache_path=path, prepare=f"tier0.wikidata_parents({part!r})",
                            waits=(10, 30, 60, 120, 300, 600))
         got = {}
         for row in r.json()["results"]["bindings"]:
@@ -1341,6 +1344,7 @@ def wikidata_labels(qids):
         part = need[i:i + 200]
         q = "SELECT ?item ?l WHERE { VALUES ?item { " + " ".join(f"wd:{x}" for x in part) + " } ?item rdfs:label ?l. }"
         r = netget.request(WIKIDATA, method="post", data={"query": q, "format": "json"}, timeout=120,
+                           cache_path=path, prepare=f"tier0.wikidata_labels({part!r})",
                            waits=(10, 30, 60, 120, 300, 600))
         got = {}
         for row in r.json()["results"]["bindings"]:
@@ -1572,7 +1576,9 @@ def education_osm(city, boundary, kids, extract=None):
     cfg = b.CITIES[city]
     ed = osm_education(city, boundary, extract)
     if ed is None:
-        raise SystemExit(f"{city}: missing education cache, rebuild the pack first")
+        raise SystemExit(f"{city}: missing education cache {raw(row_caches.OSM_EDUCATION.format(city))} "
+                         f"from OSM extracts {cfg.get('extract')} (size unknown offline). Wait for approval "
+                         f"before rebuilding with python pipeline/build_city.py {city}")
     stem, header, buf, cells = canada.pack_cells(city)
     arr = {a["name"]: a for a in header["arrays"]}
     pop = np.frombuffer(buf, "<f4", arr["pop"]["count"], arr["pop"]["offset"]).astype(np.float64)
@@ -1817,18 +1823,22 @@ def border_factors(lon, lat, ins, home):
     return out
 
 
+def update_pack(city, *, education, air):
+    with netget.cached_only(city):
+        boundary = pack_outline(city)
+        if education:
+            education_osm(city, boundary, worldbank(b.CITIES[city]["iso2"])[1])
+        if air:
+            airports(city, boundary)
+
+
 if __name__ == "__main__":
     import sys
     args = [x for x in sys.argv[1:] if not x.startswith("--")]
     _edu, _air, _ev = "--education" in sys.argv, "--airports" in sys.argv, "--everyday" in sys.argv
     if _ev:  # T-2558: the everyday destinations alone, on a res-9 pack
         print("everyday:", everyday_pack(args[0]), flush=True)
-    if _edu or _air:  # steps alone on a res-9 pack (merge_cells --through, T-3214, T-3244), both in one process
-        _cfg = b.CITIES[args[0]]
-        _bd = build_boundary(args[0], _cfg)
-        if _edu:
-            education_osm(args[0], _bd, worldbank(_cfg["iso2"])[1])
-        if _air:
-            airports(args[0], _bd)
+    if _edu or _air:
+        update_pack(args[0], education=_edu, air=_air)
     elif not _ev:
         (finish if "--finish" in sys.argv else main)(args[0])

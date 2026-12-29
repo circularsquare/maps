@@ -37,6 +37,7 @@ import shapely.ops
 from shapely.geometry import Point
 
 import build_city as b
+import netget
 import packio
 import overpass
 import osm_elements
@@ -134,6 +135,7 @@ def wikidata_rows(codes):
     if not codes:
         return []
     assert len(codes) <= WIKIDATA_BATCH, len(codes)
+    netget.require_download(WIKIDATA, _cache_path(), f"enrich_airports.fill_wikidata_boardings({codes!r})")
     q = f"""SELECT ?iata ?v ?t ?prec ?start ?end ?part WHERE {{
       VALUES ?iata {{ {" ".join(f'"{c}"' for c in codes)} }}
       ?a wdt:P238 ?iata; p:P3872 ?s. ?s ps:P3872 ?v; wikibase:rank ?rank.

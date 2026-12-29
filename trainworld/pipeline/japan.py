@@ -44,6 +44,7 @@ from shapely.geometry import mapping
 from geom import clip, overlay, poly_parts, unite
 import build_city as b
 import england
+import netget
 import row_caches
 
 ESTAT_MESH = "https://www.e-stat.go.jp/gis/statmap-search/data?statsId={sid}&code={code}&downloadType=2"
@@ -98,6 +99,7 @@ def _get(url, path):
     gets the same file in seconds (T-432, T-441). A read slower than 1 kB/s for a minute aborts."""
     if not os.path.exists(path):
         import subprocess
+        netget.require_download(url, path, f"japan._get({url!r}, {path!r})")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         for attempt in range(3):
             r = subprocess.run(["curl", "-sSfL", "--retry", "2", "--connect-timeout", "30", "--speed-limit", "1000",
@@ -144,26 +146,35 @@ def first_meshes(bounds):
     return [f"{p}{u}" for p in range(int(s * 1.5), int(n * 1.5) + 1) for u in range(int(w) - 100, int(e) - 100 + 1)]
 
 
+def _mesh_path(sid, code):
+    path = raw("mesh", f"{sid}_{code}.zip")
+    if os.path.exists(path):
+        return path
+    if os.path.exists(path + ".none"):
+        return None
+    import requests
+    url = ESTAT_MESH.format(sid=sid, code=code)
+    netget.require_download(url, path, f"japan._mesh_path({sid!r}, {code!r})")
+    r = requests.get(url, headers=b.UA, timeout=600)
+    if r.status_code != 404:
+        r.raise_for_status()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if r.status_code == 404 or not r.content.startswith(b"PK"):  # no land with figures in this first mesh
+        open(path + ".none", "w").close()
+        return None
+    with open(path + ".part", "wb") as f:
+        f.write(r.content)
+    os.replace(path + ".part", path)
+    return path
+
+
 def mesh_table(sid, codes):
     """A 500 m mesh table over the first meshes: DataFrame indexed by the 9-digit code, numeric
     columns (suppressed '*' and '-' as 0), rows for meshes with figures only."""
     parts = []
     for code in codes:
-        path = raw("mesh", f"{sid}_{code}.zip")
-        if not os.path.exists(path) and not os.path.exists(path + ".none"):
-            import requests
-            r = requests.get(ESTAT_MESH.format(sid=sid, code=code), headers=b.UA, timeout=600)
-            if r.status_code != 404:
-                r.raise_for_status()
-            if r.status_code == 404 or not r.content.startswith(b"PK"):  # no land with figures in this first mesh
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                open(path + ".none", "w").close()
-                continue
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path + ".part", "wb") as f:
-                f.write(r.content)
-            os.replace(path + ".part", path)
-        if not os.path.exists(path):
+        path = _mesh_path(sid, code)
+        if path is None:
             continue
         with zipfile.ZipFile(path) as z:
             name = next(n for n in z.namelist() if n.lower().endswith((".txt", ".csv")))

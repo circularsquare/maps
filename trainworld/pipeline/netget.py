@@ -11,6 +11,8 @@ import os
 import sys
 import time
 import zipfile
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import requests
 
@@ -19,10 +21,34 @@ WAITS = (5, 20, 60, 120, 240)  # seconds before each further try: about 7.5 minu
 RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504}
 
 
-def request(url, method="get", waits=None, ok=(), **kw):
+_offline_zone = ContextVar("offline_zone", default=None)
+
+
+@contextmanager
+def cached_only(city):
+    token = _offline_zone.set(city)
+    try:
+        yield
+    finally:
+        _offline_zone.reset(token)
+
+
+def require_download(source, path=None, prepare=None):
+    city = _offline_zone.get()
+    if city is None:
+        return
+    message = f"{city}: missing {path or 'input'} from {source} (size unknown offline). Wait for approval before downloading."
+    if prepare:
+        module = prepare.split(".", 1)[0]
+        message += f' From trainworld/pipeline run python -c "import {module}; {prepare}"'
+    raise SystemExit(message)
+
+
+def request(url, method="get", waits=None, ok=(), *, cache_path=None, prepare=None, **kw):
     """requests.<method>(url, **kw), retried after each wait in `waits` (WAITS) on a connection error, a
     timeout or a status in RETRY_STATUS; statuses in `ok` (a 404 that means "none") come back as
     they are. Any other error status raises at once, the last failure after the last wait."""
+    require_download(url, cache_path, prepare)
     kw.setdefault("headers", UA)
     kw.setdefault("timeout", 120)
     for n, wait in enumerate(tuple(WAITS if waits is None else waits) + (None,)):
@@ -65,7 +91,7 @@ def cached_json(url, path, **kw):
     """`path`, fetched from `url` (a JSON answer) first if it is not on disk; written whole or not
     at all, since builds at once read and fetch the same file."""
     if not os.path.exists(path):
-        data = request(url, **kw).json()
+        data = request(url, cache_path=path, prepare=f"netget.cached_json({url!r}, {str(path)!r})", **kw).json()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = f"{path}.{os.getpid()}.part"
         with open(tmp, "w", encoding="utf-8") as f:

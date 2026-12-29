@@ -557,6 +557,8 @@ def fetch(url, name=None):
     path = os.path.join(RAW, name or url.rsplit("/", 1)[1])
     if os.path.exists(path):
         return path
+    netget.require_download(url, path, f"build_city.fetch({url!r}, {name!r})")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     print(f"  downloading {url}", flush=True)
     tmp = f"{path}.{os.getpid()}.part"  # builds at once may fetch the same file (T-1065)
     with netget.request(url, headers=UA, timeout=300, stream=True) as r:

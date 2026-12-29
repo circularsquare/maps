@@ -607,6 +607,14 @@ step failed stays res-9 in data/packs (or stays merged if `--undo` did not run) 
 rerun with the two printed commands. `plan` prints the id lists and writes nothing.
 Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan rows and are left as they are.
 
+The standalone tier0 steps `--education` and `--airports` read `data/packs/<id>.boundary.geojson`
+once between them. They never build or write an outline or download inputs. They can still extract
+terminals from local data and write the pack and each step's audit. Education runs first and its
+changes remain if airports stops. Restore a missing shipped outline from backup. For a missing
+download, check the reported file and source, get approval, then run the printed preparation command
+separately in the pipeline environment before retrying. Size is unknown offline. A missing OSM
+education cache needs a build with the zone's extract.
+
 ### Status, stopping and faults
 
 - **Status** is each row's `status` in `pipeline/world_plan.json` (`planned`, `built`, `gated`,

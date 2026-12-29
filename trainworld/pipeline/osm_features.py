@@ -403,7 +403,8 @@ if __name__ == "__main__":
     which = [p for flag, p in passes.items() if flag in sys.argv]
     if which:
         import routes
-        which[0](args[0], routes.download(args[0]))
+        # The parent acquired this extract. A child must never start a second download.
+        which[0](args[0], routes.pbf_path(args[0]))
     else:
         for e in args:
             build(e)

@@ -22,6 +22,7 @@ from shapely import STRtree, make_valid
 from shapely.geometry import shape
 
 import build_city as b
+import netget
 import row_caches
 import shared_lock
 
@@ -107,6 +108,7 @@ def bres_lsoa():
 
 def _get(url, path):
     if not os.path.exists(path):
+        netget.require_download(url, path, f"england._get({url!r}, {path!r})")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         r = requests.get(url, headers=b.UA, timeout=600)
         r.raise_for_status()

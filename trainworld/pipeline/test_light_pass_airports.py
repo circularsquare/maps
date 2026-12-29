@@ -1,17 +1,20 @@
 """Tests for T-8110: running the airports step on merged packs with no res-9 copy
 (docs/world-run.md "The light pass").
 """
+import gzip
 import json
 import os
 import struct
 import sys
 import tempfile
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
 import h3
 import numpy as np
+from shapely.geometry import box, mapping
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import built_dirs  # noqa: E402
@@ -19,6 +22,15 @@ import enrich_airports as air  # noqa: E402
 import light_pass  # noqa: E402
 import merge_cells  # noqa: E402
 import packio  # noqa: E402
+import build_city as b  # noqa: E402
+import campus_pools  # noqa: E402
+import england  # noqa: E402
+import japan  # noqa: E402
+import netget  # noqa: E402
+import outlines  # noqa: E402
+import routes  # noqa: E402
+import run_redirect  # noqa: E402
+import tier0  # noqa: E402
 
 
 def _make_pack(stem, cells, merged=False, extra_arrays=None, origin=None, gravity=None):
@@ -43,6 +55,125 @@ def _make_pack(stem, cells, merged=False, extra_arrays=None, origin=None, gravit
         header["gravity"] = gravity
     packio.write(str(stem), header, bytes(buf))
     return header, bytes(buf)
+
+
+class PackUpdateTests(unittest.TestCase):
+    """docs/world-run.md, The light pass (T-3244)."""
+
+    def setUp(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        packs, work, raw = (root / name for name in ("packs", "work", "raw"))
+        for folder in (packs, work, raw / "tier0"):
+            folder.mkdir(parents=True)
+        stack.enter_context(mock.patch.multiple(b, PACKS=str(packs), WORK=str(work), RAW=str(raw),
+                                                CITIES={"dub": {"iso2": "XX", "extract": "test"}}))
+        stack.enter_context(mock.patch.object(outlines, "PACKS", packs))
+        stack.enter_context(mock.patch.object(routes, "OSM", str(raw / "osm")))
+        stack.enter_context(mock.patch.object(sys, "argv", []))
+        for target in ("tier0.build_boundary", "geofabrik.url", "requests.sessions.Session.request",
+                       "subprocess.run", "time.sleep"):
+            stack.enter_context(mock.patch(target, side_effect=AssertionError(target)))
+        self.shipped = packs / "dub.boundary.geojson"
+        self.work = work / "dub.outline.geojson"
+        self.shape = box(-6.3, 53.4, -6.2, 53.5)
+        self.shipped.write_text(json.dumps({"type": "FeatureCollection", "features": [
+            {"type": "Feature", "geometry": mapping(box(x, 53.4, y, 53.5))}
+            for x, y in [(-6.3, -6.25), (-6.25, -6.2)]]}))
+        self.stem = packs / "dub"
+        _make_pack(self.stem, [h3.str_to_int(h3.latlng_to_cell(53.42, -6.27, 9))])
+
+    def test_flags_use_one_shipped_outline_with_or_without_work(self):
+        original = self.shipped.read_bytes()
+        for work in (None, json.dumps(mapping(box(1, 2, 3, 4))).encode()):
+            if work:
+                self.work.write_bytes(work)
+            for flags in (["--education"], ["--airports"], ["--airports", "--education"]):
+                with self.subTest(flags=flags, work=bool(work)), \
+                        mock.patch.object(tier0, "pack_outline", wraps=tier0.pack_outline) as read, \
+                        mock.patch.object(tier0, "worldbank", return_value=(0, .2, 2020)), \
+                        mock.patch.object(tier0, "education_osm") as edu, mock.patch.object(tier0, "airports") as ap:
+                    run_redirect.run_main("tier0", ["dub", *flags])
+                    read.assert_called_once_with("dub")
+                    self.assertEqual(edu.call_count, int("--education" in flags))
+                    self.assertEqual(ap.call_count, int("--airports" in flags))
+                    shapes = [fn.call_args.args[1] for fn in (edu, ap) if fn.called]
+                    self.assertTrue(shapes[0].equals(self.shape))
+                    self.assertIs(shapes[0], shapes[-1])
+                    self.assertEqual(self.shipped.read_bytes(), original)
+                    self.assertEqual(self.work.read_bytes() if self.work.exists() else None, work)
+
+    def test_missing_outline_stops_before_either_step(self):
+        self.shipped.unlink()
+        with mock.patch.object(tier0, "education_osm") as edu, mock.patch.object(tier0, "airports") as ap:
+            with self.assertRaisesRegex(FileNotFoundError, "dub: missing pack outline"):
+                tier0.update_pack("dub", education=True, air=True)
+            edu.assert_not_called()
+            ap.assert_not_called()
+        self.assertFalse(self.shipped.exists())
+        self.assertFalse(self.work.exists())
+
+    def test_warm_updates_write_pack_and_audits(self):
+        with gzip.open(tier0.raw(tier0.row_caches.OSM_EDUCATION.format("dub")), "wt") as f:
+            f.write("kind,name,lat,lon,m2,wikidata,wkt\nschool,Test,53.42,-6.27,100,,\n")
+        with mock.patch.object(tier0, "worldbank", return_value=(0, .2, 2020)), \
+                mock.patch.object(tier0, "tertiary_share", return_value=(None, None)), \
+                mock.patch.object(campus_pools, "load", return_value={}), \
+                mock.patch.object(air, "airports_in", return_value=[]), \
+                mock.patch.object(tier0, "ghsl_window", return_value=(np.zeros((10, 10)), 0, 0)):
+            tier0.update_pack("dub", education=True, air=True)
+        header = json.loads(self.stem.with_suffix(".json").read_text())
+        self.assertEqual(header["school"]["matched_buildings"], 1)
+        self.assertEqual(header["airport"]["airports"], 0)
+        for kind in ("universities", "airports"):
+            self.assertTrue((Path(b.WORK) / f"dub.{kind}.audit.json").exists())
+        self.check_build_request()
+
+    def check_build_request(self):
+        with mock.patch("requests.request") as request:
+            netget.request("https://example.test")
+            request.assert_called_once()
+
+    def test_missing_inputs_stop_before_transport_and_restore_builds(self):
+        url = "https://example.test/records"
+        for education, name, source in [(True, "worldbank_XX.json", "worldbank.org"),
+                                        (False, "ourairports-airports.csv", air.OURAIRPORTS)]:
+            with self.subTest(name=name), self.assertRaises(SystemExit) as error:
+                tier0.update_pack("dub", education=education, air=not education)
+            self.check_missing(error.exception, name, source)
+        for call, name, source in [
+            (lambda: tier0.wikidata_students(["Q1"]), "wikidata_students.json", tier0.WIKIDATA),
+            (lambda: tier0.wikidata_parents(["Q1"]), "wikidata_parents.json", tier0.WIKIDATA),
+            (lambda: tier0._tile_path("pop", 2020, 8, 17), "R8_C17.zip", "jeodpp"),
+            (lambda: air.fill_wikidata_boardings(["AAA"]), air.BOARDINGS_CACHE, air.WIKIDATA),
+            (lambda: routes.download("europe/test"), "europe_test.osm.pbf", "download.geofabrik.de"),
+            (lambda: england._get(url, england.raw("gias.csv")), "gias.csv", url),
+            (lambda: japan._get(url, japan.raw("p29.zip")), "p29.zip", url),
+            (lambda: japan.mesh_table(japan.POP_MESH, ["5339"]), "5339.zip", "e-stat.go.jp"),
+        ]:
+            with self.subTest(name=name), netget.cached_only("dub"), self.assertRaises(SystemExit) as error:
+                call()
+            self.check_missing(error.exception, name, source)
+        self.assertFalse(list(self.stem.parent.parent.rglob("*.part")))
+
+    def check_missing(self, error, name, source):
+        for part in ("dub", name, source, "size unknown", "approval", "python -c"):
+            self.assertIn(part, str(error))
+        self.check_build_request()
+
+    def test_cached_absence_is_an_answer(self):
+        Path(air._cache_path()).write_text('{"AAA":[null,null]}')
+        tile = Path(tier0.raw("ghsl", "GHS_POP_E2020_GLOBE_R2023A_54009_100_V1_0_R8_C17.zip.none"))
+        tile.parent.mkdir()
+        tile.touch()
+        mesh = Path(japan.raw("mesh", f"{japan.POP_MESH}_5339.zip.none"))
+        mesh.parent.mkdir(parents=True)
+        mesh.touch()
+        with netget.cached_only("dub"):
+            self.assertEqual(air.wikidata_boardings("AAA"), (None, None))
+            self.assertIsNone(tier0._tile_path("pop", 2020, 8, 17))
+            self.assertIsNone(japan._mesh_path(japan.POP_MESH, "5339"))
 
 
 class ReplaceCellArraysTests(unittest.TestCase):

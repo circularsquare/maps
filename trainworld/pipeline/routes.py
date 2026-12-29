@@ -91,10 +91,13 @@ def npz_path(extract):
 
 def download(extract):
     import geofabrik
+    import netget
     import requests
     path = pbf_path(extract)
     if os.path.exists(path):
         return path
+    netget.require_download(geofabrik.ELSEWHERE.get(extract, geofabrik.BASE + extract), path,
+                            f"routes.download({extract!r})")
     url = geofabrik.url(extract)
     print(f"  downloading {url}", flush=True)
     t0 = time.time()
