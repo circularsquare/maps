@@ -83,6 +83,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8217 [P3] {L:edit-speed} {waits:T-8179 on master, same files; plan notes/T-8217-plan-2.md} Far waypoints on big networks take up to a minute
   - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
+- T-8267 [P2] {L:edit-speed} Find what still makes the game feel choppy
+  - Context: Anita 12-29: earlier smoothness work helped a lot, but it still feels a little choppy sometimes. Earlier profiles covered panning only (notes/T-6946.md, T-6976-bench.md). Profile ordinary play: trains running, building, panels open, trips calculating.
+  - Goal: A ranked list of what causes slow or uneven frames in ordinary play, each with its cost and a fix
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
   - Goal: The cause is known, and bus lines keep their profit when a game is updated
