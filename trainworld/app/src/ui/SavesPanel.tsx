@@ -26,7 +26,7 @@ import { ReleaseTag } from "./ReleaseTag";
 import { accountHeld, accountList, accountOnly, accountOtherOnly, addToAccount, cardOf, damagedAccount, deleteVersions, elsewhereAt, refreshAccountGames } from "../game/accountGames";
 import { download, endSaveRun, loadingSave, prepareOpen, runSave, saveAndReturn, SaveSays, type Source } from "./saveRun";
 import { estimateGB, gbText, overBudget } from "../game/memoryEstimate";
-import { tiedTo, whyText, WHY_DAMAGED, WHY_NEWER, type AccountGame, type CloudContext } from "../workers/cloud";
+import { tiedTo, whySentence, whyText, WHY_DAMAGED, WHY_NEWER, WHY_TOO_BIG, type AccountGame, type CloudContext } from "../workers/cloud";
 import { groupHeads, groupVersions, tieOf, type Copy, type GameGroup, type Version } from "../workers/versions";
 import { Icon } from "./widgets";
 import { startAtPicked } from "./locate";
@@ -119,9 +119,7 @@ export function SlotFacts({ slot, now, autosaved, mark, unsaved }: { slot: SaveS
       </>}
     </div>}
     {!!slot.stations && <div class={"small num " + (overBudget(slot.stations) ? "memory-bad" : "muted")} data-tip={t("savesPanel.memoryTip", { gb: gbText(estimateGB(slot.stations)) })}>{t("savesPanel.memory", { gb: gbText(estimateGB(slot.stations)) })}</div>}
-    {/* T-3395: the account refused this copy as damaged, or it failed to load as damaged; T-3773: or why it last
-        failed to open here */}
-    {slot.cloud?.error === WHY_DAMAGED || slot.cloud?.error === WHY_NEWER ? <div class="small bad save-damaged">{whyText(slot.cloud.error)}</div>
+    {slot.cloud?.error === WHY_DAMAGED || slot.cloud?.error === WHY_NEWER || slot.cloud?.error === WHY_TOO_BIG ? <div class="small bad save-damaged">{whyText(slot.cloud.error)}</div>
       : slot.damaged ? <div class="small bad save-damaged">{t("clockWorker.saveDamaged")}</div>
       : failed ? <div class="small bad save-damaged save-open-failed">{failed}</div> : null}
   </>;
@@ -157,7 +155,7 @@ function CloudMark({ slot, panel }: { slot: SaveSlot; panel?: boolean }) {
 function AccountMark({ slot, now }: { slot: SaveSlot; now: number }) {
   const ctx = useGamesOn(), c = slot.cloud;
   if (!ctx || !tiedTo(c, ctx) || c.gaveWay) return null;
-  const tip = c.error === WHY_DAMAGED || c.error === WHY_NEWER ? whyText(c.error) : c.error ? t("savesPanel.notSyncedWhy", { why: c.error.replace(/([^.])$/, "$1.") }) : t("savesPanel.notSynced");
+  const tip = c.error === WHY_DAMAGED || c.error === WHY_NEWER ? whyText(c.error) : c.error ? t("savesPanel.notSyncedWhy", { why: whySentence(c.error) }) : t("savesPanel.notSynced");
   if (c.error || !c.okAt) return <span class="save-cloud save-account warn" data-tip={tip}><Icon.cloudOff /></span>;
   return <span class="save-cloud save-account" data-tip={t("savesPanel.syncedAt", { time: atTime(c.okAt, now) })}><Icon.cloud /></span>;
 }

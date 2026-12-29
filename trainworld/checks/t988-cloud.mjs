@@ -230,7 +230,7 @@ try {
   const offWarn = await a.locator('.save-slots li.on .save-account.warn').count();
   const offTip = await tipOf(a, '.save-slots li.on .save-account');
   await panel(a, false);
-  report('offline: Not on your account yet', !!offline && offWarn === 1 && /^Not on your account yet\. .*(could not be reached|Offline)/.test(offTip ?? ''), `(warn mark ${offWarn}, "${offTip}")`);
+  report('offline: Not on your account yet', !!offline && offWarn === 1 && /^Not on your account yet\. .*(seems to be down|Offline)/.test(offTip ?? ''), `(warn mark ${offWarn}, "${offTip}")`);
 
   // 7. back online. B, stopped, keeps a change of its own, so a third device C joins, opens the game (writer, idle)
   // and makes a player change that goes up; A, whose change never went up, changes again: its game is split off in

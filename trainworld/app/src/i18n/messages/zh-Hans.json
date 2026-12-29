@@ -594,7 +594,6 @@
   "cloud.deleteOwed": "已从这个浏览器删除。连上服务器之前，它还留在你的账号里。",
   "cloud.full": "你的账号空间已满。删除一个游戏来腾出空间。",
   "cloud.offline": "离线",
-  "cloud.tooBig": "这个游戏太大，无法保存到你的账号。",
   "cloud.unreachable": "服务器好像宕机了",
   "colourPicker.add": "将颜色添加到调色板",
   "colourPicker.addTip": "将当前颜色添加到调色板",

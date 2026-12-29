@@ -11,11 +11,11 @@ import { accountOpen, accountState } from "../game/account";
 import { cloudBehind, keepDue, startKeep } from "../game/keepNudge";
 import { t } from "../i18n";
 import { exportGame, manageSaveSlot } from "../workers/clockClient";
-import { WHY_OFFLINE, WHY_UNREACHABLE } from "../workers/cloud";
+import { whySentence, WHY_OFFLINE, WHY_UNREACHABLE } from "../workers/cloud";
 
 /** T-2614: the reason the account gave, then that the game is safe here; a try again only helps a connection */
 function behindTip(why: string): string {
-  return t("keepDot.behindTip", { why: why.replace(/([^.])$/, "$1."), retry: why === WHY_OFFLINE || why === WHY_UNREACHABLE });
+  return t("keepDot.behindTip", { why: whySentence(why), retry: why === WHY_OFFLINE || why === WHY_UNREACHABLE });
 }
 
 export function KeepDot() {

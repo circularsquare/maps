@@ -276,7 +276,7 @@ export async function shareGame(name: string, copy: boolean, title: string): Pro
       const bytes = await exportForShare();
       if (!bytes) throw new Error(t("community.errSend"));
       save = await forShare(bytes);
-      if (save === "big") throw new Error(t("community.errTooBig"));
+      if (save === "big") throw new Error(t("community.errCopyTooBig"));
       if (!save) throw new Error(t("community.errSend"));
     }
     sharePhase.value = "sending";

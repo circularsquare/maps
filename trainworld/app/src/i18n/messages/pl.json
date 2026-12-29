@@ -614,7 +614,6 @@
   "cloud.deleteOwed": "Usunięto z tej przeglądarki. Nadal na koncie, dopóki serwer nie będzie dostępny.",
   "cloud.full": "Twoje konto jest pełne. Usuń grę, aby zwolnić miejsce.",
   "cloud.offline": "Offline",
-  "cloud.tooBig": "Ta gra jest za duża, aby przechowywać ją na koncie.",
   "cloud.unreachable": "Serwer wygląda na niedostępny",
   "colourPicker.add": "Dodaj kolor do palety",
   "colourPicker.addTip": "Dodaj bieżący kolor do palety",

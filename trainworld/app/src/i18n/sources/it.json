@@ -614,7 +614,6 @@
   "cloud.deleteOwed": "Deleted from this browser. Still on your account until the server can be reached.",
   "cloud.full": "Your account is full. Delete a game to make room.",
   "cloud.offline": "Offline",
-  "cloud.tooBig": "This game is too big to keep on your account.",
   "cloud.unreachable": "The server seems to be down",
   "colourPicker.add": "Add color to palette",
   "colourPicker.addTip": "Add current color to palette",

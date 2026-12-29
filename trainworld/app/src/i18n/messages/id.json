@@ -594,7 +594,6 @@
   "cloud.deleteOwed": "Dihapus dari browser ini. Masih ada di akunmu sampai server bisa dihubungi.",
   "cloud.full": "Akunmu penuh. Hapus satu game untuk memberi ruang.",
   "cloud.offline": "Offline",
-  "cloud.tooBig": "Game ini terlalu besar untuk disimpan di akunmu.",
   "cloud.unreachable": "Server sepertinya sedang mati",
   "colourPicker.add": "Tambahkan warna ke palet",
   "colourPicker.addTip": "Tambahkan warna saat ini ke palet",

@@ -83,7 +83,7 @@ const change = () => p.evaluate(async (k) => {
   return (await tw.client.edit({ op: 'route', from: { kind: 'free', x: a.x, y: a.y, level: 1 }, to: { kind: 'free', x: b.x, y: b.y, level: 1 }, pis: [], tracks: 2 })).ok;
 }, nth++);
 const saveByHand = () => p.evaluate(async () => (await import('/src/workers/clockClient.ts')).manageSaveSlot('save'));
-const TIP = 'Not on your account yet\nThe server could not be reached. This game is saved in this browser. Click to try again.';
+const TIP = 'Not on your account yet\nThe server seems to be down. This game is saved in this browser. Click to try again.';
 
 try {
   // a slot of its own, tied to the account, opened in a page that writes it

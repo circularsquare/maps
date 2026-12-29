@@ -594,7 +594,6 @@
   "cloud.deleteOwed": "已從這個瀏覽器刪除。連線到伺服器之前，它還留在你的帳號裡。",
   "cloud.full": "你的帳號空間已滿。請刪除一局遊戲來騰出空間。",
   "cloud.offline": "離線",
-  "cloud.tooBig": "這局遊戲太大，無法存放在你的帳號。",
   "cloud.unreachable": "伺服器好像掛掉了",
   "colourPicker.add": "將顏色加入色票",
   "colourPicker.addTip": "將目前顏色加入色票",

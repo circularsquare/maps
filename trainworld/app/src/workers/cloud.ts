@@ -6,7 +6,7 @@
 // write and claims the game it opens (slots.ts); the main thread settles every slot on the
 // start menu before the worker starts, and downloads or deletes the account's other games.
 
-import { t } from "../i18n";
+import { t, tNumber } from "../i18n";
 import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
 export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, tieOf, withoutForkTime } from "./versions";
@@ -85,11 +85,15 @@ export function whyText(why: string): string {
     case WHY_OFFLINE: return t("cloud.offline");
     case WHY_UNREACHABLE: return t("cloud.unreachable");
     case WHY_FULL: return t("cloud.full");
-    case WHY_TOO_BIG: return t("cloud.tooBig");
+    case WHY_TOO_BIG: return t("cloud.tooBigLimit", { limit: t("accountPanel.megabytes", { size: tNumber(MAX_SAVE / 1048576) }) });
     case WHY_DAMAGED: return t("cloud.damaged");
     case WHY_NEWER: return t("clockWorker.newer");
     default: return why;
   }
+}
+
+export function whySentence(why: string): string {
+  return whyText(why).replace(/([^.!?。！？])$/u, "$1.");
 }
 
 /** Called on a 401: the session is dead (the main thread drops the token). */

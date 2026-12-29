@@ -594,7 +594,6 @@
   "cloud.deleteOwed": "이 브라우저에서 삭제했어요. 서버에 연결될 때까지는 계정에 남아 있어요.",
   "cloud.full": "계정이 가득 찼어요. 게임을 삭제해서 공간을 만드세요.",
   "cloud.offline": "오프라인",
-  "cloud.tooBig": "이 게임은 너무 커서 계정에 보관할 수 없어요.",
   "cloud.unreachable": "서버가 꺼진 것 같아요",
   "colourPicker.add": "팔레트에 색상 추가",
   "colourPicker.addTip": "현재 색상을 팔레트에 추가",

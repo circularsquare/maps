@@ -594,7 +594,6 @@
   "cloud.deleteOwed": "Eliminada d’aquest navegador. Seguirà al teu compte fins que el servidor respongui.",
   "cloud.full": "El teu compte està ple. Elimina una partida per fer lloc.",
   "cloud.offline": "Sense connexió",
-  "cloud.tooBig": "Aquesta partida és massa gran per guardar-la al teu compte.",
   "cloud.unreachable": "Sembla que el servidor no funciona",
   "colourPicker.add": "Afegeix el color a la paleta",
   "colourPicker.addTip": "Afegeix el color actual a la paleta",

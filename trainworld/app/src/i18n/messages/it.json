@@ -614,7 +614,6 @@
   "cloud.deleteOwed": "Eliminata da questo browser. Resta nel tuo account finché il server non torna raggiungibile.",
   "cloud.full": "Il tuo account è pieno. Elimina una partita per liberare spazio.",
   "cloud.offline": "Offline",
-  "cloud.tooBig": "Questa partita è troppo grande per essere salvata nel tuo account.",
   "cloud.unreachable": "Il server sembra irraggiungibile",
   "colourPicker.add": "Aggiungi colore alla tavolozza",
   "colourPicker.addTip": "Aggiungi il colore attuale alla tavolozza",

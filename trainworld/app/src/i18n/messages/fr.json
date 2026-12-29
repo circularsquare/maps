@@ -594,7 +594,6 @@
   "cloud.deleteOwed": "Supprimée de ce navigateur. Toujours sur votre compte tant que le serveur est injoignable.",
   "cloud.full": "Votre compte est plein. Supprimez une partie pour faire de la place.",
   "cloud.offline": "Hors ligne",
-  "cloud.tooBig": "Cette partie est trop grosse pour être gardée sur votre compte.",
   "cloud.unreachable": "Le serveur semble hors service",
   "colourPicker.add": "Ajouter la couleur à la palette",
   "colourPicker.addTip": "Ajouter la couleur actuelle à la palette",

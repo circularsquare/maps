@@ -594,7 +594,6 @@
   "cloud.deleteOwed": "Borrada de este navegador. Sigue en tu cuenta hasta que se pueda contactar con el servidor.",
   "cloud.full": "Tu cuenta está llena. Elimina una partida para liberar espacio.",
   "cloud.offline": "Sin conexión",
-  "cloud.tooBig": "Esta partida es demasiado grande para guardarla en tu cuenta.",
   "cloud.unreachable": "El servidor parece estar caído",
   "colourPicker.add": "Añadir color a la paleta",
   "colourPicker.addTip": "Añadir el color actual a la paleta",

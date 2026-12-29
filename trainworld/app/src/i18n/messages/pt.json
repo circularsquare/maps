@@ -594,7 +594,6 @@
   "cloud.deleteOwed": "Excluído neste navegador. Continua na sua conta até o servidor responder.",
   "cloud.full": "Sua conta está cheia. Exclua um jogo para liberar espaço.",
   "cloud.offline": "Offline",
-  "cloud.tooBig": "Este jogo é grande demais para ficar na sua conta.",
   "cloud.unreachable": "O servidor parece estar fora do ar",
   "colourPicker.add": "Adicionar cor à paleta",
   "colourPicker.addTip": "Adicionar a cor atual à paleta",

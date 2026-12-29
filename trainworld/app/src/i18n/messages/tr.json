@@ -594,7 +594,6 @@
   "cloud.deleteOwed": "Bu tarayıcıdan silindi. Sunucuya ulaşılana kadar hesabında duruyor.",
   "cloud.full": "Hesabın dolu. Yer açmak için bir oyun sil.",
   "cloud.offline": "Çevrimdışı",
-  "cloud.tooBig": "Bu oyun hesabında saklanamayacak kadar büyük.",
   "cloud.unreachable": "Sunucu kapalı gibi görünüyor",
   "colourPicker.add": "Palete renk ekle",
   "colourPicker.addTip": "Mevcut rengi palete ekle",
