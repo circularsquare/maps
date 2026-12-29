@@ -6,6 +6,13 @@ This settles the direction and scope of `trainworld/TASKS.md:237–239`. Build t
 
 VERDICT: simplest
 
+## Calls of 12-29 (orchestrator, after the check; they win over the text below)
+
+1. **Two parts, two workers' jobs.** The pin's holder computes the station times (one number per station of the cluster). Each visible city's holder, the helper worker for a city without stations included, turns those times into its own cells. The page joins the pieces. A pin in a city without stations asks that city's holder for the walk entries first; with none, only the walk shows.
+2. **Cells are bounded.** Cells are drawn at the demand map's existing grouping for the zoom, coarser when zoomed out, never finer than one cell per 4 screen pixels, so the work follows the screen and not the number of cities. Step 1 of landing 2 counts visible subzones and cells on the big save at three zooms; over 300,000 cells in one picture, go one grouping coarser.
+3. **After an edit** the request goes out when the final trip figures are in, as every other demand query does. Until then the old picture stays with "Updating travel times".
+4. **Landing 1 is built first**, sim only. Landing 2 also needs `workers/demandClient.ts` and a clock icon in `map/icons.tsx`, in the style of the icons there.
+
 **Rule.** Click a spot to see how long it takes to get there from anywhere on the map. Exceptions: none. Without the direction in the name, a one-way line can give the player the wrong idea about a journey.
 
 **Model.** One pin in world coordinates, one minimum real travel time per origin station, one picture of the visible map. Nothing saved. No new route finder, stop classification, all-pairs table or work while closed.
@@ -64,6 +71,9 @@ Use the game's minute formatter for `{time}`, e.g. “38 min to the pin”. Frag
 - `trainworld/sim/src/demand/kernel/search.rs`
 - `trainworld/sim/src/demand/intercity/exports.rs`
 - `trainworld/sim/src/demand/trip.rs`
+
+## Files of landing 2 (not held yet)
+
 - `trainworld/app/src/workers/demandProtocol.ts`
 - `trainworld/app/src/workers/demandQueries.ts`
 - `trainworld/app/src/workers/demandWorkerQuery.ts`
