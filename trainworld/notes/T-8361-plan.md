@@ -26,6 +26,12 @@ Docs: `docs/ui-windows.md` "Achievement shop" (star, button, "preview all three 
 
 Tests (UI row): `npm run check --prefix trainworld/app` and one screenshot of the open shop, light, all eight hats on the three faces, with a medal's hover. `node trainworld/checks/gates.mjs --change feature`. Nothing runs per edit.
 
+## After the check (this wins over the steps)
+
+- **Which hats clip the hair:** exactly those with `hair: false` in `game/shop.ts` (conductor, cowboy, frog, wizard). The crown has `hair: true` on master, so it isn't clipped and map riders with a crown stay as they are. Read the field, never a list of names.
+- **Screenshots:** the preview shows one hat at a time. One picture of the panel with the shop open (light) and a medal's hover, and one sheet of all eight hats on the three faces, put together from the game's own preview. Both go to Anita.
+- **"also clicking":** Anita, 12-29: "sorry i forgot, dont think it was important". Nothing to add.
+
 ## Production files
 
 - `trainworld/app/src/ui/inspector/AchievementsView.tsx`
