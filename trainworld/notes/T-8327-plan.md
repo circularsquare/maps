@@ -1,5 +1,7 @@
 # The small trips bar fills evenly and keeps one text
 
+**Call made mid-build, 12-29 14:20 (orchestrator, to t8327):** Yes: give both replays independent clock ticks; that is test setup, and the expected drops stay as they are. Then finish: typecheck, the listed tests, gates, docs, changelog. No game run: our checker looks at it on player-big.save. Report with the final strings and 'Fate: done' or what is left.
+
 **Calls after the check (12-29, T-8327-check.md); where the text below differs, these hold.**
 - `demandWork` and every other signal left without a reader goes; `editHeld` stays for the recorder (demandTrace.ts), its test unchanged. `statusTag.recomputingHere` is rewritten in place to "Calculating trips…"; the other five strings go.
 - An edit's wait counts as moving in demandProgress.ts (162, 169), so the bar ticks while only an edit runs.
