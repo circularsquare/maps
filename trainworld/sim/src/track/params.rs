@@ -232,6 +232,11 @@ pub const TOWER_GAP_M: f64 = 300.0;
 pub const TOWER_STATION_M: f64 = 15.0;
 /// How far each side of a stop its cabins are drawn creeping, m: half a cable's platform.
 pub const CABIN_CREEP_M: f64 = 10.0;
+/// How far past its last stop a cable's wire runs straight on, and its cabins on it, before the half circle over to the other
+/// wire, m: the circle's far point is 7 m out, inside the 10 m of platform.
+pub const CABIN_ROUND_M: f64 = 5.0;
+/// The whole way round an end, from the stop on one wire to the stop on the other, m: 16.3.
+pub const CABIN_WAY_M: f64 = 2.0 * CABIN_ROUND_M + std::f64::consts::PI * TRACK_PITCH_M / 2.0;
 /// The lowest level the terrain surcharge applies to: bored tunnels (-2 and down) cost the same anywhere.
 pub const TERRAIN_MIN_LEVEL: i8 = -1;
 /// Terrain sampling step along track, m: under a quarter of the class grid's ~115 m cell (T-1854).
@@ -448,6 +453,8 @@ pub struct TrackSpec {
     pub lowest_level: Lv,
     pub v_cap_kmh: f64,
     pub min_radius: f64,
+    /// What its corners are laid on whatever the target speed, m; None for as wide as that speed asks.
+    pub corner_radius: Option<f64>,
     /// Its two tracks are one ring: at a station a train turns back onto the other one (`Network::turn_track`).
     pub ring: bool,
     /// Price multiplier per level, -5 to +5 (`at_level`), in the units of `LEVEL_MULT`.
@@ -497,6 +504,7 @@ const REGULAR: TrackSpec = TrackSpec {
     lowest_level: Lv::MIN,
     v_cap_kmh: 160.0,
     min_radius: MIN_RADIUS,
+    corner_radius: None,
     ring: false,
     level_mult: LEVEL_MULT,
     terrain_mult: 1.0,
@@ -522,6 +530,7 @@ const HIGH_SPEED_TRACK: TrackSpec = TrackSpec {
     lowest_level: Lv::MIN,
     v_cap_kmh: 320.0,
     min_radius: HSR_MIN_RADIUS,
+    corner_radius: None,
     ring: false,
     level_mult: scaled(LEVEL_MULT, HSR_COST),
     terrain_mult: HSR_COST,
@@ -547,6 +556,7 @@ const STREET_TRAM_TRACK: TrackSpec = TrackSpec {
     lowest_level: Lv::MIN,
     v_cap_kmh: 60.0,
     min_radius: TRAM_MIN_RADIUS,
+    corner_radius: None,
     ring: false,
     level_mult: STREET_TRAM_MULT,
     // T-2928: half the water street tram track pays (Anita, 2026-11-09)
@@ -573,6 +583,7 @@ const TRAM_TRACK: TrackSpec = TrackSpec {
     lowest_level: Lv::MIN,
     v_cap_kmh: TRAM_V_CAP_KMH,
     min_radius: TRAM_MIN_RADIUS,
+    corner_radius: None,
     ring: false,
     level_mult: TRAM_MULT,
     terrain_mult: TRAM_TERRAIN,
@@ -599,6 +610,7 @@ const BUSWAY_TRACK: TrackSpec = TrackSpec {
     lowest_level: Lv::MIN,
     v_cap_kmh: BUSWAY_KMH,
     min_radius: BUSWAY_MIN_RADIUS,
+    corner_radius: None,
     ring: false,
     level_mult: scaled(TRAM_MULT, BUSWAY_COST),
     terrain_mult: TRAM_TERRAIN,
@@ -651,14 +663,16 @@ const RUBBER_TRACK: TrackSpec = TrackSpec {
 /// A cable's price a km at any height, US$M, towers included.
 pub const CABLE_COST_KM: f64 = 10.0;
 
-/// One price anywhere: only its towers touch the ground. The smallest curve is the busway's, a guess, as are the ramps
-/// (27 m a level keeps full speed).
+/// One price anywhere: only its towers touch the ground. It runs straight and turns at a tower or a station's end, on a corner
+/// that leaves its inner track 1 m; the smallest curve is half a metre under that, as places are kept to the millimetre. The
+/// ramps are a guess (27 m a level keeps full speed).
 const CABLE_TRACK: TrackSpec = TrackSpec {
     family: 5,
     join_group: 4,
     lowest_level: Lv::of(1),
     v_cap_kmh: 21.6,
-    min_radius: BUSWAY_MIN_RADIUS,
+    min_radius: 2.5,
+    corner_radius: Some(3.0),
     ring: true,
     station_price: StationPrice::Flat(10.0),
     station_rate: StationRate::Cable,
@@ -757,6 +771,11 @@ impl TrackKind {
     /// Track kind for a real-network line from its high-speed and tram flags.
     pub fn of_real_line(hsr: bool, tram: bool) -> TrackKind {
         if tram { TrackKind::Tram } else { TrackKind::from_hsr(hsr) }
+    }
+
+    /// The radius corners of this kind are laid on where the target speed's is `aim`, m; the caller keeps it over the smallest.
+    pub fn lay_radius(self, aim: f64) -> f64 {
+        self.spec().corner_radius.unwrap_or(aim)
     }
 
     /// `(min_radius, design_radius)` in metres for tracing real-network track of this kind.

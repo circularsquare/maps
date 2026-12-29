@@ -10,7 +10,8 @@ use crate::track::drawn::{lead_len, spaced, Lead, Rail, SAME_S};
 use crate::track::geom::render_chainages;
 use crate::track::lateral::LineOff;
 use crate::track::net::{path_dir, path_key, with_part, LoopKind, PathEntry};
-use crate::track::params::PAIR_COVER_M;
+use crate::track::net::END_PAD;
+use crate::track::params::{CABIN_ROUND_M, PAIR_COVER_M, TRACK_PITCH_M};
 use crate::track::service::LineSvc;
 
 /// Numbers per rail row, line entry row, stand row, platform way row, and per point (`polyline_strides`).
@@ -30,9 +31,13 @@ pub(super) const LINE_TERMINAL: u32 = 32;
 pub(super) const LINE_ALT: u32 = 64;
 pub(super) const LINE_PAIR: u32 = 128;
 pub(super) const LINE_STROKE: u32 = 256;
-/// `RAIL_STRIDE`'s rail kinds: a piece's track, or a lead drawn along a piece (`Lead`).
+/// A stroke row that no routed row names: the half circle between the two tracks of the pair that ends there (`round_end`).
+pub(super) const LINE_ROUND: u32 = 512;
+/// `RAIL_STRIDE`'s rail kinds: a piece's track, a lead drawn along a piece (`Lead`), or where a cable's wire goes round
+/// (`round_end`), in place of the rest of its two tracks.
 pub(super) const RAIL_TRACK: f64 = 0.0;
 pub(super) const RAIL_LEAD: f64 = 1.0;
+pub(super) const RAIL_ROUND: f64 = 2.0;
 
 impl Rail<'_> {
     /// The rail from chainage `a` to `b` (`b < a` runs backward) onto `out`, `PT_STRIDE` numbers a point; how many.
@@ -99,6 +104,46 @@ fn lead_into(net: &Network, l: &Lead, rail: &Rail<'_>, out: &mut Vec<f64>) -> us
         out.extend([x - th.sin() * o, y + th.cos() * o, geom::height_at(net.edge_vert(e), s)]);
     }
     ds.len()
+}
+
+/// Halfway between a cable's two wires at chainage `s`, and the way across to wire `a`, half their gap long.
+fn between(a: &Rail, b: &Rail, s: f64) -> ([f64; 3], [f64; 2]) {
+    let (p, q) = (a.point(s), b.point(s));
+    ([0, 1, 2].map(|k| (p[k] + q[k]) / 2.0), [(p[0] - q[0]) / 2.0, (p[1] - q[1]) / 2.0])
+}
+
+/// The half circle a cable's wire goes round on past its last stop, from `mid` and `side` (`between`) over to the other wire,
+/// bulging the way `on` points, and `straight` m on before it and back after it: `LINE_PT_STRIDE` numbers a point, the pair's
+/// gap that it closes among them.
+pub(super) fn round_end(mid: [f64; 3], side: [f64; 2], on: [f64; 2], straight: f64) -> Vec<[f64; LINE_PT_STRIDE]> {
+    const STEPS: usize = 16;
+    let turn = if side[0] * on[1] - side[1] * on[0] > 0.0 { 1.0 } else { -1.0 };
+    let ahead = [-side[1] * turn, side[0] * turn];
+    let (r, far) = (side[0].hypot(side[1]).max(1e-9), straight / (TRACK_PITCH_M / 2.0));
+    let at = |sin: f64, cos: f64, far: f64| {
+        let [x, y] = [0, 1].map(|k| mid[k] + side[k] * cos + ahead[k] * (sin + far));
+        let [dx, dy] = [0, 1].map(|k| (ahead[k] * cos - side[k] * sin) / r);
+        [x, y, mid[2], 1.0, -dy, dx]
+    };
+    let mut out: Vec<_> = (0..=STEPS).map(|j| (PI * j as f64 / STEPS as f64).sin_cos()).map(|(sin, cos)| at(sin, cos, far)).collect();
+    if far > 0.0 {
+        out.insert(0, at(0.0, 1.0, 0.0));
+        out.push(at(0.0, -1.0, 0.0));
+    }
+    out
+}
+
+/// Where cable `e`'s bare wire goes round at each of its ends, a then b: past the station there, with nothing beyond it.
+fn wire_ends(net: &Network, e: u32) -> [Option<f64>; 2] {
+    let len = net.edge_len[e as usize];
+    [(net.edge_a[e as usize], 1.0), (net.edge_b[e as usize], -1.0)].map(|(n, back)| {
+        if net.port_count(n) != 1 {
+            return None;
+        }
+        let from_end = |mid: f64| if back > 0.0 { mid } else { len - mid };
+        let last = net.cuts_of(e).iter().filter(|c| from_end(c.1) <= net.platform_len(c.2) as f64 / 2.0 + END_PAD + SAME_S);
+        last.map(|c| c.1 - back * CABIN_ROUND_M).min_by(|x, y| from_end(*x).total_cmp(&from_end(*y)))
+    })
 }
 
 /// The ids among `ids` that are `ok`, ascending, each once (an id asked for twice is answered once).
@@ -176,6 +221,17 @@ fn rail_rows<'a>(net: &'a Network, pieces: &[u32], leads: &[Lead], rail_of: impl
             let count = rail.sample(0.0, net.edge_len[e as usize], &mut pts);
             rows.extend([e as f64, t.0 as f64, tr.key as f64, slot, tr.way as f64, RAIL_TRACK, n, built, kind, first, count as f64]);
         }
+        if net.edge_kind[e as usize].spec().ring && net.edge_tracks[e as usize] == 2 {
+            let mut rails = net.piece_tracks(e).map(|t| rail_of(t).unwrap());
+            let (a, b) = (rails.next().unwrap(), rails.next().unwrap());
+            for (end, s) in wire_ends(net, e).into_iter().enumerate().filter_map(|(end, s)| Some((end, s?))) {
+                let first = (pts.len() / PT_STRIDE) as f64;
+                let (mid, side) = between(&a, &b, s);
+                let round = round_end(mid, side, a.tangent(s, if end == 0 { -1.0 } else { 1.0 }), 0.0);
+                pts.extend(round.iter().flat_map(|p| &p[..PT_STRIDE]));
+                rows.extend([e as f64, -1.0, -1.0, -1.0, end as f64, RAIL_ROUND, n, built, kind, first, round.len() as f64]);
+            }
+        }
     }
     let lead_built = |l: &Lead| net.is_laid(Shown::Lead(l.track, l.to_track));
     for l in leads.iter().filter(|l| pieces.binary_search(&l.piece).is_ok()) {
@@ -224,14 +280,12 @@ impl EntryAt<'_> {
     }
 }
 
-/// Platform track beyond `entry`'s end at `stop` (half the platform long), outward from `stop`.
+/// Platform track beyond `entry`'s end at `stop`, `half` m of it, outward from `stop`.
 /// `window` is `entry`'s `[a, b]` span on its piece (so an anchor stop starts at `max(mid, b)` or `min(mid, a)`).
-pub(super) fn end_walk(net: &Network, entry: PathEntry, window: (f64, f64), stop: u32) -> (Vec<PathEntry>, Vec<[f64; 2]>) {
-    let platform = net.platform_len(stop);
-    if platform == 0 {
+pub(super) fn end_walk(net: &Network, entry: PathEntry, window: (f64, f64), stop: u32, half: f64) -> (Vec<PathEntry>, Vec<[f64; 2]>) {
+    if net.platform_len(stop) == 0 {
         return (vec![], vec![]);
     }
-    let half = platform as f64 / 2.0;
     let (end_e, end_key, end_dir) = (path_edge(entry), path_key(entry), path_dir(entry));
     // Anchor terminus: walk outward from the anchor's mid on the end piece; node-station terminus: step
     // across the station node via `track_partner` (since `platform_walk_from` stops at station nodes).
@@ -1129,22 +1183,25 @@ pub(super) fn line_polylines_by<'a>(
                 }
             }
         }
-        // (b) Terminal rows: stand track's platform beyond the spine's end where trains reverse on an open line.
+        // (b) Terminal rows: stand track's platform beyond the spine's end where trains reverse on an open line; on a cable both
+        // tracks as far as its cabins go straight on, and the half circle between.
+        let mut rounds: Vec<(LineRow, Vec<[f64; LINE_PT_STRIDE]>)> = vec![];
         if net.line_loop(l) == LoopKind::None {
             for r in 0..2 {
                 let Some(s) = sp[r].as_ref() else { continue };
-                // (cabins go round at the stop, so nothing of the line lies beyond it)
-                let Some(&last) = s.path.last().filter(|&&p| !net.edge_kind[path_edge(p) as usize].spec().ring) else { continue };
+                let Some(&last) = s.path.last() else { continue };
                 let other_first = sp[1 - r].as_ref().and_then(|o| o.path.first().copied());
                 let terminal = other_first.is_none_or(|of| net.path_nodes(last).1 != net.path_nodes(of).0 || net.turns_back(last, of));
                 if !terminal {
                     continue;
                 }
                 let stop = net.path_nodes(last).1;
-                let (entries, windows) = end_walk(net, last, end_window[r], stop);
+                let ring = net.edge_kind[path_edge(last) as usize].spec().ring;
+                let (entries, windows) = end_walk(net, last, end_window[r], stop, if ring { CABIN_ROUND_M } else { net.platform_len(stop) as f64 / 2.0 });
                 let mut branch: Option<u32> = None;
                 let mut entry_idx = 0u32;
                 let term_faded = if end_faded[r] { LINE_FADED } else { 0 };
+                let first_row = routed.len();
                 for (p, window) in entries.into_iter().zip(windows) {
                     let Some(t) = net.piece_tracks(path_edge(p)).find(|&t| net.track(t).key == path_key(p)) else { continue };
                     let b_id = *branch.get_or_insert_with(|| {
@@ -1164,6 +1221,34 @@ pub(super) fn line_polylines_by<'a>(
                     }
                     routed.push(LineRow { rail, frame: None, run: r as u32, entry: entry_idx, window, dir: path_dir(p), flags, app_entry: -1, stretch: end_stretch[r], nodes, branch: b_id as i32 });
                     entry_idx += 1;
+                }
+                if ring {
+                    let back: Vec<LineRow> = routed[first_row..].iter().filter_map(|q| {
+                        let t = net.piece_tracks(q.rail.e).find(|&t| net.track(t).key != q.rail.key)?;
+                        Some(LineRow { rail: net.track_rail(t), dir: 1 - q.dir, branch: next_branch as i32, ..q.clone() })
+                    }).collect();
+                    next_branch += 1;
+                    if let (Some(out), Some(home)) = (routed.last().filter(|_| routed.len() > first_row).cloned(), back.last()) {
+                        // its cabins go on the way its run ends, where a cable that turns at the stop does not
+                        let (a, b) = end_window[r];
+                        let (s, back_s) = if path_dir(last) == 0 { (b, (b - CABIN_ROUND_M).max(a)) } else { (a, (a + CABIN_ROUND_M).min(b)) };
+                        let mut rails = net.piece_tracks(path_edge(last)).map(|t| net.track_rail(t));
+                        let (one, two) = (rails.next().unwrap(), rails.next().unwrap());
+                        let (stop_mid, from) = (between(&one, &two, s).0, between(&one, &two, back_s).0);
+                        let len = (stop_mid[0] - from[0]).hypot(stop_mid[1] - from[1]).max(1e-9);
+                        let on = [0, 1].map(|k| (stop_mid[k] - from[k]) / len);
+                        let end = out.ends().1;
+                        let (mid, side) = between(&out.rail, &home.rail, end);
+                        let way = out.rail.tangent(end, if out.dir == 0 { 1.0 } else { -1.0 });
+                        if (on[0] * way[1] - on[1] * way[0]).abs() < 0.02 {
+                            rounds.push((out, round_end(mid, side, on, 0.0)));
+                            routed.extend(back);
+                        } else {
+                            let r = side[0].hypot(side[1]).copysign(on[1] * side[0] - on[0] * side[1]);
+                            rounds.push((out, round_end(stop_mid, [on[1] * r, -on[0] * r], on, CABIN_ROUND_M)));
+                            routed.truncate(first_row);
+                        }
+                    }
                 }
             }
         }
@@ -1248,6 +1333,10 @@ pub(super) fn line_polylines_by<'a>(
                 }
             }
             q.put(l, sflags, -1, first, count, &mut rows);
+        }
+        for (q, round) in rounds {
+            q.put(l, q.flags | LINE_STROKE | LINE_ROUND, -1, pts.len() / LINE_PT_STRIDE, round.len(), &mut rows);
+            pts.extend(round.iter().flatten());
         }
     }
     packed(rows, LINE_STRIDE, pts)

@@ -436,6 +436,7 @@ fn t4485_monorail_cars_are_a_fleet_of_their_own() {
 /// A cable's cabins turn onto the other track at both ends, need no crossover, and run as close as their gap allows.
 #[test]
 fn t7883_cabins_go_round_at_both_ends() {
+    use crate::track::wasm::polylines::{LINE_PT_STRIDE, LINE_ROUND, LINE_STRIDE, PT_STRIDE, RAIL_ROUND, RAIL_STRIDE};
     use crate::track::wasm::service::{HELD_CAP, HELD_LIMIT};
     use crate::track::wasm::test_util::meta_phases;
     let up = |x: f64, y: f64| [0.0, 0.0, x, y, 1.0];
@@ -495,6 +496,39 @@ fn t7883_cabins_go_round_at_both_ends() {
         assert_eq!((a.w.svc.lines[id as usize].trains, a.line_row_headways(id)), (cabins, vec![12; 3]), "{shape}: 5 s runs as 12");
         assert!(a.w.net.line_tph[id as usize].iter().all(|&t| t <= 300.0), "{shape}: {:?}", a.w.net.line_tph[id as usize]);
 
+        // the line's color goes round 5 m past the middle of each end station, half a circle from one wire to the other, and the
+        // bare wire with it where nothing lies beyond
+        let net = &a.w.net;
+        let ground = |p: &[f64], q: &[f64]| (p[0] - q[0]).hypot(p[1] - q[1]) / crate::track::frame::merc_k(p[1]);
+        let middle = |p: &[f64], q: &[f64]| [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0];
+        let ends = stops.map(|st| {
+            let s = net.cuts_of(e).iter().find(|c| c.2 == st).unwrap().1;
+            let rails: Vec<_> = net.piece_tracks(e).map(|t| net.track_rail(t).point(s)).collect();
+            middle(&rails[0], &rails[1])
+        });
+        let round = |pts: &[f64], stride: usize| {
+            let pts: Vec<_> = pts.chunks_exact(stride).collect();
+            let (first, last, out) = (pts[0], pts[pts.len() - 1], pts[pts.len() / 2]);
+            let at = ends.iter().position(|c| ground(out, c) < 50.0).unwrap();
+            let near = |d: f64, want: f64, what: &str| assert!((d - want).abs() < 0.01, "{shape}: {what} {d} m and not {want}");
+            for p in [first, last] {
+                near(ground(p, &ends[at]), (CABIN_ROUND_M.powi(2) + 4.0).sqrt(), "from the stop to where it goes round");
+            }
+            near(ground(first, last), 4.0, "across");
+            near(ground(out, &ends[at]), CABIN_ROUND_M + 2.0, "from the stop to its far point");
+            pts.iter().for_each(|p| near(ground(p, &middle(first, last)), 2.0, "from its middle"));
+            at
+        };
+        let rounds = |buf: &[f64], stride: usize, pt: usize, first: usize, is: &dyn Fn(&[f64]) -> bool| {
+            let (rows, pts) = buf[1..].split_at(buf[0] as usize * stride);
+            let mut at: Vec<_> = rows.chunks_exact(stride).filter(|r| is(r)).map(|r| round(&pts[r[first] as usize * pt..][..r[first + 1] as usize * pt], pt)).collect();
+            at.sort_unstable();
+            at
+        };
+        assert_eq!(rounds(&a.line_polylines(), LINE_STRIDE, LINE_PT_STRIDE, 15, &|r| r[8] as u32 & LINE_ROUND != 0), [0, 1], "{shape}");
+        let bare = rounds(&a.rail_polylines(), RAIL_STRIDE, PT_STRIDE, 9, &|r| r[5] == RAIL_ROUND);
+        assert_eq!(bare, match shape { "inside the piece" => vec![], "at a joint" => vec![0], _ => vec![0, 1] }, "{shape}");
+
         let mut b = api();
         assert!(b.load(&a.save()), "{shape}");
         for game in [&a, &b] {
@@ -535,7 +569,7 @@ fn t7883_cabins_go_round_at_both_ends() {
     let towers = |a: &TrackApi, built: f64| {
         let mut at: Vec<f64> = a
             .cable_towers()
-            .chunks(5)
+            .chunks(7)
             .map(|t| {
                 assert_eq!((t[3], t[4]), (built, 1.0));
                 let (on, from) = if a.w.net.project(e, t[0], t[1]).1 < 0.1 { (e, 0.0) } else { (f, len) };
@@ -581,10 +615,143 @@ fn t7883_cabins_go_round_at_both_ends() {
         near(p.dep[1] - 1e-6, run.stop_s[1] + h);
         near(p.dep[1], run.stop_s[1] + h);
         near(p.arr[2] - 1e-6, run.len - h);
-        near(p.arr[2] + 60.0, run.len + h);
-        assert_eq!((d.last().unwrap().s, d.last().unwrap().v), (run.len + h, 0.0));
+        near(p.arr[2] + 60.0, run.len + CABIN_WAY_M + h);
+        assert_eq!((d.last().unwrap().s, d.last().unwrap().v), (run.len + CABIN_WAY_M + h, 0.0));
     }
     assert_eq!(a.phases().len() / 4, meta_phases(&a.profile_meta()));
+
+    // a line that ends where the cable turns: its color goes on the way its run came, as its cabins do, and not round the turn
+    let mut a = api();
+    a.set_cash(1e6);
+    a.set_route_kind(TrackKind::Cable as u8);
+    a.set_route_tangent(true);
+    assert_eq!(a.add_route(&[up(0.0, 0.0), up(400.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let n = a.route_end();
+    assert_eq!(a.add_route(&[[1.0, n as f64, 400.0, 0.0, 1.0], up(700.0, 300.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let west = a.w.net.edge_a[live_edges(&a)[0] as usize];
+    let stops = [(west, "West"), (n, "Bend")].map(|(n, name)| tool_station(&mut a, n, 20, name));
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &stops, 2, 2, 2, 0, 0xd7263d, "Short".into()), 0, "{}", a.issues());
+    let buf = a.line_polylines();
+    let (rows, pts) = buf[1..].split_at(buf[0] as usize * LINE_STRIDE);
+    let far: Vec<_> = rows.chunks_exact(LINE_STRIDE).filter(|r| r[8] as u32 & LINE_ROUND != 0)
+        .map(|r| &pts[(r[15] + (r[16] - 1.0) / 2.0) as usize * LINE_PT_STRIDE..][..2]).collect();
+    assert!(far.len() == 2 && far.iter().any(|p| (p[0] - 400.0 - CABIN_ROUND_M - 2.0).hypot(p[1]) < 0.5), "{far:?}");
+
+    // it runs straight from one tower or station to the next: all its turns are on 3 m and right at them, and the tower
+    // stands in the middle of the whole turn
+    let turns_at_towers = |a: &TrackApi, what: &str| {
+        let n = &a.w.net;
+        for e in live_edges(a) {
+            let fit = n.fit_shape(&n.edge_vertices(e));
+            let ends = [n.edge_a[e as usize], n.edge_b[e as usize]].map(|n_| (n.node_x[n_ as usize], n.node_y[n_ as usize]));
+            assert!(fit.radius.iter().all(|&r| r == 0.0 || (2.9..3.1).contains(&r)), "{what}: {:?}", fit.radius);
+            let mut s = 0.0;
+            for p in &fit.pieces {
+                for at in [s, s + p.len].into_iter().filter(|_| p.k != 0.0) {
+                    let (x, y, _) = crate::track::geom::pos_at(&fit.pieces, at);
+                    assert!(ends.iter().any(|n| (x - n.0).hypot(y - n.1) < 7.0), "{what}: a turn {at} m along {}", fit.len);
+                }
+                s += p.len;
+            }
+        }
+    };
+    let tower_at = |a: &TrackApi, x: f64, y: f64, what: &str| -> [f64; 2] {
+        let all = a.cable_towers();
+        let near: Vec<_> = all.chunks(7).filter(|t| (t[0] - x).hypot(t[1] - y) < 6.0).collect();
+        assert_eq!(near.len(), 1, "{what}: {near:?}");
+        [near[0][5].to_degrees() * 2.0, near[0][6]]
+    };
+    for kmh in [21.6, 160.0] {
+        for deg in [0.0f64, 0.2, 1.0, 3.0, 30.0, 90.0, 150.0, -90.0] {
+            for north in [false, true] {
+                let what = format!("{deg} degrees at {kmh} km/h, far north {north}");
+                let mut a = api();
+                if north {
+                    a.w = crate::track::world::TrackWorld::new(Network::new_in(crate::track::frame::FrameKind::Merc, 10.0, 47.0, true));
+                }
+                a.set_cash(1e6);
+                a.set_route_kind(TrackKind::Cable as u8);
+                a.set_route_tangent(true);
+                a.set_design_speed(kmh);
+                assert_eq!(a.add_route(&[up(0.0, 0.0), up(280.0, 0.0)].concat(), &[], 2, false), 0, "{what}: {}", a.issues());
+                let n = a.route_end();
+                let (s, c) = deg.to_radians().sin_cos();
+                assert_eq!(a.add_route(&[[1.0, n as f64, 280.0, 0.0, 1.0], up(280.0 + 280.0 * c, 280.0 * s)].concat(), &[], 2, false), 0, "{what}: {}", a.issues());
+                turns_at_towers(&a, &what);
+                let [turn, r] = tower_at(&a, 280.0, 0.0, &what);
+                assert!((turn - deg).abs() < 2.0, "{what}: the tower's bend is {turn}");
+                assert!(if deg == 0.0 { r == 0.0 } else { (2.9..3.1).contains(&r) }, "{what}: {r} m");
+                assert_eq!(a.move_node(n, 260.0, 60.0), 0, "{what}: {}", a.issues());
+                turns_at_towers(&a, &format!("{what}, dragged"));
+                let way = |x: f64, y: f64| y.atan2(x).to_degrees();
+                let bend = way(20.0 + 280.0 * c, 280.0 * s - 60.0) - way(260.0, 60.0);
+                let [turn, _] = tower_at(&a, 260.0, 60.0, &what);
+                assert!((turn - bend).abs() < 3.0, "{what}, dragged: the tower's bend is {turn} and not {bend}");
+                // any corner of its turn is dragged for the tower, and taking one out leaves it there
+                assert_eq!(a.undo(), 0);
+                let e = live_edges(&a).into_iter().find(|&e| a.w.net.edge_a[e as usize] == n).unwrap();
+                let pis: Vec<[f64; 3]> = a.w.net.edge_data(e).unwrap().pis.iter().map(|p| [p.x, p.y, p.radius]).collect();
+                assert_eq!(pis.len(), if deg == 0.0 { 0 } else if deg.abs() > 45.0 { 2 } else { 1 }, "{what}");
+                for k in 0..pis.len() {
+                    let mut to = pis.clone();
+                    (to[k][0], to[k][1]) = (to[k][0] + 15.0, to[k][1] + 40.0);
+                    assert_eq!(a.set_edge_pis(e, &to.concat()), 0, "{what}, corner {k}: {}", a.issues());
+                    turns_at_towers(&a, &format!("{what}, corner {k} dragged"));
+                    tower_at(&a, 295.0, 40.0, &what);
+                    assert_eq!(a.undo(), 0);
+                    to = pis.clone();
+                    to.remove(k);
+                    assert_eq!(a.set_edge_pis(e, &to.concat()), 0, "{what}, corner {k} out: {}", a.issues());
+                    tower_at(&a, 280.0, 0.0, &what);
+                    assert_eq!(a.undo(), 0);
+                }
+                // two towers close together keep one each
+                let tip = a.w.net.edge_b[e as usize];
+                let turn = if deg > 0.0 { -200.0 } else { 200.0 };
+                assert_eq!(a.add_route(&[[1.0, tip as f64, 280.0 + 280.0 * c, 280.0 * s, 1.0], up(280.0 + 280.0 * c - turn * s, 280.0 * s + turn * c)].concat(), &[], 2, false), 0, "{what}: {}", a.issues());
+                assert_eq!(a.move_node(tip, 280.0 + 30.0 * c, 30.0 * s), 0, "{what}: {}", a.issues());
+                turns_at_towers(&a, &format!("{what}, close"));
+                for (x, y) in [(280.0, 0.0), (280.0 + 30.0 * c, 30.0 * s)] { tower_at(&a, x, y, &format!("{what}, close")); }
+            }
+        }
+    }
+
+    // at a constructed end no tower can move: the wire turns there to the dragged corner, whichever it was, and takes a tower there
+    for deg in [90.0f64, 150.0] {
+        for k in 0..2 {
+            let mut a = api();
+            a.set_cash(1e6);
+            a.set_route_kind(TrackKind::Cable as u8);
+            a.set_route_tangent(true);
+            assert_eq!(a.add_route(&[up(0.0, 0.0), up(280.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+            let n = a.route_end();
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            let (s, c) = deg.to_radians().sin_cos();
+            assert_eq!(a.add_route(&[[1.0, n as f64, 280.0, 0.0, 1.0], up(280.0 + 280.0 * c, 280.0 * s)].concat(), &[], 2, false), 0, "{}", a.issues());
+            let e = live_edges(&a).into_iter().find(|&e| a.w.net.edge_a[e as usize] == n).unwrap();
+            // a wide curve of an old save has one tower, in its middle
+            let new = a.w.net.edge_data(e).unwrap();
+            let mut old = new.clone();
+            let leg = 33.0 * (deg / 4.0).to_radians().tan();
+            let (sh, ch) = (deg / 2.0).to_radians().sin_cos();
+            let mid = (280.0 + leg + leg * ch, leg * sh);
+            old.pis = vec![Corner::new(280.0 + leg, 0.0, 33.0), Corner::new(mid.0 + leg * ch, mid.1 + leg * sh, 33.0)];
+            a.w.apply(crate::track::wasm::test_util::from_old_save(e, old)).unwrap();
+            let [turn, r] = tower_at(&a, mid.0, mid.1, "wide");
+            assert!(turn > deg - 1.0 && r > 20.0, "{deg}: {turn} on {r}");
+            assert_eq!(a.cable_towers().chunks(7).filter(|t| t[5] != 0.0).count(), 1);
+            a.w.apply(crate::track::wasm::test_util::from_old_save(e, new)).unwrap();
+
+            let mut pis: Vec<[f64; 3]> = a.w.net.edge_data(e).unwrap().pis.iter().map(|p| [p.x, p.y, p.radius]).collect();
+            assert_eq!(pis.len(), 2);
+            (pis[k][0], pis[k][1]) = (pis[k][0] + 15.0, pis[k][1] + 40.0);
+            assert_eq!(a.set_edge_pis(e, &pis.concat()), 0, "{deg}, corner {k}: {}", a.issues());
+            let bends: Vec<_> = a.cable_towers().chunks(7).filter(|t| t[5] != 0.0).map(|t| (t[0], t[1])).collect();
+            let at = |x: f64, y: f64| bends.iter().any(|b| (b.0 - x).hypot(b.1 - y) < 6.0);
+            assert!(bends.len() == 2 && at(280.0, 0.0) && at(pis[k][0], pis[k][1]), "{deg}, corner {k}: {bends:?}");
+        }
+    }
 
     let (b, l) = four_minute_line();
     let ls = &b.w.svc.lines[l as usize];

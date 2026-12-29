@@ -24,7 +24,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 }
 
 const line = (y: number) => Float64Array.of(0, y, 0, 100, y, 0);
-const rails = (...ys: number[]): PlaneRails => ({ tracks: ys.map(line), keys: ys.map((_, i) => i), order: ys.map((_, i) => i), leads: [], leadBuilt: [], leadClose: [], leadEnd: [] });
+const rails = (...ys: number[]): PlaneRails => ({ tracks: ys.map(line), keys: ys.map((_, i) => i), order: ys.map((_, i) => i), leads: [], leadBuilt: [], leadClose: [], leadEnd: [], rounds: [] });
 const edge = (id: number, built: boolean) => ({ id, a: 0, b: 1, tracks: 2, built, lengthM: 100 });
 const base = { edges: [edge(1, true), edge(2, false), edge(3, true)], nodes: new Map(), lines: [] };
 const world = (more: object) => ({ ...base, ...more }) as unknown as WorldView;

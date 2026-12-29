@@ -107,6 +107,7 @@ fn render_ts() -> String {
     writeln!(out, "export const HAND_STATION_REACH_M = {};", crate::track::bus::HAND_STATION_REACH_M).unwrap();
     writeln!(out, "export const HAND_TRY_STOP_M = {};\nexport const HAND_TRY_START_M = {};\nexport const HAND_TRY_STATION_M = {};",
         crate::track::bus::HAND_TRY_STOP_M, crate::track::bus::HAND_TRY_START_M, crate::track::bus::HAND_TRY_STATION_M).unwrap();
+    writeln!(out, "export const CABLE_ROUND = {{ straightM: {}, radiusM: {} }} as const;", crate::track::params::CABIN_ROUND_M, crate::track::params::TRACK_PITCH_M / 2.0).unwrap();
     writeln!(out, "export const PLATFORM_M = {PLATFORM_M};\nexport const STOP_SPACING = {{ km: {KM:?}, mi: {MI:?} }} as const;").unwrap();
     bus_figures(&mut out);
     out

@@ -1,5 +1,6 @@
-// Leaf CPU/GPU train-evaluation twins (`phaseAt`, `profileS`, `turnAt`, `lineAt`, `bendAt`, `trainFrame`, `TRAIN_EVAL_GLSL`).
-// Imports only `profiles.ts` at runtime so `rendererShaders.ts` and `networkEval.ts` can both import it without a cycle.
+// Leaf CPU/GPU train-evaluation twins (`phaseAt`, `profileS`, `roundEnd`, `lineAt`, `bendAt`, `trainFrame`, `TRAIN_EVAL_GLSL`).
+// Imports only `profiles.ts` and `trackSpecs.ts` at runtime so `rendererShaders.ts` and `networkEval.ts` can both import it without a cycle.
+import { CABLE_ROUND } from "../game/trackSpecs";
 import type { NetworkBuffers } from "./networkTypes";
 import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, PROFILE_VARS, SLOTS, TRAIN_TIME_EPS_S, metaAt, metaLines, pathLength, phaseCount, phaseFirst, profileLine, profileRun, type ProfileMeta } from "./profiles";
 
@@ -14,9 +15,22 @@ export function phaseAt(n: NetworkBuffers, first: number, count: number, tau: nu
   return lo;
 }
 
-/** How far before a run's end a cabin starts to go round to the other cable, m: half a circle between cables 4 m apart
- * takes this much either side at an even speed. */
-const TURN_M = 3.14;
+const { straightM: STRAIGHT_M, radiusM: RADIUS_M } = CABLE_ROUND;
+/** The way round an end, m (the sim's `CABIN_WAY_M`). */
+const WAY_M = 2 * STRAIGHT_M + Math.PI * RADIUS_M;
+
+/** Where a cabin `past` m beyond its run's end is on its way round to the other wire, as it is drawn (the sim's `round_end`):
+ * `along` m from the end of its run (0 or less), then `ahead` m on in the run's last direction, `side` times its own rail's
+ * distance from the middle (1, down to -1 on the other wire), and turned by `angle` towards that wire. */
+export interface RoundEnd { along: number; ahead: number; side: number; angle: number }
+export function roundEnd(past: number): RoundEnd {
+  const angle = Math.max(0, Math.min(Math.PI, (past - STRAIGHT_M) / RADIUS_M));
+  return {
+    along: Math.min(0, past) - Math.max(0, past - WAY_M),
+    ahead: Math.max(0, Math.min(STRAIGHT_M, past, WAY_M - past)) + RADIUS_M * Math.sin(angle),
+    side: Math.cos(angle), angle,
+  };
+}
 
 /** A cabin's run goes on past its end, where it comes back on the other cable (the sim's `LineSvc::drawn_phases`); no
  * other vehicle's does. */
@@ -43,17 +57,14 @@ export function profileS(n: NetworkBuffers, profile: number, tau: number): numbe
   const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row);
   if (!count) return 0;
   const len = pathLength(n.meta, row), s = phaseS(n, first, count, tau);
-  if (!goesRound(n, first, count, len)) return Math.max(0, Math.min(len, s));
-  const e = Math.abs(len - s);
-  return len - (e > TURN_M ? e : TURN_M / 2 + e * e / (2 * TURN_M));
+  return goesRound(n, first, count, len) ? len + roundEnd(s - len).along : Math.max(0, Math.min(len, s));
 }
 
-/** What a train's distance to its own rail is multiplied by: 1, and for a cabin going round an end down to -1, the other
- * cable's. */
-export function turnAt(n: NetworkBuffers, profile: number, tau: number): number {
+/** Where a cabin past its run's end is (`roundEnd`), null for a train on its run. */
+export function roundAt(n: NetworkBuffers, profile: number, tau: number): RoundEnd | null {
   const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row), len = pathLength(n.meta, row);
-  if (!count || !goesRound(n, first, count, len)) return 1;
-  return Math.sin(Math.PI / 2 * Math.max(-1, Math.min(1, (len - phaseS(n, first, count, tau)) / TURN_M)));
+  const past = count && goesRound(n, first, count, len) ? phaseS(n, first, count, tau) - len : 0;
+  return past > 0 ? roundEnd(past) : null;
 }
 
 /** The sample segment of a line (two or more samples) that offset `d` along run 0 is on: its first
@@ -122,7 +133,7 @@ export function trainFrameInto<T extends { geo: number; gr: number; d: number }>
   return out;
 }
 
-/** GLSL twin of `lineAt`/`bendAt` and `phaseAt`/`profileS`/`trainFrameInto` (`TRAIN_VS` and `PROBE_VS`). */
+/** GLSL twin of `roundEnd`, `lineAt`/`bendAt` and `phaseAt`/`profileS`/`trainFrameInto` (`TRAIN_VS` and `PROBE_VS`). */
 export const TRAIN_EVAL_GLSL = (texW: number, linesW: number) => `
 /** The point at distance d (m) along run 0 of a line (L from the line table). */
 vec3 sampleAt(int i) {
@@ -148,6 +159,13 @@ vec3 lineAt(vec4 L, float d) {
     p += mix(a, b, u - float(j));
   }
   return p;
+}
+
+/** \`roundEnd\`: along, ahead, side, angle. */
+vec4 roundEnd(float past) {
+  float angle = clamp((past - ${STRAIGHT_M.toFixed(1)}) / ${RADIUS_M.toFixed(1)}, 0.0, ${Math.PI});
+  float ahead = clamp(min(past, ${WAY_M} - past), 0.0, ${STRAIGHT_M.toFixed(1)}) + ${RADIUS_M.toFixed(1)} * sin(angle);
+  return vec4(min(0.0, past) - max(0.0, past - ${WAY_M}), ahead, cos(angle), angle);
 }
 
 /** The train's distance along run 0 of its line now; false if it is not on the track. */
@@ -177,11 +195,9 @@ bool trainDist(out vec4 L, out float d, out int line, out float runLen) {
   if (p.w < 0.0) tt = min(tt, p.z / -p.w);
   float s = p.y + p.z * tt + 0.5 * p.w * tt * tt;
   if (texelFetch(u_phases, tc(int(M.x + M.y) - 1, ${texW}), 0).y > M.w) {
-    // (\`turnAt\`)
-    float e = M.w - s;
-    g_turn = sin(1.5707963 * clamp(e / ${TURN_M}, -1.0, 1.0));
-    e = abs(e);
-    s = M.w - (e > ${TURN_M} ? e : 0.5 * ${TURN_M} + e * e * ${1 / (2 * TURN_M)});
+    vec4 way = roundEnd(s - M.w);
+    g_round = way.yzw;
+    s = M.w + way.x;
   } else s = clamp(s, 0.0, M.w);
   if (lo > int(M.x) && lo < int(M.x + M.y) - 1) {
     vec4 p1 = texelFetch(u_phases, tc(lo + 1, ${texW}), 0);

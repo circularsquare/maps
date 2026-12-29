@@ -137,6 +137,7 @@ impl TrackApi {
             Some((ex, oa, ob, joined))
         };
         let min_r = draw::route_min_radius(self.route_kind_of(tracks), tracks, self.route_pitch);
+        let cap = self.route_kind_of(tracks).lay_radius(self.route_cap);
         // a start on the track meets it there, which is no crossing
         let crosses = |route: &[Pi]| route_crosses(route, &f.pieces, scaled, if da <= gap / 2.0 { gap } else { 0.0 });
         let find_stored = || -> Result<(Vec<Pi>, (f64, f64), (f64, f64)), BesideEnds> {
@@ -161,7 +162,7 @@ impl TrackApi {
                     let mut route = vec![Pi::new(a.0, a.1, 0.0, level)];
                     route.extend(ex.iter().map(|p| Pi { level, ..*p }));
                     route[1].radius = 0.0;
-                    let g = geom::fit_capped(&route, scaled, self.route_cap);
+                    let g = geom::fit_capped(&route, scaled, cap);
                     if (!g.issues.is_empty() || !g.clamped.is_empty()) && t > 0 || crosses(&route) {
                         continue;
                     }
@@ -208,7 +209,7 @@ impl TrackApi {
                     let mut route = vec![Pi::new(a.0, a.1, 0.0, level)];
                     route.extend(ex.iter().map(|p| Pi { level, ..*p }));
                     route[1].radius = 0.0;
-                    let g = geom::fit_min(&route, scaled, self.route_cap, min_r);
+                    let g = geom::fit_min(&route, scaled, cap, min_r);
                     if !g.issues.is_empty() || !g.clamped.is_empty() || crosses(&route) {
                         continue;
                     }
@@ -224,7 +225,7 @@ impl TrackApi {
                         let mut route0 = vec![Pi::new(a.0, a.1, 0.0, level)];
                         route0.extend(ex0.iter().map(|p| Pi { level, ..*p }));
                         route0[1].radius = 0.0;
-                        if !crosses(&route0) && geom::fit_capped(&route0, scaled, self.route_cap).radius[1] > r_join {
+                        if !crosses(&route0) && geom::fit_capped(&route0, scaled, cap).radius[1] > r_join {
                             return None;
                         }
                     }

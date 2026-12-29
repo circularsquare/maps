@@ -148,10 +148,10 @@ and follows the blueprint width on planned single and double track.
 - Monorail has a beam 60% of regular track's width and a round pillar dot every 30 m. The dots fade as their spacing falls from five track widths to 2.5. On built track in Line and Traffic views the dot also tints the casing, staying inside regular track's outline.
 - A cable car's track is always double and draws as two thin cables: the monorail's beam at 0.3 of regular track's width,
   without the pillar dots. A line on it is half a line's width. A tower stands at each end and bend, including straight joins.
-  Corners less than 40 m apart along a piece form one bend with a tower at its midpoint. A bend within 40 m
-  of a joined end takes the place of the nearer end's tower. Extra towers divide gaps evenly to keep them at most
+  Curves the same way round that follow each other form one bend with a tower at its midpoint. A bend that starts at
+  a joined end takes the place of that end's tower. Extra towers divide gaps evenly to keep them at most
   300 m apart. A station replaces towers within 15 m of the stop. Towers appear once the piece is placed and hide with the mode.
-  Each tower has a bar across the cables and a white dot in the middle. The thicker parts on the cables shorten as the
+  Each tower has a bar across the cables and a white dot in the middle. The thicker parts on the cables follow them round the tower's bend and shorten as the
   cables draw closer together (`cable_towers` in the simulation, `M_TOWER` in `map/gradeMarks.ts`). They fade as 300 m gets from
   five tower widths down to 2.5, and are blue while planned. No pointer finds a tower.
 - Maglev track has regular width. A single stroke has a pale middle up to 70% of its width, with at least one device pixel
@@ -284,7 +284,7 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
   fatter than the sides, so curves made of short segments do not pinch the gap. All casings
   draw before any colour, giving one outline. Each band is drawn square to the path
   between its shifted ends, so it keeps its width as it crosses the bundle.
-  Line and track strokes drop points closer than 8 plane m to the last one kept (`MIN_SEG_M`).
+  Line and track strokes drop points closer than 8 plane m to the last one kept (`MIN_SEG_M`; 0.1 on a cable, `CABLE_MIN_SEG_M`).
   The last point stays, moving the segment before it if too close.
 - **Traffic** takes a second set of places (`NetworkRenderer.placeLook`). Each slot is as wide as
   its line's riders on that stretch between stops, so a trunk is the sum of its lines. A click
@@ -728,8 +728,13 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   A click on any car selects the train unless a higher layer such as a station takes it (see [Picking](#picking)).
 - **Cable cars** [T-7883]: a cabin is a rounded square, 0.7 of a train's width (3 m once that is wider), filled by its
   share of the 10 seats in one band (3 riders fill 30%, full has a red edge). Cabins are drawn only from zoom 14, where trains show their cars; further out they would run together. A
-  cabin creeps through each station and, at the last one, goes round to the other cable in a half circle. It turns at the
-  platform's middle, where the line's color ends on both cables. Zooming out past 14 ends following a cabin.
+  cabin creeps through each station. At a line's last one it runs 5 m past the platform's middle, goes round to the other
+  cable in a half circle and comes back (`CABLE_ROUND`; `round_end` in the simulation, `roundEnd` in `map/trainEval.ts`),
+  and the line's color goes round with it. The bare cable does the same at a station with nothing beyond it. The half circle
+  shows once the two cables are drawn apart. Where a line ends at a station the cable turns in, its color and cabins go
+  straight on off the cable for it. Zooming out past 14 ends following a cabin.
+  A cable station's box is a square with round corners, 0.42 of its half width, and no gray platforms (`stationLook`, `cornerOf`).
+  It stays straight where the cable turns in it, from one end of the platform towards the other (`spanBox`).
 - **On its own track** [T-6201]. Each sample and bend point gives the train's rail position. On paired tracks
   it gives the middle and signed distance to the rail instead, so a mirrored return can use the same row
   with the opposite sign. At a reversal on the same rail the path stays on that rail.

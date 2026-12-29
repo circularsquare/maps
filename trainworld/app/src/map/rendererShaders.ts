@@ -14,7 +14,7 @@ import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
 import { TRAIN_EVAL_GLSL } from "./trainEval";
 import { TRAIN_ROW_GLSL } from "./terminalBays";
-import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
+import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, CORNER_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_RUN } from "./profiles";
 import { BARE_PILLAR_TINT, BEAM_K, BUSWAY_FADE_PX, CABLE_K, CABLE_WIDTH, PAIR_XO_CAS, PAIR_XO_FADE, PILLAR_FADE_WIDTHS, PILLAR_RIM_TINT, PILLAR_TINT, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_SPREAD_GLSL, LINE_WIDTH_GLSL, TRACK_K, TRAFFIC_WIDTH_GLSL, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "./strokeWidth";
 import { DIRECTION_GLSL } from "./directionColour";
@@ -598,11 +598,11 @@ void main() {
   if (pairXo && lm < 2) {
     // Open only past the pair's white casing (~0.14 * u_width.x per side) and fade over ~0.3 * u_width.x so colour appears with master's grey crossover in both views.
     float casHalf = casing ? 0.0 : ${PAIR_XO_CAS} * u_width.x;
-    float g0 = strokeEnd(pairLane0, narrowed0).innerGap - casHalf;
-    float g1 = strokeEnd(pairLane1, narrowed1).innerGap - casHalf;
+    float g0 = strokeEnd(pairLane0, narrowed0).innerGap - casHalf, g1 = strokeEnd(pairLane1, narrowed1).innerGap - casHalf;
     float xo0 = smoothstep(${PAIR_XO_FADE[0]} * u_width.x, ${PAIR_XO_FADE[1]} * u_width.x, g0);
     float xo1 = smoothstep(${PAIR_XO_FADE[0]} * u_width.x, ${PAIR_XO_FADE[1]} * u_width.x, g1);
     if (max(xo0, xo1) <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (cable) xo0 = xo1 = 1.0; // its way round, not a crossover: half faded, its short curve would look darker than its straights
     v_alpha *= clamp(mix(xo0, xo1, u), 0.0, 1.0);
     solid = min(solid, min(xo0, xo1));
   }
@@ -1016,6 +1016,7 @@ flat out float v_lane;   // 1 on double track: a platform each side of its two t
                          // a one-platform station (T-3332, T-5891): +3 or -3, its platform's side
 flat out vec2 v_bulge;   // a one-platform station's bulge: how far it sticks out and its half length, px, 0 none
 flat out float v_tracks; // the middle of its tracks across from its drawn box's middle, px
+flat out float v_corner; // how far its box's corners are rounded, px
 uniform highp int u_hot_st[${HOT_STATIONS}]; // the hovered stations (T-730), u_hot_n of them
 uniform highp int u_hot_n;
 flat out float v_hot;
@@ -1025,6 +1026,7 @@ flat out float v_hot;
 ${CENTRE_VARS("out")}
 ${CENTRE_GLSL}
 ${BOX_HW_GLSL}
+${CORNER_GLSL}
 ${DOT_GLSL}
 ${CENTRE_AT_GLSL}
 ${ANNEX_GLSL}
@@ -1075,6 +1077,7 @@ void main() {
   float hw = 0.5 * (posSide + neg);
   vec2 boxOrigin = cs - across * (0.5 * (posSide - neg));
   v_tracks = a_tracks * perLoc - 0.5 * (posSide - neg);
+  v_corner = cornerOf(flags, hw);
   float hl = max(len, hw);
   // zoomed out every station is its own dot at its platform's middle (T-313)
   if (!boxes) v_dot = dotRadius(flags, u_radius, u_line, u_ring, u_pixel);
@@ -1150,6 +1153,7 @@ void main() {
       xh = l + 1.0;
       v_lane = 0.0;
       v_bulge = vec2(0.0);
+      v_corner = 0.0;
       v_crowd = vec4(vec2(max(a_crowd.x, a_crowd.y)), vec2(max(a_crowd.z, a_crowd.w)));
     }
   }
@@ -1181,6 +1185,7 @@ flat out vec4 v_scr;
 flat out float v_lane;
 flat out vec2 v_bulge;
 flat out float v_tracks;
+flat out float v_corner;
 uniform highp int u_hot_st[${HOT_STATIONS}]; // the bridges between hovered stations (T-730)
 uniform highp int u_hot_n;
 flat out float v_hot;
@@ -1193,6 +1198,7 @@ void main() {
   v_lane = 0.0;
   v_bulge = vec2(0.0);
   v_tracks = 0.0;
+  v_corner = 0.0;
   v_scr = vec4(1.0, 0.0, 0.0, 1.0);
   v_crowd = vec4(0.0);
   v_alpha = a_bflag.y > 0.5 ? 0.6 : 1.0;
@@ -1241,6 +1247,7 @@ flat in vec4 v_scr;
 flat in float v_lane;
 flat in vec2 v_bulge;
 flat in float v_tracks;
+flat in float v_corner;
 flat in float v_hot;
 ${CENTRE_VARS("in")}
 ${CENTRE_GLSL}
@@ -1254,11 +1261,11 @@ void main() {
     ${qFill((j) => `v_inst < 0 ? vec2(-v_size.x + 2.0 * v_size.x * ${j}.0 / ${(PLATFORM_POINTS - 1).toFixed(1)}, 0.0) : centrePoint(v_inst, ${j}, v_at.xy, v_at.zw, v_scr.xz, v_scr.yw)`)}
     f = polyFrame(v_p, q);
   }
-  float d = v_dot > 0.0 ? length(v_p) - v_dot : boxSdf(f, v_size.xy);
+  float d = v_dot > 0.0 ? length(v_p) - v_dot : boxSdf(f, v_size.xy, v_corner);
   // T-3332: the bulge on a one-platform station's side, a box from the box's far edge out
   if (v_dot <= 0.0 && v_bulge.x > 0.0) {
     float bl = v_bulge.y;
-    d = min(d, boxSdf(vec2(f.x, f.y - sign(v_lane) * 0.5 * v_bulge.x), vec2(bl, v_size.y + 0.5 * v_bulge.x)));
+    d = min(d, boxSdf(vec2(f.x, f.y - sign(v_lane) * 0.5 * v_bulge.x), vec2(bl, v_size.y + 0.5 * v_bulge.x), 0.0));
   }
   float inner = clamp(0.5 - d - u_ring, 0.0, 1.0);
   // T-1416, T-1527: a terminal's buffer stop, the platform's -axis end where the track ends, is a
@@ -1268,7 +1275,7 @@ void main() {
   float cap = terminal ? ${TERMINAL_CAP.toFixed(2)} * u_ring : u_ring;
   if (terminal) {
     inner *= clamp(f.x + v_size.x - cap + 0.5, 0.0, 1.0);
-    d = min(d, boxSdf(vec2(f.x + v_size.x - 0.5 * cap, f.y), vec2(0.5 * cap, v_size.y + ${TERMINAL_EAR.toFixed(2)} * u_ring)));
+    d = min(d, boxSdf(vec2(f.x + v_size.x - 0.5 * cap, f.y), vec2(0.5 * cap, v_size.y + ${TERMINAL_EAR.toFixed(2)} * u_ring), 0.0));
   }
   float outer = clamp(0.5 - d, 0.0, 1.0);
   if (u_layer == 0) {
@@ -1536,9 +1543,10 @@ void main() {
     ${Array.from({ length: QV }, (_, i) => `vec4 t${i} = texelFetch(u_shapes, ivec2(k + ${3 + i}, 0), 0);`).join("\n    ")}
     ${qFill((j) => `t${j >> 1}.${j & 1 ? "zw" : "xy"}`)}
     vec2 pf = polyFrame(vec2(dot(r, a.zw), dot(r, b.xy)), q);
-    d = min(d, boxSdf(pf, b.zw));
+    // (the last point's texel has room for how far its corners are rounded)
+    d = min(d, boxSdf(pf, b.zw, t${QV - 1}.z));
     // T-3332: a one-track station's bulge: its middle across (y), half length (z), half width (w)
-    if (c2.w > 0.0) d = min(d, boxSdf(vec2(pf.x, pf.y - c2.y), c2.zw));
+    if (c2.w > 0.0) d = min(d, boxSdf(vec2(pf.x, pf.y - c2.y), c2.zw, 0.0));
   }
   float line = clamp(u_outline + 0.5 - d, 0.0, 1.0);
   float t = clamp((d - u_outline) / u_glow, 0.0, 1.0);
@@ -1571,8 +1579,9 @@ ivec2 tc(int i, int w) { return ivec2(i % w, i / w); }
 float g_stand = -1.0;
 // set by trainDist: a return run drawn along its own way back (T-3250), as a run 0 of its own row
 bool g_own = false;
-// set by trainDist: what a train's distance to its own rail is multiplied by, 1 but for a cabin going round an end (\`turnAt\`)
-float g_turn = 1.0;
+// set by trainDist: how far ahead of its run's end a train is, what its distance to its own rail is multiplied by, and how far it
+// has turned: none but for a cabin going round an end (\`roundEnd\`)
+vec3 g_round = vec3(0.0, 1.0, 0.0);
 ${TRAIN_EVAL_GLSL(TEX_W, LINES_W)}
 ${TRAIN_ROW_GLSL(TEX_W, LINES_W)}`;
 
@@ -1637,7 +1646,7 @@ int g_run = 0;
 
 // from its own rail (\`side\`) over to its line's stroke (\`lb.y\`) as the line narrows into a slot
 float shiftAt(vec2 lb, float share, float side, float pxm) {
-  return mix((g_run == 0 ? side : -side) * g_turn, lb.y, share * u_place_closed) * pxm;
+  return mix((g_run == 0 ? side : -side) * g_round.y, lb.y, share * u_place_closed) * pxm;
 }
 
 void main() {
@@ -1673,8 +1682,8 @@ void main() {
   int prof = int(a_trip.x + 0.5);
   int run = (prof / ${PROFILES_PER_RUN}) % 2;
   g_run = g_own ? 0 : run;
-  // T-3053: at a through end it stands with its middle at the stop, so up to half its length past the line's end
-  float centre = trainCentre(d, L.z, g_run, a_bay, totalM);
+  // T-3053: at a through end it stands with its middle at the stop, so up to half its length past the line's end; a cabin goes on there
+  float centre = trainCentre(d, L.z, g_run, a_bay, cabin ? 0.0 : totalM);
   d = centre;
   float offsetM = u_detail ? (float(car) + 0.5) * pitchM - totalM * 0.5 : 0.0;
   float carD = u_detail ? centre + offsetM : d;
@@ -1705,7 +1714,7 @@ void main() {
   // Heading along the chord between the train's two real ends (as its bogies sit on the track), not
   // the sample segment under its centre, which turns in steps on curves (T-047). Its real length, never
   // the minimum drawn one: the timetable keeps the real body off a reversal in its row, a longer chord can fold over it.
-  float h = max(0.5 * (u_detail ? pitchM : totalM), 1.0);
+  float h = g_round.y < 1.0 || g_round.x > 0.0 ? 5.0 : max(0.5 * (u_detail ? pitchM : totalM), 1.0); // a cabin's way round is its run's last 5 m on
   vec4 Rb, Rf; float db, df; int rb, rf;
   vec3 back = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD - h, Rb, rb, db);
   vec3 front = trainRowAt(L, rowL, O, rowO, contStart, contEnd, line, run, g_run, runLen, a_bay, carD + h, Rf, rf, df);
@@ -1771,7 +1780,11 @@ void main() {
     k = clamp(k, -0.8 / halfq.y, 0.8 / halfq.y);
   }
   vec2 q = vec2(corner.x * halfq.x * (1.0 + halfq.y * abs(k)), corner.y < 0.0 ? min(0.0, ends) - halfq.y : max(0.0, ends) + halfq.y);
-  c.xy += (sdir * q.x + nrm * (q.y + shift) + move) / half_vp * c.w;
+  // a cabin going round: on from its run's end, and turned towards the other wire (from the right of its way to the left)
+  move += sdir * (g_run == 0 ? g_round.x : -g_round.x) * pxm;
+  float turned = p.z > 0.0 ? -g_round.z : g_round.z;
+  vec2 ahead = sdir * cos(turned) + nrm * sin(turned), left = nrm * cos(turned) - sdir * sin(turned);
+  c.xy += (ahead * q.x + left * q.y + nrm * shift + move) / half_vp * c.w;
   gl_Position = c;
   v_uv = q;
   v_k = k;
@@ -1904,6 +1917,7 @@ void main() {
 export const PROBE_VS = `#version 300 es
 precision highp float;
 precision highp int;
+uniform float u_psi0;
 ${POS_GLSL}
 out vec3 v_pos;
 void main() {
@@ -1916,7 +1930,11 @@ void main() {
     vec4 O, R; int rowL, rowO, rr; float rd; bool cs, ce;
     otherRow(line, gr, a_bay, O, rowL, rowO, cs, ce);
     v_pos = trainRowAt(L, rowL, O, rowO, cs, ce, line, run, gr, runLen, a_bay, d, R, rr, rd);
-    v_pos.z *= g_turn;
+    if (g_round.x > 0.0) {
+      vec2 way = lineAt(L, d + 5.0).xy - lineAt(L, d - 5.0).xy;
+      v_pos.xy += normalize(way) * (gr == 0 ? g_round.x : -g_round.x) * cosh(u_psi0 - v_pos.y * ${PSI_PER_UNIT.toExponential(9)});
+    }
+    v_pos.z *= g_round.y;
   } else v_pos = vec3(1e9);
   gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
 }`;

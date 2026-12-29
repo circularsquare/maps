@@ -58,7 +58,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   7,183 at 320; any speed from 20 km/h up (T-3121, T-8009; `DESIGN_GUARD_KMH` only guards the
   numbers), so 253 m at 60 and 29 m at 20, never under the track kind's smallest radius
   (`design_radius`, `TrackApi::set_design_speed`, `DESIGN_MIN_KMH`), and never wider than the track
-  on both sides of a corner leaves room for.
+  on both sides of a corner leaves room for. **A cable's corners are always laid on 3 m**, whatever the target speed
+  (`TrackKind::lay_radius`), so it turns at a tower or a station's end and runs straight between them. When one of its ends or the
+  corner there is dragged, the pieces that meet there turn at it again (`turn_at_ends`, `move_node`'s `fresh_leads`).
   The lead-in curve of a drawn segment or a moved end has the design radius too, wherever that curve fits, has its corner
   no further out than 1.5 times the way to the point it turns to, and leaves the next corner a curve no tighter (`end_leads`, `full_leg`); elsewhere, and on a crossover between two single tracks,
   its corner is placed by the angle seen from the track's end (`lead_in_capped`), which gives a tighter curve. Above 160, a corner the
@@ -298,6 +300,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 - **A cable** (T-7883) is a kind of track, always double, one track each way (R115, R116,
   `TrackSpec::ring`). It runs at +1 or higher at 21.6 km/h, cannot cross track at its own level and joins
   only cable, never branches and carries one line, however many pieces it is drawn in. It costs US$10M a km including towers.
+  Its tracks end straight in a station; that the wire goes round there is drawn only (`ui-map.md` "Cable cars").
   A station costs US$10M at any level, even over water. It has two 20 m side platforms and takes neither Terminal nor Passing tracks.
   At a middle station you can start or end another cable on the nearest free level. Place a separate station
   on it and give it its own line. The new end station stands 13 m along its cable from the old station's middle.

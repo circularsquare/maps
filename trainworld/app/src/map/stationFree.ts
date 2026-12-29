@@ -10,14 +10,14 @@ import { EARTH_R } from "../game/frame";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { length, moneyShort } from "../game/format";
-import { buildLevel, stationLength, stationOnTram, stationTrack, trackType } from "../game/ui";
+import { buildLevel, stationLength, stationTrack, trackType } from "../game/ui";
 import { buildMode } from "../game/buildMode";
 import { edit, say, world } from "../game/world";
 import type { StationAt } from "../workers/protocol";
 import { drawnEdge } from "./networkEdges";
 import { F_BAD, F_BLUEPRINT, F_PLACEMENT } from "./networkTypes";
 import { strokesFromDrawnPiece } from "./trackStrokes";
-import { platformSpans, type PlatformSpan } from "./stationGeometry";
+import { platformSpans, stationLook, type PlatformSpan } from "./stationGeometry";
 import { anchor, toLngLat, toLocal } from "./geo";
 import { playBuild } from "./buildSound";
 import { touchInput } from "./touch";
@@ -25,6 +25,9 @@ import type { Snap } from "./toolParts";
 import type { Tools } from "./tools";
 import { ahead } from "../game/pending";
 import type { Naming } from "./stationTool";
+
+/** The look (`stationLook`) of the station the tool places now. */
+export const newLook = () => stationLook({ kind: stationTrack.peek().id });
 
 /** the piece runs this far past each platform end: the track model wants a metre clear, and room for a later route
  * to join without a short piece at the end */
@@ -125,7 +128,7 @@ function piece(h: Free, phi: number) {
 
 /** After the first click: the station and its piece as they would be placed toward the pointer, the worker asked
  * whether it would be taken. `box` draws the platform ghost. */
-export function freeGhost(tk: Tools, box: (lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, plat: number, tram: boolean, span: PlatformSpan | null) => void): { ok: boolean | null; why: string; text: string; mid: Free } | null {
+export function freeGhost(tk: Tools, box: (lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, plat: number, look: number, span: PlatformSpan | null) => void): { ok: boolean | null; why: string; text: string; mid: Free } | null {
   const freeAt = firstAt();
   if (!freeAt) return null;
   const p = piece(freeAt, heading(tk, freeAt));
@@ -146,7 +149,7 @@ export function freeGhost(tk: Tools, box: (lx: number, ly: number, ways: ArrayLi
     tk.overlay.renderer.setPreview(p.track(true, bad));
     tk.overlay.invalidate();
   }
-  box(p.mid.lx, p.mid.ly, p.ways, p.perM, bad, p.plat, stationOnTram.peek(), p.span);
+  box(p.mid.lx, p.mid.ly, p.ways, p.perM, bad, p.plat, newLook(), p.span);
   return { ok: a ? a.ok : staleBad ? false : null, why: a ? a.why : staleBad ? ans!.why : "", text: a?.ok ? tr("tools.freePiece", { track: length(p.lengthM), cost: moneyShort(a.cost * 1e6) }) : "", mid: p.mid };
 }
 
@@ -166,7 +169,7 @@ export async function freeClick(tk: Tools, e: MapMouseEvent, nameLater: (mid: { 
   lastHeading = phi;
   clearPreview(tk);
   // T-4146: the station and its piece drawn at the click, gone again if refused
-  const shown = ahead(bad ? {} : { stations: [{ lx: p.mid.lx, ly: p.mid.ly, ways: p.ways, perM: p.perM, plat: p.plat, side: 0, tram: stationOnTram.peek(), span: p.span }], track: [p.track(false)] });
+  const shown = ahead(bad ? {} : { stations: [{ lx: p.mid.lx, ly: p.mid.ly, ways: p.ways, perM: p.perM, plat: p.plat, side: 0, look: newLook(), span: p.span }], track: [p.track(false)] });
   tk.place();
   // T-4214: sent at once, its name after it
   const naming = nameLater(p.mid, phi);

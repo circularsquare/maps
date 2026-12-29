@@ -1027,7 +1027,7 @@ impl TrackApi {
         let aside = if quad { [0.0; 2] } else { joins.each_ref().map(EndJoin::aim) };
         let how = StrokeHow {
             scaled,
-            cap: self.route_cap.max(r_min),
+            cap: self.route_kind_of(tracks).lay_radius(self.route_cap).max(r_min),
             beside: self.beside_on,
             through: through && rb.dirs.is_empty() && (!quad || beside_a.is_some()) && !self.beside_on,
             street: (self.route_kind.spec().on_sight && !self.beside_on && !through).then(|| self.route_kind.spec().min_radius),

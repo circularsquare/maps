@@ -847,11 +847,16 @@ pub fn piece_at(pieces: &[Piece], s: f64) -> usize {
 }
 
 /// Points along an alignment for drawing: x, y, height triples; arcs within 5 cm, straights
-/// every 100 m (so ramps show), ramp ends included.
+/// every 100 m (so ramps show), ramp ends included. Under 10 m of radius, as only a cable's corners are, a track is drawn
+/// about as far off the line as the curve is wide, so its points lie closer.
 pub(super) fn render_chainages(pieces: &[Piece], vert: &[[f64; 2]]) -> Vec<f64> {
-    let mut ss: Vec<f64> = vec![];
+    let (mut ss, mut apart): (Vec<f64>, f64) = (vec![], 0.5);
     for p in pieces {
-        let step = if p.k == 0.0 { 100.0 } else { 50.0f64.min((8.0 * p.radius() * 0.05).sqrt()) };
+        let mut step = if p.k == 0.0 { 100.0 } else { 50.0f64.min((8.0 * p.radius() * 0.05).sqrt()) };
+        if p.k != 0.0 && p.ground_radius() < 10.0 {
+            step = step.min(0.08 * p.ground_radius());
+            apart = 0.1;
+        }
         let n = (p.len / step).ceil().max(1.0) as usize;
         for j in 0..n {
             ss.push(p.s0 + p.len * j as f64 / n as f64);
@@ -864,7 +869,7 @@ pub(super) fn render_chainages(pieces: &[Piece], vert: &[[f64; 2]]) -> Vec<f64> 
         ss.push(v[0]);
     }
     ss.sort_by(|a, b| a.total_cmp(b));
-    ss.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+    ss.dedup_by(|a, b| (*a - *b).abs() < apart);
     ss
 }
 

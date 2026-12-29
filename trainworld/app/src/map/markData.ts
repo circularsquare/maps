@@ -5,8 +5,9 @@
 
 /** Floats per mark: x, y (local units), shape, angle (rad, screen frame, ramps), tier
  * (0 built, 1 blueprint or being drawn), level (a ramp's far end, a junction or crossing's own),
- * extra (for `M_XO`, local-unit distance to the nearest station within 1.5 km, or -1 for none). */
-export const MARK_STRIDE = 7;
+ * and two more, 0 but for: `M_XO`, local-unit distance to the nearest station within 1.5 km, or -1 for none; `M_TOWER`, half
+ * the turn of the bend it stands in (rad, + to the left along its angle) and that bend's radius (m). */
+export const MARK_STRIDE = 8;
 
 export const M_CROSSING = 0;
 export const M_JUNCTION = 1;
@@ -100,7 +101,7 @@ function rampEnd(pts: ArrayLike<number>, j: number, to: number, tier: number, ou
   if (Math.abs(lv - fifths(lv)) > 0.02) return;
   const dx = pts[to * 3] - pts[j * 3], dy = pts[to * 3 + 1] - pts[j * 3 + 1];
   if (dx === 0 && dy === 0) return;
-  out.push(pts[j * 3], pts[j * 3 + 1], M_RAMPEND, Math.atan2(dy, dx), tier, Math.max(-3, Math.min(3, lv)), 0);
+  out.push(pts[j * 3], pts[j * 3 + 1], M_RAMPEND, Math.atan2(dy, dx), tier, Math.max(-3, Math.min(3, lv)), 0, 0);
 }
 
 /** The mark of one ramp stretch that stays on one side of the ground. */
@@ -120,7 +121,7 @@ function markRun(run: number[], tier: number, out: number[]) {
     const dx = run[j * 3 + 3] - run[j * 3], dy = run[j * 3 + 4] - run[j * 3 + 1], len = Math.hypot(dx, dy);
     if (left > len && j + 2 < n) { left -= len; continue; }
     const t = len > 0 ? Math.min(1, left / len) : 0;
-    out.push(run[j * 3] + t * dx, run[j * 3 + 1] + t * dy, zFar > 0 ? M_RAMP : M_PORTAL, Math.atan2(forward ? dy : -dy, forward ? dx : -dx), tier, level, 0);
+    out.push(run[j * 3] + t * dx, run[j * 3 + 1] + t * dy, zFar > 0 ? M_RAMP : M_PORTAL, Math.atan2(forward ? dy : -dy, forward ? dx : -dx), tier, level, 0, 0);
     return;
   }
 }
