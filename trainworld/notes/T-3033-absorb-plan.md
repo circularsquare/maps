@@ -1,5 +1,7 @@
 # T-3033 Dagestan exclaves: absorb rule plan (planning helper, 2026-12-09)
 
+**Call made mid-build, 12-29 11:49 (orchestrator, answering t6033's question 1):** Yes, scratch/t6033/build for the copies and pictures. Leave the diagnosis files beside it as they are. Question: "Brief specifies scratch/t6033build but writable scratch is t6033 only and already contains diagnosis. May I use scratch/t6033/build for copies instead? I recommend this to keep prior work intact."
+
 **Invariant.** No zone's outline holds a detached part of one of its units (not that unit's biggest part) under
 `ENCLOSED_KM2` (25 km2) that lies wholly inside the land of one other row's units, holes filled; that part is in the surrounding row's zone.
 
