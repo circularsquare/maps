@@ -222,7 +222,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Stages 1 to 4 of 6 are in: the simulation, the towers, the drawing, and the button with its words and prices. Left: riders' trips (stage 5, T-8151), the wiki (stage 6, T-8152) and the words for cabins (T-8117). The changelog item comes with all new modes together; seven message keys wait for the release's translation pass.
   - Goal: Players can build a cable car line that runs at the designed times and survives a save. All six stages must land before it closes.
   - Other: Plan: notes/T-7883-draw-plan.md (stage 1's: T-7883-plan.md). Design: notes/T-7883-track-design.md
-- T-8117 [P2] {L:other-modes} A cable car line's texts say cabins (taking, 2026-12-28, agent t8117)
+- T-8117 [P2] {L:other-modes} A cable car line's texts say cabins
   - Context: Texts about a cable car line say trains where it has cabins. 122 texts choose between four vehicle nouns in 16 languages, and most use boat for whatever is left over, so a fifth noun can't just be added. Needed before 0.6 is published; after the cable button (stage 4).
   - Goal: Every text about a cable car line says cabins, and every other kind keeps its word, in all languages
 - T-8123 [P3] {L:other-modes} Exact schedules say trams on tram lines
@@ -249,12 +249,15 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8212 [P2] {L:other-modes} Cable car fixes from Anita's first lines
+- T-8212 [P2] {L:other-modes} {waits:T-8117 on master, same files; then one builder} Cable car fixes from Anita's first lines
   - Context: Anita built her first cable cars 12-28. A new line's default headways are kept per mode for only some modes, so her cable car default went onto a new train line. Also the cabin's load gauge, uneven riders, no hills row, first ring at 500 m, raspberry color. notes/T-8212-plan.md.
   - Goal: Every mode has its own default headways, and cable cars look the way she asked
 - T-8213 [P3] {L:other-modes} {waits:T-8181 on master, same drawing code} Cable cars go round at the end station
   - Context: Anita 12-28, after building her first cable cars: a rounded station, and the wire goes round in a half circle past the station's middle with the cabins on it. Drawing only. notes/T-8213-plan.md.
   - Goal: At an end station the wire and the cabins go round a half circle
+- T-8214 [P3] {L:other-modes} {waits:T-8212 on master} A cable car counts as crowded only when full
+  - Context: The simulation rates a cabin at 6.7 of 10 riders, so the crowding dots, the Traffic view and Average load call a cable crowded from 7 a cabin, though everyone in a cabin sits. One figure in params.rs; a very busy cable's trips move a little. From New modes, 12-28, after T-8212.
+  - Goal: Crowding dots, Traffic view and Average load on a cable agree with its cabins' gauge
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
@@ -343,7 +346,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops (taking, 2026-12-28, agent t7748)
+- T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops
   - Context: The app (map/busStopPick.ts) and the sim (track/bus.rs, hand_stops) each decide where a bus stop may go; T-7208 and T-7215 came from that. The app measures the 50 m gap straight, the sim along the road, so on a route that doubles back the hover can refuse a stop the click would take. Look at what T-7866 leaves first.
   - Goal: The hover is the click's dry run and the app's own copy of the rule is gone
   - Other: notes/T-7746-drawing.md family 4
@@ -488,7 +491,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: In: demand-worldwide (step 1), demand-runtime (step 2), ui-panels with the new ui-windows (step 3), ui-inspectors (T-8063). Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-map, architecture, ui-building and code-map, last track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
-- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon
+- T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon (taking, 2026-12-28, agent t6456)
   - Context: Code health, drawing area. Done: 3, 4, 6 (T-7309), 7 and 10. Not worth doing: 5 (T-7394) and 9 (12-28: 90 minutes to split one long function, about 30 lines fewer, no duplicate or fault behind it). 1, 2 and 8 wait for the schematic freeze.
   - Goal: The drawing findings worth doing are fixed, one landing each, or filed with why not
 - T-7457 [P3] {L:code-health} Small twin functions in the track code fold
