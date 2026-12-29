@@ -477,7 +477,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search (taking, 2026-12-28, agent t7697m)
-  - Context: In: demand-worldwide (step 1), demand-runtime (step 2), ui-panels with the new ui-windows (step 3), ui-inspectors (T-8063), architecture. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-map, ui-building and code-map, last track-and-service, which splits into seven files.
+  - Context: In: demand-worldwide, demand-runtime, ui-panels with the new ui-windows, ui-inspectors, architecture. Left from notes/T-7697-plan.md: row C (the country sections and Tier 0, into a pipeline doc), ui-map, ui-building and code-map, last track-and-service, which splits into seven files.
   - Goal: An agent finds the rules for its part of the game in one short file
   - Other: Cut plans in notes/docs-review/*.md. After T-7696
 - T-7992 [P3] {L:code-health} Take the two unused times out of the line setters
@@ -500,7 +500,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8207 [P3] {L:checks} One board test expects seven working agents
   - Context: board/test_running_now.py fails on master since before T-8197: it expects '1 of 7 working', the code says 6. Read which is right. Fold into the next task that touches the board.
   - Goal: The board's tests all pass on master
-- T-8222 [P3] {L:checks} Game checks say when they move a click
+- T-8222 [P3] {L:checks} Game checks say when they move a click (taking, 2026-12-28, agent t8222)
   - Context: trackPoint in checks/lib/reads.mjs quietly tries up to 30% further along the piece when the asked spot is covered. A T-8129 run clicked 285 m off that way, most likely, and it looked like a game fault. artifacts/trainworld/review/waypoint-285m-astra.md
   - Goal: A check on exact placing fails when its spot is covered; any other moved click is printed with the reason
 - T-7936 [P3] {L:landings} Drop the bridge for old copies of cores.py
@@ -529,8 +529,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: UNESCO has no tertiary share for places like Prizren, so its universities stand unscaled by OSM area: Prizren (piz) has 933 students for 0.9M people.
   - Goal: Prizren's students at a national statistics figure or a neighbour's share.
   - Other: notes/someday.md
-- T-7559 [P2] {L:borders} {goal:D6} {waits:world data's word tonight, 12-28 (its big run)} Commute and everyday border multipliers for each border
-  - Context: First step on master, its run is on 12-28 (notes/T-7559-plan.md). Left: China to Hong Kong is 48% over; Donegal moves 28% when Britain is solved alone; a multiplier is the same both ways, real commuting isn't; everyday trips were never fitted; the country view mixes long trips with commutes (Anita, 12-23: a lot of work before showing it).
+- T-7559 [P2] {L:borders} {goal:D6} {waits:the next solve of Austria, Switzerland or China, world data picks when} Commute and everyday border multipliers for each border
+  - Context: First step and its run are on master (12-28, notes/T-7559.md). Left: Austria to Switzerland has 24,200 against 16,600; China to Hong Kong is 48% over; Donegal moves 28% when Britain is solved alone; a multiplier is the same both ways, real commuting isn't; everyday trips were never fitted; the country view mixes long trips with commutes (Anita, 12-23: a lot of work before showing it).
   - Goal: Each border's multiplier names its source, crossings within 25% of published counts, a neighbour solved alone moves them under 5%, the country view shows commutes and long trips apart.
   - Other: First step, medium priority, after the long trips change (Anita, 12-25, to the trips abroad session: "yeah lets raise europe to 10% and also add those published counts", then "just like medium priority ig. like lower than this bigger long trips change"): Europe's open land borders 0.07 to 0.10, and published worker counts on Austria - Hungary, Austria - Slovakia, Denmark - Sweden, Czechia and Poland to Germany; figures at the end of notes/T-7559.md. Runs with Europe's next recalculation (about 6 h, overnight). Also notes/T-6174.md
 - T-7722 [P3] {L:borders} Indian zones give back Nepali and Bhutanese land
