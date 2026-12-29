@@ -581,12 +581,14 @@ a station that both visit on their own runs, stopping or going through (`TrackAp
 with no track in common there, so not at a junction, a stop on one track or a station on another branch; at least one of them
 stops. Its arrival and leaving at each visit are read from its own profile. A departure is offered only if it puts the train in
 no other's way anywhere on single track, any line's, shown or not; if the other train is in nobody's way before it gets there,
-as one that waits comes late; if no other train of that way has it; on the same kind of day; and where the run times are known:
+as one that waits comes late; if no other train of that way has it; on the same kind of day (a line with the same trains every day has
+one kind); and where the run times are known:
 in the period the train runs in now, on a line whose trains aren't timed one by one against other lines' (`TrackApi.exact_slots`),
 and next to no stretch where a train turns back. Anywhere else a drag is free, in 15 s steps, drawn as a train of the period it
 lands in (`exact_slots`). The hover "Drag to meet another train at a station" shows when there is such a departure to take.
 A ring marks where two trains going opposite ways are on one stretch at once, in the drag too. After an
-edit, rings and meetings wait until the trips and the network drawn are both of the new world.
+edit, rings and meetings wait until the trips and the network drawn are both of the new world, and come back as the network
+goes in (`renderer.netShown`, a signal). Where two trains' courses meet is worked out once per pair (`boardOf`).
 
 The trips are the table's: one `lineTrips` question a line over the table's day (from two hours before it), asked again only
 as the hour turns or the network changes, never as the view zooms or scrolls. The trains are drawn on a canvas, only the
