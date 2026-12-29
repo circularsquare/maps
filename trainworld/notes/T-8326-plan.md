@@ -1,5 +1,7 @@
 # Hovering with the track tool lists only the touched lines
 
+**Call made mid-build, 12-29 14:07 (orchestrator, to t8326):** Neon's review of your code is PASS. Finish it now: the parity tests, agent_cargo.py test --full, gates, WASM, and both hover instruction counts (edit-work.mjs --saves typical, then big). Report the counts before and after in one table, and 'Fate: done' or what is left.
+
 ## Simplest model
 
 Use the old line already stored for undo. No second record of its stops, no prediction of which lines will change, no new cache.
