@@ -8,6 +8,8 @@
 
 **Call made mid-build, 12-29 10:57 (orchestrator, to t8248):** Reviewed by Neon (artifacts/trainworld/review/t8248-T-8248-code-written-20261229105255143328-neon.md): the service, route and capacity parts are right. Fix two things. (1) name_lines must give the same result when run twice: a line that already has a stored symbol from an earlier run is neither renamed nor given another symbol, so 'JC Central' (a ring whose ends are equal) never becomes 'JC Central Central' with bullet J. Tests: run it twice on such a ring, and the skip for a name that already holds ' - '. If hand-built saves can have a line_symbol before the first run, say which and pick the rule that is still right for them. (2) The shared cases for letter_of and lineLetter.ts letterOf that the plan asks for: one small case file both tests read, with the edges (c2c, a 6-character code, lowercase words without digits, 'Line 12345'). Run your new tests, agent_cargo.py check, the typecheck if you add an app test, and the gates. No rebase and no full Rust tests: those come after T-8256 has landed. Report in 8 lines.
 
+**Call made mid-build, 12-29 10:58 (orchestrator, answering t8248's question 1):** Confirmed: no full suite until T-8256 has landed and I have rebased you; the real_finish tests and the other listed checks now; 8 lines plus the end. Question: "The resumed brief says no full Rust tests and 8 lines, automated tail says test --full and 10-30 lines. I propose no full suite until after T-8256, filtered real_finish tests and all other listed checks now, 8 lines plus END. Confirm?"
+
 VERDICT: simplest. One pass sets the trains of the lines that stand at a full place, one rule names lines. No list of cities, no save format change.
 
 **Changed since the check (2026-12-29):**
