@@ -998,7 +998,10 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   blocks) and two trees that do so never conflict. `sim/build.rs` counts them for `LEVEL`, `vite.config.ts` for the
   app's copy, `SAVE_LEVEL` in workers/saveFile.ts, so both threads judge a save without the track model. The levels
   of two trees that land one after the other come out in landing order; a tree's own saves are at its provisional
-  count until then. TWT7's `BODY_LEVEL` is still a number in its file. A new top-level header field needs no raise:
+  count until then. TWT7's `BODY_LEVEL` is still a number in its file. The optional header list of bought
+  rider hats (T-5266, field `bought`) gets a level so older Community readers and account sync
+  cannot silently drop purchases. On load keep each known key once. Omit an empty list.
+  For ordinary local reads a new top-level header field needs no raise:
   `headerUnread` treats a field missing from `HEADER_FIELDS` as unread in any save with a level.
   **A save from a newer build never opens**: a newer header `format`, a level above
   this build's, an unknown header field (in a save with a level), a network magic past TWT7 (builds before the

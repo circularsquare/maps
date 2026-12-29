@@ -72,6 +72,17 @@ keeps what it had and earns no more.
   **Named crossings** (`CROSSINGS` in `game/crossings.ts`): straits, Alpine passes and the Darién
   Gap, each a gate polyline along its water channel, crest or border; marked when a running rail line's path crosses it. The Bering
   Strait waits until a line can cross 180° longitude.
+- **Achievement shop** [T-5266]: each step pays once, including each tier and hidden step.
+  Hover a medal or its empty place for the award. Total points beside the medal count sum the
+  current awards for recorded steps (91 steps worth 1,112 points in all, by key in `game/shop.ts`).
+  Open the shop above the list to see Unspent points, the total minus current prices of distinct
+  purchases, floored at zero. A price change never takes a hat away. Buy requires enough unspent
+  points. Return removes the item and its cost. Neither affects cash, network undo or leaderboard
+  scores. Click a picture to preview all three moods.
+  Cat ears cost 10 points, Flower crown and Bunny ears 15 each, Conductor's hat 20, Cowboy hat 25,
+  Frog hat 30, Wizard hat 40 and Gold crown 50. Modded games use the same local awards and prices.
+  Sandbox has no shop. Copies keep awards and purchases independently. A fresh game from a network
+  starts with neither.
 - **Medals**: a disc in the tier's metal on a ribbon in the achievement's colour. Tiers take
   bronze, silver, gold, platinum and emerald in order (four-tier ones stop at platinum); every first is
   gold. Colours (`achievements.css`, a light and a dark value each): Cities served blue, Trips per day

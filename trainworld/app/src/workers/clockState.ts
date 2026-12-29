@@ -337,6 +337,7 @@ export const cs = {
   linePoints: new Map<number, [string, number[][]][]>(),
   stars: new Map<string, number>(),
   goals: new Map<string, Record<string, number>>(),
+  bought: new Set<string>(),
   achievements: new Map<string, Achieved>() as Map<string, Achieved> | null,
   lineNotes: new Map<string, [number, string]>(),
   lineShapes: new Map<string, LineShape>(),

@@ -1,3 +1,4 @@
+import { changePurchase } from "../game/shop";
 import { checkPlaceLayout } from "../map/linePlace";
 // The clock worker (SPEC 6.5, 7; T-025): owns the network (the track model's `TrackApi`, T-040),
 // applies edits, runs profiles and the capacity pass, and sends the main thread what it draws:
@@ -1037,6 +1038,12 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     later({ net: false, name: true, service: false, trips: false, path: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
   },
   demandFeed: takeFeed,
+  shop: ({ action, item }) => {
+    if (changePurchase(mode, cs.achievements?.keys() ?? [], cs.bought, action, item)) {
+      markEdited();
+      sendMoney();
+    }
+  },
   achieve: (msg) => {
     // T-2124: a sandbox earns none
     if (mode !== "sandbox") {

@@ -148,6 +148,7 @@ export interface MoneyState {
   goals: Record<string, Record<string, number>>;
   /** T-2124: the achievement steps earned; absent until an older save's have been worked out */
   achievements?: Record<string, Achieved>;
+  bought?: string[];
   /** T-706: each line's station note and the city it was chosen in (see `SaveHeader.notes`) */
   notes: Record<string, [number, string]>;
   /** T-1822: the Getting started card's progress; absent where the game has no card */

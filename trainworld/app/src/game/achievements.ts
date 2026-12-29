@@ -4,6 +4,8 @@
 // second it landed. Never taken back. A sandbox earns none. An older save works its out quietly
 // once its first final result is in: everything met then is recorded and nothing is toasted.
 
+import { tiers, tierKey } from "./shop";
+export { tierKey } from "./shop";
 import { complexTitle } from "./complexLead";
 import { run0Stop, runsOf, stretchIndex } from "./lineRuns";
 import { computed, effect, signal } from "@preact/signals";
@@ -47,12 +49,11 @@ export interface Tiered { id: TieredId; name: string; tiers: number[] }
 
 /** Anita, 2026-11-03: the first tier not had with a first line, the top one only by going far. */
 export const TIERED: Tiered[] = [
-  { id: "cities", get name() { return t("achievements.nameCities"); }, tiers: [2, 10, 25, 100] },
-  { id: "trips", get name() { return t("achievements.nameTrips"); }, tiers: [1e6, 10e6, 100e6, 300e6, 1e9] },
-  { id: "station", get name() { return t("achievements.nameStation"); }, tiers: [500e3, 1e6, 2e6, 5e6] },
-  { id: "line", get name() { return t("achievements.nameLine"); }, tiers: [500e3, 1e6, 3e6, 10e6] },
+  { id: "cities", get name() { return t("achievements.nameCities"); }, tiers: Object.keys(tiers.cities).map(Number) },
+  { id: "trips", get name() { return t("achievements.nameTrips"); }, tiers: Object.keys(tiers.trips).map(Number) },
+  { id: "station", get name() { return t("achievements.nameStation"); }, tiers: Object.keys(tiers.station).map(Number) },
+  { id: "line", get name() { return t("achievements.nameLine"); }, tiers: Object.keys(tiers.line).map(Number) },
 ];
-export const tierKey = (id: TieredId, tier: number) => `${id}:${tier}`;
 
 /** A tier's step in words: with what earned it (`a`), else the rule ("at one station"); `toast`, under
  * the achievement's name, where "served" would repeat it. */

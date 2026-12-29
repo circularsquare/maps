@@ -885,6 +885,11 @@ from the boarding account: those who get on are the platform's crowd when the tr
 arrivals until it leaves, less those left behind; those who get off are the load carried in plus
 those who got on, less the load carried on.
 
+- **Rider hats** [T-5266]: in every city the same accessory roll gives each purchase a fixed share
+  of new faces. Cat ears 3%, flower crown and bunny ears 2.5% each, conductor's hat 2%, cowboy hat
+  1.5%, frog hat 1.25%, wizard hat 0.75%, gold crown 0.5% (14% together). An unowned hat leaves
+  its share unused. Buying or returning leaves faces already on the map alone. Speech bubbles clear
+  the tallest hat. Faces off hides them all.
 - **Faces** (except buses and ferries): one per 20 riders getting off (rounded at random), at most 4 per train, 5 per platform
   and 36 in all. Each rises 30 px over 2 s and fades, 14 px across at zoom 14 to 20 px at 17, from
   its train's own platform as drawn (each line's station is its own box, so a complex's faces stay
@@ -904,7 +909,7 @@ those who got on, less the load carried on.
   tears) 8% and knocked out (cartoon X eyes, a tongue out) 3% on sad ones; a bucket hat, a
   baseball cap or sunglasses at 4%, 4% and 3% respectively on any face (no sunglasses over shut or X'd eyes, and no z
   under a hat); short hair 14%, long 12%, a ponytail 8% and wavy 10%, in one of four colours (brown, black,
-  auburn, honey), on a face with no hat [T-1852, T-2906]; wavy is drawn 1.8 times as often in
+  auburn, honey), on a face with no hat or with ears or a crown [T-1852, T-2906]; wavy is drawn 1.8 times as often in
   Africa and Europe (1.5 to 1.6 in the Americas and Oceania) and a quarter to 0.4 times as often in
   East and Southeast Asia (`wavy` in `map/faceTones.ts`); and a child, drawn at 72% size, 6%. In a country the
   table in `map/faceTones.ts` lists (the station's zone's country), a face is one of six plain skin

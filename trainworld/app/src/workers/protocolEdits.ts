@@ -512,6 +512,7 @@ export type ToClock =
    * its latest load (T-715). */
   | { kind: "clock"; t: number; rate: number; at: number; game: number }
   | DemandFeed
+  | { kind: "shop"; action: "buy" | "return"; item: string }
   /** T-2124: achievement steps met (game/achievements.ts keys), each kept from the first time at the
    * game second it lands; the first of an older save marks its achievements worked out */
   | { kind: "achieve"; got: Record<string, Omit<Achieved, "at">> }

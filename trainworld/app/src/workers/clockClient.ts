@@ -285,6 +285,10 @@ export function markLegacyAsked() {
 export function markTypesAsked() {
   current?.post({ kind: "typesAsked" });
 }
+export function postShop(action: "buy" | "return", item: string) {
+  current?.post({ kind: "shop", action, item });
+}
+
 /** T-2124: achievement steps met (game/achievements.ts); the worker keeps each from the first time. */
 export function postAchievements(got: Record<string, Omit<import("./saveFile").Achieved, "at">>) {
   current?.post({ kind: "achieve", got });
