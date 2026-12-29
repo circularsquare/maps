@@ -285,7 +285,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
-- T-3836 [P3] {L:real-networks} Real network names in the player's language
+- T-3836 [P3] {L:real-networks} Real network names in the player's language (taking, 2026-12-29, agent t3836c)
   - Context: Landing B is on master. World data writes the 42 names files again, then our look at four cities.
   - Goal: A new game on a real network has station and line names in the game's language where the map has them; codes and later language changes leave names alone.
   - Other: Plan: notes/T-3836-plan.md
@@ -392,7 +392,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8215 [P3] {L:real-networks} Real networks built by country, players pick the zones (taking, 2026-12-29, agent t8215)
   - Context: Counts and design are done 12-29 (notes/T-8215.md): Taiwan 28 lines and 341 stations, Japan 857 and 8,391, high speed and many local trains missing. Left: Anita's answers on building all of Taiwan as one start and on filling in local trains, then a build plan.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
-- T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names (taking, 2026-12-29, agent t8248b)
+- T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
   - Context: World data rebuilds the 42 cities with it, once, and ships them.
   - Goal: A fresh real network opens without track alerts the real one wouldn't have, and lines sharing a letter can be told apart in the list
 - T-8256 [P3] {L:real-networks} Real networks store their track joins when built
@@ -472,6 +472,30 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8352 [P3] {L:small-fixes} Undo survives a crossover built after stop editing
   - Context: Found 12-29, same before: remove a line's end stop, Stop editing: the game builds the crossover the new end needs ($40.1M in the look) and the whole undo list empties, as Construct does. The player only edited stops. The track lead decides how.
   - Goal: After Stop editing, Ctrl+Z still brings back the line as it was
+- T-8353 [P2] {L:cleanup} Remove what today's planned track change left unused
+  - Context: Code health 12-29, track 3 (notes/code-health-2026-12-29-track.md): the old spreading paths no longer run, and cables are fitted twice.
+  - Goal: The dead paths are gone and nothing looks or costs different
+- T-8354 [P3] {L:cleanup} One way to place a bus stop by hand
+  - Context: Code health 12-29, track 1 (notes/code-health-2026-12-29-track.md): several entry points set up the same route, and a hover does the work twice. Before the bus update.
+  - Goal: Hover and click share one path, with half the hover work
+- T-8355 [P3] {L:cleanup} Rerouting and station data say each thing once
+  - Context: Code health 12-29, track 2 and 4 (notes/code-health-2026-12-29-track.md): nine wrappers with true/false in a row, and ten fields copied by hand. After T-7911 and T-8272.
+  - Goal: One options struct and one shared station struct
+- T-8356 [P2] {L:cleanup} Shader and marker files get room for the next change
+  - Context: Code health 12-29, drawing 1 and 3 (notes/code-health-2026-12-29-drawing.md): rendererShaders.ts is one line under the 2,000 line limit, stopMarkers.ts at 1,653. Markers part after T-7911.
+  - Goal: Each part of the drawing has its own file, nothing looks different
+- T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names
+  - Context: Code health 12-29, drawing 2, 4 and 6 (notes/code-health-2026-12-29-drawing.md): two copies of the station upload and drawing loops, flag numbers copied in 7 files, one dead hook.
+  - Goal: One copy of each, about 60 lines fewer
+- T-8358 [P2] {L:cleanup} One table of blueprint prices, no kind left out
+  - Context: Code health 12-29, game 1 (notes/code-health-2026-12-29-game.md): four tables list the kinds of price, and four kinds the game sends (12, 13, 14, 17) aren't shown by Blueprint.tsx. Check first what a player misses.
+  - Goal: Every price kind is shown, and a new mode adds one row
+- T-8359 [P3] {L:cleanup} A setting reaches the simulation through one message
+  - Context: Code health 12-29, game 2 (notes/code-health-2026-12-29-game.md), open since 11-28: every setting is passed on by hand in 8 files. After T-8334.
+  - Goal: A new setting is one row in one table
+- T-8360 [P3] {L:cleanup} One function decides when an edit is answered
+  - Context: Code health 12-29, game 3 and 4 (notes/code-health-2026-12-29-game.md): handleEdit steers by 7 flags; saveFile.ts, 1,865 lines, mixes the format with the storage. The second after T-8343.
+  - Goal: The choice has its own tests, and the save format its own file
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
