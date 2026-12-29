@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7748 [P3] {L:track-simplify} Bus stop hover asks the sim, like train stops (2026-12-28): One simulation function answers both the hover and the click for a bus stop, so what is shown is what gets built, also across a wide road. Close check (Astra): done.
+- T-8117 [P2] {L:other-modes} A cable car line's texts say cabins (2026-12-28): closed without code: on master as 610ecef1d; the trip crowding tooltip is in T-8214.
+- T-8201 [P2] {L:track-rework} A line with an end loop shows its real headway (2026-12-28): On a line that runs an end loop both ways, the schedule panel shows and takes the headway on the part both ways share. Trains, counts and riders are unchanged. Close check (Astra): done.
+- T-8046 [P3] {L:checks} The figure comparison uses the save's own fares (2026-12-28): The game and the comparison share one fare calculation, by country, city, line and zone. The comparison's rail trips on the typical save go from 9.64 to 7.72 million a day; the game itself is unchanged. Baselines from before this no longer count. Close check (Neon): done.
 - T-7560 [P3] {L:loading} {goal:P2} Map drawing keeps less graphics memory (2026-12-28): closed without code: Folded into T-8085: same buffers, and the biggest saving left cuts both; notes/T-8085.md.
 - T-6456 [P2] {L:code-health} Code health run 12-13, drawing, found and fixed by Neon (2026-12-28): Findings 1 to 4, 6, 7 and 10 are done; the last landing takes out the schematic's second way of running its math, 1,843 lines gone and 208 added, pictures identical on two saves. 5 and 9 are not worth doing, and 8 gets folded when someone is in those files. Close check (Astra): done.
 - T-8186 [P2] {L:track-rework} Track crosses under a level apart beside a junction (2026-12-28): Such track is refused as everywhere else, and a drawn ramp moves along its leg to clear what it crosses where there is room. Built track stays. Close check (Neon): done. (on the worker's report; tree unchanged).
