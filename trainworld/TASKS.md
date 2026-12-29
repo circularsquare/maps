@@ -251,7 +251,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8214 [P3] {L:other-modes} {waits:T-8212 on master} A cable car counts as crowded only when full
   - Context: The simulation rates a cabin at 6.7 of 10 riders, so the crowding dots, the Traffic view and Average load call a cable crowded from 7 a cabin, though everyone in a cabin sits. One figure in params.rs; a very busy cable's trips move a little. From New modes, 12-28, after T-8212.
   - Goal: Crowding dots, Traffic view and Average load on a cable agree with its cabins' gauge
-- T-8219 [P2] {L:other-modes} {waits:the plan's second round, from New modes} A second cable shares an existing cable car station
+- T-8219 [P2] {L:other-modes} {waits:T-7748, T-8201, T-8129 and T-8055 on master, same files} A second cable shares an existing cable car station
   - Context: Anita ran into it on her first cable (12-28). A click on a middle cable station joins the old cable and is refused with 'A cable can't branch.' Hers on levels: 'they'd have to be at different levels, stations at a point. since they can't intersect.' App only; three things to check first are in the plan.
   - Goal: A new cable can start or end at a station that has one, at the same point on the nearest free level, with its own station and line
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
