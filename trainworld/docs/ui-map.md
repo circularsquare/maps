@@ -415,8 +415,8 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
   In Level, Speed, Profit and Direction the width is uniform and trains keep their line colours. Bus and ferry
   lines [T-2452] are drawn in every display but Level, keeping their own width, casing and dashes; in
   Speed and Profit only their colour is the display's, the plain track grey (#77746f) where a running line
-  has no figure (no vehicles, the game loading) and on a ferry's landing strokes; in Direction they take that plain
-  track grey; a planned one keeps its blueprint look.
+  has no figure (no vehicles, the game loading) and on a ferry's landing strokes. In Direction each built route
+  takes the heading colours below. A planned route keeps its blueprint look.
 
 ### Blueprint track, line colours and marks
 
@@ -530,6 +530,12 @@ router's simplification tolerance (`THIN_M`, `busRoads.ts`). The arrows stick ou
 with casing only off the route. The first is 62.5 m along the route and the rest follow every 125 m. At each zoom
 keep every 2^n-th position for a gap of at least 62.5 px (50 px × 1.25), clearing stops and keeping the original
 numbering across two-way stretches (`busWay.ts`, `busLayer.ts`, `oneWayMarks.ts`).
+In Direction at every zoom, a built bus, BRT or ferry route is two-way grey for an ordinary return service
+and on both passes of a loop's retrace by the same rule as the Line arrows. Elsewhere each straight segment
+takes its heading colour at full strength. On shared roads the top line shows, with the selected line drawn last.
+Built busways show only their kerbs. The route hover adds a matching arrow beside the name, double-headed on
+two-way stretches, including on a built busway. A click there still opens the busway. Ferry landings stay plain
+track grey without an arrow.
 Its stop rings are half filled, the half on the right of the way the buses go, where the sim serves the stop one way (`line_stop_ways`, T-3147), and the bus stop hover has the line's chevron after its bullet. In stop editing, the hover over a stop served one way has "One way stop" above "Click to remove the stop" (T-3211). A train loop run one way
 has a tiny white chevron on the line instead, on the edges its path runs once (a balloon's tail runs both
 ways), from zoom 13 where the line or its band is at least 4.5 px wide, in the Line view only.

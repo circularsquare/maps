@@ -18,7 +18,7 @@ import { demandView, lineLoadsFor, purposeOnLine, type DemandView } from "../gam
 import type { PurposeFilter, PurposeKey } from "../game/purposes";
 import { purposeBeforeTrips } from "../game/tripText";
 import type { LineInput, WorldView } from "../game/types";
-import { ask, display, isBuildTool, purposeFilter, selection, shownDay, shownDayPhrase, tool } from "../game/ui";
+import { ask, display, isBuildTool, mapShade, purposeFilter, selection, shownDay, shownDayPhrase, tool } from "../game/ui";
 import { world } from "../game/world";
 import { inactiveText } from "../game/lineRunning";
 import { edgeOf } from "../game/worldDiff";
@@ -220,7 +220,9 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
     if (hit?.kind === "line") {
       const num = Number(hit.line);
       if (out) out.hot = { line: num };
-      return busLineTip(w, num, busRows(ov, w, num, px, py, d.trackColour));
+      const part = d.trackColour === "direction" && buses.directionAt(ov, px, py, num);
+      const arrow = part ? headingArrow(ov, part.x, part.y, part.u, part.v, part.way, true, "") : null;
+      return busLineTip(w, num, busRows(ov, w, num, px, py, d.trackColour), arrow);
     }
   }
   // the ridership circles: over the bubbles, but the network beneath them keeps the hover (T-1448)
@@ -400,17 +402,21 @@ function wayAt(ov: Overlay, edge: number, px: number, py: number): SVGSVGElement
   let k = nearestPoint(pts, at[0], at[1])[3];
   while (k + 5 < pts.length && pts[k] === pts[k + 3] && pts[k + 1] === pts[k + 4]) k += 3;
   if (k + 5 >= pts.length) return null;
-  const [x0, y0] = ov.toScreen(pts[k], pts[k + 1]), [x1, y1] = ov.toScreen(pts[k + 3], pts[k + 4]);
-  if (!(Math.hypot(x1 - x0, y1 - y0) > 0)) return null;
-  // in 5 degree steps, so moving along a curve rebuilds the tag only now and then
-  const deg = Math.round(((Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI + (dir === 1 ? 180 : 0)) / 5) * 5;
   const bound = dir === null ? "both" : boundOf(w, e, dir);
   const idx = e.tracks >= 2 && one ? placeTracks(w, [edge]).findIndex((tr) => tr.edge === edge && tr.slot === one.slot) : -1;
   const label = idx >= 0 ? t("stopMarkers.platformTrack", { num: idx + 1, bound }) : t("trackInspector.oneTrack", { bound });
-  const arrow = wayArrow(deg, dir === null, label);
+  return headingArrow(ov, pts[k], pts[k + 1], pts[k + 3], pts[k + 4], dir === null ? 3 : dir === 0 ? 1 : 2, trackIsSet(e, one?.slot ?? 0), label);
+}
+
+function headingArrow(ov: Overlay, x: number, y: number, u: number, v: number, way: 1 | 2 | 3, set: boolean, label: string) {
+  const [x0, y0] = ov.toScreen(x, y), [x1, y1] = ov.toScreen(u, v);
+  if (!(Math.hypot(x1 - x0, y1 - y0) > 0)) return null;
+  // in 5 degree steps, so moving along a curve rebuilds the tag only now and then
+  const deg = Math.round(((Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI + (way === 2 ? 180 : 0)) / 5) * 5;
+  const arrow = wayArrow(deg, way === 3, label);
   if (display.peek().trackColour === "direction") {
     // T-6135, T-6152: the arrow takes the colour the map draws this track in, pale too while its way is automatic
-    const c = directionRgb(shadeColours(), pts[k + 3] - pts[k], pts[k + 4] - pts[k + 1], dir === null ? 3 : dir === 0 ? 1 : 2, trackIsSet(e, one?.slot ?? 0));
+    const c = directionRgb(shadeColours(), u - x, v - y, way, set);
     arrow.style.color = `rgb(${c.map((v) => Math.round(v * 255)).join(", ")})`;
   }
   return arrow;
@@ -546,6 +552,7 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
     demandView.value;
     linesCalculating.value;
     display.value;
+    mapShade.value;
     purposeFilter.value;
     selection.value;
     tool.value;

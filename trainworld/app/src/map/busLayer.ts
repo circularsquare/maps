@@ -45,7 +45,8 @@ import { namedBusStops, rightHand, stationsById } from "../game/world";
 import { lineNameRow } from "./trackTagRows";
 import type { TipLine } from "./networkTips";
 import { ARROW_SPREAD, ARROW_ZOOM, ONE_WAY_STEP_M, oneWayEvery } from "./oneWayMarks";
-import { twoWayIntervals } from "./busWay";
+import { routeWay, selectedPickLimit2, splitRoute, twoWayIntervals } from "./busWay";
+import { directionRgb } from "./directionColour";
 import { brtJoins, busPlaceOf, busPlaces, busStopLinks } from "../game/busLinks";
 import { drawnConnections } from "../game/busConnections";
 import { dotGroups } from "../game/complexView";
@@ -225,7 +226,7 @@ uniform float u_px_per_unit; // device px a local unit spans
 in vec4 a_seg;
 in vec4 a_info;
 in float a_w;                // T-2274: the Traffic view's width by riders, a share of the line's own
-in float a_col;              // T-2452: the Speed or Profit view's colour packed as a_info.z; -1 the line's own, -2 plain track
+in float a_col;              // display colour packed as a_info.z; -1 the line's own, -2 plain track
 uniform vec3 u_track_rgb;
 uniform float u_xfer;        // T-2982: 1 draws the transfer lines (colour pass only)
 uniform float u_xfer_w;      // their width, device px
@@ -469,10 +470,15 @@ void main() {
 
 /** T-3167: in the Level display a route is this share of its usual width, in the ground level's green */
 const LEVEL_WIDTH_SHARE = 0.45;
+const packed = (r: number, g: number, b: number) => r * 65536 + g * 256 + b;
 const pack = (colour: string) => {
   const [r, g, b] = rgb(colour);
-  return r * 65536 + g * 256 + b;
+  return packed(r, g, b);
 };
+
+function segmentMid(b: Built, i: number) {
+  return b.cum[i] + 0.5 * Math.hypot(b.seg[i * 4 + 2] - b.seg[i * 4], b.seg[i * 4 + 3] - b.seg[i * 4 + 1]);
+}
 
 
 /** How the renderer styles the pass: its own widths and colours, which this file does not import. */
@@ -710,8 +716,9 @@ export class BusLayer {
 
   private local(a: Anchor): Built {
     if (this.built && this.built.a === a) return this.built;
-    // A single straight segment can span several stops with different profit colours.
-    const cuts = (l: BusSource) => this.profit && l.built ? Math.max(0, l.marks.length / 2 - 2) : 0;
+    const profitCuts = (l: BusSource) => this.profit && l.built ? Math.max(0, l.marks.length / 2 - 2) : 0;
+    const retraces = (l: BusSource) => l.built && l.oneWay ? twoWayIntervals(l.route) : [];
+    const cuts = (l: BusSource) => profitCuts(l) + 2 * retraces(l).length;
     let nSeg = this.linkSrc.length, nStop = 0;
     for (const l of this.lines) {
       nSeg += l.route.length / 2 - 1 + cuts(l) + l.spurs.length / 4 + l.transfers.length / 4;
@@ -752,26 +759,10 @@ export class BusLayer {
       }
       if (start > first && at > start) {
         const end = at;
-        const stops = projectStops({ seg, cum, a }, l, start, end);
-        stopAlong.set(l.id, stops);
+        const stops = profitCuts(l) ? projectStops({ seg, cum, a }, l, start, end) : [];
+        if (stops.length) stopAlong.set(l.id, stops);
         at = first;
-        let j = 1;
-        for (let i = start; i < end; i++) {
-          const x = seg[i * 4], y = seg[i * 4 + 1], u = seg[i * 4 + 2], v = seg[i * 4 + 3];
-          const s = cum[i], t = i + 1 < end ? cum[i + 1] : run;
-          let from = s, ax = x, ay = y;
-          while (j < stops.length - 1 && stops[j] < t) {
-            const cut = stops[j++];
-            if (cut <= from) continue;
-            const f = (cut - s) / (t - s);
-            const bx = x + f * (u - x), by = y + f * (v - y);
-            segment(ax, ay, bx, by, from);
-            ax = bx;
-            ay = by;
-            from = cut;
-          }
-          segment(ax, ay, u, v, from);
-        }
+        splitRoute(seg, cum, start, end, run, stops, retraces(l), segment);
       }
       range.set(l.id, [first, at - first]);
       for (let i = 0; !muted && i + 3 < l.spurs.length; i += 4) {
@@ -849,12 +840,10 @@ export class BusLayer {
       const near: [number, number][] = [];
       for (let i = 0; i + 1 < l.marks.length; i += 2) near.push(toLocal(l.marks[i], l.marks[i + 1], a));
       for (let i = 0; i + 1 < l.street.length; i += 2) near.push(toLocal(l.street[i], l.street[i + 1], a));
-      const both = twoWayIntervals(l.route);
-      let interval = 0;
+      const way = routeWay(l);
       for (let m = 0; (m + 0.5) * step < len; m++) {
         const s = (m + 0.5) * step;
-        while (interval < both.length && both[interval][1] < s) interval++;
-        if (interval < both.length && both[interval][0] <= s) continue;
+        if (way(s) === 3) continue;
         const [x, y] = pointAlong(seg, cum, r, s), [x0, y0] = pointAlong(seg, cum, r, s - ARROW_TURN_M * kl), [x1, y1] = pointAlong(seg, cum, r, s + ARROW_TURN_M * kl);
         const d = Math.hypot(x1 - x0, y1 - y0);
         if (!(d > 0)) continue;
@@ -949,7 +938,8 @@ export class BusLayer {
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       this.widthsFor = b;
     }
-    const cKey = [b, s.paint, s.paint === "speed" ? s.phases : null, s.paint === "speed" ? s.meta : null, s.paint === "profit" ? this.profit : null];
+    const cKey = [b, s.paint, s.paint === "speed" ? s.phases : null, s.paint === "speed" ? s.meta : null,
+      s.paint === "profit" ? this.profit : null, s.paint === "direction" ? s.shades : null];
     if (this.cBuf && (cKey.length !== this.coloursFor.length || cKey.some((v, i) => v !== this.coloursFor[i]))) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.cBuf);
       gl.bufferData(gl.ARRAY_BUFFER, this.segColours(b, s), gl.STATIC_DRAW);
@@ -1155,16 +1145,36 @@ export class BusLayer {
   }
 
   /** The bus line under the pointer (CSS px), or -1. */
-  lineAt(ov: Overlay, px: number, py: number, buswayLines?: readonly string[]): number {
+  lineAt(ov: Overlay, px: number, py: number, buswayLines?: readonly string[], direction = false): number {
     if (!this.lines.length) return -1;
     const b = this.local(anchor());
     if (!b.pickCount) return -1;
     const accept = buswayLines && ((j: number) => {
       const id = b.info[j * 4];
-      return !!this.profit?.has(id) && buswayLines.includes(String(id));
+      return (direction ? !!this.byId.get(id)?.built : !!this.profit?.has(id)) && buswayLines.includes(String(id));
     });
-    const [i] = topSeg(ov, b.seg, b.pickCount, px, py, PICK_SLOP_PX * PICK_SLOP_PX + 1, undefined, 0, accept);
-    return i < 0 ? -1 : b.info[i * 4];
+    const [i, distance2] = topSeg(ov, b.seg, b.pickCount, px, py, PICK_SLOP_PX * PICK_SLOP_PX + 1, undefined, 0, accept);
+    if (i < 0) return -1;
+    // Selection redraws one route over all others on a shared road.
+    const hit = b.info[i * 4], selected = ov.renderer.pickEase.selLine;
+    if (!direction || selected === hit || !this.has(selected)) return hit;
+    const limit2 = selectedPickLimit2(selected, this.muted, distance2);
+    if (limit2 === null) return hit;
+    const [over] = topSeg(ov, b.seg, b.pickCount, px, py, limit2, undefined, 0,
+      j => b.info[j * 4] === selected && (!accept || accept(j)));
+    return over >= 0 ? selected : hit;
+  }
+
+  directionAt(ov: Overlay, px: number, py: number, line: number) {
+    const l = this.byId.get(line);
+    if (!l?.built || line === this.muted) return null;
+    const b = this.local(anchor()), r = b.range.get(line), at = ov.screenToLocal(px, py);
+    if (!r || !r[1] || !at) return null;
+    const end = r[0] + r[1];
+    const [, i] = nearestAlong(b, r[0], end + l.spurs.length / 4, at[0], at[1]);
+    if (i >= end) return null;
+    const k = i * 4;
+    return { x: b.seg[k], y: b.seg[k + 1], u: b.seg[k + 2], v: b.seg[k + 3], way: routeWay(l)(segmentMid(b, i)) };
   }
 
   /** Up to `max` bus lines under the pointer, nearest first, for the resting hover's list. */
@@ -1233,7 +1243,7 @@ export class BusLayer {
       const stops = r && this.stopsAlong(b, line);
       if (!r || !stops || ws.length !== stops.length - 1) continue;
       for (let i = r[0]; i < r[0] + r[1]; i++) {
-        const mid = b.cum[i] + 0.5 * Math.hypot(b.seg[i * 4 + 2] - b.seg[i * 4], b.seg[i * 4 + 3] - b.seg[i * 4 + 1]);
+        const mid = segmentMid(b, i);
         out[i] = (ws[stretchOf(stops, mid)] ?? WIDTH_SHARE) / WIDTH_SHARE;
       }
     }
@@ -1260,7 +1270,27 @@ export class BusLayer {
     const out = new Float32Array(b.count).fill(-1);
     if (!s.paint) return out;
     if (s.paint === "level") return out.fill(pack(levelColour(0)));
-    if (s.paint === "direction" || s.paint === "reach") return out.fill(-2);
+    if (s.paint === "reach") return out.fill(-2);
+    if (s.paint === "direction") {
+      out.fill(-2);
+      const both = pack(s.shades.dirBoth);
+      for (const l of this.lines) {
+        const r = b.range.get(l.id);
+        if (!l.built || !r) continue;
+        const end = r[0] + r[1];
+        if (!l.oneWay) {
+          out.fill(both, r[0], end);
+          continue;
+        }
+        const way = routeWay(l);
+        for (let i = r[0]; i < end; i++) {
+          const k = i * 4;
+          const [red, green, blue] = directionRgb(s.shades, b.seg[k + 2] - b.seg[k], b.seg[k + 3] - b.seg[k + 1], way(segmentMid(b, i)), true);
+          out[i] = packed(Math.round(red * 255), Math.round(green * 255), Math.round(blue * 255));
+        }
+      }
+      return out;
+    }
     if (s.paint === "speed") this.keyframes = { phases: s.phases, meta: s.meta };
     for (const l of this.lines) {
       const r = b.range.get(l.id), stops = r && this.stopsAlong(b, l.id);
@@ -1269,7 +1299,7 @@ export class BusLayer {
       for (let i = r[0] + r[1]; i < b.pickCount && b.info[i * 4] === l.id; i++) out[i] = -2;
       const ratio = this.profit?.get(l.id)?.ratio;
       for (let i = r[0]; i < r[0] + r[1]; i++) {
-        const mid = b.cum[i] + 0.5 * Math.hypot(b.seg[i * 4 + 2] - b.seg[i * 4], b.seg[i * 4 + 3] - b.seg[i * 4 + 1]);
+        const mid = segmentMid(b, i);
         const k = stretchOf(stops, mid);
         let v: number | null = null;
         if (s.paint === "speed") {
@@ -1398,11 +1428,12 @@ function vehicleIcon(kind: "bus" | "ferry"): HTMLSpanElement {
 
 /** The tag for a bus line (hovering its route): as a rail line's, its name and its vehicle's icon, and
  * `rows` (its riders there) once it runs. */
-export function busLineTip(w: WorldView, line: number, rows: TipLine[] = []): TipLine[] {
+export function busLineTip(w: WorldView, line: number, rows: TipLine[] = [], arrow?: SVGSVGElement | null): TipLine[] {
   const l = w.save.lines.find((x) => x.num === line);
   const st = l && w.lineStats[l.id], b = st?.bus, built = st && b ? busBuilt(st, b) : true;
   const name = nameRow(w, line);
   if (typeof name !== "string") name.append(vehicleIcon(b?.ferry ? "ferry" : "bus"));
+  if (built && arrow && typeof name !== "string") name.append(arrow);
   // T-3944: what the blue band round it is
   const bp = b && !b.ferry && b.lanes.length > 0 && b.lanes[0] < 2 ? [t("busLayer.brtBlueprint")] : [];
   if (l && st?.status === "inactive") return [name, inactiveText(w, l), ...bp];

@@ -13,6 +13,13 @@ interface Segment {
 
 type Interval = [number, number];
 const cache = new WeakMap<number[], Interval[]>();
+const EPS = 1e-7;
+
+/** Muted lines miss the selection pass. Allow half a CSS pixel for Float32 rounding
+ * where only one of two overlapping routes has a cut. topSeg takes squared distances. */
+export function selectedPickLimit2(selected: number, muted: number, distance2: number): number | null {
+  return selected === muted ? null : (Math.sqrt(distance2) + 0.5) ** 2;
+}
 
 // Project the shorter pass onto the longer so extra vertices on the return are
 // harmless. Lateral separation varies linearly, so the two ends suffice.
@@ -61,9 +68,47 @@ export function twoWayIntervals(route: number[]): readonly Interval[] {
   for (const span of spans.sort((a, b) => a[0] - b[0])) {
     const last = merged[merged.length - 1];
     // Projection roundoff at a shared vertex must not leave a sliver between passes.
-    if (last && span[0] <= last[1] + 1e-7) last[1] = Math.max(last[1], span[1]);
+    if (last && span[0] <= last[1] + EPS) last[1] = Math.max(last[1], span[1]);
     else merged.push(span);
   }
   cache.set(route, merged);
   return merged;
+}
+
+/** Queries along one route arrive in increasing distance order. */
+export function routeWay(line: { oneWay: boolean; route: number[] }) {
+  const both = line.oneWay ? twoWayIntervals(line.route) : null;
+  let i = 0;
+  return (s: number): 1 | 3 => {
+    if (!both) return 3;
+    while (i < both.length && both[i][1] < s) i++;
+    return i < both.length && both[i][0] <= s ? 3 : 1;
+  };
+}
+
+/** Profit stops and retrace boundaries can coincide. Keep the original distances for ferry dashes. */
+export function splitRoute(seg: Float32Array, cum: Float64Array, start: number, end: number, run: number,
+  stops: number[], both: readonly Interval[], emit: (x: number, y: number, u: number, v: number, from: number) => void) {
+  let j = 1, k = 0;
+  for (let i = start; i < end; i++) {
+    const x = seg[i * 4], y = seg[i * 4 + 1], u = seg[i * 4 + 2], v = seg[i * 4 + 3];
+    const s = cum[i], t = i + 1 < end ? cum[i + 1] : run;
+    let from = s, ax = x, ay = y;
+    for (;;) {
+      const stop = j < stops.length - 1 ? stops[j] : Infinity;
+      const boundary = k < both.length * 2 ? both[k >> 1][k & 1] : Infinity;
+      const cut = Math.min(stop, boundary);
+      if (cut >= t - EPS) break;
+      if (cut === stop) j++;
+      if (cut === boundary) k++;
+      if (cut <= from + EPS) continue;
+      const f = (cut - s) / (t - s);
+      const bx = x + f * (u - x), by = y + f * (v - y);
+      emit(ax, ay, bx, by, from);
+      ax = bx;
+      ay = by;
+      from = cut;
+    }
+    emit(ax, ay, u, v, from);
+  }
 }

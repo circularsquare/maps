@@ -67,7 +67,8 @@ closest pair, airport and Holidays), the same in the pie, bars, filter swatch an
   (`.hint-cell .bubble`), no outline [T-1835]; a click folds the row (Folding, below).
 - **Track display** [T-703, `ui/DemandSelector.tsx`]: right below None / Homes / Destinations, in the
   same style, six buttons (Line, Traffic, Level, Speed, Profit, Direction; [ui-map.md](ui-map.md) "Track display")
-  after the track icon; no key for the level or speed colours (T-1499), the track hover says.
+  after the track icon. Level, Speed and Direction use hovers instead of a colour key. In Direction the
+  hover on a built bus or ferry route includes an arrow in the route's heading colour.
 - **Station ridership** [T-1448, T-1477, `ui/DemandSelector.tsx`]: below the track display, in the same style, None, Origins, Transfers and Total ("Station ridership circles" below; hovers "Show riders starting a trip at each station", "Show transfers at each station",
   "Show riders at each station"), after the interchange icon (two station boxes crossing, one outline) with a big blue station
   circle centred on the boxes' crossing [T-1851, T-1865]. The track display's hovers read "Show line colors", "Show line colors, thickness by traffic",

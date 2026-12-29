@@ -615,6 +615,7 @@ void main() {
   int dirLook = 0, dirLeft = 0;
   v_color_l = vec3(0.0);
   if (u_paint == 4 && u_kind == 0 && !placement) { // view: trackOverlay
+    if (road) v_stroke_flags |= KERBS;
     int lL = (flags >> ${LOOK_SHIFT}) & 7, lR = (flags >> ${LOOK_SHIFT + 3}) & 7;
     dirLook = lm == 3 ? lL : lm == 1 ? pairLook(lL, lR) : lR;
     if (lm == 0 && lfm > 0.0 && lL != lR && lL != 0 && lR != 0) dirLeft = lL;

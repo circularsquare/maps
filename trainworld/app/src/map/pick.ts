@@ -9,6 +9,7 @@
 // those near the pointer in local units (T-180, T-724), so a pick costs well under a millisecond.
 
 import { clock } from "../game/clock";
+import { display } from "../game/ui";
 import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import type { Selection } from "../game/types";
@@ -584,7 +585,7 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
   // a bus line has no strokes in the buffers (map/busLayer.ts); drawn under the track, so picked after it (its stops
   // are badges)
   if (ov.renderer.busesShown) {
-    const bus = ov.renderer.buses.lineAt(ov, px, py);
+    const bus = ov.renderer.buses.lineAt(ov, px, py, undefined, !chooseShared && display.peek().trackColour === "direction");
     if (bus >= 0) return (chooseShared && cycleShared(ov, n, px, py, slop, current, size)) || { kind: "line", line: String(bus) };
   }
   if (lineHit) return { kind: "line", line: lineHit };
@@ -598,13 +599,14 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
   return null;
 }
 
-/** Profit belongs to the bus route between stops. A click still opens the busway inspector. */
+/** Direction and Profit belong to the route. A click still opens the busway inspector. */
 export function hoverPick(ov: Overlay, px: number, py: number, trainsShown: boolean): Selection {
   const hit = pick(ov, px, py, trainsShown);
-  if (hit?.kind !== "track" || !ov.renderer.profit || !ov.renderer.busesShown) return hit;
+  const direction = display.peek().trackColour === "direction";
+  if (hit?.kind !== "track" || (!direction && !ov.renderer.profit) || !ov.renderer.busesShown) return hit;
   const w = world.peek(), e = w && edgeOf(w, hit.edge);
   if (e?.kind !== 4 || !e.built || !e.lines.length) return hit;
-  const bus = ov.renderer.buses.lineAt(ov, px, py, e.lines);
+  const bus = ov.renderer.buses.lineAt(ov, px, py, e.lines, direction);
   return bus < 0 ? hit : { kind: "line", line: String(bus) };
 }
 
