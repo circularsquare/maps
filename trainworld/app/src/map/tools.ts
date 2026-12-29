@@ -61,7 +61,7 @@ import { startBuildingFloors } from "./buildingFloors";
 import { type LngLatish, type Snap, type Spot, type Verdict, type Placed } from "./toolParts";
 import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
 import { autoPick } from "./stationAuto";
-import { checkGhost, nameAhead, stationClick, layout } from "./stationTool";
+import { checkGhost, nameAhead, stationClick, stationRings, layout } from "./stationTool";
 import { onLegsReady } from "./cellLegs";
 import { freeCancel, freeStarted } from "./stationFree";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
@@ -182,7 +182,9 @@ export class Tools {
     // outside the marks' layer, so no demand tag covers it (T-526)
     map.getContainer().appendChild(this.tag);
     // T-1464: drawing a bus line (map/busDraw.ts); it uses this tag, and the touch bar below
-    this.bus = new BusDraw(map, this.box, this.tag, client, overlay, { exit: () => this.exit() });
+    this.bus = new BusDraw(map, this.box, this.tag, client, overlay, {
+      exit: () => this.exit(), rings: this.busStopRings,
+    });
     this.ferry = new FerryDraw(map, this.box, this.tag, overlay, { exit: () => this.exit() });
     this.building = new BuildingDraw(map, this.box, this.tag, overlay, { exit: () => this.exit() });
     for (const k of ["bus", "ferry", "building"] as const) effect(() => { if (tool.value !== k) this.drawTool(k)!.clear(); });
@@ -204,6 +206,7 @@ export class Tools {
         return reachPointer(this, null, false);
       }
       if (tool.peek() === "line") this.stops?.leaveMap();
+      if (t === "bus") this.bus.leaveMap();
       hoverPath(null);
       if (touchInput.peek() || (!this.hover && !this.hoverBeside && !this.delHover && tool.peek() !== "point" && !hasXoHover())) return;
       if (keep) return;
@@ -428,6 +431,8 @@ export class Tools {
     if (on && this.start) this.street.begin([this.start.lng, this.start.lat]);
     if (!on && this.start) requestPreview(this);
   }
+
+  readonly busStopRings = (merc: [number, number] | null) => stationRings(this, merc && { kind: "busStop", merc });
 
   screen(lx: number, ly: number) {
     return this.overlay.toScreen(lx, ly);
@@ -826,8 +831,6 @@ export class Tools {
   hoverInput: { lng: number; lat: number; tool: Tool; world: ReturnType<typeof clickWorld>;
     zoom: number; pitch: number; bearing: number } | null = null;
 
-  /** Faint rings 1 and 2 km, or miles in US units (ground distance), round the station being placed (T-312), under the
-   * ghost, labelled at their tops; 0.5 and 1 for a tram stop, spaced closer (T-3001). */
   rings: SVGSVGElement | null = null;
   /** Where a station would go and whether a click there is taken (T-311, T-671, T-695). `guess`
    * comes at once from the track's layout (`likelyFirst`), so the first frame is right; `answer`

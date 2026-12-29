@@ -143,7 +143,10 @@ export function anchorWanted(lng: number, lat: number, zoom: number, a: Anchor):
 
 /** lng/lat -> local units */
 export function toLocal(lng: number, lat: number, a: Anchor = current): [number, number] {
-  return [((lng + 180) / 360 - a.merc[0]) * EARTH_C, (mercY(lat) - a.merc[1]) * EARTH_C];
+  return mercToLocal((lng + 180) / 360, mercY(lat), a);
+}
+export function mercToLocal(mx: number, my: number, a: Anchor = current): [number, number] {
+  return [(mx - a.merc[0]) * EARTH_C, (my - a.merc[1]) * EARTH_C];
 }
 /** lng/lat -> mercator 0..1, as `toLocal` works it out: `(m - a.merc) * EARTH_C` is `toLocal` to the
  * bit, so positions kept as these move to a new anchor without the lng/lat again (T-1170) */

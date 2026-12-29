@@ -229,7 +229,7 @@ export function placeMarks(tk: Tools) {
 
   // the platform ghost shows only while the station tool snaps (below)
   if (tk.ghost) tk.ghost.style.display = "none";
-  if (tk.rings) tk.rings.style.display = "none";
+  if (tk.rings && !(t === "line" && tk.busStops?.placingStop)) stationRings(tk, null);
   const draw = tk.drawTool(t);
   if (draw) {
     tk.ring.style.display = "none";

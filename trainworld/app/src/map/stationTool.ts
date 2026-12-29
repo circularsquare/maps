@@ -8,7 +8,7 @@ import { packToLngLat } from "../game/coords";
 import { describeIssues, roomMarks } from "../game/issues";
 import { count, length, unitMetres, unitShort } from "../game/format";
 import { legsRevision, near } from "./cellLegs";
-import { display, type StationKind, stationChoice, stationKind, stationOnTram, stationTrack, stationTemplate, tool } from "../game/ui";
+import { display, stationChoice, stationKind, stationOnTram, type StationKind, stationTemplate, tool } from "../game/ui";
 import { modeShown } from "../game/modes";
 import { buswaysOf } from "./buswayLines";
 import { compass } from "../game/oneTrack";
@@ -20,7 +20,7 @@ import { gameStamp } from "../workers/clockClient";
 import { clickWorld } from "./clickMap";
 import { type ClockEdge, type PreviewBox, type RoadStationAt, type StationBox } from "../workers/protocol";
 import { PICK_COL, PICK_HDR, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "../workers/infoRows";
-import { kAtY, toLngLat, toLocal } from "./geo";
+import { kAtY, mercToLocal, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
 import { drawnEach, oneBox, standardLayout, stationSpans } from "./trackStrokes";
 import { type TrackEdge, type TrackNode } from "../game/types";
@@ -823,20 +823,25 @@ export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<numb
   return shape;
 }
 
-function stationRingStep() {
-  const track = stationTrack.peek();
-  return track === TRACK_SPECS.tram || track === TRACK_SPECS.cable ? 0.5 : 1;
+function stationRingStep(kind: StationKind | "busStop" | null) {
+  return kind === "busStop" || kind === "tram" || kind === "cable" ? 0.5 : 1;
 }
 
-export function stationRings(tk: Tools, h: Snap) {
+export function stationRings(tk: Tools, h: Snap | { kind: "busStop"; merc: [number, number] } | null) {
+  const at = h && (h.kind === "busStop" ? mercToLocal(...h.merc) : [h.lx, h.ly]);
+  const kind = h?.kind === "busStop" ? h.kind : h && stationKind.peek();
   // T-4135: a BRT station has one ring, at the bus corridor's width
-  const bus = stationKind.peek() === "bus", step = stationRingStep();
+  const bus = kind === "bus";
+  const unit = at && circleOnScreen([at[0], at[1], bus ? CORRIDOR_M : unitMetres()], (x, y) => tk.screen(x, y), toLngLat, toLocal);
+  if (!unit) {
+    if (tk.rings) tk.rings.style.display = "none";
+    return;
+  }
+  const step = stationRingStep(kind);
   if (!tk.rings) {
     tk.rings=svgMark(tk, ["circle","text","circle","text"],true);
     tk.rings.setAttribute("class","station-rings");
   }
-  const unit=circleOnScreen([h.lx,h.ly,bus?CORRIDOR_M:unitMetres()],(x,y)=>tk.screen(x,y),toLngLat,toLocal);
-  if (!unit) return;
   const {x:cx,y:cy,r:km1}=unit;
   tk.rings.style.display="";
   placeAt(tk.rings,cx,cy,0,0,false);

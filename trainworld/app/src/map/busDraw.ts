@@ -48,6 +48,7 @@ import type { Overlay } from "./overlay";
 import { K_TRUNK, K_BUSWAY } from "./roadGraph";
 import { BusRoads, SNAP_M, type BusRefusal, type Leg } from "./busRoads";
 import { STOP_SNAP_M } from "./busStopPick";
+import { toMerc01 } from "./geo";
 import { setGrabbing } from "./nodeDrag";
 import { playBuild } from "./buildSound";
 import { safeColour } from "./safeColour";
@@ -153,6 +154,7 @@ export class BusDraw implements DrawTool {
   private builds = new Map<string, Built>();
   /** the pointer (mouse), and the point a tap previews */
   private at: Pt | null = null;
+  private offMap = false;
   private touchAt: Pt | null = null;
   /** the handle under the pointer (an index into `pts`), -1 for none */
   private over = -1;
@@ -193,7 +195,7 @@ export class BusDraw implements DrawTool {
   private busy = false;
   private svg: SVGSVGElement;
 
-  constructor(private map: MlMap, box: HTMLElement, private tag: HTMLElement, private client: ClockClient, private overlay: Overlay, private host: { exit(): void }) {
+  constructor(private map: MlMap, box: HTMLElement, private tag: HTMLElement, private client: ClockClient, private overlay: Overlay, private host: { exit(): void; rings(p: [number, number] | null): void }) {
     this.roads = new BusRoads(map, () => this.loaded(), undefined, () => display.peek().busOneWay);
     this.roads.buswaySource = () => buswaysOf(overlay);
     this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -887,7 +889,13 @@ export class BusDraw implements DrawTool {
     return here;
   }
 
+  leaveMap() {
+    this.offMap = true;
+    this.place();
+  }
+
   move(e: MapMouseEvent) {
+    this.offMap = false;
     this.at = this.pointAt(e.point.x, e.point.y);
     this.roads.look(this.at);
     this.over = this.drag ? this.drag.i : this.handleAt(e.point.x, e.point.y);
@@ -1230,6 +1238,10 @@ export class BusDraw implements DrawTool {
     const b = this.build(true);
     const n = b.kinds.length;
     const q = this.quote && n >= 2 ? this.quote : null;
+    const iEnd = this.head ? 0 : b.ll.length - 2;
+    const ready = this.pts.length ? b.hoverRoad : b.ready;
+    const stop = hover && n && ready && !b.hoverRefused ? { lng: b.ll[iEnd], lat: b.ll[iEnd + 1] } : null;
+    this.host.rings(stop && (!this.offMap || touchInput.peek()) ? toMerc01(stop.lng, stop.lat) : null);
     const xy = (p: Pt) => this.map.project([p.lng, p.lat]);
     const col = safeColour(this.colour);
     const parts: string[] = [];
@@ -1282,7 +1294,7 @@ export class BusDraw implements DrawTool {
           parts.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" style="fill:none;stroke:${col};stroke-width:2.5px"/>`);
         } else parts.push(ring(s, 3.6, 1.8));
       }
-    } else if (hover && n && this.pts.length === 0 && b.ready && !b.hoverRefused) parts.push(square({ lng: b.ll[0], lat: b.ll[1] }));
+    } else if (stop && this.pts.length === 0) parts.push(square(stop));
     // the handles: each clicked point a dot in the line's colour, the active end a ring, the one under
     // the pointer larger
     const end = endIndex(this.pts.length, this.head);

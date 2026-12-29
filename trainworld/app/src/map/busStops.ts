@@ -146,7 +146,7 @@ export class BusStopMarkers {
   private fingers = new Set<number>();
 
   /** `hoverAgain`: the page's hover of the map at the pointer's last place. */
-  constructor(private map: MlMap, private overlay: Overlay, private hoverAgain: () => void) {
+  constructor(private map: MlMap, private overlay: Overlay, private rings: (at: [number, number] | null) => void, private hoverAgain: () => void) {
     this.box = document.createElement("div");
     this.box.className = "stop-marks";
     this.box.style.display = "none";
@@ -179,6 +179,10 @@ export class BusStopMarkers {
   /** Whether a by-hand bus line is being edited, so these markers have the clicks. */
   get active() {
     return this.line !== null;
+  }
+
+  get placingStop() {
+    return this.ghostAt !== null;
   }
 
   private load(line: number | null, bus: ClockBus | null, colour?: string, oneWay: Record<string, number> = {}) {
@@ -281,6 +285,7 @@ export class BusStopMarkers {
       if (m.way) m.el.style.background = halfFill(headingAtPlane(this.overlay, m.way.x, m.way.y, m.way.heading));
     }
     if (this.ghostAt) {
+      this.rings(this.ghostAt);
       this.overlay.mercToScreen(this.ghostAt[0], this.ghostAt[1], p);
       this.ghost.style.transform = `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px)`;
     }
@@ -322,10 +327,15 @@ export class BusStopMarkers {
     return pickOnRoute(this.reachOn, this.meetOn, this.names, routePoint(bus, ...at), this.span, exact);
   }
 
+  private setGhost(at: [number, number] | null) {
+    if (!at && this.ghostAt) this.rings(null);
+    this.ghostAt = at;
+    this.ghost.style.display = at ? "" : "none";
+  }
+
   private showHit(hit: Hit | null, px: number, py: number) {
     const rows = !hit || hit.kind === "end" ? [] : tagRows(hit, touchInput.peek());
-    this.ghostAt = hit?.kind === "route" ? [hit.mx, hit.my] : null;
-    this.ghost.style.display = this.ghostAt ? "" : "none";
+    this.setGhost(hit?.kind === "route" ? [hit.mx, hit.my] : null);
     this.map.getCanvas().style.cursor = (hit?.kind === "stop" && rows.length) || hit?.kind === "route" ? "pointer" : "crosshair";
     if (!hit || !rows.length) return this.hideTag();
     const name = "name" in hit && hit.name ? [hit.name] : [];
@@ -436,7 +446,6 @@ export class BusStopMarkers {
     this.pressEnd();
     this.over = false;
     this.hideTag();
-    this.ghostAt = null;
-    this.ghost.style.display = "none";
+    this.setGhost(null);
   }
 }

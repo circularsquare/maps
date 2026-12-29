@@ -871,7 +871,9 @@ ends within E14's reach. This lets a click on the far half of the old station re
   until its replacement arrives. With trips off, a failed load or only zones outside that set,
   the tag omits the row if it has no count.
   A refused spot shows only the reason. Rings at 1 and 2 displayed units (tram and cable 0.5 and 1)
-  are labelled at the top in fixed 35% grey. Bus gets one at its count radius (`stationRings` in `map/stationTool.ts`).
+  are labelled at the top in fixed 35% grey. Bus stops get the same rings as tram stops at the snapped
+  first stop, at the end being extended and at the stop preview on a route in Manual.
+  A bus station gets one at its count radius (`stationRings` in `map/stationTool.ts`).
 - **On open ground** (`map/stationFree.ts`): with the pointer further than the snap radii from track and nodes,
   a ring marks the spot and the tag offers a station over the placement help. The first click is one end of the
   platform; then the platform points
