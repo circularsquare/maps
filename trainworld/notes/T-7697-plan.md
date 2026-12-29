@@ -1,5 +1,7 @@
 # T-7697 plan: the reference docs a third shorter
 
+**Call made mid-build, 12-28 22:00 (orchestrator, to t7697):** Neon checked every correction in your note against the code and found them right, which is the part that mattered most. Three small things (artifacts/trainworld/review/t7697-architecture-neon.md): (1) put back in one sentence that a pack that starts opening while a solve runs leaves that solve's figures shown but its network waiting, so the next solve's final is the final (demandClientPublish.ts and demandClientSolve.ts still do it, and no other doc says it). (2) Put back that a damaged-save report has one exception, an account game whose current rev has no check because it was stored before the server's check, or name the doc that holds it. (3) 'get one solving worker on Settings' reads wrong: small devices get one solving worker whatever Settings picks, and ?demandWorkers=N still overrides it. Gates, then report. For Fate write 'done' for this landing: what is left of T-7697 stays in the task's text, which I keep.
+
 The cut plans are in notes/docs-review/ (12-24). Each row there is one agent and one sitting; this file says which go now and how.
 
 **Rule:** no rule, number that decides something, or reason a reader needs is lost. What goes: history, measurements, second copies, quoted
