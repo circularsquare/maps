@@ -322,8 +322,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in (12-28). Eight cities built again: 779 of 783 lines run. Five ship (T-8128); Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways are still left out, two causes, planned in T-8132 (its landing 2 is part of that). Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
-- T-7911 [P1] {L:track-rework} Terminals work the way players expect (taking, 2026-12-29, cloud builder A: landing 3)
-  - Context: Landings 1 and 2 of notes/T-7911-plan.md are in: the app and the track code take any number of platforms at a line's end; nothing a player sees. Left, landings 3 to 6: lines use the platforms the player picks, new lines take free ones, and crossovers are laid once per throat. Never publish 3, 4 or 5 without 6.
+- T-7911 [P1] {L:track-rework} Terminals work the way players expect
+  - Context: Landings 3 to 5 are landing 12-29 evening. Landing 6 is being built in the cloud; nothing of 3 to 5 is published without it.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
 - T-7961 [P3] {L:track-rework} {waits:T-7229} Crossovers where trains must turn away from a stop
@@ -439,7 +439,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8340 [P3] {L:edit-speed} The play recorder says what was on the screen
   - Context: T-8267, 12-29: a recording lacks the coloring, globe or flat, focus and visibility, and a slow map frame isn't split into its parts, so shares had to be inferred.
   - Goal: A recording names coloring, projection, focus and the slow frame's parts
-- T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains
+- T-8341 [P2] {L:demand-ideas} Weekend trips between cities follow real trains (taking, 2026-12-29, agent t8341)
   - Context: Anita 12-29: 'some people have been noting occasionally that their revenues are weirdly high on saturdays... i feel like saturdays should usually be lower.' Long trips run at 1.69 of a weekday on Saturday, from a US survey of mostly car trips.
   - Goal: Trips between cities at 1.40 of a weekday on Saturday and 1.30 on Sunday (Anita 12-29: 'sat 140 sun 130'), the average day unchanged
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
@@ -493,6 +493,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8361 [P2] {L:small-fixes} Star points, a shop button and smiling faces under Achievements (taking, 2026-12-29, agent t8361)
   - Context: Anita 12-29, with two pictures (artifacts/trainworld/scratch/achievements-panel): a star as the points icon, 'Total 41 [star]', 'Unspent 31 [star]'; the shop's faces all smiling in three colors, one long hair, one short; a small square shop button right of the total; a tad more space under the title.
   - Goal: The achievements window looks as she described it
+- T-8362 [P2] {L:edit-speed} Asking a price no longer prices every station again
+  - Context: From T-8333. Each price question adds up the whole network twice and prices every station anew: on the big save a station hover costs 3,297M instructions, a track hover 24M; blueprint prices took 89 s of the clock worker in Anita's recording. After T-8334.
+  - Goal: Price questions use the station prices real edits charge from, equal to the bit
+- T-8363 [P2] {L:edit-speed} Work after an edit comes in short steps
+  - Context: From T-8333. After most edits the page prepares the undo in one go, 40 ms each, 97 times in Anita's recording; the first step of simplifying strokes adds 23 ms, 38 times.
+  - Goal: Neither holds a frame, and an undo is still drawn at its click
+- T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points
+  - Context: From T-8333. Each frame of a box drag works out every track point again, 24 ms in replays of the big save.
+  - Goal: A point's place is worked out once per network; box and picks stay the same
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
