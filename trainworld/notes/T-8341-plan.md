@@ -94,6 +94,16 @@ Another test that compares a weekday's long trips with `eachway` or `cw.daily` g
   2. for the 10 lines with the most long-trip riders, the weekday's busiest load against crush (`boarding.ts` `loadShare`), before and after, and how many lines pass 100% that did not before.
 - Expected: Saturday and Sunday fares lower, weekday fares up by less than 2%, the week within 1%. Stop and report if a week moves by more than 2%, or if more than 3 lines newly pass 100%.
 
+## From the plan check (wins over the text above)
+
+- No tree against master game runs by the builder: the landing measures the typical and the big save (fares by kind of day, lines over 100% on weekdays). The builder does
+  the Rust tests (`--full`), the pipeline test, typecheck, the app tests it touched and `t1148-market-rule.mjs` (if that fails, run it on master's main checkout
+  before calling it a fault).
+- `days.rs` `share()`: the going-out and coming-back days are 2.0 times the weekday as stored, before the 1.061. Apply the weekday rate only on the other kinds, so the rush
+  isn't raised twice.
+- `intercity/tests.rs`: the test that compares `place_trip_bands(.., WEEKDAY)` with the stored `trips_at` needs the rate on one side. Approved.
+- The Python test goes into `AverageDay`, whose comment already names its doc section.
+
 ## Production files
 
 - `trainworld/sim/src/demand/purpose.rs`
