@@ -120,7 +120,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8250 [P3] {L:small-fixes} {waits:T-8227: bus stops get and keep a name the way stations do, one design} Bus stops keep their names after a save is loaded
+- T-8250 [P2] {L:small-fixes} {waits:the T-8179 stack (save level); part 2 of notes/T-8227-plan.md} Bus stops keep their names, and get their own naming setting
   - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
   - Goal: A stop's name stays the same after saving, loading and adding other stops
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -420,8 +420,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8215 [P3] {L:real-networks} Real networks built by country, players pick the zones
   - Context: Counts and design are done 12-29 (notes/T-8215.md): Taiwan 28 lines and 341 stations, Japan 857 and 8,391, high speed and many local trains missing. Left: Anita's answers on building all of Taiwan as one start and on filling in local trains, then a build plan.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
-- T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
-  - Context: 12-29, Nagoya's rebuilt network on 8800: a new game opens with 'Track at 100% of capacity' near Centrair, each train waiting 4 min 19 s, and the list has two lines called JC and two called E. Not checked whether other cities do the same, or whether real trains run that close. Pictures: artifacts/trainworld/scratch/look8800-1229.
+- T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names (taking, 2026-12-29, agent t8248b)
+  - Context: World data rebuilds the 42 cities with it, once, and ships them.
   - Goal: A fresh real network opens without track alerts the real one wouldn't have, and lines sharing a letter can be told apart in the list
 - T-8256 [P3] {L:real-networks} Real networks store their track joins when built
   - Context: The cities in the game are still the old builds; they are rebuilt once, together with T-8257 and T-8248.
@@ -470,7 +470,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer
   - Context: T-8333 package C, 12-29: what T-8310 leaves of the pointer's 20% of long frames; its first step measures. After T-8310 and T-8181.
   - Goal: Marks, trains and junctions under the pointer come from an index, none from a walk of all
-- T-8338 [P2] {L:edit-speed} Profit colors no longer stutter while trips come in (taking, 2026-12-29, agent t8338)
+- T-8338 [P2] {L:edit-speed} Profit colors no longer stutter while trips come in
   - Context: T-8267, 12-29: in the Profit coloring every trip result works out the money of all track again, 55-138 ms, 22 times in 3.5 s on Anita's save.
   - Goal: At most one full count every 3 s while results arrive, the last one always counted
 - T-8339 [P2] {L:edit-speed} No freeze when the map stops with a build tool
@@ -790,9 +790,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: You want it, not urgent.
   - Goal: A city's real network can be added to a running game.
   - Other: notes/someday.md
-- T-8257 [P4] {L:real-networks} Two trams overshoot a stop and come back
-  - Context: 12-29, both in players' files too: Melbourne tram 72 runs 600 m past Stop 57 High Street before Stop 58 Bell Street (1,524 m, map 291); St Petersburg T1 passes Vasileostrovskaya and returns (1,725 m, map 1,117). Not three-armed junctions, so T-8240 doesn't reach them. Munich N20, S3, S5, Prague 23, Budapest N19 have such hops too.
-  - Goal: Those hops follow the map's track, and a rebuild of the cities lists no detour that isn't a real loop
 - T-803 [P4] {L:map-look} More station faces by time of day
   - Context: Your idea.
   - Goal: More faces by time of day.
