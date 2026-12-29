@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8208-1",
+      "text": "fixed the delete tool refusing track with a ramp that starts right at a station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8208",
+      "by": "cloud2",
+      "at": "2026-12-29T00:55:22Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c133",
       "text": "an old save can switch lines with close stations to Metro when you open it",
       "edited": null,

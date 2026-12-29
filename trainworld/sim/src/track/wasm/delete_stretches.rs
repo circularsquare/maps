@@ -1,7 +1,7 @@
 //! Read-only per-piece delete stretches (T-7763): cuts each piece into the stretches the delete tool
 //! highlights and clicks, sharing `plan_removal`'s cut loop (`links::plan_piece_removal`).
 
-use super::links::{self, is_staying_node_station, node_station_has_slot, STATION_TRIM_MARGIN_M};
+use super::links::{self, is_staying_node_station, node_station_has_slot};
 use super::rebuild::WHOLE;
 use super::*;
 use crate::track::net::{PlatformAt, PlatformOn};
@@ -93,7 +93,7 @@ pub(super) fn piece_stretches(net: &Network, e: u32) -> Vec<StretchRow> {
     let n = net.edge_recs[e as usize].n() as usize;
     let len = net.edge_len[e as usize];
     let cuts = net.pick_cuts(e);
-    let plats = net.platforms_on(e, STATION_TRIM_MARGIN_M);
+    let plats = net.platforms_on(e, Network::PLATFORM_CLEAR_M);
     // Planned branches only stop a delete when a station stands inside the piece (docs/ui-building.md).
     let has_anchor = cuts.iter().any(|&(m, _)| net.host_at(m, e).is_none());
 
@@ -261,9 +261,10 @@ fn rows_for_mode(
         let subs = partial.as_ref().unwrap_or(&base_subs);
 
         let any_change = subs.iter().any(|sp| !sp.drop.is_empty());
+        let ramps = links::ramps_off_cuts(net, e, subs);
         let (spans, metres, why) = if !any_change {
             (vec![], 0.0, issue_kind(net, &Issue::StationTrack { edge: e }))
-        } else if let Some(err) = (1..subs.len()).rev().find_map(|i| net.split_joint(e, subs[i].s0).err()) {
+        } else if let Some(err) = (1..subs.len()).rev().find_map(|i| net.split_joint_with(e, subs[i].s0, ramps.as_deref()).err()) {
             (vec![], 0.0, issue_kind(net, &err))
         } else {
             let raw = links::shown_spans(subs, n, slots.len());

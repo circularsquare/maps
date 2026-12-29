@@ -33,14 +33,11 @@ struct Joint {
     at: (f64, f64, f64),
 }
 
-/// The joint of a cut at chainage `s` of a line of this shape (pieces, heights, length) and ramps. Err: no cut can go there. `planned`: the
-/// chainage of a planned junction there. `e`: the piece the issue names.
-fn joint((pieces, vert, len): (&[geom::Piece], &[[f64; 2]], f64), (from, ramps): (Lv, &[LaidRamp]), s: f64, planned: Option<f64>, e: u32) -> Result<Joint, Issue> {
+/// Where a cut asked for at chainage `s` falls: on the end of a straight or curve within 2 m. `planned`: the chainage of a
+/// planned junction there.
+fn snapped(pieces: &[geom::Piece], s: f64, planned: Option<f64>) -> f64 {
     use crate::track::lateral::q64;
     let mut s = planned.unwrap_or(s);
-    if !(SPLIT_ROOM..=len - SPLIT_ROOM).contains(&s) {
-        return Err(Issue::SplitPoint { edge: e, what: Placing::Junction });
-    }
     // An existing plan already chose its boundary. Recover that exact boundary from
     // fixed point without moving the cut to another one on a reshaped host.
     for p in pieces {
@@ -50,7 +47,17 @@ fn joint((pieces, vert, len): (&[geom::Piece], &[[f64; 2]], f64), (from, ramps):
             }
         }
     }
-    if geom::on_ramp(vert, s - 1.0, s + 1.0) {
+    s
+}
+
+/// The joint of a cut at chainage `s` of a line of this shape (pieces, heights, length) and ramps. Err: no cut can go there. `planned`: the
+/// chainage of a planned junction there. `e`: the piece the issue names.
+fn joint((pieces, vert, len): (&[geom::Piece], &[[f64; 2]], f64), (from, ramps): (Lv, &[LaidRamp]), s: f64, planned: Option<f64>, e: u32) -> Result<Joint, Issue> {
+    if !(SPLIT_ROOM..=len - SPLIT_ROOM).contains(&planned.unwrap_or(s)) {
+        return Err(Issue::SplitPoint { edge: e, what: Placing::Junction });
+    }
+    let s = snapped(pieces, s, planned);
+    if geom::on_ramp(vert, s - heights::RAMP_CLEAR_M, s + heights::RAMP_CLEAR_M) {
         return Err(Issue::SplitRamp { edge: e, what: Placing::Junction });
     }
     let piece = geom::piece_at(pieces, s);
@@ -775,6 +782,11 @@ impl Network {
     /// T-8121: `split_plan_at`'s node and chainage alone, for a caller that only tries the place: read off the piece's stored shape, with no
     /// fit. Only between edits: an op in a batch comes before `derive`, and `Op::Split` cuts what the ones before it left.
     pub(crate) fn split_joint(&self, e: u32, s: f64) -> Result<(NodeData, f64), Issue> {
+        self.split_joint_with(e, s, None)
+    }
+
+    /// `split_joint` with the piece's ramps at `ramps` instead, where given.
+    pub(crate) fn split_joint_with(&self, e: u32, s: f64, ramps: Option<&[LaidRamp]>) -> Result<(NodeData, f64), Issue> {
         if !self.edge_ok(e) {
             return Err(Issue::NoSuchEdge { edge: e });
         }
@@ -783,7 +795,14 @@ impl Network {
             let f = self.fit_line(&self.edge_line(e));
             assert!(shape == (&f.pieces[..], &f.vert[..], f.len), "piece {e} cut at {s} before its shape was derived");
         }
-        joint(shape, (from, self.laid_ramps(e)), s, self.planned_cut(e, s), e).map(|j| (j.node, j.s))
+        let vert = ramps.map(|r| heights::vert(from, r, shape.2));
+        let shape = (shape.0, vert.as_deref().unwrap_or(shape.1), shape.2);
+        joint(shape, (from, ramps.unwrap_or(self.laid_ramps(e))), s, self.planned_cut(e, s), e).map(|j| (j.node, j.s))
+    }
+
+    /// Where a cut of piece `e` asked for at `s` falls (`snapped`).
+    pub(crate) fn cut_chainage(&self, e: u32, s: f64) -> f64 {
+        snapped(self.edge_pieces(e), s, self.planned_cut(e, s))
     }
 
     /// The chainage of the planned junction at `s` on piece `e`.

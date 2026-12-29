@@ -1023,14 +1023,17 @@ impl Network {
         }
     }
 
-    /// How far a station's platform reaches along each of its edges.
+    /// How far past an anchor's platform end a joint that stops the platform walk has to be, m.
+    pub const PLATFORM_CLEAR_M: f64 = 1.0;
+
     /// How near an anchor's middle, along its platform tracks, a joint that stops the platform walk may not lie, m:
     /// half its platform and 1 m. `check_anchor` refuses one nearer (`PlatformRoom`); a joint at this distance or
     /// farther stays as the player left it.
     pub fn platform_clear(platform: u16) -> f64 {
-        platform as f64 / 2.0 + 1.0
+        platform as f64 / 2.0 + Self::PLATFORM_CLEAR_M
     }
 
+    /// How far a station's platform reaches along each of its edges.
     pub fn platform_reach(&self, n: u32) -> f64 {
         let i = n as usize;
         let plat = self.platform_len(i as u32) as f64;

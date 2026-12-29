@@ -614,6 +614,116 @@ fn t7260_delete_past_platform_across_joint() {
     let exp_frac = (cut_y - y0) / (y1 - y0);
     assert!((first_all.spans[0].1 - exp_frac).abs() < 1e-6, "span end {} vs plane frac {exp_frac}", first_all.spans[0].1);
     assert!((first_all.spans[0].1 - cut_s / len).abs() > 5e-4, "span end must not be ground s/len");
+
+    ramps_beside_platforms(&|a, label| {
+        check_stretches(a, label);
+    });
+}
+
+/// T-8208: track goes with the ramp that starts right at a station, and the station keeps its platform on level track.
+/// `shown`: the stretches the delete tool shows are the ones that go.
+fn ramps_beside_platforms(shown: &dyn Fn(&mut crate::track::wasm::TrackApi, &str)) {
+    use crate::track::heights::LaidRamp;
+    use crate::track::wasm::test_util::{at_node, ends, lay_piece, node_near, scenes::{piece_between, station_named, TEMPLATE_SIDE}};
+    use crate::track::wasm::TrackApi;
+    // A piece's only ramp, moved to where a test wants it.
+    let set_ramp = |a: &mut TrackApi, e: u32, from: f64, to: f64| {
+        let mut d = a.w.net.edge_data(e).unwrap();
+        let [r] = d.ramps[..] else { panic!("one ramp: {:?}", d.ramps) };
+        d.ramps = vec![LaidRamp::new(from, to, r.to)];
+        let op = lay_piece(&a.w.net, e, d);
+        a.w.apply(op).unwrap_or_else(|v| panic!("ramp {from} - {to}: {v:?}"));
+    };
+    let station = |a: &mut TrackApi, e: u32, x: f64, name: &str| {
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{name}: {}", a.issues());
+        let at = a.w.net.anchor_of(station_named(a, name)).unwrap();
+        let mid = crate::track::geom::pos_at(a.w.net.edge_pieces(at.0), at.1).0;
+        assert!(at.0 == e && (mid - x).abs() < 6e-4, "premise: {name} stands at {x}, not {mid}");
+    };
+    // Deletes piece `e`, its part `part` where given: what stays is level, holds each station's whole platform and `kept` m of track.
+    let deletes = |a: &mut TrackApi, e: u32, part: &[u32], kept: f64, label: &str| {
+        shown(a, label);
+        let before = a.save();
+        assert_eq!(a.delete_parts(&[e], part, &[]), 0, "{label}: {}", a.issues());
+        let left = live_edges(a);
+        let m: f64 = left.iter().map(|&e| a.w.net.edge_len[e as usize]).sum();
+        assert!((m - kept).abs() < 0.02, "{label}: {m} m left, not {kept}");
+        for &e in &left {
+            let n = &a.w.net;
+            assert!(n.laid_ramps(e).is_empty(), "{label}: a ramp stays");
+            assert_eq!(n.node_level[n.edge_a[e as usize] as usize], n.node_level[n.edge_b[e as usize] as usize], "{label}: level");
+        }
+        for n in (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.is_station(n)) {
+            assert_eq!(a.w.net.platform_len(n), 200, "{label}");
+            assert_eq!(a.w.net.platform_cover(n).iter().map(|c| c.piece).collect::<std::collections::BTreeSet<_>>().len(), 1, "{label}: on one piece");
+        }
+        assert_eq!(a.check_invariants_edit(), "", "{label}");
+        assert_eq!(a.undo(), 0);
+        assert!(a.save() == before, "{label}: undo");
+    };
+    let up = |x: f64| [0.0, 0.0, x, 0.0, 1.0];
+
+    for gap in [0.001, 0.5, 1.5, 2.2, 3.9, 4.5] {
+        for left in [false, true] {
+            let mut a = api();
+            // A ramp from the platform's end on, to the right or the left of a station at 1000 m.
+            let route = if left { ends(up(0.0), free(2000.0, 0.0)) } else { ends(free(0.0, 0.0), up(2000.0)) };
+            assert_eq!(a.add_route(&route, &[], 2, false), 0, "{}", a.issues());
+            let e = live_edges(&a)[0];
+            let (from, to) = if left { (600.0, 900.0 - gap) } else { (1100.0 + gap, 1400.0) };
+            set_ramp(&mut a, e, if left { 100.0 } else { 1600.0 }, if left { 400.0 } else { 1900.0 });
+            station(&mut a, e, 1000.0, "S");
+            set_ramp(&mut a, e, from, to);
+            let label = format!("ramp {gap} m past the platform, left {left}");
+            deletes(&mut a, e, &[], 208.0, &label);
+            deletes(&mut a, e, &[if left { 0 } else { 1 }], 1104.0, &label);
+            // One track of the two: the ramp has to stay for the other.
+            let before = a.save();
+            assert_ne!(a.delete_track_parts(&[e], &[0], &[if left { 0 } else { 1 }]), 0, "{label}");
+            assert_eq!(a.issue_kinds(), "SplitRamp:Junction", "{label}");
+            assert!(a.save() == before, "{label}");
+        }
+    }
+
+    for gap in [2.0, 3.0, 4.0] {
+        for left in [false, true] {
+            let mut a = api();
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            let (j, far) = (node_near(&a, if left { 0.0 } else { 1000.0 }, 0.0), if left { -1000.0 } else { 2000.0 });
+            assert_eq!(a.add_route(&ends(at_node(&a, j), up(far)), &[], 2, false), 0, "{}", a.issues());
+            let next = piece_between(&a, j, node_near(&a, far, 0.0));
+            let home = live_edges(&a).into_iter().find(|&e| e != next).unwrap();
+            assert_eq!(a.w.net.end_node(next, 0), j, "premise: the ramp starts at the joint");
+            set_ramp(&mut a, next, 0.0, 300.0);
+            station(&mut a, home, if left { 100.0 + gap } else { 900.0 - gap }, "S");
+            deletes(&mut a, next, &[], 1000.0, &format!("a joint {gap} m past the platform, left {left}"));
+        }
+    }
+
+    // A cut that lands on the start of a curve 1.5 m farther out.
+    let mut a = api();
+    let turn = [1500.0, 0.0, 600.0, 0.0];
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), [0.0, 0.0, 2500.0, 1000.0, 1.0]), &turn, 2, false), 0, "{}", a.issues());
+    let e = live_edges(&a)[0];
+    let curve = a.w.net.edge_pieces(e)[1].s0;
+    let len = a.w.net.edge_len[e as usize];
+    set_ramp(&mut a, e, len - 350.0, len - 50.0);
+    station(&mut a, e, curve - 105.5, "S");
+    set_ramp(&mut a, e, curve - 1.0, curve + 299.0);
+    deletes(&mut a, e, &[1], curve, "a cut on the start of a curve");
+
+    // A ramp wholly on track that stays keeps its place.
+    let near = [LaidRamp::new(50.0, 103.5, crate::track::geom::Lv::of(1))];
+    assert_eq!(crate::track::heights::off_cuts(&near, &[(104.0, 900.0)], 900.0), None);
+
+    // One ramp from station to station, with a cut at both its ends.
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), up(3000.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = live_edges(&a)[0];
+    station(&mut a, e, 500.0, "A");
+    station(&mut a, e, 2500.0, "B");
+    set_ramp(&mut a, e, 600.5, 2399.5);
+    deletes(&mut a, e, &[1], 1208.0, "between two stations");
 }
 
 #[test]
