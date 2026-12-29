@@ -1,159 +1,143 @@
 # T-8348 plan: kept train paths after a stop edit
 
-Read-only dig, 12-29, master bac181a05 and later. Nothing was built or run. "Read" below means from the code; the one
-run that would confirm the visible half is in "The run".
+Second version, 12-29, after Neon's check (notes/T-8348-check.md, PASS WITH FIXES). Read from the code on master
+(c7e4d5d49 in); nothing was built or run. Both halves are to be done: the message and the missing trains. The approach
+changed: one rule in the app replaces the Rust change and the guards. "Neon's points" says why.
 
-**Answer.** The message is a false alarm: the kept paths are right for the trains on screen, and the check compares them
-with an empty answer from the model. The same moment has a real fault beside it: by the code, the edited line's trains
-are not drawn at all from the line's new path showing until its train work is done.
+**In short.** The message is a false alarm: the kept paths are right for the trains on screen, and the check compares them
+with an empty answer. The same moment has a real fault, by the code: the edited line's trains are not drawn from the
+line's new path showing until its train work is done.
 
-This cause was already found on 12-17 for New York (notes/T-6807-diagnosis.md, point 3, first lead: "File separate
-bugs"). No open task for it turned up in TASKS.md. I re-read it against today's code and it holds.
-
-## What is kept, and who reads it
-
-All in `app/src/workers/clockMain.ts`.
-
-- **Run samples** (`lineMerc`; `backDrawn` for a line with its own way back): a point every 50 m along each line's run,
-  with the sideways distance to its own rail. **Bends** (`lineBends`): extra points where the straight between two
-  samples leaves the track by over 25 cm.
-- `tablesForRuns` lays them end to end into `samples`, `sampleSide`, `sampleBend`, `bends`, `lineTable`. Readers: the
-  train shader, picking and hover on trains, and the train places worked out on the page (map/networkEval.ts).
-  `drawnLine` gives them to the save preview.
-- If they were really stale, trains would be drawn beside the track or along a removed path, and the save preview would
-  show the old line. Times would not change: those come from the profiles (`phases`, `profile_meta`).
+The cause was already found on 12-17 for New York (notes/T-6807-diagnosis.md, point 3), and the message was seen at other
+end-stop drops too (notes/play-check-2026-12-17.md).
 
 ## The rule
 
-> Samples, bends, phases and profile table describe the services the trips on screen run. They change together, when
-> the services do, and are compared with the model only when no services are owed.
+> The trains on screen keep the times and the path last sent with them until their new services are ready. Times and path
+> always go together, and neither is read from the model while train work is owed.
 
 "Owed": a stop click is answered from the track and the stop list, and the train work follows in pieces (T-4272, T-6460).
 
-## Why the check fires here
+The train half of a state is `phases`, `meta`, `samples`, `sampleSide`, `lineTable`, `sampleBend` and `bends`.
 
-1. The x sends `dropStop` (LineInspector `removeStop`) -> `take_stop` -> `run_answered` -> `commit_local`. The network
-   changes; the services are left owed.
-2. Ending the line one stop earlier lays an automatic turnback crossover, which splits the track there. The old service
-   names track pieces that are gone (`LineSvc::stale`).
-3. `handleEdit` calls `forget()`. `take_moved_lines()` is empty, since only `Service::note_moved` fills it, when the
-   services are rebuilt. The kept samples stay, which is right: the trips on screen are still the old ones.
-4. `followSteps` (clockFollowUp.ts) sends the line's new path first, `state(false)`, because `dropStop` has `lineStops`.
-5. That state calls `checkSamples`. The line's row says ok (`lines_info` reads `svc_any`, stale or not), but `run_samples`
-   reads `drawn_geom` -> `svc_geom`, which is None for a stale line while owed. It returns nothing, so 0 samples are
-   compared with the kept ones: the message.
-6. The settle rebuilds the line, `note_moved` names it, `settleOwed` calls `forget()`, and the last state samples it anew.
+## Cause
 
-Evidence for 2 and 5: Rust test `kept_tests.rs`, about line 216, asserts that dropping an end stop leaves
-`svc_geom(l0)` None while owed, and that it comes back once settled.
+1. The x sends `dropStop` -> `take_stop` -> `run_answered` -> `commit_local`: the network changes, the services are owed.
+2. Ending the line a stop earlier lays an automatic crossover, which splits the track there. The old service names track
+   pieces that are gone (`LineSvc::stale`).
+3. `forget()` finds `take_moved_lines()` empty, since only `Service::note_moved` fills it, when the services are rebuilt.
+   The kept samples stay, which is right: the trips on screen are the old ones.
+4. `followSteps` (clockFollowUp.ts) sends the new path first, `state(false)`, and that state reads the train half afresh.
+5. For a stale line `svc_geom` is None while owed. So `run_samples` answers with nothing, which `checkSamples` reports, and
+   `phases` and `profile_meta` are empty, so the shader's `trainDist`, `trainCull` and `pick` skip its trains.
+6. The settle rebuilds the line, `settleOwed` calls `forget()`, and the last state is right.
 
-Any other line over the split track is stale too and can be named. I did not establish whether id 4 is Cairo Line 5
-itself or a neighbour. The cause is the same.
+Evidence for 2 and 5: Rust test `kept_tests.rs`, about lines 216-229.
 
-A second false alarm by the same route: where a piece is only cut again, the old entries stay live but cover other
-stretches, so the model's answer while owed is wrong rather than empty.
+How long the trains are gone: the train work of one stop click, about 2 s on boblovespi's save (T-6460), not measured on
+player-big. The line itself is drawn faded over that time (T-6807-plan.md); that is known and not part of this task.
 
-## What a player sees
+I did not establish whether id 4 is Cairo Line 5 or another line on the same track. The cause is the same.
 
-- From the samples: nothing.
-- From the same moment: `push_phases`, `stamp_phases` and `meta_rows_of` also read `svc_geom`, so a stale line has no
-  phases and a profile table of zeros. The shader's `trainDist` returns false on a phase count of 0, `trainCull` and
-  `pick` skip such trains. That line's trains are gone from the map until the last state. The clock being paused makes no
-  difference. How long: the train work of one stop click, measured at about 2 s on boblovespi's save (T-6460), not
-  measured on player-big.
-- The line is drawn faded over the same time (T-6807-plan.md). That is known and not part of this task.
+## Which edits
 
-## Every edit against the rule
-
-| Edit | Path sent before the train work | Kept paths after |
+| Edit | New path sent before the train work | Today |
 |---|---|---|
-| Stop removed, added, ended here, loop opened or turned, platform or waypoint picked, one way | yes (`lineStops`) | right. False alarm and missing trains if the edit lays, removes or splits track under the old run (mostly an end stop's crossover); a middle stop does neither |
-| Undo or redo that owes train work | yes (`stopsFirst`) | same as above |
-| Station placed or moved, track moved, deleted or constructed | no: settled before the state | right: rebuilt lines by `note_moved`, lines over moved rails by its T-6480 half |
-| A neighbour's track moved, or pushed aside by a spread | no | right: `Derived::rails` holds the pushed pieces |
-| Timetable, train count, headway | no | right: nothing moves (`rescheduled` only) |
-| Name, colour, fares | no | right |
-| Trials and hovers | none | right: `trial_with` puts `moved` and `spans` back |
+| Stop or waypoint removed, added or picked, line ended here, loop opened or turned | yes (`lineStops`) | message and missing trains where the edit lays, removes or splits track under the old run, mostly an end stop's crossover |
+| Undo or redo that owes train work | yes (`stopsFirst`) | same |
+| Station placed or moved, track moved, deleted or constructed, a neighbour's track moved | no | right |
+| Timetable, train count, headway, name, colour, fares | no | right |
 
-I checked one more suspect, the part resample (`spliceRun0`). A run's drawn end also depends on the next piece's track
-(`lead_ends`), which `span_of` does not compare. It is covered: a lead is at most 40 m (`TAPER_M`) and the splice takes a
-50 m sample more on each side. The gap left is the first 40 m of one run of a loop when only the other run's last track
-changed at equal length. Nobody has reported it. Leave it.
+`state(false)` is the only state with a network built while train work is owed, so it is the only place to fix.
 
-## Does T-8179 (c7e4d5d49) change it
+## Neon's points, checked against the code
 
-No. It does not touch `run_samples`, `svc_geom`, `note_moved`, `forget`, `checkSamples` or `followSteps`. Its
-clockMain.ts change is held rails only. Rebase line numbers, nothing else.
+1. **`backDrawn` can outlive its edit: right.** `tablesForRuns` never deletes it when `runRows` is there with an empty
+   `back`, and `spliceBack` can store an empty key. Harmless today, because `drawnBack` compares the key before use. It
+   would have mattered only to the fallback of the first version of this plan.
+2. **A second quick click loses the return path: right.** `forget()` puts it in `droppedBack`, and the first version
+   restored only `dropped`.
+3. **New times beside the old path: agree**, including the bound. It cannot outlive the settle: a stale line is rebuilt with
+   other entries, so `note_moved` always names it.
 
-## Other kept things on the same rule
-
-- Phases (`stateRows.phases`) and profile table (`kept.rs` `meta_rows`): on the rule, and break it as above. Fixed here.
-- `drift`, `dropped`, `droppedBack`, `runTables`, `pathsMoved`: follow the samples, nothing of their own to fix.
-- `line_run_rows` (own way back, platform places at line ends): also empty for a stale line. It looks up track pieces, so
-  it cannot simply read the old service. Step 3 covers the way back; the platform a train stands at may differ for the
-  moment.
-- `edgeMerc`, `edgeSpeedDrawn`, rails, `platformLines`: about the track, so they rightly change with the edit.
-- Bus and ferry lines: dropped by `dirty_lines`, never stale.
+One rule does cover it more simply. The path-first state sends the train half of `posted.net` (clockPost.ts) as it is.
+That object is the last network the page was sent, with these arrays kept whole for the next compare. Then:
+- 1 and 2 go away: there is no fallback to `backDrawn`, `dropped` or `droppedBack`, so neither fix is needed.
+- 3 goes away: both halves come from the one object the trips on screen were sent with. It also covers a case the guards
+  leave: after "settle: services" a second click today sends the new service's times under the old trips for a line that
+  is not stale.
+- The false alarm goes away without touching `checkSamples`: the path-first state no longer calls `tablesForRuns`.
+- No Rust, no WASM change, and that state does less work.
 
 ## Steps
 
-1. **The check waits** (`checkSamples`, clockMain.ts): return at once when `a.owes()`, with one line saying the model then
-   answers for the old services over the new track. The state after the settle is always built with its network and is
-   still checked, so no edit goes unchecked.
-2. **The old trains keep their times** (Rust): one helper beside `svc_geom` in wasm/service.rs, `svc_trains(l)` =
-   `svc_any(l)` where ok. `push_phases`, `stamp_phases` (touched.rs) and `meta_rows_of` (kept.rs) read it. All three read
-   only the service and the line's rate, never a track piece, so a stale line is safe. The three must move together:
-   a table that counts phases that are not there is the T-3896 error.
-3. **The old trains keep their paths** (clockMain.ts): when `readRun` finds nothing for an ok line while owed,
-   - `firstRun` puts back the samples and bends in `dropped`, with a drift past `DRIFT_MAX_M`, so the next `forget`
-     samples the line whole and never splices onto them. Without this a second quick click can keep an empty path.
-   - `tablesForRuns` takes the kept `backDrawn` for a line whose `runRows` are missing, so its trains going back stay on
-     their own track.
+0. **The run on master first** (below), before any code. If the trains do not vanish, do only the message: `checkSamples`
+   returns at once when `a.owes()`. Then report and stop.
+1. **clockMain.ts, `buildStateSteps`.** For a build with its network (not `rowsOnly`) while `a.owes_trains()`, take the train
+   half from `posted.net` in place of `profile_meta()`, `tablesForRuns` and `stateRows.phases`. Leave `render.tables` out,
+   since those may be newer than the phases sent; `networkLines.ts` then compares the phases themselves. The T-1540 check
+   belongs to the read and is skipped with it. Mark the state (`trainsKept`).
+2. **clockPost.ts, `listsPosted`.** A `trainsKept` state posted no new train half, so it must not clear `pathsMoved`,
+   `dropped`, `droppedBack` or the phase lists. **This is the step that can go wrong quietly**: a second click's `forget()`
+   may already have named a line there, and once cleared the page would keep that line's old path after the settle. Remove
+   the mark before posting, as `rowsRead` is, and declare it in protocolState.ts.
+3. **clockMain.ts, `stateSteps`: when the kept half does not fit.** The page's last network may lack a line: one copied or
+   made, then a stop click before its state went. If the running lines differ from `runningLines` (the test the service
+   branch already uses), or an ok line's id is past `metaLines(posted.net.meta)`, send this state as rows (`postRows`) and
+   return. The panel is as quick as now and the new path comes with the settled state.
+4. **docs/architecture.md**, "A line's drawn runs are sampled again only where...": add the rule in a sentence.
 
-Do step 1 alone if only the message matters: about 2 lines. Steps 2 and 3 are the visible fix. They reverse part of what
-T-6460 chose (a stale line shows no phases while owed), chosen so samples and phases agree. Steps 2 and 3 keep them
-agreeing.
+About 25 lines, my estimate.
 
-Not chosen: holding back the path-first state, or settling before it. Both give back the wait T-6460 removed.
+Not chosen: holding back the path-first state for every edit, which gives back the wait T-6460 removed.
 
-## Tests
+## Expected results
 
-- Extend the end-stop test in `kept_tests.rs`: while owed, `run_samples(l0, 0, ..)` is empty, and `line_phases(l0)` and
-  l0's part of `profile_meta` equal those before the drop.
-- **Expected results that change**, approve with this plan: `line_phase_stamp(l0) == empty_stamp` while owed becomes
-  equal to the stamp before the drop.
-- No new standing check: `?patch=check` already covers the settled state.
+- With this plan none changes. `kept_tests.rs` stays as it is, since Rust stays as it is.
+- The approved change is needed only if the builder has to fall back to the first version (Rust readers `push_phases`,
+  `stamp_phases` and `meta_rows_of` on the old service, with Neon's points 1 and 2 worked in). Then, in the end-stop test
+  while train work is owed:
+  - old: `line_phase_stamp(l0) == empty_stamp`
+  - new: `line_phase_stamp(l0) == l0_stamp_before`
+  Falling back is a stop and a report first, not the builder's own call.
+
+## Other kept things
+
+- `drift`, `dropped`, `droppedBack`, `runTables`, `pathsMoved`: follow the samples; step 2 keeps them until the settled state.
+- `edgeMerc`, `edgeSpeedDrawn`, rails, `platformLines`: about the track, so they rightly change with the edit.
+- `line_run_rows` (platform places at line ends, own way back) is still empty for a stale line. A train standing at a
+  terminal may be drawn at another platform for that moment. Leave it, and say so in the report if it shows.
+- T-8179 changes none of this; its clockMain.ts part is held rails.
 
 ## The run
 
-Not done. One game, before the fix on master for the visible half and after it in the tree:
+Save: `artifacts/trainworld/perfbench/saves/player-big.save`. Before any code, on the tree as cut from master:
 
-1. `node trainworld/checks/play.mjs start <perfbench/saves/player-big.save> --port <port> --query 'patch=check' --ready 4800`
-2. Open the line, `act.editStops()`. In the page, every 20 ms, record `tw.renderer.net.meta[4 * id + 1]` (how many
-   profiles line `id` has; 0 means no trains drawn) and `tw.renderer.net.lineTable[4 * id + 1]` (its samples), for id 4
-   and for the edited line.
-3. Click the last stop's remove button, `wait.settled()`, read the record and the page errors. Then undo, and once more
-   with two quick removals.
+1. `node trainworld/checks/play.mjs start artifacts/trainworld/perfbench/saves/player-big.save --port <port> --query 'patch=check' --ready 4800`
+2. `do`: open Cairo Line 5 (`act.openLine`), `act.editStops()`, clock stopped.
+3. In the page, start a 20 ms timer that notes, for each line, when `tw.renderer.net.meta[4 * id + 1]` goes from above 0 to
+   0 and back. That number is the profiles a line has; at 0 none of its trains are drawn.
+4. Click the last stop's "Remove stop ..." button, `wait.settled()`, and read the notes and `pageErrors`.
 
-Expected before: the first number goes to 0 for a while and the T-4149 message appears. Expected after: it never reaches
-0 and there is no message.
+Expected on master: one or more lines at 0 for a while, and the T-4149 message.
+
+After the code, the same run in the tree, then an undo, then two quick removals. Expected: no line reaches 0, and no
+`check:` message that master does not give. After the two removals, one screenshot of the line's trains on its track
+(step 2's risk).
 
 ## Commands
 
-- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
-- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`
+- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm` (the tree's WASM for the game and the counts; no Rust edit)
 - `npm run check --prefix trainworld/app`
-- `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then `--saves big` before the report
-- the run above
+- the two runs above; `node trainworld/checks/play.mjs stop` after each
+- `node trainworld/checks/edit-work.mjs <tree> --saves typical`, and `--saves big` before the report
 
-Docs: docs/architecture.md, "A line's drawn runs are sampled again only where...": add the rule in one sentence.
-Changelog: one item if the run confirms the trains vanish.
+No new test or standing check: `?patch=check` compares the settled state after every edit. Changelog: one item if the run on
+master shows the trains vanish.
 
 ## Production files
 
 - `trainworld/app/src/workers/clockMain.ts`
-- `trainworld/sim/src/track/wasm/service.rs`
-- `trainworld/sim/src/track/wasm/touched.rs`
-- `trainworld/sim/src/track/wasm/kept.rs`
-- `trainworld/sim/src/track/wasm/kept_tests.rs`
+- `trainworld/app/src/workers/clockPost.ts`
+- `trainworld/app/src/workers/protocolState.ts`
 - `trainworld/docs/architecture.md`
