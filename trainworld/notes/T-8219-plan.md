@@ -1,6 +1,6 @@
 # Cable cars: a second cable at a station that has one (plan, 12-28)
 
-New modes planning session. No task id yet. From reading master on 12-28; nothing was run. [R] read in the code, [I] inferred, check first. App only.
+T-8219, by the New modes planning session. From reading master on 12-28; nothing was run. [R] read in the code, [I] inferred, check first. App only.
 
 **Anita, 12-28:** "if i do the natural thing of like clicking on an existing station to branch a new line, it assumes i want to branch the track. and refuses. when really what i'd want to do is like have
 another station for a different line that goes into the same station point and just like reuses it. [...] and put a different line on that." Then: "yeah i guess like they'd have to be at different levels, stations at a point. since they can't intersect."
