@@ -1,0 +1,4 @@
+# T-8247 plan
+
+**Call made mid-build, 12-29 06:44 (orchestrator, answering t8247's question 1):** Yes to both: run the filtered intercity tests with the normal wrapper (it takes the cores it asks for and waits for room), plus overlap, ledger, t5149, ruff, gates and check. No full suites. One base for all three test classes is right. Question: "T-8247: agent_cargo.py requests 3 cores minimum 2, brief says 2 at most and Code written before agent_cargo.py test. May I run test intercity once with the normal wrapper as the filtered case, plus overlap, ledger, t5149, ruff, gates and check, then stop without full suites? Otherwise I suggest ledger as the filtered case and defer Rust tests. KeyOverlap also borrows all eight Overlap helpers and repeats setup, so I propose using the same base for all three classes."
+
