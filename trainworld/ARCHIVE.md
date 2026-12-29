@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8235 [P2] {L:track-rework} Joined track beside a station meets after an edit (2026-12-29): closed without code: On master as c7e4d5d49 (12-29): planned track, its stations and lines are drawn once, where Construct lays them; 1,805 Rust tests, 11 held saves, riders the same to the byte.
+- T-8179 [P1] {L:track-rework} Blueprint track pushed by a planned station shows once (2026-12-29): closed without code: On master as c7e4d5d49 (12-29): planned track, its stations and lines are drawn once, where Construct lays them; 1,805 Rust tests, 11 held saves, riders the same to the byte.
+- T-8257 [P4] {L:real-networks} Two trams overshoot a stop and come back (2026-12-29): Later turnbacks no longer leave a tram running past its stop and back; the real cities get it at their rebuild. Close check (Neon): done.
+- T-8309 [P3] {L:track-rework} A builder's hosted game waits out a full core queue (2026-12-29): play.mjs waits for cores as long as its owner lives, and a builder's game can be started afresh instead of failing. Close check (Neon): done.
+- T-8274 [P3] {L:track-rework} Filing a P4 task on an empty line works (2026-12-29): tasks.py files a task on an empty line and under a repeated heading instead of refusing. Close check (Neon): done.
+- T-8262 [P2] {L:map-look} The Direction map view shows buses and ferries (2026-12-29): Direction on the map now shows which way buses and ferries run too, with both ways along the same road or water left plain. Close check (Neon): done.
 - T-8324 [P2] {L:station-placement} Constructing a selected area builds its stations too (2026-12-29): Selecting blueprints with a box takes the stations in it at every zoom, so Construct builds them with the track. Close check (Neon): done.
 - T-8323 [P1] {L:map-look} The map's loading card shows percent and step again (2026-12-29): While a game loads over the map, the card names the step and shows its percent. Close check (Neon): done.
 - T-8325 [P2] {L:checks} Resuming a builder counts against the limit too (2026-12-29): A resumed builder counts toward the agent limit and is refused over it, the same as a new one. Close check (Neon): done.
