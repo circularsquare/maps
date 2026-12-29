@@ -5,11 +5,11 @@ use crate::track::service::LineSvc;
 use std::borrow::Cow;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::hover::Pointed;
-use crate::track::runs::{PathHint, RunStop, Runs, Stand};
+use crate::track::runs::{exact_closed, PathHint, RunStop, Runs, Stand};
 use crate::track::world::LineClick;
 use super::hop_way::HopWay;
 use super::*;
-use crate::track::net::{app_entry, Extra};
+use crate::track::net::Extra;
 
 /// T-2987: the lowest speed limit a rail line can be given, km/h.
 const LINE_LIMIT_MIN: u32 = 40;
@@ -139,7 +139,7 @@ impl TrackApi {
         let set = d.circuit.runs().each_ref().map(|run| run.last().is_some_and(|s| s.is_pinned()));
         // pinned where the runs stop now: an Auto stop's place may predate a reroute
         if on && !d.path.is_empty() {
-            let back_p = self.w.net.back_run(id).map_or_else(Vec::new, |(_, p)| p);
+            let back_p = self.w.net.back_path(id).unwrap_or_default();
             let balloon = d.balloon();
             d.circuit.settle_auto(&self.w.net, &[d.path.clone(), back_p], balloon, on);
         }
@@ -159,7 +159,7 @@ impl TrackApi {
             let (_, end) = super::platforms::open_end(&self.w.net, &d, stop.node, stop.side);
             if let Some(end) = end.filter(|e| e.visits().all(|(r, _)| !set[r])) { end.open(&mut d); }
         }
-        d.sync_kept(&self.w.net);
+        d.sync_stops(&self.w.net);
         self.run(Op::Line { id, data: Some(d) })
     }
     /// T-3980, T-5244, T-5416: a rail line's stops as stop points in running order, out and back, seven numbers each:
@@ -197,15 +197,6 @@ impl TrackApi {
         }
         out
     }
-    /// Take stop `i` (index into `stops`) out of both runs and route the line again (`commit_runs`),
-    /// never refusing for a reversal (R35).
-    pub fn drop_stop(&mut self, id: u32, i: u32) -> u32 {
-        let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.bus.is_some() || d.ferry.is_some() || (i as usize) >= d.stops.len() {
-            return self.refuse(Issue::LinePath { line: id });
-        }
-        self.take_stop(id, d.stops[i as usize])
-    }
     /// End the line at stop `i` (index into `stops`): drops every stop past it toward the nearer end
     /// (the later end when level) from both runs by position. The chosen stop must stay an end.
     pub fn end_line_at(&mut self, id: u32, i: u32) -> u32 {
@@ -227,7 +218,7 @@ impl TrackApi {
         let simple = super::platforms::routes_simply(&d) && !self.w.net.exact_asymmetric(id);
         d.drop_stops(&self.w.net, |r, idx, _| keep[r][idx]);
         if simple {
-            let runs = refill(&self.w.net, id, &d, &kept, &ComplexesOnce::new());
+            let runs = refill(&self.w.net, id, &d, &kept, None, &ComplexesOnce::new());
             d.circuit.set_runs(&self.w.net, runs);
         }
         self.commit_order(id, d, vec![], crossovers::EditKind::Removal, true, false).unwrap_or(0)
@@ -672,7 +663,7 @@ impl TrackApi {
                 }
             }
             if !closed(stops) {
-                let fwd_stops = crate::track::runs::run_nodes(line_d.circuit.runs(), stops, 0);
+                let fwd_stops = crate::track::runs::way_rows(line_d.circuit.runs(), stops, 0).nodes;
                 // After an end turn past the first stop (end_back), start the back walk where run 0 last leaves it.
                 let stop1 = fwd_stops.get(1).and_then(|&s1| old.iter().position(|&p| net.path_nodes(p).1 == s1).map(|i| i + 1)).unwrap_or(old.len());
                 let start_p = fwd_stops.first().and_then(|&s0| old[..stop1].iter().rev().copied().find(|&p| net.path_nodes(p).0 == s0)).unwrap_or(old[0]);
@@ -1063,8 +1054,10 @@ impl TrackApi {
                 let keep_in = |keep: usize| {
                     let mut k = d.clone();
                     let (at, drop) = if keep == 0 { (i0, i1) } else { (i1, i0) };
-                    if k.drop_ring_stop(net, (1 - keep, drop)) {
+                    if k.exact {
+                        // (an end of an open line has none, so the mark can go on before the ring is cut again)
                         k.circuit.change_stop(keep, at, |s| s.one = one);
+                        k.drop_visits(net, &[(1 - keep, drop)]);
                         return k;
                     }
                     k.circuit.update_runs(net, |runs| {
@@ -1245,7 +1238,11 @@ fn edited_stops_in(net: &Network, stops: &[u32], line: Option<u32>, left: Option
     let [lap, _] = net.plain_cycle([&stops, &[]], line, vias, view)?.runs;
     let n = lap.len();
     let exact = line.is_some_and(|l| net.line_ok(l) && net.line_exact[l as usize]);
-    if n == 0 || (0..n).any(|i| app_entry(lap[i]) != app_entry(lap[n - 1 - i]) ^ 1) {
+    // (past a crossover it may come back on another piece between the same two nodes, as the two halves of a circle are, but a
+    // circle doesn't turn)
+    let out_and_back = n > 0 && n % 2 == 0 && net.turns_back(lap[n / 2 - 1], lap[n / 2])
+        && (0..n / 2).all(|i| net.path_nodes(lap[i]) == { let (a, b) = net.path_nodes(lap[n - 1 - i]); (b, a) });
+    if !out_and_back {
         return Some(if exact { stops } else { every_pass(net, &stops, &lap) });
     }
     let sn = net.stop_nodes_for(&lap, &stops);
@@ -1306,10 +1303,18 @@ fn line_without_in(net: &Network, l: u32, d: &LineData, keep: impl Fn(&RunStop) 
     let simple = super::platforms::routes_simply(d) && !net.exact_asymmetric(l);
     let mut left = d.clone();
     left.drop_stops(net, |_, _, s| keep(s));
-    // A loop that still closes without the stop keeps what its two laps stop at.
-    let laps_left = left.circuit.runs().iter().all(|r| crate::track::runs::exact_closed(r));
-    if simple && !laps_left {
-        let runs = refill(net, l, &left, &without_stops(&d.stops, |st| keep(&RunStop::auto(st))), cx);
+    // A loop that still closes without the stop is asked whether its track goes round, or only out and back now
+    // (`edited_stops`). An exact line's laps stay as the player set them: its trains go round to the platforms they had.
+    let [out, back] = left.circuit.runs();
+    let laps_left = exact_closed(out) && (back.is_empty() || exact_closed(back));
+    if simple || laps_left && !d.exact {
+        // (a list with the way back's one-way stops too would ask for a path the way out can't take)
+        let order: Vec<u32> = if laps_left {
+            out.iter().map(|s| s.serves).collect()
+        } else {
+            without_stops(&d.stops, |st| keep(&RunStop::auto(st)))
+        };
+        let runs = refill(net, l, &left, &order, laps_left.then(|| d.circuit.runs()), cx);
         left.circuit.set_runs(net, runs);
     }
     left
@@ -1345,12 +1350,33 @@ fn keep_cut_run(
     keep
 }
 
-/// Simple line `d`'s runs, some stops taken off, filled for the stations `order` it has left, in the order they had.
-fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce) -> Runs {
+/// Simple line `d`'s runs, some stops taken off, filled for the stations `order` it has left, in the order they had. `laps`:
+/// the runs it had with those stops, where they are a loop's and close without them too.
+fn refill(net: &Network, l: u32, d: &LineData, order: &[u32], laps: Option<&Runs>, cx: &ComplexesOnce) -> Runs {
     let from = net.edit_from(l);
     let view = from.see_stops(net, &Runs::default(), order, &d.circuit);
-    let edited = edited_stops_in(net, order, Some(l), Some(d), None, view, cx);
-    crate::track::runs::autofill_in(net, d.circuit.runs(), edited.as_deref().unwrap_or(order), d.one_way, PathHint::Search(view), cx)
+    let asked = |d: &LineData, order: &[u32]| edited_stops_in(net, order, Some(l), Some(d), None, view, cx).unwrap_or(order.to_vec());
+    let edited = asked(d, order);
+    let runs = d.circuit.runs();
+    // (a loop run one way may go round more than once for a waypoint, with a stop at each pass)
+    let Some(before) = laps.filter(|_| !runs[1].is_empty() || !closed(&edited)) else {
+        return crate::track::runs::autofill_in(net, runs, &edited, d.one_way, PathHint::Search(view), cx);
+    };
+    // Where the line ends: where its trains turn back on both laps, or on a lap that makes every stop of the other one.
+    // Any other end would lose a stop or put it on the wrong side, so the line stays a loop.
+    let turn = |stops: &[u32]| (!closed(stops)).then(|| stops.last().copied()).flatten();
+    let end = turn(&edited).filter(|_| edited.len() > 1).and_then(|out| {
+        if runs[1].is_empty() {
+            return Some(out);
+        }
+        let turned_round = LineData { circuit: d.circuit.other_lap_first(), ..d.clone() };
+        let back = turn(&asked(&turned_round, &runs[1].iter().map(|s| s.serves).collect::<Vec<_>>()))?;
+        let makes_all = |r: usize| runs[1 - r].iter().all(|s| runs[r].iter().any(|x| x.serves == s.serves));
+        if out == back || makes_all(0) { Some(out) } else { makes_all(1).then_some(back) }
+    });
+    let Some(end) = end else { return runs.clone() };
+    let (was, order) = crate::track::runs::opened_at(runs, end, before);
+    crate::track::runs::autofill_in(net, &was, &order, d.one_way, PathHint::Search(view), cx)
 }
 
 /// Positions in `nodes` where `path` already passes `station` without stopping, and where

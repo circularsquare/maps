@@ -3,14 +3,15 @@
 use crate::track::circuit::{find_hop, laps_with, passed_before, Circuit, Entry, Ground};
 use crate::track::net::{run_stop_nodes, EXACT_ONLY, LineData, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules};
 use crate::track::runs::{has_unserved, serve_unserved, stops_at, stops_closed, Stand};
-use crate::track::vias::{listed_stops, TrackSpot};
+use crate::track::vias::TrackSpot;
 
-/// A waypoint as a save has it (`LRW1`, `LRW2`): after row `row` of the list its run shows (`listed_stops`), which can hold
-/// stops only the other run makes.
+/// A waypoint as a save has it (`LRW1`, `LRW2`): after row `row` of the `rows` its run lists there (`SavedStops::listed`),
+/// which can hold stops only the other run makes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SavedVia {
     pub run: u8,
     pub row: u32,
+    pub rows: u32,
     /// The stops of that row and the next. Loading can take stops off, and then the row says nothing.
     pub stops: (u32, u32),
     pub spot: TrackSpot,
@@ -18,7 +19,8 @@ pub struct SavedVia {
 
 /// Waypoints of saves, until each has its place in the line's own lists.
 impl Network {
-    /// The hop of its run's own stops that `v` of `d` is in. None on a run without stops yet.
+    /// The hop of its run's own stops that `v` of `d` is in: of those its row spans, the one it lies nearest to (more than
+    /// one where the list, in another order than the run's, has no row for a stop). None on a run without stops yet.
     pub(crate) fn own_hop(&self, d: &LineData, v: &SavedVia) -> Option<usize> {
         let r = usize::from(v.run);
         let own = &d.circuit.runs()[r];
@@ -26,10 +28,14 @@ impl Network {
             return None;
         }
         let rows = self.service_table(d, r).1;
-        if rows.len() != listed_stops(&d.stops, d.back.as_ref(), r).len() {
+        if rows.len() != v.rows as usize {
             return Some(self.hop_of_stops(own, v));
         }
-        Some(rows.iter().take(v.row as usize + 1).filter(|r| !r.is_empty()).last().map_or(0, |r| r.end - 1).min(own.len() - 2))
+        let (to, after) = rows.split_at((v.row as usize + 1).min(rows.len()));
+        let first = to.iter().rfind(|r| !r.is_empty()).map_or(0, |r| r.end - 1).min(own.len() - 2);
+        let last = after.iter().find(|r| !r.is_empty()).map_or(first, |r| r.start.saturating_sub(1)).min(own.len() - 2);
+        let added = |k: &usize| self.added(&v.spot, Entry::Stop(own[*k]), Entry::Stop(own[*k + 1]));
+        (first..=last.max(first)).min_by(|i, j| added(i).total_cmp(&added(j)))
     }
 
     fn hop_of_stops(&self, run: &[RunStop], v: &SavedVia) -> usize {
@@ -269,7 +275,7 @@ impl Network {
             .copied()
             .filter(|&(st, _)| stops.windows(3).any(|w| w[1] == st) && self.one_stop_side(&saved.ones, st).is_some())
             .collect();
-        let mut view = SavedStops { ones, plats: saved.plats.clone(), picks: saved.picks.clone() };
+        let mut view = SavedStops { ones, plats: saved.plats.clone(), picks: saved.picks.clone(), back: saved.back.clone() };
         let (mut runs, offered) = self.derive_legacy_runs_raw(l, pin, &view);
         if pin == Pin::Auto {
             for &(st, sd) in &view.ones {
@@ -304,7 +310,7 @@ impl Network {
         let (stops, path) = (self.line_stops(l), self.line_path(l));
         // (the runs are still to be told from the rows, so a row is a hop)
         let circuit = self.load_table.vias.get(&l).map(|vias| {
-            let rows = [0, 1].map(|r| listed_stops(stops, self.line_back[l as usize].as_ref(), r).into_iter().map(RunStop::auto).collect());
+            let rows = [0, 1].map(|r| saved.listed(stops, r).into_iter().map(RunStop::auto).collect());
             Circuit::of(laps_with(&rows, vias.iter().map(|v| (usize::from(v.run), v.row as usize, v.spot))))
         });
         let rules = StopRules { ones: &saved.ones, plats: &saved.plats, vias: circuit.as_ref(), line: Some(l), run: 0 };
@@ -357,16 +363,16 @@ impl Network {
         let bwd_nodes: Vec<u32> = way.as_ref().map_or_else(|| stops.iter().rev().copied().collect(), |(_, b)| b.iter().rev().copied().collect());
         let (back, from_partner) = if self.runs_once(l, stops, path) {
             (None, false)
-        } else if let Some((s, p)) = self.back_run(l) {
-            (Some(RoutedBack { stops: s, path: p }), false)
+        } else if let Some(path) = self.back_path(l) {
+            (Some((saved.listed(stops, 1), RoutedBack { path })), false)
         } else if let Some(b) = self.partner_offer(l, stops, path, rules, [fwd_nodes, &bwd_nodes]) {
             (Some(b), true)
         } else {
             (None, false)
         };
-        let run0 = self.derive_run_exact_stops(fwd_nodes, path, rules.for_run(0), pin, picks, back.as_ref().and_then(|b| b.path.last().copied()));
-        let run1 = back.as_ref().map_or_else(Vec::new, |b| self.derive_run_exact_stops(&b.stops, &b.path, rules.for_run(1), pin, picks, path.last().copied()));
-        ([run0, run1], if from_partner { back } else { None })
+        let run0 = self.derive_run_exact_stops(fwd_nodes, path, rules.for_run(0), pin, picks, back.as_ref().and_then(|(_, b)| b.path.last().copied()));
+        let run1 = back.as_ref().map_or_else(Vec::new, |(s, b)| self.derive_run_exact_stops(s, &b.path, rules.for_run(1), pin, picks, path.last().copied()));
+        ([run0, run1], back.filter(|_| from_partner).map(|(_, b)| b))
     }
 
     /// 0.4 served a middle stop on one-way track (`leg_stop`) once a round trip, by the run along its track, and stored no
@@ -400,7 +406,7 @@ impl Network {
             let pin = if self.line_exact[i] { Pin::Pinned } else { Pin::Auto };
             let own;
             let saved = if stored {
-                own = SavedStops { ones: vec![], picks: crate::track::runs::picks_of(self.line_circuit[i].runs()), plats: self.line_plats[i].clone() };
+                own = SavedStops { ones: vec![], picks: crate::track::runs::picks_of(self.line_circuit[i].runs()), plats: self.line_plats[i].clone(), back: table.get(i).and_then(|s| s.back.clone()) };
                 &own
             } else {
                 table.get(i).unwrap_or(&empty)

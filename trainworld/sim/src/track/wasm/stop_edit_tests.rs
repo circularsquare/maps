@@ -42,7 +42,7 @@ fn t7198_list_edits_keep_the_line_broken() {
 #[test]
 fn t7165_removal_keeps_two_platforms_of_one_station() {
     use crate::track::ring::{cut, ring as ring_of};
-    use crate::track::runs::{drop_stops_where, reclose_exact_loop, Pin, RunStop, Runs};
+    use crate::track::runs::{drop_stops_where, reclose_laps, Pin, RunStop, Runs};
     // (an open line's way out and back is a ring, which the line takes its stops off)
     let drop_b = |runs: &mut Runs| {
         let line = crate::track::net::Circuit::new(runs.clone());
@@ -67,7 +67,7 @@ fn t7165_removal_keeps_two_platforms_of_one_station() {
         assert_eq!(ring[0], [a]);
     }
     let mut ring = [vec![a, other, b, c], vec![]];
-    reclose_exact_loop(&mut ring[0], true);
+    reclose_laps(&mut ring, [true, false]);
     let leave = ring[0][0];
     assert!(drop_b(&mut ring));
     assert_eq!(ring[0], [leave, other, c, a]);
@@ -112,7 +112,7 @@ fn undo_express_stop_drop_restores_every_lines_departures() {
             .collect::<Vec<_>>()
     };
     let before = departures(&a.w);
-    assert_eq!(a.drop_stop(express, 1), 0, "{}", a.issues());
+    assert_eq!(a.take_stop(express, a.w.net.line_stops(express)[1]), 0, "{}", a.issues());
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(departures(&a.w), before);
 
@@ -1346,7 +1346,7 @@ fn t5916_end_stop_removed_auto_off_commits_unrouted() {
     assert_eq!(s.a.take_stop(l, d), 0, "{}", s.a.issues());
     assert_eq!(s.a.w.net.line_stops(l), &[a, b, c]);
     assert!(s.a.w.net.line_path(l).is_empty(), "no path stored when removal cannot close a cycle");
-    assert_eq!(s.a.w.net.back_run(l), Some((vec![c, b, a], vec![])));
+    assert_eq!((s.a.w.net.back_path(l), s.a.w.net.back_rows(l)), (Some(vec![]), vec![c, b, a]));
 }
 
 /// T-6094 (R35): removing a stop or ending a line at a stop drops those stations from both runs, on simple and exact lines.
@@ -1366,8 +1366,7 @@ fn t6094_removing_a_stop_takes_it_out_of_both_runs() {
             assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
         }
 
-        let b_idx = s.a.w.net.line_stops(l).iter().position(|&x| x == b).unwrap() as u32;
-        assert_eq!(s.a.drop_stop(l, b_idx), 0, "exact={exact}: {}", s.a.issues());
+        assert_eq!(s.a.take_stop(l, b), 0, "exact={exact}: {}", s.a.issues());
         let r = s.a.w.net.line_runs(l);
         assert!(!runs::stops_at(r, b), "exact={exact}: B must be in neither run");
         for st in [a, c, d] {

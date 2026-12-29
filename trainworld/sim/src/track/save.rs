@@ -582,7 +582,7 @@ enum OutPlace {
 
 /// Line `l`'s stop blocks from an older save not yet loaded (`load_table`, for `convert_frame`); empty once loaded.
 fn saved_stops(net: &Network, l: u32) -> &SavedStops {
-    static NONE: SavedStops = SavedStops { ones: Vec::new(), picks: Vec::new(), plats: Vec::new() };
+    static NONE: SavedStops = SavedStops { ones: Vec::new(), picks: Vec::new(), plats: Vec::new(), back: None };
     net.load_table.lines.get(l as usize).unwrap_or(&NONE)
 }
 

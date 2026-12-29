@@ -202,6 +202,28 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
     assert_eq!(a.w.svc.lines[l as usize].kind, LoopKind::Circle);
     assert!(!a.line_one_way(l), "run 1 goes round by its own leg");
     assert!(termini(&a).is_empty(), "{:?}", termini(&a));
+    // its first station off: both ways start at the next one, and nothing but the station goes
+    for exact in [false, true] {
+        if exact { assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues()); }
+        let mut d = a.w.net.line_data(l).unwrap();
+        d.circuit.each_stop(|s| if s.node == st[1] { s.pin = crate::track::runs::Pin::Pinned });
+        a.w.net.set_line(l, Some(d)).unwrap();
+        assert_eq!(a.put_via(l, legs[1], 0, 0.5, None, None, false), 0, "{}", a.issues());
+        let was = a.w.net.line_runs(l).clone();
+        let via = a.w.net.line_vias(l)[0].clone();
+        assert_eq!((via.run, via.hop), (1, (st[1], st[0])), "on the last hop of the way back");
+        assert_eq!(a.take_stop(l, st[0]), 0, "{}", a.issues());
+        assert!(!a.w.net.line_broken[l as usize], "exact {exact}: {}", a.issues());
+        let runs = a.w.net.line_runs(l).clone();
+        assert_eq!(runs.each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<_>>()), [vec![st[1], st[2], st[1]], vec![st[1], st[2], st[1]]], "exact {exact}");
+        for r in 0..2 {
+            assert!(runs[r].iter().all(|s| was[r].iter().any(|w| (w.node, w.side, w.place, w.pin) == (s.node, s.side, s.place, s.pin))), "exact {exact}: platforms and picks stay: {:?} was {:?}", runs[r], was[r]);
+        }
+        let now = &a.w.net.line_vias(l)[0];
+        assert_eq!((now.run, now.hop, now.piece), (1, (st[1], st[2]), via.piece), "between the stops left on each side of it");
+        assert_eq!((a.undo(), a.undo()), (0, 0));
+    }
+    assert_eq!(a.set_line_exact(l, false), 0, "{}", a.issues());
     // a stop on the westbound leg too (a tram stop on one of a pair of one-way streets)
     let k = a.new_line_id();
     assert_eq!(a.set_line_with_trains(k, &[st[0], st[1], st[2], st[0]], 4, 2, 0, 0, 0, "K".into()), 0, "{}", a.issue_kinds());
@@ -214,8 +236,60 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
     assert_eq!(a.set_edge_oneway(legs[1], w_b2), 0, "{}", a.issues());
     assert!(a.w.net.line_broken[l as usize] && !a.w.net.line_one_way[l as usize], "both legs east: broken, setting stays both ways");
     assert_eq!(a.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
+    a_loops_ways_start_at_one_station();
 }
 
+/// A circle with one-way stops: without its first station both ways start at the next one both serve, so that the list still
+/// holds every stop. Without any such station the two ways share no list, and the line runs.
+fn a_loops_ways_start_at_one_station() {
+    use crate::track::wasm::test_util::scenes;
+    // beside the first station A, on both sides of it and both after it
+    for back_x in [-1200.0, 200.0] {
+        let mut r = scenes::double_ring();
+        let a = &mut r.a;
+        let ones = [(0.0, -10.0, "Out"), (400.0, -10.0, "Out 2"), (back_x, 10.0, "Back"), (-1450.0, 10.0, "Back 2")].map(|(x, dy, name)| {
+            let e = scenes::piece_near(a, x, 1500.0);
+            a.set_station_one(&[x, 1500.0 + dy]);
+            assert_eq!(a.add_station(2, e, x, 1500.0, 60, name.into()), 0, "{}", a.issues());
+            a.set_station_one(&[]);
+            scenes::station_named(a, name)
+        });
+        for exact in [false, true] {
+            let case = format!("Back at {back_x}, exact {exact}");
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &[r.st_a, r.st_b, r.st_c, r.st_d, r.st_a], 4, 2, 2, 0, 0, "L".into()), 0, "{}", a.issues());
+            for s in ones { assert_eq!(a.toggle_stop(l, s), 0, "{}", a.issues()); }
+            if exact { assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues()); }
+            assert_eq!(a.take_stop(l, r.st_a), 0, "{}", a.issues());
+            let runs = |a: &TrackApi| a.w.net.line_runs(l).each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>());
+            assert_eq!(runs(a), [vec![r.st_b, r.st_c, r.st_d, ones[0], ones[1], r.st_b], vec![r.st_b, ones[2], ones[3], r.st_d, r.st_c, r.st_b]], "{case}");
+            assert!(!a.line_broken(l), "{case}: {}", a.issues());
+            // T-8232: a click on a station adds that stop alone, each way where its platforms serve both, else the way they serve
+            if exact {
+                let [_, back] = runs(a);
+                assert_eq!(a.toggle_stop(l, r.st_a), 0, "{}", a.issues());
+                let mut with_a = back.clone();
+                with_a.insert(if back_x < 0.0 { 1 } else { 2 }, r.st_a);
+                assert_eq!(runs(a), [vec![r.st_b, r.st_c, r.st_d, r.st_a, ones[0], ones[1], r.st_b], with_a], "{case}: A clicked");
+                assert!(!a.line_broken(l), "{case}, A clicked: {}", a.issues());
+                assert_eq!(a.undo(), 0);
+                for (way, gone) in [(0, ones[1]), (1, ones[3]), (1, ones[2])] {
+                    let was = runs(a);
+                    assert_eq!(a.toggle_stop(l, gone), 0, "{}", a.issues());
+                    assert!(!runs(a)[way].contains(&gone) && runs(a)[1 - way] == was[1 - way], "{case}: {:?}", runs(a));
+                    assert_eq!(a.toggle_stop(l, gone), 0, "{}", a.issues());
+                    assert_eq!(runs(a), was, "{case}: taken off and clicked again");
+                }
+            }
+            // (an exact line lists each way's stops in rows of its own)
+            assert!(exact || ones.iter().all(|s| a.w.net.line_stops(l).contains(s)), "{case}: {:?}", a.w.net.line_stops(l));
+            for s in [r.st_b, r.st_c, r.st_d] { assert_eq!(a.take_stop(l, s), 0, "{}", a.issues()); }
+            assert_eq!(runs(a), [vec![ones[0], ones[1], ones[0]], vec![ones[2], ones[3], ones[2]]], "{case}: no station in common");
+            assert!(!a.line_broken(l), "{case}, no station in common: {}", a.issues());
+            assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+        }
+    }
+}
 
 /// T-6122 (E26): flipping a piece of a both-ways ring one-way breaks it; flipping it back two-way mends it
 /// through the existing broken/mend path (`Impact::Mended`), restoring lap 1 and two-lap service.

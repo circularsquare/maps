@@ -1,13 +1,13 @@
 //! Where a clicked stop goes on a rail line: its quickest place, then the next ones where that can't be built.
 
 use super::lines::tapped_stop;
-use super::platforms::{with_runs, PlatReach, StopPick};
+use super::platforms::{slot_fits, with_runs, PlatReach, StopPick};
 use super::slot_price::{choose_runs, choose_slots, Choice, Slots};
 use super::*;
 use crate::track::complexes::ComplexesOnce;
 use crate::track::net::{HopBounds, NewStop};
 use crate::track::ring::RingEdit;
-use crate::track::runs::{stops_closed, PathHint, RunStop, Runs};
+use crate::track::runs::{exact_closed, stops_closed, PathHint, RunStop, Runs};
 
 #[cfg(test)]
 thread_local! {
@@ -29,12 +29,15 @@ pub(super) struct StopPlaces<'a> {
     /// For a one-way station on an open line, each interior place is two candidates (run 0 or run 1) built directly
     /// from `d.runs` without `autofill_in`; `None` for ends or other stations.
     run_of: Vec<Option<usize>>,
-    /// Empty for an open exact line, whose places are `ring_places`, all filled.
+    /// Empty for an exact line whose places are `ring_places` or in its `lap_hops`.
     pub(super) orders: Vec<Vec<u32>>,
     pub(super) filled: Vec<std::cell::OnceCell<LineData>>,
     /// Past each end of an open exact line: the line as it is priced against the places between two stops, the old end
     /// stopped at both ways as they stop at the new station, and the places in `filled` that put one stop there.
     past_ends: Vec<(LineData, Vec<usize>)>,
+    /// On an exact loop with two laps, the hops of each that may take the stop: `filled` has each of the first lap's with each
+    /// of the second's, and then a balloon's longer stem.
+    lap_hops: Option<[Vec<usize>; 2]>,
     /// Whether `Network::cut_off` has said that no train gets to the station: its places are filled in without a search.
     pub(super) cut_off: std::cell::Cell<bool>,
 }
@@ -42,8 +45,17 @@ pub(super) struct StopPlaces<'a> {
 impl<'a> StopPlaces<'a> {
     pub(super) fn new(net: &'a Network, id: u32, d: &'a LineData, station: u32, cx: &'a ComplexesOnce) -> Self {
         let new = NewStop { station, ways: new_ways(net, station) };
-        if let Some((lines, past_ends)) = ring_places(net, d, station) {
-            return StopPlaces { net, id, d, cx, new, run_of: vec![], orders: vec![], filled: lines.into_iter().map(Into::into).collect(), past_ends, cut_off: Default::default() };
+        let stop = RunStop::auto(station);
+        let stored = match ring_places(net, d, station) {
+            Some((lines, past_ends)) => Some((lines.into_iter().map(Into::into).collect(), past_ends, None)),
+            None => lap_hops(d, stop).map(|hops| if net.one_way_station(station) {
+                (lap_places(net, d, stop, &hops).into_iter().map(Into::into).collect(), vec![], None)
+            } else {
+                (vec![Default::default(); hops[0].len() * hops[1].len() + usize::from(d.balloon())], vec![], Some(hops))
+            }),
+        };
+        if let Some((filled, past_ends, lap_hops)) = stored {
+            return StopPlaces { net, id, d, cx, new, run_of: vec![], orders: vec![], filled, past_ends, lap_hops, cut_off: Default::default() };
         }
         let raw_orders = super::route_search::slot_orders(&d.stops, station, d.balloon());
         let one_way_open = !d.exact
@@ -73,13 +85,20 @@ impl<'a> StopPlaces<'a> {
             (raw_orders, vec![None; n])
         };
         let filled = vec![Default::default(); orders.len()];
-        StopPlaces { net, id, d, cx, new, run_of, orders, filled, past_ends: vec![], cut_off: Default::default() }
+        StopPlaces { net, id, d, cx, new, run_of, orders, filled, past_ends: vec![], lap_hops: None, cut_off: Default::default() }
     }
 
     /// The line with the stop in place `i`; None where the hover pauses.
     pub(super) fn line(&self, i: usize) -> Option<&LineData> {
         if let Some(line) = self.filled[i].get() {
             return Some(line);
+        }
+        if let Some([out, back]) = &self.lap_hops {
+            let stop = RunStop::auto(self.new.station);
+            return Some(self.filled[i].get_or_init(|| match out.get(i / back.len()) {
+                Some(&hop) => put_in_laps(self.net, self.d, stop, &[(0, hop), (1, back[i % back.len()])]),
+                None => LineData { circuit: self.d.circuit.grow_stem(stop), ..self.d.clone() },
+            }));
         }
         let runs = match self.run_of[i] {
             Some(r) => insert_one_way(self.d, &self.orders[i], self.new.station, r),
@@ -103,14 +122,16 @@ impl<'a> StopPlaces<'a> {
         Some(runs)
     }
 
-    /// `line` for every place.
+    /// `line` for every place; for `lap_hops`, enough of them to have every hop of each lap once.
     pub(super) fn all(&self) -> Option<Vec<&LineData>> {
-        (0..self.filled.len()).map(|i| self.line(i)).collect()
+        let Some([out, back]) = &self.lap_hops else { return (0..self.filled.len()).map(|i| self.line(i)).collect() };
+        let pairs = (0..out.len().max(back.len())).map(|k| k.min(out.len() - 1) * back.len() + k.min(back.len() - 1));
+        pairs.chain(out.len() * back.len()..self.filled.len()).map(|i| self.line(i)).collect()
     }
 
     /// Seconds no trip with the stop in each place can beat, 0 where unknown. None for a loop, whose stops alone don't
     /// tell: its ends may stand at another station of their complex, and it may be routed as an open line. None too for an
-    /// open exact line, whose places have their runs already.
+    /// exact line whose places have their runs already.
     pub(super) fn floors(&self) -> Option<Vec<f64>> {
         let (net, d) = (self.net, self.d);
         if self.orders.is_empty() {
@@ -152,6 +173,32 @@ impl<'a> StopPlaces<'a> {
             choose_slots(self.net, self.id, self.d, &Slots { n: lines.len(), line: &|i| Some(lines[i]), floors: None, left_out, allow_dup: false }, auto_xo, None, None)
         };
         HopBounds::scoped(self.net, || {
+            if let Some([out, back]) = &self.lap_hops {
+                let at = stem_hops(self.net, self.d, self.new.station);
+                if let Some(i) = at.and_then(|[o, b]| Some(out.iter().position(|&i| i == o)? * back.len() + back.iter().position(|&i| i == b)?)) {
+                    let won = choose(&[self.line(i)?]).map(|won| (i, won.1, won.2, won.3));
+                    if won.is_some() || self.net.hover.paused() {
+                        return won;
+                    }
+                }
+                // Each lap is a trip of its own, so its quickest hop doesn't depend on the other's.
+                let mut hops: Vec<usize> = (0..out.len()).collect();
+                let one_lap: Vec<LineData> = out.iter().map(|&hop| put_in_laps(self.net, self.d, RunStop::auto(self.new.station), &[(0, hop)])).collect();
+                let mut best = None;
+                while let Some(k) = choose(&hops.iter().map(|&k| &one_lap[k]).collect::<Vec<_>>()).map(|won| hops.remove(won.0)) {
+                    let at = k * back.len();
+                    best = choose(&(0..back.len()).map(|j| self.line(at + j)).collect::<Option<Vec<_>>>()?).map(|won| (at + won.0, won.1, won.2, won.3));
+                    if best.is_some() || self.net.hover.paused() {
+                        break;
+                    }
+                }
+                let longer = out.len() * back.len();
+                if longer == self.filled.len() || self.net.hover.paused() {
+                    return best.filter(|_| !self.net.hover.paused());
+                }
+                let at: Vec<usize> = best.iter().map(|b| b.0).chain([longer]).collect();
+                return choose(&at.iter().map(|&i| self.line(i)).collect::<Option<Vec<_>>>()?).map(|won| (at[won.0], won.1, won.2, won.3));
+            }
             if self.past_ends.is_empty() {
                 let floors = self.net.hover.step(|| FloorsAsk { runs: self.d.circuit.runs().clone(), station: self.new.station }, || self.floors())?;
                 let slots = Slots { n: self.filled.len(), line: &|i| self.line(i), floors, left_out, allow_dup: false };
@@ -255,32 +302,64 @@ fn ring_places(net: &Network, d: &LineData, station: u32) -> Option<(Vec<LineDat
     Some((edits.iter().map(line).collect(), past_ends))
 }
 
+/// The hops of each lap of exact loop `d` that may take `stop`, None for any other line and a loop run one way. The second
+/// lap's from its end: of two level hops, the way out and the way back over a stem, each lap takes another one.
+pub(super) fn lap_hops(d: &LineData, stop: RunStop) -> Option<[Vec<usize>; 2]> {
+    let laps = d.circuit.runs();
+    if !d.exact || !laps.iter().all(|lap| exact_closed(lap)) {
+        return None;
+    }
+    let [out, mut back] = [0, 1].map(|r| (1..laps[r].len()).filter(|&i| slot_fits(d, r, i, &stop)).collect::<Vec<_>>());
+    back.reverse();
+    Some([out, back])
+}
+
+/// Every way to put `stop` in one lap only.
+pub(super) fn lap_places(net: &Network, d: &LineData, stop: RunStop, hops: &[Vec<usize>; 2]) -> Vec<LineData> {
+    (0..2).flat_map(|r| hops[r].iter().map(move |&i| put_in_laps(net, d, stop, &[(r, i)]))).collect()
+}
+
+/// Loop `d` with `stop` put in at `at`, a hop of a lap each; every other stop stays as it is.
+fn put_in_laps(net: &Network, d: &LineData, stop: RunStop, at: &[(usize, usize)]) -> LineData {
+    let mut laps = d.circuit.runs().clone();
+    at.iter().for_each(|&(r, i)| laps[r].insert(i, stop));
+    with_runs(net, d, laps)
+}
+
+/// The hops of lap `r` of loop `d` on which its trains pass `station` at a platform they can stop at, each by its stop before.
+/// None where the lap has no route.
+fn passing_hops(net: &Network, d: &LineData, r: usize, station: u32) -> Vec<usize> {
+    let path = if r == 0 { d.path.as_slice() } else { d.back.as_ref().map_or(&[][..], |b| b.path.as_slice()) };
+    let own: Vec<u32> = d.circuit.runs()[r].iter().map(|s| s.node).collect();
+    if own.len() < 2 || path.is_empty() || !net.path_runs(path) {
+        return vec![];
+    }
+    let sn = net.stop_nodes_for(path, &own);
+    let stands = crate::track::runs::both_stands(d.circuit.runs(), d.one_way);
+    let rules = crate::track::net::StopRules { vias: Some(&d.circuit), run: r as u8, ..crate::track::net::StopRules::NONE };
+    let Some((at, _)) = net.match_rows(&sn.nodes, &own, &stands, &net.stop_turns(&sn, path), rules, &sn.arr) else { return vec![] };
+    // (entry `j` arrives at node `j + 1`)
+    let passed = |g: &usize| !own[*g..=g + 1].contains(&station) && sn.arr.get(at[*g]..at[g + 1] - 1).is_some_and(|hop| crate::track::runs::path_stands(net, hop, station));
+    (0..own.len() - 1).filter(passed).collect()
+}
+
+/// Where in the laps of loop `d` a station on its stem goes, which trains of both pass on the way out and again on the way
+/// home: in the first lap on the way out, in the second on the way home. None for any other station.
+pub(super) fn stem_hops(net: &Network, d: &LineData, station: u32) -> Option<[usize; 2]> {
+    let [out, home] = [0, 1].map(|r| passing_hops(net, d, r, station));
+    (out.len() > 1 && home.len() > 1).then(|| [out[0] + 1, home[home.len() - 1] + 1])
+}
+
 /// Insert `station` into whichever stored lap of a closed loop passes it at a usable platform (`path_stands`).
 fn loop_lap_insert(net: &Network, d: &LineData, station: u32) -> Option<Runs> {
     if d.exact || d.balloon() || !stops_closed(&d.stops) || d.circuit.runs()[1].is_empty() {
         return None;
     }
-    let back = d.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
     let mut runs = d.circuit.runs().clone();
     let mut added = 0;
-    let stands = crate::track::runs::both_stands(d.circuit.runs(), d.one_way);
-    for (r, p) in [(0, d.path.as_slice()), (1, back)] {
-        if runs[r].len() < 2 || p.is_empty() || !net.path_runs(p) || !crate::track::runs::path_stands(net, p, station) {
-            continue;
-        }
-        let own: Vec<u32> = runs[r].iter().map(|s| s.node).collect();
-        let sn = net.stop_nodes_for(p, &own);
-        let turns = net.stop_turns(&sn, p);
-        let rules = crate::track::net::StopRules { vias: Some(&d.circuit), run: r as u8, ..crate::track::net::StopRules::NONE };
-        let Some((at, _)) = net.match_rows(&sn.nodes, &own, &stands, &turns, rules, &sn.arr) else {
-            continue;
-        };
-        if let Some(gap) = (0..own.len() - 1).find(|&g| {
-            own[g] != station
-                && own[g + 1] != station
-                && sn.nodes.get(at[g] + 1..at[g + 1]).is_some_and(|mid| mid.contains(&station))
-        }) {
-            runs[r].insert(gap + 1, RunStop::auto(station));
+    for (r, run) in runs.iter_mut().enumerate() {
+        if let Some(&hop) = passing_hops(net, d, r, station).first() {
+            run.insert(hop + 1, RunStop::auto(station));
             added += 1;
         }
     }

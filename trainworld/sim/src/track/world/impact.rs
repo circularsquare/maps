@@ -18,7 +18,7 @@ pub enum Impact { Broken = 1, Rerouted = 2, StopMoved = 3, LostStop = 4, LostVia
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LineImpact { pub line: u32, pub kind: Impact, pub at: u32 }
 
-/// `Kept`: a line that still runs, given only its return (`line_back`, or `back_run` for an open line with none) and its Auto stops afresh, never run 0.
+/// `Kept`: a line that still runs, given only its return and its Auto stops afresh, never run 0.
 /// `Settle`: a valid untouched-route line whose stop station was edited, settled in place without emitting `Rerouted` or blocking `Bridged`.
 /// `Shorter`: a line with a detour the edit's track is a shorter way for, with those hops as it ran them. It moves only
 /// where one of them gets shorter, so a shorter way that lacks a crossover moves nothing else of the line.
@@ -539,7 +539,7 @@ impl TrackWorld {
                 if let Some((cand, runs, ())) = resplit_routed(net, l, &d, Some([&d.path, &bp]), view, cx, route_once) {
                     let path_changed = runs[0] != d.path || runs[1] != old_back;
                     d.circuit.set_runs(net, cand);
-                    d.back = CycleInput::apply_runs(net, l, &mut d, runs);
+                    d.back = CycleInput::apply_runs(net, &mut d, runs);
                     ops.push(Op::Line { id: l, data: Some(d) });
                     if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) {
                         rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 });
@@ -583,7 +583,7 @@ impl TrackWorld {
                 runs = runs2;
             }
             let path_changed = runs[0] != d.path || runs[1] != old_back;
-            d.back = CycleInput::apply_runs(net, l, &mut d, runs);
+            d.back = CycleInput::apply_runs(net, &mut d, runs);
             ops.push(Op::Line { id: l, data: Some(d) });
             if matches!(why, Why::Bridged | Why::Shorter(_)) { rows.push(LineImpact { line: l, kind: Impact::Bridged, at: 0 }); }
             else if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }

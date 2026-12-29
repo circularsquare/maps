@@ -409,11 +409,11 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`route_cycle`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
   (`CycleInput::on_track`), in the same edit (`TrackWorld::apply_rerouted`); one with no such way is left broken,
-  never refused. Every two-way open rail line stores its return run once (`Network::line_back`, saved, set by `Op::Line`
-  so an undo puts it back); `back_run` reads only that store (and `None` for a line that runs once), and `build_run`
+  never refused. Every two-way open rail line stores its return run's path once (`Network::line_back`, saved, set by `Op::Line`
+  so an undo puts it back), its stops being the way back's own (`Circuit`), listed as the line's mode has them (`return_rows`); `back_path` reads only that store (and `None` for a line that runs once), and `build_run`
   builds the return run from it (a rail line runs only when all its track, stations and platforms are built; a loop that runs one way
   has no return run and needs none). On load and reload
-  (`Network::keep_backs`, which also lists each return's stops as the line's mode has them), any two-way rail line saved without a return — or with a stale one that fails the route check
+  (`Network::keep_backs`, which also puts each line's stop list in the order its two runs give it, so that no later edit moves it), any two-way rail line saved without a return — or with a stale one that fails the route check
   while the worked-out return passes — stores its return (`Network::partner_back`
   where every step is a valid move or turn, else the cycle router). A return that passes the route and gap
   checks stays put. After repairs, a running line whose return failed those checks or whose route was repaired
@@ -1846,7 +1846,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   save (`stops_on_route`), each run keeps every stop its stored route makes by storing passed complex neighbors as
   stand-ins. A free click adds a station where the round trip is quickest, using a hop-time estimate where neither stored
   run passes a one-way station (its hover draws nothing for interior places; adding after a station or waypoint puts it
-  right after that row, splitting any later waypoints). Clicking another platform of a station moves the line's stop there
+  right after that row, before any waypoints that follow it). Clicking another platform of a station moves the line's stop there
   (or adds another stop on an unstopped second pass, or when Exact stops has a picked platform). Shift-clicking a one-way
   station adds it when not on the line, refuses when served one way (`OneTrackStop`), and drops a stand-in or keeps the
   quicker run when served both ways. Ends and stops where trains turn back keep both directions. A plain tap takes out the
@@ -1956,7 +1956,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   pinned stop points and Add a stop after (the principle at the top of docs/track-rules.md). No bus or ferry line is exact. A copy of an exact line is. The line
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). A line holds each stop once,
   where trains arrive at it, with the player's platform: an open line's runs start at each other's last stop, a loop's laps
-  at their own (`circuit.rs` `join`, `runs_of`; `Network::leaving` gives the side a circle's trains leave its first stop by). **Every click on an exact line changes one stop** (T-7864): an open line's stops are one ring in running
+  at their own (`circuit.rs` `join`, `runs_of`). **Every click on an exact line changes one stop** (T-7864): an open line's stops are one ring in running
   order, each end once (`ring.rs` `ring`), the edit adds, moves or takes off one stop of it, and `cut` makes the two
   runs again, with waypoints and pick up or drop off only stops kept where they were (`LineData::recut`). A new stop is
   priced in every gap of the ring, and next to an end also as that end; the old end then stays the one stop it was, on
@@ -1969,7 +1969,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `LineData::cut_at_turns` puts them at the stops nearest the middle of its turns, whatever order the stops were clicked
   in. No stop, order or way changes. A line saved with a route that holds keeps its ends on opening, until its next edit.
   A click on a circle that shows several numbers takes off the stop with the highest (`exactRows.ts` `lastRowAt`). Zoomed out, a click on a station adds a stop each way, or
-  one as the new end past an end (`StopPlaces::choose`), or takes off all its stops.
+  one as the new end past an end (`StopPlaces::choose`), or takes off all its stops. On the stem of an end loop run both
+  ways the first lap gets the stop on the way out and the second the one on the way home, whichever is quicker (`stem_hops`).
   Demand packs two runs that share no order as two one-way lines and keeps their figures per
   run. Riders pay on their own run's stretches (T-4897, T-6879), and the boarding account runs each on its own
   stops (T-6957), with per-stop counts listing the line's stops followed by any stations only the way back stops at
@@ -2073,12 +2074,13 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   The Lines and Stations tabs' hand order is a rank per line
   and per node on the network (`set_list_order`, `list_order`), outside the undo history, saved in
   `LOR1`; a deleted line's rank stays with its id, so an undo puts it back in its place.
-  The group view edits stops (`wasm/lines.rs`): `drop_stop(line, i)` takes a stop out of both
-  directions, an exact line's too, and routes the line again via `commit_line`. `end_line_at(line,
+  The group view edits stops (`wasm/lines.rs`): `take_stop(line, station)`, which the map's click and the line
+  panel's × ask for too, takes every visit of a station off both ways, an exact line's too, and routes the line again. A
+  loop's two ways both start again at the first station both stop at (once each), so that one list still holds the stops only one of them makes. `end_line_at(line,
   i)` drops the stops past `i` toward the nearer end (the later end when level) the same way.
   `stop_passed(line, station)` makes a station the path passes a stop. Each is
-  one ordinary service edit and one undo. Per `docs/track-rules.md` R35, `drop_stop` never refuses for a
-  rail line even if a train turned back there or the line stops running (`drop_stop` and `end_line_at` do
+  one ordinary service edit and one undo. Per `docs/track-rules.md` R35, `take_stop` never refuses for a
+  rail line even if a train turned back there or the line stops running (`take_stop` and `end_line_at` do
   not apply to bus or ferry lines; `end_line_at` requires an interior stop on a 3+ stop rail line).
   A line with one stop or none is inactive: no route, no trains, nothing refused (T-1242).
 
@@ -2175,7 +2177,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   they start coming back (a circle's closing stop off, a turned line's way back), keeping the way back's stops as
   stored (`runs::opened`, T-6030). On a loop set both ways, run 0 goes around one way and run 1 the other.
   As on an open line, a stop only one lap makes has an empty row in the other's list (`return_rows`), and laps that make
-  their stops in different orders each have their own list and count as two one-way lines (`simple_asymmetric`).
+  their stops in different orders, or share no stop, each have their own list and count as two one-way lines (`simple_asymmetric`).
   Each lap has its own trains and starts and ends at A. A circle stands the dwell there and a balloon
   stands the turnaround. Where both laps share track in the same direction (an end loop's stem or a
   barbell's middle, `LineSvc::loop_meet`), lap 1 is offset so it passes the exit of their first shared
@@ -2207,7 +2209,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   passing both ways, or turning back there, is both ways (a terminal whose loop has no stop, stopped at
   once, is both ways). Every other line serves every stop both ways. The map's half-filled markers, the
   stop list's half dots and the hover's chevrons all read this. Stops closed into a loop whose lap only runs out and back the same way (a
-  lollipop's loop stops taken out, leaving A, M, A) make no loop: a stop edit keeps the stops up
+  lollipop's loop stops taken out, leaving A, M, A; it turns halfway and passes the same nodes back, past a crossover too) make no loop: a stop edit keeps the stops up
   to where the path turns, which becomes the line's end, a terminus rather than a reversal
   partway (T-1273, `edited_stops` in `sim/src/track/wasm/lines.rs`).
   There is no manual mode (T-3109 dropped T-3023's): a stop list never holds every visit by hand. A save that has a

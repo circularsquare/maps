@@ -92,7 +92,7 @@ fn broken_line_adds_beside_interior_pick() {
 }
 
 fn ring_compares_against_arrival() {
-    use crate::track::runs::{exact_closed, reclose_exact_loop, RunStop};
+    use crate::track::runs::{exact_closed, reclose_laps, RunStop};
     let (mut a, w, stations) = quad_stations(&[1600.0]);
     let t = stations[0];
     let l = line(&mut a, &[w, t]);
@@ -104,7 +104,7 @@ fn ring_compares_against_arrival() {
     let new = RunStop::pinned(t, old.side, Some(to));
     d.circuit.update_runs(&a.w.net, |runs| {
         *runs = [vec![old, runs[1][1]], vec![]];
-        reclose_exact_loop(&mut runs[0], true);
+        reclose_laps(runs, [true, false]);
     });
     d.loop_kind = crate::track::net::LoopKind::Circle;
     assert!(super::platforms::slot_fits(&d, 0, 1, &new));
@@ -207,7 +207,7 @@ fn t6543_exact_end_uses_all_turning_room() {
     };
     assert_eq!(a.platform_stop(l, east, side, ANY_PLACE), 0, "{}", a.issues());
     open(&mut a);
-    assert_eq!(a.drop_stop(l, 1), 0, "{}", a.issues());
+    assert_eq!(a.take_stop(l, a.w.net.line_stops(l)[1]), 0, "{}", a.issues());
     assert!(!a.w.net.line_stops(l).contains(&mid));
     open(&mut a);
     assert_eq!(a.undo(), 0);
@@ -427,7 +427,7 @@ fn t4773_a_click_on_another_platform_moves_the_line_s_end_to_it() {
     let last = *a.w.net.line_path(l).last().unwrap();
     assert_eq!(path_key(last), to, "ends on the platform clicked");
     assert_eq!(pick_at(&a, l, t, side), Some(to));
-    let first = a.w.net.back_run(l).expect("a return run").1[0];
+    let first = a.w.net.back_path(l).expect("a return run")[0];
     assert_eq!((path_edge(first), path_key(first)), (path_edge(last), to), "and leaves it from there");
     assert!(runs(&a, l));
     assert_eq!(plat_rows(&a, l, t).iter().filter(|r| r.1).map(|r| r.2).collect::<Vec<_>>(), vec![to]);
@@ -692,7 +692,7 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
             }
 
             // Run 1 must serve M on the clicked return side.
-            let (_, back) = a.w.net.back_run(l).expect("return run");
+            let back = a.w.net.back_path(l).expect("return run");
             assert!(
                 a.w.net.path_serves(&back, nm, &[(nm, ret_side)]),
                 "with_loop={with_loop} exact={exact}: return run must serve M on clicked side {ret_side}"

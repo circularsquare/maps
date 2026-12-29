@@ -55,7 +55,8 @@ try {
   check(!b.bad.length, 'line B built (longer than A, so drawn first)', b.bad.join(' | '));
   await view(mid(B), 15.3);
   await view(mid(B), 11.4);
-  const drop = await edit({ op: 'dropStop', line: a.line, index: 1 });
+  const second = await page.evaluate((num) => Number(window.tw.world.value.save.lines.find((l) => l.num === num).stops[1]), a.line);
+  const drop = await edit({ op: 'dropStop', line: a.line, station: second });
   check(drop?.ok !== false, 'a stop of A dropped', JSON.stringify(drop).slice(0, 120));
   await view(mid(B), 11.4);
   const e = await build(E, 'E', null);

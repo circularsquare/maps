@@ -104,7 +104,7 @@ impl TrackApi {
         let via = pick.place.spot;
         let xy = self.w.net.via_xy(&via);
         let on_track = |a: &mut Self, d: &mut LineData, runs: &[Vec<PathEntry>; 2]| {
-            d.back = CycleInput::apply_runs(&a.w.net, id, d, runs.clone());
+            d.back = CycleInput::apply_runs(&a.w.net, d, runs.clone());
             let r = a.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d.clone(), vec![], false, crossovers::EditKind::Add, None));
             let refused = r != 0 && a.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. } | Issue::NoLapBack { .. }));
             (!refused).then_some(r)
@@ -167,7 +167,7 @@ impl TrackApi {
         if let Some(cy) = route_via_cand(&self.w.net, id, &d, false, f64::INFINITY, from.see(&self.w.net, &d))
             .filter(|cy|!cy.runs[0].is_empty() && (closed(&d.stops) || (!cy.runs[1].is_empty() && self.w.net.runs_gap(false, [&cy.runs[0], &cy.runs[1]]).is_none())))
         {
-            d.back = CycleInput::apply_runs(&self.w.net, id, &mut d, cy.runs);
+            d.back = CycleInput::apply_runs(&self.w.net, &mut d, cy.runs);
         }
         self.with_detour_offer(id, |a| a.run_line_turnbacks_kind(id, d, vec![], false, crossovers::EditKind::Removal, None))
     }

@@ -6,7 +6,7 @@ fn t6348_unpinned_one_way_waits_for_the_return_side() {
     use crate::track::runs::{run_visits, RunStop};
     let (t, l, [_, _, _, d, _]) = super::exact_tests::t5348_corridor(false);
     let net = &t.w.net;
-    let (_, path) = net.back_run(l).unwrap();
+    let path = net.back_path(l).unwrap();
     let mut passes = path.iter().enumerate().filter(|(_, p)| net.path_nodes(**p).1 == d);
     let (_, first) = passes.next().unwrap();
     let (i, second) = passes.next().unwrap();
@@ -32,7 +32,7 @@ fn t6348_router_price_is_the_stored_price() {
             }
         });
         let net = &t.w.net;
-        let (_, back) = net.back_run(id).unwrap();
+        let back = net.back_path(id).unwrap();
         let at_d = back.into_iter().find(|&p| net.path_nodes(p).1 == d).unwrap();
         let side = net.arrive_side(at_d).unwrap();
         let place = net.arrive_place(d, side, net.track_of(at_d).unwrap()).unwrap();

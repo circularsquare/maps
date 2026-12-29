@@ -1,4 +1,6 @@
 // The Line Inspector's stop edits, keyed by stop ref so queued edits follow their stop across changes.
+import type { LineStats } from "../../game/types";
+import type { EditOp } from "../../workers/protocol";
 
 /** A stop named by its station and which visit of it (a loop passes some twice), so an edit still points at it after
  * the edits queued before it changed the list. */
@@ -10,10 +12,23 @@ export const indexOfRef = (stops: readonly string[], r: StopRef): number => {
   return -1;
 };
 
-/** Loop `cur` (the plan as it now is) without the stop `at` points at. A loop stops at every pass of a station (T-3122),
- * so all its visits go, and the line closes again on its new first stop (T-3050). */
-export function withoutStop(cur: readonly string[], at: StopRef): number[] {
-  const left = cur.filter((s) => s !== at.s);
-  if (left.length && left[0] !== left[left.length - 1]) left.push(left[0]);
-  return left.map(Number);
+
+type Turns = Pick<LineStats, "loop" | "reversals">;
+/** Whether a click on the dot of the stop at `at` takes it off the line, in the line panel and a group's view: null where the
+ * line needs it, being one of its last two, a loop's end or one of its last three, or where trains turn back. `ends`: a
+ * Shift-click ends the line there. A line `turned` round a loop has one dot for all visits of a station. */
+export function stopDot(stops: readonly string[], st: Turns, at: readonly number[], turned = false): { ends: boolean } | null {
+  if (!at.length || at.some((i) => st.reversals?.includes(i))) return null;
+  if (turned) return new Set(stops).size > 2 ? { ends: false } : null;
+  const n = stops.length, end = at[0] === 0 || at[0] === n - 1;
+  if (n <= 2 || (st.loop && (end || n <= 3))) return null;
+  return { ends: !end && !st.loop };
 }
+
+/** The edit of such a click, asked for at its turn: null if the stop has gone since, or the line needs it now. */
+export const dotEdit = (line: number, at: StopRef, ends: boolean, turned = false) => (cur: readonly string[], st: Turns): EditOp | null => {
+  const i = indexOfRef(cur, at);
+  const dot = i < 0 ? null : stopDot(cur, st, turned ? cur.flatMap((s, k) => (s === at.s ? [k] : [])) : [i], turned);
+  if (!dot || (ends && !dot.ends)) return null;
+  return ends ? { op: "endLineAt", line, index: i } : { op: "dropStop", line, station: Number(at.s) };
+};

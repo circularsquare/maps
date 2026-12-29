@@ -2,7 +2,7 @@
 
 use super::circuit::{laps_with, passed_before, Circuit, Entry, Ground};
 use super::net::{CycleInput, LineData, Network, PathEntry, RoutedBack};
-use super::runs::{drop_stops_where, exact_closed, remove_at, serve_walk, stand_list, Pin, RunStop, Runs};
+use super::runs::{drop_stops_where, exact_closed, serve_walk, stand_list, Pin, RunStop, Runs};
 use super::vias::TrackSpot;
 
 /// An open line's stops in running order, out and back, each end once: its trains run them round and round, and the
@@ -266,17 +266,13 @@ impl LineData {
     /// Take the stops `at`, each a `(run, index)` and either copy of an end, off the line in one go. False where there are
     /// none.
     pub(crate) fn drop_visits(&mut self, net: &Network, at: &[(usize, usize)]) -> bool {
-        if let Some(ring) = ring(&self.circuit) {
-            let gone: Vec<usize> = at.iter().filter_map(|&(r, i)| ring.places[r].get(i).copied()).collect();
-            *self = self.recut(net, &ring, &ring.without(self.exact, |k| !gone.contains(&k)), None);
-            return !gone.is_empty();
+        let gone: Vec<(usize, usize)> = at.iter().map(|&(r, i)| self.circuit.arrival(r, i)).collect();
+        let any = self.drop_stops(net, |r, i, _| !gone.contains(&(r, i)));
+        // run 0 is the one stops are added to: a run 1 left alone would be a dead end for the next click
+        if self.circuit.runs()[0].is_empty() {
+            self.circuit.update_runs(net, |runs| runs.swap(0, 1));
         }
-        // (a lap's first and last stop are one)
-        let first = |(r, i): (usize, usize)| if exact_closed(&self.circuit.runs()[r]) && i + 1 == self.circuit.runs()[r].len() { (r, 0) } else { (r, i) };
-        let mut at: Vec<(usize, usize)> = at.iter().copied().map(first).collect();
-        at.sort_unstable();
-        at.dedup();
-        self.circuit.update_runs(net, |runs| at.into_iter().rev().fold(false, |any, (r, i)| remove_at(runs, r, i) || any))
+        any
     }
 
     /// Put `stop` in run `r` before index `pos`, through the ring where the line has one: never past an end there, which
@@ -413,8 +409,8 @@ impl LineData {
         let first = self.cut_at_turns(net, &mut paths)?;
         let [out, back] = paths;
         self.path = out;
-        self.back = Some(RoutedBack { stops: vec![], path: back });
-        self.sync_kept(net);
+        self.back = Some(RoutedBack { path: back });
+        self.sync_stops(net);
         Some(first)
     }
 
@@ -459,8 +455,8 @@ fn only_after(st: u32, packed: u8, ring: &Ring, edit: &RingEdit) -> u8 {
 
 impl CycleInput {
     /// `settle_runs` for a route that is stored: an exact line's ends move to where its trains turn.
-    pub fn apply_runs(net: &Network, l: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
-        d.back = Self::settle_runs(net, l, d, runs);
+    pub fn apply_runs(net: &Network, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
+        d.back = Self::settle_runs(net, d, runs);
         d.end_at_turns(net);
         d.back.take()
     }

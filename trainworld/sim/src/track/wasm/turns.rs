@@ -374,7 +374,7 @@ impl TrackApi {
                 }
             }
             let stops = net.line_stops(l);
-            let ends = [stops.first(), stops.last(), back.and_then(|b| b.stops.last())];
+            let ends = [stops.first(), stops.last(), net.line_runs(l)[1].last().map(|s| &s.node)];
             if ends.into_iter().flatten().any(|&n| net.station_upgrades(n) & crate::track::upgrades::TERMINAL != 0) {
                 self.line_scissors(l, &mut record);
             }

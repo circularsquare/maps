@@ -38,6 +38,11 @@ same(rows.map((r) => [r.side, r.platPlace]), [[0, 1], [0, 1], [0, 1], [1, 2], [1
 // flipped, the way back first: 10's two platforms are two rows, and 30 closes the cycle so it is not listed again
 same(exactRows(line, true).map((r) => r.node), [30, 20, 10, 10, 20], "flipped, the way back first");
 
+// a loop whose way back starts at the way out's last stop, on the one platform there: two stops, two rows
+const startsApart = visits([[0, 0, 10, 0, 1, PIN], [0, 1, 20, 0, 1, PIN], [0, 2, 30, 0, 1, PIN], [0, 0, 10, 0, 1, PIN], [1, 2, 30, 0, 1, PIN], [1, 1, 20, 1, 1, PIN], [1, 0, 10, 0, 1, PIN], [1, 2, 30, 0, 1, PIN]]);
+same(exactRows(startsApart).map((r) => [r.node, r.run, r.n]), [[10, 0, 2], [20, 0, 0], [30, 0, 1], [30, 1, 5], [20, 1, 3], [10, 1, 4]], "each stop is a row of its own");
+same(exactRows(startsApart, true).map((r) => r.node), [30, 20, 10, 10, 20, 30], "and with the way back first");
+
 // a row of six numbers (the stride before T-5416) is not read as a visit
 same(exactRows([0, 0, 10, 1, 0, 1]), [], "a short row is dropped");
 

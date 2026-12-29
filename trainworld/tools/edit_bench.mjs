@@ -333,7 +333,7 @@ function PLACES(burst) {
   });
   const n = L.stops.length;
   const pick = (i) => { const st = byId.get(String(L.stops[i])); return { id: st.id, name: st.name, lng: st.lng, lat: st.lat }; };
-  const lineOf = (l) => ({ num: l.num, name: l.name, n: l.stops.length, id: l.id });
+  const lineOf = (l) => ({ num: l.num, name: l.name, n: l.stops.length, stops: l.stops.map(Number), id: l.id });
   const candidates = [];
   if (burst) {
     // Keep the comparison sample consistent with the runs that picked rows by title.
@@ -836,9 +836,9 @@ async function play(g, runs, only, acc, note, records, list) {
     await g.act.key('Escape');
     await g.act.camera([C.mid.lng, C.mid.lat], 14);
     for (let k = 0; k < runs; k++) {
-      await sample(() => doEdit({ op: 'dropStop', line: C.line.num, index: 0 }), ['dropStop'], { shows: 'group panel: drop an end stop, shows', built: 'group panel: drop an end stop, network' }, 'dropStop end ' + (k + 1));
+      await sample(() => doEdit({ op: 'dropStop', line: C.line.num, station: C.line.stops[0] }), ['dropStop'], { shows: 'group panel: drop an end stop, shows', built: 'group panel: drop an end stop, network' }, 'dropStop end ' + (k + 1));
       await undo();
-      await sample(() => doEdit({ op: 'dropStop', line: C.line.num, index: (nOf >> 1) + k }), ['dropStop'], { shows: 'group panel: drop a middle stop, shows', built: 'group panel: drop a middle stop, network' }, 'dropStop middle ' + (k + 1));
+      await sample(() => doEdit({ op: 'dropStop', line: C.line.num, station: C.line.stops[(nOf >> 1) + k] }), ['dropStop'], { shows: 'group panel: drop a middle stop, shows', built: 'group panel: drop a middle stop, network' }, 'dropStop middle ' + (k + 1));
       await undo();
       await sample(() => doEdit({ op: 'endLineAt', line: C.line.num, index: nOf - 4 - k }), ['endLineAt'], { shows: 'group panel: end line here, shows', built: 'group panel: end line here, network' }, 'endLineAt ' + (k + 1));
       await undo();

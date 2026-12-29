@@ -459,7 +459,7 @@ fn t5233_terminus_crossover_beats_far_end_loop() {
         assert!(!a.line_broken(l), "with_mid={with_mid_station}: line must not be broken");
         assert_eq!(singles(&a).len(), 2, "with_mid={with_mid_station}: crossovers built at both termini");
         let fwd = a.w.net.line_path(l).to_vec();
-        let (_, back) = a.w.net.back_run(l).expect("return run");
+        let back = a.w.net.back_path(l).expect("return run");
         assert!(
             a.w.net.steps_on(*fwd.last().unwrap(), back[0]),
             "with_mid={with_mid_station}: return must reverse at B over crossover, not continue around far end loop"
@@ -752,7 +752,7 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     let (w_piece, _) = a.w.net.anchor_of(w).unwrap();
     let inner_w = a.w.net.edge_recs[w_piece as usize].recs()[1].key;
-    let last_back = *a.w.net.back_run(l).unwrap().1.last().unwrap();
+    let last_back = *a.w.net.back_path(l).unwrap().last().unwrap();
     if crate::track::net::path_key(last_back) != inner_w {
         let side_w = a.w.net.arrive_side(last_back).unwrap() as u32;
         assert_eq!(a.platform_stop(l, w, side_w, inner_w as u32), 0, "{}", a.issues());
