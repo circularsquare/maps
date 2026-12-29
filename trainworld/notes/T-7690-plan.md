@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-28 22:48 (orchestrator, answering t7690's question 1):** Yes, all ten, and the fixed trip is right: 100 km rail against car by the game's formulas, no extra runs. Add a 10 km trip beside it, since most trips are local. Say in the table's heading that it is one worked example, not measured riders. The plan says trip counts don't change; if your figures say a share moves by more than about 2 points, say it in the report's first lines, since that would. Question: "The approved plan includes Nepal as a tenth country and no rail share scenario. Neither step 5 check measures share. For the requested before and after table I would include all ten and calculate an illustrative fixed 100 km rail vs car trip using game formulas without extra game runs. Is that the desired share or do you want another comparison?"
 
+**Call made mid-build, 12-28 22:52 (orchestrator, to t7690):** fare_bits.mjs is run in your tree (Chrome 159, 239 countries' minutes a dollar and income groups; app/src/game/fareBits.json is changed). Go on with landing 2: docs, changelog, the ten countries' table with the 10 and 100 km examples, the two node checks (if a check is refused for the core ledger too, name it and I run it), typecheck, gates. The file changed 38 rows for ten countries: say in a line why the others move (float bits, or a country I should know about).
+
 **Checked 12-28 (notes/T-7690-check.md, simplest, pass with one fix):** the worker can't run the two node checks of landing 2,
 step 5, on master. The orchestrator has them run there first and puts the results in the brief. Build landing 1 and 2 once world
 data says its night run is synced and the 1.2 is frozen.
