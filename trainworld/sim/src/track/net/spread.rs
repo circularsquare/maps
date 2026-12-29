@@ -136,8 +136,6 @@ pub(crate) struct SpreadAsk<'a> {
     /// What a solve finds of another stop node's station where stations are laid in turn (`Turns`). None: its laid sides, or
     /// with `planned` all of them.
     pub(crate) there: Option<&'a (dyn Fn(u32) -> Sides + 'a)>,
-    /// Stations (`spread_node`s) that aren't there, nor their pushes.
-    pub(crate) off: &'a [u32],
     pub(crate) allowed: Option<&'a Covered>,
     pub(crate) room: Room<'a>,
     /// Filled with what the solve reads along the track.
@@ -146,7 +144,7 @@ pub(crate) struct SpreadAsk<'a> {
 
 impl Default for SpreadAsk<'_> {
     fn default() -> Self {
-        Self { before: None, added: None, beside: None, relaid: None, node: u32::MAX, planned: false, there: None, off: &[], allowed: None, room: Room::Others(&[]), reads: None }
+        Self { before: None, added: None, beside: None, relaid: None, node: u32::MAX, planned: false, there: None, allowed: None, room: Room::Others(&[]), reads: None }
     }
 }
 
@@ -344,6 +342,8 @@ impl StationEdit {
             }
         }
         let root = |e| splits.iter().find(|(_, parts)| parts.contains(&e)).map_or(e, |x| x.0);
+        // Switched on, its platforms are new to the stations that left it out.
+        let back = net.left_out(node) && (new.built || !new.off);
         let mut laid = vec![];
         let mut held = vec![];
         for (a, b, follow) in [(&*old, new, Some(node)), (new, &*old, None)] {
@@ -362,7 +362,7 @@ impl StationEdit {
                     })
                 };
                 let track = StationTrack { piece, key, follow };
-                if face_laid(face) && !matches(|f| face_laid(f).then_some(f & FACE_SIDES)) {
+                if face_laid(face) && (back || !matches(|f| face_laid(f).then_some(f & FACE_SIDES))) {
                     laid.push(track);
                 }
                 if !matches(|f| Some(face_plan(f) | (f & FACE_BLUEPRINT))) {
@@ -721,21 +721,24 @@ impl Network {
         self.solve_cluster(self.station_group(n, ask), SpreadAsk { node: n, ..ask })
     }
 
-    /// The stations solved together with `n`. Construct lays none that is switched off, so a built one's leaves them out.
+    /// The stations solved together with `n`.
     pub(crate) fn station_group(&self, n: u32, ask: SpreadAsk<'_>) -> Group {
         let plats_of = |m: u32| self.station_plats_with(m, ask.planned, None, ask.relaid);
         let (nodes, plats) = plats_of(n);
-        let (mut nodes, mut plats, cluster) = self.expand_cluster(&nodes, plats, ask.planned, ask.allowed);
-        let (off, stations) = if self.station_built(n) { self.without_off(cluster) } else { (vec![], cluster) };
-        if !off.is_empty() {
+        let (mut nodes, mut plats, mut stations) = self.expand_cluster(&nodes, plats, ask.planned, ask.allowed);
+        if stations.iter().any(|&m| self.left_out(m)) {
+            let own = self.stored_spread_group(n).1;
+            stations.retain(|&m| own.contains(&m) || !self.left_out(m));
             (nodes, plats) = gather_members(&stations, plats_of);
         }
-        Group { stations, off, nodes, plats }
+        Group { stations, nodes, plats }
     }
 
-    /// `members` in two: the switched-off ones Construct won't build, and the rest.
-    fn without_off(&self, members: Vec<u32>) -> (Vec<u32>, Vec<u32>) {
-        members.into_iter().partition(|&m| !self.station_built(m) && self.station_off(m))
+    /// Whether station `n` is switched off, so Construct leaves it out: no other station's solve finds it or its pushes.
+    /// One that shares stored pushes with a station that stays is there with it.
+    pub(crate) fn left_out(&self, n: u32) -> bool {
+        let off = |m: u32| !self.station_built(m) && self.station_off(m);
+        off(n) && self.stored_spread_group(n).1.into_iter().all(off)
     }
 
     fn solve_cluster(&self, group: Group, ask: SpreadAsk<'_>) -> (Vec<u32>, Result<Vec<Push>, Issue>, Vec<u32>) {
@@ -743,7 +746,7 @@ impl Network {
         if !ask.planned && group.plats.is_empty() && self.fully_held(ask.node) {
             return (group.stations, Ok(self.live_stored_spread(ask.node)), vec![]);
         }
-        match self.spread_groups(&group.nodes, &group.plats, SpreadAsk { off: &group.off, ..ask }) {
+        match self.spread_groups(&group.nodes, &group.plats, ask) {
             Ok((pushes, seamed)) => (group.stations, Ok(pushes), seamed),
             Err(e) => (group.stations, Err(e), vec![]),
         }
@@ -781,7 +784,7 @@ impl Network {
         let (nodes, plats) = gather_members(&members, |m| self.station_plats(m, ask.planned));
         let laid_plats = if laid_planned == ask.planned { plats.clone() } else { gather_members(&members, |m| self.station_plats(m, laid_planned)).1 };
         let before = Before { by_owner: vec![(owner, laid)], plats: laid_plats };
-        self.solve_cluster(Group { stations: members, off: vec![], nodes, plats }, SpreadAsk { node: owner, before: Some(&before), allowed: Some(&allowed), ..ask })
+        self.solve_cluster(Group { stations: members, nodes, plats }, SpreadAsk { node: owner, before: Some(&before), allowed: Some(&allowed), ..ask })
     }
 
     pub(crate) fn platform_spans(&self, node: u32, held: bool) -> Vec<(u32, u8, f64, f64)> {
@@ -1138,10 +1141,9 @@ impl Network {
             };
             skip.extend(nodes.iter().map(|&m| self.spread_node(m)));
             skip.extend_from_slice(&seamed);
-            skip.extend_from_slice(ask.off);
             let others = |e| all.on(e).iter().filter_map(|&i| {
                 let (owner, p) = &all.pushes[i];
-                (!skip.contains(owner)).then_some(p)
+                (!skip.contains(owner) && !self.left_out(*owner)).then_some(p)
             });
             if !self.spread_clear(plats, &out, others, SpreadScope { allowed: ask.allowed, gone: &all_gone }) {
                 return Err(Issue::NoRoomToSpread { node: ask.node, split: false });
@@ -1656,7 +1658,7 @@ impl Network {
 
     fn sides_there(&self, ask: SpreadAsk<'_>, n: u32) -> Sides {
         match ask.there {
-            _ if ask.off.contains(&self.spread_node(n)) => Sides::Gone,
+            _ if self.left_out(n) => Sides::Gone,
             Some(there) => there(n),
             None if ask.planned && self.station_planned(n) => Sides::Planned,
             None => Sides::Laid,
@@ -1825,30 +1827,30 @@ impl Network {
                 break;
             }
         }
-        let (off, active) = self.without_off(all_m);
-        (active, off)
+        all_m.into_iter().partition(|&m| !self.left_out(m))
     }
 
-    /// The planned spread of the active (not switched-off) members of `n`'s held group in its turn, None without room.
-    /// Shared by `held_price` and `solve_held`.
-    fn lay_held(&self, turns: &mut Turns, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>, reads: Option<&std::cell::RefCell<Reads>>) -> Option<Vec<Push>> {
-        let before = self.spread_before(n, self.stored_spread_group(n).0);
-        let (nodes, plats) = gather_members(active, |m| self.station_plats_with(m, true, (m == n).then_some(widen).flatten(), None));
-        let group = Group { stations: active.to_vec(), off: off.to_vec(), nodes, plats };
-        turns.solve(self, group, SpreadAsk { node: n, before: Some(&before), reads, ..Default::default() }).1.ok()
+    /// The planned spread of the active (not switched-off) members of a held group in its turn, None without room. `first` is
+    /// the one Construct solves it from. Shared by `held_price` and `solve_held`.
+    fn lay_held(&self, turns: &mut Turns, active: &[u32], first: u32, widen: Option<(u32, (u32, u8))>, reads: Option<&std::cell::RefCell<Reads>>) -> Option<Vec<Push>> {
+        let before = self.spread_before(first, self.stored_spread_group(first).0);
+        let (nodes, plats) = gather_members(active, |m| self.station_plats_with(m, true, widen.filter(|w| w.0 == m).map(|w| w.1), None));
+        let group = Group { stations: active.to_vec(), nodes, plats };
+        turns.solve(self, group, SpreadAsk { node: first, before: Some(&before), reads, ..Default::default() }).1.ok()
     }
 
-    /// Priced as if it came last: the other held ones laid.
-    fn held_price(&self, active: &[u32], off: &[u32], n: u32, widen: Option<(u32, u8)>) -> Option<(f64, f64)> {
-        let laying = active.iter().copied().filter(|&m| self.is_held(m)).collect();
+    /// Priced as if it came last: the other held ones laid. With `widen` the platform edge there of `n` too.
+    fn held_price(&self, active: &[u32], n: u32, widen: Option<(u32, u8)>) -> Option<(f64, f64)> {
+        let laying: std::collections::BTreeSet<u32> = active.iter().copied().filter(|&m| self.is_held(m) || widen.is_some() && m == n).collect();
+        let first = self.first_of(laying.iter().copied()).map_or(n, |w| w.1);
         let mut turns = Turns::new(self.others_laid(), true, laying, Default::default());
-        Some(self.pushes_price(&self.lay_held(&mut turns, active, off, n, widen, None)?))
+        Some(self.pushes_price(&self.lay_held(&mut turns, active, first, widen.map(|w| (n, w)), None)?))
     }
 
     /// Active members and full planned spread price (US$M) for a built station with held sides (or a hovered edge add).
     pub(crate) fn held_group(&self, n: u32, widen: Option<(u32, u8)>) -> Option<(Vec<u32>, f64)> {
-        let (active, off) = self.held_members(n, widen);
-        let (full, _) = self.held_price(&active, &off, n, widen)?;
+        let active = self.held_members(n, widen).0;
+        let (full, _) = self.held_price(&active, n, widen)?;
         Some((active, full))
     }
 
@@ -1869,11 +1871,11 @@ impl Network {
         if self.station_off(n) || !self.station_planned(n) {
             return own;
         }
-        let (members, off) = self.held_members(n, None);
+        let members = self.held_members(n, None).0;
         if members.iter().copied().find(|&m| self.station_planned(m)) != Some(n) {
             return own;
         }
-        let Some((full, built)) = self.held_price(&members, &off, n, None) else {
+        let Some((full, built)) = self.held_price(&members, n, None) else {
             return (own.1, own.1);
         };
         let others = members.iter().copied().filter(|&m| m != n).map(|m| self.store_split(m))

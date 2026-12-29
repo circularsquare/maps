@@ -9,8 +9,6 @@ use std::sync::Arc;
 /// Stations solved together.
 pub(crate) struct Group {
     pub(super) stations: Vec<u32>,
-    /// Stations beside them that Construct leaves out: neither they nor their pushes are there.
-    pub(super) off: Vec<u32>,
     pub(super) nodes: Vec<u32>,
     pub(super) plats: Vec<SpreadPlatform>,
 }
