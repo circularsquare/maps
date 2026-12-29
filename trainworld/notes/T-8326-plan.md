@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-29 14:07 (orchestrator, to t8326):** Neon's review of your code is PASS. Finish it now: the parity tests, agent_cargo.py test --full, gates, WASM, and both hover instruction counts (edit-work.mjs --saves typical, then big). Report the counts before and after in one table, and 'Fate: done' or what is left.
 
+**Call made mid-build, 12-29 15:24 (orchestrator, answering t8326's question 1):** Yes: once held saves is finished, use agent-tree.mjs rebase t8326; its WIP commit in your own tree is the normal way and not the commit your brief means. Then build the WASM and do the typical count only; leave the big one to the landing if less than 20 minutes remain. If the rebase stops on a conflict in a file you didn't write, back out and report without the counts. After a clean rebase the full Rust run isn't repeated by you: the landing does it. Question: "edit-work typical stopped before counting because t8326 branched from an older sim than master. It requires node trainworld/checks/agent-tree.mjs rebase t8326 and rebuilding WASM. This helper commits dirty work as WIP, conflicting with leave uncommitted. Do you authorize that helper or defer counts to landing? I recommend the helper after held saves finishes if time permits. Full Rust including parity and gates passed, track WASM built. About 45 minutes remain after long core queues."
+
 ## Simplest model
 
 Use the old line already stored for undo. No second record of its stops, no prediction of which lines will change, no new cache.
