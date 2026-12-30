@@ -1213,8 +1213,20 @@ export class StopMarkers {
       const z = m.z ?? 0;
       if (rank > bestRank || (rank === bestRank && (z > bestZ || (z === bestZ && d < bestD)))) [best, bestRank, bestZ, bestD, side, place] = [m.id, rank, z, d, m.side, m.place];
     }
-    if (best === null) return null;
-    return side !== null && this.wholeStop(best, side, place) ? { id: best, side: null, place: 0 } : { id: best, side, place };
+    return best === null ? null : { id: best, side, place };
+  }
+
+  stopHit(hit: StopHit | null): StopHit | null {
+    return hit && hit.side !== null && this.wholeStop(hit.id, hit.side, hit.place) ? { id: hit.id, side: null, place: 0 } : hit;
+  }
+
+  platformTrack(hit: StopHit | null): ViaHit | null {
+    if (!hit || hit.side === null) return null;
+    const node = world.peek()?.nodes.get(Number(hit.id));
+    const edge = this.stationEdge(node), slot = platformSlots(node)?.get(hit.place);
+    if (!node || !edge || slot === undefined) return null;
+    const at = node.anchorM === undefined ? (edge.a === node.id ? 0 : 1) : node.anchorM / edge.lengthM;
+    return { edge: edge.id, slot, at };
   }
 
   private servedFor: { w: WorldView; line: number; ids: Set<string> } | null = null;
