@@ -269,11 +269,17 @@ export function uncoveredBanners(texts, task) {
 }
 
 export const STATE = {
+  /** the page and the game open in it, read before a file is opened (`fileReady`) */
+  opened: () => ({ page: performance.timeOrigin, game: window.tw.moneyState.value?.game ?? null }),
+  // T-8342: "file" is said one message before the saved game's first state, so the world is that game's only once the load
+  // count (`moneyState.game`) is not that of `before` the import, or the page is another: opened from the panel, a save loads
+  // the page again, whose count starts over and whose world is null until the state.
   // A panel refusal can precede navigation or return to the menu. A posted refusal also sets lastLoad to file.
-  fileReady: ({ started, post }) => {
+  fileReady: ({ started, post, before }) => {
     const tw = window.tw;
     const file = tw?.client?.lastLoad?.from === 'file';
-    if (file && tw.world.value?.save.lines.length > 0 && tw.tools) return true;
+    const now = tw?.moneyState?.value?.game ?? null;
+    if (file && tw.world.value && tw.tools && now !== null && (now !== before.game || performance.timeOrigin !== before.page)) return true;
     const refused = (!post && document.querySelector('.start-menu .start-refused, .save-refused')?.textContent)
       || ((!post || file) && tw?.noticeLog?.findLast(n => n.bad && n.at >= started)?.text);
     if (refused) throw new Error(`Save refused: ${refused}`);
