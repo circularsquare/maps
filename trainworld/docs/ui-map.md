@@ -929,7 +929,9 @@ those who got on, less the load carried on.
   phrase there is no bubble, never one in another language.
 - **Sound** [T-8330]: a dry marimba for buses including BRT, muted string for cable cars, harbor bell for
   ferries, a soft sine note for trains and trams. The marimba and the bell's strike use the same recording
-  and stay silent until it loads. The bus sounds an octave below the line's note, one of the 12 semitones from C5
+  and stay silent until it loads. Each bell pitch is prepared once in idle time after decoding.
+  Short and crowded arrivals reuse the same bell with a different envelope or playback rate.
+  The bus sounds an octave below the line's note, one of the 12 semitones from C5
   [T-706]: a city's first five lines (a line's city is where its first stop is) take C, E, G, D, A in
   that order, later lines a semitone from their number. The note is chosen once, when the arrival
   code first meets the line, and kept in the save (`notes` in the header: note and city, per line id,
@@ -968,34 +970,39 @@ those who got on, less the load carried on.
   An achievement notice plays Rising on marimba with harbor bell (`achievement`, peak 0.16).
   A region goal plays the same recording at half that level (`goal`). They share a 2.5 s gap.
   The track and station tools play the placing sound at the click unless the ghost already shows
-  a refusal. Most panel edits sound before the clock worker answers (`setBeforeEdit` in `game/world.ts`),
-  so a worker refusal can follow a pop. Construction sounds on acceptance (`setAfterEdit`), so a
-  construct refused for cash gets the knock alone. A train count step the cash will not cover is
+  a refusal. A later refusal can add a knock. Other edits sound once the worker accepts them
+  (`setAfterEdit` in `game/world.ts`), including a new line even when its first attempt failed.
+  A refused edit gets only the knock. A train count step the cash will not cover is
   refused before it is sent (`trainShortfall` in `game/money.ts`, the worker's
   rule: the cars the line's busiest row needs beyond the cars owned, at the car price, against the
   cash): the knock alone, nothing changes [T-1797]; so is a headway step (or typed headway) at or
   over the row's shortest headway (`rowHeadwayTrains` in `game/world.ts`, from the limits the line's
   panel last read) whose trains the cash will not cover; a shorter headway, a line whose limits are
-  unread and a bus line go to the worker, which may then refuse after the pop [T-1800]. One sound per click however many pieces it places (a pasted schedule or a folded train
-  count is one sound per click, not per edit). Recordings (`app/public/sounds/`, with
+  unread and a bus line go to the worker [T-1800]. Rapid train changes folded into one edit
+  sound once on acceptance. Recordings (`app/public/sounds/`, with
   their leading silence cut, decoded when the audio context opens; peaks at volume 1 in
   `buildSound.ts` `PEAK`): a finger snap on placing track as blueprint (0.21) and, three semitones lower (rate times 0.84,
-  `STATION_RATE`, the same four variants around it), placing a station [T-1698];
-  a gun magazine insert (`construct.wav`, 0.66 s, 0.15) on construction (button or C, line, piece,
+  `SNAP_RATE`, the same four variants around it), placing a station [T-1698].
+  Changes to track, junctions, platforms and buildings use the track snap. Removing
+  track, stations or buildings plays it four semitones lower [T-8224].
+  A gun magazine insert (`construct.wav`, 0.66 s, 0.15) on construction (button or C, line, piece,
   move group, rebuild, built crossovers), a paid station upgrade or passage and built station track,
   way and platform edge changes. The blueprint station equivalents get a pop. A wood knock
   (`knock.wav`, 0.16 s, 0.12) on every refusal (`say(text, true)`, a money refusal names the purchase).
-  A quiet cork pop (0.09) on panel changes to trains, schedules, stops, lines, platforms, track or
-  junctions and on removing an upgrade or passage. Waypoints pop only on a confirmed change.
-  Train moves, automatic spacing, direction changes, stop-only edits and crossover removal also
-  wait for the worker (`soundOf`, `afterEditSound` in `map/buildSound.ts`).
+  A quiet cork pop (0.09) on changes to lines, trains, schedules, stops, waypoints, directions,
+  speed limits, enabling or disabling a mode or group, and removing upgrades and passages.
+  Shared controls tick on a changed setting or selection, including track count, map picks
+  and fares. Settings sliders and colour pickers apply changes while dragging and tick once
+  on release. Controls that send edits leave the sound to the edit. Linking stations sounds
+  once even when the link also changes their fare zones. The tick lasts 10 ms,
+  at least 40 ms apart, and stays out of the refusal checks' sound log.
   The snap and the pop each play one of four variants (playback rate 0.94, 0.98, 1.02, 1.06 with
   gains 0.95, 1, 0.85, 0.9; `VARIANTS`), the construct one of three (0.96, 1, 1.04 with gains
   0.95, 1, 0.9; `CONSTRUCT_VARIANTS`), picked at random, never the same one twice in a row
   [T-1658, T-1683]. Synthesised: a soft chime of two sine notes (E5, then A5
   0.16 s later, 0.7 s each) when a whole-game load that held the clock over 30 s ends
   (`loadComplete` in `game/loading.ts`, T-1655). A line's opening day makes no sound. Silent: opening a panel, hovering, tabs, names,
-  colours, fares, undo, the remove tools, drags. The same sound twice within a short gap (construct 0.3 s, snap
+  undo, redo, loans, pause, speed, camera, follow and drag previews. The same sound twice within a short gap (construct 0.3 s, snap
   0.15, pop 0.05, knock 0.25, chime 1) plays once. One audio context serves all (`map/audioOut.ts`):
   opened with `latencyHint: "interactive"`, resumed at once, a silent buffer played through it once
   the files are decoded.

@@ -36,11 +36,11 @@ function isNow(e: Ends): boolean {
   if ("perStop" in e) return perStopFare(moneyState.peek()?.fares) === e.perStop || (!!r && "perStop" in r && r.perStop === e.perStop);
   return borderNow(e.pair) === e.value || (!!r && "pair" in r && r.value === e.value);
 }
-const send = (e: Ends) => {
+const send = (e: Ends, silent = true) => {
   sent.set(what(e), { ends: e, t: performance.now() });
-  if ("pair" in e) return setBorder(e.pair, e.value);
+  if ("pair" in e) return setBorder(e.pair, e.value, silent);
   noteFareEdit();
-  return "perStop" in e ? setFarePerStop(e.perStop) : setFares(e.fares);
+  return "perStop" in e ? setFarePerStop(e.perStop, silent) : setFares(e.fares, silent);
 };
 const fresh = () => {
   if (editsSent.peek() === at && gameStamp.peek() === atGame) return;
@@ -67,7 +67,7 @@ function change(from: Ends | undefined, to: Ends, same: boolean) {
     undone.length = 0;
     version.value++;
   }
-  return send(to);
+  return send(to, same);
 }
 
 /** The player's fare change: sent, and kept as a step to undo. */

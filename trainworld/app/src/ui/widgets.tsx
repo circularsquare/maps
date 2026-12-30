@@ -12,6 +12,7 @@ import { shapeOf } from "../game/lineShapeState";
 import { LINE_SHAPES, type LineShape, type PickShape } from "../game/lineShape";
 import { fifths, LEVEL_CAP, LEVEL_MAX, type Level, type LineInput } from "../game/types";
 import { display, pickLevels, selection, uiScale, type ListSort } from "../game/ui";
+import { playBuild } from "../map/buildSound";
 import { knock } from "../game/world";
 import { transitName, transitParts, type TransitMode, type TransitShares } from "../game/transitModes";
 import type { Signal } from "@preact/signals";
@@ -22,6 +23,11 @@ import { composing, LEVEL_DOWN_KEY, LEVEL_UP_KEY } from "../game/keys";
 
 export { Icon };
 
+/** An edit-backed control leaves feedback to the accepted edit. */
+export function tickIf(changed = true, quiet = false) {
+  if (changed && !quiet) playBuild("tick");
+}
+
 /** A line's bullet (T-521). Everywhere it is drawn a hover names the line and a click selects it,
  * except `plain` (the selected line's own panel, a search row that is the line). `pick` replaces
  * the selecting. `gone`: hidden but keeping its space (a station row's bullets past its "+", T-530). */
@@ -30,8 +36,11 @@ export { Icon };
 export function Chip({ line, size = "", plain, pick, gone, tip, rim }: { line: LineInput; size?: BulletSize; plain?: boolean; pick?: (l: LineInput) => void; gone?: boolean; tip?: string; rim?: boolean }) {
   const click = plain ? undefined : (e: MouseEvent) => {
     e.stopPropagation();
+    const was = selection.peek();
     if (pick) pick(line);
     else selection.value = { kind: "line", line: line.id };
+    const now = selection.peek();
+    tickIf(now?.kind === "line" && (was?.kind !== "line" || was.line !== now.line));
   };
   void bulletEpoch.value;
   const zoom = useCssZoom();
@@ -69,11 +78,11 @@ export function BoardingsHeader({ compact = false }: { compact?: boolean }) {
 const SHAPE_NAME: Record<PickShape, MessageKey> = { circle: "widgets.circle", square: "widgets.square", diamond: "widgets.diamond", outline: "widgets.outline" };
 
 /** T-3319: a row of the bullet shapes to pick from, drawn in `colour` (the text's when absent); `tips` for a hover on some. */
-export function ShapePicker({ value, onChange, colour, tips }: { value: LineShape; onChange: (s: PickShape) => void; colour?: string; tips?: (s: PickShape) => string | undefined }) {
+export function ShapePicker({ value, onChange, colour, tips, quiet }: { quiet?: boolean; value: LineShape; onChange: (s: PickShape) => void; colour?: string; tips?: (s: PickShape) => string | undefined }) {
   return (
     <div class="group shapes" role="radiogroup" style={colour ? { "--c": colour } : undefined}>
       {LINE_SHAPES.map((s) => (
-        <button class={"btn" + (s === value ? " on" : "")} role="radio" aria-checked={s === value} aria-label={t(SHAPE_NAME[s])} data-tip={tips?.(s)} onClick={() => onChange(s)}>
+        <button class={"btn" + (s === value ? " on" : "")} role="radio" aria-checked={s === value} aria-label={t(SHAPE_NAME[s])} data-tip={tips?.(s)} onClick={() => { if (s !== value) { onChange(s); tickIf(true, quiet); } }}>
           <ShapeIcon shape={s} />
         </button>
       ))}
@@ -125,7 +134,7 @@ export function shakeEl(el: HTMLElement | null) {
  * starts with, `tip` the value's hover. `onStep` returns false for a step refused (T-1844): the
  * stepper shakes and the refusal knock plays; a promise of false is an edit the worker refused.
  * `sizes`: the values it steps through, the box then as wide as the widest of them. */
-export function Stepper(p: { value: ComponentChildren; sizes?: readonly string[]; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; jumpDiv?: number; type?: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
+export function Stepper(p: { quiet?: boolean; value: ComponentChildren; sizes?: readonly string[]; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; jumpDiv?: number; type?: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
   // T-3742: `steps`: a click's step, with Shift and with Ctrl, and the hover's line saying so
   const by = (e: MouseEvent) => (p.steps ? p.steps.by[e.ctrlKey ? 2 : e.shiftKey ? 1 : 0] : p.jump ? (e.ctrlKey ? 20 : e.shiftKey ? 5 : 1) : 1);
   const d = p.jumpDiv ?? 1;
@@ -140,7 +149,8 @@ export function Stepper(p: { value: ComponentChildren; sizes?: readonly string[]
   const step = (d: number) => {
     const r = p.onStep(d);
     if (r === false) { knock(); shake(); }
-    else if (r instanceof Promise) void r.then((ok) => { if (ok === false) shake(); });
+    else if (r instanceof Promise) void r.then((ok) => { if (ok === false) shake(); else tickIf(true, p.quiet); });
+    else tickIf(true, p.quiet);
   };
   const value = p.sizes ? <span class="v-fit" data-sizes={p.sizes.join("\n")}>{p.value}</span> : p.value;
   return (
@@ -197,6 +207,7 @@ export function TypedValue(p: { label: string; type: { text: string; set: (v: nu
  * `hint`: lightly highlight an unselected option (e.g. active day/period when Current is selected);
  * `labels`: screen-reader label for icon-only options. */
 export function Segmented<T>(p: {
+  quiet?: boolean;
   options: [T, ComponentChildren][];
   value: T;
   onChange: (v: T) => void;
@@ -213,7 +224,7 @@ export function Segmented<T>(p: {
           aria-label={p.labels?.(v)}
           data-tip={p.tips?.(v)}
           disabled={p.disabled?.(v)}
-          onClick={() => p.onChange(v)}
+          onClick={() => { if (v !== p.value) { p.onChange(v); tickIf(true, p.quiet); } }}
         >
           {label}
         </button>
@@ -223,10 +234,14 @@ export function Segmented<T>(p: {
 }
 
 /** With no `children` the box stands alone: give it a `label` for screen readers (and a `tip` if it needs one). */
-export function Check(p: { checked: boolean; onChange: (v: boolean) => void; children?: ComponentChildren; label?: string; tip?: string }) {
+export function Check(p: { quiet?: boolean; checked: boolean; onChange: (v: boolean) => void; children?: ComponentChildren; label?: string; tip?: string }) {
   return (
     <label class="check" data-tip={p.tip}>
-      <input type="checkbox" checked={p.checked} aria-label={p.label} onChange={(e) => p.onChange((e.target as HTMLInputElement).checked)} />
+      <input type="checkbox" checked={p.checked} aria-label={p.label} onChange={(e) => {
+        const v = e.currentTarget.checked;
+        p.onChange(v);
+        tickIf(v !== p.checked, p.quiet);
+      }} />
       {p.children}
     </label>
   );
@@ -246,7 +261,7 @@ export function SortHead<K extends string>({ sort, cols, hand }: { sort: Signal<
     const arrow = <i class={"sort-arrow" + (on ? (s.dir > 0 ? " up" : " down") : "")} />;
     return (
       <button key={c.key} class={"sort-btn" + (c.beside ? (c.cls ? " " + c.cls : "") : c.cls ? " val " + c.cls : " grow") + (on ? " on" : "")} data-tip={c.tip}
-        onClick={() => { hand?.(); sort.value = on ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: c.first }; }}>
+        onClick={() => { hand?.(); playBuild("tick"); sort.value = on ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: c.first }; }}>
         {c.cls && !c.left && !c.beside && arrow}{c.label}{(!c.cls || c.left || c.beside) && arrow}
       </button>
     );
@@ -310,7 +325,8 @@ export function TransitSegs({ train, shares }: { train: number; shares: TransitS
 /** The elevation buttons in the level colours, `value` on; `tip` words each hover; `levels`, only those (the
  * levels Settings offers, T-3691); none under `lowest`. T-4711: with Settings' Any level, `LevelStepper`. `close`:
  * after a button's pick (a pop-up that closes then). */
-export function LevelButtons({ value, onPick, tip, levels, lowest = -LEVEL_CAP, close }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; levels?: readonly Level[]; lowest?: number; close?: () => void }) {
+export function LevelButtons({ value, quiet, onPick: choose, tip, levels, lowest = -LEVEL_CAP, close }: { quiet?: boolean; value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; levels?: readonly Level[]; lowest?: number; close?: () => void }) {
+  const onPick = (l: Level) => { choose(l); tickIf(l !== value, quiet); };
   if (!levels && display.value.trackLevels === "any") return <LevelStepper value={value} onPick={onPick} tip={tip} lowest={lowest} />;
   return (
     <div class="group levels">
@@ -408,7 +424,7 @@ export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>;
         return (
           <button class={"btn lv" + (shown ? " on" : "")} style={{ "--lc": levelColour(l), "--lk": inkOn(levelColour(l)) }}
             data-tip={t(tipKey, { level: levelLabel(l), shown })}
-            aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={shown} onClick={() => onToggle(l)}>
+            aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={shown} onClick={() => { onToggle(l); playBuild("tick"); }}>
             {levelLabel(l)}
           </button>
         );
@@ -432,7 +448,7 @@ export function ModeToggles({ hidden, onToggle }: { hidden: ReadonlySet<TransitM
           <button key={m} class={"btn icon" + (shown ? " on" : "")}
             style={{ "--lc": c, "--lk": inkOn(c) }}
             data-tip={t("widgets.modeToggle", { mode: m, shown })} aria-label={transitName(m)}
-            aria-pressed={shown} onClick={() => onToggle(m)}><I /></button>
+            aria-pressed={shown} onClick={() => { onToggle(m); playBuild("tick"); }}><I /></button>
         );
       })}
     </div>
@@ -459,7 +475,9 @@ export interface ModeIconOption<T> {
 }
 
 /** Coloured mode-icon button group shared by the station bar, track bar (desktop and phone), selection bar and Lines gear. */
-export function ModeIcons<T>({ options, isOn, onPick, label, cls = "", children }: {
+export function ModeIcons<T>({ quiet, toggle, options, isOn, onPick, label, cls = "", children }: {
+  quiet?: boolean;
+  toggle?: boolean;
   options: readonly ModeIconOption<T>[];
   isOn: (v: T) => boolean;
   onPick: (v: T) => void;
@@ -474,7 +492,7 @@ export function ModeIcons<T>({ options, isOn, onPick, label, cls = "", children 
         const on = isOn(o.value);
         return (
           <button class={"btn icon" + (on ? " on" : "")} aria-label={o.label} aria-pressed={on} data-tip={o.tip ?? o.label}
-            style={o.colour ? { color: iconInk(o.colour) } : undefined} onClick={() => onPick(o.value)}>
+            style={o.colour ? { color: iconInk(o.colour) } : undefined} onClick={() => { onPick(o.value); tickIf(toggle || !on, quiet); }}>
             <o.icon />
           </button>
         );
@@ -495,11 +513,11 @@ export function TrackCountButtons({ value, onPick, onMore, moreCount = 4, single
   return (
     <div class="group tb-count" role="group" aria-label={t("toolBar.trackCount")}>
       {single && <button class={"btn icon" + (value === 1 ? " on" : "")} aria-label={t("toolBar.singleTrack")} aria-pressed={value === 1} data-tip={t("toolBar.singleTrack")} // i18n-ignore: class names
-        onClick={() => onPick(1)}><Icon.tracks1 /></button>}
+        onClick={() => { onPick(1); tickIf(value !== 1); }}><Icon.tracks1 /></button>}
       <button class={"btn icon" + (value === 2 ? " on" : "")} aria-label={t("toolBar.doubleTrack")} aria-pressed={value === 2} data-tip={t("toolBar.doubleTrack")}
-        onClick={() => onPick(2)}><Icon.tracks2 /></button>
+        onClick={() => { onPick(2); tickIf(value !== 2); }}><Icon.tracks2 /></button>
       {onMore && <button class={"btn icon" + (value === moreCount ? " on" : "")} aria-label={more} aria-pressed={value === moreCount} data-tip={more}
-        onClick={onMore}><TracksMore n={moreCount} /></button>}
+        onClick={() => { onMore(); tickIf(value !== moreCount); }}><TracksMore n={moreCount} /></button>}
     </div>
   );
 }

@@ -14,10 +14,9 @@ import { fareAt, MAX_KM, MAX_NODES, NODE_GAP_KM, scaleNodes, type FareNode } fro
 import { currencySpec, fromShown, price, priceTyped, toShown, typedPrice, unitMetres, unitShort } from "../game/format";
 import { roundTo } from "../game/currency";
 import { canUndoFares, changeFares, undo } from "../game/fareUndo";
-import { playBuild } from "../map/buildSound";
 import { t, tNumber, tRich } from "../i18n";
 import { tipKeys } from "./tip";
-import { Icon, Stepper, TypedValue } from "./widgets";
+import { Icon, Stepper, tickIf, TypedValue } from "./widgets";
 
 /** T-1277: the graph shows the curve as charged where the player is looking (times that country's
  * scale); an edit goes to the game as the curve itself. */
@@ -86,16 +85,20 @@ const spanOf = (nodes: FareNode[], kpu: number) => fareSpan.value ?? fitSpan(nod
 export function FareButtons({ nodes }: { nodes: FareNode[] }) {
   const kpu = unitMetres() / 1000;
   const span = spanOf(nodes, kpu);
+  const zoom = (to: number) => {
+    fareSpan.value = clampSpan(to, kpu);
+    tickIf(fareSpan.value !== span);
+  };
   return (
     <span class="fg-buttons">
       <button class="btn icon" aria-label={t("fareGraph.undoLabel")} data-tip={tipKeys(t("fareGraph.undoTip"))} disabled={!canUndoFares.value} onClick={() => void undo()}>
         <Icon.undo />
       </button>
       <span class="group">
-        <button class="btn" aria-label={t("fareGraph.zoomOut")} data-tip={t("fareGraph.zoomOut")} disabled={span >= maxSpan(kpu)} onClick={() => { fareSpan.value = clampSpan(niceUp(span * 1.01), kpu); }}>
+        <button class="btn" aria-label={t("fareGraph.zoomOut")} data-tip={t("fareGraph.zoomOut")} disabled={span >= maxSpan(kpu)} onClick={() => zoom(niceUp(span * 1.01))}>
           <Icon.minus />
         </button>
-        <button class="btn" aria-label={t("fareGraph.zoomIn")} data-tip={t("fareGraph.zoomIn")} disabled={span <= MIN_SPAN} onClick={() => { fareSpan.value = clampSpan(niceDown(span), kpu); }}>
+        <button class="btn" aria-label={t("fareGraph.zoomIn")} data-tip={t("fareGraph.zoomIn")} disabled={span <= MIN_SPAN} onClick={() => zoom(niceDown(span))}>
           <Icon.plus />
         </button>
       </span>
@@ -198,14 +201,14 @@ export function FareNodeRows({ nodes, scale, last, remove = false, custom }: { n
   const sp = currencySpec();
   const bin = (i: number) => (
     <button class="btn icon mini" aria-label={t("fareGraph.removePoint")} data-tip={t("fareGraph.removePoint")}
-      onClick={() => { playBuild("pop"); void setFares(nodes.filter((_, k) => k !== i)); }}><Icon.cross /></button>
+      onClick={() => { void setFares(nodes.filter((_, k) => k !== i)); }}><Icon.cross /></button>
   );
   return (
     <ul class="rows fare-rows">
       <li>
         <span class="fr-what">{t("fareGraph.baseFare")}</span>
         {/* steps from the figure shown, in the shown currency (T-2798), so a step never lands on a drifted one */}
-        <Stepper value={usd(base)} wide label={t("fareGraph.baseFareLabel")} onStep={(s) => setBase(fromShown(roundTo(toShown(base), currencySpec().grain) + s * currencySpec().fareStep))}
+        <Stepper quiet value={usd(base)} wide label={t("fareGraph.baseFareLabel")} onStep={(s) => setBase(fromShown(roundTo(toShown(base), currencySpec().grain) + s * currencySpec().fareStep))}
           type={{ text: priceTyped(base), set: (v) => setBase(fromShown(v)), tip: t("fareGraph.baseFareTip") }} />
         <span />
       </li>
@@ -232,7 +235,7 @@ export function FareNodeRows({ nodes, scale, last, remove = false, custom }: { n
           return (
             <li>
               <span class="fr-what">{tRich("fareGraph.stepAt", { at, unit })}</span>
-              <Stepper value={`+${usd(jump)}`} wide label={t("fareGraph.stepLabel", { at: fromText, unit })}
+              <Stepper quiet value={`+${usd(jump)}`} wide label={t("fareGraph.stepLabel", { at: fromText, unit })}
                 onStep={(s) => (s < 0 && jump <= 0 ? false : setJump(fromShown(Math.max(0, roundTo(toShown(jump), sp.grain) + s * sp.fareStep))))}
                 type={{ text: priceTyped(jump), set: (v) => setJump(fromShown(v)) }} />
               {/* its bin kept in the bins' place by an unseen "per km" */}
@@ -269,7 +272,7 @@ export function FareNodeRows({ nodes, scale, last, remove = false, custom }: { n
                   ? <span class="v fr-plain">{nodeDist(u)}</span>
                   : <TypedValue label={t("fareGraph.endLabel", { n: tNumber(i) })}
                     type={{ text: nodeDist(u), set: setU, tip: t("fareGraph.endTip", { unit }) }}>{nodeDist(u)}</TypedValue> })}</span>}
-            <Stepper value={`+${rateText(rateU)}`} wide label={t("fareGraph.rateLabel", { n: tNumber(i) })} onStep={stepRate}
+            <Stepper quiet value={`+${rateText(rateU)}`} wide label={t("fareGraph.rateLabel", { n: tNumber(i) })} onStep={stepRate}
               type={{ text: rateTyped(rateU), set: setRate, tip: t("fareGraph.rateTip", { last, rate: rateText(rateU), unit, from: fromText, to: nodeDist(u) }) }} />
             {remove
               ? <span class="fr-end">{t("fareGraph.perUnit", { unit })}{bin(i)}</span>
@@ -357,7 +360,6 @@ export function FareGraph({ nodes, scale, big = false, preview = farePreview }: 
     if (!g) return;
     setGhost(null);
     fareAdding.value = false;
-    playBuild("pop");
     void setFares(g.nodes);
   };
   const onNode = (i: number) => (e: PointerEvent) => {
@@ -396,8 +398,6 @@ export function FareGraph({ nodes, scale, big = false, preview = farePreview }: 
     const d = drag.current, f = farePreview.value;
     drag.current = null;
     if (!d || !f || JSON.stringify(f) === JSON.stringify(nodes)) { farePreview.value = null; return; }
-    // T-1490: the quiet pop on release, at the pointer like the other build sounds
-    playBuild("pop");
     // the figures keep the dragged values until the game has taken them
     void setFares(f).then(() => { if (!drag.current) farePreview.value = null; });
   };

@@ -40,7 +40,7 @@ export function LineTopSpeed({ l, st }: { l: LineInput; st: LineStats }) {
       </Row>
       {limit > 0 && (
         <Row label={t("lineInspector.speedLimit")}>
-          <Stepper wide label={t("lineInspector.speedLimit")} value={speed(limit)} onStep={step} />
+          <Stepper quiet wide label={t("lineInspector.speedLimit")} value={speed(limit)} onStep={step} />
         </Row>
       )}
     </ul>

@@ -26,7 +26,7 @@ import { clock, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, dismissAsk, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, typesPromptPending, viaTap, VIDEO } from "./game/ui";
+import { ask, buildLevel, dismissAsk, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, playerPick, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, typesPromptPending, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { BAY_STRIDE } from "./map/terminalBays";
@@ -121,7 +121,7 @@ import { placeTravelPin } from "./map/travelTime";
 import { startRestList } from "./map/hoverRest";
 import { startOverChrome } from "./map/overChrome";
 import { startStationLife } from "./map/stationLife";
-import { soundLog, startBuildSounds } from "./map/buildSound";
+import { playBuild, soundLog, startBuildSounds } from "./map/buildSound";
 import { openings, startOpeningDay } from "./game/openingDay";
 import { startLineFigures } from "./game/lineFigures";
 import { startEditNote } from "./game/editNote";
@@ -803,12 +803,12 @@ function selectAt(x: number, y: number, e: MouseEvent) {
     const alone = singleStation.peek();
     if (hit?.kind === "station" && cur?.kind === "station" && hit.station !== alone) {
       const members = complexOf(cur.station);
-      if (members.length > 1 && members.includes(hit.station)) { openAlone(hit.station); live.overlay?.invalidate(); return; }
+      if (members.length > 1 && members.includes(hit.station)) { openAlone(hit.station); playBuild("tick"); live.overlay?.invalidate(); return; }
     }
     if (hit?.kind === "track") bpPicked.value = onlyOneKind({ ...clickTracks(was, hit.edge, overlay.screenToLocal(x, y), one), stations: [] });
     // T-4341: a floor pick() left is an empty building's (pick() stays without it for the hovers, the cursor and the build tools)
     const floor = hit ? null : floorAt(overlay, x, y);
-    selection.value = hit ?? (floor ? { kind: "building", id: floor.id } : null);
+    playerPick(hit ?? (floor ? { kind: "building", id: floor.id } : null), cur);
   }
 }
 capacity.selectClick = selectAt;
@@ -816,8 +816,9 @@ capacity.selectClick = selectAt;
 const pickingBubbles = () => tool.peek() === "blueprint" && selectMode.peek() === "demand";
 /** A click with the Select tool on demand bubbles: the bubble under it, Shift adding; a click on none clears. */
 function pickBubble(x: number, y: number, add: boolean) {
+  const cur = selection.peek();
   const hit = demandClick?.(x, y, add);
-  if (hit) selection.value = hit;
+  if (hit) playerPick(hit, cur);
   else if (!add) selection.value = null;
 }
 const hasPick = () => bpPicked.peek().edges.length + bpPicked.peek().stations.length > 0;

@@ -12,7 +12,7 @@ import { membersOf } from "../game/complexes";
 import { complexTitle, leadOf } from "../game/complexLead";
 import type { EditOp } from "../workers/protocol";
 import { edit, lineIndicesAt, stationsById } from "../game/world";
-import { display, selection, shownDayPhrase, stationSort, uiScale, type StationUseMode } from "../game/ui";
+import { display, selection, shownDayPhrase, stationSort, uiScale, type StationUseMode, playerPick } from "../game/ui";
 import { listStats, listWorld, scopedLists } from "../game/listScope";
 import { accountVersion } from "../game/boarding";
 import { stationsToday, today, todayLoaded, useToday } from "../game/today";
@@ -129,7 +129,7 @@ function Chips({ bullets, name }: { bullets: StationBullet[]; name: string }) {
       {bullets.map((b, i) => b.kind === "line"
         ? <Chip key={b.line.id} line={b.line} size="sm" gone={i >= shown} />
         : <GroupPill key={"g:" + b.g} ls={b.ls} g={b.g} gone={i >= shown} tip={b.here.map((l) => l.name).join("\n")}
-            onClick={(e) => { e.stopPropagation(); selection.value = { kind: "group", group: b.g }; }} />)}
+            onClick={(e) => { e.stopPropagation(); playerPick({ kind: "group", group: b.g }); }} />)}
       {shown < bullets.length && <span class="chips-more" style={{ left: `${fit.width - PLUS_W}px` }}
         data-tip={[...new Set(bullets.slice(shown).flatMap((b) => (b.kind === "line" ? [b.line.name] : b.here.map((l) => l.name))))].join("\n")}>+</span>}
     </span>
@@ -208,7 +208,7 @@ const StationItem = memo(function StationItem({ r, cls, near, renaming, setRenam
   if (import.meta.env.DEV) listStats.stationRows++;
   return (
     <li class={cls} data-drop={r.members[0]} onPointerDown={(e) => down.current(e, r.members[0])}
-      onClick={() => { if (!dragged.current) selection.value = { kind: "station", station: r.lead.id }; }} onDblClick={() => locateStation(r.lead.lng, r.lead.lat)}>
+      onClick={() => { if (!dragged.current) playerPick({ kind: "station", station: r.lead.id }); }} onDblClick={() => locateStation(r.lead.lng, r.lead.lat)}>
       {renaming ? (
         <input class="name-edit grow" value={r.name} aria-label={t("stationsTab.stationName")} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
           onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}

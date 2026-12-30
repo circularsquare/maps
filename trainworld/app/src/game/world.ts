@@ -92,20 +92,6 @@ export const editsSent = signal(0);
 export const broughtBack = signal(0);
 const BRINGS_BACK: ReadonlySet<EditOp["op"]> = new Set(["undo", "redo", "pasteClip"]);
 
-/** What the player's click is about to do; a click behind folded or pasted edits names only the op. */
-export type Intent = EditOp | { op: "setTrainCount" | "setHeadway" | "lineCars" | "nudgeRow" };
-
-/** Told of every edit the player makes the moment they make it, before the worker answers
- * (map/buildSound.ts, T-1474): its sound plays at the click. Checks that send edits to the client
- * directly are not heard. */
-let beforeEdit: ((i: Intent) => void) | null = null;
-export function setBeforeEdit(f: (i: Intent) => void) {
-  beforeEdit = f;
-}
-export function clickSound(i: Intent) {
-  beforeEdit?.(i);
-}
-
 /** Told of every edit the worker accepted, with its answer (map/buildSound.ts, T-1683): the sounds of
  * a construct or an upgrade play here, so a refusal for want of cash is heard as the knock alone. */
 let afterEdit: ((op: EditOp, a: EditAnswer) => void) | null = null;
@@ -200,7 +186,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
       lineStops: "line" in op ? snapshot?.save.lines.find((l) => l.num === op.line)?.stops.slice(0, 256) : undefined });
   }
   breakDeleteRun();
-  if (!silent) beforeEdit?.(op);
+  if (op.op === "stationProps" && world.peek()?.nodes.get(op.node)?.platform === op.platform) silent = true;
   // T-4311: an undo that waits is still sent as the track run that asked (`asRun`)
   const run = sendingRun();
   if (op.op !== "undo" && op.op !== "redo") return sendEdit(op, quiet, silent, early, game, run);
@@ -405,7 +391,7 @@ const sayShort = (id: LineId, short: { need: number; have: number }) => say(desc
  * shortest platform fits (the most that fits is stored as 0, so the line follows its platforms). */
 export const pendingCars = signal<ReadonlyMap<LineId, { to: number; cap: number }>>(new Map());
 const sendCars = folded(pendingCars, async (id, v) => {
-  const a = await edit({ op: "lineCars", line: num(id), cars: v.to >= v.cap ? 0 : v.to }, false, true);
+  const a = await edit({ op: "lineCars", line: num(id), cars: v.to >= v.cap ? 0 : v.to });
   return a.ok;
 });
 
@@ -427,7 +413,6 @@ export function setLineCars(id: LineId, shown: number, cap: number, target: numb
     sayShort(id, short);
     return Promise.resolve(false);
   }
-  clickSound({ op: "lineCars" });
   sendCars(id, { to, cap });
   return true;
 }
@@ -533,18 +518,18 @@ export function rowHeadwayShown(id: LineId): number[] | null {
 
 const sendRowTrains = folded(pendingRowTrains, async (id, trains) => {
   const had = world.peek()?.lineStats[id]?.rows.trains;
-  const a = await edit({ op: "setRowTrains", line: num(id), trains }, false, true);
+  const a = await edit({ op: "setRowTrains", line: num(id), trains });
   noteAnswer(id, a, trains, had);
   return a.ok;
 });
 const sendRowHeadway = folded(pendingRowHeadway, async (id, secs) => {
   const had = world.peek()?.lineStats[id]?.rows.auto;
-  const a = await edit(secs ? { op: "setRowHeadways", line: num(id), seconds: secs } : { op: "setHeadway", line: num(id), seconds: null }, false, true);
+  const a = await edit(secs ? { op: "setRowHeadways", line: num(id), seconds: secs } : { op: "setHeadway", line: num(id), seconds: null });
   if (secs) noteAnswer(id, a, secs, had);
   return a.ok;
 });
 
-/** A line's new counts. Each click is heard as it is made, however the edits behind it are folded; a count the cash
+/** A line's new counts. A count the cash
  * cannot cover is refused here, with the knock alone and nothing sent. */
 function setRowCounts(id: LineId, trains: number[]) {
   const was = rowTrainsShown(id);
@@ -553,7 +538,6 @@ function setRowCounts(id: LineId, trains: number[]) {
     noteRefusal(id, trains, was, short.need);
     return sayShort(id, short);
   }
-  if (!was || trains.some((n, i) => n !== was[i])) clickSound({ op: "setTrainCount" });
   sendRowTrains(id, trains);
 }
 
@@ -594,10 +578,11 @@ function rowHeadwayTrains(id: LineId, secs: readonly number[], was: readonly num
   }
   return out;
 }
-/** Each click is heard as it is made. A headway whose trains the cash cannot cover is refused here, with the knock alone
+/** A headway whose trains the cash cannot cover is refused here, with the knock alone
  * and nothing sent (T-1800, as `setRowCounts`). */
 function queueRowHeadway(id: LineId, secs: number[] | null) {
   const was = rowHeadwayShown(id);
+  if (JSON.stringify(secs) === JSON.stringify(was)) return;
   const trains = secs && trainBuyCheck ? rowHeadwayTrains(id, secs, was) : null;
   if (trains) {
     const short = trainBuyCheck!(id, trains);
@@ -606,7 +591,6 @@ function queueRowHeadway(id: LineId, secs: number[] | null) {
       return sayShort(id, short);
     }
   }
-  if (JSON.stringify(secs) !== JSON.stringify(was)) clickSound({ op: "setHeadway" });
   sendRowHeadway(id, secs);
 }
 
@@ -674,7 +658,7 @@ export function rowWeekendShown(id: LineId): WeekendRows | null {
 
 function sendRowWeekend(id: LineId, next: WeekendRows, op: EditOp) {
   pendingRowWeekend.value = new Map(pendingRowWeekend.value).set(id, next);
-  void edit(op, false, true).finally(() => {
+  void edit(op).finally(() => {
     if (pendingRowWeekend.peek().get(id) !== next) return;
     const m = new Map(pendingRowWeekend.peek());
     m.delete(id);
@@ -775,16 +759,16 @@ export function setHours(cuts: number[], line?: LineId) {
 }
 
 /** The fare curve for the whole network (T-883, game/fareCurve.ts): its nodes, km and US$. */
-export function setFares(nodes: FareNode[]) {
-  return edit({ op: "fares", nodes: tidyNodes(nodes) });
+export function setFares(nodes: FareNode[], silent = false) {
+  return edit({ op: "fares", nodes: tidyNodes(nodes) }, false, silent);
 }
-export function setFarePerStop(perStop: number) {
-  return edit({ op: "fares", perStop });
+export function setFarePerStop(perStop: number, silent = false) {
+  return edit({ op: "fares", perStop }, false, silent);
 }
 
 /** T-4617: a sandbox's border multiplier for pair `pair` ("DE|FR"), null for the pair's own; through game/fareUndo.ts */
-export function setBorder(pair: string, value: number | null) {
-  return edit({ op: "border", pair, value });
+export function setBorder(pair: string, value: number | null, silent = false) {
+  return edit({ op: "border", pair, value }, false, silent);
 }
 /** T-1277: a country's fare scale, null for its income's. */
 export function setFareScale(country: string, scale: number | null) {

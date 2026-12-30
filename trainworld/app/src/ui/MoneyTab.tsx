@@ -173,7 +173,7 @@ export function FareScaleRow({ f, place }: { f: Fares; place: string }) {
   return (
     <li>
       <span class="fr-what">{t("moneyTab.countryFares", { name })}</span>
-      <Stepper value={text(m.shown)} wide label={t("moneyTab.fareScale")} onStep={(d) => set(stepMultiple(m.shown, d))}
+      <Stepper quiet value={text(m.shown)} wide label={t("moneyTab.fareScale")} onStep={(d) => set(stepMultiple(m.shown, d))}
         type={{ text: m.shown.toFixed(2), set, tip: t("moneyTab.countryFaresTip", { name, ref: tCountry(m.ref) }) }} />
       <span class="group">
         {!f.byCity && <button class="btn icon" aria-label={t("moneyTab.makeRef")} data-tip={`${t("moneyTab.makeRef")}\n${t("moneyTab.makeRefSame")}`} onClick={() => void setFareRef(place)}><Icon.anchor /></button>}
@@ -192,7 +192,7 @@ export function RailFareRow({ kind, fares }: { kind: RailFare; fares: Parameters
   return (
     <li>
       <span class="fr-what" data-tip={t(kind === "hsr" ? "moneyTab.hsrTip" : "moneyTab.maglevTip")}>{t(kind === "hsr" ? "moneyTab.hsr" : "moneyTab.maglev")}</span>
-      <Stepper value={text(mul)} wide label={t(kind === "hsr" ? "moneyTab.hsrFare" : "moneyTab.maglevFare")} onStep={(d) => set(Math.round(mul * 100) / 100 + d * 0.05)}
+      <Stepper quiet value={text(mul)} wide label={t(kind === "hsr" ? "moneyTab.hsrFare" : "moneyTab.maglevFare")} onStep={(d) => set(Math.round(mul * 100) / 100 + d * 0.05)}
         type={{ text: mul.toFixed(2), set, tip: t(kind === "hsr" ? "moneyTab.hsrTip" : "moneyTab.maglevTip") }} />
       {own
         ? <button class="btn icon" aria-label={t("moneyTab.backToUsual")} data-tip={t("moneyTab.backTo", { value: text(usual) })} onClick={() => set(usual)}><Icon.undo /></button>
@@ -211,7 +211,7 @@ export function BusFareRow({ mul, brt = false }: { mul: number; brt?: boolean })
   return (
     <li>
       <span class="fr-what" data-tip={tip}>{label}</span>
-      <Stepper value={text(mul)} wide label={fare} onStep={(d) => set(Math.round(mul * 100) / 100 + d * 0.05)}
+      <Stepper quiet value={text(mul)} wide label={fare} onStep={(d) => set(Math.round(mul * 100) / 100 + d * 0.05)}
         type={{ text: mul.toFixed(2), set, tip }} />
       {mul !== usual
         ? <button class="btn icon" aria-label={t("moneyTab.backToUsual")} data-tip={t("moneyTab.backTo", { value: text(usual) })} onClick={() => set(usual)}><Icon.undo /></button>
@@ -247,7 +247,7 @@ export function FerryFareRow({ mul, boat = MEDIUM }: { mul: number; boat?: Boat 
   return (
     <li>
       <span class="fr-what" data-tip={tip}>{label}</span>
-      <Stepper value={text(mul)} wide label={fare} onStep={(d) => set(Math.round(mul * 100) / 100 + d * 0.05)}
+      <Stepper quiet value={text(mul)} wide label={fare} onStep={(d) => set(Math.round(mul * 100) / 100 + d * 0.05)}
         type={{ text: mul.toFixed(2), set, tip }} />
       {mul !== usual
         ? <button class="btn icon" aria-label={t("moneyTab.backToUsual")} data-tip={t("moneyTab.backTo", { value: text(usual) })} onClick={() => set(usual)}><Icon.undo /></button>
@@ -346,7 +346,7 @@ export function TransferFareRow({ fare, base, scale }: { fare: number; base: num
     <li>
       <span class="fr-what">{t("moneyTab.transferFare")}</span>
       {/* T-2798: in the shown currency, stepped from the figure shown, back to US$ for the game */}
-      <Stepper value={price(shown)} wide label={t("moneyTab.transferFareLabel")} onStep={(d) => set(fromShown(roundTo(toShown(shown), currencySpec().grain) + d * currencySpec().fareStep))}
+      <Stepper quiet value={price(shown)} wide label={t("moneyTab.transferFareLabel")} onStep={(d) => set(fromShown(roundTo(toShown(shown), currencySpec().grain) + d * currencySpec().fareStep))}
         type={{ text: priceTyped(shown), set: (v) => set(fromShown(v)), tip: t("moneyTab.transferTip") }} />
       <span />
     </li>

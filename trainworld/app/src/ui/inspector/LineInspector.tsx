@@ -182,7 +182,7 @@ function LoopDirection({ num, oneWay }: { num: number; oneWay: boolean }) {
   return (
     <li>
       <span class="grow">{tr("lineInspector.direction")}</span>
-      <Segmented<boolean>
+      <Segmented<boolean> quiet
         options={[[true, <span data-tip={tr("lineInspector.oneWayTip")}>{tr("lineInspector.oneWay")}</span>], [false, tr("lineInspector.bothWays")]]}
         value={pendingShown(`line:${num}`, "oneWay", oneWay)}
         onChange={(next) => { if (next !== oneWay) void edit({ op: "lineOneWay", line: num, oneWay: next }); }}
@@ -432,7 +432,7 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
     <ul class="rows">
       <li>
         <span class="grow" data-tip={capText}>{tr("lineInspector.trainLength", { vehicle: vehicleOf(st) })}</span>
-        <Stepper value={carsText(cars)} wide label={tr("lineInspector.trainLengthLabel", { vehicle: vehicleOf(st) })} onStep={step} tipValue={tip} type={{ text: String(cars), set: typed, tip }} />
+        <Stepper quiet value={carsText(cars)} wide label={tr("lineInspector.trainLengthLabel", { vehicle: vehicleOf(st) })} onStep={step} tipValue={tip} type={{ text: String(cars), set: typed, tip }} />
       </li>
       {offer > 0 && <LongerPlatforms l={l} st={st} stations={plats} cars={cars} to={offer} onDone={() => setWant(null)} />}
     </ul>
@@ -497,7 +497,7 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
       for (let i = 0; i < short.length; i++) {
         const s = short[i];
         const op: EditOp = { op: "stationProps", node: s.num, platform: metres, name: s.name };
-        const a = await edit(op, true, i > 0);
+        const a = await edit(op, true, true);
         if (!a.ok) {
           // each had room alone, so one before it took this one's; the row then names it too
           if (a.issues.length) say(a.issues.some((x) => x.startsWith("Money:")) ? refusalText(op, a.issues) : tr("lineInspector.noRoomToExpand", { list: s.name }), true);
@@ -556,7 +556,7 @@ function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number })
       {pickable(st.type) && (
         <li>
           <span class="grow">{label}</span>
-          <ModeIcons label={label} isOn={(type) => type === now} onPick={pick}
+          <ModeIcons quiet label={label} isOn={(type) => type === now} onPick={pick}
             options={picks.map((type) => ({ value: type, label: tr(TRAIN_PICKS[type].name), icon: Icon[TRAIN_PICKS[type].icon], colour: TRAIN_PICKS[type].colour, tip: trainPickTip(type) + buys(type) }))} />
         </li>
       )}

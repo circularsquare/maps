@@ -132,44 +132,69 @@ export const mutedString: ArrivalVoice = (dest, t, level, f, crowded, len) => {
   return true;
 };
 
+let tick: AudioBuffer | undefined;
+export function tickVoice(ctx: BaseAudioContext, dest: AudioNode, t: number) {
+  if (!tick) {
+    const rate = ctx.sampleRate, hz = 1800 * 2 ** (4 / 12), peak = 0.026 * 10 ** (6.5 / 20);
+    tick = ctx.createBuffer(1, Math.round(rate * 0.01), rate);
+    const data = tick.getChannelData(0);
+    // Three low passes soften the edge. Subtract the slow component to avoid a bass thump.
+    const k = 1 - Math.exp(-2 * Math.PI * hz / rate), slow = 1 - Math.exp(-2 * Math.PI * hz * 0.38 / rate);
+    let seed = 193, a = 0, b = 0, c = 0, low = 0, max = 0;
+    for (let i = 0; i < data.length; i++) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      a += k * (seed / 2147483648 - 1 - a);
+      b += k * (a - b);
+      c += k * (b - c);
+      low += slow * (c - low);
+      const x = i / (data.length - 1);
+      data[i] = (c - low) * Math.min(1, x * 10) * (1 - x) ** 3;
+      max = Math.max(max, Math.abs(data[i]));
+    }
+    for (let i = 0; i < data.length; i++) data[i] *= peak / max;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = tick;
+  src.connect(dest);
+  src.start(t);
+}
+
 type Stroke = (seconds: number) => number;
 type MakeTone = (rate: number, f: number, touch: number, stroke: Stroke) => (seconds: number, fraction: number) => number;
 
-function instrument(seconds: number, energy: number, make: MakeTone): ArrivalVoice {
+function renderTone(ctx: BaseAudioContext, make: MakeTone, seconds: number, f: number, v: number, crowded = false) {
+  const rate = ctx.sampleRate;
+  const buf = sample("marimba")?.buf;
+  if (!buf) return null;
+  const pcm = buf.getChannelData(0);
+  const stroke = (s: number) => {
+    const pos = s * buf.sampleRate, i = Math.floor(pos);
+    return i + 1 < pcm.length ? pcm[i] + (pos - i) * (pcm[i + 1] - pcm[i]) : 0;
+  };
+  const tone = make(rate, f * 2 ** (0.024 * v / 12), v, stroke);
+  const buffer = ctx.createBuffer(1, Math.round(rate * seconds), rate);
+  const data = buffer.getChannelData(0), k = 1 - Math.exp(-2 * Math.PI * 1150 / rate);
+  let sum = 0, low = 0;
+  for (let i = 0; i < data.length; i++) {
+    const s = i / rate, x = i / (data.length - 1), y = tone(s, x);
+    low += k * (y - low);
+    data[i] = (crowded ? low : y) * Math.min(1, s / 0.0015) * Math.min(1, (1 - x) * 5) ** 2;
+    sum += data[i] ** 2;
+  }
+  // Match energy even when the decay changes with pitch.
+  if (!sum) return null;
+  return { buffer, scale: Math.sqrt(rate / sum) };
+}
+
+function strikes(): () => number {
   let last: number | undefined;
-  return (dest, t, level, f, crowded, len) => {
-    const buf = sample("marimba")?.buf;
-    if (!buf) return false;
-    const pcm = buf.getChannelData(0);
-    const stroke = (s: number) => {
-      const pos = s * buf.sampleRate, i = Math.floor(pos);
-      return i + 1 < pcm.length ? pcm[i] + (pos - i) * (pcm[i + 1] - pcm[i]) : 0;
-    };
-    // Vary the strike without repeating the previous touch on this instrument.
+  return () => {
     last = last === undefined ? Math.floor(Math.random() * 3) : (last + 1 + Math.floor(Math.random() * 2)) % 3;
-    const v = last - 1, ctx = dest.context, rate = ctx.sampleRate;
-    const tone = make(rate, f * 2 ** (0.024 * v / 12), v, stroke);
-    const buffer = ctx.createBuffer(1, Math.round(rate * seconds * len), rate);
-    const data = buffer.getChannelData(0), k = 1 - Math.exp(-2 * Math.PI * 1150 / rate);
-    let sum = 0, low = 0;
-    for (let i = 0; i < data.length; i++) {
-      const s = i / rate, x = i / (data.length - 1), y = tone(s, x);
-      low += k * (y - low);
-      data[i] = (crowded ? low : y) * Math.min(1, s / 0.0015) * Math.min(1, (1 - x) * 5) ** 2;
-      sum += data[i] ** 2;
-    }
-    // Match energy even when the decay changes with pitch.
-    if (!sum) return false;
-    const gain = ctx.createGain(), source = ctx.createBufferSource();
-    gain.gain.value = energy * level * (1 + 0.027 * v) * (crowded ? 0.69 : 1) * Math.sqrt(rate * len / sum);
-    source.buffer = buffer;
-    source.connect(gain).connect(dest);
-    source.start(t);
-    return true;
+    return last - 1;
   };
 }
 
-export const dryMarimba = instrument(0.28, 0.03348, (rate, f, v, stroke) => {
+const marimbaTone: MakeTone = (rate, f, v, stroke) => {
   let low = 0;
   const k = 1 - Math.exp(-2 * Math.PI * 5700 / rate);
   return (s, x) => {
@@ -177,9 +202,22 @@ export const dryMarimba = instrument(0.28, 0.03348, (rate, f, v, stroke) => {
     low += k * (stroke(s * f / (2 * 329.5)) - low);
     return low * Math.exp(-(1.8 + 0.09 * v) * x);
   };
-});
+};
 
-export const harborBell = instrument(1.2, 0.0526, (rate, f, v, stroke) => {
+const marimbaStrike = strikes();
+export const dryMarimba: ArrivalVoice = (dest, t, level, f, crowded, len) => {
+  const ctx = dest.context, v = marimbaStrike();
+  const tone = renderTone(ctx, marimbaTone, 0.28 * len, f, v, crowded);
+  if (!tone) return false;
+  const gain = ctx.createGain(), source = ctx.createBufferSource();
+  gain.gain.value = 0.03348 * level * (1 + 0.027 * v) * (crowded ? 0.69 : 1) * tone.scale * Math.sqrt(len);
+  source.buffer = tone.buffer;
+  source.connect(gain).connect(dest);
+  source.start(t);
+  return true;
+};
+
+const bellTone: MakeTone = (rate, f, v, stroke) => {
   const delay = new Float32Array(Math.round(rate * (0.018 + 0.0007 * v))), near = Math.round(rate * 0.0073);
   let phase = 0, i = 0, low = 0;
   return (s, x) => {
@@ -194,4 +232,39 @@ export const harborBell = instrument(1.2, 0.0526, (rate, f, v, stroke) => {
     i = (i + 1) % delay.length;
     return y + wet;
   };
-});
+};
+
+const BELL_SECONDS = 1.2;
+export const arrivalHz = (note: number) => 523.25 * 2 ** (note / 12);
+export const CROWDED_RATIO = 0.84;
+const bells = new Map<number, NonNullable<ReturnType<typeof renderTone>>>();
+const bellStrike = strikes();
+
+export function warmBells(ctx: BaseAudioContext, idle: (f: () => void) => void) {
+  if (!sample("marimba")) return;
+  let note = 0;
+  const next = () => {
+    const f = arrivalHz(note++);
+    const tone = renderTone(ctx, bellTone, BELL_SECONDS, f, 0);
+    if (tone) bells.set(f, tone).set(f * CROWDED_RATIO, tone);
+    if (note < 12) idle(next);
+  };
+  idle(next);
+}
+
+export const harborBell: ArrivalVoice = (dest, t, level, f, crowded, len) => {
+  const tone = bells.get(f);
+  if (!tone) return false;
+  const ctx = dest.context, source = ctx.createBufferSource(), gain = ctx.createGain();
+  const v = bellStrike(), end = t + BELL_SECONDS * len;
+  source.buffer = tone.buffer;
+  source.playbackRate.value = (crowded ? CROWDED_RATIO : 1) * 2 ** (0.024 * v / 12);
+  const peak = 0.0526 * level * tone.scale * (1 + 0.027 * v) * (crowded ? 0.69 : 1);
+  gain.gain.setValueAtTime(peak, t);
+  if (peak > 0) gain.gain.exponentialRampToValueAtTime(peak * Math.exp(-5.8 * (1 - len)), end - 0.04);
+  gain.gain.linearRampToValueAtTime(0, end);
+  source.connect(gain).connect(dest);
+  source.start(t);
+  source.stop(end);
+  return true;
+};
