@@ -36,3 +36,25 @@ at a time, and stays only if it opens one. It is built and free, as all load rep
 - `edit-work.mjs` names the same busiest line on both builds.
 
 The held check looks at ways and rail, so it could not see the trains. Worth a line in it: trains an hour per running line, against the reference.
+
+## Second look, on eccba051a (tree t7911l6), 2026-12-29: not yet
+
+37 of 38 saves compared with stack94, 1,421 running lines (`h15.mjs`; a united Korea still being read). The mend brings back lines 5, 44 and 45 and one end each of 46 and 48. Still open:
+
+- **Two lines still lose trains** on the typical save: 46 (24.5 to 15 an hour, 47 trains to 29) and 48 (24.6 to 15, 59 to 36). One end has both platforms again, the other hasn't.
+- **17 lines have one Terminal platform fewer** at one end than on stack94, those two among them: 11 on the typical save (3, 10, 12, 15, 17, 20, 21, 34, 46, 47, 48), 1 on game day 212, 5 times Helsinki's Line 27. The other 15 keep their trains for now, but adding trains later would hit the limit sooner.
+
+**What is missing is one leg.** At each of the 11 ends on the typical save a click on the lost platform lays one crossover and it works. Looked at closely for four of them (48, 46, 17, 20), it is the other leg of a crossover that opening laid itself, on the same spot.
+Line 48 at station 2041: opening leaves `117,-348 > 143,-415` (m from the station), the click adds `143,-415 > 117,-348`. 9 of the 11 ends are the line's first stop.
+So laying the pair stops one leg early. I didn't find where. A click can do it and opening can't, so look first at what `load_repair` forbids in `lay_turn` (`turns.rs` 779, 824, 859), and at whether `lit_turns` still runs after the last crossover of the round trip is laid (`lay_line`, `picked || moved`).
+
+**Helsinki's Line 27** (station 698, platform 3) is another case: the click lays nothing, the way is there already, and still opening left the platform out. So `light_old_ends` judged it before the way existed, or by something else than the way.
+
+**My answer on builder A's case was too short.** A line that isn't laid again stays as it is only where stack94 leaves it on one platform too. The measure is the comparison: no Terminal end has fewer platforms than on stack94.
+
+## What may be approved once that holds
+
+- Sandbox L16: yes. Same 17 stops, whole way 45.0 km where it was 71.7, round trip 6,016 s where it was 8,507, trains 9 to 11.
+- Helsinki day 121: 546,524.5 m, exactly the file. Yes.
+- Helsinki day 99: 429,474.2 m, 25.8 under the file. The file's 58 m crossover at (2752659, 8262783) goes and a 32 m one that line 32 uses comes. No line used the old one, and master takes it off too. Yes.
+- Sandbox line 6, 1,385 to 1,419 s (2.5%): accepted. Same stops, same length, both platforms; its trains cross over on another leg.
