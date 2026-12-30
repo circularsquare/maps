@@ -628,7 +628,7 @@ with every section showing while searching.
   Colors choice (3-color by default, 2-color, which shows two colour pickers labelled 0% transit and 100% transit, Purpose or
   Color blind; both in [ui-demand-views.md](ui-demand-views.md) "Local trip bubbles"), "Show transit by mode" (off by default,
   no hover; "The goal number"), then two sliders lined up with Size, Opacity and Detail: "Station size" (0.5-2x, 1x by default,
-  the zoomed-out station dots) and "Station circle size" (0.5-2x, 1x by default, the station ridership circles' radius;
+  the zoomed-out station dots, which disappear sooner at smaller sizes as you zoom out) and "Station circle size" (0.5-2x, 1x by default, the station ridership circles' radius;
   [ui-demand-views.md](ui-demand-views.md) "Station ridership circles"),
 - Show (trains, stations, station names [off by default], "Track at capacity" [the capacity markers], "Crowded trains" [the
   Traffic view's red edges, on by default; [ui-map.md](ui-map.md) "Track display"], "Track issues" [hover lists the marks,

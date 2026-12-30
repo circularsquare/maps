@@ -189,6 +189,7 @@ export interface DrawOptions {
   /** more stations drawn selected, indices in the station buffer: in complex view, the selected
    * station's whole complex (T-163) */
   selStations?: number[];
+  keptStations?: ReadonlySet<number>;
   /** Track issue badges default to visible. */
   flatMarks?: boolean;
   /** T-5245: also show inactive/blueprint flat crossings and junctions (while placing track) */

@@ -10,6 +10,8 @@ import { gameStamp, queryClock } from "../workers/clockClient";
 import type { WorldView } from "../game/types";
 import { describeRemovable, removeThing, trackBuilt, type Removable } from "../game/remove";
 import { createSimStore } from "./askSim";
+import { stationIndexOf } from "./networkEval";
+import { dotShown } from "./rendererSelect";
 import { pointerLocal, trackAt } from "./pick";
 import { nodesNear } from "./snapIndex";
 import { edgeOf } from "../game/worldDiff";
@@ -37,7 +39,10 @@ function stationMiddle(n: NonNullable<Tools["pickNet"]>, i: number): [number, nu
 
 function stationVisible(tk: Tools, id: number): boolean {
   const renderer = tk.overlay.renderer;
-  return !renderer.stationsOff && !renderer.stationStyle.hidden && !stationOff(String(id));
+  if (renderer.stationsOff || stationOff(String(id))) return false;
+  if (renderer.stationStyle.boxes) return true;
+  const i = renderer.net ? stationIndexOf(renderer.net, String(id)) : -1;
+  return i < 0 ? !renderer.stationStyle.hidden : dotShown(renderer, i);
 }
 
 /** Station dots take priority at low zoom. With boxes, a track hit needs the sim's stretch

@@ -37,7 +37,6 @@ import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Tools } from "./tools";
 import { SLOP_PX, topSeg, trackAt } from "./pick";
 import { directionClick } from "./directionClicks";
-import { STATIONS_ZOOM } from "./stationGeometry";
 import { packToLngLat } from "../game/coords";
 import type { PreviewAnswer } from "../workers/clockClient";
 import { MARKS_ZOOM, NODE_HIT_PX } from "./dragHandles";
@@ -644,15 +643,13 @@ export class BlueprintBox {
     const none: BpPicked = { edges: [], stations: [] };
     if (!n || !w) return none;
     const hits: BpPicked[] = [];
-    if (this.map.getZoom() >= STATIONS_ZOOM) {
-      const r = this.overlay.renderer, project = (a: number, b: number) => this.overlay.toScreen(a, b);
-      if (!hidden.blueprints && r.movePlanStCount > 0) {
-        const station = movePlanStationAt(r.movePlanStSrc, r.movePlanStIds, x, y, project, r.stationStyle, SLOP_PX);
-        if (station >= 0) hits.push({ edges: [], stations: [station] });
-      }
-      const i = r.stationAt(x, y, project, SLOP_PX);
-      if (i >= 0) hits.push({ edges: [], stations: [Number(n.stationIds[i])] });
+    const r = this.overlay.renderer, project = (a: number, b: number) => this.overlay.toScreen(a, b);
+    if (!hidden.blueprints && r.movePlanStCount > 0) {
+      const station = movePlanStationAt(r.movePlanStSrc, r.movePlanStIds, x, y, project, r.stationStyle, SLOP_PX);
+      if (station >= 0) hits.push({ edges: [], stations: [station] });
     }
+    const i = r.stationAt(x, y, project, SLOP_PX);
+    if (i >= 0) hits.push({ edges: [], stations: [Number(n.stationIds[i])] });
     const at = this.overlay.screenToLocal(x, y), cur = bpPicked.peek();
     const edge = trackAt(this.overlay, x, y, click ? (e) => cur.edges.includes(e) && !narrowsAt(cur, e, at) : undefined, click);
     if (edge >= 0) hits.push({ edges: [edge], stations: [] });

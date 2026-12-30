@@ -14,7 +14,7 @@ import { signal } from "@preact/signals";
 import { levelColour, rgbf } from "../game/palette";
 import { phasesInOrder, type ProfileMeta } from "./profiles";
 import { LEVELS } from "../game/types";
-import { ST_ROOM, BOX_WIDTH_ZOOM, PLATFORM_POINTS, platformPoints, TRAINS_ZOOM, stationRadii, stationRing, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { ST_ROOM, BOX_WIDTH_ZOOM, PLATFORM_POINTS, platformPoints, TRAINS_ZOOM, dotFades, stationRadii, stationRing, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 import { shadeColours } from "../game/shades";
 import type { BoardHour, CrowdedStretch } from "../game/boarding";
 import { stepSince, timed } from "../game/stepTimes";
@@ -146,7 +146,7 @@ export class NetworkRenderer {
   detailedTrains = false;
   stationShapeBuf: WebGLBuffer | null = null;
   /** how the last draw sized stations, CSS px (picking, the cut-out above the demand bubbles) */
-  stationStyle: StationStyle = { boxes: false, halfPitchPx: 0, radius: stationRadii(12), linePx: 0, ringPx: stationRing(12), boxLinePx: interp(BOX_WIDTH_ZOOM, LINE_PX), boxRingPx: stationRing(BOX_WIDTH_ZOOM) };
+  stationStyle: StationStyle = { boxes: false, halfPitchPx: 0, radius: stationRadii(12), fades: dotFades(12, stationRadii(12), stationRing(12)), linePx: 0, ringPx: stationRing(12), boxLinePx: interp(BOX_WIDTH_ZOOM, LINE_PX), boxRingPx: stationRing(BOX_WIDTH_ZOOM) };
   /** zoomed out below STATIONS_ZOOM at the last draw: trains neither drawn nor picked (T-205) */
   trainsHidden = false;
   /** T-3625: the stations are switched off in Settings (set each draw) */
@@ -155,6 +155,8 @@ export class NetworkRenderer {
   /** `DrawOptions.selStations` as a set, and as drawn into `stationSelBuf` (its key) */
   selectedAlso = new Set<number>();
   selectedAlsoKey = "";
+  keptStations: ReadonlySet<number> = new Set();
+  hotStations: number[] = [];
   stationSelBuf: WebGLBuffer | null = null;
   /** T-5066: blueprint boxes for platforms added beside a constructed station (`NetworkBuffers.plannedStations`). */
   planVao: WebGLVertexArrayObject | null = null;
@@ -453,9 +455,9 @@ export class NetworkRenderer {
     this.textureMax = gl.getParameter(gl.MAX_TEXTURE_SIZE) ?? WEBGL2_TEXTURE_MIN;
     this.cacheMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) ?? 0, this.textureMax);
     this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, ...TRACK_PAINT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_roads","u_lanes", "u_lane_off", "u_lane_mode", "u_dim", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_maglev_mid", "u_pillar", "u_band", "u_band_traffic", "u_line_places", "u_place_scale", "u_place_closed", "u_place_look", "u_places", "u_band_gap", "u_band_m", "u_mute", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
-    this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_bp_mid", "u_bp_rail", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_no_bp", "u_fade"]);
+    this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_bp_mid", "u_bp_rail", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_no_bp", "u_fade", "u_fades"]);
     this.bridgeProg = compile(gl, BRIDGE_VS, STATION_FS);
-    this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_bp_mid", "u_bp_rail", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp", "u_fade"]);
+    this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_bp_mid", "u_bp_rail", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp", "u_fade", "u_fades"]);
     // T-3192: the stations' u_stline, which a bridge never reads, on the stations' unit rather than one an integer texture may hold
     gl.useProgram(this.bridgeProg);
     gl.uniform1i(gl.getUniformLocation(this.bridgeProg, "u_stline"), STROKE_STATION_UNITS.stationLine);
