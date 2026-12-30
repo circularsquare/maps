@@ -39,7 +39,7 @@ Done when those pass and no pair is measured without the helper. Nothing is stor
 - **`search.rs`, the reader of `rn_dx`/`rn_dy`:** never mix ground and plane meters. Measure from the plane points with `plane.step` and take off the ground offset, or keep all of it in the plane until the last step; a test at 60 N for it.
 - **`zone_near`** gets `(x, y)` in the out frame, which `Market` doesn't keep: store `out_frame` on `Market` and convert, plane distance when there is none (closed-world tests). `intercity.rs` and `intercity/build.rs` belong to the production files.
 - The function in `subzones.rs` is `LineSlots::new`. The new test in `intercity/tests.rs` cites demand-market.md "Distances and the regional API".
-- World data sees the builder's and the landing's figures before it lands.
+- World data (12-29) agrees with the rule; no refit or rebuild. It gets the builder's counts and the landing's riders on both saves before the landing, with one more case: a save over 50 degrees north whose first open zone lies far south. Trips within one zone stay the same to the last digit (a test). Not landed while its big run works.
 
 ## Production files
 - `trainworld/sim/src/demand/network.rs` (`Plane`, `Network`)
