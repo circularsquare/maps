@@ -50,6 +50,12 @@ It is about 10 lines, not one: `running_side` stops at the first kind with votes
 Yes, at P3: the game already stores all of this, so the sim part is small. Smaller version: leave out step 5, and riders at turned stations wait on the wrong platform. I'd keep it.
 Ask Anita: on 2026-11-12 you chose one running side per game for all vehicles (T-3367). May real networks differ by kind, with new games as they are?
 
+## World data's additions, 12-30 (they win over "Pipeline part")
+
+1. A kind counts as different only with at least two votes and two thirds of them on its side; below that it keeps the network's. Busan's trains rest on one line, so they get their side by a stated entry.
+2. `left` in `realauto.json` takes the kinds too, for example `{"metro": true, "train": false}`; a plain true or false stays the word for every kind.
+3. Measured: Rome, Lisbon, Stockholm (trams), Brussels, Rio (main trains). Madrid is not. The 20 new cities ship without waiting for this and get their sides at a later rebuild.
+
 ## Production files
 - trainworld/sim/src/track/tracks.rs
 - trainworld/sim/src/track/world/load.rs
