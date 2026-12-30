@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-30 00:10 (orchestrator, to t8183b):** The plan is settled: notes/T-8183-plan-L2.md has 'After the check (this wins over the steps)' at its top (b8a1d2fb2 on master; read it there, trainworld/notes in the main tree). You were right that lines_over walks every return route; the track lead counted it: 9,319 entries on the big save, about 0.3 ms, once per edit and only while a move waits, so lines_over stays and you use it. Build landing 2 now. No cores within ten minutes: Code written, with the commands under Left.
 
+**Call made mid-build, 12-30 00:19 (orchestrator, to t8183b):** Two files you change are also changed by others who land first: app/src/workers/clockMain.ts by t8250 (bus stop names, protocolEdits) and move_plan_groups in sim/src/track/wasm/move_plan.rs by t8362 (faster pricing: a count of standing trial edits). Yours lands after both and is rebased then. So keep your changes in those two places to what the plan needs, no reordering or renames there, and name them in your report. Look at .tw-trees/t8362's move_plan_groups once: if your change assumes the function works out every group anew each time, say so.
+
 By the track lead, 12-29, on master c7e4d5d49. Checked (`T-8183-check3.md`, pass with fixes, worked in). [R] = read, [I] = inferred, nothing run. Sim paths under `trainworld/sim/src/track/`, app paths under `trainworld/app/src/`. Rows: 0 added, 0 removed, 0 changed (R37 and E-rows already say it). Goals Lines 2 and Track 8 stay true. No new refusal.
 
 ## After the check (this wins over the steps)
