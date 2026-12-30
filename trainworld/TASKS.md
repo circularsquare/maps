@@ -428,7 +428,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
   - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
-- T-2375 [P4] {L:cleanup} Move debug probes out of main.ts (taking, 2026-12-30, agent t2375)
+- T-2375 [P4] {L:cleanup} {waits:cleared, one short game run first} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
@@ -701,7 +701,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-5764 [P3] {L:achievements} A map of all regions by highest goal reached (taking, 2026-12-30, agent t5764)
+- T-5764 [P3] {L:achievements} {waits:built and reviewed; Anita sees the pictures first} A map of all regions by highest goal reached
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29. Replaces the 13 colors by peak share of 12-07: saves keep goals and no peak. Six colors, all 4,950 regions, small ones as dots, a box for other games (needs the pale medals task).
   - Goal: The achievements view opens a map of the world colored by each region's best goal, right on old saves too
 - T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days
