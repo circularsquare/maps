@@ -98,9 +98,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8250 [P2] {L:small-fixes} {waits:cleared, leads the round after stack103} Bus stops keep their names and get a naming setting
-  - Context: Seen 12-29 testing T-8198, same on master: a street stop is named after the nearest place no earlier stop in the list has taken, remembered for the page only (app/src/ui/inspector/BusInspector.tsx:118-146, nameEnd and useEndNames). A stop added mid-line takes the next free name; after a load names are dealt again in list order, so Kau Pui Lung became Ma Tau Wai.
-  - Goal: A stop's name stays the same after saving, loading and adding other stops
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -320,7 +317,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8202 [P2] {L:track-rework} Exact stops look like the normal stop list (taking, 2026-12-30, agent t8202)
+- T-8202 [P2] {L:track-rework} {waits:built; review, then Anita sees its pictures} Exact stops look like the normal stop list
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
@@ -374,13 +371,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8334 [P2] {L:edit-speed} {waits:Anita's next recording on 8800, behind:question blueprintQuote} The blueprint's price never holds up the next click
   - Context: On master. Left: the orchestrator's count on Anita's recorded clicks, whether about half of the edit waiting is gone.
   - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
-- T-8346 [P3] {L:achievements} {waits:cleared; goes in after T-8250 and T-8392, with its save checks and pictures} Pale medals for achievements from your other games
-  - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Each save's entry in the saves list carries its achievements and goals. Copies, modded games and sandboxes don't count.
-  - Goal: An achievement earned in another game shows a pale medal here, with that game's name on hover
 - T-8349 [P2] {L:edit-speed} {waits:a recording that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8352 [P3] {L:small-fixes} {waits:review passed; two nits, then a game run with clicks and cash} Undo survives a crossover built after stop editing
+- T-8352 [P3] {L:small-fixes} {waits:cleared, in the round with T-8169; a game run with clicks and cash first} Undo survives a crossover built after stop editing
   - Context: Found 12-29, same before: remove a line's end stop, Stop editing: the game builds the crossover the new end needs ($40.1M in the look) and the whole undo list empties, as Construct does. The player only edited stops. The track lead decides how.
   - Goal: After Stop editing, Ctrl+Z still brings back the line as it was
 - T-8355 [P3] {L:cleanup} {waits:T-7193 and stack103 on master, same files (passing.rs, mend.rs)} Rerouting and station data say each thing once
@@ -401,9 +395,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8401 [P3] {L:track-rework} Track joins no train can use are marked at stations
   - Context: Review of T-8329: a single drawn from the loose track at a station, facing the wrong way, joins with no red mark; R58 leaves stations out. Count false marks on the saves first, then Anita's yes on R58's new text. Plan notes/T-8401-plan.md.
   - Goal: The red mark shows at a station too, never on track a running line uses
-- T-8392 [P2] {L:map-look} {waits:cleared, in stack104 after stack103} Smaller station size hides station dots sooner when zooming out
-  - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes/T-8392-plan.md.
-  - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
@@ -419,10 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8400 [P2] {L:small-fixes} {waits:reviewed, in the next app round} Returning trains jump to another track after New line
   - Context: Read, not run: a new line without stops makes the page read other lines' return rows as own rows, until the next network. Returning trains are drawn on the way out; seen where the way back differs (loops, one-way track). Found by two ?patch=check errors in New York, 12-29.
   - Goal: Both checks stay silent after adding lines and trains
-- T-8402 [P3] {L:cleanup} {waits:reviewed and mended, in the next sim round} Every demand rule's named test fails when it is broken
-  - Context: T-6852 broke 57 demand rules on purpose: 19 of the named tests didn't notice (7 wrong, 12 emptied). The 113 Check cells filled before were never tried. Also no test covers what a longer trip's car, sea crossing and flight cost (M194, M196, M197, M199). Cloud builder B.
-  - Goal: Each Check cell in demand-rules.md names a test that fails when its rule is broken
-- T-8403 [P4] {L:small-fixes} {waits:stack104 on master (style-main.css), planned} Japanese text fits the top bar and the line list
+- T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list (taking, 2026-12-30, agent t8403)
   - Context: Seen on 8800, 12-30, Fukuoka with the game in Japanese: the word for Sandbox runs into the clock in the top bar, and long line names are cut so early in the list that two lines look the same (JR Kagoshima Main Line's two parts). Look at other long languages too.
   - Goal: No overlap in the top bar in any language, and cut line names can be told apart
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
@@ -434,10 +422,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8413 [P3] {L:edit-speed} A united Korea save takes over six minutes to open
   - Context: Seen 12-30 by the landing agent and the track lead: trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save (161 lines) needs 393 s in the script, the same without T-7911's landing 6, while other big saves need far less. First step: one run with the time of each step on opening, and whether a second opening after saving is quick.
   - Goal: The save opens in a time like other saves of its size, or we know which step costs it and why
-- T-8414 [P3] {L:edit-speed} Construct all skips planned crossovers no line uses
+- T-8414 [P3] {L:edit-speed} {waits:being built by cloud builder B} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
-- T-8415 [P3] {L:small-fixes} A crossover's price goes to the city it is in
+- T-8415 [P3] {L:small-fixes} {waits:being built by cloud builder B} A crossover's price goes to the city it is in
   - Context: From T-8352's review, on master: game/regionMoney.ts:82. A crossover cuts its host track and the new half counts as newly built, so near a city's edge with a long piece beyond, much of the price can be booked to the neighbouring zone.
   - Goal: Cutting built track books nothing, only the new crossover's price is booked, where it lies
 
@@ -725,7 +713,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-5764 [P3] {L:achievements} {waits:T-8346 on master first} A map of all regions by highest goal reached
+- T-5764 [P3] {L:achievements} A map of all regions by highest goal reached
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29. Replaces the 13 colors by peak share of 12-07: saves keep goals and no peak. Six colors, all 4,950 regions, small ones as dots, a box for other games (needs the pale medals task).
   - Goal: The achievements view opens a map of the world colored by each region's best goal, right on old saves too
 - T-5987 [P4] {L:map-look} {waits:reviewed; a look at a big bus network, then the next app round} Buses on a rail line's street drawn beside it
