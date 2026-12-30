@@ -501,7 +501,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8379 [P2] {L:track-rework} {after:T-8370} Compare laid terminal crossovers with the best possible set
   - Context: Anita, 12-29: 'maybe we need a dedicated solver or something?' On the layout sweep, try every set of 1, then 2, then 3 crossovers per throat and compare with what the game lays: how many, and seconds. Count only; the track lead decides on a solver from it
   - Goal: Terminals get the fewest crossovers that serve the picked platforms
-- T-8380 [P2] {L:edit-speed} Progress bars add up trips less often
+- T-8380 [P2] {L:edit-speed} Progress bars add up trips less often (taking, 2026-12-29, agent t8380)
   - Context: Package J of T-8333. While trips are calculated, the page adds up every worker's every piece ten times a second, 3 to 8 ms a time: about a tenth of its busy time while placing track. Plan notes/T-8380-plan.md.
   - Goal: While trips calculate on a big save, the page adds up the pieces at most twice a second and the bar still moves smoothly
 - T-8381 [P2] {L:edit-speed} {waits:T-8359 on master, it changes clock.worker.ts too} No freeze when ground heights arrive after an edit
