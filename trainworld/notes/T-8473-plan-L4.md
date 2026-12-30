@@ -83,3 +83,8 @@ computer, to say in the report what happens; no pass mark.
 - `trainworld/changelog/next.json`
 - `trainworld/docs/ui-windows.md`
 - `trainworld/docs/architecture.md`
+
+## Order around the rebuild (agreed with world data, 12-30)
+- Before landing 4: T-8486, landing 1, T-8405's sim part, T-8470, T-8474, then one rebuild of all 63 networks on one commit (1.5-2 h). Nothing that changes the save level lands while it runs; world data says when it starts and ends.
+- Landing 4 waits for world data's word that Taipei's and Kaohsiung's metros run on the right in the rebuilt Taiwan file.
+- A network added later at a newer save level: `realnet.py resave` brings the other files up to it.
