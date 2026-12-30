@@ -1,6 +1,6 @@
 # T-8419: a Terminal where two double tracks meet reaches every platform
 
-Written 2026-12-30 by the track lead, from the count in `T-8379.md` (scenes 21, 22, 24) and the code of `claude/t-8370` (20c7a5e4a). **Starts once T-8370 is on master.** Opus, or Astra with an Opus review.
+Written 2026-12-30 by the track lead, from the count in `T-8379.md` (scenes 21, 22, 24) and the code of `claude/t-8370` (20c7a5e4a). Checked 12-30 (`T-8419-check.md`, pass with fixes, all worked in). **Starts once T-8370 is on master.** Opus, or Astra with an Opus review.
 
 ## What is wrong
 
@@ -14,14 +14,12 @@ At a Terminal reached by two double tracks, a line coming by one of them gets 3 
 
 ## The change
 
-One more step in `lay_lit_turns` (`wasm/turns.rs`), used only where no try of `turn_tries` opened a way and a picked platform still lacks one:
+`turn_tries` is the one list of places. `lay_lit_turns` (`wasm/turns.rs`) lays from it, and `end_turn` (`net/turn_end.rs`) reads it to tell "no room" from "needs a crossover". The new place goes into the list, so both know it.
 
-1. **The place.** A new function beside `throat_start`: walk the line's two runs out from the station to the first place past the last joint within `THROAT_MAX_M` where both run side by side on one piece (`start_beside` gives the start). "Joint" is where a track the line doesn't run on joins either of its two tracks; crossovers are no joint. None within reach: as today, refused with the same words.
-2. **Lay both crossovers there**, one each way, with `lay_turn` as the other tries do. Both together, because in scenes 22 and 30 no single crossover opens a way.
-3. **Keep them only if fewer ways are missing than before**, by the test the loop has (`missing`). Then take off each of the two that can go without a way being lost. If nothing opened, both come off again (`unlay_to`).
-4. The loop goes on as today: with the approach open, `turn_tries` may find places it didn't have before. The step runs at most once for each end.
-
-`on_dropped` holds for both: a crossover the player took off at that spot isn't laid again.
+1. **The place, last in the list.** After every try of today: walk the line's two runs out from the station within `THROAT_MAX_M`. For each place where a track the line doesn't run on joins either of its two tracks, one try at the nearest spot further out where both runs lie side by side on one piece (`start_beside` gives the start), nearest first. Crossovers are no joint. No joint within reach: no try.
+2. **Such a try is both crossovers at once**, one each way (a field on `TurnTry`), because in scenes 22 and 30 no single one opens a way. `lay_lit_turns` lays the two with `lay_turn` and keeps them by the test the loop has: fewer ways missing than before, else `unlay_to`. `on_dropped` holds for both. If only one fits, that one is tried alone.
+3. **Neither is taken off here.** The line's own way is written after this step and may move onto the other one. `lay_used` already drops a crossover that no way uses, once the line is laid; `drop_turnback_ops` would leave `laid.specs` and `laid.singles` at different lengths.
+4. `end_turn`'s `lacks_room` says "no room" only if this try has no spot either. With automatic crossovers off, the panel then says a crossover is missing where one fits on the approach.
 
 **Last, never first.** With the approach tried first, scenes 23 and 25 lose 630 s a round trip on the second line. As the step runs only where the game refuses today, every other layout stays exactly as it is.
 
@@ -32,16 +30,16 @@ One more step in `lay_lit_turns` (`wasm/turns.rs`), used only where no try of `t
 At a station where two double tracks meet, clicking a further platform adds it, and an X is drawn on the double their line comes in on. Before, the platform was refused for lack of room.
 
 **Not asked for:** nothing. **Stops and waypoints:** no waypoint is touched. **Goals:** none less true; no new refusal.
-**Edit time:** one more laying and one more look at the ways, only at an end that is refused today. **Derived state:** none.
+**Edit time:** only at an end that is refused today: one short walk, at most two crossovers laid and the ways asked once more. **Derived state:** none.
 
 ## Done
 
-- **The count again**, in the tree and not landed: take `wasm/terminal_count_tests.rs` from `origin/claude/t-8379` (5d4ee17f6; how to run it is at the end of `T-8379.md`, about 2 minutes on 4 cores). Run it before the change and after, and put both "Laid" columns in the report.
+- **The count again**, in the tree and not landed: write `wasm/terminal_count_tests.rs` from `git show origin/claude/t-8379:trainworld/sim/src/track/wasm/terminal_count_tests.rs`, and make `lay_turn` and `lit_ways` visible to it for the run. `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --lib terminal_crossovers_against_the_fewest --ignored --nocapture`, about 2 minutes on 4 cores. Run it before the change and after, and put both "Laid" columns in the report.
   - Scenes 1 to 20 and 23, 25 to 28: laid, price, platforms, seconds and trains the same as before.
   - 21: 4 of 4. 24: 6 of 6. 22: 4 of 4 for both lines. If 22 stays at 3, report the ways it lacks and go on.
   - 30: report what it reaches. No target.
   - 29 (the game refuses to take the first platform off a line there): after the change, say whether it still refuses and which step does. Report only, no fix.
-- One lasting test in `wasm/turns_tests.rs`: scene 21's track (copy `drawn` for `TwoDoubles`, 4 tracks, one line), all four platforms clicked one at a time, each one reached and no crossover beyond what the count laid.
+- One lasting case, added to a test D1 or R80 already names in `wasm/turns_tests.rs` (both rows have as many tests as they may): scene 21's track (copy `drawn` for `TwoDoubles`, 4 tracks, one line), all four platforms clicked one at a time and reached. With automatic crossovers off, the reason for the platform lacking a way is the missing crossover.
 - Rust tests, then `edit-work.mjs` once with `--saves typical` and once with `--saves big`: no edit does more work than on master, or the report names it.
 - `docs/track-and-service.md`, the paragraph "Crossovers" on `lay_lit_turns`: one sentence for the last step. One changelog item, area track. No new strings.
 - The landing's save check: opening an old save lays these crossovers too (`relay_old_ends`). A line that loses over 1% of its trains, or an end platform, comes to the track lead.
@@ -52,9 +50,18 @@ Stop and report if scenes 1 to 20 change at all, or if the step has to run befor
 
 None. The step adds a place to today's list and replaces nothing.
 
+## After the check (this wins over the steps)
+- **The place, step 1:** the last joint within 450 m of the station, both ways of measuring from the station, never 450 m from the place itself (`turn_ways` looks no further). If clear double lies between two joints and past the last one there is none, take the clear stretch nearest the station that has room. `start_beside` wants both runs on one piece and searches the whole other run: bound it to the 450 m, and where the runs come in on two single pieces side by side, say in the report that it finds nothing there.
+- **Laying two, step 2:** the first crossover cuts the piece, so look the place up again before the second one.
+- **Taking one off, step 3:** compare with the ways after both were laid, not with those before, or a way the pair opened is lost. `unlay_to` takes off in reverse order only: to drop the first, take off both and lay the second again.
+- `on_dropped` is asked for each of the two on its own.
+- **"No room" has one answer:** `end_turn` decides `EndWhy::NoRoom` from `turn_tries` alone, so the inspector would still say no room with automatic crossovers off. Both ask the same function for the new place.
+- **When it runs:** also on ordinary edits of lines whose Terminal has an unreached platform (`lay_line`, `relay_broken`, `lay_way_out`), not only at a refused click. That is wanted; count it with `edit-work` at the landing.
+- **Test:** D1 and R80 have their five tests each. Extend one of theirs with scene 21, no new `#[test]`.
+
 ## Production files
 
-- trainworld/sim/src/track/net/turn_end.rs#turn_tries#throat_start
+- trainworld/sim/src/track/net/turn_end.rs#TurnTry#turn_tries#end_turn
 - trainworld/sim/src/track/wasm/turns.rs#lay_lit_turns
 - trainworld/sim/src/track/wasm/turns_tests.rs
 - trainworld/docs/track-and-service.md
