@@ -420,7 +420,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8339 [P2] {L:edit-speed} {after:T-3418} No freeze when the map stops with a build tool
   - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
   - Goal: Stopping the map redraws only shading that is new on the screen, in slices
-- T-8342 [P3] {L:world-tooling} {waits:cloud builder B has it} The play tool opens a save without lines
+- T-8342 [P3] {L:world-tooling} {waits:read and cleared, goes in with the next round} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
 - T-8346 [P3] {L:achievements} Pale medals for achievements from your other games
@@ -465,7 +465,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8368 [P2] {L:route-choice} {waits:reviewed, goes in with the next sim round} Walks between stations are measured on the ground everywhere
   - Context: Found while planning T-8265, 12-29: walks between zones are measured at the latitude of the first open zone in the registry's order. With New York open, 300 m east-west is about 247 m in London, 198 m at 60 N and 396 m on the equator. Plan notes/T-8368-plan.md; world data sees the figures before it lands.
   - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
-- T-8373 [P2] {L:track-rework} {waits:cloud builder B mends one case} Trains stay when an edit moves the last stop
+- T-8373 [P2] {L:track-rework} {waits:read and cleared, goes in with the next round} Trains stay when an edit moves the last stop
   - Context: T-8348's look, 12-29 on player-big: a stop edit that lays a new turnback empties the line, also on master since T-5049; after Stop editing its trains come back one by one over 20 game minutes. Second step in notes/T-8348-plan.md, run 1 first. Trains would appear mid-line, against Anita's T-206 rule: ask her.
   - Goal: After Stop editing, the line has the trains its new timetable has under way at that minute, also while paused
 - T-8379 [P2] {L:track-rework} {after:T-8370} Compare laid terminal crossovers with the best possible set
@@ -480,7 +480,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8382 [P2] {L:map-look} {waits:T-3418's map on master} Travel time map shows more detail near stations
   - Context: Anita, 12-29, on T-3418's pictures: 'itd be nice if we had higher granularity at a local level. maybe even having lower granularity at a further level if thathelps, idk. especially far from stations.' After T-3418 is on master.
   - Goal: Zoomed in, the colors follow the walk from each station, without a slower map on a big save
-- T-8383 [P4] {L:edit-speed} {waits:cloud builder B has it} Station tool past a loose end checks only nearby track
+- T-8383 [P4] {L:edit-speed} {waits:read and cleared, goes in with the next round} Station tool past a loose end checks only nearby track
   - Context: T-8336's review, 12-29: stationTool.ts boxParts filters every edge on each pointer move when the pointer is just past a loose track end, and with several candidates every line segment too. Never measured: count first.
   - Goal: A pointer move past a loose end on the big save goes through only the track near it
 - T-8384 [P4] {L:edit-speed} Removing stops prices Sao Paulo's line 17 right first time
@@ -492,7 +492,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money
   - Context: Package L of T-8333. On a big save the page takes 129 ms to take in each placed station against 33 ms for track (22 of 22 in Anita's 12-29 recording): any new station makes it redo fares, region shares and profit colors. The builder counts the recounts first.
   - Goal: A planned station no line uses costs the page no more than a piece of track
-- T-8391 [P3] {L:small-fixes} Undo cases of the one path check fail on master (taking, 2026-12-29, agent t8391)
+- T-8391 [P3] {L:small-fixes} {waits:read and cleared, goes in with the next round} Undo cases of the one path check fail on master
   - Context: Landing agent 12-29: checks/t4170-one-path fails three cases on plain master, 'nothing drawn at its click': undo of a delete, of a copy and of a new line. Find out whether the check or the game is wrong.
   - Goal: The one path check passes on master
 - T-8392 [P2] {L:map-look} {waits:T-8357 on master, same files} Smaller station size hides station dots sooner when zooming out
