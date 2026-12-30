@@ -117,7 +117,7 @@ fn t6566_island_on_built_double_holds_until_construct() {
             assert_eq!(a.w.net.stored_spread(m), old);
             assert_rails_kept("piece built alone", &a.w.net, &rails, 1.0);
         }
-        let planned = a.w.net.station_spread_as(m, true).unwrap();
+        let planned = if build_piece { a.w.net.planned_spread(m).1 } else { a.w.net.station_spread(m) }.unwrap();
         assert_ne!(planned, old);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         assert_eq!(a.w.net.stored_spread(m), planned);
