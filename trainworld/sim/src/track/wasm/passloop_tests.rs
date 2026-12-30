@@ -17,7 +17,7 @@ fn station_near(a: &TrackApi, x: f64) -> u32 {
 
 /// An 8 km straight single track west to east, stations 200 m long at 1, 4 and 7 km; `one`: placed with one platform
 /// (no loop laid). Constructed when `built`.
-fn single_run(one: bool, built: bool) -> (TrackApi, [u32; 3]) {
+pub(super) fn single_run(one: bool, built: bool) -> (TrackApi, [u32; 3]) {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e6);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 0.0, 0.0];

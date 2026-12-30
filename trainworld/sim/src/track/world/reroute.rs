@@ -11,10 +11,7 @@ impl TrackWorld {
     /// `line_broken` in between. `split_hosts` as the edit itself splits them.
     pub(crate) fn apply_plan(&mut self, op: Op, split_hosts: bool) -> Result<Op, Vec<Issue>> {
         let (inv, _, _) = self.apply_and_derive_inner(op, LineChecks::Kept, false, split_hosts)?;
-        #[cfg(test)]
-        {
-            self.plans_on += 1;
-        }
+        self.plans_on += 1;
         Ok(inv)
     }
 

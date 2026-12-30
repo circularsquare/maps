@@ -1195,7 +1195,7 @@ impl TrackApi {
 
     /// `plan_removal_ops` for line `l`, which loses a stop as its station goes: an end that gives it takes free platforms
     /// that have a way in and out, for no crossovers are laid. Left sketched in `sketched`, for the next line to count.
-    pub(super) fn plan_lost_stop(&mut self, l: u32, d: LineData, from: crate::track::net::EditFrom, view: crate::track::net::View, sketched: &mut Vec<Op>) -> Vec<Op> {
+    pub(super) fn plan_lost_stop(&mut self, l: u32, d: LineData, from: crate::track::net::EditFrom, view: crate::track::net::View, sketched: &mut Vec<Sketch>) -> Vec<Op> {
         let mut ops = self.plan_removal_ops(l, d, view);
         let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return ops };
         let mut laid = Laid { sketched: vec![inv], from, ..Laid::default() };

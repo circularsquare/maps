@@ -197,7 +197,7 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
         assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
         d.path.clear();
         d.back.iter_mut().for_each(|b| b.path.clear());
-        s.a.w.sketch(crate::track::world::Op::Line { id: l, data: Some(d) }, false).unwrap();
+        s.a.w.apply_and_derive_trial(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
         let inp = CycleInput::line(&s.a.w.net, l, View::Planned).unwrap();
         let trip = s.a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).unwrap().laid;
         assert_eq!(trip.len(), 2, "{len}: {trip:?}");

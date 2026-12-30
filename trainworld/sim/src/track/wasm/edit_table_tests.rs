@@ -898,7 +898,7 @@ fn t8192_edits_lay_ramps_clear() {
         }
         let mut d = a.w.net.edge_data(beyond).unwrap();
         d.ramp = own;
-        a.w.sketch(from_old_save(beyond, d), false).unwrap();
+        a.w.apply_and_derive_trial(from_old_save(beyond, d)).unwrap();
         let other = across(&mut a, 2000.0 + x, 0.0);
         assert_eq!(a.add_station(0, home, 1900.0, 0.0, 200, "S".into()), 0, "{}", a.issue_kinds());
         assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());

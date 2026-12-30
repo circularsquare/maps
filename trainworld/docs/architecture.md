@@ -445,8 +445,11 @@ After a network arrives, the page prepares the undo comparison in short idle sli
   conflicts, crossings, busy stations, `profile_meta` and the 15 flag lists) are kept per record in the track model
   (`wasm/kept.rs`): a record's old part comes off and its new one goes on, summed exactly (steps of 2^-64), so a
   fresh build gives the same bits. Player edits charge from these kept
-  sums (subtracting in the exact `i128` totals before converting to float), rather than re-summing the whole network
-  before and after each edit. Parts move for the records an edit names (applied edits, the ends of
+  sums (subtracting in the exact `i128` totals before converting to float). Price previews and Construct quotes
+  reuse the station, upgrade and junction prices in the original addition order so the bill keeps the same bits.
+  A sketch, an applied plan or a dry run can change track without naming it, so a trial on top of one prices
+  the nodes itself. A rollback names the trial's changes for the next read.
+  Parts move for the records an edit names (applied edits, the ends of
   their edges, re-priced edges, the lines the service noted) and the
   passages and buildings (set outside an edit). A station with platform faces follows nearby track before and after
   the edit, changed spread pushes and both its old and current spread groups. Built stations with held sides and

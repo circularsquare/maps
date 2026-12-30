@@ -86,7 +86,7 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
             r.off = Some(crate::track::lateral::LineOff::from_cm(off));
         }
         // T-6583: The preview sets explicit offsets.
-        assert!(a.w.sketch(Op::Edge { id: e1, data: Some(d) }, false).is_ok());
+        assert!(a.w.apply_and_derive_trial(Op::Edge { id: e1, data: Some(d) }).is_ok());
     }
     let len1 = a.w.net.edge_len[e1 as usize];
     let spread_offs = a.w.net.slot_offs_m(e1, len1);

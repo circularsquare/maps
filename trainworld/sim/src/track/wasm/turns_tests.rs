@@ -274,7 +274,7 @@ fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         for &x in &ramps {
             let (op, ..) = a.route_op(&[0.0, 0.0, x, -400.0, 0.0, 0.0, 0.0, x, 400.0, 1.0], &[], 1, false).unwrap();
-            a.w.sketch(op, false).unwrap();
+            a.w.apply_and_derive_trial(op).unwrap();
             let over = scenes::piece_near(&a, x, 300.0);
             lay_ramp_at(&mut a, over, 300.0, 500.0);
         }
@@ -316,7 +316,7 @@ fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
         }
         let data = EdgeData { pis: vec![geom::Corner::new(quant(from + t), 0.0, quant(r))], ..crate::track::tests::piece_data(na, nb, &[], tracks, true) };
         let e = a.w.net.alloc_edge();
-        a.w.sketch(lay_piece(&a.w.net, e, data), false).unwrap();
+        a.w.apply_and_derive_trial(lay_piece(&a.w.net, e, data)).unwrap();
         // C leaves no room for a crossover before B.
         let [a_st, _, b_st] = [(500.0, "A"), (1420.0, "C"), (1500.0, "B")].map(|(x, name)| {
             assert_eq!(a.add_station(3, edge_at(&a, x), x, 0.0, 60, name.into()), 0, "{}", a.issues());

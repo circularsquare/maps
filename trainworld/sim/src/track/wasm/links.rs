@@ -1489,7 +1489,7 @@ impl TrackApi {
             ops.push(Op::Line { id: l, data: Some(d) });
         }
         if !rail.is_empty() {
-            let mut sketched: Vec<Op> = self.w.sketch(Op::Batch(ops.clone()), false).ok().into_iter().collect();
+            let mut sketched: Vec<Sketch> = self.w.sketch(Op::Batch(ops.clone()), false).ok().into_iter().collect();
             for (l, mut d, running, from) in rail {
                 d = super::lines::line_without(&self.w.net, l, &d, |rs| {
                     st.binary_search(&rs.node).is_err() && st.binary_search(&rs.serves).is_err()

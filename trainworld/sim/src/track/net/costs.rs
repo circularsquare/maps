@@ -1,6 +1,7 @@
 //! Blueprint and built costs.
 
 use super::*;
+use crate::track::world::CostReader;
 
 // A station on track always has tracks, so the packed row can reserve zero for a flat price (Blueprint.tsx).
 const FLAT_STATION: u8 = 0;
@@ -18,6 +19,7 @@ enum Built {
 
 /// Only the Construct all trial keeps line items from the two built-value passes.
 #[derive(Default)]
+#[cfg_attr(test, derive(Clone, Debug, PartialEq))]
 pub(crate) struct ConstructionBill {
     rows: Rows,
     edges: Vec<f64>,
@@ -39,7 +41,7 @@ impl ConstructionBill {
         self.moved_junctions.extend_from_slice(junctions);
     }
 
-    pub(crate) fn tally(&mut self, net: &Network, after: bool) -> (f64, f64) {
+    fn tally(&mut self, net: &Network, after: bool, known: Option<&dyn CostReader>) -> (f64, f64) {
         if !after {
             self.edges.resize(net.edge_count(), 0.0);
             self.stations.resize(net.node_count(), None);
@@ -86,7 +88,7 @@ impl ConstructionBill {
                 rows.plain(10, sign * routes * 1000.0 / BUS_ROUTE_COST_PER_KM, sign * routes);
                 rows.plain(16, sign * lanes * 1000.0 / BRT_COST_PER_KM, sign * lanes);
             }
-        });
+        }, known);
         if after {
             for (i, &old) in self.edges.iter().enumerate() {
                 if old != 0.0 && (!net.edge_alive[i] || !net.edge_built[i]) {
@@ -132,6 +134,7 @@ impl ConstructionBill {
 }
 
 #[derive(Default)]
+#[cfg_attr(test, derive(Clone, Debug, PartialEq))]
 struct Rows(std::collections::BTreeMap<(u8, i8, u8, bool, u8), (f64, f64)>);
 
 impl Rows {
@@ -349,12 +352,36 @@ impl Network {
     /// node or the mask is new (`node_is_wet`; `total_cost` and `built_cost` ask every time, and the
     /// rows check compares them with this) (T-1540).
     pub fn total_and_built_cost(&self) -> (f64, f64) {
-        self.tally(|_| {})
+        self.tally(|_| {}, None)
     }
 
-    fn tally(&self, mut item: impl FnMut(Built)) -> (f64, f64) {
+    pub(crate) fn trial_tally(&self, mut bill: Option<&mut ConstructionBill>, after: bool, known: Option<&dyn CostReader>) -> (f64, f64) {
         #[cfg(test)]
-        crate::track::scans::note(crate::track::scans::Scan::TotalCost);
+        let mut whole = known.and(bill.as_deref()).cloned();
+        let sum = match bill.as_deref_mut() {
+            Some(items) => items.tally(self, after, known),
+            None => self.tally(|_| {}, known),
+        };
+        #[cfg(test)]
+        if known.is_some() {
+            crate::track::scans::without_counting(|| {
+                let expected = self.trial_tally(whole.as_mut(), after, None);
+                assert_eq!([sum.0.to_bits(), sum.1.to_bits()], [expected.0.to_bits(), expected.1.to_bits()]);
+                assert_eq!(bill.as_deref(), whole.as_ref());
+                if let (Some(actual), Some(expected)) = (&bill, &whole) {
+                    let bits = |r: &Rows| r.0.values().map(|(q, p)| (q.to_bits(), p.to_bits())).collect::<Vec<_>>();
+                    assert_eq!(bits(&actual.rows), bits(&expected.rows));
+                }
+            });
+        }
+        sum
+    }
+
+    fn tally(&self, mut item: impl FnMut(Built), known: Option<&dyn CostReader>) -> (f64, f64) {
+        #[cfg(test)]
+        if known.is_none() {
+            crate::track::scans::note(crate::track::scans::Scan::TotalCost);
+        }
         let (mut t, mut b) = (0.0, 0.0);
         for e in 0..self.edge_count() {
             if self.edge_alive[e] {
@@ -370,29 +397,15 @@ impl Network {
             if !self.node_alive[n] {
                 continue;
             }
-            let wet = || self.node_is_wet(n);
-            if self.platform_len(n as u32) > 0 {
-                let station = self.station_price(n, wet);
-                let upgrades = self.upgrades_cost(n);
-                t += station;
-                t += upgrades;
-                if self.station_built(n as u32) {
-                    let price = self.station_price_built(n, wet);
-                    b += price;
-                    b += upgrades;
-                    item(Built::Station(n, price, upgrades));
-                }
+            let (total, built) = known.map_or_else(|| self.node_cost_parts(n), |r| r.node_parts(n));
+            // Keep station, upgrades and junction separate so rounding matches the bill.
+            for part in total { t += part; }
+            for part in built { b += part; }
+            if self.platform_len(n as u32) > 0 && self.station_built(n as u32) {
+                item(Built::Station(n, built[0], built[1]));
             }
-            let (all, built) = (self.priced_ends(n as u32, |_| true) >= 3, self.priced_ends(n as u32, |e| self.edge_built[e]) >= 3);
-            if all || built {
-                let junction = cost::junction_cost(self.node_level[n], self.node_flying[n], wet());
-                if all {
-                    t += junction;
-                }
-                if built {
-                    b += junction;
-                    item(Built::Junction(n, junction));
-                }
+            if built[2] != 0.0 {
+                item(Built::Junction(n, built[2]));
             }
         }
         for x in &self.crossings {

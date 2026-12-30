@@ -237,7 +237,7 @@ fn assert_mended_trains(a: &TrackApi) {
 /// Line `l` along `stops` as a save from before full cycles holds it: on the track as drawn, no crossover laid for it.
 pub(crate) fn old_line(a: &mut TrackApi, l: u32, stops: &[u32]) {
     let d = crate::track::tests::line_data(&a.w, stops, l, Some(OLD_TRAINS));
-    assert!(a.w.sketch(Op::Line { id: l, data: Some(d) }, false).is_ok());
+    assert!(a.w.apply_and_derive_trial(Op::Line { id: l, data: Some(d) }).is_ok());
     a.w.reload();
 }
 
@@ -295,6 +295,9 @@ fn t6336_old_line_reversing_onto_the_other_track_is_mended() {
     assert_eq!(b.w.net.line_back[1], a.w.net.line_back[1]);
     assert_eq!(b.w.net.line_runs(1), a.w.net.line_runs(1));
     assert!(!b.line_broken(1));
+    assert!(!b.w.has_sketch());
+    assert_eq!(b.set_line_cars(0, 2), 0, "{}", b.issues());
+    assert_eq!(b.kept_check(&[4.0, 6.0, 4.0, 4.0, 6.0]), "");
 
     // A crossover cannot reach a stop on the disconnected line.
     let mut d = a.w.net.line_data(0).unwrap();

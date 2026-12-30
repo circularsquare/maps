@@ -74,8 +74,7 @@ struct NodeK {
     kind: u8,
     /// a station's upkeep (`station_upkeep`) where an upkept station
     station: Fx,
-    /// its upgrades' price where it is a station (`upgrade_upkeep_by_node`'s own part, a blueprint station's too)
-    own: f64,
+    parts: ([f64; 3], [f64; 3]),
     /// its station, upgrades and junction to the total and the built cost (`Network::node_cost_parts`)
     cost: [Fx; 2],
     /// A member may leave its group before the old owner's price is refreshed.
@@ -239,7 +238,6 @@ fn node_now(n: &Network, i: usize, held: &mut BTreeSet<u32>) -> NodeK {
     let upkeep = if kind == 1 { Fx::of(station_upkeep(n, i)) } else { Fx::default() };
     let v = i as u32;
     let station = n.platform_len(v) > 0;
-    let own = if station { n.upgrades_cost(i) } else { 0.0 };
     let (t, b) = n.node_cost_parts(i);
     let sum = |v: [f64; 3]| {
         let mut s = Fx::default();
@@ -249,10 +247,10 @@ fn node_now(n: &Network, i: usize, held: &mut BTreeSet<u32>) -> NodeK {
         s
     };
     let owner = (station && n.station_faced(v)).then(|| n.stored_spread_group(v).0);
-    if owner.is_some() && n.spread_node(v) == v && n.station_built(v) && n.station_planned(v) {
+    if owner.is_some() && n.spread_node(v) == v && n.station_planned(v) {
         held.insert(v);
     }
-    NodeK { kind, station: upkeep, own, cost: [sum(t), sum(b)], owner, piece: n.anchor_of(v).map(|a| a.0) }
+    NodeK { kind, station: upkeep, parts: (t, b), cost: [sum(t), sum(b)], owner, piece: n.anchor_of(v).map(|a| a.0) }
 }
 
 /// what a line's money reads of it, and its weight for the shares at `slot_hours`
@@ -514,6 +512,23 @@ pub(super) enum ModelChange<'a> {
 }
 
 impl TrackApi {
+    pub(super) fn with_trial_reader<T>(&mut self, run: impl FnOnce(&mut TrackWorld, Option<&mut dyn crate::track::world::CostReader>) -> T) -> T {
+        // Temporary edits have no Dirty records to refresh the reader from.
+        if self.w.has_sketch() || self.dry.is_some() {
+            run(&mut self.w, None)
+        } else {
+            run(&mut self.w, Some(&mut PriceReader::new(&mut self.kept, &mut self.touched)))
+        }
+    }
+
+    pub(super) fn priced_trial<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
+        self.with_trial_reader(|w, reader| w.trial_light(op, reader, inspect))
+    }
+
+    pub(super) fn trial(&mut self, op: Op) -> Result<EditResult, Vec<Issue>> {
+        self.priced_trial(op, |_| ()).map(|(r, ())| r)
+    }
+
     #[cfg(test)]
     pub(crate) fn reset_kept(&mut self) {
         self.kept.everything();
@@ -552,6 +567,10 @@ impl<'a> PriceReader<'a> {
 }
 
 impl crate::track::world::CostReader for PriceReader<'_> {
+    fn node_parts(&self, n: usize) -> ([f64; 3], [f64; 3]) {
+        self.kept.n[n].parts
+    }
+
     fn before(&mut self, w: &mut TrackWorld) {
         self.kept.sync(self.touched, w, false);
         self.before = self.kept.exact_costs(w);
@@ -1300,7 +1319,7 @@ impl Kept {
             if i >= self.n.len() {
                 continue;
             }
-            let mut x = self.n[i].own;
+            let mut x = self.n[i].parts.0[1];
             for p in parts.get(&v).map_or(&[][..], |p| &p[..]) {
                 x += p;
             }

@@ -304,7 +304,7 @@ impl TrackApi {
         };
         if let Some((drawn, nn, ne)) = kept {
             // The same edit the click makes, on the network trains run on.
-            if let Err(i) = self.laid_drawing(&drawn, None).and_then(|op| self.w.trial(op)) {
+            if let Err(i) = self.laid_drawing(&drawn, None).and_then(|op| self.w.trial_check(op, |_| ())) {
                 self.refuse_all(i);
                 out[0] = 0.0;
             }
@@ -663,7 +663,7 @@ impl TrackApi {
         mut draw: impl FnMut(&Network) -> D,
     ) -> (Result<(EditResult, I), Vec<Issue>>, Option<D>) {
         let fallback = op.clone();
-        match self.w.trial_light(op, |w| (inspect(w), draw(&w.net))) {
+        match self.priced_trial(op, |w| (inspect(w), draw(&w.net))) {
             Ok((res, (insp, drawn))) => (Ok((res, insp)), Some(drawn)),
             Err(issues) => {
                 let drawn = if let Ok(inv) = self.w.sketch_ended(fallback) {
@@ -778,7 +778,7 @@ impl TrackApi {
             self.try_with_planned_view(false, |a| {
                 let (op, nn, ne) = a.drawn_op(ends, pis, tracks, flying)?;
                 let d = Drawing::new(&a.w.net, &op);
-                Ok((a.w.trial_light(op, |w| d.read(&w.net)).map(|r| r.1), nn, ne))
+                Ok((a.w.trial_check(op, |w| d.read(&w.net)), nn, ne))
             })
             .map(|(d, nn, ne)| (d.and_then(|d| self.laid_drawing(&d, None)), nn, ne))
         };

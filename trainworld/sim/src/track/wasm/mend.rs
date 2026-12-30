@@ -265,7 +265,10 @@ impl TrackApi {
     }
 
     fn mend_on_track(&mut self, l: u32, ok: &[bool], was: Option<(RouteCost, f64)>) -> bool {
-        self.try_turns(l, None, &mut Laid::default(), |api, plan| api.keeps_mend(l, plan, ok, was))
+        let mut laid = Laid::default();
+        let kept = self.try_turns(l, None, &mut laid, |api, plan| api.keeps_mend(l, plan, ok, was));
+        self.w.keep(laid.sketched);
+        kept
     }
 
     /// Each rail line that fails its check takes a way on the track that is there, laying none. One with no way stays
@@ -313,12 +316,12 @@ impl TrackApi {
             // Storing the joins can drop one of a laid piece's, never one between two other pieces: those are stored
             // already, and only a pair added here can be dropped.
             if !joined || !self.keeps_mend(l, &laid, ok, was) {
-                self.w.unsketch(inv);
+                let _ = self.w.apply_and_derive_trial(inv);
                 keep = false;
             }
         }
         if keep {
-            laid.sketched.clear();
+            self.w.keep(laid.sketched);
             for &x in &laid.singles {
                 if self.w.net.edge_ok(x) {
                     self.w.net.auto_turnbacks.push(x);

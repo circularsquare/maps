@@ -7,7 +7,7 @@ use crate::track::wasm::test_util::{meta_line, meta_phases, tool_station};
 
 const HOURS: [f64; 5] = [4.0, 6.0, 4.0, 4.0, 6.0];
 
-fn same(a: &mut TrackApi, what: &str) {
+pub(super) fn same(a: &mut TrackApi, what: &str) {
     let d = a.kept_check(&HOURS);
     assert!(d.is_empty(), "{what}: {d}");
 }
@@ -103,6 +103,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     t7310_only_nearby_pairs_tested();
     t7310_line_turns_old_junction_platform_into_building();
     t7738_kept_pricing_and_money_refusal();
+    t8362_price_questions();
 }
 
 /// T-7056: incremental edge join and one-track station flags match the WASM getters (`join_edges`,
@@ -607,6 +608,127 @@ fn t7335_cut_drawn_join() {
     assert_eq!(a.remove_join(p, r, &[q, r]), 0);
     assert!(a.station_links().is_empty());
     assert_eq!(a.station_apart(), vec![p, q, p, r]);
+}
+
+fn t8362_price_questions() {
+    use crate::track::scans::{self, Scan};
+    use crate::track::wasm::test_util::{at_node, draw_xo, edge_at, ends, free, scenes::piece_near};
+
+    fn ask<T>(a: &mut TrackApi, tag: &str, question: impl FnOnce(&mut TrackApi) -> T) -> (T, u64) {
+        a.kept_now();
+        scans::take();
+        scans::take_steps();
+        let answer = question(a);
+        assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "{tag}");
+        let nodes = scans::take_steps().iter().filter(|s| s.name == "kept.nodes").map(|s| s.count).sum();
+        same(a, tag);
+        (answer, nodes)
+    }
+
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0);
+    let joint = a.route_end();
+    assert_eq!(a.add_route(&ends(at_node(&a, joint), free(4000.0, 0.0)), &[], 2, false), 0);
+    let hover = |a: &mut TrackApi| {
+        assert_eq!(a.preview_station(1, joint, 2000.0, 0.0, 120), 0, "{}", a.issues());
+        a.station_cost().to_bits()
+    };
+    let near = ask(&mut a, "joint", hover);
+    assert!(near.1 > 0);
+    let (line, far) = rail(&mut a, 10, 2000.0, 8000.0, true);
+    let far_hover = ask(&mut a, "joint with distant stations", hover);
+    assert_eq!(far_hover.1, near.1);
+    assert_eq!(ask(&mut a, "same joint again", hover), far_hover);
+    let open = ends(free(0.0, 4000.0), free(300.0, 4000.0));
+    assert_eq!(ask(&mut a, "open ground", |a| a.preview_free_station(&open, 4, 120)).0, 0);
+    assert_ne!(ask(&mut a, "occupied station", |a| a.preview_station(1, far[1], 2000.0, 8000.0, 120)).0, 0);
+    let piece = edge_at(&a, 1000.0);
+    assert!(ask(&mut a, "add track", |a| a.preview_add_track(&[piece], 1)).0[0] > 0.0);
+    let xo = draw_xo(&mut a, 620.0, -2.0, 700.0, 2.0);
+    assert_eq!(ask(&mut a, "add track to crossover", |a| a.preview_add_track(&[xo], 0)).0[0], -1.0);
+
+    let p = a.w.net.node_platforms(far[1]).next().unwrap().0 .0;
+    assert_eq!(a.set_platform_edges(far[1], p, 0.0, 1, 1), 0);
+    assert_eq!(a.add_route(&ends(free(0.0, 12000.0), free(2000.0, 12000.0)), &[], 2, false), 0);
+    let moved = piece_near(&a, 1000.0, 12000.0);
+    assert_eq!(a.construct(&[moved], &[]), 0);
+    assert_eq!(a.set_edge_pis(moved, &[1000.0, 12200.0, 0.0]), 0, "{}", a.issues());
+    assert!(a.has_move_plan());
+    let drawing = ends(free(0.0, 14000.0), free(2000.0, 14000.0));
+    let expected = a.preview_route(&drawing, &[], 2, false);
+    assert_eq!(expected[0], 1.0, "{}", a.issues());
+    let before = a.save();
+    let click = a.dry_click(line, false, super::click_path::Adds::Nothing, |api| {
+        assert_eq!(api.set_line_cars(line, 3), 0);
+        api.take_back();
+        0
+    });
+    assert_eq!(click.code, 0);
+    assert_eq!(a.preview_route(&drawing, &[], 2, false), expected);
+    assert_eq!(a.save(), before);
+    same(&mut a, "planned drawing after a hover took back its trial");
+    let quote = ask(&mut a, "move, held side and crossover", TrackApi::blueprint_quote).0;
+    let again = ask(&mut a, "same quote", TrackApi::blueprint_quote).0;
+    assert_eq!(quote.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), again.into_iter().map(f64::to_bits).collect::<Vec<_>>());
+    let price: f64 = quote[1..].chunks_exact(7).map(|r| r[6]).sum();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!((price - a.last_charge()).abs() < 1e-8);
+    same(&mut a, "constructed");
+
+    let mut a = super::passloop_tests::single_run(false, true).0;
+    let e = piece_near(&a, 2500.0, 0.0);
+    assert_eq!(ask(&mut a, "beside passing loop", |a| a.preview_station(2, e, 2500.0, 0.0, 200)).0, 0);
+
+    let (mut a, st, e, pieces) = super::offset_tests::connector_scene(super::stations::TEMPLATE_ISLAND, 2, None);
+    assert_eq!(a.construct(&[e, pieces[0]], &[]), 0);
+    assert_eq!(a.set_station_props(st, 280, "S".into()), 0);
+    assert!(a.w.net.fully_held(st));
+    a.kept_now();
+    assert_eq!(a.add_route(&open, &[], 2, false), 0);
+    assert!(ask(&mut a, "unbuilt held island after distant track", TrackApi::blueprint_quote).0.len() > 1);
+    mixed_prices();
+}
+
+fn mixed_prices() {
+    use super::stroke_direct_tests::next;
+    use crate::track::wasm::test_util::{ends, free};
+    let mut seed = 8362;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
+    let e = a.route_pieces[0];
+    assert_eq!(a.construct_all(), 0);
+    let mut succeeded = 0;
+    for step in 0..200 {
+        let x = 500.0 + next(&mut seed, 6) as f64 * 1000.0;
+        let len = [120, 200, 280][next(&mut seed, 3) as usize];
+        let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.is_station(n) && (a.w.net.node_x[n as usize] - x).abs() < 1.0);
+        let column = step as f64 * 30.0;
+        let track = ends(free(column, 1000.0), free(column, 3000.0));
+        let edited = match (next(&mut seed, 12), st) {
+            (1, _) => { a.preview_station(2, e, x, 0.0, len); false }
+            (2, _) => a.add_route(&track, &[], 2, false) == 0,
+            (3, _) => { a.preview_route(&track, &[], 2, false); false }
+            (4, _) => a.undo() == 0,
+            (5, _) => { a.blueprint_quote(); false }
+            (6, _) => {
+                assert_ne!(a.add_route(&ends(free(x, 0.0), free(x, 0.0)), &[], 2, false), 0);
+                false
+            }
+            (8, _) if a.can_redo() => a.redo() == 0,
+            (_, None) => a.add_station(2, e, x, 0.0, len, "S".into()) == 0,
+            (7, Some(n)) => a.remove_station(n) == 0,
+            (_, Some(n)) if a.w.net.platform_len(n) != len => a.set_station_props(n, len, "S".into()) == 0,
+            (_, Some(n)) => a.remove_station(n) == 0,
+        };
+        succeeded += usize::from(edited);
+        same(&mut a, &format!("seed 8362 step {step}"));
+        // In tests trial_tally compares both sums bit for bit with a fresh pass.
+        a.with_trial_reader(|w, reader| w.net.trial_tally(None, false, Some(reader.unwrap())));
+    }
+    eprintln!("{succeeded} successful edits in 200 steps");
+    assert!(succeeded >= 130, "only {succeeded} successful edits in 200 steps");
 }
 
 /// T-7738: paid edits price from the kept figures with no whole-network cost sum; an edit refused

@@ -361,6 +361,7 @@ impl TrackApi {
                         let view = crate::track::net::View::of_built(self.w.was_built(l));
                         self.write_cycle_runs(l, false, view, &mut plan, &mut None);
                     }
+                    self.w.keep(plan.sketched);
                     if !plan.ops.is_empty() {
                         self.w.settle_net();
                     }

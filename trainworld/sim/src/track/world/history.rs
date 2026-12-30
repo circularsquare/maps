@@ -42,19 +42,19 @@ impl EditResult {
     }
 }
 
-/// Incremental cost reader for `TrackWorld::commit_edit` (`wasm/kept.rs`).
+/// Incremental cost reader for edits and trials (`wasm/kept.rs`).
 pub(crate) trait CostReader {
+    fn node_parts(&self, n: usize) -> ([f64; 3], [f64; 3]);
     fn before(&mut self, w: &mut TrackWorld);
     /// Note `dirty`, refresh on `w`, and return `(cost_before, built_before, cost_after, built_after, built_rise)`.
     fn after(&mut self, w: &mut TrackWorld, dirty: &Dirty) -> (f64, f64, f64, f64, f64);
-    /// Note records touched when rolling back an edit refused for money.
+    /// Note records touched when rolling back a trial or an edit refused for money.
     fn rollback(&mut self, dirty: &Dirty);
 }
 
 enum Pricing<'a> {
     None,
-    Whole,
-    Bill(&'a mut net::ConstructionBill),
+    Whole(Option<&'a mut net::ConstructionBill>, Option<&'a mut dyn CostReader>),
     Reader(&'a mut dyn CostReader),
 }
 
@@ -86,13 +86,16 @@ pub(super) enum Apply {
     Trial { mend: bool },
 }
 
+#[cfg(feature = "track-api")]
+#[must_use = "take the sketch back or keep it"]
+pub(crate) struct Sketch(usize);
+
 /// Kept-trial rollback stack for planners that apply accepted ops one after another so later
 /// tries see what will be built with them. The caller must call `TrackWorld::roll_back_kept`
 /// before reading the network or returning.
 #[derive(Default)]
 pub(crate) struct KeptTrial {
-    inverses: Vec<Op>,
-    saved_flags: Option<Vec<bool>>,
+    start: Option<(usize, Vec<bool>)>,
 }
 
 impl TrackWorld {
@@ -128,7 +131,7 @@ impl TrackWorld {
     /// Apply, validate, recompute. On problems nothing changes and the problems come back.
     pub fn apply(&mut self, op: Op) -> Result<EditResult, Vec<Issue>> {
         debug_assert!(!self.net.cycle_lenient, "an edit while a load judges cycles leniently");
-        let (r, inv) = self.commit_recorded(op, None, Apply::Edit, Pricing::Whole)?;
+        let (r, inv) = self.commit_recorded(op, None, Apply::Edit, Pricing::Whole(None, None))?;
         self.undo.push(Back { step: inv, again: None });
         self.redo.clear();
         Ok(r)
@@ -159,6 +162,8 @@ impl TrackWorld {
     ) -> Result<(EditResult, f64), ChargeError> {
         #[cfg(test)]
         let _ce = crate::track::scans::scope("commit_edit");
+        #[cfg(test)]
+        assert!(self.sketches.is_empty());
         let again = matches!(mode, HistoryMode::Off { with_edit: true }).then(|| op.clone());
         self.settle_owed_here();
         let phases = self.phases();
@@ -167,7 +172,7 @@ impl TrackWorld {
         let prior = matches!(mode, HistoryMode::Off { .. }).then(|| extra(self));
         let pricing = match reader.as_deref_mut() {
             Some(r) => Pricing::Reader(r),
-            None => Pricing::Whole,
+            None => Pricing::Whole(None, None),
         };
         let back = matches!(mode, HistoryMode::PutBack).then(|| self.undo.last().map(|b| b.step.1.clone())).flatten();
         let how = if back.is_some() { Apply::PutBack } else { Apply::Edit };
@@ -335,14 +340,15 @@ impl TrackWorld {
     /// services are left as they are (T-1779: rebuilding a long line's took 0.4-0.8 s each way on a
     /// shared real network), so the result's `dirty` has no lines, resources or service.
     pub fn trial(&mut self, op: Op) -> Result<EditResult, Vec<Issue>> {
-        self.trial_light(op, |_| ()).map(|(r, ())| r)
+        self.trial_light(op, None, |_| ()).map(|(r, ())| r)
     }
 
     /// `trial_with` without the services (as `trial`): for a planner that tries many edits, on
     /// track that lines run on (T-3059).
-    pub fn trial_light<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
+    pub(crate) fn trial_light<T>(&mut self, op: Op, mut reader: Option<&mut dyn CostReader>, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
         #[cfg(test)]
         let _trial = crate::track::scans::scope("tw.trial");
+        if let Some(r) = &mut reader { r.before(self); }
         let can_partial = !has_other_cost_op(&self.net, &op) && !op_moves_linked_station(&self.net, &op);
         let mut longer = vec![];
         longer_stations(&self.net, &op, &mut longer);
@@ -357,10 +363,12 @@ impl TrackWorld {
         } else {
             (vec![], vec![])
         };
+        let dirty = Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() };
         let (cost_after, built_after) = if use_partial {
             self.net.partial_cost(&edges, &nodes)
         } else {
-            self.net.total_and_built_cost()
+            if let Some(r) = &mut reader { r.after(self, &dirty); }
+            self.net.trial_tally(None, true, reader.as_deref())
         };
         let refund = self.held_refund(&held, mp_before.as_ref(), der.refresh_delta, None);
         let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
@@ -369,11 +377,14 @@ impl TrackWorld {
         let (cost_before, built_before) = if use_partial {
             self.net.partial_cost(&edges, &nodes)
         } else {
-            self.net.total_and_built_cost()
+            if let Some(r) = &mut reader {
+                r.rollback(&dirty);
+                r.before(self);
+            }
+            self.net.trial_tally(None, false, reader.as_deref())
         };
         let rise = built_after - built_before + refund + mp_add;
         let charge = construction_charge(rise);
-        let dirty = Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() };
         Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge }, value))
     }
 
@@ -383,6 +394,8 @@ impl TrackWorld {
     #[cfg(feature = "track-api")]
     pub(crate) fn trial_cost(&mut self, op: Op, reader: &mut dyn CostReader) -> Result<f64, Vec<Issue>> {
         let flags = self.net.line_broken.clone();
+        #[cfg(test)]
+        assert!(self.sketches.is_empty());
         reader.before(self);
         let (inv, _, der, _) = self.apply_checked(op, Apply::Trial { mend: false })?;
         let dirty = Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() };
@@ -469,18 +482,17 @@ impl TrackWorld {
     ) -> Result<(), Vec<Issue>> {
         let flags = self.net.line_broken.clone();
         let (inv, _) = self.dry_apply(op, false)?;
-        if stack.saved_flags.is_none() {
-            stack.saved_flags = Some(flags);
-        }
-        stack.inverses.push(inv);
+        stack.start.get_or_insert((self.sketches.len(), flags));
+        self.sketches.push(inv);
         Ok(())
     }
 
     /// Roll back everything `stack` kept, in reverse, once, restoring `line_broken`. Does nothing
     /// when nothing was kept.
     pub(crate) fn roll_back_kept(&mut self, stack: KeptTrial) {
-        if let Some(flags) = stack.saved_flags {
-            self.roll_back(stack.inverses.into_iter().rev(), &flags);
+        if let Some((start, flags)) = stack.start {
+            let inverses = self.sketches.split_off(start);
+            self.roll_back(inverses.into_iter().rev(), &flags);
         }
     }
 
@@ -499,10 +511,10 @@ impl TrackWorld {
     /// the variants are put back after, and worked out again only where the rollback left what
     /// they read otherwise.
     pub fn trial_with<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
-        self.trial_with_bill(op, inspect, None)
+        self.trial_with_bill(op, inspect, None, None)
     }
 
-    pub(crate) fn trial_with_bill<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T, bill: Option<&mut net::ConstructionBill>) -> Result<(EditResult, T), Vec<Issue>> {
+    pub(crate) fn trial_with_bill<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T, bill: Option<&mut net::ConstructionBill>, mut reader: Option<&mut dyn CostReader>) -> Result<(EditResult, T), Vec<Issue>> {
         use crate::track::hover::without_sign;
         without_sign(self, |w| &w.net.hover, Self::settle_owed_here);
         if self.net.hover.called_off() { return Err(vec![]); }
@@ -510,13 +522,19 @@ impl TrackWorld {
         // T-4149: the rollback leaves every line where it ran, so the lines the trial moved are not the next edit's
         let (moved, spans) = (self.svc.moved.clone(), self.svc.spans.clone());
         self.svc.timing_held = Some(vec![]);
-        let pricing = match bill { Some(b) => Pricing::Bill(b), None => Pricing::Whole };
+        let pricing = Pricing::Whole(bill, reader.as_mut().map(|r| &mut **r as &mut dyn CostReader));
         let trial = self.commit_recorded(op, None, Apply::Edit, pricing);
         let off = self.net.hover.called_off();
         without_sign(self, |w| &w.net.hover, |w| {
+            let mut lines = vec![];
             let out = trial.and_then(|(r, inv)| {
                 let value = (!off).then(|| inspect(w));
-                if w.restore(inv).is_ok() {
+                let restored = w.restore(inv);
+                if let Some(read) = reader {
+                    read.rollback(&r.dirty);
+                    lines.extend_from_slice(&r.dirty.lines);
+                }
+                if restored.is_ok() {
                     w.svc.moved = moved;
                     w.svc.spans = spans;
                 }
@@ -524,7 +542,10 @@ impl TrackWorld {
                 value.map(|v| (r, v)).ok_or_else(Vec::new)
             });
             let held = w.svc.timing_held.take().unwrap_or_default();
+            // The trial reader saw these lines without their timing. put_back doesn't name them.
+            lines.extend(held.iter().map(|&(l, _)| l));
             super::timing::put_back(&mut w.svc, held);
+            w.svc.note_changed(&lines);
             w.retime();
             out
         })
@@ -558,13 +579,19 @@ impl TrackWorld {
     /// against the edited track (T-733). Returns the inverse, for `unsketch`; a checked sketch
     /// with problems is rolled back.
     #[cfg(feature = "track-api")]
-    pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Op, Vec<Issue>> {
+    pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Sketch, Vec<Issue>> {
         self.sketch_cuts(op, checked).map(|(inv, _)| inv)
     }
 
     /// `sketch`, with the cuts it made, in order.
     #[cfg(feature = "track-api")]
-    pub(crate) fn sketch_cuts(&mut self, op: Op, checked: bool) -> Result<(Op, Vec<super::TrackRemap>), Vec<Issue>> {
+    pub(crate) fn sketch_cuts(&mut self, op: Op, checked: bool) -> Result<(Sketch, Vec<super::TrackRemap>), Vec<Issue>> {
+        let (inv, cuts) = self.sketch_cuts_raw(op, checked)?;
+        Ok((self.push_sketch(inv), cuts))
+    }
+
+    #[cfg(feature = "track-api")]
+    fn sketch_cuts_raw(&mut self, op: Op, checked: bool) -> Result<(Op, Vec<super::TrackRemap>), Vec<Issue>> {
         if !checked {
             return self.apply_and_derive_trial(op).map(|(inv, t, _)| (inv, t.cuts));
         }
@@ -576,7 +603,7 @@ impl TrackWorld {
             return Ok((inv, [t.op_cuts, t.cuts].concat()));
         }
         let faults = self.faults(issues, &t);
-        self.unsketch(inv);
+        let _ = self.apply_and_derive_trial(inv);
         let added = self.new_faults_rechecked(faults);
         if !added.is_empty() {
             return Err(added);
@@ -587,22 +614,28 @@ impl TrackWorld {
     /// Unchecked `sketch` followed by the op's laid ends eased in the drawn frame,
     /// for a refused preview's ghost; returns one inverse (`Op::Batch`, eases first) for `unsketch`.
     #[cfg(feature = "track-api")]
-    pub(crate) fn sketch_ended(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
+    pub(crate) fn sketch_ended(&mut self, op: Op) -> Result<Sketch, Vec<Issue>> {
         let (mut inv, mut t, mut der) = self.apply_and_derive_trial(op)?;
         let laid = std::mem::take(&mut t.laid);
         let _ = self.lay_joins(&[], &laid, None, false, false, &mut inv, &mut t, &mut der);
-        Ok(inv)
+        Ok(self.push_sketch(inv))
     }
     /// T-5226: checked `sketch` that also computes, validates, and stores station spreads so sequential
     /// trials (e.g. bulk legacy station upgrade) validate against previously accepted spreads.
     #[cfg(feature = "track-api")]
-    pub(crate) fn sketch_spread(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
+    pub(crate) fn sketch_spread(&mut self, op: Op) -> Result<Sketch, Vec<Issue>> {
+        let inv = self.sketch_spread_raw(op)?;
+        Ok(self.push_sketch(inv))
+    }
+
+    #[cfg(feature = "track-api")]
+    fn sketch_spread_raw(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
         let again = op.clone();
         let plan = super::ops::plan_spread_edits(&self.net, &op);
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, false, false)?;
         let spread_issues = self.apply_spread_updates(plan.clone(), &[], None, true, false, &mut inv, &mut t, &mut der);
         if !spread_issues.is_empty() {
-            self.unsketch(inv);
+            let _ = self.apply_and_derive_trial(inv);
             return Err(spread_issues);
         }
         let issues = self.check(&t, &der, None, &der.checked);
@@ -610,7 +643,7 @@ impl TrackWorld {
             return Ok(inv);
         }
         let faults = self.faults(issues, &t);
-        self.unsketch(inv);
+        let _ = self.apply_and_derive_trial(inv);
         let added = self.new_faults_rechecked(faults);
         if !added.is_empty() {
             return Err(added);
@@ -622,25 +655,20 @@ impl TrackWorld {
     #[cfg(feature = "track-api")]
     /// T-4628: `sketch` (unchecked) with the anchors on the pieces it lays again moved as the edit itself moves them
     /// (`anchor_follow_ops`, `planned` as there), so a plan made on it sees their platforms where they will be.
-    pub(crate) fn sketch_followed(&mut self, op: Op, planned: bool) -> Result<Op, Vec<Issue>> {
-        let (inv, _, der) = self.apply_and_derive_trial(op)?;
+    pub(crate) fn sketch_followed(&mut self, op: Op, planned: bool) -> Result<Sketch, Vec<Issue>> {
+        let (mut inv, _, der) = self.apply_and_derive_trial(op)?;
         let ops = self.anchor_follow_ops(&der, planned);
-        if ops.is_empty() {
-            return Ok(inv);
+        if !ops.is_empty() {
+            if let Ok((inv2, _, _)) = self.apply_and_derive_trial(Op::Batch(ops)) {
+                inv = Op::Batch(vec![inv2, inv]);
+            }
         }
-        Ok(match self.apply_and_derive_trial(Op::Batch(ops)) {
-            Ok((inv2, _, _)) => Op::Batch(vec![inv2, inv]),
-            Err(_) => inv,
-        })
+        Ok(self.push_sketch(inv))
     }
     /// Takes back plans of `apply_plan`, the last applied first. No line's flag moved while they were on.
     pub(crate) fn take_back_plans(&mut self, inverses: impl IntoIterator<Item = Op>) {
-        #[cfg(test)]
         let inverses: Vec<Op> = inverses.into_iter().collect();
-        #[cfg(test)]
-        {
-            self.plans_on -= inverses.len();
-        }
+        self.plans_on -= inverses.len();
         self.roll_back(inverses, &[]);
     }
 
@@ -673,8 +701,30 @@ impl TrackWorld {
         }
     }
 
-    pub(crate) fn unsketch(&mut self, inv: Op) {
+    #[cfg(feature = "track-api")]
+    pub(crate) fn has_sketch(&self) -> bool {
+        !self.sketches.is_empty() || self.plans_on > 0
+    }
+
+    #[cfg(feature = "track-api")]
+    fn push_sketch(&mut self, inv: Op) -> Sketch {
+        let sketch = Sketch(self.sketches.len());
+        self.sketches.push(inv);
+        sketch
+    }
+
+    #[cfg(feature = "track-api")]
+    pub(crate) fn unsketch(&mut self, sketch: Sketch) {
+        debug_assert_eq!(sketch.0 + 1, self.sketches.len());
+        let inv = self.sketches.remove(sketch.0);
         let _ = self.apply_and_derive_trial(inv);
+    }
+
+    #[cfg(feature = "track-api")]
+    pub(crate) fn keep(&mut self, sketches: Vec<Sketch>) {
+        for sketch in sketches.into_iter().rev() {
+            self.sketches.remove(sketch.0);
+        }
     }
 
     pub fn undo(&mut self) -> Option<Result<EditResult, Vec<Issue>>> {
@@ -1431,8 +1481,10 @@ impl TrackWorld {
         };
         let priced = match &mut pricing {
             Pricing::None => None,
-            Pricing::Whole => Some((self.net.total_and_built_cost(), self.held_spreads(&op), self.move_plan_before(&op))),
-            Pricing::Bill(items) => Some((items.tally(&self.net, false), self.held_spreads(&op), self.move_plan_before(&op))),
+            Pricing::Whole(bill, reader) => {
+                if let Some(r) = reader { r.before(self); }
+                Some((self.net.trial_tally(bill.as_deref_mut(), false, reader.as_deref()), self.held_spreads(&op), self.move_plan_before(&op)))
+            }
             Pricing::Reader(reader) => {
                 reader.before(self);
                 Some(((0.0, 0.0), self.held_spreads(&op), self.move_plan_before(&op)))
@@ -1469,13 +1521,10 @@ impl TrackWorld {
         let mut t_step = crate::track::scans::start();
         let (cost_after, built_after, built_rise, mut bill) = match pricing {
             Pricing::None => unreachable!(),
-            Pricing::Whole => {
-                let (c, b) = self.net.total_and_built_cost();
-                (c, b, b - built_before, None)
-            }
-            Pricing::Bill(items) => {
-                let (c, b) = items.tally(&self.net, true);
-                (c, b, b - built_before, Some(items))
+            Pricing::Whole(mut bill, mut reader) => {
+                if let Some(r) = &mut reader { r.after(self, &dirty); }
+                let (c, b) = self.net.trial_tally(bill.as_deref_mut(), true, reader.as_deref());
+                (c, b, b - built_before, bill)
             }
             Pricing::Reader(reader) => {
                 let (cb, bb, ca, ba, br) = reader.after(self, &dirty);

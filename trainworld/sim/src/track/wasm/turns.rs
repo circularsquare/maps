@@ -24,7 +24,7 @@ use crate::track::world::TrackRemap;
 #[derive(Default)]
 pub(in crate::track::wasm) struct Laid {
     pub ops: Vec<Op>,
-    pub sketched: Vec<Op>,
+    pub sketched: Vec<Sketch>,
     pub nodes: Vec<u32>,
     pub edges: Vec<u32>,
     pub placed: Vec<(u32, u32)>,
@@ -1654,7 +1654,7 @@ impl TrackApi {
 
     /// Sketch removal of one crossover `xo` (clearing its links and rejoining the halves of any piece
     /// really split for it where compatible), appending ops and inverses.
-    pub(in crate::track::wasm) fn drop_turnback_ops(&mut self, xo: u32, sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
+    pub(in crate::track::wasm) fn drop_turnback_ops(&mut self, xo: u32, sketched: &mut Vec<Sketch>, ops_out: &mut Vec<Op>) {
         let (n1, n2, mid, linked) = {
             let net = &self.w.net;
             let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
@@ -1741,7 +1741,7 @@ impl TrackApi {
     }
 
     /// Sketch removal of any unused blueprint crossovers in `old_xos`, appending ops and inverses.
-    pub(in crate::track::wasm) fn sketch_cleanup_turnbacks(&mut self, old_xos: &[u32], sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
+    pub(in crate::track::wasm) fn sketch_cleanup_turnbacks(&mut self, old_xos: &[u32], sketched: &mut Vec<Sketch>, ops_out: &mut Vec<Op>) {
         for xo in self.unneeded_turnbacks(old_xos) {
             self.drop_turnback_ops(xo, sketched, ops_out);
         }

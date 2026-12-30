@@ -420,7 +420,7 @@ impl TrackApi {
 
     /// `clear_ramps` on an edit that is sketched already, `before` it the pairs `too_close`: the pieces changed, sketched
     /// too, their inverses put on `undo`.
-    pub(super) fn clear_laid_ramps(&mut self, laid: &BTreeMap<u32, RampsLaid>, before: &BTreeSet<(u32, u32)>, undo: &mut Vec<Op>) -> Vec<(u32, EdgeData)> {
+    pub(super) fn clear_laid_ramps(&mut self, laid: &BTreeMap<u32, RampsLaid>, before: &BTreeSet<(u32, u32)>, undo: &mut Vec<Sketch>) -> Vec<(u32, EdgeData)> {
         let mut moved = vec![];
         let mut bad = too_close(&self.w.net, laid);
         for (&e, l) in laid {

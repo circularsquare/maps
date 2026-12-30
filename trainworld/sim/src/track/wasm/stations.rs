@@ -290,7 +290,7 @@ impl TrackApi {
             return vec![0, 0];
         }
         let mut visited: std::collections::HashSet<u32> = std::collections::HashSet::new();
-        let mut invs: Vec<Op> = vec![];
+        let mut invs: Vec<Sketch> = vec![];
         let mut good_ops: Vec<Op> = vec![];
         let (mut upgraded, mut failed) = (0u32, 0u32);
         for root in roots {
@@ -384,7 +384,7 @@ impl TrackApi {
                 Err(e) => self.done(Err(e)),
             };
         }
-        match self.w.trial_light(op, |w| {
+        match self.priced_trial(op, |w| {
             if want.is_empty() {
                 return None;
             }
@@ -1800,7 +1800,7 @@ impl TrackApi {
                 continue;
             }
             let charge = self.lengthen_op(node, StationData { platform, ..old }, &users).ok().and_then(|(op, laid, moved)| {
-                let r = self.w.trial(op);
+                let r = self.trial(op);
                 self.release(&laid.nodes, &laid.edges);
                 r.ok().map(|r| r.replacement_charge(moved))
             });
