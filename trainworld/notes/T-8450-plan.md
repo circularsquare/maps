@@ -1,5 +1,7 @@
 # T-8450 plan: a bus leaves a rail line from the side it runs on
 
+**Call made mid-build, 12-30 11:05 (orchestrator, to t8450):** Neon's review: one fault. In a closed loop with 3 spans (or reduced to 3 by an earlier splice) join(p, q) puts both remaining spans on one point, moved.length < 4 returns undefined and the whole bus loop snaps back onto the rail. Stop the pass there: closed needs more than 3 spans. A case for it in thin.test.ts if the existing scenes allow it in a few lines. The app config of master is broken since f0a7ff819 (import.meta.glob); a fix is landing now. Write the code, then wait with wait.mjs or report 'Code written'; I rebase and resume you for thin.test.ts and the cached comparison.
+
 **Worth building?** Only just. It mends a short break in the line where a bus turns away, for about 15 lines in one function. I have confirmed one place, Hong Kong; step 3 counts the rest. If it needs more than the one pass below, drop it.
 
 **What happens now** (`besideRail` in `diagram/thin.ts`, T-8433's tree). The task's context has the cause slightly wrong: the join already goes to where the shifted run meets the next one (`meet`). The trouble is what that next run is. In pitches, from `scratch/t8433/after-hongkong-tram-bus-day3.save-0.json`:
