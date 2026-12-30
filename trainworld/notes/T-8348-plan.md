@@ -141,6 +141,80 @@ master shows the trains vanish.
 - Step 3 comes before `rowsBuilt`, and its state carries no `platforms`.
 - Two runs of player-big.save are fine: the first decides whether the rest is built.
 
+## Second step, lands apart: a line that stopped only for its own crossovers (12-29)
+
+From the trial of the built tree on player-big (Cairo area, Line 5, id 56). Read from the code and the trial's log; nothing
+was run for this. **The line's state (Planned or running) right after the removal was not read in the trial**, so run 1
+below comes first.
+
+### Cause
+
+Not the new timetable as such. A line that keeps running through an edit keeps its trains: `note_changes` stores the old
+pattern as an era and moves each running train to its place on the new path (T-206). The line here stops running:
+
+1. Ending the line a stop earlier needs a turnback there. In Edit stops it is laid as blueprint (T-5049).
+2. `line_constructed` is then false, so the line is Planned once its services are worked out: `lattice` is None and
+   `note_line_era` clears its eras. It has 0 trains, with the clock running too: the trial shows none for 44 s at 60 game
+   seconds a second, about 44 game minutes, where a running line sends one every 6.
+3. Leaving Edit stops (Enter, Done, Escape) runs `finalize_line_crossovers`, which builds the turnback. The line runs again,
+   but `note_line_era` takes it for a line that never ran: an empty era (`Lattice::NONE`) up to now. So only departures from
+   now on exist, and the line fills from its ends in about 20 game minutes. Paused, it stays empty.
+
+The trial's list of future departures and its 0 to 7 count were both read after an undo and an Enter, not after the removal.
+A save opened shows its trains at once because a line without eras runs its pattern for the whole day.
+
+On master too: T-8348 changes no Rust, and this dates from T-5049 (12-01) on top of T-206 (10-12). On master the trains go
+at the click, with T-8348 when the services are done.
+
+| Edit | Trains, by the code |
+|---|---|
+| Headway, train count, train length | kept (era) |
+| Stop removed, added or moved, the line turns where it did or over built crossovers | kept, moved to their place on the new path |
+| Stop edit that needs a new turnback or crossover (a new end, mostly) | gone until Edit stops ends, then from the ends |
+| Undo back over such an edit | from the ends |
+
+### Fix
+
+A line that stopped running only to wait for its own crossovers comes back as if it had not stopped: no empty era, so its
+timetable's trains under way at that minute are there at once, paused or not.
+
+1. `service.rs`: `Service::waited: Vec<bool>`, beside `eras`; named in `line_state`'s list as left alone.
+2. `service/eras.rs`, `note_line_era` (resize it with `eras` in `note_changes`):
+   - no pattern after the edit: `waited[l] = (was_lat.is_some() || waited[l])` and, only then asked,
+     `net.edit_from(l)` has `running` and a non-empty `own`. Eras and shifts are cleared as now.
+   - a pattern after, none before, and `waited[l]`: clear eras and shifts, return true, push no era.
+   - a pattern before and after: `waited[l] = false`, the rest as now.
+   The mark stays set in the second case, so asking twice gives the same answer (the late-read check in `owed_worked` does).
+3. `world/load.rs`, `reslot`: carry `waited` over the reload with `eras` and `shifts`.
+4. `docs/track-and-service.md` 6.3, "Trains join and leave at the ends": one sentence for this case.
+
+Not saved: a save finishes the crossovers first (`finalizeBeforeSave`). A line whose crossovers could not be paid and that is
+reloaded fills from its ends, as today. Cost: `edit_from` for a line that has just stopped or is marked, no other line; no
+more trips are sent than for any running line.
+
+**A rule moves**: T-206 says trains join only at the ends (Anita, 10-12, about trains jumping on a running line). Here
+the line is empty before, so nothing jumps, but trains do appear along the line. A new line still fills from its ends.
+
+**What stays**: the line has no trains while Edit stops is open. Running it over unbuilt crossovers would touch "only
+constructed track carries trains", and a line that can't pay would run free. T-7229's goal covers that wait.
+
+### Run and tests
+
+1. First, in the t8348 tree, player-big, clock stopped: Edit stops on line 56, remove its last stop, `wait.settled()`,
+   and read `tw.world.value.lineStats['56'].status` and `window.__snap().pos.length` (scratch/t8348/mon.js). Press Enter,
+   settle, read both again. Expected: `planned`, 0; then `running`, 0. **If it reads `running` with 0 trains before Enter, this
+   cause is wrong: stop and report.**
+2. In the same page, remove a middle stop of a line that keeps running and read both. Expected: `running`, and as many
+   trains as before the click. This is what T-8348's changelog line rests on; no trial has shown it yet.
+3. New Rust test beside `t6340_...` in `wasm/tests/reach_tests.rs`: a running line loses its end stop, 0 trips while it waits,
+   and after `finalize_line_crossovers` the trips at that minute equal those of the same line with no eras. A new line
+   with a turnback still has none before its first departure. No expected result changes.
+4. After the fix, run 1 again: `planned`, 0; then `running`, 7.
+
+Files of this step (not T-8348's): `trainworld/sim/src/track/service.rs`, `trainworld/sim/src/track/service/eras.rs`,
+`trainworld/sim/src/track/world/load.rs`, `trainworld/sim/src/track/wasm/tests/reach_tests.rs`,
+`trainworld/docs/track-and-service.md`.
+
 ## Production files
 
 - `trainworld/app/src/workers/clockMain.ts`
