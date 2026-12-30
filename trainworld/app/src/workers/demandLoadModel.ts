@@ -68,7 +68,8 @@ function layoutOf(svc: Service): Layout {
   }
   return l;
 }
-const sizesOf = new WeakMap<Layout, { zones: string; sizes: Sizes }>();
+// A running solve and a newly reached city can need different zone sets on the same layout every tick.
+const sizesOf = new WeakMap<Layout, { zones: string; sizes: Sizes }[]>();
 /**
  * T-7916: the guessed size of each piece of a whole solve of `net` covering `zones` (game/loadLeft.ts `Sizes`): a city's
  * by the stations in it, the line stops within its riders' reach (each line from the stop before its first there to the
@@ -76,8 +77,9 @@ const sizesOf = new WeakMap<Layout, { zones: string; sizes: Sizes }>();
  * in one group where a line stops at both or both are in one zone's reach, as the workers' clusters are (`splitClusters`).
  */
 export function loadSizes(net: Layout, zones: Iterable<CityId>, trips: (id: CityId) => number): Sizes {
-  const ids = new Set(zones), key = [...ids].join(), had = sizesOf.get(net);
-  if (had?.zones === key) return had.sizes;
+  const ids = new Set(zones), key = [...ids].join(), recent = sizesOf.get(net) ?? [];
+  const had = recent.find((entry) => entry.zones === key);
+  if (had) return had.sizes;
   const lines = net.lines.filter((l) => l.length > 1);
   const f = getWorldFrame(), stations = new Map<CityId, number>(), stops = new Map<CityId, number>();
   const near = net.stations.map(({ x, y }) => {
@@ -108,7 +110,7 @@ export function loadSizes(net: Layout, zones: Iterable<CityId>, trips: (id: City
     zones: ids.size,
     stops: lines.reduce((n, l) => n + l.length, 0),
   };
-  sizesOf.set(net, { zones: key, sizes });
+  sizesOf.set(net, [{ zones: key, sizes }, ...recent.slice(0, 1)]);
   return sizes;
 }
 /** `loadSizes` of a service */
@@ -117,11 +119,17 @@ export const serviceSizes = (h: DemandClient, svc: Service, zones: Iterable<City
 /** T-7916: the time left of a whole solve in step until round `to` is in (`loadLeft`), the opening before it apart: of
  * solve `s`, or with null one not sent yet. `only`: just the cluster solved ahead is waited for. */
 export function wholeLeft(h: DemandClient, s: Solve | null, sizes: Sizes, to: number, now: number, only = false): number {
+  const { plans, tally, passes } = wholeInputs(h, s, sizes, only);
+  return loadLeft(sizes, plans, tally, startSpeed(), to, now, passes);
+}
+
+export function wholeInputs(h: DemandClient, s: Solve | null, sizes: Sizes, only: boolean) {
   const n = Math.max(1, h.computeN), tally = s?.tally ?? newTally(), sent = Array.from({ length: n }, (_, w) => tally.plans[w]);
   const worker = (id: string | null, q: number) => h.holding?.solver(id ?? MARKET_UNIT)?.[q] ?? 0;
   const guess = sent.every(Boolean) ? [] : dealt(sizes, n, worker);
   const inAt = (r?: { published?: number; roundAt?: number[] } | null) => Array.from({ length: ROUNDS + 1 }, (_, k) => (r && k <= (r.published ?? -1) ? r.roundAt?.[k] ?? s!.sentAt : undefined));
-  return loadLeft(sizes, sent.map((p, w) => p ?? guess[w]), tally, startSpeed(), to, now, { at: inAt(s), ahead: inAt(s?.ahead && s.got.clusterRes?.get(s.ahead.key)), only });
+  const passes = { at: inAt(s), ahead: inAt(s?.ahead && s.got.clusterRes?.get(s.ahead.key)), only };
+  return { plans: sent.map((p, w) => p ?? guess[w]), tally, passes, complete: !guess.length };
 }
 /** T-1195: and each city pack 450 ms besides its size (China's 169 packs took three times what their
  * MB alone gave, New York's 5 and the world save's 21 matched it) */

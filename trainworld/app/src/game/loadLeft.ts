@@ -93,6 +93,10 @@ export interface Passes { at?: readonly (number | undefined)[]; ahead?: readonly
 /** The ms left at `now` until pass `to` is in, the opening apart. `plans`: every worker's, its own or the page's guess
  * (`dealt`); `start`: the speed to begin at (`startSpeed`). */
 export function loadLeft(sizes: Sizes, plans: readonly WorkerPlan[], t: Tally, start: number, to: number, now: number, passes: Passes = {}): number {
+  return leftAt(partsOf(sizes, plans, t, start, to, passes), now);
+}
+
+export function partsOf(sizes: Sizes, plans: readonly WorkerPlan[], t: Tally, start: number, to: number, passes: Passes = {}) {
   const guess = (w: WorkerPlan, p: Piece) => (p.id === null ? w.groups.get(p.c) ?? 0 : sizes.cities.get(p.id) ?? 0) * sizes.share[p.q] * p.part;
   // [cities, between cities]: the first pass's time so far, its guess, and every first-pass piece's guess
   const ran = [0, 0], did = [0, 0], all = [0, 0];
@@ -122,10 +126,8 @@ export function loadLeft(sizes: Sizes, plans: readonly WorkerPlan[], t: Tally, s
     }
   }
   const begun = plans.map(() => false);
-  let left = 0;
-  for (const o of order) {
-    let busiest = 0;
-    plans.forEach((w, i) => {
+  return order.map((o) =>
+    plans.map((w, i) => {
       let ms = 0, q = -1, top = 0;
       for (const p of w.pieces) {
         if ((p.c === w.ahead) !== o.ahead || (t.last.get(p.key)?.pass ?? -1) >= o.pass || rests(t, p.key, o.pass)) continue;
@@ -135,12 +137,18 @@ export function loadLeft(sizes: Sizes, plans: readonly WorkerPlan[], t: Tally, s
         if (p.q === q) top = Math.max(top, x);
       }
       // the piece in hand has run since the worker's last one ended
-      if (q >= 0 && !begun[i]) {
-        begun[i] = true;
-        ms -= Math.min(top, Math.max(0, now - Math.max(t.at[i] ?? Infinity, o.from)));
-      }
-      busiest = Math.max(busiest, ms);
-    });
+      const running = q >= 0 && !begun[i];
+      if (running) begun[i] = true;
+      return { ms, top, since: running ? Math.max(t.at[i] ?? Infinity, o.from) : Infinity };
+    }));
+}
+
+export function leftAt(parts: ReturnType<typeof partsOf>, now: number): number {
+  let left = 0;
+  for (const pass of parts) {
+    let busiest = 0;
+    for (const { ms, top, since } of pass)
+      busiest = Math.max(busiest, ms - Math.min(top, Math.max(0, now - since)));
     left += PASS_GAP_MS + busiest;
   }
   return left;

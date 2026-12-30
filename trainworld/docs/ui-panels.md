@@ -1260,7 +1260,8 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
 
 - **Every wait's time left is worked out fresh from what has been measured** [Anita 12-11; `tickWait` in
   `game/loadBarCore.ts`]: the loading card's, the whole solve still running after it (and a kept result's network solved again),
-  each zone loading on the map, and the status tag's. Progress ticks every 0.1 s. A wait keeps when it began and
+  each zone loading on the map, and the status tag's. Progress ticks every 0.1 s. A finished or resting piece can take
+  up to half a second to count in the estimate, and other changes count on the next tick. A wait keeps when it began and
   its bar's place. The bar's fraction
   is the time gone over the time gone plus the time left, and the time left may go up. Where the time left comes from:
   - A whole solve's, from before it is sent to its end, is one rule [`game/loadLeft.ts`]: for each pass (crowding round) still

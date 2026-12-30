@@ -3,7 +3,7 @@
 // a measured share it runs from its place to the top, never back.
 //   node --experimental-strip-types trainworld/checks/load-bar-model.mjs
 import { barPlace, GUESS_TOP, BAR_TOP, leftOf, tickWait } from '../app/src/game/loadBarCore.ts';
-import { dealt, loadLeft, newTally, notePiece, notePlan, noteRests, planOf, rememberSpeed, startSpeed } from '../app/src/game/loadLeft.ts';
+import { dealt, leftAt, loadLeft, newTally, notePiece, notePlan, noteRests, partsOf, planOf, rememberSpeed, startSpeed } from '../app/src/game/loadLeft.ts';
 import { editLeftOf } from '../app/src/game/editLeft.ts';
 
 const results = [];
@@ -131,6 +131,29 @@ const report = (name, ok, detail = '') => { results.push(ok); console.log(`${ok 
     kinds.push(startSpeed());
   }
   report('speed: the last long load\'s, within 0.5 to 5', near(kinds[0], 1.5) && kinds[1] === 0.5 && kinds[2] === 5, kinds.join(' '));
+}
+
+// docs/ui-panels.md "Time left and bars" (T-8380)
+{
+  let seed = 8380;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const sizes = { cities: new Map([['a', 12000], ['b', 20000]]), groups: [{ ms: 5000, cities: ['a'] }, { ms: 7000, cities: ['b'] }], share: [0.6, 0.4] };
+  let same = true;
+  for (let i = 0; i < 32; i++) {
+    const t = newTally(), pass = i % 4, to = Math.max(pass, Math.floor(random() * 4));
+    const passes = { at: Array.from({ length: pass }, (_, k) => k * 1000), ahead: [500], only: random() < 0.5 };
+    dealt(sizes, 3, () => Math.floor(random() * 3)).forEach(({ pieces, groups }, w) => {
+      notePlan(t, w, planOf(pieces, groups, i % 2 ? 0 : null), 0);
+      for (const p of pieces) {
+        if (random() < 0.2) noteRests(t, p.c, p.q, pass - 1, [p]);
+        else if (random() < 0.5) notePiece(t, w, p, pass, random() * 3000, random() * 3000);
+      }
+    });
+    const parts = partsOf(sizes, t.plans, t, 1, to, passes);
+    for (const now of [3000, 3100, 3499, 30000])
+      same &&= leftAt(parts, now) === loadLeft(sizes, t.plans, t, 1, to, now, passes);
+  }
+  report('kept worker totals give the exact time left at later ticks', same);
 }
 
 console.log(results.every(Boolean) ? 'load-bar-model PASSED' : 'load-bar-model FAILED');
