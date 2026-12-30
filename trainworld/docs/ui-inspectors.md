@@ -309,6 +309,11 @@ holds the timetable and its chart, and the **Line crowding and upgrades panel** 
 ([ui-panels.md](ui-panels.md#line-crowding-and-upgrades-panel)), which a click on any row's crowding dot opens too. A
 Trains / Headway switch in the heading chooses what the player sets.
 
+At the track limit, only the number between the buttons turns red, even when no trains fit.
+The button for more service dims (+ for trains, − for headway). Both the number and that button
+name the limit on hover. The button still shakes the box and sounds the refusal knock.
+Weekdays and weekends use their own limits.
+
 **Typed counts** (Trains)
 
 - A click on the count types it (Enter or leaving applies, Escape cancels, a loop's rounded up to even). The trains
@@ -318,8 +323,6 @@ Trains / Headway switch in the heading chooses what the player sets.
   number above it sets the limit and shakes, and the plus's hover says what limits the line. Lowering is free. Full track is
   first come, first served, so an edit never takes trains from another line, and every box shows what runs
   ([track-and-service.md](track-and-service.md) 6.2). Weekend count controls use the weekend track limits.
-- A row with no trains whose track has no room for one is red, with a hover naming what is full (from
-  `TrackApi.line_held`).
 
 **Headways** (the trains column gives the count)
 

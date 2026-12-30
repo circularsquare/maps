@@ -125,7 +125,7 @@ export function shakeEl(el: HTMLElement | null) {
  * starts with, `tip` the value's hover. `onStep` returns false for a step refused (T-1844): the
  * stepper shakes and the refusal knock plays; a promise of false is an edit the worker refused.
  * `sizes`: the values it steps through, the box then as wide as the widest of them. */
-export function Stepper(p: { value: ComponentChildren; sizes?: readonly string[]; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; jumpDiv?: number; type?: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
+export function Stepper(p: { value: ComponentChildren; sizes?: readonly string[]; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; jumpDiv?: number; type?: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; spent?: "down" | "up"; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
   // T-3742: `steps`: a click's step, with Shift and with Ctrl, and the hover's line saying so
   const by = (e: MouseEvent) => (p.steps ? p.steps.by[e.ctrlKey ? 2 : e.shiftKey ? 1 : 0] : p.jump ? (e.ctrlKey ? 20 : e.shiftKey ? 5 : 1) : 1);
   const d = p.jumpDiv ?? 1;
@@ -145,7 +145,7 @@ export function Stepper(p: { value: ComponentChildren; sizes?: readonly string[]
   const value = p.sizes ? <span class="v-fit" data-sizes={p.sizes.join("\n")}>{p.value}</span> : p.value;
   return (
     <span ref={box} class={"stepper" + (p.wide ? " wide" : "") + (p.disabled ? " dim" : "")} onAnimationEnd={() => box.current?.classList.remove("shake")}>
-      <button class="btn" aria-label={t(p.count ? "widgets.fewer" : "widgets.less", { label: p.label })} data-tip={tip(p.tipDown)} disabled={p.disabled} onClick={(e) => step(-by(e))}>
+      <button class="btn" aria-label={t(p.count ? "widgets.fewer" : "widgets.less", { label: p.label })} data-tip={tip(p.tipDown)} aria-disabled={p.spent === "down" || undefined} disabled={p.disabled} onClick={(e) => step(-by(e))}>
         <Icon.minus />
       </button>
       {p.type ? <TypedValue label={p.label} type={{ ...p.type, set: (v) => {
@@ -153,7 +153,7 @@ export function Stepper(p: { value: ComponentChildren; sizes?: readonly string[]
         if (r === false) { knock(); shake(); }
         else if (r instanceof Promise) void r.then((ok) => { if (ok === false) shake(); });
       } }}>{value}</TypedValue> : <span class="v" data-tip={p.tipValue}>{value}</span>}
-      <button class="btn" aria-label={t("widgets.more", { label: p.label })} data-tip={tip(p.tipUp)} disabled={p.disabled} onClick={(e) => step(by(e))}>
+      <button class="btn" aria-label={t("widgets.more", { label: p.label })} data-tip={tip(p.tipUp)} aria-disabled={p.spent === "up" || undefined} disabled={p.disabled} onClick={(e) => step(by(e))}>
         <Icon.plus />
       </button>
     </span>

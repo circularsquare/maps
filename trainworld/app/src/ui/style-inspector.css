@@ -270,6 +270,7 @@ rect.now { fill-opacity: .45; }
 
 .stepper { display: inline-flex; align-items: stretch; vertical-align: middle; }
 .stepper .btn { height: 24px; min-width: 24px; width: 24px; padding: 0; }
+.stepper .btn[aria-disabled="true"] { opacity: 0.45; }
 .stepper .v { min-width: 38px; min-height: 24px; display: grid; place-items: center;
               border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
               font-variant-numeric: tabular-nums; }

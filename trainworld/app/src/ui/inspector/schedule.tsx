@@ -132,12 +132,12 @@ function busyTip(st: LineStats, f: RowsOf, counts: readonly number[], lev: numbe
   return delay >= 1 && trip > least * 1.05 ? t("schedule.busyTip", { trip: duration(trip), wait: duration(delay) }) : undefined;
 }
 
-/** Where a row's track limit stands: `full`, no more trains fit; `none`, it runs nothing and has no room (red); `least`,
- * the shortest headway its box takes; `tip`, what the limit is. `h`: the headway set (s), null on a line set by count. */
+/** The count ceiling alone can refuse a step. Only a known track limit explains a red number. */
 function rowLimit(n: number, cap: number, h: number | null, limit: Limit | null, v: Vehicle, sets: number) {
   const least = limit?.s ?? 0;
   const full = h === null || !(h > 0) ? n >= cap : h <= least + 0.5;
-  return { full, none: full && n < 1, least, tip: full && limit ? limitText(limit, v, sets) : undefined };
+  const red = full && limit != null;
+  return { full, red, least, tip: red ? limitText(limit, v, sets) : undefined };
 }
 
 /** A headway as its box holds it for typing, minutes */
@@ -176,7 +176,8 @@ function ScheduleCells({ l, st, lev, weekend, auto, limits, caps }: { l: LineInp
   const refused = r && r.id === l.id && r.levs[lev] ? r : null;
   const cap = caps[lev] ?? MAX_TYPED_VEHICLES;
   const lim = rowLimit(n, cap, h, limits[lev] ?? null, v, sets);
-  const warning = lim.none || (refused && liveMoney.value.cash < refused.need) ? "bad" : undefined;
+  const warning = refused && liveMoney.value.cash < refused.need ? "bad" : undefined;
+  const boxWarning = lim.red ? "bad" : warning;
   const shake = refused !== null && performance.now() - refused.at < SHAKE_MS;
   // the tutorial's marks are on a train line's weekday cells
   const guide = weekend || !onRails(v) ? undefined : lev === 0 ? "trains" : n < 1 ? "levels" : undefined;
@@ -192,10 +193,11 @@ function ScheduleCells({ l, st, lev, weekend, auto, limits, caps }: { l: LineInp
     const tip = busy && loopTip ? `${busy}\n${loopTip}` : busy ?? loopTip;
     return (
       <>
-        <td class={warning}>
+        <td class={boxWarning}>
           {wrap(<Stepper value={n} label={t(weekend ? "schedule.weekendLabel" : "schedule.stepperLabel", { vehicle: v })} jump
+            spent={lim.red ? "up" : undefined}
             onStep={(s) => (s > 0 ? !lim.full && grow(n + s * k) : weekend ? stepRowWeekendCount(l.id, lev, s, cap) : stepRowCount(l.id, lev, s))}
-            type={{ text: String(n), set: (x) => {
+            type={{ text: String(n), tip: lim.tip, set: (x) => {
               const to = Math.max(0, Math.round(x));
               if (to === n) return;
               if (to < n) { setCount(to); return; }
@@ -221,15 +223,16 @@ function ScheduleCells({ l, st, lev, weekend, auto, limits, caps }: { l: LineInp
           : st.loop ? t("schedule.lapOneWayTip", { vehicles: vehiclesText(v, n), lap: duration(trip) })
           : t("schedule.roundTip", { vehicles: vehiclesText(v, n), count: n, trip: duration(trip) })}>{n}</span>
       </td>
-      <td class={warning}>
+      <td class={boxWarning}>
         {wrap(<Stepper wide jump jumpUnit={t("schedule.minUnit")} jumpDiv={sets} label={t(weekend ? "schedule.weekendHeadwayLabel" : "schedule.headwayLabel")} value={headwayText(h / sets)}
+          spent={lim.red ? "down" : undefined}
           onStep={(s) => (weekend ? stepRowWeekendHeadway(l.id, lev, s, trip, loop, cap, h, lim.least) : stepRowHeadway(l.id, lev, s, lim.least))}
-          tipDown={lim.tip ?? stepTip(-1)} tipUp={lim.none ? lim.tip : stepTip(1)}
+          tipDown={lim.tip ?? stepTip(-1)} tipUp={lim.red && n < 1 ? lim.tip : stepTip(1)}
           type={{ text: headwayTyped(h / sets), set: (x) => {
             const minutes = headwayFromTyped(x, h, sets);
             if (minutes === null) return undefined;
             return weekend ? typeRowWeekendHeadway(l.id, lev, minutes, trip, loop, cap, lim.least) : typeRowHeadway(l.id, lev, minutes, lim.least);
-          }, tip: lim.none ? lim.tip : loopTip }} />)}
+          }, tip: lim.tip ?? loopTip }} />)}
       </td>
     </>
   );
@@ -327,7 +330,7 @@ function LevelName({ v, lineId, runs, n, r, stops, flip, ends, vehicle, hours, o
  * schedule window, T-3542); `weekends`: a Weekdays and a Weekends
  * section (the schedule panel's, T-3521); `above`: rows the schedule panel puts under the heading
  * (T-3542: the periods); `nudge`: with `weekends`, the Offset column (a rail line's, T-3742). */
-export function Schedule({ l, st, limits = NO_LIMITS, caps = [], restLimits = limits, restCaps = caps, crowd = null, canAuto = true, copy, label, weekends = false, hours = false, above, nudge = false }: {
+export function Schedule({ l, st, limits = NO_LIMITS, caps = [], restLimits = NO_LIMITS, restCaps = [], crowd = null, canAuto = true, copy, label, weekends = false, hours = false, above, nudge = false }: {
   l: LineInput; st: LineStats; limits?: (Limit | null)[]; restLimits?: (Limit | null)[]; caps?: number[]; restCaps?: number[]; crowd?: Float64Array | null; canAuto?: boolean; copy?: ComponentChildren; label?: string; weekends?: boolean; hours?: boolean; above?: ComponentChildren; nudge?: boolean;
 }) {
   const v = vehicleOf(st);

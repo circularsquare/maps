@@ -8,7 +8,7 @@
 
 const { headway } = await import("../../game/format");
 const { t, tNumber } = await import("../../i18n");
-const { headwayFromTyped, headwaySets, headwayText, headwayTyped, limitText } = await import("./schedule");
+const { headwayFromTyped, headwaySets, headwayText, headwayTyped, limitText, Schedule } = await import("./schedule");
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -52,6 +52,25 @@ const lim = { s: 240, what: "Turning at West" };
 eq(limitText(lim, "train", 1), "Turning at West takes one train every 4 min at most", "sets=1 limitText");
 eq(limitText(lim, "train", 2), "Turning at West takes one train every 2 min at most", "sets=2 limitText");
 eq(limitText({ s: Infinity, what: "Turning at West" }, "train", 2), "Turning at West is full", "sets=2 full limitText");
+
+// The weekday query can finish before the weekend query.
+const { toChildArray, isValidElement } = await import("preact");
+const { startClock } = await import("../../game/clock");
+startClock(0);
+const schedule = Schedule({
+  l: { id: "L", stops: ["west", "east"] } as import("../../game/types").LineInput,
+  st: { rows: {} } as import("../../game/types").LineStats,
+  weekends: true, limits: [lim], caps: [3],
+});
+const table = toChildArray(schedule.props.children).find(node => isValidElement(node) && node.type === "table");
+assert(isValidElement(table), "schedule table");
+const days = toChildArray(table.props.children).find(node => isValidElement(node) && "restLimits" in node.props);
+assert(isValidElement(days), "weekday and weekend sections");
+const rows = days.props as typeof days.props & Required<Pick<Parameters<typeof Schedule>[0], "limits" | "caps" | "restLimits" | "restCaps">>;
+eq(rows.limits[0], lim, "weekday limit is available");
+eq(rows.caps[0], 3, "weekday cap is available");
+eq(rows.restLimits[0], null, "pending weekend limit is unknown");
+eq(rows.restCaps[0], undefined, "pending weekend cap is unknown");
 
 // Shift/Ctrl jump hover text
 eq(t("widgets.jumpUnit", { shift: tNumber(5 / 1), ctrl: tNumber(20 / 1), unit: t("schedule.minUnit") }), "Shift-click for 5 min, Ctrl-click for 20 min", "sets=1 jumpUnit");
