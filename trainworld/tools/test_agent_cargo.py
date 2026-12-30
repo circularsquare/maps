@@ -221,12 +221,19 @@ class TestPlanTests(unittest.TestCase):
         self.assertIn(["--lib", "--bins", "--no-default-features", "--features", "demand"], agent_cargo.CHECKS)
 
     def _run_main(self, argv, changed=(), stamped=False, checks=0, worker="", passed=False, check_rc=0, after="abc123", code=None,
-                  claim=lambda *_, **__: 2, github=False):
+                  claim=lambda *_, **__: 2, github=False, entry=None, count=10):
         testroot.make(self)   # the run record goes under the maps root's artifacts/ when git is mocked
+        results = {"abc123": [] if passed else entry or {}}
+
+        def fetch(sim):
+            if github:
+                results[sim]["elsewhere"] = []
+            return github
+
         orig_sim = agent_cargo.SIM
         with tempfile.TemporaryDirectory() as tmp:
             agent_cargo.SIM = tmp
-            done = subprocess.CompletedProcess([], 0, stdout="test result: ok. 1 passed\n")
+            done = subprocess.CompletedProcess([], 0, stdout=f"test result: ok. {count} passed\n")
             try:
                 with mock.patch.object(agent_cargo, "claim", claim), \
                      own_target(), \
@@ -235,8 +242,8 @@ class TestPlanTests(unittest.TestCase):
                      mock.patch.object(agent_cargo, "sim_changed_files", return_value=list(changed)), \
                      mock.patch.object(agent_cargo, "stamp_matches", return_value=stamped), \
                      mock.patch.object(agent_cargo.twpaths, "worker_run", return_value=worker), \
-                     mock.patch.object(agent_cargo.master_tests, "passed", return_value=passed), \
-                     mock.patch.object(agent_cargo.master_tests, "from_github", return_value=github) as self.m_github, \
+                     mock.patch.object(agent_cargo.master_tests, "_results", return_value=results), \
+                     mock.patch.object(agent_cargo.master_tests, "from_github", side_effect=fetch) as self.m_github, \
                      mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
                      mock.patch.object(agent_cargo.subprocess, "call", return_value=check_rc) as m_check, \
                      mock.patch.object(agent_cargo, "write_stamp") as m_write, \
@@ -250,6 +257,7 @@ class TestPlanTests(unittest.TestCase):
                 agent_cargo.SIM = orig_sim
         self.assertEqual(ex.exception.code, check_rc if code is None else code)
         self.assertEqual([c.args[0][4:] for c in m_check.call_args_list], list(agent_cargo.CHECKS[:checks]))
+        self.test_env = m_run.call_args.kwargs.get("env") if m_run.called else None
         return m_write, [c.args[0] for c in m_run.call_args_list if c.args and c.args[0][:2] == ["cargo", "test"]]
 
     def test_save_only_reaches_cargo_from_tree_own_scratch_or_shared_fetched(self):
@@ -286,6 +294,48 @@ class TestPlanTests(unittest.TestCase):
             self._run_main(["test", "my_case"], changed)
             self._run_main(["test", "--full"], (), checks=3)
 
+    def test_failed_local_full_run_retries_here_without_github(self):
+        for entry in (["track::a"], {"full": ["track::a"], "elsewhere": []}):
+            with self.subTest(entry=entry):
+                _, cmds = self._run_main(["test", "--full", "--force"], entry=entry, checks=3)
+                self.m_github.assert_not_called()
+                self.assertEqual(len(cmds), 1)
+                self.assertIn("demand", cmds[0])
+                self.assertNotIn("kept_save", cmds[0])
+                self.m_record.assert_called_once_with("abc123", [])
+
+    def test_force_completes_a_remote_run_with_only_the_save_tests(self):
+        for remote in ({"github": True}, {"entry": {"elsewhere": []}}):
+            with self.subTest(remote=remote):
+                stamps, cmds = self._run_main(["test", "--full", "--force"], **remote)
+                self.assertEqual(self.m_github.called, "github" in remote)
+                self.assertEqual(len(cmds), 1)
+                self.assertIn("demand", cmds[0])
+                self.assertEqual(cmds[0][-1], "kept_save")
+                self.assertEqual(self.test_env["TW_NEED_SAVES"], "1")
+                stamps.assert_not_called()
+                self.m_record.assert_called_once_with("abc123", [], part="saves")
+
+    def test_save_run_requires_enough_tests_and_unchanged_sim(self):
+        remote = {"elsewhere": []}
+        self._run_main(["test", "--full"], entry=remote, count=9, code=1)
+        self.assertIn("at least 10", self.m_record.call_args.args[1][0])
+        self.assertEqual(self.m_record.call_args.kwargs["part"], "saves")
+        self._run_main(["test", "--full"], entry=remote, after="newer")
+        self.m_record.assert_not_called()
+
+    def test_here_requires_a_full_run_even_after_remote_and_saves(self):
+        combined = {"elsewhere": [], "saves": []}
+        self.assertEqual(self._run_main(["test", "--full", "--force"], entry=combined)[1], [])
+        _, cmds = self._run_main(["test", "--full", "--here"], entry=combined, checks=3)
+        self.m_github.assert_not_called()
+        self.assertEqual(len(cmds), 1)
+        self.assertNotIn("kept_save", cmds[0])
+        self.assertIn("demand", cmds[0])
+        self.assertEqual(self.test_env["TW_NEED_SAVES"], "1")
+        self.m_record.assert_called_once_with("abc123", [])
+        self.assertEqual(self._run_main(["test", "--full", "--here"], passed=True)[1], [])
+
     def test_main_full_run_stamps_tested(self):
         full = [["cargo", "test", "--profile", "agent", "--features", "demand", "--lib", "--", "--test-threads=2"]]
         plain = [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]]
@@ -303,7 +353,7 @@ class TestPlanTests(unittest.TestCase):
         self.assertEqual(self._run_main(["test", "--full"], checks=3, worker="run-a")[1], plain)
         self.assertEqual(self._run_main(["test", "--full"], stamped=True, checks=0)[1], full)
         # T-5781: --full on a sim/ the full suite already passed on runs nothing, the check included
-        for done in ({"passed": True}, {"github": True}, {"stamped": True, "worker": "run-a"}):
+        for done in ({"passed": True}, {"github": True, "entry": {"saves": []}}, {"stamped": True, "worker": "run-a"}):
             m_write, cmds = self._run_main(["test", "--full"], checks=0, **done)
             m_write.assert_not_called()
             self.assertEqual(cmds, [])

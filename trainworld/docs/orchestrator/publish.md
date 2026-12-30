@@ -43,7 +43,7 @@ unfinished features players don't get.
    A source check that fails on the release branch isn't excused by the last release failing it too: say what a player would see, and
    bring over master's fix if one exists.
 2. Before smoke, start both checks early in the background from the maps root on the release commit on master.
-   Run `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (about 8 minutes) alongside
+   Run `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full --here` for a full local pass on the release simulation alongside
    `node trainworld/checks/held-saves.mjs` (all held saves, about 10 minutes). Use the main tree's WASM.
    Run `node trainworld/checks/agent-tree.mjs wasm` first if a rebuild is owed.
    Both checks block publish. File a fix task for a failure. For an approved change, use

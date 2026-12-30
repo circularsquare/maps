@@ -1458,10 +1458,10 @@ fn t6205_her_reopened_one_way_loop_lists_way_back_stops() {
 /// 1) every lit row of `line_platforms` is matched (`runs::matches_plat`) by some `line_visits` row;
 /// 2) every `made` stop is a `line_visits` row;
 /// 3) no two-way closed loop has an empty stored run 1 (path E).
-/// `python trainworld/tools/agent_cargo.py test t6205_real_saves_invariant_every_lit_platform_has_visit -- --ignored --nocapture`
+/// `python trainworld/tools/agent_cargo.py test t6205_real_saves_invariant_every_lit_platform_has_visit_kept_save -- --ignored --nocapture`
 #[test]
 #[ignore]
-fn t6205_real_saves_invariant_every_lit_platform_has_visit() {
+fn t6205_real_saves_invariant_every_lit_platform_has_visit_kept_save() {
     use crate::track::runs::{exact_closed, matches_plat, Pin, RunStop};
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let helsinki = std::env::var("T6205_SAVE")

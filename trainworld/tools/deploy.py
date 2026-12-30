@@ -200,7 +200,7 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
     dirty = git("status", "--porcelain", "--", "trainworld", cwd=app)
     if dirty and not allow_dirty:
         problems.append(f"{repo} has uncommitted trainworld changes; publish a build of a commit (the .tw-snap tree), or --allow-dirty")
-    if untested := master_tests.refusal(head, repo):
+    if untested := master_tests.refusal(head, repo, here=True):
         problems.append(untested)
     commit_t = int(git("log", "-1", "--format=%ct", cwd=app) or 0)
     built_t = os.path.getmtime(os.path.join(dist, "index.html"))

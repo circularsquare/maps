@@ -490,7 +490,7 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 - `landing-checks.mjs` selects the checks for a tree and supplies the commands for landing, briefs and resumes.
 - `lib/landing.mjs` tests a finished commit, decides when its checks still apply and verifies the simulation hash before publication.
 - `lib/master-tests.mjs` checks the landed simulation from its originating tree. While master is red only a fix may land in sim.
-  `tools/master_tests.py` records passes including GitHub runs (`.github/workflows/sim-tests.yml`). Both 8800 builds and releases require a full Rust test pass for the commit's simulation.
+  `tools/master_tests.py` records Rust runs by simulation content. Landings and 8800 builds require a full local pass or a GitHub (`.github/workflows/sim-tests.yml`) or cloud pass plus local `kept_save` tests on the same simulation. Releases require a full local pass (`agent_cargo.py test --full --here`).
 - `lib/chain.mjs` reserves the detached simulation worktree, stacks commits and locates a failing change by testing prefixes.
 - `overlap.mjs` finds which trees hold a changed file or named item (`path#fn`). It feeds launch refusals, landing blockers and the watch's clash and land-together lists. Use `#use` for imports, `#top` above the first item and `#*` for a whole file. Flat messages use `path#key`.
 - `snapbuild.cmd`, `snapbuild-frozen.cmd`: rebuilds 8800 keeping recent asset hashes (`tools/keep_assets.py`)

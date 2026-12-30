@@ -93,6 +93,89 @@ class MasterTests(unittest.TestCase):
             master_tests.record(self.first)
         self.assertEqual(self.state(), "untested")
 
+    def cloud_branch(self):
+        workflow = self.maps / master_tests.WORKFLOW_PATH
+        workflow.parent.mkdir(parents=True)
+        workflow.write_text("env:\n  RUST: 1.99.0\n", encoding="utf-8")
+        self.git("add", ".github")
+        self.git("commit", "-qm", "workflow")
+        self.git("remote", "add", "origin", ".")
+        self.git("checkout", "-qb", "claude/A")
+        self.second = self.land("two")
+        self.commit = self.git("rev-parse", "HEAD")
+
+    def cloud(self, **changes):
+        report = dict(passed=1750, without_demand=1400)
+        report.update(changes)
+        argv = ["cloud", self.commit]
+        for key, value in report.items():
+            argv.extend(["--" + key.replace("_", "-"), str(value)])
+        master_tests.main(argv)
+
+    def refused(self, **changes):
+        with mock.patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+            self.cloud(**changes)
+        self.assertEqual(error.exception.code, 2)
+        self.assertEqual(master_tests._results(), {})
+
+    def test_cloud_needs_local_saves_and_deployment_needs_local_full(self):
+        self.cloud_branch()
+        self.land("three")
+        self.cloud()
+        self.assertEqual(master_tests._results(), {self.second: {"elsewhere": []}})
+        self.assertEqual(self.state(), "untested")
+        self.assertEqual(master_tests.status(self.commit)["missing"], "saves")
+        self.assertIn("save tests here", master_tests.refusal(self.commit, self.maps))
+        master_tests.record(self.first, part="saves")
+        self.assertEqual(master_tests.needed(self.second), "saves")
+        master_tests.record(self.second, part="saves")
+        self.assertIsNone(master_tests.refusal(self.commit, self.maps))
+        self.assertIn("test --full --here", master_tests.refusal(self.commit, self.maps, here=True))
+        master_tests.record(self.second)
+        self.assertIsNone(master_tests.refusal(self.commit, self.maps, here=True))
+        self.assertEqual(master_tests._results()[self.second], {"elsewhere": [], "saves": [], "full": []})
+
+    def test_save_failure_beats_remote_pass_and_alerts_on_master(self):
+        master_tests.record(self.first, part="elsewhere")
+        master_tests.record(self.first, ["track::warsaw"], part="saves")
+        self.assertEqual(self.state(), "red")
+        self.assertIn("track::warsaw", self.sent.call_args.args[0])
+        master_tests.record(self.first, part="elsewhere")
+        self.assertEqual(master_tests.needed(self.first), "saves")
+        self.assertEqual(self.state(), "red")
+        master_tests.record(self.first, part="saves")
+        self.assertEqual(self.state(), "green")
+        master_tests.record(self.first, ["track::a"])
+        self.assertEqual(self.state(), "red")
+
+    def test_old_records_count_as_full(self):
+        for old, state in (([], "green"), (["track::a"], "red")):
+            with mock.patch.object(master_tests, "_results", return_value={self.first: old}):
+                self.assertEqual(master_tests.status(here=True)["state"], state)
+                self.assertEqual(self.state(), state)
+
+    def test_cloud_requires_orchestrator_and_full_passing_counts(self):
+        self.cloud_branch()
+        with mock.patch.object(master_tests.twpaths, "worker_run", return_value="worker"):
+            self.refused()
+        self.refused(passed=1749)
+        self.refused(without_demand=1399)
+        self.commit = "HEAD"
+        self.refused()
+
+    def test_cloud_refreshes_origin_and_ignores_other_branches(self):
+        self.cloud_branch()
+        self.git("fetch", "origin")
+        self.git("branch", "-m", "other")
+        self.refused()
+
+    def test_cloud_requires_masters_workflow(self):
+        self.cloud_branch()
+        (self.maps / master_tests.WORKFLOW_PATH).write_text("no tests", encoding="utf-8")
+        self.git("commit", "-qam", "changed")
+        self.commit = self.git("rev-parse", "HEAD")
+        self.refused()
+
     def test_only_a_success_on_github_on_the_same_sim_and_workflow_counts(self):
         workflow = self.maps / ".github" / "workflows" / master_tests.WORKFLOW
 
@@ -134,6 +217,9 @@ class MasterTests(unittest.TestCase):
             gh.side_effect = [json.dumps(r) for r in ([], [going], [going], [run(conclusion="failure"), run()])]
             self.assertTrue(master_tests.from_github(self.first))
             self.assertEqual(sleep.call_count, 3)
+        self.assertEqual(self.state(), "untested")
+        self.assertEqual(master_tests.needed(self.first), "saves")
+        master_tests.record(self.first, part="saves")
         self.assertEqual(self.state(), "green")
 
     def test_builds_need_a_passing_run(self):

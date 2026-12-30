@@ -455,7 +455,7 @@ fn a_line_set_otherwise_is_worked_out_again() {
 /// T-7316 (landing 1b): on `copied_city`, one stop click and one line delete read the same number of
 /// lines in `before_edit_lines` at 1 and 2 copies, and match the whole-path twin.
 #[test]
-fn t7237b_owed_work_reads_only_changed_lines() {
+fn t7237b_owed_work_reads_only_changed_lines_kept_save() {
     use crate::track::wasm::test_util::copied_city;
 
     let run_both = |copies: usize| -> Option<(u64, u64)> {
@@ -512,7 +512,7 @@ fn t7237b_owed_work_reads_only_changed_lines() {
 /// T-7313 (landing 2): on `copied_city`, the capacity questions of one stop click (`Capacity::resources_of_lines`) read
 /// the same number of list entries (repeats included) at 1 and 2 copies. What they answer is held to the whole pass in `Capacity::read_lines`.
 #[test]
-fn t7313_capacity_reads_follow_the_edit() {
+fn t7313_capacity_reads_follow_the_edit_kept_save() {
     use crate::track::wasm::test_util::copied_city;
 
     let read = |copies: usize| -> Option<u64> {
@@ -713,7 +713,7 @@ fn t7654_held_weekend_lines_run_their_own_headway_after_a_load() {
 /// were to the bit, both where one's round trip has moved since it was settled and on the first edit after a load, which
 /// makes the weekend service again; and the lines one stop click's settle walks are as many at 1 and 2 copies of a city.
 #[test]
-fn t7314_settle_leaves_other_lines_alone() {
+fn t7314_settle_leaves_other_lines_alone_kept_save() {
     use crate::track::params::HIGH;
     use crate::track::wasm::test_util::copied_city;
 

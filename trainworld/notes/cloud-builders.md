@@ -32,8 +32,9 @@ push and answers it.
   - It builds small and medium changes in `trainworld/sim` (or `pipeline/`) that tests alone can prove; more tasks come one at a time as messages.
   - Read `trainworld/CLAUDE.md` first; where it names tools for the Windows computer (agent_cargo.py, agent-tree.mjs, gates.mjs, 8800), use
     plain cargo and skip the rest.
-  - Install and pin rustc 1.99.0. In `trainworld/sim`: `cargo test --profile agent --lib`, and the same with `--features demand`; both once on the
-    untouched code first. 22 tests skip themselves there because data files are missing.
+  - Install and pin the Rust version in `.github/workflows/sim-tests.yml` (`RUST`). In `trainworld/sim`: `cargo test --profile agent --lib`, and the same with `--features demand`; both once on the
+    untouched code first. The `kept_save` tests skip all or part of their checks there because player saves are absent.
+  - Run both suites on the final commit. In the closing message give the pushed `claude/` branch, full tested commit hash, rustc version and passed and failed counts with and without demand separately.
   - Only the plan's files, tests, the doc section the plan names and one note `trainworld/notes/T-<id>.md` of at most 35 lines. No save files,
     no data runs, no requests to outside services other than cargo and git.
   - A test's expected result changes only when the plan says so; otherwise stop and say so.
@@ -49,7 +50,7 @@ push and answers it.
 - **It sees only GitHub**: a plan, check or review it needs is pushed first, or its points stand in the message.
 - **Its questions** stand at the end of its note.
 - **Taking the work**: a clean tree from master with its commits picked over, a review by Neon like any other build, then the usual landing.
-- **What it can't do, done here before the landing**: the 22 skipped tests (list in `notes/T-8064.md`), held saves, edit-work, a look in the game.
+- Record a passing report as in [landing](../docs/orchestrator/landing.md). As with GitHub, `agent_cargo.py test --full` completes it with the local save tests on that sim/. Held saves, edit-work and a look in the game still happen here when needed.
 
 ## What suits it
 

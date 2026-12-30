@@ -59,6 +59,10 @@ function scripts(main) {
     for (const [, rel] of text.matchAll(/from ['"](\.[^'"]+\.mjs)['"]/g)) copy(path.resolve(path.dirname(file), rel));
   }
   copy(path.join(checks, 'agent-tree.mjs'));
+  copy(path.join(checks, 'vite-config.mjs'));
+  write(main, 'trainworld/app/vite.config.mjs', 'export default {};');
+  write(main, 'trainworld/app/node_modules/vite/index.js', `const { pathToFileURL } = require('node:url');
+exports.resolveConfig = () => import(pathToFileURL('vite.config.mjs'));`);
   for (const tool of ['worker_models', 'twpaths', 'master_tests']) copy(path.join(checks, `../tools/${tool}.py`));
   for (const lib of ['shared_lock', 'checkout']) copy(path.join(checks, `../pipeline/${lib}.py`));
   write(main, 'trainworld/checks/finish.mjs', `import { main } from './agent-tree.mjs';
@@ -86,7 +90,7 @@ cmd = sys.argv[1]
 if cmd == 'check' and Path.cwd().name == os.getenv('FAIL_CHECK'):
     sys.exit(1)
 if cmd == 'test':
-    assert '--full' in sys.argv and Path.cwd().name != 'round-bench'
+    assert '--full' in sys.argv and '--force' in sys.argv and Path.cwd().name != 'round-bench'
     assert not (root / 'trainworld/data/work/landing.lock').exists() and not (root / '.tw-trees/round-bench.lock').exists()
     sim = lambda ref: subprocess.check_output(['git', 'rev-parse', ref + ':trainworld/sim'], text=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).strip()
     assert sim('HEAD') == sim('master')
@@ -95,7 +99,9 @@ if cmd == 'test':
         print(Path.cwd().name, *(archived.read_text().split() if archived.exists() else []), file=out)
     import master_tests
     failed = ['track::failure'] if os.getenv('FAIL_TESTS') else []
-    master_tests.record(sim('HEAD'), failed)
+    part = master_tests.needed(sim('HEAD'))
+    if part:
+        master_tests.record(sim('HEAD'), failed, part=part)
     sys.exit(1 if failed else 0)
 if cmd == 'wasm':
     sim = subprocess.check_output(['git', 'rev-parse', 'HEAD:trainworld/sim'], text=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).strip()
@@ -126,6 +132,15 @@ if (process.env.BAD_TYPES && fs.existsSync('../sim/t1')) process.exit(1);`);
 }
 
 const tested = main => fs.readFileSync(path.join(main, 'tested'), 'utf8').trim().split(/\r?\n/);
+
+test('the production config check fails when the app config throws', async t => {
+  const { main } = repo(t);
+  scripts(main);
+  write(main, 'trainworld/app/vite.config.mjs', 'throw Error("broken fixture config");');
+  const result = await runChild('fixture Vite config', process.execPath, ['trainworld/checks/vite-config.mjs'], { cwd: main });
+  assert.equal(result.code, 1, result.out);
+  assert.match(result.out, /Vite config failed: broken fixture config/);
+});
 
 function treeCommand(main, s, command, ...args) {
   return runChild('fixture ' + command, process.execPath, ['trainworld/checks/finish.mjs', command, s.name, ...args],
@@ -272,7 +287,7 @@ test('an unreadable record refuses a landing, and a failed run after one leaves 
   assert.equal(head(s.dir), head(main));
   assert.match(fs.readFileSync(path.join(main, 'sent'), 'utf8'), /track::failure/);
   assert.match(git(main, 'log', '-1', '--format=%s'), /Land t0/);
-  assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8')), { [simAt(main, 'master')]: ['track::failure'] });
+  assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8')), { [simAt(main, 'master')]: { full: ['track::failure'] } });
 
   const held = await treeCommand(main, s, 'remove');
   assert.equal(held.code, 1, held.out);
@@ -297,7 +312,21 @@ test('red master refuses the next sim/ landing until --fixes-master passes', asy
   const fixed = await land({}, '--fixes-master');
   assert.equal(fixed.code, 0, fixed.out);
   assert.match(fixed.out, /full Rust tests passed/);
-  assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8'))[simAt(main, 'master')], []);
+  assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8'))[simAt(main, 'master')], { full: [] });
+});
+
+test('a remote pass needs only the local save tests and no GitHub push', async t => {
+  const { main, s, land, record } = redRepo(t);
+  git(s.dir, 'add', 'trainworld/sim');
+  const sim = git(s.dir, 'write-tree', '--prefix=trainworld/sim');
+  fs.mkdirSync(path.dirname(record), { recursive: true });
+  fs.writeFileSync(record, JSON.stringify({ [sim]: { elsewhere: [] } }));
+  const result = await land({});
+  assert.equal(result.code, 0, result.out);
+  assert.doesNotMatch(result.out, /master not pushed/);
+  assert.match(result.out, /full Rust tests passed/);
+  assert.equal(simAt(main, 'master'), sim);
+  assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8'))[sim], { elsewhere: [], saves: [] });
 });
 
 for (const bad of [0, 1, 2]) test('finish sets aside t' + bad + ' and continues through archiving', async t => {

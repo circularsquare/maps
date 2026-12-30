@@ -2,7 +2,7 @@
 cores claimed in the ledger for the run and released after (not for `check`, below).
 Diagnosis workers may rerun only failing tests by full path (automatic --exact), at most three runs in total.
 
-    python trainworld/tools/agent_cargo.py [--tree <name>] test [--full] [--demand|--all-features] [--verbose|-v|-q|--quiet]
+    python trainworld/tools/agent_cargo.py [--tree <name>] test [--full [--here]] [--demand|--all-features] [--verbose|-v|-q|--quiet]
                                                    cargo test --profile agent --lib; with --features demand when
                                                    sim/src/demand, sim/src/shared or sim/Cargo.toml changed (or with
                                                    --demand/--all-features): that build holds every other test too;
@@ -12,9 +12,9 @@ Diagnosis workers may rerun only failing tests by full path (automatic --exact),
                                                    changed (changed_test_filters); the landing runs --full once it is on master.
                                                    --full runs `check` (below) before it claims cores; a filtered run doesn't: its own
                                                    build finds the same errors
-                                                   --full is skipped when it passed on this sim/ before: a worker's by its tree's stamp
-                                                   tw-sim-tested, others (the demand build, whatever changed) by master_tests.py's
-                                                   record or a pass on GitHub, which they wait for while it runs
+                                                   Workers reuse their own tw-sim-tested stamp. Other full runs need a local pass
+                                                   or a GitHub/cloud pass plus the save tests here, all on the same sim/.
+                                                   --full --here accepts only a full run here (for release).
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--save <path>] [--skip <name>] [--ignored] [--nocapture] [--secs N]
                                                    Astra runs a command with a bare -- inside the sandbox. Pass test flags directly.
                                                    a filtered run (names: letters, digits, _ and :: only)
@@ -1514,12 +1514,25 @@ def _run(cmd, rest):
         return _execute(cmd, rest, cleanup)
 
 
+SAVE_FILTER = "kept_save"
+MIN_SAVE_TESTS = 10
+
+
+def _local_run(sim, here):
+    if not sim:
+        return "full"
+    if twpaths.worker_run():
+        return None if stamp_matches(TESTED, sim) else "full"
+    return master_tests.needed(sim, here, wait_for_github=True)
+
+
 def _execute(cmd, rest, cleanup):
     landing = cmd == "landing-wasm"
     force_demand = False
     verbose = False
     cargo_args, harness = [], []
     tested_on = None
+    local_run = None
     if cmd == "test":
         diagnosis = twpaths.worker_diagnosis()
         force = "--force" in rest
@@ -1527,9 +1540,12 @@ def _execute(cmd, rest, cleanup):
             print("--force is the orchestrator's; a worker reports the blocker instead", file=sys.stderr)
             sys.exit(2)
         try:
-            opts = [a for a in rest if a not in ("--force", "--full")]
+            here = "--here" in rest
+            opts = [a for a in rest if a not in ("--force", "--full", "--here")]
             force_demand, verbose, cargo_args, harness, test_env = parse_test_opts(opts)
             full = "--full" in rest
+            if here and (not full or twpaths.worker_run() or harness):
+                raise ValueError("--here requires the orchestrator's unfiltered test --full")
             changed = sim_changed_files()
             if full and changed and os.environ.get(twpaths.WORKER_REVIEW):
                 raise ValueError('Full suite needs a review first. Report "Code written" and stop.')
@@ -1551,12 +1567,18 @@ def _execute(cmd, rest, cleanup):
             if "--exact" not in harness:
                 harness.append("--exact")
         else:
-            if full:
+            if full and run_covers(harness) == []:
                 tested_on = sim_tree()
-                if tested_on and (stamp_matches(TESTED, tested_on) if twpaths.worker_run()
-                                  else master_tests.passed(tested_on) or master_tests.from_github(tested_on)):
+                local_run = _local_run(tested_on, here)
+                if not local_run:
                     print("the full Rust tests (and the compile check before them) already passed on this sim/: not run again")
                     sys.exit(0)
+                if not twpaths.worker_run():
+                    test_env["TW_NEED_SAVES"] = "1"
+                if local_run == "saves":
+                    print("full run elsewhere passed; running the save tests here")
+                    harness.append(SAVE_FILTER)
+                    key = SAVE_FILTER
             elif key == "(changed)":
                 print("the tests of the modules this tree changed (the landing runs them all; --full here runs them all too)")
             _, refusal = rerun_gate(key, force)
@@ -1594,7 +1616,7 @@ def _execute(cmd, rest, cleanup):
         sys.exit(0)
     if cmd == "check":
         sys.exit(compile_check(rest))
-    if cmd == "test" and full and (rc := compile_check(command=_holder_cmd(cmd, rest))):
+    if cmd == "test" and full and local_run != "saves" and (rc := compile_check(command=_holder_cmd(cmd, rest))):
         print("compile errors (above): no test was built or run", file=sys.stderr)
         if still_on(tested_on):
             master_tests.record(tested_on, ["it does not compile"])
@@ -1637,6 +1659,12 @@ def _execute(cmd, rest, cleanup):
             print("compile errors (above): no test was run", file=sys.stderr)
             sys.exit(rc)
         all_failed = sorted(set(_FAILED_TEST.findall(combined)))
+        if not rc and local_run == "saves":
+            count = re.search(r"^test result: ok\. (\d+) passed", combined, re.M)
+            if not count or int(count[1]) < MIN_SAVE_TESTS:
+                rc = 1
+                all_failed = [f"expected at least {MIN_SAVE_TESTS} passing save tests"]
+                print(all_failed[0], file=sys.stderr)
         failed = all_failed[:20]
         times = {"compile_s": round(timing.compile_s, 2), "run_s": round(timing.run_s, 2)}
         log_run(runs_log(), key, rc, timing.compile_s + timing.run_s, failed, covers=run_covers(harness), wait_s=wait_s, base=base,
@@ -1651,10 +1679,14 @@ def _execute(cmd, rest, cleanup):
             ahead = note_refusal(entries + [rec], text)
             if ahead:
                 print("Note: " + ahead.replace("Not run: ", "", 1))
-        if full and run_covers(harness) == [] and still_on(tested_on):   # --ignored and --exact run only some of the suite
-            if rc == 0:
-                write_stamp(TESTED, tested_on)
-            master_tests.record(tested_on, (all_failed or ["no test named"]) if rc else [])
+        if local_run and still_on(tested_on):
+            failures = (all_failed or ["no test named"]) if rc else []
+            if local_run == "saves":
+                master_tests.record(tested_on, failures, part="saves")
+            else:
+                if rc == 0:
+                    write_stamp(TESTED, tested_on)
+                master_tests.record(tested_on, failures)
     elif cmd == "wasm" or landing:
         stamp = os.path.join(APP, "src", "wasm", ".sim-tree")
         if landing:

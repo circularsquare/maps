@@ -68,15 +68,19 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   `finish`, or name the run that passed on that exact code. Cover every module the change touches, even those the builder left out.
 - **A change to how lines, stops or saves work runs the full Rust tests before the merge** (Anita, 12-25: "can run all the tests before merging changes to those";
   twice that night the full run failed after a merge and held up every other landing), after the review. Once the tree has had its
-  last rebase, push its branch once (`git push origin tw/<name>`), then run `agent_cargo.py test --full` in it: that waits for GitHub's run of the
-  same sim/ and uses cores here only when GitHub gives no pass. After another rebase push under a new name
+  last rebase, push its branch once (`git push origin tw/<name>`) if it needs a first full run. Run `agent_cargo.py test --full` in the tree.
+  It completes a GitHub or cloud pass with the save tests here. Without a remote pass it runs the full suite here.
+  If a full run failed here on that same sim/, retry here immediately with the same command and skip the push. After another rebase push under a new name
   (`git push origin tw/<name>:refs/heads/tw/<name>-2`), never forced. When unsure whether a change is one of these, it is. Finished changes may be stacked in one tree's run. If master's sim/ moved meanwhile, run it again.
-- **A sim/ landing runs the full Rust tests after it is on master** (notes/T-7780.md), in its last tree, unless that exact sim/ already passed them, here or on
-  GitHub: `finish` pushes master to `tw/master-tests` and waits for GitHub's run first. Tasks, reports and the board are done by then. On success `finish` removes the tree as usual. On failure it prints the path and keeps the tree for repairs.
+- Before landing a change to any file `finish` uses, run `node --test trainworld/checks/chain.test.mjs` (about 5 minutes).
+- **A sim/ landing completes the Rust tests after it is on master** (notes/T-7780.md), in its last tree. A full pass here suffices. A GitHub or cloud pass needs the `kept_save` tests here on that exact sim/ too.
+  Read the cloud builder's report yourself. Check the pushed `claude/` branch, full commit, workflow Rust version and zero failures in both runs before recording
+  `venv/Scripts/python.exe trainworld/tools/master_tests.py cloud <commit> --passed <with-demand> --without-demand <without-demand>`.
+  `finish` pushes master to `tw/master-tests` for GitHub only for a first full run. Tasks, reports and the board are done by then. On success `finish` removes the tree as usual. On failure it prints the path and keeps the tree for repairs.
   A failure messages the main orchestrator, and while master
   has that sim/ no sim/ change lands but the fix, alone, with `--fixes-master`. After a `finish` that died, or a revert by hand to a sim/ that never
-  passed: `agent_cargo.py test --full` in the main tree. **Trees without sim/ changes land meanwhile**: take them out of a stack
-  that holds a sim/ tree and land them at once (12-30: six finished ones waited an hour for nothing).
+  passed: `agent_cargo.py test --full` in the main tree.
+- **Trees without sim/ changes land meanwhile.** Take them out of a stack that holds a sim/ tree and land them as soon as the preceding `finish` has committed.
 - **GitHub runs the full Rust tests at most 20 times a day** (New York time), counting every push of a `tw/` branch that touches sim/, refused and
   cancelled runs too. The limit is `MAX_RUNS_A_DAY` in `.github/workflows/sim-tests.yml` and changes only on Anita's word.
 - **Several simulation trees in one landing** (`--and`, up to four): hold the first for at most 30 minutes to collect others; app trees and a fix

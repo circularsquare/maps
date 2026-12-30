@@ -319,7 +319,7 @@ fn t7112_bypass_keeps_its_ways() {
 }
 
 #[test]
-fn t7112_ways_after_an_edit_match_a_reload() {
+fn t7112_ways_after_an_edit_match_a_reload_kept_save() {
     use crate::track::wasm::stubturn_tests::all_ways;
     use crate::track::wasm::test_util::{at_node, ends, free, node_near};
     let mut a = api();

@@ -65,7 +65,7 @@ fn counts(a: &TrackApi) -> [(&'static str, usize); 15] {
 
 #[test]
 #[ignore]
-fn copied_nyc_loads_at_x1_x2_x4() {
+fn copied_nyc_loads_at_x1_x2_x4_kept_save() {
     let (Some(x1), Some(x1_path)) = (copied_city(1), copied_city_path(1)) else { return };
     let x1_bytes = std::fs::metadata(&x1_path).expect("cached x1 save").len();
     println!("save-size x1: {x1_bytes} bytes ({})", x1_path.display());

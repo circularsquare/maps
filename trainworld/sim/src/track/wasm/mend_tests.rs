@@ -43,7 +43,7 @@ fn assert_ways_by_pos(before: &TrackApi, after: &TrackApi, skip: &[u32]) {
 }
 
 #[test]
-fn t7112_her_day55_turns_back_at_friesenstrasse() {
+fn t7112_her_day55_turns_back_at_friesenstrasse_kept_save() {
     use crate::track::net::path_edge;
     use crate::track::wasm::stubturn_tests::{all_ways, wrong_way};
     let Some((mut a, west, east)) = load_t7112_fixture("t7112-berlin-day-55.save") else { return };
@@ -69,7 +69,7 @@ fn t7112_her_day55_turns_back_at_friesenstrasse() {
 }
 
 #[test]
-fn t7112_her_day55_turns_without_her_crossover() {
+fn t7112_her_day55_turns_without_her_crossover_kept_save() {
     use crate::track::net::path_edge;
     use crate::track::wasm::stubturn_tests::{all_ways, wrong_way};
     let Some((mut a, west, east)) = load_t7112_fixture("t7112-berlin-day-55.save") else { return };
@@ -103,7 +103,7 @@ fn t7112_her_day55_turns_without_her_crossover() {
 }
 
 #[test]
-fn t7112_her_day56_gets_an_auto_crossover() {
+fn t7112_her_day56_gets_an_auto_crossover_kept_save() {
     use crate::track::net::path_edge;
     let Some((mut a, west, east)) = load_t7112_fixture("t7112-berlin-day-56.save") else { return };
     let before_singles: std::collections::HashSet<u32> = (0..a.w.net.edge_count() as u32)
@@ -139,7 +139,7 @@ fn t7112_her_day56_gets_an_auto_crossover() {
 }
 
 #[test]
-fn t7112_her_day56_crossover_changes_no_way() {
+fn t7112_her_day56_crossover_changes_no_way_kept_save() {
     use crate::track::net::path_edge;
     use crate::track::wasm::test_util::{at_node, ends};
     let Some((before, _, _)) = load_t7112_fixture("t7112-berlin-day-56.save") else { return };
@@ -795,7 +795,7 @@ fn city_saves() -> Vec<(&'static str, String)> {
 
 #[test]
 #[ignore]
-fn t6592_real_saves_two_track_strokes() {
+fn t6592_real_saves_two_track_strokes_kept_save() {
     use super::polylines::{crossover_spans, mid_chainages, neighbouring_tracks, same_window, LINE_PAIR, LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE};
     use crate::track::params::PAIR_COVER_M;
     use crate::track::drawn::SAME_S;
@@ -975,7 +975,7 @@ fn t6431_boblovespi_joins_meet() {
 
 #[test]
 #[ignore]
-fn t6416_her_niigata_parallel_tracks_cross_nothing() {
+fn t6416_her_niigata_parallel_tracks_cross_nothing_kept_save() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let path = std::env::var("T6416_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6416/fetched/trainsworld-niigata-day-5.save"));
     for (name, path) in [("Niigata", path)].into_iter().chain(city_saves()) {
@@ -1422,7 +1422,7 @@ fn t7155_her_tashkent_line2_loads_joined() {
 }
 
 #[test]
-fn t7118_her_warsaw_joints_heal_on_load() {
+fn t7118_her_warsaw_joints_heal_on_load_kept_save() {
     use crate::track::tracks::Join;
     let Some((level, raw)) = load_fixture_save("t7118-warsaw-day-357.save") else { return };
     let mut healed = TrackApi::new(21.0, 52.23, true);
@@ -1573,7 +1573,7 @@ fn cut_singles_join_on_load() {
 }
 
 #[test]
-fn t7209_her_legionowo_split_joins_on_load() {
+fn t7209_her_legionowo_split_joins_on_load_kept_save() {
     cut_singles_join_on_load();
     let Some((level, raw)) = load_fixture_save("t7209-warsaw-day-378.save") else { return };
     let mut healed = TrackApi::new(21.0, 52.23, true);
@@ -1823,7 +1823,7 @@ fn t7181_weik_one_way_marks_survive_play() {
 
 #[test]
 #[ignore]
-fn t7261_her_sao_paulo_hairpin() {
+fn t7261_her_sao_paulo_hairpin_kept_save() {
     use crate::track::geom::{self, GeomIssue};
     use crate::track::net::Issue;
     let sp_path = std::env::var("T7261_SAVE").unwrap_or_else(|_| {

@@ -475,11 +475,14 @@ fn artifacts_dir() -> std::path::PathBuf {
     manifest.join("..").join("..").join("artifacts").join("trainworld")
 }
 
-/// A test save from `artifacts/trainworld/saves/`, which is untracked: `None` (the test skips) on a checkout without the
-/// folder, and a panic when the folder is there but the save is not, so a lost or mistyped one fails.
+/// Remote runs lack the untracked saves. The local follow-up selects every caller by test name.
 pub(crate) fn kept_save(file: &str) -> Option<std::path::PathBuf> {
+    let thread = std::thread::current();
+    let name = thread.name().expect("load the save before starting an unnamed thread");
+    assert!(name == "main" || name.contains("kept_save"), "include kept_save in the test name: {name}");
     let dir = artifacts_dir().join("saves");
     if !dir.is_dir() {
+        assert!(std::env::var_os("TW_NEED_SAVES").is_none(), "missing save folder {}", dir.display());
         eprintln!("skipped: no artifacts/trainworld/saves");
         return None;
     }
