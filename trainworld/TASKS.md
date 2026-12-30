@@ -422,6 +422,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8427 [P4] {L:cleanup} {waits:T-8204 (renderer.ts)} Old pointer shortcut and second arrow sampler go
   - Context: Neon's search of 12-30: the stationReach pre-check (the station index does its work since) and two older samplers for one way arrows beside sampleOneWayTracks. About 190 lines in app/src/map. Plan in notes.
   - Goal: Stations are picked and one way arrows drawn by one piece of code each, with nothing a player could see
+- T-8431 [P3] {L:workflow} A brief's test budget fits what its plan asks for
+  - Context: Three builders stopped on 12-30 (T-8282, T-8287, T-8428): the plan asked for one game run, and brief.py gave the tooling budget, which forbids any. brief.py picks the kind from the files alone.
+  - Goal: brief.py gives a budget that allows the runs its plan names, or refuses to start and says which --kind to pass
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
