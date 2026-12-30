@@ -11,13 +11,24 @@ const MAX_WORDS = 30;
 export const MAX_TESTS = 5;
 export const wordCount = (text) => (text.match(/\S+/g) ?? []).length;
 
-const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-const rowId = line => /^\|\s*([RED]\d+)\s*\|/.exec(line)?.[1];
+// What a rules page's reading depends on: its ids, the file kinds its cells name, and where a named file may be.
+// The functions below read track's page unless given another (demand-rules.mjs).
+const TRACK_PAGE = {
+  id: /^\|\s*([RED]\d+)\s*\|/,
+  file: /\.(rs|mjs|tsx?)$/,
+  places: (root, name) => name === 'walk.mjs' ? [path.join(root, 'checks', 'walk.mjs')]
+    : name.startsWith('checks/') ? [path.join(root, name)]
+      : name.startsWith('app/') ? [path.join(root, 'app', 'src', name.slice(4)), path.join(root, name)]
+        : [path.join(root, 'sim', 'src', 'track', name)],
+};
 
-export function parseDoc(text) {
+const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+const rowId = (line, page = TRACK_PAGE) => page.id.exec(line)?.[1];
+
+export function parseDoc(text, page) {
   const rows = [];
   for (const line of text.split(/\r?\n/)) {
-    const id = rowId(line);
+    const id = rowId(line, page);
     if (!id) continue;
     const [, rule = '', kind = '', code = '', check = ''] = cells(line);
     rows.push({ id, rule, kind, code, check });
@@ -50,7 +61,7 @@ export function mergeRuleRows(text, conflict, stages) {
     if (line !== undefined) merged.set(id, line);
   }
 
-  const ids = block => block.split(/\r?\n/).slice(0, -1).map(rowId);
+  const ids = block => block.split(/\r?\n/).slice(0, -1).map(line => rowId(line));
   const out = text.replace(conflict, (whole, left, ancestor, right) => {
     const a = ids(left), b = ids(right);
     if (a.includes(undefined) || b.includes(undefined) || ids(ancestor ?? '').includes(undefined)) return whole;
@@ -116,20 +127,16 @@ export function rowIssues(rows) {
   return out;
 }
 
-function resolveFile(root, name) {
-  const cand = name === 'walk.mjs' ? [path.join(root, 'checks', 'walk.mjs')]
-    : name.startsWith('checks/') ? [path.join(root, name)]
-      : name.startsWith('app/') ? [path.join(root, 'app', 'src', name.slice(4)), path.join(root, name)]
-        : [path.join(root, 'sim', 'src', 'track', name)];
-  return cand.find((f) => fs.existsSync(f) && fs.statSync(f).isFile()) ?? null;
+function resolveFile(root, name, page = TRACK_PAGE) {
+  return page.places(root, name).find((f) => fs.existsSync(f) && fs.statSync(f).isFile()) ?? null;
 }
 
 // Backticked tokens: a name with a file extension starts a file; later tokens are symbols looked up in it (every `::` part).
-function tokens(cell) {
+function tokens(cell, page = TRACK_PAGE) {
   const groups = [];
   for (const m of cell.matchAll(/`([^`]+)`|\bwalk\.mjs\b/g)) {
     const tok = m[1] ?? m[0];
-    if (/\.(rs|mjs|tsx?)$/.test(tok)) groups.push({ file: tok, names: [] });
+    if (page.file.test(tok)) groups.push({ file: tok, names: [] });
     else groups.at(-1)?.names.push(tok);
   }
   return groups;
@@ -142,7 +149,7 @@ export function checkNames(cell) {
 // A lifetime has no closing quote. Only consume a single character or escape between apostrophes.
 export const RUST_QUOTED = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\(?:x\w\w|u\{[\da-f_]+\}|.)|[^'\\\n])'/giu;
 
-function testNames(text) {
+export function testNames(text) {
   // Preserve offsets so the original comment can be read above the attributes.
   const code = text.replace(RUST_QUOTED, s => ' '.repeat(s.length));
   return Array.from(code.matchAll(/#\s*\[\s*test\s*\]\s*(?:#\s*\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)/g),
@@ -220,26 +227,24 @@ export function codeFiles(rows, root = TW) {
   return [...referencedFiles(rows, root, 'code')];
 }
 
-function linksIn(root, id, cell, label) {
-  if (cell.includes('(target: T-') || /^(none yet|)$/.test(cell)) return [];
-  const bad = [];
-  for (const { file: ref, names } of tokens(cell)) {
-    const file = resolveFile(root, ref);
-    if (!file) {
-      bad.push(`${id}: ${label} file ${ref} not found`);
-      continue;
-    }
-    const text = fs.readFileSync(file, 'utf8');
-    for (const tok of names) {
-      const missing = tok.split('::').find((p) => !new RegExp(`\\b${p.replace(/[^\w]/g, '\\$&')}\\b`).test(text));
-      if (missing !== undefined) bad.push(`${id}: ${label} symbol ${tok} not in ${path.basename(file)}`);
-    }
-  }
-  return bad;
+/** A cell's files as found (`text` null for one that isn't there), each with its names and whether the text has every part of them. */
+export function cellLinks(root, cell, page) {
+  return tokens(cell, page).map(({ file: ref, names }) => {
+    const file = resolveFile(root, ref, page);
+    const text = file && fs.readFileSync(file, 'utf8');
+    const found = (name) => text != null && name.split('::').every((p) => new RegExp(`\\b${p.replace(/[^\w]/g, '\\$&')}\\b`).test(text));
+    return { ref, file, text, names: names.map((name) => ({ name, found: found(name) })) };
+  });
 }
 
-export function brokenLinks(rows, root = TW) {
-  return rows.flatMap((r) => [...linksIn(root, r.id, r.code, 'Code'), ...linksIn(root, r.id, r.check, 'Check')]);
+function linksIn(root, id, cell, label, page) {
+  if (cell.includes('(target: T-') || /^(none yet|)$/.test(cell)) return [];
+  return cellLinks(root, cell, page).flatMap(({ ref, file, names }) => !file ? [`${id}: ${label} file ${ref} not found`]
+    : names.filter((n) => !n.found).map(({ name }) => `${id}: ${label} symbol ${name} not in ${path.basename(file)}`));
+}
+
+export function brokenLinks(rows, root = TW, page) {
+  return rows.flatMap((r) => [...linksIn(root, r.id, r.code, 'Code', page), ...linksIn(root, r.id, r.check, 'Check', page)]);
 }
 
 export function checkDoc(text, root = TW) {

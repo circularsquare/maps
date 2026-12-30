@@ -33,7 +33,7 @@ export const borderText = (v: number) => (!Number.isFinite(v) ? "–" : `${v >= 
 
 /** The commutes' factor across a border today (pipeline/borders.json) */
 const commuteFactor = (key: string) => REGISTRY.market.national?.pairs[key] ?? REGISTRY.market.national?.default ?? 0.05;
-function ratioOf(key: string, v: number, s: BorderSums): BorderRatio {
+export function ratioOf(key: string, v: number, s: BorderSums): BorderRatio {
   const own = borderShare(key, s);
   const k = own > 0 ? v / own : 1;
   const atMost = (f: number) => v >= 1 ? 1 / f : Math.min(k, 1 / f);
