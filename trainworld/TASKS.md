@@ -99,9 +99,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
   - Other: also from T-3346: weekend rows with their own hours, weekend-only lines and the board's weekday/weekend tabs (half built, notes/T-3346.md and artifacts/trainworld/tt2-unported-2026-11-19.patch), reusing GabrielMoraez's PR 13, credited
-- T-3572 [P4] {L:accounts-server} {waits:cleared, in the app round} Money and costs much higher on another device
-  - Context: Player report (Japanese, via your pad 2026-11-17): "別の端末で自分のアカウントにログインした際に資金がとても多くなり、建設費もとても高くなってしまうバグが発生しています。" (signing in on another device, their money became very large and building costs very high). Reach guess: players who switch devices; a currency shown differently per device. You, 2026-11-17: "we can store currency in save i guess yeah. but like p4 can do whenever".
-  - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
 
 ## Interface
 - T-3729 [P4] {L:steam} Steam store page
@@ -410,6 +407,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8417 [P2] {L:track-rework} A stop click keeps the track you moved
   - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
   - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
+- T-8419 [P2] {L:track-rework} {after:T-8370} A Terminal where two double tracks meet reaches every platform
+  - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
+  - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
+- T-8420 [P3] {L:track-rework} {after:T-8419} Crossovers an earlier click left over come off again
+  - Context: From T-8379's count, scenes 16, 17 and 19: with six platforms clicked one at a time, the first unbuilt crossover stays though the later two serve all six. lay_used looks only at the crossovers of the same click. Track lead plans it from T-8419's count
+  - Goal: Platforms clicked one at a time get no more unbuilt crossovers than they need
 - T-8418 [P2] {L:edit-speed} Making long lines' track one way doesn't freeze the hover
   - Context: On player-big, pointing at the middle piece of the longest or busiest line with the one way tool runs a search of 1.1 million states, 27 G of work, about 5 to 6 s. Seen while counting T-8413 (notes/T-8413.md).
   - Goal: That hover costs no more than others on the same line
@@ -528,7 +531,7 @@ Short fields; the full context is in each task's notes file.
 - T-8228 [P4] {L:world-rebuild} The water check ignores rivers a big zone can't keep
   - Context: The gate samples water polygons from 80 m across, but zones with a 50 m water mask keep nothing under 100 m wide. Kapit was parked for four 80 m river stretches (T-8162) and let through by hand. Sample only polygons wider than the mask's own min_width_m.
   - Goal: No zone is parked for water its mask can't hold.
-- T-7248 [P4] {L:small-fixes} {waits:two mends from its review} The real network ghost follows the pointer while it moves (taking, 2026-12-30, agent t7248)
+- T-7248 [P4] {L:small-fixes} {waits:cleared, in the next app round} The real network ghost follows the pointer while it moves
   - Context: Street and real-route ghosts no longer wait on calculating (T-6772, 12-18). Left: with Snap to real world network on, the ghost stands still until the pointer has rested 0.12 s, then jumps.
   - Goal: The ghost shows the newest route found while the pointer moves
 - T-8077 [P4] {L:small-fixes} {waits:T-3572 on master, same files; plan checked} Unused testing options leave the page address
