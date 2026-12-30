@@ -1,5 +1,26 @@
 # T-7193 plan: where both stop, the slower line takes the passing track
 
+## The landing round on stack105 (track lead, 12-30; wins over the marks below)
+
+**Hold the landing for one small mend. Both missed marks were my counters' fault, but looking into them turned up a real fault they don't show.**
+
+- **The fault: a fast line goes in to a track that isn't free.** At Krakow Glowny (Poland, day 15922) lines 1 and 2 stood on the outer tracks, apart from the lines that end there. They moved in, onto the platforms where eight lines turn round. Those eight can't
+  leave: their platforms are a Terminal's list, and `move_stops` moves only Auto stops without one. So lines 1 and 2 lost 3.5% and 3.3% of their trains. My count (`e279.py`) skips lines at their last station, so it said nothing. With them in
+  (`e304.py`): 29 pairs at 10 stations, on 4 of 37 saves, that stood apart before; T1A (line 42) is in it twice.
+- **The rule:** a line goes in to the inner track only when every slower line there can leave it. Lines that end there count as slower, as they already do in `rank`.
+- **The change, in `outer_plat_ops`:** before a line gets its inward aim at a way, look at the users that aren't `fastest` and stop there. If one stands on `inner`, or has `inner` in its platform list, and can't be moved, nobody gets an inward aim at that way. `slower`
+  then finds the outer track taken and gets none either, which `outside` gives already. "Can be moved" is what `move_stops` asks today (Auto, no list, no waypoint on that track): one function for both, no second copy.
+- **Tests:** a Terminal with passing tracks, two lines ending on the inner pair with both platforms in their list, a through-running line stopping on the outer track: nothing moves. The same with one Auto line of the slower kind on the inner track instead: both swap, as today.
+- **Not covered, and fine:** the slower line may be free to leave, but the search finds no way to the outer track. Palos de la Frontera is one: there Line 2 would have to run 10 to 22 km further. The faster line stays in and shares. That
+  is the 2 joined pairs. Neither line loses trains there (2.19 and 2.99 an hour, before and after). No third round for it.
+
+**The other mark was wrong: 187 shared ways aren't 187 faults.** `e281` doesn't see lines that run through without stopping. With them counted on both runs (`e300.mjs`, 261 shared ways on the saves it reached): 239 are right, since a third line runs through and every
+stopping line belongs on the passing track; 21 would send a line another way (over 100 m longer or shorter); 1 is Palos. na-883's rise from 20 to 28 is the same: Mexico (156) runs through Zona CAPU and its neighbours, so Guadalajara joins America on the passing track.
+
+**Marks for the next round:** `e304.py <new tag> <old tag>`: "other ends here" 0. `e279.py`: joined at most the 2 at Palos. Krakow's lines 1 and 2 back at 4.02 and 3.20 trains an hour. `e281` is dropped.
+
+**Lines over 1% fewer trains:** 62 (-1.1%), 63 (-3.4%) and sandbox 18 (-2.2%) are accepted: over the 37 saves the trains an hour come out the same (10,162.8 to 10,162.2). 1, 2 and 42 I look at again after the mend.
+
 **Call made mid-build, 12-29 20:31 (orchestrator, answering t7193's question 1):** Go on as you recommend: the focused tests, compile check and gates now, no rebase. Leave both edit-work counts and the full Rust run for the landing and list them under Left. In place of the counts, say by reading what an edit now does more or less than before on a big network. Question: "T-7193 WASM built but edit-work typical exited before counting because master app advanced. The suggested agent-tree rebase commits dirty work, forbidden here. Should I continue with the focused test and check now, leaving both counts for after orchestrator rebase, or stop for rebase now? I recommend continuing to the code-written checkpoint to get a reviewable test."
 
 **Call made mid-build, 12-29 21:03 (orchestrator, answering t7193's question 2):** Do as you recommend: the compile check, then report Code written. Put the focused test's exact command under Left; I run it with first place in the queue while the review reads the diff. Question: "The focused t7193_slower_line_takes_the_passing_track test timed out after 1800 seconds waiting for 2 cores, no build or test. Gates green. Should I retry the same filtered command or do the unclaimed agent_cargo.py check and report Code written for review now? I recommend the latter given the queue."
