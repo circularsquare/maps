@@ -100,9 +100,12 @@ Budget row: App logic (typecheck + 1 game run showing the change; no benchmarks)
 Estimate: 90 min, Astra. T-8382, a smaller change to the same files, took 2 h 35 min from launch to landing against a plan of 60.
 
 ## Production files
+- `trainworld/app/src/workers/demandWorkerQuery.ts`
+- `trainworld/app/src/map/demandHover.ts`
+- `trainworld/app/src/workers/demandClientPacks.ts`
 - `trainworld/app/src/map/travelState.ts#travelTarget#travelStatus#travelPin#watchTravel#travelGradient#travelMarks#travelNote`
 - `trainworld/app/src/map/travelTime.ts#placeTravelPin#travelPointer#picture#startTravelTime`
-- `trainworld/app/src/map/hoverRest.ts#REST_MS`
+- `trainworld/app/src/map/hoverRest.ts`
 - `trainworld/app/src/main.ts#hoverMap` (and the map's click listener)
 - `trainworld/app/src/workers/demandWorkerTravel.ts#cache#project#travelArea#clearTravel`
 - `trainworld/app/src/ui/DemandSelector.tsx#MapTopLeft#TravelButton`
@@ -122,3 +125,9 @@ VERDICT: simplest
 ## Settled by the orchestrator (12-30)
 - With a mouse the legend says "Click map to pin a point", the track tool's own words: Anita named that tool as the model.
 - On a phone the map starts without a pin.
+- **After the check (T-8482-check.md): build its section 6 as written, with these choices.**
+  - Leaving a city whose pack is still downloading updates `packs.travelCity` and frees the next question; only one `travel_cells` runs at a time.
+  - The pin and its marker move when the pinned spot's picture arrives, and "Updating travel times" shows at once on a click. The same area skip is for hover only.
+  - While the tool is on: no "to the pin" text without a pin, no lower finders over water, no resting hover list, and leaving the map clears the note and the bar's marker.
+  - `demandWorkerQuery.ts` passes `msg.version` on. One text key for the pin hint, with mouse and touch forms.
+
