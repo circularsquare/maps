@@ -8,14 +8,6 @@
     "role": "main"
   },
   {
-    "id": "a-2026-12-30-21",
-    "title": "One hour limit as a track rule",
-    "text": "T-8418, new rule: 'No train reaches its next stop over an hour later than by the quickest track, either direction, unless a waypoint sends it; a line with no other way stops.' Her yes of 12-30 (a-2026-12-30-12) was for making track one way; it would also hold when a line is drawn or extended and when an old save is repaired on opening.",
-    "since": "2026-12-30",
-    "by": "orch11",
-    "role": "main"
-  },
-  {
     "id": "a-2026-12-30-22",
     "title": "Test terminals again on 8800 (T-8370 is in)",
     "text": "At Sunnyside Gardens 2 in your New York test game: click each platform's turn back sign for Line 2 alone, then several; delete the extra crossovers and do it again; then a new Terminal on a double track that widens. Trains should turn at the platform you light, with at most one new crossover before the track widens. Not in yet: both signs together (T-8371), two double tracks meeting (T-8419), click order (T-8420).",
@@ -41,6 +33,14 @@
     "id": "a-2026-12-30-25",
     "title": "First loading screen white in the dark theme too?",
     "text": "T-8439. The first loading screen is the big logo on white. In the dark theme it is white too, then cuts to the dark menu. Alternative: a dark screen for people on the dark theme. Pictures in artifacts/trainworld/scratch/looks133 (1-first-light.png, 3-menu-dark.png).",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-26",
+    "title": "One hour limit as a track rule, loops exempt",
+    "text": "T-8418, R123. Her yes (a-2026-12-30-12) was about making track one way; it would also hold when drawing or extending a line and when an old save is repaired on opening. Wording: Unless a loop or waypoint sends it, no train reaches its next stop over an hour later than by the quickest track, either direction; lines with no other way stop.",
     "since": "2026-12-30",
     "by": "orch11",
     "role": "main"
