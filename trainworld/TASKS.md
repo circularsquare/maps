@@ -492,7 +492,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8384 [P4] {L:edit-speed} Removing stops prices Sao Paulo's line 17 right first time
   - Context: T-8021, 12-29: on Sao Paulo day 925 ten stop removals on line 17 have a stored price 1.2 s off its search (1150.53 against 1151.74 s) and no other switch fits, so the cause is another one than T-8021's. Players see nothing; only our own check. notes/T-8021.md.
   - Goal: The two prices agree there without relaxing assert_price, or the difference is shown harmless
-- T-8388 [P3] {L:track-rework} Removing all stops of a running line shows an error (taking, 2026-12-29, agent t8388)
+- T-8388 [P3] {L:track-rework} {waits:reviewed, goes in with the next sim round} Removing all stops of a running line shows an error
   - Context: Seen on looks2 12-29 (not checked on master): Edit stops with Use exact stops, all stops of a running line removed: '[invariant] line.empty-run: running with 1 stops and 0 path entries'. The sim still calls a one stop line running.
   - Goal: A line with fewer than two stops isn't running, in either stops mode, and no error shows
 - T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money
