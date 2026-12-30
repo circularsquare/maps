@@ -255,7 +255,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Goal Track 8 is 120 rules since 12-29 (hers: 'ok i think we can just set goal to 120'), counting each except and unless. 123 once T-8179's stack and T-8272 are in, 118 after T-7911, T-8174, T-8176 and T-8177, so nothing more to find.
   - Goal: docs/track-rules.md counts 120 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
-- T-6660 [P4] {L:track-rework} {goal:T9} {waits:T-8183 part 2 on master; Anita said yes (a-2026-12-30-4), with merge 1 of T-6334-merges.md} No refusal near the end of a track piece
+- T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
 - T-7911 [P1] {L:track-rework} {waits:T-8370, then Anita plays it on 8800} Terminals work the way players expect
@@ -357,7 +357,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
-- T-8417 [P2] {L:track-rework} {waits:T-8183 part 2 on master first, it builds on that code} A stop click keeps the track you moved (taking, 2026-12-30, agent t8417)
+- T-8417 [P2] {L:track-rework} {waits:T-8183 part 2 on master first, it builds on that code} A stop click keeps the track you moved
   - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
   - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
 - T-8419 [P2] {L:track-rework} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
@@ -396,7 +396,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8457 [P2] {L:small-fixes} The first loading screen is dark in the dark theme
   - Context: Anita 12-30: 'yeah dark fine prob.' T-8439 made the first screen the big logo on white for everyone. The theme is known before the app loads only if index.html reads the stored setting (and the system's, for a new player) in its own small script. The logo's white train windows and outline have to work on dark.
   - Goal: With the dark theme on, opening the game never flashes white, and the logo stays where it is
-- T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from (taking, 2026-12-30, agent t8458)
+- T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from
   - Context: Anita 12-30: a refused change should say why in the schedule panel, not bottom left behind the darkened map. The line crowding and advanced fares windows hide theirs the same way, and a refused undo there says nothing at all. Second half of T-8454's plan, on its own.
   - Goal: Any refused edit made in one of the three windows shows its reason in that window
 - T-8461 [P2] {L:timetables} Exact has a train count for each way
@@ -431,7 +431,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8427 [P4] {L:cleanup} {waits:T-8443 on master (same arrow file)} Old pointer shortcut and second arrow sampler go
   - Context: Neon's search of 12-30: the stationReach pre-check (the station index does its work since) and two older samplers for one way arrows beside sampleOneWayTracks. About 190 lines in app/src/map. Plan in notes.
   - Goal: Stations are picked and one way arrows drawn by one piece of code each, with nothing a player could see
-- T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing
+- T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing (taking, 2026-12-30, agent t8452)
   - Context: 12-30: cloud A ran the full Rust tests on the exact commit, and finish ran them here again (20 minutes, 2 cores). A command of master_tests.py for the orchestrator only: commit, counts; refused unless the commit is on origin on a claude/ branch. The cloud must run Rust 1.99.0 as we do.
   - Goal: A landing whose sim/ passed at a cloud builder makes no second full run, and the record says who ran it
 - T-8453 [P3] {L:workflow} The landings test on files Rust reads fails on master

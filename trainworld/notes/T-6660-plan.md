@@ -53,6 +53,16 @@ Why 5 m exists: a cut right beside a corner leaves no room for its curve (`cut_l
 - **Proof:** those rows (hover equals click, undo and redo exact, placed rails still), `agent_cargo.py test --full`, typecheck, one zoomed-in game run with a point and a crossover near a joint, one screenshot. **Edit time:** about none (one lookup on the clicked piece per end); one `edit-work.mjs` count, typical then big.
 - **One landing**, as the text can go only with the last refusal. After T-8370, then T-8183 part 2 (tree t8183b: other functions of `wasm/move_plan.rs`, `net/paths.rs`, `wasm/links.rs`; its cloud branch also `route.rs`, `draw.rs`, `edits.rs`). T-4248 adds a line to `add_point` and changes one in `split_joint_with`: the second to land rebases. T-8203 (`net.rs#LineData`, `paths.rs#edit_from`) shares files, no function. T-7193 shares only the docs.
 
+## From the check (12-30, notes/T-6660-check.md)
+- **Built alone, without merge 1 of T-6334-merges.md.** That merge would slide a new station when clicked near a junction, which Anita refused on 12-08 (a-2026-12-08-1).
+- T-8370 and T-8183 part 2 are on master: build from master, whatever the lines above say about a branch.
+- `wasm/manual_crossover.rs`: with the first check gone, `split_joint` still answers `CutRoom`; map it to `NoRoomForCrossover`.
+- `toolPoint.ts`: the hover snaps to the piece's planned junctions partway along it too, as the click does.
+- One more test row: a crossover at a loose end on under 10.2 m of track gives `NoRoomForCrossover`.
+- `changelog.py add` takes `--area track`. If the zoomed in game run doesn't reproduce the refusal in two tries, stop trying and report it.
+- T-8417's tree changes `net/move_plan.rs`, `wasm/crossovers.rs` and `wasm/links.rs`: leave those alone.
+- The computer is full: write everything first, then compile with `--min 2`. An Opus review follows; the full Rust suite is the landing's.
+
 ## Production files
 - trainworld/sim/src/track/net/paths.rs#joint#cut_spot#point_near#stretch_plan, trainworld/sim/src/track/net.rs#Issue, trainworld/sim/src/track/net/xo_room.rs#split_point_ok, trainworld/sim/src/track/wasm.rs#issue_kind
 - trainworld/sim/src/track/wasm/edits.rs#add_point, trainworld/sim/src/track/wasm/move_plan.rs#add_point_move_plan, trainworld/sim/src/track/wasm/move_draw.rs#laid_ops, trainworld/sim/src/track/wasm/draw.rs#cut_at#resolve
