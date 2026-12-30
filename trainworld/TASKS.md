@@ -261,7 +261,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-8209 [P2] {L:track-simplify} {waits:built, in review} A stop or waypoint goes exactly where it was clicked
+- T-8209 [P2] {L:track-simplify} {waits:cleared, in the next app round} A stop or waypoint goes exactly where it was clicked
   - Context: Anita 12-28: 'there should be no exceptions to like exact mode clicking a waypoint or stop, it should go exactly where u click.' Three clicks break it: Add a stop after beside the circles, the same on a circle without Exact stops, and a waypoint on a platform circle. notes/T-8209-plan.md, checked; R25's wording has her yes.
   - Goal: With Exact stops on, a click lands on the platform or track clicked, or is refused with its reason
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
@@ -413,7 +413,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8418 [P2] {L:edit-speed} Making long lines' track one way doesn't freeze the hover
   - Context: On player-big, pointing at the middle piece of the longest or busiest line with the one way tool runs a search of 1.1 million states, 27 G of work, about 5 to 6 s. Seen while counting T-8413 (notes/T-8413.md).
   - Goal: That hover costs no more than others on the same line
-- T-8421 [P3] {L:map-look} A bus on a tram street shows in the schematic
+- T-8421 [P3] {L:map-look} A bus on a tram street shows in the schematic (taking, 2026-12-30, agent t8421)
   - Context: Look at 28acddf97, 12-30: in Rome's real network a bus on Viale Trastevere, 1.4 km along trams 3 and 8, shows as one short dash; T-5987 draws buses beside rail lines but not here. Pictures scratch/looks8800-1230b/schematic.png and bus-map.png.
   - Goal: The whole bus line shows beside the trams, as it does beside a train line
 
