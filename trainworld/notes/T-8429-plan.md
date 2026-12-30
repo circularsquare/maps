@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-30 08:00 (orchestrator, to t8429):** Good. An Opus review runs beside you; its points come as a message. Your part: gates, the demand crate's full Rust tests (agent_cargo.py test demand), and the loads hash of player-typical with --market against master: the same to the digit. World data's pack check is another task (T-8430); keep out of pipeline/. Then report done.
 
+**Call made mid-build, 12-30 08:01 (orchestrator, answering t8429's question 1):** Skip the figure diff: the landing runs it against master with the save's market, as CLAUDE.md's budget says; my note asked too much. Finish the gates and the demand tests, take the review's points if any come, then report done. Question: "The figures tool requires a comma-separated list after --market and the brief restricts builds to this tree. Can you supply the master loads and market loads hashes and matching market IDs and rounds, or run master alongside me? I suggest the six open city IDs on --player typical with --rounds 3 so both runs exercise its local market."
+
 From notes/T-8428-diagnosis.md, fix 2 (read "Cause" and "What is lost" there first). When one market pack names a place or zone that isn't there, `build.rs` returns an error for the whole set, so every pack that arrived with it is refused. A game load sends them all together: on 12-30 40 packs that didn't fit cost 275.
 
 **Rule.** A pack that doesn't fit the world is refused alone and named; every other pack opens.
