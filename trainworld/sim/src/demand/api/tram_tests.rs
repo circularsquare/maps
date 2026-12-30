@@ -28,7 +28,7 @@ fn with_line(n: usize, x0: f32, y: f32, step: f32, cars: f32) -> (DemandApi, Vec
     (api, xy, counts, stops, times, tph, c)
 }
 
-/// A cell keeps at most `TRAM_SLOTS` tram-only stops among its K nearest, and the metro stop a short
+/// A cell keeps at most three tram-only stops among its K nearest, and the metro stop a short
 /// walk farther off stays on its list.
 #[test]
 fn a_street_of_tram_stops_does_not_crowd_out_the_metro() {
@@ -42,11 +42,12 @@ fn a_street_of_tram_stops_does_not_crowd_out_the_metro() {
     let mut near_centre = 0;
     for c in 0..api.city.len() {
         let list = &acc.st[c * acc.w..c * acc.w + acc.n[c] as usize];
-        assert!(list.iter().filter(|&&s| net.tram_only(s as usize)).count() <= TRAM_SLOTS, "cell {c}");
+        let trams = list.iter().filter(|&&s| net.tram_only(s as usize)).count();
+        assert!(trams <= 3, "cell {c}");
         if (api.city.x[c].powi(2) + api.city.y[c].powi(2)).sqrt() < 400.0 {
             near_centre += 1;
             assert!(list.iter().any(|&s| !net.tram_only(s as usize) && (net.st_x[s as usize].abs() + net.st_y[s as usize].abs()) < 1.0), "the metro stop at the centre stays, cell {c}");
-            assert!(list.iter().filter(|&&s| !net.tram_only(s as usize)).count() >= acc.w - TRAM_SLOTS, "cell {c} keeps its other stations");
+            assert_eq!((trams, list.len()), (3, 6), "cell {c} has three of the five and its other stations");
         }
     }
     assert!(near_centre > 0);

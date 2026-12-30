@@ -331,6 +331,55 @@ mod tests {
         }
     }
 
+    /// docs/demand-rules.md "Calendar" (M20, M40, M45, M46): the numbers on the page are the ones in `TABLE`.
+    #[test]
+    fn the_pages_tables_are_these_rows() {
+        let page = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/demand-rules.md")).unwrap().replace("\r\n", "\n");
+        // a table's rows by their first cell, each other cell's numbers split at " / "
+        let table = |heading: &str| -> std::collections::BTreeMap<String, Vec<Vec<f32>>> {
+            let from = page.split_once(&format!("#### {heading}\n")).expect("the heading").1;
+            let rows = from[..from.find("\n#").unwrap()].lines().filter(|l| l.starts_with("| ")).skip(1);
+            rows.map(|l| {
+                let mut cells = l.trim_matches(['|', ' ']).split(" | ");
+                let name = cells.next().unwrap().to_string();
+                (name, cells.map(|c| c.trim_end_matches('%').split(" / ").map(|x| x.parse().unwrap()).collect()).collect())
+            })
+            .collect()
+        };
+        let same = |name: &str, page: Vec<f32>, code: &[f32]| {
+            assert!(page.len() == code.len() && page.iter().zip(code).all(|(a, b)| (a - b).abs() < 1e-5), "{name}: the page has {page:?}, the code {code:?}");
+        };
+        // the rows' names in the share tables, out and home, and in the day rates
+        let names = [
+            ("To work", "Home from work", "Work"), ("Errands, out", "Errands, home", "Errands"),
+            ("Social outings and attractions, out", "Social outings and attractions, home", "Social outings and attractions"),
+            ("To school", "Home from school", "School"), ("To university", "Home from university", "University"),
+            ("To the airport", "From the airport", "Airport"), ("Medical visits, out", "Medical visits, home", "Medical visits"),
+            ("Social outings and attractions, out", "Social outings and attractions, home", "Social outings and attractions"),
+            ("Longer trips", "", "Longer trips"),
+        ];
+        let (weekday, weekend, rates) = (table("Weekday shares by period"), table("Weekend shares by period"), table("Day rates by purpose"));
+        assert_eq!((weekday.len(), weekend.len(), rates.len()), (15, 7, 8), "every row is one below");
+        for (p, (out, home, rate)) in TABLE.iter().zip(names) {
+            same(rate, rates[rate].concat(), &p.day_rate);
+            for (name, week, days) in [(out, p.out, p.day_out), (home, p.ret, p.day_ret)].into_iter().filter(|x| !x.0.is_empty()) {
+                let part = |cells: &[Vec<f32>], k: usize| cells.iter().map(|c| c[k] / 100.0).collect::<Vec<_>>();
+                same(name, part(&weekday[name], 0), &week);
+                assert_eq!(weekend.contains_key(name), days[0].is_some(), "{name}");
+                for (k, day) in days.iter().enumerate() {
+                    if let Some(day) = day {
+                        same(name, part(&weekend[name], k), day);
+                    }
+                }
+            }
+        }
+        // a draw that falls by e every `decay_m` halves every ln 2 of it
+        let km = |k: usize| (ev(k).decay_m * std::f32::consts::LN_2 / 100.0).round() / 10.0;
+        assert_eq!(km(ERRANDS), km(SOCIAL));
+        let rule = format!("halves every {} km for errands and social outings, {} km for school, {} km for medical visits and {} km for university.", km(ERRANDS), km(SCHOOL), km(MEDICAL), km(UNIVERSITY));
+        assert!(page.contains(&rule), "M20 does not say: {rule}");
+    }
+
     /// Slot and kind numbers are written into .cross_everyday.json and the market packs, so a row
     /// change that moves them must be a decision, with the files rebuilt.
     #[test]

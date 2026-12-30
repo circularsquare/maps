@@ -1123,7 +1123,7 @@ fn a_line_broken_elsewhere_gets_no_word_of_room() {
 /// where a way to a platform can't be read until they are. `auto`: the setting for automatic crossovers, which opening a save
 /// asks only for lines it didn't have to mend. `term`: false for two stations without a Terminal, one with its Xs still there: no list.
 fn a_load_repair_lays_the_pair_for_an_old_list() {
-    use crate::track::wasm::test_util::{api_rich, auto_off, scenes};
+    use crate::track::wasm::test_util::{api_rich, auto_off, from_old_save, scenes};
     let singles = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.crossover(e).is_some()).collect::<Vec<_>>();
     for (set, bare, auto, term) in [(false, false, true, true), (true, false, true, true), (false, true, true, true), (false, true, false, true), (false, false, true, false)] {
         // (a joint just past each platform, so its crossovers lie beyond one)
@@ -1160,9 +1160,11 @@ fn a_load_repair_lays_the_pair_for_an_old_list() {
             }
         }
         if bare {
-            for e in 0..b.w.net.edge_count() {
-                b.w.net.edge_recs[e] = b.w.net.edge_recs[e].cleared_at(0).cleared_at(1);
+            for e in (0..b.w.net.edge_count() as u32).filter(|&e| b.w.net.edge_ok(e)).collect::<Vec<_>>() {
+                let d = b.w.net.edge_data(e).unwrap();
+                b.w.sketch(from_old_save(e, EdgeData { tracks: d.tracks.cleared_at(0).cleared_at(1), ..d }), false).unwrap();
             }
+            assert!(b.w.net.edge_recs.iter().all(|t| *t == t.cleared_at(0).cleared_at(1)), "premise: no join stored");
             for n in 0..b.w.net.node_count() as u32 {
                 b.w.net.set_conns(n, vec![]);
             }
