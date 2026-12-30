@@ -164,6 +164,11 @@ fn t5415_stub_turn_arrival_side() {
     assert!((0..n).all(|i| lv[1 + i * stride + 8] as u32 & turn == 0), "stub-turn line has no turn branch rows");
     crate::track::wasm::polylines::polylines_tests::check_i5(&a, "t5415-stub-turn");
     no_run_between_two_crossovers();
+    the_rule_on_every_run_the_steps_offer();
+    a_run_owes_its_crossover_until_its_own_track();
+    each_crossover_a_line_lays_passes_its_check();
+    no_line_runs_from_crossover_to_crossover();
+    a_crossover_on_both_ways_track_takes_no_turn();
     a_crossover_drawn_nearer_keeps_a_far_turn();
     a_shunt_ends_at_its_own_switch();
 }
@@ -474,4 +479,213 @@ fn t6141_one_way_crossover_used_by_stub_turn_shows_no_badge() {
         })
         .collect();
     assert!(badged.is_empty(), "one-way crossovers used by stub turns show unusable badges: {badged:?}");
+}
+
+/// Every run of up to nine pieces over the steps trains have on `net`, from where a train sets out: as X for a single, W for
+/// track against its way, B for both-ways track beside other track, O for its own way beside other track, with | for a turn
+/// and * for a station that ends a run.
+fn runs_as_kinds(net: &Network) -> std::collections::BTreeMap<String, bool> {
+    let kind = |p: PathEntry| match () {
+        _ if net.track_of(p).is_none() => 'W',
+        _ if net.line_slots(path_edge(p), false).len() == 1 => 'X',
+        _ if net.track_of(crate::track::stubturn::flip(p)).is_some() => 'B',
+        _ => 'O',
+    };
+    let mut out = std::collections::BTreeMap::new();
+    let first = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).flat_map(|e| net.piece_tracks(e).collect::<Vec<_>>());
+    let mut open: Vec<(Vec<PathEntry>, String)> = first.flat_map(|t| [0, 1].map(|d| net.track_entry(t, d)))
+        .flat_map(|p| net.windows_ahead(p).collect::<Vec<_>>()).filter(|&p| net.entry_track(p).is_some()).map(|p| (vec![p], kind(p).to_string())).collect();
+    while let Some((path, kinds)) = open.pop() {
+        let p = *path.last().unwrap();
+        let holds = net.ways_hold(path.iter().copied());
+        assert_eq!(*out.entry(kinds.clone()).or_insert(holds), holds, "{kinds}");
+        // (its own one-way track ends a run)
+        if path.len() >= 9 || kinds.len() > 1 && kinds.ends_with('O') {
+            continue;
+        }
+        let shunts = net.shunts_from(p).filter_map(|h| Some(vec![h, net.shunt_back(h)?]));
+        let steps = net.moves_from(p).chain(net.turns_from(p)).map(|x| x.0).chain(net.stub_from(p)).chain(net.stub_shunt_out(p)).map(|q| vec![q]);
+        let mut next: Vec<Vec<PathEntry>> = steps.chain(shunts).collect();
+        next.sort_unstable();
+        next.dedup();
+        for legs in next {
+            let (mut path, mut kinds) = (path.clone(), kinds.clone());
+            for q in legs {
+                let p = *path.last().unwrap();
+                kinds.push_str(if net.turns_back(p, q) { "|" } else if net.at_station(p) { "*" } else { "" });
+                kinds.push(kind(q));
+                path.push(q);
+            }
+            open.push((path, kinds));
+        }
+    }
+    out
+}
+
+/// The rule on every run the steps offer between two crossovers with stations beyond them, both-ways track lying before,
+/// between or after the track against its way: said here once more, from the kinds alone.
+fn the_rule_on_every_run_the_steps_offer() {
+    use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
+    for (both_ways, drawn, kinds) in [
+        (&[][..], false, &[("XWWWWWX", false), ("XWWWWWWW|O", true), ("O|WX", true)][..]),
+        (&[], true, &[("XWWWWWWX", false)]),
+        (&[0], false, &[("XBWWWWX", false)]),
+        (&[4], false, &[("XWWWWBX", false)]),
+        (&[0, 1], false, &[("XBBWWWX", false), ("XBBWWWWW|O", true)]),
+        (&[3, 4], false, &[("XWWWBBX", false)]),
+        (&[0, 1, 3], false, &[("XBBWBWX", false), ("XBBWBWWW|O", true)]),
+    ] {
+        let mut a = jointed_double(&[0.0, 300.0, 350.0, 450.0, 480.0, 1000.0], both_ways);
+        station(&mut a, 100.0, "P");
+        station(&mut a, 680.0, "Q");
+        draw_xo(&mut a, 200.0, -2.0, 260.0, 2.0);
+        draw_xo(&mut a, 500.0, 2.0, 560.0, -2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        if drawn {
+            let x = station(&mut a, 400.0, "Drawn");
+            assert!(!a.w.net.station_built(x));
+        }
+        let runs = runs_as_kinds(&a.w.net);
+        for (run, holds) in &runs {
+            let by_hand = run.split(['|', '*', 'O']).all(|run| {
+                let parts: Vec<&str> = run.split('X').collect();
+                parts.iter().enumerate().all(|(i, part)| !part.contains('W') || (i > 0) != (i + 1 < parts.len()))
+            });
+            assert_eq!(*holds, by_hand, "{both_ways:?} {run}");
+        }
+        for (run, holds) in kinds {
+            assert_eq!(runs.get(*run), Some(holds), "{both_ways:?} drawn {drawn}: {run} in {:?}", runs.keys().filter(|x| x.starts_with(&run[..3])).collect::<Vec<_>>());
+        }
+    }
+}
+
+/// The rule on a chain no turn offers here, asked entry by entry: a train turns, runs against its track's way, over both-ways track
+/// and on along another track's own way. A crossover after that comes too late.
+fn a_run_owes_its_crossover_until_its_own_track() {
+    let mut a = crate::track::wasm::crossovers::turns::turns_tests::jointed_double(&[0.0, 500.0, 700.0, 1500.0], &[1]);
+    draw_xo(&mut a, 1000.0, -2.0, 1100.0, 2.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let x_of = |n: u32| net.node_x[n as usize];
+    // the entry at `x` on the track keyed `key` (0 for westbound trains, 1 for eastbound)
+    let on = |e: u32, key: u8, east: bool| {
+        let t = net.piece_tracks(e).find(|&t| net.track(t).key == key).unwrap();
+        [0, 1].map(|d| net.track_entry(t, d)).into_iter().find(|&p| (x_of(net.path_nodes(p).1) > x_of(net.path_nodes(p).0)) == east).unwrap()
+    };
+    let at = |x: f64, key: u8, east: bool| on(edge_at(&a, x), key, east);
+    let single = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.crossover(e).is_some()).unwrap();
+    let start = [at(100.0, 0, false), at(100.0, 0, true), at(600.0, 0, true)];
+    let (own, single) = (at(850.0, 1, true), on(single, 0, true));
+    let its_way = [start[1], start[2], own].map(|p| net.track_of(p).is_some());
+    assert!(net.turns_back(start[0], start[1]) && its_way == [false, true, true], "premise");
+    let holds = |then: &[PathEntry]| net.ways_hold(start.iter().chain(then).copied());
+    assert!(!holds(&[own]) && !holds(&[own, single]), "onto its own track with nothing crossed");
+    assert!(holds(&[single]) && holds(&[single, own]), "over a crossover");
+}
+
+/// Every kind of crossover a line lays for itself makes a way the line check takes: the train turns and crosses, crosses in
+/// behind the platform and turns, crosses on its way, or crosses past its stop and turns there.
+fn each_crossover_a_line_lays_passes_its_check() {
+    use crate::track::net::Place;
+    use crate::track::wasm::test_util::{ends, free};
+    // (a station's platforms: beside both tracks, or beside the one at `y` alone)
+    let place = |a: &mut TrackApi, (x, len, y): (f64, u16, Option<f64>)| {
+        a.set_station_one(&y.map_or(vec![], |y| vec![x, y]));
+        assert_eq!(a.add_station(3, edge_at(a, x), x, 0.0, len, format!("S{x}")), 0, "{}", a.issues());
+        a.set_station_one(&[]);
+        node_near(a, x)
+    };
+    let w = (1500.0, 120, None);
+    for (what, two_way, stations, laid) in [
+        ("turn and cross", false, &[w, (3000.0, 120, None)][..], (Place::OnPart, [0, 1])),
+        ("cross in and turn", false, &[w, (3000.0, 120, Some(2.0))], (Place::OnPart, [1, 0])),
+        ("cross on the way", true, &[w, (3000.0, 120, Some(2.0)), (4500.0, 120, Some(-2.0))], (Place::OnPart, [0, 1])),
+        ("cross past the stop and turn", false, &[w, (3000.0, 400, None)], (Place::PastStop(0), [1, 0])),
+    ] {
+        let mut a = double(6000.0, two_way);
+        stations.iter().for_each(|&at| _ = place(&mut a, at));
+        if matches!(laid.0, Place::PastStop(_)) {
+            // (a station so close before the last one that no crossover fits between them, and a branch past it)
+            place(&mut a, (2685.0, 200, None));
+            let fork = [2.0, edge_at(&a, 3700.0) as f64, 3700.0, 0.0, 0.0];
+            assert_eq!(a.add_route(&ends(fork, free(5500.0, 900.0)), &[], 2, false), 0, "{}", a.issues());
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let stops: Vec<u32> = stations.iter().map(|at| node_near(&a, at.0)).collect();
+        let p = propose(&a, &stops).unwrap();
+        let of = |place: Place| std::mem::discriminant(&place);
+        assert!(p.laid.iter().any(|c| of(c.place) == of(laid.0) && [c.a_key, c.b_key] == laid.1), "{what}: {:?}", p.laid);
+        a.set_auto_crossovers(true);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{what}: {}", a.issues());
+        for built in [false, true] {
+            if built && !a.w.net.line_constructed(l) {
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            assert!(a.w.net.check_line(l).is_ok() && !a.line_broken(l), "{what}, built {built}: {:?}", a.w.net.check_line(l));
+        }
+        assert!((0..a.w.net.edge_count() as u32).any(|e| a.w.net.edge_ok(e) && a.w.net.crossover(e).is_some()), "{what}: laid");
+    }
+}
+
+/// T-8370: a waypoint on a line's way west lies between two crossovers that lead onto the eastbound track and off it again. With
+/// the waypoint there the line has no way, also where a station's branch leaves between the two or a station is drawn there.
+fn no_line_runs_from_crossover_to_crossover() {
+    use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
+    use crate::track::wasm::test_util::{at_node, ends, free, scenes};
+    for (branch, near) in [(true, 2280.0), (false, 2280.0), (false, 1700.0)] {
+        let mut a = jointed_double(&[0.0, 2050.0, 4000.0], &[]);
+        let stops = [station(&mut a, 400.0, "W"), station(&mut a, 3600.0, "E")];
+        station(&mut a, near, "Near");
+        if branch {
+            let joint = node_near(&a, 2050.0);
+            assert_eq!(a.add_route(&ends(at_node(&a, joint), free(1750.0, -150.0)), &[], 2, false), 0, "{}", a.issues());
+            let e = scenes::piece_near(&a, 1900.0, -75.0);
+            assert_eq!(a.add_station(3, e, 1900.0, -75.0, 60, "Branch".into()), 0, "{}", a.issues());
+        }
+        // (the line turns past its last stops)
+        for [x0, y0, x1] in [[100.0, 2.0, 200.0], [3900.0, -2.0, 3800.0], [2150.0, 2.0, 2080.0], [1930.0, -2.0, 1860.0]] {
+            draw_xo(&mut a, x0, y0, x1, -y0);
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        if !branch {
+            station(&mut a, 2000.0, "Drawn");
+        }
+        for (key, found) in [(0, true), (1, false)] {
+            assert_eq!(by_waypoint(&a, stops, 1945.0, key).is_some(), found, "branch {branch}, a station at {near}, the waypoint on track {key}");
+        }
+    }
+}
+
+/// The built way of trains between `stops` that pass `x` on the track keyed `key` on their way back.
+fn by_waypoint(a: &TrackApi, stops: [u32; 2], x: f64, key: u8) -> Option<Cycle> {
+    let net = &a.w.net;
+    let e = edge_at(a, x);
+    let vias = [(0, (e, key, (net.project(e, x, 0.0).0 * 10.0) as u32))];
+    net.route_cycle(&CycleRuns {
+        runs: [&stops, &[stops[1], stops[0]]], vias: [&[], &vias], one_way: false, tram: false, motion: Default::default(), line: None,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: Default::default(), no_partway: false, is_exact: false,
+        view: crate::track::net::View::AsBuilt, own: [&[], &[]],
+    })
+}
+
+/// T-8370: trains turn at a platform on track that runs both ways and come back over a crossover on the one-way track before it.
+/// One more crossover built between the two, either way round and with a station within its reach, takes that way from no train.
+fn a_crossover_on_both_ways_track_takes_no_turn() {
+    use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
+    for y in [-2.0, 2.0] {
+        let mut a = jointed_double(&[0.0, 2400.0, 3000.0], &[1]);
+        let stops = [station(&mut a, 400.0, "W"), station(&mut a, 2700.0, "R")];
+        station(&mut a, 2130.0, "Next");
+        draw_xo(&mut a, 100.0, 2.0, 200.0, -2.0);
+        draw_xo(&mut a, 2300.0, -2.0, 2230.0, 2.0);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        // (the waypoint is on the track against its way before the further crossover)
+        let way = |a: &TrackApi| by_waypoint(a, stops, 2350.0, 1).map(|c| c.cost_s);
+        let was = way(&a);
+        assert!(was.is_some(), "premise");
+        draw_xo(&mut a, 2600.0, y, 2530.0, -y);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!(way(&a).is_some_and(|s| s <= was.unwrap() + 1e-3), "{y}: {was:?}, then {:?}", way(&a));
+    }
 }

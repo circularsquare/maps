@@ -2131,9 +2131,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `View::Planned` so running lines keep their turn until Construct, T-7319; under `View::AsBuilt` any unbuilt track or blueprint platform is last choice via `waits_on` / `waits_on_stop`, T-7334; `View::Waiting` counts unbuilt stations and crossovers as
   there and other unbuilt track as last choice, so Construct brings only the crossovers a running line has no way round without; a train backing out of a stop runs straight on past
   crossovers and branches on its track, built or not, up to 450 m from the one it takes. Such an unbuilt one counts as passed only on a longer
-  turn, or where it will end one. A turn ends at a built crossover where a train could turn within 450 m in both directions past the
-  two, or the steps of both turns would make a run against the track's way from one crossover to the other with no turn. The one that turns at a
-  built Terminal goes past all the same, unless the other does too. An unbuilt station there is only passed (`stub_walk`)), at a lent turn point (built
+  turn (`stub_walk`). A run against a track's way, between two places where the train turned, stopped or ran its own one-way track, has a
+  single at exactly one of its two ends, with both-ways track counted into the run: so no train goes from one crossover to another against
+  the way without turning, whatever lies between them, and none runs from its own way straight onto track against it and turns there. The router, the reach tool,
+  the no-way proof and the line check all step a train by this rule (`way_along`)), at a lent turn point (built
   stations or unbuilt stations on unbuilt track, not unbuilt stations on built track), or in a shunt right
   past a non-station switch (`shunt.rs`, also walking past unbuilt stations' cuts on built track when unbuilt
   stations are ignored, marked `past` under `View::Planned`). A shunt can follow built two-way track across several single-track pieces.

@@ -338,7 +338,9 @@ fn t7618_no_way_is_proved() {
         // Trains cross in behind the platform of an end stop that has none on the track they come by.
         let mut b = double(4000.0, false);
         let ends = [station(&mut b, 800.0, "W"), one_platform(&mut b, 3000.0, y, "E")];
-        for (what, a, stops) in [("a pass and return", &a, &[w, m, e][..]), ("a platform on one track", &b, &ends[..])] {
+        // Trains turn at both ends and leave them against the track's way.
+        let (c, w2, e2) = fixture(false, Turnback::Arrival, Turnback::Arrival);
+        for (what, a, stops) in [("a pass and return", &a, &[w, m, e][..]), ("a platform on one track", &b, &ends[..]), ("a turn against the way", &c, &[w2, e2])] {
             let trip = || propose(a, stops).map(|p| p.cycle.cost_s);
             let (early, late) = (asked(1, &trip).0, asked(usize::MAX, &trip).0);
             assert!(late.is_some() && early == late, "{what}, platform at {y}: {early:?} asked early, {late:?} never asked");
