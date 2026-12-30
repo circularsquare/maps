@@ -1,5 +1,6 @@
 //! WASM API for pending built-track and station moves (`MovePlan`, T-4864).
 
+use super::polylines::{as_waiting, join_packed, rail_polylines_in, rails_elsewhere, rows_after, rows_waiting, LINE_PT_STRIDE, LINE_STRIDE};
 use super::*;
 use crate::track::lateral::q64;
 use crate::track::net::{face_plan, face_planned, MovePlan, PlatformAt};
@@ -36,6 +37,34 @@ impl TrackApi {
         let out = f(self).map_err(|i| vec![i]);
         self.w.unsketch(inv);
         out
+    }
+
+    /// `read` on the network as Construct would leave it with the waiting moves `roots` and what the planned lines over
+    /// them need (a train can turn past the end of built track only so far, until what lies there is built too). With
+    /// it, the pieces and stations that can lie elsewhere there.
+    pub(super) fn in_move_layout<T>(&mut self, roots: &[u32], read: impl FnOnce(&Network, &HeldMoved) -> T) -> Result<T, Vec<Issue>> {
+        let net = &self.w.net;
+        let (plan, waiting) = (net.move_plan.subset(net, Some(roots), true), net.move_plan.without_roots(net, roots));
+        let mut pieces: Vec<u32> = plan.edges.keys().copied().collect();
+        pieces.extend(plan.anchors.keys().filter_map(|&n| Some(net.place_on_piece(n)?.0)));
+        pieces.sort_unstable();
+        let (mut edges, mut stops) = (HashSet::new(), vec![]);
+        for l in net.lines_over(&pieces).into_iter().filter(|&l| net.rail_line_waits(l)) {
+            let (e, s, _) = self.line_parts(l).unwrap();
+            edges.extend(e);
+            stops.extend(s);
+        }
+        // A neighbour that moves away can give a platform its full width back.
+        let mut stations = net.stations_about(&pieces);
+        let ops = self.construct_ops_with_moves(edges, self.stop_nodes(&stops), &[], plan, waiting);
+        self.w.shown_after(Op::Batch(ops), |net, der| net.in_tried_layout(&der.edges, &der.nodes, |net, mut moved| {
+            moved.pieces.extend(pieces.iter().chain(&der.rails));
+            moved.pieces.sort_unstable();
+            moved.pieces.dedup();
+            stations.extend(net.stations_about(&moved.pieces));
+            moved.nodes = stations.into_iter().collect();
+            read(net, &moved)
+        }))
     }
 
     /// Extract updated `MovePlan` entries from a geometry `Op` produced inside `try_with_planned_view`.
@@ -609,12 +638,9 @@ impl TrackApi {
     /// `[group_count, edge_count, node_count, anchor_count,
     ///   per planned edge: id, group_root, off (1/0), tracks, kind, sample_count, ...samples (x, y, z),
     ///     ...km/h on each stretch between them (`edge_render_speeds`),
-    ///   per planned node: id, group_root, off (1/0), x, y, level, heading, platform_len, slot_offs_count, ...slot_offs,
-    ///   per planned anchor: id, group_root, off (1/0), piece, mid, x, y, level, heading, platform_len, slot_offs_count,
-    ///     ...slot_offs, way_len, ...its platform way (`platform_way`'s layout),
-    ///   rails_len, ...the rails (`rail_polylines`' layout) of every planned piece and every piece pushed by a station the
-    ///     plan touches (`planned_spreads`)]`,
-    /// all as the plan lays them, its stations' spreads included.
+    ///   per node then per anchor: held_box with the move group's root and off,
+    ///   rails_len, ...rail_polylines, lines_len, ...line_polylines (what lies elsewhere than today),
+    ///   waiting_len, ...the rail lines that wait for Construct, held_box for each other affected station].
     pub fn move_plan_rows(&mut self) -> Vec<f64> {
         let groups = self.w.net.move_plan.groups(&self.w.net);
         if groups.is_empty() {
@@ -647,64 +673,70 @@ impl TrackApi {
         let joints: Vec<u32> = anchor_group.keys().copied().filter(|&m| self.w.net.blueprint_host(m).is_some()).collect();
         node_group.extend(joints.into_iter().filter_map(|n| Some((n, anchor_group.remove(&n)?))));
 
-        self.try_with_planned_view(true, |this| {
-            let (ops, mut drawn) = planned_spreads(&this.w.net, edge_group.keys().copied(), anchor_group.keys().chain(node_group.keys()).copied());
-            drawn.extend(edge_group.keys().copied());
-            // (the plan's spreads stored for these rows alone, so every reader of `spread_all` sees them; nothing between
-            // here and the unsketch can return, so the live spreads always come back)
-            let inv = if ops.is_empty() { None } else { this.w.sketch(Op::Batch(ops), false).ok() };
-            let rows = |net: &Network| -> Vec<f64> {
-                let mut out = vec![groups.len() as f64, 0.0, 0.0, 0.0];
-                let (mut n_edges, mut n_nodes, mut n_anchors) = (0usize, 0usize, 0usize);
-                for (&e, &(root, off)) in &edge_group {
-                    if !net.edge_ok(e) {
-                        continue;
-                    }
-                    n_edges += 1;
-                    let ei = e as usize;
-                    let mut pts = vec![];
-                    render_samples(net.edge_pieces(e), net.edge_vert(e), &mut pts);
-                    out.extend([
-                        e as f64,
-                        root as f64,
-                        off as u8 as f64,
-                        net.edge_tracks[ei] as f64,
-                        net.edge_kind[ei] as u8 as f64,
-                        (pts.len() / 3) as f64,
-                    ]);
-                    out.extend(pts);
-                    out.extend(render_speeds(net.edge_pieces(e), net.edge_vert(e), net.v_cap(e), net.edge_ramp[ei] == 0).into_iter().map(f64::from));
+        let waiting: Vec<u32> = (0..self.w.net.line_count() as u32).filter(|&l| self.w.net.rail_line_waits(l)).collect();
+        let roots: Vec<u32> = groups.iter().map(|g| g.root).collect();
+        let shown = self.in_move_layout(&roots, |net, moved| {
+            let mut out = vec![groups.len() as f64, 0.0, 0.0, 0.0];
+            let (mut n_edges, mut n_nodes, mut n_anchors) = (0usize, 0usize, 0usize);
+            for (&e, &(root, off)) in &edge_group {
+                if !net.edge_ok(e) {
+                    continue;
                 }
-                for (&n, &(root, off)) in &node_group {
-                    if !net.node_ok(n) {
-                        continue;
-                    }
-                    n_nodes += 1;
-                    station_row(net, &mut out, n, root, off, None);
-                }
-                for (&m, &(root, off)) in &anchor_group {
-                    if !net.node_ok(m) {
-                        continue;
-                    }
-                    let Some(anchor) = net.anchor_of(m) else { continue };
-                    n_anchors += 1;
-                    station_row(net, &mut out, m, root, off, Some(anchor));
-                }
-                let rails = super::polylines::rail_polylines_in(net, &drawn);
-                out.push(rails.len() as f64);
-                out.extend(rails);
-                out[1] = n_edges as f64;
-                out[2] = n_nodes as f64;
-                out[3] = n_anchors as f64;
-                out
-            };
-            let out = rows(&this.w.net);
-            if let Some(inv) = inv {
-                this.w.unsketch(inv);
+                n_edges += 1;
+                let ei = e as usize;
+                let mut pts = vec![];
+                render_samples(net.edge_pieces(e), net.edge_vert(e), &mut pts);
+                out.extend([
+                    e as f64,
+                    root as f64,
+                    off as u8 as f64,
+                    net.edge_tracks[ei] as f64,
+                    net.edge_kind[ei] as u8 as f64,
+                    (pts.len() / 3) as f64,
+                ]);
+                out.extend(pts);
+                out.extend(render_speeds(net.edge_pieces(e), net.edge_vert(e), net.v_cap(e), net.edge_ramp[ei] == 0).into_iter().map(f64::from));
             }
-            Ok(out)
-        })
-        .unwrap_or_default()
+            for (&n, &(root, off)) in &node_group {
+                if !net.node_ok(n) {
+                    continue;
+                }
+                n_nodes += 1;
+                out.extend(held_box(net, n, root, off));
+            }
+            for (&m, &(root, off)) in &anchor_group {
+                if !net.node_ok(m) {
+                    continue;
+                }
+                let Some(_) = net.anchor_of(m) else { continue };
+                n_anchors += 1;
+                out.extend(held_box(net, m, root, off));
+            }
+            let over: HashSet<u32> = net.lines_over(&moved.pieces).into_iter().collect();
+            let lines: Vec<_> = waiting.iter().filter(|&l| over.contains(l)).map(|&l| (l, rows_waiting(net, l))).collect();
+            let mut boxes = vec![];
+            for &n in &moved.nodes {
+                if net.node_ok(n) && net.is_station(n) && !node_group.contains_key(&n) && !anchor_group.contains_key(&n) {
+                    boxes.extend(held_box(net, n, net.spread_node(n), false));
+                }
+            }
+            out[1] = n_edges as f64;
+            out[2] = n_nodes as f64;
+            out[3] = n_anchors as f64;
+            (out, moved.pieces.clone(), rail_polylines_in(net, &moved.pieces), lines, boxes)
+        });
+        let Ok((mut out, pieces, rails, lines, boxes)) = shown else { return vec![] };
+        let net = &self.w.net;
+        let rails = rails_elsewhere(&rails, &rail_polylines_in(net, &pieces));
+        let lines = lines.into_iter().map(|(l, rows)| (l, as_waiting(net, rows))).filter(|(l, rows)| *rows != rows_after(self, *l)).map(|x| x.1).collect();
+        for part in [rails, join_packed(lines, LINE_STRIDE, LINE_PT_STRIDE)] {
+            out.push(part.len() as f64);
+            out.extend(part);
+        }
+        out.push(waiting.len() as f64);
+        out.extend(waiting.into_iter().map(f64::from));
+        out.extend(boxes);
+        out
     }
 
     /// [full, pieces, (piece, length, packed rails)..., boxes, (node, length, box)...,
@@ -743,17 +775,17 @@ impl TrackApi {
 
     /// A built station's blueprint sides need the same frame as its future box.
     pub fn planned_platform_box(&self, node: u32) -> Vec<f64> {
-        let faces = self.station_faces_as(node, !self.w.net.station_off(node));
-        self.w.net.in_construct_layout(|net| held_box(net, node, faces))
+        self.w.net.in_construct_layout(|net| held_box(net, node, net.spread_node(node), false))
     }
 }
 
-fn held_box(net: &Network, n: u32, faces: Vec<u8>) -> Vec<f64> {
+fn held_box(net: &Network, n: u32, root: u32, off: bool) -> Vec<f64> {
+    let faces = TrackApi::station_faces_as(net, n, !net.station_off(n));
     let anchor = net.anchor_of(n);
     let mut out = vec![anchor.is_some() as u8 as f64, faces.len() as f64];
     out.extend(faces.into_iter().map(f64::from));
     out.extend(net.station_beside(n).map(|d| d.unwrap_or(f64::NAN)));
-    station_row(net, &mut out, n, net.spread_node(n), false, anchor);
+    station_row(net, &mut out, n, root, off, anchor);
     out
 }
 
@@ -777,38 +809,3 @@ fn station_row(net: &Network, out: &mut Vec<f64>, n: u32, root: u32, off: bool, 
     }
 }
 
-/// The `Op::Spread`s that store, on `net` as the plan lays it, the spreads Construct would store for the anchor stations
-/// a plan touches (`stations` it moves or anchors on its pieces, and those pushing one of its `pieces`); a cluster with
-/// no room keeps its stored spread, as Construct's lenient pass does. Also the pieces of those stations' pushes, stored
-/// and new, so a parting the plan takes away is drawn too.
-fn planned_spreads(net: &Network, pieces: impl Iterator<Item = u32>, stations: impl Iterator<Item = u32>) -> (Vec<Op>, Vec<u32>) {
-    let mut roots: BTreeSet<u32> = stations.collect();
-    let mut pieces = pieces.peekable();
-    if pieces.peek().is_some() {
-        let stored = net.spread_all();
-        for e in pieces {
-            roots.extend(stored.on(e).iter().map(|&i| stored.pushes[i].0));
-        }
-    }
-    let (mut done, mut ops, mut drawn) = (BTreeSet::new(), vec![], vec![]);
-    for n in roots.into_iter().map(|n| net.spread_node(n)) {
-        if done.contains(&n) || !net.node_ok(n) || net.anchor_of(n).is_none() {
-            continue;
-        }
-        done.insert(n);
-        if !net.station_faced(n) {
-            drawn.extend(net.stored_spread(n).iter().map(|p| p.piece));
-            if !net.stored_spread(n).is_empty() {
-                ops.push(Op::Spread { node: n, pushes: vec![] });
-            }
-            continue;
-        }
-        let (cluster, res, _) = net.compute_station_spread(n, crate::track::net::SpreadAsk::default());
-        done.extend(cluster.iter().copied());
-        if let Ok(pushes) = res {
-            drawn.extend(pushes.iter().chain(cluster.iter().flat_map(|&m| net.stored_spread(m))).map(|p| p.piece));
-            ops.extend(crate::track::world::cluster_spread_ops(net, n, &cluster, pushes));
-        }
-    }
-    (ops, drawn)
-}

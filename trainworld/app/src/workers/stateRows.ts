@@ -208,6 +208,10 @@ export class StateRows {
     }
     return s.ids[k];
   }
+  noteMovedNodes(ids: ReadonlySet<number>) {
+    for (const id of ids) this.chg[1].add(id);
+  }
+
   /** T-4291: the changes of the read in progress (or the last one): per kind (0 edges, 1 nodes, 2 lines) the ids whose row
    * in the list is another object or is gone; null for a read that walked every record */
   changes(k: 0 | 1 | 2): ReadonlySet<number> | null { return this.readAll ? null : this.chg[k]; }

@@ -1,5 +1,6 @@
 //! What a click on the map would do to a rail line, for the hover to draw: the click's own edit as a dry run (R36).
 
+use super::polylines::{as_waiting, rows_after, rows_waiting};
 use super::route_search::turn_nodes;
 use super::*;
 use crate::track::hover::Pointed;
@@ -72,7 +73,12 @@ impl TrackApi {
             if !with_rows || (taken == (-1.0, -1.0) && !a.dry.as_ref().is_some_and(|d| d.tried)) {
                 return (0, taken, false, vec![]);
             }
-            let rows = super::polylines::rows_after(a, line);
+            let moves = if a.w.net.rail_line_waits(line) { a.w.net.moves_near(line) } else { vec![] };
+            let rows = if moves.is_empty() {
+                rows_after(a, line)
+            } else {
+                a.in_move_layout(&moves, |net, _| rows_waiting(net, line)).map(|rows| as_waiting(&a.w.net, rows)).unwrap_or_default()
+            };
             (0, taken, unjoined(&a.w.net, line, &ld, adds), rows)
         });
         let (code, taken, unjoined, rows) = out.value;

@@ -3,7 +3,7 @@
 use super::*;
 use super::move_draw::Drawing;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{face_blueprint, face_plan, face_planned, PlatformAt, View};
+use crate::track::net::{face_blueprint, face_plan, face_planned, MovePlan, PlatformAt, View};
 use crate::track::stubturn::Passed;
 use crate::track::upgrades;
 
@@ -410,13 +410,12 @@ impl TrackApi {
 
     fn construct_ops_with_plan(&self, edges: &[u32], stations: &[u32], buses: &[u32], all: bool) -> Vec<Op> {
         let net = &self.w.net;
-        let mut ops = vec![];
         let mut stops = self.stop_nodes(stations);
         let mut edges: HashSet<u32> = edges.iter().copied().collect();
         // T-4864: `MovePlan` groups go whole: for Construct all the active (non-`off`) ones, what is joined to the
         // others waiting with them; otherwise the ones `edges`/`stations` touch, switched off or not.
         let (applying, remaining) = if net.move_plan.is_empty() {
-            (crate::track::net::MovePlan::default(), crate::track::net::MovePlan::default())
+            (MovePlan::default(), MovePlan::default())
         } else {
             let groups = if all { net.move_plan.groups(net) } else { vec![] };
             if all {
@@ -430,13 +429,20 @@ impl TrackApi {
             let brought = if all { groups.into_iter().filter(|g| !g.off).collect() } else { net.moves_brought(edges.iter().copied(), &stops) };
             let roots: Vec<u32> = brought.into_iter().map(|g| g.root).collect();
             if roots.is_empty() {
-                (crate::track::net::MovePlan::default(), net.move_plan.clone())
+                (MovePlan::default(), net.move_plan.clone())
             } else {
                 (net.move_plan.subset(net, Some(&roots), true), net.move_plan.without_roots(net, &roots))
             }
         };
+        self.construct_ops_with_moves(edges, stops, buses, applying, remaining)
+    }
+
+    /// The ops that build `edges`, the stop nodes `stops` and the routes `buses` with the moves `applying`, leaving
+    /// `remaining` to wait.
+    pub(super) fn construct_ops_with_moves(&self, edges: HashSet<u32>, stops: Vec<u32>, buses: &[u32], applying: MovePlan, remaining: MovePlan) -> Vec<Op> {
+        let net = &self.w.net;
         // What the move changes, then what is built on top of it: one record per piece and station.
-        ops.extend(net.move_plan_ops(&applying, false));
+        let mut ops = net.move_plan_ops(&applying, false);
         let mut moved_edges: std::collections::BTreeMap<u32, usize> = Default::default();
         let mut moved_stops: std::collections::BTreeMap<u32, usize> = Default::default();
         for (i, op) in ops.iter().enumerate() {

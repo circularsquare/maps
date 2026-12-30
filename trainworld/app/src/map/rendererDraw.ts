@@ -404,13 +404,12 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
         drawLines(lineCap, "over");
       } else {
         drawTrack(c, "all", part === 2);
+        if (part === 2 && rnd.movePlan) {
+          gl.uniform1i(u.u_ahead, 1);
+          stroke(rnd.movePlan, 0, trackW, selTrack, 0);
+          gl.uniform1i(u.u_ahead, 0);
+        }
         if (!byOverlay) drawLines(lineCap, "all", part === 2); // view: trackOverlay
-      }
-      // T-4864: pending built-track moves (`MovePlan`) drawn in blueprint blue over laid track and lines
-      if (rnd.movePlan && !vis.blueprints && (part === 2 || part === 0)) {
-        gl.uniform1i(u.u_ahead, 1);
-        stroke(rnd.movePlan, 0, trackW, selTrack, 0);
-        gl.uniform1i(u.u_ahead, 0);
       }
     }
     gl.uniform1i(u.u_bp_part, 0);

@@ -29,8 +29,8 @@ export const PAIR = 2 ** 26;
 const SPLICE_MAX = 256;
 
 /** T-4291: the index of row `id` in `list` (rows in id order), -1 for none */
-function indexOfId(list: readonly { id: number }[], id: number): number {
-  let lo = 0, hi = list.length - 1;
+export function indexOfId(list: readonly { id: number }[], id: number, end = list.length): number {
+  let lo = 0, hi = end - 1;
   while (lo <= hi) {
     const m = (lo + hi) >> 1, v = list[m].id;
     if (v === id) return m;
@@ -379,6 +379,18 @@ export function edgeSets(a: TrackApi) {
   return { offEdges, hsrEdges, oneWays, joins, limits, ramps };
 }
 
+export function plannedTracks(a: TrackApi, ids?: Uint32Array) {
+  // T-4085: tracks still in the blueprint on constructed pieces, by index and by slot
+  const pl = ids ? a.planned_tracks_of(ids) : a.planned_tracks(), planned = new Map<number, [number[], number[]]>();
+  for (let k = 0; k + 2 < pl.length; k += 3) {
+    let v = planned.get(pl[k]);
+    if (!v) planned.set(pl[k], (v = [[], []]));
+    v[0].push(pl[k + 1]);
+    v[1].push(pl[k + 2]);
+  }
+  return planned;
+}
+
 /** The track rework's records an edge row reads (T-3955, T-4038, T-4085), by piece: each piece's bundle and slot,
  * each track's offset and where it is drawn at the piece's ends, the ways of pieces whose tracks run ways of their own,
  * and the tracks still in the blueprint on constructed pieces */
@@ -398,14 +410,7 @@ export function trackSets(a: TrackApi, ids?: Uint32Array) {
   // T-4038: pieces running ways of their own, each slot's way; drawn track by track, so their offsets stay
   const own = ids ? a.own_way_pieces_of(ids) : a.own_way_pieces(), ways = new Map<number, number[]>();
   for (let k = 0; k + 1 < own.length; k += 2 + own[k + 1]) ways.set(own[k], Array.from(own.subarray(k + 2, k + 2 + own[k + 1])));
-  // T-4085: tracks still in the blueprint on constructed pieces, by index and by slot
-  const pl = ids ? a.planned_tracks_of(ids) : a.planned_tracks(), planned = new Map<number, [number[], number[]]>();
-  for (let k = 0; k + 2 < pl.length; k += 3) {
-    let v = planned.get(pl[k]);
-    if (!v) planned.set(pl[k], (v = [[], []]));
-    v[0].push(pl[k + 1]);
-    v[1].push(pl[k + 2]);
-  }
+  const planned = plannedTracks(a, ids);
   // a double whose two tracks are both at their own 2 m either side is drawn as without, in the order the app assumes
   // (track 0 on the right looking a to b); left-hand running lays them the other way round, and what is told per track
   // (loose ends, planned tracks) names them by that order

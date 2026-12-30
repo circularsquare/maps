@@ -36,7 +36,7 @@ pub(crate) use history::{flat_crossings_built, CostReader, KeptTrial};
 pub(crate) use history::Sketch;
 pub use history::HistoryMode;
 pub use impact::{to_triples as impact_triples, Impact, LineImpact};
-pub(crate) use ops::{cluster_spread_ops, edge_set_in, merge_dirty};
+pub(crate) use ops::{edge_set_in, merge_dirty};
 #[cfg(test)]
 pub(crate) use ops::last_line_mut;
 #[cfg(feature = "track-api")]
@@ -535,6 +535,8 @@ pub struct TrackWorld {
     pub(crate) invariants: bool,
     /// `line_broken` describes the network without these plans.
     plans_on: usize,
+    /// `shown_after` is on: a built piece stays whole at its planned branches, under the id the map knows.
+    whole_hosts: bool,
     /// Sketches and kept trials change the network without notifying price readers.
     sketches: Vec<Op>,
 }
