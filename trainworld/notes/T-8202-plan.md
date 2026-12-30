@@ -58,9 +58,19 @@ Then the typecheck and one game run on Sao Paulo day 925, line R2: Exact on, com
 
 App logic, no design left open: Sonnet or Gemini, with an Opus review. It edits the same list as T-8371 and T-8403; one at a time.
 
+## After the check (this wins over the steps)
+From T-8202-check.md (simplest, pass with fixes). Everything in it is taken:
+- **Stop count:** `displayedStopCount` counts the rows drawn, those without a place in `l.stops` too, so Helsinki's Line 14 says 1 and not 0. The expectation in exactRows.test.ts goes from 6 to 3: approved, it counts stations now.
+- **Related lines view:** its `after` slot is asked for exact lines also when nothing is edited and there are no waypoints, and its last row calls it on a circle that isn't turned.
+- **`useRailRows`** gets the number of calls on an exact line, not of rows, so a second call at a station that is listed already clears the open add row.
+- **CSS and checks:** the list of an exact line keeps the class `exact`; `addExactStop` in checks/lib/actions.mjs waits for the number of calls, not of rows.
+- **Commands:** `npm run check --prefix trainworld/app`; `npm run test:ts --prefix trainworld/app src/game/exactRows.test.ts`; `node trainworld/checks/i18n.mjs`; `node trainworld/checks/gates.mjs`; one play.mjs run on artifacts/trainworld/held-saves/saves/trainsworld-sao-paulo-day-925.save. The new tests cite docs/ui-building.md "Exact stops". BusInspector.tsx keeps its four imports.
+- en.json, context.json and docs/ui-building.md are changed in other trees too: add the one string and change the two paragraphs, nothing else there.
+- It stops at "Code written" with the pictures, each beside master's: Anita sees them before it lands. T-8371 and T-8403's line list part come after it.
+
 ## Production files
 
-`app/src/game/exactRows.ts`, `app/src/ui/inspector/ExactStops.tsx`, `app/src/ui/inspector/LineInspector.tsx`, `app/src/ui/style-inspector.css` (`.visit-n`), `app/src/i18n/messages/en.json`, `checks/lib/reads.mjs` (reads the list), `docs/ui-building.md`, `docs/ui-inspectors.md`
+`app/src/game/exactRows.ts`, `app/src/ui/inspector/ExactStops.tsx`, `app/src/ui/inspector/LineInspector.tsx`, `app/src/ui/style-inspector.css` (`.visit-n`), `app/src/ui/inspector/RelatedStops.tsx`, `app/src/game/exactRows.test.ts`, `app/src/i18n/messages/en.json#tools`, `app/src/i18n/context.json#tools`, `checks/lib/reads.mjs`, `checks/lib/actions.mjs#addExactStop`, `docs/ui-building.md#Exact stops`, `docs/ui-inspectors.md`
 
 VERDICT: simplest (the second list goes; the sim's merged list is already there)
 edit time: same
