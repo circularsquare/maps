@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8387 [P2] {L:track-rework} Held check compares each line's trains an hour (2026-12-29): closed without code: Duplicate of T-8386, which the track lead filed a minute earlier.
 - T-8385 [P3] {L:small-fixes} Loading card goes away before the trips are done (2026-12-29): closed without code: As designed (T-2879, T-8327): the card goes after two crowding rounds so play can start, the bar shows the last round with its time left on hover. The four tags were one tag counted four times by the script. notes/T-8385-diagnosis.md.
 - T-8369 [P3] {L:cleanup} The hourly cleanup also removes finished joint trees (2026-12-29): closed without code: A tool that guesses which joint tree is finished had five ways to lose work (T-8369-check.md) for 0.25 GB a tree; the landing agent, who knows what it landed, removes its joint tree at the end of each round instead (docs/orchestrator/landing.md)
 - T-8286 [P4] {L:loading} The slowest 0.4 saves convert in under two minutes (2026-12-29): closed without code: Anita 12-29: 'not that many people are converting from 0.4 so we no longer need to do anything that just helps people converting from 0.4.'.
