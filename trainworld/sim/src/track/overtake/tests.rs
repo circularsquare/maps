@@ -239,6 +239,13 @@ fn an_edit_beside_passing_tracks_changes_nothing() {
         w.svc.update_scoped(&w.net, &[], &[], true, Some((&[e], &[], &[])));
         same_as_global(&w, &format!("rebuilt around piece {e}"));
     }
+    // T-8289: the other lines' track on both sides of the last station a line ran to is one section again once it is deleted
+    for k in 1..6 {
+        let l = headway_line(&mut w, &[n[0], n[k]], [6.0, 6.0, 0.0]);
+        same_as_global(&w, &format!("a line to station {k}"));
+        w.apply(Op::Line { id: l, data: None }).unwrap();
+        same_as_global(&w, &format!("the line to station {k} deleted"));
+    }
 }
 
 /// The local's waits at level 0 per train, summed over its run 0 (s).

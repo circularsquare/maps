@@ -2,7 +2,9 @@
 //! notes/T-4267.md, beside the limiting resources per line in `limits.rs`): `Capacity::update` finds what an edit
 //! drops and what a line's rates re-solve by looking these up, not by going over every resource.
 
+use super::sections::{past_passing, PASSING_STEPS};
 use super::*;
+use crate::track::net::LoopKind;
 use std::cell::RefCell;
 
 #[derive(Clone, Debug, Default)]
@@ -124,6 +126,39 @@ impl Capacity {
             }
         }
         he_list.extend(extra);
+    }
+
+    /// T-8289: the track right before and right after a station's passing tracks, which one section can run through
+    /// (`past_passing`), of the lines `cand`: where either or anything between is hot, both are, so an edit joins them where a
+    /// full build does.
+    pub(super) fn hot_passing_ends(net: &Network, lines: &LineSvcs, cand: &[u32], he: &mut [bool], he_list: &mut Vec<u32>) {
+        let mut extra = vec![];
+        for (_, ls) in running(lines, cand) {
+            let wrap = ls.kind == LoopKind::Circle;
+            for run in ls.runs.iter().take(ls.live_runs()) {
+                let (segs, ns) = (&run.segs, run.segs.len());
+                let piece = |j: usize| net.d_piece(key_of(segs[j % ns]));
+                for i in 0..ns {
+                    // (nothing to mark where all it can reach is hot, or none of it)
+                    let reach = i + PASSING_STEPS + 1;
+                    let mut near = (i..=if wrap { reach } else { reach.min(ns - 1) }).map(|j| he[piece(j) as usize]);
+                    let first = near.next();
+                    if near.all(|h| Some(h) == first) {
+                        continue;
+                    }
+                    let Some(after) = past_passing(net, segs, i, wrap) else { continue };
+                    let end = if after > i { after } else { after + ns };
+                    if (i..=end).any(|j| he[piece(j) as usize]) {
+                        extra.extend([piece(i), piece(end)]);
+                    }
+                }
+            }
+        }
+        for e in extra {
+            if !std::mem::replace(&mut he[e as usize], true) {
+                he_list.push(e);
+            }
+        }
     }
 
     /// Resources `first_new..` were just built.

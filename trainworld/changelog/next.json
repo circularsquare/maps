@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c228",
+      "text": "deleting a line beside passing tracks now updates the other lines' trip times right away",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8289",
+      "by": "cloud2",
+      "at": "2026-12-30T10:45:11Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c227",
       "text": "joined stations show each station's platforms",
       "edited": null,
