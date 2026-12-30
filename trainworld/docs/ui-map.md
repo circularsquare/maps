@@ -1333,7 +1333,7 @@ What lies beyond the horizon is not drawn and takes no click or hover; a DOM mar
 there is hidden (`hiddenOnGlobe` in `map/live.ts`; a mark placed through the overlay's projection,
 which gives NaN there, goes through `placeAt` in `map/screenPlace.ts`, which hides it, T-1777). Clicks, hovers and the building tools work at
 every zoom on the globe: picking projects with the globe's camera and narrows its candidates round
-the pointer's own place (`pointerLocal` in `map/pick.ts`).
+the pointer's own place (`pointerLocal` in `map/pointGrid.ts`).
 
 The map, flat or globe, is always seen from straight above (MapLibre's `maxPitch` 0). A right-button
 drag turns it, as does Ctrl with a left drag (MapLibre's own), while Settings > Map's "Rotate map with
