@@ -189,6 +189,8 @@ export class DemandClient {
     withoutBroken: (ids) => this.packs.withoutBroken(ids),
     viewedSet: () => this.packs.viewedSet(),
     waiting: () => this.failed || this.packs.inGameLoad() || !!this.cacheSolve,
+    refreshComes: () => this.pub.refreshComes(),
+    flush: () => this.solver.flush(),
     isOpen: (id) => this.packs.opened.has(id),
     relevelable: (id) => this.packs.opened.has(id) && this.packs.fetching.has(id),
     reopen: (id) => {

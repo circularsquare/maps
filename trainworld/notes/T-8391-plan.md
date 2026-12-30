@@ -1,5 +1,7 @@
 # T-8391: the one path check looks at an undo a moment too early
 
+**Call made mid-build, 12-29 23:07 (orchestrator, to t8391):** The game host was only not running: start your tree's own Vite yourself, the way your brief says and on the port it gives (the one in your failed address if it gives none), wait until it answers, then run the check once with the New York save against it, and stop your Vite again afterwards. That launch never reached the test, so it may be repeated. Two cores with --min 2; up to 30 minutes of waiting is fine, there is nothing else left in this task. If an assertion fails: stop and report which one, with what it expected and got, and which side you think is right.
+
 The check is wrong, not the game. A check change only, about 15 lines. Sonnet, about 15 minutes, on this computer (it needs the New York save).
 
 ## Cause (from the logs and the code)

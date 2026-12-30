@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8386 [P2] {L:track-rework} Held saves check also counts trains an hour (2026-12-29): closed without code: On master in 820f40200; the held check now counts each line's trains an hour, player-typical is in the reference.
 - T-8372 [P3] {L:track-drawing} Planned crossover markers vanish when tracks show apart (2026-12-29): closed without code: On master 85e101dae. The look passed at zoom 14.5 to 18.3 in light and dark.
 - T-8348 [P2] {L:edit-speed} Trains stay on the map while a stop edit calculates (2026-12-29): closed without code: On master 4c763db53. The look counted the trains: never fewer than 6 of 8 while a middle stop edit calculates; moving the last stop is T-8373.
 - T-8345 [P2] {L:achievements} Thirteen new achievements (2026-12-29): Thirteen achievements can be earned, 104 steps worth 1,255 points in all; checked in the game. Close check (Neon): done.

@@ -2,7 +2,7 @@
 
 From the track lead, 12-29, read off her save on 8800. Metres along a nearly straight west to east line, right hand running.
 
-- Double track from -1250 to 0. A plain first station on it far west, with a crossover -688 > -774 behind it, so the line has its other turn there.
+- Double track from -1250 to 0. **Corrected 12-29:** the nearest station on it is Astoria, plain and built, its middle at -141, between the double's junction at -332 and the crossover at -79. Then Court Square at -623 and Queensbridge at -1041, with a crossover -688 > -774 between them for the line's other turn. (This note first said the next station was far west. With Astoria close, the guard of change 3 switches T-8370 off.)
 - At 0 the double becomes 7 tracks, at offsets 24, 14, 10, 0, -4, -14, -18 (north to south) from about 98 m on. In the piece 5 to 98 the north track of the double fans onto the 4 northern ones, the south track onto the 3 southern ones. Default ways: the 3 southern run east, the 4 northern west.
 - Terminal, platforms 287 to 407 on all 7. The 7 tracks go on east to 605 and end there, no station.
 - One built crossover before the widening: -79 on the south track to -5 on the north track.
