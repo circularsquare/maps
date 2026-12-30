@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-30 16:46)
+# Trees waiting to land (landing agent, 12-30 17:02)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,7 +16,7 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Running: t7193m's WASM, edit-work and held saves (since 16:36). Last in: round A at 16:34, t8461 (25977b121), t8452 (560564330) and t8417 (8d5978d2e), changelog c281 to c283; t8466 (9dcc8a68b, 16:20, the Korea crash; held saves pass, that save too); t8478 (80f770f32, the Modes window; Anita: "new modes looks good!"); t8469 (ba03f0a5b, 15:18); before it t8464 (39af6f79f), t4248b (6a1cddf4c, T-4248 landing 1; landing 2 stays open). Master's sim/ (ea7e9b1d) passed the full Rust tests here (1,826 passed).
+Running: round B on tree stack118 (t7193m, t8460, t8418, t8479): the full Rust run, and its WASM, edit-work, trains per hour (tph.mjs in the landing scratch folder) and riders (`figures`, typical and big, master against stack118). Last in: round A at 16:34, t8461 (25977b121), t8452 (560564330) and t8417 (8d5978d2e), changelog c281 to c283; t8466 (9dcc8a68b, 16:20, the Korea crash; held saves pass, that save too); t8478 (80f770f32, the Modes window; Anita: "new modes looks good!"); t8469 (ba03f0a5b, 15:18); before it t8464 (39af6f79f), t4248b (6a1cddf4c, T-4248 landing 1; landing 2 stays open). Master's sim/ (ea7e9b1d) passed the full Rust tests here (1,826 passed).
 World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothing touches `pipeline/*.py` outside `real*.py`, nor realauto.json, without its word.
 
 - `--fixes-master` lands one tree alone, without `--and`. Run the whole round's sim/ in the joint tree first: the later finish then makes no run of its own.
@@ -30,25 +30,25 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
 
 ## Next, in this order
 
-1. **Round B**, sim/ trees, each rebased on master at its start:
-   - **t7193m** (T-7193, `--rules-ok a-2026-12-30-13`, level 135 = 59 + 76 files, item t7193-1): needs WASM, edit-work typical and big, held saves, the full Rust run.
-   At most four sim/ trees a round, so t7193m, t8460 and the first two ready of t8418, t6660, t8468; the last goes with the round after.
-   - **t8418** (T-8418, `--rules-ok a-2026-12-30-26`, R123's text is word for word hers, item t8418-1, r-3e1ef45d): the second Opus look said FIX 1, 2 (artifacts/trainworld/review/t8418-T-8418-final-20261230150528625487-opus.md). Its Astra builder mends both since 15:47 (2 on the orchestrator's word: only the searches this task added share the 3.6 million labels), then repeats the game look on line 29 of Polska day 15922 with a fresh WASM. The first look (r-85aec2d5) was good.
-   - **t8460** (T-8460, `--rules-ok a-2026-12-30-30`, r-d7b39935 read, Fate done, item t8460-1): ready. Opus passed it; edit-work the same in all 93 steps on both saves. Needs the full Rust run.
-   - **t6660** (T-6660, `--rules-ok a-2026-12-30-4`, R122, item t6660-1): its Astra builder mends Opus's three findings since 15:34 (Add point measures from the click, on the orchestrator's word) and the approved test change at edit_table_tests.rs:101, then WASM, typecheck, gates and one game look at Add point near a junction.
-   - **t8468** (T-8468, flat track over water, r-81831edc, no changelog item): Opus said FIX 1, 2, 3 (artifacts/trainworld/review/t8468-T-8468-code-written-20261230153225103162-opus.md). Settled by the orchestrator and the track lead: only drawing goes to 90 m, the check on laid track stays at 125 m. Its Astra builder mends all three since 15:44, then checks and the Harlem picture. **Edit-work typical and big are for the landing** (its base was too old for edit-work.mjs), after the rebase or on round B's joint tree: the same work as master apart from flat and bridge choices.
+1. **Round B**, all four ready, stacked in stack118 without a conflict, gates pass. Lands with `finish t7193m ... --and t8460 ... --and t8418 ... --and t8479 ...` once the runs above are green:
+   - **t7193m** (T-7193, `--rules-ok a-2026-12-30-13`, level 135, item t7193-1): edit-work at most +2% on both saves (goal 3%), held saves pass (457 lines), trains per hour the same in total (3 of 460 lines by up to 0.12).
+   - **t8460** (T-8460, `--rules-ok a-2026-12-30-30`, item t8460-1): Opus passed it; edit-work the same in all 93 steps on both saves.
+   - **t8418** (T-8418, `--rules-ok a-2026-12-30-26`, item t8418-1, r-58f81ba2): Opus's last two points mended and read here; the game look on line 29 of Polska day 15922 is good.
+   - **t8479** (T-8479, small, wasm/stations.rs, r-d37a8e77): Opus PASS, Fate done.
+2. **The round after** (at most four): t8470, t6660, t8468, t8481, t8476.
+   - **t6660** (T-6660, `--rules-ok a-2026-12-30-4`, R122, item t6660-1): the second Opus look said FIX 1, 2 (newest t6660 file in review/: a single track from an end station past a joint is refused; the refusal text at a platform). With its Astra builder since 16:57. Then edit-work typical and big, trains per hour.
+   - **t8468** (T-8468, flat track over water, no changelog item): its Astra builder mends Opus's three points since 15:44, only drawing goes to 90 m, the check on laid track stays at 125 m. **Edit-work typical and big are for the landing:** the same work as master apart from flat and bridge choices.
 
 **App trees**
 - **t8472** (T-8472, Taiwan's regions, r-13f96d54, item t8472-1): done, the first review's three findings mended, land and water and zoom added on Anita's words, a real Taiwan start in the game. The orchestrator likes the pictures. The short Opus look at the new parts passed: ready, waits only for world data's word that China has ended. For whoever touches it next: a city name on a teal region (Nagoya) is hard to read. It changes pipeline/realauto.json and realauto.py: **lands only after world data says China has ended.** en.json and the language files clash with t8482.
-- **t8482** (T-8482 landing 1, the travel time map, the base map's buildings hidden): with its builder. Lands with `--left`, more landings are planned.
+- **t8482** (T-8482 landing 1, the travel time map, the base map's buildings hidden): r-7e949075, done; Opus review running since 17:00 (task: queue of the latest destination, nothing runs with the tool off, touch, phone). Shares style-main.css and ui-panels.md with t8472. T-8483 waits for it. Lands with `--left`, more landings are planned.
 
-**The round after round B**
+**More on the round after**
 - **t8470** (T-8470, real lines' kinds, sim, r-19a64520): Opus PASS (newest t8470 file in review/). Its three cities are fine (Tokyo refuses until T-8474, as expected): rebase and land it in this round.
-- **t8479** (T-8479, sim, small, wasm/stations.rs, r-c20046d0): Opus PASS. Its Neon builder is back since 16:35 for the bay ghost test, gates and its report. Can go with round B.
 - **t8481** (T-8481, station buildings to 200 points, sim and app, r-7bad2f4e, item t8481-1): Opus FIX 1 (cost of the selection glow in map/buildingFloors.ts). Its Helium builder is back since 16:31 with that, the save test, WASM, the work count, pictures and gates.
 
 **Later than round B**
-- **t4248c** (T-4248 landing 2, ferries over 180 degrees, sim and app, r-24fe1614): Opus FIX 1, 2 (artifacts/trainworld/review, newest t4248c file: port order in game/northUp.ts; a boat over 180 drawn across the map in map/trainEval.ts, its shader and trainCull.ts). Its Astra builder is resumed at the free slot after t8472's. Then full checks and one game run. Its level number is set at the landing, after 135 and 136. Lands with `--left`, landing 3 stays open.
+- **t4248c** (T-4248 landing 2, ferries over 180 degrees, sim and app, r-24fe1614): Opus FIX 1, 2 (artifacts/trainworld/review, newest t4248c file: port order in game/northUp.ts; a boat over 180 drawn across the map in map/trainEval.ts, its shader and trainCull.ts). Its Astra builder is resumed at the free slot after t8472's. Then full checks and one game run; its edit-work count is for the landing. Its level number is set at the landing, after 135 and 136. Lands with `--left`, landing 3 stays open.
 
 **Cloud branches, after both rounds** (merged with master 27a3f2ab7 and pushed; a finding that needs a builder goes to the orchestrator, the cloud session task_d7f31379 can take it):
 - **claude/t-8203-1b** (ae09fe724 has Opus's fix, in tree t8203b, read here and good. **Still to mend with the merge, by a builder in t8203b, one condition:** the check above the fix in `family_ops`, `wasm/rebuild.rs`, passes over a line without a route unless a listed stop is in `seen`; it must also look at `runs::all_nodes(net.line_runs(l))`, with a case for a routeless line at a joined station's tram platform; reviewed at 7df6bca1a, T-8203 landing 1b, state in its notes/T-8203-1b.md, level 136, so it compiles only after t7193m is on master): 1,828 Rust tests pass there with a stand-in for T-7193's level file. Opus against master: FIX 1, small, in wasm/rebuild.rs:770 (a line stays Tram after its tram track is rebuilt as train track, at a joined station; review/t8203b-T-8203-1b-opus.md), for its builder. Tree t8203b holds the branch. An old train line whose path runs on tram track loads as Tram: name each one in the count. Later here: the count in the held saves,
