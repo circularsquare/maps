@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-6852 [P2] {L:world-tooling} A counter for the demand rules page (2026-12-30): closed without code: All five parts are on master (last 125dcbd34): every demand rule is numbered on one page, two old documents are gone, and checks/demand-rules.mjs lists rules no test or code names (none). Breaking each test on purpose is T-8402.
+- T-8407 [P3] {L:checks} Repair standing check smoke.mjs (2026-12-30): checks/i18n.mjs finds 0 faults. The 15 languages show the English water message until the release sweep. Close check (Neon): done.
+- T-8381 [P2] {L:edit-speed} No freeze when ground heights arrive after an edit (2026-12-30): Ground that lands after an edit no longer builds the whole state in one block. On a copy of Anita's save 7 and 18 of 24 answers waited behind one before, none now. Close check (Neon): done.
+- T-8339 [P2] {L:edit-speed} No freeze when the map stops with a build tool (2026-12-30): With a build tool out, stopping the map draws only the new shading, in slices. A short pan keeps the colors, a long one fills within 0.2 s. Close check (Neon): done.
 - T-8404 [P3] {L:edit-speed} Hovering a stop sorts passing tracks only where it must (2026-12-30): closed without code: folded into T-8399: worth 5 of 19 ms on a 260 ms hover, no task of its own (notes/T-8404-plan.md)
 - T-8380 [P2] {L:edit-speed} Progress bars add up trips less often (2026-12-30): closed without code: on master c4e19d40f; the bar climbs steadily on player-big.
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines (2026-12-30): A save without lines opens in the play tool; player-typical still opens with its 50 lines. Close check (Neon): done.
