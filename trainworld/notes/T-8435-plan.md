@@ -1,5 +1,7 @@
 # T-8435 plan: a demand solve covers every origin
 
+**Call made mid-build, 12-30 09:21 (orchestrator, to t8435):** Opus reviewed the diff: PASS, no faults (C:/Users/anita/projects/maps/trainworld/notes/T-8435-review.md). Now your closing checks: the demand module's tests (agent_cargo.py test demand), typecheck, gates. The full suite and the byte comparison of figures are the landing's, not yours. Then report Fate: done.
+
 T-1543 let several workers each solve a share of one period's origins, set with `set_part(k, n)`. The app stopped doing that. Nothing in app/src, checks, tools or sim/src/bin calls `set_part` now, only one test and its helper, so the part is always (0, 1), "all of them". The code for shares still runs through the commute and everyday solves.
 
 **Rule.** `solve` covers every origin and every pair. A period has no part.
