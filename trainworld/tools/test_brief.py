@@ -157,6 +157,14 @@ class FiledUnderTheId(unittest.TestCase):
             self.assertEqual("It loads by itself" in out, builder, model)
             self.assertEqual("Read trainworld/CLAUDE.md first" in out, not builder, model)
 
+    def test_draft_plan_proof_fits_the_budget(self):
+        self.write("notes/T-100-plan.md", "Proof: count nodes and run a Node test.\n")
+        out, _ = self.brief()
+        self.assertIn("allows every count, Node test and Rust test your plan names", out)
+        self.assertIn("uses the plan's number of game runs if specified", out)
+        self.assertIn("Work allowed by the budget rule above is no disagreement", out)
+        self.assertNotIn("Add no measuring beyond it", out)
+
     def test_plan_approved_only_with_a_passing_check(self):
         plan = self.write("notes/T-100-plan.md", "plan")
         with self.assertRaisesRegex(tasks.PlanError, "Production files"):

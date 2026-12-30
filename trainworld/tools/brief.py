@@ -295,7 +295,8 @@ def plan_lines(live, tid, block):
         else:
             drafts.append((tid, check))
             out.append(f"Plan: {plan} is a draft plan, not approved (no passing check in {check}): read it, "
-                       "and where it disagrees with the task text or the code, stop and report.")
+                       "and where it disagrees with the task text or the code, stop and report. "
+                       "Work allowed by the budget rule above is no disagreement.")
     if shared:
         drafts += [(pid, master_path(plan_check(p))) for p, pid in shared.items() if not plan_checked(p)]
         out.append("Other plans this task shares or follows (read what touches it): " + ", ".join(
@@ -416,11 +417,13 @@ def build(a, root):
          f"Any other notes/ file named here or in TASKS.md is master's: read it under "
          f"{master_path(os.path.join(live, 'notes'))}/. Only your own notes/{a.task}.md is in your tree."]
     L += purpose_lines(live, a.task, block) + her_word_lines(live, a.task, getattr(a, "her_words", None))
+    L.append(f"Kind: {kind}. Budget: {row}. The budget limits game runs and timed benchmarks, "
+             "allows every count, Node test and Rust test your plan names, and uses the plan's number "
+             "of game runs if specified, even when it differs from the row.")
     if kind == "Translate":
-        L += [f"Kind: {kind}. Budget: {row}.", *translation_job(a, root)]
+        L += translation_job(a, root)
     else:
-        L += [f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
-          "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. " + rules_line(a.model)]
+        L.append("Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. " + rules_line(a.model))
     L += plan_lines(live, a.task, block) + finding_lines(live, a.task) + repeat_lines(live, a.task)
     L += edit_time_line(root, kind)
     if a.invariant:
