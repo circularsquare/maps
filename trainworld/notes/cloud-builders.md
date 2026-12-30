@@ -15,7 +15,8 @@ For any orchestrator, on any Claude login. In use since 2026-12-27. The live sta
 Before a change of login: every cloud builder has pushed (its branch is all that is kept), the handoff names each branch, its last commit that
 was reviewed or taken, and the task it was on.
 
-After a change of login Anita connects GitHub on the new one first (claude.ai, Settings, Connectors, GitHub). Without it a cloud session
+After a change of login Anita looks at GitHub on the new one first (Settings, Plugins, GitHub: "GitHub account connected"; to push, a cloud
+session also needs the Claude GitHub App on circularsquare/maps, "Check repository status" on the same page shows it). Without it a cloud session
 stops at "Clone repository: Failed" (12-28), and a new session is needed after connecting.
 
 **Anita doesn't watch these sessions** (12-28: "in general i can't be relied on to check these"). Put in every brief: "Nobody reads this chat. End with a
