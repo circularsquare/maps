@@ -255,7 +255,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Goal Track 8 is 120 rules since 12-29 (hers: 'ok i think we can just set goal to 120'), counting each except and unless. 123 once T-8179's stack and T-8272 are in, 118 after T-7911, T-8174, T-8176 and T-8177, so nothing more to find.
   - Goal: docs/track-rules.md counts 120 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
-- T-6660 [P4] {L:track-rework} {goal:T9} No refusal near the end of a track piece
+- T-6660 [P4] {L:track-rework} {goal:T9} {waits:T-8454 and T-8305 on master (the same Issue list and texts); plan checked, tree t6660 to be rebased first} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
 - T-7911 [P1] {L:track-rework} {waits:T-8370, then Anita plays it on 8800} Terminals work the way players expect
