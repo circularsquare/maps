@@ -408,6 +408,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8450 [P3] {L:schematic} A bus leaves a rail line from beside it
   - Context: After T-8433 a bus beside a tram dips under it for a few pixels where it turns away, since the join goes to the rail's corner instead of where the shifted and the next run meet. Hong Kong Bus 1 near Jackson Rd, scratch/looks133/b-hk-after.png.
   - Goal: A bus in the schematic turns away from the side it runs on, without crossing under the rail line
+- T-8451 [P4] {L:small-fixes} Save card text runs under its buttons on phones
+  - Context: Seen 12-30 in the start menu on a phone: the line with lines and stations goes under the download button when a save's name or place takes more rows. Picture scratch/looks133/t-phone-list-bottom.png. Not checked whether 0.5 does it too.
+  - Goal: On a phone every line of a save's card can be read beside its buttons
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
