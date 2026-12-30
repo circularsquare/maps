@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8422 [P3] {L:track-rework} A waypoint's place is priced by the stops' own search (2026-12-30): closed without code: Not worth it: one search would keep nine differences inside the function every stop edit uses, for about 75 lines; the rule stays (notes/T-8422-plan.md)
+- T-8289 [P4] {L:track-rework} Deleting a line beside passing tracks settles the others immediately (2026-12-30): Deleting a line beside passing tracks updates the other lines' trip times right away, the same as opening the save again. Close check (Neon): done.
+- T-8210 [P3] {L:edit-speed} Laying a crossover replans every overtake it touches (2026-12-30): On player-big the busy stop's undo does 5% less work and the long waypoint's undo 4%, no edit more; every line's times are the same on both player saves. Close check (Neon): done.
+- T-8411 [P3] {L:cleanup} The three trip calculators share fares, lines and readers (2026-12-30): One call sets every fare input and the line kinds name the ferries; riders per line are the same to the byte on both player saves. Close check (Neon): done.
+- T-8209 [P2] {L:track-simplify} A stop or waypoint goes exactly where it was clicked (2026-12-30): A click or drag on a platform circle puts the stop or waypoint on that platform's track. Close check (Neon): done.
+- T-7248 [P4] {L:small-fixes} The real network ghost follows the pointer while it moves (2026-12-30): The ghost shows the newest route found while the pointer moves, and an off answer shows the plain preview. Close check (Neon): done.
 - T-8379 [P2] {L:track-rework} Compare laid terminal crossovers with the best possible set (2026-12-30): closed without code: Counted: 20 of 30 terminal layouts have the fewest already. No solver; T-8419 and T-8420 do the rest (notes/T-8379.md).
 - T-3572 [P4] {L:accounts-server} Money and costs much higher on another device (2026-12-30): The currency picked in a game is in the save header, so it opens the same on another device. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8313 [P3] {L:edit-speed} One mouse move looks under the pointer once (2026-12-30): The readers of one mouse move share one pick; clicks and replays pick afresh. Close check (Neon): done. (on the worker's report; tree unchanged).

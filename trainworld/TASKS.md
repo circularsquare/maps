@@ -80,9 +80,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8210 [P3] {L:edit-speed} {waits:cleared, in the round with T-7193} Laying a crossover replans every overtake it touches
-  - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
-  - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
 - T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md)} Deleting a long track on a big save doesn't hang
   - Context: Was T-7184 (player report 1797675733-1040af0b), closed 12-27 for want of that save. Our big save took 1-6 s per long delete, workable without it. The reported hang itself needs the save.
   - Goal: A long delete on a big save answers quickly, and the reported hang is fixed or ruled out
@@ -176,7 +173,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
 - T-8203 [P2] {L:other-modes} {waits:1a cleared, in the next sim round; 1b waits for Anita's answer on tram stops} Each line stores its own mode
-  - Context: Anita 12-28: every mode check refers to an actual stored mode. A tram, monorail, maglev or cable car line's mode is worked out from the track under its stops, and changes when some of them go. A line with no stops left is a new line again, and its first stop decides (hers, 12-28). Place 1 and copies 5 and 7 in notes/mode-inferred-audit.md. Touches saves; needs a plan.
+  - Context: 1b and later: lines store tram; waits for Anita's answer.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
 - T-8204 [P3] {L:other-modes} {waits:T-8203 on master, same files} Drawing and sound read each line's stored mode
   - Context: Trains drawn, held apart, heard and charted are told from buses, boats and cabins by a length number (under 1 is no train). A longer bus or shorter train would break it; none today. Also the tram speed hover, which calls raised street tram track ordinary tram track. Places 2 and 4 to 9, notes/mode-inferred-audit.md.
@@ -389,9 +386,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
   - Context: While a move of track waits for Construct, planned lines and stations show at their new place once T-8183 part 2 is in, but flat crossing marks (wasm/kept.rs:1621) and cable car towers (wasm/snapshot.rs:283) still stand where the track was. Same as before that change. Found in notes/T-8183-review-L2c.md.
   - Goal: While a move waits, crossing marks and towers show where Construct will put them, read from the same set as the lines.
-- T-8411 [P3] {L:cleanup} {waits:cleared; equal trip figures on both builds, then the next sim round} The three trip calculators share fares, lines and readers
-  - Context: Code scan 12-30 (notes/code-health-2026-12-30-demand-ui.md, points 1 to 4): local, everyday and longer trips each repeat eleven readers and ten fare setters, ferries are told twice, and five exports have no caller. Every new fare rule costs three copies, and a wrong order of calls caused T-3512.
-  - Goal: One set of fare inputs and one set of readers, about 300 lines fewer, every trip figure the same to the bit
 - T-8414 [P3] {L:edit-speed} {waits:cleared (claude/t-8414, 60fbcd6af); R81's new words need Anita's yes} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
@@ -413,9 +407,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8421 [P3] {L:map-look} {waits:cleared, in the next app round} A bus on a tram street shows in the schematic
   - Context: Look at 28acddf97, 12-30: in Rome's real network a bus on Viale Trastevere, 1.4 km along trams 3 and 8, shows as one short dash; T-5987 draws buses beside rail lines but not here. Pictures scratch/looks8800-1230b/schematic.png and bus-map.png.
   - Goal: The whole bus line shows beside the trams, as it does beside a train line
-- T-8422 [P3] {L:track-rework} {waits:its plan goes back over hover speed (T-8422-check.md)} A waypoint's place is priced by the stops' own search
-  - Context: Merge 2 in notes/T-6334-merges.md: price_vias and price_slots do one job twice; about 150 lines out, 40 in, and track rule R53 goes (goal Track 8). Players see nothing but how ties fall. Risk is speed: edit-work typical and big.
-  - Goal: One search prices stops and waypoints, R53 is gone, and no edit does more work
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -439,7 +430,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8423 [P4] {L:cleanup} Scripts nobody can run any more are deleted
+- T-8423 [P4] {L:cleanup} Scripts nobody can run any more are deleted (taking, 2026-12-30, agent t8423)
   - Context: Neon's search of 12-30: twelve scripts for the friend's retired AWS account (they refuse to start since 11-24), a one-off save converter, an old save scanner that can't read today's saves, a broken video recorder. About 2,150 lines, no callers.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
 - T-8424 [P4] {L:cleanup} Two unused app features are deleted (taking, 2026-12-30, agent t8424)
@@ -570,10 +561,6 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7554, closed 12-26 as named on the update card and slowing every load. C06 L415 needs a longer route search. The other line's naming is done (T-7469).
   - Goal: C06 L415 runs after loading if that costs other saves nothing
   - Other: notes/T-7554-plan.md landing 2; check the save first
-- T-8289 [P4] {L:track-rework} {waits:cleared; goes in with the round after stack120} Deleting a line beside passing tracks settles the others immediately
-  - Context: Was T-7594, closed 12-26 as rare and unreported. Read in code, not run: the remaining lines wait a few seconds too long at each such station until the save is reopened.
-  - Goal: After such an edit the lines have the same times as when the save is reopened
-  - Other: notes/T-7589.md
 - T-8304 [P4] {L:track-rework} {goal:T4} Branch from a station whose platform splits over a fork
   - Context: Was T-7418, closed 12-26 as unreported; drawing from the arm works. Drawing a branch from the marker or trunk is refused. Anita kept a nearby refusal (a-2026-12-20-21); a new rule needs her OK.
   - Goal: The branch starts past the platform, on the arm it is drawn towards

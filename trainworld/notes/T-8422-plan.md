@@ -1,45 +1,42 @@
-# T-8422: a waypoint's place is priced by the stops' own search
-By reading master 35faa0f7c, 12-30. Nothing was built or run. "I expect" marks what only a run can show. Goal Track 8: one rule fewer (R53). From merge 2 of `T-6334-merges.md`. Paths are under `trainworld/sim/src/track/`.
-## Today: two searches for one question
-A click gives a line one more stop or waypoint. The game tries it in each place of the line's list and keeps the place with the quickest round trip.
-- **Stops:** `wasm/slot_price.rs#price_slots` (167 lines), asked through `choose_slots`. **Waypoints:** `wasm/vias.rs#price_vias` (165 lines), asked only by `via_slot`, for `put_via_in`.
-- Both sort places by the least time each could take (its floor), stop when the next floor is over the best trip, and look on existing track before new crossovers.
+# T-8422: should a waypoint's place be priced by the stops' own search? No: close it
 
-| | `price_slots` | `price_vias` | After, for both |
-|---|---|---|---|
-| Crossovers on | existing trip and new crossovers compared by time, D1's price in it | any existing trip under twice the least time wins | as stops |
-| Crossovers off | a place with an existing trip wins, but once a crossover trip is held, only up to 120 s slower (`DETOUR_TIME_S`) | an existing trip always wins | see step 4 |
-| Limits | "twice the least time" per place; the search for new crossovers stops at the best trip | one for all places; crossovers searched with no limit | as stops |
-| A place with no way at all | searched to its limit before the next place | all places first tried up to 60 s, then 600 s, over the least floor | as waypoints |
-| Far off a long line | every place under the limit | 15 more places after a good trip (T-8217) | as waypoints |
-| Trip without the way back | not checked | refused (`via_trip_ok`) | a waypoint only |
-| Auto platforms | as the line has them | free when crossovers are proposed (`without_plats`) | a waypoint only |
-| Second stop at a platform, end past the turn | refused (`on_track_ok`) | not asked, its stops don't change | a stop only |
+By reading master 35faa0f7c, 12-30, after `T-8422-check.md`. Nothing was built or run. Paths are under `trainworld/sim/src/track/`. This replaces the first plan, which let one search do both jobs the stops' way.
 
-## The one search left: `choose_slots`
-1. **`price_slots` gets the two waypoint limits, for stops too.** The tries up to 60 s and 600 s over the least floor run when there are two places or more and that floor is over 0. A pass's pick stands only if nothing over its limit could tie or beat it (with crossovers off that includes an existing trip up to 120 s slower than a crossover one), else the next pass runs. So the passes can't change a pick. `MORE_PLACES` moves here with its comment; it can change a far stop's pick (see Proof), and stays off in `Bound::Check`, as today.
-2. **`Slots` gets `waypoint: bool`**, for the three "only" rows of the table and nothing else. `via_trip_ok` stays in `vias.rs` and is called on the routed line.
-3. **`via_slot` keeps** the hops and places, `joined_any`, `WrongWay` and `Unrouted`, and calls `choose_slots` where it called `price_vias`, inside `HopBounds::scoped` as now. `line` makes each place's line on first use (`with_via`, a `OnceCell` per place). `floors` are its own, with 0 for `no_partway`. It drops tried places from its list itself, as today, and passes `left_out: &[]`: that list compares stops alone, and all waypoint places have the same stops. `ViaPick` holds the routed line; `try_via` runs `end_at_turns` on it (the second half of `apply_runs`) and commits as now. Don't use `commit_line`: it may reorder the stops.
-4. **Crossovers off is the one risk to the player.** A crossover trip can hide an existing one over 120 s slower. That place can't be built, so `try_places` should go on to the next one, as for a stop. If a waypoint that runs today ends up on a broken line, stop and tell the track lead; don't add a second order.
-**Goes:** `price_vias`, `ViaFloorAsk` (use `SlotFloorAsk`'s shape), `ViaTripAsk`, `ViaCrossoverAsk`, `TIE_S`, `OnTrackTrip`. About 150 lines out, 45 in. **Stays:** `route_via_cand` (`crossovers.rs:855`, `try_via`, `take_via`), `had_back`.
-**Callers of `choose_*`, all unchanged:** `lines.rs:1081`, `order_table.rs:503, 512`, `platforms.rs:1090, 1753`, `stop_places.rs:186, 217, 517, 528`. The first three price one line each, so the new limits don't touch them. New caller: `via_slot`, twice (its places, and the other run's for `WrongWay`).
-## Ties, loading, drags, hovers
-- **Before:** within 0.001 s the earlier place in the list wins: way out first, and within a run the hop a dragged waypoint came from. **Stops** first prefer a place past the last stop, then the smaller `stop_spread`, then the earlier place.
-- **After: the same for waypoints, if `beats_choice` skips `stop_spread` where both places have the same stops.** Without that, a detour on the way back would beat an equal one on the way out, since `stop_spread` reads the way out only. (For a stop this only decides which side of a waypoint it goes on an exact tie.) `prefer` stays in the list's order. A waypoint can still land elsewhere than today on a new click, where the table's rows differ.
-- **One preference goes:** on a loop that runs once around today, `price_vias` prefers any place that gives it a second lap, at any cost. After, the quicker trip wins. I expect no test needs it; if one does, report it.
-- **Loading changes nothing.** Nothing in `save/`, `world/`, `saves.rs` or `mend.rs` names either search, or `commit_line`, `commit_order`, `put_stop` or `quickest_runs`, which lead to it (grep); `via_slot` is reached only from `add_line_via` and `put_via`. Undo and redo put back stored lists. The order in a hop is `passing_order`'s, untouched.
-- **A drag asks once, on release** (`put_via` with `out`). Only a free click has a look ahead (`via_path`; `lineToolAhead.ts:22` skips drags and rows). One hover prices every place, over several slices: each place stays one `hover.step`, and `stop_memo.via` still hands the pick to the click. The step's key becomes a whole line, not a place, as for stops.
-## Tests (run `test --full` first and list every changed result, old and new, before touching one)
-- **Another call, same answer:** `t8217_unbuilt_spur_keeps_searching_after_a_shunt` calls `price_vias`; it moves out of `vias.rs` and calls `choose_slots`. `t8217_exact_loop_checks_late_waypoints_on_both_laps` keeps its answer.
-- **Could get another place, crossovers on:** `t7727_a_waypoint_takes_a_place_it_can_build`, `t7618_a_waypoint_click_builds_what_its_hover_showed`. I know of none that must. A new result is right only if its round trip, crossover price included, is quicker than the old one.
-- **R53's five tests need rows, and D4, R25 and R36 are full (5 each), so they join four tests already named there:** `t7735_*` and `t8217_unbuilt_*` into D4's `t7618_a_bound_drops_no_winner`; `t7727_*` into D4's `t7618_a_click_takes_a_place_it_can_build`; `a_waypoint_on_double_track_*` into R25's `t6488_a_click_on_the_return_track_is_the_returns` (same scene); `t7618_a_waypoint_click_*` into R36's `t6910_via_path_is_the_click`. Every scene and assert stays.
-## Docs
-- **R53 out**, code names to D4 (`via_slot`) and R25 (`passing_order`). "Goes next in that hop" is D4's "right after"; "in the order trains pass them" is R25's "passes it in order". That the way out wins ties stays in `track-and-service.md`.
-- **D4 old:** "Clicking a station adds it where the round trip is quickest; adding one after a station or waypoint puts it right after that station or waypoint." **New (29 words):** "Clicking a station or track adds a stop or waypoint where the round trip is quickest; adding one after a station or waypoint puts it right after that one." Needs Anita's yes (`--rules-ok`).
-- `docs/track-and-service.md`, Waypoints: lines 2036 to 2046 say the searches differ ("a stop still weighs the first two by cost, where a waypoint takes existing track first"). Rewrite as one search. Changelog: none.
-## Proof
-`edit-work.mjs` typical, then big: `busy-waypoint`, `long-waypoint`, `loop-waypoint` (each hover and click) and the stop clicks, tree against master. Most at risk: waypoints with crossovers on, which now price crossovers beside existing trips. If those steps grow, propose crossovers only in the last pass, measure again and report both. Then T-8217's far cases (`artifacts/trainworld/scratch/t8217/count.mjs`, `compare.patch`) and three far stops on lines 35, 89 and 226 of the big save, 15-place limit off and on: trips within 1%. If a stop's isn't, the limit is for `waypoint` only.
-**Meets:** T-8366 changes only `line_vias` in `wasm/vias.rs`, and R25's code and test columns: whoever lands second rebases. T-8183 part 2 (tree t8183b, read today) has none of these Rust files, only `track-and-service.md`. T-8370 (tree t8370c) has one line in `stop_places.rs`, which this leaves alone. Stops and waypoints: this is both.
+## Recommendation
+**Close the task. Keep `price_vias` (waypoints, `wasm/vias.rs`) beside `price_slots` (stops, `wasm/slot_price.rs`), and keep R53.** There are two ways to make one search of them:
+- **A, waypoints work as stops do.** This is simpler, but every waypoint click then also searches for new crossovers in each place where it finds a trip on existing track. T-8115 chose existing track first to avoid exactly that (its check: "without paying for `propose_cycle` on every normal waypoint click"). It also changes where some waypoints land, which nobody asked for.
+- **B, waypoints keep today's order behind a flag.** Clicks stay as quick, but the shared function is then two searches in one body (the table), and each stop edit runs through it.
+**The goal doesn't need it.** `TASKS.md` (T-6334) expects 118 rules once T-7911, T-8174, T-8176 and T-8177 are in, against 120. Under B, dropping R53 would not count either: Track 8 wants fewer rules "because the game handles more cases the same way", and B still handles the two differently.
+
+## What B would need behind the flag
+| Step | Stops today | Waypoints today, kept |
+|---|---|---|
+| Order | each place: existing track, then crossovers, by time | all places on existing track first, crossovers only if none has a near trip |
+| Limits | "near" is per place | one "near" for all, after tries at 60 s and 600 s over the least estimate; once more without it if the trip waits on something unbuilt |
+| Number of places | all under the limit | 15 more after a good trip (T-8217) |
+| Way back | not checked | checked, by the run the waypoint is on, one way for existing track and another for crossovers |
+| Refusals | second stop at a platform, end past the turn | none |
+| Platforms, when crossovers are looked for | as the line has them | automatic ones free |
+| Ties | past the last stop, closest stops, earlier place | earlier place, picked at the end |
+| A loop's second lap | no preference | preferred at any cost |
+| Least estimate | from the line | 0 for exact loops that must not turn partway |
+
+Shared: sorting by estimate, stopping at the limit, one hover step per place, keeping the best. That is about 40 lines. I'd guess 75 lines fewer in all, not the 110 I first said, for nine differences in the function every stop edit uses.
+
+## The check's points, against the code
+1. **Crossover searches: right.** `slot_price.rs:232-237` asks for one beside each existing trip; `vias.rs:469-475` returns before asking. T-7805's hover (line 227, piece 5248) priced 218 places and asked for none. My fallback, crossovers only in the last pass, was wrong: an earlier pass would settle on an existing trip that a crossover beats, so the pick could change.
+2. **The 60 s pass that sets off a wide search: right about my plan; not a fault today.** Line 321 searches existing track again when a crossover trip takes the lead and the first search was cut short. Stops do this today on purpose: the commit lays crossovers from the platforms the line uses on existing track, so it needs that route. It is one more search for each place that takes the lead. **On a line with a waypoint** it ends at twice the least time: 125,000 to 250,000 states in T-8115's two worst rows, about 1 s each on the big save (my estimate, from its 36 s for 7.6 million). **On a line without one** it has no limit, but ends at the first trip, or where `broken_hop` proves there is none. That proof can miss one, and the search then runs to its cap; I found no count of this for stops. No task from this: no slow case is known.
+3. **`via_trip_ok`: right.** It needs the place's run, and crossover trips need their own check (`vias.rs:485-490`), since `runs_gap` refuses crossovers not laid yet. `price_slots` would need it at lines 239 and 253.
+4. **Ties: right, order can decide.** Places 0, 1 and 3 cost 10.0016, 10.0008 and 10.0000 s. Tried in the order 0, 1, 3, place 3 wins; tried 3, 1, 0, place 1 wins. `price_vias` picks at the end and always gives 1. Stops have this today. It takes three trips within 0.002 s that aren't equal, and the loser is under 0.001 s slower, so a player can't tell. Leave it.
+5. **`count.mjs`: right.** Line 10 names tree t8217, and it writes its answers beside itself, outside a builder's folder.
+Also right: with crossovers off, stops ask for them in places tried before an existing trip is found, and step keys copy whole lines. `near_limit` per place costs little: it is one estimate, and none on a line without a waypoint.
+
+## If the track lead still wants it, build B in this order
+1. **`via_slot` calls `price_slots` with the flag, then stop and count, before any test or doc.** `edit-work.mjs <tree> --saves typical`, then `big`: hover and click of `busy-waypoint`, `long-waypoint` and `loop-waypoint`, and the stop clicks. Then the hover on line 227, piece 5248, with a copy of `count.mjs` in the task's own scratch folder, its tree path changed. **Stop if any waypoint step is over 3% above master, any stop step over 1%, or any answer differs.** (My limits: B should do the same searches, so more means it doesn't.)
+2. Only then delete `price_vias`, move `t8217_unbuilt_spur_keeps_searching_after_a_shunt` to `vias_tests.rs` and run `test --full`. No expected result may change. R53 and D4 stay as they are, so there is nothing to ask Anita.
+Loading a save is safe either way: nothing in `save/`, `world/`, `saves.rs` or `mend.rs` leads to either search (grep; the check agrees). T-8366 meets this only in `line_vias`; T-8183 part 2 has neither file.
+
 ## Production files
+None if closed. For B:
 - trainworld/sim/src/track/wasm/slot_price.rs
 - trainworld/sim/src/track/wasm/vias.rs
