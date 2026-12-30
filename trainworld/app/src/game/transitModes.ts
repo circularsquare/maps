@@ -26,8 +26,9 @@ export type LineType = typeof TRANSIT_TYPES[number];
 export type TransitMode = Exclude<LineType, "metro" | "intercity">;
 /** The same in both themes and under every bubble scheme; train is the 3-color scheme's transit blue. Metro and
  * intercity are their icon colours, near train's and high speed's: every bar's hover names the types (Anita, 12-27).
- * The others are at least 15
- * apart in OKLab (x100) from each other and 17 from walking's green (notes/T-3695.md). Monorail is the exception: it is
+ * Aim for 15 apart in OKLab (x100) and 17 from walking's green (notes/T-3695.md).
+ * Maglev keeps its icon hue and chroma even where the gap is smaller: 11.6 from bus, 11.0 from rubber-tyred,
+ * 9.7 from intercity and 7.8 from metro (notes/T-8447.md). Monorail is
  * 21 from ferries and 19 from walking but 10 from trams, as teal to purple already holds five (notes/T-8001.md). Rubber-tyred's is a guess between tram's and train's.
  * Cable is 16.5 or more from the car reds and 13.7 from bus purple, at the opposite end of the transit bar. */
 export const TRANSIT_COLOURS: Record<LineType, string> = {

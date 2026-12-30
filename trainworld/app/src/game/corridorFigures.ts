@@ -128,8 +128,6 @@ export async function pairKindsNow(a: number, b: number): Promise<ReturnType<typ
 }
 /** `zoneRowOf` for a place, from the corridors alone (checks). */
 export const zoneRow = (c: Corridors, place: number): Float64Array | null => zoneRowOf(marketPairs(c), zoneOf(place));
-/** `marketPairs`, for checks (`waitFor` takes it as it is). */
-export const marketTotals = (c: Corridors, everyday?: number[]): MarketPairs => marketPairs(c, everyday);
 
 export interface PlaceTrips { all: number; rail: number; air: number; none: number }
 /** The city view's To other places: `place`'s trips with each other place, both ways, biggest first. */
@@ -161,7 +159,6 @@ export function ownModesFrom(r: CorridorRows, own: number): Float64Array {
   }
   return out;
 }
-export const ownModesOf = (c: Corridors, own: number): Float64Array | null => { const r = rowsOf(c, own); return r && ownModesFrom(r, own); };
 
 /** `f()` once it is no longer null (or undefined, with `nullDone`), asking again as rows land. */
 export async function waitFor<T>(f: () => T | null | undefined, nullDone = false, ms = 30000): Promise<T> {

@@ -2,7 +2,8 @@
 // and the platform circles read them, and a simple line's stop count while every rail line carries its visits.
 // Run with: npx vite-node src/game/exactRows.test.ts
 import type { LineStats } from "./types";
-import { displayedStopCount, exactRows, lastRowAt, placeNow, platNumbers, type Visit } from "./exactRows";
+import { turnedLine } from "./turnedLine";
+import { exactPlaces, listedRows, displayedStopCount, exactRows, lastRowAt, placeNow, platNumbers, type Visit } from "./exactRows";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -96,8 +97,7 @@ const simple = { stops: ["10", "20", "30"] };
 const st = { loop: null, oneWay: false, visits: visits([[0, 0, 10, 0, 1, AUTO], [0, 1, 20, 0, 1, AUTO], [0, 2, 30, 0, 1, AUTO], [1, 2, 30, 1, 2, AUTO], [1, 1, 20, 1, 2, AUTO], [1, 0, 10, 1, 2, AUTO]]) } as unknown as LineStats;
 same(displayedStopCount(simple, st), 3, "a simple line shows its N stops, not its runs' visits");
 assert(!st.exact, "a simple line's Exact toggle is off");
-// the same line on exact stops lists its visits
-same(displayedStopCount(simple, { ...st, exact: true } as LineStats), 6, "on exact stops, every visit (two sides at each end)");
+same(displayedStopCount(simple, { ...st, exact: true } as LineStats), 3, "on exact stops, both directions share a station row");
 // an exact line with no stops yet
 same(displayedStopCount({ stops: [] }, { loop: null, oneWay: false, exact: true } as unknown as LineStats), 0, "0-stop exact line");
 
@@ -177,5 +177,63 @@ same(placeNow(wps([via(1, 0.75)]), { n: 1, seen: wps([via(1, 0.25), via(2, 0.75)
 same(placeNow(wps([via(1, 0.2501)]), { n: 1, seen: { vias: [via(1, 0.25)] } }), 1, "a waypoint just moved, now on the sim's decimetre");
 same(placeNow(places(["A1", "B1", "C1"]), { n: 1, seen: wps([via(1, 0.25)]) }), null, "a stop where the waypoint was");
 same(placeNow(undefined, { n: 1, seen: wps([via(1, 0.25)]) }), null, "the line gone");
+
+// docs/ui-building.md "Exact stops": every map number appears once, including calls outside the service list.
+for (const flip of [false, true]) {
+  const project = (label: string, list: { occ: number[] }[], raw: number[], missing = 0, vias: LineStats["vias"] = []) => {
+    const p = exactPlaces(list, raw, vias, flip);
+    const all = [...p.calls.flat(), ...p.leading, ...p.after.flat()].flatMap(x => "visit" in x ? [x] : []);
+    same(all.sort((a, b) => a.number - b.number).map(x => x.visit), exactRows(raw, flip), label);
+    same(p.count, list.length + missing, label + " count");
+    same(p.calls.flat().length + missing, all.length, label + " unlisted");
+    return p;
+  };
+  const open = listedRows(3, false, flip);
+  project("same stops", open, line);
+  const ways = (out: number[], back: number[]) => visits([out, back].flatMap((places, run) =>
+    places.map((place): Row => [run, place, 100 + place, run, run, PIN])));
+  project("out only", open, ways([0, 1, 2], [2, 0]));
+  project("back only", open, ways([0, 2], [2, 1, 0]));
+  project("twice", open, ways([0, 1, 1, 2], [2, 1, 0]));
+  project("none", [], []);
+  const single = ways([], [-1]);
+  project("only back", [], single, 1);
+  same(displayedStopCount({ stops: [] }, { ...st, exact: true, visits: single }), 1, "a lone unlisted call");
+  const back = [11, 10, 33, 9];
+  const list = listedRows(33, false, flip);
+  const p = project("R2", list, ways([9, 10, 11], back), 1, [
+    via(20, 0.5), { ...via(21, 0.5), gap: 1, run: 1 }, { ...via(22, 0.5), gap: 2, run: 1 },
+    { ...via(23, 0.5), gap: 1 },
+  ]);
+  const gap = (i: number) => p.after[flip ? 31 - i : i].map(x => "via" in x ? [x.via.n, x.before] : x.visit.place);
+  same(gap(9), flip ? [[21, false], 33, [22, false], [20, false]] : [[20, false], [22, false], 33, [21, false]], "after always follows the train");
+  same(gap(10), [[23, false]], "outward hop");
+  const many = project("several", open, ways([0, 1, 2], [2, 4, -1, 1, 0]), 2);
+  same(many.after[flip ? 0 : 1].map(x => "visit" in x && x.visit.place), flip ? [4, -1] : [-1, 4], "unlisted in display order");
+  const ring = listedRows(4, true, flip);
+  for (const raw of [ringOneWay, ringTwoWay]) {
+    const circle = project("circle", ring, raw, 0, [{ ...via(10, 0.5), gap: 2 }]);
+    same(circle.after[2].length, 1, "closing hop");
+  }
+  const stem = ["A", "B", "C", "D", "E", "C", "B", "A"];
+  const folded = turnedLine(stem, { loop: "balloon" }, () => !flip)!.rows;
+  const lap = stem.map((_, i) => i);
+  for (const backLap of [[], lap.slice().reverse()]) {
+    const closing = flip ? 2 : 4;
+    const run = backLap.length ? 1 : 0;
+    const hop = run ? lap.length - 2 - closing : closing;
+    const before = run ? backLap : lap;
+    const path = [...before.slice(0, hop + 1), -1, ...before.slice(hop + 1)];
+    const raw = visits([run ? lap : path, run ? path : backLap].flatMap((places, r) =>
+      places.map((place): Row => [r, place, (stem[place] ?? "X").charCodeAt(0), r, r, PIN])));
+    const p = project("end loop", folded, raw, 1, [{ ...via(20, 0.5), run, gap: hop }]);
+    const bend = folded.findIndex(r => r.gaps.some(h => h.gap === closing));
+    same(bend, flip ? 1 : 4, "normal closing hop at the end of the bend");
+    same(p.after[bend].map(x => "via" in x ? x.via.n : x.visit.place),
+      run ? [20, -1] : [-1, 20], "waypoint and unlisted call follow the same bend in display order");
+    const b = folded.findIndex(r => r.occ.includes(1));
+    same(p.calls[b].filter(c => !c.visit.run).map(c => c.visit.place), [1, 6], "both stem places on B");
+  }
+}
 
 console.log("exactRows.test: ok");

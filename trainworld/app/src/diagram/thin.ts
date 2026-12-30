@@ -4,7 +4,7 @@
 // the drawn pill of each station it stops at, and fitted with runs at 0, 45 and 90 degrees between those stations. Runs
 // in the layout worker. Pure: no DOM.
 
-import { endsAt, fitOcti, joinStraight, parallel, rounded, segD } from "./borders";
+import { endsAt, fitOcti, joinStraight, rounded, segD } from "./borders";
 import { DIRS8, hyp } from "./fmath";
 import { simplifyLine } from "../map/geo";
 import type { DiagramGraph } from "./graph";
@@ -278,7 +278,7 @@ function blocked(row: Leg[], bus: Leg & { dir: number }, pitch: number) {
   }
   if (!shared) return null;
   const left = dir < 4 ? hi : -lo, right = dir < 4 ? -lo : hi;
-  const allowed = (shift: number) => Math.abs(shift) < shared ? shift : 0;
+  const allowed = (shift: number) => Math.abs(shift) < shared && Math.abs(shift) <= MAX_SHIFT * pitch ? shift : 0;
   const strip = { left: allowed(left), right: allowed(-right), diff: right - left };
   return strip.left || strip.right ? strip : null;
 }
@@ -291,25 +291,32 @@ function besideRail(fit: number[], legs: Leg[][], pitch: number) {
   for (let i = 0; i + 3 < points.length; i += 2) {
     const x = points[i], y = points[i + 1], dx = points[i + 2] - x, dy = points[i + 3] - y;
     const bus = railLeg(x, y, points[i + 2], points[i + 3]), length = hyp(dx, dy);
+    // Subtracting the endpoints of a tiny fitted jog can lose its exact angle.
     const [u, v] = DIRS8[bus.dir];
-    if (!parallel(dx * v - dy * u, length)) return;
     runs.push({ u, v, length, strip: blocked(legs[bus.axis], bus, pitch), shift: 0 });
   }
   const n = runs.length, index = (i: number) => closed ? (i + n) % n : i, run = (i: number) => runs[index(i)];
-  const turn = (i: number) => {
-    const p = run(i - 1), q = run(i);
+  const turn = (i: number, prev = i - 1) => {
+    const p = run(prev), q = run(i);
     return p && q ? p.u * q.v - p.v * q.u : 0;
   };
   // Each run owns its ends. At a reversal the parallel lines have no intersection and need both ends.
-  const end = (i: number, last: 0 | 1): [number, number] => {
-    const j = i + last, k = 2 * index(j), x = points[k], y = points[k + 1], t = turn(j);
-    const p = run(j - 1), q = run(j), r = run(i);
-    return t ? [x + (p.shift * q.u - q.shift * p.u) / t, y + (p.shift * q.v - q.shift * p.v) / t]
-      : [x - r.v * r.shift, y + r.u * r.shift];
+  const offset = (i: number, last: 0 | 1): [number, number] => {
+    const k = 2 * index(i + last), r = run(i);
+    return [points[k] - r.v * r.shift, points[k + 1] + r.u * r.shift];
+  };
+  const meet = (i: number, j: number): [number, number] | null => {
+    const t = turn(j, i);
+    if (!t) return null;
+    const p = run(i), q = run(j), k = 2 * index(j), x = points[k], y = points[k + 1];
+    // A skipped span leaves the two offsets measured from different bends.
+    const h = 2 * index(i + 1), shift = p.shift + (points[h + 1] - y) * p.u - (points[h] - x) * p.v;
+    return [x + (shift * q.u - q.shift * p.u) / t, y + (shift * q.v - q.shift * p.v) / t];
   };
   // A collapsed jog can leave its intersection beyond the next bend. Only the ends of
   // the surviving straight matter, both for detecting folds and for drawing the path.
-  type Span = { from: [number, number]; to: [number, number]; r: typeof runs[number] };
+  type Span = { from: [number, number]; to: [number, number]; r: typeof runs[number]; first: number; last: number };
+  const folds = ({ from: [x, y], to: [xx, yy], r }: Span) => (xx - x) * r.u + (yy - y) * r.v < -1e-9;
   const continues = (p: Span, q: Span) =>
     p.r.u === q.r.u && p.r.v === q.r.v && endsAt(p.to, ...q.from);
   const spans = (a: number, b: number) => {
@@ -318,14 +325,16 @@ function besideRail(fit: number[], legs: Leg[][], pitch: number) {
     for (let i = a; i <= b; i++) {
       const r = run(i);
       if (!r) continue;
-      const from = end(i, 0), to = end(i, 1);
+      const from = meet(i - 1, i) ?? offset(i, 0), to = meet(i, i + 1) ?? offset(i, 1);
       if (endsAt(from, ...to)) continue;
-      const last = out.at(-1), next = { from, to, r };
-      if (last && continues(last, next)) last.to = to;
+      const prev = out.at(-1), next = { from, to, r, first: i, last: i };
+      if (prev && continues(prev, next)) prev.to = to, prev.last = i;
       else out.push(next);
     }
     if (closed && b - a + 1 === n && out.length > 1 && continues(out[out.length - 1], out[0])) {
-      out[0].from = out.pop()!.from;
+      const tail = out.pop()!;
+      out[0].from = tail.from;
+      out[0].first = tail.first;
     }
     return out;
   };
@@ -343,17 +352,21 @@ function besideRail(fit: number[], legs: Leg[][], pitch: number) {
     const approach = Math.sign(turn(a)) + Math.sign(turn(b + 1));
     const from = 2 * index(a), to = 2 * index(b + 1), dx = points[to] - points[from], dy = points[to + 1] - points[from + 1];
     const side = Math.abs(diff) > pitch / 2 ? Math.sign(diff) : approach || (dx > 0 || (!dx && dy > 0) ? -1 : 1);
-    let ok = true;
-    for (let j = a; j <= b; j++) {
-      const r = run(j);
-      if (r.strip) r.shift = side > 0 ? r.strip.left : r.strip.right;
-      if (Math.abs(r.shift) > MAX_SHIFT * pitch) ok = false;
+    const place = (sign: number) => {
+      let missed = 0;
+      for (let j = a; j <= b; j++) {
+        const r = run(j);
+        if (!r.strip) continue;
+        r.shift = sign > 0 ? r.strip.left : r.strip.right;
+        if (!r.shift) missed += r.length;
+      }
+      return missed;
+    };
+    const missed = place(side);
+    if (missed || spans(a - 1, b + 1).some(folds)) {
+      const other = place(-side);
+      if (other > missed || (other === missed && spans(a - 1, b + 1).some(folds))) place(side);
     }
-    // Trimming an approach can reverse it too.
-    for (const { from: [x, y], to: [xx, yy], r } of spans(a - 1, b + 1)) {
-      if ((xx - x) * r.u + (yy - y) * r.v < -1e-9) ok = false;
-    }
-    if (!ok) for (let j = a; j <= b; j++) run(j).shift = 0;
     a = b;
   }
   if (!runs.some((r) => r.shift)) return;
@@ -363,7 +376,31 @@ function besideRail(fit: number[], legs: Leg[][], pitch: number) {
     moved.push(x, y);
     incoming.push(shift);
   };
-  for (const { from, to, r } of spans(0, n - 1)) { add(from, 0); add(to, r.shift); }
+  // Keeping either intersection of a folded span can send the bus back across its own bend.
+  const path = spans(0, n - 1), kept = path.filter((s) => !folds(s));
+  if (!kept.length) return;
+  const last = kept[kept.length - 1], tail = path[path.length - 1];
+  if (kept.length < path.length) {
+    let prev = closed ? kept.at(-1) : undefined;
+    for (const s of kept) {
+      if (prev && !endsAt(prev.to, ...s.from)) {
+        const at = meet(prev.last, s.first);
+        if (at && !folds({ ...prev, to: at }) && !folds({ ...s, from: at })) prev.to = s.from = at;
+        else {
+          prev.to = offset(prev.last, 1);
+          s.from = offset(s.first, 0);
+        }
+      }
+      prev = s;
+    }
+    if (!closed && kept[0] !== path[0]) {
+      add(path[0].from, 0);
+      kept[0].from = offset(kept[0].first, 0);
+    }
+    if (!closed && last !== tail) last.to = offset(last.last, 1);
+  }
+  for (const { from, to, r } of kept) { add(from, 0); add(to, r.shift); }
+  if (!closed && last !== tail) add(tail.to, 0);
   if (moved.length < 4) return;
   if (closed && endsAt(moved)) incoming[0] = incoming[incoming.length - 1];
   const radius = (k: number, sine: number) => sine * incoming[k] > 0 && sine * (incoming[k + 1] ?? 0) > 0 ? RADIUS_W * STROKE_SHARE * pitch : CORNER * pitch;

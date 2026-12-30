@@ -117,7 +117,7 @@ export const mutedString: ArrivalVoice = (dest, t, level, f, crowded, len) => {
   // Upper harmonics die away first so overlapping notes keep a clear pitch.
   for (const [multiple, weight, life] of [[1, 1, 1], [3, 0.43, 0.42], [5, 0.17, 0.27]]) {
     const o = ctx.createOscillator(), g = ctx.createGain();
-    const duration = end * life, top = 0.22465 * level * (crowded ? 0.22 / 0.32 : 1) * weight;
+    const duration = end * life, top = 0.22465 * 0.35 * level * (crowded ? 0.22 / 0.32 : 1) * weight;
     o.frequency.setValueAtTime(f * multiple, t);
     if (crowded) o.frequency.exponentialRampToValueAtTime(f * multiple * 0.96, t + end - 0.1);
     g.gain.setValueAtTime(0, t);
@@ -210,7 +210,7 @@ export const dryMarimba: ArrivalVoice = (dest, t, level, f, crowded, len) => {
   const tone = renderTone(ctx, marimbaTone, 0.28 * len, f, v, crowded);
   if (!tone) return false;
   const gain = ctx.createGain(), source = ctx.createBufferSource();
-  gain.gain.value = 0.03348 * level * (1 + 0.027 * v) * (crowded ? 0.69 : 1) * tone.scale * Math.sqrt(len);
+  gain.gain.value = 0.03348 * 0.6 * level * (1 + 0.027 * v) * (crowded ? 0.69 : 1) * tone.scale * Math.sqrt(len);
   source.buffer = tone.buffer;
   source.connect(gain).connect(dest);
   source.start(t);

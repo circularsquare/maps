@@ -65,5 +65,3 @@ async function confirmWays(effects: Promise<Float64Array | null>, spreadTo: Prom
     }),
   };
 }
-
-export const setOneWay = (edge: number, dir: 0 | 1 | 2 | 3, reverse = false, off = false) => setOneWays([{ edge, dir }], reverse, off);

@@ -192,6 +192,7 @@ export const SEE = {
       hasToggle: !!toggle,
       exact: toggle?.getAttribute('aria-pressed') === 'true',
       editing: !!el.querySelector('#tool-notes') || !!el.querySelector('ul.stops button[aria-label^="Add a waypoint"]'),
+      calls: ul?.querySelectorAll(".visit-n").length ?? 0,
       stops,
       vias,
       adding,

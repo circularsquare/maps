@@ -12,7 +12,7 @@
 // The pin is on this Node process and everything it starts inherits it, Chrome too. The page gets ?demandWorkers = n - 1
 // (at least 1), added by an init script: n is the grant, never the number of cores in the mask.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { constants as osConstants, cpus, getPriority, setPriority } from 'node:os';
 import path, { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,6 +65,13 @@ export function ownerAlive(pid, since, born) {
     { encoding: 'utf8', windowsHide: true, timeout: 5000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   const out = r.error || r.status !== 0 ? '' : r.stdout.trim();
   return out === '1' ? true : out === '0' ? false : null;
+}
+
+export function othersWaiting(ownName) {
+  let rows;
+  try { rows = JSON.parse(readFileSync(path.join(maps(), 'cores-waiting.json'), 'utf8')); }
+  catch { return false; }
+  return Array.isArray(rows) && rows.some(w => w?.pid && w.name !== ownName && ownerAlive(w.pid, w.t, w.born));
 }
 
 export function queuePlaces() {

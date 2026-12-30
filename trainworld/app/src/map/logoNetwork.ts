@@ -11,13 +11,18 @@
 
 import { LINE_PALETTE, rgb } from "../game/palette";
 import { makeAnchor, pxPerUnitAt, unitPerPxAt } from "./geo";
-import type { NetworkBuffers, Strokes } from "./networkTypes";
+import { CAR_M } from "../game/boarding";
+import { LineKind } from "../workers/demandProtocol";
+import { setVehicle, VEHICLE_SIZE, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { ST_SHARED, PLATFORM_HALF_M, platformPoints, platformShape } from "./stationGeometry";
 import { newLineTable } from "./trainEval";
 import { packMeta, profileOf } from "./profiles";
 
 /** The zoom the logo is drawn at: boxes as the game draws them close in. */
 export const LOGO_ZOOM = 15;
+export const LOGO_START = 300;
+/** Three quarters of the available width, up to 1.05 times the design size before shrinking. */
+export const logoWidth = (w: number) => `clamp(90px, 75vw - 24px, ${w * 1.05 * 0.75}px)`;
 /** Metres a design px spans at LOGO_ZOOM (on the equator a local unit is a metre). */
 const M = unitPerPxAt(LOGO_ZOOM);
 const ANCHOR = makeAnchor(0, 0, -1);
@@ -235,7 +240,7 @@ export function logoNetwork(): LogoNetwork {
   const toLocal = (p: P): P => [(p[0] - x0 + MARGIN) * M, (y1 - p[1] + MARGIN) * M];
 
   const seg: number[] = [], colour: number[] = [], dist: number[] = [], samples: number[] = [];
-  const lineTable = newLineTable(strokes.length), lineColours: number[] = [], lineCars: number[] = [], lineIds: string[] = [];
+  const lineTable = newLineTable(strokes.length), lineColours: number[] = [], vehicles = new Float32Array(strokes.length * VEHICLE_SIZE), lineIds: string[] = [];
   const phases: number[] = [], meta: Parameters<typeof packMeta>[1][number][] = [], trips: number[] = [], ends: number[] = [];
   const stations: number[] = [], axis: number[] = [], shape: number[] = [], stLine: number[] = [], stIds: string[] = [];
   const STEP = 2;
@@ -273,7 +278,7 @@ export function logoNetwork(): LogoNetwork {
     for (let k = 0; k < count; k++) samples.push(...path.at(Math.min(len, k * STEP)));
     lineTable.set([first, count, len, STEP], li * 4);
     lineColours.push(...rgb(LINE_PALETTE[s.colour]), 255);
-    lineCars.push(1);
+    setVehicle(vehicles, li, CAR_M, 1, 1, LineKind.Train);
     lineIds.push(String(li));
     const stops = s.stops.map((x) => ({ arrive: x.arrive * M, leave: x.leave * M, rev: x.rev }));
     // a bare stroke (the dots, the t's bar) has no stations and no train
@@ -318,7 +323,7 @@ export function logoNetwork(): LogoNetwork {
     stationLine: new Float32Array(stLine), stationIds: stIds, stationCount, stationLength: new Float32Array(stationCount).fill(PLATFORM_M),
     junctions: new Float32Array(0), junctionIds: [],
     phases: new Float32Array(phases), meta: packMeta(strokes.length, meta), samples: new Float32Array(samples),
-    lineTable, lineCars: new Float32Array(lineCars), edgePts: new Map(), anchor: ANCHOR,
+    lineTable, vehicles, edgePts: new Map(), anchor: ANCHOR,
     trips: new Float32Array(trips), ends: new Float32Array(ends),
     w, h, mx: ANCHOR.merc[0] + (w / 2) * M / 40075016.686, my: ANCHOR.merc[1] + (h / 2) * M / 40075016.686, period: 3600,
   };

@@ -9,6 +9,15 @@ export const STAR_SHARE = 10;
 export const GOAL_SHARES = [STAR_SHARE, 20, 30, 40, 50];
 export const GOAL_POINTS = [1, 2, 3, 5, 10];
 
+export function bestGoals(stars?: MoneyState["stars"], goals?: MoneyState["goals"]): Record<string, number> {
+  const best = Object.fromEntries(Object.keys(stars ?? {}).map(z => [z, STAR_SHARE]));
+  for (const [z, reached] of Object.entries(goals ?? {})) {
+    const shares = Object.keys(reached);
+    if (shares.length) best[z] = Math.max(...shares.map(Number));
+  }
+  return best;
+}
+
 /** T-685, T-1437: the stars and goals `views` (each zone's view on the average day) earn now that `m` has not
  * recorded: from final figures only, coarse ones too (T-4117; T-4086 found every region's share within 0.01 points
  * of fine). `share` is left out for the star. */

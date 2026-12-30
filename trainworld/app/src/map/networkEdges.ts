@@ -106,13 +106,6 @@ export function railLane(ec: EdgeEntry, t: number): LanePoints<Float64Array> {
   return (s[t] ??= { lpts: ec.rails[t] ?? ec.rails[0] ?? ec.lpts, lane: 0, src: null });
 }
 
-/** T-4034, T-5473: track `t` of a piece drawn track by track (`LanePoints.more`) as the sim draws it, or null where the
- * piece is drawn as one stroke. */
-export function ownRail(ec: EdgeEntry | undefined, t: number | undefined): LanePoints<Float64Array> | null {
-  return ec?.more?.length && t !== undefined && t >= 0 && t <= ec.more.length ? railLane(ec, t) : null;
-}
-
-export type SlotRails = Pick<ReadonlyMap<number, { pts: Pts; rails: Pts[] }>, "get">;
 /** T-5473: per segment of `pts` (a polyline along centre line `given`, a to b), the segment of `given` it lies on, found
  * walking both along together; null where `pts` is `given` */
 function segsOn(given: Pts, pts: Pts): number[] | null {

@@ -404,6 +404,14 @@ function nameBesideBullet({ name, letter }: LineInput): string {
   return letter && name.startsWith(prefix) ? name.slice(prefix.length).trimStart() || name : name;
 }
 
+function listName(name: string) {
+  if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(name)) return name;
+  const last = /[\s\p{Ps}\p{Pd}]([^\s\p{Ps}\p{Pd}]+)$/u.exec(name);
+  if (!last || !last.index) return name;
+  const tail = last[1];
+  return <><span class="ln-head">{name.slice(0, -tail.length)}</span><span class="ln-tail">{tail}</span></>;
+}
+
 const LineRow = memo(function LineRow({ l, st, handlers, cls, depth, markDepth, eyes, renaming, city, riders, money, showTrains,
   kind, near, distance, at, lev, v, flip, start, end, d, k, pending, trains, net, run, up }: LineProps) {
   if (import.meta.env.DEV) listStats.lineRows++;
@@ -418,7 +426,7 @@ const LineRow = memo(function LineRow({ l, st, handlers, cls, depth, markDepth, 
           onBlur={(e) => { handlers.current.rename(null); renameLine(l.id, e.currentTarget.value); }} onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") handlers.current.rename(null); }} />
       ) : (
         // T-2786: a triple click renames (a double click snaps the camera)
-        <span class="grow line-name" data-tip={l.name} onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); handlers.current.rename(l.id); } }}>{nameBesideBullet(l)}</span>
+        <span class="grow line-name" data-tip={l.name} onClick={(e) => { if (e.detail === 3) { e.stopPropagation(); handlers.current.rename(l.id); } }}>{listName(nameBesideBullet(l))}</span>
       )}
       {city !== undefined && <span class="val muted w-city" data-tip={city ? t("linesTab.cityTip", { city }) : undefined}>{city}</span>}
       {st.status !== "running" ? (
@@ -786,7 +794,7 @@ export function LinesTab() {
             onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
             onBlur={(e) => renameGroup(it, e.currentTarget.value)} onKeyDown={(e) => { if (composing(e)) return; if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenaming(null); }} />
         ) : (
-          <span class="grow line-name" onDblClick={(e) => { e.stopPropagation(); setRenaming(it.g); }}>{it.name}</span>
+          <span class="grow line-name" data-tip={it.name} onDblClick={(e) => { e.stopPropagation(); setRenaming(it.g); }}>{listName(it.name)}</span>
         )}
         {showCity && <span class="val muted w-city">{cityOf.get(it.ls[0].id)}</span>}
         <GroupFigures ls={it.ls} w={w} figure={figure} period={periodOf(it.ls[0])} col={col} />

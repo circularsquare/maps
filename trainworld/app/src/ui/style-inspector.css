@@ -351,7 +351,10 @@ rect.now { fill-opacity: .45; }
 .stops.ferry-ports .n { flex: none; }
 /* T-4896: the exact stops switch, and an exact line's rows numbered in running order */
 .h .exact-toggle { margin-left: 8px; font-weight: 400; }
-.stops .visit-n { display: inline-block; min-width: 18px; margin-right: 6px; text-align: right; color: var(--muted); }
+.stops .visit-numbers { margin-right: 6px; color: var(--muted); white-space: nowrap; }
+.stops button.visit-n { font: inherit; color: inherit; background: none; border: 0; padding: 1px 3px; min-width: 19px; cursor: pointer; }
+.stops button.visit-n:hover { color: var(--text); }
+.stops button.visit-n[aria-pressed=true] { color: var(--text); font-weight: 600; }
 .stops .visit-n.auto { font-style: italic; text-decoration: underline dashed; text-underline-offset: 2px; }
 .stops:is(.exact, .ferry-ports) .btn.icon.mini { color: var(--muted); }
 .stops:is(.exact, .ferry-ports) .btn.icon.mini:hover { color: var(--text); }
@@ -492,6 +495,7 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
 .stops.related-rows li { padding-left: calc(var(--gw) + 4px); }
 .stops.related-rows { --soft: 0px; }
 .stops.related-rows li::before, .stops.related-rows li::after { display: none; }
+.stops.related-rows li.oneway:not([data-r])::after { display: block; left: var(--spine); z-index: 2; }
 .stops.related-rows .route-mark { left: calc(var(--spine) - 6px); z-index: 2; }
 /* T-1786: a row with more than two crossing lines is 1.5 rows tall, its bullets in two rows */
 .stops.related-rows li.tall { min-height: 38px; }

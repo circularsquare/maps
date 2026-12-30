@@ -9,6 +9,7 @@
 
 // T-4126: before anything reads storage
 import "./game/trackStorage";
+import "./ui/loading-card.css";
 import "./ui/style.css";
 import "./ui/style-inspector.css";
 import "./ui/style-main.css";
@@ -143,7 +144,7 @@ import { guideNewGame } from "./game/guide";
 import { mountKeepDot } from "./ui/KeepDot";
 import { startTips } from "./ui/tip";
 import { startModded } from "./game/modded";
-import { setupDone, startLoadingGate } from "./ui/LoadingScreen";
+import { finishPageStart, setupDone, startLoadingGate } from "./ui/LoadingScreen";
 import { afterPaint } from "./game/busy";
 import { choosing, lastLoadDied, loadCannotFinish, loadFailure, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startWithoutTrips, waitKey } from "./game/loading";
 import { webgl2State } from "./map/webgl2";
@@ -249,10 +250,16 @@ const filesThenPool = async (startPool: (() => void) | null): Promise<string | n
 // T-5327: a game named by the address shows its loading card, the bunny moving, before the rest of the setup (the map,
 // the overlay and the panels hold the page another half second); waited for before the demand pool and the clock
 // worker start, so they still find the page set up as they always have
-if (urlChoice) await new Promise<void>((done) => afterPaint(done));
 const startLoad = (choice: GameChoice) => {
-  startMarket(choice.slot);
   startGameWait(waitKey(choice), choice);
+  finishPageStart();
+};
+if (urlChoice) {
+  startLoad(urlChoice);
+  await new Promise<void>((done) => afterPaint(done));
+}
+const startFiles = (choice: GameChoice) => {
+  startMarket(choice.slot);
   // T-3851: a game opened without calculating trips starts no demand pool at all
   if (choice.noTrips) startWithoutTrips();
   const filesIn = filesThenPool(choice.noTrips ? null : () => startDemand(HOME_CITY, !!choice.newGame && !choice.game?.real));
@@ -267,7 +274,7 @@ const startLoad = (choice: GameChoice) => {
     clockTookMs,
   });
 };
-if (urlChoice) startLoad(urlChoice);
+if (urlChoice) startFiles(urlChoice);
 
 // ---- map and overlay ----
 // T-927: the menu's class goes on before the map is made, so the map is sized without the dock
@@ -1146,6 +1153,7 @@ if (!urlChoice && !lastDied) {
       if (choice.game) viewStart(choice.game.start, !choice.game.real);
       else if (!choice.newGame) client.fitNextGame(); // T-895: a saved game opens on its network
       startLoad(choice);
+      startFiles(choice);
       pauseNewGame(choice.newGame);
       guideNewGame(!!choice.newGame);
       client.start(choice);

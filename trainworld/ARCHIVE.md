@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8442 [P2] {L:small-fixes} Load a mod is an icon button beside Settings (2026-12-30): Load a mod is a puzzle piece button beside Settings; the monorail icon sits 1 unit lower. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list (2026-12-30): The Lines tab shortens these names in the middle. Close check (Neon): done.
+- T-8437 [P4] {L:cleanup} Remove app exports that nothing reads (2026-12-30): 18 unused exports are gone. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8202 [P2] {L:track-rework} Exact stops look like the normal stop list (2026-12-30): One stop list for exact and normal lines; click a number to choose the stop to edit. Close check (Neon): done.
+- T-5764 [P3] {L:achievements} A map of all regions by highest goal reached (2026-12-30): Achievements opens a map with each region's best goal. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8434 [P3] {L:workflow} A brief says the plan's own counts are allowed (2026-12-30): closed without code: landed 95e560fce; the CLAUDE.md line changed with her yes 12-30.
 - T-8370 [P1] {L:track-rework} Trains backing out of a platform run over crossovers (2026-12-30): One rule for running against a track's way, asked by the route search and the line check; R121 added. Close check (Neon): done.
 - T-8428 [P2] {L:checks} Test copies of the game always use matching city data (2026-12-30): A tree's page takes the packs that match its registry and market rows; with none it doesn't start. Close check (Neon): done.

@@ -1,5 +1,4 @@
-import { pageColours, UI_SCALE } from "./src/game/pageAppearance.ts";
-import { bunnyTrain } from "./src/ui/bunnyTrain.ts";
+import { pageLogo } from "./src/map/pageLogo";
 import { copyFileSync, createReadStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -434,7 +433,7 @@ function asciiWorkerAssets(): Plugin {
   };
 }
 
-/** page-start.js inline at index.html's marker, with the same train and text as the game. */
+/** page-start.js inline at index.html's marker, with the menu logo and translated startup messages. */
 function pageStart(): Plugin {
   const marker = "<!--page-start-->";
   return {
@@ -449,16 +448,13 @@ function pageStart(): Plugin {
           return [lang, [said, button, isRtl(lang) ? "rtl" : "ltr", loading]];
         }));
         const script = readFileSync(resolve(here, "page-start.js"), "utf8").replace(/^\s*\/\/.*\r?\n/gm, "")
-          .replace("__PAGE_COLOURS__", () => pageColours.toString())
-          .replace("__UI_SCALE__", JSON.stringify(UI_SCALE))
           .replace("__TEXTS__", () => JSON.stringify(texts).replace(/</g, "\\u003c"));
         if (!html.includes(marker)) throw new Error(`page-start.js: index.html has no ${marker}`);
         // the website's Jekyll reads these as its own
         if (/\{\{|\{%/.test(script)) throw new Error("page-start.js: the inline script holds {{ or {%");
-        const css = readFileSync(resolve(here, "src/ui/loading-card.css"), "utf8");
+        const logo = pageLogo();
         return html.replace(marker, () => `<script>\n${script}</script>`)
-          .replace("<!--loading-card-css-->", () => `<style>${css}</style>`)
-          .replace("<!--bunny-train-->", () => bunnyTrain);
+          .replace("<!--page-logo-->", () => logo);
       },
     },
   };

@@ -1263,16 +1263,17 @@ While a rail line's stops are edited, or while it is on exact stops, the Stops h
 Turning it on pins every stop and can reduce turning room. Turning it off makes every stop Auto.
 An exact line keeps its stop order, takes manual clicks only (no implicit
 auto-added opposite-direction stops when extending past a terminus, no auto-picked opposite-leg stations, no auto-added
-loop passes), and its list is a plain numbered list in running order (`line_visits`): the way out, then the way back,
-each simple terminus counting as one stop (the far turnaround and return to the start terminus merged), a stop a run
-goes by left out; a stop's boardings (both ways') on its first row when not editing; no related lines, flat junction
-marks, or times.
+loop passes). The normal stop list shows each station's numbers from the map before its name, in running order
+(`line_visits`). The heading and Edit stops banner count station rows. A call missing from the service list
+gets its own row among the waypoints between the stops on either side, with a half dot and no time.
 
 An Auto stop's number in the list is italic with a dashed underline and its lit platform circle has a dashed ring.
 The hover distinguishes Auto from Pinned (`line_visits`: 0 Auto, 1 Pinned).
-While editing exact stops, boarding counts and their heading are hidden to make room for two per-row buttons:
-the next click on track places a waypoint, or the next click on a station or platform circle inserts that stop
-after the row (`linePlace`). Escape or clicking the active button again cancels. Clicking a circle on a loop adds the stop
+While editing exact stops, click a number on a row with several to choose which stop to change. The lowest
+starts selected. The cross removes that stop. The other two buttons insert a waypoint or a stop after it
+in running order (`linePlace`), even when the train runs up the list. The same order applies after a waypoint.
+Boardings and transfer bullets give way to the buttons. There is no dot removal, Open loop, closing row
+or option to add stations passed. Escape or clicking the active button again cancels. Clicking a circle on a loop adds the stop
 inside the lap arriving that way, or grows a balloon's stem past its end.
 
 The map shows a circle per stop point automatically, one per platform for each way its track runs,
@@ -1506,7 +1507,7 @@ A station with track but no platform buttons keeps the plain marker. The right c
   stop offers to stop looping back (tier 8) and the right click opens it. The ordinary stop
   list shows a turned line one row per station (`game/turnedLine.ts`; ui-inspectors.md), its stops being
   edited or not: a cross takes a station out on every pass, the turn's row has a button that opens the
-  loop, and rows do not drag. [Exact stops](#exact-stops) lists visits separately.
+  loop, and rows do not drag. [Exact stops](#exact-stops) numbers the visits separately.
 - **Stations passed** (`TrackApi::passed_stations`): while editing, the stop list shows,
   between two stops whose stretch of the line's own path runs through other stations (including a station
   already stopped at elsewhere on the line when the path passes it again, without stopping, at a platform its

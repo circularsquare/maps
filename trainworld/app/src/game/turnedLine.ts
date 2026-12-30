@@ -53,11 +53,15 @@ export interface TurnedLine {
   topLoop?: boolean;
 }
 
-/**
- * Walk every hop `0..stops.length-2` once and give each to one row: an adjacent hop goes to the upper
- * row; a non-adjacent bend hop goes to the row just before the bend closes. Each hop records whether
- * it runs up the list (`reverse: a > b`). Also marks the single row that holds the "Open loop" button.
- */
+/** In the outward walk a bend closes from its end to its start. Other hops, including
+ * those skipping a station in one direction, belong to the upper row. */
+export function hopRow(rows: Pick<TurnRow, "occ" | "arc">[], a: number, b: number) {
+  if (Math.abs(a - b) > 1 && rows[a].arc === "end" && rows[b].arc === "start") {
+    return a === rows.length - 1 ? a : a - 1;
+  }
+  return Math.min(a, b);
+}
+
 function finalizeTurned(res: TurnedLine, stops: readonly string[]): TurnedLine {
   const { rows, tipTop, tipBottom } = res;
   const rowOf = new Map(rows.map((r, k) => [stops[r.i], k]));
@@ -65,7 +69,7 @@ function finalizeTurned(res: TurnedLine, stops: readonly string[]): TurnedLine {
   for (let gap = 0; gap < m; gap++) {
     const a = rowOf.get(stops[gap]), b = rowOf.get(stops[gap + 1]);
     if (a === undefined || b === undefined) continue;
-    const k = Math.abs(a - b) === 1 ? Math.min(a, b) : a === rows.length - 1 ? a : Math.max(0, a - 1);
+    const k = hopRow(rows, a, b);
     rows[k].gaps.push({ gap, reverse: a > b });
   }
   const turnRow =

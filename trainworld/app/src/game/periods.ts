@@ -46,16 +46,6 @@ export const ROWS_OF: Record<3 | 4 | 5, Row[]> = {
 export const rowsOf = (n: number): Row[] => ROWS_OF[(n === 4 || n === 5 ? n : 3) as 3 | 4 | 5];
 /** The row of a line of `n` rows that period `p` is in. */
 export const rowOfPeriod = (n: number, p: number): number => rowsOf(n).findIndex((r) => r.periods.includes(p));
-/** A row's hours, [from, to) in order, neighbouring periods joined (as `levelHours`). */
-export function rowHours(r: Row): [number, number][] {
-  const out: [number, number][] = [];
-  for (const p of r.periods.map((i) => PERIODS[i]).sort((a, b) => a.from - b.from)) {
-    const last = out[out.length - 1];
-    if (last && last[1] === p.from) last[1] = p.to;
-    else out.push([p.from, p.to]);
-  }
-  return out;
-}
 
 /** T-3542 stage 2: the hours a line splits its day at (sim params.rs `Cuts`): where its morning (rush,
  * high), midday, afternoon, evening and night stretches start, local whole hours, the later ones past

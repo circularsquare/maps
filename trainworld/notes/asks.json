@@ -1,48 +1,46 @@
 [
   {
-    "id": "a-2026-12-30-4",
-    "title": "If you click within about 5 m of",
-    "text": "Ask Anita: If you click within about 5 m of a junction or the end of a track, the game would stop refusing. A branch or crossover starts there or a few metres along, and Add point picks the point that's already there. OK to add this as a track rule (new, no old text): \"A branch, crossover or point clicked too close to a junction or track end goes on that junction or end, or to the nearest spot with room.\"? (from r-23aed539 T-6660, report)",
-    "since": "2026-12-30",
-    "by": "in-flight: plan T-6660, no refusal near ",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-30-15",
-    "title": "CLAUDE.md: only the plan adds to a builder's budget",
-    "text": "T-8434: may the testing and measuring budget line in trainworld/CLAUDE.md change from 'your brief names your row and nothing adds to it' to 'your brief names your row and only the plan adds to it'? Four builders stopped last night because their plan asked for a count or a game run the row doesn't list. The workers can't edit that file.",
+    "id": "a-2026-12-30-20",
+    "title": "Red mark at stations: the approved sentence, 29 words instead of 35",
+    "text": "T-8401, R58: the approved text has 35 words, the limit is 30. Shorter, same meaning: 'A red warning shows where a track joins others but no train can go between them, at a station only if none can turn there; unjoined ends show none.'",
     "since": "2026-12-30",
     "by": "orch11",
     "role": "main"
   },
   {
-    "id": "a-2026-12-30-16",
-    "title": "may a friend do everything inside the map,",
-    "text": "Ask Anita: may a friend do everything inside the map, including spending all the money and deleting lines? I'd say yes. The server can't enforce finer limits, and the owner can go back to an earlier copy. (from r-d53a4321 Design collaborative maps with friends, report)",
+    "id": "a-2026-12-30-22",
+    "title": "Test terminals again on 8800 (T-8370 is in)",
+    "text": "At Sunnyside Gardens 2 in your New York test game: click each platform's turn back sign for Line 2 alone, then several; delete the extra crossovers and do it again; then a new Terminal on a double track that widens. Trains should turn at the platform you light, with at most one new crossover before the track widens. Not in yet: both signs together (T-8371), two double tracks meeting (T-8419), click order (T-8420).",
     "since": "2026-12-30",
-    "by": "Design collaborative maps with friends",
-    "role": "main"
+    "by": "track lead"
   },
   {
-    "id": "a-2026-12-30-17",
-    "title": "Shared maps: does the leaderboard score count for the owner only?",
-    "text": "T-5138: a map shared with friends has one leaderboard score. Should it count for the owner only? I'd say yes. The stricter choice: a map leaves the leaderboards once a friend has built in it.",
-    "since": "2026-12-30",
-    "by": "orch11",
-    "role": "main"
-  },
-  {
-    "id": "a-2026-12-30-18",
-    "title": "Shared maps: may a friend do everything inside the map?",
-    "text": "T-5138: may a friend whose turn it is do everything in the map, including spending all the money and deleting lines? I'd say yes: the owner can go back to the copy from before that turn, and the last 5 turns are kept.",
+    "id": "a-2026-12-30-23",
+    "title": "Track rule R7 reworded: cutting track keeps its move",
+    "text": "T-8417, needed before it lands. Old: Splits store fitted radii at each arc's midpoint scale on the 1 mm grid and cut offset and height profiles, while joins put profiles end to end. New: Cutting a track or joining two never changes where it lies or its height, and moved track keeps its move until you construct or discard it.",
     "since": "2026-12-30",
     "by": "orch11",
     "role": "main"
   },
   {
-    "id": "a-2026-12-30-19",
-    "title": "Shared maps: build them right after 0.6?",
-    "text": "T-5138: shared maps need Friends to be live first, which goes out with 0.6. Build them right after 0.6? I'd do that.",
+    "id": "a-2026-12-30-24",
+    "title": "Rule wording: turn back sign at a Terminal (R93)",
+    "text": "R93 old: 'At a Terminal where a line turns back, clicking a platform adds it, clicking a lit one takes it off, and taking off the last one removes the stop.' New: 'At a Terminal, clicking a platform's turn back sign adds it, clicking a lit one takes it off, and taking off the last one removes the stop.' For a player: a platform now has the turn back sign and the arrows side by side, and this is about the sign (T-8371).",
+    "since": "2026-12-30",
+    "by": "track lead"
+  },
+  {
+    "id": "a-2026-12-30-25",
+    "title": "First loading screen white in the dark theme too?",
+    "text": "T-8439. The first loading screen is the big logo on white. In the dark theme it is white too, then cuts to the dark menu. Alternative: a dark screen for people on the dark theme. Pictures in artifacts/trainworld/scratch/looks133 (1-first-light.png, 3-menu-dark.png).",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-26",
+    "title": "One hour limit as a track rule, loops exempt",
+    "text": "T-8418, R123. Her yes (a-2026-12-30-12) was about making track one way; it would also hold when drawing or extending a line and when an old save is repaired on opening. Wording: Unless a loop or waypoint sends it, no train reaches its next stop over an hour later than by the quickest track, either direction; lines with no other way stop.",
     "since": "2026-12-30",
     "by": "orch11",
     "role": "main"

@@ -3,6 +3,7 @@
 // out, before the tracks part, the double is picked as one stroke. Built and blueprint, in either drawing order.
 // Run with: npx vite-node src/map/crossoverPick.test.ts
 import "./testLocation";
+import { LineKind } from "../workers/demandProtocol";
 import { LANE_ONE, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
 import { CELL_SIDES } from "./cellIndex";
@@ -298,6 +299,7 @@ console.log(`crossoverPick: ${checks} crossover checks, 7 island checks, ${place
   const n = ov.renderer.net!;
   Object.assign(n, {
     phases: Float32Array.of(0, 0, 10, 0, 90, 900, 10, -0.5),
+    vehicles: Float32Array.of(160, 8, 8, LineKind.Train),
     meta: packMeta(1, [[profile, 0, 2, 110, 1000]]),
     lineTable: Float32Array.of(0, 5, 1000, 250, 0, 0, 0, 0), samples: Float32Array.of(0, 0, 250, 0, 500, 0, 750, 0, 1000, 0),
   });

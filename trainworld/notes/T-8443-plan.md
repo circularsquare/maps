@@ -1,5 +1,9 @@
 # T-8443: the Direction view shows where trains also run back along a track
 
+**Call made mid-build, 12-30 09:45 (orchestrator, to t8443):** Reviewed: PASS (C:/Users/anita/projects/maps/trainworld/notes/T-8443-review.md). One line to add: collect_against skips a window with a >= b, so a zero-length one never draws an arrow. The splayed zoom band where the map marks and the hover doesn't: make the hover's test the same as the map's if that is a line, else leave it. Then the closing checks: Rust tests of the track module's changed files, typecheck, gates, tree WASM. No pictures: the look agent takes Sunnyside Gardens 2 from your tree, so leave the WASM built and close your game. Report Fate: done.
+
+**Call made mid-build, 12-30 09:48 (orchestrator, to t8443):** No full suite from you: the landing runs it. What is yours: 'agent_cargo.py test' without --full (it picks the tests of the modules you changed), then 'agent_cargo.py wasm', typecheck, gates. The computer is full, so the claims may queue for some minutes: wait for them. Then report Fate: done.
+
 Hers, 2026-12-30, after R121: "i'm also just wondering if it might be neater to just actually make these portions of track where trains leave on the track they came in on two-way? or at least mark them differently in direction map mode so its clear whats going on. dunno whta side effects making them two-way would have."
 
 **The pick: mark them.** Hers, 2026-12-30, to the pick, the arrows, the hover line and the reasons below: "ok, that sounds fine for direction view". Checked (`T-8443-check.md`, pass with fixes); the fixes are worked in: no track is cut into parts, and sections 2, 3 and 9 name what the first version missed. One landing, after T-8370 (same rule, `stubturn.rs`) and not at the same time as T-8427 (`oneWayMarks.ts`).
