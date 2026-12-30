@@ -21,6 +21,7 @@ import { strokesFromPreview } from "./trackStrokes";
 import { toLocal, unitPerPxAt } from "./geo";
 import { BusRoads, railRoad, type BusRefusal } from "./busRoads";
 import { buswaysOf } from "./buswayLines";
+import { SnapGhost, type SnapPoint } from "./snapGhost";
 
 /** the wait after the pointer moves before the streets are searched, ms; the search and fit take a few ms (notes/T-3016.md) and the workers drop stale asks */
 const REST_MS = 0;
@@ -66,14 +67,8 @@ export interface StreetRoute { first: [number, number]; last: [number, number]; 
 /** What a click places: a route, a refusal with its text, or nothing to do with streets (an ordinary segment). */
 export type StreetClick = { kind: "route"; route: StreetRoute } | { kind: "refuse"; text: string } | null;
 
-interface Spot {
+interface Spot extends SnapPoint {
   seq: number;
-  px: number;
-  py: number;
-  /** the pointer's point, and whether it is on tram track the route ends on */
-  lng: number;
-  lat: number;
-  onTrack: boolean;
   t0: number;
   phase: "rest" | "search" | "fit" | "preview" | "done" | "none" | "off";
   why?: string;
@@ -86,8 +81,6 @@ interface Spot {
 /** what the snap follows: street tram track on streets, or rail on the main roads (T-3129) */
 export type SnapProfile = "tram" | "rail";
 
-type GhostKind = "route" | "line" | "red" | "none";
-
 const REFUSED: Record<Exclude<BusRefusal, "far">, () => string> = { path: () => t("busDraw.tagPath"), long: () => t("busDraw.tagLong") };
 
 export class StreetSnap {
@@ -96,15 +89,12 @@ export class StreetSnap {
   private from: [number, number] | null = null;
   private spot: Spot | null = null;
   /** T-3263: only a fit holds the pointer. The next fit can overlap pricing. */
-  private next: { px: number; py: number; lng: number; lat: number; onTrack: boolean } | null = null;
+  private next: SnapPoint | null = null;
   private timer = 0;
   private held = false;
   private on = false;
-  /** T-2996: what this snap has on the map for the segment: an earlier spot's ghost stays until the
-   * new spot's is ready, so the ghost never blanks while the pointer moves */
-  private shown: { kind: GhostKind; seq: number; why: string } | null = null;
-  private previewSeq = 0;
-  private droppedThrough = 0;
+  private ghost = new SnapGhost();
+  private get shown() { return this.ghost.shown; }
   private readonly tramRoads: BusRoads;
   private readonly railRoads: BusRoads;
   /** the roads a BRT station stands beside: a bus may use busways, a tram may not */
@@ -120,7 +110,7 @@ export class StreetSnap {
     private overlay: Overlay,
     private client: ClockClient,
     /** the route request for a street route, as tools.ts builds it */
-    private request: (r: StreetRoute) => RouteAsk,
+    private request: (r: StreetRoute, at: SnapPoint["at"]) => RouteAsk,
     /** show a preview answer as the drawing tool's own (null: none), with the request it answers */
     private show: (a: PreviewAnswer | null, req?: object) => void,
     private redraw: () => void,
@@ -220,9 +210,9 @@ export class StreetSnap {
     return this.on && !!this.from && !!this.spot && this.spot.phase !== "off";
   }
 
-  /** The pointer moved (screen px) to (lng, lat); `onTrack` where it is on tram track to end on. */
-  move(px: number, py: number, lng: number, lat: number, onTrack: boolean, now = false) {
+  move(point: SnapPoint, now = false) {
     if (!this.on) return;
+    const { px, py, lng, lat, at } = point;
     if (!this.from) {
       const p = this.roads.street({ lng, lat }, true);
       this.ringAt = p ? [p.lng, p.lat] : null;
@@ -231,18 +221,18 @@ export class StreetSnap {
     this.ringAt = null;
     if (this.held) return;
     const s = this.spot;
-    if (s && Math.hypot(s.px - px, s.py - py) < SAME_PX && s.onTrack === onTrack) {
+    if (s && Math.hypot(s.px - px, s.py - py) < SAME_PX && !!s.at === !!at) {
       this.next = null;
       return;
     }
     // Dropping the fit on every move can starve the ghost until the pointer stops.
     if (!now && s?.phase === "fit") {
-      this.next = { px, py, lng, lat, onTrack };
+      this.next = point;
       return;
     }
     this.next = null;
     this.drop(true);
-    this.spot = { seq: ++this.seq, px, py, lng, lat, onTrack, t0: 0, phase: "rest", tol: 0, waiters: [] };
+    this.spot = { ...point, seq: ++this.seq, t0: 0, phase: "rest", tol: 0, waiters: [] };
     this.timer = setTimeout(() => this.ask(), REST_MS) as unknown as number;
   }
 
@@ -263,10 +253,10 @@ export class StreetSnap {
   }
 
   /** The second click: waits for the route if it is still being found. */
-  async click(px: number, py: number, lng: number, lat: number, onTrack: boolean): Promise<StreetClick> {
+  async click(point: SnapPoint): Promise<StreetClick> {
     if (!this.on || !this.from) return null;
     // the click's own spot at once, whatever is still being worked out for an earlier one
-    this.move(px, py, lng, lat, onTrack, true);
+    this.move(point, true);
     const s = this.spot;
     if (!s || s.phase === "off") return null;
     if (s.phase === "rest") {
@@ -317,20 +307,13 @@ export class StreetSnap {
       for (const w of s.waiters.splice(0)) w();
     }
     if (!keep) {
-      this.droppedThrough = this.seq;
-      if (this.previewSeq) this.client.dropPreview();
-      this.previewSeq = 0;
-      this.shown = null;
+      this.ghost.drop(this.seq, this.client);
       if (s) this.show(null);
     }
   }
 
   private get tols() {
     return this.rail ? RAIL_TOLS : TOLS;
-  }
-
-  private display(s: Spot, kind: GhostKind, why = "") {
-    this.shown = { kind, seq: s.seq, why };
   }
 
   private finish(s: Spot, phase: "done" | "none" | "off", why?: string) {
@@ -345,7 +328,7 @@ export class StreetSnap {
     const n = this.next;
     if (n && this.spot === s) {
       this.next = null;
-      this.move(n.px, n.py, n.lng, n.lat, n.onTrack);
+      this.move(n);
     }
   }
 
@@ -353,7 +336,7 @@ export class StreetSnap {
   private redLine(s: Spot, why: string) {
     // the last route's figures go with its ghost
     if (this.shown?.kind === "route") this.show(null);
-    this.display(s, "red", why);
+    this.ghost.display("red", s.seq, why);
     const [ax, ay] = toLocal(this.from![0], this.from![1]), [bx, by] = toLocal(s.lng, s.lat);
     this.overlay.renderer.setPreview(strokesFromPreview(new Float32Array([ax, ay, 0, bx, by, 0]), true, undefined, true, undefined, 255, F_TRAM));
     this.overlay.invalidate();
@@ -379,7 +362,7 @@ export class StreetSnap {
     if (leg.refused === "far") {
       // no street by one end: an ordinary segment
       this.finish(s, "off");
-      this.display(s, "none");
+      this.ghost.display("none", s.seq);
       this.show(null);
       return;
     }
@@ -390,11 +373,11 @@ export class StreetSnap {
       return;
     }
     const line = [f[0], f[1], ...leg.pts];
-    if (s.onTrack) line.push(s.lng, s.lat);
+    if (s.at) line.push(s.lng, s.lat);
     s.line = new Float64Array(line);
     // the street's line stands in until the fit is ready, unless a fitted route already shows
     if (this.shown?.kind !== "route") {
-      this.display(s, "line");
+      this.ghost.display("line");
       this.overlay.renderer.setPreview(strokesFromPreview(this.ghostPts(s.line), false, undefined, true, undefined, 255, F_TRAM));
       this.overlay.invalidate();
     }
@@ -432,16 +415,11 @@ export class StreetSnap {
     s.phase = "preview";
     if (this.last) this.last.corners = pis.length;
     const t0 = performance.now();
-    const req = this.request(s.route);
-    this.previewSeq = s.seq;
+    const req = this.request(s.route, s.at);
+    this.ghost.previewSeq = s.seq;
     this.client.preview(req, (a) => {
-      if (this.previewSeq === s.seq) this.previewSeq = 0;
-      if (s.seq <= this.droppedThrough) return;
-      // A newer stand-in must still yield to a fitted route during a continuous sweep.
-      if (!this.shown || this.shown.kind === "line" || this.shown.seq <= s.seq) {
-        this.display(s, "route");
-        this.show(a, req);
-      }
+      if (!this.ghost.acceptPrice(s.seq)) return;
+      this.show(a, req);
       if (this.spot !== s) return;
       if (this.last) this.last.previewMs = performance.now() - t0;
       this.finish(s, "done");

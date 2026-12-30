@@ -1,11 +1,10 @@
 // Snapping the track tool to the real network (T-727d, notes/T-727.md), called from tools.ts while
 // the snap switch is on. Where a click would snap: the nearest drawn real line within 12 px (the
 // layer's own rendered features, so only what is seen). With the segment's start within reach of
-// real track and the pointer resting near real track for 120 ms, the router worker
-// (workers/realRoute.worker.ts) finds the route and fits it; its real line is drawn as the ghost,
-// then the fitted track's preview replaces it with the usual tag. Nothing joining the two is a red
-// ghost and t("realSnap.noTrack"); a pointer away from real track (or where there is no
-// graph) is an ordinary segment, which tools.ts draws.
+// real track, a spot goes from search to fit to preview to done, or ends in refusal (none)
+// or ordinary track (off). Only search and fit hold the newest move in next. A click or
+// 120 ms at rest preempts them so a long search cannot delay the chosen point.
+// Pricing overlaps the next search so the newest finished ghost can follow a moving pointer.
 
 import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
@@ -24,8 +23,9 @@ import { realReach } from "./realNetwork";
 import { inRing, nearRing, ringBox } from "../game/rings";
 import { toLocal, unitPerPxAt } from "./geo";
 import type { SnapMode } from "../game/realFollow";
+import { SnapGhost, type SnapPoint } from "./snapGhost";
 
-/** the snap radius, px; and the pointer's rest before a route is searched, ms */
+/** the snap radius, px, and the rest that interrupts an older search or fit, ms */
 const SNAP_PX = 12;
 const REST_MS = 120;
 /** a pointer this far from the spot asked about is a new spot, px */
@@ -48,17 +48,12 @@ export interface RealRoute { first: [number, number]; last: [number, number]; pi
  * with the real network (an ordinary segment). */
 export type RealClick = { kind: "route"; route: RealRoute } | { kind: "refuse" } | null;
 
-interface Spot {
+interface Spot extends SnapPoint {
   seq: number;
-  px: number;
-  py: number;
-  lng: number;
-  lat: number;
   t0: number;
-  phase: "rest" | "search" | "fit" | "preview" | "done" | "none" | "off";
+  phase: "search" | "fit" | "preview" | "done" | "none" | "off";
   line?: Float64Array;
   route?: RealRoute;
-  preview?: PreviewAnswer;
   waiters: (() => void)[];
 }
 
@@ -68,10 +63,10 @@ export class RealSnap {
   /** the segment's start, if a drawn real line was within reach of it: lng, lat, radius m */
   private from: { lng: number; lat: number; r: number } | null = null;
   private spot: Spot | null = null;
+  private next: SnapPoint | null = null;
   private timer = 0;
-  /** T-3018: what this snap has on the map for the segment: an earlier spot's ghost stays until the
-   * new spot's is ready, so the ghost never blanks while the pointer moves */
-  private shown: "route" | "line" | "red" | null = null;
+  private ghost = new SnapGhost();
+  private get shown() { return this.ghost.shown?.kind; }
   /** the ring: where a click at the pointer would snap to real track */
   ringAt: [number, number] | null = null;
   /** timings of the last route, for checks (`window.tw.tools.real.last`) */
@@ -85,7 +80,7 @@ export class RealSnap {
     private overlay: Overlay,
     private client: ClockClient,
     /** the route request (ends, corners, track) for a real route, as tools.ts builds them */
-    private request: (r: RealRoute) => { from: RouteEnd; to: RouteEnd; pis: PiInput[]; tracks: number; through?: boolean },
+    private request: (r: RealRoute, at: SnapPoint["at"]) => { from: RouteEnd; to: RouteEnd; pis: PiInput[]; tracks: number; through?: boolean },
     /** show a preview answer as the drawing tool's own (null: none), with the request it answers */
     private show: (a: PreviewAnswer | null, req?: object) => void,
     private redraw: () => void,
@@ -234,16 +229,22 @@ export class RealSnap {
     return at;
   }
 
-  /** The pointer moved (screen px): the ring, and the route to it searched once it rests. */
-  move(px: number, py: number) {
+  move(px: number, py: number, at: SnapPoint["at"], now = false) {
     this.ringAt = this.on ? this.ring(px, py) : null;
     if (!this.from || this.held) return;
+    if (!this.ringAt) return this.drop();
     const s = this.spot;
+    this.clearNext();
     if (s && Math.hypot(s.px - px, s.py - py) < SAME_PX) return;
-    this.drop(!!this.ringAt);
-    if (!this.ringAt) return;
-    this.spot = { seq: ++this.seq, px, py, lng: this.ringAt[0], lat: this.ringAt[1], t0: 0, phase: "rest", waiters: [] };
-    this.timer = setTimeout(() => this.ask(), REST_MS) as unknown as number;
+    this.next = { px, py, lng: this.ringAt[0], lat: this.ringAt[1], at };
+    if (!now && (s?.phase === "search" || s?.phase === "fit")) {
+      this.timer = window.setTimeout(() => this.advance(), REST_MS);
+    } else this.advance();
+  }
+
+  private clearNext() {
+    clearTimeout(this.timer);
+    this.next = null;
   }
 
   /** The first click of a segment, at (lng, lat), or null when no real line was within reach. */
@@ -282,15 +283,11 @@ export class RealSnap {
   }
 
   /** The second click at (px, py): waits for the route if it is still being found. */
-  async click(px: number, py: number): Promise<RealClick> {
+  async click(px: number, py: number, at: SnapPoint["at"]): Promise<RealClick> {
     if (!this.from) return null;
-    this.move(px, py);
+    this.move(px, py, at, true);
     const s = this.spot;
     if (!s || s.phase === "off") return null;
-    if (s.phase === "rest") {
-      clearTimeout(this.timer);
-      this.ask();
-    }
     if (s.phase !== "done" && s.phase !== "none") {
       // held while the click waits: moving the pointer meanwhile does not drop it
       this.held = true;
@@ -309,9 +306,8 @@ export class RealSnap {
   again() {
     const s = this.spot;
     if (!s || !this.from || this.held) return;
-    this.drop(true);
-    this.spot = { ...s, seq: ++this.seq, t0: 0, phase: "rest", line: undefined, route: undefined, preview: undefined, waiters: [] };
-    this.ask();
+    this.next ??= s;
+    this.advance();
   }
 
   /** Road tiles landed in the track model (T-2760): only the price of the fitted route can have
@@ -322,19 +318,10 @@ export class RealSnap {
     const s = this.spot;
     if (!s || !this.from || this.held) return;
     if (s.phase === "preview") this.roadsDirty = true;
-    else if (s.phase === "done" && s.route) this.reprice(s, s.route);
+    else if (s.phase === "done" && s.route) this.price(s, s.route);
   }
 
   private roadsDirty = false;
-
-  private reprice(s: Spot, route: RealRoute) {
-    const req = this.request(route);
-    this.client.preview(req, (a) => {
-      if (this.spot !== s) return;
-      s.preview = a;
-      this.display(a, req);
-    });
-  }
 
   /** The segment is placed or dropped. */
   reset() {
@@ -345,39 +332,38 @@ export class RealSnap {
 
   /** The spot dropped; with `keep` its ghost stays on the map until the next spot's replaces it. */
   private drop(keep = false) {
-    clearTimeout(this.timer);
+    this.clearNext();
     this.roadsDirty = false;
     const s = this.spot;
     this.spot = null;
     if (s) {
-      // the router stops a search or fit for it; the clock worker's preview for it is dropped
       if (s.phase === "search" || s.phase === "fit") this.post({ kind: "drop", seq: s.seq });
-      else if (s.phase === "preview") this.client.dropPreview();
       // a click waiting on it gets nothing (an ordinary segment)
       s.phase = "off";
       for (const w of s.waiters.splice(0)) w();
-      if (!keep) this.display(null);
     }
-    if (!keep) this.shown = null;
+    if (!keep) {
+      this.ghost.drop(this.seq, this.client);
+      if (s) this.show(null);
+    }
   }
 
-  private display(a: PreviewAnswer | null, req?: object) {
-    this.shown = a ? "route" : null;
-    this.show(a, req);
-  }
-
-  private ask() {
-    const s = this.spot, f = this.from;
-    if (!s || !f || s.phase !== "rest") return;
-    s.phase = "search";
-    s.t0 = performance.now();
-    setTimeout(() => this.redraw(), SLOW_MS + 20);
+  private advance() {
+    const n = this.next, f = this.from;
+    if (!n || !f) return;
+    this.drop(true);
+    const { px, py, lng, lat, at } = n;
+    const s = this.spot = { seq: ++this.seq, px, py, lng, lat, at, phase: "search", t0: performance.now(), waiters: [] };
+    setTimeout(() => this.spot === s && this.redraw(), SLOW_MS + 20);
     this.post({ kind: "route", seq: s.seq, a: [f.lng, f.lat], b: [s.lng, s.lat], ra: f.r, rb: SNAP_PX * this.perPx(s.lat) + SLACK_M, tracks: buildMode(true).count, level: this.level(), tol: TOL_M, design: designSpeed.peek(), spacing: drawingSpacing.peek(), mode: this.mode });
   }
 
   private finish(s: Spot, phase: "done" | "none" | "off") {
     s.phase = phase;
+    // Ordinary track can draw its stand-in only before the next search makes this snap active again.
+    if (phase === "off") this.show(null);
     for (const w of s.waiters.splice(0)) w();
+    this.advance();
     this.redraw();
   }
 
@@ -404,13 +390,13 @@ export class RealSnap {
       this.last = { searchMs: m.ms, waitMs: m.waitMs, states: m.states, fitMs: 0, lengthM: m.lengthM, corners: 0, previewMs: 0, worst: 0 };
       if (!m.line) {
         if (m.why === "off") {
+          this.ghost.display("none", s.seq);
           this.finish(s, "off");
-          this.display(null);
           return;
         }
         // red, straight from the start to the pointer; the last route's figures go with its ghost
-        if (this.shown === "route") this.display(null);
-        this.shown = "red";
+        if (this.shown === "route") this.show(null);
+        this.ghost.display("red", s.seq);
         const [ax, ay] = toLocal(this.from!.lng, this.from!.lat), [bx, by] = toLocal(s.lng, s.lat);
         this.overlay.renderer.setPreview(strokesFromPreview(new Float32Array([ax, ay, 0, bx, by, 0]), true, undefined, true, undefined, this.lane()));
         this.overlay.invalidate();
@@ -421,7 +407,7 @@ export class RealSnap {
       s.line = m.line;
       // the real line stands in until the fit is ready, unless a fitted route already shows
       if (this.shown !== "route") {
-        this.shown = "line";
+        this.ghost.display("line");
         this.overlay.renderer.setPreview(strokesFromPreview(this.ghostPts(m.line), false, undefined, true, undefined, this.lane()));
         this.overlay.invalidate();
       }
@@ -431,11 +417,11 @@ export class RealSnap {
     if (!m.pis || !s.line) {
       if (this.shown === "route" && s.line) {
         // the last route's ghost and figures give way to the real line this spot found
-        this.display(null);
-        this.shown = "line";
+        this.show(null);
         this.overlay.renderer.setPreview(strokesFromPreview(this.ghostPts(s.line), false, undefined, true, undefined, this.lane()));
         this.overlay.invalidate();
       }
+      this.ghost.display("line", s.seq);
       this.finish(s, "none");
       return;
     }
@@ -445,19 +431,25 @@ export class RealSnap {
     s.route = { first: [s.line[0], s.line[1]], last: [s.line[L - 2], s.line[L - 1]], pis };
     s.phase = "preview";
     if (this.last) Object.assign(this.last, { fitMs: m.ms, corners: pis.length, worst: m.worst });
+    this.price(s, s.route);
+    this.advance();
+  }
+
+  private price(s: Spot, route: RealRoute) {
     const t = performance.now();
-    const req = this.request(s.route);
+    const req = this.request(route, s.at);
+    this.ghost.previewSeq = s.seq;
     this.client.preview(req, (a) => {
-      if (this.spot !== s) return;
-      s.preview = a;
+      if (!this.ghost.acceptPrice(s.seq)) return;
+      this.show(a, req);
+      if (this.spot !== s || s.phase === "done") return;
       if (this.last) this.last.previewMs = performance.now() - t;
-      this.display(a, req);
       this.finish(s, "done");
       if (this.roadsDirty) {
         this.roadsDirty = false;
-        this.reprice(s, s.route!);
+        this.price(s, route);
       }
-    }, true);
+    }, s.phase === "preview");
   }
 
   /** The real line in local units for the ghost, a vertex kept only half a pixel or more from the last. */
