@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-29 19:37 (orchestrator, to t8021):** The plan is written anew: trainworld/notes/T-8021-plan.md in the main checkout, with 'After the check', which wins. Your finding was right: search and stored route measure the shunt from different switches. Build that. Leave the full Rust run to the landing if it doesn't get cores within ten minutes.
 
+**Call made mid-build, 12-29 21:04 (orchestrator, to t8021):** Review: trainworld/notes/T-8021-review.md in the main copy (Opus, FIX 3). All three are yours. 1: wrong_cost charges nothing on moves inside a shunt, through one shared helper with for_each_past_step's test at net/cycle.rs:1779. Then see whether Sao Paulo's line 17 agrees (print wrong_cost at k=31 for removal 1757 first); if its ten removals agree, say so: T-8384 then closes with this task. 2: no unbuilt-station guard in reversal; for_each_past_step doesn't count a shunt as waiting when a nearer switch also fits. 3: the tests named there: a routed line that returns through both switches with its price and length checked, fix 1's shape with slow_s above 0, fix 2's shape before and after the station is drawn. No expected result of an existing test changes; if one would, stop and say which. Then the filtered tests (t8021, t7443, t6124), the 41 saves again, compile check and gates. Leave the full Rust run to the landing. If cores don't come within ten minutes, report Code written with the commands under Left.
+
 Rewritten 12-29 after the build stopped (`T-8021.md`): the cause is the switch a shunt is measured from, not the wrong-way charge. Read on master 567a3631f; nothing was run. The old plan's price per piece is dropped.
 
 ## The rule afterwards
