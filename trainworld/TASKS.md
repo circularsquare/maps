@@ -425,13 +425,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8427 [P4] {L:cleanup} {waits:T-8443 on master (same arrow file)} Old pointer shortcut and second arrow sampler go (taking, 2026-12-30, agent t8427)
+- T-8427 [P4] {L:cleanup} {waits:T-8443 on master (same arrow file)} Old pointer shortcut and second arrow sampler go
   - Context: Neon's search of 12-30: the stationReach pre-check (the station index does its work since) and two older samplers for one way arrows beside sampleOneWayTracks. About 190 lines in app/src/map. Plan in notes.
   - Goal: Stations are picked and one way arrows drawn by one piece of code each, with nothing a player could see
 - T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing (taking, 2026-12-30, agent t8452)
   - Context: 12-30: cloud A ran the full Rust tests on the exact commit, and finish ran them here again (20 minutes, 2 cores). A command of master_tests.py for the orchestrator only: commit, counts; refused unless the commit is on origin on a claude/ branch. The cloud must run Rust 1.99.0 as we do.
   - Goal: A landing whose sim/ passed at a cloud builder makes no second full run, and the record says who ran it
-- T-8453 [P3] {L:workflow} The landings test on files Rust reads fails on master (taking, 2026-12-30, agent t8453)
+- T-8453 [P3] {L:workflow} The landings test on files Rust reads fails on master
   - Context: Found by t8448 on 12-30: purpose.rs reads docs/demand-rules.md at compile time, but the check that decides whether a landing runs the Rust tests again skips documentation. landings test 17 of 18 on master. Either the test reads its figures elsewhere or the check knows that file.
   - Goal: A change to a file the Rust code reads makes a landing test it, and the landings test passes
 
