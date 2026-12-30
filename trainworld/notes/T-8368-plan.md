@@ -44,9 +44,9 @@ Done when those pass and no pair is measured without the helper. Nothing is stor
 ## Production files
 - `trainworld/sim/src/demand/network.rs` (`Plane`, `Network`)
 - `trainworld/sim/src/demand/kernel/search.rs` (`build_graph`)
-- `trainworld/sim/src/demand/kernel/subzones.rs` (`LineSlots::round`)
+- `trainworld/sim/src/demand/kernel/subzones.rs` (`LineSlots::new`)
 - `trainworld/sim/src/demand/api/service.rs` (`merge_stations`, `Service::build`)
 - `trainworld/sim/src/demand/api/setup.rs`, `trainworld/sim/src/demand/api/pass.rs`
 - `trainworld/sim/src/demand/busmerge.rs`
-- `trainworld/sim/src/demand/intercity/setup.rs`, `trainworld/sim/src/demand/intercity/exports.rs`
+- `trainworld/sim/src/demand/intercity/setup.rs`, `trainworld/sim/src/demand/intercity/exports.rs`, `trainworld/sim/src/demand/intercity.rs`, `trainworld/sim/src/demand/intercity/build.rs`
 - `trainworld/docs/demand-market.md` (distances), `trainworld/docs/demand-rules.md` (code column)
