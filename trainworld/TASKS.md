@@ -405,7 +405,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8442 [P2] {L:small-fixes} Load a mod is an icon button beside Settings
   - Context: Anita 12-30: 'this new load a mod button is quite conspicuous. i think lets have it as an icon button next to settings. maybe a folder icon? idk what icon peple usually use to denote mods. hover should say load a mod'. Her picture: the main menu's gear beside the language menu. A puzzle piece is what most programs use.
   - Goal: The main menu's row with the gear has a puzzle piece button with the hover Load a mod, and the text button is gone
-- T-8444 [P3] {L:timetables} The timetable chart opens where its trains are
+- T-8444 [P3] {L:timetables} {waits:T-8314 on master (same chart file)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
 - T-8447 [P2] {L:small-fixes} Quieter bus and cable car arrivals, monorail and maglev colors (taking, 2026-12-30, agent t8447)
