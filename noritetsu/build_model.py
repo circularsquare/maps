@@ -52,7 +52,7 @@ if hasattr(sys.stdout, "reconfigure"):
 ROOT = Path(__file__).resolve().parent
 
 ROUTE_KINDS = {"train", "subway", "light_rail", "tram", "monorail", "funicular"}
-STOP_ROLES = ("stop", "stop_entry_only", "stop_exit_only")
+STOP_ROLES = ("stop", "stop_entry_only", "stop_exit_only", "terminal")
 
 
 def is_track_role(role):
@@ -62,17 +62,15 @@ def is_track_role(role):
 
 
 def stop_members(members):
-    """A route's stop nodes: its stop-role members, or, where it has fewer than two, those and
-    its platform-role nodes. Helsinki's tram routes list only platforms (tram 13 one stop and
-    twelve platforms), and every one was dropped as having under two stops; place_stations
-    snaps a node beside the track to it. Measured 2026-10-01: 26 routes gain stops in fi, a
-    few heritage and city trams elsewhere (be, ch, cn, pl, ro, si), numbered single trains in
-    tw (named trains anyway), 4 in kr."""
+    """A route's stop nodes: its stop-role members (`stop*` or `terminal`, e.g. Istanbul F2
+    Tünel), plus platform-role nodes when a route has fewer than two stop-role members OR
+    significantly more platform-role nodes than stop-role ones (half-PTv2 tram routes such as
+    Songjiang Tram Line 2, which has 4 stop nodes and 37 platform tram_stop nodes)."""
     got = [ref for ty, ref, role in members if ty == "n" and role.startswith(STOP_ROLES)]
-    if len(got) >= 2:
+    plats = [ref for ty, ref, role in members if ty == "n" and role.startswith("platform")]
+    if len(got) >= 2 and len(plats) <= len(got) * 1.2:
         return got
-    return got + [ref for ty, ref, role in members
-                  if ty == "n" and role.startswith("platform")]
+    return got + plats
 
 # A station node proper, as against a stop_position, which is one per platform track.
 STATION_RAILWAY = {"station", "halt", "tram_stop"}
@@ -1498,6 +1496,30 @@ def carry_line_station_aliases(out, lines, st, station_alias, line_alias, log):
                     if best_nm is None or d < best_nm[0]:
                         best_nm = (d, cand)
             hit = best_nm[1] if best_nm else (best_any[1] if best_any else None)
+            if hit is None and is_j:
+                # A vanished junction whose global alias landed on another line (e.g. a YHT
+                # junction that aliased to a conventional-line station): walk the old line's
+                # sections to its nearest surviving station on tgt so rides on tgt stay valid.
+                adj = defaultdict(list)
+                for sec in a["sections"]:
+                    u, v, km = sec[0], sec[1], float(sec[2])
+                    adj[u].append((v, km))
+                    adj[v].append((u, km))
+                dist_g, pq = {sid: 0.0}, [(0.0, sid)]
+                while pq:
+                    d0, u = heapq.heappop(pq)
+                    if d0 > dist_g.get(u, 1e18):
+                        continue
+                    if u != sid:
+                        cu = u if u in st else resolve_st(u)
+                        if cu in stb:
+                            hit = cu
+                            break
+                    for v, w in adj.get(u, ()):
+                        nd = d0 + w
+                        if nd < dist_g.get(v, 1e18):
+                            dist_g[v] = nd
+                            heapq.heappush(pq, (nd, v))
             if hit and hit != cur:
                 out_ls[tgt][cur] = hit
                 if sid != cur and sid not in stb:
@@ -2580,6 +2602,15 @@ def build(region, log):
                     continue
                 nvar += 1
                 seq = [st for _r, _j, st in placed]
+                # Closed-ring route (runs[0] starts and ends on the same OSM node, e.g. Beijing
+                # Subway Line 10, Guangzhou Metro Line 11): place_stations places each station once
+                # along [0..len-1], so wrap the closing section (last -> seam -> first) and close
+                # display so the loop is never cut open at the arbitrary ring seam.
+                is_ring = (len(runs) == 1 and len(runs[0][0]) >= 3
+                           and int(runs[0][0][0]) == int(runs[0][0][-1])
+                           and len(placed) >= 3 and placed[0][2] != placed[-1][2])
+                if is_ring:
+                    seq.append(placed[0][2])
 
                 for i in range(len(placed) - 1):
                     ra, ja, a = placed[i]
@@ -2634,6 +2665,18 @@ def build(region, log):
                         digest = track_key(ids)
                     secs[key] = {"km": path_length_m(geom) / 1000, "geom": geom,
                                  "straight": straight, "digest": digest, "ids": ids}
+                if is_ring:
+                    _ra, ja, a = placed[-1]
+                    _rb, jb, b = placed[0]
+                    key = (a, b) if a <= b else (b, a)
+                    if key not in secs:
+                        r_ids, r_xy = runs[0]
+                        ids = np.concatenate([r_ids[ja:], r_ids[1:jb + 1]])
+                        xy = np.vstack([r_xy[ja:], r_xy[1:jb + 1]])
+                        if a > b:
+                            xy, ids = xy[::-1], ids[::-1]
+                        secs[key] = {"km": path_length_m(xy) / 1000, "geom": xy,
+                                     "straight": False, "digest": track_key(ids), "ids": ids}
                 if len(seq) > len(disp):
                     disp = seq
             cnt["touch"] = _bridge_touching(secs, touch, stations)

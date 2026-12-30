@@ -1082,9 +1082,10 @@ impl Network {
             out.push(Issue::PlatformLength { node: n });
         }
         let p = self.ports_at(n);
+        let mut wet = false;
         if p.n == 0 && self.by_track(n) {
-            self.check_anchor(n, idx, out);
-            self.check_ground_water(n, out);
+            self.check_anchor(n, idx, out, &mut wet);
+            self.check_ground_water(n, wet, out);
             return;
         }
         // A station whose track was removed waits for new track (its lines are broken).
@@ -1108,6 +1109,7 @@ impl Network {
                 out.push(Issue::PlatformRoom { node: n, meets, at: other, room: room.max(0.0) as f32 });
             }
             if let Some((a, b)) = self.node_platform_span(n, e, which) {
+                wet |= self.platform_low_over_water(e, a, b);
                 if geom::on_ramp(self.edge_vert(e), a, b) {
                     out.push(Issue::PlatformNotLevel { node: n });
                 }
@@ -1124,7 +1126,7 @@ impl Network {
                 }
             }
         }
-        self.check_ground_water(n, out);
+        self.check_ground_water(n, wet, out);
     }
 
     /// The room for a platform's reach on the piece at piece end `c`: its length less 1 m and the reach of a station at its
@@ -1134,11 +1136,18 @@ impl Network {
         self.edge_len[(c >> 1) as usize] - 1.0 - if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 }
     }
 
+    fn platform_low_over_water(&self, e: u32, a: f64, b: f64) -> bool {
+        self.edge_kind[e as usize] != TrackKind::StreetTram && self.edge_water(e).iter().any(|&[start, end]| {
+            let (lo, hi) = (a.max(start), b.min(end));
+            lo < hi && geom::low_wet(self.edge_vert(e), &[[lo, hi]]).is_some()
+        })
+    }
+
     /// A station at ground level over water: nearer the ground than a whole level, as flat track is (`geom::low_over_water`),
     /// which street tram track skips on the edge (T-4754: 0.4 and 0.6 too).
-    fn check_ground_water(&self, n: u32, out: &mut Vec<Issue>) {
+    fn check_ground_water(&self, n: u32, wet: bool, out: &mut Vec<Issue>) {
         let i = n as usize;
-        if self.node_level[i].is_near_ground() && self.water_mask.is_water(self.node_x[i], self.node_y[i]) {
+        if wet || self.node_level[i].is_near_ground() && self.water_mask.is_water(self.node_x[i], self.node_y[i]) {
             out.push(Issue::StationGroundOverWater { node: n });
         }
     }
@@ -1146,7 +1155,7 @@ impl Network {
     /// T-4035: an anchor's platforms: on one live piece, one middle, each its own track of the piece, the whole
     /// length on the piece clear of the stations at its ends and of other anchors' platforms, level, with no flat
     /// crossing. (No tool places one yet, so the issues are the station tool's: `Tracks` for a track not there.)
-    fn check_anchor(&self, n: u32, idx: Option<&PlatformIndex>, out: &mut Vec<Issue>) {
+    fn check_anchor(&self, n: u32, idx: Option<&PlatformIndex>, out: &mut Vec<Issue>, wet: &mut bool) {
         let ps: Vec<PlatformAt> = self.node_platforms(n).filter_map(|x| x.1.at()).collect();
         let Some(PlatformAt::On { piece: e, along: Where::Mid(mid), .. }) = ps.first().copied() else {
             out.push(Issue::room(n, Meets::End));
@@ -1185,6 +1194,7 @@ impl Network {
         // another anchor's platform on the same tracks of a piece this one stands on
         let overlap = |other: u32| Issue::PlatformRoom { node: n, meets: Meets::Station, at: other, room: -1.0 };
         for span in covers {
+            *wet |= self.platform_low_over_water(span.piece, span.from, span.to);
             let (mut ramp, mut bp_xo) = (false, false);
             for obs in self.span_obstacles(n, span.piece, span.from, span.to, &span.keys, idx) {
                 match obs.kind {

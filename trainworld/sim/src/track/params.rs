@@ -213,6 +213,8 @@ pub const FLYOVER_KM: f64 = 0.6;
 pub const FLAT_CROSSING_KM: f64 = 0.1;
 /// Water mask sampling step along track, m: half the pack mask's 25 m pixel (notes/T-004.md).
 pub const WATER_STEP: f64 = 12.5;
+/// Unbroken water in metres that needs no ramps, so a small lake can be crossed at grade.
+pub const SMALL_WATER_M: f64 = 100.0;
 /// A pack mask reads as water where the 0/1 values of the four cells around a point, weighted by closeness,
 /// add to this or more (T-3553): the cells reach up to ~15 m past the drawn coast, so ground track near a shore
 /// stays on land, and a 50 m channel still leaves a band (about 35 m) the sampling catches.

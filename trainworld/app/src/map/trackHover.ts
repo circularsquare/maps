@@ -35,7 +35,7 @@ import { linesCalculating } from "../game/lineFigures";
 import { busLineTip, busStopTip } from "./busLayer";
 import { busPlaceOf } from "../game/busLinks";
 import type { Overlay } from "./overlay";
-import { hoverOnly, hoverPick, lineSlop2, SLOP_PX, topSeg } from "./pick";
+import { hoverOnly, hoverPick, lineSlop2, SLOP_PX, stretchLookup, topSeg } from "./pick";
 import { tracksAt, trackUnder } from "./trackPick";
 import { nearestPoint } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
@@ -261,7 +261,7 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
   if (on.length) {
     return [...withPending([...money, ...edgeRiders(n, hit.edge, on)], on), ...facts, lineBullets(on)];
   }
-  return !w && lineOnEdge(n, hit.edge) ? [...facts, t("trackHover.lineRuns")] : [...money, ...facts];
+  return !w && stretchesOnEdge(n.lines, hit.edge, 1).size ? [...facts, t("trackHover.lineRuns")] : [...money, ...facts];
 }
 
 /** T-3727: the track count's icon in the track type's colour, for the front of the elevation row: the piece's count
@@ -428,8 +428,7 @@ function headingArrow(ov: Overlay, x: number, y: number, u: number, v: number, w
 function edgeRiders(n: NetworkBuffers, edge: number, on: LineInput[]): string[] {
   const dv = demandView.peek();
   if (!dv || !n.lines.stretch) return [];
-  const k = new Map<number, number>();
-  for (let i = 0; i < n.lines.count && k.size < on.length; i++) if (n.lines.edge[i] === edge && !k.has(n.lines.colour[i])) k.set(n.lines.colour[i], n.lines.stretch[i]);
+  const k = stretchesOnEdge(n.lines, edge, on.length);
   const purpose = purposeFilter.peek();
   // the first line whose long trips were not split names them all (`purposeOnLine`)
   let sum = 0, named = purpose;
@@ -443,10 +442,7 @@ function edgeRiders(n: NetworkBuffers, edge: number, on: LineInput[]): string[] 
   return purpose === "all" ? [count] : [count, t("trackHover.tripsOnly", { purpose: purposeBeforeTrips(named as PurposeKey) })];
 }
 
-function lineOnEdge(n: NetworkBuffers, edge: number): boolean {
-  for (let i = 0; i < n.lines.count; i++) if (n.lines.edge[i] === edge) return true;
-  return false;
-}
+const stretchesOnEdge = stretchLookup();
 
 /** The tag in the map: shown while the pointer is on track, moved and refilled on moves. */
 export function startTrackHover(map: MlMap, ov: Overlay) {

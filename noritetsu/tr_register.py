@@ -192,8 +192,8 @@ def clip(log=print):
         stops = pickle.load(f)
     with open(PROC / "infra.pkl", "rb") as f:
         infra = pickle.load(f)
-    c = np.load(PROC / "coords.npz")
-    cid, cx, cy = c["id"], c["x"], c["y"]
+    with np.load(PROC / "coords.npz") as c:
+        cid, cx, cy = c["id"].copy(), c["x"].copy(), c["y"].copy()
     tr = boundary()
     out = ~shapely.contains_xy(tr, cx / 1e7, cy / 1e7)
     outside = set(cid[out].tolist())
@@ -260,6 +260,56 @@ def clip(log=print):
     else:
         log("  no construction.json: run --construction on the .pbf first")
     pair_directions(rels, log)
+    fix_route_tags(rels, log)
+    # Restore Antalya T2 Nostalgic Tram ways & stops while temporarily suspended (July 2026 fire;
+    # municipality confirmed tracks stay and new heritage trams tender in early 2027, but OSM
+    # retagged 9 of 11 ways railway=disused so extract.py dropped them).
+    t2_path = RAW / "antalya_t2_suspended.json"
+    coords_changed = False
+    if t2_path.exists():
+        t2_els = json.loads(t2_path.read_text(encoding="utf-8")).get("elements", [])
+        t2_nodes = {e["id"]: (e["lon"], e["lat"], e.get("tags") or {})
+                    for e in t2_els if e.get("type") == "node"}
+        add_id, add_x, add_y = [], [], []
+        n_w = n_s = 0
+        for e in t2_els:
+            if e.get("type") == "way":
+                t = dict(e.get("tags") or {})
+                if t.get("railway") == "disused":
+                    nds = [int(n) for n in e.get("nodes", [])]
+                    if e["id"] not in keep_w:
+                        t["railway"] = "tram"
+                        t["noritetsu:osm_railway"] = "disused"
+                        keep_w[e["id"]] = (t, np.array(nds, dtype=np.int64))
+                        n_w += 1
+                    for n in nds:
+                        if n in t2_nodes and n not in known:
+                            add_id.append(n)
+                            add_x.append(int(round(t2_nodes[n][0] * 1e7)))
+                            add_y.append(int(round(t2_nodes[n][1] * 1e7)))
+        # Restore Üç Kapılar stop node (1656005397) if missing from stops (OSM stripped its name
+        # on 2026-12-27 with a note "moved to south" without adding the moved node to rel 11813041).
+        for nid, (lon, lat, nt) in t2_nodes.items():
+            if nid not in keep_s and (nid == 1656005397 or (nt.get("name") and (
+                    nt.get("railway") == "tram_stop" or nt.get("public_transport") == "stop_position"))):
+                t = dict(nt)
+                t.setdefault("railway", "tram_stop")
+                if nid == 1656005397:
+                    t.setdefault("name", "Üç Kapılar")
+                keep_s[nid] = (t, lon, lat)
+                add_id.append(nid)
+                add_x.append(int(round(lon * 1e7)))
+                add_y.append(int(round(lat * 1e7)))
+                n_s += 1
+        if add_id:
+            allid = np.concatenate([cid, np.array(add_id, dtype=cid.dtype)])
+            allx = np.concatenate([cx, np.array(add_x, dtype=cx.dtype)])
+            ally = np.concatenate([cy, np.array(add_y, dtype=cy.dtype)])
+            cid, first = np.unique(allid, return_index=True)
+            cx, cy = allx[first], ally[first]
+            coords_changed = True
+        if n_w or n_s:
+            log(f"  Antalya T2 (temporarily suspended): restored {n_w} disused tram ways, {n_s} stops")
     kept = {("w", k) for k in keep_w} | {("n", k) for k in keep_s}
     routes = {k for k, (tags, members) in rels.items()
               if tags.get("type") == "route" and any((t, r) in kept for t, r, _ in members)}
@@ -279,6 +329,69 @@ def clip(log=print):
         with open(tmp, "wb") as f:
             pickle.dump(obj, f, protocol=4)
         os.replace(tmp, PROC / fn)
+    if coords_changed:
+        tmp = PROC / "coords.tmp.npz"
+        np.savez(tmp, id=cid, x=cx, y=cy)
+        os.replace(tmp, PROC / "coords.npz")
+
+
+# Operator, colour, and label fixes for Turkish urban rail relations whose OSM tags are blank
+# or inconsistent (user report Grain, 2026-12-29; tr_sources.md).
+# Istanbul: T1/T3/T4/T5/F3 are Metro İstanbul (F3 joint with Vadistanbul), T6 is TCDD Taşımacılık.
+ISTANBUL_OP_FIX = {
+    2962731: "Metro İstanbul",      # T1 Kabataş - Bağcılar
+    2409338: "Metro İstanbul",      # T3 Kadıköy - Moda
+    7420266: "Metro İstanbul",      # T4 Topkapı - Mescid-i Selam
+    12174617: "Metro İstanbul",     # T5 Eminönü - Alibeyköy
+    9488738: "Metro İstanbul",      # F3 Seyrantepe - Vadistanbul
+    19587369: "TCDD Taşımacılık",   # T6 Sirkeci - Kazlıçeşme
+}
+
+# Eskişehir EsTram: unify operator spelling ("EsTram"), prefix line number codes (1, 3, 4, 7, 8,
+# 9, 10, 12, 36), and set official tr.wikipedia/EsTram colours (fixing Tram 12 yellow -> green).
+ESTRAM_FIX = {
+    16464065: ("1", "1 Otogar - SSK", "#d62828"),
+    16464070: ("3", "3 SSK - OGÜ", "#e86ca8"),
+    6800375:  ("4", "4 OGÜ - Otogar", "#00bfff"),
+    6799066:  ("7", "7 OGÜ - Çankaya", "#f58220"),
+    6799065:  ("7", "7 OGÜ - Çankaya", "#f58220"),
+    6799070:  ("7", "7 Çankaya - OGÜ", "#f58220"),
+    15354959: ("8", "8 SSK - Batıkent", "#8a3ab9"),
+    15354960: ("9", "9 SSK - Çamlıca", "#5bc0de"),
+    6800876:  ("10", "10 Şehir Hastanesi - Kumlubel", "#f2c900"),
+    6800648:  ("12", "12 OGÜ - 75. Yıl", "#66c266"),
+    19766622: ("36", "36 Otogar - Opera - OGÜ", "#9aa0a6"),
+}
+
+
+def fix_route_tags(rels, log):
+    """Fill missing operators and fix EsTram numbering/colours on OSM relations (safe to re-run)."""
+    n_op = n_es = 0
+    for rid, op in ISTANBUL_OP_FIX.items():
+        if rid not in rels:
+            continue
+        tags, members = rels[rid]
+        if not (tags.get("operator") or "").strip():
+            tags["operator"] = op
+            n_op += 1
+        for ty, cid, _ in members:
+            if ty == "r" and cid in rels and not (rels[cid][0].get("operator") or "").strip():
+                rels[cid][0]["operator"] = op
+                n_op += 1
+    # Strip stray combining dot on F2 Tünel route 301616 ('\u0323İETT' -> 'İETT').
+    if 301616 in rels and rels[301616][0].get("operator") == "\u0323İETT":
+        rels[301616][0]["operator"] = "İETT"
+    for rid, (ref, name, col) in ESTRAM_FIX.items():
+        if rid not in rels:
+            continue
+        tags = rels[rid][0]
+        tags["operator"] = "EsTram"
+        tags["network"] = "EsTram"
+        tags["ref"] = ref
+        tags["name"] = name
+        tags["colour"] = col
+        n_es += 1
+    log(f"  tag fixes: {n_op} Istanbul operator tags filled, {n_es} EsTram routes normalised")
 
 
 # =========================================================================== the names
@@ -316,6 +429,8 @@ NAME_ALIAS = {
     "Çetinkaya-Malatya demiryolu": "Malatya-Çetinkaya demiryolu",
     "Konya – Ulukışla – Yenice yüksek standartlı demiryolu":
         "Konya – Ulukışla yüksek standartlı demiryolu",
+    "Karaman-ulukışla Hızlı tren": "Konya – Ulukışla yüksek standartlı demiryolu",
+    "Konya – Ulukışla demiryolu": "Konya – Ulukışla yüksek standartlı demiryolu",
     "Kütahya-Seyitören şube demiryolu": "Kütahya-Seyitömer şube demiryolu",
     "Afyon - Konya tren hattı": "Eskişehir-Konya demiryolu",
     "Bilecik - Bursa - Bandırma yüksek hızlı demiryolu":
@@ -394,7 +509,7 @@ LIST_M = 400          # a passenger station goes on each named line whose track 
 END_M = 2000          # ... and on a line whose track ends this close to it (kr's MATCH_M too)
 CONNECT_KM = 5.0      # a line's dead end this far over unnamed track from another line is a junction
 STATION_END_M = 1500  # a line end this close to a passenger station ends there, not at a junction
-ANCHOR_END_M = 1000   # ... and is a stop node of it even on another line's track, this close
+ANCHOR_END_M = 1400   # ... and is a stop node of it even on another line's track, this close
 TCDD_NEAR_M = 6000    # a TCDD ticket station's own point may be this far from OSM's node
 NAME_WORDS = re.compile(r"\b(?:gar|garı|istasyonu|istasyon|tren|durağı|durak|d|gari)\b")
 
@@ -828,6 +943,7 @@ def junction_ends(log):
     # that end node as a stop node, so both pieces of the line meet at it.
     removed = 0
     node_st = _S["node_st"]
+    ended_at = defaultdict(set)  # ln -> set of passenger station indices it already ends at
     for n in list(out):
         p = coords.get(n)
         if p is None or not pst:
@@ -840,9 +956,28 @@ def junction_ends(log):
             if ok:
                 out[n].discard(ln)
                 removed += 1
+                ended_at[ln].add(ok[0])
                 if n not in node_st and (not (on.get(n, set()) - {ln})
                                          or d[ok[0]] <= ANCHOR_END_M):
                     node_st[n] = pst_ids[ok[0]]
+        if not out[n]:
+            del out[n]
+    # Wye-chord bypass legs: if a line already ends at a passenger station (within STATION_END_M)
+    # on one leg of a wye, suppress a second junction end of the same line within 2.5 km of that
+    # same station (e.g. Eskişehir-Konya's freight west leg at Enveriye, 2.19 km from Eskişehir,
+    # whose stub otherwise steals the MST edge from Eskişehir station and gets dropped).
+    for n in list(out):
+        p = coords.get(n)
+        if p is None or not pst:
+            continue
+        for ln in list(out[n]):
+            if not ended_at.get(ln):
+                continue
+            for si in ended_at[ln]:
+                if kr.dist_m(p[0], p[1], pst[si]["lon"], pst[si]["lat"]) <= 2500:
+                    out[n].discard(ln)
+                    removed += 1
+                    break
         if not out[n]:
             del out[n]
     log(f"TR: {added} more line ends that reach another line over unnamed track "

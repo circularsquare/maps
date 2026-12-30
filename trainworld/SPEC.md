@@ -140,7 +140,8 @@ line** is counted inside a pack, commute or outing [T-5980].
   decides its weekend (Saturday and Sunday in most; Friday and Saturday in much of the Middle East,
   the day of rest running as a Sunday; a one-day weekend a Sunday) and its public holidays run as
   Sundays [T-872, docs/world.md "Calendar"]; Saturday and Sunday demand is worked out from the
-  weekday's solve per purpose and period (NHTS 2017 rates), the longer trips also leaning towards
+  weekday's solve per purpose and period. For longer trips Anita chose 1.40 on Saturday and 1.30 on
+  Sunday relative to a weekday (2026-12-29), with the same base total across the week. These trips also lean towards
   touristy zones, up to 1.5 times per touristy end [T-5958, docs/demand-rules.md M51]. The demand views show the average day
   (5 weekdays, a Saturday and a Sunday over 7) unless a weekday, a Saturday or a Sunday is chosen
   [T-464]. **Weekends** [T-3521]: each line runs its weekends (and public holidays) at a percent of
@@ -149,7 +150,7 @@ line** is counted inside a pack, commute or outing [T-5980].
   notes/T-264.md]: a run of days off around Spring Festival, Golden Week, Obon, Chuseok,
   Thanksgiving, Christmas, Eid and the like; its days away are a fourth kind, a Sunday with local
   outings at 0.7 and attractions at 1.5; its going-out day is a weekday and its coming-back day a
-  Sunday, each with longer trips twice a weekday's leaning out of big places and into touristy
+  Sunday, each with 1.885 times a weekday's longer trips leaning out of big places and into touristy
   zones, and back [T-1373, T-1374, docs/demand-market.md]. A calendar icon by the clock lists the runs coming within 21 days; its
   click shows the going-out day, and the Day choice offers the three kinds while one is near.
 - **Demand rules must hold up worldwide.** Keep the reasons each may fail and how to check it in
@@ -229,10 +230,13 @@ goals reached once reached [T-1437, T-1438, T-1551, T-2145]. In the seven cities
 the train share that real network gets in this game [T-2145].
 **Achievements** are goals for the whole game, each kept once earned: four tiered ones (Cities served
 2/10/25/100, Trips a day 1M to 1B, Busiest station 500k to 5M boardings a day, Busiest line 500k to 10M
-riders a day, the last three on the average day) and eighteen firsts (a line in two countries, on two
+riders a day, the last three on the average day) and thirty-one firsts (a line in two countries, on two
 continents, crossing 10 km of open water, 5,000 km long, 3,000 km long and in profit, with $200M profit in a day, a ferry line with $5M, a train at 300 km/h, a circle of 10 stops, one
 change per trip, a city at 20% and at 50% of its own trips and at 20% of its trips to other places by train, a rider 12
-hours on one train, a city where buses carry 10% of its trips, trams 10% or ferries 2%, 100 hours played), then hidden ones, named for the countries' rail agencies where they are by country, shown only once earned: eight long corridors (Hokkaido to Shikoku, Paris to
+hours on one train, a city where buses carry 10% of its trips, trams 10%, ferries 2% or cable cars 6%,
+a $50M daily loss, a scenic route, 100 attractions, crossing the equator, a small transit town, under 0.2 transfers
+per trip at 10M trips a day, five modes together, eight tracks in use side by side, five platform levels, 3M trips
+a day on a single line, 1,000 stations in one region, ten lines at one complex, 100 hours played), then hidden ones, named for the countries' rail agencies where they are by country, shown only once earned: eight long corridors (Hokkaido to Shikoku, Paris to
 Istanbul, New York to San Francisco, western Europe to eastern Russia, Santiago to Buenos Aires, Cape Town to
 Cairo, Adelaide to Darwin, Istanbul to Xi'an), a share of a region's rides by train in Europe and in 21
 countries [T-3037], and 26 named straits and Alpine passes crossed by a running rail line [T-2200]. The achievements view's hovers give the share of players who have each [T-3038]. A small toast at the map's bottom left says each one earned; the medal at the
@@ -306,7 +310,8 @@ count the past 24 hours from the boarding account (labelled "today", the profit 
 coloured by mode share, line widths by riders, station ridership circles, inter-city trips) show demand's
 whole day: the average day by default, or a weekday, a Saturday or a Sunday [T-464, T-262]. On the map, lines sharing track are drawn side by side,
 stations are dots from zoom 9 and their true platforms from 14, and trains fill like a gauge with
-their riders.
+their riders. With trips on, the clock shows [travel time to a picked point](docs/ui-demand-views.md#travel-time-to-here)
+by walking and midday transit.
 
 ## 9. Checking the demand model
 
@@ -349,6 +354,8 @@ a normal game can become one once, never back), starts in a city or on the world
 in a city of `app/src/game/realNetworks.json` can start from its real network [T-728, T-731, T-3225; docs/ui-panels.md "Saved
 games"]. A real network starts with station and line names in the game's language where available.
 Changing the language later leaves them alone [T-3836, docs/architecture.md "Real networks"].
+In New game, a local [settings file](docs/modding.md) can set editable timetables for new lines and fare
+multipliers for the game. Its name stays on the game and copies, which never rank [T-3377].
 A sandbox's border multipliers are saved in the header [T-4617]. So are the inactive cities: a line with a stop or track in one doesn't run, its people take no trips and what is built there costs no upkeep, until a reload without it on the list [T-7505; docs/track-and-service.md 6.5]. Each slot keeps backups reaching back about 10 minutes, an hour, a day and a week, and
 one from before the account's copy last replaced it, each restorable as a new slot [T-744,
 T-1826], listed under the copy it goes with and deleted once over 30 days old [T-7596]. A damaged save (cut short, or unreadable) is never uploaded, written over a slot or kept as a

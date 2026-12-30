@@ -12,7 +12,7 @@ import { money } from "../game/format";
 import { SHADES } from "../game/shades";
 import { shade } from "../game/ui";
 import { useThumbIn } from "./thumbShade";
-import { lastSaved } from "../game/money";
+import { lastSaved, moneyState } from "../game/money";
 import { storageKept } from "../game/saveSafety";
 import { choosing } from "../game/loading";
 import { exportGame, leaveToMenu, newGame, manageSaveSlot, savedByHand, saveSlotsState } from "../workers/clockClient";
@@ -443,6 +443,14 @@ export function pickSaveFile(onFile: (file: File) => void) {
 /** "New York copy" for the game being played; "" when it has no slot (a test page). */
 const copyName = (name: string | undefined) => (name ? t("savesPanel.copyName", { name }).slice(0, 80) : "");
 
+function ActiveMods() {
+  const money = moneyState.value;
+  if (!money?.modded || money.game !== saveSlotsState.value.game) return null;
+  return <div class="small" style={{ overflowWrap: "anywhere" }}>
+    {t("savesPanel.modded", { name: money.modded.join(", ") })}
+  </div>;
+}
+
 function Saves({ onNewGame }: { onNewGame: () => void }) {
   const [rename, setRename] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -526,6 +534,7 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
               ? <SlotCard slot={slot} playing={playing} now={shownNow} writable={saves.writable} renaming={rename === slot.key}
                 onRename={() => setRename(slot.key)} onRenamed={() => setRename(null)} />
               : <AccountCard slot={slot} now={shownNow} />}
+            {playing && <ActiveMods />}
             <VersionsLine group={g} now={shownNow} act={actions(g)}>
               {top.kind === "slot"
                 ? <SlotActions slot={slot} playing={playing} writable={saves.writable} copying={copyFrom !== null} onCopy={copy} onDelete={() => setRemoving(g.origin)} />

@@ -237,7 +237,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `account.ts`, `accountGames.ts`: anita.garden account, leaderboards, cloud saves
 - `community.ts`, `friends.ts`, `sharedSave.ts`, `feedbackImages.ts`: sharing, friends, bookmarks, shared saves, feedback shots
 - `flags.ts`, `flags.json`, `tzCountry.json`: player country flags and timezone map
-- `achievements.ts`, `achievementCounts.ts`: achievement tiers and progress
+- `achievements.ts`, `achievementCounts.ts`, `placeFeats.ts`: achievement tiers, progress and station counts
 
 #### Stations, lines and helpers
 

@@ -43,6 +43,12 @@ Today's silent swap goes for that case. Waypoints and stops aren't touched.
 - Changelog, a fix, area track: "fixed one-way single track sometimes starting on the other track of a double than the one you clicked".
 - About 45 min, Astra. Waits for nothing on master. Tree t8181 also changes `route.rs` and `draw.rs`, t4248 `draw.rs`: whichever lands second merges.
 
+## After the check (this wins over the steps)
+
+- R5's Check cell stays as it is (it has its five tests, and the changed scene is a helper, not a test). Only the Code cell gets `finish_single_way` and `way_conns`.
+- Two more scenes in `scenes.rs` lean on the swap: `one_way_legs` (`legs(..., [1, 2])`) and `teardrop` with one loop track. Give them the pick for the rail that runs the right way; no expected result changes there.
+- The track lead's yes and the red mark to see in the game run are at the top.
+
 ## Production files
 - `trainworld/sim/src/track/wasm/draw.rs#finish_single_way`
 - `trainworld/sim/src/track/wasm/oneway.rs#way_conns`

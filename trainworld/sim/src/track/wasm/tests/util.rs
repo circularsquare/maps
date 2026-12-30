@@ -281,6 +281,36 @@ pub(crate) fn set_end(a: &mut TrackApi, l: u32) {
     }
 }
 
+/// A running three-row bus in a five-slot game, with its lanes still planned.
+pub(crate) fn planned_brt(a: &mut TrackApi) -> u32 {
+    let pop = [30_000.0f32, 30_000.0, 50.0];
+    let jobs = [20_000.0f32, 20_000.0, 5.0];
+    assert!(a.add_pack_streets(2000.0, -1000.0, -1000.0, 3, 1, &pop, &jobs, &[0, 1, 2], &[0, 1, 2], &[0, 0, 0], &[], &[1, 1, 1], 0.0, 0.0) >= 0);
+    let mut bus = |y| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_bus_line(l, &[0.0, y, 1.0, 6000.0, y, 1.0], 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        l
+    };
+    let (three, five) = (bus(500.0), bus(800.0));
+    assert_eq!(a.set_line_periods(five, 5), 0);
+    assert_eq!(a.set_line_periods(three, 3), 0);
+    assert_eq!(a.set_line_weekend_share(three, 50), 0);
+    assert_eq!(a.set_bus_brt(three, true), 0);
+    a.settle_owed();
+    assert!(a.bus_brt_bp(three) && a.line_running(three));
+    // A save can hold different settled rates within one row.
+    let rates = &mut a.w.net.line_tph[three as usize];
+    assert!(rates[0] > 0.0);
+    rates[1] = rates[0] * 0.5;
+    rates[2] = rates[0] * 0.75;
+    let n = &a.w.net;
+    let extra = n.extra_of(n.line_tph[three as usize]);
+    assert_ne!(n.line_x[three as usize].tph, extra);
+    assert_eq!(n.line_data(three).unwrap().x.tph, extra);
+    three
+}
+
 /// T-6267: a line of three rows in a game of three at the default hours, built and run.
 pub(crate) fn three_row_line() -> (TrackApi, u32) {
     let mut a = api_bare();

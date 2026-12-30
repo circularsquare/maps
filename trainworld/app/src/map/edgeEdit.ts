@@ -11,6 +11,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { lngLatToPack, packToLngLat } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { reshapeSettings, selection, tool } from "../game/ui";
+import { travelOpen } from "./travelState";
 import { edit, world } from "../game/world";
 import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
@@ -87,7 +88,7 @@ export class EdgeEditor {
   /** The edge being edited, or -1: a selected stretch with the select tool (built track enters MovePlan, T-4864). */
   private target(): number {
     const s = selection.peek();
-    if (tool.peek() !== "select" || s?.kind !== "track") return -1;
+    if (travelOpen.peek() || tool.peek() !== "select" || s?.kind !== "track") return -1;
     const e = world.peek()?.edges.find((x) => x.id === s.edge);
     return e ? e.id : -1;
   }

@@ -1,0 +1,24 @@
+### Simplicity
+Still the simplest model that works: returning `[next, current]` from `moved_daily_fleet` compares against the same worker state without syncing `lineDaily`, and `endDrag` + `sameDepartures` cancels stale drags without aborting on unrelated world updates.
+
+### Point 1 — Stale `daily.fleet` ([schedule.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/sim/src/track/wasm/schedule.rs#L688-L692), [SchedulePanel.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/app/src/ui/inspector/SchedulePanel.tsx#L350-L357))
+- **Mended:** Yes. `moved_daily_fleet` returns `[next, current]` from one worker state and `SchedulePanel` compares `count <= current`, dropping the `daily.fleet` read.
+- **Another edit during drag:** Holds — both counts come from the post-edit worker state (or `[]` if `fromSec` no longer matches).
+- **Line deleted:** Holds — `net.daily_of(l)` is `None` (`[]`), and `LineBody` unmounts so `live()` is false.
+- **Chart's day changes:** Holds — `daily_fleet_most_for` already takes `max(WEEKDAYS, WEEKEND)` for the drag's `weekend` flag; Point 2 cancels once the new day's trips arrive.
+- **Timetable mode changes:** Holds — `net.daily_of(l)` is `None` (`[]`) and `!!st.daily` flips immediately.
+- **Two drags follow quickly:** Holds — `moveDailyTrain` runs on the worker and posts `state`+`trips` (updating `moneyState` and `world` together at [clockClient.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/app/src/workers/clockClient.ts#L1067-L1081)) before the next `movedFleet` reply is processed.
+
+### Point 2 — Mid-drag edit leaving drag / `data-tip-drag` active ([MareyChart.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/app/src/ui/inspector/MareyChart.tsx#L413-L431))
+- **Mended:** Yes. `endDrag` clears `dragRef`, `dragState`, `data-tip-drag`, `data-tip`, and invalidates `live()`.
+- **Another edit during drag:** Holds once `lineTrips` arrives (`!sameDepartures(d.trips, answer.trips)` cancels; non-departure updates keep the drag). Minor async window between `w.version` changing and `lineTrips` returning where releasing still fires `d.drop?.()` (refused by Rust if the dragged train moved).
+- **Line deleted:** Holds — unmounting `MareyBody` runs the `useLayoutEffect` cleanup and calls `endDrag(cv)`.
+- **Chart's day changes:** Holds — `win` shifts ([TrainTable.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/app/src/ui/inspector/TrainTable.tsx#L498-L502)), new `lineTrips` has shifted `dep`s, so `sameDepartures` cancels (an hour tick with identical trips keeps valid absolute `d.dep`/`d.at`).
+- **Timetable mode changes:** Holds — `!!st.daily` flips synchronously with `world.value`, running `endDrag(cv)` immediately.
+- **Two drags follow quickly:** Holds safely, with a minor UX quirk: if Drag 2 starts before Drag 1's `lineTrips` returns, `onDown` ([MareyChart.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/app/src/ui/inspector/MareyChart.tsx#L578)) snapshots pre-Drag-1 `answer!.trips`, so Drag 1's `lineTrips` arriving cancels Drag 2 cleanly (no stale drop or stuck tip).
+
+### Performance & Price Agreement
+- **60-train preview cost:** Runs **once per 15 s grid step** (`GRID_S = 15`, [mareyMeet.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/app/src/ui/inspector/mareyMeet.ts#L8)) or meeting snap—not per pointer move and not per minute—with [MareyChart.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/app/src/ui/inspector/MareyChart.tsx#L592) short-circuiting same-step moves and `PickQuery`/`Newest` ([clockClient.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/app/src/workers/clockClient.ts#L94)) keeping at most 1 in flight. `moved_daily_fleet` calls `run_day` ([daily.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/sim/src/track/daily.rs#L415-L449)) 2× (4× with custom weekends); at `O(days * deps * 60)` in WASM off the main thread, the second count is sub-millisecond and negligible.
+- **Hint price vs. charged:** Matches normally (`carsCost` at [money.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/app/src/game/money.ts#L53-L58) mirrors `fleet_shortfall` in [money.rs](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/sim/src/track/wasm/money.rs#L593-L660)), but can differ in four narrow cases: (1) sandbox mode still shows a price (`carsCost` ignores `mode === "sandbox"`, matching `LineInspector`), (2) insufficient cash shows a price while drop is refused, (3) crossing a period boundary re-settles `line_tph` on drop which could shift turnaround/fleet vs. pre-settle preview, and (4) `st.cars` in [SchedulePanel.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8351/trainworld/app/src/ui/inspector/SchedulePanel.tsx#L354) is closure-captured if car count changes mid-drag without changing departures.
+
+VERDICT: PASS

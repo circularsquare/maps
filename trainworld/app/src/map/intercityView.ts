@@ -27,6 +27,7 @@ import { language, t as tr, tSeries } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { computed, effect, signal, untracked } from "@preact/signals";
 import { gameReady, mapBlank, tripsOff, zoneLoads } from "../game/loading";
+import { travelOpen } from "./travelState";
 import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityById, CITIES, type City } from "../game/cities";
 import { shownRealms, zoneShown } from "../game/realms";
@@ -499,7 +500,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     view.setLines("inter", null);
     // T-1006, T-1051: a blank map behind the start menu and while a game loads; the overview's place keeps the local bubbles off too
     // T-7505: the cities' own bubbles (map/cityPicks.ts) stand alone
-    if (mapBlank.peek() || pickingCities.peek()) {
+    if (mapBlank.peek() || pickingCities.peek() || travelOpen.peek()) {
       cityOverview.value = true;
       view.setDiscs("inter", null);
       return;
@@ -605,6 +606,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     mapBlank.value;
     gameReady.value; // (no zone waits in gray for figures any more)
     pickingCities.value;
+    travelOpen.value;
     tripsOff.value;
     farAreaPerTrip.value;
     render();

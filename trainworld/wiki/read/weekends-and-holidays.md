@@ -11,7 +11,7 @@ People don't go to the same places every day. A Saturday, a Sunday and a holiday
 | University | 30% | 14% |
 | Airport | 92% | 111% |
 | Medical | 30% | 18% |
-| Trips between cities | 169% | 148% |
+| Trips between cities | 140% | 130% |
 
 More of the weekend's long trips go to touristy places, ones with many attraction visits for their people ([between cities](between-cities.md)).
 
@@ -21,7 +21,7 @@ More of the weekend's long trips go to touristy places, ones with many attractio
 
 **Long holidays.** Spring Festival, Golden Week, Christmas and other long runs of days off empty the cities.
 
-- **Going out.** Just before it starts, trips between cities are 2 times as many as on a weekday. Most go from the bigger place to the smaller one, up to 70% of a pair's trips. Touristy places pull harder still, up to 90%.
+- **Going out.** Just before it starts, trips between cities are almost twice as many as on a weekday. Most go from the bigger place to the smaller one, up to 70% of a pair's trips. Touristy places pull harder still, up to 90%.
 - **Away.** Local outings are 70% of a Sunday's, since many people have gone. Attractions get 1.5 times a Sunday's visits.
 - **Coming back.** At the end of it, the same rush runs the other way.
 

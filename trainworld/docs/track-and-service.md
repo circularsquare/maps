@@ -119,7 +119,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   pieces of a route (T-244: a plain node on the straight between the corners either side of it)
   moves with a corner dragged next to it, to the same fraction of the way between the corners, and
   the preview shows the neighbouring piece too, so a corner drags as on a route of one edge.
-  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). Dragging blueprint track that carries a built station leaves the station where it is when the new track still runs through its platform at the same level, or stages a planned move charged at Construct. notes/T-064.md.
+  Constructed track is reshaped the same way into a planned move, held until Construct; its level and track type change in place (**Rebuilding**, 6.4). A station on reshaped blueprint track goes to the point of the new track nearest where it stood, its platform kept clear of the ends that stop it (T-8251); a built one stays where it is when the new track still runs through its platform at the same level, or the drag stages a planned move charged at Construct. notes/T-064.md.
 - **Moving blueprint nodes** (T-093): with the select tool, a track end, junction or station that is
   selected (ui-building.md "Reshaping blueprint") can be dragged; the
   blueprint track there follows, previewed like a reshape (each curve's radius and speed, or why
@@ -252,7 +252,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   saves read whole levels). Track at 0.4 prices as 0.6 of level 0's and 0.4 of level 1's (`Lv::blend`: track with its
   terrain surcharge, stations, junctions, crossovers, flat crossings, upgrades, upkeep), whole levels as the table, so
   no existing price moves; the quote's rows group by whole level. Flat track at a fraction under a whole level is
-  refused over water (below). Roads and crossings read metres: 0.4 pays for roads and 0.6 clears them, and two
+  refused over water beyond the ground track limit (below). Roads and crossings read metres: 0.4 pays for roads and 0.6 clears them, and two
   tracks cross only a full level (8 m) apart. The game's tools step by whole levels from where they start.
   Settings' Track levels picks what the level buttons offer: -3 to +3 (the default), -5 to +5, or Any level, one level
   between a down and an up arrow, to -30 and +30 (`DisplaySettings.trackLevels`); the game's own tools (a ramp over
@@ -799,13 +799,19 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 
 #### Water, bridges and ramps
 
-- **No track at ground level over water** (level 0 is invalid where the water mask says water), except street
-  tram track (T-3106): a street crosses water on a bridge, so `StreetTram` edges may run at level 0 over water,
-  and drawing it lays no ramps (the sim does not know which stretches of the street are bridge, so all street
-  tram edges are exempt). Tram track off the street, street track reshaped by hand (it becomes `Tram`) and
-  rail keep the rule, and so does a station over water, whatever the track. Rebuilding applies the same
-  check: street tram track rebuilt as tram track or rail at ground level over water is refused.
-  Bridges and tunnels over or under water add 2.5 to track's multiplier (6.4). The mask is 25 m pixels in the city
+- **Ground track crosses up to 100 m of unbroken water** measured along the track, including across joints.
+  Both water limits count through a junction only to the opposite side. A planned junction counts
+  from its position on the host track, just as it will after Construct.
+  The drawing counts gaps of one sample (12.5 m) or less as water. Each bank can shift half a sample
+  in the drawing and again on a cut piece, so validation allows two samples of slack (125 m in all).
+  A drawing gets no slack: its finished line, however it was made, is refused where it lies low over more than 100 m
+  (`TrackApi::low_over_water`). A bridge with no room refuses nothing by itself.
+  The whole crossing counts even when only part of it lies low. Street tram track has no such limit
+  because the street has its own bridge. Off-street tram track, including street tram track reshaped
+  or rebuilt as tram track, follows the same rule as rail.
+  At ground level a station's middle must be dry on every kind of track. Its platforms must also
+  stay clear of water of any length except on street tram track.
+  Water adds 2.5 to ordinary double track's multiplier even at ground level (6.4). The mask is 25 m pixels in the city
   pack; water narrower than ~50 m (creeks, ditches, small ponds) is not in it, since a railway
   crosses those at grade (notes/T-030.md). A point counts as water where the 0/1 values of the four cells around it, weighted by closeness to
   their centres, add to 0.8 or more (`WATER_READ`, T-3553, which replaced T-3524's 12 m margin): the pixels
@@ -814,22 +820,19 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   shore). The world's coarse mask is read by its cell, without this. Outside every pack's mask the world's coarse mask
   decides (T-1285, zones.md 6): the sea and large lakes in cells of 1/60 degree, so open sea between
   zones is water like water inside them. Ground level means within half a level (4 m) of the
-  ground, so the low end of a ramp counts too: bridge and tunnel approaches start on land. Flat track at a fraction
-  is too low over water under a whole level (so 0.4 and 0.6, and -0.4 and -0.6, are refused; a ramp's upper half
+  ground, so the low end of a ramp counts too. Flat track at a fraction
+  below a whole level also counts as low (so 0.4 and 0.6, and -0.4 and -0.6, count as low; a ramp's upper half
   passes as before), `geom::low_over_water` (T-4754).
 - **A bridge by itself** (T-656, `track/bridge.rs`): a route drawn at level 0 (clicked corners and a snapped
-  real route's included, T-667, T-727) that crosses water is raised to level 1 over each
-  crossing. The ramp up (the route's length, "Levels": 200 m at 160, 400 m at 320, 750 m at 600) ends 14.5 m before the water and the ramp down starts 14.5 m after
-  it, so both lie on land, on straights and curves alike; at the first or last crossing, where the full ramp has no room and the end cannot stay up or be lifted, that ramp alone shortens to the room available down to the kind's floor, leaving the other ramps at full length (T-8158). Everything else stays level 0. Crossings less than two ramps and their shores apart (429 m with 200 m ramps) share
+  real route's included, T-667, T-727) is raised to level 1 over each crossing longer than 100 m. The ramp up (the route's length, "Levels": 200 m at 160, 400 m at 320, 750 m at 600) ends 14.5 m before the water and the ramp down starts 14.5 m after
+  it, on straights and curves alike; at the first or last crossing, where the full ramp has no room and the end cannot stay up or be lifted, that ramp alone shortens to the room available down to the kind's floor, leaving the other ramps at full length (T-8158). Everything else stays level 0. Crossings less than two ramps and their shores apart (429 m with 200 m ramps) share
   one bridge, since the ramp down and the ramp up would not fit between them: it stays up over the land
   between, priced as any viaduct [T-2414]. The shape is unchanged and gets no corners: the ramps are stored
   beside it (`heights::Line`), and the route is cut into pieces as any other, with no joint on a ramp. An old
   two-pair quad bridges each pair on its own. One edit and one undo step; the preview (`preview_route`)
   and `add_route` share the code, so the ghost shows the bridge, its price and the elevation
   reached (`0 +1` in the tag). Another level is left as drawn.
-  Through more than 16 vertices (a snapped real route) the water is read every 3.1 m, a quarter of the usual
-  step, since each piece is checked with its own samples [T-1187].
-  A new end (a free click, not track already there) over water, or on land with no room for its
+  A new end (a free click, not track already there) over water of any length, or on land with no room for its
   ramp before the water, stays up at level 1, with no ramp on its side, so a segment may end or
   start mid-river or on an island with one ramp, or none; an old two-pair quad's express pair, sharing that
   end, must stay up there too [T-1269, T-2414]. A segment drawn at ground level from or to an end
@@ -2022,8 +2025,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Trains cannot take waypoints on tram track, and neither trains nor trams can take one on a busway (R26).
   An unreachable waypoint on allowed track goes where it adds the least straight-line distance. A row pinned to the wrong
   direction on one-way track still refuses the click. Where the quickest place cannot be built, the same trials as for
-  a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) prices every hop on both runs,
-  picking the cheapest cycle in seconds (run 0 wins ties). For a line with a waypoint, where the game may build crossovers, a
+  a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) estimates every hop on both runs
+  and picks the quickest round trip it finds (run 0 wins ties). Each search on existing track tries all places without estimates
+  first, then those with estimates in increasing order. Among places with estimates it checks at most 15 more after finding
+  a trip that keeps the return run and has no step the router ranks last (`RouteCost::past`), such as a shunt
+  across an unbuilt station.
+  For a line with a waypoint, where the game may build crossovers, a
   waypoint or stop edit looks for a trip on existing track up to twice the trip's least possible time (`near_limit`), then for one over
   new crossovers (`propose_cycle`), and then on existing track again, up to that one's time or without a limit where there is none: new
   crossovers are looked for on built track first, so a planned line can have a quicker way over blueprint track. A running line's near trip that waits on something unbuilt may
@@ -2653,8 +2660,8 @@ In a **sandbox** game [T-728] every price, fare and cost is the same, but no edi
 money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-panels.md).
 
 - **Over or under water: track's multiplier +2.5** at any level (T-1890, T-1928: a +1 bridge is
-  3.5x, a -2 tunnel 4.1x); stations, junctions and crossings over water cost 2x. **Level 0 cannot be built
-  over water**; a ground-level segment drawn across it becomes a bridge (6.1). Water comes from a
+  3.5x, a -2 tunnel 4.1x). Stations, junctions and crossings over water cost 2x. At level 0 a short
+  crossing still pays the water surcharge (6.1, "Water, bridges and ramps"). Water comes from a
   mask in the pack (T-030), and outside every pack's mask from the world's coarse mask (T-1285).
 - **Long water** (T-1930, Anita 2026-11-02): a viaduct (+1 and up, the bridge a ground segment
   becomes included) or a cut and cover tunnel (-1) is refused over more than 30 km of unbroken
@@ -3533,7 +3540,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   the station's pass within 120 m along the road, or its nearest pass once the station or the route has moved. Where the
   route can't serve it, it acts as a street stop until the route can again. Deleting the station makes it a street stop
   in the same edit. A street stop (`HandAt::Near`) within 120 m along the road of a station the route reaches is that
-  station's, one built later too, and joins the nearest. No two stops come closer than 50 m along the road, except two stations' own; adding a stop never removes one you placed, and the automatic half-way stop gives way to a stop placed within 50 m of it (`bus_stop_try` / `bus_stop_edit`, T-7748). A station the route passes twice at
+  station's, one built later too, and joins the nearest. No two stops come closer than 50 m along the road, except two stations' own; adding a stop never removes one you placed, and the automatic half-way stop gives way to a stop placed within 50 m of it (`bus_stop_try` / `put_bus_stop`, T-7748). A station the route passes twice at
   least 1 km apart along the road (`REPASS_M`, measured around the loop on a closed route) is a stop on each pass
   (Manual only; Auto and spaced lines still take the one nearest pass). A station's boarding-only or disembarking-only
   mark is keyed by station, so both passes share it. It stops at nothing else, crossings and

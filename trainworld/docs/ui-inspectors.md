@@ -806,7 +806,8 @@ instead.
   before its first), each with the bullets of the other lines calling at it or any station of its complex after its name, the
   minutes until it arrives (from the train's own running profile) and the riders getting off there: its load arriving (the
   boarding account's) times the line's alighting share at that stop in the period it arrives in, as the account lets them off;
-  everyone at the end of the line. The list moves on at each stop and the minutes each game minute.
+  everyone at the end of the line. For a held train, the times count from where the train is drawn.
+  The list moves on at each stop and the minutes each game minute.
 - **Random rider** [`ui/inspector/OneRider.tsx`, `game/riderSample.ts`]: while riders are aboard, one rider drawn from them, with
   two icon buttons in its heading (pick another, open the trip in the trip explorer). The account holds no per-rider data, so the
   draw follows how it lets people on and off: where the rider got on is a stop at or behind the train, weighted by what boarded
@@ -903,7 +904,10 @@ instead.
     right with north up (west up where the track runs more north-south, by the nearest compass word), a stroke per built track in
     red where trains head right (east or north), blue the other way, grey with both arrows for two-way, each track's stopping lines
     as bullets at its right end. Blueprint platforms and track use the same shapes in pale blue, with arrowheads showing direction.
-    A complex that is just a station and its twin shows the picture under a "Platforms" heading.
+    In complex view each station's picture is under its row, and a click in it doesn't open the station. Stations that share one
+    (a station and its twin) show it once, under the station the panel is for or else the first; ports and busways have none.
+    `stationPicture.ts` holds the open pictures by station; an edit's answer brings the one the pointer was last in, and the
+    others are read again after it.
   - **Its tracks**: a mouse click selects the track. Both strokes of a passing loop select the same single track. On other tracks,
     tap a stroke on a phone to open the directions box. With a mouse, right-click to flip, Shift-click to switch between one-way
     and two-way, or Alt-click (Option-click on Mac) to restore automatic direction where available. If a track runs both ways until

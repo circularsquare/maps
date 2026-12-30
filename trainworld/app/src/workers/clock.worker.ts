@@ -32,11 +32,11 @@ import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saves } from "./slots";
 import { setChannel } from "../game/trackBuild";
 import { setPublished } from "../game/localExtras";
-import { rowsFirst } from "./clockWordLines";
+import { answerAt } from "./clockFollowUpOrder";
 import { TRAITS } from "./editTraits";
 import { applyColours } from "./protocolState";
 import { keepDemandCosts, keepDemandFine } from "../game/inactiveCities";
-import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
+import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, snapshotUnchanged, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
 import { apply, copyLineShape, cornersArr, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, paidFor, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
@@ -111,7 +111,7 @@ function tripsNow(e: number) {
 /** T-4145: an accepted edit's word with nothing to draw (the money-only, link, building and loan edits), so the page's
  * entry for it is armed and goes with the next state, as every other edit's; `noNet` (T-4214): no network follows (a
  * fare or loan edit), so no map click waits for one */
-const plainWord = (seq: number, noNet: boolean) => send({ kind: "applied", seq, word: {}, ...(noNet ? { noNet: true as const } : {}) });
+const plainWord = (seq: number, noNet: boolean, demand: boolean) => send({ kind: "applied", seq, word: {}, demand, ...(noNet ? { noNet: true as const } : {}) });
 /** T-4145: the newest edit refused since the last one accepted, -1 for none: an undo asked while it was unanswered is
  * refused, so the step under it is not taken back instead */
 let refusedLast = -1;
@@ -648,7 +648,7 @@ function settingEdit(seq: number, op: EditOp) {
   const t = TRAITS[op.op], s = runSetting(op);
   cs.changes++;
   if (s.ok) {
-    plainWord(seq, !s.drawn);
+    plainWord(seq, !s.drawn, !!t.snapshot);
     markEdited();
     if (s.charge > 0) bookCharge(seq, s.charge, 0);
     if (s.tidied) forget();
@@ -809,7 +809,8 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   }
   const patchFirst = !!patch && TRAITS[op.op].patchFirst;
   if (patchFirst) word.canRedo = a.can_redo();
-  send({ kind: "applied", seq, word, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
+  const checkDemand = TRAITS[op.op].demand !== "neutral", through = cs.changes;
+  send({ kind: "applied", seq, word, demand: checkDemand, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
   crossoverOffer = readOffer();
   markEdited();
   if (op.op === "copyLine" && line !== undefined) copyLineShape(op.line, line);
@@ -826,54 +827,41 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // rebuilt, rescheduled or re-timed no line (a station on track no line runs over)
   const trips = settled || a.take_settled_running() || (moved && !((op.op === "route" || bpRemove || named) && !demand.length));
   const effectiveAt = service ? a.edit_time() : undefined;
-  // T-1407: the track tool's free segment is answered now (its next ghost needs only the model),
-  // its state a moment later (a junction it pays for has its money's split read off that state)
-  const early = !!msg.early && !trips;
-  if (early) answer(true);
-  // T-2766: a stop click's rows (the world, its money) and its answer after them, so the next click reads the stops
-  // this one left; T-4114: the rows a task later, after the clicks already queued, which share them (`rowsSoon`); the
-  // answers go with them (`Waiting.worldSent`). Its network follows at once in pieces (T-4463).
-  const stops = !!msg.rows && !early && !service && rowsCanGo();
-  if (stops) rowsSoon();
+  const at = answerAt({
+    op: op.op, early: !!msg.early, rows: !!msg.rows, click: !!msg.click, service, named, trips, charge,
+    patched: patch && patch.edges.length + patch.nodes.length, rowsCanGo: rowsCanGo(),
+  });
+  if (at === "early") answer(true);
+  else if (at === "stopRows") rowsSoon();
   // T-3795: a change of periods redoes every line's boarding before the full state (about a second on New York's
-  // real save), which the schedule window does not need: its rows go first. The answer stays after the full state,
-  // and the follow-up is not held as a stop click's is.
-  if (!stops && !early && op.op === "setPeriods") sendRows();
-  // T-3793: a name edit's rows (the world: labels, panels, lists) now and its answer after them; its state follows
-  // unheld. T-3803: that state leaves the renderer's network as it is, as a train count's does (nothing drawn in it
-  // has a name, and on a big save building it took most of a second, which the next edit waited behind)
-  // T-4147: and a line edit's list and panel entries (`rowsFirst`), its network still to come
-  const panelRows = (named || rowsFirst(op)) && !early && !service && !msg.rows;
-  const shareRows = panelRows && !!TRAITS[op.op].lineStops;
-  const renamed = panelRows && !shareRows && sendRows();
-  if (renamed) answer();
-  // A map click's patched edit (`click`: a station, a delete, a Construct) is answered now: the map the tools pick on
-  // holds it, and paid edits require a non-empty rail patch so `chargeShares` reads an exact patched click-world pair
-  // (empty patches and bus/BRT/building edits wait cleanly for their own full state).
-  const patched = !!patch && (msg.click || patchFirst) && (charge <= 0 || patch.edges.length + patch.nodes.length > 0) && !early && !panelRows && !stops;
-  if (patched) answer();
+  // real save), which the schedule window does not need: its rows go first, its answer after the full state.
+  else if (at === "rows" || op.op === "setPeriods") sendRows();
+  if (at === "rows" || at === "patch") answer();
   // T-1407: the state, the trips and the boarding hour (and the answer, so the world is up to
   // date when it arrives) after the previews asked meanwhile
   // T-3803: answered already, or once a world holding it went (a rows state when an edit comes before its own state);
   // an early answer's money split waits for the next state the page takes
-  let answered = early || renamed || patched, shares = early && charge > 0;
+  let answered = at === "early" || at === "rows" || at === "patch", shares = at === "early" && charge > 0;
   const rest = () => {
     // T-3758: a line's fare mode changes no train's run, yet demand reads it (`snapshot`); T-3892: nor need a boat size (its riders, fares);
     // T-3915: nor BRT on a route with no road in town (its fares); T-3944: which a Construct turns on (`snapshot: "paid"`)
     const snap = TRAITS[op.op].snapshot;
     if (demand.length || snap === true || (snap === "paid" && charge > 0) || stationsMoved(op.op)) scheduleSnapshot("edit " + op.op);
+    else if (checkDemand) snapshotUnchanged(through);
     if (!answered) { answered = true; answer(); }
     keep(charge > 0 ? undefined : { op, n: applyN, at: appliedAt });
     // Paid for something: keep it (T-029, autosave on construct), at the next quiet moment (T-4457)
     if (charge > 0) saves.due = true;
   };
-  const waiting: Waiting = { shareRows, owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
+  const waiting: Waiting = { shareRows: at === "stateRows", owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
   const fail = () => {
+    if (checkDemand) snapshotUnchanged(through);
     // An early answer can still leave clicks waiting for this edit's network.
     if (answered) send({ kind: "networkAbandoned", seq: msg.seq });
     else { answered = true; failAnswer(msg); }
   };
-  later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, path: !!msg.rows || stopsFirst, early, at: tA }, rest, fail, waiting, early ? EARLY_WAIT_MS : 0,
+  const name = at === "rows" && named;
+  later({ net: !service && !name, name, service, effectiveAt, trips, path: !!msg.rows || stopsFirst, early: at === "early", at: tA }, rest, fail, waiting, at === "early" ? EARLY_WAIT_MS : 0,
   // the boarding account's lines the edit moved (~1.5 ms a line; a train count on New York's
   // real save moves ~90 of them), a few a task, so a ghost asked meanwhile waits for one step;
   // a service edit's first step only before its state (T-3655)
@@ -982,20 +970,15 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     cs.newLineHeadway = msg.seconds;
     markEdited();
   },
-  bindNew: (msg) => {
-    cs.api!.set_bind_new(msg.on);
-  },
-  autoCrossovers: (msg) => {
-    cs.api!.set_auto_crossovers(msg.on);
-  },
-  quadByDirection: (msg) => {
-    cs.api!.set_quad_by_direction(msg.on);
+  buildSettings: (msg) => {
+    const a = cs.api!;
+    a.set_bind_new(msg.bindNew);
+    a.set_level_reach(msg.levelReach);
+    a.set_auto_crossovers(msg.autoCrossovers);
+    a.set_quad_by_direction(msg.quadByDirection);
   },
   clearCrossoverOffer: () => {
     cs.api!.clear_crossover_offer();
-  },
-  levelReach: (msg) => {
-    cs.api!.set_level_reach(msg.all);
   },
   hideLines: (msg) => {
     cs.hiddenLines = new Set(msg.lines);

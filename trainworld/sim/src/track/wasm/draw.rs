@@ -387,6 +387,10 @@ impl TrackApi {
                 (drawn, off, rows)
             }),
         );
+        let r = match self.water_refused.clone() {
+            Some(issue) => Err(vec![issue]),
+            None => r,
+        };
         let crosses = r.as_ref().map_or_else(|_| vec![true; js.len()], |v| v.1 .0.clone());
         self.route_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .1.clone());
         self.route_slot_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .2.clone());
@@ -398,7 +402,6 @@ impl TrackApi {
             (Some(kept), Some(d)) => *kept = Some((d, nn, ne)),
             _ => self.release(&nn, &ne),
         }
-        let r = if self.bridge_refused { r.map_err(|i| bridge_refusal(i, &self.bridge_short)) } else { r };
         let fit = self.route_line.take().map_or_else(|| self.w.net.fit(&verts), |l| self.w.net.fit_line(&l));
         let mut out = self.preview_out(r, &verts, fit.clone(), tracks.min(2), kind);
         if let Some((drawn, off_line, rows)) = route_drawn {
@@ -414,8 +417,8 @@ impl TrackApi {
         if let Some(ex) = self.route_express.as_ref().filter(|_| out.len() > 5) {
             // T-711: the multiplier over both pairs' track, as the price is
             let kind = self.route_kind_of(tracks);
-            let (fl, tl, _) = self.w.preview_fit(fit, 2, kind);
-            let (fe, te, _) = self.w.preview_fit(self.w.net.fit_line(ex), 2, kind);
+            let (fl, tl) = self.w.preview_fit(fit, 2, kind);
+            let (fe, te) = self.w.preview_fit(self.w.net.fit_line(ex), 2, kind);
             let base = BASE_COST_PER_KM * (fl.len + fe.len) / 1000.0 * crate::track::cost::price_scale(2, kind);
             out[4] = if base > 0.0 { (tl + te) / base } else { 0.0 };
             // a quad route's express pair, drawn on from the end back to the start (T-255)
@@ -758,6 +761,10 @@ impl TrackApi {
     /// The edit drawing a route makes on the network as it is now, and its new nodes and pieces.
     fn drawn_op(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Result<(Op, Vec<u32>, Vec<u32>), Issue> {
         let (op, _, nn, ne) = self.route_op_placed(ends, pis, tracks, flying)?;
+        if let Some(issue) = self.water_refused.clone() {
+            self.release(&nn, &ne);
+            return Err(issue);
+        }
         let tracks = self.route_tracks;
         Ok((self.finish_single_way(op, tracks), nn, ne))
     }
@@ -811,9 +818,6 @@ impl TrackApi {
         self.route_ways = if r == 0 { self.route_pieces.iter().map(|&e| net.edge_way(e)).collect() } else { vec![] };
         if r != 0 {
             self.release(&nn, &ne);
-            if self.bridge_refused && self.money_short.is_none() {
-                self.issues = bridge_refusal(std::mem::take(&mut self.issues), &self.bridge_short);
-            }
         }
         r
     }

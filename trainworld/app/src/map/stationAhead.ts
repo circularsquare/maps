@@ -11,10 +11,7 @@ import { edgesWithoutEnd } from "./lineAhead";
 import { stationIndexOf } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { oneBox, stationSpans } from "./trackStrokes";
-import { reversed, waysThrough, ST_ONE, ST_LOOK, ST_ONE_NEG, ST_SPAN, ST_TRAM } from "./stationGeometry";
-
-/** the network's station flag for a blueprint station */
-const ST_BLUEPRINT = 2;
+import { reversed, waysThrough, ST_BLUEPRINT, ST_ONE, ST_LOOK, ST_ONE_NEG, ST_SPAN, ST_TRAM } from "./stationGeometry";
 
 /** The record the panels read a station's pending figures by. */
 export const stationRecord = (node: number) => `station:${node}`;

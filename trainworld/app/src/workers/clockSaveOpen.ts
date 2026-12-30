@@ -13,7 +13,7 @@ import { SHADES } from "../game/shadeTable";
 import { shiftAt } from "../game/localTime";
 import { canvasReadsTrue } from "../map/canvasRead";
 import { saveNetKey } from "./demandCache";
-import { LEGACY_SAVE_CITY as city, FLEET_FIELDS, cleanLineage, currentZones, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, newGameId, SAVE_NEWER, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, cleanDrawings, cleanNewHeadways } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, FLEET_FIELDS, cleanLineage, currentZones, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, newGameId, SAVE_NEWER, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, newGameHeader, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, cleanDrawings, cleanNewHeadways } from "./saveFile";
 import type { ToClock } from "./protocol";
 import { isMemoryFailure } from "../game/loadText";
 import { intoNewSlot, newClipBox, NO_MEMORY_TO_SAVE, saves } from "./slots";
@@ -354,7 +354,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   const decoded = await decodeSave(bytes);
   const { track } = decoded;
   const h: SaveHeader = currentZones(fresh
-    ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newHeadway: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, bought: undefined, home: undefined, copy: undefined, lineage: undefined, borders: undefined, inactive: undefined, legacyAsked: undefined, typesAsked: true as const, ...newGameHeader(fresh) }
+    ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, bought: undefined, home: undefined, copy: undefined, lineage: undefined, borders: undefined, inactive: undefined, legacyAsked: undefined, typesAsked: true as const, ...newGameHeader(fresh) }
     : decoded.header);
   if (!isThisWorld(h)) throw new Error("This save is for another world.");
   if (isRetiredTrackFormat(track)) throw new Error("This save is from an older version of the game and no longer opens.");
@@ -443,14 +443,9 @@ export function startClock(spec?: NewGameSpec): number {
   return START_CLOCK + (((-ahead % 86400) + 86400) % 86400);
 }
 
-/** A new game's mode, start and opened zones (T-728). */
-function newGameHeader(spec?: NewGameSpec): Pick<SaveHeader, "mode" | "start" | "opened" | "demandFine" | "demandBuilt" | "demandCosts"> {
-  return { mode: spec?.mode ?? "normal", start: spec?.start, opened: spec?.start ? [spec.start] : [], demandFine: undefined, demandBuilt: undefined, demandCosts: undefined };
-}
-
 export function setNewGame(spec?: NewGameSpec) {
   const g = newGameHeader(spec);
-  setMode(g.mode!);
+  setMode(g.mode);
   setStartZone(g.start);
   cs.opened = g.opened;
   cs.demandFine = undefined;
@@ -461,7 +456,8 @@ export function setNewGame(spec?: NewGameSpec) {
   cs.legacyAsked = false;
   cs.typesAsked = true;
   putLineage({ origin: newGameId(), ...(spec?.real && spec.start ? { real: spec.start } : {}) });
-  cs.modded = withModded(undefined);
+  cs.modded = withModded(g.modded);
+  cs.newLineHeadway = cleanNewHeadways(g.newHeadway);
   cs.borders = {};
   cs.fares = startFares(spec);
   goneLineFares.clear();
@@ -498,7 +494,6 @@ export async function newGame(spec?: NewGameSpec) {
   cs.diagramCities = [];
   cs.diagramInside = { stations: new Set(), stops: new Set() };
   cs.newLineCars = NEW_LINE_CARS;
-  cs.newLineHeadway = {};
   cs.newLineWeekendShare = null;
   restart(startClock(spec), "new");
 }

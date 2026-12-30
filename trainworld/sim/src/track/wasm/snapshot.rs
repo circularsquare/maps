@@ -285,7 +285,7 @@ impl TrackApi {
         let mut out = vec![];
         let mut near = std::collections::HashMap::new();
         let cables = (0..n.edge_count() as u32).filter(|&e| n.edge_kind[e as usize] == TrackKind::Cable && n.edge_ok(e));
-        let cables: Vec<(u32, Vec<Turn>)> = cables.map(|e| (e, turns_of(&n.fit_shape(&n.edge_vertices(e))))).collect();
+        let cables: Vec<(u32, Vec<Turn>)> = cables.map(|e| (e, turns_of(n.edge_pieces(e)))).collect();
         let joints = turned_joints(n, &cables);
         let cables = cables.into_iter().map(|(e, turns)| {
             let i = e as usize;
@@ -890,10 +890,10 @@ impl Turn {
 /// Curves this near each other, or a joint, are one turn, m: a slight one starts at the shortest lead-in.
 const TURN_GAP_M: f64 = 1.0;
 
-fn turns_of(fit: &geom::Fit) -> Vec<Turn> {
+fn turns_of(pieces: &[geom::Piece]) -> Vec<Turn> {
     let mut turns: Vec<Turn> = vec![];
     let mut s0 = 0.0;
-    for p in &fit.pieces {
+    for p in pieces {
         let (s1, angle) = (s0 + p.len, p.k * p.plen);
         match turns.last_mut().filter(|t| s0 - t.s1 < TURN_GAP_M && t.angle * angle > 0.0) {
             Some(t) => (t.s1, t.angle) = (s1, t.angle + angle),

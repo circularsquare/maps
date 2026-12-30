@@ -299,22 +299,6 @@ impl IntercityApi {
     pub fn solve(&mut self, q: usize) -> bool {
         self.solve_at(q, None)
     }
-    /// Global zone ids. A closed zone still belongs to a known place.
-    pub fn travel_walkable(&self, origins: &[u32], pin: u32) -> Vec<u8> {
-        let m = &self.m;
-        let road = |gid: u32| m.gid_place.get(gid as usize).and_then(|&i| m.places.get(i as usize)).map(|p| p.road);
-        let Some(to) = road(pin) else { return vec![] };
-        let mut out = Vec::with_capacity(origins.len());
-        for &gid in origins {
-            let Some(from) = road(gid) else { return vec![] };
-            let walk = match m.comp_of_gid[gid as usize] {
-                u32::MAX => same_land(from, to),
-                h => !m.everyday_apart(h, pin),
-            };
-            out.push(walk as u8);
-        }
-        out
-    }
     /// T-1735: period `q` solved in one pass at the crowding the loads `total` give (as
     /// `crowd_with_external` takes them), for a window's pairs solved beside a market frozen at its
     /// last round's crowding. False with no network.
@@ -755,18 +739,4 @@ impl IntercityApi {
     pub fn same_market(&self, other: &IntercityApi) -> bool {
         Rc::ptr_eq(&self.m, &other.m)
     }
-}
-
-// docs/ui-demand-views.md "Travel time to here"
-#[test]
-fn travel_walkable_uses_the_place_for_closed_zones() {
-    use super::tests::{composition, rows_json, world_packs};
-    let packs = world_packs();
-    let rows = rows_json(&packs);
-    let api = IntercityApi::new(&composition(&packs[..1], Some(&rows))).unwrap();
-    let gid = |i: usize| api.m.places[i].off;
-    assert_eq!(api.travel_walkable(&[gid(0), gid(1), gid(3)], gid(0)), [1, 1, 0]);
-    assert_eq!(api.travel_walkable(&[gid(0)], gid(3)), [0]);
-    assert!(api.travel_walkable(&[u32::MAX], gid(0)).is_empty());
-    assert!(api.travel_walkable(&[gid(0)], u32::MAX).is_empty());
 }

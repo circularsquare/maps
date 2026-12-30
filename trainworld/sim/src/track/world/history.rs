@@ -503,25 +503,31 @@ impl TrackWorld {
     }
 
     pub(crate) fn trial_with_bill<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T, bill: Option<&mut net::ConstructionBill>) -> Result<(EditResult, T), Vec<Issue>> {
-        self.settle_owed_here();
+        use crate::track::hover::without_sign;
+        without_sign(self, |w| &w.net.hover, Self::settle_owed_here);
+        if self.net.hover.called_off() { return Err(vec![]); }
         let phases = self.phases();
         // T-4149: the rollback leaves every line where it ran, so the lines the trial moved are not the next edit's
         let (moved, spans) = (self.svc.moved.clone(), self.svc.spans.clone());
         self.svc.timing_held = Some(vec![]);
         let pricing = match bill { Some(b) => Pricing::Bill(b), None => Pricing::Whole };
-        let out = self.commit_recorded(op, None, Apply::Edit, pricing).map(|(r, inv)| {
-            let value = inspect(self);
-            if self.restore(inv).is_ok() {
-                self.svc.moved = moved;
-                self.svc.spans = spans;
-            }
-            self.set_phases(phases);
-            (r, value)
-        });
-        let held = self.svc.timing_held.take().unwrap_or_default();
-        super::timing::put_back(&mut self.svc, held);
-        self.retime();
-        out
+        let trial = self.commit_recorded(op, None, Apply::Edit, pricing);
+        let off = self.net.hover.called_off();
+        without_sign(self, |w| &w.net.hover, |w| {
+            let out = trial.and_then(|(r, inv)| {
+                let value = (!off).then(|| inspect(w));
+                if w.restore(inv).is_ok() {
+                    w.svc.moved = moved;
+                    w.svc.spans = spans;
+                }
+                w.set_phases(phases);
+                value.map(|v| (r, v)).ok_or_else(Vec::new)
+            });
+            let held = w.svc.timing_held.take().unwrap_or_default();
+            super::timing::put_back(&mut w.svc, held);
+            w.retime();
+            out
+        })
     }
 
     /// `new_faults` of a sketch taken back again, checking only the edges, nodes and lines they name rather than the
@@ -1431,13 +1437,25 @@ impl TrackWorld {
         let ahead = self.ahead(&op);
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.reads");
+        let flags = (self.svc.timing_held.is_some() && self.net.hover.signed()).then(|| self.net.line_broken.clone());
+        if flags.is_some() && self.net.hover.called_off() { return Err(vec![]); }
         let (inv, t, der, rows) = self.apply_checked(op, how)?;
+        if let Some(flags) = flags {
+            if self.net.hover.called_off() {
+                self.roll_back([inv], &flags);
+                return Err(vec![]);
+            }
+        }
         let crossings = flat_crossings_of(&self.net, priced.as_ref().and_then(|(_, _, p)| p.as_ref()), &t.cuts);
         self.impact = rows;
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.apply_check");
         let refresh_delta = der.refresh_delta;
         let dirty = self.services_after(&t, der, &ahead.snap, &ahead.edit);
+        // Keep the inverse and changed rates for restore, but never total an unfinished trial.
+        if self.svc.timing_held.is_some() && self.net.hover.called_off() {
+            return Ok((EditResult::unpriced(dirty), inv));
+        }
         #[cfg(test)]
         self.test_lines_clean(&dirty);
         let Some(((mut cost_before, mut built_before), held, mp_before)) = priced else {

@@ -1,0 +1,32 @@
+**`ui/tip.ts` finding — confirmed.**
+In [tip.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/tip.ts#L291-L316), `pointerdown` calls `hide()` (disconnecting the `MutationObserver` and setting `el = null`), and `move` (registered in capture phase on `pointermove`/`pointerover`, lines 313–314) immediately returns `hide()` whenever `e.buttons` is non-zero (line 294). Because [MareyChart.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/MareyChart.tsx#L572) writes `data-tip` during a left-button drag, the hover tag stays hidden and unwatched throughout a mouse drag, so neither the dragged time nor T-7791's meeting line is ever seen.
+
+VERDICT: simplest
+1. Minimal single-source design: `data-tip-drag` opt-in in [tip.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/tip.ts#L294) and [MareyChart.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/MareyChart.tsx#L568-L595), `moved_daily` shared by `move_daily_train` and `moved_daily_fleet` in [schedule.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/schedule.rs#L666-L698) using `daily_fleet_most`'s logic in [lattice.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/lattice.rs#L567-L575), throttled through the existing `PickQuery`/`Newest` path in [clockClient.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockClient.ts#L94-L96).
+   rule: while dragging a train on an Exact timetable chart, the hover tag shows the new time, any single-track meeting, and—when the move raises the line's fleet—the new trains needed and any extra-car purchase cost; exceptions: none.
+
+2. edit time ok
+   `move_daily_train` does the same work as master. `moved_daily_fleet` is read-only, runs only on 15 s step changes mid-drag, is capped at one in flight via `PickQuery`/`Newest` ([clockClient.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockClient.ts#L1483-L1494)), and runs `run_day` ([daily.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/daily.rs#L261-L266), [daily.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/daily.rs#L415-L449)) on that single line's departures (capped at `MAX_DAILY_DEPS = 1440` per direction, [daily.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/daily.rs#L14)).
+
+3. derived state: none
+   Nothing is stored, cached, or saved. Fleet count calls `daily_fleet_most`'s own rule (same as [money.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/money.rs#L585) and [schedule.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/schedule.rs#L556)); extra-car price calls existing `carsCost` ([money.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/money.ts#L53-L58), same as [LineInspector.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/LineInspector.tsx#L479)).
+
+4. visible: as asked
+   Reuses existing strings `schedulePanel.dailyFleet` and `lineInspector.extraCars` ([en.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/i18n/messages/en.json#L1521), [en.json](file:///C:/Users/anita/projects/maps/trainworld/app/src/i18n/messages/en.json#L2266)) with no new controls, boxes, shortcuts, or side effects.
+
+5. limits: ok
+   No fixed speed/memory stop rules, no penalties or refusals removed/loosened, no `docs/track-rules.md` rows touched.
+
+6. gaps:
+   - **New Rust test under `sim/src/track/` will fail `checks/track-rules.mjs`**: [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L152-L165) counts every `#[test]` under `trainworld/sim/src/track/**/*.rs` not named in `docs/track-rules.md` and fails if that count rises. Adding a new `exact_daily*` `#[test]` in [daily.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/daily.rs) or [schedule.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/schedule.rs) will raise it by 1. Fix: extend an existing `exact_daily*` test (e.g. `exact_daily_fleet_counts_each_slot_trip` at [daily.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/daily.rs#L866) or `exact_daily_weekend_cost_and_undo_delete` at [daily.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/daily.rs#L643)).
+   - **Missing fixture or 2-run stop rule for `play.mjs`**: the Proof section ([T-8351-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8351-plan.md#L23)) does not name a scene from `docs/test-scenes.md` (or a save from `checks/player-saves.json`) nor include `"if it doesn't reproduce in 2 runs, stop and report the shape you need"`. Fix: add either a fixture/save or that instruction.
+   - **Implementation details to note for the builder**:
+     - `tip.ts` listens on `pointermove` in capture phase ([tip.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/tip.ts#L313)) while `MareyChart.tsx` `onMove` runs in bubble phase ([MareyChart.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/MareyChart.tsx#L661)) and stops propagation (line 562). Setting `data-tip-drag` in `onMove` means the first move past 4 px still hits `hide()` in capture phase before `data-tip-drag` is set, so `play.mjs` needs multi-step mouse movement (at least one move after crossing 4 px) to show the tag.
+     - `carsCost(id, more)` ([money.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/money.ts#L53)) takes **cars** (`(newFleet - daily.fleet) * st.cars`), not trains, and [SchedulePanel.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/SchedulePanel.tsx) does not yet import `carsCost` or `money`.
+     - All cited files, symbols, doc headings ([ui-inspectors.md](file:///C:/Users/anita/projects/maps/trainworld/docs/ui-inspectors.md#L575), [ui-panels.md](file:///C:/Users/anita/projects/maps/trainworld/docs/ui-panels.md#L54)), and worker commands (`agent_cargo.py test exact_daily`, `agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, `node trainworld/checks/play.mjs`) are verified against master and [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L478-L506) and fit the App logic budget ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L119)).
+
+## Goals
+No goal id in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L447) head tag.
+goals: none further away
+
+CHECK: PASS WITH FIXES

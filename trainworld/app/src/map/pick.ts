@@ -18,6 +18,8 @@ import { LANE_ONE, lookWidth, trainsDrawn, vehicleLengthM, LANE_HALF_M, F_BLUEPR
 import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
+import { pointerLocal, pointsAt, pointsNear } from "./pointGrid";
+export { pointerLocal } from "./pointGrid";
 import { unitPerPxAt } from "./geo";
 import { LOT_STRIDE } from "./facilityPlace";
 import { acrossAt, BAND_SHARE, bandCount, placeRow } from "./bandConstants";
@@ -35,6 +37,25 @@ import { live } from "./live";
 
 export const SLOP_PX = 7;
 
+export function stretchLookup() {
+  let lastPiece: { lines: NetworkBuffers["lines"]; edge: number; next: number; stretches: Map<number, number> } | undefined;
+
+  // Before the world arrives the tag only needs the first line. Resume there if it later needs all riders.
+  return function(lines: NetworkBuffers["lines"], edge: number, needed: number): ReadonlyMap<number, number> {
+    if (lastPiece?.lines !== lines || lastPiece.edge !== edge) {
+      lastPiece = { lines, edge, next: 0, stretches: new Map() };
+    }
+    const { stretches } = lastPiece;
+    while (lastPiece.next < lines.count && stretches.size < needed) {
+      const i = lastPiece.next++;
+      if (lines.edge[i] !== edge) continue;
+      const num = lines.colour[i];
+      if (!stretches.has(num)) stretches.set(num, lines.stretch?.[i] ?? -1);
+    }
+    return stretches;
+  };
+}
+
 // topSeg already shifts the line to each rail, so only the rail's own half-width adds to the slop.
 export function lineSlop2(ov: Overlay) {
   const reach = SLOP_PX + Math.max(0, ov.renderer.laneReachPx - ov.renderer.stationStyle.halfPitchPx);
@@ -42,36 +63,6 @@ export function lineSlop2(ov: Overlay) {
 }
 /** projected points, reused (topSeg runs over every segment on each pointer move) */
 const SCRATCH = new Float64Array(6);
-
-/**
- * The pointer in local units, and local units per CSS px with a quarter to spare (T-180), when the
- * camera has no perspective: local units are mercator, so screen position is then an affine
- * function of them, the same scale every way. Null with perspective (the map cannot be pitched
- * now) or no camera; `topSeg` then projects every segment.
- */
-export function pointerLocal(ov: Overlay, px: number, py: number): [number, number, number] | null {
-  const m = ov.camMatrix;
-  if (!m) return null;
-  // on the globe (T-033) the camera is affine only near a point: taken round the pointer's own
-  // place, close enough for the narrowing within a few slops
-  let x0 = 0, y0 = 0;
-  if (ov.globe) {
-    const at = ov.screenToLocal(px, py);
-    if (!at) return null;
-    [x0, y0] = at;
-  } else if (m[3] !== 0 || m[7] !== 0) return null;
-  const L = 1000, p = SCRATCH;
-  ov.toScreenInto(x0, y0, p, 0);
-  ov.toScreenInto(x0 + L, y0, p, 2);
-  ov.toScreenInto(x0, y0 + L, p, 4);
-  const a = (p[2] - p[0]) / L, d = (p[3] - p[1]) / L, b = (p[4] - p[0]) / L, e = (p[5] - p[1]) / L;
-  const det = a * e - b * d;
-  const pxPerUnit = Math.min(Math.hypot(a, d), Math.hypot(b, e));
-  if (!det || !Number.isFinite(det) || !(pxPerUnit > 0)) return null;
-  const sx = px - p[0], sy = py - p[1];
-  return [x0 + (e * sx - b * sy) / det, y0 + (a * sy - d * sx) / det, 1.25 / pxPerUnit];
-}
-
 
 // Only synchronous hover readers may give an incomplete answer while the grid builds.
 let hover: "ready" | "pending" | null = null;
@@ -598,7 +589,9 @@ function pickHere(ov: Overlay, px: number, py: number, trainsShown: boolean, cur
   }
   if (lineHit && !(current?.kind === "line" && current.line === lineHit)) return { kind: "line", line: lineHit };
 
-  for (let i = n.junctionIds.length - 1; i >= 0; i--) {
+  const near = pointsAt(ov, n.junctions, 2, px, py, Math.sqrt(best));
+  for (let j = (near ?? n.junctionIds).length - 1; j >= 0; j--) {
+    const i = near?.[j] ?? j;
     if (nodeOff(n.junctionIds[i])) continue;
     ov.toScreenInto(n.junctions[i * 2], n.junctions[i * 2 + 1], SCRATCH, 0);
     const d = (SCRATCH[0] - px) ** 2 + (SCRATCH[1] - py) ** 2;
@@ -646,7 +639,11 @@ export function badgeAt(ov: Overlay, px: number, py: number): Selection {
   if (n && i >= 0) {
     const x = n.marks![i], y = n.marks![i + 1], level = n.marks![i + 5], J = n.junctionIds, P = n.junctions, nodes = world.peek()?.nodes;
     // (a mark is placed at its node's point and level, `networkMarks.ts`; junctions at two levels can share a point)
-    for (let k = 0; k < J.length; k++) if (P[k * 2] === x && P[k * 2 + 1] === y && nodes?.get(J[k])?.level === level && !nodeOff(J[k])) return { kind: "junction", node: J[k] };
+    const near = pointsNear(P, 2, x, y, 0);
+    for (let j = 0; j < (near ?? J).length; j++) {
+      const k = near?.[j] ?? j;
+      if (P[k * 2] === x && P[k * 2 + 1] === y && nodes?.get(J[k])?.level === level && !nodeOff(J[k])) return { kind: "junction", node: J[k] };
+    }
   }
   return ov.renderer.busesShown ? busStopHit(ov, px, py) : null;
 }

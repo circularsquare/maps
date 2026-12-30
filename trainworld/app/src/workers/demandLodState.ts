@@ -24,6 +24,8 @@ export interface LodHooks {
   viewedSet(): Set<CityId>;
   /** the pool has failed, holds a load or a cached solve, or has a loading save's zones still on the way */
   waiting(): boolean;
+  refreshComes(): boolean;
+  flush(): void;
   /** the zone's pack is open in every worker */
   isOpen(id: CityId): boolean;
   /** the zone's pack is open and still fetched, so it can be opened again at another level */
@@ -49,6 +51,8 @@ export class DemandLod {
   levelPosted = new Map<CityId, number>();
   /** zones being opened again at another level: open as far as loading goes */
   releveling = new Set<CityId>();
+  /** Only these promotions belong to the quiet solve. A selection while packs open needs an ordinary solve. */
+  refreshFine = new Set<CityId>();
   /** wall ms each zone was last in priorities 1-3, was made fine, was edited */
   touched = new Map<CityId, number>();
   madeFine = new Map<CityId, number>();
@@ -65,7 +69,7 @@ export class DemandLod {
     return editsSettling.peek() || !!this.lodTimer || this.releveling.size > 0;
   }
 
-  /** The level zone `id` is to be opened at now. */
+  /** The wanted level, before allowing for the idle refresh. */
   levelFor(id: CityId): number {
     if (this.lod !== "auto") return this.lod === "fine" ? LOD_FINE : LOD_COARSE;
     return !this.lodZones?.has(id) || this.fine.has(id) ? LOD_FINE : LOD_COARSE;
@@ -75,9 +79,16 @@ export class DemandLod {
   private waits(id: CityId): boolean {
     return this.lod === "auto" && this.levelPosted.get(id) === LOD_FINE && !this.releveling.has(id) && this.levelFor(id) === LOD_COARSE;
   }
-  /** The level a pack of zone `id` sent to the workers now opens at: a waiting zone sent again (a re-deal) stays fine. */
+  private forRefresh(id: CityId): boolean {
+    return this.lod === "auto" && this.levelPosted.get(id) === LOD_COARSE && this.levelFor(id) === LOD_FINE
+      && this.edited.has(id) && !this.releveling.has(id) && this.h.refreshComes() && !this.isLookedAt(id);
+  }
+  refining(id: CityId): boolean {
+    return this.levelPosted.has(id) && this.levelFor(id) === LOD_FINE && !this.forRefresh(id);
+  }
+  /** A re-deal must preserve the posted level in either direction while a zone waits. */
   openLevel(id: CityId): number {
-    return this.waits(id) ? LOD_FINE : this.levelFor(id);
+    return this.waits(id) ? LOD_FINE : this.forRefresh(id) ? LOD_COARSE : this.levelFor(id);
   }
   /** The zones waiting to go coarse. */
   leaving(): CityId[] {
@@ -87,9 +98,10 @@ export class DemandLod {
     return cities.filter((id) => this.levelPosted.get(id) === LOD_COARSE);
   }
 
-  /** Priorities 1-3 (notes/T-1206.md section 3), highest first: the zone in view once settled, the
-   * selected zones, zones edited within EDIT_KEEP_MS. */
-  private heldZones(now: number): CityId[] {
+  isLookedAt(id: CityId): boolean {
+    return this.lookedAt(Date.now()).includes(id);
+  }
+  private lookedAt(now: number): CityId[] {
     const out: CityId[] = [];
     const add = (id: CityId | null | undefined) => { if (id && !out.includes(id)) out.push(id); };
     const v = this.h.viewedSet().has(activeCity.peek()) ? activeCity.peek() : null;
@@ -97,7 +109,6 @@ export class DemandLod {
     // after a pan, for a few MB of detail)
     if (v && this.viewAt.id === v && now - this.viewAt.at >= VIEW_SETTLE_MS && (!phoneLoad() || this.fine.has(v))) add(v);
     for (const id of this.selectedZones()) add(id);
-    for (const [id, t] of [...this.edited].sort((a, b) => b[1] - a[1])) if (now - t < EDIT_KEEP_MS) add(id);
     return out;
   }
 
@@ -138,6 +149,7 @@ export class DemandLod {
   /** A game is loading: its fine set is made afresh once its reach is known (`saved`: its save's list;
    * `built`: its save's last two builds, latest first). */
   lodReset(saved: string[] | null, built: string[][] | null = null) {
+    this.refreshFine.clear();
     this.lodZones = null;
     this.savedFine = saved;
     this.fine = new Set();
@@ -207,7 +219,8 @@ export class DemandLod {
     if (this.lod === "coarse") return void this.lodApply();
     const zones = this.lodReach();
     if (!zones) return;
-    const held = this.heldZones(now);
+    const held = this.lookedAt(now);
+    for (const [id, t] of [...this.edited].sort((a, b) => b[1] - a[1])) if (now - t < EDIT_KEEP_MS && !held.includes(id)) held.push(id);
     for (const id of held) this.touched.set(id, now);
     // a zone reached since the last check counts as just made fine (it opened fine)
     const fresh = zones.filter((id) => !this.lodZones!.has(id));
@@ -215,12 +228,15 @@ export class DemandLod {
     const keep = builtKeep(this.built, new Set(zones));
     const next = planFine({ zones, held, near: nearbyZones.peek(), fine: this.fine, touched: this.touched, madeFine: this.madeFine, now, budget: lodBudgetGB(), keep });
     for (const id of next) if (!this.fine.has(id)) this.madeFine.set(id, now);
-    for (const id of [...this.edited.keys()]) if (now - this.edited.get(id)! >= EDIT_KEEP_MS) this.edited.delete(id);
+    // Expiring an edit must not start a solve while its city still waits for the idle refresh.
+    for (const [id, t] of this.edited) if (now - t >= EDIT_KEEP_MS && !this.forRefresh(id)) this.edited.delete(id);
     for (const id of [...this.touched.keys()]) if (!next.has(id) && now - this.touched.get(id)! >= LEFT_ALONE_MS) this.touched.delete(id);
     this.fine = next;
     this.lodZones = new Set(zones);
     reportDemandFine(zones.filter((id) => next.has(id)), keep);
     this.lodApply();
+    // A paused refresh can have the pack open already when the view settles, with no further pack event.
+    if (this.refreshFine.size) this.h.flush();
   }
 
   /** T-4117: the setting changed. Back to the rules, the fine set is made afresh as a game's first (the save's list
@@ -231,6 +247,7 @@ export class DemandLod {
       this.lodZones = null;
       const zones = this.lodReach();
       if (zones) this.initFine(zones);
+      this.edited.clear();
     }
     this.lodSoon();
   }
@@ -239,13 +256,18 @@ export class DemandLod {
    * with what goes fine now, are over the budget. */
   private lodApply() {
     const open = [...this.levelPosted.keys()];
-    const over = zonesGB(open, new Set(open.filter((id) => this.levelPosted.get(id) === LOD_FINE || this.levelFor(id) === LOD_FINE))) > lodBudgetGB();
-    this.relevel(open.filter((id) => this.h.relevelable(id) && !this.releveling.has(id) && this.levelPosted.get(id) !== this.levelFor(id) && (over || !this.waits(id))));
+    const over = zonesGB(open, new Set(open.filter((id) => this.levelPosted.get(id) === LOD_FINE || this.openLevel(id) === LOD_FINE))) > lodBudgetGB();
+    this.relevel(open.filter((id) => this.h.relevelable(id) && !this.releveling.has(id)
+      && this.levelPosted.get(id) !== this.levelFor(id) && !this.forRefresh(id) && (over || !this.waits(id))));
   }
 
-  /** The waiting zones go coarse now, for the refresh: whether there were any. */
+  /** Both directions share one solve. Only demotions can cause a refresh on their own. */
   leave(): boolean {
     const ids = this.leaving();
+    for (const id of this.levelPosted.keys()) if (this.h.relevelable(id) && this.forRefresh(id)) {
+      this.refreshFine.add(id);
+      ids.push(id);
+    }
     this.relevel(ids);
     return ids.length > 0;
   }
@@ -259,7 +281,7 @@ export class DemandLod {
       this.h.reopen(id);
     }
     this.lodShown();
-    if (change.length) this.h.refineAside();
+    this.h.refineAside();
   }
 
   /** The zones whose shown figures are coarse (`roughZones`) and the zone in view being worked out
@@ -273,7 +295,7 @@ export class DemandLod {
       if (changed) roughZones.value = next;
     }
     const v = activeCity.peek();
-    const refining = roughZones.peek().has(v) && this.levelPosted.has(v) && this.levelFor(v) === LOD_FINE ? v : null;
+    const refining = roughZones.peek().has(v) && this.refining(v) ? v : null;
     if (refiningZone.peek() !== refining) refiningZone.value = refining;
   }
 

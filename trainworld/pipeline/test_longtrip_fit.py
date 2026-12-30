@@ -78,6 +78,11 @@ def two_country_market(b_lon=9.):
 
 class AverageDay(unittest.TestCase):
     # docs/demand-market.md:88-111, A superholiday's lean and the zone pairs.
+    def test_longer_trips_keep_the_average_with_less_weekend_tilt(self):
+        rate, tilt = LF.day_factors()
+        self.assertAlmostEqual(rate, 1.16714, places=5)
+        self.assertAlmostEqual(tilt, 0.17532, places=5)
+
     def test_distant_directions_equal_explicit_zone_sum(self):
         m = two_country_market()
         m.g[1] *= 3

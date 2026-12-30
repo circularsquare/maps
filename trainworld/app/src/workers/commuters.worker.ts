@@ -10,7 +10,7 @@
 import { BUBBLE_ALPHA } from "../game/palette";
 import { aggregate, applyFold, biggestFirst, discs, foldSmall, recolour, reorder } from "../map/bubbles";
 import { toLocal, type Anchor } from "../map/geo";
-import { BUBBLE_DENSITY, BUBBLE_RES, type BubbleLevel, type FromCommuters, type Grouping, type ToCommuters } from "./commutersProtocol";
+import { BUBBLE_DENSITY, BUBBLE_RES, cellGroups, type BubbleLevel, type FromCommuters, type Grouping, type ToCommuters } from "./commutersProtocol";
 
 import { getWorldFrame } from "../game/cities";
 import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
@@ -48,21 +48,7 @@ function setCells(xy: Float32Array, h3: BigUint64Array, a: Anchor) {
   place(a);
   bucketCells();
   levels = BUBBLE_RES.map((res) => {
-    const groupOf = new Uint32Array(n);
-    let count = 0;
-    if (res === 9) for (let i = 0; i < n; i++) groupOf[i] = count++;
-    else {
-      const fill = (1n << BigInt(3 * (15 - res))) - 1n;
-      // clearing the resolution field groups T-044's merged res-8 cells with res-9 neighbours
-      const unres = ~(0xfn << 52n);
-      const ids = new Map<bigint, number>();
-      for (let i = 0; i < n; i++) {
-        const key = (h3[i] | fill) & unres;
-        let g = ids.get(key);
-        if (g === undefined) ids.set(key, (g = count++));
-        groupOf[i] = g;
-      }
-    }
+    const { groupOf, count } = cellGroups(h3, res);
     // members of each group
     const off = new Uint32Array(count + 1);
     for (let i = 0; i < n; i++) off[groupOf[i] + 1]++;

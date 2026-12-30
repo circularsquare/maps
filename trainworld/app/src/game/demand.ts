@@ -420,6 +420,12 @@ export const editsSettling = signal(false);
 /** T-3427: a network from the player's edits waits for the game to run before it is solved ("Recalculate
  * trips while paused" off), so the figures shown are from before those edits */
 export const demandHeld = signal(false);
+/** Clock change accepted but not yet covered by a demand snapshot (or ruled out by the clock). */
+export const demandEdit = signal<number | null>(null);
+export function demandCovered(upTo: number) {
+  const edit = demandEdit.peek();
+  if (edit !== null && upTo >= edit) demandEdit.value = null;
+}
 /** T-2045: the zones shown from their own solve during a game load (the focus pool), true once it
  * has its last round: settled, which counts as final until the load's whole solve replaces it */
 export const focusZones = signal<ReadonlyMap<CityId, boolean>>(new Map());

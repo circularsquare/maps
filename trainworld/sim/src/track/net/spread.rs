@@ -627,15 +627,6 @@ impl Network {
         (owner, members)
     }
 
-    /// T-4829, T-5170: `station_spread`, `planned`: with each platform's sides as Construct will leave them
-    /// (`face_plan`, computed on demand when the station has held sides waiting for Construct).
-    pub fn station_spread_as(&self, n: u32, planned: bool) -> Result<Vec<Push>, Issue> {
-        if !planned || !self.station_planned(n) {
-            return self.station_spread(n);
-        }
-        self.planned_spread(n).1
-    }
-
     pub(crate) fn spread_before(&self, n: u32, owner: u32) -> Before {
         let (nodes, plats) = self.station_plats(n, false);
         let (_, plats, cluster) = self.expand_cluster(&nodes, plats, false, None);

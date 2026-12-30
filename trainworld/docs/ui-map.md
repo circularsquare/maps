@@ -102,7 +102,7 @@ the terrain blocks the clock worker sends the page (track-and-service.md 6.4), o
 one image over the view and half its size again around it, rows even in mercator, each hex (T-2890,
 T-3372: the hexes track is charged by, track-and-service.md 6.4) the class of the lattice cell at its centre
 (nearest, no smoothing; halved in size once a hex is under an image pixel), redrawn when the camera stops; above the hillshade, under the
-water, roads and labels; hidden below zoom 9, where a view is wider than the blocks the view brings in. The Terrain setting turns the hillshade and `water_over_shade` on and off together, so the tint stays off the water there too. Washed ground
+water, roads and labels; hidden below zoom 9, where a view is wider than the blocks the view brings in. Keep `water_over_shade` on while Terrain or [Travel time to here](ui-demand-views.md#travel-time-to-here) is on. Washed ground
 has no hover of its own; the track tool's tag names the class and its factor [T-1797].
 
 ## Zoom bands
@@ -491,11 +491,11 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
     from zoom 11 at 3.5 px radius, 5 at 13, 7 at 15. A ramp that crosses the ground (-1 to +1) gets
     one mark on each side. The hover says "Ramp up to +2" or "Ramp down to -2" (the level the colour
     shows), then "Blueprint" on blueprint track.
-  - A **planned crossover** (`M_XO`, T-8184) waiting for Construct is drawn from zoom 9 as a dark
-    blueprint-blue bar with round ends and a 1.5 px casing edge (2 px wider than `linePx`, at least
-    8 px, twice as long as wide; pale when switched off), sliding along its heading to stay 2 px
-    clear of a nearby station circle until zoomed in, and fading out over the same gap window
-    (`pairXoFade`) as the parted double track's own crossover fades in; no pointer finds it.
+  - A **planned crossover** (`M_XO`, T-8184) waiting for Construct is drawn from zoom 9 as a
+    round-ended bar with the blueprint track's light blue middle and dark blue rails (pale when
+    switched off). The bar is 2 px wider than the line, at least 8 px wide and twice as long,
+    with a 1.5 px casing edge. It slides along the track to stay 2 px clear of a nearby station
+    circle and fades out as bundled lines separate (`lanes.t`). No pointer finds it.
   The fill is the casing's. The Settings checkbox "Track issues" (on by default,
   saved with the display settings) controls flat crossings and junctions, converging and diverging one-way track, track gaps and their hovers. Ramps
   and refused crossings stay [T-673].
@@ -1333,7 +1333,7 @@ What lies beyond the horizon is not drawn and takes no click or hover; a DOM mar
 there is hidden (`hiddenOnGlobe` in `map/live.ts`; a mark placed through the overlay's projection,
 which gives NaN there, goes through `placeAt` in `map/screenPlace.ts`, which hides it, T-1777). Clicks, hovers and the building tools work at
 every zoom on the globe: picking projects with the globe's camera and narrows its candidates round
-the pointer's own place (`pointerLocal` in `map/pick.ts`).
+the pointer's own place (`pointerLocal` in `map/pointGrid.ts`).
 
 The map, flat or globe, is always seen from straight above (MapLibre's `maxPitch` 0). A right-button
 drag turns it, as does Ctrl with a left drag (MapLibre's own), while Settings > Map's "Rotate map with

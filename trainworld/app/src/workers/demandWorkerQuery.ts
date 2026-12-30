@@ -9,6 +9,7 @@ import { addIntercity } from "./demandSums";
 import { stepOf } from "./exactSum";
 import { everydayPartners } from "./demandWorkerMarket";
 import { setupAuxCity } from "./demandWorkerPlan";
+import { clearTravel, destination, travelArea } from "./demandWorkerTravel";
 import { layoutMatches } from "./demandLayoutSpan";
 import { bare, cities, cityGroup, died, everyday, everydayModes, groupOf, held, isHeld, isPanic, MARKET_OF, maskOf, nodeLocal, ready, roundsHeld, squares, state, sumsByRound, versions, viewOf, withNone, type JobCluster, type Population, type Query, type Squares, type Version } from "./demandWorkerState";
 
@@ -152,6 +153,7 @@ function finalSource(sig: string, ...pops: Population[]) {
 
 /** The demand views' queries (T-078). A solve takes them up at each population pass's yield. */
 export function query(msg: Query) {
+  if (msg.kind === "travel" && !msg.request) return clearTravel();
   // (T-1533: and the bubbles' sums read from the live state: a weekend's, one purpose's)
   // (T-3373 B: and the squares of a selection of a zone this worker solves, `bareSquares` from a solving worker)
   const byRound = BY_ROUND.has(msg.kind) || msg.kind === "purposeModes" || (msg.kind === "subSums" && ((msg as { day?: number }).day ?? 0) !== 0) || (msg.kind === "bareSquares" && !bare.has(msg.city));
@@ -192,7 +194,7 @@ export function query(msg: Query) {
   // holding a route node asked about (`covers`, `of`, and per-population masks for copied units)
   const split = at?.split;
   const covers = { pops: new Set<string>(), of: new Set<string>(), masks: new Map<string, number>(), mask: ALL_PERIODS };
-  const answered = (r: WithoutCity<FromDemand>) => "mask" in r ? r.mask !== 0 : r.kind === "flows" ? !!r.packed : r.kind === "bareSquares" ? !!r.xy : r.kind === "cellModes" ? !!r.modes : false;
+  const answered = (r: WithoutCity<FromDemand>) => "mask" in r ? r.mask !== 0 : r.kind === "flows" ? !!r.packed : r.kind === "bareSquares" ? !!r.xy : r.kind === "cellModes" ? !!r.modes : r.kind === "travel" && !!r.answer;
   const popsOf = (r: WithoutCity<FromDemand>): string[] => {
     if (r.kind === "transfers") return r.pairs ? [...covers.pops] : [];
     if (!answered(r)) return [];
@@ -245,7 +247,13 @@ export function query(msg: Query) {
   // T-260, T-464: the day asked about (0 weekday, 1 Saturday, 2 Sunday, 3 average); every answer weighs its periods by it
   const day = (msg as { day?: number }).day ?? 0;
   try {
-    if (msg.kind === "cells") {
+    if (msg.kind === "travel") {
+      const network = !msg.bare && sameNet && a && msg.version !== -1 ? cl : undefined;
+      const api = msg.bare ? bare.get(msg.city)?.a : msg.version === -1 ? cities.get(msg.city) : network ? a : undefined;
+      const q = msg.request;
+      const answer = !api || !q ? null : "pin" in q ? travelArea(api, network, msg.city, q) : destination(api, network, q);
+      sendMessage({ kind: "travel", id: msg.id, answer }, answer && answer !== "noCell" ? [answer instanceof Float64Array ? answer.buffer : answer.times.buffer] : []);
+    } else if (msg.kind === "cells") {
       // not open here (a focus change raced the client's wait): an empty answer, never a pool failure
       if (!a) return sendMessage({ kind: "cells", id: msg.id, xy: new Float32Array(0), h3: new BigUint64Array(0), zone: new Uint32Array(0), zoneXY: new Float32Array(1) });
       const xy = a.cell_xy(), h3 = a.cell_h3(), zone = a.cell_zone(), zoneXY = a.zone_xy();
@@ -471,6 +479,7 @@ export function query(msg: Query) {
     if (isPanic(err)) return died(err);
     console.error("demand query:", err);
     if (msg.kind === "subSums" || msg.kind === "station") sendMessage({ kind: msg.kind, id: msg.id, version: msg.version, mask: 0, ...(msg.kind === "subSums" ? { sums: null, everyday: null } : { packed: null }) } as FromDemand);
+    else if (msg.kind === "travel") sendMessage({ kind: "travel", id: msg.id, answer: null });
     else if (msg.kind === "purposes") sendMessage({kind: "purposes", id: msg.id, version: msg.version, mask: 0, work: null, everyday: null, keys: []});
     else if (msg.kind === "cellModes") sendMessage({ kind: "cellModes", id: msg.id, version: msg.version, modes: null });
     else if (msg.kind === "flowRail") sendMessage({ kind: "flowRail", id: msg.id, version: msg.version, mask: 0, sums: null });

@@ -11,10 +11,6 @@ import { display, isBuildTool, mapShade, tool } from "../game/ui";
 import { BLOCK_CELLS, HEX_ROW, HEX_SHIFT, HEX_WIDTH, mercLat, terrainGrids, terrainVersion, type ClassGrid } from "../game/terrain";
 import { firstSymbolId } from "./basemap";
 import { styleUp } from "./styleReady";
-import { canvasReadsTrue, encodePng } from "./canvasRead";
-
-/** a clear 1 x 1 PNG */
-const BLANK_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
 const ID = "terrain-tint";
 /** below this a view is wider than the view fetch reaches, and a patch of tint would show its edge (T-2901) */
@@ -32,55 +28,64 @@ const WASH = {
 
 const shown = computed(() => display.value.hillshade && isBuildTool(tool.value));
 
-export function startTerrainTint(map: MlMap): () => void {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  const blank = canvasReadsTrue() ? canvas.toDataURL() : BLANK_PNG;
-  let url: string | null = null;
-  let drawn = "";
+export function rasterBox(map: MlMap, margin: number, cellWidth = Infinity) {
+  const box = map.getContainer();
+  const b = map.getBounds();
+  const nw = maplibregl.MercatorCoordinate.fromLngLat([b.getWest(), Math.min(85, b.getNorth())]);
+  const se = maplibregl.MercatorCoordinate.fromLngLat([b.getEast(), Math.max(-85, b.getSouth())]);
+  const dx = (se.x - nw.x) * margin, dy = (se.y - nw.y) * margin;
+  const top = maplibregl.MercatorCoordinate.fromLngLat([0, 85]).y, bottom = maplibregl.MercatorCoordinate.fromLngLat([0, -85]).y;
+  const x0 = nw.x - dx, x1 = se.x + dx, y0 = Math.max(top, nw.y - dy), y1 = Math.min(bottom, se.y + dy);
+  const lonW = x0 * 360 - 180, lonE = x1 * 360 - 180;
+  // about a screen pixel to an image pixel, so with linear resampling a hex's edge is a smooth diagonal at any zoom (T-2902)
+  const fine = Math.min(MAX_PX, box.clientWidth * (1 + 2 * margin));
+  // a hex under a pixel of the image has no shape to show: half the image, a quarter of the work
+  const W = Math.max(1, Math.round(fine * cellWidth / (x1 - x0) < 1 ? fine / 2 : fine));
+  const H = Math.max(1, Math.round(Math.min(MAX_PX, W * (y1 - y0) / (x1 - x0))));
+  return { x0, y0, x1, y1, W, H, lonW, lonE };
+}
+export type RasterBox = ReturnType<typeof rasterBox>;
 
+export function mapRaster(map: MlMap, id: string, sampling: "nearest" | "linear") {
+  const hide = () => {
+    if (!styleUp(map)) return;
+    if (map.getLayer(id)) map.removeLayer(id);
+    if (map.getSource(id)) map.removeSource(id);
+  };
+  const draw = (box: RasterBox, px: Uint8ClampedArray<ArrayBuffer>) => {
+    const { W, H, lonW, lonE, y0, y1 } = box;
+    const coordinates: [[number, number], [number, number], [number, number], [number, number]] = [
+      [lonW, mercLat(y0)], [lonE, mercLat(y0)], [lonE, mercLat(y1)], [lonW, mercLat(y1)],
+    ];
+    if (!map.getSource(id)) map.addSource(id, { type: "image", coordinates });
+    if (!map.getLayer(id)) {
+      const before = ["water_over_shade", "waterway"].find(k => map.getLayer(k)) ?? firstSymbolId(map);
+      map.addLayer({
+        id, type: "raster", source: id,
+        paint: { "raster-resampling": sampling, "raster-fade-duration": 0, "raster-opacity": 1 },
+      }, before);
+    }
+    // Hand over the exact pixels synchronously so hover and colour change together.
+    (map.getSource(id) as maplibregl.ImageSource).updateImage({ image: new ImageData(px, W, H), coordinates });
+  };
+  return { hide, draw };
+}
+
+export function startTerrainTint(map: MlMap): () => void {
+  const { hide, draw } = mapRaster(map, ID, "linear");
+  let drawn = "";
   const add = () => {
     if (!styleUp(map)) return;
-    ensure();
     drawn = "";
     redraw();
   };
-  const ensure = () => {
-    if (!map.getSource(ID)) map.addSource(ID, { type: "image", url: blank, coordinates: [[-1, 1], [1, 1], [1, -1], [-1, -1]] });
-    if (!map.getLayer(ID)) {
-      // over the land cover and the hillshade, under the water (never charged) and the roads and labels
-      const before = ["water_over_shade", "waterway"].find((id) => map.getLayer(id)) ?? firstSymbolId(map);
-      map.addLayer({
-        id: ID, type: "raster", source: ID, layout: { visibility: "none" },
-        paint: { "raster-resampling": "linear", "raster-fade-duration": 0, "raster-opacity": 1 },
-      }, before);
-    }
-  };
-
-  const setVisible = (on: boolean) => {
-    if (map.getLayer(ID) && (map.getLayoutProperty(ID, "visibility") === "visible") !== on) map.setLayoutProperty(ID, "visibility", on ? "visible" : "none");
-  };
-
   const redraw = () => {
     if (!styleUp(map)) return;
-    ensure();
-    if (!shown.peek() || map.getZoom() < MIN_ZOOM || !terrainGrids.size) return setVisible(false);
-    const box = map.getContainer();
-    const b = map.getBounds();
-    const nw = maplibregl.MercatorCoordinate.fromLngLat([b.getWest(), Math.min(85, b.getNorth())]);
-    const se = maplibregl.MercatorCoordinate.fromLngLat([b.getEast(), Math.max(-85, b.getSouth())]);
-    const dx = (se.x - nw.x) * MARGIN, dy = (se.y - nw.y) * MARGIN;
-    const top = maplibregl.MercatorCoordinate.fromLngLat([0, 85]).y, bottom = maplibregl.MercatorCoordinate.fromLngLat([0, -85]).y;
-    const x0 = nw.x - dx, x1 = se.x + dx, y0 = Math.max(top, nw.y - dy), y1 = Math.min(bottom, se.y + dy);
-    const lonW = x0 * 360 - 180, lonE = x1 * 360 - 180;
-    // about a screen pixel to an image pixel, so with linear resampling a hex's edge is a smooth diagonal at any zoom (T-2902)
-    const fine = Math.min(MAX_PX, box.clientWidth * (1 + 2 * MARGIN));
-    // a hex under a pixel of the image has no shape to show: half the image, a quarter of the work
-    const W = Math.max(1, Math.round(fine * HEX_WIDTH / (x1 - x0) < 1 ? fine / 2 : fine));
-    const H = Math.max(1, Math.round(Math.min(MAX_PX, W * (y1 - y0) / (x1 - x0))));
+    if (!shown.peek() || map.getZoom() < MIN_ZOOM || !terrainGrids.size) { drawn = ""; return hide(); }
+    const box = rasterBox(map, MARGIN, HEX_WIDTH);
+    const { x0, y0, x1, y1, W, H } = box;
     const s = mapShade.peek();
     const key = [x0, y0, x1, y1, W, H, s, terrainVersion.peek()].join();
-    setVisible(true);
     if (key === drawn) return;
     drawn = key;
 
@@ -98,7 +103,6 @@ export function startTerrainTint(map: MlMap): () => void {
     const colScale = HEX_WIDTH * 180 * BLOCK_CELLS, colShift = HEX_SHIFT * 360 * BLOCK_CELLS, worldCols = 360 * BLOCK_CELLS;
     // each pixel wears the class of its hex's centre, as track there is charged
     const xScale = (x1 - x0) / W / HEX_WIDTH, xStart = (x0 - HEX_SHIFT) / HEX_WIDTH + xScale * 0.5;
-    let any = false;
     let lastKey = -1, lastGrid: ClassGrid | undefined;
     for (let y = 0; y < H; y++) {
       const rf = (y0 + (y1 - y0) * (y + 0.5) / H) / HEX_ROW;
@@ -126,28 +130,10 @@ export function startTerrainTint(map: MlMap): () => void {
         if (k) {
           const i = (y * W + x) * 4;
           px[i] = red, px[i + 1] = green, px[i + 2] = blue, px[i + 3] = alpha[k];
-          any = true;
         }
       }
     }
-    canvas.width = W, canvas.height = H;
-    if (any) canvas.getContext("2d")!.putImageData(new ImageData(px, W, H), 0, 0);
-    const coordinates: [[number, number], [number, number], [number, number], [number, number]] = [
-      [lonW, mercLat(y0)], [lonE, mercLat(y0)], [lonE, mercLat(y1)], [lonW, mercLat(y1)],
-    ];
-    const show = (blob: Blob | null) => {
-      if (!blob || drawn !== key) return;
-      const src = map.getSource(ID) as maplibregl.ImageSource | undefined;
-      if (!src) return;
-      const old = url;
-      url = URL.createObjectURL(blob);
-      src.updateImage({ url, coordinates });
-      // an image still loading when the next is asked for keeps its URL a while
-      if (old) window.setTimeout(() => URL.revokeObjectURL(old), 10_000);
-    };
-    // T-3705: a browser that makes up a canvas's pixels gets the PNG made from them here
-    if (canvasReadsTrue()) canvas.toBlob(show);
-    else encodePng(px, W, H).then(show, () => show(null));
+    draw(box, px);
   };
 
   map.on("style.load", add);

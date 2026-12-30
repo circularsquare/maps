@@ -10,10 +10,7 @@ import { drawnEdge } from "./networkEdges";
 import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
 import { oneBox, slotLines, stationSpans, strokesFromRows } from "./trackStrokes";
-import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_LOOK, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
-
-/** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */
-const ST_OFF = 8;
+import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_BLUEPRINT, ST_OFF, ST_SHARED, ST_LOOK, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Parse `TrackApi.move_plan_rows()` into a `MovePlanView`, or undefined when empty. */
 export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
@@ -300,7 +297,7 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     const sideFlag = one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0;
     for (const span of spans.length ? spans : [null]) {
       const { sh, half } = spanBox(sh0, perM, span, oldFlag & ST_LOOK);
-      stEntries.push({ id, lx, ly, flag: 2 | 4 | (off ? ST_OFF : 0) | (oldFlag & ST_LOOK) | sideFlag | spanFlags(span), sh, half });
+      stEntries.push({ id, lx, ly, flag: ST_BLUEPRINT | (off ? ST_OFF : 0) | (oldFlag & ST_LOOK) | sideFlag | spanFlags(span), sh, half });
     }
   };
 
@@ -334,7 +331,7 @@ export function movePlanStationShapeOf(raw: RawStations, i: number, project: Pro
   const one = (flag & ST_ONE) === 0 ? 0 : (flag & ST_ONE_NEG) !== 0 ? -1 : 1;
   const buf = { stationShape: raw.shape, stationAxis: raw.axis, stationLine: raw.line };
   const sh = platformShapeAt(buf, i), y = raw.st[i * 3 + 1];
-  return stationShape(raw.st[i * 3], y, sh, raw.shape[i * 4 + 3] ?? 0, project, style, (flag & 1) !== 0, one, boxKind(flag, kAtY(y + sh.my)));
+  return stationShape(raw.st[i * 3], y, sh, raw.shape[i * 4 + 3] ?? 0, project, style, (flag & ST_SHARED) !== 0, one, boxKind(flag, kAtY(y + sh.my)));
 }
 
 /** Hit-test planned station boxes in `raw`, returning the station node id or -1. */

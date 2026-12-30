@@ -14,15 +14,18 @@ it landed and never taken back (undo, a closed line or a fall in riders leaves i
 figure now, so a fallen figure can sit beside a medal it no longer meets. A sandbox earns none, and a game made a sandbox
 keeps what it had and earns no more.
 
-- **Running** means a rail line with status running and trains set at some level; buses, blueprints and
-  lines with no trains never count. Steps that rest on trips, riders or money are earned only on figures made
+- **Running** means status running with service set at some level. Only rail lines count unless the step
+  includes other modes. Steps that rest on trips, riders or money are earned only on figures made
   once trips are calculated for the network as it stands: none while the status tag says trips are being calculated, while
   an edited line's riders are still to come, nor while edits made in a paused game wait for it to run. Steps that rest on what is built
   (borders, crossings, lengths, speeds, circles, corridors) and on hours played are earned at once. **Demand figures** use the average
   day of the latest whole final for the current network, including coarse zones. The Day choice changes nothing. A zone or
   cluster preview, a local edit result and cached figures cannot earn a step. The rings and Transfers hover keep the
   last calculated figures while trips are calculated after an edit. Network figures are checked as the
-  world changes, demand ones on each final, profits on each final and as each game hour turns.
+  world changes, profits on each final and as each game hour turns. Outside a sandbox, each final result
+  updates the rings and checks unearned demand steps once. Renaming, recoloring and adding blueprints
+  leave these figures alone. If the attractions or drawn track arrive later, the missing input triggers a
+  new check for that result.
 - **Tiered** (each tier a step): **Cities served** 2, 10, 25, 100 (regions, the Cities tab's rows, with a
   built station where a running line stops and at least 1,000 transit trips a day of any kind of line; so known once demand is final);
   **Trips per day** 1M, 10M, 100M, 300M, 1B (the All cities row's
@@ -39,7 +42,7 @@ keeps what it had and earns no more.
   300 km/h), **City circles**
   (a whole circle line of 10 stops: it closes on its first stop, turns back nowhere partway and stops
   at no station twice; a stem or a loop-back partway does not count), **Transfers world** (transfers per trip at least 1, over at least
-  100k trips a day; its hover while unearned adds the figure now),
+  100k trips a day, including transfers at roadside bus stops. Its hover while unearned adds the figure now),
   **Transit city** and **Transit paradise** (a region whose trips within it are 20% by transit, its 20% goal, and 50%;
   `CITY_STEPS`), then **Bus city**, **Tram city** and **Water city**
   (a city where boardings a day at its stops on bus lines make 10% of its trips a day, on tram lines 10%, on ferry
@@ -48,7 +51,24 @@ keeps what it had and earns no more.
   **Grounded** (a region whose trips to and from other places, both ways as the city view's "To other
   places", are 20% by transit, over at least 100k such trips a day), **Sleeper** (riders who stay 12
   hours on one train: of the riders on a stretch, all but those who boarded since an earlier stop were
-  aboard there, and at least 1 a day must be sure to ride that long), **trainsfan** (100 hours played in
+  aboard there, and at least 1 a day must be sure to ride that long),
+  **Money pit** (a loss of at least $50M over the past 24 hours on any running line, including buses and
+  ferries, with paid days starting at least two days ago. As for Money train, fares minus running costs
+  and upkeep exclude construction and new vehicles), **Scenic route** (a running rail line without a loop,
+  at least three times the straight distance between its first and last built stops, at least 20 km apart),
+  **Tourist** (100 distinct attractions within 500 m of served stations), **Equator** (a running rail line
+  reaches both sides of latitude zero), **Trains town** (a region with fewer than 1M trips a day and at least 20% by transit),
+  **One seat ride** (under 0.2 transfers per transit trip on at least 10M transit trips a day, counted as
+  for Transfers world), **Everything station** (running train, tram, bus, ferry and cable car lines at one
+  complex. All other rail modes count as trains), **Octuple tracks** (eight tracks used by running lines
+  side by side on one piece or in one snapped bundle, counting only constructed tracks at their chosen spacing),
+  **Cable car city** (6% by cable car, as for Water city),
+  **Stairs world** (built stations on five levels in one complex, rounded to whole levels),
+  **One line wonder** (3M transit trips a day with just one running line of any kind),
+  **Stations world** (1,000 served stations in one region), **Grand central** (ten distinct running lines
+  of any kind stopping at one complex). Tourist and Stations world count built stations served by a
+  running line other than a bus, including ferry ports. These station and track counts use final trip results.
+  **trainsfan** (100 hours played in
   this browser: `game/hoursPlayed.ts` counts the seconds a game is open and the tab visible, as the plays ping
   does, in localStorage `trainworld.played`, across saves; each save earns the step
   itself; its hover while unearned adds the hours so far).
@@ -75,7 +95,7 @@ keeps what it had and earns no more.
 - **Achievement shop** [T-5266]: each step pays once, including each tier and hidden step.
   Achievement point counts have a star after the number, including prices and awards in hovers.
   Hover a medal or its empty place for the award. Total beside the medal count sums the
-  current awards for recorded steps (91 steps worth 1,112 points in all, by key in `game/shop.ts`)
+  current awards for recorded steps (104 steps worth 1,255 points in all, by key in `game/shop.ts`)
   and each region's saved goals. At 10%, 20%, 30%, 40% and 50% transit they add 1, 2, 3, 5 and
   10 achievement points respectively, 21 in all (`game/goalRules.ts`). Old goals count immediately.
   Click the square shop button beside Total to see Unspent, the total minus current prices of distinct
@@ -396,7 +416,9 @@ then removed from the address bar; other URL parameters are untouched.
 - **Modded games** (`game/modded.ts`): a game played in a page that is not the published game is marked
   modded in its save (`modded`: the reasons, never removed) and never ranks: the page sends the server's latch once
   (`{mode: "sandbox", modded: true}`, even with no figures sent before, so an older build can't list it either).
-  Marked when a mod calls `trainsworld.markModded("<name>")` (always defined; the page's own mark goes on every
+  **Load a mod** in New game previews a local [settings file](modding.md). Starting marks just that game
+  and its copies. The active card in Saved games lists the reasons, including in a sandbox.
+  The page itself is marked when a mod calls `trainsworld.markModded("<name>")` (always defined; the page's own mark goes on every
   game it plays after, the open one and any loaded or started), when the page is served from a site other than
   anita.garden or a local or home-network address, or when the build came from the public repo
   (`unofficial-build.txt`, which tools/opensource adds). A build stamp is never compared page side: 8800 and dev

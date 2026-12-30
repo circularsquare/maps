@@ -807,7 +807,17 @@ impl TrackWorld {
                 };
                 let built = self.svc.lines.get(id as usize).is_some_and(|s| s.built);
                 let old = if restore {
-                    self.net.put_line_with_service(id, data, built)?
+                    // line_data keeps every settled slot in tph and x.tph, even when one row sets several.
+                    let slots = data.as_ref().map(|d| {
+                        let rates = places(d.tph, d.x.tph);
+                        let order = PERIOD_PLACE[ROWS_MAX - ROWS_MIN];
+                        std::array::from_fn(|s| if self.net.slot_worked(s) { rates[order[s]] } else { 0.0 })
+                    });
+                    let old = self.net.put_line_with_service(id, data, built)?;
+                    if let Some(tph) = slots {
+                        self.net.line_tph[id as usize] = tph;
+                    }
+                    old
                 } else {
                     self.net.set_line_with_service(id, data, built)?
                 };
@@ -1067,14 +1077,12 @@ impl TrackWorld {
 
     /// Cost and validity of a fitted alignment not yet built (the drawing tool's preview runs the same
     /// code): its track cost (water included) and its geometry problems.
-    pub fn preview_fit(&self, f: super::geom::Fit, tracks: u8, kind: super::params::TrackKind) -> (super::geom::Fit, f64, bool) {
+    pub fn preview_fit(&self, f: super::geom::Fit, tracks: u8, kind: super::params::TrackKind) -> (super::geom::Fit, f64) {
         let mut wet = vec![];
         super::cost::water_spans(f.len, |s| { let (x, y, _) = super::geom::pos_at(&f.pieces, s); (x, y) }, self.net.water_mask.as_ref(), &mut wet);
         let ground = self.ground_of(&f);
         let c = super::cost::track_cost_t(f.len, &f.vert, &wet, &ground, tracks, kind);
-        let ground_wet = super::geom::low_wet(&f.vert, &wet).is_some();
-        let ok = f.issues.is_empty() && !ground_wet;
-        (f, c, ok)
+        (f, c)
     }
 
     /// The terrain spans of a fitted alignment (T-1270, `cost::terrain_spans`).

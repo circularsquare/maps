@@ -449,3 +449,16 @@ Refreshed via `tools/refresh.py run cn in --fetch-register` on Geofabrik `china-
     Ring Line works), `福平铁路高速联络线` (2.5 km junction curve merged into `福平线` in OSM),
     and `杭深深北联络线` (1 junction improved to `Shenzhen North`). `ride_check.py`: 74 of 150,181
     pairs unplaceable (0.049%, down from 124).
+- **Loop lines and Songjiang Tram fix (2026-12-29, user report Qitai Fan)**:
+  - `build_model.py:stop_members` now includes `platform` nodes when `len(plats) > len(got) * 1.2`
+    (not only when `len(got) < 2`), restoring Songjiang Tram Line 2 (`m9515444`: 4 -> 36 sections,
+    complete closed loop) and Line 1 (`m14251885`: 3 -> 22 sections) without affecting normal
+    PTv2 routes.
+  - `build_model.py:place_all` now closes the missing ring-seam section on single-run closed
+    loops (`is_ring`), closing Beijing Subway Line 10 (`m420835`: 44 -> 45 sections), Guangzhou
+    Metro Line 11 (`m8110609`: 29 -> 30 sections), and Hainan Ring HSR (`C7401`, `C7432`).
+  - `dist/index.html`: `traceRides` marks full-loop traces `whole: true`; `paintRiddenNow`
+    stitches contiguous ridden sections per line (`stitchLines`) with GeoJSON `tolerance: 0.05`
+    to prevent zoomed-out (z1–z5) pixel gaps.
+  - Verification: `2,081 lines, 10,868 stations`; `regression_check.py` 0 blockers;
+    `ride_check.py`: **0 of 200,236** live CN pairs unplaceable (`0.000%`).

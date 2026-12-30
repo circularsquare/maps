@@ -131,9 +131,10 @@ compare(' with FR|GB at 5 and DE|FR at 0.2');
 // then [7 days] the longer trips' lean sign and touristy tilt (T-5958); the longer trips are the last purpose
 const lf = day_factors(), SH = PURPOSE_DAYS.longer.out;
 const DAYS = 7, PURPOSES = (lf.length - 2 * DAYS) / (DAYS * 6), LONGER = PURPOSES - 1;
+const weekdayRate = lf[DAYS * PURPOSES * 5 + LONGER];
 let dayFails = 0;
 for (let d = 0; d < DAYS; d++) for (let q = 0; q < 5; q++) {
-  const sim = SH[q] * lf[(d * PURPOSES + LONGER) * 5 + q];
+  const sim = SH[q] * weekdayRate * lf[(d * PURPOSES + LONGER) * 5 + q];
   if (!near(rule.longerShare(d, q), sim, 1e-5)) { dayFails++; console.log(`  day ${d} period ${q}: ${rule.longerShare(d, q)} against the sim's ${sim}`); }
 }
 console.log(`${dayFails ? 'FAIL' : 'PASS'} t1148 longer trips' period shares on ${DAYS} kinds of day`);

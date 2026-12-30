@@ -77,7 +77,19 @@ pub struct Hover {
     sign: Cell<Sign>,
 }
 
+/// Owed work and rollback must finish even when the page has already called off the question.
+pub(super) fn without_sign<T, R>(owner: &mut T, hover: fn(&T) -> &Hover, work: impl FnOnce(&mut T) -> R) -> R {
+    let sign = hover(owner).sign.take();
+    let out = work(owner);
+    hover(owner).sign.set(sign);
+    out
+}
+
 impl Hover {
+    pub(super) fn signed(&self) -> bool {
+        self.sign.get() != Sign::None
+    }
+
     /// A question that changes nothing begins, which the page may call off, or the settle of owed train work
     /// (`TrackWorld::settle_owed_step`).
     pub(super) fn begin_question(&self) {

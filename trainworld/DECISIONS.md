@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-29 (Anita, T-8331): Nothing more is built that only helps people converting from 0.4 ("not that many people are converting from 0.4"). The conversion itself stays as it is.
 - 2026-12-26 (Anita, T-7546): Planned moves of built track and stations may be a bit clunky in rare cases ("it is fine for moves to be a bit buggy and clunky, because they are a pretty weird action"). A refusal is fine there; lost track, broken lines and wrong money aren't. So placing a station onto a moved piece stays refused.
 - 2026-12-25 (Anita): a hover needn't catch every case: "i dont really care that much about hover catching all cases in general". Where a rare case makes a hover slow or needs its own code, leave it out and let the click tell. First use: pointing at a one-way station no train passes, between two stops, draws no line (T-7764, E25).
 - 2026-12-25 (Anita to the track lead, "ok yes that definition seems fine."): **what a detour is.** "A line has a detour when its trains go much farther between two stops in a row than they need to on your tracks: more than 1.5 times as far, and over 2 km extra. Count the distance trains really go. The shorter way has to be track they may run on in that direction, even if a missing crossover keeps them off it. It is not a detour if the longer way is quicker, or if a waypoint sends them that way." T-7851. A line that got longer on opening is a separate matter, whatever the length (T-7847).
@@ -296,6 +297,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (, T-517): No track carries more trains than its capacity: extra trains wait at the ends, replacing a fluid queue that let 125 trains/h through track rated 24. Sections take 70 s + v/0.6 (was 90 s), 34 trains/h at 80 km/h.
 - 2026-10-14 (Anita, T-309): Each region runs on its own local standard time (Anita): no daylight saving, half hours round down (India's +5:30 is +5). A line runs on its first stop's region's time.
 - 2026-10-14 (Anita, T-188): Crowds come from a per-train boarding account (Anita, over simulating individuals), and every train-fullness figure shown comes from it: demand's average train left riders behind on 28 of New York's 93 lines it showed under 100%. notes/T-188.md
+- 2026-12-29 (Anita, T-8373): one exception to T-206: "yes trains can come back partway along the line". When a line that had trains stopped only because its own new crossovers were still blueprint (an edit moved its last stop), its timetable's trains are all out at once when it runs again. notes/T-8373-plan.md
 - 2026-10-12 (Anita, T-206): A schedule edit takes effect at the game time it is made; trains are added or removed only at line ends (Anita), running trains finishing the old pattern, which is never saved. Chosen over per-train state stepped by the clock. notes/T-206.md
 
 ## Demand

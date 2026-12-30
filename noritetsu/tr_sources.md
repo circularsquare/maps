@@ -222,3 +222,37 @@ curves at Karaköy, where an OSM line or nobody owned it), the borrowed km count
 (borrowed 8.8 among them); lines in pieces 3 -> 1 (Mersin - Adana - Gaziantep, kept whole).
 check_model: İstanbul - Ankara demiryolu 0.99 -> 1.04 (566.0 of 545; it now has Köseköy -
 Sapanca), Ankara - İstanbul YHT 0.92 -> 1.05 (436.7 of 414; the stretches on the old line).
+
+## 2026-12-29 refresh (Turkey OSM 2026-12-28 + Istanbul & Eskişehir fixes)
+
+Refreshed from `turkey-261228.osm.pbf` (user report Grain, 2026-12-29):
+- **New openings**: İstanbul **M12** (60. Yıl Parkı – Kazım Karabekir, opened 2026-12-19,
+  12.5 km, 9 stations, `#cad300`, `Metro İstanbul`), and **Çerkezköy – Kapıkule / Edirne YHT**
+  (opened 2026-10-09/10, 131.8 km, both TCDD register line and YHT service).
+- **İstanbul funiculars & operators**: `"terminal"` added to `build_model.py:STOP_ROLES`,
+  restoring **Tünel (F2)** (`m13313681`, `İETT`; F1 `m13313680` was already present as
+  `kind=funicular`, `minzoom=10`). `tr_register.py:fix_route_tags` fills blank OSM operator tags
+  on **T1, T3, T4, T5, F3** (`Metro İstanbul`) and **T6** (`TCDD Taşımacılık`), and strips a
+  stray combining dot on F2 (`\u0323İETT` -> `İETT`).
+- **Eskişehir EsTram**: `tr_register.py:fix_route_tags` normalises all 9 lines (`1, 3, 4, 7, 8,
+  9, 10, 12, 36`) with operator `EsTram`, number-prefixed names, and official tr.wikipedia/EsTram
+  colours (fixing Tram 12 yellow -> `#66c266` light green). `rules/tr.py:extra_route_stops` snaps
+  nearby Eskişehir tram stops (`<= 45 m`, one vertex per contiguous pass on each track way) so
+  way-only lines (`1, 3, 8, 9, 36`) and partially mapped lines (`4, 10, 12`) carry all stops
+  without double-counting outbound/inbound parallel tracks.
+- **Zero-regression fixes**:
+  - Added `"Karaman-ulukışla Hızlı tren"` and `"Konya – Ulukışla demiryolu"` to `NAME_ALIAS` in
+    `tr_register.py`, healing the 3-way split on `Konya – Ulukışla yüksek standartlı demiryolu`.
+  - Bumped `ANCHOR_END_M` to 1400 m and suppressed wye-chord bypass junctions within 2.5 km of a
+    station a line already ends at (`junction_ends`), keeping `Eskişehir` on `Eskişehir-Konya
+    demiryolu` (`tbdaffb1904`).
+  - Cached the 9 temporarily `railway=disused` ways of Antalya T2 (`data/raw/tr/antalya_t2_suspended.json`,
+    temporarily suspended since July 2026 fire; tracks stay, replacement tender in early 2027)
+    and restored them in `tr_register.py:clip()`, keeping all 11 stops and 49 ride pairs intact.
+  - Allowed `Toros Ekspresi` (`1298494`, 18 blank-role stops + 2 `role=stop`) to use
+    `rules/tr.py:extra_route_stops` (`1 -> 19` sections, 789.7 km).
+  - `build_model.py:carry_line_station_aliases` now falls back to nearest surviving station along
+    a line's old sections for vanished junctions whose global alias landed on another line
+    (aliasing `Junction near Yayla` -> `Bilecik YHT` on `t61d79a0c8b`).
+- **Verification**: `157 lines, 1,465 stations, 27,625 route-km`; `ride_check.py`: **0 of 42,568**
+  live pairs unplaceable (`0.000%`).
