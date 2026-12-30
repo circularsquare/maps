@@ -176,7 +176,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} {waits:Anita's yes to R117's new sentence; final code in tree t7193, marks met} Where both stop, the slower line takes the passing track
+- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -408,7 +408,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} {waits:T-8314 on master (same chart file)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8447 [P2] {L:small-fixes} Quieter bus and cable car arrivals, monorail and maglev colors (taking, 2026-12-30, agent t8447)
+- T-8447 [P2] {L:small-fixes} Quieter bus and cable car arrivals, monorail and maglev colors
   - Context: Anita 12-30, with a picture of the mode buttons: cable car sound 'like 35% as loud', bus 'like 60%'; monorail 'a little lighter', it 'feels quite similar to rubber tyred', and 'shifted down like a px'; 'maglev can be a tad redder'. Her full words in the plan.
   - Goal: Bus arrivals play at 60% and cable cars at 35% of today; monorail reads apart from rubber-tired and sits 1 px lower; maglev is a little redder
 - T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game
