@@ -209,7 +209,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8482 [P2] {L:map-look} Travel time to here follows the mouse
+- T-8482 [P2] {L:map-look} Travel time to here follows the mouse (taking, 2026-12-30, agent t8482)
   - Context: Anita 12-30: button right of the pencil; the legend 'is like completely a different style from every other panel', make it match, bottom left like the track one; 'it shouldnt require a click, it shoud just show stuff from where you hover, like the track isochrone tool'. Picture: scratch/orchestrator/isochrone-legend.png. Why it did nothing: notes/diag-asia-bubbles-2026-12-30.md.
   - Goal: With Travel time to here on, moving the mouse over the map shows travel times to that spot, with a legend at the bottom left in the game's style
 - T-8483 [P2] {L:map-look} {after:T-8482} The map says when a city in view is deactivated
@@ -387,13 +387,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m
+- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m (taking, 2026-12-30, agent t8468)
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
 - T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks (taking, 2026-12-30, agent t8476)
   - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
   - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
-- T-8479 [P3] {L:track-rework} A click at the track's end joins the station there
+- T-8479 [P3] {L:track-rework} A click at the track's end joins the station there (taking, 2026-12-30, agent t8479)
   - Context: Found on Anita's Mumbai save 12-30. On a quad, a click for the other two tracks near the track's end slides to the station already there and makes a second one on the same spot. A click right on it joins it (E15). stations.rs resolve_place looks for a station to join before it slides, not after.
   - Goal: A station click that slides onto a station at the track's end adds platforms to that station
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
@@ -434,7 +434,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing
   - Context: 12-30: cloud A ran the full Rust tests on the exact commit, and finish ran them here again (20 minutes, 2 cores). A command of master_tests.py for the orchestrator only: commit, counts; refused unless the commit is on origin on a claude/ branch. The cloud must run Rust 1.99.0 as we do.
   - Goal: A landing whose sim/ passed at a cloud builder makes no second full run, and the record says who ran it
-- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds (taking, 2026-12-30, agent t8460)
+- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
   - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Plan: notes/T-8460-plan.md, Astra, Opus review.
   - Goal: A waypoint clicked or dragged on a stopped line is in place after at most two searches
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
@@ -443,15 +443,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
   - Context: Seen 12-30 on 8800 at 390 px: in the line list, the Name and City columns overlap and names are cut to one character.
   - Goal: On a phone, line names can be read in the line list and no columns overlap
-- T-8478 [P2] {L:small-fixes} The Modes window fits and has fewer headers (taking, 2026-12-30, agent t8478)
-  - Context: Anita 12-30, on 8800: the scroll bar cuts off the rightmost column; 'abbreviate trains per hour to tph'; no headers Speed and capacity, Cost, Track; no 'Against the other modes' key; Track per km and Station on the line of Running cost; 'how does this look for color blind people? maybe slightly different colormap'. ModesSheet.tsx, modeFigures.ts.
-  - Goal: Every column of the Modes window shows on her window, its headers take two lines, and best and worst differ for color blind players
-- T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
+- T-8481 [P2] {L:small-fixes} A station building can have up to 200 points (taking, 2026-12-30, agent t8481)
   - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
   - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
-- T-8466 [P1] {L:timetables} A player's Korea save crashes when it opens (taking, 2026-12-30, agent t8466)
+- T-8466 [P1] {L:timetables} A player's Korea save crashes when it opens
   - Context: Since T-8314 (218241a4a), on master and 8800, not live. build_run in service/build.rs reads the stop time from cycle.exact[r][i], likely empty for one direction of some lines. The held Korea save (gloomilktea, day 1737) crashed twice out of two; the morning WASM of 12-30 opens it.
   - Goal: Every held save opens, and a line without a stop list for a direction can't crash the game
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number
+  - Context: Anita 12-30, keeping first come, first served: a cut line says 'Was 6 min' with a button to set it back, red when it is at the most its track fits, the same for headway and number of trains. Players 12-30: headways change by themselves, also on weekends only, perhaps while trips calculate. Comparison: notes/train-assignment-2026-12-30.md.
+  - Goal: Nobody's number changes without saying so, and one click sets it back
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
@@ -527,7 +527,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-8246 [P3] {L:world-rebuild} Drives with no road path come out 7% too long
   - Context: Opus, reading T-6852's docs: pipeline/routes.py:799,848-849,917 stores 1.3 for a pair with no road path, and drive_factor (sim/src/demand/kernel.rs:628) multiplies by 1.3 / 1.210 again, so about 1.40 of the straight line. Islands and far pairs without a road. Storing 1.210 for these pairs mends it with the next route build.
   - Goal: A pair without a road path is driven at 1.3 times the straight line.
-- T-8477 [P1] {L:world-rebuild} Zones just outside their simplified outline keep their jobs (taking, 2026-12-30, agent t8477)
+- T-8477 [P1] {L:world-rebuild} Zones just outside their simplified outline keep their jobs
   - Context: The denser centers run drops a pack cell that lies a few metres outside the shipped, simplified outline, so its jobs become 0 and the whole country group is refused. Taiwan was (Tainan); about 21 more zones would stop Pakistan, Myanmar, Turkey, Spain and others. Must land before the next part of the run.
   - Goal: Every cell a pack already has counts as inside when jobs are redrawn, so no group is refused for an empty cell.
 Also T-1114's pipeline G (the nocar layer), in Code health.

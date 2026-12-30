@@ -1,1 +1,41 @@
-[]
+[
+  {
+    "id": "a-2026-12-30-31",
+    "title": "Anything missing from 0.6",
+    "text": "0.6 so far is the new modes, the new long trips, terminals, Exact timetables, achievements and hats, friends, and the real networks. Is there anything you already know has to be in it that isn't in that list?",
+    "since": "2026-12-30",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-34",
+    "title": "Passenger counts for 500 small airports",
+    "text": "Can I ask Wikidata (query.wikidata.org, free) for the passenger counts of about 500 more small airports: 383 around the world and 113 in Canada? It is well under 1 MB and takes under a minute. Your yes on 12-29 was for about 1,500 medium and large ones; the list left out small airports with scheduled flights. Without the answer the big data run for denser city centers can't do Indonesia and Timor-Leste, and other countries with such airports stop the same way. Where Wikidata has no number, the game keeps its usual estimate. My pick: yes. (First asked by the world data session before this one, 12-30 01:29.)",
+    "since": "2026-12-30",
+    "by": "world",
+    "role": "world"
+  },
+  {
+    "id": "a-2026-12-30-35",
+    "title": "Drop: old games' trains turning past the last stop",
+    "text": "T-8277. In older games, on 27 of 869 lines counted, trains run 50 to 225 m past the last station before they turn back, usually 65 to 105 s more per round trip. New games don't do it, and changing any stop on the line cures it. Drop it, or build a note in the line panel with a button that looks for a crossover? Recommended: drop.",
+    "since": "2026-12-30",
+    "by": "track lead"
+  },
+  {
+    "id": "a-2026-12-30-37",
+    "title": "Exact opens on a stop with a stop time box",
+    "text": "In Exact, should the schedule window open on the second stop instead of the first, on lines with stops in between? The Stop time boxes would then show at once. Today it opens on the first stop, where trains turn back, and that one has no box. No new text. Lines with only two stops still show no box. I'd say yes.",
+    "since": "2026-12-30",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-40",
+    "title": "Rubber-tired metros in real networks",
+    "text": "In real networks, should metros that run on rubber tires in real life get the game's rubber-tired trains and track? Metro lines will start as Metro instead of plain Train. The map data only says \"metro\", so rubber-tired ones need a short list by hand, which we'd check against sources first: Montreal, Sapporo, most of Mexico City, some lines in Paris and Santiago. Until you say yes they start as ordinary metro. My pick: yes, with the checked list.",
+    "since": "2026-12-30",
+    "by": "world",
+    "role": "world"
+  }
+]
