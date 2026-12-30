@@ -44,11 +44,11 @@ unfinished features players don't get.
    bring over master's fix if one exists.
 2. Before smoke, start both checks early in the background from the maps root on the release commit on master.
    Run `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (about 8 minutes) alongside
-   `node trainworld/checks/held-saves.mjs` (all 40 saves, about 10 minutes). Use the main tree's WASM.
+   `node trainworld/checks/held-saves.mjs` (all held saves, about 10 minutes). Use the main tree's WASM.
    Run `node trainworld/checks/agent-tree.mjs wasm` first if a rebuild is owed.
    Both checks block publish. File a fix task for a failure. For an approved change, use
    `node trainworld/checks/held-saves.mjs pin --wasm trainworld/app/src/wasm/track` with
-   `--lines`, `--stopped`, `--stop-count` or `--rail-loss` and `--why` as in [landing](landing.md), then rerun the full check.
+   `--lines`, `--stopped`, `--stop-count`, `--fewer-trains <save> <id>` or `--rail-loss` and `--why` as in [landing](landing.md), then rerun the full check.
    Before release, manually review `node trainworld/checks/held-saves.mjs --detours --against artifacts/trainworld/detours/<previous-commit>.json` (omit `--against` for the first baseline). This review does not block publish.
 3. Release fixes after the cut (wording, translations, changelog) land on a short-lived release branch at the tested commit, built on that
    commit's freeze, merged back to master right after the deploy, so world data's syncs to master don't move it. Build it in its own worktree

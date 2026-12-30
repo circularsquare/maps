@@ -1,13 +1,16 @@
-// Save conversions and repairs must preserve rail length and running routes, and leave no diagonal links, on every held save.
+// Save conversions and repairs must preserve rail, running routes and peak service, and leave no diagonal links.
 // node trainworld/checks/held-saves.mjs [--landing] [--new <track WASM directory>] [--root <held folder>]
 // node trainworld/checks/held-saves.mjs --detours [--against <previous JSON>] [--out <folder>] [--new <track WASM directory>]
 // pin --wasm <dir> --why "<answer>" (--rail | --all | --lines <save>:<ids> | --stopped <save>:<ids> | [--add <file.save>] [--add-list <json> --from <folder>])
 // pin --wasm <dir> (--rail-loss <save> --why "<answer>")...
 // pin --wasm <dir> --why "<answer>" --stop-count <save>:<id>
+// pin --wasm <dir> --why "<answer>" --tph  (fill missing peak rates from master)
+// pin --wasm <dir> (--fewer-trains <save> <id> --why "<answer>")... (combine approvals when several failures affect a save)
 // The reference holds the routes from before T-6551 plus the approved changes in its pin history. Approve only what Anita or a decision covers.
 // A landing takes the approvals on `agent-tree.mjs finish`, one save per flag, each with --why "<decision and reason>":
 //   --pin "<held.save>:<id,id,...>"      a changed route: only running lines whose stop count didn't change
 //   --stop-count "<held.save>:<id>"      one running line's changed stop count, pinned with its route as it is now
+//   --fewer-trains "<held.save>" <id>    only that line's lower peak rate
 //   --stopped "<held.save>:<id,id,...>"  a line whose only failure is `stopped`: it leaves the reference
 //   --rail-loss "<held.save>"            a loss over 1 m: updates only that save's rail total
 // Any other failure still blocks. The landing rechecks the verdict under its lock and writes approvals after master moves.
@@ -89,7 +92,9 @@ function routes(api, v, { LINE_COL: col, LINE_INFO_STRIDE, LINE_STROKE }, [, str
     const id = info[i + col.id];
     // A train allocation can change independently of whether the line still works.
     if (!info[i + col.ok] || info[i + col.broken]) continue;
-    lines[id] = { name: api.line_name(id), stops: api.line_stops(id).length, length: tenth(info[i + col.length]), runs: [[], []] };
+    const tph = info[i + col.tph];
+    if (!Number.isFinite(tph) || tph < 0) throw new Error('Invalid peak rate for L' + id);
+    lines[id] = { name: api.line_name(id), stops: api.line_stops(id).length, length: tenth(info[i + col.length]), tph, runs: [[], []] };
   }
   const start = 1 + v[0] * stride;
   for (let i = 1; i < start; i += stride) {
@@ -173,6 +178,9 @@ export function compare(old, lines, railMetres, leads = { count: 0, nodes: [] },
     const after = lines[id], reasons = [];
     if (!after) reasons.push('stopped');
     else {
+      if (before.tph != null && after.tph < before.tph * 0.98) {
+        failures.push({ id, name: before.name, tph: after.tph, reasons: ['trains an hour ' + tenth(before.tph) + ' -> ' + tenth(after.tph)] });
+      }
       if (before.stops !== after.stops) reasons.push('stops ' + before.stops + ' -> ' + after.stops);
       if (Math.abs(before.length - after.length) > toleranceMetres) reasons.push('length ' + before.length + ' -> ' + after.length + ' m');
       for (const [run, a] of before.runs.entries()) {
@@ -273,6 +281,14 @@ export function acceptedRoutes(before, after, ids, newCount = false) {
   return lines;
 }
 
+export function fillPeakRates(save, before, after) {
+  for (const [id, line] of Object.entries(before)) {
+    if (line.tph != null) continue;
+    if (!after[id]) throw new Error(save + ' L' + id + ' stopped while pinning peak rates');
+    line.tph = after[id].tph;
+  }
+}
+
 async function run(names, saves, folder, wasm, pin, after) {
   const n = corePlan()?.n ?? 3;
   const { isMercTrack, MERC_FRAME_KIND, ...layout } = await loadSaveLayout();
@@ -293,6 +309,7 @@ async function run(names, saves, folder, wasm, pin, after) {
       if (result.error) failures.push({ save, reasons: ['save no longer loads: ' + result.error] });
       else if (after) after[save] = { sha1: old.sha1, lines: result };
       else if (pin?.lines) old.lines = acceptedRoutes(old.lines, result.lines, pin.lines);
+      else if (pin?.tph) fillPeakRates(save, old.lines, result.lines);
       else if (pin) Object.assign(old, result);
       else for (const failure of result) failures.push({ save, ...failure });
       active.delete(save);
@@ -332,7 +349,7 @@ export function checkPinSource(wasm) {
   const file = join(wasm, 'sim_bg.wasm');
   for (const path of [realpathSync(wasm), realpathSync(file)]) {
     if (path.toLowerCase().split(sep).includes('.tw-trees')) {
-      throw new Error('Tree WASM can only be pinned by agent-tree.mjs finish <tree> ... (--pin|--stopped "<save>:<ids>", --stop-count "<save>:<id>" or --rail-loss "<save>") --why "<decision and reason>"');
+      throw new Error('Tree WASM can only be pinned by agent-tree.mjs finish <tree> ... (' + approvalFlags.join('|') + ') with --why "<decision and reason>"');
     }
   }
 }
@@ -340,6 +357,7 @@ export function checkPinSource(wasm) {
 const heldRoot = () => join(maps(), 'artifacts/trainworld/held-saves');
 // Cover the loader's level bands with short saves that still have running lines.
 export const LANDING = [
+  'player-typical.save',
   'trainsworld-game-day-212.save',
   'trainsworld-new-york-day-1.save',
   'trainsworld-helsinki-day-5.save',
@@ -368,18 +386,21 @@ function publish(root, wasm, hash, ref, approvals) {
 }
 
 // The field each approval flag's line ids are kept under, in a parsed approval and the reference's pin history.
-const lineFields = { '--pin': 'lines', '--stopped': 'stopped', '--stop-count': 'stopCount' };
+const lineFields = { '--pin': 'lines', '--stopped': 'stopped', '--stop-count': 'stopCount', '--fewer-trains': 'fewerTrains' };
+export const approvalFlags = [...Object.keys(lineFields), '--rail-loss'];
 
 export function parseLines(value, flag = '--pin') {
   const match = /^([^:]+):(\d+(?:,\d+)*)$/.exec(value);
   if (!match) throw new Error('Expected <held save>:<id,id,...>');
   const lines = match[2].split(',');
   if (new Set(lines).size !== lines.length) throw new Error('Duplicate line id in ' + value);
-  if (flag === '--stop-count' && lines.length > 1) throw new Error('Expected one line: <held save>:<id>');
+  if ((flag === '--stop-count' || flag === '--fewer-trains') && lines.length > 1) throw new Error('Expected one line: <held save>:<id>');
   return { saves: [match[1]], [lineFields[flag]]: lines };
 }
 
-export function parseApproval(flag, value, whyFlag, reason) {
+export function parseApproval(flag, value, ...rest) {
+  if (flag === '--fewer-trains') value += ':' + rest.shift();
+  const [whyFlag, reason] = rest;
   const why = reason?.trim();
   if (whyFlag !== '--why' || !why || why.startsWith('--')) throw new Error('Expected --why "<decision and reason>"');
   if (flag === '--rail-loss') {
@@ -391,9 +412,13 @@ export function parseApproval(flag, value, whyFlag, reason) {
 
 export function approveFailures(saves, failures, pins, finish) {
   const pending = new Map();
-  for (const { save, id, route, reasons, railMetres } of failures) {
-    if (!pending.has(save)) pending.set(save, { lines: { '--pin': {}, '--stop-count': {}, '--stopped': {} } });
+  for (const { save, id, route, reasons, railMetres, tph } of failures) {
+    if (!pending.has(save)) pending.set(save, { lines: Object.fromEntries(Object.keys(lineFields).map(flag => [flag, {}])) });
     const changes = pending.get(save);
+    if (id != null && Number.isFinite(tph)) {
+      changes.lines['--fewer-trains'][id] = { tph };
+      continue;
+    }
     const loss = Number.isFinite(railMetres) && railMetres >= 0 && saves[save] && railLossReason(saves[save], railMetres);
     if (id == null && loss && reasons?.length === 1 && reasons[0] === loss) {
       changes.railMetres = railMetres;
@@ -425,7 +450,10 @@ export function approveFailures(saves, failures, pins, finish) {
       if (!remaining?.[id] || !before?.[id]) throw new Error('No matching failure for ' + flag + ' ' + save + ':' + id);
     }
     if (flag === '--stopped') for (const id of ids) delete before[id];
-    else {
+    else if (flag === '--fewer-trains') {
+      if (!why?.trim()) throw new Error('Fewer trains needs --why');
+      for (const id of ids) before[id] = { ...before[id], tph: remaining[id].tph };
+    } else {
       const after = Object.fromEntries(ids.map(id => [id, remaining[id].route]));
       saves[save].lines = acceptedRoutes(before, after, ids, flag === '--stop-count');
       if (flag === '--stop-count') for (const id of ids) {
@@ -436,12 +464,13 @@ export function approveFailures(saves, failures, pins, finish) {
   }
   const quote = s => /^[\w-]+$/.test(s) ? s : "'" + s.replaceAll("'", "''") + "'";
   const flags = [];
-  const suggest = (flag, value) => flags.push(flag, value, '--why', '<decision and reason>');
+  const suggest = (...args) => flags.push(...args, '--why', '<decision and reason>');
   for (const [save, changes] of pending) {
     if (changes.railMetres != null) suggest('--rail-loss', save);
     for (const [flag, lines] of Object.entries(changes.lines)) {
       const ids = Object.keys(lines);
-      if (flag === '--stop-count') for (const id of ids) suggest(flag, save + ':' + id);
+      if (flag === '--fewer-trains') for (const id of ids) suggest(flag, save, id);
+      else if (flag === '--stop-count') for (const id of ids) suggest(flag, save + ':' + id);
       else if (ids.length) suggest(flag, save + ':' + ids.join(','));
     }
   }
@@ -469,35 +498,32 @@ export function preparePins(dir, pins, finish, output, requireLanding, set = 'al
   };
 }
 
-function parseRailLosses(tokens) {
-  const pairs = tokens.filter(t => t.name === 'rail-loss' || t.name === 'why');
-  const pins = [];
-  for (let i = 0; i < pairs.length; i += 2) {
-    if (pairs[i].name !== 'rail-loss') throw new Error('Expected --rail-loss <save> before --why');
-    pins.push(parseApproval('--rail-loss', pairs[i].value, pairs[i + 1]?.rawName, pairs[i + 1]?.value));
-  }
-  return pins;
-}
-
 export function parseHeldArgs(argv) {
   const string = { type: 'string' }, multiple = { ...string, multiple: true, default: [] };
   const { values: args, positionals, tokens } = parseArgs({ args: argv, allowPositionals: true, tokens: true, options: {
-    'rail-loss': multiple, landing: { type: 'boolean' }, detours: { type: 'boolean' }, against: string, out: string,
+    'rail-loss': string, 'fewer-trains': string, tph: { type: 'boolean' }, landing: { type: 'boolean' }, detours: { type: 'boolean' }, against: string, out: string,
     root: string, new: string, wasm: string, why: string, lines: string, stopped: string, 'stop-count': string, all: { type: 'boolean' }, rail: { type: 'boolean' }, add: multiple, 'add-list': multiple, from: multiple,
   } });
   const pin = positionals[0] === 'pin';
   if (args.detours && (pin || args.landing)) throw new Error('--detours requires all saves without pinning');
   if (!args.detours && (args.against != null || args.out != null)) throw new Error('--against and --out require --detours');
   if (pin && args.landing) throw new Error('pin cannot be combined with --landing');
-  const modes = [args.all, args.rail, args['rail-loss'].length, args.lines != null, args.stopped != null, args['stop-count'] != null, args.add.length || args['add-list'].length].filter(Boolean);
-  if (positionals.length !== Number(pin) || modes.length !== Number(pin) ||
+  const requests = tokens.filter(t => approvalFlags.includes(t.rawName));
+  const fewer = requests.filter(t => t.name === 'fewer-trains').length;
+  const modes = [args.all, args.rail, args.tph, requests.length, args.lines != null, args.add.length || args['add-list'].length].filter(Boolean);
+  if (positionals.length !== Number(pin) + fewer || modes.length !== Number(pin) ||
       (pin ? !args.wasm || !args.why?.trim() || args.new : args.wasm || args.why)) {
-    throw new Error('Expected [--new <dir>] or pin --wasm <dir> --why <reason> with --rail, --rail-loss, --all, --lines, --stopped, --stop-count or additions');
+    throw new Error('Expected [--new <dir>] or pin --wasm <dir> --why <reason> with --rail, --rail-loss, --tph, --fewer-trains, --all, --lines, --stopped, --stop-count or additions');
   }
-  const reviews = args['rail-loss'].length ? parseRailLosses(tokens) : [];
-  for (const name of ['stopped', 'stop-count']) {
-    if (args[name] != null) reviews.push(parseApproval('--' + name, args[name], '--why', args.why));
-  }
+  const reasons = tokens.filter(t => t.name === 'why');
+  if (requests.length && requests.length !== reasons.length) throw new Error('Each approval needs one --why');
+  const reviews = requests.map((t, i) => {
+    const ids = t.name === 'fewer-trains' ? [argv[t.index + (t.inlineValue ? 1 : 2)]] : [];
+    const why = reasons[i];
+    if ((requests.length > 1 || t.name === 'rail-loss') &&
+        (why.index < t.index || why.index > requests[i + 1]?.index)) throw new Error('Expected --why after each approval');
+    return parseApproval(t.rawName, t.value, ...ids, why.rawName, why.value);
+  });
   return { args, pin, reviews };
 }
 
@@ -580,7 +606,11 @@ async function main() {
   const files = [...args['add-list'].flatMap((list, i) => JSON.parse(readFileSync(list)).map(f => join(args.from[i], f))), ...args.add];
   let names = args.landing ? LANDING : Object.keys(saves), approval = {};
   const missing = names.filter(name => saves[name]?.railMetres == null);
-  if (args.rail) {
+  if (args.tph) {
+    names = names.filter(name => Object.values(saves[name].lines).some(line => line.tph == null));
+    if (!names.length) return console.log('No missing peak rates');
+    approval = { tph: true };
+  } else if (args.rail) {
     if (!missing.length) return console.log('No missing rail totals');
     names = missing;
     approval = { rail: true };

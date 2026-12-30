@@ -82,7 +82,9 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   Anita waits for never wait. No tree in a group can use `--skip-checks`; send each tree's approvals with it. A failed tree is set aside: read the final failures even when
   others landed. After publication, `finish` prints what is left to do (missing ledger rows, parked changelogs, WASM, removals); a tree
   that gained edits is kept and named: look before removing it.
-- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing`; release prep checks all 40. A refusal lists the losses,
+- Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` including the typical save. Release prep checks all held saves.
+  A drop of more than 2% in peak trains an hour needs its own approval per line, even alongside a route change.
+  Use `--fewer-trains "<held.save>" <id> --why "<decision and reason>"`. A refusal lists the losses,
   the lines and the verdict file, and prints the command to approve specific routes (`--pin`, `--stopped`, `--rail-loss`, each with
   `--why "<decision and reason>"`; one save per flag) or one line's changed stop count (`--stop-count`, one line per flag). Compare with `--new <main tree's app/src/wasm/track>` to see whether master already
   fails. Approve only what Anita or a decision covers; `--all` only when she approves replacing the whole reference. Every flag: the

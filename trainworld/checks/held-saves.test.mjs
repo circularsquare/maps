@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acceptedRoutes, approveFailures, checkPinSource, compare, compareDetours, loadSaveLayout, parseApproval, parseHeldArgs, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
+import { acceptedRoutes, approveFailures, checkPinSource, compare, compareDetours, fillPeakRates, LANDING, loadSaveLayout, parseApproval, parseHeldArgs, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
 
 test('detours match the same directed hop on the same line and save, preserving repeat visits', () => {
   const hop = (from, to, extraKm) => ({ from, to, extraKm });
@@ -26,6 +26,51 @@ test('detours are separate from landing and pinning', () => {
   assert.throws(() => parseHeldArgs(['--against', 'old.json']), /require --detours/);
   assert.throws(() => parseHeldArgs(['--detours', '--landing']), /all saves/);
   assert.throws(() => parseHeldArgs(['pin', '--detours']), /without pinning/);
+});
+
+test('pin --tph fills only missing rates on existing reference lines', () => {
+  const args = ['pin', '--wasm', 'main', '--why', 'initial rates', '--tph'];
+  assert.equal(parseHeldArgs(args).args.tph, true);
+  assert.throws(() => parseHeldArgs([...args, '--all']), /Expected/);
+  const lines = { 1: { stops: 3 }, 2: { tph: 20 } };
+  fillPeakRates('A', lines, { 1: { stops: 4, tph: 10 }, 2: { tph: 15 }, 3: { tph: 5 } });
+  assert.deepEqual(lines, { 1: { stops: 3, tph: 10 }, 2: { tph: 20 } });
+  assert.throws(() => fillPeakRates('A', { 1: {} }, {}), /L1 stopped/);
+});
+
+test('25 peak trains an hour may fall to 24.5 but not 15', () => {
+  const line = { stops: 3, length: 700, runs: [[], []], tph: 25 };
+  const check = tph => compare({ lines: { 5: line } }, { 5: { ...line, tph } });
+  assert.deepEqual(check(24.5), []);
+  assert.deepEqual(check(15).map(f => f.reasons), [['trains an hour 25 -> 15']]);
+});
+
+test('typical L48 lost peak service without changing route', () => {
+  const save = 'player-typical.save', line = { name: 'A', stops: 3, length: 700, runs: [[], []] };
+  assert.ok(LANDING.includes(save));
+  const old = { lines: { 48: { ...line, tph: 24.6 } } };
+  const check = (tph, extra) => compare(old, { 48: { ...line, tph, ...extra } }).map(f => ({ save, ...f }));
+  for (const rate of [0.98, 0.99, 1.1]) assert.deepEqual(check(24.6 * rate), []);
+  assert.deepEqual(compare({ lines: { 48: line } }, { 48: { ...line, tph: 15 } }), []);
+  assert.deepEqual(check(15)[0].reasons, ['trains an hour 24.6 -> 15']);
+  const args = ['--fewer-trains', save, '48', '--why', 'approved service change'];
+  const pin = parseApproval(...args);
+  assert.deepEqual(parseHeldArgs(['pin', '--wasm', 'main', ...args]).reviews, [pin]);
+  assert.throws(() => parseApproval(...args.slice(0, 3)), /--why/);
+  assert.throws(() => parseApproval('--fewer-trains', save, '48,49', '--why', 'both'), /one line/);
+  const review = (failures, pins) => {
+    const saves = { [save]: structuredClone(old) };
+    approveFailures(saves, failures, pins, ['tree']);
+    return saves[save].lines[48];
+  };
+  assert.throws(() => review(check(15), []), /--fewer-trains 'player-typical.save' 48 --why/);
+  assert.deepEqual(review(check(15), [pin]), { ...line, tph: 15 });
+  const both = check(15, { length: 800 }), route = parseLines(save + ':48');
+  assert.throws(() => review(both, [route]), /--fewer-trains/);
+  assert.throws(() => review(both, [pin]), /--pin/);
+  assert.deepEqual(review(both, [pin, route]), { ...line, length: 800, tph: 15 });
+  const mixed = parseHeldArgs(['pin', '--wasm', 'main', ...args, '--stop-count', save + ':48', '--why', 'new stop']);
+  assert.deepEqual(review(check(15, { stops: 4 }), mixed.reviews), { ...line, stops: 4, tph: 15 });
 });
 
 test('Polska day 15922 lost passing track without changing running routes', () => {
