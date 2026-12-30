@@ -1,5 +1,7 @@
 # Interface sounds
 
+**Call made mid-build, 12-29 20:40 (orchestrator, to t8224):** Review: trainworld/notes/T-8224-review.md in the main copy (Neon, FIX 2). Fix both. 1: dragging a settings slider or a color picker is silent and ticks once on release (onChange); the value still applies while dragging as today. Same for any other slider that calls a sound per step (fares, top speed): look and say. 2: the fares step that follows linking a station plays nothing of its own (silent), its undo unchanged. Then typecheck, buildSound.test.ts, gates. The game run stays under Left: the look agent does it after landing prep. No WASM build.
+
 **What to build (12-29, after Neon's check; where the table or "Routing" below differ, this holds).**
 
 Anita: "most ui things should have a sound response"; "generally click sound for changing stuff in the world, pop for changing trains and how stuff runs in the world, new little tick mostly for changing settings. our existing soudns prob dont follow that perfectly, no need to conform super strictly"; "adjusting fares myabe use the tick"; "making a new line should have a pop sound. and enabling/disabling a mode of transport"; delete is the track click 4 semitones lower.
