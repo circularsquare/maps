@@ -1241,6 +1241,8 @@ the schematic. Drawings cost nothing and have no effect on service. [T-3654]
 
 ## Picking
 
+The cursor, bubble tag and track tag share one pick per mouse move at the same point with the same train visibility.
+
 Track not built yet that a pending move bends is drawn, marked and picked only at its planned place (T-7546,
 `workers/clockMain.ts` `readPlan`); constructed track at both, the planned one in blueprint blue.
 Clicks reach only what is drawn on top [T-486]: a click never acts on something drawn beneath

@@ -48,13 +48,19 @@ const SCRATCH = new Float64Array(6);
 // Only synchronous hover readers may give an incomplete answer while the grid builds.
 let hover: "ready" | "pending" | null = null;
 
-export function hoverOnly<T>(fn: () => T): T {
+let hoverMove: Event | undefined;
+let lastPick: { move: Event; ov: Overlay; px: number; py: number; trainsShown: boolean; sel: Selection } | undefined;
+
+export function hoverOnly<T>(fn: () => T, move?: Event): T {
   const previous = hover;
+  const previousMove = hoverMove;
+  hoverMove = move;
   hover ??= "ready";
   try {
     return fn();
   } finally {
     hover = previous;
+    hoverMove = previousMove;
   }
 }
 
@@ -456,7 +462,10 @@ function cycleShared(ov: Overlay, n: NetworkBuffers, px: number, py: number, slo
 export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, current: Selection = null, chooseShared = false, size?: (num: number, seg: number) => number, narrows?: (edge: number) => boolean): Selection {
   // Only the live map can show track before its state has arrived.
   if (ov === live.overlay && ov.renderer.netVersion < 0) return null;
+  const move = !current && !chooseShared && !size && !narrows && cacheableHover() && hoverMove;
+  if (move && lastPick?.move === move && lastPick.ov === ov && lastPick.px === px && lastPick.py === py && lastPick.trainsShown === trainsShown) return lastPick.sel;
   const sel = pickHere(ov, px, py, trainsShown, current, chooseShared, size, narrows);
+  if (move && cacheableHover()) lastPick = { move, ov, px, py, trainsShown, sel };
   if (chooseShared) noteTrackClick(ov, px, py, sel?.kind === "track" ? sel.edge : -1);
   return sel;
 }

@@ -65,7 +65,7 @@ import { StationLabels } from "./map/stationLabels";
 import { stationIndexOf } from "./map/networkEval";
 import { cityOverview } from "./map/intercityView";
 import { msaaHere, Overlay } from "./map/overlay";
-import { badgeAt, cacheableHover, carryGrids, hoverOnly, pick } from "./map/pick";
+import { badgeAt, carryGrids, hoverOnly, pick } from "./map/pick";
 import { directionClick, directionTargetAt } from "./map/directionClicks";
 import { floorAt } from "./map/buildingFloors";
 import { carryEdgeGrid } from "./map/snapIndex";
@@ -579,17 +579,11 @@ const buildAbove = (x: number, y: number) => isBuildTool(tool.peek()) && (tools.
 // picked over a demand bubble drawn above it, for clicks and hovers alike; a bubble keeps its wider
 // reach (MIN_PICK_PX, bubblePad) only where none of those is near; so is a badge, a bus stop or a junction's mark (T-6167)
 const NET_FIRST = new Set(["line", "station", "train"]);
-let netFirstAt = { x: NaN, y: NaN, t: 0, hit: false };
 const netFirst = (x: number, y: number) => {
   if (tool.peek() !== "select" || linking.peek() !== null) return false;
   // T-1550: with the zone bubbles drawn (zoom 8.5 and below, `OVERVIEW_ZOOM`) the lines are a few pixels across them and a bubble is the target
   if (cityOverview.peek()) return false;
-  // a pointer move asks this several times (the tag, the cursor, the track tag): one pick serves them
-  const t = performance.now();
-  if (cacheableHover() && netFirstAt.x === x && netFirstAt.y === y && t - netFirstAt.t < 8) return netFirstAt.hit;
-  const hit = NET_FIRST.has(pick(overlay, x, y, display.peek().trains && !onMark(x, y))?.kind ?? "") || !!badgeAt(overlay, x, y);
-  if (cacheableHover()) netFirstAt = { x, y, t, hit };
-  return hit;
+  return NET_FIRST.has(pick(overlay, x, y, display.peek().trains && !onMark(x, y))?.kind ?? "") || !!badgeAt(overlay, x, y);
 };
 hoverAbove.at = (x, y) => onMark(x, y) || !!routeMarks.hoverAt(x, y) || buildAbove(x, y) || netFirst(x, y) || !!prevAbove?.(x, y);
 effect(() => {
@@ -874,7 +868,7 @@ for (const k of ["keydown", "keyup"] as const) window.addEventListener(k, (e) =>
 }, true);
 window.addEventListener("blur", () => modifierMove());
 document.addEventListener("mouseleave", () => modifierMove());
-const hoverMap = (e: MapMouseEvent) => hoverOnly(() => {
+const hoverMap = (e: MapMouseEvent, move?: Event) => hoverOnly(() => {
   if (e.originalEvent.buttons) return; // dragging the map: no hover
   if (touchInput.peek()) return; // the mouse events a browser makes of a tap (T-1260)
   tools.hoverMouse = e.originalEvent;
@@ -911,8 +905,8 @@ const hoverMap = (e: MapMouseEvent) => hoverOnly(() => {
   const cur = linking.peek() !== null ? (linkTarget(pick(overlay, e.point.x, e.point.y, false)?.kind) ? "pointer" : "crosshair") : nodeDrag.hit(e.point.x, e.point.y) ? "grab" : demandHover?.(e.point.x, e.point.y) ? "pointer" : pick(overlay, e.point.x, e.point.y, display.peek().trains) ? "pointer" : "";
   // (written only when it changes: a style write each mouse move costs a restyle)
   if (map.getCanvas().style.cursor !== cur) map.getCanvas().style.cursor = cur;
-});
-map.on("mousemove", hoverMap);
+}, move);
+map.on("mousemove", (e) => hoverMap(e, e.originalEvent));
 // The focused control's own keys stay with it: all of them in a text field, the arrows, Enter and
 // Space in a select (game/keys.ts, T-183, the same rule as the search box's "/").
 releaseSelectsAfterMousePick();

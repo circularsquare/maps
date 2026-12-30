@@ -493,12 +493,12 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
     placeMapTag(tag, box, px, py, isBuildTool(tool.peek()), rect ?? undefined);
     shown = true;
   };
-  const update = () => hoverOnly(() => {
+  const update = (move?: Event) => hoverOnly(() => {
     if (!at) return hide();
     const t = timed("hover.track", () => tipAt(at![0], at![1]));
     if (t) show(t, at[0], at[1]);
     else hide();
-  });
+  }, move);
 
   // On the container, not MapLibre's events: capacity tags and handles are DOM targets above the
   // canvas that MapLibre does not hear, and they must hide the tag too.
@@ -519,7 +519,7 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
       return hide();
     }
     at = [px, py];
-    update();
+    update(e);
   });
   box.addEventListener("mousedown", () => hide());
   box.addEventListener("mouseleave", () => {
