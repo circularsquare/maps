@@ -29,7 +29,7 @@ Order step 1 of `notes/platforms-per-line-design.md`. Read-only plan, 2026-12-28
 - **60 s, two side by side at a Terminal, one elsewhere:** as designed. **Nothing with Exact stops:** agreed. The player sets each stop there and clicks the second platform.
 
 ## Calls by the track lead, 12-29, on landing 4 (868a49351)
-- **Between its ends a normal line keeps the plain stop marker**, as built. Choosing a platform there takes Exact stops; platforms already picked stay. Circles everywhere would let one ordinary click make a stop one way. Counted
+- (True for landing 4 only: T-8169 adds circles there, 12-29 night.) **Between its ends a normal line keeps the plain stop marker**, as built. Choosing a platform there takes Exact stops; platforms already picked stay. Circles everywhere would let one ordinary click make a stop one way. Counted
   on 36 players' saves (`e218.mjs` in the lead's scratch folder): of 690 normal lines one has a platform picked partway along, 2 stops of the 485 where the station had another platform to choose.
 - **7 crossovers for four platforms, until landing 6:** fine, since 4 isn't published without 6.
 - **Taking a platform off is refused with automatic crossovers off: fine until landing 6, not after it.** R93 says a click on a lit platform takes it off. So landing 6 asks the same question when a platform is added: could the line

@@ -1,5 +1,13 @@
 # T-8169 plan: show and pick each line's platforms without a switch
 
+**Track lead, 12-29 night: build it as written, circles at the stops partway too.** Anita said yes to that (a-2026-12-28-40). My line of 12-29 that kept them to the ends is withdrawn: its reason was that one click would leave a stop served one way, and step 3 of landing 1 removes that. The count behind it was of picks made while the button was hidden.
+- **(a) A click on a lit circle partway takes the whole stop off:** right, and better than the two clicks she was told about. Shift click there does what it does on the marker today (one way, then both).
+- **(b) A stop with nothing to choose keeps its marker:** right.
+- **(c) Exact stops' turn back signs lose the arrow, the graying and the note:** right, trains there use the platform both ways.
+- **(d) Partway circles on normal lines get the graying and the note:** right, the same signs mean the same thing on every line.
+- **For the picture in landing 1's report:** a normal line at zoom 14.5 with three stops in view, one with a choice and two without. If the change from marker to circles is confusing there, tell me before it lands.
+
+
 Read on master (15dda7a96, landings 3 to 5 of T-7911 in) on 12-29; nothing was run. **Worth doing.** Two landings.
 
 **Design and landing 4 disagree on one thing: stops partway along a normal line.** Anita's yes (a-2026-12-28-40, point 1) was to platforms at every station the line stops at. On 12-29 the track
