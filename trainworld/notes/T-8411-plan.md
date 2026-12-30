@@ -30,7 +30,18 @@ Rust: the demand tests by filter after each step, `agent_cargo.py check`, then W
 ## Docs
 docs/code-map.md only if it names a moved file.
 
+## After the check (this wins over the steps)
+From T-8411-check.md (simplest, pass with fixes; its section 6 lists every difference with file and line: read it first).
+- **Step 1:** the path without ferries asks whether any line's kind is a ferry, not whether the list is empty; otherwise every network pays for the ferry work. The two tests of a wrong length go over to `NetIn.kind`, which already refuses one.
+- **Step 2:** `cell_modes` stays public in Rust or calib.rs calls `cell_modes_day(0)`, whichever is shorter.
+- **Step 3:** "no fare limit" is an absent value, never 0 (0 caps every fare at $0). `set_fare_inputs` comes after `set_network`; the special case for a changed `fare_w` in `EverydayApi::set_fare_weight` then goes, once you have shown that neither `set_network` nor `set_network_ll` reads it. The transfer fare is for local and everyday trips only: longer trips leave it out as today, inside Rust, not in the worker. `set_fare_factors` stays a method of longer trips alone. calib.rs, frontier.rs and the `SetOn` macro in network.rs use `FareIn` too: one way to give fares.
+- **Step 4:** shared are the readers that are the same: `forget_period`, `dropped`, `seg`, `board`, `alight`, `transfers_in`, `load_of_crush`, `solved_mask`, `base_extra`, and `fare_extra` if the transfer part falls out by itself for longer trips. `transfers_day` differs on purpose (each has its own share by day): it stays three.
+- The error text of longer trips' `set_fares` may become the common one; nobody but us reads it.
+- An Opus review follows, as it touches fares. Done when the figures are equal to the last digit at the landing.
+
 ## Production files
+- `trainworld/sim/src/demand/network.rs`
+- `trainworld/sim/src/bin/frontier.rs`
 - `trainworld/sim/src/demand/api.rs`
 - `trainworld/sim/src/demand/api/setup.rs`
 - `trainworld/sim/src/demand/api/fares.rs`
