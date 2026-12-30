@@ -57,7 +57,7 @@ pub struct User {
     pub owner: bool,
     /// Occupancy per train, s.
     pub occ: f64,
-    /// Where an owner waits: path offset in its run (ignored when `stop` >= 0).
+    /// Path offset in the run for spacing. Only owners wait here, and only when `stop` < 0.
     pub at: f64,
     /// Stop index whose dwell absorbs the delay (platform holds), or -1.
     pub stop: i32,
@@ -599,6 +599,10 @@ fn push_crossing_tracks(
     let on = |e: u32| &on_edge[on_edge.partition_point(|o| o.0 < e)..on_edge.partition_point(|o| o.0 <= e)];
     // T-4032: of a track cut inside its piece, only the part the crossing lies on
     let along = |o: &PieceUse, s: f64| lines[o.2 as usize].runs[o.3 as usize].along(net, o.4 as usize, s);
+    let user = |o: &PieceUse, s, owner, occ| {
+        let at = lines[o.2 as usize].runs[o.3 as usize].seg_off[o.4 as usize] + along(o, s)? - hold_back(lines, o.2 as usize);
+        Some(User { line: o.2, run: o.3, owner, occ, at, stop: -1, end: 0.0 })
+    };
     // Only the on-sight route loses capacity when it crosses rail or monorail.
     let on_sight = |e: u32| net.edge_kind[e as usize].spec().on_sight;
     let (ours, theirs) = (on_sight(own), on_sight(other));
@@ -615,15 +619,9 @@ fn push_crossing_tracks(
     for dir in 0..2 {
         for &t in &tracks {
             users.clear();
-            for o in on(own).iter().filter(|o| o.1 == dir && o.5 == t) {
-                let Some(a) = along(o, s_own) else { continue };
-                let at = lines[o.2 as usize].runs[o.3 as usize].seg_off[o.4 as usize] + a - hold_back(lines, o.2 as usize);
-                users.push(User { line: o.2, run: o.3, owner: true, occ: conflict, at, stop: -1, end: 0.0 });
-            }
+            users.extend(on(own).iter().filter(|o| o.1 == dir && o.5 == t).filter_map(|o| user(o, s_own, true, conflict)));
             if users.is_empty() { continue; }
-            for o in on(other).iter().filter(|o| other_track.is_none_or(|ot| o.5 == ot) && along(o, s_other).is_some()) {
-                users.push(User { line: o.2, run: o.3, owner: false, occ: other_conflict, at: 0.0, stop: -1, end: 0.0 });
-            }
+            users.extend(on(other).iter().filter(|o| other_track.is_none_or(|ot| o.5 == ot)).filter_map(|o| user(o, s_other, false, other_conflict)));
             push_res(cap, ResKind::Crossing, xy.0, xy.1, u32::MAX, own, users, Tag::Crossing { other, yields });
         }
     }

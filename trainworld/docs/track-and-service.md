@@ -2429,9 +2429,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`Network::line_phase`, `Lattice::phase`), picked so the line's trains and those of each line it
   shares track, a platform or a flat junction move with reach the first place they meet as far apart
   as they can (`spacing::place`: per train of an hour, how far it falls short of half the smaller
-  headway from the other line's nearest there, squared, summed; 24 phases tried a headway). At a flat
-  junction move the trains need only the crossing's own time apart (120 s), not half a headway. A
-  merge comes first (T-2960): it counts 25 times any other meeting (`MERGE_FIRST`), so lines joining
+  headway from the other line's nearest there, squared, summed; 24 phases tried a headway).
+  For a pair of directions with none of those meetings, the first flat crossing along the run
+  counts instead, including a crossover diamond, and only the first pass in each run counts.
+  At a flat junction or crossing the target gap stops at the longer of the two crossing times.
+  A flat crossing counts 1/625 as much as shared track so it can choose between otherwise equal
+  departures. A merge comes first (T-2960): it counts 25 times as much as ordinary shared track (`MERGE_FIRST`), so lines joining
   one track take even turns there and the other meetings choose only among phases nearly as good at
   the merge. **Where the spare time stands** (T-2972, T-7106): a headway line's share of its spare time at its
   last stop sets its reverse departures without a train more or less. Each end has room for

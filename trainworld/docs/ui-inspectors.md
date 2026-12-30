@@ -113,7 +113,7 @@ headings; the hovers say "in past 24h".
 **Riders by purpose** [`ui/inspector/PurposeSplit.tsx`]: under a line's riders and a station's (or complex's) boardings in
 the past 24 hours, a thin stacked bar in the purpose colours, in the purpose filter's order, with no key; hovering a
 segment gives the purpose and its share. Purposes with none here have no segment. Under the purpose filter the purpose
-drawn is ringed in the bar. A network over the station limit has one Long trips part, holidays among it.
+drawn is ringed in the bar.
 
 ## Lines tab and the line inspector
 

@@ -1,6 +1,6 @@
 //! Departure spacing (T-1925, notes/T-1900.md D1): each line's departures at a demand level leave
 //! a phase after its own pattern's times (`Lattice::phase`), picked so its trains and those of the
-//! lines it shares track, a platform or a flat junction with do not reach the place they meet
+//! lines it shares track, a platform, a flat junction or a flat crossing with do not reach the place they meet
 //! together (and are drawn on top of each other). Real timetabling, done greedily: only the lines
 //! an edit changed are placed, against every other line as it runs, so the rest keep their times.
 //! Waits are by headway, so demand does not move. A merge, where trains queue in sight, comes
@@ -27,6 +27,9 @@ const MAX_TRAINS: usize = 60;
 /// A merge's weight against other meetings (T-2960): so large that they only choose among phases
 /// nearly as good at the merge (its trains off by at most 1/26 of what the others pull).
 const MERGE_FIRST: f64 = 25.0;
+/// A crossing should break ties without pulling even turns on shared track one phase step
+/// apart. At six trains an hour that step costs (25 / 300)^2, more than a whole crossing here.
+const CROSSING_WEIGHT: f64 = 1.0 / (MERGE_FIRST * MERGE_FIRST);
 /// T-2972: shares of a headway line's spare time stood at its last stop tried, in this many steps
 /// from none to all (half is one of them).
 const SPLITS: usize = 8;
@@ -42,7 +45,7 @@ struct Meet {
     /// (`Capacity::follow_targets`): the faster one's trains belong this far (s) after the slower
     /// one's; positive when this line follows, negative when it leads, 0 for any other pair
     behind: f64,
-    /// `MERGE_FIRST` at a merge, else 1
+    /// `MERGE_FIRST` at a merge, `CROSSING_WEIGHT` at a flat crossing, otherwise 1
     weight: f64,
     /// how far apart its trains are clear of each other, s: a flat junction's crossing time, or
     /// infinite (half the smaller headway)
@@ -289,11 +292,9 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
         return vec![];
     }
     let want = line_flags(net.line_count(), &todo);
-    // the resources several lines meet at, by line of the ones to place: shared track, platforms,
-    // junction moves
     let mut by_line: Vec<Vec<usize>> = vec![vec![]; net.line_count()];
     for r in cap.resources_of_lines(todo.iter().copied(), false).into_iter().map(|r| r as usize) {
-        if !matches!(cap.res[r].kind, ResKind::Section | ResKind::SingleTrack | ResKind::Platform | ResKind::Junction) {
+        if !matches!(cap.res[r].kind, ResKind::Section | ResKind::SingleTrack | ResKind::Platform | ResKind::Junction | ResKind::Crossing) {
             continue;
         }
         let us = cap.users_of(r);
@@ -342,8 +343,9 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
         }
     }
     let mut moved = vec![];
-    // (other line, its run, own run), own time, a, b, weight, clear
-    let mut first: Vec<((u32, u8, u8), f64, f64, f64, f64, f64)> = vec![];
+    // Resource order changes after edits. Raw positions distinguish holds clamped to the
+    // start of the run and repeated passes of the same crossing.
+    let mut first: Vec<((u32, u8, u8), (f64, f64, f64), f64, f64, f64, f64)> = vec![];
     for &l in &todo {
         if net.daily_of(l as usize).is_some() {
             continue;
@@ -365,27 +367,33 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
                 let share = if line == l { x[lev] } else { split[line as usize][lev] } as f64;
                 Some(-lat.lead - lat.shift + if run == 1 { lat.off[lev] + (share - 0.5) * svc.spare(net, line as usize, lev) } else { 0.0 })
             };
-            // per pair of directions, the first place they meet along this line's run
+            // A crossing earlier on the run must not displace a merge or another shared resource.
             first.clear();
-            for &r in &by_line[l as usize] {
-                let us = cap.users_of(r);
-                let junction = cap.res[r].kind == ResKind::Junction;
-                let weight = if cap.wire_kind(r) == 12 { MERGE_FIRST } else { 1.0 };
-                for u in us.iter().filter(|u| u.line == l) {
-                    let tu = time(l, u.run, lev, u.at);
-                    for v in us.iter().filter(|v| v.line != l && (!junction || v.owner != u.owner)) {
-                        if net.line_tph[v.line as usize][lev] <= 0.0 || !svc.lines[v.line as usize].running {
-                            continue;
-                        }
-                        let key = (v.line, v.run, u.run);
-                        let (Some(mine), Some(theirs)) = (base(l, u.run), base(v.line, v.run)) else { continue };
-                        let b = theirs + phase[v.line as usize][lev] as f64 + time(v.line, v.run, lev, v.at);
-                        let a = mine + tu;
-                        let clear = if junction { u.occ.max(v.occ) } else { f64::INFINITY };
-                        match first.iter_mut().find(|x| x.0 == key) {
-                            Some(x) if x.1 <= tu => {}
-                            Some(x) => *x = (key, tu, a, b, weight, clear),
-                            None => first.push((key, tu, a, b, weight, clear)),
+            for crossing in [false, true] {
+                let n_other = first.len();
+                for &r in by_line[l as usize].iter().filter(|&&r| (cap.res[r].kind == ResKind::Crossing) == crossing) {
+                    let us = cap.users_of(r);
+                    let flat = crossing || cap.res[r].kind == ResKind::Junction;
+                    let weight = if crossing { CROSSING_WEIGHT } else if cap.wire_kind(r) == 12 { MERGE_FIRST } else { 1.0 };
+                    for u in us.iter().filter(|u| u.line == l) {
+                        let tu = time(l, u.run, lev, u.at);
+                        for v in us.iter().filter(|v| v.line != l && (!flat || v.owner != u.owner)) {
+                            if net.line_tph[v.line as usize][lev] <= 0.0 || !takes_track(svc, v.line) {
+                                continue;
+                            }
+                            let key = (v.line, v.run, u.run);
+                            if first[..n_other].iter().any(|x| x.0 == key) { continue; }
+                            let (Some(mine), Some(theirs)) = (base(l, u.run), base(v.line, v.run)) else { continue };
+                            let b = theirs + phase[v.line as usize][lev] as f64 + time(v.line, v.run, lev, v.at);
+                            let a = mine + tu;
+                            let clear = if flat { u.occ.max(v.occ) } else { f64::INFINITY };
+                            let order = (tu, u.at, v.at);
+                            let meeting = (key, order, a, b, weight, clear);
+                            match first[n_other..].iter_mut().find(|x| x.0 == key) {
+                                Some(x) if (x.1, x.3) <= (order, b) => {}
+                                Some(x) => *x = meeting,
+                                None => first.push(meeting),
+                            }
                         }
                     }
                 }
@@ -488,7 +496,27 @@ mod tests {
     /// are the same.
     #[test]
     fn lines_on_shared_track_leave_apart() {
+        use crate::track::capacity::User;
+        use crate::track::params::{CONFLICT_S, HIGH};
+        use super::{profile, ResKind, Service};
         use super::super::tests::headway_line;
+
+        fn placed(w: &TrackWorld, svc: &Service, l: u32) -> (f32, f32) {
+            let (mut phases, mut splits) = (vec![], vec![]);
+            super::place(&w.net, svc, &[l], &[], &mut phases, &mut splits);
+            (phases[l as usize][HIGH], splits[l as usize][HIGH])
+        }
+
+        // Isolate one conflict without changing the running times or the lines using the resource.
+        fn crossing(svc: &mut Service, r: usize, passes: [(u32, u8, f64); 2]) {
+            let cap = &mut svc.cap;
+            cap.res[r].kind = ResKind::Crossing;
+            cap.res[r].first = cap.users.len() as u32;
+            cap.res[r].count = 2;
+            for (i, (line, run, at)) in passes.into_iter().enumerate() {
+                cap.users.push(User { line, run, at, owner: i == 0, occ: CONFLICT_S, stop: -1, end: 0.0 });
+            }
+        }
         let mut w = world();
         let n: Vec<u32> = (0..=4).map(|k| node(&mut w, k as f64 * 1500.0, 0.0, 0)).collect();
         for k in 0..4 { edge(&mut w, n[k], n[k + 1], &[], 0).unwrap(); }
@@ -506,6 +534,20 @@ mod tests {
         assert!(gap > 0.4 * 600.0, "the two lines leave {gap:.0} s apart: {da:?} {db:?}");
         assert_eq!(w.net.line_phase_of(a), [0.0; crate::track::params::SLOTS], "the first line keeps its times");
         assert_eq!(w.net.line_phase_of(alone), [0.0; crate::track::params::SLOTS], "nothing shares its track");
+        {
+            // At even turns B out and A back collide. The track shared both ways still wins.
+            let mut svc = w.svc.clone();
+            let r = (0..svc.cap.res.len()).find(|&r| svc.cap.res[r].kind == ResKind::Platform
+                && [a, b].iter().all(|&l| svc.cap.users_of(r).iter().any(|u| u.line == l))).unwrap();
+            svc.cap.res[r].count = 0;
+            let even = placed(&w, &svc, b);
+            assert_eq!(even.0, 300.0);
+            let delta = svc.lattice(&w.net, a as usize).unwrap().off[HIGH] - 300.0;
+            let at = |l: u32, run: usize, t: f64| profile::state_at(&svc.lines[l as usize].runs[run].prof[HIGH].phases, t.max(0.0)).0;
+            let passes = [(b, 0, at(b, 0, delta)), (a, 1, at(a, 1, -delta))];
+            crossing(&mut svc, r, passes);
+            assert_eq!(placed(&w, &svc, b), even, "both directions keep their gaps");
+        }
         // a third line on the same track takes the gaps that are left
         let c = headway_line(&mut w, &n, [6.0, 4.0, 2.0]);
         let dc = deps(&w, c);
@@ -521,6 +563,83 @@ mod tests {
         let before: Vec<_> = [a, b, c].iter().map(|&l| w.net.line_phase_of(l)).collect();
         crate::track::tests::set_headway(&mut w, alone, [4.0, 4.0, 2.0]);
         assert_eq!(before, [a, b, c].iter().map(|&l| w.net.line_phase_of(l)).collect::<Vec<_>>());
+
+        // T-8290: equal approaches to a flat crossing, with or without a later merge.
+        for (merge, tph) in [(false, 3.0), (true, 3.0), (true, 6.0)] {
+            let mut w = world();
+            let west = node(&mut w, -3000.0, 0.0, 0);
+            let east = node(&mut w, 3000.0, 0.0, 0);
+            let south = node(&mut w, 0.0, -3000.0, 0);
+            let north = node(&mut w, 0.0, 3000.0, 0);
+            edge(&mut w, west, east, &[], 0).unwrap();
+            edge(&mut w, south, north, &[], 0).unwrap();
+            let ends = if merge {
+                let j = node(&mut w, 6000.0, 0.0, 0);
+                let t = node(&mut w, 9000.0, 0.0, 0);
+                edge(&mut w, east, j, &[], 0).unwrap();
+                edge(&mut w, north, j, &[(0.0, 4500.0), (5600.0, 0.0)], 0).unwrap();
+                edge(&mut w, j, t, &[], 0).unwrap();
+                [t, t]
+            } else { [east, north] };
+            for x in [west, south, ends[0]] { station(&mut w, x, 200); }
+            if !merge { station(&mut w, north, 200); }
+            crate::track::tests::terminals_at_dead_ends(&mut w);
+            let a = headway_line(&mut w, &[west, ends[0]], [tph; 3]);
+            let b = headway_line(&mut w, &[south, ends[1]], [tph; 3]);
+            let cap = &w.svc.cap;
+            let r = cap.res.iter().position(|r| r.kind == super::ResKind::Crossing).unwrap();
+            let clear = cap.users_of(r)[0].occ;
+            let (da, db) = (deps(&w, a), deps(&w, b));
+            assert_eq!((da.len(), db.len()), (tph as usize, tph as usize));
+            let gap = closest(&da, &db);
+            if merge {
+                if tph == 3.0 {
+                    assert!((gap - 477.088).abs() < 0.01, "departure gap before the merge {gap}");
+                }
+                assert!((0..cap.res.len()).any(|r| cap.wire_kind(r) == 12));
+                let mut without = w.svc.clone();
+                for res in &mut without.cap.res {
+                    if res.kind == ResKind::Crossing { res.count = 0; }
+                }
+                // With identical profiles, phase and split fix the gaps in both directions.
+                assert_eq!(placed(&w, &w.svc, b), placed(&w, &without, b), "merge at {tph}/h");
+            } else {
+                let arrivals = [a, b].map(|l| {
+                    let at = cap.res.iter().enumerate().filter(|(_, res)| res.kind == super::ResKind::Crossing)
+                        .flat_map(|(i, _)| cap.users_of(i))
+                        .find(|u| u.owner && u.line == l && u.run == 0).unwrap().at;
+                    let t0 = 86400.0 + 8.0 * 3600.0;
+                    let mut trips = vec![];
+                    w.svc.run_deps(&w.net, l as usize, 0, t0, t0 + 3600.0, &mut trips);
+                    trips.iter().map(|tr| {
+                        let prof = w.svc.lines[l as usize].prof_of(0, tr.level as usize, tr.var);
+                        tr.draw + super::profile::time_at(&prof.phases, at)
+                    }).collect::<Vec<_>>()
+                });
+                let gap = closest(&arrivals[0], &arrivals[1]);
+                let h = da[1] - da[0];
+                let best = h * (super::STEPS / 2) as f64 / super::STEPS as f64;
+                assert!(gap >= clear.min(best), "crossing gap {gap}, clearance {clear}");
+
+                // A passes twice in one run. Both resources meet B at the same time.
+                let mut svc = w.svc.clone();
+                let mut ids = vec![];
+                for (i, res) in svc.cap.res.iter_mut().enumerate() {
+                    if res.kind == ResKind::Crossing {
+                        ids.push(i);
+                        res.count = 0;
+                    }
+                }
+                let (i, j) = (ids[0], ids[1]);
+                crossing(&mut svc, i, [(b, 0, 500.0), (a, 0, 500.0)]);
+                let first = placed(&w, &svc, b);
+                assert_ne!(first.0, 0.0);
+                crossing(&mut svc, j, [(b, 0, 500.0), (a, 0, 5500.0)]);
+                assert_eq!(placed(&w, &svc, b), first);
+                svc.cap.res.swap(i, j);
+                assert_eq!(placed(&w, &svc, b), first);
+            }
+        }
     }
 
     /// T-2960: two headway lines on branches of different lengths joining one track at J take turns

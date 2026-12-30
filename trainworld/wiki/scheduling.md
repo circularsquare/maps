@@ -14,7 +14,7 @@ If the round trip leaves time over, the extra trains wait at the ends, half at e
 
 **Departures.** The first train leaves about half a run before the level starts and then one every gap, until half a run before it ends. A train belongs to the level in force when it reaches the middle of the line. So stops near the ends change service a little early or late. A line uses the local time of its first stop.
 
-**Spacing between lines.** Lines that share track or a platform are set a little apart, so their trains don't arrive together. Two lines at one gap on one track leave half a gap apart.
+**Spacing between lines.** Lines that share track, a platform or a flat crossing are set a little apart, so their trains don't arrive together. Two lines at one gap on one track leave half a gap apart.
 
 **Nudging.** In a rail line's schedule window you can move a weekday row's departures earlier or later, up to half a gap either way. The game then keeps that row where you put it, and other lines are set around it. A line timed just behind it moves with it. Weekends follow the weekdays. Back at zero, the game sets the row again at the line's next change. Where lines share track and stops, their trains' spacing sets the wait there ([[waiting-and-changing]]), so a nudge that changes that wait by more than {{sim/src/track/span/gaps.rs:MOVE_S|0}} seconds calculates trips.
 
