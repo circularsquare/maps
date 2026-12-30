@@ -235,7 +235,7 @@ fn cosmetic_and_blueprint_edits_leave_a_lone_express_inside() {
     let mut d = a.w.net.line_data(fast).unwrap();
     d.circuit.each_stop(|stop| if stop.node == b { stop.pin = Pin::Auto });
     let op = Op::Line { id: fast, data: Some(d) };
-    let (_, preview) = a.w.trial_light(op.clone(), |w| w.net.line_data(fast).unwrap()).unwrap();
+    let (_, preview) = a.priced_trial(op.clone(), |w| w.net.line_data(fast).unwrap()).unwrap();
     assert_eq!(passing_slots(&a, fast, b), inside);
     assert_eq!(a.run(op), 0);
     // Only the committed edit recalculates trains per hour.
