@@ -39,10 +39,11 @@ The held check looks at ways and rail, so it could not see the trains. Worth a l
 
 ## Second look, on eccba051a (tree t7911l6), 2026-12-29: not yet
 
-37 of 38 saves compared with stack94, 1,421 running lines (`h15.mjs`; a united Korea still being read). The mend brings back lines 5, 44 and 45 and one end each of 46 and 48. Still open:
+All 38 saves compared with stack94, 1,575 running lines (`h15.mjs`). The mend brings back lines 5, 44 and 45 and one end each of 46 and 48. Still open:
 
 - **Two lines still lose trains** on the typical save: 46 (24.5 to 15 an hour, 47 trains to 29) and 48 (24.6 to 15, 59 to 36). One end has both platforms again, the other hasn't.
-- **17 lines have one Terminal platform fewer** at one end than on stack94, those two among them: 11 on the typical save (3, 10, 12, 15, 17, 20, 21, 34, 46, 47, 48), 1 on game day 212, 5 times Helsinki's Line 27. The other 15 keep their trains for now, but adding trains later would hit the limit sooner.
+- **Three more on united Korea:** 48 (22.8 to 15, 20 trains to 14; platform 0 of station 4367), 26 (6.9 to 6.1) and 27 (9.9 to 8.9), both at platform 0 of station 2460. No click tried there (the save takes 6 minutes to open).
+- **20 lines have one Terminal platform fewer** at one end than on stack94, those five among them: 3 on united Korea, 11 on the typical save (3, 10, 12, 15, 17, 20, 21, 34, 46, 47, 48), 1 on game day 212, 5 times Helsinki's Line 27. The other 15 keep their trains for now, but adding trains later would hit the limit sooner.
 
 **What is missing is one leg.** At each of the 11 ends on the typical save a click on the lost platform lays one crossover and it works. Looked at closely for four of them (48, 46, 17, 20), it is the other leg of a crossover that opening laid itself, on the same spot.
 Line 48 at station 2041: opening leaves `117,-348 > 143,-415` (m from the station), the click adds `143,-415 > 117,-348`. 9 of the 11 ends are the line's first stop.
