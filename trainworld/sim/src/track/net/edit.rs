@@ -4,6 +4,11 @@ use super::*;
 use crate::track::lateral::LineOff;
 
 impl EdgeData {
+    /// Itself built, with all its tracks.
+    pub(crate) fn all_built(self) -> Self {
+        Self { built: true, tracks: self.tracks.all_built(), ..self }
+    }
+
     pub(crate) fn built_view(self) -> Option<Self> {
         let Self { built: _, tracks: _, a: _, b: _, pis: _, ramps: _, kind: _, sep: _, limit: _, ramp: _, bundle: _, off: _, day: _, shift: _ } = self;
         if !self.built {

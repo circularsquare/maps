@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c228",
+      "text": "Undo works after stop editing builds a crossover, and gives its price back.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8352",
+      "by": "cloud2",
+      "at": "2026-12-30T08:33:41Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c227",
       "text": "joined stations show each station's platforms",
       "edited": null,

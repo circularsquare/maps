@@ -821,7 +821,9 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // state this edit sends, not only at the next network for demand
   if (op.op === "removeLine" || op.op === "undo" || op.op === "redo") tidyLineFares(a, op.op === "removeLine" ? op.line : undefined);
   if (op.op === "undo" || op.op === "redo") tidyStationFares(a);
-  if (charge > 0) bookCharge(seq, charge, trainCharge ?? a.last_train_charge());
+  // T-8352: an undo that takes back a crossover pays its price back, a charge below zero; trains bought with it can cancel it out
+  const forTrains = trainCharge ?? a.last_train_charge();
+  if (r === 0 && (charge !== 0 || forTrains !== 0)) bookCharge(seq, charge, forTrains);
   forget();
   const demand = a.dirty_demand_lines();
   // T-1780: blueprint track changes no train's run, so the trips and boarding account stand
@@ -844,7 +846,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // date when it arrives) after the previews asked meanwhile
   // T-3803: answered already, or once a world holding it went (a rows state when an edit comes before its own state);
   // an early answer's money split waits for the next state the page takes
-  let answered = at === "early" || at === "rows" || at === "patch", shares = at === "early" && charge > 0;
+  let answered = at === "early" || at === "rows" || at === "patch", shares = at === "early" && charge !== 0;
   const rest = () => {
     // T-3758: a line's fare mode changes no train's run, yet demand reads it (`snapshot`); T-3892: nor need a boat size (its riders, fares);
     // T-3915: nor BRT on a route with no road in town (its fares); T-3944: which a Construct turns on (`snapshot: "paid"`)
@@ -852,9 +854,9 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     if (demand.length || snap === true || (snap === "paid" && charge > 0) || stationsMoved(op.op)) scheduleSnapshot("edit " + op.op);
     else if (checkDemand) snapshotUnchanged(through);
     if (!answered) { answered = true; answer(); }
-    keep(charge > 0 ? undefined : { op, n: applyN, at: appliedAt });
-    // Paid for something: keep it (T-029, autosave on construct), at the next quiet moment (T-4457)
-    if (charge > 0) saves.due = true;
+    keep(charge !== 0 ? undefined : { op, n: applyN, at: appliedAt });
+    // Paid for something, or paid back: keep it (T-029, autosave on construct), at the next quiet moment (T-4457)
+    if (charge !== 0) saves.due = true;
   };
   const waiting: Waiting = { shareRows: at === "stateRows", owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
   const fail = () => {
