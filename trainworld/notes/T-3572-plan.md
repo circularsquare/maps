@@ -31,9 +31,19 @@ save: set yen, save, set the browser to US$, open it again: yen. Open a save wit
 T-2860 line gains "the choice is kept in the save". No strings. Changelog, other, fix: "a game keeps its currency when you open it on
 another device".
 
+## After the check (this wins over the steps)
+- **The game's currency and the browser's own stay two values.** A signal `gameCurrency` (a currency or null, never written to localStorage) is set when a game opens; `display.currency` stays the browser's choice. The three readers (game/format.ts, ui/SettingsTab.tsx, ui/FeedbackPanel.tsx) read one helper, `gameCurrency ?? display.currency`. Opening a friend's save must not change what new games, older saves and Community copies show.
+- Picking a currency in Settings while in a game sets the game's and the browser's own, as today.
+- A save without the field: it gets the currency shown, without counting as edited. A code this build doesn't know: the page shows the browser's own, and the stored code stays in the save untouched until the player picks one.
+- Community copies and views carry none (both go through `copyFromShare`), and neither do real networks started fresh.
+- Give master's result beside `checks/t1826-saves.mjs`.
+- The signal stands beside `display` in game/ui.ts.
+
 ## Production files
 - `trainworld/app/src/workers/saveFile.ts#SaveHeader`, `trainworld/app/src/workers/saveFile.ts#HEADER_FIELDS`
 - `trainworld/app/src/workers/clockState.ts`, `trainworld/app/src/workers/clockSaveOpen.ts`, `trainworld/app/src/workers/clockClient.ts`
 - `trainworld/app/src/workers/clockMain.ts#restart`, `trainworld/app/src/workers/clock.worker.ts#MESSAGE_HANDLERS`
 - `trainworld/app/src/workers/protocolEdits.ts#ToClock`, `trainworld/app/src/workers/protocolState.ts#FromClock`
 - `trainworld/app/src/workers/clockFollowUpOrder.ts`, `trainworld/app/src/game/sharedSave.ts`
+- `trainworld/app/src/game/format.ts#cu`, `trainworld/app/src/game/ui.ts#gameCurrency`
+- `trainworld/app/src/ui/SettingsTab.tsx#SettingsTab`, `trainworld/app/src/ui/FeedbackPanel.tsx#FeedbackPanel`

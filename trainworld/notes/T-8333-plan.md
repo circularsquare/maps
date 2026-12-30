@@ -32,6 +32,11 @@ Then add a line and rename a station: both show up at once. No benchmark. Budget
 subtractions per trip cell once per pointer spot, small. Row 17: the station grid has 0.01 degree cells, so at zoom 10 it would visit
 about as many cells as there are stations; the cost is stroking the rings in view, and no recording shows it.
 
+## After the check (this wins over the steps)
+- Every hook stands before the tab's early return (`if (!w || !sc) return null`), or Preact's hook order breaks.
+- The saved order also depends on the sort key (Name, Near, Riders) and its direction, not only on the rows.
+- Only package G now. The task stays open for package F.
+
 ## Production files
 - `trainworld/app/src/ui/StationsTab.tsx`
 - `trainworld/app/src/game/listScope.ts`

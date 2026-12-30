@@ -549,7 +549,7 @@ Short fields; the full context is in each task's notes file.
   - Goal: Every option the page reads is used by something
 - T-8082 [P4] {L:small-fixes} Four more texts say train for buses and ferries
   - Context: Neon, reviewing T-8060: tripInspector.crowdingTip ('Once a train is 70% full'), marketTrip.averageTip, marketTrip.noTrain, and upgrades.waitingDoesAll (tram or train only). A player with a crowded bus or ferry route sees them.
-  - Goal: Each names what the ride is, with the words T-8060 uses
+  - Goal: None of these texts says train for a bus or a ferry
 - T-8300 [P4] {L:small-fixes} Undo's instant preview shows the track as it was
   - Context: Was T-7874, closed 12-25 as brief with a costly fix. Reproduced: undoing a removal, the restored piece stays missing until the new network arrives.
   - Goal: The preview an undo shows at once matches the network that follows
