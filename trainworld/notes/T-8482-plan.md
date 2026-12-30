@@ -1,5 +1,7 @@
 # T-8482 plan: Travel time to here follows the mouse
 
+**Call made mid-build, 12-30 15:55 (orchestrator, to t8482):** Three small additions from Anita, just now, playing with the tool on 8800: (1) 'this travel time pin looks quite off theme': draw the pin in the game's own style, as the track tool marks its pinned point, in both themes. (2) 'when zoomed in, the buildings show over the colored land': the base map's buildings are hidden while this tool is on. (3) 'increase the opacity of the coloring. maybe like halve the distance to opaque': halve what is missing to fully opaque. Her other wishes (answers in rounds from near to far, a longer color scale, hexagons at the edge) get their own plan after your landing: don't build them, but don't build anything that stands in their way. Name the three in your report, with the old and new opacity.
+
 Written 12-30 against master 97bbc40b5. Code read, nothing built or run. One landing, app only: no Rust, no WASM build.
 
 **Where this differs from her words**: the track tool she means (the eyedropper in the track toolbar) colors by distance, not time. Its behavior is what gets copied: the picture follows the hover, a click pins the spot, and with a pin the hover gives a figure and moves a marker on the color bar.
