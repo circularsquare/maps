@@ -417,7 +417,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8334 [P2] {L:edit-speed} The blueprint's price never holds up the next click
   - Context: T-8333, 12-29, Anita's recording on her big save: 39 of 164 clicks waited behind a blueprint price, 16.7 of 33.4 s of all edit waiting. The next click calls the price off with the stop signs hovers use.
   - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
-- T-8336 [P2] {L:edit-speed} Handles and snapping look only near the pointer
+- T-8336 [P2] {L:edit-speed} {waits:cloud builder B builds it, claude/t-8336} Handles and snapping look only near the pointer
   - Context: T-8333 package B, 12-29: with a build tool out, pointer moves go through every station and track piece (stationEnds, NodeDrag.hit, snap's lists).
   - Goal: A pointer move's work stays the same with 2,000 more pieces far away; a unit test guards it
 - T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer
