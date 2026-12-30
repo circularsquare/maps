@@ -9,6 +9,7 @@ import { activeBuilds, inactiveAt, inactiveCities, isActive } from "../game/inac
 import { hexOf } from "../game/palette";
 import { loanFromSave, loanToSave } from "../game/loan";
 import { shapesFrom } from "../game/lineShape";
+import { busesOppositeOf } from "../game/runningSide";
 import { SHADES } from "../game/shadeTable";
 import { shiftAt } from "../game/localTime";
 import { canvasReadsTrue } from "../map/canvasRead";
@@ -49,7 +50,7 @@ function header(m: typeof kept = null): SaveHeader {
   return {
     currency: cs.savedCurrency,
     ...(cs.drawings.length ? { drawings: cs.drawings } : {}),
-    game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), ...fleets, ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), ...savedAwards(), running, ...savedLineRecords(lineIds, cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes, m ? null : a), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.bought.size ? { bought: [...cs.bought] } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(inactive.length ? { inactive } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}), ...(cs.typesAsked ? { typesAsked: true as const } : {}) };
+    game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), ...fleets, ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), ...savedAwards(), running, ...savedLineRecords(lineIds, cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes, m ? null : a), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.bought.size ? { bought: [...cs.bought] } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(inactive.length ? { inactive } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}), ...(cs.typesAsked ? { typesAsked: true as const } : {}), ...(cs.busesOpposite !== undefined ? { busesOpposite: cs.busesOpposite } : {}) };
 }
 /** The inactive cities a save made now opens with. */
 const savedInactive = () => saves.nextInactive?.ids ?? inactiveCities();
@@ -356,7 +357,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   const decoded = await decodeSave(bytes);
   const { track } = decoded;
   const h: SaveHeader = currentZones(fresh
-    ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, bought: undefined, home: undefined, copy: undefined, lineage: undefined, borders: undefined, inactive: undefined, legacyAsked: undefined, typesAsked: true as const, ...newGameHeader(fresh) }
+    ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, bought: undefined, home: undefined, copy: undefined, lineage: undefined, borders: undefined, inactive: undefined, legacyAsked: undefined, typesAsked: true as const, busesOpposite: undefined, ...newGameHeader(fresh) }
     : decoded.header);
   if (!isThisWorld(h)) throw new Error("This save is for another world.");
   if (isRetiredTrackFormat(track)) throw new Error("This save is from an older version of the game and no longer opens.");
@@ -420,6 +421,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   cs.legacyAsked = h.legacyAsked === true;
   cs.typesAsked = h.typesAsked === true;
   putLineage(fresh ? { origin: newGameId(), ...(fresh.start ? { real: fresh.realId ?? fresh.start } : {}) } : cleanLineage(h.lineage, h.copy), fresh ? undefined : typeof h.copy === "string" && h.copy ? h.copy : undefined);
+  cs.busesOpposite = busesOppositeOf({ busesOpposite: h.busesOpposite, lineage, start: startZone }, a.right_hand());
   cs.modded = withModded(h.modded);
   cs.borders = h.mode === "sandbox" ? savedBorders(h.borders) : {};
   cs.lineShares = new Map(); // the last game's, whose countries would price this one's lines and upkeep
@@ -459,6 +461,7 @@ export function setNewGame(spec?: NewGameSpec) {
   cs.legacyAsked = false;
   cs.typesAsked = true;
   putLineage({ origin: newGameId() });
+  cs.busesOpposite = undefined;
   cs.modded = withModded(g.modded);
   cs.newLineHeadway = cleanNewHeadways(g.newHeadway);
   cs.borders = {};

@@ -2529,7 +2529,7 @@
   "settingsTab.volume": "Settings: bold volume slider label in its own section. 0 silences every sound. Narrow label.",
   "settingsTab.weekday": "Settings, Day choice: a working day, Monday to Friday. Narrow segmented button.",
   "sideSwitch.allFixed": "Small text in Settings after a side switch when the game fixed everything itself.",
-  "sideSwitch.ask": "Question in a confirmation dialog before switching an existing game's running side. side: left or right, the side switched to.",
+  "sideSwitch.ask": "Question in a confirmation dialog before switching an existing game's running side: what ran on the left runs on the right and the other way round. In some games buses keep to the other side than trains, so the text names no side.",
   "sideSwitch.broken": "Row in the after-switch list (To fix): a line that no longer has a route through its stops. name: the line's name, \"Red\".",
   "sideSwitch.done": "Title of the list shown after switching sides. side: left or right, the side switched to.",
   "sideSwitch.fixed": "Heading in the after-switch list: places the game fixed by itself.",

@@ -2550,7 +2550,7 @@
   "settingsTab.volume": "Volume",
   "settingsTab.weekday": "Weekday",
   "sideSwitch.allFixed": "Nothing left to fix after the switch",
-  "sideSwitch.ask": "{side, select, left {Switch trains, trams and buses to the left?} other {Switch trains, trams and buses to the right?}} One-way track and flyover legs turn around to match, and lines move onto them. Anything that still doesn't work is listed after. Undo history is cleared.",
+  "sideSwitch.ask": "Switch the side trains, trams and buses run on? One-way track and flyover legs turn around to match, and lines move onto them. Anything that still doesn't work is listed after. Undo history is cleared.",
   "sideSwitch.broken": "{name} can't get through its stops",
   "sideSwitch.done": "{side, select, left {Switched to the left} other {Switched to the right}}",
   "sideSwitch.fixed": "Fixed",

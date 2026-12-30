@@ -12,10 +12,10 @@ export function headingAtPlane(ov: Overlay, x: number, y: number, heading: numbe
 }
 
 /** A CSS background filling the half of a disc on the side of the way `heading` (screen degrees) goes that
- * vehicles keep to (`rightHand`, T-3297) in the colour `--c`, the other half white; "" for a stop served both ways. */
-export function halfFill(heading: number | null): string {
+ * its vehicles keep to (`right`: game/world.ts `busRightHand` for a bus, else `rightHand`) in the colour `--c`, the other half white; "" for a stop served both ways. */
+export function halfFill(heading: number | null, right: boolean): string {
   if (heading === null) return "";
-  return `linear-gradient(${(heading + (rightHand.peek() ? 180 : 0)).toFixed(1)}deg, var(--mk-neutral, #fff) 50%, var(--c) 50%)`;
+  return `linear-gradient(${(heading + (right ? 180 : 0)).toFixed(1)}deg, var(--mk-neutral, #fff) 50%, var(--c) 50%)`;
 }
 
 /** The same as an SVG linearGradient's vector for a disc at (cx, cy): from the white half to the coloured one. */
