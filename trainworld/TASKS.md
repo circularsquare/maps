@@ -307,7 +307,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8395 [P3] {L:real-networks} Split realauto.py before its next change
   - Context: pipeline/realauto.py is at 1,997 lines and the gate stops at 2,000, so no real-network fix fits. Fukuoka's wrong line grouping (route master 12103631 names the Kagoshima line Nagasaki) needs one, and so does a list per city in realauto.json of lines to leave out (T-8073's hand drops). Seam: names, lines and routes, writing the save. Start after T-8215's landing B is on master.
   - Goal: The file is split along that seam with every city's save the same to the byte, Fukuoka's lines are named right at its next build, and a line dropped by hand stays out.
-- T-8405 [P3] {L:real-networks} {waits:Anita's yes: she chose one running side for all vehicles on 11-12 (in the morning message of 12-30)} Trams and trains keep their own side in real networks
+- T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
   - Context: A real network has one running side, taken from its metro. So trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid may have it too. realauto.py already counts the side per kind (report r-3bcdfda6); realsave takes one --left for all.
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
 - T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track
@@ -452,7 +452,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8437 [P4] {L:cleanup} Remove app exports that nothing reads
   - Context: 18 exports in 16 files, about 85 lines, found by reading 12-30. pieceWordBefore looks unused but is live (clockWord.ts builds its name): it stays.
   - Goal: The listed exports are gone and the typecheck and app tests pass
-- T-8445 [P2] {L:workflow} An unused test game closes sooner when others wait
+- T-8445 [P2] {L:workflow} An unused test game closes sooner when others wait (taking, 2026-12-30, agent t8445)
   - Context: Seen 12-30: t8433's game (checks/play.mjs) held 3 cores for 30 minutes while it wrote code; three builders and a look waited up to 23 minutes. play.mjs closes a game after 30 unused minutes whatever the queue. cores.py knows who waits.
   - Goal: With somebody waiting for cores, a game unused for 4 minutes closes and says so at the next call
 - T-8448 [P1] {L:workflow} Worktrees get a real review twice a day
