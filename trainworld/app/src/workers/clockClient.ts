@@ -1537,8 +1537,8 @@ export class ClockClient {
     this.sent.set(seq, { what: q.what, at });
     if (poll) this.pollsOut.set(seq, at);
     // Deferred messages can deliver a newer edit before a query's promise callback runs.
-    const picture = q.what === "stationPicture" ? pictureRequest() : undefined;
-    const p = new Promise<Float64Array>((res) => this.queries.set(seq, q.what === "stationPicture" && picture?.node === q.node ? (data) => {
+    const picture = q.what === "stationPicture" ? pictureRequest(q.node) : undefined;
+    const p = new Promise<Float64Array>((res) => this.queries.set(seq, picture ? (data) => {
       takePicture(picture.id, data);
       res(data);
     } : res));

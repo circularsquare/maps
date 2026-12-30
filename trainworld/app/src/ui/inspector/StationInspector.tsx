@@ -52,6 +52,7 @@ import { ClosestStations } from "./ClosestStations";
 import { PurposeSplit } from "./PurposeSplit";
 import { StationUpgrades, TerminalButton } from "./StationUpgrades";
 import { PlatformPicture, pictureHeld, usePicture, type Picture } from "./PlatformPicture";
+import { pointAtPicture, shownPicture } from "../../game/stationPicture";
 import { scheduleShown } from "./SchedulePanel";
 import { DeparturesToday, hasRunningAt, linesAt as timetableLinesAt, timetableNodes } from "./StationTimetable";
 import { FareZoneRow } from "../FareZoneParts";
@@ -147,7 +148,7 @@ function useComplexNow(members: string[]): ComplexNow | null {
 
 /** A station complex as one (T-146): its stations, the lines serving any of them and the
  * boardings at all of them. */
-function ComplexSummary({ id, members, title, shift }: { id: string; members: string[]; title: string; shift: number }) {
+function ComplexSummary({ id, members, title, shift, pic }: { id: string; members: string[]; title: string; shift: number; pic: Picture | null }) {
   const w = world.value;
   if (!w) return null;
   const inside = new Set(members);
@@ -157,7 +158,7 @@ function ComplexSummary({ id, members, title, shift }: { id: string; members: st
   const now = useComplexNow(members);
   return (
     <>
-      <ComplexStations id={id} members={members} byId={byId} now={now} />
+      <ComplexStations id={id} members={members} byId={byId} now={now} pic={pic} />
       <ComplexMap id={id} members={members} stations={byId} lines={lines} now={now} onOpen={openStation} />
       {shown.length > 0 && <BoardingsToday lines={shown} stations={members} />}
       {shown.length > 0 && <DeparturesToday nodes={timetableNodes(w, id, true)} stationName={title} shift={shift} />}
@@ -179,14 +180,29 @@ function BindStationName({ s }: { s: StationInput }) {
   );
 }
 
+/** Station `s`'s picture under its row, `own` for the station the panel is for, whose picture it has already. Stations
+ * that share a picture show it once, under the first of `before` and `s`; a click in it is not one on the row. */
+function RowPicture({ s, own, before }: { s: StationInput; own: Picture | null | undefined; before: number[] }) {
+  const shared = before.some((n) => shownPicture(n)?.stations.includes(s.num));
+  const asked = usePicture(own !== undefined || shared || s.port || s.brt ? null : s.num);
+  const p = own ?? asked;
+  return p && (
+    <div class="complex-picture" onClick={(e) => e.stopPropagation()} onPointerEnter={() => pointAtPicture(s.num)}>
+      <PlatformPicture s={shownStation(s)} p={p} />
+    </div>
+  );
+}
+
 /** The complex's stations (T-246, T-250, T-3154; Anita: one row per station, replacing the row per line):
  * name, the chips of its lines, riders waiting now and boardings in the past 24 hours (T-293, T-446), and
- * the station's terminal button. A click on the row opens the station alone; a chip selects its line. Its
+ * the station's terminal button, with its platform picture under them. A click on the row opens the station alone; a chip selects its line. Its
  * own component, re-rendered as today's counts move. */
-function ComplexStations({ id, members, byId, now }: { id: string; members: string[]; byId: Map<string, StationInput>; now: ComplexNow | null }) {
+function ComplexStations({ id, members, byId, now, pic }: { id: string; members: string[]; byId: Map<string, StationInput>; now: ComplexNow | null; pic: Picture | null }) {
   const w = world.value, tod = today.value;
   const order = w ? stationLineOrder(w) : null;
   const rows = complexRows(members, w ? linesAtMap(w) : null, byId, now, tod, (ls) => order ? order.sortLines(ls, (l) => tod.get(l.id)?.riders ?? 0) : [...ls]);
+  // (the panel's own station first: its picture is asked for anyway. Not in the rows' order, which moves with the riders.)
+  const sharing = [id, ...members.filter((m) => m !== id)];
   return (
     <ul class="rows pick complex-stations">
       <li class="cols muted small">
@@ -197,7 +213,7 @@ function ComplexStations({ id, members, byId, now }: { id: string; members: stri
         <span class="terminal-slot" />
       </li>
       {rows.map((r) => (
-        <li class={r.station.id === id ? "on" : ""} onClick={() => openStation(r.station.id)}>
+        <li key={r.station.id} class={r.station.id === id ? "on" : ""} onClick={() => openStation(r.station.id)}>
           <span class="complex-name">
             <span class={"grow" + (r.built ? "" : " muted")}>{r.station.name}</span>
             <BindStationName s={r.station} />
@@ -209,6 +225,7 @@ function ComplexStations({ id, members, byId, now }: { id: string; members: stri
           <span class={"val" + (r.full ? " bad" : "")} data-tip={r.waitTip || undefined}>{r.waiting !== null ? count(r.waiting) : ""}</span>
           <span class="val">{r.today !== null ? count(r.today) : ""}</span>
           <span class="terminal-slot" onClick={(e) => e.stopPropagation()}><TerminalButton s={r.station} /></span>
+          <RowPicture s={r.station} own={r.station.id === id ? pic : undefined} before={sharing.slice(0, sharing.indexOf(r.station.id)).map(Number)} />
         </li>
       ))}
     </ul>
@@ -266,8 +283,6 @@ export function StationInspector({ id }: { id: string }) {
   // a station complex (T-146): the switch shows only when there is more than this station
   const members = complexOf(id);
   const asComplex = members.length > 1 && inComplexView(id);
-  // T-3964: a complex that is this station and its twin on quad's other pair shows their picture too
-  const twins = asComplex && !!pic && members.every((m) => pic.stations.includes(Number(m)));
   const lines = nodes.length > 1 ? [...new Set(nodes.flatMap((m) => linesAt(m)))] : linesAt(id);
   // T-4146: the platform drawn and shown at its new length at the click (map/stationAhead.ts); what it costs comes off with the worker's word
   const props = (platform: number, name = s.name) => edit({ op: "stationProps", node: s.num, platform, name }).then((a) => a.ok);
@@ -371,10 +386,8 @@ export function StationInspector({ id }: { id: string }) {
       <StationUpgrades s={s} members={asComplex ? members : undefined} />
       {/* T-3740: only while the fares have a fare area */}
       {asComplex && fareAreas().length > 0 && <ul class="rows"><FareZoneRow members={members.flatMap((m) => stationsById(w).get(m) ?? [])} /></ul>}
-      {twins && <div class="h">{tr("stationInspector.platformPicture")}</div>}
-      {twins && <PlatformPicture s={s} p={pic!} />}
       {asComplex ? (
-        <ComplexSummary id={id} members={members} title={title} shift={shift} />
+        <ComplexSummary id={id} members={members} title={title} shift={shift} pic={pic} />
       ) : (
         <StationDetails s={s} lines={lines} props={props} pic={pic} />
       )}
