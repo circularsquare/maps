@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-30 15:19 (orchestrator, answering t8472's question 1):** Yes: run changelog.py add in your own tree. Items added in separate trees are merged at the landing. Question: "T-8472 plan calls for a changelog item but launch lists trainworld/changelog/next.json under t8460 files to leave alone. Should I use changelog.py add in my own tree or leave the item for you to add? I would use add if separate worktree additions are merged."
 
+**Call made mid-build, 12-30 15:22 (orchestrator, answering t8472's question 2):** Confirmed: sideSwitch.ask is a known failure on master (it waits for T-8405's translation), not yours. Go on: remaining gates, Vite config, the one game check. Name that failure in one line of your report; it isn't something left of your task. Question: "T-8472 named i18n check failed solely on sideSwitch.ask {side} missing in English for all 15 translations. No change here to that key. Pipeline tests still finishing. Brief says stop and report on named failure, CLAUDE says go on for master failures. Can you confirm master result and whether I should run remaining gates, Vite config and planned one game check? I would run them and report the unrelated failures as left unless told otherwise."
+
 Written from master on 2026-12-30; nothing was run. One landing. Joining and cutting: `notes/real-network-join-design.md`.
 
 Budget: logic
