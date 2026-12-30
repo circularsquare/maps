@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer (2026-12-29): closed without code: On master in b5198573f; compared with master at 571 spots in 8 views, same answers. The walk over a new piece's lines is T-8398.
+- T-8336 [P2] {L:edit-speed} Handles and snapping look only near the pointer (2026-12-29): On player-big 150 pointer moves gave no long frame on a second pass; a unit test guards that far track costs nothing. Close check (Neon): done.
 - T-8275 [P3] {L:timetables} Next stops count the wait of a held train (2026-12-29): closed without code: On master in b0d61f1f1; its look passed.
 - T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names (2026-12-29): closed without code: On master in c77dbb696; its look passed.
 - T-8391 [P3] {L:small-fixes} Undo cases of the one path check fail on master (2026-12-29): The one-path check passes on the New York save. Close check (Neon): done.

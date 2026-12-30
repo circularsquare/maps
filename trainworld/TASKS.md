@@ -400,9 +400,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8334 [P2] {L:edit-speed} {waits:Anita's next recording on 8800, behind:question blueprintQuote} The blueprint's price never holds up the next click
   - Context: On master. Left: the orchestrator's count on Anita's recorded clicks, whether about half of the edit waiting is gone.
   - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
-- T-8337 [P2] {L:edit-speed} {waits:reviewed and compared, goes in with the next app round} A hover asks only what is near the pointer
-  - Context: On master: a hover looks at 260 marks on player-big where it looked at 1.1 million, the same answers at 571 spots. Left: a new piece in Speed, Profit and Level still walks the lines, T-8398.
-  - Goal: Marks, trains and junctions under the pointer come from an index, none from a walk of all
 - T-8339 [P2] {L:edit-speed} {after:T-3418} No freeze when the map stops with a build tool (taking, 2026-12-29, agent t8339)
   - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
   - Goal: Stopping the map redraws only shading that is new on the screen, in slices
@@ -481,7 +478,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8398 [P3] {L:edit-speed} {waits:T-8337 on master, same code (plan done)} Hovering a new piece no longer walks the whole network
+- T-8398 [P3] {L:edit-speed} Hovering a new piece no longer walks the whole network
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 - T-8399 [P4] {L:passing-tracks} Removing a planned crossover leaves platforms where they are
