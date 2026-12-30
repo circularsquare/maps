@@ -104,6 +104,7 @@ pub enum Op {
     MoveTrain { line: u32, moves: Vec<super::moves::Move> },
     /// T-4558: turn line `id`'s auto-space on or off (`Network::line_autospace`); its inverse sets back the flag it found.
     AutoSpace { id: u32, on: bool },
+    StopTime { id: u32, run: usize, stop: usize, stop_s: Option<u32> },
     /// T-5116: set or clear line `id`'s exact daily schedule (`Network::line_daily`); its inverse restores the previous one.
     DailySchedule { id: u32, daily: Option<std::rc::Rc<super::daily::DailySchedule>> },
     /// T-4864: replace the pending geometry move plan for constructed track and stations (`Network::move_plan`).

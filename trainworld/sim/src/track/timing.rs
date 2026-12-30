@@ -109,6 +109,7 @@ impl Built {
     fn prof(&mut self, ls: &LineSvc, l: u32, r: usize, stop_holds: &[f64], holds: &[Hold]) -> std::sync::Arc<Profile> {
         let run = &ls.runs[r];
         let mut key: Vec<u64> = vec![run.free.duration.to_bits(), run.len.to_bits(), run.free.phases.len() as u64, ls.stand.dwell_s.to_bits(), ls.stand.terminus_s.to_bits()];
+        key.push(fold(run.stand_words()));
         key.extend(stop_holds.iter().map(|x| x.to_bits()));
         key.push(u64::MAX);
         key.extend(holds.iter().flat_map(|h| [h.s.to_bits(), h.delay.to_bits(), h.span.to_bits()]));
@@ -242,7 +243,7 @@ fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, last: Option<&Grou
         key.extend(net.slots().map(|lev| svc.spare(net, li, lev).to_bits()));
         key.extend(net.end_k_of(li).iter().map(|o| o.map_or(u64::MAX, |[a, b]| (a as u64) << 32 | b as u64)));
         for run in &ls.runs {
-            key.extend([run.free.duration.to_bits(), run.len.to_bits(), run.free.phases.len() as u64, fold_prof(&run.free)]);
+            key.extend([run.free.duration.to_bits(), run.len.to_bits(), run.free.phases.len() as u64, fold_prof(&run.free), fold(run.stand_words())]);
             key.extend([fold(run.segs.iter().map(|&x| x.raw() as u64)), fold(run.seg_off.iter().chain(&run.node_s).map(|x| x.to_bits()))]);
             for lev in net.slots() {
                 key.extend([run.prof[lev].duration.to_bits(), fold_prof(&run.prof[lev])]);
@@ -574,7 +575,7 @@ fn slot_stand(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) -> f
 /// next departure (`lead_in`, `following`, `tail_follow`). Leaves out the stored overtake wait:
 /// that is sized on these losses, and a loss taking it would keep it for good.
 fn loss_slack(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) -> f64 {
-    (slot_stand(net, svc, l, r, lev) - TURN_MIN_S.min(svc.lines[l].close_stand(r))).max(0.0)
+    (slot_stand(net, svc, l, r, lev) - svc.lines[l].min_stand(r)).max(0.0)
 }
 
 #[cfg(test)]
@@ -655,7 +656,7 @@ fn end_gaps(net: &Network, svc: &Service, l: usize, r: usize, lev: usize, d: f64
     }
     let slot_hw = 3600.0 / tph;
     let ls = &svc.lines[l];
-    let own = ls.prof_of(r, lev, ls.runs[r].var_at(lev, place)).duration + ls.close_stand(r).min(TURN_MIN_S);
+    let own = ls.prof_of(r, lev, ls.runs[r].var_at(lev, place)).duration + ls.min_stand(r);
     let g = missed_gaps(d, place, hw, lev, ls.trip_len(r, lev), own, shift, next);
     if (hw - slot_hw).abs() <= 1e-6 {
         g
@@ -730,7 +731,7 @@ fn count_end_wait_k(
         return None;
     }
     let mean = [ls.trip_len(0, lev), ls.trip_len(1, lev)];
-    let stand = [close[0].min(TURN_MIN_S), close[1].min(TURN_MIN_S)];
+    let stand = [0, 1].map(|r| ls.min_stand(r));
     let mv = svc.moves_of(l);
     let mut run_data: [Option<WaitSetup>; 2] = [None, None];
     for r in 0..2 {
@@ -880,7 +881,7 @@ fn stand_at_end(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) ->
 fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice>], found: &[(u32, [Option<[u32; 2]>; SLOTS])], built: &Built) {
     let beside = beside_moved(built, lats);
     for l in (0..svc.lines.len()).filter(|&l| redo[l]) {
-        let need = svc.lines[l].close_stands().map(|s| TURN_MIN_S.min(s) - 1.0);
+        let need = [0, 1].map(|r| svc.lines[l].min_stand(r) - 1.0);
         for lev in net.slots() {
             if has_end_wait(net, svc, l, lev) {
                 continue;
@@ -1275,7 +1276,7 @@ fn stations_of(
         let k = k as usize;
         let (pt, q, nb) = (plan.points[k], plan.points[k + 1], plan.points[plan.next_passing(k)]);
         let s_leave = b.dep[o.stop as usize];
-        let clear = (s_leave - b.arr[o.stop as usize] + 30.0).max(PASS_CLEAR_S);
+        let clear = overtake::clearance(s_leave - b.arr[o.stop as usize]);
         let run_s = reach(&b, nb.at) - s_leave;
         let s_to_q = reach(&b, q.at) - s_leave;
         let fdeps = built.around(flat, f, fr);

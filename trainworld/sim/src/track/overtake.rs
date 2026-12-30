@@ -19,6 +19,10 @@ use super::world::AUTO_SLACK;
 /// the faster one clears the far turnout. Behind a slower train stepping aside there, a faster one
 /// keeps only this, not the full spacing.
 pub const PASS_CLEAR_S: f64 = 60.0;
+
+pub(super) fn clearance(stand: f64) -> f64 {
+    (stand + 30.0).max(PASS_CLEAR_S)
+}
 /// Relative phases tried, per faster headway.
 const PHASES: usize = 24;
 /// The longest cycle of departures worked out (s), and the most slower headways one may span.
@@ -565,7 +569,7 @@ impl Plan {
                 // T-4858: clear the passing platform before the next slower train arrives (`stand_s + 30 s`,
                 // at least `PASS_CLEAR_S`), rather than subtracting full mainline spacing (which prevented
                 // any passing at 3-5 min rush-hour headways).
-                let clear = (stand_s + 30.0).max(PASS_CLEAR_S);
+                let clear = clearance(stand_s);
                 let limit = (hs - clear).max(0.0).min(hf + lead);
                 // (each train keeps at least the spacing behind the one ahead, so the faster ones leave in
                 // the order run, and so do the slower ones: the first faster one a slower train could wait

@@ -18,7 +18,7 @@ import { groupName, lineGroups } from "../../game/lineGroups";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
 import { ask, display, setDisplay } from "../../game/ui";
 import { edit, linesById, linesByNum, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationsById, stopLabel, stopsById, world } from "../../game/world";
-import { headwaySet, money } from "../../game/format";
+import { duration, headwaySet, money } from "../../game/format";
 import { carsCost } from "../../game/money";
 import { t, tList, tNumber, tRich } from "../../i18n";
 import { tipKeys } from "../tip";
@@ -36,7 +36,8 @@ import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
 import { dailyCount, headwaySets, NO_LIMITS, oneCount, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
 import { depDirection, hasRunningAt, StationTimetableBody } from "./StationTimetable";
-import { runsOf } from "../../game/lineRuns";
+import { stopEditor, type StopError } from "./stopTime";
+import { runsOf, runStops } from "../../game/lineRuns";
 import { crowdingShown } from "./CrowdingPanel";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 
@@ -107,7 +108,7 @@ function boardRows(deps: Departure[], shift: number): { hour: number; mins: stri
 
 /** The station's departures over the next 24 hours from the start of this hour, laid out as a day:
  * the line's current timetable for every hour. */
-function Board({ l, st }: { l: LineInput; st: LineStats }) {
+function Board({ l, st, exact = false }: { l: LineInput; st: LineStats; exact?: boolean }) {
   const w = world.value!;
   // the stations in the line's order, each once; a loop's first stop again at its end left out
   const stops = [...new Set(runsOf(l.stops, st))];
@@ -155,6 +156,7 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
           {stops.map((s) => <option value={s}>{stopLabel(w, s)}</option>)}
         </select>
       </div>
+      {exact && <StopTimes key={l.num} l={l} st={st} station={at} />}
       {waitRows.map((r) => <div class="sp-wait muted" key={r.key} data-tip={r.even}>{r.text}</div>)}
       <div class="sp-board" ref={body} style={{ "--runs": Math.max(1, runs.length) }}>
         {shown && !rows.length && <p class="muted">{t("schedulePanel.noDepartures")}</p>}
@@ -269,6 +271,63 @@ function decodeDaily(d: Float64Array | null | undefined): DailyState {
   return { isDaily: true, hasWeekend, fleet, run0, run1 };
 }
 
+function StopTimes({ l, st, station }: { l: LineInput; st: LineStats; station: string }) {
+  const w = world.value!;
+  const calls = useClockQuery({ what: "lineStopTimes", line: l.num }, [l.num, w.version], (d) => {
+    const stops = [0, 1].map((r) => runStops(l.stops, st.backRun, r));
+    return Array.from({ length: (d.length - 1) / 4 }, (_, i) => {
+      const [run, stop, row, seconds] = d.subarray(1 + i * 4, 5 + i * 4);
+      return { maximum: d[0], run, stop, row, seconds, at: stops[run][row] };
+    });
+  }, true);
+  const here = calls?.filter((c) => c.at === station);
+  if (!here?.length) return null;
+  return <div class="sp-exact">
+    <span class="sp-periods-label">{t("schedulePanel.stopTime")}</span>
+    {here.map(({ run, stop, row, seconds, maximum }) =>
+      <StopTime maximum={maximum} key={run + "/" + stop + "/" + seconds} line={l.num} run={run} stop={stop} seconds={seconds}
+        st={st} direction={depDirection(w, l, st, run, row)} />)}
+  </div>;
+}
+
+function StopTime({ line, run, stop, seconds, maximum, direction, st }: {
+  line: number; run: number; stop: number; seconds: number; maximum: number; direction: string; st: LineStats;
+}) {
+  const [error, setError] = useState<StopError>();
+  const [draft, setDraft] = useState<string | null>(null);
+  const finish = useRef<ReturnType<typeof stopEditor> | null>(null);
+  const shown = duration(seconds);
+  return <label class="sp-exact-row sp-stop-row">
+    {direction}
+    <input class="sp-stop-time" value={draft ?? shown} onInput={(e) => setDraft(e.currentTarget.value)} aria-invalid={!!error}
+      onFocus={(e) => {
+        setError(undefined);
+        finish.current = stopEditor(st.dwellS, maximum, (value) => {
+          pickedTrain.value = null;
+          void edit({ op: "setStopTime", line, run, stop, seconds: value });
+        });
+        e.currentTarget.select();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== "Escape") return;
+        e.stopPropagation();
+        e.preventDefault();
+        if (e.key === "Escape") finish.current?.("", true);
+        e.currentTarget.blur();
+      }}
+      onBlur={(e) => {
+        const el = e.currentTarget;
+        if (el.value !== shown) setError(finish.current?.(el.value));
+        setDraft(null);
+        el.value = shown;
+      }} />
+    {error && <span class="bad small" role="alert">{error === "invalid"
+      ? t("schedulePanel.stopInvalid", { time: duration(300) })
+      : error === "long" ? t("schedulePanel.stopMaximum", { time: duration(maximum), vehicle: vehicleOf(st) })
+      : t("schedulePanel.stopMinimum", { time: duration(st.dwellS), vehicle: vehicleOf(st) })}</span>}
+  </label>;
+}
+
 function ExactControls({ l, st, daily, viewingWeekend }: {
   l: LineInput; st: LineStats; daily: DailyState; viewingWeekend: boolean;
 }) {
@@ -336,7 +395,7 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
         {daily.isDaily
           ? <ExactControls l={l} st={st} daily={daily} viewingWeekend={viewingWeekend} />
           : <Schedule l={l} st={st} limits={limits} caps={weekday?.caps} restLimits={weekend?.limits} restCaps={weekend?.caps} crowd={periods} label={t("schedulePanel.setBy")} weekends hours nudge above={<Periods l={l} st={st} />} />}
-        <Board key={l.num} l={l} st={st} />
+        <Board key={l.num} l={l} st={st} exact={daily.isDaily} />
       </div>
       <div class="sp-right">
         <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H} alert={autoSpaceAlert}
@@ -450,7 +509,7 @@ export function SchedulePanel() {
         } else if (to === "simple" && daily.isDaily) {
           ask.value = {
             text: t("schedulePanel.leaveExactAsk", { vehicle }),
-            yes: t("schedulePanel.dropTrainChanges", { vehicle }),
+            yes: t("schedulePanel.dropChanges"),
             no: t("schedulePanel.stay"),
             run: () => { pickedTrain.value = null; void edit({ op: "setDailyMode", line: l.num, on: false }); },
           };

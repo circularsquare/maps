@@ -24,7 +24,7 @@ pub(super) fn op_lines(op: &Op) -> Option<Vec<u32>> {
         Op::TrainCounts { id, .. } | Op::AutoTrains { id, .. } | Op::Weekend { id, .. } | Op::Extra { id, .. } => Some(vec![*id]),
         Op::Nudge(v) => Some(v.iter().map(|x| x.line).collect()),
         Op::MoveTrain { line, .. } => Some(vec![*line]),
-        Op::AutoSpace { id, .. } | Op::DailySchedule { id, .. } => Some(vec![*id]),
+        Op::AutoSpace { id, .. } | Op::DailySchedule { id, .. } | Op::StopTime { id, .. } => Some(vec![*id]),
         Op::Batch(v) => v.iter().map(op_lines).collect::<Option<Vec<_>>>().map(|v| v.concat()),
         _ => None,
     }
@@ -872,11 +872,38 @@ impl TrackWorld {
                 }
                 Op::AutoSpace { id, on: n.set_autospace(id as usize, on) }
             }
+            Op::StopTime { id, run, stop, stop_s } => {
+                if !n.line_ok(id) || !n.stop_times_allowed(id) || stop == 0
+                    || stop_s.is_some_and(|s| s == 0 || s > crate::track::daily::MAX_STOP_S)
+                    || n.line_runs(id).get(run).and_then(|way| way.get(stop)).is_none() {
+                    return Err(Issue::LineSchedule { line: id });
+                }
+                let circuit = &mut n.line_circuit[id as usize];
+                let prev = circuit.arriving(run, stop).stop_s;
+                circuit.change_stop(run, stop, |s| s.stop_s = stop_s);
+                n.touch.lines.push(id);
+                n.touch.schedules.push(id);
+                Op::StopTime { id, run, stop, stop_s: prev }
+            }
             Op::DailySchedule { id, daily } => {
                 if !n.line_ok(id) {
                     return Err(Issue::NoSuchLine { line: id });
                 }
-                Op::DailySchedule { id, daily: n.set_daily(id as usize, daily) }
+                let clear = daily.is_none();
+                let restore = Op::DailySchedule { id, daily: n.set_daily(id as usize, daily) };
+                if clear && n.line_runs(id).iter().flatten().any(|s| s.stop_s.is_some()) {
+                    let mut back = vec![restore];
+                    for (run, way) in n.line_runs(id).iter().enumerate() {
+                        for (stop, s) in way.iter().enumerate().skip(1) {
+                            if s.stop_s.is_some() {
+                                back.push(Op::StopTime { id, run, stop, stop_s: s.stop_s });
+                            }
+                        }
+                    }
+                    n.line_circuit[id as usize].each_stop(|s| s.stop_s = None);
+                    n.touch.lines.push(id);
+                    Op::Batch(back)
+                } else { restore }
             }
             Op::MovePlan(plan) => Op::MovePlan(std::mem::replace(&mut n.move_plan, plan)),
             Op::Laid(l) => {

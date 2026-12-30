@@ -322,7 +322,7 @@ impl TrackApi {
             let stop = |s: &crate::track::net::RunStop| {
                 let &node = ids.node.get(&s.node)?;
                 let serves = ids.node.get(&s.serves).copied().unwrap_or(node);
-                Some(crate::track::net::RunStop { node, serves, ..*s })
+                Some(crate::track::net::RunStop { node, serves, stop_s: None, ..*s })
             };
             d.circuit = d.circuit.filter_map(stop, |v| Some(crate::track::vias::TrackSpot { piece: *ids.edge.get(&v.piece)?, ..*v }));
             // T-7430: the periods and hours it runs by: this network's where they are the same, else as its own

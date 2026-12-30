@@ -483,7 +483,11 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
                     // Each train holds the platform track it arrives on, for its stop or for PASSING_S passing.
                     let end_back = run.end_back.filter(|&(ek, _)| ek as usize == k);
                     let (stop, at, occ) = match run.stop_at(k) {
-                        Some((j, offset)) => (j as i32, offset, dwell + net.node_margin_s(n as u32)),
+                        Some((j, offset)) => {
+                            let call = if run.stop_idx[j] as usize == k { run.calls[j] }
+                                else { run.revisits.iter().find(|v| v.idx as usize == k).unwrap().call };
+                            (j as i32, offset, call.seconds as f64 + net.node_margin_s(n as u32))
+                        }
                         None => match end_back {
                             Some((_, es)) => (-1, es, dwell + net.node_margin_s(n as u32)),
                             None => (-1, hold_at(k), PASSING_S),
@@ -501,7 +505,7 @@ fn build_nodes(net: &Network, lines: &LineSvcs, cand: &[u32], in_n: &dyn Fn(u32)
                 let side_in = net.d_arrive_side(p).unwrap_or(0);
                 let at = hold_at(k_last);
                 if let Some(sp) = net.stop_point_as(n, side_in, net.d_track(p.edge()), ls.running) {
-                    plat.push((n, sp.key, l as u32, r as u8, -1, at, dwell + net.node_margin_s(n as u32)));
+                    plat.push((n, sp.key, l as u32, r as u8, -1, at, ls.close_stand(r) + net.node_margin_s(n as u32)));
                 }
                 if net.port_count(n) >= 3 && !net.node_flying[n as usize] {
                     moves.extend(net.d_move(n, p, q).map(|m| (n, m, l as u32, r as u8, at)));

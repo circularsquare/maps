@@ -1076,6 +1076,17 @@ fn t7203_copy_and_construct_on_full_track_keep_the_first_lines_trains() {
     let own = |l: u32| a.line_row_trains(l)[0] * a.w.svc.lines[l as usize].cars;
     assert_eq!(cars_needed(&a.w)[0], [x, p, d].map(own).iter().sum::<u32>(), "only trains that run are bought");
     assert!(first_row_tph(&a, p)[0] + first_row_tph(&a, d)[0] < 0.1 * rate, "the track is full");
+    assert_eq!(a.set_line_daily_mode(x, true), 0);
+    assert_eq!(a.set_stop_time(x, 0, 1, 240), 0);
+    let copy = a.new_line_id();
+    assert_eq!(a.copy_line(x, copy, "Copy".into(), None, None, None), 0);
+    a.settle_owed();
+    assert_eq!(a.w.net.line_runs(x)[0][1].stop_s, Some(240));
+    assert_eq!(a.w.net.line_runs(copy)[0][1].stop_s, None);
+    let mut pasted = crate::track::wasm::test_util::api_rich();
+    assert_eq!(pasted.paste(&a.save(), TrackApi::save_level()), 0);
+    assert!(pasted.rail_lines().any(|l| pasted.w.net.line_runs(l)[0].len() == 3));
+    assert!(pasted.rail_lines().all(|l| pasted.w.net.line_runs(l).iter().flatten().all(|s| s.stop_s.is_none())));
 }
 
 /// Two planned lines on track that turns one train every 4 minutes, each set to run every 4 minutes.

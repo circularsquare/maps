@@ -174,8 +174,8 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
       for (let j = 0; j < n - 1; j++) net.times[at(1) + n - 1 - j] = (h1[j] ?? 0) + (d1[j] ?? 0);
       // T-6632: stand at an end where trains carry on into another run (or the same run on a circle)
       if (l.on) {
-        if (l.on[0] !== NO_ON) net.times[at(0) + n - 1] = l.onS ?? 1;
-        if (l.on[1] !== NO_ON) net.times[at(1)] = l.onS ?? 1;
+        if (l.on[0] !== NO_ON) net.times[at(0) + n - 1] = l.onS?.[l.backOf ? 1 : 0] ?? 1;
+        if (l.on[1] !== NO_ON) net.times[at(1)] = l.onS?.[1] ?? 1;
       }
     }
     // Fare distances use actual track length. Old/test snapshots fall back to station distance.

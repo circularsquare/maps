@@ -1450,6 +1450,16 @@ fn t6029_one_way_keeps_picked_platform() {
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &[a, b, c], 4, 2, 0, 0, 0, "L".into()), 0, "{}", t.issue_text());
 
+    assert_eq!(t.construct_all(), 0);
+    assert_eq!(t.set_line_daily_mode(l, true), 0);
+    assert_eq!(t.set_stop_time(l, 0, 1, 240), 0);
+    assert_eq!(t.set_stops(l, &[a, b]), 0);
+    t.settle_owed();
+    assert_eq!(t.set_stops(l, &[a, b, c]), 0);
+    t.settle_owed();
+    assert_eq!(t.w.net.line_runs(l)[0][1].stop_s, Some(240));
+    assert_eq!(t.w.net.line_runs(l)[1][1].stop_s, None);
+    assert_eq!(t.set_stop_time(l, 1, 1, 90), 0);
     let b0_before = t.w.net.line_runs(l)[0][1];
     let places_b0 = t.w.net.side_places(b, 0);
     assert!(places_b0.len() >= 2, "4-track station has >=2 side-0 platforms");
@@ -1482,7 +1492,11 @@ fn t6029_one_way_keeps_picked_platform() {
     let runs_both = t.w.net.line_runs(l);
     assert!(runs_both[1].iter().any(|s| s.serves == b), "B back in run 1");
     let b0_both = runs_both[0].iter().find(|s| s.node == b).copied().expect("B in run 0");
+    assert_eq!(b0_both.stop_s, Some(240));
+    assert_eq!(runs_both[1][1].stop_s, None);
     assert_eq!((b0_both.side, b0_both.place, b0_both.pin, b0_both.one), (0, Some(alt_b0), Pin::Pinned, false), "run 0 B clears one and stays pinned on alt_b0");
+    assert_eq!(t.set_stops(l, &[c, b, a]), 0);
+    assert_eq!(t.w.net.line_runs(l)[1][1].stop_s, Some(240));
 }
 
 /// The lists a line is given, as they come back: an end is one stop, with the platform the player chose on the copy trains
