@@ -393,7 +393,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8370 and T-8414 on master} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
-- T-8443 [P3] {L:track-rework} {after:T-8370} Direction view shows where trains run back along a track
+- T-8443 [P3] {L:track-rework} {after:T-8370} Direction view shows where trains run back along a track (taking, 2026-12-30, agent t8443)
   - Context: Hers 12-30, after R121: make the track trains leave on really two way, or mark it differently in the Direction view. The track lead picked marking: two thirds of lines do this, and two way would change directions, platforms and other lines. notes/T-8443-plan.md.
   - Goal: In the Direction view every stretch where trains run against its direction has arrows both ways, in that track's own color
 - T-8439 [P1] {L:loading} The first loading screen is just the big logo (taking, 2026-12-30, agent t8439)
