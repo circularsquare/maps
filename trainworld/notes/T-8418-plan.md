@@ -1,5 +1,7 @@
 # T-8418: making a long line's track one way takes seconds (plan, 2026-12-30, reworked after the check)
 
+**Call made mid-build, 12-30 09:45 (orchestrator, to t8418):** Your stop was right. StationFamily refuses a tram piece at a train station, so that shortcut can't exist in the game. Try the case as a player could have it: the shortcut from A to B over two plain nodes, only the middle piece being track the line may not use. If the game refuses that join too, a barred piece can never lie on a way between two stops of the line: then drop that case from the test, and drop the edge_barred condition from direct_s if nothing else can reach it (say what you found). Then finish: the module's tests, gates, tree WASM, edit-work typical then big (each with its own claim), and hour-long detours counted on the held saves are the orchestrator's. An Opus review of your code runs meanwhile. R123's wording is with Anita. Report Fate: done with the edit-work verdicts.
+
 **What happens.** The click (never a hover) asks which lines change (`trackWays` / `oneWays`), then the edit searches again. On player-big, before T-8370: 5 s for the question, 12 to 55 s for the edit.
 **Cause.** The click turns the whole stretch between two junctions one way. The return must serve the stops there against the only way left, so it runs a whole lap of the network per stop: line 35 goes from 970 to 15,385 km. Each lap floods the network again, and the edit then works out the timetable of a line that long. A way is found, so the no-way question at 20,000 states has nothing to prove.
 
