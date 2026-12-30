@@ -687,5 +687,5 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 
 ### Track and trains
 - T-8471 [P4] {L:timetables} {after:T-8461} A loop's schedule names directions the same way everywhere
-  - Context: From T-8464's plan: on a loop, the Exact tabs name a direction by one stop, while the departures columns and stop time boxes at other stations name it by the next stop. Use the tabs' names at every station on plain loops.
+  - Context: From T-8464's plan: on a loop, the Exact tabs name a direction by one stop, while the departures columns and stop time boxes at other stations name it by the next stop. Use the tabs' names at every station, end loops too: on D E F G C B A B C D the first box says "via E" and its tab "via D".
   - Goal: On a loop, a direction has one name in the whole schedule window
