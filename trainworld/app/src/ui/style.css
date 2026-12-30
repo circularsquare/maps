@@ -477,7 +477,9 @@ body.resizing, body.resizing * { user-select: none; }
 .lines-box .w-trains { width: 32px; }
 .lines-box .sort-btn.grow { min-width: 56px; }
 /* T-1818: a wide bullet takes room from the name, not from the columns, so they stay in line */
-.lines-box .rows .grow.line-name { min-width: 0; }
+.line-name:has(> .ln-head) { display: flex; }
+.ln-head { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.ln-tail { flex: none; max-width: calc(100% - 1em); overflow: hidden; text-overflow: ellipsis; }
 /* Only the label can use an empty money cell, so the old rider count stays under its heading. */
 .lines-box .w-riders.pending { line-height: 12px; white-space: nowrap; }
 /* Leave room for descenders inside the clip without pushing the rider count down. */
