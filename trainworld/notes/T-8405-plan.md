@@ -1,5 +1,8 @@
 
-# T-8405: metro, trams and main trains each on their own side
+# T-8405: metro, trams, main trains and buses each on their own side
+
+**Anita's yes, 12-30:** "yes, though ideally we support buses too". Real networks only; a new game keeps one side for all (hers, 11-12).
+Three parts that don't wait for each other: tracks in the sim (with the riders in the app), the pipeline after it, and **buses**, which can go first.
 
 ## Can the game hold two sides in one network?
 **Yes, already, with no save change.** The network has one side (`Network::right_hand`), and each track of a double can store its own direction (`TrackRec::way`, 0 = the network's side). A player can already mirror a double in the track picture. Routing, platforms, crossovers and saves read the stored direction.
@@ -24,10 +27,28 @@ It is about 10 lines, not one: `running_side` stops at the first kind with votes
 - A stated `left` in `realauto.json` still wins for every kind. Madrid and Taiwan have one, so they change only if it is removed, once their metro measures right without it.
 - Rebuild Rome, Lisbon, Stockholm, Brussels, Rio and Busan. Compare running lines with the last build **before** shipping, because the build drops a line that stops running and carries on.
 
+## Buses part (app, a small landing of its own)
+**What the side does for a bus today.** Read through the code: a bus route follows the roads and already takes one-way streets only the way they run. Buses, their route and their stops are drawn on the middle of it, both ways. Travel times, stops, U-turns at the ends, busway lanes and capacity never read the side, and one-way loop arrows sit on the middle too. The side shows in one thing only: **which half of a one-way stop's dot is filled**, on the map, in the stop tool and in the line's stops list.
+So the sim and the save need nothing. Drawing buses on their half of the road would be a new feature for every game, not part of this.
+
+**Where it matters:** the seven networks that keep left in countries where roads keep right: Cairo, Taiwan, Madrid, Rome, Lisbon, Stockholm, Buenos Aires. No shipped network has it the other way round.
+
+**The rule:** in a game started from a real network, buses keep to the country's road side; everywhere else to the game's side. It is stored nowhere: it is worked out from which network the save began as (`lineage.real`, already in the save), so games already started get it too. Saves from before that was kept stay as they are.
+1. `game/runningSide.ts`: the one list splits into its two halves that are there as comments, `ROADS_LEFT` and `RAIL_LEFT_ONLY`, plus Indonesia, whose roads keep left and railways right. `countryRightHand` answers as today. New `busesOpposite(realId)`: the network's row says it keeps left, and its start's country doesn't on the road, or the reverse.
+2. `game/realNetworks.json` gets `"left": true` for a network whose shipped save keeps left. `write_app_list` in `pipeline/realauto.py` writes it from the build's report, else keeps the row's (no new lines needed). First fill: a scratch script opens the 63 shipped saves and reads `right_hand()`.
+3. `workers/clockMain.ts` sends `busRightHand` beside `rightHand`: the same, turned over where `busesOpposite`. Switching the side in Settings turns the trains, and buses with them, so they stay opposite.
+4. `game/world.ts` gets the signal `busRightHand`. It is read in `map/busLayer.ts` (1144), by the bus stop tool (`map/busStops.ts` 285) and by the stops lists of bus lines (`BusInspector.tsx`, `RelatedStops.tsx`). `halfFill` in `map/halfDot.ts` and `runSide`, `oneWaySide` and `SplitStopDot` in `stopOnly.tsx` take the side as an argument, so no caller can forget which one it means. Ferries keep the game's side.
+5. `map/platformCrowds.ts` `place`: a queue of a bus line at a BRT station uses the buses' side. I couldn't tell by reading whether that station's two sides are ever drawn apart; if not, leave this out.
+
+**Can go wrong:** a network rebuilt later on another side: games begun on the old one would then fill the wrong half. Rare, and only the dot.
+**Tests:** one check beside `runningSide.ts`: `busesOpposite` is true for exactly those seven ids, and `countryRightHand` answers as before for every country in the list and Indonesia.
+**Budget row:** UI: typecheck and one screenshot, a one-way bus loop in a Rome sandbox, its stops filled on the right. About 30 minutes of work.
+**Docs:** `docs/world.md` "Running side", `docs/ui-map.md` 550 ("the half on the right of the way the buses go"). No strings. Changelog draft (bus): "In Rome, Madrid, Lisbon, Stockholm, Cairo, Buenos Aires and Taiwan, one way bus stops are filled on the side buses drive on there".
+
 ## What a player sees
 - Rome, Lisbon and Stockholm trams run on the right; Brussels, Rio and Busan main trains on the left. Games already started keep their track.
 - Settings still shows one side, the metro's. Switching it turns everything round, so the kinds stay opposite.
-- Buses follow the network's side, so a bus a player adds in Rome still runs on the left. Not fixed here.
+- In the seven networks above, one-way bus stops have the half filled that buses really pass.
 - "Back to automatic" on a turned track gives it the network's side, and lines there move or break as with any direction change.
 
 ## What can go wrong
@@ -48,7 +69,7 @@ It is about 10 lines, not one: `running_side` stops at the first kind with votes
 
 ## Is it worth it?
 Yes, at P3: the game already stores all of this, so the sim part is small. Smaller version: leave out step 5, and riders at turned stations wait on the wrong platform. I'd keep it.
-Ask Anita: on 2026-11-12 you chose one running side per game for all vehicles (T-3367). May real networks differ by kind, with new games as they are?
+Anita said yes on 12-30, so nothing here waits for her.
 
 ## World data's additions, 12-30 (they win over "Pipeline part")
 
@@ -70,5 +91,25 @@ Ask Anita: on 2026-11-12 you chose one running side per game for all vehicles (T
 - trainworld/docs/architecture.md
 - trainworld/pipeline/realauto.py
 - trainworld/pipeline/test_realauto_places.py
+
+Buses part:
+- trainworld/app/src/game/runningSide.ts
+- trainworld/app/src/game/realNetworks.json
+- trainworld/app/src/game/world.ts
+- trainworld/app/src/workers/clockMain.ts
+- trainworld/app/src/workers/protocolState.ts
+- trainworld/app/src/workers/clockClient.ts
+- trainworld/app/src/map/halfDot.ts
+- trainworld/app/src/map/busLayer.ts
+- trainworld/app/src/map/busStops.ts
+- trainworld/app/src/map/stopMarkers.ts
+- trainworld/app/src/map/platformCrowds.ts
+- trainworld/app/src/ui/inspector/stopOnly.tsx
+- trainworld/app/src/ui/inspector/BusInspector.tsx
+- trainworld/app/src/ui/inspector/LineInspector.tsx
+- trainworld/app/src/ui/inspector/RelatedStops.tsx
+- trainworld/pipeline/realauto.py
+- trainworld/docs/world.md
+- trainworld/docs/ui-map.md
 
 VERDICT: simplest

@@ -9,13 +9,13 @@ Third version, 12-30, after `T-8203-check-2.md` (FAIL, redo simpler). Every poin
 ## The rule
 A track line stores its mode (`LineData::pick`, `Network::line_pick`). Each time an edit stores the line, one function looks at that mode and the stops the line now has:
 1. no stops: a type the player picks (`TrainType::PICKS`) stays, any other becomes Train;
-2. a type the player picks, and a tram stop among them: Tram;
+2. a type the player picks, a tram stop among them, and **the line has a route with it**: Tram (hers, 12-30);
 3. some stop can take the mode, or has no track: the mode stays. A train takes rail stations, a tram rail stations and tram stops, every other mode its own stations;
 4. otherwise it is decided anew, as for a new line: `TrainType::of_line(stops_family(stops), pick)`, with Train for a mode that isn't picked.
 
 It needs no old line and no list of cases: a new line starts as Train and 2 or 4 gives its mode; a pasted tram line without a tram stop keeps Tram by 3; an emptied line falls under 1. Asked twice, it answers the same. "Has no track" in 3 is for a stop whose track is gone or not laid yet in the same batch.
 
-`Network::run_type(runs, pick)` is already this function in shape: a pick and two lists of stops in, a type out. It stays the only one.
+`Network::run_type(runs, pick)` is already this function in shape: a pick and two lists of stops in, a type out. It answers what the stops would run as; only the store adds the route condition of 2.
 
 ## Three landings
 | | What | Seen by a player | Who |
@@ -24,22 +24,11 @@ It needs no old line and no list of cases: a new line starts as Train and 2 or 4
 | **1b** | `run_type` becomes the rule above, the mode is stored, saved and converted | all of it | Opus, about 90 minutes |
 | **2** | One `Mode` for bus, ferry and track | nothing | Sonnet, about 60 minutes |
 
-The times are guesses. 1a can start now. 1b waits for 1a, T-8388, T-8250 and Anita's answer below. T-8314 needs 1b; T-8204 and T-8205 need 2.
+The times are guesses. 1a, T-8388 and T-8250 are on master and Anita has answered, so 1b can start. T-8314 and T-8370 change some of the same files (`net/edit.rs`; `net/cut_off.rs`, `net/cycle.rs`, `net/validate.rs`, `wasm/crossovers.rs`, `wasm/stop_places.rs`); the second one to land merges. T-8204 and T-8205 need 2.
 
 T-7911's landing 6 changes other lines in many of the same files; the second one to land merges.
 
 ---
-
-## After the check for landing 1b (12-30; wins over 1b's steps)
-From T-8203-check-1b.md (Opus: simplest, pass with fixes). 1b starts only after Anita's yes (morning of 12-30).
-1. **Old saves:** on opening, any track line whose path or way back runs on tram track is stored as Tram, whatever type its listed stops say (a joined station's listed stop can be a monorail platform while the trains stand at the tram one). The count before any code takes every type except Tram, over all held saves: how many lines, and that none stops running.
-2. **Trials are priced like the stored line:** `CycleInput::of` and `net/cut_off.rs` take motion and turn time from the listed stops and the platforms, the same two lists as the store.
-3. **The review's case gets its real test:** a tram line with no tram stop left, on a one lap loop partly on tram track, with a one way platform at a middle stop; delete its first station: it is Tram, has a route and the right stops. `From<View>` gives Train silently: list the callers left and why Train is right for each, or give them the pick.
-4. `check_route_with` gets trial data of a stored line in onetrack.rs, mend.rs and load.rs: confirm one by one that the stored mode is right there.
-5. **A line that loses all its stops** becomes as new (hers, 12-28): the cars go back to the new mode's usual number too, not only the mode. Test it.
-6. Tests name their rule: autofill and added hop R26; mode, save and copy "Trains and lines" in docs/track-and-service.md.
-7. The docs' paragraph on converted track (track-and-service.md, about line 2821) changes too.
-8. `write_lty1` names every type, no `_ => None`.
 
 ## 1a: one function answers
 **Done when** no code outside `net/edit.rs` asks `stops_tram`, nothing outside the list under "Stays" works tram out from stops, and no expected result changed.
@@ -62,40 +51,72 @@ Why nothing changes: `stops_tram(stops)` is "the highest family is 1", and `run_
 ---
 
 ## 1b: the mode is stored
-**First step, before any code:** with master's WASM, count over the 42 held saves (`artifacts/trainworld/held-saves/saves`) and the two player saves the lines that `line_type` calls a train and whose saved path runs on tram track. I expect none. More than a few: stop and report them by save and line.
+Rewritten 12-30 with Anita's answer and the points of `T-8203-check-1b.md` worked in. This section is complete by itself.
 
-1. **`run_type`** gets the four rules above. `line_type(l)` returns `line_pick` for a track line, `line_tram(l)` is `line_pick == Tram`.
-2. **Stored in one place:** `set_line_with_service` (`net/edit.rs` 550), right after `sync_stops`: `d.pick = run_type([&d.stops, &all_nodes(runs)], d.pick)`. Where that changed the pick of a line that existed, and its cars are over the new type's most, they become its `new_cars`, as `fit_kind` does now. Undo, redo and put-back use `put_line_with_service` and skip it.
-   - `fit_kind` loses its type and cars part; what is left clears a circle's `lit` and gets a name that says so. Its call sites stay.
-   - Before removing it, check that nothing between a `fit_kind` call and the store reads `d.pick` or `d.cars` bare (`run_line_turnbacks_core` in `crossovers.rs` is the long one). `run_type(…, d.pick)` is fine there.
-3. **Readers that lose a crutch:** `CycleInput::of` drops `path_tram`; `check_route_with` asks `line_tram(l)` (every caller passes a stored line); `stands_tram` becomes `run_type([stands, &[]], pick) == Tram` and takes the pick instead of the path; `refuse_no_insert` no longer looks for a tram stop to stand on; `plain_cycle` without a line moves as a tram where `run_type` says Tram.
-4. **Converted track**, `wasm/rebuild.rs` `family_ops`, whose line ops come after the pieces: a line with a tram stop afterwards gets Tram; a Tram line that had a tram stop and has none afterwards gets Train. Set there, so cars stay as today.
-5. **The picker**, `wasm/money.rs` `line_type_op`: refused where the line's type isn't one of `PICKS`.
-6. **Save:** `LTY1` gets 3 Tram, 4 Monorail, 5 RubberTyred, 6 Cabin, 7 Maglev; `LHS1` stays. A save with only train types keeps its bytes. `sim/save-levels/T-8203.level` and `LINE_MODES_LEVEL`, number at landing.
-7. **Old saves:** at the end of `decode_read_at` (`save/decode.rs`, after the `fold_manual` loop), for a level below `LINE_MODES_LEVEL`. That is before `reload_with` first derives, so `check_line` never sees a tram line stored as Train. Stations, their pieces and the pieces' kinds are all read by then.
-   - Each track line gets today's answer, `of_line(stops_family(stops), pick)`; and Tram where that is a train type but its path or way back runs on tram track.
-   - `decode` makes its lines with `set_line`, before all blocks are read: put `line_pick` back to Train right after, so only the file and this step decide.
-   - An old line without stops loads as its pick; the save never held more.
+**Hers, 12-30:** "maybe we could make it so that it has to be like, the line has to actually be runnable for it to convert to a tram line? so that an accidental click on an unreachable tram track (often people will have their networks separate) wont convert it?"
+
+**First step, before any code:** with master's WASM, count over the 42 held saves (`artifacts/trainworld/held-saves/saves`) and the two player saves the lines of every type except Tram whose saved path or way back runs on tram track. I expect none. More than a few: stop and report them by save and line.
+
+### What happens in each case
+| Case | Answer |
+|---|---|
+| A Metro line, a tram stop it can't reach is clicked | As at an unreachable train station today: the stop is added, the line has no route and stops running. It stays Metro and keeps its cars. Taking the stop off, or undo, gives the running line back. Nothing new is refused |
+| The same, and the stop can be reached | Tram in that edit; more than 4 cars become 2, as today |
+| First stop of a new or emptied line is a tram stop | Tram, by rule 4: a train can't stop there |
+| Blueprint track on the way | It is part of a route, as for every edit, so it can make the line a tram line. Where a running line's edit looks only at built track (`View::AsBuilt`), the line has no route yet and changes when that track is constructed |
+| The line had no route before the click | It keeps its mode until the whole line has a route |
+| It gets a route later (track joined or constructed, a crossover taken, a waypoint moved, a stop removed) | That edit stores the line again with its route (`Op::Line` or `Op::CarryLine`), so it becomes a tram line there, cars included. Undo of that edit gives Metro and its cars back |
+| A tram line loses its route | Stays Tram (rule 3) |
+| Only the unreachable tram stop is left on it | Tram, by rule 4 |
+| Paste, copy | The copy brings its mode and is stored by the same function |
+| Exact stops | The same: the listed stops and the platforms of both ways are read |
+| Waypoints | They work the same way for the route. A waypoint alone never changes a mode: on tram track it is refused for a line without a tram stop, as today. With one among its stops, it is allowed also while the line has no route |
+| Monorail, rubber-tired metro, maglev, cable | Their track never joins train or tram track, so such a stop on a train line is always unreachable. Today it is added and the line then counts as that type; from now on the line keeps its own (rule 3) |
+
+A line with a route and a tram stop is always a tram line. Extra work per click: none. The store reads the route the edit has already found.
+
+### Steps
+1. **`net/edit.rs`:** `run_type` gets the four rules without the route condition: what these stops **would run as**. Every search, trial, hover and price asks it. A small function beside it holds rules 1, 3 and 4 (`mode_unrouted`), and `run_type` is "rule 2, else that". `line_type(l)` returns `line_pick` for a track line; `line_tram(l)` is `line_pick == Tram`.
+2. **Stored in one place:** `set_line_with_service`, right after `sync_stops`: `d.pick` becomes `mode_unrouted` where `d.path` is empty, else `run_type`, over the listed stops and the platforms of both ways.
+   - Where that changed the mode of a line that existed: cars over the new type's most become its `new_cars`. A line that just lost its last stop and changed mode gets the new mode's `new_cars` in any case (hers, 12-28: "as if we just created a new line").
+   - Undo, redo and put-back use `put_line_with_service` and skip it. Confirm that no other caller gives a stored line a route that way.
+   - `fit_kind` loses its type and cars part; what is left clears a circle's `lit` and gets a name that says so. First check that nothing between a `fit_kind` call and the store reads `d.pick` or `d.cars` bare (`run_line_turnbacks_core` in `crossovers.rs` is the long one).
+3. **Readers that must ask `run_type` on the line's stops, not the stored mode.** They decide whether a line may use tram track while it has no route; with the stored mode a Metro line could never find the way that converts it: `wasm/click_path.rs` `unjoined`, `wasm/gap.rs` `line_runs_for` (584), `wasm/vias.rs` `put_via_in` (45), `net/validate.rs` `check_route_with` (keeps its three questions, which also settles its callers with trial data in `onetrack.rs`, `mend.rs` and `load.rs`).
+   - The stored mode is right for the panel (`touched.rs`, `money.rs`), `detour.rs`, `service/build.rs`, `passing.rs` and `route_search.rs` `turn_offers`, which all have a route or only show the type.
+4. **Readers that lose a crutch:** `CycleInput::of` drops `path_tram`; `stands_tram` becomes `run_type([stands, &[]], pick) == Tram`, with the pick in place of the path; `refuse_no_insert` no longer looks for a tram stop to stand on; `plain_cycle` without a line moves as a tram where `run_type` says Tram. `CycleInput::of` and `net/cut_off.rs` (265) take motion and turn time from the same two lists as the store, so a trial costs what the stored line will.
+5. **`From<View>`** (`net/cycle.rs` 114) gives Train without saying so. Remove it if the compiler then names few places; else list each caller left and why Train is right.
+6. **Converted track**, `wasm/rebuild.rs` `family_ops`: a line with a route and a tram stop afterwards gets Tram; a Tram line that had a tram stop and has none afterwards gets Train. Set there, so cars stay as today. A line with no route is left to the store.
+7. **The picker**, `wasm/money.rs` `line_type_op`: refused where the line's type isn't one of `PICKS`.
+8. **Save:** `LTY1` gets 3 Tram, 4 Monorail, 5 RubberTyred, 6 Cabin, 7 Maglev, and `write_lty1` names every type, no `_ => None`. `LHS1` stays. A save with only train types keeps its bytes. `sim/save-levels/T-8203.level` and `LINE_MODES_LEVEL`, number at landing.
+9. **Old saves:** at the end of `decode_read_at` (`save/decode.rs`, after the `fold_manual` loop), for a level below `LINE_MODES_LEVEL`, before `reload_with` first derives:
+   - Each track line gets today's answer, `of_line(stops_family(stops), pick)`; and Tram, whatever that says, where its path or way back runs on tram track (at a joined station the listed stop can be a monorail platform while the trains stand at the tram one).
+   - The route condition is not applied here: an old line without a route and with a tram stop stays the tram line it was.
+   - `decode` makes its lines with `set_line`, before all blocks are read: put `line_pick` back to Train right after, so only the file and this step decide. An old line without stops loads as its pick.
 
 ### What a player sees change
-- A tram line keeps running as a tram line after its last tram stop is taken off.
-- **For Anita, before 1b:** a train or Metro line that gets a tram stop becomes a tram line, as today, and now stays one after that stop goes. Lean: keep.
+- A tram line stays a tram line after its last tram stop is taken off.
+- A tram stop a train line can't reach no longer turns it into a tram line.
+- A train or Metro line given a tram stop it can reach becomes a tram line, as today, and now stays one after that stop goes. Undo gives Metro back.
 - A train line given a tram platform at a joined station, also on its way back only, becomes a tram line. Today it may already run over tram track there, at a train's speed and with a train's cars.
 
 ### Changed expected results
-| Test | Old | New |
+| Test (master's lines) | Old | New |
 |---|---|---|
-| `tram_tests.rs` 104-106, the only tram stop taken off | no path | runs, `line_tram` true |
-| `tram_tests.rs` 154, Metro given a tram stop, `(line_pick, line_type)` | `(Train, Tram)` | `(Tram, Tram)` |
+| `tram_tests.rs` 123-124, the only tram stop taken off | no path | runs, `line_tram` true |
+| `tram_tests.rs` 153, Metro given a tram stop it reaches, `(line_pick, line_type)` | `(Train, Tram)` | `(Tram, Tram)` |
 | `rebuild_tests.rs` 1204, the same pair | `(Train, Tram)` | `(Tram, Tram)` |
-| `tram_tests.rs` 224-229, a tram stop on an exact line's way back only | priced as the train line it was (180 s, 30 s) | priced as a tram line (120 s, 30 s) |
+| `tram_tests.rs` 239-248, a tram stop on an exact line's way back only | priced as the train line it was (180 s, 30 s) | priced as a tram line (120 s, 30 s) |
 
 **Must stay:** the save hash in `tram_tests.rs`; a train line refused over tram track; a Metro line that loses stops stays Metro; `rebuilds_between_rail_and_tram` both ways with undo; `t5685_click_path_is_the_commit`; `t7210`.
 
 ### New tests, in the files named
-- `tram_tests.rs`: a tram line emptied stop by stop, by `set_stops` and by deleting its stations is Train each time, undo gives Tram back, and the next stop decides.
-- There too, the autofill: a tram line with no tram stop left, whose way runs over tram track, with a **one-way platform at a middle stop** (`way_limited`), given another stop: it finds its route. Two ordinary stations never reach that search.
-- There too, `added_hop_refusal`: the same line takes a rail station joined only by tram track.
+Autofill and added hop name R26; the others name "Trains and lines" in `docs/track-and-service.md`.
+- `tram_tests.rs`, the unreachable stop: a running Metro line with 6 cars given a tram stop on separate track has no route, is still Metro and has 6 cars; the stop off, and undo, each give the running line back; the same line saved and loaded is still Metro. The same on an exact line. The same with an unreachable monorail stop.
+- There, then joined: the tram track is joined to the line's track; the line is Tram with 2 cars after that one edit, and undo gives Metro, 6 cars and no route.
+- There: a line already without a route, given a tram stop, keeps its mode; a waypoint on tram track is taken by the line with the unreachable tram stop and refused for one without.
+- There: a tram line emptied stop by stop, by `set_stops` and by deleting its stations is Train with a train's usual cars each time, undo gives Tram back, and the next stop decides.
+- There, the review's case: a tram line with no tram stop left, on a one lap loop partly on tram track, with a **one-way platform at a middle stop**; delete its first station: Tram, has a route, the right stops. Then given another stop, its autofill finds the route.
+- There, `added_hop_refusal`: a tram line without a tram stop takes a rail station joined only by tram track.
 - `fleet_tests.rs`: one stop at a rail station, then a monorail station clicked, the first taken off, a second monorail station added: Monorail. The same for rubber-tired, cable and maglev in one loop.
 - `fleet_tests.rs`: tram, monorail, rubber-tired, cable and maglev networks saved, then loaded with `set_load_level(LINE_MODES_LEVEL - 1)` and the codes from 3 up taken out: the same types, and no line broken.
 - The copy tests: a tram line with no tram stop left, copied and pasted, is Tram.
@@ -111,9 +132,9 @@ By a script in the builder's scratch folder (nothing new in checks/), over the s
 
 ### Rest of 1b
 - `agent_cargo.py test --full`, the typecheck, `edit-work.mjs` with `--saves typical`, then `--saves big`, the tree against master.
-- One game run: a tram line of two rail stations and a tram stop between them, the tram stop removed: it keeps running as a tram line. Emptied and given a train station: a train line.
-- Docs: `docs/track-and-service.md` (535-541, 1806-1808), the save blocks in `docs/architecture.md`, the **Trams** paragraph of `wiki/train-speed.md`. No new track rule, no strings.
-- Changelog (track), draft: "A tram line stays a tram line when you remove its last tram stop".
+- One game run: a Metro line given a tram stop on separate track (still Metro), then the track joined (Tram), then the tram stop removed (still Tram).
+- Docs: `docs/track-and-service.md` 549-556 (tram lines), 1818-1823 (the pick and `fit_kind`) and 2821-2822 (converted track), `circuit.rs` 146's mention of `fit_kind`, the save blocks in `docs/architecture.md`, the **Trams** paragraph of `wiki/train-speed.md`. No new track rule, no strings.
+- Changelog (track), drafts: "A tram line stays a tram line when you remove its last tram stop"; "A train line no longer turns into a tram line when you add a tram stop it can't reach".
 
 ---
 
@@ -125,7 +146,7 @@ Brought up to date when 1b is on master.
 
 ## After the check (this wins over the steps), for landing 1a
 notes/T-8203-check.md has file and line for each point.
-1. **Only 1a is being built.** 1b waits for its own full check and one answer from Anita.
+1. 1a is on master (1e9de382c).
 2. `world/impact.rs` (399) also calls `resplit` with a bare `View`: it passes the line's pick. `crossovers.rs` 255 already has a `LineView`: only the pick is filled there, if anything.
 3. `resplit` takes `impl Into<LineView<'_>>`, no extra argument. `run_type` becomes `pub(in crate::track)`.
 4. Where today several lists are asked one by one (`any` / `||`), keep it so: one `run_type` per list, joined by `||`. Joining the lists first would change the answer for a line that mixes a tram stop with monorail or busway stops.
@@ -164,7 +185,10 @@ notes/T-8203-check.md has file and line for each point.
 - `trainworld/sim/src/track/save/decode.rs#*`
 - `trainworld/sim/src/track/save/blocks/early.rs#write_lty1`
 - `trainworld/sim/src/track/save/blocks/early.rs#read_lty1`
+- `trainworld/sim/src/track/circuit.rs#*`
+- `trainworld/sim/src/track/wasm/click_path.rs#unjoined`
 - `trainworld/sim/src/track/wasm/crossovers.rs#*`
+- `trainworld/sim/src/track/wasm/gap.rs#line_runs_for`
 - `trainworld/sim/src/track/wasm/edits.rs#fit_kind_op`
 - `trainworld/sim/src/track/wasm/edits.rs#run`
 - `trainworld/sim/src/track/wasm/edits.rs#run_answered`
