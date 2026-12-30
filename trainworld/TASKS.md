@@ -486,7 +486,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
-- T-8370 [P1] {L:track-rework} {after:T-7911} Trains backing out of a platform run over crossovers
+- T-8370 [P1] {L:track-rework} {after:T-7911} {waits:cloud builder A builds it, claude/t-8370} Trains backing out of a platform run over crossovers
   - Context: A train turning back may run against its track only to the nearest crossover, so each new one takes a turn away from other platforms. Anita's Terminal lost its route on Stop editing. notes/T-8370-plan.md, notes/T-7911-terminal-diagnosis.md
   - Goal: No crossover ever costs a line its way back
 - T-8371 [P2] {L:track-rework} {after:T-7911 and T-8370} Turn back signs and arrows show together
