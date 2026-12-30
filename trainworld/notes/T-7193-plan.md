@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-29 20:31 (orchestrator, answering t7193's question 1):** Go on as you recommend: the focused tests, compile check and gates now, no rebase. Leave both edit-work counts and the full Rust run for the landing and list them under Left. In place of the counts, say by reading what an edit now does more or less than before on a big network. Question: "T-7193 WASM built but edit-work typical exited before counting because master app advanced. The suggested agent-tree rebase commits dirty work, forbidden here. Should I continue with the focused test and check now, leaving both counts for after orchestrator rebase, or stop for rebase now? I recommend continuing to the code-written checkpoint to get a reviewable test."
 
+**Call made mid-build, 12-29 21:03 (orchestrator, answering t7193's question 2):** Do as you recommend: the compile check, then report Code written. Put the focused test's exact command under Left; I run it with first place in the queue while the review reads the diff. Question: "The focused t7193_slower_line_takes_the_passing_track test timed out after 1800 seconds waiting for 2 cores, no build or test. Gates green. Should I retry the same filtered command or do the unclaimed agent_cargo.py check and report Code written for review now? I recommend the latter given the queue."
+
 Track lead, 12-29, against master 35a29a950 (T-7911's landings 3 to 5). Read from the code, with one count over players' saves. No test was run. Checked 12-29 (`T-7193-check.md`, pass with fixes, all worked in). The plan of 12-20 is in this file's history.
 
 **Anita, 12-19:** "yes slower line can aim at passing and express keeps through." **12-29, to the rule below:** "okay" (through the orchestrator).
