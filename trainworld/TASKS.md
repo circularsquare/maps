@@ -215,8 +215,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:T-8314 on master, both change ToClock in protocolEdits.ts; the tree t4248b is on 9289c1282} Track across the 180th meridian
-  - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Two landings, the map first (38 files), then ferries. Plan: notes/T-4248-plan-4.md. Tree t4248 stays until both are on master.
+- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
+  - Context: Landing 1, the flat map, is in. Left is landing 2 of notes/T-4248-plan-4.md: ferry crossings, short distances and distance-based fares over 180 degrees longitude.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
@@ -255,7 +255,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Goal Track 8 is 120 rules since 12-29 (hers: 'ok i think we can just set goal to 120'), counting each except and unless. 123 once T-8179's stack and T-8272 are in, 118 after T-7911, T-8174, T-8176 and T-8177, so nothing more to find.
   - Goal: docs/track-rules.md counts 120 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
-- T-6660 [P4] {L:track-rework} {goal:T9} {waits:T-8454 and T-8305 on master (the same Issue list and texts); plan checked, tree t6660 to be rebased first} No refusal near the end of a track piece
+- T-6660 [P4] {L:track-rework} {goal:T9} {waits:T-8454 and T-8305 on master (the same Issue list and texts); plan checked, tree t6660 to be rebased first} No refusal near the end of a track piece (taking, 2026-12-30, agent t6660)
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
 - T-7911 [P1] {L:track-rework} {waits:T-8370, then Anita plays it on 8800} Terminals work the way players expect
@@ -354,7 +354,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
-- T-8417 [P2] {L:track-rework} {waits:T-8183 part 2 on master first, it builds on that code} A stop click keeps the track you moved
+- T-8417 [P2] {L:track-rework} {waits:T-8183 part 2 on master first, it builds on that code} A stop click keeps the track you moved (taking, 2026-12-30, agent t8417)
   - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
   - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
 - T-8419 [P2] {L:track-rework} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
@@ -369,18 +369,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
+- T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m
+  - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
+  - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
 - T-8444 [P3] {L:timetables} {waits:T-8454 (an Exact line's chart then shows the stored timetable, past hours too; see whether anything is left)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8454 [P1] {L:timetables} Exact schedule changes work or say why
-  - Context: Anita 12-30 on 8800 (c20035e68), a tram line in Shenzhen, 243 and 241 trams: changing a time is refused without a reason, removing a tram says 'Trains per hour cannot be negative.', adding one failed once in silence, and the success click plays anyway. Reasons show bottom left behind the dark panel. Picture review/anita-1230-exact-schedule.png.
-  - Goal: In the Exact schedule a valid change goes through, a refused one says why in the panel, and only a change that worked makes the click sound
-- T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from
-  - Context: Anita 12-30: a refused change should say why in the schedule panel, not bottom left behind the darkened map. The line crowding and advanced fares windows hide theirs the same way, and a refused undo there says nothing at all. Second half of T-8454's plan, on its own.
-  - Goal: Any refused edit made in one of the three windows shows its reason in that window
 - T-8461 [P2] {L:timetables} Exact has a train count for each way (taking, 2026-12-30, agent t8461)
   - Context: Hers, 12-30: a line switching to Exact starts with the same number each way (yes; today it can be 1 to 3 apart), and two boxes, one each way (13:08, "probably simpler"). Today one box shows "243 and 245" and changes both, while Add and Remove change one way. Plan: notes/T-8461-plan.md, after T-8454 and T-8458.
   - Goal: In Exact each way has its own number with its own - and +, and both start equal when a line switches
@@ -413,7 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing
   - Context: 12-30: cloud A ran the full Rust tests on the exact commit, and finish ran them here again (20 minutes, 2 cores). A command of master_tests.py for the orchestrator only: commit, counts; refused unless the commit is on origin on a claude/ branch. The cloud must run Rust 1.99.0 as we do.
   - Goal: A landing whose sim/ passed at a cloud builder makes no second full run, and the record says who ran it
-- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
+- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds (taking, 2026-12-30, agent t8460)
   - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Plan: notes/T-8460-plan.md, Astra, Opus review.
   - Goal: A waypoint clicked or dragged on a stopped line is in place after at most two searches
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
@@ -425,7 +422,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
   - Context: Seen 12-30 on 8800 at 390 px: in the line list, the Name and City columns overlap and names are cut to one character.
   - Goal: On a phone, line names can be read in the line list and no columns overlap
-- T-8466 [P1] {L:timetables} A player's Korea save crashes when it opens
+- T-8466 [P1] {L:timetables} A player's Korea save crashes when it opens (taking, 2026-12-30, agent t8466)
   - Context: Since T-8314 (218241a4a), on master and 8800, not live. build_run in service/build.rs reads the stop time from cycle.exact[r][i], likely empty for one direction of some lines. The held Korea save (gloomilktea, day 1737) crashed twice out of two; the morning WASM of 12-30 opens it.
   - Goal: Every held save opens, and a line without a stop list for a direction can't crash the game
 
@@ -578,10 +575,6 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7962, merged 12-27 into T-7751, which closed with it undone. Counted 12-28: three saved lines still get no crossover for want of a few metres on one piece, though hand drawing works.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7751-count-l3-result.md part 3, T-7960.md
-- T-8305 [P3] {L:track-simplify} Three station refusals say why
-  - Context: Was T-6615, closed 12-26 as hardly reachable in play. Three refusals all say 'That cannot be placed here.', so a player can't tell what to change. Wording goes to Anita first.
-  - Goal: Each of the three refusals gives its own reason in plain words
-  - Other: notes/refusals-2026-12-14.md
 - T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
   - Context: Was T-7925, closed 12-26 as once per save. Cause known: longer route searches during conversion leave memory held (game-day-324: 249 to about 660 MB). A 20-line fix is written up.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
@@ -598,6 +591,9 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7855, closed 12-27 as one place, 7 px. Boston Blue Line east of Washington draws too thick near zoom 16.3. A fix changes how bundles are found and could move other lines.
   - Goal: The line keeps one width there at every zoom
   - Other: notes/T-7855-plan.md
+- T-8467 [P4] {L:track-drawing} Terrain shading works at the 180th meridian
+  - Context: From T-4248's builder, 12-30: in build view the shaded terrain asks for a map square past the edge of the world and the map refuses it. Seen at Taveuni, Fiji.
+  - Goal: Terrain shading shows on both sides of 180 degrees while building
 - T-8299 [P4] {L:schematic-rivers} {after:v0.6} Diagram water time
   - Context: Was T-2498, closed 12-24 as speed of an experimental, off-by-default diagram. Water took 4.9 s for all Japan, redone after every rebuild that moves a station. Remeasure first.
   - Goal: Keep water per tile in mercator so an edit redoes only its tiles
