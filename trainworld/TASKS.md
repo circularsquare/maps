@@ -215,7 +215,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:T-8314 on master, both change ToClock in protocolEdits.ts; the tree t4248b is on 9289c1282} Track across the 180th meridian (taking, 2026-12-30, agent t4248b)
+- T-4248 [P3] {L:track-drawing} {waits:T-8314 on master, both change ToClock in protocolEdits.ts; the tree t4248b is on 9289c1282} Track across the 180th meridian
   - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Two landings, the map first (38 files), then ferries. Plan: notes/T-4248-plan-4.md. Tree t4248 stays until both are on master.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
@@ -425,6 +425,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
   - Context: Seen 12-30 on 8800 at 390 px: in the line list, the Name and City columns overlap and names are cut to one character.
   - Goal: On a phone, line names can be read in the line list and no columns overlap
+- T-8466 [P1] {L:timetables} A player's Korea save crashes when it opens
+  - Context: Since T-8314 (218241a4a), on master and 8800, not live. build_run in service/build.rs reads the stop time from cycle.exact[r][i], likely empty for one direction of some lines. The held Korea save (gloomilktea, day 1737) crashed twice out of two; the morning WASM of 12-30 opens it.
+  - Goal: Every held save opens, and a line without a stop list for a direction can't crash the game
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
