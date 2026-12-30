@@ -363,7 +363,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8419 [P2] {L:track-rework} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
   - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
   - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
-- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds (taking, 2026-12-30, agent t8418)
+- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds
   - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
   - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
@@ -381,6 +381,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks
   - Context: Pipeline part of T-8470. Monorail track can't be below ground or shared with trains, but 10 monorail patterns in 6 cities are below ground and Tokyo's Tama Monorail shares track. Until it is in, builds of monorail cities can stop with an error. Then 62 cities are rebuilt once, with T-8405.
   - Goal: Monorails and maglevs run on their own track above ground in rebuilt real networks, and every line still runs.
+- T-8486 [P1] {L:real-networks} Real networks turn back on both platforms again
+  - Context: World data 12-30: cities built with today's code run about 28% fewer trains (Mexico City 232 to 169, Tokyo 2,346 to 1,693). Since T-7911 a Terminal's trains use only the platforms listed for the line, and the network builder never lists the second one (track lead: 0 of 28 ends in Mexico City, 28 of 28 as shipped). notes/diag-trains-line-ends-2026-12-30.md.
+  - Goal: A rebuilt city runs about as many trains as the shipped one, both platforms used at every end; the rebuild of 62 cities can go
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -390,9 +393,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
   - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
   - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
-- T-8479 [P3] {L:track-rework} A click at the track's end joins the station there (taking, 2026-12-30, agent t8479)
+- T-8479 [P3] {L:track-rework} A click at the track's end joins the station there
   - Context: Found on Anita's Mumbai save 12-30. On a quad, a click for the other two tracks near the track's end slides to the station already there and makes a second one on the same spot. A click right on it joins it (E15). stations.rs resolve_place looks for a station to join before it slides, not after.
   - Goal: A station click that slides onto a station at the track's end adds platforms to that station
+- T-8487 [P3] {L:track-rework} {after:T-8476} Shunts pass a station on the other two tracks
+  - Context: Opus review of T-8476, 12-30: turning trains now ignore a station that serves only the other tracks, but shunts still stop at one (shunt.rs 287 and 342, net/steps.rs 109, net/cycle.rs 1712). Older than T-8476, read in code only; no player has reported it.
+  - Goal: A station counts only for the tracks its platforms serve, for shunts as for turns, or the note says why not
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -431,13 +437,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
+- T-8465 [P3] {L:small-fixes} The line list on phones shows whole names (taking, 2026-12-30, agent t8465)
   - Context: Seen 12-30 on 8800 at 390 px: in the line list, the Name and City columns overlap and names are cut to one character.
   - Goal: On a phone, line names can be read in the line list and no columns overlap
-- T-8481 [P2] {L:small-fixes} A station building can have up to 200 points (taking, 2026-12-30, agent t8481)
+- T-8481 [P2] {L:small-fixes} A station building can have up to 200 points
   - Context: Anita 12-30, from a player: 'someone requests more than 24 points for a station building ... is there a good reason to limit this? if not we can maybe juts raise it to like a couple hudnred'. No reason found in T-2208. Plan: notes/T-8481-plan.md.
   - Goal: A player can shape a station building with up to 200 points, and it draws, saves and opens as before
-- T-8484 [P2] {L:timetables} A line full track cut shows its old number
+- T-8484 [P2] {L:timetables} A line full track cut shows its old number (taking, 2026-12-30, agent t8484)
   - Context: Anita 12-30, keeping first come, first served: a cut line says 'Was 6 min' with a button to set it back, red when it is at the most its track fits, the same for headway and number of trains. Players 12-30: headways change by themselves, also on weekends only, perhaps while trips calculate. Comparison: notes/train-assignment-2026-12-30.md.
   - Goal: Nobody's number changes without saying so, and one click sets it back
 
