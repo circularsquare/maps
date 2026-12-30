@@ -323,7 +323,7 @@ arrival permits leaving. This preserves strategies and downstream-first order. N
 [Track and service](track-and-service.md#fares-and-the-ledgers) defines the curve, stop prices,
 fare zones, multiples and limits. Use actual track length in each direction. Average first and
 last stop scales for the base and adjacent stop scales for each stretch, using the nearest city
-outside all zones. Convert money at the pack country's weight (M66, `set_fare_weight`).
+outside all zones. Convert money at the pack country's weight (M66, `FareIn.weight`).
 National income has a floor of 2% of the US figure (`pipeline/world_field.py`, `floor_income`).
 
 **From route to station pair.** Search prices distance at the first slope, using the average

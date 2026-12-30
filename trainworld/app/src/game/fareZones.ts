@@ -62,11 +62,11 @@ export function chargedPrices(f: { nodes?: FareNode[] }, a: FareArea): number[] 
   return a.prices.map((v) => Math.max(v, base));
 }
 
-/** What a demand population is given (`set_fare_zones`), all empty for no zones. */
+/** What a demand population is given (`FareIn`), all empty for no zones. */
 export interface DemandZones { st: Uint32Array; off: Uint32Array; usd: Float32Array; dist: Uint8Array; passOff: Uint32Array; pass: Uint32Array }
 
 /**
- * What a demand population is given (`set_fare_zones`): per station of `codes` (the stations' codes) its code with
+ * What a demand population is given (`FareIn`): per station of `codes` (the stations' codes) its code with
  * the area's place among `f.zones` in place of its id (0 for none or a gone area), and the areas' prices one after
  * another times `scale` (its country's, `countryFareScales` rate; 1 for the market) with their offsets. T-3758: per
  * route node `lines.dist` (1 where its line pays the distance fare) and the codes of the stations passed

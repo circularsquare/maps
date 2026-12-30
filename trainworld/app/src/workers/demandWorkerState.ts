@@ -121,8 +121,7 @@ export function keepSums(version: number, rounds: number[], id: CityId, a: Deman
 }
 export const sumsDays = (id: CityId) => (state.viewDay !== 0 && state.viewZones.has(id) ? [0, state.viewDay] : [state.viewDay]);
 export function sumsNow(id: CityId, a: DemandApi, day: number): Sums {
-  return day === 0 ? { mask: a.solved_mask(), sums: a.sub_sums(), everyday: everydayModes(everyday.get(id), 0) }
-    : { mask: a.solved_mask(), sums: a.sub_sums_day(day), everyday: everydayModes(everyday.get(id), day) };
+  return { mask: a.solved_mask(), sums: a.sub_sums_day(day), everyday: everydayModes(everyday.get(id), day) };
 }
 /** T-2215: six mode blocks per cell with the two No route blocks (trips no way serves, home end
  * and far end, T-2214) after them: the eight blocks every `cellModes`-like answer carries */

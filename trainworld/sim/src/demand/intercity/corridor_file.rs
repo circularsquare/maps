@@ -204,7 +204,7 @@ pub(super) struct FileHeld {
     /// the keys of the world and drives given
     pub(super) world: u64,
     pub(super) drives: u64,
-    /// (kept once used, for a composition after `forget_corridors`; dropped once refused)
+    /// (kept once used, for a composition after a border table change; dropped once refused)
     pub(super) file: std::cell::RefCell<Option<Rc<CorridorFile>>>,
     pub(super) state: Cell<u32>,
 }

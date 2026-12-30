@@ -5,11 +5,6 @@ impl DemandApi {
     // --- Demand views (T-078 for T-084; notes/T-078.md). A worker holds only its own periods,
     // so each answers for the periods it has solved and the main thread adds them up.
 
-    /// Periods this worker has a result for, as a bit mask (bit q = period q).
-    pub fn solved_mask(&self) -> u32 {
-        (0..PERIODS).filter(|&q| self.period(q).is_some()).fold(0, |m, q| m | 1 << q)
-    }
-
     /// Selected commute trip legs: outward then return, each mode-major, five periods.
     /// Same endpoint allocation as cell_modes_day; this is a period-specific mode query.
     /// Each period's legs use the commute load factor and the day's outward and return shares.
@@ -91,12 +86,7 @@ impl DemandApi {
     /// `n_subzones`: rail by home/work, the walkers rail takes by home/work, then (T-2214) the rail
     /// trips between two land parts by home/work (0 with no parts). Add the blocks of every
     /// worker and pass the sum to `cell_modes_day`.
-    pub fn sub_sums(&self) -> Vec<f32> {
-        self.sub_sums_day(WEEKDAY as u32)
-    }
-
-    /// `sub_sums` on a kind of day (T-260, `days.rs`): each period's rail weighed by the commute's
-    /// load factor that day (exactly 1 on a weekday).
+    /// Each period is weighted by the commute load factor for this day.
     pub fn sub_sums_day(&self, day: u32) -> Vec<f32> {
         self.sub_sums_in(self.selection_view(None), day)
     }
@@ -340,4 +330,9 @@ impl DemandApi {
         out.extend(from_zone.iter().map(|&v| v / 2.0));
         out
     }
+}
+
+#[cfg(test)]
+impl DemandApi {
+    pub(crate) fn sub_sums(&self) -> Vec<f32> { self.sub_sums_day(WEEKDAY as u32) }
 }

@@ -72,7 +72,7 @@ pub struct Graph {
     /// the base times the largest of the lines it rides (`trip_base_mul`). Empty while every
     /// line's is 1; with it, `rn_km` is filled whatever the curve.
     pub rn_base_mul: Shared<f32>,
-    /// Per-station base fare multiplier (`set_base_at`, relative to the population's own); empty: all 1.
+    /// Per-station base fare multiplier (`FareIn.base_at`, relative to the population's own); empty: all 1.
     pub st_base_at: Shared<f32>,
     /// The base fare `rn_base_mul` and `st_base_at` scale, perceived minutes (`Params::fare_min`).
     pub base_min: f32,

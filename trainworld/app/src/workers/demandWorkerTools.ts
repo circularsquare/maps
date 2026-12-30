@@ -1,6 +1,6 @@
 // Per-job population set-up, figure readers and local solve for the demand worker (T-2374).
 
-import { DemandApi, EverydayApi, IntercityApi, NetIn, day_factors, release_skims, wasm_memory_bytes } from "../wasm/demand/sim";
+import { DemandApi, EverydayApi, IntercityApi, FareIn, NetIn, day_factors, release_skims, wasm_memory_bytes } from "../wasm/demand/sim";
 import { cityById, worldToCity, worldToLonLat, type CityId } from "../game/cities";
 import { PURPOSE_KEYS } from "../game/purposeTable";
 import { PERIODS } from "../game/periods";
@@ -8,7 +8,7 @@ import { DEMAND_DAYS } from "../game/days";
 import { faresIn } from "../game/fareDefault";
 import { fareScale, fareWeight, marketFareWeight } from "../game/income";
 import { popFares } from "./popFares";
-import { allNamed, comeMax, LineKind, type DemandNetwork, type ExactParts } from "./demandProtocol";
+import { allNamed, comeMax, type DemandNetwork, type ExactParts } from "./demandProtocol";
 import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf, toF32 } from "./exactSum";
 import { clusterView } from "./demandClusters";
 import { applyWindow } from "./marketWindow";
@@ -99,6 +99,17 @@ export function cityNetwork(m: DemandNetwork, city: CityId) {
   return { xy, net: netIn(m, busPoints) };
 }
 
+export function fareIn(f: ReturnType<typeof popFares>, km: Float32Array): FareIn {
+  const { weight, factors, limit, base, perKm, mul, baseMul, baseAt, curve, perStop, stopAt, transfer, zones, ...rest } = f;
+  const { st, off, usd, dist, passOff, pass, ...other } = zones;
+  allNamed(rest);
+  allNamed(other);
+  return Object.assign(new FareIn(), {
+    weight, limit: Float32Array.from(limit), base, per_km: perKm, km, mul, base_mul: baseMul, base_at: baseAt, curve,
+    per_stop: perStop ?? 0, stop_at: stopAt ?? NO_STOP_SCALES, transfer, st, off, usd, dist, pass_off: passOff, pass,
+  } satisfies Omit<FareIn, "free">);
+}
+
 function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) {
   for (const p of pops) {
     if (p instanceof IntercityApi) c.views.set(p, clusterView(c));
@@ -111,7 +122,6 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
     let fares: ReturnType<typeof popFares>;
     if (p instanceof IntercityApi) {
       fares = popFares(m, null);
-      p.set_fare_weight(fares.weight);
       p.set_fare_factors(JSON.stringify(fares.factors));
       // T-377: the market takes stations as longitude and latitude, each zone in its own frame
       const ll = mapPairs(m.stXY, worldToLonLat);
@@ -121,22 +131,11 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
     } else {
       const city = c.cities.find((id) => cities.get(id) === p || everyday.get(id) === p)!;
       fares = popFares(m, city);
-      p.set_fare_weight(fares.weight);
       const { xy, net } = cityNetwork(m, city);
       ctx.setupMs += p.set_network(xy, m.lineN, m.stops, m.times, m.tph, m.cars, net);
       if (p instanceof DemandApi) layoutAt(p, ctx.version, ctx.exactLayout);
-      p.set_ferry(m.kind?.includes(LineKind.Ferry) ? m.kind.map((k) => Number(k === LineKind.Ferry)) : new Uint8Array(0)); // T-2196, T-3892: the outings' fans and the commute's
     }
-    p.set_fare_limit(...fares.limit);
-    p.set_fares(fares.base, fares.perKm, m.hopKm);
-    p.set_fare_mul(fares.mul);
-    p.set_base_mul(fares.baseMul);
-    p.set_base_at(fares.baseAt);
-    p.set_fare_curve(fares.curve);
-    const fz = fares.zones;
-    p.set_fare_zones(fz.st, fz.off, fz.usd, fz.dist, fz.passOff, fz.pass);
-    p.set_per_stop(fares.perStop ?? 0, fares.stopAt ?? NO_STOP_SCALES);
-    if (!(p instanceof IntercityApi)) p.set_transfer_fare(fares.transfer);
+    p.set_fare_inputs(fareIn(fares, m.hopKm));
   }
 }
 

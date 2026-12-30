@@ -289,7 +289,6 @@ impl DemandApi {
             per: (0..PERIODS).map(|_| None).collect(),
             fares: FareInputs::default(),
             open_ms: 0.0,
-            ferry: vec![],
             same: 0,
             layout_same: false,
             reusable: false,

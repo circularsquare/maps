@@ -1,7 +1,6 @@
 // T-3887: the fares a new game in `country` gives the demand model and the Money tab, worked out by the game's own
 // functions, for tools/frontier.py (bundled with rolldown and run in node; prints one JSON line). The made-up city's
-// line is charged these: what the demand worker sets (`set_fares`, `set_fare_curve`, `set_fare_weight`,
-// `set_transfer_fare`) and the multiples a bus's and a high-speed line's rides pay above the base.
+// line is charged these: the prices from `set_fare_inputs` and the multiples a bus and a high-speed line pay above the base.
 import "./frontier_shim.js"; // first: the browser globals the game's modules touch as they load
 import { busFare, curveKnots, faresOf, hsrFare, scaledKnots, START_FARE, transferFare, type Fares } from "../app/src/game/fareCurve";
 import { roundedDefault, startNodes } from "../app/src/game/fareDefault";
