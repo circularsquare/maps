@@ -2,13 +2,13 @@ import { CITIES, zoneBox, type City } from "../game/cities";
 import { EARTH_R, makeFrame } from "../game/frame";
 import { GOAL_SHARES } from "../game/goalRules";
 import { allPackedOutlines, coarseOutlinesNow, forEachRingXY, inOutline, onOutlinesUpdate, packedOutlinesNow, type PackedOutlines } from "./coarseOutlines";
+import { canvasGesture, canvasPoint, type CanvasPoint as Point } from "./canvasGesture";
 import { drawnRatio } from "./graphicsInfo";
 
 const merc = makeFrame({ kind: "merc", lon: 0, lat: 0 });
 const degree = EARTH_R * Math.PI / 180;
 const half = 180 * degree;
 type View = { x: number; y: number; scale: number };
-type Point = { x: number; y: number };
 type Box = { k: number; left: number; right: number; top: number; bottom: number };
 type Goals = Record<string, number>;
 export const shares = [0, ...GOAL_SHARES];
@@ -187,46 +187,27 @@ export function regionMap(canvas: HTMLCanvasElement, tip: (city: City, goal: num
     drawRegions();
   }
 
-  const pointers = new Map<number, Point>();
-  function point(e: MouseEvent) {
-    const r = canvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * width / r.width, y: (e.clientY - r.top) * height / r.height };
-  }
   function hover({ x, y }: Point) {
     const city = regionAt(x, y);
     canvas.dataset.tip = city ? tip(city, shares[tier(goals[city.id])]) : "";
   }
   // tip.ts reads the tag from document capture, even on the first move off the sea.
   function beforeTip(e: PointerEvent) {
-    if (e.target === canvas && !e.buttons && e.pointerType !== "touch") hover(point(e));
+    if (e.target === canvas && !e.buttons && e.pointerType !== "touch") hover(canvasPoint(canvas, e));
   }
   window.addEventListener("pointerover", beforeTip, true);
   window.addEventListener("pointermove", beforeTip, true);
-  canvas.onpointerleave = () => { canvas.dataset.tip = ""; };
-  function gesture() {
-    const [a, b] = pointers.values();
-    return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) } : { ...a, span: 1 };
-  }
-  canvas.onpointerdown = e => {
-    if (e.button !== 0) return;
-    canvas.setPointerCapture(e.pointerId);
-    const p = point(e);
-    pointers.set(e.pointerId, p);
-    hover(p);
-  };
-  canvas.onpointermove = e => {
-    if (!pointers.has(e.pointerId)) return;
-    const p = point(e);
-    const from = gesture();
-    pointers.set(e.pointerId, p);
-    const to = gesture();
-    move(from, to, to.span / from.span);
-    changed();
-  };
-  canvas.onlostpointercapture = e => { pointers.delete(e.pointerId); };
+  canvasGesture(canvas, {
+    down: hover,
+    move(from, to, factor) {
+      move(from, to, factor);
+      changed();
+    },
+    leave() { canvas.dataset.tip = ""; },
+  });
   canvas.onwheel = e => {
     e.preventDefault();
-    const p = point(e);
+    const p = canvasPoint(canvas, e);
     move(p, p, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.002)));
     changed();
   };

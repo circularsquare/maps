@@ -739,6 +739,9 @@ effect(() => {
   map.triggerRepaint();
 });
 
+// Safari can still zoom inside scrolling panels despite touch-action on the root (WebKit 252665).
+document.addEventListener("gesturestart", e => e.preventDefault());
+
 // A double click never zooms with a mouse: on track it only picks (never edits, so a pick can't be refused),
 // and with the track tool it ends a run. A finger's double tap zooms with the select tool.
 effect(() => {
