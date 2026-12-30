@@ -163,7 +163,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Anita 12-23: a planning session about monorail, cable car, and metro and commuter rail as slightly modified trains beside normal ones, with a table of stats for each mode, for us and for players, and a new way to select modes, 'since our current show everything wont scale'.
   - Goal: A design Anita agreed, checked and split into landings
   - Other: notes/T-7581.md; T-4335 and T-4336 follow its order; upkeep by use with Anita's numbers is landing 14 (from T-6101); trams turn tighter than 18 m (from T-6306; two players: Vienna, report 1796614894, and loops of about 14 m, request g263), Anita 12-24: "this will be in the modes update"
-- T-8203 [P2] {L:other-modes} Each line stores its own mode
+- T-8203 [P2] {L:other-modes} {waits:T-8314 on master (same files); then 1b on Opus, tree t8203b} Each line stores its own mode
   - Context: 1b and later: lines store tram; waits for Anita's answer.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
 - T-8204 [P3] {L:other-modes} Drawing and sound read each line's stored mode
