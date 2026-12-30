@@ -765,12 +765,13 @@ impl TrackApi {
     ) -> bool {
         let Some((e, s, fwd, slots)) = start else { return false };
         let net = &self.w.net;
-        let mate = net.crossover_on_side_info(need.station, e, s, fwd, slots, Some(!facing), line, View::Planned);
+        let from_m = walks.first().map_or(0.0, |w| w.from_m());
+        let mate = net.crossover_on_side_info(need.station, e, s, fwd, slots, Some(!facing), from_m, line, View::Planned);
         // Even a tight fit beside the platform takes precedence over a normal fit beyond a merge.
         let nearest = |api: &Self| walks.iter().find_map(|&walk| {
             Fit::ORDER.into_iter().find_map(|fit| api.w.net.spot_on_side(need.station, e, s, fwd, slots, facing, cap, turn, fit, walk))
         });
-        let out_to = |edge: u32, span: [f64; 2]| net.walk_turnback_side(e, s, fwd, slots, Walk::Throat, |x| {
+        let out_to = |edge: u32, span: [f64; 2]| net.walk_turnback_side(e, s, fwd, slots, Walk::ThroatFrom(from_m), |x| {
             if x.edge == edge { WalkAction::Take(x.dist + (span[usize::from(!x.fwd)] - x.start_s).abs()) } else { WalkAction::Continue }
         });
         let x_host = mate.and_then(|(x, mid_e, w, pair)| {
@@ -1554,7 +1555,7 @@ impl TrackApi {
     /// player took one off.
     fn lay_try(&mut self, l: u32, t: &TurnTry, built: bool, line: &[Vec<PathEntry>; 2], out: &mut Laid) -> bool {
         let mark = out.mark();
-        if self.lay_turn(&t.need, Some(t.start), t.facing, built, None, None, &[Walk::Throat], Some([&line[0], &line[1]]), out)
+        if self.lay_turn(&t.need, Some(t.start), t.facing, built, None, None, &[Walk::ThroatFrom(t.from_m())], Some([&line[0], &line[1]]), out)
             && !self.on_dropped(l, &out.singles[mark[5]..])
         {
             return true;
@@ -1569,8 +1570,9 @@ impl TrackApi {
     pub(in crate::track::wasm) fn lay_lit_turns(&mut self, l: u32, at: impl Fn(u32) -> bool, built: bool, ways: View, out: &mut Laid) {
         for station in self.line_ends(l).into_iter().map(|x| x.1).filter(|n| n.terminal && at(n.station)).map(|n| n.station).collect::<Vec<_>>() {
             // (each crossover laid can cut the pieces and move the runs)
+            let end = |api: &Self| api.line_ends(l).into_iter().find(|x| x.1.station == station);
             let ask = |api: &Self| {
-                let (r, at) = api.line_ends(l).into_iter().find(|x| x.1.station == station)?;
+                let (r, at) = end(api)?;
                 Some((at, api.lit_ways(l, r, &at, ways)))
             };
             let missing = |lit: &[(usize, TrackId, [Option<AltWay>; 2])]| lit.iter().flat_map(|x| &x.2).filter(|w| w.is_none()).count();
@@ -1586,11 +1588,13 @@ impl TrackApi {
                 let opened = tries.into_iter().any(|t| {
                     let mark = out.mark();
                     let mut laid = self.lay_try(l, &t, built, &line, out);
-                    if let Some(joint) = t.past {
+                    if let Some((place, _)) = t.past {
                         // (looked up again: the first can have cut the piece)
                         let line = self.end_runs(l, station);
-                        let again = ask(self).and_then(|(at, _)| self.w.net.past_joints(&at, [&line[0], &line[1]]).get(joint).copied());
-                        laid |= again.is_some_and(|start| self.lay_try(l, &TurnTry::from_start(station, start, !t.facing), built, &line, out));
+                        let again = end(self).and_then(|(_, at)| self.w.net.past_joints(&at, [&line[0], &line[1]]).get(place).copied());
+                        laid |= again.is_some_and(|(m, start)| {
+                            self.lay_try(l, &TurnTry { past: Some((place, m)), ..TurnTry::from_start(station, start, !t.facing) }, built, &line, out)
+                        });
                     }
                     if laid && ask(self).is_some_and(|(_, now)| missing(&now) < was) {
                         return true;

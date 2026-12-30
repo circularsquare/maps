@@ -1032,24 +1032,23 @@ fn t6215_any_two_platforms_of_four_get_their_crossovers() {
     four_platforms_come_off_down_to_any_one(true);
 }
 
-/// Four platform tracks run onto two doubles at one joint, and a line comes by the second, which joins the middle two. The
-/// last platform has its way out only over a crossover on that double, past the joint.
-fn every_platform_where_two_doubles_meet() {
-    use crate::track::net::EndWhy;
-    use crate::track::wasm::test_util::{api_rich, at_node, auto_off};
+/// `tracks` platform tracks at E run onto two doubles at one joint, at `joint_x`, and a line comes from W by the second, which
+/// joins the middle two: the model, W, E and the line.
+fn two_doubles(tracks: u8, joint_x: f64) -> (TrackApi, u32, u32, u32) {
+    use crate::track::wasm::test_util::{api_rich, at_node};
     let mut a = api_rich();
     let mut joint = u32::MAX;
     for y in [0.0, -900.0] {
         assert_eq!(a.add_route(&[free(3700.0, y), free(3000.0, y)].concat(), &[], 1, false), 0, "{}", a.issues());
-        let end = if y == 0.0 { free(400.0, 0.0) } else { at_node(&a, joint) };
+        let end = if y == 0.0 { free(joint_x, 0.0) } else { at_node(&a, joint) };
         assert_eq!(a.add_route(&[at_node(&a, a.route_end()), end].concat(), &[], 2, false), 0, "{}", a.issues());
         if y == 0.0 {
             joint = a.route_end();
-            assert_eq!(a.add_route(&[at_node(&a, joint), free(0.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+            assert_eq!(a.add_route(&[at_node(&a, joint), free(0.0, 0.0)].concat(), &[], tracks, false), 0, "{}", a.issues());
         }
     }
     let piece = scenes::piece_near(&a, 90.0, 0.0);
-    assert_eq!(a.add_station_as(3, piece, 90.0, 0.0, 160, "E".into(), crate::track::wasm::stations::TEMPLATE_ISLAND, 4, 90.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, piece, 90.0, 0.0, 160, "E".into(), crate::track::wasm::stations::TEMPLATE_ISLAND, tracks, 90.0, 0.0), 0, "{}", a.issues());
     let e = a.last_stations()[0];
     let piece = scenes::piece_near(&a, 3500.0, -900.0);
     assert_eq!(a.add_station(3, piece, 3500.0, -900.0, 160, "W".into()), 0, "{}", a.issues());
@@ -1057,22 +1056,48 @@ fn every_platform_where_two_doubles_meet() {
     assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
     add_line(&mut a, l, w, e);
-    let end = |a: &TrackApi| *a.w.net.line_runs(l)[0].last().unwrap();
-    let turn = |a: &mut TrackApi| {
+    (a, w, e, l)
+}
+
+/// Where the last platform has its way out only over a crossover on the double the line comes by, past the joint.
+fn every_platform_where_two_doubles_meet() {
+    use crate::track::net::EndWhy;
+    use crate::track::wasm::test_util::auto_off;
+    let (mut a, _, e, l) = two_doubles(4, 400.0);
+    let end = |a: &TrackApi, l: u32| *a.w.net.line_runs(l)[0].last().unwrap();
+    let turn = |a: &mut TrackApi, l: u32| {
         a.w.settle_owed();
         let turn = &a.w.svc.lines[l as usize].ends[0];
         (turn.places(), turn.why)
     };
-    assert_eq!(a.platform_stop(l, e, end(&a).side as u32, 0), 0, "{}", a.issues());
-    assert_eq!((end(&a).keys(), turn(&mut a)), (0b0111, (3, None)));
-    let on = a.platform_stop(l, e, end(&a).side as u32, 3);
-    assert_eq!((on, end(&a).keys(), turn(&mut a)), (0, 0b1111, (4, None)), "{}", a.issues());
+    assert_eq!(a.platform_stop(l, e, end(&a, l).side as u32, 0), 0, "{}", a.issues());
+    assert_eq!((end(&a, l).keys(), turn(&mut a, l)), (0b0111, (3, None)));
+    let on = a.platform_stop(l, e, end(&a, l).side as u32, 3);
+    assert_eq!((on, end(&a, l).keys(), turn(&mut a, l)), (0, 0b1111, (4, None)), "{}", a.issues());
     // with automatic crossovers off and the one on the double taken off, there is room for it again
     auto_off(&mut a);
     let n = &a.w.net;
     let far = (0..n.edge_count() as u32).find(|&x| n.edge_ok(x) && n.crossover(x).is_some() && n.node_x[n.edge_a[x as usize] as usize] > 400.0).unwrap();
     assert_eq!(a.delete_edge(far), 0, "{}", a.issues());
-    assert_eq!((end(&a).keys(), turn(&mut a)), (0b1111, (3, Some(EndWhy::MissingCrossover))));
+    assert_eq!((end(&a, l).keys(), turn(&mut a, l)), (0b1111, (3, Some(EndWhy::MissingCrossover))));
+    // two platforms that lack both ways: one there opens neither, so there is no room
+    let (mut a, _, e, l) = two_doubles(6, 400.0);
+    for key in [0, 1] {
+        assert_eq!(a.platform_stop(l, e, end(&a, l).side as u32, key), 0, "{}", a.issues());
+    }
+    auto_off(&mut a);
+    let mut all = a.w.net.line_data(l).unwrap();
+    let last = all.circuit.runs()[0].len() - 1;
+    all.circuit.change_stop(0, last, |s| s.light(0b111111));
+    assert_eq!(a.run(Op::Line { id: l, data: Some(all) }), 0, "{}", a.issues());
+    assert_eq!((end(&a, l).keys(), turn(&mut a, l)), (0b111111, (4, Some(EndWhy::NoRoom))));
+    // the 450 m count from the platform, not from the joint
+    let (a, _, e, l) = two_doubles(4, 616.0);
+    let (_, at) = a.line_ends(l).into_iter().find(|x| x.1.station == e).unwrap();
+    let line = a.end_runs(l, e);
+    let places = a.w.net.past_joints(&at, [&line[0], &line[1]]);
+    assert!(matches!(places[..], [(m, _)] if m > 420.0 && m < 450.0), "{places:?}");
+    assert_eq!([places[0].0, 0.0].map(|m| a.w.net.leg_has_room(e, places[0].1, false, m)), [false, true]);
 }
 
 /// Automatic crossovers off, another station just before E and no track past it: the click that would leave the platform no crossover fits for,
@@ -2183,7 +2208,7 @@ fn t7447_a_crossover_at_a_dead_end_gets_its_x() {
     let (net, end) = (&a.w.net, node_near(&a, 1500.0));
     let need = TurnNeed::at(net, end, edge_at(&a, 1510.0), 1, 1, 0);
     let (e, s, fwd, slots) = net.arrival_start(&need).unwrap();
-    let mate = |facing| net.crossover_on_side_info(end, e, s, fwd, slots, Some(facing), None, View::Planned);
+    let mate = |facing| net.crossover_on_side_info(end, e, s, fwd, slots, Some(facing), 0.0, None, View::Planned);
     assert_ne!(mate(false).is_some(), mate(true).is_some(), "one leg stands there");
     let (facing, start) = (mate(false).is_some(), net.arrival_start(&need));
     let mut out = Laid::default();
