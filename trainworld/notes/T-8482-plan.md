@@ -108,26 +108,21 @@ Budget row: App logic (typecheck + 1 game run showing the change; no benchmarks)
 Estimate: 90 min, Astra. T-8382, a smaller change to the same files, took 2 h 35 min from launch to landing against a plan of 60.
 
 ## Production files
-- `trainworld/app/src/workers/demandWorkerQuery.ts`
-- `trainworld/app/src/map/demandHover.ts`
-- `trainworld/app/src/workers/demandClientPacks.ts`
-- `trainworld/app/src/map/travelState.ts#travelTarget#travelStatus#travelPin#watchTravel#travelGradient#travelMarks#travelNote`
-- `trainworld/app/src/map/travelTime.ts#placeTravelPin#travelPointer#picture#startTravelTime`
-- `trainworld/app/src/map/hoverRest.ts`
-- `trainworld/app/src/main.ts#hoverMap` (and the map's click listener)
-- `trainworld/app/src/workers/demandWorkerTravel.ts#cache#project#travelArea#clearTravel`
-- `trainworld/app/src/ui/DemandSelector.tsx#MapTopLeft#TravelButton`
-- `trainworld/app/src/ui/ToolNotes.tsx#ReachScale#Notice`
-- `trainworld/app/src/ui/MapScale.tsx` (new)
-- `trainworld/app/src/ui/deactivatedCity.ts` (new)
-- `trainworld/app/src/ui/style-main.css`
-- `trainworld/app/src/i18n/messages/en.json`
-- `trainworld/app/src/i18n/context.json`
-- `trainworld/app/src/map/travelState.test.ts`
+Landing 1 is on master (45d6ee250). Now: the first click landing, whose plan is `T-8482-plan-first-click.md`; everything else in this file is done.
+- `trainworld/app/src/game/demand.ts#sentNetwork`
+- `trainworld/app/src/workers/demandClientSolve.ts#dispatch`
+- `trainworld/app/src/workers/demandClient.ts#submitNetwork#settleIdle`
+- `trainworld/app/src/workers/demandClientPublish.ts#forgetFigures`
+- `trainworld/app/src/workers/demandClientPacks.ts#auxWanted#travelCity#auxOpened`
+- `trainworld/app/src/workers/demandQueries.ts#travel`
+- `trainworld/app/src/workers/demandWorkerQuery.ts#query`
+- `trainworld/app/src/workers/demandWorkerPlan.ts#setupAuxCity`
 - `trainworld/app/src/workers/travelQueries.test.ts`
+- `trainworld/app/src/map/travelState.ts#travelVersion#travelBehind#travelNote`
+- `trainworld/app/src/map/travelState.test.ts`
+- `trainworld/app/src/map/travelTime.ts#startTravelTime`
 - `trainworld/docs/ui-demand-views.md`
-- `trainworld/docs/code-map.md`
-- `trainworld/SPEC.md`
+- `trainworld/docs/demand-runtime.md`
 VERDICT: simplest
 
 ## Settled by the orchestrator (12-30)
