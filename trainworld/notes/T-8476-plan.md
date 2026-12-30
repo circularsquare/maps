@@ -56,3 +56,9 @@ Astra or Opus. Before T-8371 L1.
 ## Changed from the first version
 
 The 450 m cap past such a station is dropped: with two stations at one spot over 450 m out, it made the building order decide, and an unbuilt station could take a running line's turn. New: `build_cands`, `stub_reach`, the fall through to `turn_end`, tests (c) to (e), and commands a worker may run.
+
+## Settled after the second check (12-30, orchestrator)
+- **First step: count `stub_reach`'s pieces** on the typical and the big save, before and after its change alone. If edit work grows over 1%, keep the reach per track
+  (a station still stops the tracks it serves) instead of dropping stations as a bound, and count again. Still over 1%: stop and report.
+- Pass the reached piece `p`, not `e`, in the loop branch, and keep the `station_built(m)` guard beside the platform question.
+- `khadak.mjs`: set the WASM folder inside your scratch copy of `open.mjs`; no environment prefix.
