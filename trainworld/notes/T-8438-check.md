@@ -1,76 +1,47 @@
-I read the plan against master's files. I could not open `claude/t-8414`, `t-8419` or `t-8420`, because no tree holds them and my role bars git commands. For those I used `T-8414-review.md`, `T-8420-plan.md` and `T-8420-review.md`. Nothing was run. Sim paths are under `trainworld/sim/src/track/`.
+VERDICT: simplest
 
-**1. simpler exists: one cleanup inside the edit, after lines have found their new ways.**
+1. **Simpler model:** `VERDICT: simplest` (one owner `Network::unused_planned` called once inside `apply_checked_core` after rerouting and checks, storing `placed_turnbacks` and `auto_crossovers` once on `Network`, deleting `net.auto_turnbacks`, all older per-edit cleanups, `finalize_line_crossovers` step 1, and T-8414's skip path; old saves clean once on load with no second model kept beside it).
+   - rule: A planned crossover the game laid disappears in the same edit that leaves no line using, turning back over, or waiting for it.
+   - exceptions:
+     - Built crossovers and player-drawn crossovers (including mid-run ones accepted from an offer with automatic crossovers off, verified at [crossovers.rs:1056-1059](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/crossovers.rs#L1056-L1059)): **keep** (player-owned / already built).
+     - With automatic crossovers off, crossovers a Terminal platform needs to run alone (`alone_crossovers`, [turns.rs:1720-1734](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L1720-L1734)): **keep** (lets players remove other platforms in any order).
+     - If removing the crossover would itself be refused, the edit stands and the crossover stays drawn: **keep** (preserves R35, Track 4, Track 9).
+     - With automatic crossovers off, a broken line's planned crossovers go in the edit that breaks it (undo restores them; redrawing re-offers): **keep** (keeping them would require a stored per-broken-line list).
+     - Switching automatic crossovers on later leaves `alone_crossovers` until the next edit near them: **keep** (a settings toggle is not a map edit).
 
-The plan judges "unused" on a sketch of the edit. A sketch doesn't reroute lines: it calls `apply_and_derive_trial`, which is `apply_raw` (`world/reroute.rs:20`, `:34`). The real edit reroutes afterwards, in `apply_rerouted_inner` (`reroute.rs:263-293`). So the plan goes wrong both ways:
+2. **Edit time:** `edit time risk: whole-world line_back scan if "on a line's path" uses back_over`
+   - `lines_on_edge(xo)` is O(1) ([store.rs:1015](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/store.rs#L1015)) but omits `line_back` ([derive.rs:686-710](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/derive.rs#L686-L710), [turns.rs:393](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L393)), whereas `lines_over` / `back_over` ([paths.rs:543-568](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/paths.rs#L543-L568)) scans every rail line's `line_back` across the whole world — which would run twice per edit/hover whenever any unbuilt game crossover exists on the map.
+   - **Fix:** Check `lines_on_edge(xo)` (O(1)) plus `line_back` only for lines in `op` / `der.lines` (a crossover can only drop off a line's path if that line changed), and include `der.lines` in bullet 2's line set so `Why::Shorter` detour reroutes ([impact.rs:609](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/impact.rs#L609)) are not missed either. Budget row ("Edit speed") and the 50-crossover scratch count with relative stop rule are otherwise right.
 
-- **Misses crossovers.** Delete or change track so that a line takes another way. On the sketch the line still has its old path, so its planned crossover counts as used. It is freed only in the real edit and stays drawn, which is the bug this task is meant to fix.
-- **Removes ones that are needed (redrawn track).**
-  - Delete the middle of a planned line. The real edit clears its path (`reroute.rs:464`), so its end crossovers count as unused from then on.
-  - Redraw the middle. `relay_station_ops` sees that the route closes over those crossovers and lays none (`turns.rs:1319`).
-  - The new cleanup then sees a line without a path and drops them in that same batch, so the line can't mend. An unrelated edit in between would drop them too.
-  - On master only leaving Edit stops does this.
-- **Removes ones that are needed (Construct).** Where a needed crossover would bring a switched-off move, `links.rs:275-277` makes the crossover and the line wait. Once the station is built, `waits_for` no longer names that crossover, so the cleanup deletes it.
+3. **Derived state:** `derived state: none`
+   - `placed_turnbacks` and `auto_crossovers` are existing primary state moved from `TrackApi` to `Network` (removing the duplicate `net.auto_turnbacks` handoff); `unused_planned` is computed fresh on demand and shared by `apply_checked_core`, `droppable`, T-8420's `lay_afresh`, and load. Note that `TrackApi::dry` ([edits.rs:1604,1612](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1604-L1612)) must still save/restore `self.w.net.placed_turnbacks`.
 
-Simpler model:
-- Ask once, after `gone_ops` in `apply_rerouted_inner`, and fold the removal into the edit's own inverse.
-- Candidates are only the unbuilt automatic crossovers that the edit's own lines used or waited for before it. Collect these before the edit, because `Frozen` doesn't hold them all.
-- Hover, click, Construct and its quote all pass through there, so they agree without extra sketches.
-- `placed_turnbacks` and the "unwanted" test have to move from `TrackApi` to the network.
+4. **Visible:** `visible: as asked`
+   - Matches Anita's 12-30 request ("ideally those disappear right when we know we no longer need them. so that it's clear what you're building"), including undo/redo, Edit stops open or closed, and old-save leftovers at load.
 
-The plan also keeps an old system: `finalize_line_crossovers` step 1 stays as a "no-op backstop" only for tests. Delete it and change the test (`tram_tests.rs:698-733`).
+5. **Limits:** `limits: ok`
+   - Relative stop rule (> 5% more work than master on `edit-work.mjs`); no refusal added or loosened (a refused removal leaves the edit standing); R81 on master is 25 words (`<= 30`, [track-rules.md:95](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L95)).
 
-rule: "A crossover the game planned goes in the edit after which no line uses or waits for it." Exceptions:
-- Built or hand-drawn crossovers: keep.
-- With automatic crossovers off, those a Terminal platform needs on its own (`alone_crossovers`): keep.
-- A broken line's crossovers: the plan doesn't decide this, and it must. With automatic crossovers on they are laid again on redraw. With them off, the line stays broken.
+6. **Gaps:** `gaps: missing readers/files, load ordering, recursion guard, test & command details`
+   - **Missing readers / Production files:**
+     - `net.auto_turnbacks` is read by `store_old_side_ways` ([ways.rs:159](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/ways.rs#L159)) — `ways.rs` is missing from Production files.
+     - `TrackApi::auto_crossovers` is read/copied by [vias.rs:57,120](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/vias.rs#L57) and [copy.rs:133](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/copy.rs#L133) — both missing from Production files.
+     - `#[cfg(test)] TrackApi::auto_turnbacks` ([wasm.rs:94](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm.rs#L94), [turns.rs:373-385](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L373-L385)): move with `turnbacks_enabled()` to `Network`, or tests with `set_auto_crossovers(false)` and `auto_turnbacks = true` will diverge on `alone_crossovers`.
+     - `drop_turnback_ops` ([turns.rs:1629](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns.rs#L1629)) and `unlink_ops` ([links.rs:95](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/links.rs#L95)) must move from `TrackApi` to `TrackWorld` so `apply_checked_core` can build the removal op.
+     - Deleting `finalize_line_crossovers`'s 6th element also breaks [tram_tests.rs:1329](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tram_tests.rs#L1329) (`t7319_terminal_blueprint_second_scissors_leg_kept_and_finalized`, not only `t7319_blueprint_station_waited_crossover_lifecycle`). Direct test field accesses on `placed_turnbacks`, `auto_crossovers`, and `net.auto_turnbacks` ([conns_tests.rs:1710](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/conns_tests.rs#L1710), [oneway_tests.rs:437](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/oneway_tests.rs#L437), [stop_edit_tests.rs:834,853](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/stop_edit_tests.rs#L834), [tram_tests.rs:2058](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/tram_tests.rs#L2058), [turns_tests.rs:1309](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns_tests.rs#L1309), etc.) will also need updating.
+   - **Load ordering bugs:**
+     - `clockClient.ts` drops `buildSettings` before a game exists and sends it only *after* `"loaded"` ([clockClient.ts:643-644,1266-1268](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockClient.ts#L643-L644)), so `load` runs with `auto_crossovers == true` and would delete `alone_crossovers` for players with automatic crossovers off. Pass `autoCrossovers` before/into load (add `clockClient.ts` / `protocolEdits.ts` to Production files).
+     - In [saves.rs:429-434](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/saves.rs#L429-L434), `mark_laid_crossovers()` runs *after* `rebuild_service()`; move it before `unused_planned` on load so unmarked single-to-single crossovers are recognized ([compile.rs:1306,1315-1319](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/compile.rs#L1306-L1319)).
+     - In [decode.rs:688](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/save/decode.rs#L688), pre-`CONNS_BODY_LEVEL` saves have `end[0] == 0` when bit 9 is read; resolve `(xo, end0)` after end ids are assigned.
+   - **`apply_checked_core` mechanics:**
+     - Use a separate recursion guard (not `how != Apply::PutBack && !matches!(how, Apply::Trial { mend: false })`), because `row_back` ([edits.rs:1685,1688](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/edits.rs#L1685-L1688)), `trial_light` ([history.rs:356](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L356)), and `trial_cost` ([history.rs:398](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L398)) legitimately pass `PutBack` or `Trial { mend: false }`. Cover both success returns in [history.rs:1606,1636](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/world/history.rs#L1606-L1636).
+     - Undo/redo (`Apply::Restore`) and pricing (`commit_recorded`, `trial_with_bill`, `batch_quote`, `trial_light`, `trial_cost`, `EditPrice::Fixed(0.0)` on free edits) all check out once `t`, `der`, and `inv` are merged.
+   - **Commands, master results & fixtures:**
+     - Name the exact save check(s) (e.g. `node trainworld/checks/held-saves.mjs`) and their result on master, plus exact done commands (`venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, `node trainworld/checks/edit-work.mjs <tree> --saves typical` / `--saves big`, `npm run typecheck --prefix trainworld/app`, `node trainworld/checks/gates.mjs`) — all allowed per [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L61-L90).
+     - Track test slot is clean (extends `t7319_blueprint_station_waited_crossover_lifecycle`, named in R56). Name the `docs/test-scenes.md` fixture(s) to copy for the new cases (e.g. `scenes::double_line()`, `scenes::y_junction()`, `scenes::straight(...)`) or add the "if it doesn't reproduce in 2 runs, stop and report the shape you need" instruction.
 
-**2. edit time risk: extra work on every edit and hover, with no bound.**
-- Once one unbuilt automatic crossover exists anywhere, every edit that isn't skipped applies its whole op one more time and takes it back.
-- Only a bare `Op::Line` is scoped. A stop click that lays a crossover is an `Op::Batch`, so it asks about every planned crossover on the map. So do track and station edits.
-- Each question can run route searches: `waits_for` for lines nearby, and `alone_crossovers` once per platform with automatic crossovers off (`turns.rs:1700-1714`).
-- Hovers pay too, once per platform row (`platforms.rs:1126-1134`).
-- `run_answered` falls through to `commit` (`edits.rs:190`, `:193`, `:202`), so some edits pay twice.
-- T-8420's review already required a fix for this same question being asked on every Terminal click.
-- The plan names no counts and uses budget "logic". It needs the "Edit speed" row, with `edit-work.mjs` on typical and big.
+## Goals
+- T-8438 has no goal in its head tag ([TASKS.md:378](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L378)).
+- `goals: none further away` (Track 4 and Track 9 hold because a refused cleanup never refuses the player's edit; Saves 1 holds once the load ordering fixes above are in).
 
-**3. derived state: none new.** The unused list is asked fresh each time.
-- **Step 3 is not needed.** Redo replays the edit's own batch, removal included. Undo history is cleared on load (`world/load.rs:1155`), so an old save has no redo to clean up after. Master's redo already takes the crossover off again (`tram_tests.rs:732-733`).
-- Step 3 also works against R102 (redo replays the edit). Drop it, and with it the plan's second "Unsure".
-- For old saves, clean once on load.
-
-**4. visible: one part not asked for.** A broken line's planned crossovers vanish on the next unrelated edit. With automatic crossovers off, that includes ones the player accepted from an offer. The rest is as asked.
-
-**5. limits: fixes needed.**
-- No fixed speed or memory number is used.
-- The plan removes a safety net without saying so. `run_and_clean` and `run_line_turnbacks_core` retry the plain edit when the edit plus cleanup is refused (`crossovers.rs:333-336`, `:455-458`). One folded batch has no retry, so a removal could be refused, against R35.
-- No rule row is named. If a row is reworded, it needs Anita's yes.
-
-**6. gaps:**
-- **Older cleanups.** With the model in 1, these can go:
-  - `run_and_clean`, `with_cleanup` and `run_remove_line_turnbacks`
-  - `waited` in `apply_removal`
-  - the `old_xos` cleanups
-  - three the plan never mentions: `relay_broken` (`turns.rs:1253`, `:1279`), `relay_station_ops` (`:1327`) and `run_move_nodes` (`edits.rs:958-964`)
-
-  With the plan's own model, the cleanup in `relay_broken` must stay, because Construct's quote uses it and never reaches `commit`.
-- **Price.** Construct goes through `commit` with history `Final`, which the plan doesn't skip. Its quote goes through `construct_with` and `batch_quote` (`money.rs:562`). The cleanup would be in the charge and not in the quote. Rejoining cut built track can also change the built value, so edits sent through `run` could charge a small sum.
-- **Put back (R113).** `row_back` hovers through `dry_commit` directly but clicks through `commit` with `PutBack` (`edits.rs:1684-1688`). The click would get a cleanup the hover didn't.
-- **T-8419 and T-8420 are not mentioned.** T-8420 reads its earlier crossovers beside `old_xos` in `run_line_turnbacks_core`, which step 4 removes. The line numbers in `turns.rs` will also move.
-- **Test.** It names no row and no test it extends. Extend `t7319_blueprint_station_waited_crossover_lifecycle` (named in R56), which already covers station delete, line delete and undo. Add the reroute, the redrawn middle and the switched-off move.
-- **Missing from the plan:** the worker's commands and done command, a scene to copy or the "2 runs, then stop" line, master's results, a full suite run with automatic crossovers on, and the docs change (`docs/track-and-service.md:712` describes the cleanup on leaving Edit stops).
-- **Claims that hold:** `commit_unrouted` and the direct `Op::Line` edit at `lines.rs:797` skip cleanup, and undo drops the off-history cleanup (`history.rs:293-296`).
-
-**Your other questions**
-- **Needed only after Construct:** safe while a running line waits for an unbuilt station. Not safe in the switched-off move case in 1.
-- **Kept for later platforms at a Terminal:** picked platforms are safe. Unpicked ones keep nothing, same as master.
-- **Waiting for blueprint track:** safe while the line has a path. Lost once it is broken.
-
-**Goals**
-- T-8438 has no goal in its head tag.
-- goal Track 9 further away: a station edit could be refused because the cleanup folded into it is refused. Track 4 has the same risk for drawn track. Doing the cleanup after rerouting and skipping it when it can't apply closes this.
-- No other goal is further away.
-
-VERDICT: FAIL - redo simpler: one cleanup inside the edit after lines are rerouted, over only the crossovers that edit's own lines used or waited for, with the older cleanups, the redo step and the backstop deleted
-
-CHECK: FAIL
+CHECK: PASS WITH FIXES
