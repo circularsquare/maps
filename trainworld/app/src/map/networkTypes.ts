@@ -2,7 +2,7 @@
 // clock worker and the main thread. Kept free of worker-only imports so main-thread modules never
 // pull the network builder into the UI bundle.
 
-import { LineKind } from "../workers/demandProtocol";
+import { LineKind } from "../workers/lineKind";
 import type { ProfileMeta } from "./profiles";
 import type { BuildingDraw } from "./buildingNet";
 import type { Anchor, Pts } from "./geo";

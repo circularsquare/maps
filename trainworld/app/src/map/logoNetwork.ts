@@ -12,7 +12,7 @@
 import { LINE_PALETTE, rgb } from "../game/palette";
 import { makeAnchor, pxPerUnitAt, unitPerPxAt } from "./geo";
 import { CAR_M } from "../game/boarding";
-import { LineKind } from "../workers/demandProtocol";
+import { LineKind } from "../workers/lineKind";
 import { setVehicle, VEHICLE_SIZE, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { ST_SHARED, PLATFORM_HALF_M, platformPoints, platformShape } from "./stationGeometry";
 import { newLineTable } from "./trainEval";

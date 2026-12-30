@@ -11,7 +11,7 @@ import type { LocalCamera } from "./gl";
 import { goneS, roundAt, roundEnd } from "./trainEval";
 import { CABLE_ROUND } from "../game/trackSpecs";
 import { LAG_DECAY, TrainGuard } from "./trainGuard";
-import { LineKind } from "../workers/demandProtocol";
+import { LineKind } from "../workers/lineKind";
 import { isRailVehicle, setVehicle, trainsDrawn, VEHICLE_SIZE, type NetworkBuffers } from "./networkTypes";
 import { packMeta, PHASE_EPS_S, profileOf } from "./profiles";
 import { LINES_W, PROBE_VS, TEX_W, TRAIN_VS } from "./rendererShaders";
