@@ -1,5 +1,9 @@
 # The big data run: denser city centers (T-791), with T-6033 and T-1258
 
+**Airport answers from Wikidata (Anita's yes, 12-29 evening, typed to world data: "yes"):** the passenger counts of about 1,500 airports without a saved answer, about 1 MB in all, in one go, for every country of the run (not the US, Mexico, Japan, Brazil, New Zealand). Script and log: artifacts/trainworld/scratch/bigrun/air2/fill.py, fill.log; the file from before is before.json there. New counts change the staff of some airports at the solve: name the airports that move most in the check after each batch.
+
+**Korea on a copy (section 7, item 4):** t791k, started 12-29 19:36, brief scratch/orchestrator/t791k-brief.md. The other three tests passed in T-791's own proof.
+
 **From T-8271 (12-29):** the trips across zones store a share of people who would walk without rail, worked out with the car's old weight for airport trips (at most 0.152% of the airport trips across zones). The run's own trips-across-zones step works them out again for the regions it touches; the rest keep the old share, which no player can see. Nothing extra to run.
 
 
