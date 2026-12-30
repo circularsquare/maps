@@ -1284,6 +1284,7 @@ pub(crate) fn move_unserved_one_way(
     if exact || stops.len() < 3 || stops_closed(stops) || runs[0].is_empty() || runs[1].is_empty() {
         return;
     }
+    let own = crate::track::net::stop_nodes_of(runs, false);
     let (first, last) = (stops[0], stops[stops.len() - 1]);
     for &st in &stops[1..stops.len() - 1] {
         // (blueprint: a line switched back from exact stops, where the player picked a platform still to be constructed)
@@ -1299,7 +1300,7 @@ pub(crate) fn move_unserved_one_way(
             if rs.side < 2 {
                 !net.serves_way(st, rs.side == 0) && net.serves_way(st, rs.side != 0)
             } else {
-                paths.is_some_and(|ps| !ps[r].is_empty() && net.path_runs(ps[r]) && !path_stands(net, ps[r], st))
+                paths.is_some_and(|ps| !ps[r].is_empty() && net.path_runs(ps[r], &own) && !path_stands(net, ps[r], st))
             }
         };
         let r = match (should_drop(0, rs0), should_drop(1, rs1)) {
@@ -1338,10 +1339,11 @@ pub(crate) fn resplit<'v>(net: &Network, runs: &Runs, exact: bool, stops: &[u32]
     }
     let mut cleaned = runs.clone();
     move_unserved_one_way(net, &mut cleaned, stops, exact, paths);
+    let own = crate::track::net::stop_nodes_of(runs, one_way);
     let hint = paths
-        .filter(|[p0, _]| net.path_runs(p0))
+        .filter(|[p0, _]| net.path_runs(p0, &own))
         .map_or(PathHint::Search(view.into()), |[p0, p1]| {
-            PathHint::Run0(p0, (!p1.is_empty() && net.path_runs(p1)).then_some(p1))
+            PathHint::Run0(p0, (!p1.is_empty() && net.path_runs(p1, &own)).then_some(p1))
         });
     let next = autofill_in(net, &cleaned, stops, one_way, hint, cx);
     let same = |a: &[RunStop], b: &[RunStop]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.serves == y.serves && x.node == y.node);
@@ -1368,9 +1370,10 @@ pub(crate) fn resplit_routed<T>(
     let (cy_runs, extra) = route(&trial)?;
     trial.circuit.settle_auto(net, &cy_runs, d.balloon(), d.exact);
     if let Some(base) = base {
+        let own = crate::track::net::run_stop_nodes(d);
         let base_runs = !base[0].is_empty()
-            && net.path_runs(base[0])
-            && (d.circuit.runs()[1].is_empty() || (!base[1].is_empty() && net.path_runs(base[1])));
+            && net.path_runs(base[0], &own)
+            && (d.circuit.runs()[1].is_empty() || (!base[1].is_empty() && net.path_runs(base[1], &own)));
         if base_runs {
             if let Some(base_rank) = CycleInput::of(net, l, d, view)
                 .and_then(|inp| net.cycle_rank(&inp.runs(), &[base[0].to_vec(), base[1].to_vec()]))

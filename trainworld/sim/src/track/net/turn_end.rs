@@ -217,8 +217,9 @@ impl Network {
     /// The crossovers that could give the platforms at the slots `lacking` of the end `at` the ways they lack, in the order
     /// to try them. First the platforms whose track runs onto one of the line's two tracks further out (`throat_start`), the
     /// farthest place first, which serves the most of them. Then each platform, nearest first: from its own track straight to
-    /// the line's (`straight_start`), the one trains run against its way first, as the router takes a train that turns against
-    /// a track's way only along that one track and to the nearest crossover; or to the nearest platform that `works`. Last between the line's two tracks, for those a crossover reaches.
+    /// the line's (`straight_start`), the one trains run against its way first; or to the nearest platform that `works`.
+    /// Then between the line's two tracks, for those a crossover reaches. Last, for a platform that lacks only one way,
+    /// from its track to one that works straight along the track the line's run crosses over from.
     pub(in crate::track) fn turn_tries(&self, at: &EndStand, lacking: &[(usize, &[Option<AltWay>; 2])], works: &[usize], line: [&[PathEntry]; 2]) -> Vec<TurnTry> {
         let a_try = |(edge, s, fwd, slots): TurnStart, facing| TurnTry {
             need: TurnNeed { station: at.station, edge, dir_in: u32::from(fwd), slot_in: slots[0], slot_out: slots[1], is_terminal: true },
@@ -247,21 +248,25 @@ impl Network {
         let mut tries: Vec<TurnTry> = first.collect();
         let mut near: Vec<&(usize, &[Option<AltWay>; 2])> = lacking.iter().collect();
         near.sort_unstable_by_key(|x| (x.0.abs_diff(at.slot), x.0));
+        let mut others = vec![];
         for &&(slot, ways) in &near {
-            let first = match half(ways) {
-                Some((leaves, way)) => Some((leaves, Some(way))),
-                None => self.leaves_wrong_way(at, slot).map(|wrong| (wrong, None)),
-            };
-            if let Some((leaves, way)) = first {
-                tries.extend(self.straight_start(at, line, leaves, slot, way.as_ref()).map(|start| a_try(start, !leaves)));
+            if let Some(leaves) = half(ways).map(|x| x.0).or_else(|| self.leaves_wrong_way(at, slot)) {
+                tries.extend(self.straight_start(at, line, leaves, slot).map(|start| a_try(start, !leaves)));
             }
-            let Some(&beside) = works.iter().min_by_key(|&&w| (w.abs_diff(slot), w)) else { continue };
-            let need = TurnNeed { station: at.station, edge: at.edge, dir_in: at.dir_in, slot_in: beside, slot_out: slot, is_terminal: true };
-            if let Some(start) = self.arrival_start(&need) {
-                tries.extend([false, true].map(|facing| TurnTry { need, start, facing }));
+            let mut works = works.to_vec();
+            works.sort_unstable_by_key(|&w| (w.abs_diff(slot), w));
+            let track = |p: &PathEntry| (path_edge(*p), path_key(*p));
+            let run = half(ways).map_or(vec![], |(leaves, _)| self.run_further_out(line, leaves));
+            let on_run = |w: usize| w != at.slot && self.track_out(at, w).iter().any(|p| run.iter().any(|q| track(p) == track(q)));
+            for (k, beside) in works.into_iter().enumerate().filter(|&(k, w)| k == 0 || on_run(w)) {
+                let need = TurnNeed { station: at.station, edge: at.edge, dir_in: at.dir_in, slot_in: beside, slot_out: slot, is_terminal: true };
+                if let Some(start) = self.arrival_start(&need) {
+                    if k == 0 { &mut tries } else { &mut others }.extend([false, true].map(|facing| TurnTry { need, start, facing }));
+                }
             }
         }
         tries.extend(last);
+        tries.extend(others);
         tries
     }
 
@@ -300,28 +305,21 @@ impl Network {
         out
     }
 
-    /// Where a crossover goes from the track `slot` of `at` straight to the line's leaving run (`leaves`), or from its
-    /// arriving one: the nearest place out that has that run beside it on the track it keeps to further out, but past the
-    /// crossover of `way`, the one that platform has, where trains run this one the track's way.
-    fn straight_start(&self, at: &EndStand, line: [&[PathEntry]; 2], leaves: bool, slot: usize, way: Option<&AltWay>) -> Option<TurnStart> {
-        let crosses = |p: &PathEntry| self.crossover(path_edge(*p)).is_some();
+    /// The line's leaving run (`leaves`) or its arriving one from the station out, past the crossover it takes in the throat.
+    fn run_further_out(&self, line: [&[PathEntry]; 2], leaves: bool) -> Vec<PathEntry> {
         let mut run: Vec<PathEntry> = if leaves { line[1].to_vec() } else { line[0].iter().rev().copied().collect() };
         let mut m = 0.0;
-        let near = run.iter().take_while(|&&p| (m <= THROAT_MAX_M, m += self.entry_len(p)).0).position(crosses);
-        let other = run.split_off(near.map_or(0, |i| i + 1));
+        let near = run.iter().take_while(|&&p| (m <= THROAT_MAX_M, m += self.entry_len(p)).0).position(|&p| self.crossover(path_edge(p)).is_some());
+        run.split_off(near.map_or(0, |i| i + 1))
+    }
+
+    /// Where a crossover goes from the track `slot` of `at` straight to the line's leaving run (`leaves`), or from its
+    /// arriving one: the nearest place out that has that run beside it on the track it keeps to further out.
+    fn straight_start(&self, at: &EndStand, line: [&[PathEntry]; 2], leaves: bool, slot: usize) -> Option<TurnStart> {
+        let other = self.run_further_out(line, leaves);
         let track = self.track_out(at, slot);
-        let past = way.filter(|_| self.leaves_wrong_way(at, slot).is_some_and(|wrong| wrong != leaves)).and_then(|way| {
-            let mut out: Vec<PathEntry> = if leaves { way.entries.iter().rev().copied().collect() } else { way.entries.clone() };
-            out.truncate(out.iter().position(crosses)?);
-            let last = *out.last()?;
-            Some((track.iter().position(|&p| path_edge(p) == path_edge(last))?, last))
-        });
-        let from = past.map_or(0, |x| x.0);
-        let (k, mut start) = track[from..].iter().enumerate().find_map(|(k, &p)| Some((from + k, self.start_beside(p, path_dir(p) == 0, 0.0, leaves, &other)?)))?;
-        if let Some((_, last)) = past.filter(|x| x.0 == k) {
-            let (lo, hi) = self.path_window(last).unwrap_or((0.0, self.edge_len[path_edge(last) as usize]));
-            start.1 = if start.2 { hi } else { lo };
-        } else if k == 0 {
+        let (k, mut start) = track.iter().enumerate().find_map(|(k, &p)| Some((k, self.start_beside(p, path_dir(p) == 0, 0.0, leaves, &other)?)))?;
+        if k == 0 {
             start.1 = self.arrival_side(at.station, at.edge, at.dir_in)?.0;
         }
         Some(start)

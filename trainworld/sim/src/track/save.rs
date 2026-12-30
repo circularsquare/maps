@@ -540,6 +540,10 @@ const _: () = assert!(LEVEL >= ONE_WAY_MARKS_LEVEL);
 /// open to any platform, and their ends are given the platforms their trains used once on load (`light_old_ends`).
 pub const LIT_LEVEL: u32 = 131;
 const _: () = assert!(LEVEL >= LIT_LEVEL);
+/// First level whose lines all keep the rule for running against a track's way (`Network::ways_along`); in saves below it a
+/// line whose stored way breaks it takes another once on load (`route_broken_lines`).
+pub const ONE_CROSSOVER_LEVEL: u32 = 133;
+const _: () = assert!(LEVEL >= ONE_CROSSOVER_LEVEL);
 /// First save level that distinguishes new unfaced stations from legacy stations.
 pub const LEGACY_LEVEL: u32 = 93;
 /// Historical boundary for saves written with station pushes separate from ramps. Loading keeps both as saved.
