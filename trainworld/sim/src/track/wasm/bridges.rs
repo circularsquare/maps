@@ -2,8 +2,12 @@
 
 use super::*;
 
+fn end_levels(shape: &[Pi]) -> [Lv; 2] {
+    [shape[0].level, shape[shape.len() - 1].level]
+}
+
 impl TrackApi {
-    /// T-656: `shape` as a bridge over any water it crosses at ground level, or None where it needs
+    /// T-656: `shape` as a bridge over wide water it crosses at ground level, or None where it needs
     /// none. With no room on land for the ramps it is left as drawn and `bridge_refused` set, so the
     /// edit fails and says why (`bridge_refusal`). `lift`: which ends are new nodes, free to stay
     /// up on the bridge where they are over water (T-1269).
@@ -13,8 +17,9 @@ impl TrackApi {
         if self.route_kind == TrackKind::StreetTram || mask.is_empty() || shape.iter().all(|p| !p.level.is_ground()) {
             return None;
         }
-        let f = geom::fit_min(shape, self.w.net.frame().scaled(), R_CAP, self.route_kind.spec().min_radius);
-        let wet = bridge::water(mask, &f, shape.len() > LONG_ROUTE_VERTS);
+        // The bridge lays its own ramps. A short leg can stay up even when the drawing's ramp would not fit.
+        let f = geom::at_least(self.w.net.fit_shape(shape), self.route_kind.spec().min_radius);
+        let wet = bridge::water(mask, &f, lift, end_levels(shape));
         let least = if full { geom::ramps().per_level } else { geom::ramps().floor };
         let b = bridge::over(&f, shape, &wet, [Lv::GROUND, Lv::of(1)], lift, least);
         self.bridge_refused |= b.is_err();
@@ -28,8 +33,8 @@ impl TrackApi {
     /// `BridgeNoRoom`. `free`: which ends are new nodes; `station`: which are at a station.
     pub(super) fn short_end(&self, shape: &[Pi], ends: [&Resolved; 2], free: [bool; 2], station: [bool; 2]) -> Issue {
         let net = &self.w.net;
-        let f = geom::fit_in(shape, net.frame().scaled());
-        let wet = bridge::water(net.water_mask.as_ref(), &f, false);
+        let f = net.fit_shape(shape);
+        let wet = bridge::water(net.water_mask.as_ref(), &f, free, end_levels(shape));
         let (Some(first), Some(last)) = (wet.first(), wet.last()) else { return Issue::BridgeNoRoom };
         let reach = geom::ramps().floor + 2.0 * WATER_STEP;
         for k in 0..2 {
@@ -91,7 +96,7 @@ impl TrackApi {
         }
         let last = now.len() - 1;
         let shape: Vec<Pi> = now.iter().enumerate().map(|(i, p)| if i == 0 || i == last { *p } else { Pi { level: Lv::GROUND, ..*p } }).collect();
-        let mut wet = if d.kind == TrackKind::StreetTram { vec![] } else { bridge::water(net.water_mask.as_ref(), &g, shape.len() > LONG_ROUTE_VERTS) };
+        let mut wet = if d.kind == TrackKind::StreetTram { vec![] } else { bridge::water(net.water_mask.as_ref(), &g, [false, true], end_levels(&shape)) };
         wet.extend(held);
         wet.push([g.len - 1e-3, g.len]);
         wet.sort_by(|a, b| a[0].total_cmp(&b[0]));
@@ -144,7 +149,7 @@ impl TrackApi {
             let f = net.fit_line(&line);
             let (kind, tracks) = (self.route_kind_of(self.route_tracks), self.route_tracks);
             let crossed = to_clear(net, &f, on, kind, |_| true, |e| net.drawing_hits(&f, tracks, self.route_pitch, e));
-            let room = Room { crossed, water: water_on(net, &f, kind), ..Room::default() };
+            let room = Room { crossed, water: water_on(net, &f, kind, lift, &line), ..Room::default() };
             let lengths = ramp_tries(self.route_kmh, kind).into_iter().filter(|&m| m as f64 <= now.per_level).map(|m| Ramps::of(m, kind));
             let tries = heights::tries(line.from, &line.ramps, f.len, now, lengths, &[]);
             if let Some((ramps, r)) = heights::moved_clear(line.from, &line.ramps, f.len, tries, &room) {
@@ -168,7 +173,7 @@ impl TrackApi {
         }
         let net = &self.w.net;
         let mut f = net.fit(shape);
-        let mut levels = [shape[0].level, shape[n - 1].level];
+        let mut levels = end_levels(shape);
         if !f.issues.is_empty() || levels[0] != levels[1] && (levels[0] - levels[1]).fifths().abs() != Lv::STEP
             || shape.windows(2).filter(|w| w[0].level != w[1].level).nth(1).is_some()
         {
@@ -189,7 +194,7 @@ impl TrackApi {
         let far = shape[n - 1].level == to;
         let bridge_water = up && base.is_ground();
         let water = if !street && (bridge_water || near != far && (base.is_ground() || to.is_ground())) {
-            bridge::water(net.water_mask.as_ref(), &f, n > LONG_ROUTE_VERTS)
+            bridge::water(net.water_mask.as_ref(), &f, lift, end_levels(shape))
         } else { vec![] };
         let wet = if bridge_water { &water[..] } else { &[] };
         // A crossing on land must not take away the level chosen for an open end.
@@ -304,19 +309,19 @@ pub(super) fn room_on<'a>(net: &'a Network, e: u32, line: &Line, old: &'a [(Lv, 
     Room {
         crossed: to_clear(net, &f, [&on[0], &on[1]], kind, meets, |o| net.rail_hits(e, o)),
         taken,
-        water: water_on(net, &f, kind),
+        water: water_on(net, &f, kind, [false; 2], line),
         old,
         ..Room::default()
     }
 }
 
 /// The water that track of `kind` laid as `f` crosses, with its shores.
-fn water_on(net: &Network, f: &geom::Fit, kind: TrackKind) -> Vec<[f64; 2]> {
+fn water_on(net: &Network, f: &geom::Fit, kind: TrackKind, free: [bool; 2], line: &Line) -> Vec<[f64; 2]> {
     // T-3106: street tram track lies on the street's own bridge
     if kind == TrackKind::StreetTram {
         return vec![];
     }
-    bridge::water(net.water_mask.as_ref(), f, false).into_iter().map(|w| [w[0] - bridge::SHORE, w[1] + bridge::SHORE]).collect()
+    bridge::water(net.water_mask.as_ref(), f, free, [line.from, line.to()]).into_iter().map(|w| [w[0] - bridge::SHORE, w[1] + bridge::SHORE]).collect()
 }
 
 /// The pairs of pieces, one of them in `laid`, that cross less than a level apart: an edit isn't refused for one that was

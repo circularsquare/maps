@@ -270,40 +270,243 @@ fn a_long_route_from_a_river_bank_starts_up() {
     assert!(problems(&a).is_empty(), "{:?}", problems(&a));
 }
 
+fn ground_metres_api() -> TrackApi {
+    let mut a = api();
+    a.w.net.set_frame(FrameKind::Equirect);
+    a
+}
+
 #[test]
-fn a_long_route_bridges_slivers_beside_a_river() {
-    // T-1187: a strip of water 4.5 m wide just past the river, which the plain sampling (every
-    // 12.5 m) can step over but the route's pieces each read at their own phase; at five phases
-    for k in 0..5 {
-        let mut a = merc();
-        let at = 15_414.4 + 7.3 * k as f64;
-        water(&mut a, &[(15_000.0, 15_200.0), (at, at + 6.0)]);
-        let (e, pis) = zigzag(&a, 100);
-        let ends: Vec<Pi> = vec![Pi::new(e[2], e[3], 0.0, Lv::of(0)), Pi::new(e[7], e[8], 0.0, Lv::of(0))];
-        let verts: Vec<Pi> = std::iter::once(ends[0]).chain(pis.chunks(4).map(|p| Pi::new(p[0], p[1], 0.0, Lv::of(0)))).chain(std::iter::once(ends[1])).collect();
-        let scaled = a.w.net.frame().scaled();
-        let f = geom::fit_in(&verts, scaled);
-        let wet = bridge::water(a.w.net.water_mask.as_ref(), &f, true);
-        let b = bridge::over(&f, &verts, &wet, [Lv::GROUND, Lv::of(1)], [true, true], geom::ramps().per_level).unwrap().unwrap();
-        // one bridge over both, its ramps right beside the water, its corners the ones drawn
-        assert_eq!((b.v.len(), b.ramps.len()), (verts.len(), 2), "phase {k}");
-        let g = a.w.net.fit_line(&b);
-        let mut s = 0.0;
-        while s <= g.len {
-            let (x, y, _) = pos_at(&g.pieces, s);
-            if a.w.net.water_mask.is_water(x, y) {
-                assert!(height_at(&g.vert, s) > LEVEL_H - 0.01, "phase {k}, s {s}: {} m over water", height_at(&g.vert, s));
+fn t8272_raised_end_clears_the_remaining_water() {
+    for back in [false, true] {
+        for (half, leg) in [(90.0, 140.0), (30.0, 60.0), (90.0, 3000.0)] {
+            let mut a = ground_metres_api();
+            water(&mut a, &[(1000.0 - half, 1000.0 + half)]);
+            assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (1000.0, 0.0)), &[], 2, false), 0);
+            let first = alive(&a)[0];
+            let mid = a.w.net.end_node(first, 1);
+            assert_eq!(level_at_x(&a, 1000.0), 1);
+            let (x, y) = base(&a);
+            let raised = [1.0, mid as f64, 0.0, 0.0, 0.0];
+            let bank = [0.0, 0.0, x + 1000.0 + leg, y, 0.0];
+            let on = if back { [bank, raised] } else { [raised, bank] }.concat();
+            let pv = a.preview_route(&on, &[], 2, false);
+            assert_eq!(pv[0], 1.0, "{leg} back {back}: {}", a.issue_kinds());
+            assert_eq!(a.add_route(&on, &[], 2, false), 0, "{}", a.issue_kinds());
+            let e = alive(&a).into_iter().find(|&e| e != first).unwrap();
+            let at = |s: f64| height(&a, e, a.w.net.project(e, x + 1000.0 + s, y).0);
+            assert_eq!(at(half), LEVEL_H);
+            if leg == 3000.0 {
+                assert_eq!(at(350.0), 0.0);
+            } else {
+                assert_eq!(at(leg), LEVEL_H);
             }
-            s += 0.5;
         }
     }
+
+    let mut a = ground_metres_api();
+    water(&mut a, &[(910.0, 1090.0)]);
+    for (from, to) in [((0.0, 0.0), (1000.0, 0.0)), ((1125.0, -600.0), (1125.0, 600.0))] {
+        let mut tunnel = ends(&a, from, to);
+        tunnel[4] = -1.0;
+        tunnel[9] = -1.0;
+        assert_eq!(a.add_route(&tunnel, &[], 2, false), 0, "{}", a.issue_kinds());
+    }
+    let mid = a.w.net.end_node(alive(&a)[0], 1);
+    let on = [1.0, mid as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 1300.0, 0.0, 0.0];
+    assert_eq!(a.preview_route(&on, &[], 2, false)[0], 1.0, "{}", a.issue_kinds());
+    assert_eq!(a.add_route(&on, &[], 2, false), 0, "{}", a.issue_kinds());
+    assert_eq!(height(&a, a.route_pieces[0], 125.0), -LEVEL_H);
+}
+
+fn wet_branch(inland: f64, built: bool) -> (TrackApi, [f64; 10]) {
+    let mut a = ground_metres_api();
+    let at = 1000.0 + inland;
+    // The branch curves away from the host, so measure its bank from the joint.
+    a.w.net.set_water_mask(Box::new(move |px: f64, py: f64| {
+        if py == 0.0 { px > 1000.0 && px < 1100.0 } else { (px - at).hypot(py) < 88.0 }
+    }));
+    a.w.reload();
+    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (3000.0, 0.0)), &[], 2, false), 0);
+    if built {
+        assert_eq!(a.construct_all(), 0);
+    }
+    let host = alive(&a)[0];
+    assert!(a.w.net.laid_ramps(host).is_empty());
+    (a, [2.0, host as f64, at, 0.0, 0.0, 0.0, 0.0, at + 800.0, 600.0, 0.0])
+}
+
+#[test]
+fn t8272_wet_branch_counts_only_the_approach() {
+    for built in [true, false] {
+        let (mut a, branch) = wet_branch(10.0, built);
+        assert_eq!(a.preview_route(&branch, &[], 2, false)[0], 1.0, "{}", a.issue_kinds());
+        assert_eq!(a.add_route(&branch, &[], 2, false), 0, "{}", a.issue_kinds());
+        assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+        assert!(problems(&a).is_empty(), "{:?}", problems(&a));
+    }
+}
+
+#[test]
+fn t8272_long_wet_branch_refused_before_construct() {
+    let (mut a, branch) = wet_branch(90.0, true);
+    assert_eq!(a.preview_route(&branch, &[], 2, false)[0], 0.0);
+    assert_eq!(a.issue_kinds(), "GroundOverWater");
+    assert_ne!(a.add_route(&branch, &[], 2, false), 0);
+    assert_eq!(a.issue_kinds(), "GroundOverWater");
+}
+
+#[test]
+fn t8272_crossover_in_small_water() {
+    let mut a = ground_metres_api();
+    water(&mut a, &[(1455.0, 1545.0)]);
+    assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (3000.0, 0.0)), &[], 2, false), 0);
+    let e = alive(&a)[0];
+    assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0);
+    assert_eq!(a.construct_all(), 0);
+    let (x, y) = base(&a);
+    let join = [x + 1475.0, y + 2.0, x + 1525.0, y - 2.0];
+    let on = [2.0, e as f64, join[0], join[1], 0.0, 2.0, e as f64, join[2], join[3], 0.0];
+    a.set_route_join(&join);
+    assert_eq!(a.preview_route(&on, &[], 1, false)[0], 1.0, "{}", a.issue_kinds());
+    a.set_route_join(&join);
+    assert_eq!(a.add_route(&on, &[], 1, false), 0, "{}", a.issue_kinds());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    assert!(problems(&a).is_empty(), "{:?}", problems(&a));
+
+    let mut a = ground_metres_api();
+    a.set_cash(1e9);
+    water(&mut a, &[(-1.0, 22000.0)]);
+    // Two planned junctions per crossover would exceed one host's 15-node limit.
+    let mut hosts = vec![];
+    let mut start = [0.0, 0.0, 0.0, 0.0, 1.0];
+    for x in [6000.0, 12000.0, 20000.0] {
+        let sea = [start, [0.0, 0.0, x, 0.0, 1.0]].concat();
+        assert_eq!(a.add_route(&sea, &[], 2, false), 0, "{}", a.issue_kinds());
+        let e = a.route_pieces[0];
+        hosts.push(e);
+        start = [1.0, a.w.net.end_node(e, 1) as f64, 0.0, 0.0, 1.0];
+    }
+    for &e in &hosts {
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    for i in 0..15 {
+        let e = hosts[i / 5];
+        let x = (i + i / 5 + 1) as f64 * 1000.0;
+        a.set_route_join(&[x, 2.0, x + 50.0, -2.0]);
+        let cross = [2.0, e as f64, x, 2.0, 1.0, 2.0, e as f64, x + 50.0, -2.0, 1.0];
+        assert_eq!(a.add_route(&cross, &[], 1, false), 0, "{i}: {}", a.issue_kinds());
+    }
+    let on = [start, [0.0, 0.0, 21000.0, 0.0, 1.0]].concat();
+    assert_eq!(a.add_route(&on, &[], 2, false), 0, "{}", a.issue_kinds());
+    let steps = a.w.net.bridge_walk_steps(a.route_pieces[0]);
+    assert!((31..1000).contains(&steps), "{steps} steps across 15 planned crossovers");
+}
+
+#[test]
+fn t8272_small_water_is_crossed_flat() {
+    fn draw(a: &mut TrackApi, e: &[f64; 10], pis: &[f64]) -> f64 {
+        let pv = a.preview_route(e, pis, 2, false);
+        assert_eq!(pv[0], 1.0, "{}", a.issue_kinds());
+        assert_eq!(a.add_route(e, pis, 2, false), 0, "{}", a.issue_kinds());
+        assert!(problems(a).is_empty(), "{:?}", problems(a));
+        pv[1]
+    }
+    fn crossing(kind: u8, end: f64, bands: &[(f64, f64)], level: f64) -> TrackApi {
+        let mut a = merc();
+        let k = a.w.net.k_at(base(&a).1);
+        water(&mut a, &bands.iter().map(|&(l, r)| (l * k, r * k)).collect::<Vec<_>>());
+        a.set_route_kind(kind);
+        let mut e = ends(&a, (0.0, 0.0), (end * k, 0.0));
+        e[4] = level;
+        e[9] = level;
+        let price = draw(&mut a, &e, &[]);
+        assert!((price - first_edge_cost(&a)).abs() < 1e-6, "{bands:?}: {price} vs {}", first_edge_cost(&a));
+        a
+    }
+    let small = [(1000.0, 1060.0)];
+    for kind in [0, 3] {
+        let a = crossing(kind, 3000.0, &small, 0.0);
+        let dry = crossing(kind, 3000.0, &[], 0.0);
+        let e = alive(&a)[0];
+        assert!(a.w.net.laid_ramps(e).is_empty());
+        assert_eq!(height(&a, e, 1030.0), 0.0);
+        let wet = a.w.net.edge_water(e)[0];
+        let extra = (wet[1] - wet[0]) / 1000.0 * BASE_COST_PER_KM * WATER_SURCHARGE * a.w.net.edge_kind[e as usize].spec().water_mult;
+        assert!((first_edge_cost(&a) - first_edge_cost(&dry) - extra).abs() < 1e-6);
+    }
+    for bands in [vec![(1800.0, 2000.0)], vec![small[0], (1800.0, 2000.0)]] {
+        let a = crossing(0, 3000.0, &bands, 0.0);
+        let e = alive(&a)[0];
+        assert_eq!(height(&a, e, 1030.0), 0.0);
+        assert_eq!(height(&a, e, 1900.0), LEVEL_H);
+    }
+    let a = crossing(0, 1060.0, &small, 0.0);
+    assert_eq!(height(&a, alive(&a)[0], 1060.0), LEVEL_H);
+
+    for phase in 0..5 {
+        let x = 1000.0 + phase as f64 * 2.5;
+        let a = crossing(0, 3000.0, &[(x, x + 60.0), (x + 66.0, x + 126.0)], 0.0);
+        let e = alive(&a)[0];
+        assert_eq!(a.w.net.laid_ramps(e).len(), 2);
+        for s in [x + 30.0, x + 63.0, x + 96.0] {
+            assert_eq!(height(&a, e, s), LEVEL_H);
+        }
+
+        let mut a = merc();
+        let at = 15_414.4 + 7.3 * phase as f64;
+        water(&mut a, &[(15_000.0, 15_200.0), (at, at + 6.0)]);
+        let (e, pis) = zigzag(&a, 100);
+        draw(&mut a, &e, &pis);
+        let (bx, by) = base(&a);
+        let (edge, s, _) = alive(&a).into_iter().map(|e| {
+            let (s, d) = a.w.net.project(e, bx + 15_100.0, by);
+            (e, s, d)
+        }).min_by(|a, b| a.2.total_cmp(&b.2)).unwrap();
+        assert_eq!(height(&a, edge, s), LEVEL_H);
+    }
+
+    // A mask update puts a joint in water. Each 1499 m piece samples just under 100 m of the wider band.
+    let mut a = crossing(0, 1499.0, &[], 0.0);
+    let k = a.w.net.k_at(base(&a).1);
+    let joint = a.w.net.end_node(alive(&a)[0], 1);
+    water(&mut a, &[(1469.0 * k, 1529.0 * k)]);
+    a.reset_kept();
+    let (bx, by) = base(&a);
+    draw(&mut a, &[1.0, joint as f64, 0.0, 0.0, 0.0, 0.0, 0.0, bx + 2998.0 * k, by, 0.0], &[]);
+    assert!(alive(&a).iter().all(|&e| a.w.net.laid_ramps(e).is_empty()));
+    water(&mut a, &[(1399.0 * k, 1599.0 * k)]);
+    for e in alive(&a) {
+        let [l, r] = a.w.net.edge_water(e)[0];
+        assert!(r - l < SMALL_WATER_M);
+        assert!(problems(&a).iter().any(|i| matches!(i, Issue::GroundOverWater { edge, .. } if *edge == e)));
+    }
+
+    let mut a = crossing(0, 3000.0, &small, 0.0);
+    let e = alive(&a)[0];
+    for (x, accepted) in [(950.0, false), (1030.0, false), (800.0, true)] {
+        let x = bx + x * k;
+        let code = a.add_station_as(2, e, x, by, 200, "Lake".into(), crate::track::wasm::draw::TEMPLATE_SIDE, 2, x, by);
+        assert_eq!(code == 0, accepted, "{}", a.issue_kinds());
+        if !accepted {
+            assert_eq!(code, 1);
+            assert_eq!(a.issue_kinds(), "StationGroundOverWater");
+        }
+    }
+
+    let mut a = crossing(0, 3000.0, &small, 1.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    let edges = alive(&a);
+    assert_eq!(a.rebuild_pieces(&edges, &[], 0.0, 0), 0, "{}", a.issue_kinds());
+    assert_eq!(height(&a, edges[0], 1030.0), 0.0);
 }
 
 #[test]
 fn each_crossing_gets_its_own_bridge_and_close_ones_share() {
     let mut a = api();
     let k = a.w.net.k_at(base(&a).1);
-    water(&mut a, &[(1000.0 * k, 1100.0 * k), (3000.0 * k, 3200.0 * k)]);
+    water(&mut a, &[(1000.0 * k, 1120.0 * k), (3000.0 * k, 3200.0 * k)]);
     let e = ends(&a, (0.0, 0.0), (5000.0 * k, 0.0));
     assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
     let edges = alive(&a);
@@ -311,10 +514,10 @@ fn each_crossing_gets_its_own_bridge_and_close_ones_share() {
     assert_eq!(height(&a, edges[0], 2000.0), 0.0, "ground between the rivers");
     assert_eq!(height(&a, edges[0], 1050.0), 8.0);
     assert_eq!(height(&a, edges[0], 3100.0), 8.0);
-    // two rivers 200 m apart have no room for a ramp down and up: one bridge
+    // two rivers 180 m apart have no room for a ramp down and up: one bridge
     let mut b = api();
     let k = b.w.net.k_at(base(&b).1);
-    water(&mut b, &[(1000.0 * k, 1100.0 * k), (1300.0 * k, 1400.0 * k)]);
+    water(&mut b, &[(1000.0 * k, 1120.0 * k), (1300.0 * k, 1420.0 * k)]);
     let e = ends(&b, (0.0, 0.0), (3000.0 * k, 0.0));
     assert_eq!(b.add_route(&e, &[], 2, false), 0, "{}", b.issue_kinds());
     let edge = alive(&b)[0];
@@ -340,13 +543,13 @@ fn a_new_end_near_water_stays_up() {
             assert!(problems(&a).is_empty(), "{:?}", problems(&a));
         }
     }
-    // just enough: 200 m of land each side
-    let mut c = api();
-    water(&mut c, &[(300.0, 400.0)]);
-    let e = ends(&c, (0.0, 0.0), (700.0, 0.0));
+    // just enough: 300 m of land each side
+    let mut c = ground_metres_api();
+    water(&mut c, &[(300.0, 420.0)]);
+    let e = ends(&c, (0.0, 0.0), (720.0, 0.0));
     assert_eq!(c.add_route(&e, &[], 2, false), 0, "{}", c.issue_kinds());
     bridge_ok(&c, alive(&c)[0]);
-    assert_eq!((level_at_x(&c, 0.0), level_at_x(&c, 700.0)), (0, 0));
+    assert_eq!((level_at_x(&c, 0.0), level_at_x(&c, 720.0)), (0, 0));
 }
 
 /// The level of the node at x from `base`.
@@ -466,16 +669,22 @@ fn an_end_on_track_over_water() {
         assert_eq!(level_at_x(&a, 1000.0), 0);
         assert_eq!(alive(&a).len(), 1);
     }
-    // an 80 m gap to built track: with the blueprint end up, the leg is too short for the one ramp down it needs
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(&a, (1080.0, 0.0), (2080.0, 0.0)), &[], 2, false), 0);
+    // a 160 m gap to built track: with the blueprint end up, the leg is too short for the one ramp down it needs
+    let mut a = ground_metres_api();
+    assert_eq!(a.add_route(&ends(&a, (1160.0, 0.0), (2160.0, 0.0)), &[], 2, false), 0);
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (1000.0, 0.0)), &[], 2, false), 0);
-    water(&mut a, &[(1030.0, 1050.0)]);
+    water(&mut a, &[(1020.0, 1140.0)]);
     let at = |x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - base(&a).0 - x).abs() < 1.0).unwrap() as f64;
-    let e = [1.0, at(1000.0), 0.0, 0.0, 0.0, 1.0, at(1080.0), 0.0, 0.0, 0.0];
+    let e = [1.0, at(1000.0), 0.0, 0.0, 0.0, 1.0, at(1160.0), 0.0, 0.0, 0.0];
+    // Nine of thirteen cells are wet (110.8 m), within the resampling allowance for cut pieces.
+    let before = alive(&a);
     assert_eq!(a.preview_route(&e, &[], 2, false)[0], 0.0);
     assert!(a.issue_kinds().starts_with("BridgeNoRoom"), "{}", a.issue_kinds());
+    assert_eq!(a.issue_kinds(), "BridgeNoRoomBuilt");
+    assert_ne!(a.add_route(&e, &[], 2, false), 0);
+    assert_eq!(a.issue_kinds(), "BridgeNoRoomBuilt");
+    assert_eq!(alive(&a), before);
     assert_eq!(level_at_x(&a, 1000.0), 0);
 
     // T-8158, T-8159: a blueprint loose end whose lifted stub would hit a +1 station stays at
@@ -618,21 +827,20 @@ fn a_curve_keeps_its_shape_with_a_bridge_on_it() {
 fn a_design_speed_curve_bridges_a_river() {
     for world in [false, true] {
         for (tx, ty, from) in [(4000.0, 1000.0, 2000.0), (6000.0, 2500.0, 3000.0), (3000.0, 1500.0, 1500.0)] {
-            for width in [40.0, 120.0] {
-                let mut a = if world { merc() } else { api() };
-                water(&mut a, &[(from, from + width)]);
-                assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (600.0, 0.0)), &[], 2, false), 0);
-                let node = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - base(&a).0 - 600.0).abs() < 1.0).unwrap();
-                a.set_route_tangent(true);
-                a.set_design_speed(320.0);
-                let (bx, by) = base(&a);
-                let e = [1.0, node as f64, 0.0, 0.0, 0.0, 0.0, 0.0, bx + tx, by + ty, 0.0];
-                let r = a.add_route(&e, &[], 2, false);
-                assert_eq!(r, 0, "world {world} to ({tx}, {ty}), water {from} + {width}: {}", a.issue_kinds());
-                let w = *alive(&a).iter().max_by(|&&p, &&q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize])).unwrap();
-                assert!(!a.w.net.edge_water(w).is_empty(), "the curve crosses the water");
-                bridge_ok(&a, w);
-            }
+            let mut a = if world { merc() } else { api() };
+            let width = 200.0 * a.w.net.k_at(base(&a).1);
+            water(&mut a, &[(from, from + width)]);
+            assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (600.0, 0.0)), &[], 2, false), 0);
+            let node = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - base(&a).0 - 600.0).abs() < 1.0).unwrap();
+            a.set_route_tangent(true);
+            a.set_design_speed(320.0);
+            let (bx, by) = base(&a);
+            let e = [1.0, node as f64, 0.0, 0.0, 0.0, 0.0, 0.0, bx + tx, by + ty, 0.0];
+            let r = a.add_route(&e, &[], 2, false);
+            assert_eq!(r, 0, "world {world} to ({tx}, {ty}), water {from} + {width}: {}", a.issue_kinds());
+            let w = *alive(&a).iter().max_by(|&&p, &&q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize])).unwrap();
+            assert!(!a.w.net.edge_water(w).is_empty(), "the curve crosses the water");
+            bridge_ok(&a, w);
         }
     }
 }
@@ -657,7 +865,7 @@ fn bridges_on_curves_hold_the_shape_wherever_the_water_is() {
             let longest = |a: &TrackApi| *alive(a).iter().max_by(|&&p, &&q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize])).unwrap();
             let d = longest(&dry);
             for from in (700..2400).step_by(130) {
-                for width in [60.0, 200.0, 420.0] {
+                for width in [200.0 * dry.w.net.k_at(base(&dry).1), 200.0, 420.0] {
                     let mut a = if world { merc() } else { api() };
                     water(&mut a, &[(from as f64, from as f64 + width)]);
                     assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (600.0, 0.0)), &[], 2, false), 0);
@@ -819,8 +1027,8 @@ fn street_tram_crosses_water_at_ground_level_and_others_are_raised() {
 fn a_street_corner_over_water_stays_street_track() {
     let mut a = api();
     a.set_cash(1e6);
-    // the right angle's 30 m curve runs from x 470 to 500; the water under it, the legs either side dry
-    water(&mut a, &[(472.0, 495.0)]);
+    // the right angle's 30 m curve runs from x 470 to 500
+    water(&mut a, &[(460.0, 510.0)]);
     a.set_route_kind(2);
     let (bx, by) = base(&a);
     let e = ends(&a, (0.0, 0.0), (500.0, 500.0));
@@ -843,8 +1051,8 @@ fn bx_of(a: &TrackApi) -> f64 {
 /// T-3421: high-speed track drawn at 320 over water keeps its speed over the bridge's ramps.
 #[test]
 fn a_high_speed_bridge_keeps_its_design_speed() {
-    for (tx, ty, from, width) in [(4000.0, 0.0, 2000.0, 120.0), (6000.0, 2500.0, 3000.0, 120.0), (3000.0, 1500.0, 1500.0, 40.0), (9000.0, 0.0, 4000.0, 600.0)] {
-        let mut a = api();
+    for (tx, ty, from, width) in [(4000.0, 0.0, 2000.0, 200.0), (6000.0, 2500.0, 3000.0, 200.0), (3000.0, 1500.0, 1500.0, 200.0), (9000.0, 0.0, 4000.0, 600.0)] {
+        let mut a = ground_metres_api();
         water(&mut a, &[(from, from + width)]);
         a.set_design_speed(320.0);
         a.set_route_hsr(true);

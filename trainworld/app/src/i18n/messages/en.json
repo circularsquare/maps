@@ -1304,7 +1304,7 @@
   "issues.stationCurveTight": "The track curves too tightly here for a station.",
   "issues.rampTooShort": "Not enough room to change level. Each level up or down needs at least {ramp} of ramp.",
   "issues.levelRange": "Levels go from −30 to +30.",
-  "issues.groundOverWater": "Track at ground level cannot cross water.",
+  "issues.groundOverWater": "Track at ground level cannot cross more than {distance} of water.",
   "issues.bridgeNoRoom": "Not enough space for bridge ramps",
   "issues.bridgeNoRoomStation": "Not enough space for a bridge ramp between the station and the water",
   "issues.bridgeNoRoomJunction": "Not enough space for a bridge ramp between the junction and the water",

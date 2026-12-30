@@ -151,7 +151,7 @@ fn ramp_leg(net: &Network, v: &[Pi], [level, meet]: [Lv; 2], s_x: f64, shore: f6
         }
         let mut spans = crossed.clone();
         if up && level.is_ground() {
-            spans.extend(bridge::water(net.water_mask.as_ref(), &f, false));
+            spans.extend(bridge::water(net.water_mask.as_ref(), &f, [false; 2], [level, meet]));
         }
         spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
         if meet != level {

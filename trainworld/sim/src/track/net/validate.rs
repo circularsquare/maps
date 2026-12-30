@@ -5,6 +5,30 @@ use crate::track::derived::DEntry;
 use crate::track::runs::{both_stands, run_visits, serve_walk, stand_list, Stand, Visits};
 use crate::track::shunt::Reversal;
 use crate::track::tracks::LineOff;
+use std::borrow::Cow;
+use std::collections::HashMap;
+
+type WaterSpans = fn(&Network, u32) -> Cow<'_, [[f64; 2]]>;
+
+struct WaterWalk<'a> {
+    read: WaterSpans,
+    root: (u32, Cow<'a, [[f64; 2]]>),
+    spans: HashMap<u32, Cow<'a, [[f64; 2]]>>,
+    path: Vec<(u32, u32)>,
+    least_room: HashMap<(u32, u32), f64>,
+    #[cfg(test)]
+    steps: usize,
+}
+
+impl<'a> WaterWalk<'a> {
+    fn new(e: u32, spans: Cow<'a, [[f64; 2]]>, read: WaterSpans) -> Self {
+        Self {
+            read, root: (e, spans), spans: HashMap::new(), path: vec![], least_room: HashMap::new(),
+            #[cfg(test)]
+            steps: 0,
+        }
+    }
+}
 
 /// `match_rows`' answer for a run: each row's place among its path's nodes, and whether the run stops there.
 pub(super) type Placed = (Vec<usize>, Vec<bool>);
@@ -292,12 +316,18 @@ impl Network {
         let vert = self.edge_vert(e);
         // T-3106: street tram track runs at ground level over the bridge its street has
         let street = self.edge_kind[e as usize] == TrackKind::StreetTram;
-        for w in self.edge_water(e).iter().filter(|_| !street) {
-            if let Some(s) = geom::low_wet(vert, &[*w]) {
-                out.push(Issue::GroundOverWater { edge: e, s });
+        // Each bank can shift half a sample in both the drawing and its cut pieces.
+        let limit = SMALL_WATER_M + 2.0 * WATER_STEP;
+        let wet = self.edge_water(e);
+        if !street && !wet.is_empty() {
+            let mut all = WaterWalk::new(e, wet.into(), |net, o| net.edge_water(o).into());
+            for &w in wet {
+                if let Some(s) = geom::low_wet(vert, &[w]).filter(|_| self.water_through(e, w, limit, &mut all) > limit) {
+                    out.push(Issue::GroundOverWater { edge: e, s });
+                }
             }
         }
-        if !self.edge_water(e).is_empty() && self.bridged_water_through(e) > WATER_SPAN_MAX {
+        if !wet.is_empty() && self.bridge_too_long(e, &mut WaterWalk::new(e, self.bridged_water(e), Self::bridged_water)) {
             out.push(Issue::WaterTooLong { edge: e });
         }
         if spec.ring {
@@ -381,7 +411,7 @@ impl Network {
 
     /// The parts of an edge's water spans that are not bored tunnel (level -1 or above), as
     /// chainage intervals sampled every `BRIDGED_STEP` (T-1930).
-    pub(super) fn bridged_water(&self, e: u32) -> Vec<[f64; 2]> {
+    fn bridged_water(&self, e: u32) -> Cow<'_, [[f64; 2]]> {
         const BRIDGED_STEP: f64 = 25.0;
         let vert = self.edge_vert(e);
         let mut out: Vec<[f64; 2]> = vec![];
@@ -404,50 +434,81 @@ impl Network {
                 out.push([s0, w[1]]);
             }
         }
-        out
+        out.into()
     }
 
-    /// The longest stretch of viaduct or cut and cover over unbroken water that runs through edge
-    /// `e`, m, counting the same stretch on the edges meeting it at a node in the water (T-1930).
-    pub(super) fn bridged_water_through(&self, e: u32) -> f64 {
+    fn bridge_too_long<'a>(&'a self, e: u32, walk: &mut WaterWalk<'a>) -> bool {
+        (0..walk.root.1.len()).any(|i| self.water_through(e, walk.root.1[i], WATER_SPAN_MAX, walk) > WATER_SPAN_MAX)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bridge_walk_steps(&self, e: u32) -> usize {
+        let mut walk = WaterWalk::new(e, self.bridged_water(e), Self::bridged_water);
+        assert!(!self.bridge_too_long(e, &mut walk));
+        walk.steps
+    }
+
+    /// A joint in the water does not break a stretch. Only the long crossing limit excludes bored tunnels.
+    fn water_through<'a>(&'a self, e: u32, r: [f64; 2], limit: f64, walk: &mut WaterWalk<'a>) -> f64 {
         const TOL: f64 = 1.0;
         let len = self.edge_len[e as usize];
-        let most = WATER_SPAN_MAX;
-        let mut best = 0.0f64;
-        for r in self.bridged_water(e) {
-            let mut total = r[1] - r[0];
-            for (which, touches) in [(0u32, r[0] <= TOL), (1, r[1] >= len - TOL)] {
-                if touches && total <= most {
-                    total += self.bridged_water_beyond(e, which, &mut vec![e], most - total);
-                }
+        let mut total = r[1] - r[0];
+        for (which, touches) in [(0u32, r[0] <= TOL), (1, r[1] >= len - TOL)] {
+            if touches && total <= limit {
+                let node = self.end_node(e, which);
+                walk.least_room.clear();
+                walk.path.push((e, self.end_node(e, 0)));
+                total += self.water_beyond(node, e << 1 | which, limit - total, walk);
+                walk.path.pop();
             }
-            best = best.max(total);
         }
-        best
+        total
     }
 
-    /// The most water run an end of edge `e` can add, m: of the other edges at that end's node, the
-    /// one whose run from the node is longest, through its far end in turn where it spans the edge.
-    /// `room` is how much more matters.
-    pub(super) fn bridged_water_beyond(&self, e: u32, which: u32, seen: &mut Vec<u32>, room: f64) -> f64 {
+    /// A planned junction splits a host for this walk just as Construct will. Identify each
+    /// part by its piece and the node at its lower chainage, whichever way we reach it.
+    fn water_beyond<'a>(&'a self, node: u32, incoming: u32, room: f64, walk: &mut WaterWalk<'a>) -> f64 {
         const TOL: f64 = 1.0;
-        let node = self.end_node(e, which) as usize;
+        #[cfg(test)]
+        { walk.steps += 1; }
+        let p = self.ports_at(node);
+        let side = p.side[p.find(incoming >> 1, incoming & 1).unwrap()];
         let mut best = 0.0f64;
-        for &c in self.node_ports[node].ends() {
-            let (o, ow) = (c >> 1, c & 1);
-            if o == e || seen.contains(&o) || !self.edge_ok(o) {
+        for (i, &c) in p.ends().iter().enumerate() {
+            let (o, forward) = (c >> 1, c & 1 == 0);
+            if p.side[i] == side || !self.edge_ok(o) {
                 continue;
             }
-            let olen = self.edge_len[o as usize];
-            let Some(r) = self.bridged_water(o).into_iter().find(|r| if ow == 0 { r[0] <= TOL } else { r[1] >= olen - TOL }) else { continue };
-            let mut total = r[1] - r[0];
-            if total < room && r[0] <= TOL && r[1] >= olen - TOL {
-                seen.push(o);
-                total += self.bridged_water_beyond(o, 1 - ow, seen, room - total);
-                seen.pop();
+            let from = self.port_s(node, c);
+            let (next, to) = self.next_blueprint_node(o, from, forward)
+                .unwrap_or_else(|| (self.end_node(o, u32::from(forward)), if forward { self.edge_len[o as usize] } else { 0.0 }));
+            let part = (o, if forward { node } else { next });
+            if walk.path.contains(&part) {
+                continue;
+            }
+            // At a merge only a longer approach can increase the distance through this outgoing port.
+            let least = walk.least_room.entry((node, c)).or_insert(f64::INFINITY);
+            if room >= *least {
+                continue;
+            }
+            *least = room;
+            let (lo, hi) = (from.min(to), from.max(to));
+            let spans = if o == walk.root.0 {
+                &walk.root.1
+            } else {
+                walk.spans.entry(o).or_insert_with(|| (walk.read)(self, o))
+            };
+            let Some([a, b]) = spans.iter().copied().find(|r| {
+                r[1] > lo && r[0] < hi && if forward { r[0] <= from + TOL } else { r[1] >= from - TOL }
+            }) else { continue };
+            let mut total = hi.min(b) - lo.max(a);
+            if total <= room && a <= lo + TOL && b >= hi - TOL {
+                walk.path.push(part);
+                total += self.water_beyond(next, c ^ 1, room - total, walk);
+                walk.path.pop();
             }
             best = best.max(total);
-            if best >= room {
+            if best > room {
                 break;
             }
         }

@@ -1322,7 +1322,7 @@ impl TrackApi {
     ///
     /// `fit` is the alignment built.
     pub(super) fn preview_out<V: Vertex>(&mut self, r: Result<EditResult, Vec<Issue>>, verts: &[V], fit: geom::Fit, tracks: u8, kind: TrackKind) -> Vec<f64> {
-        let (f, track, _) = self.w.preview_fit(fit, tracks, kind);
+        let (f, track) = self.w.preview_fit(fit, tracks, kind);
         self.preview_marks = trial_crossings(&r);
         let (roads, road_cost) = self.w.road_charge_of(&f, kind);
         let (ok, cost) = match &r {
