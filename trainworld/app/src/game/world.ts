@@ -765,16 +765,16 @@ export function setHours(cuts: number[], line?: LineId) {
 }
 
 /** The fare curve for the whole network (T-883, game/fareCurve.ts): its nodes, km and US$. */
-export function setFares(nodes: FareNode[], silent = false) {
-  return edit({ op: "fares", nodes: tidyNodes(nodes) }, false, silent);
+export function setFares(nodes: FareNode[]) {
+  return edit({ op: "fares", nodes: tidyNodes(nodes) });
 }
-export function setFarePerStop(perStop: number, silent = false) {
-  return edit({ op: "fares", perStop }, false, silent);
+export function setFarePerStop(perStop: number) {
+  return edit({ op: "fares", perStop });
 }
 
 /** T-4617: a sandbox's border multiplier for pair `pair` ("DE|FR"), null for the pair's own; through game/fareUndo.ts */
-export function setBorder(pair: string, value: number | null, silent = false) {
-  return edit({ op: "border", pair, value }, false, silent);
+export function setBorder(pair: string, value: number | null) {
+  return edit({ op: "border", pair, value });
 }
 /** T-1277: a country's fare scale, null for its income's. */
 export function setFareScale(country: string, scale: number | null) {

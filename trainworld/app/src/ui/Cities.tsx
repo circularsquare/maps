@@ -15,7 +15,7 @@ import { tPlace } from "../i18n/places";
 import { isInactive } from "../game/inactiveCities";
 import { regionLedger } from "../game/regionMoney";
 import { splitTip } from "../game/splitTip";
-import { citySort, selection, showCountries, shownDay, shownDayOn, tool, playerPick } from "../game/ui";
+import { citySort, selection, showCountries, shownDay, shownDayOn, tool } from "../game/ui";
 import { world } from "../game/world";
 import { zonesLoaded } from "../game/zones";
 import { builtCities, builtCountries } from "../game/worldTotals";
@@ -182,7 +182,7 @@ function SumRow({ tot, cls, name, tip, moneyName, onClick, onDblClick }:
 function TotalRow({ on, name }: { on: boolean; name: string }) {
   const tot = allCitiesTotals();
   return <SumRow tot={tot} cls={"total" + (on ? " on" : "")} name={name} tip={allCitiesTip(tot)} moneyName={t("cities.allLower")}
-    onClick={() => playerPick({ kind: "world" })} onDblClick={() => { locateAllCities(); selection.value = { kind: "world" }; }} />;
+    onClick={() => (selection.value = { kind: "world" })} onDblClick={() => { locateAllCities(); selection.value = { kind: "world" }; }} />;
 }
 
 /** T-4631: a country's name in the shown language. */
@@ -236,7 +236,7 @@ export function CitiesList({ empty = null }: { empty?: JSX.Element | null }) {
           {rows.slice(0, limit).map((r) => (
             <SumRow key={r.cc} tot={r.tot} cls={picked === r.cc ? "on" : ""} name={r.name}
               tip={t("cities.allTip", { name: r.name, cities: r.tot.cities, stations: r.tot.stations })} moneyName={r.name}
-              onClick={() => playerPick({ kind: "country", country: r.cc })}
+              onClick={() => (selection.value = { kind: "country", country: r.cc })}
               onDblClick={() => { locateCountry(r.ids); selection.value = { kind: "country", country: r.cc }; }} />
           ))}
           {rows.length > limit && <MoreRows key={limit} more={more} />}
@@ -277,7 +277,7 @@ export function CitiesList({ empty = null }: { empty?: JSX.Element | null }) {
           const s = v?.split ?? { train: 0, walk: 0, drive: 0 }, shares = v ? zoneTransit(v, r.id) : null;
           const f = r.money, off = r.off;
           return (
-            <li class={((picked ?? here) === r.id ? "on" : "") + (off ? " muted" : "")} onClick={() => playerPick({ kind: "city", city: r.id })}
+            <li class={((picked ?? here) === r.id ? "on" : "") + (off ? " muted" : "")} onClick={() => (selection.value = { kind: "city", city: r.id })}
               onDblClick={() => { goToCity(cityById(r.id)); selection.value = { kind: "city", city: r.id }; }}>
               <span class="grow" data-tip={t("cities.rowTip", { name: r.name, stations: r.stations })}>{r.name}</span>
               {m?.stars?.[r.id] !== undefined && <Star city={cityById(r.id)} at={m.stars[r.id]} />}

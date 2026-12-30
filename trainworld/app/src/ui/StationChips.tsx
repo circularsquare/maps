@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { LineInput } from "../game/types";
-import { playerPick } from "../game/ui";
+import { selection } from "../game/ui";
 import { GroupPill } from "./GroupPill";
 import { Chip } from "./widgets";
 
@@ -55,7 +55,7 @@ export function StationChips({ bullets, name }: { bullets: StationBullet[]; name
       {bullets.map((b, i) => b.kind === "line"
         ? <Chip key={b.line.id} line={b.line} size="sm" gone={i >= shown} />
         : <GroupPill key={"g:" + b.g} ls={b.ls} g={b.g} gone={i >= shown} tip={b.here.map((l) => l.name).join("\n")}
-            onClick={(e) => { e.stopPropagation(); playerPick({ kind: "group", group: b.g }); }} />)}
+            onClick={(e) => { e.stopPropagation(); selection.value = { kind: "group", group: b.g }; }} />)}
       {shown < bullets.length && <span class="chips-more" style={{ insetInlineStart: `${fit.width - PLUS_W}px` }}
         data-tip={[...new Set(bullets.slice(shown).flatMap((b) => (b.kind === "line" ? [b.line.name] : b.here.map((l) => l.name))))].join("\n")}>+</span>}
     </span>

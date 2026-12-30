@@ -13,7 +13,7 @@ import { membersOf, type Complexes } from "../game/complexes";
 import { complexTitle, leadOf } from "../game/complexLead";
 import type { EditOp } from "../workers/protocol";
 import { edit, lineIndicesAt, stationsById } from "../game/world";
-import { display, selection, shownDayPhrase, stationSort, uiScale, type StationUseMode, playerPick } from "../game/ui";
+import { display, selection, shownDayPhrase, stationSort, uiScale, type StationUseMode } from "../game/ui";
 import { listStats, listWorld, scopedLists } from "../game/listScope";
 import { accountVersion } from "../game/boarding";
 import { stationsToday, today, todayLoaded, useToday } from "../game/today";
@@ -144,7 +144,7 @@ const StationItem = memo(function StationItem({ r, cls, near, renaming, setRenam
   if (import.meta.env.DEV) listStats.stationRows++;
   return (
     <li class={cls} data-drop={r.members[0]} onPointerDown={(e) => down.current(e, r.members[0])}
-      onClick={() => { if (!dragged.current) playerPick({ kind: "station", station: r.lead.id }); }} onDblClick={() => locateStation(r.lead.lng, r.lead.lat)}>
+      onClick={() => { if (!dragged.current) selection.value = { kind: "station", station: r.lead.id }; }} onDblClick={() => locateStation(r.lead.lng, r.lead.lat)}>
       {renaming ? (
         <input class="name-edit grow" value={r.name} aria-label={t("stationsTab.stationName")} ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
           onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}

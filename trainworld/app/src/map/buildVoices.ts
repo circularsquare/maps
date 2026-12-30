@@ -132,33 +132,6 @@ export const mutedString: ArrivalVoice = (dest, t, level, f, crowded, len) => {
   return true;
 };
 
-let tick: AudioBuffer | undefined;
-export function tickVoice(ctx: BaseAudioContext, dest: AudioNode, t: number) {
-  if (!tick) {
-    const rate = ctx.sampleRate, hz = 1800 * 2 ** (4 / 12), peak = 0.026 * 10 ** (6.5 / 20);
-    tick = ctx.createBuffer(1, Math.round(rate * 0.01), rate);
-    const data = tick.getChannelData(0);
-    // Three low passes soften the edge. Subtract the slow component to avoid a bass thump.
-    const k = 1 - Math.exp(-2 * Math.PI * hz / rate), slow = 1 - Math.exp(-2 * Math.PI * hz * 0.38 / rate);
-    let seed = 193, a = 0, b = 0, c = 0, low = 0, max = 0;
-    for (let i = 0; i < data.length; i++) {
-      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-      a += k * (seed / 2147483648 - 1 - a);
-      b += k * (a - b);
-      c += k * (b - c);
-      low += slow * (c - low);
-      const x = i / (data.length - 1);
-      data[i] = (c - low) * Math.min(1, x * 10) * (1 - x) ** 3;
-      max = Math.max(max, Math.abs(data[i]));
-    }
-    for (let i = 0; i < data.length; i++) data[i] *= peak / max;
-  }
-  const src = ctx.createBufferSource();
-  src.buffer = tick;
-  src.connect(dest);
-  src.start(t);
-}
-
 type Stroke = (seconds: number) => number;
 type MakeTone = (rate: number, f: number, touch: number, stroke: Stroke) => (seconds: number, fraction: number) => number;
 

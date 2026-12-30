@@ -49,8 +49,8 @@ export function startPainting(id: number) {
   });
 }
 
-function sendAreas(zones: FareArea[], zoneNext?: number, silent = false) {
-  return edit({ op: "fareZones", zones, ...(zoneNext ? { zoneNext } : {}) }, false, silent);
+function sendAreas(zones: FareArea[], zoneNext?: number) {
+  return edit({ op: "fareZones", zones, ...(zoneNext ? { zoneNext } : {}) });
 }
 
 /** A new area's name: "{city} fare zones", then "{city} fare zones 2", 3 ... (or "Fare area {n}" with no city in
@@ -98,7 +98,7 @@ export function renameArea(id: number, name: string) {
   const areas = fareAreas();
   const v = name.trim();
   if (!v || !areas.some((a) => a.id === id && a.name !== v)) return;
-  void sendAreas(areas.map((a) => (a.id === id ? { ...a, name: v } : a)), undefined, true);
+  void sendAreas(areas.map((a) => (a.id === id ? { ...a, name: v } : a)));
 }
 
 /** Area `id`'s price for `k` zones (curve units), the later ones lifted so prices never fall. */
@@ -159,16 +159,16 @@ function complexesOf(nums: Iterable<number>): StationInput[][] {
 }
 
 /** Complexes `groups` into `code`: one edit, none when no station's code would change. True when an edit went. */
-function setCodes(groups: readonly StationInput[][], code: number, silent = false): Promise<boolean> {
-  return setEach(groups.map((g) => [g, code]), silent);
+function setCodes(groups: readonly StationInput[][], code: number): Promise<boolean> {
+  return setEach(groups.map((g) => [g, code]));
 }
 
 /** Each complex into its own code, all in one edit, none when no station's code would change. */
-async function setEach(list: readonly (readonly [readonly StationInput[], number])[], silent = false): Promise<boolean> {
+async function setEach(list: readonly (readonly [readonly StationInput[], number])[]): Promise<boolean> {
   const nodes: number[] = [], codes: number[] = [];
   for (const [g, code] of list) for (const o of g) if ((o.fare ?? 0) !== code) { nodes.push(o.num); codes.push(code); }
   if (!nodes.length) return false;
-  const a = await edit({ op: "stationFares", nodes, codes }, false, silent);
+  const a = await edit({ op: "stationFares", nodes, codes });
   return a.ok;
 }
 
@@ -266,7 +266,7 @@ export function linkFarePlan(from: StationId, to: StationId): { ask: boolean; ap
   const ca = complexCode(ga, areas), cb = complexCode(gb, areas), code = ca || cb;
   if (!code || ca === cb) return null;
   const ask = !!ca && !!cb && areaOfCode(ca) !== areaOfCode(cb);
-  return { ask, apply: () => setCodes([ga, gb], code, true) };
+  return { ask, apply: () => setCodes([ga, gb], code) };
 }
 
 /** Of stations `nums`, those the tool would change now (none: only stations of the picked area, or of a removed one,

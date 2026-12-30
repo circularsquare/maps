@@ -16,7 +16,7 @@ import { roundTo } from "../game/currency";
 import { canUndoFares, changeFares, undo } from "../game/fareUndo";
 import { t, tNumber, tRich } from "../i18n";
 import { tipKeys } from "./tip";
-import { Icon, Stepper, tickIf, TypedValue } from "./widgets";
+import { Icon, Stepper, TypedValue } from "./widgets";
 
 /** T-1277: the graph shows the curve as charged where the player is looking (times that country's
  * scale); an edit goes to the game as the curve itself. */
@@ -87,7 +87,6 @@ export function FareButtons({ nodes }: { nodes: FareNode[] }) {
   const span = spanOf(nodes, kpu);
   const zoom = (to: number) => {
     fareSpan.value = clampSpan(to, kpu);
-    tickIf(fareSpan.value !== span);
   };
   return (
     <span class="fg-buttons">
@@ -208,7 +207,7 @@ export function FareNodeRows({ nodes, scale, last, remove = false, custom }: { n
       <li>
         <span class="fr-what">{t("fareGraph.baseFare")}</span>
         {/* steps from the figure shown, in the shown currency (T-2798), so a step never lands on a drifted one */}
-        <Stepper quiet value={usd(base)} wide label={t("fareGraph.baseFareLabel")} onStep={(s) => setBase(fromShown(roundTo(toShown(base), currencySpec().grain) + s * currencySpec().fareStep))}
+        <Stepper value={usd(base)} wide label={t("fareGraph.baseFareLabel")} onStep={(s) => setBase(fromShown(roundTo(toShown(base), currencySpec().grain) + s * currencySpec().fareStep))}
           type={{ text: priceTyped(base), set: (v) => setBase(fromShown(v)), tip: t("fareGraph.baseFareTip") }} />
         <span />
       </li>
@@ -235,7 +234,7 @@ export function FareNodeRows({ nodes, scale, last, remove = false, custom }: { n
           return (
             <li>
               <span class="fr-what">{tRich("fareGraph.stepAt", { at, unit })}</span>
-              <Stepper quiet value={`+${usd(jump)}`} wide label={t("fareGraph.stepLabel", { at: fromText, unit })}
+              <Stepper value={`+${usd(jump)}`} wide label={t("fareGraph.stepLabel", { at: fromText, unit })}
                 onStep={(s) => (s < 0 && jump <= 0 ? false : setJump(fromShown(Math.max(0, roundTo(toShown(jump), sp.grain) + s * sp.fareStep))))}
                 type={{ text: priceTyped(jump), set: (v) => setJump(fromShown(v)) }} />
               {/* its bin kept in the bins' place by an unseen "per km" */}
@@ -272,7 +271,7 @@ export function FareNodeRows({ nodes, scale, last, remove = false, custom }: { n
                   ? <span class="v fr-plain">{nodeDist(u)}</span>
                   : <TypedValue label={t("fareGraph.endLabel", { n: tNumber(i) })}
                     type={{ text: nodeDist(u), set: setU, tip: t("fareGraph.endTip", { unit }) }}>{nodeDist(u)}</TypedValue> })}</span>}
-            <Stepper quiet value={`+${rateText(rateU)}`} wide label={t("fareGraph.rateLabel", { n: tNumber(i) })} onStep={stepRate}
+            <Stepper value={`+${rateText(rateU)}`} wide label={t("fareGraph.rateLabel", { n: tNumber(i) })} onStep={stepRate}
               type={{ text: rateTyped(rateU), set: setRate, tip: t("fareGraph.rateTip", { last, rate: rateText(rateU), unit, from: fromText, to: nodeDist(u) }) }} />
             {remove
               ? <span class="fr-end">{t("fareGraph.perUnit", { unit })}{bin(i)}</span>

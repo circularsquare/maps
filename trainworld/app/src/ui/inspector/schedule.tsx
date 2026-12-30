@@ -189,7 +189,7 @@ function ScheduleCells({ l, st, lev, weekend, auto, limits, caps }: { l: LineInp
     return (
       <>
         <td class={warning}>
-          {wrap(<Stepper quiet value={n} label={t(weekend ? "schedule.weekendLabel" : "schedule.stepperLabel", { vehicle: v })} jump
+          {wrap(<Stepper value={n} label={t(weekend ? "schedule.weekendLabel" : "schedule.stepperLabel", { vehicle: v })} jump
             onStep={(s) => (s > 0 ? !lim.full && grow(n + s * k) : weekend ? stepRowWeekendCount(l.id, lev, s, cap) : stepRowCount(l.id, lev, s))}
             type={{ text: String(n), set: (x) => {
               const to = Math.max(0, Math.round(x));
@@ -218,7 +218,7 @@ function ScheduleCells({ l, st, lev, weekend, auto, limits, caps }: { l: LineInp
           : t("schedule.roundTip", { vehicles: vehiclesText(v, n), count: n, trip: duration(trip) })}>{n}</span>
       </td>
       <td class={warning}>
-        {wrap(<Stepper quiet wide jump jumpUnit={t("schedule.minUnit")} jumpDiv={sets} label={t(weekend ? "schedule.weekendHeadwayLabel" : "schedule.headwayLabel")} value={headwayText(h / sets)}
+        {wrap(<Stepper wide jump jumpUnit={t("schedule.minUnit")} jumpDiv={sets} label={t(weekend ? "schedule.weekendHeadwayLabel" : "schedule.headwayLabel")} value={headwayText(h / sets)}
           onStep={(s) => (weekend ? stepRowWeekendHeadway(l.id, lev, s, trip, loop, cap, h, lim.least) : stepRowHeadway(l.id, lev, s, lim.least))}
           tipDown={lim.tip ?? stepTip(-1)} tipUp={lim.none ? lim.tip : stepTip(1)}
           type={{ text: headwayTyped(h / sets), set: (x) => {
@@ -251,7 +251,7 @@ function WeekendHead({ l, cols }: { l: LineInput; cols: number }) {
       <th colSpan={cols}>
         <span class="sched-day-row">
           <span data-tip={t("schedule.weekendsTip")}>{t("schedule.weekends")}</span>
-          <Stepper quiet value={<span class={custom ? "muted" : undefined}>{pct}</span>} label={t("schedule.weekendShareLabel")}
+          <Stepper value={<span class={custom ? "muted" : undefined}>{pct}</span>} label={t("schedule.weekendShareLabel")}
             tipValue={custom ? t("schedule.weekendShareOff") : undefined}
             onStep={(s) => setRowWeekendShare(l.id, share + Math.sign(s) * WEEKEND_SHARE_STEP)}
             type={{ text: String(share), set: (x) => setRowWeekendShare(l.id, x) }} />
@@ -347,7 +347,7 @@ export function Schedule({ l, st, limits = NO_LIMITS, caps = [], restLimits = li
         {canAuto && copy}
         {canAuto && (
           <span class="right">
-            <Segmented<boolean> quiet
+            <Segmented<boolean>
               options={[
                 [false, manyCap(v)],
                 [true, t("schedule.headway")],
@@ -540,7 +540,7 @@ function OffsetCell({ l, lev, n, weekend }: { l: LineInput; lev: number; n: RowN
   const names = n.others.map((o) => lines?.find((x) => x.num === o)?.name).filter((x): x is string => !!x);
   return (
     <td class="sched-offset">
-      <Stepper quiet value={<span class={n.held || p ? undefined : "muted"}>{offsetText(now)}</span>} label={t("schedule.offsetLabel")}
+      <Stepper value={<span class={n.held || p ? undefined : "muted"}>{offsetText(now)}</span>} label={t("schedule.offsetLabel")}
         steps={{ by: NUDGE_STEPS, tip: t("schedule.offsetSteps") }}
         tipDown={now <= -end ? t("schedule.offsetEnd") : t("schedule.offsetEarlier")}
         tipUp={now >= end ? t("schedule.offsetEnd") : t("schedule.offsetLater")}

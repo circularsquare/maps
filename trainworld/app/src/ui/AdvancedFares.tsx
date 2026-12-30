@@ -75,7 +75,7 @@ function PlaceRow({ f, place }: { f: Fares; place: string }) {
   return (
     <li>
       <span class="fr-what">{label}</span>
-      <Stepper quiet value={mulText(m.shown)} wide label={t("moneyTab.fareScale")} onStep={(d) => set(stepMultiple(m.shown, d))}
+      <Stepper value={mulText(m.shown)} wide label={t("moneyTab.fareScale")} onStep={(d) => set(stepMultiple(m.shown, d))}
         type={{ text: m.shown.toFixed(2), set, tip: t("moneyTab.countryFaresTip", { name, ref: tCountry(m.ref) }) }} />
       {base}
       <span class="group">
@@ -115,7 +115,7 @@ function FareAreas({ f, scale }: { f: Fares; scale: number }) {
               </span>
               <button class="btn text mini" onClick={() => paint(a.id)}><Icon.brush />{t("advancedFares.paint")}</button>
               <span class="group">
-                <Check quiet checked={!a.off} onChange={(on) => setAreaOff(a.id, !on)} label={onOff} tip={onOff} />
+                <Check checked={!a.off} onChange={(on) => setAreaOff(a.id, !on)} label={onOff} tip={onOff} />
                 <button class="btn icon mini" aria-label={t("advancedFares.removeArea")} data-tip={t("advancedFares.removeArea")} data-tip-muted={t("common.shiftSkip")} onClick={(e) => remove(a, e.shiftKey)}><Icon.cross /></button>
               </span>
             </li>
@@ -125,7 +125,7 @@ function FareAreas({ f, scale }: { f: Fares; scale: number }) {
               return (
                 <li class={a.off ? "af-off" : undefined}>
                   <span class="fr-what" data-tip={k ? t("advancedFares.zonePriceTip", { count: k + 1 }) : t("advancedFares.zonePriceOneTip")}>{t("advancedFares.zonePrice", { count: k + 1 })}</span>
-                  <Stepper quiet value={price(shown)} wide label={t("advancedFares.zonePriceLabel", { count: k + 1 })}
+                  <Stepper value={price(shown)} wide label={t("advancedFares.zonePriceLabel", { count: k + 1 })}
                     onStep={(d) => set(fromShown(roundTo(toShown(shown), sp.grain) + d * sp.fareStep))}
                     type={{ text: priceTyped(shown), set: (v) => set(fromShown(v)) }} />
                   <span />
@@ -153,7 +153,7 @@ function FarePerStopRow({ f, scale }: { f: Fares; scale: number }) {
   return (
     <li>
       <span class="fr-what">{t("advancedFares.perStop")}</span>
-      <Stepper quiet value={sign + price(fromShown(Math.abs(shown)))} wide label={t("advancedFares.perStopLabel")} onStep={(d) => set(shown + d * grain)}
+      <Stepper value={sign + price(fromShown(Math.abs(shown)))} wide label={t("advancedFares.perStopLabel")} onStep={(d) => set(shown + d * grain)}
         type={{ text: priceTyped(fromShown(shown)), set, parse: (s) => parseFloat(s.replace("−", "-").replace(/[^0-9.\-]/g, "")), tip: t("advancedFares.perStopTip") }} />
       <span />
     </li>
@@ -265,7 +265,7 @@ function Panel({ start }: { start: string }) {
           <li class="af-head">
             {/* T-3766: fares by country or by city, never both */}
             <span class="af-title af-by">{tRich("advancedFares.faresBy", {
-              mode: <Segmented<boolean> quiet options={[[false, t("advancedFares.byCountryMode")], [true, t("advancedFares.byCityMode")]]} value={!!f.byCity}
+              mode: <Segmented<boolean> options={[[false, t("advancedFares.byCountryMode")], [true, t("advancedFares.byCityMode")]]} value={!!f.byCity}
                 onChange={(on) => { if (on !== !!f.byCity) { panelPreview.value = null; void setFareByCity(on); } }} />,
             })}</span>
             <span>{t("advancedFares.multiple")}</span><span>{t("fareGraph.baseFare")}</span><span />

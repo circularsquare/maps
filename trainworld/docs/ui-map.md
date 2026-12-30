@@ -985,7 +985,7 @@ those who got on, less the load carried on.
 - In Settings, Faces is on by default under Show. Volume starts at 60% and controls all sounds.
 - **Building sounds** [T-1282, T-1413, T-1474, T-1532; `map/buildSound.ts`, voices in `map/buildVoices.ts`,
   recordings in `map/samples.ts`] share the volume setting and have no zoom gain.
-  An achievement notice plays Rising on marimba with harbor bell (`achievement`, peak 0.16).
+  An achievement notice plays Rising on marimba with harbor bell (`achievement`, peak 0.096).
   A region goal plays the same recording at half that level (`goal`). They share a 2.5 s gap.
   The track and station tools play the placing sound at the click unless the ghost already shows
   a refusal. A later refusal can add a knock. Other edits sound once the worker accepts them
@@ -1009,18 +1009,13 @@ those who got on, less the load carried on.
   (`knock.wav`, 0.16 s, 0.12) on every refusal (`say(text, true)`, a money refusal names the purchase).
   A quiet cork pop (0.09) on changes to lines, trains, schedules, stops, waypoints, directions,
   speed limits, enabling or disabling a mode or group, and removing upgrades and passages.
-  Shared controls tick on a changed setting or selection, including track count, map picks
-  and fares. Settings sliders and colour pickers apply changes while dragging and tick once
-  on release. Controls that send edits leave the sound to the edit. Linking stations sounds
-  once even when the link also changes their fare zones. The tick lasts 10 ms,
-  at least 40 ms apart, and stays out of the refusal checks' sound log.
   The snap and the pop each play one of four variants (playback rate 0.94, 0.98, 1.02, 1.06 with
   gains 0.95, 1, 0.85, 0.9; `VARIANTS`), the construct one of three (0.96, 1, 1.04 with gains
   0.95, 1, 0.9; `CONSTRUCT_VARIANTS`), picked at random, never the same one twice in a row
   [T-1658, T-1683]. Synthesised: a soft chime of two sine notes (E5, then A5
   0.16 s later, 0.7 s each) when a whole-game load that held the clock over 30 s ends
   (`loadComplete` in `game/loading.ts`, T-1655). A line's opening day makes no sound. Silent: opening a panel, hovering, tabs, names,
-  undo, redo, loans, pause, speed, camera, follow and drag previews. The same sound twice within a short gap (construct 0.3 s, snap
+  settings, fares, line and group looks, selecting, undo, redo, loans, pause, speed, camera, follow and drag previews. The same sound twice within a short gap (construct 0.3 s, snap
   0.15, pop 0.05, knock 0.25, chime 1) plays once. One audio context serves all (`map/audioOut.ts`):
   opened with `latencyHint: "interactive"`, resumed at once, a silent buffer played through it once
   the files are decoded.

@@ -657,8 +657,8 @@ with every section showing while searching.
 - then Game (right after Show; below), Real world network (None, Passenger or All, then "Show stations", off by default,
   [ui-map.md](ui-map.md) "Real network"),
 - Riders on trains and platforms: no setting, since each train's fullness and each platform's filling up are always drawn,
-- Volume in bold on its own row (0-100% in 5% steps, 60% by default. 0% silences every sound, including building and fare
-  changes. A stored Sound off loads as 0%. See [ui-map.md](ui-map.md) Life at stations),
+- Volume in bold on its own row (0-100% in 5% steps, 60% by default. 0% silences every sound, including building.
+  A stored Sound off loads as 0%. See [ui-map.md](ui-map.md) Life at stations),
 - Map (Map or Satellite; Flat or Globe, flat by default; [ui-map.md](ui-map.md) "Globe"),
 - then two sliders: Line width (50-200% of the drawn width of lines, track, casings and trains, 100% by default; station shapes
   and picking follow it; once double track parts into its two tracks up close, those keep their width on the ground)
@@ -933,7 +933,7 @@ an edit there sets the curve (divided back by the scale), so every country's far
   and the ways it drags.
 - **When it counts**: a drag changes the graph and the figures
   below it as the pointer moves, and sends the fare to the game once on release (each change restarts
-  demand), with the quiet pop of the build sounds; a release with no change is silent. While fare changes are the last edits sent,
+  demand), with no sound. While fare changes are the last edits sent,
   Ctrl+Z takes them back one
   at a time, and Ctrl+Y or Ctrl+Shift+Z puts them back, in order with the track's own undo and redo; the
   undo button left of the zoom buttons does the same, enabled only then (`game/fareUndo.ts`:

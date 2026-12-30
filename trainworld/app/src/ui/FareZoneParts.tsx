@@ -66,7 +66,7 @@ export function FareZoneRow({ members }: { members: StationInput[] }) {
   return (
     <li>
       <span class="grow" data-tip={areas.length > 1 && area ? area.name : undefined}>{t("fareZoneParts.zone")}</span>
-      <Stepper quiet value={<ZoneChip zone={z} />} wide label={t("fareZoneParts.zoneLabel")} onStep={(d) => {
+      <Stepper value={<ZoneChip zone={z} />} wide label={t("fareZoneParts.zoneLabel")} onStep={(d) => {
         const to = Math.max(0, Math.min(MAX_ZONES, z + d));
         if (to === z || !area) return false;
         return setStationCodes(members.map((s) => s.num), to ? zoneCode(area.id, to) : 0);

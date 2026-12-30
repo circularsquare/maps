@@ -182,7 +182,7 @@ function LoopDirection({ num, oneWay }: { num: number; oneWay: boolean }) {
   return (
     <li>
       <span class="grow">{tr("lineInspector.direction")}</span>
-      <Segmented<boolean> quiet
+      <Segmented<boolean>
         options={[[true, <span data-tip={tr("lineInspector.oneWayTip")}>{tr("lineInspector.oneWay")}</span>], [false, tr("lineInspector.bothWays")]]}
         value={pendingShown(`line:${num}`, "oneWay", oneWay)}
         onChange={(next) => { if (next !== oneWay) void edit({ op: "lineOneWay", line: num, oneWay: next }); }}
@@ -433,7 +433,7 @@ function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
     <ul class="rows">
       <li>
         <span class="grow" data-tip={capText}>{tr("lineInspector.trainLength", { vehicle: vehicleOf(st) })}</span>
-        <Stepper quiet value={carsText(cars)} wide label={tr("lineInspector.trainLengthLabel", { vehicle: vehicleOf(st) })} onStep={step} tipValue={tip} type={{ text: String(cars), set: typed, tip }} />
+        <Stepper value={carsText(cars)} wide label={tr("lineInspector.trainLengthLabel", { vehicle: vehicleOf(st) })} onStep={step} tipValue={tip} type={{ text: String(cars), set: typed, tip }} />
       </li>
       {offer > 0 && <LongerPlatforms l={l} st={st} stations={plats} cars={cars} to={offer} onDone={() => setWant(null)} />}
     </ul>
@@ -557,7 +557,7 @@ function TrainType({ l, st, lev }: { l: LineInput; st: LineStats; lev: number })
       {pickable(st.type) && (
         <li>
           <span class="grow">{label}</span>
-          <ModeIcons quiet label={label} isOn={(type) => type === now} onPick={pick}
+          <ModeIcons label={label} isOn={(type) => type === now} onPick={pick}
             options={picks.map((type) => ({ value: type, label: tr(TRAIN_PICKS[type].name), icon: Icon[TRAIN_PICKS[type].icon], colour: TRAIN_PICKS[type].colour, tip: trainPickTip(type) + buys(type) }))} />
         </li>
       )}

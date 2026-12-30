@@ -1,10 +1,9 @@
-import { setDisplaySound } from "../game/ui";
 import { setLoadChimeHook } from "../game/loading";
 import { setAfterEdit, setRefuseHook, world } from "../game/world";
 import type { EditOp } from "../workers/protocol";
 import type { EditAnswer } from "../workers/clockClient";
 import { audioOut } from "./audioOut";
-import { loadChime, sampleVoice, tickVoice } from "./buildVoices";
+import { loadChime, sampleVoice } from "./buildVoices";
 import { sample, type SampleName } from "./samples";
 
 // The drawing tools already sound each placement, before the worker answers.
@@ -21,10 +20,10 @@ export const soundOf: Record<EditOp["op"], BuildSound | null> = {
   construct: "construct", constructAll: "construct", constructLine: "construct", rebuild: "construct", constructMoveGroup: "construct",
   finalizeLineCrossovers: "construct", stationTracks: "construct", stationWay: "construct", platformEdges: "construct", upgradeLegacyStation: "construct",
   upgradeAllLegacyStations: "construct", stationUpgrade: "construct", link: "construct",
-  lineLook: "tick", groupLook: "tick", lineFareDist: "tick", fares: "tick", fareScale: "tick",
-  fareCityScale: "tick", fareByCity: "tick", fareRef: "tick", fareRail: "tick", fareFerry: "tick",
-  fareBus: "tick", fareLine: "tick", fareTransfer: "tick", border: "tick", fareZones: "tick",
-  stationFares: "tick",
+  lineLook: null, groupLook: null, lineFareDist: null, fares: null, fareScale: null,
+  fareCityScale: null, fareByCity: null, fareRef: null, fareRail: null, fareFerry: null,
+  fareBus: null, fareLine: null, fareTransfer: null, border: null, fareZones: null,
+  stationFares: null,
   oneWays: "pop", trackWays: "pop", pieceLimit: "pop", connectBusStop: "pop", disconnectBusStop: "pop",
   addBusLine: "pop", busRoute: "pop", busSpacing: "pop", busHand: "pop", busBrt: "pop",
   busSize: "pop", busHandStop: "pop", addFerryLine: "pop", ferryRoute: "pop", ferryBoat: "pop",
@@ -55,15 +54,11 @@ function afterEditSound(op: EditOp, a: EditAnswer) {
     case "autoSpace":
       if (a.autoSpaceWhy) return;
       break;
-    case "lineLook":
-      if (op.colour === undefined && op.letter === undefined) return;
-      break;
   }
   playBuild(sound);
 }
 
 export function startBuildSounds() {
-  setDisplaySound(() => playBuild("tick"));
   setAfterEdit(afterEditSound);
   setRefuseHook(() => playBuild("knock")); // T-1659
   setLoadChimeHook(() => playBuild("chime")); // T-1655
@@ -97,31 +92,27 @@ export function pickVariant(kind: SampleName, r = Math.random()): number {
 const MASTER = 0.5;
 
 /** "station" (T-1698) is the snap three semitones lower, so a station placed sounds unlike track. */
-export type BuildSound = "tick" | "delete" | "chime" | "station" | "achievement" | "goal" | SampleName;
+export type BuildSound = "delete" | "chime" | "station" | "achievement" | "goal" | SampleName;
 const SNAP_RATE = { station: 2 ** (-3 / 12), delete: 2 ** (-4 / 12) };
 
 /** The same sound twice within this many seconds plays once: a drag that places track several times. */
 type SoundKey = Exclude<BuildSound, "goal">;
-const GAP_S: Record<SoundKey, number> = { tick: 0.04, delete: 0.15, achievement: 2.5, chime: 1, snap: 0.15, station: 0.15, pop: 0.05, knock: 0.25, construct: 0.3 };
+const GAP_S: Record<SoundKey, number> = { delete: 0.15, achievement: 2.5, chime: 1, snap: 0.15, station: 0.15, pop: 0.05, knock: 0.25, construct: 0.3 };
 const last: Partial<Record<SoundKey, number>> = {};
-const RISING_PEAK = 0.16;
+const RISING_PEAK = 0.096;
 
 /** The last sounds asked for, whether or not they were heard (checks read it as `tw.soundLog`). */
 export const soundLog: BuildSound[] = [];
 
 export function playBuild(kind: BuildSound) {
-  if (kind !== "tick") {
-    soundLog.push(kind);
-    if (soundLog.length > 100) soundLog.shift();
-  }
+  soundLog.push(kind);
+  if (soundLog.length > 100) soundLog.shift();
   const o = audioOut();
   if (!o) return;
   const { ctx, out } = o, t = ctx.currentTime;
   const key = kind === "goal" ? "achievement" : kind;
   if (t - (last[key] ?? -Infinity) < GAP_S[key]) return;
-  if (kind === "tick") {
-    tickVoice(ctx, out, t);
-  } else if (kind === "achievement" || kind === "goal") {
+  if (kind === "achievement" || kind === "goal") {
     const s = sample("rising");
     if (!s) return;
     sampleVoice(ctx, out, t, s, kind === "goal" ? RISING_PEAK / 2 : RISING_PEAK);

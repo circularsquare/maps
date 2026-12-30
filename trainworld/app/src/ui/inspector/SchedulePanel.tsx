@@ -242,7 +242,7 @@ function Periods({ l, st }: { l: LineInput; st: LineStats }) {
   return (
     <div class="sp-periods">
       <span class="sp-periods-label">{t("schedulePanel.periods")}</span>
-      <Segmented<number> quiet options={PERIOD_CHOICES} value={game} onChange={(to) => switchPeriods(l, to, false, game, to)} />
+      <Segmented<number> options={PERIOD_CHOICES} value={game} onChange={(to) => switchPeriods(l, to, false, game, to)} />
       {own > 0 ? <span /> : (
         <button type="button" class="btn text mini sp-periods-own" data-tip={t("schedulePanel.setForLineTip")}
           onClick={() => setPeriods(n, l.id)}>{t("schedulePanel.setForLine")}</button>
@@ -250,7 +250,7 @@ function Periods({ l, st }: { l: LineInput; st: LineStats }) {
       {own > 0 && (
         <>
           <span class="sp-periods-label">{t("schedulePanel.thisLine")}</span>
-          <Segmented<number> quiet options={PERIOD_CHOICES} value={own} onChange={(to) => switchPeriods(l, to, true, n, to)} />
+          <Segmented<number> options={PERIOD_CHOICES} value={own} onChange={(to) => switchPeriods(l, to, true, n, to)} />
           <button type="button" class="btn text mini sp-periods-own" onClick={() => switchPeriods(l, 0, true, n, game)}>{t("schedulePanel.useGame")}</button>
         </>
       )}
@@ -351,7 +351,7 @@ function ExactControls({ l, st, daily, viewingWeekend }: {
     <div class="sp-exact">
       <div class="sp-exact-row">
         <span class="sp-periods-label" data-tip={t("schedulePanel.dailyTrainsTip", { vehicle })}>{label}</span>
-        <Stepper quiet value={dailyCount(counts, st)} label={label} jump
+        <Stepper value={dailyCount(counts, st)} label={label} jump
           onStep={step}
           type={{ text: one === null ? "" : String(one), set: setCount,
             tip: one === null ? t("schedulePanel.dailyEachWay", { vehicle, count: counts[0], back: tNumber(counts[1]) }) : undefined }} />
@@ -359,7 +359,7 @@ function ExactControls({ l, st, daily, viewingWeekend }: {
       </div>
       <div class="sp-exact-row">
         <span class="sp-periods-label">{t("schedule.weekends")}</span>
-        <Segmented<boolean> quiet
+        <Segmented<boolean>
           options={[[true, t("schedulePanel.dailyWeekendsSame")], [false, t("schedulePanel.dailyWeekendsCustom")]]}
           value={!daily.hasWeekend}
           onChange={(same) => { void edit({ op: "setDailyWeekendSame", line: l.num, same }); }} />
@@ -514,7 +514,7 @@ export function SchedulePanel() {
       };
       body = (
         <Frame label={t("schedulePanel.label", { line: l.name })} title={<><Chip line={l} plain /><span class="sp-name">{l.name}</span></>}
-          mode={holdsTrack(st.type) ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip", { vehicle })}><Segmented quiet options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
+          mode={holdsTrack(st.type) ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip", { vehicle })}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
           actions={
             <button
               type="button"
