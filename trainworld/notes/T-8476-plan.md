@@ -1,5 +1,7 @@
 # T-8476: a station on other tracks doesn't stop trains turning back
 
+**Answer to the builder, 12-30:** `t8476_turn_beside_another_pair` can't place West because `set_auto_crossovers(false)` leaves `auto_turnbacks` on in Rust tests, so the line lays a fourth crossover at 308 to 366 m, under West's platform. Use `auto_off(&mut a)` in `manual()`. Expectations stay.
+
 Track lead, 2026-12-30, from Anita's Mumbai save. **Second version, 15:30, after `T-8476-check.md`:** all its points are taken in; what changed is listed at the end. Read and replayed on her save; the fix itself is not built or tried. In the next update, no hotfix (hers 12-30: "next update").
 
 ## Her words and what happens
