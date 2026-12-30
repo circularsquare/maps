@@ -411,6 +411,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8444 [P3] {L:timetables} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
+- T-8447 [P2] {L:small-fixes} Quieter bus and cable car arrivals, monorail and maglev colors
+  - Context: Anita 12-30, with a picture of the mode buttons: cable car sound 'like 35% as loud', bus 'like 60%'; monorail 'a little lighter', it 'feels quite similar to rubber tyred', and 'shifted down like a px'; 'maglev can be a tad redder'. Her full words in the plan.
+  - Goal: Bus arrivals play at 60% and cable cars at 35% of today; monorail reads apart from rubber-tired and sits 1 px lower; maglev is a little redder
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
