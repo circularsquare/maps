@@ -2018,8 +2018,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Trains cannot take waypoints on tram track, and neither trains nor trams can take one on a busway (R26).
   An unreachable waypoint on allowed track goes where it adds the least straight-line distance. A row pinned to the wrong
   direction on one-way track still refuses the click. Where the quickest place cannot be built, the same trials as for
-  a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) prices every hop on both runs,
-  picking the cheapest cycle in seconds (run 0 wins ties). For a line with a waypoint, where the game may build crossovers, a
+  a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) estimates every hop on both runs
+  and picks the quickest round trip it finds (run 0 wins ties). Each search on existing track tries all places without estimates
+  first, then those with estimates in increasing order. Among places with estimates it checks at most 15 more after finding
+  a trip that keeps the return run and has no step the router ranks last (`RouteCost::past`), such as a shunt
+  across an unbuilt station.
+  For a line with a waypoint, where the game may build crossovers, a
   waypoint or stop edit looks for a trip on existing track up to twice the trip's least possible time (`near_limit`), then for one over
   new crossovers (`propose_cycle`), and then on existing track again, up to that one's time or without a limit where there is none: new
   crossovers are looked for on built track first, so a planned line can have a quicker way over blueprint track. A running line's near trip that waits on something unbuilt may
