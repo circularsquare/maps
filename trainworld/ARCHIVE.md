@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks (2026-12-30): 20 of 23 new cities start as real networks (freeze 20261230-041116); Jakarta, Hamburg and Sydney are T-8410. Rest: T-8410.
+- T-8409 [P3] {L:airports} Big hubs leave out passengers changing planes (2026-12-30): Every airport over 5 million passengers with a known transfer share of 15% or more has its share, with a source. Close check (Neon): done.
+- T-8346 [P3] {L:achievements} Pale medals for achievements from your other games (2026-12-30): closed without code: on master as f3ed0f232.
+- T-8402 [P3] {L:cleanup} Every demand rule's named test fails when it is broken (2026-12-30): Tests with the rules' own numbers written out for the rules whose test counted with the code's constants. Close check (Neon): done.
+- T-8250 [P2] {L:small-fixes} Bus stops keep their names and get a naming setting (2026-12-30): Names are kept in the save; 182 of 182 were the same after saving and opening again. Three choices in Settings. Close check (Neon): done.
+- T-8392 [P2] {L:map-look} Smaller station size hides station dots sooner when zooming out (2026-12-30): Dots that would be smaller than the floor are hidden, a selected line keeps its stops; Vienna's pictures passed. Close check (Neon): done.
 - T-8384 [P4] {L:edit-speed} Removing stops prices Sao Paulo's line 17 right first time (2026-12-30): closed without code: mended by T-8021, on master as 3e4e501ed.
 - T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks (2026-12-30): closed without code: on master as a0c2a65cd; marks at stations are T-8401.
 - T-8365 [P3] {L:track-rework} Opening check accepts old platforms that fill their piece (2026-12-30): player-big opens without the red I8 banner. Close check (Neon): done.

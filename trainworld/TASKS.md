@@ -317,7 +317,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8202 [P2] {L:track-rework} {waits:built; review, then Anita sees its pictures} Exact stops look like the normal stop list (taking, 2026-12-30, agent t8202)
+- T-8202 [P2] {L:track-rework} {waits:built; review, then Anita sees its pictures} Exact stops look like the normal stop list
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
@@ -333,11 +333,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8314 [P2] {L:timetables} {waits:T-8203's stored mode on master; the plan is settled} Set how long trains stand at each stop, in Exact
   - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Design: notes/T-8314-design.md; after T-7791, same schedule window.
   - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
-- T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks
-  - Context: Anita 12-28: 'yes new cities', for 0.6, after a look at each on the map. The 23 with every line running stand in notes/T-8073.md. First each is opened in the game and looked at; the good ones ship through world data. Then menu entry, running side, names in all languages.
-  - Goal: Each of the 23 can be picked as a real world network, and looks right on the map
 - T-8215 [P3] {L:real-networks} {waits:a gap in the big data run, then its code can go on master} All of Taiwan as one real network to start from
-  - Context: Anita said yes to the whole country as one start (12-29). Landings A, the build, and B, the New game window, are on master. Left: landing C, world data builds, judges and ships Taiwan (notes/T-8215-plan.md, 'Settled after the check' wins). Japan later.
+  - Context: Landings A, B and C's code are on master. Left: Taiwan goes into the game with the next freeze. Japan later.
   - Goal: A player can pick Taiwan in the Real world network list and start with all its rail lines, high speed trains included
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
@@ -422,10 +419,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8413 [P3] {L:edit-speed} A united Korea save takes over six minutes to open
   - Context: Seen 12-30 by the landing agent and the track lead: trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save (161 lines) needs 393 s in the script, the same without T-7911's landing 6, while other big saves need far less. First step: one run with the time of each step on opening, and whether a second opening after saving is quick.
   - Goal: The save opens in a time like other saves of its size, or we know which step costs it and why
-- T-8414 [P3] {L:edit-speed} {waits:being built by cloud builder B} Construct all skips planned crossovers no line uses
+- T-8414 [P3] {L:edit-speed} {waits:built (claude/t-8414), in review; R81's new wording needs Anita's yes} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
-- T-8415 [P3] {L:small-fixes} {waits:being built by cloud builder B} A crossover's price goes to the city it is in
+- T-8415 [P3] {L:small-fixes} {waits:built (claude/t-8415, on T-8352), in review} A crossover's price goes to the city it is in
   - Context: From T-8352's review, on master: game/regionMoney.ts:82. A crossover cuts its host track and the new half counts as newly built, so near a city's edge with a long piece beyond, much of the price can be booked to the neighbouring zone.
   - Goal: Cutting built track books nothing, only the new crossover's price is booked, where it lies
 
@@ -437,7 +434,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
   - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
-- T-2375 [P4] {L:cleanup} {waits:a free builder's place; everything it needed is on master} Move debug probes out of main.ts
+- T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
@@ -466,9 +463,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8110 [P2] {L:airports} Eleven more airports get airport trips
   - Context: 14 airports have their trips, in freeze 20261229-054833. Two more rows found 12-29: Ulaanbaatar 2,180,000 (2024) and St Kitts 337,676 (estimate), in scratch/orchestrator/t8110/rows2.csv; they join the next data run. Avalon, Santa Cruz and Freeport wait for three small files (asked 12-29). Nothing usable published for Vientiane, Yangon, Kabul, Alexandria, Paro and St Vincent after two searches.
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
-- T-8409 [P3] {L:airports} Big hubs leave out passengers changing planes
-  - Context: Rule M26 leaves out passengers changing planes, but only the US, Canada and 13 hubs have a share (HUB_OD_SHARE, od_share). Madrid, Zurich, Kuala Lumpur, Bangkok, Addis Ababa, Panama and others count every passenger, so they get too many trips. From T-8402.
-  - Goal: Every airport over 5 million passengers a year with a known transfer share of 15% or more has its share, with a source, before the big data run reaches it.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
 ### Europe's next rebuild (T-1189's Europe replan ran without these, T-2302, 2026-11-05)
@@ -716,7 +710,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-5764 [P3] {L:achievements} A map of all regions by highest goal reached (taking, 2026-12-30, agent t5764)
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29. Replaces the 13 colors by peak share of 12-07: saves keep goals and no peak. Six colors, all 4,950 regions, small ones as dots, a box for other games (needs the pale medals task).
   - Goal: The achievements view opens a map of the world colored by each region's best goal, right on old saves too
-- T-5987 [P4] {L:map-look} {waits:reviewed; a look at a big bus network, then the next app round} Buses on a rail line's street drawn beside it
+- T-5987 [P4] {L:map-look} {waits:cleared, in the next app round} Buses on a rail line's street drawn beside it
   - Context: After T-5647 (12-09) a bus on the same street as a rail line is drawn along it in the schematic, mostly hidden under it. Her 12-09: 'we can file buses drawing beside rail line as p4, i do want it but its not high prio'.
   - Goal: In the schematic, a bus that shares a street with a rail line is drawn beside the rail line, visible.
 - T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days
