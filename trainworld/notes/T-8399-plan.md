@@ -50,6 +50,14 @@ Deleting a planned crossover, or placing a planned station, no longer moves a ru
 ## Budget row: Trip figures, sim
 `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --full` (platforms change). No game run, no edit-work: joins do a few list lookups more.
 
+## After the check (this wins over the steps)
+notes/T-8399-check.md has file and line. Starts when T-7193 is on master; T-8404's plan is built in the same tree.
+1. `wasm/stations.rs` 1751 is a longer passing loop at a station: one of its parts was changed, so it still sorts. "Placing a planned station near a joint" goes from the table and from "What a player sees".
+2. The test must make the join for real: lay an automatic crossover as a blueprint and take it away (`drop_auto_crossover` or `finalize_line_crossovers`), not `draw_xo` and a delete, which joins nothing.
+3. In `Op::JoinSpread` touch `built_edges` only when the target piece is built.
+4. T-8404: build the WASM first (`agent_cargo.py wasm`); compare the hover with T-7193's own run, artifacts/trainworld/edit-work/stack100-big-2026-12-30T06-01-39.json, or its landing's if that is newer, about 40 M fewer.
+5. T-8397, if it is built first, rewrites the same function: then read these plans against it again before starting.
+
 ## Production files
 - trainworld/sim/src/track/world/ops.rs
 - trainworld/sim/src/track/world/reroute.rs
