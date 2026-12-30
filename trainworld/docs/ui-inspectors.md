@@ -806,7 +806,8 @@ instead.
   before its first), each with the bullets of the other lines calling at it or any station of its complex after its name, the
   minutes until it arrives (from the train's own running profile) and the riders getting off there: its load arriving (the
   boarding account's) times the line's alighting share at that stop in the period it arrives in, as the account lets them off;
-  everyone at the end of the line. The list moves on at each stop and the minutes each game minute.
+  everyone at the end of the line. For a held train, the times count from where the train is drawn.
+  The list moves on at each stop and the minutes each game minute.
 - **Random rider** [`ui/inspector/OneRider.tsx`, `game/riderSample.ts`]: while riders are aboard, one rider drawn from them, with
   two icon buttons in its heading (pick another, open the trip in the trip explorer). The account holds no per-rider data, so the
   draw follows how it lets people on and off: where the rider got on is a stop at or behind the train, weighted by what boarded
