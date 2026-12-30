@@ -1,5 +1,7 @@
 # T-8021: a shunt is measured from the same switch in the search and as stored
 
+**Call made mid-build, 12-29 19:37 (orchestrator, to t8021):** The plan is written anew: trainworld/notes/T-8021-plan.md in the main checkout, with 'After the check', which wins. Your finding was right: search and stored route measure the shunt from different switches. Build that. Leave the full Rust run to the landing if it doesn't get cores within ten minutes.
+
 Rewritten 12-29 after the build stopped (`T-8021.md`): the cause is the switch a shunt is measured from, not the wrong-way charge. Read on master 567a3631f; nothing was run. The old plan's price per piece is dropped.
 
 ## The rule afterwards
