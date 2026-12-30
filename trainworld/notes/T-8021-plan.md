@@ -47,6 +47,13 @@ Two rarer cases can still differ by a few seconds, and neither stops a line: an 
 Yes, as a small fix: the timetable is wrong by seconds, and the test build's price check stops unrelated work (T-7993, T-7935). Waits for nothing: T-8217 changes only `wasm/vias.rs` and its tests, `stack90` none of these files. T-8210 shares no file with this plan, so it needn't wait. Astra, about 60 minutes.
 Proof, from the tree: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t8021`, then `test --full`. The landing runs `held-saves.mjs` and the figure comparison; no `edit-work.mjs`, as this is no speedup.
 
+## After the check (this wins over the steps)
+
+- R27 already names five tests, the most a row may have: put the new case into R27's `t7443_a_train_turns_past_a_switch_before_a_dead_end` instead of a new name in the row.
+- `turns_tests.rs` unpacks `shunt_spans` as `(k, m)`: it changes to `(k, m, _)` with the others.
+- The built scene comes from a builder in docs/test-scenes.md; if it doesn't show the fault in two runs, stop and report the shape you need.
+- Left over on purpose, named in the notes and not mended here: a waypoint on the tail between the two switches, and a second shunt that starts on the first one's way out.
+
 ## Production files
 - `trainworld/sim/src/track/shunt.rs#*`
 - `trainworld/sim/src/track/stubturn.rs#wrong_cost`

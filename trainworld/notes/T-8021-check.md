@@ -1,27 +1,37 @@
 VERDICT: simplest
-1. Deleting `wrong_cost`, `StubW::slow_s`, and `StepKind::Stub::slow_s` leaves one per-entry source (`st.slow`, [stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L258-L260)) shared by search, `run_price`, and `build_run`. (`StubW::r` also has no production reader left once `wrong_cost` goes; [stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L537) only checks `is_some()`.)
-rule: A train running against its track's way goes at most 40 km/h once more than 450 m from where it turns back; exceptions: none (a shunt turns within 440 m, so it never exceeds 450 m).
 
-2. edit time ok
-No whole-world scan or skipped gate; `edit-work.mjs` compares against master on `typical` and `big`. Note for step 4: store each entry's extra seconds on `st.slow` at derive time (as [stubturn.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/stubturn.rs#L374-L378) already computes) instead of calling `edge_limits` ([store.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/store.rs#L54), allocates a `Vec`) inside the search loop.
+1. **Simplest model:**
+   `shunt.rs#reversal` (via `shunt_starts`) remains the single pure reader of a stored path, deleting `shunt_span` and `shunt_len_at` ([shunt.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/shunt.rs#L394-L455)) rather than storing switch indices on `LineData` and maintaining them across splits, mends, `turns_cut`, and save loads.
+   rule: A shunt is measured from the first switch on the way in that leaves the train room to turn on the piece it turns on; exceptions: once a nearer switch fits, don't go back across an unbuilt station (`at_cut`) (keep — matches planned-line search in [steps.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/steps.rs#L99-L105) and keeps [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1780-L1786) from marking the line waiting).
+   - **Search agreement checked:**
+     - *Single switch:* `shunt_starts` yields `[m]`; `reversal` checks intermediate legs `< E` and free of run stops, and `rem <= entry_len(last)`, matching `shunt_walk` ([shunt.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/shunt.rs#L354-L383)) and `t7443_a_track_end_is_a_turn_of_its_own` ([turns_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns_tests.rs#L2010-L2040)).
+     - *Long trains:* if the nearest switch X2 lacks room on the turning piece (`rem > len`) but an earlier switch X1 fits (`len(A) < E`, `E - len(A) <= len(B)`), `reversal` skips X2 and picks X1; if both fit, X1 is strictly shorter and wins the search ([steps.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/steps.rs#L90-L106)).
+     - *Waypoint in the shunt:* **edge case** — if a waypoint lies on piece B between `E - len(A)` and `E`, `past_vias` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1377-L1380)) sees only `[A, B, B_back]` for X2's shunt and advances past the waypoint. Because a shunt uses `Leaves::Beyond(..)` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L981)), `turned_bare` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1383)) is `false`, so X2's label (`bare: None`) can dominate a valid route reaching the waypoint before `passes_vias` ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L925-L932), [L1360](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1360)) drops it at the goal.
+     - *Two shunts in a row:* **edge case** — `from_shunt` does not forbid starting a second shunt ([cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1270), [steps.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/steps.rs#L89)). If Shunt 1 has `span >= 2` and Shunt 2 starts immediately from Shunt 1's exit and retraces Shunt 1's out-legs, `shunt_starts` on Shunt 2 can walk back into Shunt 1's out-legs where the search had no state.
 
-3. derived state: none
-Removes the duplicate switch-level `StubW::slow_s` and reuses existing `StubTurns::slow` (rebuilt with `StubTurns`). Search, `run_price`, and `build_run` all read that one source.
+2. **Edit time:**
+   edit time ok. No new search and no changes to `net/steps.rs`. `shunt_starts` caps the walk back at `WALK_LEGS` (16, [shunt.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/shunt.rs#L11)), whereas `shunt_span` walked the entire mirrored stretch.
 
-4. visible: as asked
-Internal route-pricing consistency fix; no UI or player-text change.
+3. **Derived state:**
+   derived state: none. `reversal` is a pure function; `shunt_span` and `shunt_len_at` are deleted and `service/build.rs#build_run` ([build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L165-L178)) reads `rem` directly from `shunt_spans`.
 
-5. limits: ok
-No fixed speed/memory number, no loosened tolerance (`assert_price` at [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L653-L657) stays unchanged), and no removed refusal. R73 ([track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L148)) is unchanged (21 words <= 30).
+4. **Visible:**
+   visible: as asked. No UI, strings, or changelog; affected lines turn slightly earlier (4.5 s on Warsaw line 5), and step 7 stops to ask if any held-save line loses a waypoint.
 
-6. gaps: 3 small fixes for the brief
-- [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L148) (R73 code column) still cites `wrong_cost`, which step 5 deletes; update that code pointer.
-- Done when says "From master, `node trainworld/checks/edit-work.mjs t8021 --saves typical,big`", but a worker runs from its own tree; [edit-work.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/edit-work.mjs#L298-L302) already resolves `maps()` from the worker's tree (pass `<tree>`). All commands pass [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L273-L309) and fit the `Trip figures, sim` / `Edit speed` budget ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L120-L121)).
-- Step 7 checks [order_table.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/order_table.rs#L181-L208); also check its start-entry pricing at line 156 (`net.entry_time(p)`).
-- All other master citations, callers (`wrong_cost`, `stub_w`, `stub_steps`, `StepKind::Stub`, `entry_runs`, `each_shunt`), and extended tests (`t6348_router_price_is_the_stored_price`, `t6124_shunt_through_plain_joint_not_capped`, no new unnamed track tests) verified.
+5. **Limits:**
+   limits: ok. No fixed speed/memory stop rule, no loosened refusal or test limit. R27's wording in [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L145) is unchanged (26 words <= 30).
+
+6. **Gaps:**
+   gaps:
+   - **R27 is already at `MAX_TESTS = 5`:** [track-rules.md](file:///C:/Users/anita/projects/maps/trainworld/docs/track-rules.md#L145) already names 5 tests on R27, so adding `cycle_price_tests.rs#t8021_a_shunt_is_measured_from_the_first_switch_with_room` to R27 ([T-8021-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8021-plan.md#L43)) will fail [track-rules.mjs](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L11) / [L106](file:///C:/Users/anita/projects/maps/trainworld/checks/track-rules.mjs#L106). Fix: extend an existing test (e.g. `cycle_price_tests.rs#t6348_router_price_is_the_stored_price` or R27's `t7443_a_train_turns_past_a_switch_before_a_dead_end`), or name which test to merge/delete to make room.
+   - **Missed `shunt_spans` caller:** [turns_tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/wasm/turns_tests.rs#L1661) unpacks `let &[(k, m)] = net.shunt_spans(...)`; step 5/6 only mention `stubturn.rs#wrong_cost` and `net/cycle.rs#for_each_past_step` for the 3-tuple change. Update to `(k, m, _)`.
+   - **Scene fixture / 2-run stop instruction:** [T-8021-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8021-plan.md#L28) builds the new test with `add_route` without naming a [test-scenes.md](file:///C:/Users/anita/projects/maps/trainworld/docs/test-scenes.md#L39) builder (e.g. `scenes::straight(1, ...)`) or the instruction "if it doesn't reproduce in 2 runs, stop and report the shape you need".
+   - **Waypoint-in-shunt `turned_bare` & two-shunts-in-a-row:** either include `shunt` in `turned_bare` at [cycle.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/net/cycle.rs#L1383) (or list both edge cases in "Left over, on purpose").
+   - **Old saves on opening:** verified no old line loses a stop (`reversal` still rejects `stops.contains(&to)`) or its route via `shunt_short` (nearest span is still tried first), `steps_on_at` (any start is a superset of nearest), or `for_each_past_step` (step 3 stops before crossing `at_cut` once a span fits). Waypoint loss on the shortened tail is explicitly checked in step 7 with a stop-and-ask rule.
+   - **Tree collisions & commands:** verified no file overlap with T-8217 ([T-8217-plan-2.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8217-plan-2.md#L55-L58): `wasm/vias.rs#price_vias` and `docs/track-and-service.md` Waypoints section), T-4248 ([T-4248-L1-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-4248-L1-plan.md#L89-L152): none of T-8021's files), or T-8210 ([T-8210-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8210-plan.md#L36-L39): `capacity.rs`, `overtake.rs`). Done commands (`venv/Scripts/python.exe trainworld/tools/agent_cargo.py test t8021` and `test --full`) are allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L42) / [L84-L89](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L84-L89) / [L136](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L136) and match the "Trip figures, sim" budget row ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L121)).
 
 ## Goals
-`T-8021` ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L81-L83)) has no goal tag.
-goals: none further away
+- T-8021 has no goal id in its head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L87-L89)).
+- goals: none further away (step 7 guards Saves 1 and Track 6 by stopping to ask if any held-save line loses a waypoint).
 
 CHECK: PASS WITH FIXES
