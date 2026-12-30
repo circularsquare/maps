@@ -480,7 +480,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8367 [P3] {L:small-fixes} {waits:judged, goes in with looks3} Hair fits under the shop's hats
   - Context: From T-8361's sheet (artifacts/trainworld/scratch/t8361/hats.png; Anita: 'achievements looks fine'). Under the conductor's hat and the frog hat the hair is cut off flat, so square corners stick out at the sides; with cat and bunny ears a dark tuft of the long hair shows between the ears, on riders on the map too. In map/faces.ts, after T-8361 and T-8315.
   - Goal: No corner or tuft shows at four times the size, on any of the eight hats
-- T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere
+- T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere (taking, 2026-12-29, agent t8368)
   - Context: Found while planning T-8265, 12-29: walks between zones are measured at the latitude of the first open zone in the registry's order. With New York open, 300 m east-west is about 247 m in London, 198 m at 60 N and 396 m on the equator. Plan notes/T-8368-plan.md; world data sees the figures before it lands.
   - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
 - T-8373 [P2] {L:track-rework} {waits:cloud builder B, after T-8272 and T-8381} Trains stay when an edit moves the last stop
