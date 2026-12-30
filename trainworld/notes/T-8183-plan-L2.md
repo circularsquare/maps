@@ -111,3 +111,37 @@ Docs: trainworld/docs/ui-map.md "Picking" (its first sentence names lines and st
 `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test move_plan`, then `test --full`; `agent_cargo.py wasm`; typecheck. About 90 minutes, Astra, with an Opus review. If it outgrows that, the safe boundary is after the lines (points 1 to 3 without stations).
 
 VERDICT: simplest
+
+## Design round, 12-30
+**Judgement.** What is built is right but for one thing: `in_move_layout` hands on pieces only, so each reader finds its own stations. No comparison of whole layouts is needed. `refresh_held` compares the pushes already, and a thing listed without need costs a row, never a wrong picture, because every row is read in Construct's layout. This wins over the steps above where they differ.
+
+**The rule.** A move changes one set of pieces: the plan's own, those of `planned_spreads`, and those of `HeldMoved`. Everything else follows from that set in one place, never from ids collected along the way. Rails are the pieces' own, lines are `lines_over(pieces)`, stations are all that stand on, beside or push one of them. What the sim draws in Construct's layout today (the callers of `as_drawn` and `in_construct_layout`) is rails, lines, stations not built yet, and new sides of a built station. The last is a fourth kind the reviews didn't name: `plannedFrame` still comes from the layout without the move.
+
+**Steps**
+1. `net/spread/held.rs`: add `stations_about(&self, pieces) -> BTreeSet<u32>`: `about(pieces).stations`, each with all its stop nodes (`station_of` → `station_nodes`; that expansion is the last lines of `solve_held`, share it). `with_refreshed_held` calls it on the whole sorted piece set, inside `in_construct_layout`, and gives `read` a `&HeldMoved { pieces, nodes }` in place of the slice. Don't pass on `moved.nodes`: it is empty where only `planned_spreads` moved something.
+2. `wasm/move_plan.rs#in_move_layout`: before it enters the view, take `stations_about` of `move_plan.edges` where they lie today and add it to `nodes`. A platform whose neighbour track moves away gets its full width back (`station_beside`), and afterwards nothing near it tells.
+3. `move_plan_rows`: after the line rows, to the end of the buffer, one `held_box(net, n, net.spread_node(n), false)` for each of `nodes` that is alive, a station, and not in `node_group` or `anchor_group`. Built ones too, no filter. The header and the first two lists stay as they are: the page takes those for the move's own stations (Construct and Discard buttons, drag).
+4. `map/movePlan.ts#parseMovePlan`: read them into `MovePlanView.stations` (`game/types.ts`) until the buffer ends. Only two readers: `clockMain.ts#readPlan` adds them to `plannedNodes`, and `buildMovePlanDraw` draws `plan?.stations.get(box.id) ?? box` for each held box.
+5. `workers/heldRails.ts#nodeAsPlanned`: a built station with a `plannedFrame` gets `plannedFrame: { ...heldFrame(box), at: { x, y, lng, lat, heading } }` and keeps the rest of its row; without one it stays the same object. `map/networkStations.ts` (the T-5066 loop) takes position, heading and latitude from `plannedFrame.at ?? n`. A station at a track end (no `anchor`) keeps the shape of its laid ways, at the new position. Type: `workers/protocolState.ts#plannedFrame`.
+6. The hover: `TrackApi.move_pieces: Option<Vec<u32>>`, set by `move_plan_rows` from the same `pieces`. In `click_path.rs#dry_click`, for a waiting line with a plan, copy `net.edge_alive` before `self.dry`. Then `ask = move_pieces is None, or any of edges is in it, or any of edges was not alive before the click` (a crossover the click lays cuts a piece, and freed ids are used again). `ask` → `in_move_layout(|net, _| read(net))`; else `as_drawn` as today. The test inside the closure goes.
+
+**When worked out, what drops it.** Once per edit, by the read the page makes anyway (`readPlan`, once per `cs.changes`). Dropped in two places, next to the two calls that renew the held layout: `refresh_held` in `edits.rs#done_with` (every edit, move edits, undo, redo) and `refresh_all_held` in `saves.rs` (load). A refused edit or a dry click changes nothing and drops nothing. Missing means ask, so a forgotten refill is slow, never wrong. Not saved.
+
+**Cost** (counted from the code, not timed)
+| | per edit while a move waits | hover, line not touched | hover, line touched |
+|---|---|---|---|
+| one moved station | as now, plus `about` twice over a few pieces | one lookup per piece of the line, no sketch | one sketch per new target, as now |
+| 100 moved pieces, 2,000 lines | `about` twice over 100 pieces and their neighbours; `lines_over` one walk of all returns, about 55,000 entries or 2 ms (0.3 ms at 9,319) | the same: some hundred lookups | one sketch of the 100 pieces per new target |
+With no move waiting: nothing. Copying `edge_alive` is one byte per piece, per new target on a waiting line.
+
+**Tests** (extend, no new names)
+- `waiting_line_beside_move`: Mid is not built and stands on the unmoved `beside`. Its box in the rows equals `planned_platform_box(mid)` after Construct and differs from the one before the move. If it doesn't differ, Mid is out of the push's reach: stand it nearer to Isle.
+- The same scene with a third track at y = 40 m and a station there joined to Mid (`join_station`, as in t7230): both stop nodes are in the rows, each equal to its box after Construct.
+- The same with a built station on `beside` that has a new side (`set_platform_edges`, t7230 case 1): its box too. Undo and redo of the move give the same rows again.
+- Hover: a test-only `scans::scope` in `in_move_layout`. After `move_plan_rows`, a hover on a waiting line away from the move counts 0, one on `beside` counts 1 and equals the rows after the click. After another edit and before the next read it counts 1.
+- `waiting_move_rows` ends the line rows at their length and looks for the station in the last list too. `clickMap.test.ts`: `stations` places an unbuilt stop, gives a built one with `plannedFrame` the new frame, and `movePlanRootForEdge` stays null for its piece.
+
+**Files on top of the list above:** `wasm.rs` (the field), `wasm/edits.rs#done_with`, `wasm/saves.rs`, `workers/heldRails.ts`, `workers/protocolState.ts`, `map/networkStations.ts`.
+**Left as on master:** a finished built station that only a waiting move will shift gets blueprint rails but no second box.
+
+VERDICT: simplest
