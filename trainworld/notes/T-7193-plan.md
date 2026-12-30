@@ -1,5 +1,7 @@
 # T-7193 plan: where both stop, the slower line takes the passing track
 
+**Call made mid-build, 12-30 03:25 (orchestrator, to t7193):** One more small mend, decided by the track lead on the saves: trainworld/notes/T-7193-plan.md in the main folder, section 'The landing round on stack105' (wins over what is below it). The rule: a line goes in to the inner track only when every slower line there can leave it; lines that end there count as slower. In outer_plat_ops: before an inward aim at a way, look at its users that aren't fastest and stop there; if one stands on inner, or has inner in its platform list, and can't be moved, nobody gets an inward aim at that way. 'Can be moved' is one function for this and move_stops (Auto, no list, no waypoint on that track). The two tests it names: a Terminal with passing tracks with two lines ending on the inner pair, both platforms in their list, and a through line on the outer track: nothing moves; the same with one Auto slower line on the inner track: both swap. Palos de la Frontera stays as it is. Update docs/track-and-service.md if it says when a line goes in; R117's words stay. Then check, the t7193, overtake, passloop, oneleg and impact filters, gates. The save lists are the landing agent's.
+
 ## The landing round on stack105 (track lead, 12-30; wins over the marks below)
 
 **Hold the landing for one small mend. Both missed marks were my counters' fault, but looking into them turned up a real fault they don't show.**
