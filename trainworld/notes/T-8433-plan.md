@@ -1,5 +1,7 @@
 # T-8433 plan: buses still vanish beside a tram in the schematic
 
+**Call made mid-build, 12-30 08:22 (orchestrator, to t8433):** The count in steps 1 and 3 is allowed and wanted: it calls the diagram code directly in node, opens no game, and is not a benchmark. It doesn't count against the budget. The one game run is for the Hong Kong picture. Build the plan now, all steps; your lead on the fold check in thin.ts is a good place to start.
+
 T-8421 (notes/T-8421.md, code in diagram/thin.ts and draw.ts) mended Rome. On hongkong-tram-bus-day3 Bus 1 is still drawn exactly under tram Line 1 from Bonham Strand to Jackson Rd in the default view, and its blue stub west of Jackson Rd starts from nowhere. East of Jackson Rd it runs beside the tram, as it should. "Redraw with buses" is right everywhere. Pictures: artifacts/trainworld/scratch/looks130/4b-schematic-zoom.png (wrong), 4c-redraw-with-buses.png.
 
 **Rule (T-5987, T-8421).** Where a bus runs along a rail line in the schematic, it is drawn beside it for the whole shared stretch, and it is one continuous line from its first stop to its last.
