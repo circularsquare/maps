@@ -1,5 +1,5 @@
 // T-3666: a game kept open for probes. `start` opens it once in a headless Chrome of its own (a background
-// process, one per Vite port, with one claim in the cores ledger for as long as it is open); each later command runs in that open game and
+// process, one per Vite port, with one claim in the cores ledger while awake); each later command runs in that open game and
 // answers with one line of JSON in a few seconds, waiting on conditions, never fixed times.
 //
 //   node trainworld/checks/play.mjs start <city|file.save> --port 6195 [--cores 3] [--mode sandbox] [--run] [--ready <seconds>]
@@ -8,7 +8,7 @@
 //   node trainworld/checks/play.mjs sim <read> ['<json arg>']                  or  sim '<page expression>'
 //   node trainworld/checks/play.mjs edits <file.json>
 //   node trainworld/checks/play.mjs reload [<city|file.save>] [--banner-task T-####] [--fresh] (restart hosted Vite)
-//   node trainworld/checks/play.mjs status | stop
+//   node trainworld/checks/play.mjs status | sleep | stop
 //
 // `--port` is your Vite's; leave it out when this tree has one game open. Quoting: from Git Bash the calls in
 // single quotes, JS strings inside in double ones; from PowerShell the other way round (it drops inner double
@@ -16,7 +16,10 @@
 // real save ~30 s); its trips are calculated after that (`do 'wait.final()'`, ~2 minutes for the real save on 3
 // cores). Past `--timeout` it says still loading, and the next command waits for the load. `--timeout` is at most
 // 170 s (a tool call is moved to the background at 180 s): a wait that times out is simply asked again. The game
-// stops by itself after `--idle` minutes unused (30). `--ready` sets the game's open wait independently of `--timeout`.
+// releases Chrome and its cores after 4 unused minutes if others wait. Reopen with `reload`.
+// Use `sleep` to give cores back until reload (unsaved edits are lost). `stop` ends the process.
+// After `--idle` minutes (30), hosted games sleep and standalone games exit.
+// `--ready` sets the game's open wait independently of `--timeout`.
 // At start and reload, a "since opening" banner requires --banner-task naming an open P1-P3 task.
 // One first seen on do, sim or edits without a task appears in saveFaults once and again at stop.
 // "Found later" fails every call until reload. To check whether the save already had that fault,
@@ -71,7 +74,7 @@ import { PLAY_DIR, alive, gameProcess, playStates } from './lib/play-state.mjs';
 import { randomBytes } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pinSelf, queuePlaces } from './cores.mjs';
+import { othersWaiting, pinSelf, queuePlaces } from './cores.mjs';
 import { blueprints, lineDrawn, placeStationEdit } from './lib/actions.mjs';
 import { SEE, STATE, newBanners, uncoveredBanners } from './lib/reads.mjs';
 import { setReadyWait } from './lib/ready.mjs';
@@ -261,11 +264,12 @@ async function client(cmd, { pos, opt }) {
     let places;
     for (const g of all) {
       let phase = g.owner === 'unknown' ? 'unknown' : g.phase;
+      if (phase === 'sleeping') phase += ` (${g.error})`;
       if (phase === 'waiting-core') {
         const place = (places ??= queuePlaces()).get(g.claim);
         phase = place ? `waiting for cores, place ${place}` : 'waiting for cores';
       }
-      console.log(`:${g.port} ${g.what} ${phase}, pid ${g.pid}, ${g.cores} cores, since ${new Date(g.startedAt).toLocaleTimeString()}, tree ${g.tree}`);
+      console.log(`:${g.port} ${g.what} ${phase}, pid ${g.pid}, ${g.phase === 'sleeping' ? 0 : g.cores} cores, since ${new Date(g.startedAt).toLocaleTimeString()}, tree ${g.tree}`);
     }
     if (!all.length) console.log('no games open');
     return;
@@ -287,7 +291,8 @@ async function client(cmd, { pos, opt }) {
   }
   const timeout = secs(opt, 60);
   let body;
-  if (cmd === 'do') {
+  if (cmd === 'sleep') body = {};
+  else if (cmd === 'do') {
     const code = opt.file ? readFileSync(opt.file, 'utf8') : pos[0];
     if (!code) fail("do wants the calls: do 'see.panel()'");
     body = { code };
@@ -323,15 +328,33 @@ function killChrome(profile) {
 
 // ---- the game process
 
-export function stopReason(conf, phase, lastUsed, isAlive = alive) {
+export function stopReason(conf, phase, lastUsed, { isAlive = alive, waiting, busy, held } = {}) {
   if (conf.host) {
-    if (!isAlive(conf.host.pid)) return 'hosted Vite exited';
-    if (phase === 'waiting-core') return null;
+    if (!isAlive(conf.host.pid)) return { exit: 'hosted Vite exited' };
+    if (phase !== 'ready') return null;
   }
-  return Date.now() - lastUsed > conf.idle * 60000 ? `unused for ${conf.idle} min` : null;
+  if (busy) return null;
+  const unused = Date.now() - lastUsed;
+  if (unused >= conf.idle * 60000) {
+    return conf.host ? { sleep: `closed after ${conf.idle} unused minutes` } : { exit: `unused for ${conf.idle} min` };
+  }
+  const limit = 4;
+  if (held && phase === 'ready' && unused >= limit * 60000 && waiting()) {
+    return { sleep: `closed after ${limit} unused minutes while others waited` };
+  }
+  return null;
 }
 
-export async function loadPage({ lease, save, close, open, conf, state, fetchFn }, reload) {
+export async function releaseGame({ save, closeBrowser, lease }, { sleep, failed }) {
+  await closeBrowser();
+  lease?.drop();
+  const phase = sleep ? 'sleeping' : 'failed';
+  const error = sleep ? `${sleep}; play.mjs reload opens it again` : failed;
+  save({ phase, error, profile: null });
+}
+
+export async function loadPage(page, reload) {
+  const { lease, save, close, open, conf, state, fetchFn } = page;
   if (reload?.fresh && (!conf.host || conf.port === 8800)) throw new Error('--fresh requires a hosted game');
   try {
     if (lease && !lease.held) {
@@ -346,9 +369,40 @@ export async function loadPage({ lease, save, close, open, conf, state, fetchFn 
     }
     return await open();
   } catch (e) {
-    save({ phase: 'failed', error: e.message.split('\n')[0] });
+    await page.onFailure?.();
+    await releaseGame(page, { failed: e.message.split('\n')[0] });
     throw e;
   }
+}
+
+export function playControl({ state, coreWait, execute, sleep, shutdown, saveFaults, isBusy }) {
+  let pending;
+  async function command(what, body) {
+    if (what === 'stop') {
+      setTimeout(() => shutdown(0), 50);
+      return { ok: true, saveFaults: [...saveFaults] };
+    }
+    if (what === 'sleep') {
+      if (pending || isBusy()) return { ok: false, error: 'game busy; try sleep again' };
+      if (state.phase !== 'sleeping') await sleep('closed on request');
+      return { ok: true, sleeping: state.error, saveFaults: [...saveFaults] };
+    }
+    if (what !== 'reload') return execute(what, body);
+
+    // The deadline belongs to this caller. Keep the queue position and the full reply for retries.
+    const { timeout = 60, ...options } = body;
+    const key = JSON.stringify(options);
+    if (pending && pending.key !== key) return { ok: false, error: 'a different reload is still running; check play.mjs status' };
+    pending ??= { key, result: execute(what, body).finally(() => { pending = null; }) };
+    let timer;
+    const wait = new Promise(resolve => {
+      timer = setTimeout(() => resolve({ ok: true, waiting: state.phase === 'waiting-core' ? coreWait : 'the game to load' }), timeout * 1000);
+    });
+    try { return await Promise.race([pending.result, wait]); }
+    finally { clearTimeout(timer); }
+  }
+  command.reloading = () => !!pending;
+  return command;
 }
 
 async function serve(conf) {
@@ -365,7 +419,7 @@ async function serve(conf) {
   let gamesOf = null, g = null, lastErr = 0, lastUsed = Date.now(), busy = null, loaded;
   const calls = { sim, editedAfter: null };
   const saveFaults = new Set();
-  const ready = new Promise((r) => { loaded = r; });
+  let ready = new Promise((r) => { loaded = r; });
   const [w, h] = (conf.size ?? '1400x900').split('x').map(Number);
 
   async function open(what, savePath, bannerTask = state.bannerTask) {
@@ -383,7 +437,16 @@ async function serve(conf) {
   }
 
   let stopping = false, closing;
-  const closeBrowser = () => closing ??= gamesOf?.close().catch((e) => log('close:', e.message));
+  async function closeBrowser() {
+    closing ??= gamesOf?.close().catch((e) => log('close:', e.message));
+    await closing;
+    gamesOf = g = closing = null;
+    calls.editedAfter = null;
+  }
+  function sleep(reason) {
+    ready = releaseGame({ save, closeBrowser, lease }, { sleep: reason });
+    return ready;
+  }
   async function shutdown(code = 0) {
     if (stopping) return;
     stopping = true;
@@ -393,6 +456,10 @@ async function serve(conf) {
     process.exit(code);
   }
 
+  const command = playControl({
+    state, coreWait, execute, sleep, shutdown, saveFaults,
+    isBusy: () => busy || closing || !['ready', 'failed', 'sleeping'].includes(state.phase),
+  });
   // the control port opens at once, so a command sent while loading waits for the load
   const server = createServer((req, res) => {
     let raw = '';
@@ -401,66 +468,88 @@ async function serve(conf) {
       const reply = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o, jsonable)); };
       if (req.headers['x-token'] !== state.token) { res.writeHead(403); res.end(); return; }
       lastUsed = Date.now();
+      res.once('finish', () => { lastUsed = Date.now(); });
       const what = req.url.slice(1);
       let body;
       try { body = JSON.parse(raw || '{}'); } catch { return reply({ ok: false, error: 'bad request' }); }
-      if (what === 'stop') { reply({ ok: true, saveFaults: [...saveFaults] }); setTimeout(() => shutdown(0), 50); return; }
-      const t0 = Date.now(), deadline = t0 + (body.timeout ?? 60) * 1000;
-      try {
-        await Promise.race([ready, timeoutAt(deadline, () => state.phase === 'waiting-core' ? coreWait : 'the game to load')]);
-      } catch (e) {
-        return reply({ ok: false, ms: Date.now() - t0, error: e.message });
-      }
-      // one call at a time: a later one waits for the earlier to end
-      while (busy) {
-        if (Date.now() > deadline) return reply({ ok: false, ms: Date.now() - t0, error: `busy: a ${busy.what} call started ${Math.round((Date.now() - busy.at) / 1000)} s ago is still running` });
-        await Promise.race([busy.p, new Promise((r) => setTimeout(r, 250))]);
-      }
-      if (state.phase === 'failed' && what !== 'reload') return reply({ ok: false, ms: Date.now() - t0, error: state.error });
-      let done;
-      const mine = { what, at: Date.now(), aimMoves: [], p: new Promise((r) => { done = r; }) };
-      busy = mine;
-      let out;
-      try {
-        const run = handle(what, body, deadline);
-        // A reload must finish replacing the page before another call can use it.
-        run.finally(() => { if (busy === mine) { busy = null; done(); } }).catch(() => {});
-        if (what !== 'reload') setTimeout(() => { if (busy === mine) { log(`${what}: still running 10 s past its timeout; the next call goes ahead`); busy = null; done(); } }, deadline - Date.now() + 10000);
-        out = { ok: true, ms: 0, result: await Promise.race([run, timeoutAt(deadline, () => `the ${what} call (its --timeout)`)]) };
-      } catch (e) {
-        out = { ok: false, ms: 0, error: String(e?.message ?? e).split('\n').slice(0, 3).join(' ') };
-        try {
-          out.status = await g.see.status().catch(() => undefined);
-          out.notes = (await g.see.notes()).map((n) => n.text);
-          const tags = await g.see.tags();
-          if (tags.length) out.tags = tags.map((t) => (t.bad ? '[bad] ' : '') + t.text);
-          const lastSound = (await g.state.bonks()).last;
-          if (lastSound) out.lastSound = lastSound;
-        } catch {}
-      }
-      out.ms = Date.now() - t0;
-      const errs = g?.pageErrors() ?? [];
-      if (errs.length > lastErr) { out.pageErrors = errs.slice(lastErr).map((s) => s.slice(0, 300)); lastErr = errs.length; }
-      const banners = g ? await g.checkInvariants() : [];
-      const fresh = [];
-      const inv = what === 'reload' ? uncoveredBanners(banners, state.bannerTask) : newBanners(banners, (text) => {
-        if (state.bannerTask) return;
-        const fault = `${state.what}: ${text}. No open task named for this fault. Include it in the report.`;
-        if (saveFaults.has(fault)) return;
-        saveFaults.add(fault);
-        fresh.push(fault);
-      });
-      // Keep warnings ahead of a long result that emit may truncate.
-      if (fresh.length) out = { saveFaults: fresh, ...out };
-      if (inv.length) {
-        const msg = `red invariant banner (${inv.length}): ${inv.join(' | ')}`;
-        const { ok: _ok, error: prevErr, ...rest } = out;
-        out = { ok: false, error: prevErr ? `${prevErr}; ${msg}` : msg, invariants: inv, ...rest };
-      }
-      if (mine.aimMoves.length) out.aimMoves = mine.aimMoves;
-      reply(out);
+      reply(await command(what, body));
     });
   });
+
+  async function execute(what, body) {
+    const t0 = Date.now(), deadline = t0 + (body.timeout ?? 60) * 1000;
+    try {
+      // A call ahead of us can start a new load while we wait for the old page.
+      for (;;) {
+        const before = ready;
+        const wait = busy?.p ?? before;
+        if (what === 'reload') await wait;
+        else await Promise.race([wait, timeoutAt(deadline, () => state.phase === 'waiting-core' ? coreWait : busy ? `the ${busy.what} call` : 'the game to load')]);
+        if (!busy && before === ready) break;
+      }
+    } catch (e) {
+      return { ok: false, ms: Date.now() - t0, error: e.message };
+    }
+    if (state.phase !== 'ready' && what !== 'reload') return { ok: false, ms: Date.now() - t0, error: state.error };
+    const mine = { what, aimMoves: [] };
+    let out;
+    try {
+      if (what === 'reload') {
+        const run = handle(what, body, deadline);
+        ready = run.catch(() => {});
+        out = { ok: true, result: await run };
+      } else {
+        let done;
+        mine.p = new Promise(r => { done = r; });
+        busy = mine;
+        const run = handle(what, body, deadline);
+        const finish = () => {
+          if (busy !== mine) return;
+          lastUsed = Date.now();
+          busy = null;
+          done();
+        };
+        run.finally(finish).catch(() => {});
+        setTimeout(() => {
+          if (busy === mine) log(`${what}: still running 10 s past its timeout; the next call goes ahead`);
+          finish();
+        }, deadline - Date.now() + 10000);
+        out = { ok: true, result: await Promise.race([run, timeoutAt(deadline, () => `the ${what} call (its --timeout)`)]) };
+      }
+    } catch (e) {
+      out = { ok: false, ms: 0, error: String(e?.message ?? e).split('\n').slice(0, 3).join(' ') };
+      try {
+        out.status = await g.see.status().catch(() => undefined);
+        out.notes = (await g.see.notes()).map((n) => n.text);
+        const tags = await g.see.tags();
+        if (tags.length) out.tags = tags.map((t) => (t.bad ? '[bad] ' : '') + t.text);
+        const lastSound = (await g.state.bonks()).last;
+        if (lastSound) out.lastSound = lastSound;
+      } catch {}
+    }
+    out.ms = Date.now() - t0;
+    const errs = g?.pageErrors() ?? [];
+    if (errs.length > lastErr) { out.pageErrors = errs.slice(lastErr).map((s) => s.slice(0, 300)); lastErr = errs.length; }
+    const banners = g ? await g.checkInvariants() : [];
+    const fresh = [];
+    const inv = what === 'reload' ? uncoveredBanners(banners, state.bannerTask) : newBanners(banners, (text) => {
+      if (state.bannerTask) return;
+      const fault = `${state.what}: ${text}. No open task named for this fault. Include it in the report.`;
+      if (saveFaults.has(fault)) return;
+      saveFaults.add(fault);
+      fresh.push(fault);
+    });
+    // Keep warnings ahead of a long result that emit may truncate.
+    if (fresh.length) out = { saveFaults: fresh, ...out };
+    if (inv.length) {
+      const msg = `red invariant banner (${inv.length}): ${inv.join(' | ')}`;
+      const { ok: _ok, error: prevErr, ...rest } = out;
+      out = { ok: false, error: prevErr ? `${prevErr}; ${msg}` : msg, invariants: inv, ...rest };
+    }
+    if (mine.aimMoves.length) out.aimMoves = mine.aimMoves;
+    return out;
+  }
+
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   save({ ctl: server.address().port });
 
@@ -485,15 +574,18 @@ async function serve(conf) {
   }
 
   setInterval(() => {
-    const reason = stopReason(conf, state.phase, lastUsed);
-    if (reason) { log(reason); shutdown(0); }
+    const reason = stopReason(conf, state.phase, lastUsed, {
+      busy: busy || closing || command.reloading(), held: lease?.held, waiting: () => othersWaiting(lease.name),
+    });
+    if (reason?.exit) { log(reason.exit); shutdown(0); }
+    if (reason?.sleep) { log(reason.sleep); sleep(reason.sleep); }
   }, 30000).unref();
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => shutdown(0));
 
   async function load(target, savePath, bannerTask, reload) {
     const t0 = Date.now();
     const loadS = await loadPage({
-      lease, save, conf, state,
+      lease, save, conf, state, closeBrowser, onFailure,
       async close() {
         await g?.close().catch(() => {});
         g = null;
@@ -513,16 +605,14 @@ async function serve(conf) {
     return loadS;
   }
 
+  async function onFailure() {
+    for (const p of gamesOf?.chrome?.ctx?.pages?.() ?? []) log('page', p.url(), JSON.stringify(await p.evaluate(() => ({ tw: !!window.tw, world: !!window.tw?.world?.value, tools: !!window.tw?.tools, demand: !!window.twDemand?.client, lastLoad: window.tw?.client?.lastLoad ?? null, lines: window.tw?.world?.value?.save?.lines?.length })).catch((x) => x.message)));
+  }
+
   try {
     await load(conf.what, conf.save);
   } catch (e) {
     log('failed:', e.message);
-    // After start times out, the worker may only connect after the failure. Keep the control
-    // port available until stop or idle expiry, without holding Chrome or a core.
-    for (const p of gamesOf?.chrome?.ctx?.pages?.() ?? []) log('page', p.url(), JSON.stringify(await p.evaluate(() => ({ tw: !!window.tw, world: !!window.tw?.world?.value, tools: !!window.tw?.tools, demand: !!window.twDemand?.client, lastLoad: window.tw?.client?.lastLoad ?? null, lines: window.tw?.world?.value?.save?.lines?.length })).catch((x) => x.message)));
-    await closeBrowser();
-    gamesOf = g = closing = null;
-    lease?.drop();
   } finally {
     loaded();
   }
@@ -700,7 +790,7 @@ if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === ME.toLowerCase
   if (cmd) pinSelf();
   if (cmd === 'serve') await serve(JSON.parse(rest[0]));
   else if (cmd === 'start') await start(parseArgs(rest));
-  else if (['do', 'sim', 'edits', 'reload', 'status', 'stop'].includes(cmd)) await client(cmd, parseArgs(rest));
+  else if (['do', 'sim', 'edits', 'reload', 'status', 'sleep', 'stop'].includes(cmd)) await client(cmd, parseArgs(rest));
   else {
     console.log(readFileSync(ME, 'utf8').split('\n').filter((l) => l.startsWith('//')).slice(0, 14).map((l) => l.slice(3)).join('\n'));
     process.exit(cmd ? 1 : 0);

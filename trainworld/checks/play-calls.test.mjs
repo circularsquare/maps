@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { loadPage, refreshDevServer, runDo, stopReason } from './play.mjs';
+import { loadPage, playControl, refreshDevServer, releaseGame, runDo, stopReason } from './play.mjs';
+import { othersWaiting, pythonExe } from './cores.mjs';
 import { freshMiddleware, restartHosted } from './dev-nowatch.mjs';
 import { ARTIFACTS } from './lib.mjs';
 import { actions } from './lib/actions.mjs';
@@ -305,9 +308,141 @@ test('shot moves the camera before settling when given at, skips camera without 
 test('a queued game can outwait its idle limit only while its hosted Vite lives', () => {
   const conf = { idle: 30, host: { pid: 42, port: 43210 } };
   const lastUsed = Date.now() - 31 * 60000;
-  assert.equal(stopReason(conf, 'waiting-core', lastUsed, pid => pid === 42), null);
-  assert.equal(stopReason(conf, 'waiting-core', lastUsed, () => false), 'hosted Vite exited');
-  assert.equal(stopReason(conf, 'ready', Date.now(), () => false), 'hosted Vite exited');
+  assert.equal(stopReason(conf, 'waiting-core', lastUsed, { isAlive: pid => pid === 42 }), null);
+  assert.equal(stopReason(conf, 'waiting-core', lastUsed, { isAlive: () => false }).exit, 'hosted Vite exited');
+  assert.equal(stopReason(conf, 'ready', Date.now(), { isAlive: () => false }).exit, 'hosted Vite exited');
+  assert.equal(stopReason(conf, 'sleeping', lastUsed, { isAlive: () => false }).exit, 'hosted Vite exited');
+  assert.equal(stopReason(conf, 'sleeping', lastUsed, { isAlive: () => true }), null);
+  assert.deepEqual(stopReason(conf, 'ready', lastUsed, { isAlive: () => true }), { sleep: 'closed after 30 unused minutes' });
+});
+
+test('only a ready, idle game holding cores checks for waiters after four minutes', t => {
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const check = (minutes, options = {}, phase = 'ready', idle = 30) =>
+    stopReason({ idle }, phase, now - minutes * 60000, { held: true, waiting: assert.fail, ...options });
+  assert.equal(check(3.99), null);
+  assert.equal(check(4, { held: false }), null);
+  assert.equal(check(4, {}, 'loading'), null);
+  assert.equal(check(31, { busy: true }), null);
+  assert.deepEqual(check(4, { waiting: () => true }), { sleep: 'closed after 4 unused minutes while others waited' });
+  assert.equal(check(29.99, { waiting: () => false }), null);
+  assert.deepEqual(check(30, {}, 'sleeping'), { exit: 'unused for 30 min' });
+  assert.deepEqual(check(30, { waiting: () => false }), { exit: 'unused for 30 min' });
+  assert.deepEqual(check(2, {}, 'ready', 2), { exit: 'unused for 2 min' });
+});
+
+function tempDir(t) {
+  const dir = mkdtempSync(resolve(tmpdir(), 't8445-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test('the queue counts only another live claimant', t => {
+  const dir = tempDir(t);
+  const env = process.env;
+  process.env = { ...env, TW_PYTHON: pythonExe(), TW_TEST_ROOT: dir };
+  t.after(() => { process.env = env; });
+  const write = rows => writeFileSync(resolve(dir, 'cores-waiting.json'), JSON.stringify(rows));
+  assert.equal(othersWaiting('mine'), false);
+  write([]);
+  assert.equal(othersWaiting('mine'), false);
+  const mine = { name: 'mine', pid: process.pid, t: Date.now() / 1000 };
+  write([mine, { name: 'gave up' }, { ...mine, name: 'stale', born: 1 }]);
+  assert.equal(othersWaiting('mine'), false);
+  write([mine]);
+  assert.equal(othersWaiting('another'), true);
+});
+
+test('a sleeping host keeps its control port and takes a new claim before reopening', async () => {
+  const events = [];
+  const state = { phase: 'ready', profile: 'chrome', ctl: 43211, token: 'mine' };
+  const conf = { port: 6150, host: { pid: 42 }, idle: 30 };
+  const page = {
+    conf, state, save: patch => Object.assign(state, patch),
+    lease: {
+      held: true,
+      drop() { events.push('drop'); this.held = false; },
+      take() { events.push('take'); this.held = true; },
+    },
+    closeBrowser() { events.push('close browser'); },
+    close() {},
+    async fetchFn(url, init) {
+      assert.equal(init.headers['x-play-token'], 'mine');
+      events.push('refresh');
+      return { ok: true, json: async () => ({ ok: true }) };
+    },
+    open() { events.push('open'); },
+  };
+  const action = stopReason(conf, state.phase, Date.now() - 4 * 60000, {
+    held: true, waiting: () => true, isAlive: () => true,
+  });
+  await releaseGame(page, action);
+  assert.equal(state.phase, 'sleeping');
+  assert.equal(state.ctl, 43211);
+  assert.equal(state.profile, null);
+  assert.equal(state.error, 'closed after 4 unused minutes while others waited; play.mjs reload opens it again');
+  assert.equal(page.lease.held, false);
+  await loadPage(page, {});
+  assert.deepEqual(events, ['close browser', 'drop', 'take', 'refresh', 'open']);
+  assert.equal(page.lease.held, true);
+  await assert.rejects(loadPage({ ...page, open() { throw new Error('failed open'); } }, {}), /failed open/);
+  assert.equal(state.phase, 'failed');
+  assert.equal(page.lease.held, false);
+  assert.deepEqual(events.slice(-2), ['close browser', 'drop']);
+});
+
+test('sleep releases the browser and claim while stop still shuts down a busy host', async t => {
+  const state = { phase: 'ready', ctl: 43211 };
+  const events = [];
+  const page = {
+    save: patch => Object.assign(state, patch),
+    closeBrowser: () => events.push('close'),
+    lease: { drop: () => events.push('drop') },
+  };
+  const command = playControl({
+    state, saveFaults: new Set(['fault']), isBusy: () => state.phase === 'waiting-core',
+    sleep: sleep => releaseGame(page, { sleep }), shutdown: code => events.push(['exit', code]),
+  });
+  assert.equal((await command('sleep')).sleeping, 'closed on request; play.mjs reload opens it again');
+  assert.equal(state.phase, 'sleeping');
+  assert.equal(state.ctl, 43211);
+  assert.deepEqual(events, ['close', 'drop']);
+  state.phase = 'waiting-core';
+  assert.equal((await command('sleep')).ok, false);
+  t.mock.method(globalThis, 'setTimeout', fn => fn());
+  assert.deepEqual(await command('stop'), { ok: true, saveFaults: ['fault'] });
+  assert.deepEqual(events, ['close', 'drop', ['exit', 0]]);
+});
+
+test('a timed-out reload keeps its core queue position and a retry joins the same load', async () => {
+  const state = { phase: 'sleeping', token: 'mine' };
+  const events = [];
+  let grant;
+  const claim = new Promise(resolve => { grant = resolve; });
+  const page = {
+    state, conf: { port: 6150, host: { pid: 42 } },
+    save: patch => Object.assign(state, patch),
+    lease: { take() { events.push('claim'); return claim; } },
+    close() {}, fetchFn: async () => ({ ok: true, json: async () => ({}) }),
+    open() { events.push('open'); return 'nyc'; },
+  };
+  const coreWait = '3 free cores from the ledger';
+  const command = playControl({
+    state, coreWait,
+    async execute(what, body) {
+      assert.equal(what, 'reload');
+      return { ok: true, result: await loadPage(page, body) };
+    },
+  });
+  assert.deepEqual(await command('reload', { timeout: 0 }), { ok: true, waiting: coreWait });
+  assert.equal(command.reloading(), true);
+  const retry = command('reload', { timeout: 60 });
+  assert.equal((await command('reload', { what: 'another' })).ok, false);
+  grant();
+  assert.deepEqual(await retry, { ok: true, result: 'nyc' });
+  assert.equal(command.reloading(), false);
+  assert.deepEqual(events, ['claim', 'open']);
 });
 
 test('fresh reload restarts only the hosted Vite between pages with the same claim', async () => {

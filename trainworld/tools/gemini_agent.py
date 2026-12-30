@@ -45,7 +45,7 @@ it lacked or didn't need, and the answer goes in the report under "Permissions";
 A game (T-4261, --game): agy and everything a tool call starts sit in a job object that is killed when the call ends, so an
 agent can't keep a Vite or a play.mjs game alive between calls. With --game the runner (outside that job) starts the tree's
 Vite (checks/dev-nowatch.mjs, a free port in 6100-6199) and `play.mjs start <game> --port P --idle <timeout>` before
-the session, tells the agent in its prompt (port; use play.mjs do|sim|edits|reload only), and in its finally (a failure or
+the session, tells the agent in its prompt (port; use play.mjs do|sim|edits|reload|status|sleep only), and in its finally (a failure or
 timeout too; `stop` does it after killing the runner) runs `play.mjs stop --port P` and ends the Vite's process tree, the
 pids and port recorded in state.json, nothing broader. If the game can't be opened the agent is told and works without.
 The runner dying hard leaves the game to its --idle stop. Quoted arguments pass the command rules (agy_session.ARG: "..."
@@ -283,7 +283,7 @@ def summary(sess, tree, minutes, undelivered=0, questions=None):
     return ", ".join(parts)
 
 
-GAME_TEXT = """- A game is open for you: {what}, paused, on :{port}, in a Vite and a headless Chrome that this run started outside your\n  tool calls and stops when you finish. Use only play.mjs do | sim | edits | reload | status, with calls in quotes (one game\n  in your tree, so --port is optional). Don't run play.mjs start, stop or serve, or your own Vite for it: a process you\n  start in a tool call ends with the call. For another city or save, or to pick up your latest edits, use play.mjs reload [<city|file.save>].\n  A full queue keeps your place. Check play.mjs status. For stale code or a failed load, restart your Vite and page with\n  node trainworld/checks/play.mjs reload --fresh. If the game fails, keep working and report what you could not check."""
+GAME_TEXT = """- A game is open for you: {what}, paused, on :{port}, in a Vite and a headless Chrome that this run started outside your\n  tool calls and stops when you finish. Use only play.mjs do | sim | edits | reload | status | sleep, with calls in quotes (one game\n  in your tree, so --port is optional). Don't run play.mjs start, stop or serve, or your own Vite for it: a process you\n  start in a tool call ends with the call. For another city or save, or to pick up your latest edits, use play.mjs reload [<city|file.save>].\n  Use play.mjs sleep to give cores back until reload. Unsaved edits are lost.\n  A full queue keeps your place. Check play.mjs status. For stale code or a failed load, restart your Vite and page with\n  node trainworld/checks/play.mjs reload --fresh. If the game fails, keep working and report what you could not check."""
 GAME_NONE = "- No game is open for you. A process you start in a tool call ends with the call, so play.mjs can't keep a game here."
 GAME_FAILED = "- A game could not be opened for you (" + "{err}" + "). Work without one and say so in your report."
 
