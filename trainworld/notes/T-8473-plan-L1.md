@@ -3,6 +3,8 @@
 Track lead, 2026-12-30. Design: `real-network-join-design.md` "The running side", option A. **Measured** = run today on master's WASM and the
 shipped saves (scripts at the end), **read** = from the code, **guess** = neither.
 
+**Check: passed with fixes** (`T-8473-check-L1.md`), all worked in below.
+
 ## The four answers
 1. **Yes: a stored direction per track is the one model, for joined networks and for T-8405.** Storing needs no new code: `Tracks::ways(their side)` written
    to the records, then `repair(our side)`, as reading a save already does. What is missing is in the readers.
@@ -27,8 +29,8 @@ shipped saves (scripts at the end), **read** = from the code, **guess** = neithe
 ## The model
 **Invariant: whatever asks "which side do trains keep to here" asks the track there, and the game's side only where no track answers.**
 One owner, in `tracks.rs` and `net/` beside `slot_way`:
-- `Tracks::laid_side() -> Option<bool>`: right where the leftmost track runs b to a and the rightmost a to b, left where the reverse. None for a
-  single, a track the player set (`TrackRec::set`), or any other pattern. All ways 0 (the common case) answers None at once.
+- `Tracks::laid_side(game) -> Option<bool>`: the game's side on two or more tracks with every way 0 (the common case, answered at once). Else right where the leftmost track runs b to a and the rightmost a to b, left where the reverse. None for a
+  single, a track the player set (`TrackRec::set`), or any other pattern.
 - `Network::side_of(e) -> bool`: `laid_side`, else the game's. A few compares, for hot reads.
 - `Network::side_near(e) -> bool`: `side_of` if the piece answers, else the first double reached along the track from its ends (through plain nodes
   and stations, at most 64 pieces, end b first), else the game's. Only for a click, never in a search or a hover loop.
@@ -45,16 +47,21 @@ No saved field, no new rule row: R55 ("2+ tracks keep their laid direction") and
 | `wasm/oneway.rs` 410 (`quad_ways`, `set_slot_way_with_auto` with way 0) | Automatic = the game's default | the default for `side_near(piece)`, read before the edit; one side for the whole traced stretch |
 | `addtrack.rs` `added_track_way` with one track (`crossings.rs` 141, 491), `passing.rs` 25 `passing_sides` | second track, passing loop: the game's side | `side_near(piece)` |
 | `wasm/platpic.rs` 454, `wasm/platforms.rs` 1829 | the drawn loop, the picture's two halves | `side_near`, so the picture shows what gets built |
+| `net/conns.rs` `pair_window` (the taper, `high`) | which side an odd extra track goes when track counts differ and no join is stored | `side_of` the wider piece |
 | `stations.rs` 228, 608 | where a two-way track or a new station's platforms go | `side_of`. 608 already searches by direction and only ties differ |
 | `passing.rs` 162 | a tie that can't occur on a double or quad | none |
-| `draw.rs` 711, `end_join.rs` 112 (new quad), `compile::span_slot`, `wasm/snapshot.rs`, `crossovers.rs`, `flip_right_hand` | new track on open ground, or both sides turned | none |
+| `quad_ways` as `draw.rs` 711 and `end_join.rs` 112 call it (a new quad), `links.rs` 1416 (`without`), `compile::span_slot`, `wasm/snapshot.rs`, `crossovers.rs`, `flip_right_hand` | new track on open ground, or both sides turned | none |
 
 App (one helper, `sideOf(edge, rightHand)` in `game/trackShare.ts`, same rule as `laid_side`, from the row's `ways` and `setSlots`):
 - `map/networkEdges.ts` `isApart` (read by `clockPatch.ts` 98 too): the app's own copy of `drawn_by_track`, splits every double that has `ways`. It must
   change in the same build as the sim's, or the track is drawn as two and its lines as one.
-- `game/blueprintPick.ts` `canMakeAuto`: a track nobody set on a double with a side of its own already is automatic, so no button.
-- `map/network.ts` `keep` becomes one value per station (its home piece's side), read by `platformCrowds.ts` 176 and `stationLife.ts` 133 (waiting riders;
-  this was T-8405's step 5) and by the rail stops' half dots: `stopMarkers.ts` 981, `LineInspector.tsx` 772 and 786, `RelatedStops.tsx` 202.
+- `game/blueprintPick.ts` `canMakeAuto`: a track nobody set on a double with a side of its own already is automatic, so no button: `sideOf` goes into
+  `defaultWayFor` in place of the game's side, for quads too.
+- `map/network.ts` `keep` becomes one value per station (its home piece's side), built and kept with `stationAxis` (`networkStations.ts`
+  `StationArrCache`, `networkTypes.ts`, `clockPost.ts` `SAME_FIELDS`), read by `platformCrowds.ts` 176 and `stationLife.ts` 133 (waiting riders;
+  this was T-8405's step 5).
+- The rail stops' half dots (`stopMarkers.ts` 981, `LineInspector.tsx` 772 and 786, `RelatedStops.tsx` 202) read the game state, not the map's buffers:
+  one helper `stationSide(world, id)` beside `sideOf`, from the station's home edge. The map's `keep` is filled by the same helper.
 - `trackWay` and its callers already read `ways` first. Ferry dots keep the game's side; buses have their own (`busRightHand`).
 - Left as it is: `stationSide.ts`, which side a one-track station's platform is drawn on. Looks only, and either side is true.
 
@@ -79,7 +86,7 @@ No derived state. `side_of` is a few compares on a piece already at hand. `side_
 - `trainworld/sim/src/track/platgoal.rs#running_rank`
 - `trainworld/sim/src/track/addtrack.rs#added_track_way`
 - `trainworld/sim/src/track/passing.rs#passing_sides`
-- `trainworld/sim/src/track/net/conns.rs#side_of#side_near#clicked_window#bundle_pick`
+- `trainworld/sim/src/track/net/conns.rs#side_of#side_near#clicked_window#bundle_pick#pair_window`
 - `trainworld/sim/src/track/net/stations.rs#platform_one_way#anchor_laid_on`
 - `trainworld/sim/src/track/wasm/oneway.rs#oneway_plan`
 - `trainworld/sim/src/track/wasm/draw.rs#quad_ways`
@@ -89,6 +96,7 @@ No derived state. `side_of` is a few compares on a piece already at hand. `side_
 - `trainworld/sim/src/track/wasm/platpic.rs`, `trainworld/sim/src/track/wasm/platforms.rs`
 - `trainworld/app/src/game/trackShare.ts#sideOf`, `trainworld/app/src/game/blueprintPick.ts#canMakeAuto`
 - `trainworld/app/src/map/networkEdges.ts#isApart`
+- `trainworld/app/src/map/networkStations.ts`, `trainworld/app/src/map/networkTypes.ts`, `trainworld/app/src/workers/clockPost.ts`, `trainworld/app/src/game/trackShare.test.ts`
 - `trainworld/app/src/map/network.ts`, `trainworld/app/src/map/platformCrowds.ts`, `trainworld/app/src/map/stationLife.ts`, `trainworld/app/src/map/stopMarkers.ts`
 - `trainworld/app/src/ui/inspector/LineInspector.tsx`, `trainworld/app/src/ui/inspector/RelatedStops.tsx`
 - `trainworld/docs/world.md` "Running side" (it still says the sim reads the side only in `compile.rs` and `ways.rs`), `trainworld/docs/track-and-service.md` "One track of a double"
@@ -98,13 +106,14 @@ No derived state. `side_of` is a few compares on a piece already at hand. `side_
 - The comment at `Tracks::own_ways` that says keeping to a side would put trains on the wrong track.
 
 ## Tests
-One test, `t8473_stored_sides_answer_everywhere`, in `wasm/flip_tests.rs`; it extends `t3297_flip_keeps_a_flyover_grade_separated` (its `flyover_game` network) and is named on
-R55's row, so no unnamed test is added. The network laid the game's way (double, quad, a single between doubles, a branch), saved, the side byte turned over, loaded:
+No new test: R12, R55 and R68 each have their five. Extend `t3297_flip_keeps_a_flyover_grade_separated` in `wasm/flip_tests.rs` in place (its `flyover_game`,
+plus a quad and a single between doubles laid the game's way): saved, the side byte turned over, loaded:
 a. every line has the same path, round trip, trains and row pairs; b. Automatic changes nothing and breaks nothing; c. the single doubled, and a passing
-loop on it, run on the side of the doubles it joins; d. a flyover lays the same legs up; e. a double the player turned still gets the game's side
-back with Automatic. a's path and trains and e pass on master today; the rest should fail there.
-At landing, by name: `fresh.mjs` on all 61 with `WASM=<tree>` (two halves side by side, about 6 minutes), `act.mjs bru`: 0 broken. Add the row pairs to `state` first.
-One picture: `turned` Singapore opened in the game at zoom 15, beside the shipped one: no difference to see.
+loop on it, run on the side of the doubles it joins; d. a flyover lays the same legs up; e. a double the player turned gets back,
+with Automatic, the side of the doubles it connects to, and the game's side where it stands alone. a's path and trains and the second half of e pass on master today; the rest should fail there.
+`trackShare.test.ts`: `sideOf` for a double, both quad orders, a set track, no ways. At landing, by name, the orchestrator's (a worker can't run scratch scripts): `fresh.mjs` on all 61 with `WASM=<tree>` (two halves side by side, about 6 minutes), `act.mjs bru`: 0 broken. Add the row pairs to `state` first.
+One picture, the builder's: `artifacts/trainworld/scratch/track-lead/sides/sin-turned.save` (Singapore with its directions stored, right-hand game, ready made)
+opened with `play.mjs start` at zoom 15, beside `trainworld/data/packs/real/sin.save`: no difference to see. If it doesn't open or show in 2 runs, stop and report.
 **Stop and ask me** if a running line on the player saves changes path or trains, or if a pair on stored directions puts a train on the wrong rail.
 
 Builder: Opus or Astra, 60 to 90 minutes (the design guessed 40 to 60, before the edits and drawing). Order: after T-8472, before `add_network` (landing 2 can be built
