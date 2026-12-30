@@ -65,6 +65,20 @@ fn tram_between_rail() -> (TrackApi, [u32; 3]) {
     (a, st)
 }
 
+fn t8203_edit_view_keeps_the_pick_before_a_line_has_a_path() {
+    let (mut a, st) = tram_between_rail();
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &st[..1], 2, 1, 0, 0, 0, "Train".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_type(id, TrainType::Metro as u8), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let from = net.edit_from(id);
+    let mut d = net.line_data(id).unwrap();
+    assert!(d.path.is_empty());
+    assert_eq!(from.see_stops(net, d.circuit.runs(), &d.stops, &d.circuit, d.pick).pick, TrainType::Metro);
+    d.pick = TrainType::Intercity;
+    assert_eq!(from.see(net, &d).pick, TrainType::Intercity);
+}
+
 /// T-3889: a tram line runs from a tram stop onto rail track to a rail station, at its 75 km/h
 /// there, with tram cars from the tram fleet; a train line between the two rail stations, which only
 /// tram track joins, is refused, saying why, until it stops at the tram stop (a tram line then). A line keeps the type
@@ -153,6 +167,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert_eq!(a.add_stop(metro, st[1]), 0, "{}", a.issues());
     assert_eq!((a.w.net.line_pick[metro as usize], a.w.net.line_type(metro)), (TrainType::Train, TrainType::Tram));
 
+    t8203_edit_view_keeps_the_pick_before_a_line_has_a_path();
     a_tram_line_from_an_old_save_turns_in_two_minutes();
 }
 

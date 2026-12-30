@@ -456,7 +456,7 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
         let cand0 = with_via(d, places[0]);
         let view0 = from.see(net, &cand0);
         if view0.view != crate::track::net::View::AsBuilt {
-            let as_built = crate::track::net::LineView { view: crate::track::net::View::AsBuilt, own: view0.own };
+            let as_built = crate::track::net::LineView { view: crate::track::net::View::AsBuilt, ..view0 };
             for &p in places {
                 let cand = with_via(d, p);
                 if let Some(cy) = route_via_cand(net, id, &cand, false, f64::INFINITY, as_built) {

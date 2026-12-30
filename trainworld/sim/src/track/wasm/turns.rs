@@ -57,15 +57,15 @@ impl Laid {
 
     /// The track the edited line `d` is routed on once the crossovers laid so far are there.
     pub(in crate::track::wasm) fn see(&self, net: &Network, d: &LineData) -> LineView<'_> {
-        self.with_laid(self.from.see(net, d).view)
+        LineView { own: [&self.from.own, &self.singles], ..self.from.see(net, d) }
     }
 
     fn with_laid(&self, view: View) -> LineView<'_> {
-        LineView { view, own: [&self.from.own, &self.singles] }
+        LineView { own: [&self.from.own, &self.singles], ..self.line_view(view) }
     }
 
     fn line_view(&self, view: View) -> LineView<'_> {
-        LineView { view, own: [&self.from.own, &[]] }
+        LineView { own: [&self.from.own, &[]], ..view.into() }
     }
 
     pub(in crate::track::wasm) fn mark(&self) -> [usize; 8] {
@@ -1434,7 +1434,7 @@ impl TrackApi {
         let net = &self.w.net;
         let own = net.edit_from(l).own;
         let way = |planned_crossovers: bool, as_built: &[u32]| {
-            let view = LineView { view: View { planned_crossovers, ..view }, own: [&own, as_built] };
+            let view = LineView { own: [&own, as_built], ..View { planned_crossovers, ..view }.into() };
             CycleInput::line(net, l, view).and_then(|inp| net.route_cycle(&inp.runs())).filter(|cy| !cy.past)
         };
         let mut out: Vec<u32> = vec![];

@@ -300,7 +300,7 @@ fn price_slots(
                 let view = from.see(net, ld);
                 #[cfg(test)]
                 if check_price && !bounded && from.running && view.view != crate::track::net::View::AsBuilt {
-                    let as_built = crate::track::net::LineView { view: crate::track::net::View::AsBuilt, own: view.own };
+                    let as_built = crate::track::net::LineView { view: crate::track::net::View::AsBuilt, ..view };
                     let (found, ..) = route_base(net, id, std::borrow::Cow::Borrowed(place.routed()), as_built, f64::INFINITY, f64::INFINITY);
                     if let Ok((_, trip)) = found {
                         assert!(trip.past, "picks_built refused a built stop trip on line {id}");

@@ -2,7 +2,7 @@
 
 use super::platforms::RouteMemo;
 use super::slot_price::Price;
-use super::{LineData, Network, PathEntry, TrackApi, TrackWorld, XO_TIE_S};
+use super::{LineData, Network, PathEntry, TrackApi, TrackWorld, TrainType, XO_TIE_S};
 use crate::track::runs::{autofill_in, exact_closed, one_way_by_track, reversed_order, PathHint, Runs};
 use crate::track::net::{path_edge, with_part, Circuit, LineView, RouteCost, TurnCosts, View};
 use crate::track::runs::{stand_at, RunStop};
@@ -69,8 +69,9 @@ impl HopTable {
 
     fn prepare_with<'a>(w: &'a mut TrackWorld, line: u32, stops: &[u32], limit: f64, turns: TurnCosts, view: LineView) -> &'a mut Self {
         let net = &w.net;
-        let key = (line, net.stops_tram(stops), turns, view.view, view.own.concat());
-        let tram = key.1;
+        let pick = if net.line_ok(line) { net.line_pick[line as usize] } else { view.pick };
+        let tram = net.run_type([stops, &[]], pick) == TrainType::Tram;
+        let key = (line, tram, turns, view.view, view.own.concat());
         if w.order_table.as_ref().is_none_or(|t| t.key != key) {
             w.order_table = Some(Box::new(Self {
                 key, stations: HashSet::new(), times: HashMap::new(), turns: HashMap::new(),
@@ -144,7 +145,7 @@ impl HopTable {
         #[cfg(test)]
         { self.searches += 1; }
         let tram = self.key.1;
-        let view = LineView { view: self.key.3, own: [&self.key.4, &[]] };
+        let view = LineView { view: self.key.3, pick: TrainType::Train, own: [&self.key.4, &[]] };
         let waits = |p| net.waits_on(view, p);
         let mut queue = BinaryHeap::new();
         let mut seen = HashSet::new();
@@ -704,7 +705,7 @@ fn find_one_way_places(net: &Network, id: u32, d: &LineData, station: u32, auto_
     stops_set.insert(station);
     let mut all_stops = d.stops.clone();
     all_stops.push(station);
-    let tram = net.stops_tram(&all_stops);
+    let tram = net.run_type([&all_stops, &[]], d.pick) == TrainType::Tram;
     let turns = net.stands_on(id, [&all_stops, &[]]).into();
     let mut table = HopTable {
         key: (id, tram, turns, view.view, view.own.concat()),

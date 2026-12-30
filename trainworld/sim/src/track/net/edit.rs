@@ -128,11 +128,6 @@ impl Network {
     pub fn tram_stop(&self, n: u32) -> bool {
         self.stop_family(n) == 1
     }
-    /// T-3889: stops with a tram stop among them: a tram line's, which may run on any track; a
-    /// train line's run on rail track only.
-    pub fn stops_tram(&self, stops: &[u32]) -> bool {
-        self.stops_family(stops) == 1
-    }
     /// Whether a path runs on tram track anywhere.
     pub fn path_tram(&self, path: &[PathEntry]) -> bool {
         path.iter().any(|&p| self.edge_tram(path_edge(p)))
@@ -165,7 +160,7 @@ impl Network {
     /// Whether a line runs trams: any of its stops is a tram stop (T-3889; a line without one runs
     /// on rail track only, so its route never uses tram track).
     pub fn line_tram(&self, l: u32) -> bool {
-        self.stops_tram(self.line_stops(l))
+        self.run_type([self.line_stops(l), &[]], self.line_pick[l as usize]) == TrainType::Tram
     }
     pub(crate) fn line_holds_track(&self, l: u32) -> bool {
         !self.is_bus(l) && self.line_type(l).spec().holds_track
@@ -180,7 +175,7 @@ impl Network {
     }
 
     /// Use the listed stops where available. A platform serving one can be on a different kind of track.
-    pub(super) fn run_type(&self, runs: [&[u32]; 2], pick: TrainType) -> TrainType {
+    pub(in crate::track) fn run_type(&self, runs: [&[u32]; 2], pick: TrainType) -> TrainType {
         TrainType::of_line(self.stops_family(runs[0]).max(self.stops_family(runs[1])), pick)
     }
 
@@ -557,7 +552,7 @@ impl Network {
         if let Some(d) = &mut data {
             if d.bus.is_none() && d.ferry.is_none() {
                 // Populate `runs` via `autofill` if a legacy test/builder sets `stops` without touching `runs`.
-                let hint = crate::track::runs::PathHint::Search(super::View::Planned.into());
+                let hint = crate::track::runs::PathHint::Search(super::View::Planned.with_pick(d.pick));
                 if old.is_none() && !d.stops.is_empty() {
                     let empty = d.circuit.runs()[0].is_empty() && d.circuit.runs()[1].is_empty();
                     let stale_clone = !d.exact
