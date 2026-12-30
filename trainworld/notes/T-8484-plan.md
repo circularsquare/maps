@@ -113,9 +113,10 @@ They become the Production files when landing 1 is in.
 - `trainworld/wiki/read/line-capacity.md`
 
 ## Production files
-Landing 1 only.
-- `trainworld/sim/src/track/net/service.rs#weekend_places_by`
-- `trainworld/sim/src/track/world/settle.rs#stale_weekend_lines`
-- `trainworld/sim/src/track/wasm/t1071_tests.rs`
-- `trainworld/docs/track-and-service.md`
+Landing 2 only (landing 1 is in tree t8484).
+- `trainworld/app/src/ui/inspector/schedule.tsx#rowLimit#ScheduleCells`
+- `trainworld/app/src/ui/widgets.tsx#Stepper`
+- `trainworld/app/src/ui/style-inspector.css`
+- `trainworld/docs/ui-inspectors.md`
+- `trainworld/DECISIONS.md`
 - `trainworld/changelog/next.json`
