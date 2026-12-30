@@ -1092,7 +1092,11 @@ impl TrackApi {
         out.load_repair = true;
         let view = View::of_built(self.w.was_built(l));
         if let Some((built, mid)) = lay {
-            let _ = self.lay_line(l, built, mid, false, true, view, out, None);
+            // (all of it: a crossover can only be told unused once the line runs)
+            self.lay_used(l, built, out, |api, out, _| {
+                let _ = api.lay_line(l, built, mid, false, true, view, out, None);
+                api.runs_join(l)
+            });
         } else {
             self.write_cycle_runs(l, true, view, out, &mut None);
         }
@@ -1377,9 +1381,12 @@ impl TrackApi {
                 }
             } else {
                 let force = self.rests_on_unbuilt(line);
-                let _ = self.lay_line(line, built, MidRun::UntilClosed, false, force, view, laid, None);
+                let closes = self.lay_used(line, built, laid, |api, laid, again| {
+                    let _ = api.lay_line(line, built, MidRun::UntilClosed, false, force || again, view, laid, None);
+                    api.runs_join(line)
+                });
                 // A broken line must not leave a partial set of crossovers behind.
-                if !self.runs_join(line) {
+                if !closes {
                     self.unlay_to(laid, mark);
                 }
             }
