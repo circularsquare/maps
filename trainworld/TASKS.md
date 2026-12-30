@@ -391,7 +391,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8320 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
-- T-8329 [P3] {L:track-drawing} {waits:cloud builder A builds it} A one-way single starts from the rail its ring marks
+- T-8329 [P3] {L:track-drawing} {waits:in its review} A one-way single starts from the rail its ring marks
   - Context: Older fault, found again 12-29: a single track with a direction set, started from a double, can begin on the other rail than the one its ring marks.
   - Goal: The new track starts on the rail the ring shows, in both directions
 - T-8333 [P2] {L:edit-speed} Small changes no longer go through the whole network
@@ -424,7 +424,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8362 [P2] {L:edit-speed} Asking a price no longer prices every station again (taking, 2026-12-29, agent t8362)
   - Context: From T-8333. Each price question adds up the whole network twice and prices every station anew: on the big save a station hover costs 3,297M instructions, a track hover 24M; blueprint prices took 89 s of the clock worker in Anita's recording. After T-8334.
   - Goal: Price questions use the station prices real edits charge from, equal to the bit
-- T-8365 [P3] {L:track-rework} {waits:cloud builder A builds it} Opening check accepts old platforms that fill their piece
+- T-8365 [P3] {L:track-rework} {waits:in its review} Opening check accepts old platforms that fill their piece
   - Context: Track lead 12-29 (notes/T-8365.md): the rails stay as they are. Two stations in one of 55 saves, and today's game refuses to lay such a station. A smooth curve would move built track on opening. Left: the red banner in our own checks on player-big, which players never see.
   - Goal: player-big opens without the I8 banner, and Boston's three places are still reported
 - T-8366 [P4] {L:track-rework} {waits:T-8362 on master, same files} Waypoints stay put when their track is reshaped
