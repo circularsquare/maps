@@ -8,12 +8,13 @@ Scripts in `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t8454/`: `
 2. **One owner.** `TrackApi::line_trips` (`wasm/service.rs`) reads `Stored` when `net.daily_of(line)` is set, else `Ran`. That covers the table, chart, other lines, group view and meeting marks (`TrainTable.tsx`, `MareyChart.tsx`) with no app change; `bridge.ts` (checks) follows. Map trains, riders and money call `Service` directly and don't change.
 3. **Exact match.** One `DailySchedule::find(row, run, sec)` (binary search) replaces all three 2 s searches: `remove_daily_train`, `moved_daily`, the Exact branch of `move_op`. Safe: typed, stepped and dragged times are whole seconds, and 11,805 departures on 29 Exact lines in three saves were each exactly a stored one (`whole.mjs`).
 4. **One way to move.** The Exact branch leaves `move_op`. `TrackApi::move_train` on an Exact line works out the day kind (`row_at(dep)` with own weekends, else weekdays) and the second, and calls `moved_daily`, now `Result<DailySchedule, Issue>`. `moved_daily_fleet` still answers empty on a refusal. `move_refusal` is empty on an Exact line, so the worker sends the issue.
-5. **Reasons.** New `Issue::DailyTaken { line, sec }` (kind `DailyTaken:<local second>`), `DailyFull { line }`, `DailyGone { line }`. Add: full, then taken. Move: gone, then taken. Remove: gone. `LineSchedule` stays for what the app never sends, with the general text; short periods and t8314's stop times are among them, as their boxes refuse first. `trainMove.ts` `send`: a refused Exact step calls `say(refusalText(op, a.issues), true)`, which knocks itself; Simple keeps its hover and knock. `issues.ts` takes the vehicle from `buys`. `exactTimeText`'s formatting moves to `game/format.ts` for both.
+5. **Reasons.** New `Issue::DailyTaken { line, sec }` (kind `DailyTaken:<local second>`), `DailyFull { line }`, `DailyGone { line }`. Add: full, then taken. Move: gone, then taken. Remove: gone. `LineSchedule` stays for what the app never sends, with the general text; short periods and t8314's stop times are among them, as their boxes refuse first. `trainMove.ts` `send` passes `quiet = !m.exact` to `edit(...)`, so a refused Exact step says its reason the usual way; Simple keeps its hover and knock. `issues.ts` takes the vehicle from `buys`: `editTraits.ts` `moveTrain` becomes `{ ...SERVICE, ...TRAINS }`, or a tram would be called a train. `exactTimeText`'s formatting moves to `game/format.ts` for both.
 6. **No change, no sound.** Each `return 0` for "nothing changed" in the Exact setters and `move_train` becomes `self.noop()`; their cases in `clockEdits.ts` answer `noop: r === 0 && a.last_noop()`. `noop` goes on the `edited` message and `EditAnswer`, and `afterEditSound` returns on it. Simple's setters are left: their boxes hold a pending value.
 7. **Count hover:** `ExactControls` passes `type.tip` to its Stepper when the counts differ. Equal: as now.
-8. **Recording:** refused edits are in it, without the reason. `clockClient.ts:961` adds the first 3 `issues` to a refused `clock-answer`; `diag_report.mjs` prints `refused: <kinds>` under that edit.
+8. **Add tram, on the timetable too.** While the button is armed ("Click chart to place"), a click on the timetable's time area silently picks a train. It adds the tram at that time instead, by the formula `TrainTable.tsx` already has for the chart's scale; the button's text stays.
+9. **Recording:** refused edits are in it, without the reason. `clockClient.ts:961` adds the first 3 `issues` to a refused `clock-answer`; `diag_report.mjs` prints `refused: <kinds>` under that edit.
 
-**Strings** (each with "train" for trains, and a `context.json` note). Removed: `issues.lineSchedule` "Trains per hour cannot be negative." New: `issues.scheduleChange` "That schedule change didn't work." `issues.dailyTaken` "A tram already leaves at {time}." `issues.dailyFull` "Can't add more than 1,440 trams each way per day." `issues.dailyGone` "That tram is not in the timetable any more." `schedulePanel.dailyEachWay` "243 trams per day one way, 241 the other way" (Anita's words, singular for 1). Changelog: one bug item.
+**Strings** (each with "train" for trains, and a `context.json` note). Removed, in `en.json` and in every other language's messages and sources files (`checks/i18n.mjs` faults on leftovers): `issues.lineSchedule` "Trains per hour cannot be negative." New: `issues.scheduleChange` "That schedule change didn't work." `issues.dailyTaken` "A tram already leaves at {time}." `issues.dailyFull` "Can't add more than 1,440 trams each way per day." `issues.dailyGone` "That tram is not in the timetable any more." `schedulePanel.dailyEachWay` "243 trams per day one way, 241 the other way" (Anita's words, singular for 1). Changelog: one bug item.
 **What can go wrong for a player**
 - Past hours show the timetable, not what ran. A Simple line drawn beside it still shows what ran, so a meeting marked in past hours can be with a train that ran differently. Accepted. A new stop time shows on past hours too.
 - Just switched from Simple: departures no train could make stop being drawn. Right.
@@ -22,7 +23,7 @@ Scripts in `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t8454/`: `
 - Unseen edits bought trams (needed went 2 to 5 in her last session). Nothing to convert: those timetables are valid, and the trams are now drawn and can be removed.
 - The station timetable window still shows past hours as they ran. It has no edits. Left alone.
 
-**Tests.** Rust, `wasm/move_tests.rs`: an Exact line at 12:19; on a train that left an hour ago +1 min twice and remove, then add one, drag it, remove it. Each answers 0, and after each `line_trips` over the day equals `line_daily_deps`, both ways; again with own weekends. (Today it fails at the second +1.) Trips on the map for trains already running are unchanged; each new issue once; a move to the same time is `last_noop`. `buildSound.test.ts`: a `noop` answer is silent. `agent_cargo.py test`, typecheck, `checks/i18n.mjs`, one game run on `Downloads/trainsworld-hong-kong-day-18.save` with a screenshot. A test that relied on the 2 s is reported, not loosened. Track rules: no row touched.
+**Tests.** Rust, `wasm/move_tests.rs`: an Exact line at 12:19; on a train that left an hour ago +1 min twice and remove, then add one, drag it, remove it. Each answers 0, and after each `line_trips` over the day equals `line_daily_deps`, both ways; again with own weekends. (Today it fails at the second +1.) Trips on the map for trains already running are unchanged; each new issue once; a move to the same time is `last_noop`. `buildSound.test.ts`: a `noop` answer is silent. `agent_cargo.py test`, typecheck, `checks/i18n.mjs`, one game run on `Downloads/trainsworld-hong-kong-day-18.save` with a screenshot. The new tests cite `track-and-service.md` "Exact daily trains" and the schedule part of `ui-windows.md`. A test that relied on the 2 s is reported, not loosened. Track rules: no row touched.
 ## Production files
 - `trainworld/sim/src/track/service.rs`
 - `trainworld/sim/src/track/daily.rs`
@@ -38,13 +39,45 @@ Scripts in `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t8454/`: `
 - `trainworld/app/src/workers/protocolState.ts`
 - `trainworld/app/src/game/trainMove.ts`
 - `trainworld/app/src/game/issues.ts`
+- `trainworld/app/src/game/editTraits.ts`
 - `trainworld/app/src/game/format.ts`
 - `trainworld/app/src/map/buildSound.ts`
 - `trainworld/app/src/map/buildSound.test.ts`
 - `trainworld/app/src/ui/inspector/TrainMove.tsx`
 - `trainworld/app/src/ui/inspector/SchedulePanel.tsx`
+- `trainworld/app/src/ui/inspector/TrainTable.tsx`
 - `trainworld/app/src/i18n/messages/en.json`
 - `trainworld/app/src/i18n/context.json`
+- `trainworld/app/src/i18n/messages/ar.json`
+- `trainworld/app/src/i18n/messages/ca.json`
+- `trainworld/app/src/i18n/messages/de.json`
+- `trainworld/app/src/i18n/messages/es.json`
+- `trainworld/app/src/i18n/messages/fr.json`
+- `trainworld/app/src/i18n/messages/id.json`
+- `trainworld/app/src/i18n/messages/it.json`
+- `trainworld/app/src/i18n/messages/ja.json`
+- `trainworld/app/src/i18n/messages/ko.json`
+- `trainworld/app/src/i18n/messages/pl.json`
+- `trainworld/app/src/i18n/messages/pt.json`
+- `trainworld/app/src/i18n/messages/ru.json`
+- `trainworld/app/src/i18n/messages/tr.json`
+- `trainworld/app/src/i18n/messages/zh-Hans.json`
+- `trainworld/app/src/i18n/messages/zh-TW.json`
+- `trainworld/app/src/i18n/sources/ar.json`
+- `trainworld/app/src/i18n/sources/ca.json`
+- `trainworld/app/src/i18n/sources/de.json`
+- `trainworld/app/src/i18n/sources/es.json`
+- `trainworld/app/src/i18n/sources/fr.json`
+- `trainworld/app/src/i18n/sources/id.json`
+- `trainworld/app/src/i18n/sources/it.json`
+- `trainworld/app/src/i18n/sources/ja.json`
+- `trainworld/app/src/i18n/sources/ko.json`
+- `trainworld/app/src/i18n/sources/pl.json`
+- `trainworld/app/src/i18n/sources/pt.json`
+- `trainworld/app/src/i18n/sources/ru.json`
+- `trainworld/app/src/i18n/sources/tr.json`
+- `trainworld/app/src/i18n/sources/zh-Hans.json`
+- `trainworld/app/src/i18n/sources/zh-TW.json`
 - `trainworld/tools/diag_report.mjs`
 - `trainworld/docs/track-and-service.md`
 - `trainworld/docs/ui-windows.md`
