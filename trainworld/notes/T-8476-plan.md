@@ -1,5 +1,37 @@
 # T-8476: a station on other tracks doesn't stop trains turning back
 
+**Mend after the Opus review, 12-30 (track lead, to t8476).** Finding 1 is right, checked in the tree's code: `station_ends_walk` asks whether the *station* is
+built, so platforms only planned on a built West end the walk at once and a running line loses its turn before Construct. That breaks R33 ("a built line keeps its
+route until they are constructed"). R14 and R121 keep their words. The rule: **on built track a station ends the walk only where its platform for that track is
+constructed. A planned platform is to that track what an unbuilt station is: it offers its own turn, is marked, and the walk goes on.**
+
+1. One question per track, taken out of `waits_on_stop` (`net/cycle.rs` 1769), which already asks it: does a stop at station `n`, side, track `t` wait for
+   Construct: `!station_built(n) || has_blueprint_platforms(n) && stop_point_as(n, side, t, true).is_none()`. `waits_on_stop` calls it with its `entry_track`,
+   `stubturn.rs` `station_ends_walk(p)` with **`key_track`**: `!entry_built(p) || !that`. Don't call `waits_on_stop` itself from the walk: for a track run against its
+   way `entry_track` reads the stored turns, which this walk is still making. `at_station`, `stub_end`, the `Passed::Station` mark and `wasm/reach.rs` follow, and it
+   agrees with `stops_all_stubs`. `stop_point_as(.., true)` alone is not enough: platforms of a wholly unbuilt station don't carry the blueprint flag.
+2. `wasm/links.rs` `turned_past`: a station op also counts where the station is built already and the op lays one of its planned platforms: a platform that is
+   `face_blueprint` in the network and, on the same piece and key, no longer is in `d`. Not every op on a station that has planned platforms. Same `Passed::Station(node)`.
+3. `wasm/platpic.rs`: platforms can also be added from the station panel (`add_station_platform`, and `move_platform` through `run_station_platform_edit` in
+   `onetrack.rs`), and that way never plans the crossover the line will need. Seen on master with a planned West: added by a click, a crossover is planned at 308 to
+   366 m and Construct keeps the line; added in the panel, none is planned and Construct breaks the line (`LinePath`). Commit both through `commit_station_relay`
+   with the home piece as `touched`, as `stations.rs` 851 does; the charged ones keep their `commit`.
+
+*Test (f), in the same Rust test.* `manual(Some(750.0))`: West built on the other pair, the line running and turning at the drawn crossover at 1100. Then
+`set_auto_crossovers(true)` and `auto_turnbacks = true`. Once with the platforms added by `place(&mut a, 750.0, -14.0, "West")` (it joins the built West: same node), once with
+`add_station_platform` on the keys of slots 2 and 3:
+- planned: `has_blueprint_platforms(west)`, the line is constructed, not broken, `check_line` is ok, and one more crossover is planned, between East and West;
+- constructed with `a.construct(&[], &[west])`, not `construct_all`, which builds every crossover anyway and would not test step 2: 0, the same three hold, and that
+  crossover is built;
+- removed with `remove_station(west)`: 0, and the same three hold.
+And once with both switches off, planned only: the line keeps its turn. (Constructed with them off it breaks, as with a whole new station today; don't assert it.)
+I ran these positions on master with a wholly planned West, where all of it holds for the click; the case itself needs your build. If the click or the panel plans no
+crossover, stop and report. No expected result of the other cases changes.
+
+*Then:* the regression by filter, and the edit count again on the typical save, since each station on a walk is asked one question more; the 1% limit stays.
+
+*Shunts* (finding 2): left alone here, they are T-8487.
+
 **Call made mid-build, 12-30 16:52 (orchestrator, to t8476):** The West refusal is the test's setup, found by the track lead. In `manual()`, replace `a.set_auto_crossovers(false);` with `auto_off(&mut a);` (wasm/tests/util.rs, beside `draw_xo`; import it from there). In Rust tests `set_auto_crossovers(false)` leaves auto turnbacks on, so a fourth crossover was laid beside East at 308 to 366 m and West had to push it aside. In the game the setting turns both off.  Nothing else in the scene, and nothing the test expects, changes. The track lead ran the setup on master's WASM: all placements and Construct succeed with both off.  Then finish: the regression by filter, the plan's remaining checks (notes/T-8476-plan.md), the gates, and report done. The cores are full: one run at a time. `held-saves.mjs` is run at the landing, not by you.
 
 **Answer to the builder, 12-30:** `t8476_turn_beside_another_pair` can't place West because `set_auto_crossovers(false)` leaves `auto_turnbacks` on in Rust tests, so the line lays a fourth crossover at 308 to 366 m, under West's platform. Use `auto_off(&mut a)` in `manual()`. Expectations stay.
@@ -34,7 +66,7 @@ It is in the live game (0.5.2.1 has this code word for word; run on a build of 1
 5. `net/paths.rs` `stub_reach` and `stations_between`: a walk now goes past more stations, so the search back must too. A built station counts only if **every** track of the piece it is reached over has a platform there (`slot_has_platform(.., built_only: true)` for each slot): then any walk on that piece ends at it. Else it counts as none. This only ever takes in more. The assert in `derive.rs` (stored turns against compiled ones) is the check that it is enough.
 6. The file's header: "the first station (R where the track has a platform)" becomes the first station with a platform on the track; `stub_reach`'s comment likewise.
 
-Left alone: `far_cand` stops at a node station on any track. Only old saves have node stations (none is built since 12-18), and stopping there only withholds a proposal. `turn_has_spot`, `xo_room` and `anchor_obstacle` already ask which slots a station is on. `turn_point` is right as it is: `platform_turn` asks for the track.
+Left alone: shunts still stop at a station on other tracks (`shunt.rs` 287 and 342, `net/steps.rs` 109, `net/cycle.rs` 1712): T-8487. `far_cand` stops at a node station on any track. Only old saves have node stations (none is built since 12-18), and stopping there only withholds a proposal. `turn_has_spot`, `xo_room` and `anchor_obstacle` already ask which slots a station is on. `turn_point` is right as it is: `platform_turn` asks for the track.
 
 ## Tests
 
