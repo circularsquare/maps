@@ -323,7 +323,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} {waits:part 2 with its builder, by the design round of 12-30} Planned moves of track draw lines and stations there too
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:part 2 with its builder, by the design round of 12-30} Planned moves of track draw lines and stations there too (taking, 2026-12-30, agent t8183b)
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
@@ -384,7 +384,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8339 [P2] {L:edit-speed} {after:T-3418} {waits:reviewed, goes in with the next app round} No freeze when the map stops with a build tool
   - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
   - Goal: Stopping the map redraws only shading that is new on the screen, in slices
-- T-8346 [P3] {L:achievements} Pale medals for achievements from your other games (taking, 2026-12-30, agent t8346)
+- T-8346 [P3] {L:achievements} {waits:in its Opus review; then a game run, after T-8250} Pale medals for achievements from your other games
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Each save's entry in the saves list carries its achievements and goals. Copies, modded games and sandboxes don't count.
   - Goal: An achievement earned in another game shows a pale medal here, with that game's name on hover
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
@@ -438,7 +438,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8398 [P3] {L:edit-speed} {waits:reviewed; compared with master on the big save, then the next app round} Hovering a new piece no longer walks the whole network
+- T-8398 [P3] {L:edit-speed} {waits:three points from its comparison with master, with its builder} Hovering a new piece no longer walks the whole network (taking, 2026-12-30, agent t8398)
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 - T-8399 [P3] {L:passing-tracks} {after:T-7193} Planning no longer moves a running train to another platform
