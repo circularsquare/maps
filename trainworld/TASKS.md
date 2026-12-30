@@ -24,7 +24,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-6436 [P2] {L:world-tooling} The OSM sweep frees downloads no build will read again
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
-- T-6852 [P2] {L:world-tooling} A counter for the demand rules page
+- T-6852 [P2] {L:world-tooling} {waits:cloud builder B has it} A counter for the demand rules page
   - Context: Landings 1 to 4 and the comments in the code are on master. Left: landing 5 of notes/T-6852-plan4.md, the counter for the demand rules page.
   - Goal: Every rule on the demand rules page is named by at least one test or piece of code, and a counter says which aren't.
   - Other: Plan: notes/T-6852-plan5.md (the comment pass)
@@ -84,7 +84,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8021 [P3] {L:edit-speed} {waits:a free builder place; resume t8021 with scratch/orchestrator/t8021_note2.txt} Stored route price differs from its search
+- T-8021 [P3] {L:edit-speed} {waits:a free builder place; resume t8021 with scratch/orchestrator/t8021_note2.txt} Stored route price differs from its search (taking, 2026-12-29, agent t8021)
   - Context: Step 3 of the plan stopped it, 12-29: the difference (4.5 s, Warsaw line 5) comes from the switch a shunt is measured from. The search counts piece 658 inside the 220 m shunt, the stored route counts it separately. The wrong-way charge is not the cause. Evidence notes/T-8021.md; being planned anew.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
@@ -210,7 +210,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} {waits:last review, then the next sim round} Where both stop, the slower line takes the passing track (taking, 2026-12-29, agent t7193)
+- T-7193 [P2] {L:passing-tracks} {waits:reviewed and tested, goes in with the sim round after stack99} Where both stop, the slower line takes the passing track
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -504,7 +504,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8394 [P3] {L:cleanup} {waits:in its review, then the next sim round} Unused track and demand methods go
   - Context: Scan of 12-29 (notes/cleanup-scan-2026-12-29.md, rows 2 to 5 and 6 to 12): about 25 methods the app can call but never does, some only in Rust tests, and two helper scripts nobody runs. video-record.mjs stays, Anita's launch video uses it. About 220 lines.
   - Goal: The methods, their structs and the two scripts are gone, tests use the methods the game uses
-- T-8396 [P3] {L:cleanup} The switched-off guess at a line's path goes (taking, 2026-12-29, agent t8396)
+- T-8396 [P3] {L:cleanup} {waits:in Neon's review} The switched-off guess at a line's path goes
   - Context: Since T-6075 (12-10) a stop click shows only the calculated line; the guess drawn ahead of it is off behind LINE_PATH_AHEAD = false, with lineGuess, pathWord and their readers still there. Found by the cleanup scan of 12-29.
   - Goal: The code behind LINE_PATH_AHEAD is gone, and what a player sees stays the same
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
@@ -513,6 +513,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8398 [P3] {L:edit-speed} {waits:T-8337 on master, same code (plan done)} Hovering a new piece no longer walks the whole network
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
+- T-8399 [P4] {L:passing-tracks} Removing a planned crossover leaves platforms where they are
+  - Context: From T-7193's third review: deleting a crossover whose cut has become real rejoins the piece, which counts as changed track and can move a lone express to the passing track. Undo restores it. After T-7193.
+  - Goal: Joining a cut piece again never changes a line's platform
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
