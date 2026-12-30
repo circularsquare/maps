@@ -303,7 +303,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 1 is in (12-28). Eight cities built again: 779 of 783 lines run. Five ship (T-8128); Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways are still left out, two causes, planned in T-8132 (its landing 2 is part of that). Toronto needs no new build: its shipped network runs all 40 lines.
   - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
   - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
-- T-7911 [P1] {L:track-rework} Terminals work the way players expect
+- T-7911 [P1] {L:track-rework} {waits:part 6 passed all 38 saves and is next after stack102; then T-8370 with it} Terminals work the way players expect
   - Context: Landings 3 to 5 are on master. Landing 6 is being built in the cloud; nothing of 3 to 5 is published without it.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
   - Other: notes/T-7911.md
@@ -423,7 +423,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8401 [P3] {L:track-rework} {after:T-8329} Track joins no train can use are marked at stations
   - Context: Review of T-8329: a single drawn from the loose track at a station, facing the wrong way, joins with no red mark; R58 leaves stations out. Count false marks on the saves first, then Anita's yes on R58's new text. Plan notes/T-8401-plan.md.
   - Goal: The red mark shows at a station too, never on track a running line uses
-- T-8392 [P2] {L:map-look} {waits:its review and the Vienna pictures; goes in after T-8250} Smaller station size hides station dots sooner when zooming out (taking, 2026-12-30, agent t8392)
+- T-8392 [P2] {L:map-look} {waits:code cleared; the Vienna pictures, then goes in after T-8250} Smaller station size hides station dots sooner when zooming out
   - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes/T-8392-plan.md.
   - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
 - T-8396 [P3] {L:cleanup} {waits:reviewed, its tests run with the sim round after stack99} The switched-off guess at a line's path goes
