@@ -34,10 +34,17 @@ out but at a high level start thinking". What misses it is decided when release 
 | T-4248 | Track across the 180th meridian, the map | to land |
 | T-8371 | Turn back signs and arrows together | after T-8418 |
 | T-8468 | Flat track rarely crosses rivers wider than 100 m | simple version, being built |
-| T-8472, T-8473 | Real networks picked on a map, any mix of regions (hers, 12-30) | window being planned, joining being designed |
-| T-8470 | Real networks use each line's own mode (hers, 12-30) | world data plans it, then a rebuild of the cities |
-| T-8476 | Trains turn back beside a station on the other two tracks (hers, 12-30) | plan with Neon |
-| T-8469 | No tick for settings, achievement sound at 60% (hers, 12-30) | being built |
+| T-8472, T-8473 | Real networks picked on a map, any mix of regions (hers, 12-30) | window ready, waits for the China run; mixing left- and right-hand cities being built, three more steps to plan |
+| T-8470 | Real networks use each line's own mode (hers, 12-30) | code ready, then a rebuild of the cities |
+| T-8476 | Trains turn back beside a station on the other two tracks (hers, 12-30) | being built |
+| T-8469 | No tick for settings, achievement sound at 60% (hers, 12-30) | in |
+| T-8478 | Modes window narrower, new colors (hers, 12-30) | in |
+| T-8482 | Travel times follow the mouse, longer color scale, no long first wait (hers, 12-30) | first of three steps built |
+| T-8483 | The map says when a city is deactivated (hers, 12-30) | planned, after T-8482 |
+| T-8484 | Red number at the track's limit, clock button that sets a cut line back, weekend headways fixed (hers, 12-30) | first of four steps being built |
+| T-8481 | Station buildings up to 200 points (hers, 12-30) | built |
+| T-8479 | Clicking for a quad's other two tracks joins the station there | built |
+| (no task yet) | Real networks lost 28% of their trains since 12-29 | being diagnosed, must be settled before 0.6 |
 
 ## What decides when it is ready
 
