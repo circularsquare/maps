@@ -438,8 +438,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8398 [P3] {L:edit-speed} {waits:reviewed; compared with master on the big save, then the next app round} Hovering a new piece no longer walks the whole network
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
-- T-8399 [P4] {L:passing-tracks} Removing a planned crossover leaves platforms where they are
-  - Context: From T-7193's third review: deleting a crossover whose cut has become real rejoins the piece, which counts as changed track and can move a lone express to the passing track. Undo restores it. After T-7193.
+- T-8399 [P3] {L:passing-tracks} {after:T-7193} Planning no longer moves a running train to another platform
+  - Context: A join counts as changed track, so deleting a planned crossover, placing a planned station near a joint, a longer platform on a joint or removing a station there can move an express to the passing track. By reading. Same tree: T-7193's sorting reads type and rank once per line (notes/T-8404-plan.md, saves about 5 of 19 ms on a hover). Plan: notes/T-8399-plan.md.
   - Goal: Joining a cut piece again never changes a line's platform
 - T-8400 [P2] {L:small-fixes} Returning trains jump to another track after New line
   - Context: Read, not run: a new line without stops makes the page read other lines' return rows as own rows, until the next network. Returning trains are drawn on the way out; seen where the way back differs (loops, one-way track). Found by two ?patch=check errors in New York, 12-29.
@@ -450,9 +450,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list
   - Context: Seen on 8800, 12-30, Fukuoka with the game in Japanese: the word for Sandbox runs into the clock in the top bar, and long line names are cut so early in the list that two lines look the same (JR Kagoshima Main Line's two parts). Look at other long languages too.
   - Goal: No overlap in the top bar in any language, and cut line names can be told apart
-- T-8404 [P3] {L:edit-speed} Hovering a stop sorts passing tracks only where it must
-  - Context: T-7193's sorting looks at each passing station an edit touches. In stack100's edit-work on player-big, hovering a stop on a busy line went from 1.95 to 2.10 billion instructions (+8%), a waypoint +3 to +4%, edits at most +4%. Outputs named in notes/T-7193.md. First: which stations a hover sorts again without need.
-  - Goal: A hover on a busy line costs no more than before T-7193, same results
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8404 [P3] {L:edit-speed} Hovering a stop sorts passing tracks only where it must (2026-12-30): closed without code: folded into T-8399: worth 5 of 19 ms on a 260 ms hover, no task of its own (notes/T-8404-plan.md)
 - T-8380 [P2] {L:edit-speed} Progress bars add up trips less often (2026-12-30): closed without code: on master c4e19d40f; the bar climbs steadily on player-big.
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines (2026-12-30): A save without lines opens in the play tool; player-typical still opens with its 50 lines. Close check (Neon): done.
 - T-8388 [P3] {L:track-rework} Removing all stops of a running line shows an error (2026-12-30): Taking all stops off a running line leaves it like a new one, without waypoints; Undo brings all back. Close check (Neon): done.
