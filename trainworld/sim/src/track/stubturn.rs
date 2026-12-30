@@ -87,6 +87,9 @@ pub struct StubTurns {
 /// For `t8370_count` alone: a built single ends a walk, as in landing 6.
 #[cfg(test)]
 pub(crate) static COUNT_OLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// For `t8370_count` alone: a round trip found is asked `ways_hold` too.
+#[cfg(test)]
+pub(crate) static COUNT_NEW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 impl StubTurns {
     #[cfg(test)]

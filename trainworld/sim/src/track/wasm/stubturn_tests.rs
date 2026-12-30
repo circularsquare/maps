@@ -481,7 +481,7 @@ fn t6141_one_way_crossover_used_by_stub_turn_shows_no_badge() {
 #[test]
 #[ignore]
 fn t8370_count() {
-    use crate::track::stubturn::{flip, Way, COUNT_OLD};
+    use crate::track::stubturn::{flip, Way, COUNT_NEW, COUNT_OLD};
     use std::sync::atomic::Ordering::Relaxed;
     let path = std::env::var("T6179_SAVE").expect("pass a save with --save");
     let run = move || {
@@ -511,6 +511,7 @@ fn t8370_count() {
             if net.track_of(p).is_none() { 'W' } else if net.way_onto(Way::Own, p) == Some(Way::Over) { 'X' } else if net.track_of(flip(p)).is_some() { 'B' } else { 'O' }
         };
         let (mut same, mut single, mut other) = (0, 0, 0);
+        let mut asked = None;
         for (l, (out, back, broken)) in after.iter().enumerate().filter_map(|(l, x)| Some((l, x.as_ref()?))) {
             let mut paths: Vec<(&str, Vec<PathEntry>)> = vec![("out", out.clone())];
             paths.extend(back.clone().map(|b| ("back", b)));
@@ -549,6 +550,18 @@ fn t8370_count() {
                     text += &format!("{}{}", kind(path[k]), path_edge(path[k]));
                 }
                 println!("line {l}{} {what}: old {old}, new {new}, {} at {at} of {}: {text}", if *broken { " (stopped)" } else { "" }, if two { "single to single" } else { "OTHER" }, path.len());
+                if !two && asked != Some(l) {
+                    asked = Some(l);
+                    let ends = net.line_runs(l as u32).each_ref().map(|r| {
+                        r.last().map_or(String::new(), |s| format!("{} {}", net.station_name(s.node), if s.picked() { "pinned to one platform" } else if s.is_pinned() { "pinned to a list" } else { "auto" }))
+                    });
+                    COUNT_NEW.store(true, Relaxed);
+                    let input = crate::track::net::CycleInput::line(net, l as u32, crate::track::net::View::Planned);
+                    let found = input.and_then(|x| net.route_cycle(&x.runs()));
+                    COUNT_NEW.store(false, Relaxed);
+                    let says = found.map_or("no way found, though there may be one: the search meets the new rule only at its end".to_string(), |c| format!("a way the new rule takes, {:.0} s round", c.cost_s));
+                    println!("    ends: {}; the route searched anew: {says}", ends.join(", "));
+                }
             }
         }
         println!("stored ways: {same} judged the same, {single} single to single, {other} OTHER");
