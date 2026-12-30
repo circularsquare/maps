@@ -16,7 +16,7 @@ A track line's mode is stored on the line. Its first stop sets it, and it stays 
 - **T-8388** (this round) does half of "emptied is new": `drop_stops` (`ring.rs`) resets the waypoints, `one_way`, `only` and `xo_drops` when the last stop goes. It leaves the mode. The mode's reset is one more line in that same block, and station deletions pass there too, which never reach `fit_kind`.
 - **T-8055, T-8129**: stops live in the line's circuit, and `LineData::stops` is a list made from it when the line is stored (`sync_stops` in `set_line_with_service`). **`fit_kind` runs before that and reads `d.stops`, which can still be the list from before the edit.** Harmless today, as the type is worked out afterwards anyway; with a stored mode it would store the wrong one. See step 2.
 - **T-8250**: a save block in `save/blocks/early.rs` and lines in `net.rs`, `net/edit.rs`, `save.rs`, `save/decode.rs`. Same files, other functions: land it first. **T-7193**: a save level, and a reader of `line_type`; nothing to do. **T-3377**: no code of this.
-- **T-7911 landing 6**: touches `aims`, `cycle`, `edit`, `validate`, `ring`, `gap`, `lines`, `order_table`, `platforms`, `load`-side files, never the lines below. Either order works; whoever is second merges.
+- **T-7911 landing 6** (read as `t7911m6` has it now): many of the same files, and no new place that works a mode out. In `aims`, `edit`, `validate`, `ring`, `gap` and `order_table` it changes other lines; `cycle`, `lines` and `platforms` I only searched for modes. Either order works; the second one merges.
 
 ## Landing 1: the stored mode, and all a player sees
 The field keeps its name (`LineData::pick`, `Network::line_pick`) and now holds what the line runs: also Tram, Monorail, RubberTyred, Cabin or Maglev. `line_type(l)` and `line_tram(l)` keep their names and become reads of it, so everything that asks them needs no change. That is what makes it small.
@@ -81,10 +81,29 @@ No change a player sees. Sonnet, about 60 minutes.
 
 ## Production files
 Landing 1:
-- `trainworld/sim/src/track/{net,params,ring,runs,save}.rs`
-- `trainworld/sim/src/track/net/{aims,cut_off,cycle,edit,validate}.rs`
-- `trainworld/sim/src/track/save/decode.rs`, `trainworld/sim/src/track/save/blocks/early.rs`, `trainworld/sim/src/track/world/load.rs`
-- `trainworld/sim/src/track/wasm/{gap,lines,money,order_table,platforms,rebuild,stop_places,vias}.rs`
+- `trainworld/sim/src/track/net.rs#LineData`
+- `trainworld/sim/src/track/net.rs#LoadTable`
+- `trainworld/sim/src/track/params.rs#TrainType`
+- `trainworld/sim/src/track/ring.rs#drop_stops`
+- `trainworld/sim/src/track/runs.rs#autofill_in`
+- `trainworld/sim/src/track/save.rs#LINE_MODES_LEVEL`
+- `trainworld/sim/src/track/net/aims.rs#order_floor`
+- `trainworld/sim/src/track/net/cut_off.rs#stands_tram`
+- `trainworld/sim/src/track/net/cycle.rs#*`
+- `trainworld/sim/src/track/net/edit.rs#*`
+- `trainworld/sim/src/track/net/validate.rs#check_route_with`
+- `trainworld/sim/src/track/save/decode.rs#*`
+- `trainworld/sim/src/track/save/blocks/early.rs#write_lty1`
+- `trainworld/sim/src/track/save/blocks/early.rs#read_lty1`
+- `trainworld/sim/src/track/world/load.rs#reload_with`
+- `trainworld/sim/src/track/wasm/gap.rs#line_runs_for`
+- `trainworld/sim/src/track/wasm/lines.rs#*`
+- `trainworld/sim/src/track/wasm/money.rs#line_type_op`
+- `trainworld/sim/src/track/wasm/order_table.rs#*`
+- `trainworld/sim/src/track/wasm/platforms.rs#dry_platform_stop`
+- `trainworld/sim/src/track/wasm/rebuild.rs#family_ops`
+- `trainworld/sim/src/track/wasm/stop_places.rs#refuse_no_insert`
+- `trainworld/sim/src/track/wasm/vias.rs#*`
 - `trainworld/sim/save-levels/T-8203.level` (new)
 
 Landing 2, brought up to date when landing 1 is on master:
