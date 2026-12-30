@@ -1,5 +1,7 @@
 # T-8472 plan: pick real networks on a map (the window)
 
+**Call made mid-build, 12-30 15:19 (orchestrator, answering t8472's question 1):** Yes: run changelog.py add in your own tree. Items added in separate trees are merged at the landing. Question: "T-8472 plan calls for a changelog item but launch lists trainworld/changelog/next.json under t8460 files to leave alone. Should I use changelog.py add in my own tree or leave the item for you to add? I would use add if separate worktree additions are merged."
+
 Written from master on 2026-12-30; nothing was run. One landing. Joining and cutting: `notes/real-network-join-design.md`.
 
 Budget: logic
