@@ -1,4 +1,4 @@
-# T-8446 plan: quieter bus and cable car arrivals; monorail and maglev colors
+# T-8447 plan: quieter bus and cable car arrivals; monorail and maglev colors
 
 Hers, 12-30, with a picture of the track tool's mode buttons: "also i'd like the cable car sound to be like 35% as loud and the bus soudn to be like 60% as loud. also i feel like we have room to make the monorail mode color a little lighter in color, it curently feels quite similar to rubber tyred. and maybe it sits a little high rn and can be shifted down like a px. also maglev can be a tad redder".
 
