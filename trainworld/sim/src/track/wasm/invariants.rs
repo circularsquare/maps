@@ -40,7 +40,7 @@ impl TrackApi {
     pub fn check_invariants_pushes(&self) -> String {
         let mut pieces: Vec<u32> = self.w.net.spread_all().pieces.iter().copied().collect();
         pieces.sort_unstable();
-        invariants::breaks_json(&self.w.net.push_end_breaks(pieces), |_| String::new())
+        invariants::breaks_json(&self.w.net.push_end_breaks(pieces, true), |_| String::new())
     }
 
     /// The lines the invariants check (`Network::invariant_line`), for the idle sweep.
