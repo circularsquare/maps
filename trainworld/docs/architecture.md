@@ -149,8 +149,10 @@ Web first, so it can be shared as a link.
   paid edit's charge by it).
 - **Ground that lands asks for a state, never builds one** (`sendStateOutside`, `landingState`): fetched ground, water or streets that
   reprice the network begin a waiting network state again, which brings them; behind a light one (a train count) a full state is asked
-  for once it went; with nothing waiting they get a follow-up of their own. Only a third landing on one follow-up, or
-  one while an edit, a load or a save is handled, runs what is left in one block and sends its own state after it.
+  for once it went; with nothing waiting they get a follow-up of their own. A follow-up begins again for two landings only.
+  At later ones its state goes as begun, the page keeps the newer patch (`pendingTaken`), and one more state is owed, which the
+  next edit's state brings if it comes first. Street speeds always begin it again, since a state half read would mix two timetables.
+  Only a landing while an edit or a save is handled runs what is left in one block. One during a load asks for nothing.
 - **Every message kind has its answer to a waiting follow-up**: [the message table](../app/src/workers/clockFollowUpOrder.ts)
   (`CLOCK_MSG_CLASS`) says which pass, wait or run it first, and when an edit is answered (`answerAt`). A panel reads its figures against the world it holds,
   so its questions wait in order (`keepUntilState`; a question from a game no longer in hand is answered empty,

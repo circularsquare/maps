@@ -7,7 +7,7 @@ import { forget, game, sendRows, sendState, stateSteps } from "./clockMain";
 import { isPanic, MODEL_RESTORED, panicLater, recover } from "./clockPanic";
 import { postCfg, postDiagram, posted } from "./clockPost";
 import { cs, gameNow, lapped, send } from "./clockState";
-import { unbuiltCost } from "./clockGround";
+import { roadsLanding, unbuiltCost } from "./clockGround";
 import { editSteps, loadsOwed, scheduleSnapshot, STEP_SLICE_MS } from "./clockDemand";
 import { bookTrains } from "./clockMoney";
 import { checkEditInvariants } from "./clockInvariants";
@@ -84,6 +84,11 @@ export function later(ask: StateAsk, after: () => void, fail: () => void, waitin
   let f: FollowUp = { ask, after, fail, waiting: waiting ? [waiting] : [], step, sign };
   if (prev?.carry) f = joined(prev, f);
   else runFollowUp("edit");
+  // its state, not begun yet, brings what ground still owed
+  if (f.ask.net && owedState?.game === game) {
+    f.ask.trips ||= owedState.trips;
+    owedState = null;
+  }
   clearTimeout(followTimer);
   followUp = f;
   schedulePiece(f, stepThenRun, Math.max(1, waitMs));
@@ -129,7 +134,8 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
         worldSent(f);
       } else f.rows = s;
     }, a.service ? a.at : undefined);
-    if (check && (landing !== landings || price !== unbuiltCost(model))) console.error("T-8381 check: a state went that was begun before ground landed"); // i18n-ignore: diagnostics, not shown to players
+    // (none is wrong with another still to come: one owed, or a burst of road tiles not over yet)
+    if (check && !owedState && !roadsLanding() && (landing !== landings || price !== unbuiltCost(model))) console.error("T-8381 check: a state went that was begun before ground landed"); // i18n-ignore: diagnostics, not shown to players
   };
   // The route is ready. Keep the current trips until the new services and boarding agree.
   if (!light && a.path && model.owes_trains()) {
@@ -357,21 +363,26 @@ let landings = 0;
 let owedState: { game: number; trips: boolean } | null = null;
 /** A full state for a change from outside the message queue (ground, water or streets landed and repriced the network);
  * `trips`: it timed lines again. T-8381: it is asked for, never built here, except while a message is handled
- * (`landingState`). A state begun is begun again, so none goes out built from rows older than the change. */
+ * (`landingState`). A state begun is begun again, or goes out with the change's own still owed. */
 export function sendStateOutside(trips = false) {
+  // (the game being opened sends its own state once its ground is in)
+  if (cs.midLoad) return;
   landings++;
   const f = followUp;
-  const how = landingState({ handling: cs.handling || saves.rebuilding, waiting: f && { net: f.ask.net, landings: f.landings ?? 0 } });
+  const how = landingState({ handling: cs.handling || saves.rebuilding, waiting: f && { net: f.ask.net, landings: f.landings ?? 0 }, trips });
   if (how === "whole") return wholeStateNow(f);
   if (!f) return later({ net: true, name: false, service: false, trips: true, path: false, early: false, at: performance.now() }, () => {}, () => {}, null, 0);
-  f.landings = (f.landings ?? 0) + 1;
-  f.job = undefined;
-  f.rows = undefined;
+  if (how !== "owe") {
+    f.landings = (f.landings ?? 0) + 1;
+    f.job = undefined;
+    f.rows = undefined;
+    startNow(f);
+  }
   if (how === "join") f.ask.trips ||= trips;
   else {
     const owed = owedState?.game === game ? owedState : null;
     owedState = { game, trips: trips || !!owed?.trips };
-    // (asked again, not built: an edit already queued may have a follow-up of its own by then, which brings it)
+    // (asked again, not built: a follow-up may wait again by then; `later` takes the mark where its state brings it)
     if (!owed) whenNoneWaits(() => {
       const o = owedState;
       if (o?.game !== game) return;
@@ -379,7 +390,6 @@ export function sendStateOutside(trips = false) {
       sendStateOutside(o.trips);
     });
   }
-  startNow(f);
 }
 /** T-3803: a waiting follow-up goes first, so an edit's own state and answer come before this one (the page splits a paid
  * edit's charge between the world before its state and the one with it). */

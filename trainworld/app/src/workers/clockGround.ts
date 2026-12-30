@@ -644,6 +644,7 @@ export function quoteGroundIn(data?: Float64Array): boolean {
 
 /** the blueprint's price before the road tiles landing now (`roadFeed`'s burst) */
 let roadsBefore: number | null = null;
+export const roadsLanding = () => roadsBefore !== null;
 export const roadFeed = new RoadFeed(() => {
   const a = cs.api;
   if (!a) return null;
