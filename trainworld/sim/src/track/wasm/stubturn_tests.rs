@@ -2,7 +2,7 @@
 //! crossovers, run by the route search and the line check, read by the path readers and capacity.
 
 use super::*;
-use crate::track::net::{path_edge, path_key, path_part, Candidate, Candidates, Cycle, CycleRuns, Network, PathEntry, Proposal, TurnCosts};
+use crate::track::net::{path_dir, path_edge, path_key, path_part, Candidate, Candidates, Cycle, CycleRuns, Network, PathEntry, Proposal, TurnCosts};
 pub(crate) use crate::track::wasm::test_util::{api_no_auto as api, draw_xo, edge_at};
 use crate::track::wasm::test_util::{scenes, place_of};
 
@@ -169,6 +169,7 @@ fn t5415_stub_turn_arrival_side() {
     a_shunt_keeps_the_rule_over_all_its_legs();
     a_lap_closes_as_it_set_out();
     the_router_and_the_line_check_agree();
+    an_old_save_moves_a_line_off_a_refused_way();
     each_crossover_a_line_lays_passes_its_check();
     no_line_runs_from_crossover_to_crossover();
     a_crossover_on_both_ways_track_takes_no_turn();
@@ -832,4 +833,64 @@ fn trips(net: &Network, stops: [u32; 2]) -> impl Iterator<Item = Vec<PathEntry>>
             return Some(path);
         }
     })
+}
+
+/// T-8370: a save from before the rule holds a line whose way out or back runs from crossover to crossover against the track.
+/// Opened, the line takes the way it may; one stored coming over a crossover and on against the track into its last station,
+/// where it turns, stays on that.
+fn an_old_save_moves_a_line_off_a_refused_way() {
+    for out in [false, true] {
+        let mut a = double(4000.0, false);
+        let stops = [station(&mut a, 400.0, "W"), station(&mut a, 3600.0, "E")];
+        for (x, name) in [(1700.0, "P"), (2310.0, "Q")] {
+            station(&mut a, x, name);
+        }
+        // (the two partway lead westbound trains onto the other track and back, or eastbound ones)
+        let y = if out { -2.0 } else { 2.0 };
+        for [x0, y0, x1] in [[700.0, 2.0, 600.0], [3900.0, -2.0, 3800.0], [2150.0, y, 2080.0], [1930.0, -y, 1860.0]] {
+            draw_xo(&mut a, x0, y0, x1, -y0);
+        }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+        let way = |a: &TrackApi| [a.w.net.line_path(l).to_vec(), a.w.net.back_path(l).unwrap()];
+        let was = way(&a);
+        let net = &a.w.net;
+        let x_of = |n: u32| net.node_x[n as usize].round();
+        let last = &was[1][was[1].len() - 2..];
+        assert!(net.crossover(path_edge(last[0])).is_some() && wrong_way(net, last[1]), "premise");
+        // The refused way: the same, but for the stretch between the two crossovers partway.
+        let single = |ends: (f64, f64)| {
+            let mut all = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.crossover(e).is_some()).flat_map(|e| net.piece_tracks(e)).flat_map(|t| [0, 1].map(|d| net.track_entry(t, d)));
+            all.find(|&p| (x_of(net.path_nodes(p).0), x_of(net.path_nodes(p).1)) == ends).unwrap()
+        };
+        let refused: Vec<PathEntry> = was[usize::from(!out)].iter().map(|&p| {
+            let ends = (x_of(net.path_nodes(p).0), x_of(net.path_nodes(p).1));
+            match (ends.0.min(ends.1), ends.0.max(ends.1)) {
+                (1860.0, 1930.0) | (2080.0, 2150.0) => single(ends),
+                (1930.0, 2080.0) => net.track_entry(net.piece_tracks(path_edge(p)).find(|&t| net.track(t).key != path_key(p)).unwrap(), path_dir(p)),
+                _ => p,
+            }
+        }).collect();
+        assert!(refused != was[usize::from(!out)], "premise");
+        assert!((1..refused.len()).all(|k| net.steps_on(refused[k - 1], refused[k])), "premise: no step of it is refused");
+        let opened = |a: &TrackApi, level: u32| {
+            let mut b = api();
+            b.set_load_level(level);
+            assert!(b.load(&a.save()));
+            b
+        };
+        let (before, now) = (crate::track::save::ONE_CROSSOVER_LEVEL - 1, crate::track::save::LEVEL);
+        assert!(way(&opened(&a, before)) == was, "a way that keeps the rule stays");
+        if out {
+            let old = a.w.net.line_path[l as usize];
+            a.w.net.line_path[l as usize] = a.w.net.paths.replace(old, &refused);
+        } else {
+            a.w.net.line_back[l as usize].as_mut().unwrap().path = refused;
+        }
+        // (opening any save finds a new way back; a way out waits for the step)
+        assert_eq!(opened(&a, now).line_broken(l), out, "premise: the check refuses it");
+        let b = opened(&a, before);
+        assert!(b.line_running(l) && b.line_issue(l).is_empty() && way(&b) == was, "way out {out}: {}", b.line_issue(l));
+    }
 }

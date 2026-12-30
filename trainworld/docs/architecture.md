@@ -971,7 +971,8 @@ trip figures are recomputed. See [the save and storage files](code-map.md#clock-
   Without settled rates (`LRT1`) a load settles in full. A load settles weekends again for old merge holds
   (`LPC1`, or a nonzero third number for a slot in `LPD1` or `LWP1`). Legacy twin-line and share blocks
   (`LTW1` / `LTW2`) fold into plain lines. Saves below `END_GAPS_LEVEL` work out the whole-gap
-  overtake end stands (`LEK1`) once on load.
+  overtake end stands (`LEK1`) once on load. In saves below `ONE_CROSSOVER_LEVEL` a rail line stored on a way its check
+  refuses takes another on the track that is there, once on load (`route_broken_lines`); one with none left stays stopped.
   While a line's trains change over after a service
   edit, the network bytes end with the service's eras and shifts, their length and the tag `ERA1`
   (`Service::encode_eras`), so the trains load where they were; the network decoder stops

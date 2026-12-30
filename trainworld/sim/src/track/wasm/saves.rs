@@ -394,7 +394,7 @@ impl TrackApi {
                 if level < save::MET_PAIRS_LEVEL {
                     self.w.net.pair_met_ends();
                 }
-                if level < save::CUT_JOINED_LEVEL && self.w.net.join_cut_singles() {
+                if level < save::CUT_JOINED_LEVEL && self.w.net.join_cut_singles() || level < save::ONE_CROSSOVER_LEVEL {
                     self.route_broken_lines();
                 }
                 if level <= save::LEGACY_04_LEVEL {

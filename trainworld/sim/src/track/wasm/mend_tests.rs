@@ -1549,7 +1549,7 @@ fn cut_singles_join_on_load() {
     assert_eq!(joined(&old), [true, false, false, false, false]);
     assert_eq!([one_way, both_ways].map(|e| (old.w.net.oneway_of(e), old.w.net.edge_way(e) != 0)), [(0, true), (3, false)]);
     assert!(old.w.net.check_line(direct).is_ok(), "{}", old.issues());
-    let new = open(CUT_JOINED_LEVEL);
+    let new = open(crate::track::save::LEVEL);
     // (against the same load without the joins: any load can rename a station's track, and the path with it)
     assert_eq!(old.w.net.line_path(round), new.w.net.line_path(round), "a running line keeps its way");
     let pieces = |b: &TrackApi, l: u32| b.w.net.line_path(l).iter().map(|&p| crate::track::net::path_edge(p)).collect::<Vec<_>>();
