@@ -1,5 +1,7 @@
 # T-8427 plan: old pointer shortcut and second arrow sampler go
 
+**Call made mid-build, 12-30 11:59 (orchestrator, to t8427):** Right to stop. The spacing change is approved, and wanted: a ghost's arrows then sit where the built track's will, instead of jumping when it is constructed. Same for a direction edit's single arrow. So the rule is 'preview and built arrows come from one sampler', and the pictures to compare are built track (must be the same as before) and one 800 m ghost beside its built track (must now match each other). t3094-oneway.mjs is gone: use the unit tests named in the plan. Everything else as planned; docs only if one names the spacing.
+
 Check every caller yourself with `git grep` before deleting; a real caller means stop and report. Nothing a player could see changes. No strings, no changelog, no new test. Update a doc line that names what goes. A one way ghost of 450 to 600 m may keep the real network's spacing (one arrow, not two): that is wanted. Proof: typecheck, app tests, gates, and one game run: hover and click a station zoomed in, zoomed out to dots, on the globe and flat; the one way ghost beside the laid track.
 
 ## The finds (Neon, 12-30; line numbers of that morning)
