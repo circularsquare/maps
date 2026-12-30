@@ -1,5 +1,7 @@
 # T-8395: realauto.py in six files, lines left out by hand, and Fukuoka's wrong line name
 
+**Call made mid-build, 12-30 18:01 (orchestrator, answering t8395's question 1):** Yes: use shared_lock.replace_atomic on the same part file in cmd_extract, with the same JSON bytes. The move check may then also print CHANGED cmd_extract, beside cut, cmd_build and cmd_ship. If the gate asks the same of another moved os.replace, do the same there and list each one in your report. Question: "T-8395 landing 1: gates.mjs rejects os.replace in moved realextract.cmd_extract. I recommend shared_lock.replace_atomic on the same part file, keeping JSON bytes identical. This adds CHANGED cmd_extract to the three changes allowed in the plan for the world data movecheck. Approve this extra definition change for the proof, or stop and leave for orchestrator?"
+
 **World data orchestrator, 12-30:** split first, then the features, as planned. The two comments in `app/src/map/realStations.ts` are left out (app/ isn't world data's to edit): the report names the lines and their new file, and the trainworld orchestrator takes them. The builder doesn't run the proof scripts; world data does, before each landing.
 
 **From the check (Neon, T-8395-check.md), 12-30; these win over the text below:**
