@@ -1649,7 +1649,7 @@ fn with_air(pack: &str, airports: &[(f64, f64)], direct: &[u32], road: Option<i6
 }
 /// Airports at places 0, 2 and 3 (place 1 has none), 0 and 2 flying direct; place 2 on another
 /// landmass when `island`.
-fn air_packs(island: bool) -> Vec<String> {
+pub(super) fn air_packs(island: bool) -> Vec<String> {
     let p = world_packs();
     vec![
         with_air(&p[0], &[(0.1, 50.)], &[2], None),
