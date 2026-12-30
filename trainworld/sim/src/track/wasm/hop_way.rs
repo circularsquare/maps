@@ -3,7 +3,7 @@
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
 use crate::track::net::{path_dir, path_part, with_part};
-use crate::track::stubturn::flip;
+use crate::track::stubturn::{flip, Way};
 use std::collections::VecDeque;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,7 +22,7 @@ struct HopSearch<'a> {
     best: Vec<[u32; 2]>,
     cut_best: HashMap<(TrackId, u8, u32), u32>,
     queue: VecDeque<HopAt>,
-    turned: HashSet<PathEntry>,
+    turned: HashSet<(PathEntry, Way)>,
 }
 
 /// A track, the way along it, the node it is joined at, the steps so far that break a way, and the first such track.
@@ -67,22 +67,24 @@ impl HopSearch<'_> {
     }
 
     /// Runs the turns on one-way track (`StubTurns`) a train arriving on `p` may start: against the arrows only by the
-    /// turn's own moves, then on along the track it comes out on. Whether one gets to `b` on the way.
+    /// turn's own moves and by the rule of `way_along`, then on along the track it comes out on. Whether one gets to `b` on
+    /// the way. How it came onto `p` isn't followed, so it may have come off a single.
     fn turn(&mut self, p: PathEntry, cost: u32, first_bad: Option<TrackId>) -> bool {
         let net = self.net;
-        let mut legs: Vec<PathEntry> = net.stub_from(p).collect();
-        while let Some(q) = legs.pop() {
+        let on = |p: PathEntry, way: Way| net.stub_from(p).filter_map(move |q| Some((q, net.way_along(way, p, [q])?)));
+        let mut legs: Vec<(PathEntry, Way)> = [net.way_at_stop(p), Way::Over].into_iter().flat_map(|way| on(p, way)).collect();
+        while let Some((q, way)) = legs.pop() {
             let Some(t) = net.entry_track(q).filter(|_| !net.edge_barred(path_edge(q), self.tram)) else { continue };
-            if !self.turned.insert(q) {
+            if !self.turned.insert((q, way)) {
                 continue;
             }
             let (from, to) = net.path_nodes(q);
             if net.track_of(q).is_some() {
                 self.offer((t, if path_dir(q) == 0 { WAY_AB } else { WAY_BA }, from, cost, first_bad));
-            } else if to == self.b && self.targets.contains(&t) {
+            } else if to == self.b && way != Way::Owes && self.targets.contains(&t) {
                 return true;
             } else {
-                legs.extend(net.stub_from(q));
+                legs.extend(on(q, way));
             }
         }
         false

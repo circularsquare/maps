@@ -8,10 +8,9 @@
 //! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor stops at a
 //! junction or change of track count, each connected track can lead back to a platform within `THROAT_MAX_M` of X.
 //! A single that joins the track on the way (a crossover or a branch) is passed straight ahead, and the walk past it
-//! ends `THROAT_MAX_M` from X too. Where a train could turn within `THROAT_MAX_M` in both directions past the two, the steps
-//! of the one turn and of the other would join into a run against the track's way from one crossover to the other with no
-//! turn in it. There only the walk that turns at a built Terminal goes past the other's crossover; where both or none do,
-//! each ends at the other's. A station not built yet, or not yet a built Terminal, never decides: the walk only marks it.
+//! ends `THROAT_MAX_M` from X too. So the steps of two turns can join into a run against the track's way from one crossover
+//! to another with no turn in it: the table holds steps, and which of them a train may run on from each other is the rule
+//! of `way_along`. What is unbuilt never ends a walk, which only marks it.
 //! A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
 //! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R73). The router prices the cruise-speed seconds that cap
@@ -92,10 +91,9 @@ impl StubTurns {
 }
 
 /// How a train's run stands since it last turned, came through a station or ran its own one-way track.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(in crate::track) enum Way {
     /// Nothing that matters yet.
-    #[default]
     Own,
     /// It came off a single, and may run against a track's way.
     Over,
@@ -460,7 +458,7 @@ impl Network {
     }
 
     /// Whether entry `p` ends at a station that ends a stub walk along it: any built one, and for planned track a planned one.
-    fn at_station(&self, p: PathEntry) -> bool {
+    pub(in crate::track) fn at_station(&self, p: PathEntry) -> bool {
         let n = self.path_nodes(p).1;
         self.platform_len(n) > 0 && (self.station_built(n) || !self.entry_built(p))
     }
@@ -593,6 +591,10 @@ impl Network {
 
     /// How the train's run stands once it goes onto entry `q`; None where it may not.
     pub(in crate::track) fn way_onto(&self, way: Way, q: PathEntry) -> Option<Way> {
+        if self.stubs.legs.is_empty() {
+            // (no train runs against a track's way anywhere)
+            return Some(Way::Own);
+        }
         if self.track_of(q).is_none() {
             return Some(way.against());
         }
@@ -615,58 +617,25 @@ impl Network {
         on.map(|x| x.0)
     }
 
+    /// How the run of a train that sets out on `p` from a stop or a turn stands.
+    pub(in crate::track) fn way_from_stop(&self, p: PathEntry) -> Way {
+        self.way_onto(Way::Own, p).expect("free to run on any track")
+    }
+
+    /// How the run of a train that stands at a stop, arrived on `p`, is taken to stand: it only turns there or runs through.
+    pub(in crate::track) fn way_at_stop(&self, p: PathEntry) -> Way {
+        if self.track_of(p).is_none() { Way::Crossed } else { self.way_from_stop(p) }
+    }
+
     /// Whether a train may run the whole of `path` by the rule of `way_along`.
     pub(crate) fn ways_hold(&self, path: impl Iterator<Item = PathEntry> + Clone) -> bool {
         // Only a leg against its track's way can break it.
-        if self.stubs.legs.is_empty() || path.clone().all(|p| self.track_of(p).is_some()) {
+        if path.clone().all(|p| self.track_of(p).is_some()) {
             return true;
         }
         let mut path = path;
         let Some(first) = path.next() else { return true };
-        self.way_onto(Way::Own, first).and_then(|way| self.way_along(way, first, path)).is_some_and(|way| way != Way::Owes)
-    }
-
-    /// Two Ys can offer opposite halves of a stub turn on the same track. Between reversals a
-    /// wrong-way leg must actually reach the single, even if part of the walk runs both ways.
-    pub(crate) fn stubs_use_single(&self, reversed: impl Iterator<Item = PathEntry> + Clone) -> bool {
-        // Only a leg against its track's way can need the single.
-        if self.stubs.legs.is_empty() || reversed.clone().all(|p| self.track_of(p).is_some()) {
-            return true;
-        }
-        enum Walk { Normal, NeedsSingle, HasSingle }
-        let mut walk = Walk::Normal;
-        let mut next = None;
-        for p in reversed {
-            let e = path_edge(p);
-            let mut slots = self.line_slots(e, false);
-            let runs = self.track_of(p).is_some();
-            let single = runs && slots.len() == 1 && slots.any(|s| self.edge_recs[e as usize].recs()[s].key == path_key(p));
-            if let Some((q, next_single)) = next {
-                if self.stub_w(p, q).is_some() {
-                    if !runs && matches!(walk, Walk::NeedsSingle) {
-                        return false;
-                    }
-                    walk = if runs { Walk::Normal } else { Walk::HasSingle };
-                } else if single {
-                    if matches!(walk, Walk::NeedsSingle) && !self.stub_shunt_in_ok(p, q) {
-                        return false;
-                    }
-                    walk = Walk::Normal;
-                } else if next_single {
-                    walk = if self.stub_shunt_out_ok(p, q) { Walk::HasSingle } else { Walk::Normal };
-                } else if !matches!(walk, Walk::Normal) && self.turns_back(p, q) {
-                    if matches!(walk, Walk::NeedsSingle) {
-                        return false;
-                    }
-                    walk = Walk::Normal;
-                }
-            }
-            if matches!(walk, Walk::Normal) && !runs {
-                walk = Walk::NeedsSingle;
-            }
-            next = Some((p, single));
-        }
-        !matches!(walk, Walk::NeedsSingle)
+        self.way_along(self.way_from_stop(first), first, path).is_some_and(|way| way != Way::Owes)
     }
 
     /// The track path entry `p` runs on: its own (`track_of`), or where it is a stub turn's wrong-way leg, that leg's.

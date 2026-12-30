@@ -59,19 +59,19 @@ impl Pass<'_> {
     /// The trains setting out on each hop of the trip, up to the first hop none of them gets to the end of. None where
     /// every stop is reached, or `left` runs out. Waypoints are left out.
     fn set_out(&self, starts: &[PathEntry], left: &mut usize) -> Option<Vec<Vec<At>>> {
-        let mut out = vec![starts.iter().filter(|p| !self.barred(**p)).map(|&p| (p, false, false)).collect::<Vec<At>>()];
+        let mut out = vec![starts.iter().filter(|p| !self.barred(**p)).map(|&p| At::out(self.net, p)).collect::<Vec<At>>()];
         for k in self.stop_layers() {
             let mut open = out[out.len() - 1].clone();
             let mut seen: HashSet<At> = open.iter().copied().collect();
             let mut there = vec![];
             while let Some(at) = open.pop() {
                 *left = left.checked_sub(1)?;
-                if !at.2 && self.stops(at.0, self.layers[k]).is_some() {
-                    there.push((at.0, false, true));
+                if !at.stands && self.stops(at.p, self.layers[k]).is_some() {
+                    there.push(At::stop(self.net, at.p));
                     continue;
                 }
                 let mut successors = self.successors.borrow_mut();
-                open.extend(self.hop_steps(successors.entry(at.0).or_default(), at, k, None).into_iter().filter(|&to| seen.insert(to)));
+                open.extend(self.hop_steps(successors.entry(at.p).or_default(), at, k, None).into_iter().filter(|&to| seen.insert(to)));
             }
             if there.is_empty() {
                 return Some(out);
@@ -148,7 +148,7 @@ impl Pass<'_> {
             }
             *left = left.checked_sub(1)?;
             let (h, at, against) = on;
-            let (p, _, stands) = at;
+            let At { p, stands, .. } = at;
             let layer = self.layers[stops[h]];
             if !stands && if against { self.ends_at(p, layer) } else { self.stops(p, layer).is_some() } {
                 if let Some((_, joint)) = way.2 {
@@ -156,7 +156,7 @@ impl Pass<'_> {
                         return Some(Some(joint));
                     }
                     if !against {
-                        push(&mut best, &mut open, (h + 1, (p, false, true), false), way);
+                        push(&mut best, &mut open, (h + 1, At::stop(net, p), false), way);
                     }
                 }
                 continue;
@@ -164,7 +164,7 @@ impl Pass<'_> {
             let run_on = |q: PathEntry| {
                 let against = net.track_of(q).is_none();
                 let m = f64::from_bits(way.1) + if against { net.entry_len(q) } else { 0.0 };
-                ((h, (q, false, false), against), (way.0, m.to_bits(), way.2))
+                ((h, At::out(net, q), against), (way.0, m.to_bits(), way.2))
             };
             if against {
                 for (on, way) in net.joined_ahead(p).into_iter().filter(|&q| !self.barred(q)).map(run_on) {
@@ -180,7 +180,7 @@ impl Pass<'_> {
                 }
                 continue;
             }
-            let steps = self.next(parts, p, stands.then_some(0.0), None, None, false);
+            let steps = self.next(parts, At { from_shunt: false, ..at }, stands.then_some(0.0), None, None);
             drop(successors);
             if steps.iter().all(|x| x.leaves == Leaves::Back) {
                 for (on, (joints, m, first)) in self.opposed(p).into_iter().map(run_on) {
@@ -188,7 +188,7 @@ impl Pass<'_> {
                 }
             }
             for x in steps {
-                push(&mut best, &mut open, (h, (x.q, false, false), false), way);
+                push(&mut best, &mut open, (h, x.at(), false), way);
             }
         }
         Some(None)

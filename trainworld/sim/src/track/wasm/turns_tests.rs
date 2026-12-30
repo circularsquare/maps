@@ -1549,9 +1549,9 @@ fn t7112_arrival_turn_over_a_two_way_single() {
     assert!(!wrong_way(net, arrive_w), "arrives at W on the platform track's own way; fwd={fwd:?} back={back:?} upper={upper} lower={lower}");
     assert!(wrong_way(net, leave_w) && net.line_slots(path_edge(leave_w), false).len() >= 2, "leaves W wrong-way on the double");
     assert_eq!(path_edge(fwd[1]), upper, "leaves W's double straight onto the two-way upper leg: {fwd:?}");
-    assert!(net.stubs_use_single(fwd.iter().copied().rev()), "stubs_use_single accepts the outbound arrival-flavour path");
-    assert!(net.stubs_use_single(back.iter().copied().rev()), "stubs_use_single accepts the return path");
-    assert!(net.stubs_use_single(back.iter().chain(fwd).copied().rev()), "stubs_use_single accepts the turn at W across back -> fwd");
+    assert!(net.ways_hold(fwd.iter().copied()), "ways_hold accepts the outbound arrival-flavour path");
+    assert!(net.ways_hold(back.iter().copied()), "ways_hold accepts the return path");
+    assert!(net.ways_hold(back.iter().chain(fwd).copied()), "ways_hold accepts the turn at W across back -> fwd");
 
     // T-8107: the single joins the north track of a double alone, both tracks pointing at the station. The loose track
     // beside it doesn't take the turn away.
@@ -1769,7 +1769,7 @@ fn t7219_siding_on_merged_leg_keeps_merge_and_stem_ways() {
 
 /// A double along y = 0 with a joint at each of `xs`, its pieces `two_way` (by index) running both ways on both tracks,
 /// auto crossovers off.
-fn jointed_double(xs: &[f64], two_way: &[usize]) -> TrackApi {
+pub(crate) fn jointed_double(xs: &[f64], two_way: &[usize]) -> TrackApi {
     use crate::track::wasm::test_util::{at_node, auto_off, ends};
     let mut a = api();
     auto_off(&mut a);
