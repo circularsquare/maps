@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "t8203-2",
+      "text": "a train line no longer turns into a tram line when you add a tram stop it can't reach",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8203",
+      "by": "t8203",
+      "at": "2026-12-30T19:02:39Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "t8203-1",
+      "text": "a tram line stays a tram line when you remove its last tram stop",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8203",
+      "by": "t8203",
+      "at": "2026-12-30T19:02:39Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c270",
       "text": "in Direction view, you can see where trains turn back and run against the track direction",
       "edited": null,
