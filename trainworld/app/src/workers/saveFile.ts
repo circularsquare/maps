@@ -17,7 +17,7 @@
 
 import { HEADWAY_KEYS, type HeadwayKind } from "../game/trainTypes";
 import { MERC_FRAME_KIND } from "../game/frame";
-import { STAR_SHARE } from "../game/goalRules";
+import { bestGoals } from "../game/goalRules";
 import { registry } from "../game/registryData";
 import successors from "../game/zone-successors.json";
 import { zoneName } from "../game/zoneNames";
@@ -180,6 +180,8 @@ export interface SaveHeader extends Partial<Record<FleetField, number>> {
   hidden?: string[];
   /** T-3409: the zones the schematic is of; absent for the whole network (older saves too); `[NO_CITIES]` for none (T-3886) */
   schematic?: string[];
+  /** Display only. Keep codes from newer builds even when this one cannot show them. */
+  currency?: string;
   drawings?: number[][];
   /** T-728: absent in older saves, read as "normal" */
   mode?: GameMode;
@@ -403,7 +405,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 /** T-1826: every header field this build reads, so a field added to `SaveHeader` must be listed. */
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   drawings: true,
-  game: true, format: true, rules: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, running: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, mode: true, start: true,
+  game: true, format: true, rules: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, running: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, currency: true, mode: true, start: true,
   dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, bought: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true, typesAsked: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
@@ -574,21 +576,12 @@ export async function encodeSave(h: SaveHeader, track: Uint8Array): Promise<Uint
   return compressGzip(raw);
 }
 
-/** T-3869: a buffer the save asks for, refused as a browser short of memory refuses one; checks only
- * (`refuseSaveBuffers`), null otherwise */
-let refuse: ((bytes: number) => boolean) | null = null;
-export function refuseSaveBuffers(f: ((bytes: number) => boolean) | null) { refuse = f; }
-/** V8's own words for a buffer it could not get */
-export const NO_BUFFER = "Array buffer allocation failed"; // i18n-ignore: an engine's error text
-function room(n: number) { if (refuse?.(n)) throw new RangeError(NO_BUFFER); }
-
 /** T-3869: the compressed file in parts of at most GZ_PART bytes, the same bytes `encodeSave` gives joined, without
  * the file or the bytes it packs ever held whole: the header is written out a piece at a time (`savePieces`). Worker
  * only (it compresses on the thread that calls it). */
 export function encodeSaveParts(h: SaveHeader, track: Uint8Array): Uint8Array<ArrayBuffer>[] {
-  room(track.length);
   const json = JSON.stringify(h);
-  return compressGzipParts(() => savePieces(json, track), room);
+  return compressGzipParts(() => savePieces(json, track));
 }
 
 /** The file's bytes before compression, in pieces: the magic and the header's length, the header (UTF-8, at most
@@ -631,7 +624,6 @@ function utf8Length(s: string): number {
 export function joinParts(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   let n = 0;
   for (const p of parts) n += p.length;
-  room(n);
   const out = new Uint8Array(n);
   n = 0;
   for (const p of parts) { out.set(p, n); n += p.length; }
@@ -902,11 +894,6 @@ export class StorageReadError extends Error {
 }
 /** waits before each try after the first (T-2703) */
 const READ_BACKOFF_MS = [100, 400, 1600];
-/** reads to fail on purpose, for checks: slot reads (T-2703, `?debug=1&readFails=N`) and slot lists
- * (T-2705, `?debug=1&listFails=N`) */
-const forced = { read: 0, list: 0 };
-export function failReads(n: number) { forced.read = Math.max(0, Math.floor(n)); }
-export function failLists(n: number) { forced.list = Math.max(0, Math.floor(n)); }
 
 /** Storage this page may not use at all (cookies blocked, no IndexedDB): nothing was ever saved here,
  * and every write fails the same way. */
@@ -916,10 +903,9 @@ export function storageBlocked(err: unknown): boolean {
 
 /** T-2703: `read` tried again on a connection opened afresh after each error, the error thrown as a
  * StorageReadError when it persists; a blocked storage's error is thrown at once, as it is. */
-async function retried<T>(what: string, kind: keyof typeof forced, read: () => Promise<T>): Promise<T> {
+async function retried<T>(what: string, read: () => Promise<T>): Promise<T> {
   for (let tries = 0; ; tries++) {
     try {
-      if (forced[kind] > 0) { forced[kind]--; throw new DOMException("forced by ?debug=1", "UnknownError"); } // i18n-ignore
       return await read();
     } catch (err) {
       if (storageBlocked(err)) throw err;
@@ -937,7 +923,7 @@ async function retried<T>(what: string, kind: keyof typeof forced, read: () => P
  * A read that keeps failing throws a StorageReadError (T-2703). */
 export async function readStored(key: string): Promise<StoredSave | null> {
   try {
-    return await retried(`slot ${key}`, "read", async () => ((await req((await store("readonly")).get(key))) as StoredSave | undefined) ?? null);
+    return await retried(`slot ${key}`, async () => ((await req((await store("readonly")).get(key))) as StoredSave | undefined) ?? null);
   } catch (err) {
     if (storageBlocked(err)) return null;
     throw err;
@@ -1073,26 +1059,6 @@ export async function writeClonedSlot(name: string, stored: StoredSave, acct?: s
   const sync = acct ? { id: newGameId(), acct, rev: 0, syncedAt: 0 } : undefined;
   await withRoom(() => writeSlot(key, copy, undefined, undefined, { sync }));
   return key;
-}
-
-/** T-5215: on explicit sign-out-and-remove, remove this account's synced slots from the other channels' DBs too (leaving
- * local-only, unsynced, or open-in-another-tab slots untouched). */
-export async function removeOtherAccountSlots(acct: string): Promise<void> {
-  for (const db of otherSaveDbs()) await inOtherDb(db, undefined, async (other) => {
-    for (const key of (await stringKeys(storeOf(other, "readonly"))).filter(isSlotKey)) {
-      const mine = async () => { const rec = await readApartFrom<SyncRecord>(other, SYNC_PREFIX + key); return rec?.acct === acct && !rec.local ? rec : null; };
-      if (!await mine()) continue;
-      const run = async () => {
-        const stored = await readApartFrom<StoredSave>(other, key), rec = await mine();
-        if (!stored || !rec || (stored.at !== rec.syncedAt && !rec.gaveWay)) return;
-        await together(storeOf(other, "readwrite"), (s) => dropSlot(s, key));
-      };
-      await (navigator.locks
-        ? navigator.locks.request(`${db}-save-${key}`, { ifAvailable: true }, (lock) => (lock ? run() : undefined))
-        : run()).catch(() => {});
-    }
-  }).catch(() => { /* best-effort */ });
-  otherSlots = null;
 }
 
 // ---------------------------------------------------------------- T-7482: the released beta's saves
@@ -1236,7 +1202,7 @@ const untried = ({ error: _, refused: __, ...rec }: SyncRecord): SyncRecord => r
  * StorageReadError when the reads keep failing (T-2705). */
 export async function listSlots(): Promise<SaveSlot[]> {
   await betaSavesMoved();
-  const [keys, saves, syncs] = await retried("the slot list", "list", async () => { // i18n-ignore: console text
+  const [keys, saves, syncs] = await retried("the slot list", async () => { // i18n-ignore: console text
     const keys = (await stringKeys(await store("readonly"))).filter(isSlotKey);
     const saves = await Promise.all(keys.map((k) => readApart<StoredSave>(k)));
     const syncs = await Promise.all(keys.map(async (k) => { const v = await readApart<SyncRecord>(SYNC_PREFIX + k); return v === UNREADABLE ? undefined : v; }));
@@ -1255,12 +1221,7 @@ export async function listSlots(): Promise<SaveSlot[]> {
 
 export function earnedOf(h: Pick<SaveHeader, "mode" | "copy" | "lineage" | "modded" | "achievements" | "stars" | "goals">): NonNullable<SlotSummary["earned"]> {
   if (h.mode === "sandbox" || h.copy || h.lineage?.hops?.length || h.modded?.length) return { steps: [], goals: {} };
-  const goals = Object.fromEntries(Object.keys(h.stars ?? {}).map(z => [z, STAR_SHARE]));
-  for (const [z, reached] of Object.entries(h.goals ?? {})) {
-    const shares = Object.keys(reached);
-    if (shares.length) goals[z] = Math.max(...shares.map(Number));
-  }
-  return { steps: Object.keys(h.achievements ?? {}), goals };
+  return { steps: Object.keys(h.achievements ?? {}), goals: bestGoals(h.stars, h.goals) };
 }
 
 export function needsEarned(slot: SaveSlot) {

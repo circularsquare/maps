@@ -16,7 +16,7 @@
 //! for one line (the base on each trip, the rate times the line's multiple on each passenger-km, the curve's extra).
 
 use serde_json::{json, Value};
-use trainworld_sim::demand::api::{DemandApi, NetIn};
+use trainworld_sim::demand::api::{DemandApi, FareIn, NetIn};
 use trainworld_sim::demand::everyday::EverydayApi;
 use trainworld_sim::demand::network::{LineKind, BUS_SIZE_CARS, PERIODS};
 use trainworld_sim::track::frame::{merc_k, Frame};
@@ -322,20 +322,15 @@ fn main() {
         let n = s.stops.len();
         let mul = if s.kind == LineKind::Bus { num(fares, "bus") } else if s.fast { num(fares, "hsr") } else { 1.0 } as f32;
         let fare_mul = if mul != 1.0 { vec![mul; 2 * n] } else { vec![] };
-        // setUpPops, in its order
-        api.set_fare_weight(num(fares, "weight") as f32).unwrap();
-        ev.set_fare_weight(num(fares, "weight") as f32).unwrap();
         let net_in = || NetIn { bus_n: s.catch_n.clone(), bus_pts: s.catch_xy.iter().map(|&v| v as f64).collect(), kind: vec![s.kind as u8], street: s.grade.clone(), ..Default::default() };
         api.set_network(&s.xy, &s.line_n, &s.stops, &s.times, &s.tph, &s.cars, net_in()).unwrap();
         ev.set_network(&s.xy, &s.line_n, &s.stops, &s.times, &s.tph, &s.cars, net_in()).unwrap();
-        api.set_fares(base, per_km, &s.hop_km).unwrap();
-        ev.set_fares(base, per_km, &s.hop_km).unwrap();
-        api.set_fare_mul(&fare_mul).unwrap();
-        ev.set_fare_mul(&fare_mul).unwrap();
-        api.set_fare_curve(&knots).unwrap();
-        ev.set_fare_curve(&knots).unwrap();
-        api.set_transfer_fare(num(fares, "transfer") as f32).unwrap();
-        ev.set_transfer_fare(num(fares, "transfer") as f32).unwrap();
+        let input = FareIn {
+            weight: num(fares, "weight") as f32, transfer: Some(num(fares, "transfer") as f32),
+            mul: fare_mul, curve: knots.clone(), ..FareIn::linear(base, per_km, &s.hop_km)
+        };
+        api.set_fare_inputs(input.clone()).unwrap();
+        ev.set_fare_inputs(input).unwrap();
 
         // a weekday's periods, crowding rounds shared between the two layers, then held to the trains' room (calib.rs)
         let (mut board_day, mut pkm_day, mut extra_day, mut peak_hour) = (0f64, 0f64, 0f64, 0f64);

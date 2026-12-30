@@ -104,7 +104,7 @@ export function fitOcti(px: number[], py: number[], tol: number[], keeps?: (i: n
       if (dot > bestDot) (bestDot = dot), (k = q);
     }
     const ax = DIRS8[k][0], ay = DIRS8[k][1], cross = ax * dy - ay * dx;
-    if (Math.abs(cross) < 1e-9 * L) {
+    if (parallel(cross, L)) {
       if (deviation(i, j, NaN, NaN) >= 0) { bestBx = NaN; bestBy = NaN; return true; }
       return false;
     }
@@ -154,28 +154,38 @@ export function fitOcti(px: number[], py: number[], tol: number[], keeps?: (i: n
 
 const snap = (v: number) => Math.round(v * 1e6) / 1e6;
 
+/** The angle tolerance applies to the sine, independent of the two lengths. */
+export const parallel = (cross: number, a = 1, b = 1) => Math.abs(cross) < 1e-9 * a * b;
+export const endsAt = (v: ArrayLike<number>, x = v[0], y = v[1]) =>
+  v.length >= 2 && hyp(x - v[v.length - 2], y - v[v.length - 1]) < 1e-9;
+const straight = (ax: number, ay: number, bx: number, by: number) =>
+  ax * bx + ay * by > 0 && parallel(ax * by - ay * bx, hyp(ax, ay), hyp(bx, by));
+
 /** vertices with those where the way goes straight on (or doubles back on itself by nothing) dropped */
-function joinStraight(v: number[]): number[] {
+export function joinStraight(v: number[], closed = false): number[] {
   const out: number[] = [v[0], v[1]];
   for (let k = 2; k < v.length; k += 2) {
     const n = out.length;
-    if (hyp(v[k] - out[n - 2], v[k + 1] - out[n - 1]) < 1e-9) continue;
+    if (endsAt(out, v[k], v[k + 1])) continue;
     if (n >= 4) {
       const ax = out[n - 2] - out[n - 4], ay = out[n - 1] - out[n - 3], bx = v[k] - out[n - 2], by = v[k + 1] - out[n - 1];
-      if (Math.abs(ax * by - ay * bx) < 1e-9 * hyp(ax, ay) * hyp(bx, by) && ax * bx + ay * by > 0) {
+      if (straight(ax, ay, bx, by)) {
         (out[n - 2] = v[k]), (out[n - 1] = v[k + 1]);
         continue;
       }
     }
     out.push(v[k], v[k + 1]);
   }
+  if (closed && out.length > 4 && endsAt(out)) out.length -= 2;
+  const n = out.length;
+  if (closed && n > 4 && straight(out[0] - out[n - 2], out[1] - out[n - 1], out[2] - out[0], out[3] - out[1])) out.splice(0, 2);
   return out;
 }
 
 /** the polyline `v` as path commands, its corners rounded with radius `r` (less where its runs are short) */
-export function rounded(v: Float64Array, closed: boolean, r: number, cmd: number[]): void {
+export function rounded(v: Float64Array, closed: boolean, r: number | ((k: number, sine: number) => number), cmd: number[]): void {
   let m = v.length / 2;
-  if (closed && m > 2 && hyp(v[0] - v[m * 2 - 2], v[1] - v[m * 2 - 1]) < 1e-9) m--;
+  if (closed && m > 2 && endsAt(v)) m--;
   if (m < 2) return;
   const X = (k: number) => v[((k + m) % m) * 2], Y = (k: number) => v[((k + m) % m) * 2 + 1];
   /** where the curve round corner k starts and ends, or null for no corner */
@@ -184,8 +194,9 @@ export function rounded(v: Float64Array, closed: boolean, r: number, cmd: number
     const la = hyp(ax, ay), lb = hyp(bx, by);
     if (la < 1e-12 || lb < 1e-12) return null;
     const sn = (ax * by - ay * bx) / (la * lb), cs = (ax * bx + ay * by) / (la * lb);
-    if (Math.abs(sn) < 1e-9 && cs > 0) return null;
-    const t = Math.min(r * (cs > -1 + 1e-12 ? Math.abs(sn) / (1 + cs) : 1e16), 0.49 * la, 0.49 * lb);
+    if (parallel(sn) && cs > 0) return null;
+    const radius = typeof r === "number" ? r : r(k % m, sn);
+    const t = Math.min(radius * (cs > -1 + 1e-12 ? Math.abs(sn) / (1 + cs) : 1e16), 0.49 * la, 0.49 * lb);
     return [X(k) - (ax / la) * t, Y(k) - (ay / la) * t, X(k) + (bx / lb) * t, Y(k) + (by / lb) * t];
   };
   if (!closed) {
@@ -212,14 +223,7 @@ export function rounded(v: Float64Array, closed: boolean, r: number, cmd: number
  * too short for both, the run is split between them in proportion to what each asks, so both get the same radius. */
 export function filleted(v0: ArrayLike<number>, closed: boolean, r: number, cmd: number[]): void {
   // vertices where the way goes straight on dropped first, so a run is whole between its two corners
-  const v = joinStraight(Array.from(v0));
-  let m = v.length / 2;
-  if (closed && m > 2 && hyp(v[0] - v[m * 2 - 2], v[1] - v[m * 2 - 1]) < 1e-9) m--;
-  if (closed && m > 2) {
-    // and the start, when the ring goes straight on through it
-    const ax = v[0] - v[m * 2 - 2], ay = v[1] - v[m * 2 - 1], bx = v[2] - v[0], by = v[3] - v[1];
-    if (Math.abs(ax * by - ay * bx) < 1e-9 * hyp(ax, ay) * hyp(bx, by) && ax * bx + ay * by > 0) (v.splice(0, 2), m--);
-  }
+  const v = joinStraight(Array.from(v0), closed), m = v.length / 2;
   if (m < 2) return;
   const X = (k: number) => v[((k + m) % m) * 2], Y = (k: number) => v[((k + m) % m) * 2 + 1];
   // per vertex: the run before it, its turn (radians, signed) and the tangent length it asks for

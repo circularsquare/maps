@@ -51,7 +51,6 @@ import question  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
 import twpaths  # noqa: E402
-import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
 import worker_clock  # noqa: E402
 import worker_messages  # noqa: E402
@@ -427,43 +426,12 @@ def run(a):
 
     claude_bin = claude_audit.find_claude()
 
-    win_pin.pin_self()
-    run_dir = Path(a.run_dir) if a.run_dir else runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
-    run_dir.mkdir(parents=True, exist_ok=True)
-    state_path = run_dir / "state.json"
-    state = {
-        "name": a.name,
-        "pid": os.getpid(),
-        "born": run_history.born(os.getpid()),
-        "status": "running",
-        "started": gemini_agent.now(),
-        "tree": a.tree,
-        "task": a.task,
-        "model": a.model,
-        "account": a.account,
-        "effort": a.effort or worker_models.claude_effort(a.model) or None,
-        "timeout": a.timeout,
-        "game_arg": a.game,
-        "banner_task": getattr(a, "banner_task", None),
-        "pool": getattr(a, "pool", None),
-    }
-    changed_before = []
-    if a.resume:
-        old = gemini_agent.load_json(state_path, {})
-        changed_before = old.get("changed")
-        state = {**gemini_agent.continued(old, a.note, gemini_agent.now()), "timeout": a.timeout}
-        gemini_agent.set_aside(run_dir, len(state["continued"]),
-                               ("claude.json", "claude-stderr.txt", "claude-wrapup.json", "claude-perm.json",
-                                "claude-perm-stderr.txt", "report.md", question.QUESTION, question.REPLY))
-    state["hook"] = True
-    gemini_agent.save_json(state_path, state)
-    runner_log = open(run_dir / "runner.txt", "a", encoding="utf-8")
-
-    def say(msg):
-        runner_log.write("%s %s\n" % (gemini_agent.now(), msg))
-        runner_log.flush()
-
-    t0 = time.time()
+    ctx = gemini_agent.open_run(
+        a, runs_dir(), ("claude.json", "claude-stderr.txt", "claude-wrapup.json", "claude-perm.json",
+                        "claude-perm-stderr.txt"),
+        hook=True, account=a.account, effort=a.effort or worker_models.claude_effort(a.model) or None,
+    )
+    run_dir, state_path, state, say, t0 = ctx.run_dir, ctx.state_path, ctx.state, ctx.say, ctx.t0
     text, status = "", "failed"
     refused = []
     session_id, cost_usd, num_turns = state.get("session_id") or "", None, None
@@ -581,10 +549,7 @@ def run(a):
         say("error: %s: %s" % (type(ex).__name__, ex))
         text = text or ("Failed before finishing: %s" % ex)
     finally:
-        gemini_agent.close_game(tree, state.get("game"), say)
-        gemini_agent.release_cores(a.tree, say)
-        state["changed"] = gemini_agent.all_changed(changed_before, run_history.changed_since(tree, before) if started else [])
-        minutes = round((time.time() - t0) / 60)
+        minutes = gemini_agent.end_work(ctx, a, tree, before, started)
         foot = "(Claude agent %s, %s, tree %s: %s. Log: %s)" % (
             a.name,
             a.model,
@@ -593,32 +558,12 @@ def run(a):
                      state.get("questions")),
             log_path,
         )
-        report, status = gemini_agent.runner_report(text, status, foot, notes_before, tree, a.task, a.name, state, say)
-        claude_audit.write_utf8(run_dir / "report.md", report + "\n")
-        box = reports.Box(str(twpaths.main()))
-        rec = box.add(
-            a.name,
-            report,
-            task=a.task,
-            tree=a.tree,
-            kind="claude",
-            session="claude",
-            model=a.model,
+        status = gemini_agent.finish_run(
+            ctx, a, tree, text, status, foot, notes_before, kind="claude",
             agent_id="claude-%s-%s" % (a.name, session_id or run_dir.name),
             description="Claude agent %s in tree %s" % (a.name, a.tree),
+            session_id=session_id or None, cost_usd=cost_usd, num_turns=num_turns,
         )
-        state.update(
-            status=status,
-            ended=gemini_agent.now(),
-            report=rec["id"],
-            session_id=session_id or None,
-            cost_usd=cost_usd,
-            num_turns=num_turns,
-        )
-        gemini_agent.save_json(state_path, state)
-        box.announce(rec, status)
-        say("report %s, status %s" % (rec["id"], status))
-        runner_log.close()
 
     return 0 if status == "done" else 1
 
@@ -665,16 +610,8 @@ def main():
         __doc__, default_model="opus", model_choices=worker_models.MODELS["claude"].values(), add_extra=_add_claude_args,
         say=True,
     )
-    if a.cmd in ("start", "run"):
-        return start(a) if a.cmd == "start" else run(a)
-    if a.cmd == "resume":
-        return resume(a)
-    if a.cmd == "stop":
-        return stop(a)
-    if a.cmd == "say":
-        return worker_messages.say_cmd(a, runs_dir(), "Claude")
-    gemini_agent.list_runs(runs_dir(), a.all)
-    return 0
+    return gemini_agent.dispatch(a, start, run, resume, stop,
+                                 lambda args: worker_messages.say_cmd(args, runs_dir(), "Claude"), runs_dir)
 
 
 if __name__ == "__main__":

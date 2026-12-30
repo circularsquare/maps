@@ -1192,7 +1192,10 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   count its own bar from empty, and the time left is the pace so far (none before the first unit is done, and it may go up when
   the lines start). The network's arrival ends it; the normal card then starts from an empty bar. A save with nothing to convert
   never shows it. The map card shows the percentage under the bar on the left (the count instead during conversion)
-  and in the bar's hover ("42% loaded"). Before the main menu the page shows "Loading..." and just the bar.
+  and in the bar's hover ("42% loaded"). Until the main menu opens or a game starts loading, the page shows only
+  the menu logo on white in both themes. Startup errors appear below it. The window size sets the logo's position
+  on the opening screen and throughout the start menu, so changing sheets leaves the logo in place. The sheet scrolls
+  between the logo and the footer. On short screens the whole menu can scroll too, with the footer below the sheet.
   The card has no Cancel (a reload does the same). While
   loading the game and city data it takes no input but the bar's hover (a press elsewhere pans the map beneath). Once the map
   and network are in and only trips are left to calculate (`STAGE_TEXT.demand`), a drag moves the card anywhere inside the
@@ -1382,12 +1385,12 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   run it again) and a notice with a red border sits at the top centre of the map: "Demand stopped, so the game is paused. Reload
   the page to start it again." ("Demand ran out of memory" for memory), with a Reload page button that writes the autosave and
   waits for it (at most 10 s) before reloading. An error's text is the small line under it (its hover the whole text). The
-  status tag's demand news goes, the figures shown stay. `failDemand()` on `window.tw` (`?debug=1`) forces it.
+  status tag's demand news goes, the figures shown stay.
 - If the figures stop updating without a failure (a download the network dropped, a worker that never answers), the same kind of
   notice sits there once the game is up: "The game's figures stopped updating. Reload the page to start them again. Your last
   autosave from 24s ago is kept." (the age counts up while it shows; with nothing saved yet the last sentence is dropped) with a
   Save and reload button (it asks for the autosave, at most 10 s, then reloads). It shows when an edit or read has waited for
   the clock worker with none answered and no edit's work moving, or a network for the demand pool with no download or worker
   step, for 3 minutes of visible time (`game/figuresStopped.ts`; time in a hidden tab does not count); it goes when the wait
-  ends. Not shown while the demand-stopped or new-version notice is. `?figuresMs=N` sets the 3 minutes for checks;
+  ends. Not shown while the demand-stopped or new-version notice is.
   `window.tw.figures` (`?debug=1`) has the longest quiets seen.

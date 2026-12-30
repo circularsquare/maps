@@ -757,8 +757,12 @@ With snap on, the track tool follows the [real network layer](ui-map.md) (`map/r
   sits on the line where a click would snap. A first click on open ground there starts on the line;
   a first click on the player's own track starts there as always, and the route begins from the
   real track under the click.
-- **The route**: with the start within reach of real track, the pointer resting 120 ms near real
-  track asks the router worker for the route. It is the cheapest over the graph files
+- **The route**: with the start within reach of real track, moving the pointer near real track
+  asks the router worker for a route right away. During a search or fit, only the newest point
+  waits. Its search starts as soon as the fit finishes or the route is refused, even while the
+  clock worker prices the previous route. A click or 120 ms at rest at a new point interrupts
+  the older search or fit. Leaving real track cancels the preview at once.
+  The route is the cheapest over the graph files
   (`packs/realgraph/<cc>.rgr`: the drawn track, and short undrawn track joining it at two points or
   more, at most 3 km a group, so a tunnel portal or station throat no line runs over leaves no gap;
   tram sidings, diversions and spurs among it, not depot yards, so a city's tram links no line is
@@ -776,8 +780,9 @@ With snap on, the track tool follows the [real network layer](ui-map.md) (`map/r
   work (time spent fetching a neighbour's graph is not counted), 30 s elapsed or 3 million states,
   checked every 20,000 states. A border junction waits only for a neighbour's file not fetched yet.
   The real line is drawn as the ghost, then the corners fitted to it at 25 m (tram tries 10 then 25 m)
-  are previewed by the clock worker and replace it with the usual tag. A newer rest or leaving real track drops a
-  search or fit still running (checked every 25 ms). A search
+  are previewed by the clock worker and replace it with the usual tag. While the pointer moves,
+  the newest finished route and tag stay until a newer answer replaces them.
+  The router checks for cancellation every 25 ms. A search
   or fit over 300 ms shows the small spinner in the tag. The fit lays the curves out for the
   target max speed, as drawn track is (with High speed picked, 320 km/h); changing the
   elevation, the track or the target max speed fits the route again.
@@ -1258,25 +1263,29 @@ While a rail line's stops are edited, or while it is on exact stops, the Stops h
 Turning it on pins every stop and can reduce turning room. Turning it off makes every stop Auto.
 An exact line keeps its stop order, takes manual clicks only (no implicit
 auto-added opposite-direction stops when extending past a terminus, no auto-picked opposite-leg stations, no auto-added
-loop passes), and its list is a plain numbered list in running order (`line_visits`): the way out, then the way back,
-each simple terminus counting as one stop (the far turnaround and return to the start terminus merged), a stop a run
-goes by left out; a stop's boardings (both ways') on its first row when not editing; no related lines, flat junction
-marks, or times.
+loop passes). The normal stop list shows each station's numbers from the map before its name, in running order
+(`line_visits`). The heading and Edit stops banner count station rows. A call missing from the service list
+gets its own row among the waypoints between the stops on either side, with a half dot and no time.
 
 An Auto stop's number in the list is italic with a dashed underline and its lit platform circle has a dashed ring.
 The hover distinguishes Auto from Pinned (`line_visits`: 0 Auto, 1 Pinned).
-While editing exact stops, boarding counts and their heading are hidden to make room for two per-row buttons:
-the next click on track places a waypoint, or the next click on a station or platform circle inserts that stop
-after the row (`linePlace`). Escape or clicking the active button again cancels. Clicking a circle on a loop adds the stop
+While editing exact stops, click a number on a row with several to choose which stop to change. The lowest
+starts selected. The cross removes that stop. The other two buttons insert a waypoint or a stop after it
+in running order (`linePlace`), even when the train runs up the list. The same order applies after a waypoint.
+Boardings and transfer bullets give way to the buttons. There is no dot removal, Open loop, closing row
+or option to add stations passed. Escape or clicking the active button again cancels. Clicking a circle on a loop adds the stop
 inside the lap arriving that way, or grows a balloon's stem past its end.
 
 The map shows a circle per stop point automatically, one per platform for each way its track runs,
 and at the line's end one per platform trains can turn back on ([Platforms at a line's end](#platforms-at-a-lines-end)). Clicking a stop never changes a track's direction. A Spanish station's two
 platform edges on one track share one pair. At through stations, a one-way track running against the
 arrival shows a dim circle for that direction unless a turn makes the platform available. Hovering or
-clicking it says why. Clicking it leaves the line and track unchanged. Platforms used by another rail
-line show small gray line symbols and a direction arrow, while the opposite-direction circle is grayed
-out if unchosen (allowed but discouraged).
+clicking it says why. Clicking it leaves the line and track unchanged.
+
+Platforms other rail lines stop at, turn back at or pass show small gray symbols of those lines, up to three and then how
+many more, with a direction arrow. The opposite-direction circle is grayed out if unchosen (allowed but discouraged). At a
+turn back sign the lines of both directions are one list, with no arrow and no gray, as trains there use the platform both
+ways. A normal line's circles have the same symbols (`usersOf`).
 
 Circles are anchored
 on their tracks and appear from zoom 12.5 at every station, regardless of platform length or track count.
@@ -1402,9 +1411,15 @@ with a grey ring, with the blueprint tint as above. The line's buttons on the ot
   automatic crossovers are off. Where none fits, the hover and the click say so.
 - While a waypoint or a row's stop is being added, the buttons show arrows, as a click there adds to the line.
 
-A click shows at once and the worker's answer replaces it. On a normal line every other station keeps its marker; a line on
-exact stops has a circle for each platform everywhere. On a normal line buttons show from zoom 14.5, and at any zoom
-where there are one or two. Shift+click on a button is one on its station.
+A click shows at once and the worker's answer replaces it. A line on exact stops has a circle for each platform everywhere.
+On a normal line buttons show from zoom 14.5, and at any zoom where there are one or two. Shift+click on a button is one
+on its station.
+
+**A normal line's other stops** show circles from zoom 14.5 where trains arriving one way have two or more platforms: those of
+each way it stops there. A click on an unlit one moves the stop there (R67). A lit one stands for its station, as the
+marker does: hovering lights all its circles, a click takes the whole stop off, and Shift+click makes it one way. Where there is nothing to
+choose the marker stays, and so it does at stations the line doesn't stop at, and everywhere while a stop or waypoint
+is being added.
 
 Under the name the tag offers to add, move or remove according to the trial click, or gives the click's
 own reason for refusal, then the marker's right-click row. The arrow dims for an opposing track or approach,
@@ -1492,7 +1507,7 @@ A station with track but no platform buttons keeps the plain marker. The right c
   stop offers to stop looping back (tier 8) and the right click opens it. The ordinary stop
   list shows a turned line one row per station (`game/turnedLine.ts`; ui-inspectors.md), its stops being
   edited or not: a cross takes a station out on every pass, the turn's row has a button that opens the
-  loop, and rows do not drag. [Exact stops](#exact-stops) lists visits separately.
+  loop, and rows do not drag. [Exact stops](#exact-stops) numbers the visits separately.
 - **Stations passed** (`TrackApi::passed_stations`): while editing, the stop list shows,
   between two stops whose stretch of the line's own path runs through other stations (including a station
   already stopped at elsewhere on the line when the path passes it again, without stopping, at a platform its

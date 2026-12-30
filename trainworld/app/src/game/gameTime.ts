@@ -49,16 +49,6 @@ export function startGameTime() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
 }
 
-/** Drop the figures of games that are gone. */
-export function pruneGameTime(keep: string[]) {
-  try {
-    const all = read(), set = new Set(keep);
-    let changed = false;
-    for (const k of Object.keys(all)) if (!set.has(k)) { delete all[k]; changed = true; }
-    if (changed) localStorage.setItem(KEY, JSON.stringify(all));
-  } catch { /* ignore */ }
-}
-
 /** Seconds as "25min" or "3h 20min", at least a minute. */
 export function playedText(seconds: number): string {
   return tDurationMin(Math.max(1, Math.round(seconds / 60)));

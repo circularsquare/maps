@@ -7,8 +7,8 @@ import { clock, SPEEDS } from "../game/clock";
 import { audioOut, soundOn } from "./audioOut";
 import { anchor, localToMercMatrix, mul4 } from "./geo";
 import { clipToCss, type Camera } from "./gl";
-import { arriveS, backSlotOf, lineAt, phaseAt, trainFrameInto } from "./networkEval";
-import type { NetworkBuffers } from "./networkTypes";
+import { arriveS, backBaseOf, backSlotOf, lineAt, phaseAt, trainFrameInto } from "./networkEval";
+import { isRailVehicle, type NetworkBuffers } from "./networkTypes";
 import { metaAt, metaLines, phaseCount, phaseFirst, profileLine, tripDrawn, tripSeconds } from "./profiles";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
 import { STATION_BOX_ZOOM } from "./stationGeometry";
@@ -248,7 +248,7 @@ const boxCache = new WeakMap<NetworkBuffers, Float32Array>();
 function lineBoxes(n: NetworkBuffers): Float32Array {
   let box = boxCache.get(n);
   if (box) return box;
-  const lines = (n.lineTable.length / 4) | 0;
+  const lines = backBaseOf(n.lineTable);
   box = new Float32Array(lines * 4);
   const S = n.samples;
   for (let l = 0; l < lines; l++) {
@@ -264,7 +264,7 @@ function lineBoxes(n: NetworkBuffers): Float32Array {
       }
     };
     scan(l);
-    const back = backSlotOf(n.lineTable, n.meta, l);
+    const back = backSlotOf(n.lineTable, l);
     if (back >= 0) scan(back);
     if (x0 <= x1) {
       box[l * 4] = x0;
@@ -381,14 +381,14 @@ export function updateTrainSounds(rnd: NetworkRenderer, cam: Camera, time: numbe
   const m = mul4(cam.merc, localToMercMatrix(n.anchor ?? anchor()));
 
   // Cull lines to those whose bounding box overlaps the viewport
-  const lines = (n.lineTable.length / 4) | 0;
+  const lines = backBaseOf(n.lineTable);
   if (visLines.length < lines) visLines = new Uint8Array(lines);
   const boxes = lineBoxes(n);
   let anyVis = false;
   const pad = 60;
   for (let l = 0; l < lines; l++) {
     visLines[l] = 0;
-    if ((n.lineCars?.[l] ?? 8) < 1 || hidden.lines.has(l)) continue;
+    if (!isRailVehicle(n, l) || hidden.lines.has(l)) continue;
     const x0 = boxes[l * 4];
     if (!(x0 === x0)) continue; // NaN: no samples
     const y0 = boxes[l * 4 + 1], x1 = boxes[l * 4 + 2], y1 = boxes[l * 4 + 3];

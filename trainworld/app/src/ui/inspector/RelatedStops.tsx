@@ -43,7 +43,7 @@ export function useTightTimes(ref: RefObject<HTMLElement | null>) {
   }, [ref.current]);
 }
 
-export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after, adder, onAdd, transfers, rows: turnRows }: {
+export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, leading, after, adder, onAdd, transfers, rows: turnRows }: {
   l: LineInput;
   /** T-3040: a turned line is drawn as one row per station: each row's first stop index on the line; the rows' stops
    * stand for every pass of the station, and what the other lines meet on the way back is left out */
@@ -59,12 +59,12 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
    * get no row (T-1894) */
   adder?: (station: string) => number | null;
   onAdd?: (node: number) => void;
-  /** the selected line's stop `i` as the plain list draws it, without the bullets of `drawn`
+  /** the selected line's row in display order, without the bullets of `drawn`
    * lines, with those of `marks` after the crossing lines' */
-  lRow: (i: number, drawn: ReadonlySet<number>, marks: LineInput[]) => ComponentChildren;
-  /** rows after the selected line's stop `i` that are not stops (the stations it passes while
-   * its stops are edited) */
-  after?: (i: number) => ComponentChildren;
+  lRow: (k: number, drawn: ReadonlySet<number>, marks: LineInput[]) => ComponentChildren;
+  leading?: ComponentChildren;
+  /** Display order, excluding side lines and the closing copy of a loop. */
+  after?: (k: number) => ComponentChildren;
   transfers: RowTransfers;
 }) {
   const w = world.value!;
@@ -87,7 +87,6 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
     const meetings = g.meetings.flatMap((m) => { const sL = shift(m.sL); return sL === null ? [] : [{ ...m, sL, stopL: rowOf.get(m.stopL) ?? -1 }]; });
     return [{ ...g, sL0: s0, sL1: g.sL1 + back, meetings, own: g.own.flatMap((o) => { const sL = shift(o.sL); return sL === null ? [] : [{ ...o, sL }]; }), gaps: g.gaps.map((x) => ({ ...x, sL0: x.sL0 + back, sL1: x.sL1 + back })) }];
   });
-  const nStops = turnRows ? turnRows.length : l.stops.length;
   const ul = useRef<HTMLUListElement>(null);
   useTightTimes(ul);
   // the rows' centres in the list, and the room kept above and below it for ends past the rows
@@ -148,12 +147,14 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
     return lines.slice(0, lines.length > ROUND_MAX ? TALL_MAX : ROUND_MAX);
   });
   const W = lay.width;
-  const rows: ComponentChildren[] = [];
-  const n = nStops;
+  const rows: ComponentChildren[] = [leading];
+  let k = 0;
   lay.rows.forEach((r) => {
-    // the stations passed between two stops go between their rows, whichever way up
-    if (after && (flip ? r.lStop >= 0 && r.lStop < n - 1 : r.lStop > 0)) rows.push(after(flip ? r.lStop : r.lStop - 1));
-    if (r.lStop >= 0) { rows.push(lRow(r.lStop, new Set(r.drawn), r.marks.map((n) => byNum.get(n)).filter((o) => o !== undefined))); return; }
+    if (r.lStop >= 0) {
+      if (after && k) rows.push(after(k - 1));
+      rows.push(lRow(k++, new Set(r.drawn), r.marks.map(n => byNum.get(n)).filter(o => o !== undefined)));
+      return;
+    }
     const add = addAt(r.ref.line, r.ref.stop), here = stopName(r.ref.line, r.ref.stop);
     rows.push(
       <li class="side" data-r>
@@ -166,7 +167,7 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
       </li>
     );
   });
-  if (after && turnRows && n > 0) rows.push(after(n - 1));
+  if (after && k) rows.push(after(k - 1));
   return (
     <div class="related" style={{ "--c": colour, "--gw": W + "px", "--spine": lay.spineX + "px", paddingTop: geo.pad[0] + "px", paddingBottom: geo.pad[1] + "px" }}>
       {listH > 0 && <svg class="related-draw" width={W} height={listH + geo.pad[0] + geo.pad[1]}>
@@ -203,7 +204,7 @@ export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after
         })}
         </g>
       </svg>}
-      <ul class="stops related-rows" ref={ul}>
+      <ul class={"stops related-rows" + (stats?.exact ? " exact" : "")} ref={ul}>
         {rows}
       </ul>
     </div>

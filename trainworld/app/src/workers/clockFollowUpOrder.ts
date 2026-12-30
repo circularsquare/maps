@@ -91,6 +91,7 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
   typesAsked: "flush",
   wholeState: "flush",
   diagram: "flush",
+  currency: "flush",
   diagramCut: "flush",
   shop: "flush",
   achieve: "flush",

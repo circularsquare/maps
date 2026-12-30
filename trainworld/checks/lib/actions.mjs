@@ -678,13 +678,13 @@ export function actions(d) {
     /** T-5151: In exact-stops editing mode, arm "Add a stop after <name>" and click the station at `stationAt` */
     async addExactStop(afterStop, stationAt, { zoom = null, timeout = 8000 } = {}) {
       const b0 = await state('bonks');
-      const before = (await see('exactStops'))?.stops?.length ?? 0;
+      const before = (await see('exactStops'))?.calls ?? 0;
       await d.control({ name: `Add a stop after ${afterStop}`, within: '#inspector' });
       await d.sleep(100);
       const pt = await resolvePoint(stationAt);
       if (zoom !== null) await act.camera(pt, zoom);
       await pressAt(pt);
-      const got = await until(d, async () => ({ stops: (await see('exactStops'))?.stops?.length ?? 0, knocks: (await state('bonks', { since: b0.total })).knocks }), (x) => x.stops > before || x.knocks > 0, { timeout, what: `exact stop after ${afterStop}` }).catch(() => null);
+      const got = await until(d, async () => ({ stops: (await see('exactStops'))?.calls ?? 0, knocks: (await state('bonks', { since: b0.total })).knocks }), (x) => x.stops > before || x.knocks > 0, { timeout, what: `exact stop after ${afterStop}` }).catch(() => null);
       const ok = !!got && got.stops > before;
       return { ok, exactStops: await see('exactStops'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
     },

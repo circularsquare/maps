@@ -471,7 +471,7 @@ const clockAt = await import("../game/clock");
     const finished = h.pub.days[0].cities.get(other);
     assert(finished && h.pub.cityVersion.get(other) === main.version && asides.fsolve, "the cluster finishes before the first side round");
     const empty = new Float32Array();
-    for (const period of DAY) asides["focusMessage"](0, { kind: "result", period, version, summary: row(0), citySummary: { [other]: row(0) },
+    for (const period of DAY) asides["focusMessage"]({ kind: "result", period, version, summary: row(0), citySummary: { [other]: row(0) },
       seg: empty, board: empty, alight: empty, loadOfCrush: empty, intercitySummary: [] } as unknown as FromDemand);
     await settled(h);
     assert(!asides.fsolve && !asides.fshown.has(other) && h.pub.days[0].cities.get(other) === finished, "side round zero leaves the finished city alone");

@@ -1,5 +1,4 @@
-import { pageColours, UI_SCALE } from "./src/game/pageAppearance.ts";
-import { bunnyTrain } from "./src/ui/bunnyTrain.ts";
+import { pageLogo } from "./src/map/pageLogo";
 import { copyFileSync, createReadStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -10,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { safePath } from "../checks/static-serve.mjs";
 import { maps } from "../checks/twpaths.mjs";
+import { packsForTree } from "../checks/lib/packs-for-tree.mjs";
 import { oneNear } from "./src/game/oneNear";
 import { isRtl, LANGS } from "./src/i18n/intl";
 
@@ -27,14 +27,17 @@ const CITIES = REGISTRY.cities.map((c) => c.id);
 const TERRAIN_WORLD = process.env.TW_TERRAIN_WORLD ? resolve(process.env.TW_TERRAIN_WORLD) : resolve(here, "../data/terrain-world-v2");
 /** T-1285: the world's coarse water (pipeline/world_water.py), served at `packs/world.water`; TW_WORLD_WATER: another copy. */
 const WORLD_WATER = process.env.TW_WORLD_WATER ? resolve(process.env.TW_WORLD_WATER) : resolve(here, "../data/terrain/world.water");
-/** T-279: the market's routed drives (pipeline/market_drives.py), served at `packs/market-drives.bin`; TW_MARKET_DRIVES: another copy. */
-const MARKET_DRIVES = process.env.TW_MARKET_DRIVES ? resolve(process.env.TW_MARKET_DRIVES) : join(PACKS, "market-drives.bin");
-/** T-7520: the zones' detours the drives table indexes, a gzip block per zone, always from the table's own folder;
- * none while the table holds them itself. */
-const MARKET_ZONES = join(dirname(MARKET_DRIVES), "market-zones.bin");
-/** T-3958: TW_PACKS_REAL, the real network starts (`packs/real/<id>.save`) from another folder, served and built: a release's,
- * converted to its own format (pipeline/freeze.py build), or rebuilt ones tried before they replace data/packs/real. */
-const PACKS_REAL = process.env.TW_PACKS_REAL ? resolve(process.env.TW_PACKS_REAL) : join(PACKS, "real");
+
+function packPaths() {
+  const root = !process.env.TW_PACKS && resolve(here, "../../..") === join(maps(), ".tw-trees") ? packsForTree(here) : PACKS;
+  const drives = process.env.TW_MARKET_DRIVES ? resolve(process.env.TW_MARKET_DRIVES) : join(root, "market-drives.bin");
+  // The drive table indexes the detours in its own folder, even when served from another copy.
+  const zones = join(dirname(drives), "market-zones.bin");
+  // A release can use starts converted to its own save format.
+  const real = process.env.TW_PACKS_REAL ? resolve(process.env.TW_PACKS_REAL) : join(root, "real");
+  return { root, drives, zones, real };
+}
+
 /** TW_CHECK_BUILD, set only by `pipeline/freeze.py build --check`, names its out folder: that build compares figures
  * with an older freeze, so data lacking only what the map draws doesn't stop it. A build into any other folder still
  * stops, whatever its environment holds. */
@@ -95,27 +98,39 @@ function sendRanged(req: IncomingMessage, res: ServerResponse, file: string): vo
  * shared by every zone.
  */
 function packs(): Plugin {
+  // Module runners also configure a server. Only a page, a pack request or a build needs city data.
+  let selected: ReturnType<typeof packPaths> | undefined;
+  const paths = () => selected ??= packPaths();
   return {
     name: "trainworld-packs",
+    transformIndexHtml: {
+      order: "pre",
+      handler(_html, ctx) {
+        if (ctx.server) paths();
+      },
+    },
     configureServer(server) {
       server.middlewares.use("/packs/market-drives.bin", (_req, res) => {
+        const { drives } = paths();
         // missing, a 404: every drive in the market is then the rule's
-        if (!existsSync(MARKET_DRIVES)) {
+        if (!existsSync(drives)) {
           res.statusCode = 404;
           res.end();
           return;
         }
         res.setHeader("Content-Type", "application/octet-stream");
-        res.setHeader("Content-Length", statSync(MARKET_DRIVES).size);
-        sendFile(res, MARKET_DRIVES);
+        res.setHeader("Content-Length", statSync(drives).size);
+        sendFile(res, drives);
       });
       server.middlewares.use("/packs/market-zones.bin", (req, res) => {
-        if (existsSync(MARKET_ZONES)) return sendRanged(req, res, MARKET_ZONES);
+        const { zones } = paths();
+        if (existsSync(zones)) return sendRanged(req, res, zones);
         res.statusCode = 404;
         res.end();
       });
-      for (const [path, root] of [["real", PACKS_REAL], ["terrain-world", TERRAIN_WORLD]]) {
+      for (const path of ["real", "terrain-world"]) {
         server.middlewares.use(`/packs/${path}`, (req, res) => {
+          const root = path === "real" ? paths().real : TERRAIN_WORLD;
           const file = join(root, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
           // Missing packs must not fall through to the HTML page.
           if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
@@ -129,8 +144,9 @@ function packs(): Plugin {
         });
       }
       server.middlewares.use("/packs", (req, res, next) => {
-        const file = join(PACKS, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
-        if (!file.startsWith(PACKS) || !existsSync(file)) return next();
+        const { root } = paths();
+        const file = join(root, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
+        if (!file.startsWith(root) || !existsSync(file)) return next();
         sendRanged(req, res, file);
       });
       server.middlewares.use("/packs/world.water", (_req, res) => {
@@ -146,12 +162,13 @@ function packs(): Plugin {
       });
     },
     writeBundle(opts) {
+      const { root, drives, zones, real } = paths();
       const dist = resolve(opts.dir ?? join(here, "dist"));
       const out = join(dist, "packs");
       mkdirSync(out, { recursive: true });
       for (const c of CITIES)
         for (const ext of [".json", ".bin", ".boundary.geojson", ".places.json", ".market.json"]) {
-          const src = join(PACKS, c + ext);
+          const src = join(root, c + ext);
           if (existsSync(src)) put(src, join(out, c + ext));
           else if (ext === ".places.json") this.warn(`place list missing: ${src} (build it with pipeline/places.py ${c})`);
           else if (ext === ".market.json") this.warn(`market pack missing: ${src} (build it with pipeline/market_zones.py ${c})`);
@@ -168,11 +185,11 @@ function packs(): Plugin {
       } else this.warn("terrain blocks missing: run pipeline/world_terrain.py build");
       if (existsSync(WORLD_WATER)) put(WORLD_WATER, join(out, "world.water"));
       else this.warn("world water mask missing: run pipeline/world_water.py build");
-      if (existsSync(MARKET_DRIVES)) put(MARKET_DRIVES, join(out, "market-drives.bin"));
+      if (existsSync(drives)) put(drives, join(out, "market-drives.bin"));
       else this.warn("market drives missing: run pipeline/market_drives.py build");
-      if (existsSync(MARKET_ZONES)) put(MARKET_ZONES, join(out, "market-zones.bin"));
+      if (existsSync(zones)) put(zones, join(out, "market-zones.bin"));
       // T-800, T-984: coarse zone outlines, whole (fallback / release tools) and per-realm (packs/outlines/<realm>.json)
-      const outlines = join(PACKS, "outlines.json");
+      const outlines = join(root, "outlines.json");
       if (!existsSync(outlines)) this.warn("coarse zone outlines missing: run pipeline/zone_outlines.py");
       // T-5907: without its clear shapes the map would shade the whole world
       else if (!readFileSync(outlines, "utf8").includes('"shapes":{"')) {
@@ -183,7 +200,7 @@ function packs(): Plugin {
         // through a link to the source: emptyOutDir has removed any earlier copy)
         writeFileSync(join(out, "outlines.json"), JSON.stringify({ ...JSON.parse(readFileSync(outlines, "utf8")), shapes: {} }), { flag: "wx" });
       } else put(outlines, join(out, "outlines.json"));
-      const outlinesDir = join(PACKS, "outlines");
+      const outlinesDir = join(root, "outlines");
       const outRealms = join(out, "outlines");
       if (existsSync(outlinesDir)) {
         const files = readdirSync(outlinesDir).filter((f) => f.endsWith(".json"));
@@ -193,19 +210,18 @@ function packs(): Plugin {
         }
       } else this.warn("per-realm outlines missing: run pipeline/zone_outlines.py");
       // T-731: the real networks a sandbox can start from (pipeline/realnet.py ship)
-      const real = PACKS_REAL;
       if (existsSync(real)) {
         mkdirSync(join(out, "real"), { recursive: true });
         for (const f of readdirSync(real)) if (f.endsWith(".save") || f.endsWith(".names.json")) put(join(real, f), join(out, "real", f));
       } else this.warn("real networks missing: run pipeline/realnet.py ship");
       // T-727: the real network's routing graphs the track tool snaps along (pipeline/realgraph.py)
-      const graphs = join(PACKS, "realgraph");
+      const graphs = join(root, "realgraph");
       if (existsSync(graphs)) {
         mkdirSync(join(out, "realgraph"), { recursive: true });
         for (const f of readdirSync(graphs)) if (f.endsWith(".rgr") || f === "index.json") put(join(graphs, f), join(out, "realgraph", f));
       } else this.warn("real-network graphs missing: run pipeline/realgraph.py <regions>");
       // T-4004: the world name index the search box finds far towns with (pipeline/place_index.py); without it only near ones
-      const index = join(PACKS, "place-index");
+      const index = join(root, "place-index");
       if (existsSync(join(index, "index.json"))) {
         mkdirSync(join(out, "place-index"), { recursive: true });
         put(join(index, "index.json"), join(out, "place-index", "index.json"));
@@ -417,7 +433,7 @@ function asciiWorkerAssets(): Plugin {
   };
 }
 
-/** page-start.js inline at index.html's marker, with the same train and text as the game. */
+/** page-start.js inline at index.html's marker, with the menu logo and translated startup messages. */
 function pageStart(): Plugin {
   const marker = "<!--page-start-->";
   return {
@@ -432,16 +448,13 @@ function pageStart(): Plugin {
           return [lang, [said, button, isRtl(lang) ? "rtl" : "ltr", loading]];
         }));
         const script = readFileSync(resolve(here, "page-start.js"), "utf8").replace(/^\s*\/\/.*\r?\n/gm, "")
-          .replace("__PAGE_COLOURS__", () => pageColours.toString())
-          .replace("__UI_SCALE__", JSON.stringify(UI_SCALE))
           .replace("__TEXTS__", () => JSON.stringify(texts).replace(/</g, "\\u003c"));
         if (!html.includes(marker)) throw new Error(`page-start.js: index.html has no ${marker}`);
         // the website's Jekyll reads these as its own
         if (/\{\{|\{%/.test(script)) throw new Error("page-start.js: the inline script holds {{ or {%");
-        const css = readFileSync(resolve(here, "src/ui/loading-card.css"), "utf8");
+        const logo = pageLogo();
         return html.replace(marker, () => `<script>\n${script}</script>`)
-          .replace("<!--loading-card-css-->", () => `<style>${css}</style>`)
-          .replace("<!--bunny-train-->", () => bunnyTrain);
+          .replace("<!--page-logo-->", () => logo);
       },
     },
   };

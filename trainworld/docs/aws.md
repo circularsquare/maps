@@ -16,10 +16,8 @@ chat. Anita runs `aws configure` herself; agents never do.
 
 The builds account a friend lent (account `429583250612`, IAM user `anita`) is no longer used (Anita, 2026-11-24,
 T-4177). Its profile is gone from `~/.aws`; `guard.py` refuses its account number, `--profile default`, inline boto3
-without `anita-own` and the scripts that used it; `awslib.py` refuses every call. Those scripts (`awslib.py`,
-`status.py`, `bucket.py`, `launch.py`, `teardown.py`, `bundle.py`, `seed.py`, `wavepack.py`, `land.py`,
-`userdata/wave.sh`, `proof.sh`, `terrain.sh`) stay as a record of the wave flow (notes/archive/t1000-1499/T-1064.md);
-none of them may be pointed at another account without Anita's word. Nothing of ours is left there (T-4177).
+without `anita-own` and calls to the retired build scripts. Do not point those scripts at another account
+without Anita's word. Nothing of ours is left there (T-4177).
 No AWS builds until she sets up an account for them.
 
 ## Her account (`anita-own`, T-4166)

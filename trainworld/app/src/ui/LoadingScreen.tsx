@@ -6,7 +6,7 @@
 // starts. If demand cannot load, a screen says so and offers a way on; it takes every key until then.
 // T-950: so does a load that can never finish (the game itself not starting, or nothing moving).
 
-import { h, hydrate, render } from "preact";
+import { h, render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clock } from "../game/clock";
 import { countGraphicsFailure } from "../game/account";
@@ -116,7 +116,7 @@ function LoadingCard() {
   }, [starting, seq]);
 
   if (!shown) return null;
-  const step = seq ? load?.step ?? STAGE_TEXT.game : t("loadBar.game");
+  const step = load?.step ?? STAGE_TEXT.game;
   const fraction = load?.fraction ?? 0;
   const left = load?.leftMs;
 
@@ -154,9 +154,9 @@ function LoadingCard() {
         </button>}
         <div class="bunny-train" aria-hidden="true" dangerouslySetInnerHTML={{ __html: bunnyTrain }} />
         <p class="big">{step}</p>
-        <LoadBar fraction={fraction} step={step} quiet={!seq} />
+        <LoadBar fraction={fraction} step={step} />
         <p class="load-left small muted num">
-          <span>{seq > 0 && (load?.count ? t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count) : `${loadPercent(fraction)}%`)}</span>
+          <span>{load?.count ? t(load.count.unit === "stations" ? "loadBar.convertStations" : "loadBar.convertLines", load.count) : `${loadPercent(fraction)}%`}</span>
           {starting && quiet > 0 ? <span>{quietText(quiet)}</span> : left != null && <span>{leftText(left)}</span>}
         </p>
       </div>
@@ -239,15 +239,21 @@ function graphicsLostAtStart(reason: string) {
   }, GRAPHICS_ASK_MS);
 }
 
+export function finishPageStart() {
+  if (document.getElementById("page-start")) return;
+  document.getElementById("page-status")?.remove();
+  document.getElementById("page-loading")?.classList.remove("opening");
+}
+
 /** Hold the clock until the first game's demand has its first estimate; say so if it fails. */
 export function startLoadingGate() {
   clock.setHeld(true);
   startWatchdog();
-  const root = document.createElement("div");
-  document.body.appendChild(root);
+  const root = document.getElementById("page-errors")!;
+  document.getElementById("page-status")!.setAttribute("aria-label", t("loadBar.game"));
   render(h(LoadingScreen, null), root);
   const card = document.getElementById("loading-root")!;
-  hydrate(h(LoadingCard, null), card);
+  render(h(LoadingCard, null), card);
   // While the failure screen is up, keys go nowhere but its buttons (the map's, the tools', space
   // for the clock)
   // (T-3630: but the feedback form, a dialog of its own, takes its typing)

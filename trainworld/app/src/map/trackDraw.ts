@@ -23,6 +23,7 @@ import type { Strokes } from "./networkTypes";
 import { ghostChevrons, strokeLook, strokesFromPreview } from "./trackStrokes";
 import { type RealClick, type RealRoute } from "./realSnap";
 import { type StreetClick, type StreetRoute } from "./streetSnap";
+import type { SnapPoint } from "./snapGhost";
 import { touchInput } from "./touch";
 import { playBuild } from "./buildSound";
 import { HELD_NEAR_PX, HELD_START_PX, MAX_PIECE_KM, WAIT_MS, doubleClick, placedAt, standInPts, tooFarText, type LngLatish, type Placed, type Snap } from "./toolParts";
@@ -93,14 +94,15 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
   // T-1001: whatever happens to this click, later clicks are not ignored
   try {
     // T-727d: near real track at both clicks, the real route (waited for if still being found)
-    rc = await tk.real.click(e.point.x, e.point.y);
+    const at = trackTarget(s);
+    rc = await tk.real.click(e.point.x, e.point.y, at);
     if (rc?.kind === "refuse" || tk.start !== from) {
       if (rc?.kind === "refuse") say(tr("tools.noRealTrack"), true);
       return;
     }
     // T-2927: tram track with the street snap on follows the streets
     if (!rc && tk.street.isOn) {
-      sc = await tk.street.click(...streetAt(tk, e.point.x, e.point.y, s));
+      sc = await tk.street.click(streetAt(tk, e.point.x, e.point.y, at));
       if (sc?.kind === "refuse" || tk.start !== from) {
         if (sc?.kind === "refuse") say(sc.text, true);
         return;
@@ -111,7 +113,8 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
       return;
     }
     by = !rc && !sc ? besideFor(tk, s, e.point.x, e.point.y, null) : null;
-    const req = rc ? realReq(tk, rc.route, s) : sc ? streetReq(tk, sc.route, s) : routeReq(tk, tk.endOf(s), by, s);
+    const snapped = rc ?? sc;
+    const req = snapped ? snapReq(tk, snapped.route, at) : routeReq(tk, tk.endOf(s), by, s);
     // T-830: the quote of this very request; an answer for an earlier pointer position (a slow
     // preview landing late) would give another segment's length and cost
     p = tk.previewKey === JSON.stringify(req) ? tk.lastPreview : null;
@@ -296,33 +299,29 @@ export function joinReq(tk: Tools, at: Snap | null): { pick?: [RouteTrackPick | 
   return { pick: [a, b] };
 }
 
-/** T-2927: the pointer's spot for the street snap: the track it would end on, else where it is. */
-export function streetAt(tk: Tools, px: number, py: number, h: Snap | null = tk.hover): [number, number, number, number, boolean] {
-  if (h && h.kind !== "free") return [px, py, ...toLngLat(h.lx, h.ly), true];
+function trackTarget(h: Snap | null) {
+  return h && h.kind !== "free" ? h : null;
+}
+
+function streetAt(tk: Tools, px: number, py: number, at: SnapPoint["at"]): SnapPoint {
   const p = tk.pointer;
-  return [px, py, p?.lng ?? 0, p?.lat ?? 0, false];
+  const [lng, lat] = at ? toLngLat(at.lx, at.ly) : [p?.lng ?? 0, p?.lat ?? 0];
+  return { px, py, lng, lat, at };
 }
 
-export function streetMove(tk: Tools, px: number, py: number) {
-  if (!tk.street.isOn) return;
-  const [x, y, lng, lat, on] = streetAt(tk, px, py);
-  tk.street.move(x, y, lng, lat, on);
+export function snapMove(tk: Tools, px: number, py: number) {
+  const at = trackTarget(tk.hover);
+  if (tk.street.isOn) tk.street.move(streetAt(tk, px, py, at));
+  tk.real.move(px, py, at);
 }
 
-/** T-2927: a street route's request: from the start, to the tram track under the pointer, else the
- * route's last point (on the street); street tram track. */
-export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover) {
+/** Only a real route moves an open-ground start onto the route's first point. */
+export function snapReq(tk: Tools, r: RealRoute | StreetRoute, at: SnapPoint["at"]) {
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
-  const to = at && at.kind !== "free" ? tk.endOf(at) : free(r.last);
-  return { from: tk.start!.end, to, pis: r.pis, ...routeSettings(r.line), ...joinReq(tk, at) };
-}
-
-/** A real route's request (T-727d): from the start, or on open ground from the route's first
- * point; to the player's own track under the pointer, else the route's last point. */
-export function realReq(tk: Tools, r: RealRoute, at: Snap | null = tk.hover) {
-  const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
-  const se = tk.start!.end;
-  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, ...routeSettings(), ...joinReq(tk, at) };
+  const start = tk.start!.end, line = "line" in r ? r.line : undefined;
+  const from = !line && start.kind === "free" ? free(r.first) : start;
+  const to = at ? tk.endOf(at) : free(r.last);
+  return { from, to, pis: r.pis, ...routeSettings(line), ...joinReq(tk, at) };
 }
 
 /** Ask for the ghost of a segment from the start to the pointer; true if asked. */

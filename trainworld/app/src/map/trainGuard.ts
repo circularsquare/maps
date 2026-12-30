@@ -30,16 +30,18 @@
 // until that one has reached its own. The timetable already charges the stretch's wait as delay; this
 // only draws where it is spent. Trains can meet at a passing loop.
 
-import { arriveS, profileS, trainFrame, trainFrameInto } from "./networkEval";
+import { lineOfRow } from "./trainEval";
+import { arriveS, backBaseOf, profileS, trainFrame, trainFrameInto } from "./networkEval";
 import { CameraKey, type LocalCamera } from "./gl";
-import { TRAM_MARK, vehicleLengthM, type NetworkBuffers } from "./networkTypes";
+import { LineKind } from "../workers/demandProtocol";
+import { isRailVehicle, vehicleKind, vehicleMetres, type NetworkBuffers } from "./networkTypes";
 import { throatAt } from "./lineTails";
 import { BAY_SLOTS, BAY_STRIDE, bayP } from "./terminalBays";
 
 /** T-2980, T-7086: the place a trip leaving an end starts from (same frame as arrival codes), -1 none. */
 const leftFrom = (v: number) => (v < BAY_SLOTS ? -1 : v);
 import type { EditTouched } from "../workers/protocol";
-import { LATE_MAX_S, metaAt, metaLines,nextTrip, pathLength, phaseCount, phaseFirst, profileLine, profileRun, shownSeconds, TRAIN_TIME_EPS_S, tripDrawn, tripKey, tripsByLine, tripSeconds, type ProfileMeta } from "./profiles";
+import { LATE_MAX_S, metaAt, nextTrip, pathLength, phaseCount, phaseFirst, profileLine, profileRun, shownSeconds, TRAIN_TIME_EPS_S, tripDrawn, tripKey, tripsByLine, tripSeconds, type ProfileMeta } from "./profiles";
 import { sameNumbers } from "../same";
 import { trace } from "../game/freezeTrace";
 
@@ -240,7 +242,7 @@ export class TrainGuard {
 
   /** T-4460: what the last `setNetwork` kept besides the flags and boxes: per edge the lines on it, one entry for each
    * path entry over it (a line's own entries and its return run's both count), and the stretches' lookup */
-  private kept: { edgeLines: Map<number, number[]>; lines: number; base: number; singleMaps: SingleMaps | null } | null = null;
+  private kept: { edgeLines: Map<number, number[]>; lines: number; singleMaps: SingleMaps | null } | null = null;
   /** checks: the last `setNetwork` patched the last network's state by the lines that changed */
   lastPatched = false;
 
@@ -262,10 +264,9 @@ export class TrainGuard {
     const T = n.pathTable, E = n.pathEntry;
     const lines = (n.lineTable.length / 4) | 0;
     // a row of the path table past the lines is a return run's own way back, its line's (T-3250)
-    const base = metaLines(n.meta), lineOf = (l: number) => (base > 0 && l >= base ? l - base : l);
-    const cars = (ln: number) => n.lineCars?.[ln] ?? 8;
+    const base = backBaseOf(n.lineTable), lineOf = lineOfRow(base);
     const patch = !!(kept && was && touched && !touched.all && n.patch && was.serial !== undefined && n.patch.base === was.serial && T && E && was.pathTable && was.pathEntry &&
-      was.pathTable.length === T.length && kept.lines === lines && kept.base === base && this.boxes && this.boxes.length === lines * 4 && (base <= 0 || lines <= 2 * base) &&
+      was.pathTable.length === T.length && kept.lines === lines && this.boxes && this.boxes.length === lines * 4 &&
       this.trackBase.length === lines && this.allBase.length === lines);
     this.moveRes = [];
     this.movePairs.clear();
@@ -283,10 +284,7 @@ export class TrainGuard {
     }
     /** a line's rows: its own and its return run's */
     const rowsOf = (ln: number) => {
-      const rows: number[] = [];
-      if (base <= 0 || ln < base) rows.push(ln);
-      if (base > 0 && ln + base < lines) rows.push(ln + base);
-      return rows.filter((r) => r < lines && 2 * r + 1 < T.length);
+      return ln < base ? [ln, ln + base].filter((r) => 2 * r + 1 < T.length) : [];
     };
     const edgeLines = patch ? kept!.edgeLines : new Map<number, number[]>();
     const dirty = new Set<number>(), boxDirty = new Set<number>(), singleDirty = new Set<number>();
@@ -319,7 +317,7 @@ export class TrainGuard {
       }
       const onEdge = (edge: number) => { for (const ln of edgeLines.get(edge) ?? []) dirty.add(ln); };
       for (const e of touchedEdges) onEdge(e);
-      for (let r = 0; r < lines; r++) if ((cars(r) < 1) !== ((was!.lineCars?.[r] ?? 8) < 1)) (dirty.add(lineOf(r)), boxDirty.add(lineOf(r)));
+      for (let l = 0; l < base; l++) if (isRailVehicle(n, l) !== isRailVehicle(was!, l)) (dirty.add(l), boxDirty.add(l));
       for (const id of touched!.paths) if (id >= 0 && id < lines) (boxDirty.add(id), singleDirty.add(id));
       // the flat crossings and junction moves by edge: a line is read again where one appeared or went
       if (!sameNumbers(n.conflicts ?? NO_LIST, was!.conflicts ?? NO_LIST)) {
@@ -380,15 +378,15 @@ export class TrainGuard {
       singleMaps = this.readSingles(n.singles, lines);
       this.guardedTrack = new Uint8Array(lines);
       this.guardedAll = new Uint8Array(lines);
-      for (let ln = 0; ln < lines; ln++) dirty.add(ln);
-            this.boxes = new Float32Array(lines * 4);
+      for (let ln = 0; ln < base; ln++) dirty.add(ln);
+      this.boxes = new Float32Array(lines * 4);
     }
     this.guarded = this.guardedTrack;
     // a line is guarded when another shares an edge with it (a bus runs on roads, and is not), or it has a place at
     // a crossing, or a single-track stretch
     for (const ln of dirty) {
       this.guardedTrack[ln] = this.guardedAll[ln] = 0;
-      if (cars(ln) < 1) continue;
+      if (!isRailVehicle(n, ln)) continue;
       for (const r of rowsOf(ln)) {
         const f = T[2 * r], c = T[2 * r + 1];
         for (let k = f; k < f + c; k++) {
@@ -405,7 +403,7 @@ export class TrainGuard {
     const box = this.boxes!, S = n.samples;
     const own = (l: number) => {
       box.fill(0, l * 4, l * 4 + 4);
-      if (cars(l) < 1) return false;
+      if (!isRailVehicle(n, lineOf(l))) return false;
       const first = n.lineTable[l * 4], count = n.lineTable[l * 4 + 1];
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (let k = first; k < first + count; k++) {
@@ -427,10 +425,10 @@ export class TrainGuard {
     if (patch) {
       for (const ln of boxDirty) {
         own(ln);
-        if (base > 0 && ln + base < lines && own(ln + base)) widen(ln, ln + base);
+        if (ln < base && own(ln + base)) widen(ln, ln + base);
       }
     } else for (let l = 0; l < lines; l++) if (own(l) && lineOf(l) !== l) widen(lineOf(l), l);
-    this.kept = { edgeLines, lines, base, singleMaps };
+    this.kept = { edgeLines, lines, singleMaps };
     this.lastPatched = patch;
   }
 
@@ -637,11 +635,11 @@ export class TrainGuard {
     this.guardedTrack.set(this.trackBase);
     this.guardedAll.set(this.allBase);
     if (!B) return true;
-    const lines = this.guardedTrack.length, cars = this.net?.lineCars;
+    const lines = this.guardedTrack.length;
     for (let i = 0; i < f.trips.length / 2; i++) {
       if (B[i * BAY_STRIDE + 2] < BAY_SLOTS) continue;
       const l = profileLine(f.trips[i * 2]);
-      if (l < lines && (cars?.[l] ?? 8) >= 1) this.guardedTrack[l] = this.guardedAll[l] = 1;
+      if (l < lines && isRailVehicle(this.net!, l)) this.guardedTrack[l] = this.guardedAll[l] = 1;
     }
     return true;
   }
@@ -1246,7 +1244,7 @@ export class TrainGuard {
     if (this.tauPhases !== n.phases) { this.tauCache.clear(); this.tauPhases = n.phases; }
     const uTime = f.time - f.epoch;
     // per candidate: on a tram line (T-3032), which yields to trains at a flat crossing
-    const tram = cand.map((i) => ((n.lineCars?.[profileLine(f.trips[i * 2])] ?? 8) % 1) === TRAM_MARK);
+    const tram = cand.map((i) => vehicleKind(n, profileLine(f.trips[i * 2])) === LineKind.Tram);
     // per conflict: candidate, its route there (the edge at a crossing, the move at a junction), its
     // offset along its run
     const regs = new Map<number, number[]>();
@@ -1582,7 +1580,7 @@ export class TrainGuard {
 
   /** The lines with trains on the two-way single track `line` runs over, itself included; none where it runs over none. */
   singleLines(line: number): number[] {
-    const base = this.net ? metaLines(this.net.meta) : 0, lineOf = (r: number) => (base > 0 && r >= base ? r - base : r);
+    const base = this.net ? backBaseOf(this.net.lineTable) : 0, lineOf = lineOfRow(base);
     const on = new Set<number>(), out = new Set<number>();
     for (const [r, st] of this.singleOn) if (lineOf(r) === line) for (let i = 0; i < st.length; i += 4) on.add(st[i]);
     for (const [r, st] of this.singleOn) for (let i = 0; i < st.length; i += 4) if (on.has(st[i])) { out.add(lineOf(r)); break; }
@@ -1656,7 +1654,7 @@ export class TrainGuard {
 /** Where stretch `q` of a row (`TrainGuard.singleOn`) starts and ends along run `run` of length `L`, m. */
 const alongRun = (st: number[], q: number, run: number, L: number): readonly [number, number] => (run === 0 ? [st[q + 1], st[q + 2]] : [L - st[q + 2], L - st[q + 1]]);
 /** Half the length of profile `p`'s train, m. */
-const halfLength = (n: NetworkBuffers, p: number) => Math.min(vehicleLengthM(n.lineCars?.[profileLine(p)] ?? 8), pathLength(n.meta, metaAt(n.meta, p))) / 2;
+const halfLength = (n: NetworkBuffers, p: number) => Math.min(vehicleMetres(n, profileLine(p)), pathLength(n.meta, metaAt(n.meta, p))) / 2;
 
 /** Numbers per registration on a track: candidate, offset to its coordinate there, the track's length. */
 const REG = 3;

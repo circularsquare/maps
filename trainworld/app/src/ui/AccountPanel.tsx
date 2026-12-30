@@ -143,8 +143,6 @@ function SignedIn({ a }: { a: AccountView }) {
     </form>}
     <div class="acct-btns acct-sec">
       <button class="btn text" data-tip={t("accountPanel.signOutTip")} onClick={() => {
-        // T-1851: the games stay tied to the account and sync again at the next sign-in (the "remove
-        // games" choice, `signOutRemoving` in game/accountGames.ts, is no longer offered)
         signOut();
         accountOpen.value = false;
       }}>{t("accountPanel.signOut")}</button>

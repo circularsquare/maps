@@ -41,6 +41,7 @@
 // however busy the machine is.
 import { spawn, spawnSync } from 'node:child_process';
 import { ownerAlive } from '../checks/cores.mjs';
+import { packsForTree } from '../checks/lib/packs-for-tree.mjs';
 import { progress } from '../checks/lib/progress.mjs';
 import { gunzipSync } from 'node:zlib';
 import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, utimesSync, linkSync, copyFileSync, renameSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
@@ -200,7 +201,7 @@ function build(src, label) {
     if (existsSync(tree)) agentTree('remove', temp, '--force');
     agentTree('new', temp, src);
     commit = git(tree, 'rev-parse', 'HEAD');
-    // agent-tree.mjs copies the main tree's uncommitted app/src/game/*.json in (the packs were built for them)
+    // agent-tree.mjs can carry local changes outside the freeze's game files.
     const copied = git(tree, 'status', '--porcelain', '--', 'trainworld').split('\n').filter(Boolean).map((l) => l.slice(3));
     if (copied.length) { commit += '+main-json'; console.log('with the main tree\'s uncommitted ' + copied.join(', ')); }
   }
@@ -211,6 +212,7 @@ function build(src, label) {
   const t = Date.now();
   try {
     const app = join(tree, 'trainworld', 'app');
+    env.TW_PACKS = packsForTree(app, env);
     if (existsSync(out)) rmSync(out, { recursive: true, force: true });
     wasm = withWasmLock(label, () => {
       const now = new Date(), files = simFiles(tree);

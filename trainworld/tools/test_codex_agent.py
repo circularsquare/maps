@@ -6,6 +6,7 @@ Run from the maps root:
 import argparse
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,7 @@ import close_check  # noqa: E402
 import codex_agent  # noqa: E402
 import codex_audit  # noqa: E402
 import gemini_agent  # noqa: E402
+import inbox  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
 import tasks  # noqa: E402
@@ -262,6 +264,47 @@ class CodexAgentTests(unittest.TestCase):
             path = run / file
             self.assertFalse(path.exists())
             self.assertTrue(path.with_stem(path.stem + "-1").exists())
+
+    def test_worker_dies_after_answer_and_reports_failure(self):
+        tree = _make_fake_tree(self.maps, "demo-tree")
+        run = codex_agent.runs_dir() / "demo-1"
+
+        def execute(cmd, prompt, tree, env, rdir, until, **kwargs):
+            (run / "codex.jsonl").write_text(SEEN_EVENTS.splitlines()[0] + "\n", encoding="utf-8")
+            gemini_agent.save_json(run / "question.json", {"n": 2, "text": "Which fruit?"})
+            with mock.patch.object(inbox, "send", return_value="main") as send, \
+                    mock.patch.object(gemini_agent, "pump_spinning"):
+                kwargs["tick"]()
+                self.assertIn("codex_agent.py say demo", send.call_args.args[0])
+                with mock.patch.object(sys, "argv", ["codex_agent.py", "say", "demo", "PEAR"]), \
+                        mock.patch.object(run_history, "run_alive", return_value=True), redirect_stdout(mock.Mock()):
+                    self.assertEqual(codex_agent.main(), 0)
+                kwargs["tick"]()
+            self.assertIn("PEAR", gemini_agent.load_json(run / "reply.json", {})["text"])
+            return -9, False
+
+        with (
+            mock.patch.object(codex_audit, "find_codex", return_value=("node", "codex.js")),
+            mock.patch.object(claude_agent, "run_until", side_effect=execute),
+            mock.patch.object(codex_audit, "read_rollout_stats", return_value=None),
+            mock.patch.object(gemini_agent, "prepare_run", return_value=("Task", "")),
+            mock.patch.object(gemini_agent, "release_cores") as release,
+        ):
+            self.assertEqual(codex_agent.run(self._args(name="demo", tree=tree.name, run_dir=run)), 1)
+        release.assert_called_once_with(tree.name, mock.ANY)
+        state = gemini_agent.load_json(run / "state.json", {})
+        self.assertEqual(set(state), {"name", "pid", "born", "status", "started", "tree", "task", "model", "effort",
+                                     "timeout", "game_arg", "banner_task", "pool", "hook", "changed", "ended",
+                                     "report", "thread_id", "questions"})
+        self.assertEqual(state["status"], "failed")
+        self.assertEqual(state["pid"], os.getpid())
+        self.assertEqual(state["effort"], "medium")
+        self.assertEqual(state["thread_id"], SEEN_THREAD_ID)
+        self.assertFalse((tree / codex_agent.RULES_REL).exists())
+        rec, = reports.Box(str(self.tw)).all()
+        self.assertEqual(rec["id"], state["report"])
+        self.assertIn("Codex exited -9", rec["text"])
+        self.assertIn("1 question (1 answered)", rec["text"])
 
     @mock.patch.object(worker_messages, "ASK_ROUNDS", 1)
     def test_permissions_turn_needs_a_thread_and_a_round(self):

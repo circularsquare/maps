@@ -10996,7 +10996,7 @@
    "order": 105,
    "id": "suz",
    "name": "Suzhou",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -11041,36 +11041,37 @@
     "fua": [
      9963
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T06:26:33",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:49:40",
     "shipped": "2026-12-16T21:58:36",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 122.4,
-     "stations": 10.9,
-     "places": 6.0,
-     "routes": 95.4,
-     "merge": 1.8,
-     "everyday": 2.3
+     "build": 125.7,
+     "stations": 26.9,
+     "places": 11.0,
+     "routes": 150.5,
+     "merge": 1.6,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "cef6ee8299c8987db3fa0c010ce0b629213410c945e4650325c6e129bce96732",
-     "bin_sha256": "c6c8e064e9ef473f73270d85d4011c0a74e35b382e510136ce8d5a502316fcf7"
+     "json_sha256": "1f67e88c6d864f2edb08ad2887979f608c4c341803289338ccd758109bc428a4",
+     "bin_sha256": "44eac8e6ef0b53ef74d07e60ac31546f293ff3034a48a7d9121d4ea014553f7f"
     },
-    "built_on": "b74b1d2df2108c31",
-    "gated": "2026-12-16T06:34:50",
+    "built_on": "04f7055cda1f41ce",
+    "gated": "2026-12-30T06:01:09",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5410.1171875"
+      "top_school_cell_pupils 5416.70947265625"
      ]
     },
     "gate_sha": {
-     "json_sha256": "9273b9326944792e1ed72ccb48742ebf7e94bae2ee65341eb4a953362639b2e3",
-     "bin_sha256": "e7284e5d5196aef1970ebbee6fe1338f7d41f2208eadb88cf98122d39aed79b7"
+     "json_sha256": "1f67e88c6d864f2edb08ad2887979f608c4c341803289338ccd758109bc428a4",
+     "bin_sha256": "44eac8e6ef0b53ef74d07e60ac31546f293ff3034a48a7d9121d4ea014553f7f"
     }
    }
   },
@@ -12734,7 +12735,7 @@
    "order": 123,
    "id": "nan",
    "name": "Nanjing",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -12779,36 +12780,47 @@
      9679,
      9701
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T06:28:02",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:49:00",
     "shipped": "2026-12-16T21:58:38",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "nan",
+      "to": "wue",
+      "at": [
+       118.34606399381856,
+       31.94822955
+      ]
+     }
+    ],
     "steps": {
-     "build": 52.4,
-     "stations": 5.6,
-     "places": 3.5,
-     "routes": 45.3,
-     "merge": 1.6,
-     "everyday": 1.6
+     "build": 145.4,
+     "stations": 10.2,
+     "places": 7.8,
+     "routes": 108.5,
+     "merge": 2.7,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "1147e135309bce20dba97519e13916988539f3be82ff13201b4beffb17ef080f",
-     "bin_sha256": "f62fb652a349460238b77aa5b3949e33db8d13c9776ea63f178cd9f3610b894d"
+     "json_sha256": "b361dd8d2a82a654e76fbd7bebea0ba3b7dbf2724e2e56c795422701143b31d6",
+     "bin_sha256": "5407d95bc7ab3ba9094fd15f17f98cf8c3cd892178b1be2445dfae09d1adf55a"
     },
-    "built_on": "842a59672d55de8f",
-    "gated": "2026-12-16T06:34:50",
+    "built_on": "a760d905d4bd4743",
+    "gated": "2026-12-30T06:01:09",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
     "gate_sha": {
-     "json_sha256": "05d2f37fd474dfb93580cf3d3e1721436f94ed7d4c7e77e63010df42a8f98974",
-     "bin_sha256": "3cb1831ca86bb1e494ddc682b7fcbc5db6ce9420a2f20d73868f578660de9004"
+     "json_sha256": "b361dd8d2a82a654e76fbd7bebea0ba3b7dbf2724e2e56c795422701143b31d6",
+     "bin_sha256": "5407d95bc7ab3ba9094fd15f17f98cf8c3cd892178b1be2445dfae09d1adf55a"
     }
    }
   },
@@ -20643,7 +20655,7 @@
    "order": 215,
    "id": "shi",
    "name": "Shijiazhuang",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -20685,37 +20697,56 @@
     "fua": [
      7744
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jingjinji",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T06:38:57",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:15:34",
     "shipped": "2026-12-16T21:59:04",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "shi",
+      "to": "dih",
+      "at": [
+       114.5644720733392,
+       38.31963055
+      ]
+     },
+     {
+      "from": "shi",
+      "to": "dih",
+      "at": [
+       114.60524163184519,
+       38.2948129
+      ]
+     }
+    ],
     "steps": {
-     "build": 19.0,
-     "stations": 5.8,
-     "places": 2.9,
-     "routes": 28.3,
-     "merge": 1.5,
-     "everyday": 2.3
+     "build": 14.8,
+     "stations": 5.6,
+     "places": 2.4,
+     "routes": 30.3,
+     "merge": 2.7,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "ae8173e87f751042588b78661fd0bca7b922646ecc0692263f4bd5cf18a18afb",
-     "bin_sha256": "6cc7e56a3a959858d2e8453efaaa77a7b8fcce5fa0fcfd52f2c838e019691c47"
+     "json_sha256": "c5f4ea4841206c9b6e50ef059a5d8809892cdb5a4e24867da1f660ece7d325b0",
+     "bin_sha256": "ca177e80bad9b30ceca8f9866fbec1fd2d6ffa149f491d177e406dccc1057d03"
     },
-    "built_on": "5114a4a6542e4f95",
-    "gated": "2026-12-16T06:42:09",
+    "built_on": "b581880035cd83e3",
+    "gated": "2026-12-30T06:30:32",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.3254114054714272",
-      "top_school_cell_pupils 6045.48876953125"
+      "pop_vs_plan 1.3250150939329168",
+      "top_school_cell_pupils 6045.42822265625"
      ]
     },
     "gate_sha": {
-     "json_sha256": "4f1441fa6f9709c7338972535e87bde32a237e7711ed43c249c053dd7183a6a8",
-     "bin_sha256": "b0a6637670221f0bb6735ae0b37e8b19587ae75033cd49eda99ece9ede84468d"
+     "json_sha256": "c5f4ea4841206c9b6e50ef059a5d8809892cdb5a4e24867da1f660ece7d325b0",
+     "bin_sha256": "ca177e80bad9b30ceca8f9866fbec1fd2d6ffa149f491d177e406dccc1057d03"
     }
    }
   },
@@ -24345,7 +24376,7 @@
    "order": 256,
    "id": "tag",
    "name": "Tangshan",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -24385,36 +24416,63 @@
     "fua": [
      8159
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jingjinji",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T06:47:53",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:15:51",
     "shipped": "2026-12-16T21:59:14",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "tag",
+      "to": "bin",
+      "at": [
+       117.8215603679709,
+       39.28226395
+      ]
+     },
+     {
+      "from": "tag",
+      "to": "jap",
+      "at": [
+       117.62919306063353,
+       39.83755765
+      ]
+     },
+     {
+      "from": "tag",
+      "to": "jap",
+      "at": [
+       117.6605990288659,
+       39.850415749999996
+      ]
+     }
+    ],
     "steps": {
-     "build": 44.4,
-     "stations": 6.2,
-     "places": 3.4,
-     "routes": 36.6,
-     "merge": 1.9,
-     "everyday": 2.1
+     "build": 22.7,
+     "stations": 5.6,
+     "places": 3.8,
+     "routes": 38.1,
+     "merge": 1.5,
+     "everyday": 1.2
     },
     "built_sha": {
-     "json_sha256": "3ba0546e3d19ee4d9e46051f6e9a2702e9b85552bd92f8cd06a6aff7ec9a4602",
-     "bin_sha256": "c771134efd0e5c17ee9bae861acdc6dc6a5481d741b055d791f87381ca1c11a4"
+     "json_sha256": "d1b601a6009fb2f8dc6f1a90c82127eed128bba49ee71343262b1888628aac23",
+     "bin_sha256": "3178d21c4673b6d6e8fd7a20ac3430b7f7a7f8707f5a0a6fe744df051330b540"
     },
-    "built_on": "c311d875c9b33157",
-    "gated": "2026-12-16T06:50:55",
+    "built_on": "67cd8c08aee01504",
+    "gated": "2026-12-30T06:30:32",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.7370128985908394"
+      "pop_vs_plan 0.7346305322020532"
      ]
     },
     "gate_sha": {
-     "json_sha256": "bedbbeb122ed567b5b9fec884709f58bd5caa337221eb27cdacb3b5984139ffc",
-     "bin_sha256": "f7d4fa46b4baf5220d3445c32c29670144759664c810bf95ab5199d55991494a"
+     "json_sha256": "d1b601a6009fb2f8dc6f1a90c82127eed128bba49ee71343262b1888628aac23",
+     "bin_sha256": "3178d21c4673b6d6e8fd7a20ac3430b7f7a7f8707f5a0a6fe744df051330b540"
     }
    }
   },
@@ -26156,7 +26214,7 @@
    "order": 278,
    "id": "bin",
    "name": "Binhai New Area",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -26192,41 +26250,52 @@
     "fua": [
      8193
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jingjinji",
    "gate_relax": {
     "pop_vs_plan": "T-6709: China's 2020 census figures move the pack's people away from the plan's GHSL count (the shrinking northeast, new districts); census relax as T-1185"
    },
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T12:43:02",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:32:24",
     "shipped": "2026-12-16T21:59:15",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "tag",
+      "to": "bin",
+      "at": [
+       117.8215603679709,
+       39.28226395
+      ]
+     }
+    ],
     "steps": {
-     "build": 27.9,
-     "stations": 4.2,
-     "places": 2.3,
-     "routes": 29.2,
-     "merge": 1.3,
-     "everyday": 1.5
+     "build": 22.7,
+     "stations": 5.0,
+     "places": 2.9,
+     "routes": 46.0,
+     "merge": 1.6,
+     "everyday": 1.8
     },
     "built_sha": {
-     "json_sha256": "eafe0e00844a34227897f577058c4e6a4fdc80bad726ea906339e440c8cf1a6e",
-     "bin_sha256": "a1d774ff16bbaa437c59d064e240765e06be90779d0538aefd9caf155b1c7c30"
+     "json_sha256": "b5ff5b5972424737fdadfb49aaa3f5be5bd7fd17dc30f0c02d020b11f9202ba4",
+     "bin_sha256": "413a343f2e435e2e97f1844b7b414d717bb7acbd5686e441c58a04bfbf8292e4"
     },
-    "built_on": "e9da816b65e8b922",
+    "built_on": "9f63c5cd77e58f5c",
+    "gated": "2026-12-30T06:41:30",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.6987887577677802",
-      "pop_vs_ghsl_other 0.6949065306315237",
-      "osm_land_share 0.8547"
+      "pop_vs_plan 0.7012855386398803",
+      "pop_vs_ghsl_other 0.6948949622554716",
+      "osm_land_share 0.8631"
      ]
     },
-    "gated": "2026-12-16T14:39:24",
     "gate_sha": {
-     "json_sha256": "581d755171260f373b9c5791323ca96388bdc47917916d8fa592907047af341d",
-     "bin_sha256": "448c576ba51beef779bd9c51836221b5e49e9901fa932fdab86d3883dadc097b"
+     "json_sha256": "b5ff5b5972424737fdadfb49aaa3f5be5bd7fd17dc30f0c02d020b11f9202ba4",
+     "bin_sha256": "413a343f2e435e2e97f1844b7b414d717bb7acbd5686e441c58a04bfbf8292e4"
     }
    }
   },
@@ -26310,7 +26379,7 @@
    "order": 280,
    "id": "had",
    "name": "Handan",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -26348,40 +26417,51 @@
     "fua": [
      8043
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jingjinji",
    "gate_relax": {
     "pop_vs_plan": "T-1150: the pack holds the 2020 census by township, which GHSL's older counts miss in China (the boom cities short, the shrinking ones long); the townships agree with the county census within 1%"
    },
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T06:48:34",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:16:12",
     "shipped": "2026-12-16T21:59:18",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "had",
+      "to": "waa",
+      "at": [
+       114.12631706802983,
+       36.61857485
+      ]
+     }
+    ],
     "steps": {
-     "build": 21.4,
-     "stations": 4.2,
-     "places": 2.2,
-     "routes": 15.8,
-     "merge": 1.3,
-     "everyday": 1.6
+     "build": 11.8,
+     "stations": 4.0,
+     "places": 2.0,
+     "routes": 14.3,
+     "merge": 2.1,
+     "everyday": 1.4
     },
     "built_sha": {
-     "json_sha256": "0342a7db41331eb56c0da669c82cd8562176b548baa6e2d67f1e9f04e03c08e8",
-     "bin_sha256": "bc984da1418b0e09b11f75d644ebc0cc97f7c8d7ceae059047a41147a0085053"
+     "json_sha256": "83fdc8b2fdf499bd157c5e4494a8ee96ee613022cc6a249fb482de103399b47c",
+     "bin_sha256": "c6ccecbfa7e05bf60748b772ec70c7f4b4a127fe03c6e6a616fbf3ba94a460ff"
     },
-    "built_on": "90e60d68b94a0c13",
-    "gated": "2026-12-16T06:56:01",
+    "built_on": "cc522366b7f42e54",
+    "gated": "2026-12-30T06:30:32",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.6655460813970137",
-      "pop_vs_ghsl_other 0.6615889888689833"
+      "pop_vs_plan 0.6621002284931354",
+      "pop_vs_ghsl_other 0.6606025888269943"
      ]
     },
     "gate_sha": {
-     "json_sha256": "ee4fa42e7baf42feb22407fa4c41fc94bc875a5632e485c0aa9bbbb09fcd91be",
-     "bin_sha256": "c2e9dea84f1664cdaaa19c23f28062b382182428046c0a55505876288edd285b"
+     "json_sha256": "83fdc8b2fdf499bd157c5e4494a8ee96ee613022cc6a249fb482de103399b47c",
+     "bin_sha256": "c6ccecbfa7e05bf60748b772ec70c7f4b4a127fe03c6e6a616fbf3ba94a460ff"
     }
    }
   },
@@ -29299,7 +29379,7 @@
    "order": 311,
    "id": "hua",
    "name": "Huaiyin District",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -29337,37 +29417,48 @@
     "fua": [
      9525
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T06:50:17",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:49:47",
     "shipped": "2026-12-16T21:59:24",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "hua",
+      "to": "lsu",
+      "at": [
+       119.1435730441732,
+       33.779374700000005
+      ]
+     }
+    ],
     "steps": {
-     "build": 25.2,
-     "stations": 6.2,
-     "places": 2.0,
-     "routes": 15.3,
-     "merge": 1.2,
-     "everyday": 1.6
+     "build": 15.7,
+     "stations": 7.8,
+     "places": 2.2,
+     "routes": 16.2,
+     "merge": 1.5,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "2fe9be6dc541670671eec46fd9c66a040063389906d2765ef789e5c84170e453",
-     "bin_sha256": "a018ad1869d02e0072f13666165faf1230c81e287c38dd1258c39ea37ee43d71"
+     "json_sha256": "2503f1680ceebeafb12fc2758f3e912ef73b85c58e2d60776e73652e9f828fa4",
+     "bin_sha256": "c0882fcade57f2b810234c4a474e83c1e9b3912d510389b1504a3e9516fc9698"
     },
-    "built_on": "54bca31000bd486e",
-    "gated": "2026-12-16T06:56:01",
+    "built_on": "c12633a9b19aa467",
+    "gated": "2026-12-30T06:01:09",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.7084002951501315",
-      "top_school_cell_pupils 6009.416015625"
+      "pop_vs_plan 0.7064897661405332",
+      "top_school_cell_pupils 6010.15966796875"
      ]
     },
     "gate_sha": {
-     "json_sha256": "59661cf7188155aa2f0356c0af11e8470c22ccb78d63772d4ad808bd5a3933a4",
-     "bin_sha256": "63e698eae225e33cd1604d4611b45df98fb009820e7b29e996fc8f02e013ed3e"
+     "json_sha256": "2503f1680ceebeafb12fc2758f3e912ef73b85c58e2d60776e73652e9f828fa4",
+     "bin_sha256": "c0882fcade57f2b810234c4a474e83c1e9b3912d510389b1504a3e9516fc9698"
     }
    }
   },
@@ -30619,7 +30710,7 @@
    "order": 328,
    "id": "xuz",
    "name": "Xuzhou",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -30659,37 +30750,48 @@
     "fua": [
      9008
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T06:53:11",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:50:35",
     "shipped": "2026-12-16T21:59:29",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "xuz",
+      "to": "pxx",
+      "at": [
+       116.84518115840788,
+       34.8002163
+      ]
+     }
+    ],
     "steps": {
-     "build": 28.2,
-     "stations": 6.4,
-     "places": 2.5,
-     "routes": 18.8,
-     "merge": 1.3,
-     "everyday": 1.7
+     "build": 18.0,
+     "stations": 7.3,
+     "places": 2.9,
+     "routes": 21.5,
+     "merge": 1.5,
+     "everyday": 1.2
     },
     "built_sha": {
-     "json_sha256": "efa5165ed4181d02248fbc7209acd0ab84d1586c053ebfc3c03b7b67f31c1158",
-     "bin_sha256": "e4a88df06f073e3aa5abe4b610369d50d0c2b52bc454ee0de3540b1e956c54cc"
+     "json_sha256": "6c26fee6711dce63f92d02a8d528dbbddfe8bcf2e8d58286ba90f6e4bbd2caab",
+     "bin_sha256": "322683f28a919b526b3fa14504b37614e4aaeb94d04599e94b0540addc348190"
     },
-    "built_on": "daa42ba1cabed795",
-    "gated": "2026-12-16T07:01:08",
+    "built_on": "25c8b30d3a9317f6",
+    "gated": "2026-12-30T06:01:09",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.3758285203214082",
-      "top_school_cell_pupils 6034.71435546875"
+      "pop_vs_plan 1.371320363809474",
+      "top_school_cell_pupils 6035.8486328125"
      ]
     },
     "gate_sha": {
-     "json_sha256": "6fd21c34e832799963d386a20c36b67707a3c4035707bfdab050957823c5450e",
-     "bin_sha256": "fc9157657569ffae6d869a16e6f26354c068c96fbcf65a9b25c7c4ab1238b20b"
+     "json_sha256": "6c26fee6711dce63f92d02a8d528dbbddfe8bcf2e8d58286ba90f6e4bbd2caab",
+     "bin_sha256": "322683f28a919b526b3fa14504b37614e4aaeb94d04599e94b0540addc348190"
     }
    }
   },
@@ -30835,7 +30937,7 @@
    "order": 331,
    "id": "yac",
    "name": "Yancheng",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -30872,38 +30974,48 @@
     "fua": [
      9743
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T06:53:26",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:50:42",
     "shipped": "2026-12-16T21:59:32",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "yac",
+      "to": "sya",
+      "at": [
+       120.4328153030892,
+       33.77877915003778
+      ]
+     }
+    ],
     "steps": {
-     "build": 32.3,
-     "stations": 6.6,
-     "places": 2.1,
-     "routes": 17.1,
-     "merge": 1.2,
-     "everyday": 1.5
+     "build": 18.2,
+     "stations": 8.2,
+     "places": 2.5,
+     "routes": 20.2,
+     "merge": 1.4,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "b3d6a81e35dc9d3f96bdd8692c799b9e1af46cbccb091e3e53bead1769a536bc",
-     "bin_sha256": "379df52039ba7c30f8d2920f9fa6a59374f9e486bafa059eac939c9584286902"
+     "json_sha256": "8223bc33688a8a6db1ee053f8f00b4de790f647d4189104211e33c1ed3bf6d5f",
+     "bin_sha256": "bebc035def3baaf042f1a91e02fa8035c18885fba792bdd7650ffaaeceabf7d3"
     },
-    "built_on": "e7a6247978eb1160",
-    "gated": "2026-12-16T07:01:08",
+    "built_on": "5f9707962cd20749",
+    "gated": "2026-12-30T06:01:09",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.7734743383305583",
-      "pop_vs_fua_other 1.4675539808613023",
-      "top_school_cell_pupils 6056.9970703125"
+      "pop_vs_plan 0.7730600122157438",
+      "top_school_cell_pupils 6056.96142578125"
      ]
     },
     "gate_sha": {
-     "json_sha256": "eea413a73551e048c3b85e0ba64e2e012e7e4a308ae4acdaf1c2b40abe1114c4",
-     "bin_sha256": "28f732e7d3d4c49a1c3a3685873b469b6152eb0fb724478236de539cc62aae94"
+     "json_sha256": "8223bc33688a8a6db1ee053f8f00b4de790f647d4189104211e33c1ed3bf6d5f",
+     "bin_sha256": "bebc035def3baaf042f1a91e02fa8035c18885fba792bdd7650ffaaeceabf7d3"
     }
    }
   },
@@ -33686,7 +33798,7 @@
    "order": 369,
    "id": "nat",
    "name": "Nantong",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -33728,39 +33840,39 @@
     "satellites": [
      11295
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T06:57:04",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:51:57",
     "shipped": "2026-12-16T21:59:39",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 32.5,
-     "stations": 9.7,
-     "places": 2.1,
-     "routes": 29.0,
+     "build": 21.2,
+     "stations": 8.3,
+     "places": 2.6,
+     "routes": 44.9,
      "merge": 1.5,
-     "everyday": 1.7
+     "everyday": 1.2
     },
     "built_sha": {
-     "json_sha256": "b1d06cbab1d9503b1c2a9ebee7bc95f801d51eb42baa32dc82ed9d189d32f3c4",
-     "bin_sha256": "f897f7d8ea1cf18a378ba86b315e46cad4c57443697b1aec4d0d03ee75d0d4bd"
+     "json_sha256": "df059073732d60cfb6aff8b4082964f375e57a73fc5234566be412c1c8aa2ee2",
+     "bin_sha256": "61f7e2d6b4c2d8199be8a20241160bde6872282c5397c6fb5009eb2a96cd79b4"
     },
-    "built_on": "a75bd2d388de48c9",
-    "gated": "2026-12-16T07:01:08",
+    "built_on": "f6a809259d45f9b0",
+    "gated": "2026-12-30T06:01:09",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.847208893374323",
-      "pop_vs_fua_other 1.750664685690565",
+      "pop_vs_plan 0.8472459121353826",
       "top_school_cell_pupils 6000.0",
-      "osm_land_share 0.8279"
+      "osm_land_share 0.8408"
      ]
     },
     "gate_sha": {
-     "json_sha256": "89fd0c17083880bac52c40a394bceab3908130b5b3efaba7f649228e85317f78",
-     "bin_sha256": "f260f980cc03974361735cee72b0be5070159e42c4a410bca2e60140bd2dbafd"
+     "json_sha256": "df059073732d60cfb6aff8b4082964f375e57a73fc5234566be412c1c8aa2ee2",
+     "bin_sha256": "61f7e2d6b4c2d8199be8a20241160bde6872282c5397c6fb5009eb2a96cd79b4"
     }
    }
   },
@@ -57732,7 +57844,7 @@
    "id": "toc",
    "name": "Tongcheng",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -57770,36 +57882,47 @@
      "Lujiang County",
      "Shucheng County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "anhui",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T08:09:07",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:53:23",
     "shipped": "2026-12-16T22:02:06",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "toc",
+      "to": "zoy",
+      "at": [
+       117.2117974225645,
+       30.6895518
+      ]
+     }
+    ],
     "steps": {
-     "build": 30.0,
-     "stations": 8.4,
-     "places": 2.2,
-     "routes": 26.2,
-     "merge": 1.5,
-     "everyday": 1.5
+     "build": 18.0,
+     "stations": 11.3,
+     "places": 2.5,
+     "routes": 29.2,
+     "merge": 1.6,
+     "everyday": 1.1
     },
     "built_sha": {
-     "json_sha256": "3559cec80d188f50af0deae01110cef0c57ff3b6b7d1d921a0463ff71742b9a5",
-     "bin_sha256": "00aa9a9872711bd0ca6f1cc60ccfa842389759f947812c6cb9797b23ae0169ba"
+     "json_sha256": "2ba081a876f96da834a0ee67166f0aaacc5066ada5dc4140eccec20912598e27",
+     "bin_sha256": "f16232bc1ad389863f74cb67aabcc27ddb8ae923e0f0d394de5efe26a76c1b7f"
     },
-    "built_on": "13d040a66985a35a",
-    "gated": "2026-12-16T08:17:47",
+    "built_on": "7f7199dc4f3c31d7",
+    "gated": "2026-12-30T07:01:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6029.60595703125"
+      "top_school_cell_pupils 6029.59326171875"
      ]
     },
     "gate_sha": {
-     "json_sha256": "4dd35c70bba4ed14b982c0f8e9fbd18d874bdc1b6b232caf038f6cb2bf9d9fe7",
-     "bin_sha256": "8226352990e54c2311ea29b2d0c2d13007fadcc5e52322a486cb2e4313d104da"
+     "json_sha256": "2ba081a876f96da834a0ee67166f0aaacc5066ada5dc4140eccec20912598e27",
+     "bin_sha256": "f16232bc1ad389863f74cb67aabcc27ddb8ae923e0f0d394de5efe26a76c1b7f"
     }
    }
   },
@@ -58074,7 +58197,7 @@
    "id": "wue",
    "name": "Wuwei",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -58114,34 +58237,45 @@
      "He County",
      "Hanshan County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "anhui",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T08:13:26",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:54:11",
     "shipped": "2026-12-16T22:02:11",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "nan",
+      "to": "wue",
+      "at": [
+       118.34606399381856,
+       31.94822955
+      ]
+     }
+    ],
     "steps": {
-     "build": 38.3,
-     "stations": 7.7,
-     "places": 3.1,
-     "routes": 29.8,
+     "build": 23.7,
+     "stations": 8.0,
+     "places": 3.6,
+     "routes": 33.4,
      "merge": 1.7,
-     "everyday": 1.6
+     "everyday": 1.2
     },
     "built_sha": {
-     "json_sha256": "7966e3aaa217c87fde3d93bae5c138a40ae22d8ad2b6d510e773c893f718f86b",
-     "bin_sha256": "918505744f7dc7731aac032c25112e3aff2cf349a05f9928d67865fe7f1e08dd"
+     "json_sha256": "73989adb9e083041eae686f0d60804bdf1336858bf1afac5822884d4d03c09fb",
+     "bin_sha256": "8a9bcd171e708553c0723931a1d73817e1400724489f9611b25e20514040c3b5"
     },
-    "built_on": "6f317bb6cb8ea6a7",
-    "gated": "2026-12-16T08:17:47",
+    "built_on": "0811e4b992321522",
+    "gated": "2026-12-30T07:01:58",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "5848da652a0559c2a58d0cc600ab2b3e81e7278ec89124b78261345e9351e7a3",
-     "bin_sha256": "d2ded5792c367323fd3152c422936f00628ef2f3a65fe2fe54907bd6ce9f5a3f"
+     "json_sha256": "73989adb9e083041eae686f0d60804bdf1336858bf1afac5822884d4d03c09fb",
+     "bin_sha256": "8a9bcd171e708553c0723931a1d73817e1400724489f9611b25e20514040c3b5"
     }
    }
   },
@@ -59991,7 +60125,7 @@
    "id": "sya",
    "name": "Sheyang",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -60029,39 +60163,50 @@
      "Funing County",
      "Jianhu County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T08:20:29",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:53:05",
     "shipped": "2026-12-16T22:02:34",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "yac",
+      "to": "sya",
+      "at": [
+       120.4328153030892,
+       33.77877915003778
+      ]
+     }
+    ],
     "steps": {
-     "build": 30.3,
-     "stations": 8.8,
-     "places": 2.1,
-     "routes": 27.7,
-     "merge": 1.6,
-     "everyday": 1.7
+     "build": 20.8,
+     "stations": 9.7,
+     "places": 2.5,
+     "routes": 30.2,
+     "merge": 1.7,
+     "everyday": 1.2
     },
     "built_sha": {
-     "json_sha256": "c093a78fa5323925b3a55ef6bf2337e8957158813f4f503d223ab4f93ba767b0",
-     "bin_sha256": "9e9b932c2e2774e52ac98731c11b2a6830440ff89cd44a0ca98a759ff042f188"
+     "json_sha256": "21ac8c78c0074b59ad4ad39af102ef020b964a6eab797a8a4f11097a6973ac81",
+     "bin_sha256": "48ed090bad2420798dc2aa7b3927f27941f6648c5b752e7d938324f317de111b"
     },
-    "built_on": "7e28e5c16b188e61",
-    "gated": "2026-12-16T08:23:53",
+    "built_on": "6d53db815a382a46",
+    "gated": "2026-12-30T06:01:09",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "road_snap_median_m 312.8",
-      "osm_land_share 0.8418",
+      "road_snap_median_m 312.2",
+      "osm_land_share 0.893",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "06662c8180776d16e66e4bf745b0cf4ed9b1d2e4b31ad464e845e1c2fe6b274b",
-     "bin_sha256": "d825378486c43c98230beb8e1b65ac8a2cc022d31b2dc4f9d7eb2df4e4e7042d"
+     "json_sha256": "21ac8c78c0074b59ad4ad39af102ef020b964a6eab797a8a4f11097a6973ac81",
+     "bin_sha256": "48ed090bad2420798dc2aa7b3927f27941f6648c5b752e7d938324f317de111b"
     }
    }
   },
@@ -60070,7 +60215,7 @@
    "id": "xuo",
    "name": "Xuanzhou",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -60114,34 +60259,35 @@
      "Wuhu County",
      "Huangshan District"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "anhui",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T08:21:36",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:54:52",
     "shipped": "2026-12-16T22:02:35",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 39.6,
-     "stations": 22.8,
-     "places": 3.0,
-     "routes": 28.4,
-     "merge": 1.6,
-     "everyday": 1.6
+     "build": 20.5,
+     "stations": 25.2,
+     "places": 3.5,
+     "routes": 33.5,
+     "merge": 2.5,
+     "everyday": 1.4
     },
     "built_sha": {
-     "json_sha256": "3930d505d692ab3e42adad921b7a77fd73b44db8f75c5bd7cb185446ce09f0fa",
-     "bin_sha256": "7e1946c8e97a18bc0c62d610271308d959c48ea0bd9613a7733a033e792cfd92"
+     "json_sha256": "a9c7dc708b8ae5bca0b16b0f44c9099da17b15b2613bc3e9f0221e352538e4b0",
+     "bin_sha256": "86795cd6de5909b7fea637d7eadb9644c29914b54d8fd0120570a33002593290"
     },
-    "built_on": "2a6922b5cdc5a22f",
-    "gated": "2026-12-16T08:29:49",
+    "built_on": "552dd5787a7cfbc4",
+    "gated": "2026-12-30T07:01:58",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "f2cadac6ba4ae290b9f4e7be92e47c7457c2f235ddda2bb34da6d6950d9bccd4",
-     "bin_sha256": "36c7df338ac9361a39ae7f05f004359db022421fd92a8a6787c4e1d2deb4c0d8"
+     "json_sha256": "a9c7dc708b8ae5bca0b16b0f44c9099da17b15b2613bc3e9f0221e352538e4b0",
+     "bin_sha256": "86795cd6de5909b7fea637d7eadb9644c29914b54d8fd0120570a33002593290"
     }
    }
   },
@@ -60150,7 +60296,7 @@
    "id": "txi",
    "name": "Taixing",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -60186,36 +60332,37 @@
      "Taixing City",
      "Liyang City"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T08:21:40",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:53:48",
     "shipped": "2026-12-16T22:02:36",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 33.1,
-     "stations": 3.9,
-     "places": 2.7,
-     "routes": 25.9,
-     "merge": 1.5,
+     "build": 19.5,
+     "stations": 12.6,
+     "places": 6.4,
+     "routes": 30.9,
+     "merge": 2.3,
      "everyday": 1.5
     },
     "built_sha": {
-     "json_sha256": "c5526b96636aed99510a77a8f04bf202a13b55ce4d1356049314122de7f98ecd",
-     "bin_sha256": "87eff5bab49981291903aa307c5f90898083f470bf425df77403cdb2e379f406"
+     "json_sha256": "27a5f8f917f9f92d82502865d5cbac47cff6f4dd666a3abedbbc9814c1afed98",
+     "bin_sha256": "457792e20cc1b21eff3c8822e5930c33b7e1b6cf73847359b724e54e63b1ed8b"
     },
-    "built_on": "04a8b6fe1e120fb7",
-    "gated": "2026-12-16T08:29:49",
+    "built_on": "2665e05e9726899b",
+    "gated": "2026-12-30T06:01:09",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6052.30419921875"
+      "top_school_cell_pupils 6052.3125"
      ]
     },
     "gate_sha": {
-     "json_sha256": "8922d1e204560c449a38bca59717f7aa28ae32d403b6f17dd19df107c9382635",
-     "bin_sha256": "08450b714e5836f35324c8e198d858289708bdbdb404c11c91d1413d35d02b27"
+     "json_sha256": "27a5f8f917f9f92d82502865d5cbac47cff6f4dd666a3abedbbc9814c1afed98",
+     "bin_sha256": "457792e20cc1b21eff3c8822e5930c33b7e1b6cf73847359b724e54e63b1ed8b"
     }
    }
   },
@@ -61730,7 +61877,7 @@
    "id": "xgh",
    "name": "Xinghua",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -61766,36 +61913,38 @@
      "Xinghua City",
      "Dafeng City"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T08:31:42",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:54:25",
     "shipped": "2026-12-16T22:02:55",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 45.8,
-     "stations": 8.0,
-     "places": 1.9,
-     "routes": 29.6,
-     "merge": 1.4,
+     "build": 25.7,
+     "stations": 8.5,
+     "places": 3.3,
+     "routes": 35.8,
+     "merge": 2.0,
      "everyday": 1.5
     },
     "built_sha": {
-     "json_sha256": "9976a7a3dc7c447aa36a628e5dd578ceba112d9dcfdd9121a633f1ad0d003c23",
-     "bin_sha256": "b005a98a4fc434ffa8bc56e5cbe514ca69d7878f6c07e67963f4eab1e277307d"
+     "json_sha256": "e359edee6ecad4ac5c98c35c8602c37617c7efeb2a21fcde632c4295b575d769",
+     "bin_sha256": "1da04b58c3e64090a6d576034af60e0fcf63ce7699cf2e8ae771dee4a69192c4"
     },
-    "built_on": "c7e38f551d256052",
-    "gated": "2026-12-16T08:35:56",
+    "built_on": "33356191b39994e6",
+    "gated": "2026-12-30T06:14:10",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.795807081151637"
+      "pop_vs_plan 0.796306833529339",
+      "osm_land_share 0.811"
      ]
     },
     "gate_sha": {
-     "json_sha256": "01ab90355e6793021ad1af29b5580862feffe3628231c5fe006273515899e273",
-     "bin_sha256": "d94d96dfd82336d31a887210b2d29b2c524dbd1b0e3dbbf2ae944679828ef93a"
+     "json_sha256": "e359edee6ecad4ac5c98c35c8602c37617c7efeb2a21fcde632c4295b575d769",
+     "bin_sha256": "1da04b58c3e64090a6d576034af60e0fcf63ce7699cf2e8ae771dee4a69192c4"
     }
    }
   },
@@ -64267,7 +64416,7 @@
    "id": "sso",
    "name": "Susong",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -64311,7 +64460,7 @@
      "Yixiu District",
      "Daguan District"
     ],
-    "rebuilt_for": "T-6709",
+    "rebuilt_for": "T-6033",
     "origin_was": [
      117.0702,
      30.5101
@@ -64319,35 +64468,46 @@
    },
    "solve_region": "anhui",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T08:44:26",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:55:09",
     "shipped": "2026-12-16T22:03:29",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "sso",
+      "to": "hgx",
+      "at": [
+       116.84071349550436,
+       30.4681354
+      ]
+     }
+    ],
     "steps": {
-     "build": 28.9,
-     "stations": 3.7,
-     "places": 2.2,
-     "routes": 19.6,
-     "merge": 1.4,
-     "everyday": 1.5
+     "build": 19.4,
+     "stations": 4.3,
+     "places": 3.4,
+     "routes": 25.4,
+     "merge": 1.8,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "16131cf3aa55c418c293c2eb291463765748b96f7b8980ea76e88a301b52dfed",
-     "bin_sha256": "dfaf04a648e08af6c3a8bfd4c63792430f6fe1ba50acff4e7e3b733344f91d19"
+     "json_sha256": "9cc07ac9451f51aa714008a3d6ff378460667669536e66ed512f16002131d90b",
+     "bin_sha256": "f2498317f23376b084809b334e20680fa4abe023243c1da223f34e2a68a47fd5"
     },
-    "built_on": "6baab36363ece869",
-    "gated": "2026-12-16T08:47:48",
+    "built_on": "31d144e5e8b4ae36",
+    "gated": "2026-12-30T07:01:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6011.62744140625",
-      "road_snap_median_m 461.0",
+      "top_school_cell_pupils 6011.607421875",
+      "road_snap_median_m 454.8",
       "osm_land_share 0.8815",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "264924f5145d93a28136ba5285ee61e90e180a1ae10e507d80af0b8bf408d09b",
-     "bin_sha256": "d158cd09e5e2cb799659337821eece4bb05ca06434565a5feaf895e710863f32"
+     "json_sha256": "9cc07ac9451f51aa714008a3d6ff378460667669536e66ed512f16002131d90b",
+     "bin_sha256": "f2498317f23376b084809b334e20680fa4abe023243c1da223f34e2a68a47fd5"
     }
    }
   },
@@ -65324,7 +65484,7 @@
    "id": "sxi",
    "name": "Suixi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -65364,36 +65524,47 @@
      "Lieshan District",
      "Duji District"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "anhui",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T08:50:04",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:55:41",
     "shipped": "2026-12-16T22:03:42",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "sxi",
+      "to": "xox",
+      "at": [
+       117.00436902719218,
+       34.19570265
+      ]
+     }
+    ],
     "steps": {
-     "build": 21.1,
-     "stations": 2.5,
-     "places": 2.0,
-     "routes": 16.6,
-     "merge": 1.3,
-     "everyday": 1.6
+     "build": 14.7,
+     "stations": 3.0,
+     "places": 4.1,
+     "routes": 21.0,
+     "merge": 1.7,
+     "everyday": 1.4
     },
     "built_sha": {
-     "json_sha256": "d8bf029d0df98835ad437188e0d96f5430f3af377f3f1f029e399b36211b022f",
-     "bin_sha256": "56f5b09d18d3b7275e9da89cc086c35cc30a8f31a2bd8bdb48d421567b9862d0"
+     "json_sha256": "61830387abb845354cd9761de0345492e77dd1f19b7c4d7ff124c654b45adf93",
+     "bin_sha256": "2bd52ede33b129e119926fb05554221d91c0f40998b6715a7a28cf87679a45e4"
     },
-    "built_on": "d69eb62a7d761e2d",
-    "gated": "2026-12-16T09:01:45",
+    "built_on": "bf44c592b83749f4",
+    "gated": "2026-12-30T07:01:58",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6137.6875"
+      "top_school_cell_pupils 6133.67724609375"
      ]
     },
     "gate_sha": {
-     "json_sha256": "27bea08fc51d031124e51b990246cd33773321fb3dfbb91369955dff98ae49b8",
-     "bin_sha256": "174b8af6abecfa2840481bb16b30c5b4240a88868a863ae7f4483083ee61e94b"
+     "json_sha256": "61830387abb845354cd9761de0345492e77dd1f19b7c4d7ff124c654b45adf93",
+     "bin_sha256": "2bd52ede33b129e119926fb05554221d91c0f40998b6715a7a28cf87679a45e4"
     }
    }
   },
@@ -69609,7 +69780,7 @@
    "id": "jap",
    "name": "Ji",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -69645,36 +69816,55 @@
      "Ji County",
      "Yutian County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jingjinji",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T09:15:37",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:17:37",
     "shipped": "2026-12-16T22:04:41",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "tag",
+      "to": "jap",
+      "at": [
+       117.62919306063353,
+       39.83755765
+      ]
+     },
+     {
+      "from": "tag",
+      "to": "jap",
+      "at": [
+       117.6605990288659,
+       39.850415749999996
+      ]
+     }
+    ],
     "steps": {
-     "build": 25.3,
-     "stations": 4.1,
-     "places": 3.3,
-     "routes": 32.9,
-     "merge": 1.4,
-     "everyday": 1.7
+     "build": 18.7,
+     "stations": 4.9,
+     "places": 5.2,
+     "routes": 48.4,
+     "merge": 2.8,
+     "everyday": 2.3
     },
     "built_sha": {
-     "json_sha256": "18c5df240137691897d1dc4a45400d731baa46cd4f3b02b29047dc955045766f",
-     "bin_sha256": "72ff3b8d311ed801ef80009a01ca0191c703a3a739dc1101405be3a278cea5c9"
+     "json_sha256": "ab0323066b56759d479827b690d47c71e2d117bc45be2f47318c4e7f6b943065",
+     "bin_sha256": "2b2176c9012c6e609c3d60de967c984497960e189be4c979f7c32f7573c03664"
     },
-    "built_on": "7487e0c8eaa10f9a",
-    "gated": "2026-12-16T09:24:01",
+    "built_on": "4bdf79728b1a7158",
+    "gated": "2026-12-30T06:30:32",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.7416052686110735"
+      "pop_vs_plan 0.7418121950956181"
      ]
     },
     "gate_sha": {
-     "json_sha256": "314611c6caaa70d75a1f6f39f9ab482d9bf15b544288ff11048898e731f5847f",
-     "bin_sha256": "99ac38cef73c0d9c984dc08ee38884caa49f34065969e17cc353c9d650c8dfae"
+     "json_sha256": "ab0323066b56759d479827b690d47c71e2d117bc45be2f47318c4e7f6b943065",
+     "bin_sha256": "2b2176c9012c6e609c3d60de967c984497960e189be4c979f7c32f7573c03664"
     }
    }
   },
@@ -70001,7 +70191,7 @@
    "id": "dih",
    "name": "Dingzhou",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -70039,36 +70229,55 @@
      "Xinle City",
      "Wangdu County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jingjinji",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T09:19:17",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:18:44",
     "shipped": "2026-12-16T22:04:47",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "shi",
+      "to": "dih",
+      "at": [
+       114.5644720733392,
+       38.31963055
+      ]
+     },
+     {
+      "from": "shi",
+      "to": "dih",
+      "at": [
+       114.60524163184519,
+       38.2948129
+      ]
+     }
+    ],
     "steps": {
-     "build": 22.9,
-     "stations": 5.0,
-     "places": 3.1,
-     "routes": 27.3,
-     "merge": 1.4,
-     "everyday": 1.8
+     "build": 28.7,
+     "stations": 7.6,
+     "places": 8.1,
+     "routes": 38.4,
+     "merge": 1.8,
+     "everyday": 1.7
     },
     "built_sha": {
-     "json_sha256": "7e781fdca70f99a415e3df883ea8cd6fd47befea788fbdbd1c1793c637a68387",
-     "bin_sha256": "3f3570be864850cc9f02ad907da1d66565b8945db850861546665c5e2ebe9a3f"
+     "json_sha256": "ccce0add4bbe12539f666e603a7eb069fec5b62a86b9ba1df1d52bc049aa1461",
+     "bin_sha256": "62b2db73845ea61aa6efa01576396074a35ad444cb588f343b1749f499a24aa6"
     },
-    "built_on": "f11b43a13f9f8d0b",
-    "gated": "2026-12-16T09:24:01",
+    "built_on": "5b06348f79c55425",
+    "gated": "2026-12-30T06:30:32",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
     },
     "gate_sha": {
-     "json_sha256": "bb0a02b21701bc97daf050ac71f2d73dc2cfeb67eef5537dd8a4075a5a6e351a",
-     "bin_sha256": "f2a3ef004623aaa1db97b1f9c8c11e17fad5541414c8154020bf3589d693ccb4"
+     "json_sha256": "ccce0add4bbe12539f666e603a7eb069fec5b62a86b9ba1df1d52bc049aa1461",
+     "bin_sha256": "62b2db73845ea61aa6efa01576396074a35ad444cb588f343b1749f499a24aa6"
     }
    }
   },
@@ -72589,7 +72798,7 @@
    "id": "bdi",
    "name": "Baodi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -72627,36 +72836,37 @@
      "Ninghe County",
      "Xianghe County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jingjinji",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T09:39:59",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:19:38",
     "shipped": "2026-12-16T22:05:26",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 34.0,
-     "stations": 5.7,
-     "places": 3.2,
-     "routes": 56.7,
-     "merge": 1.5,
-     "everyday": 1.8
+     "build": 34.5,
+     "stations": 8.0,
+     "places": 4.7,
+     "routes": 66.5,
+     "merge": 1.7,
+     "everyday": 1.7
     },
     "built_sha": {
-     "json_sha256": "7862582f5bd7a90210a1fc32ba9f5eb68c72a220393ed89226b132e78e86f44c",
-     "bin_sha256": "bf2c6d5f219aa03e6b507088d25433e0d8e1f77b0e9585f486de4b5a36fb96d0"
+     "json_sha256": "34b1b7279b71b3258c5f7810a2c72f9e5786fa50a04940f47f3eace3f24a01a2",
+     "bin_sha256": "e33a6375da2b57eef2bb8aade15f1ebe0e0e72316230b03c49dcfab7440ffdb9"
     },
-    "built_on": "eddbb2a9f7cd121d",
-    "gated": "2026-12-16T09:45:17",
+    "built_on": "5ff733525fe68940",
+    "gated": "2026-12-30T06:30:32",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8187476751403214"
+      "pop_vs_plan 0.8191872454458448"
      ]
     },
     "gate_sha": {
-     "json_sha256": "ea1871ef53db2650a7cb208f9dde900abb11dc10e4d6f230956fb362820852f3",
-     "bin_sha256": "8bf8ab411ee40a0b22a4f4a3eec240d7528dde322bef7f66f20649b766c178ae"
+     "json_sha256": "34b1b7279b71b3258c5f7810a2c72f9e5786fa50a04940f47f3eace3f24a01a2",
+     "bin_sha256": "e33a6375da2b57eef2bb8aade15f1ebe0e0e72316230b03c49dcfab7440ffdb9"
     }
    }
   },
@@ -72829,7 +73039,7 @@
    "id": "jix",
    "name": "Jing",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -72869,39 +73079,50 @@
      "Nangong City",
      "Zaoqiang County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jingjinji",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T07:16:35",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:17:15",
     "shipped": "2026-12-16T22:00:20",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "tch",
+      "to": "jix",
+      "at": [
+       115.27933741371578,
+       37.400002481990555
+      ]
+     }
+    ],
     "steps": {
-     "build": 22.1,
-     "stations": 11.7,
-     "places": 3.1,
-     "routes": 32.6,
-     "merge": 1.6,
-     "everyday": 1.7
+     "build": 17.0,
+     "stations": 15.4,
+     "places": 4.0,
+     "routes": 40.3,
+     "merge": 2.3,
+     "everyday": 2.7
     },
     "built_sha": {
-     "json_sha256": "872b7b8d853f98a86df1fc9176653071aa56136c8d6652603b8887689b5ab1cb",
-     "bin_sha256": "9bc3356e3b4e8b8c1950f1a2c651ed9522db5b53ce24869db0c517478c5e5250"
+     "json_sha256": "bac4dcbee13bb725f9368251398f95e1dd700a0264d0b9ca3b015cd74c1892da",
+     "bin_sha256": "70af6f099a34c865f8acc6d614cefe93d309e2a8dc0b6d68b98f7615d675ec6c"
     },
-    "built_on": "16023c322691c0b8",
-    "gated": "2026-12-16T07:22:56",
+    "built_on": "bc4741b578367f4c",
+    "gated": "2026-12-30T06:30:32",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6010.11083984375",
-      "osm_land_share 0.8062",
+      "top_school_cell_pupils 6010.1201171875",
+      "osm_land_share 0.8067",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "eea6005f6cda9690daaabc3a974c75df1600403cff4b90213cec20288ea2210a",
-     "bin_sha256": "846f768986e7899cf9374a693188b01cc8bf28caf768e032573550912b501ce1"
+     "json_sha256": "bac4dcbee13bb725f9368251398f95e1dd700a0264d0b9ca3b015cd74c1892da",
+     "bin_sha256": "70af6f099a34c865f8acc6d614cefe93d309e2a8dc0b6d68b98f7615d675ec6c"
     }
    }
   },
@@ -73150,7 +73371,7 @@
    "id": "tch",
    "name": "Taocheng",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -73190,38 +73411,49 @@
      "Wuyi County",
      "Xinhe County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jingjinji",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T09:39:16",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:20:14",
     "shipped": "2026-12-16T22:05:33",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "tch",
+      "to": "jix",
+      "at": [
+       115.27933741371578,
+       37.400002481990555
+      ]
+     }
+    ],
     "steps": {
-     "build": 21.0,
-     "stations": 13.4,
-     "places": 3.7,
-     "routes": 29.0,
-     "merge": 1.6,
-     "everyday": 2.0
+     "build": 22.3,
+     "stations": 16.7,
+     "places": 3.9,
+     "routes": 38.9,
+     "merge": 2.4,
+     "everyday": 2.2
     },
     "built_sha": {
-     "json_sha256": "5c7dd2127633048a22b4d994263241cb7523886d1a971ddd33100897a91dec2e",
-     "bin_sha256": "d249854fc4b370db9694e9fdf80d06d667854a252980a8ecf1f58ed721c2ed24"
+     "json_sha256": "7db109c96e5268a80e8d12d4334a4577998d24224cd74ae6bdf7d1fbffe1c3a3",
+     "bin_sha256": "3d02b4ca8c324068bcabfa1eeae695a0076d42646e76c33aab31063b297d2eeb"
     },
-    "built_on": "0299b3d157168f12",
-    "gated": "2026-12-16T09:45:17",
+    "built_on": "e161e1cb5958c8a0",
+    "gated": "2026-12-30T06:30:32",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8264031926239713",
+      "pop_vs_plan 0.8263111638828908",
       "top_school_cell_pupils 6000.0",
       "osm_land_share 0.8944"
      ]
     },
     "gate_sha": {
-     "json_sha256": "2f56de28fae492ddb408daecb7ac7ee8287d19dd9f09dc2e6e2beb92ad951ba4",
-     "bin_sha256": "c0eadfdfb87629c5da3c31dfcbb86834f7686297b09f93baf39f3617a4751500"
+     "json_sha256": "7db109c96e5268a80e8d12d4334a4577998d24224cd74ae6bdf7d1fbffe1c3a3",
+     "bin_sha256": "3d02b4ca8c324068bcabfa1eeae695a0076d42646e76c33aab31063b297d2eeb"
     }
    }
   },
@@ -73230,7 +73462,7 @@
    "id": "lsu",
    "name": "Lianshui",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -73268,34 +73500,45 @@
      "Guannan County",
      "Xiangshui County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T09:40:27",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:54:51",
     "shipped": "2026-12-16T22:05:34",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "hua",
+      "to": "lsu",
+      "at": [
+       119.1435730441732,
+       33.779374700000005
+      ]
+     }
+    ],
     "steps": {
-     "build": 29.6,
-     "stations": 5.8,
-     "places": 2.7,
-     "routes": 26.5,
-     "merge": 1.9,
-     "everyday": 2.6
+     "build": 16.5,
+     "stations": 6.0,
+     "places": 2.2,
+     "routes": 29.7,
+     "merge": 2.5,
+     "everyday": 2.7
     },
     "built_sha": {
-     "json_sha256": "9b55dd7ef3747cef7de2ba57cd4e71b70a3703065a1bbd8b7b779212c913008d",
-     "bin_sha256": "051b0007395ae7c0aa341dad6fa1604dba53c4a86d60b1e79a3c95aa3bc58e15"
+     "json_sha256": "f520e945d643a7ff4faa0c4a30695b38582a5c615be6d58a5030e3cb87479ec9",
+     "bin_sha256": "f9bfd06a2d2cdfde1d8d7cb5b6040e2a894396db4b1a913ddfbc9749735e0abd"
     },
-    "built_on": "e58818dd5ab986a5",
-    "gated": "2026-12-16T09:45:17",
+    "built_on": "0f90d04e0c175888",
+    "gated": "2026-12-30T06:14:10",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "4285911495873294917346120d775f501cd285bb08af68741c22f4c88e64b2ed",
-     "bin_sha256": "46a213deafb6e2e449fe6fec27e1069289432543174d8065e501f837ee4644db"
+     "json_sha256": "f520e945d643a7ff4faa0c4a30695b38582a5c615be6d58a5030e3cb87479ec9",
+     "bin_sha256": "f9bfd06a2d2cdfde1d8d7cb5b6040e2a894396db4b1a913ddfbc9749735e0abd"
     }
    }
   },
@@ -73459,7 +73702,7 @@
    "id": "zoy",
    "name": "Zongyang",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -73503,34 +73746,61 @@
      "Jiao District",
      "Sanshan District"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "anhui",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T09:41:48",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:56:04",
     "shipped": "2026-12-16T22:05:37",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "toc",
+      "to": "zoy",
+      "at": [
+       117.2117974225645,
+       30.6895518
+      ]
+     },
+     {
+      "from": "zoy",
+      "to": "gic",
+      "at": [
+       117.2788686554891,
+       30.45801255
+      ]
+     },
+     {
+      "from": "zoy",
+      "to": "hgx",
+      "at": [
+       116.94461606914875,
+       30.647272
+      ]
+     }
+    ],
     "steps": {
-     "build": 36.9,
-     "stations": 6.1,
-     "places": 3.5,
-     "routes": 26.6,
-     "merge": 2.4,
-     "everyday": 2.4
+     "build": 21.1,
+     "stations": 4.9,
+     "places": 2.7,
+     "routes": 20.8,
+     "merge": 2.3,
+     "everyday": 1.5
     },
     "built_sha": {
-     "json_sha256": "227bb9e584c5bc467bf84a27e69d0a7fe6a942f077bd2153b5b20072653e73ef",
-     "bin_sha256": "5434595d246a4bb6f72fb0b6e58c6e20ff84d0705c7d4cbfc006d670e933a48f"
+     "json_sha256": "51ee707681cafd5ca6af8c02f2d1a3f368663479cdace6a90d9c7ab571e2dc81",
+     "bin_sha256": "2c8e3238b1ed110f785d7e54c8d8634ab9bf776e62e57ff87422dfbbcd3cdbd3"
     },
-    "built_on": "66db84753bf17903",
-    "gated": "2026-12-16T09:52:13",
+    "built_on": "c813111be8e8650d",
+    "gated": "2026-12-30T07:01:58",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "ef1f8a26682e1275738b0f7c1a2e937a9fe5f4886c05e4b0d987995ef6e80912",
-     "bin_sha256": "40ca4b664c58732d4353919d5dbe8bcb091c98ba37c3bfb0be9a34a6495d8f23"
+     "json_sha256": "51ee707681cafd5ca6af8c02f2d1a3f368663479cdace6a90d9c7ab571e2dc81",
+     "bin_sha256": "2c8e3238b1ed110f785d7e54c8d8634ab9bf776e62e57ff87422dfbbcd3cdbd3"
     }
    }
   },
@@ -75670,7 +75940,7 @@
    "id": "hgx",
    "name": "Huaining",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -75710,40 +75980,59 @@
      "Taihu County",
      "Yuexi County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "anhui",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T09:56:09",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:56:43",
     "shipped": "2026-12-16T22:06:03",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "sso",
+      "to": "hgx",
+      "at": [
+       116.84071349550436,
+       30.4681354
+      ]
+     },
+     {
+      "from": "zoy",
+      "to": "hgx",
+      "at": [
+       116.94461606914875,
+       30.647272
+      ]
+     }
+    ],
     "steps": {
-     "build": 34.0,
-     "stations": 7.6,
-     "places": 3.9,
-     "routes": 27.7,
-     "merge": 3.6,
-     "everyday": 3.6
+     "build": 16.6,
+     "stations": 7.9,
+     "places": 4.4,
+     "routes": 27.6,
+     "merge": 1.9,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "ab4411a4ed1fc38adadfe4a1624995caa5835223595875989f3531a1500c697a",
-     "bin_sha256": "3f6a360d01293a85b761eb140817606ab0709ccb8fc0b42224e7962566b1886f"
+     "json_sha256": "a43963c2e24814f8cf8e33c3c6e896b63c05393921798f376699f820b06d3ec7",
+     "bin_sha256": "6615a02e516e8b6dc13869670b2a6d597238d0b65e87ff40d9b6301a05d02dfc"
     },
-    "built_on": "9932131290fc2670",
-    "gated": "2026-12-16T10:04:34",
+    "built_on": "5bb6e8dc905ca190",
+    "gated": "2026-12-30T07:01:58",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6008.00048828125",
+      "top_school_cell_pupils 6002.60400390625",
       "drive_factor_median 2.2535347872132085",
-      "road_snap_median_m 537.1",
+      "road_snap_median_m 519.8",
       "fleet_range 2"
      ]
     },
     "gate_sha": {
-     "json_sha256": "d2f7eac78fc84dd02a9ac9f813eb7f8e80ccca61b0ea80db3b20bf94c4deec43",
-     "bin_sha256": "c6666fceccaca7d4b1842105c31bde7cefb5519a2ec65b051f7b84aa917f1008"
+     "json_sha256": "a43963c2e24814f8cf8e33c3c6e896b63c05393921798f376699f820b06d3ec7",
+     "bin_sha256": "6615a02e516e8b6dc13869670b2a6d597238d0b65e87ff40d9b6301a05d02dfc"
     }
    },
    "gate_relax": {
@@ -79644,7 +79933,7 @@
    "id": "pxx",
    "name": "Pei",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -79681,34 +79970,45 @@
      "Pei County",
      "Weishan County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T10:16:30",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:02:40",
     "shipped": "2026-12-16T22:06:44",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "xuz",
+      "to": "pxx",
+      "at": [
+       116.84518115840788,
+       34.8002163
+      ]
+     }
+    ],
     "steps": {
-     "build": 32.1,
-     "stations": 4.2,
-     "places": 5.1,
-     "routes": 26.5,
-     "merge": 2.0,
-     "everyday": 3.2
+     "build": 20.0,
+     "stations": 4.1,
+     "places": 4.1,
+     "routes": 26.7,
+     "merge": 1.8,
+     "everyday": 1.6
     },
     "built_sha": {
-     "json_sha256": "edd36c5321cc5b80a34c0fb5d9a6235a21c0b6919a6bd0c55d085d8da2c46bbb",
-     "bin_sha256": "42bf5b639f33232ab6463e223adfb857ed8b91f833a5185f5f8bcb33022c851f"
+     "json_sha256": "feff6bc0281d054e192c08ffa0c6c1a49d5b6dfcbdcadc3d346916ef0bbdf2f0",
+     "bin_sha256": "5503fdd34512481af6172c36911ccd558c16862dac8540cf60778acfe260c85a"
     },
-    "built_on": "a0fbdd187cc6835c",
-    "gated": "2026-12-16T10:25:37",
+    "built_on": "5ce029b38458db08",
+    "gated": "2026-12-30T06:14:10",
     "gate": {
      "warn": []
     },
     "gate_sha": {
-     "json_sha256": "df47a03ce12cbe3e71e33d82a58cb4bc9480e21929fef2b94e09aaddb214dc2b",
-     "bin_sha256": "68e3024e8ba7a36cf5138b86cb2a6e0b06434dc440c7dc066980d162ea3c331e"
+     "json_sha256": "feff6bc0281d054e192c08ffa0c6c1a49d5b6dfcbdcadc3d346916ef0bbdf2f0",
+     "bin_sha256": "5503fdd34512481af6172c36911ccd558c16862dac8540cf60778acfe260c85a"
     }
    }
   },
@@ -80271,7 +80571,7 @@
    "id": "dgy",
    "name": "Dongying",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -80311,36 +80611,37 @@
      "Kenli County",
      "Hekou District"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "shandong",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T10:22:00",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:02:49",
     "shipped": "2026-12-16T22:06:51",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 34.8,
-     "stations": 8.6,
+     "build": 18.7,
+     "stations": 7.0,
      "places": 2.8,
-     "routes": 32.0,
-     "merge": 1.9,
-     "everyday": 2.0
+     "routes": 34.4,
+     "merge": 2.2,
+     "everyday": 1.4
     },
     "built_sha": {
-     "json_sha256": "5df237d615cef0f8c99b4ff7b66fe4775ce2616e603122652c661c1c94059f3b",
-     "bin_sha256": "5a19d97de61a549682554ef3945ede3f5d4e51ae873605e8cc0ffe19c539794d"
+     "json_sha256": "e16308da2854a237220578d2c0d47651af9d6069c2cb8b5319246916fe2b4f49",
+     "bin_sha256": "d2754ec7f637893a6b48f1d90206a310c5361ea77daae316e03819f55bbfabbd"
     },
-    "built_on": "92d87e5a6f005e2b",
-    "gated": "2026-12-16T10:33:15",
+    "built_on": "11137ced71a051b8",
+    "gated": "2026-12-30T06:14:10",
     "gate": {
      "warn": [
-      "osm_land_share 0.9093"
+      "osm_land_share 0.8997"
      ]
     },
     "gate_sha": {
-     "json_sha256": "3b292d02350844b3ebd2709c1e1f817a5a91937415b1ebab5e7707d883d8f82f",
-     "bin_sha256": "082075b0a7868531081d6be626ae6b0a328de4f12d3486eaf99e70c5915b875f"
+     "json_sha256": "e16308da2854a237220578d2c0d47651af9d6069c2cb8b5319246916fe2b4f49",
+     "bin_sha256": "d2754ec7f637893a6b48f1d90206a310c5361ea77daae316e03819f55bbfabbd"
     }
    }
   },
@@ -83519,7 +83820,7 @@
    "id": "pug",
    "name": "Puyang",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -83555,28 +83856,39 @@
      "Puyang County",
      "Fan County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "henan",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T10:43:51",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:43:29",
     "shipped": "2026-12-16T22:07:32",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "pug",
+      "to": "sbd",
+      "at": [
+       115.48663852150113,
+       35.9076664
+      ]
+     }
+    ],
     "steps": {
-     "build": 24.4,
-     "stations": 23.2,
-     "places": 3.8,
-     "routes": 22.4,
-     "merge": 1.6,
-     "everyday": 1.9
+     "build": 17.5,
+     "stations": 23.6,
+     "places": 3.9,
+     "routes": 21.8,
+     "merge": 1.3,
+     "everyday": 1.2
     },
     "built_sha": {
-     "json_sha256": "6c70ad1fe4539c09d5533b68626b79d6e47ebcd89d50d4a893a02099c4997c44",
-     "bin_sha256": "09eea0b274ace06066752d5187752250be1814d2eaf760cde88e7449cc44ed3d"
+     "json_sha256": "e8e1d299a71a68444c830e3e6bc48b37e08b2b5aba7a95e30b1d5573b3f1b245",
+     "bin_sha256": "f2c62727fae7f46ff45296e2ad527fec1ed41fcd14deb23bc624bcef1e809da9"
     },
-    "built_on": "f155569c6aa0c307",
-    "gated": "2026-12-16T10:53:38",
+    "built_on": "9a7d2f035c32e52b",
+    "gated": "2026-12-30T06:51:58",
     "gate": {
      "warn": [
       "university_rate 0.0",
@@ -83584,8 +83896,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "92ece63fc3cd785d551d80a35c1be59b6147d4c47489195f2675dc15f2e9328f",
-     "bin_sha256": "0c85a7bb75d056a8dcc0de935ca44c5b2560508313685050b13b3dfb587e6303"
+     "json_sha256": "e8e1d299a71a68444c830e3e6bc48b37e08b2b5aba7a95e30b1d5573b3f1b245",
+     "bin_sha256": "f2c62727fae7f46ff45296e2ad527fec1ed41fcd14deb23bc624bcef1e809da9"
     }
    }
   },
@@ -84564,7 +84876,7 @@
    "id": "lzu",
    "name": "Laizhou",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -84600,37 +84912,38 @@
      "Laizhou City",
      "Zhaoyuan City"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "shandong",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T10:48:25",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:04:17",
     "shipped": "2026-12-16T22:07:46",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 25.4,
-     "stations": 2.9,
-     "places": 2.5,
-     "routes": 52.4,
-     "merge": 1.8,
-     "everyday": 2.3
+     "build": 24.5,
+     "stations": 3.8,
+     "places": 2.8,
+     "routes": 59.7,
+     "merge": 2.3,
+     "everyday": 1.2
     },
     "built_sha": {
-     "json_sha256": "173cf86045e37f2b471b48625b5900e615c3594e44f7016f1f1cdb7f5671aea3",
-     "bin_sha256": "e649a5f85ec005db601918776ec1de95860c6d321b8c40a3923b7dab910a0caa"
+     "json_sha256": "faffcaaa6a149cda1a9f90a72ef07a0c4fc378a5040286ea20298206bbcd1596",
+     "bin_sha256": "2dc15c2ae1f52d58712045a22f765a4dfe884ae41f7ee894ee65fd33decf8292"
     },
-    "built_on": "110c2a11095bef9a",
-    "gated": "2026-12-16T10:53:38",
+    "built_on": "8385fe5363d781a6",
+    "gated": "2026-12-30T06:14:10",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 5003.4990234375",
+      "top_school_cell_pupils 5003.8837890625",
       "osm_land_share 0.9593"
      ]
     },
     "gate_sha": {
-     "json_sha256": "24d32d5686b0f9474f0b8e9c1b37aeff8b72f0e76bd430a550cf392cfe8b78aa",
-     "bin_sha256": "b8c72c3f1b558c40a87a5beb1444ca732d6601ec39deef8083f7b8c857d18c51"
+     "json_sha256": "faffcaaa6a149cda1a9f90a72ef07a0c4fc378a5040286ea20298206bbcd1596",
+     "bin_sha256": "2dc15c2ae1f52d58712045a22f765a4dfe884ae41f7ee894ee65fd33decf8292"
     }
    }
   },
@@ -84639,7 +84952,7 @@
    "id": "run",
    "name": "Runan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -84675,28 +84988,29 @@
      "Runan County",
      "Pingyu County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "henan",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T07:27:14",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:42:28",
     "shipped": "2026-12-16T22:00:44",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 17.9,
-     "stations": 3.0,
-     "places": 3.7,
-     "routes": 12.1,
-     "merge": 1.5,
-     "everyday": 2.1
+     "build": 14.2,
+     "stations": 3.4,
+     "places": 4.6,
+     "routes": 14.1,
+     "merge": 1.7,
+     "everyday": 1.5
     },
     "built_sha": {
-     "json_sha256": "8cc6de5288d7b3b791eaf62cad0115c38ba2d3982a6e31d05cd4f90b4bf839b3",
-     "bin_sha256": "1a6f983e2997933a0a7dc9352ad7ce24efb89a2e66f11e99c7e77f1dbe679249"
+     "json_sha256": "2559d69dd39de43d74696a47d7a91e684b8d1e5e80e14493784afa437f0ac95a",
+     "bin_sha256": "6e2834fefd1eba484e22893205698702eaae7bb6019ea7c36ba1f5441ab6c697"
     },
-    "built_on": "159278127c66acfc",
-    "gated": "2026-12-16T07:33:50",
+    "built_on": "bafd863cea16984f",
+    "gated": "2026-12-30T06:51:58",
     "gate": {
      "warn": [
       "university_rate 0.0",
@@ -84705,8 +85019,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "29a8607522e583ae71a504620c25b4a40dbf0c65b0e2ae35736507ea29ed8d5b",
-     "bin_sha256": "596f91667158db301aac2ea9bb4b14f489a5731eb7d9b3ed916a986786b28783"
+     "json_sha256": "2559d69dd39de43d74696a47d7a91e684b8d1e5e80e14493784afa437f0ac95a",
+     "bin_sha256": "6e2834fefd1eba484e22893205698702eaae7bb6019ea7c36ba1f5441ab6c697"
     }
    }
   },
@@ -86243,7 +86557,7 @@
    "id": "hng",
    "name": "Huangdao",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -86277,36 +86591,37 @@
     "unit_names": [
      "Huangdao District"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "shandong",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T07:30:20",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:51:42",
     "shipped": "2026-12-16T22:00:48",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 25.1,
-     "stations": 2.4,
-     "places": 2.1,
-     "routes": 17.0,
-     "merge": 1.3,
-     "everyday": 1.7
+     "build": 17.8,
+     "stations": 3.0,
+     "places": 3.0,
+     "routes": 29.9,
+     "merge": 2.4,
+     "everyday": 2.0
     },
     "built_sha": {
-     "json_sha256": "7a3b5bc8c9d95abe74899a1fb25dabae5a0df82d052f960b978707f10b664fe9",
-     "bin_sha256": "5fbaf8d72400802b91b0964abfd0544573f2891fcac5ba89f449b2180a9a748c"
+     "json_sha256": "8fb7bf63231de1888d35a88ed47a25ac6e09246456527c651586c2ac30242cc7",
+     "bin_sha256": "27822f708755fd5edbf97f6f818ececa60a30e0848031103bc1fd57a5622e245"
     },
-    "built_on": "d0ec650cc4f67f9e",
-    "gated": "2026-12-16T07:33:50",
+    "built_on": "932dfcea57ea7788",
+    "gated": "2026-12-30T06:01:09",
     "gate": {
      "warn": [
-      "pop_vs_plan 1.3456096564547546"
+      "pop_vs_plan 1.3456552924730902"
      ]
     },
     "gate_sha": {
-     "json_sha256": "0bb488d2ba815baa519bdbf754fb6527fd4887a3824e32803465fcb31e993c70",
-     "bin_sha256": "06973ccd52ae56adf4758c9ab51ab89dfbdae89f9c5451bbd36d1cdfdda8b19d"
+     "json_sha256": "8fb7bf63231de1888d35a88ed47a25ac6e09246456527c651586c2ac30242cc7",
+     "bin_sha256": "27822f708755fd5edbf97f6f818ececa60a30e0848031103bc1fd57a5622e245"
     }
    }
   },
@@ -89312,7 +89627,7 @@
    "id": "waa",
    "name": "Wu'an",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -89348,36 +89663,47 @@
      "Wu'an City",
      "Shahe City"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jingjinji",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T11:13:32",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:20:46",
     "shipped": "2026-12-16T22:09:04",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "had",
+      "to": "waa",
+      "at": [
+       114.12631706802983,
+       36.61857485
+      ]
+     }
+    ],
     "steps": {
-     "build": 19.6,
-     "stations": 3.1,
-     "places": 3.5,
-     "routes": 20.5,
-     "merge": 1.4,
-     "everyday": 1.6
+     "build": 20.0,
+     "stations": 8.5,
+     "places": 3.8,
+     "routes": 29.3,
+     "merge": 2.0,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "b63caf56fd29aae58abc954027de35e7e2116c0e35b6698d7461a7e0f9cabb46",
-     "bin_sha256": "aa02163d319d302b408e22b6a0b46dec77864280d4528fd6970a5c0c8c25f3a8"
+     "json_sha256": "19114b3c63dd09ad95e292490929c1f12de1764cc7718ce59ace978b5230a38e",
+     "bin_sha256": "10c9c972527f35b05c7c6adc12a41e74b1f13ddf6a8463e1cc9c05eb7d2285f5"
     },
-    "built_on": "46322de357c59259",
-    "gated": "2026-12-16T11:17:17",
+    "built_on": "c55eafc14d1690b7",
+    "gated": "2026-12-30T06:30:32",
     "gate": {
      "warn": [
-      "osm_land_share 0.8966"
+      "osm_land_share 0.9022"
      ]
     },
     "gate_sha": {
-     "json_sha256": "84ead9c2f024b4bced84e865f19b9d825e127bb252dbc91b7ea7c7ab702da815",
-     "bin_sha256": "8fe1608a9ca4d192382c5734c01fd6e8731dd95a72692927f2361e68d3375634"
+     "json_sha256": "19114b3c63dd09ad95e292490929c1f12de1764cc7718ce59ace978b5230a38e",
+     "bin_sha256": "10c9c972527f35b05c7c6adc12a41e74b1f13ddf6a8463e1cc9c05eb7d2285f5"
     }
    }
   },
@@ -90251,7 +90577,7 @@
    "id": "dot",
    "name": "Dongtai",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -90285,38 +90611,39 @@
     "unit_names": [
      "Dongtai City"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "jiangsu",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T07:35:25",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T05:52:33",
     "shipped": "2026-12-16T22:00:58",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 202.1,
-     "stations": 4.8,
-     "places": 2.0,
-     "routes": 16.3,
-     "merge": 1.2,
-     "everyday": 1.5
+     "build": 16.3,
+     "stations": 4.3,
+     "places": 3.2,
+     "routes": 20.7,
+     "merge": 1.6,
+     "everyday": 1.4
     },
     "built_sha": {
-     "json_sha256": "694366c15a11c23d0d6abb9643371d2f2b3fdd08fecbe0613158a5f4fd6a9846",
-     "bin_sha256": "5e7fdda113f08e9b1711784431af37e0af53004158be08627252d7354946b61d"
+     "json_sha256": "42210624a9f970a2d8d60f5fb2ccbc2cceb55420657faa29cb67856b013d9696",
+     "bin_sha256": "db12a28e81fb4ebe96a6c697ade20d03248798309e7cbb973f6f11fdcb31ec9d"
     },
-    "built_on": "8774b16588cdee4c",
+    "built_on": "1431934661eed5e8",
+    "gated": "2026-12-30T06:01:09",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "pop_vs_plan 0.6993632411784176",
+      "pop_vs_plan 0.6996726430232382",
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-16T14:46:17",
     "gate_sha": {
-     "json_sha256": "51b66dd26980b413953858ff934fe2d45a921d4afe30a222f5a461fa87b43f62",
-     "bin_sha256": "c0d7470ab3d778bace0bd394fac81fefef68f5b6facf3ba673dac7eaf22444c3"
+     "json_sha256": "42210624a9f970a2d8d60f5fb2ccbc2cceb55420657faa29cb67856b013d9696",
+     "bin_sha256": "db12a28e81fb4ebe96a6c697ade20d03248798309e7cbb973f6f11fdcb31ec9d"
     }
    },
    "gate_relax": {
@@ -94113,7 +94440,7 @@
    "id": "gic",
    "name": "Guichi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -94151,38 +94478,49 @@
      "Qingyang County",
      "Shitai County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "anhui",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T11:38:33",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:56:54",
     "shipped": "2026-12-16T22:10:02",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "zoy",
+      "to": "gic",
+      "at": [
+       117.2788686554891,
+       30.45801255
+      ]
+     }
+    ],
     "steps": {
-     "build": 25.9,
-     "stations": 3.8,
-     "places": 2.3,
-     "routes": 15.1,
-     "merge": 1.3,
-     "everyday": 1.6
+     "build": 17.3,
+     "stations": 5.1,
+     "places": 3.3,
+     "routes": 18.2,
+     "merge": 1.6,
+     "everyday": 1.2
     },
     "built_sha": {
-     "json_sha256": "1f5c8d8d1fb54a51d7c1dda0155819e0adb3b10ad64d3a1c365aa561306e83cf",
-     "bin_sha256": "60cb765de9ab8bb1973ee4c9e43f8ef2861009a09f9a7a7e222b118d0b7dcff6"
+     "json_sha256": "27a763afe3966b8d05dafc5f0b42de4365319251a09d188053c6e5f63f8a5ced",
+     "bin_sha256": "db37b0245826a63f3895450f2e8447dd6c950abca2a4fef0b1c8b93b07f96115"
     },
-    "built_on": "9bac5055afa9ce68",
-    "gated": "2026-12-16T11:45:42",
+    "built_on": "f9824c04ec94aa76",
+    "gated": "2026-12-30T07:01:58",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8311035056168089",
+      "pop_vs_plan 0.8369808401315221",
       "top_school_cell_pupils 6000.0",
-      "road_snap_median_m 316.6"
+      "road_snap_median_m 317.6"
      ]
     },
     "gate_sha": {
-     "json_sha256": "f5618d6fec37e46b5ce7ca2eec46d3e8bf4dd9889d33cbd4d18aa1d490173a3a",
-     "bin_sha256": "9b0c1f9717635a5441b359b39c381b338f2bcd8c056769727fe7944ab4223b2f"
+     "json_sha256": "27a763afe3966b8d05dafc5f0b42de4365319251a09d188053c6e5f63f8a5ced",
+     "bin_sha256": "db37b0245826a63f3895450f2e8447dd6c950abca2a4fef0b1c8b93b07f96115"
     }
    }
   },
@@ -95210,7 +95548,7 @@
    "id": "yaw",
    "name": "Yangxin, Wudi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -95248,38 +95586,39 @@
      "Wudi County",
      "Qingyun County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "shandong",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T11:44:27",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:03:47",
     "shipped": "2026-12-16T22:10:15",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 21.0,
-     "stations": 3.8,
-     "places": 2.6,
-     "routes": 14.4,
-     "merge": 1.2,
-     "everyday": 1.4
+     "build": 19.0,
+     "stations": 4.8,
+     "places": 3.3,
+     "routes": 21.5,
+     "merge": 2.4,
+     "everyday": 1.8
     },
     "built_sha": {
-     "json_sha256": "6c7e24469922042ddb2fed5f2d1d8746580ad1a1260143b4498ef647634d0b00",
-     "bin_sha256": "a1a3cf3ba4b3ff43116ab3d2d8870ca424c1ee9f78057f4d74a8a9286c44f8a2"
+     "json_sha256": "c87545499f90043f017189d9f295c13954487e32bccd3cc27eabb3bcef845e30",
+     "bin_sha256": "4ec9e1cb944ca7a3f4a35484fb9b1d5b62a03b1665fb25325e614ffb45e118d9"
     },
-    "built_on": "5804c6320d2ae27f",
-    "gated": "2026-12-16T11:50:43",
+    "built_on": "d794909d7659191f",
+    "gated": "2026-12-30T06:14:10",
     "gate": {
      "warn": [
-      "road_snap_median_m 324.2",
-      "osm_land_share 0.8832",
+      "road_snap_median_m 323.2",
+      "osm_land_share 0.8829",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "41b4809f8a786055e10401c17a0479d7730beb6fa556e4ada28d0d841500371c",
-     "bin_sha256": "f270132041888e40f7dcbe68e7b5d047ec50a37cae7496a51ea285b1902a5aaf"
+     "json_sha256": "c87545499f90043f017189d9f295c13954487e32bccd3cc27eabb3bcef845e30",
+     "bin_sha256": "4ec9e1cb944ca7a3f4a35484fb9b1d5b62a03b1665fb25325e614ffb45e118d9"
     }
    }
   },
@@ -95596,7 +95935,7 @@
    "id": "yas",
    "name": "Yanshi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -95630,37 +95969,38 @@
     "unit_names": [
      "Yanshi City"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "henan",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T07:39:52",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:42:17",
     "shipped": "2026-12-16T22:01:13",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 14.3,
-     "stations": 1.6,
-     "places": 1.8,
-     "routes": 10.0,
-     "merge": 1.2,
-     "everyday": 1.7
+     "build": 11.0,
+     "stations": 1.9,
+     "places": 2.4,
+     "routes": 12.1,
+     "merge": 1.5,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "d384c1a5da65dde1d18540bddbdaca05c706276d1dac8664bb2c6db57fb34843",
-     "bin_sha256": "0c94f34e912c7a5d48af5b52b9ff13e4128ed7cc2ec2890a45b2c789b1d1b35b"
+     "json_sha256": "4d9d32d9cd76c4c3788b42d8c6a31be14b65d223a3cda60ec7d68ceb16c18155",
+     "bin_sha256": "ad5a9452656523ecfce796154c2ff81c541d3e566ef855540f7fa38efb7c8741"
     },
-    "built_on": "2123ee758bed271f",
-    "gated": "2026-12-16T07:45:07",
+    "built_on": "d3fb3385d9ae1fd7",
+    "gated": "2026-12-30T06:51:58",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.7303373243187625",
-      "top_school_cell_pupils 6004.1279296875"
+      "pop_vs_plan 0.7337709648371876",
+      "top_school_cell_pupils 6004.86376953125"
      ]
     },
     "gate_sha": {
-     "json_sha256": "d95c02301edbc5bb5da905a68e19abc6de60eec347b96d12cd1e77db7d601d55",
-     "bin_sha256": "cadc91ce8097deb2e4e2b4d0dcc5fb7abf5978b3b9865c11dc31316b6f3c572e"
+     "json_sha256": "4d9d32d9cd76c4c3788b42d8c6a31be14b65d223a3cda60ec7d68ceb16c18155",
+     "bin_sha256": "ad5a9452656523ecfce796154c2ff81c541d3e566ef855540f7fa38efb7c8741"
     }
    }
   },
@@ -96378,7 +96718,7 @@
    "id": "lnk",
    "name": "Longkou",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -96422,28 +96762,29 @@
      ],
      "why": "units the plan state had lost (representative point in no first-level unit), in no pack"
     },
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "shandong",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T11:49:59",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:04:58",
     "shipped": "2026-12-16T22:10:27",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 29.1,
-     "stations": 2.4,
-     "places": 2.0,
-     "routes": 21.6,
-     "merge": 1.1,
-     "everyday": 1.4
+     "build": 24.0,
+     "stations": 3.2,
+     "places": 4.1,
+     "routes": 32.7,
+     "merge": 1.6,
+     "everyday": 1.5
     },
     "built_sha": {
-     "json_sha256": "2ed99c2730f975d3489e70206de31dbb5777b0f51f5e760259761c78bfbfb3e8",
-     "bin_sha256": "f7a0083b1229bd701e46e23629cf85b4c4f5cb412d09e5daf9e256e57c72968d"
+     "json_sha256": "e5b371d4f091d17570b1cc9c4b197e9759f32c122c58b46b88bd4fc5e2805a64",
+     "bin_sha256": "927e9b056b2a2f8c30c8722c5d0920f0b93fcd625cab2b98d6eaa48f690091cb"
     },
-    "built_on": "abc90c7e2fddf341",
-    "gated": "2026-12-16T11:56:06",
+    "built_on": "5e605af85c5f5a38",
+    "gated": "2026-12-30T06:14:10",
     "gate": {
      "warn": [
       "top_school_cell_pupils 6005.1708984375",
@@ -96451,8 +96792,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0967720137fffeb5dc7be7415f0d0235ac9fd7450413ef971503ab4d7d7ae53f",
-     "bin_sha256": "6bd6a6c8773d3d764d37765c49e54e915a61853909b4142b6953c4fc83bec99a"
+     "json_sha256": "e5b371d4f091d17570b1cc9c4b197e9759f32c122c58b46b88bd4fc5e2805a64",
+     "bin_sha256": "927e9b056b2a2f8c30c8722c5d0920f0b93fcd625cab2b98d6eaa48f690091cb"
     }
    }
   },
@@ -97929,7 +98270,7 @@
    "id": "xox",
    "name": "Xiao",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -97963,28 +98304,39 @@
     "unit_names": [
      "Xiao County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "anhui",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T07:43:29",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:52:57",
     "shipped": "2026-12-16T22:01:22",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "sxi",
+      "to": "xox",
+      "at": [
+       117.00436902719218,
+       34.19570265
+      ]
+     }
+    ],
     "steps": {
-     "build": 15.7,
-     "stations": 1.9,
-     "places": 2.0,
-     "routes": 11.6,
-     "merge": 1.2,
-     "everyday": 1.6
+     "build": 12.8,
+     "stations": 2.1,
+     "places": 2.6,
+     "routes": 15.8,
+     "merge": 1.9,
+     "everyday": 1.4
     },
     "built_sha": {
-     "json_sha256": "411623ae73f43f485ec837a71c0c2c45e9ca8a2fb2d41337c65f33451bd07d78",
-     "bin_sha256": "f508ff39a5bc1e99e11818e406c2e16017cad70b682a33302de4b80e0dd20c7f"
+     "json_sha256": "1d7e17283de90b41a8035988b2c53de33b3d53f4463ee3e1675f14dbf87b3fb5",
+     "bin_sha256": "d317a40b08639b2cd8cdaa5cbe6d6d872314601a7528144ca9f35fd762e02254"
     },
-    "built_on": "24d7588e6376d23a",
-    "gated": "2026-12-16T07:50:11",
+    "built_on": "b6d08f245eb4c442",
+    "gated": "2026-12-30T07:01:58",
     "gate": {
      "warn": [
       "university_rate 0.0",
@@ -97992,8 +98344,8 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "93a5e5210335eea367591d1452893647913309f822b6dec527a9b8fe02cef572",
-     "bin_sha256": "ba0a24521bb66d985957acf0086f9604b6c38295f8f53fbf548f07efe452a004"
+     "json_sha256": "1d7e17283de90b41a8035988b2c53de33b3d53f4463ee3e1675f14dbf87b3fb5",
+     "bin_sha256": "d317a40b08639b2cd8cdaa5cbe6d6d872314601a7528144ca9f35fd762e02254"
     }
    }
   },
@@ -99779,7 +100131,7 @@
    "id": "sbd",
    "name": "Shen",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -99813,38 +100165,49 @@
     "unit_names": [
      "Shen County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "shandong",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T12:03:48",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:04:57",
     "shipped": "2026-12-16T22:11:02",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
+    "moves": [
+     {
+      "from": "pug",
+      "to": "sbd",
+      "at": [
+       115.48663852150113,
+       35.9076664
+      ]
+     }
+    ],
     "steps": {
-     "build": 14.1,
-     "stations": 3.1,
-     "places": 2.6,
-     "routes": 9.5,
-     "merge": 1.4,
-     "everyday": 2.4
+     "build": 13.9,
+     "stations": 5.2,
+     "places": 4.2,
+     "routes": 12.1,
+     "merge": 1.5,
+     "everyday": 1.4
     },
     "built_sha": {
-     "json_sha256": "fa3d8fd7e7910d4c24c71ed178158c49b94e8389fcc9682dc37cf331f6d793b9",
-     "bin_sha256": "c621a37d5eda7b3e7c8378727203ac7fe6a11ed1bc604ce15711149428ca0d15"
+     "json_sha256": "d856d10816d7af2a409950f72d779742465e2aa3edca04af0eb9a74f28e27e9b",
+     "bin_sha256": "4f65a9693b6681f8fa24488c1f9afa7477a7920d28cb991ed766ecf76c4d56cb"
     },
-    "built_on": "a1c87a06f3d280af",
-    "gated": "2026-12-16T12:11:44",
+    "built_on": "273f1ab86e8d8675",
+    "gated": "2026-12-30T06:14:10",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "road_snap_median_m 336.8",
+      "road_snap_median_m 335.3",
       "fleet_range 2"
      ]
     },
     "gate_sha": {
-     "json_sha256": "f73a2c7bbeefea379ddf42d4387d1a18e5e49736528db27895d5c903cc8c96b0",
-     "bin_sha256": "5a11333650999f55572f468f34c603a6e86e9cdaa64614579cc9203adae50eb9"
+     "json_sha256": "d856d10816d7af2a409950f72d779742465e2aa3edca04af0eb9a74f28e27e9b",
+     "bin_sha256": "4f65a9693b6681f8fa24488c1f9afa7477a7920d28cb991ed766ecf76c4d56cb"
     }
    }
   },
@@ -102390,7 +102753,7 @@
    "id": "wis",
    "name": "Weishi",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "CHN"
@@ -102424,38 +102787,39 @@
     "unit_names": [
      "Weishi County"
     ],
-    "rebuilt_for": "T-6709"
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "henan",
    "run": {
-    "run_batch": "20261216-025359",
-    "built": "2026-12-16T12:23:11",
+    "run_batch": "20261230-044912",
+    "built": "2026-12-30T06:43:12",
     "shipped": "2026-12-16T22:11:40",
     "rebuilt_from": "shipped",
+    "claim": "20261230-044912",
     "steps": {
-     "build": 15.7,
-     "stations": 5.0,
-     "places": 2.9,
-     "routes": 12.4,
-     "merge": 1.3,
-     "everyday": 1.6
+     "build": 12.7,
+     "stations": 6.7,
+     "places": 3.9,
+     "routes": 15.9,
+     "merge": 1.4,
+     "everyday": 1.2
     },
     "built_sha": {
-     "json_sha256": "aee58542bfdcbbcda1a00c23a14ef4b712e7fd164ff7056cb5696dfc91f36b28",
-     "bin_sha256": "55d1dc3569ef412cd37866e9aa3cc26df6b1ea122e4e3f0ad478540f9e9d327e"
+     "json_sha256": "4347b5b67737be7518551396957062702e27cdea197fa489281eada70fcbc6bd",
+     "bin_sha256": "c43fce5588141868a582b93da4a54339c6c55e2961461de1e40d6ca33a66e326"
     },
-    "built_on": "b35d94a998547de3",
-    "gated": "2026-12-16T12:27:27",
+    "built_on": "869cea4afbc23352",
+    "gated": "2026-12-30T06:51:58",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_school_cell_pupils 6046.5283203125",
+      "top_school_cell_pupils 6046.626953125",
       "fleet_range 1"
      ]
     },
     "gate_sha": {
-     "json_sha256": "78b5171d9037dd8247735d54a49e92b39042ea59d1df9a13100eb291b365b669",
-     "bin_sha256": "8cc3c5c3398103bb444a82ddb3cb877dfca28d5fa84de351fbe28480250b44af"
+     "json_sha256": "4347b5b67737be7518551396957062702e27cdea197fa489281eada70fcbc6bd",
+     "bin_sha256": "c43fce5588141868a582b93da4a54339c6c55e2961461de1e40d6ca33a66e326"
     }
    }
   },

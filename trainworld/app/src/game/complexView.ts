@@ -53,8 +53,3 @@ export function openAlone(id: StationId) {
 export function inComplexView(id: StationId): boolean {
   return singleStation.value !== id;
 }
-
-/** What a selected station's numbers cover: its complex in complex view, else the station. */
-export function stationScope(id: StationId): StationId[] {
-  return inComplexView(id) ? complexOf(id) : [id];
-}

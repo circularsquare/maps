@@ -17,10 +17,10 @@
    and the speed buttons. The clock and speed buttons have fixed widths and the bar takes the rest. The
    name takes what it needs up to a cap, on two lines at most with an ellipsis (its whole name on
    hover). The split is one row (bar, then the train share), centred in the bar (T-349). */
-.city { flex: none; width: max-content; max-width: 140px; white-space: normal; overflow: hidden; overflow-wrap: anywhere;
+.city { min-width: 0; max-width: 140px; white-space: normal; overflow: hidden; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.split { flex: 1; min-width: 0; display: flex; align-items: center; font-variant-numeric: tabular-nums; }
-.split-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 24px; }
+.split { flex: 1; min-width: min-content; display: flex; align-items: center; font-variant-numeric: tabular-nums; }
+.split-row { flex: 1; display: flex; align-items: center; gap: 10px; height: 24px; }
 .split-row.updating .bar, .split-row.updating .pct { opacity: 0.6; }
 .bar-box { flex: 1; min-width: 60px; position: relative; display: block; height: 10px; }
 .pct { display: inline-block; width: 5ch; text-align: left; }
@@ -217,6 +217,8 @@ body:has(.guide.open) .install-banner { display: none; }
 .loading-screen { position: fixed; inset: 0; z-index: 101; display: grid; place-items: center; padding: 16px;
   background: color-mix(in srgb, var(--bg) 72%, transparent); }
 .loading-box { background: var(--bg); border: 1px solid var(--rule); padding: 14px 18px; max-width: 420px; cursor: default; }
+.opening .loading-screen { position: static; display: block; background: var(--bg); }
+.opening .loading-box { margin: auto; border: none; color: var(--text); }
 .loading-box p + p { margin-top: 2px; }
 .loading-box.failed { width: 400px; max-width: 100%; padding: 18px 22px 16px; text-align: center; }
 .loading-box.failed .big { text-wrap: balance; line-height: 1.35; }
@@ -231,19 +233,17 @@ body:has(.guide.open) .install-banner { display: none; }
   border-color: transparent; background: none; }
 .btn.icon.loading-card-close:hover { background: var(--shade); }
 .loading-card-close svg { width: 12px; height: 12px; }
-/* T-677: the start menu, over the bare map until the player picks a game; the game's own chrome
-   waits under it */
-.start-menu { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px;
-  padding-bottom: calc(16px + var(--foot-h, 0px)); box-sizing: border-box;
+/* Keep the logo and wrapped footer at their natural heights. Once the sheet has only a few
+   rows left, scroll the menu too so the footer stays below the sheet. */
+.start-menu { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(12em, 1fr) auto; place-items: start center; row-gap: 12px;
+  padding: var(--start-top) 16px 0; overflow-y: auto; scrollbar-gutter: stable both-edges;
   background: color-mix(in srgb, var(--bg) 45%, transparent); }
 .start-box { background: var(--bg); border: 1px solid var(--rule); padding: 18px 20px 20px; min-width: min(240px, 100%);
-  max-height: calc(var(--win-h) - (32px + var(--foot-h, 0px)) / var(--ui, 1)); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; zoom: var(--ui, 1); }
-/* T-1567: the logo over the box, sized by StartLogo.tsx (`?logo=0`: none) */
-.start-menu.with-logo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; }
-.with-logo .start-box { min-height: 0; flex: 0 1 auto; box-sizing: border-box; max-width: 100%; }
-.start-logo { display: block; flex: none; pointer-events: none; max-width: 100%; }
+  max-height: 100%; overflow-y: auto; max-width: 100%; display: flex; flex-direction: column; gap: 10px; zoom: var(--ui, 1); }
+.start-logo { display: block; pointer-events: none; max-width: 100%; }
 /* Put the banners first from the right so the footer wraps below them when space runs out. */
-.start-bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-flow: row-reverse wrap; align-items: flex-end; gap: 6px;
+.start-bottom { justify-self: stretch; margin-inline: -16px; display: flex; flex-flow: row-reverse wrap; align-items: flex-end; gap: 6px;
   padding: 0 max(12px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   pointer-events: none; }
 .start-updates { display: flex; flex-direction: column; align-items: flex-end; gap: inherit; max-width: 100%; }
@@ -256,7 +256,7 @@ body:has(.guide.open) .install-banner { display: none; }
 .start-link { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 .start-link:hover, .start-link:focus-visible { color: var(--text); }
 .start-foot .purpose-filter select { font-size: 12px; }
-.start-foot .start-gear { margin-left: -10px; justify-content: center; }
+.start-foot-icons { margin-inline-start: -10px; gap: 6px; }
 .start-gear.on { border-color: var(--accent); color: var(--accent); }
 /* the gear's settings, a small panel over the line */
 .start-settings { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; width: max-content; max-width: calc(var(--win-w) - 24px); box-sizing: border-box;
@@ -349,9 +349,6 @@ section + section > .changelog-head { margin-top: 16px; }
 .start-save .save-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* T-728: the new game sheet, in the start menu's box or the saves panel */
 .new-game-box { width: min(440px, 100%); }
-/* T-2748: the new game sheet's box keeps its top (NewGame.tsx usePinnedTop sets the padding) */
-.start-menu.pinned { align-items: start; overflow-y: auto; }
-.start-menu.with-logo.pinned { align-items: center; justify-content: flex-start; }
 .new-game { display: flex; flex-direction: column; gap: 12px; }
 .new-game-mode { align-self: flex-start; }
 .new-game-where { display: flex; flex-direction: column; gap: 6px; }
@@ -370,7 +367,8 @@ section + section > .changelog-head { margin-top: 16px; }
 .new-game-hits li.on, .new-game-hits li:hover { background: var(--tint); }
 /* T-1215: Start bigger and centred, Back to its left */
 .new-game-foot { margin-top: 4px; display: grid; grid-template-columns: 1fr auto 1fr; }
-.new-game-foot > :not(.new-game-start) { grid-column: 1; grid-row: 1; justify-self: start; }
+.new-game-foot > .new-game-back { grid-column: 1; grid-row: 1; justify-self: start; }
+.new-game-foot > .icon { grid-column: 3; grid-row: 1; justify-self: end; }
 .new-game-start { grid-column: 2; grid-row: 1; height: 36px; padding: 0 28px; font-weight: 700; background: var(--tint); }
 .save-sandbox { margin-left: 6px; padding: 0 5px; border: 1px solid var(--rule); font-weight: 400; color: var(--muted); }
 /* T-988: a game only on the account (cloud) or only in this browser (crossed cloud), after its name */
@@ -378,7 +376,7 @@ section + section > .changelog-head { margin-top: 16px; }
 .save-cloud svg { width: 15px; height: 15px; }
 button.save-add { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 button.save-add:hover { color: var(--text); }
-.cash.sandbox { color: var(--muted); }
+#topbar .cash.sandbox { width: max-content; min-width: 0; color: var(--muted); }
 .game-mode { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* T-927: the dock and top bar take no room either, so the world map fills the page behind the menu */
 .choosing #dock-root, .choosing #topbar-root, .choosing #tools-root { display: none; }
@@ -425,7 +423,6 @@ button.save-add:hover { color: var(--text); }
 /* T-2282: with the track options on the map, the blueprint follows the tools and takes the rest of the pane */
 .build-options { flex: none; padding: 10px 14px 12px; }
 .blueprint-controls { flex: none; padding: 8px 14px; border-top: 1px solid var(--rule); }
-.blueprint-panel { margin-top: 14px; }
 .blueprint-head { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
 .construct-total.bad { color: var(--bad); }
 .blueprint-head .bp-total { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; }
@@ -708,8 +705,6 @@ button.save-add:hover { color: var(--text); }
 .stn-label.plan { opacity: 0.6; }
 .stn-label.bus { font-size: calc(10.5px * var(--ui, 1)); opacity: 0.85; }
 html.no-blueprints .stn-label.plan { display: none; }
-.track-modes .group { display: grid; grid-template-columns: 1fr 1fr; }
-.track-modes .btn { white-space: normal; height: auto; min-height: 40px; line-height: 1.35; padding: 4px 6px; }
 .cap-marks { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .cap-plane, .mark-plane { position: absolute; inset: 0; }
 /* T-1772: a clock dot (map/capacityMarkers.ts draws it, 16 px); station names (z 2) draw over it */
@@ -808,13 +803,8 @@ html.no-blueprints .stn-label.plan { display: none; }
 .stop-name, .stop-name .name { unicode-bidi: plaintext; }
 .stop-name { cursor: pointer; }
 .stop-name:hover { text-decoration: underline; }
-.blueprint-corners { margin-top: 8px; }
-.blueprint-corners .add-corner { width: 100%; font-size: 12px; }
 .corner { min-width: 0; margin: 6px 0; padding: 6px; border: 1px solid var(--rule); }
 .corner legend { font-size: 12px; padding: 0 4px; }
-.corner-row { display: flex; gap: 6px; align-items: center; }
-.corner-row + .corner-row { margin-top: 6px; }
-.corner-row .grow { flex: 1; min-width: 0; }
 
 /* Station and commuter inspectors' marks. */
 .mk { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
@@ -984,7 +974,7 @@ html.no-blueprints .stn-label.plan { display: none; }
   #topbar { height: auto; padding: 8px 10px 4px 12px;
     display: grid; grid-template-columns: minmax(min-content, max-content) 1fr auto auto auto;
     grid-template-areas: "city . cash rule clock" "split split split rule speed"; gap: 1px 10px; }
-  #topbar .city { grid-area: city; width: auto; max-width: 150px; min-width: 0; overflow-wrap: break-word; margin-bottom: -1px; }
+  #topbar .city { grid-area: city; max-width: 150px; overflow-wrap: break-word; margin-bottom: -1px; }
   #topbar .cash { grid-area: cash; margin-bottom: -1px; }
   #topbar .bar-rule { display: block; grid-area: rule; align-self: stretch; width: 1px; background: var(--rule); }
   #topbar .clock { grid-area: clock; justify-self: end; max-width: 100%; height: auto; padding-left: 0; border-left: 0; margin-bottom: -1px; }

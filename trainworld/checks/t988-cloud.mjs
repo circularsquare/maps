@@ -8,7 +8,7 @@
 // version and C's slot of it goes at its next start menu. A game made signed out and kept "here only" at
 // the next sign-in shows the crossed cloud.
 // Stage 3: the playing game's account backup is a row of its card and is
-// opened as a new version; the account panel counts games and room; signing out with Remove clears the browser.
+// opened as a new version; the account panel counts games and room.
 // T-1395's panel: the head's account icon, the playing card's icons, Make a copy naming the copy in place.
 // Screenshots of the sign-in question and the saves panel, light and dark, go to artifacts/trainworld/;
 // stage 3's, light and dark at desktop and phone width, to artifacts/trainworld/t988s3/; the saves
@@ -378,8 +378,7 @@ try {
   const restoredUp = await until(async () => { const l = await account(); return l.games.length === before3 + 1 && l.games.some((g) => g.name === restored?.name) ? l : null; }, 30000);
   report('account backup restored as a copy', !!restored && !!restoredUp, `(playing "${restored?.name}", account ${JSON.stringify(restoredUp?.games.map((g) => g.name))})`);
 
-  // 12. the account panel counts the account's games and the room they take (T-1851: the sign-out
-  // question and "Remove games" are gone)
+  // 12. the account panel counts the account's games and the room they take
   await a.waitForTimeout(1500);
   await accountPanel(a);
   const usage = await until(() => a.locator('dialog.acct-panel .acct-games').first().textContent(), 15000);

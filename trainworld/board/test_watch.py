@@ -340,6 +340,7 @@ class StartNowTest(unittest.TestCase):
         with mock.patch.object(watch.tasks, "uncommitted_plans", return_value={**dirty, **failed}):
             self.assertEqual(self.line(), "idle: 0 of 7 working. Start: brief.py T-3 | brief.py T-4")
 
+    @mock.patch.object(watch.tasks, "MAX_AGENTS", 9)
     def test_resumed_builders_off_board_count_once_while_active(self):
         now = time.time()
 
@@ -530,6 +531,7 @@ class StartNowTest(unittest.TestCase):
         self.board([{"name": "a", "task": ""}, {"name": "b", "task": ""}])
         self.assertEqual(self.line(), "idle: 2 of 7 working. Start: brief.py T-1 | brief.py T-2 | brief.py T-3 | brief.py T-4")
 
+    @mock.patch.object(watch.tasks, "MAX_AGENTS", 9)
     def test_finished_rows_still_count_against_the_launch_limit(self):
         rows = [{"name": f"a{i}", "task": ""} for i in range(watch.tasks.MAX_AGENTS)]
         self.board(rows)

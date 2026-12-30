@@ -36,9 +36,7 @@ import { BuildingFloors } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
 import { netIn, platformShapeAt, type PlaceLook } from "./networkEval";
 import { placeReach } from "./linePlace";
-import { BOATS } from "../game/boats";
-import { BUSES } from "../game/buses";
-import { BOAT_CAR, BUS_CAR, BUSWAY_LOOK, carsOf, F_BLUEPRINT, F_LOOK, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { BUSWAY_LOOK, carCount, VEHICLE_SIZE, F_BLUEPRINT, F_LOOK, type NetworkBuffers, type Strokes } from "./networkTypes";
 import type { SlotLayout, SlotTex } from "./trainSlots";
 import type { EditTouched } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
@@ -54,7 +52,7 @@ import { drawFrame } from "./rendererDraw";
 import { updateTrainSounds } from "./trainSound";
 import { drawnShapeOf, lotAt, selectedShapes, selectedStationAt, stationAt, stationReachStep, stationShapeOf, upgradeAt, type StationReach } from "./rendererSelect";
 import { sameBytes } from "../same";
-export { reachTest, reachWork, stationReachStep, type StationReach } from "./rendererSelect";
+export { reachWork, stationReachStep, type StationReach } from "./rendererSelect";
 import { hideStations, shownColours, stationHidden, tripOnOffLevel } from "./rendererHidden";
 import { checkTrains, flushStaged, probe, putTrain, setService, setTrips, stage, sync, tripIndex, tripLag, uploadTrainTables, type SlotName } from "./rendererTrains";
 
@@ -141,7 +139,7 @@ export class NetworkRenderer {
   moving = false;
   crowdsAt = 0;
   crowdsAny = false;
-  maxCars = 8;
+  maxCars = 1;
   /** Used by picking to follow the same close-up representation. */
   detailedTrains = false;
   stationShapeBuf: WebGLBuffer | null = null;
@@ -828,25 +826,9 @@ export class NetworkRenderer {
     // the demand views' fill (T-084) is `setLayers`'s, which follows each network; T-4262: until it comes, the last
     // network's, with the lines written above blank from the next frame (`freshFill`)
     this.fillStale = true;
-    const cars = n.lineCars ?? new Float32Array(Math.max(1, n.lineTable.length / 4)).fill(8);
-    this.maxCars = Math.max(1, ...cars);
-    put("cars", ["lineCars", "lineCapacity"], () => {
-      const cap = n.lineCapacity;
-      const packed = new Float32Array(cars.length * 2);
-      for (let i = 0; i < cars.length; i++) {
-        const raw = cars[i];
-        packed[i * 2] = raw;
-        let held: number;
-        if (cap) held = cap[i];
-        else {
-          const bi = (BOAT_CAR as readonly number[]).indexOf(raw);
-          const ui = bi < 0 ? (BUS_CAR as readonly number[]).indexOf(raw) : -1;
-          held = bi >= 0 ? BOATS[bi].ridersScale : ui >= 0 ? BUSES[ui].cars : Math.max(1, carsOf(raw));
-        }
-        packed[i * 2 + 1] = held;
-      }
-      return [packed, "rg32f", LINES_W];
-    });
+    this.maxCars = 1;
+    for (let l = 0; l < n.vehicles.length / VEHICLE_SIZE; l++) this.maxCars = Math.max(this.maxCars, carCount(n, l));
+    put("cars", "vehicles", () => [n.vehicles.length ? n.vehicles : new Float32Array(VEHICLE_SIZE), "rgba32f", LINES_W]);
     put("tail", "lineTail", () => [n.lineTail?.length ? n.lineTail : new Float32Array(2), "rg32f", TEX_W]);
     this.crowds = new PlatformCrowds(n.stationCount);
 

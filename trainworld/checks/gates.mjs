@@ -13,6 +13,7 @@ import { changedFiles, gated, isTest, lineLimitPairs, lineLimitMessage, sourcePa
 import { deletesIn } from './deletes.mjs';
 import { checkDoc, checksTrackRules, MAX_TESTS, parseDoc, pointerFile, RUST_QUOTED, trackFile, TRACK_RULES, unnamedTrackTests, unpointedNewTests, wordCount } from './track-rules.mjs';
 import { pythonExe } from './cores.mjs';
+import { saveLevel } from './lib/save-level.mjs';
 
 export const CHANGES = ['fix', 'feature', 'delete', 'refactor', 'docs', 'tooling'];
 export const GATE_FLAGS = { '--change': 'change', '--deletes': 'deletes' };
@@ -156,6 +157,32 @@ function trackWriteGate(pairs) {
   }
 }
 
+function conversionLevels(text) {
+  const code = text.replace(RUST_QUOTED, ' ');
+  const levels = new Map();
+  for (const [, name, value] of code.matchAll(/\bconst\s+(\w+_LEVEL)\s*:\s*u32\s*=\s*(\d[\d_]*)(?:u32)?\s*;/g)) {
+    // TWT7 versions its body independently of the save.
+    if (/(?:^|_)BODY_LEVEL$/.test(name)) continue;
+    levels.set(name, Number(value.replaceAll('_', '')));
+  }
+  return levels;
+}
+
+function saveLevelGate(dir, sources) {
+  const save = sources.find(p => p.file === 'trainworld/sim/src/track/save.rs');
+  if (!save) return;
+  const old = conversionLevels(save.before);
+  let level;
+  for (const [name, value] of conversionLevels(save.after)) {
+    if (old.get(name) === value) continue;
+    level ??= saveLevel(dir);
+    if (value === level) continue;
+    const risk = value < level ? `saves made at level ${value} would skip this conversion`
+      : `saves made at level ${level} would repeat this conversion`;
+    throw new Error(`${save.file}: ${name} is ${value}, expected ${level}. With this value, ${risk}.`);
+  }
+}
+
 // -> whether SPEC.md or docs/ changed (and passed)
 const stateDoc = f => /^trainworld\/(SPEC\.md|docs\/[^/]*\.md)$/.test(f);
 function docGate(dir, docs) {
@@ -236,6 +263,7 @@ export function sourceGates(dir, files, into, gate) {
   swapGate(pairs);
   navigationGate(pairs);
   trackWriteGate(pairs);
+  saveLevelGate(dir, sources);
   const docs = docGate(dir, pairs(stateDoc));
   const trackRules = trackRulesGate(dir, files, pairs);
   if (gate?.deletes) {

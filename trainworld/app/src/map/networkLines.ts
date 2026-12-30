@@ -3,7 +3,8 @@
 
 import { isTram } from "../game/trackKinds";
 import { LANE_ONE } from "./networkTypes";
-import { accountCars } from "../game/boarding";
+import { LineKind } from "../workers/demandProtocol";
+import { CAR_M, accountCars } from "../game/boarding";
 import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
@@ -23,9 +24,8 @@ import {
 import { sameBytes, sameNumbers } from "../same";
 import { backBaseOf, backSlotOf, speedAt } from "./networkEval";
 import {
-  BOAT_CAR,
-  BUS_CAR,
-  CABIN_CAR,
+  setVehicle,
+  VEHICLE_SIZE,
   F_BLUEPRINT,
   F_CABLE,
   F_FADED,
@@ -38,7 +38,6 @@ import {
   MIN_SEG_M,
   railOf,
   SPEED_LEVEL,
-  TRAM_MARK,
   lineDrawOrder,
   strokeSpan,
   type LineStrokes,
@@ -713,8 +712,7 @@ export interface LinesBuildResult {
   allLines: ClockLine[];
   maxLine: number;
   lineColours: Uint8Array;
-  lineCars: Float32Array;
-  lineCapacity: Float32Array;
+  vehicles: Float32Array;
   /** T-5459: per line table row, the track it carries on along past either end (lineTails.ts) */
   lineTail: Float32Array;
   lineParts: LineEntry[];
@@ -761,22 +759,23 @@ export function buildLines(
   const allLines: ClockLine[] = s.lines;
   const maxLine = allLines.reduce((m, l) => Math.max(m, l.id), -1);
   const lineColours = new Uint8Array(Math.max(1, maxLine + 1) * 4);
-  const lineCars = new Float32Array(r.lineTable.length / 4).fill(8);
-  const lineCapacity = new Float32Array(r.lineTable.length / 4).fill(8);
+  const vehicles = new Float32Array((maxLine + 1) * VEHICLE_SIZE);
   for (const l of allLines) {
     const railCars = Math.max(1, l.cars);
-    lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR[busSizeOf(l.bus)] : l.type === "cabin" ? CABIN_CAR : l.tram ? railCars + TRAM_MARK : railCars;
-    lineCapacity[l.id] = accountCars({ bus: l.bus, cars: railCars, type: l.type });
+    const capacity = accountCars({ bus: l.bus, cars: railCars, type: l.type });
+    if (l.bus?.ferry) setVehicle(vehicles, l.id, [25, 35, 90][boatOf(l.bus)], capacity, 1, LineKind.Ferry);
+    else if (l.bus) setVehicle(vehicles, l.id, [12, 18][busSizeOf(l.bus)], capacity, 1, LineKind.Bus);
+    else if (l.type === "cabin") setVehicle(vehicles, l.id, 3, capacity, 1, LineKind.Cable);
+    else setVehicle(vehicles, l.id, CAR_M * railCars, capacity, railCars, l.type === "tram" ? LineKind.Tram : LineKind.Train);
   }
-  const tailRows = r.lineTable.length / 4;
-  const wayLines = backBaseOf(r.lineTable, r.meta) || tailRows;
+  const wayLines = backBaseOf(r.lineTable);
   let wayEntries = 0, wayPts = 0;
-  if (tailRows > 0) for (const l of allLines) if (!l.bus && l.id < wayLines && l.runRows) {
+  if (wayLines > 0) for (const l of allLines) if (!l.bus && l.id < wayLines && l.runRows) {
     wayEntries += l.runRows.alt.length + l.runRows.walks.length;
     for (const w of l.runRows.alt) wayPts += w.pts.length / 2;
     for (const w of l.runRows.walks) wayPts += w.pts.length / 2;
   }
-  const lineTail = new Float32Array((tailRows > 0 ? wayLines * WAY_HDR + wayEntries * WAY_ENTRY + wayPts : 0) * 2);
+  const lineTail = new Float32Array((wayLines * WAY_HDR + wayEntries * WAY_ENTRY + wayPts) * 2);
   let wayCursor = wayLines * WAY_HDR;
   const lineParts: LineEntry[] = [];
   let lineCount = 0;
@@ -822,7 +821,7 @@ export function buildLines(
   const strokeFlags = (l: LineRow, e: number, faded: boolean, blueprint: boolean) =>
     (faded ? F_FADED | (blueprint ? F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0) : 0) : 0)
     | (l.type === "highSpeed" && hsrEdge.has(e) ? F_HSR : 0)
-    | (l.tram && tramEdge.has(e) ? F_TRAM : 0)
+    | (l.type === "tram" && tramEdge.has(e) ? F_TRAM : 0)
     | (l.type === "cabin" ? F_CABLE : 0)
     | (l.type === "maglev" ? F_MAGLEV : 0);
   /** shares of a piece `len` m long `m` m from a, its ends exact */
@@ -1054,11 +1053,11 @@ export function buildLines(
     };
     const ts0 = performance.now();
     runSamples(l.id, l.id * 2, c.runPath, c.strokeOf, false, c.windows);
-    const slot = backSlotOf(r.lineTable, r.meta, l.id);
+    const slot = backSlotOf(r.lineTable, l.id);
     if (slot >= 0 && c.backPath.length) {
       runSamples(slot, l.id * 2 + 1, c.backPath, c.backStroke, true, c.backWins);
     }
-    if (!l.bus && tailRows > 0 && l.id < wayLines) {
+    if (!l.bus && l.id < wayLines) {
       wayCursor = rowWays(lineTail, l.id, slot, r.lineTable, r.samples, l.runRows?.throat, l.runRows?.alt, l.runRows?.walks, s.wayWorld?.get(l.id), wayCursor);
     }
     netLaps["lines.samples"] = (netLaps["lines.samples"] ?? 0) + performance.now() - ts0;
@@ -1073,7 +1072,7 @@ export function buildLines(
     putRange(sampleBand, w.first, w.count, null, 0, true);
   }
   return {
-    allLines, maxLine, lineColours, lineCars, lineCapacity, lineTail,
+    allLines, maxLine, lineColours, vehicles, lineTail,
     lineParts, lineCount, linesSeen, samplesSeen, stretchesNew, lanesNew, lineIds, touched,
     countsWas, counted, laid, sampleStroke, sampleLane, sampleBand, sampleCurve, sampleStretch, sampleStrokeBase,
     slotsSeen,

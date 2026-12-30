@@ -1,0 +1,69 @@
+# T-8418: making a long line's track one way takes seconds (plan, 2026-12-30, third version, after the Opus review)
+
+**Call made mid-build, 12-30 10:06 (orchestrator, to t8418):** New plan (third version, committed): trainworld/notes/T-8418-plan.md. It replaces both of my earlier calls. The search stays as on master; the lap it finds is checked hop by hop, and a proof beside broken_hop ends hopeless searches early. Remove what "Remove from the tree" lists first. The check of the plan (trainworld/notes/T-8418-check-2.md) passes with two fixes, both to be made: (1) late_hop must never refuse what the check allows: with crossover candidates, a passing arrival may cross behind the platform (into_cands swaps the keys and asks turn_fits facing=true), so seed and step the proof with the most generous of the two; if in doubt a step costs nothing. (2) Set self.turns before the check returns None, so with_cands tries again without a turn that has no room. R123's text is the one in the plan now (30 words, "Unless a loop or waypoint sends it"); add late_hop to its code column. Changelog: say it for lines, not loops. Then the module's tests, gates, tree WASM, edit-work typical, then big. An Opus review follows your "Code written".
+
+**Call made mid-build, 12-30 10:23 (orchestrator, to t8418):** Good, the plan stands. The oval fixture: a tenth of a second is needlessly fine. Use extra in [-60.0, 60.0] and let the premise hold within 20 seconds: just under and just over an hour is what it has to show. Expected results stay. Then finish as planned: the module's tests, WASM, edit-work typical, then big, each with its own claim. An Opus review of the code runs now and comes to you as a message.
+
+**Call made mid-build, 12-30 10:25 (orchestrator, answering t8418's question 1):** Finish the focused test, then report 'Code written' with its result and stop: a tree is rebased by the orchestrator between two runs, never under a running worker. I rebase it and resume you for the module tests, WASM and edit-work, with the review's points if there are any. Question: "Master has newer sim and app changes since t8418 branched at 5c54ad90e. edit-work requires rebase and matching WASM. agent-tree.mjs rebase commits WIP and workers must not commit. Can you rebase t8418 for me after the focused test or tell me how to proceed? I recommend an orchestrator rebase before the module tests and WASM. The only pending process is the focused Rust test."
+
+**Call made mid-build, 12-30 10:26 (orchestrator, to t8418):** The review is in (T-8418-review-2.md): model, times and proof pass, two small mends follow after the rebase. Stop now as asked with 'Code written'.
+
+**Call made mid-build, 12-30 10:33 (orchestrator, to t8418):** The tree is on today's master now. The second Opus review (C:/Users/anita/projects/maps/trainworld/notes/T-8418-review-2.md) passes the model, the times and the proof. Two mends, both worth making: (1) A refusal for lateness says "Trains can't turn back near B" when the late hop is the first one back. Mark a late refusal apart from a missing turn, so that route_reach returns that hop with turn: false, and name the first late hop in both places. (2) Work: before direct_s builds a table, ask the cached aims[k] time over all track less its largest seed: within an hour of that, no table (an infinite seed: ask as now); and order fastest_hop's queue by time plus straight distance over v_top, as broken_hop aims. Then: the module's tests, WASM, edit-work typical, then big, each with its own claim. Say in the report whether either save has a legal line with a hop over an hour; if none, name that as not measured. Report Fate: done. Write both mends first; start no cargo, WASM or game run while check-smoke-36668 is in cores.py list: that smoke holds up a build Anita waits for.
+
+**Call made mid-build, 12-30 10:49 (orchestrator, answering t8418's question 1):** Good. Finish the WASM, clean up, skip test --full (the cloud runs the full suite on your pushed branch), then report 'Code written' with the 13 tests and stop. I rebase at once: since only app files moved, your WASM stays valid, and edit-work typical and big run right after, before the next sim landing. I don't hold landings. Question: "Both mends complete, all 13 module tests passed. WASM queued. Master moved to b12bd8f7c during compilation, changing app/index.html, diagram/thin.ts and more app files, no sim changes. edit-work requires the same app base. Shall I finish WASM and test --full, remove temporary steps, then stop so you can rebase and hold landings for the counts? I recommend that unless you have another way."
+
+**What happens.** The click asks which lines change (`trackWays` / `oneWays`), then the edit searches again. On player-big, before T-8370: 5 s for the question, 12 to 55 s for the edit.
+**Cause.** The click turns the whole stretch between two junctions one way. The return must serve the stops there against the only way left, so it runs a whole lap of the network per stop: line 35 goes from 970 to 15,385 km. Each lap floods the network again, and the edit then works out the timetable of a line that long.
+
+**Model.** `Pass::search` picks its lap as on master: no change to labels, costs, estimate or order. The hour is asked in two places, and neither changes which lap is picked:
+- **The check** is the rule. The lap found is measured hop by hop, and one hop over the hour means no way.
+- **The proof** is only for speed. Where even the least time some train could take over a hop is over the hour, no lap can pass, so the search stops early. It never says no where the check would say yes.
+
+The check alone would keep the rule but not the speed. The search would still flood 1.17 million states before the check refuses its lap, and would then flood again looking for new crossovers: about 10 s for line 35's question, worse than today (my estimate, from the trial with a limit on the whole trip).
+
+## The rule, exactly
+- It holds for lines that run out and back. **Loops are left out** (`self.c.is_loop()`, each lap of a loop included): a circle can't go back the way it came, so "either direction" would refuse a healthy lopsided circle, and measuring only in the lap's own direction would refuse almost nothing. A loop may still be sent the long way, as today.
+- A hop with a waypoint is left out: the player set it.
+- Hop time: from leaving one stop to arriving at the next, turns and stands on the way included. The stop's own stand, the turn made there and the charges for new crossovers don't count.
+- Yardstick, `direct_s`: the least time between the two stops over track taken either way, never on track this line may not use (`edge_barred`). For a lap on built track it walks built track, the line's own pieces and planned crossovers its view allows. For a lap that waits on blueprint (`past`) it walks all track. No such way: no limit.
+- Refused: hop time > `direct_s` + `HOP_LATE_S` (3,600).
+
+**New row R123 for Anita (30 words), in place of the one in a-2026-12-30-21:** "Unless a loop or waypoint sends it, no train reaches its next stop over an hour later than by the quickest track, either direction; lines with no other way stop."
+
+## Code
+1. **The check**, at the end of `Pass::search`, once `best` is known and before its `Found` is built. Walk the winner's labels back (`prev`). For a hop's layer `k`: (`cost - charged` of its last label) minus (`cost - charged` of its first label), plus `entry_time` of the first label's entry. The first hop needs no case of its own, as its start label counts its first piece the same way. Hops of an hour or less ask nothing. A hop over the limit: `self.reached = k`, return None, and `cut` is not set.
+2. **The proof**, `late_hop(with)` in `cut_off.rs`, beside `broken_hop` and asked in the same place: `self.broken_hop(with).or_else(|| self.late_hop(with))` at `NO_WAY_AT`. For each hop without a waypoint (pairs of stops as in `broken_hop`, the wrap included), one Dijkstra by time from every arrival at the first stop (`into_node`, those that `stops`; with candidates, all of them) to the first that stops at the next. If its least time is over an hour, ask `direct_s` over **built** track where the view is built first. Over that plus the hour: return `k`.
+   - It must never overstate. Turns and stands cost nothing, the first step costs the lesser of its `run_s` and `entry_time`, and a step over a candidate crossover (`over_cands`) costs nothing. Where `into_cands` isn't empty, the hop counts as arrived.
+   - It needs the times of `hop_steps`: split that into one that returns the `Onward`s and today's, which maps them to `At`. `opposed.rs` stays as it is.
+3. **The test-only assert** after the search (`broken_hop(with)` is None where a way was found) moves behind the check and asks `late_hop` too. So every Rust test that finds a way also tests that the proof is right.
+
+**One place for all callers.** One-way clicks, drawing, extending, platform clicks and repairs on opening all end in `Pass::search`: through `search_one`, `with_cands` for new crossovers, or `route_reach`. `route_reach` reads `reached`, so the message names the hop as it does for `broken_hop`. A stored route is not searched, so it stays until something routes it again.
+
+## Remove from the tree
+- `Label.left_at`, the test at the push (the `took` lines), `Pass.direct` (also in `cut_off.rs` `bare`), and the pair `rest` returns: `rest` is as on master again.
+- Keep `HOP_LATE_S`, `direct_s` / `time_over` in `aims.rs`, the piece test shared with `waits_on`, the changelog item and the ring test. `Pass::direct_s` stays without its map.
+- Reword R123, `track-and-service.md`, the wiki line and the head comment of `cycle.rs` for "open lines". The wiki pages need no other change.
+
+## What it gives up
+- **A dearer legal lap behind an illegal cheapest one.** This needs two separate detours, each under an hour and together over it, that can both fall in one hop or be split over two. Example: a 40 min one-way loop the train can run before or after stop S, and one-way track beyond S that adds 30 min. If "after" is a second cheaper, the line stops, though "before" was allowed. A player could build it, but I expect it to be very rare: in 550 clicks on the players' saves only two answers had any hop over the hour. The line stops with that hop named, and a waypoint there frees it. For the same reason new track could, in such a network, make the cheapest lap an illegal one.
+- **New crossovers.** The search on existing track runs first. When its lap is refused, the search that may lay crossovers follows where the caller allows it, as after any "no way". There a crossover costs 20 s for each use, so a lap that saves an hour by one loses only if it is about an hour dearer elsewhere: the case above again.
+- **A drawn way within the hour behind a built detour.** The search takes built laps first, so the line shows no way instead of waiting for the blueprint. It stops either way, and is looked for again once the track is constructed.
+
+## Speed
+- The limit inside the search did make failing searches shorter: line 35's question went from 1,167,000 to 39,000 states, 4.9 to 0.2 s. The proof should keep most of that. In my trial the same per-hop times took 4,500 states for all of line 35 and found its bad hop (at least 6,633 s; no hop of the old return was over 52 km) and line 89's (at least 11,517 s; none over 161 km). So a failing search should end at about 25,000 states. This is not measured with the limit.
+- Lost against the limit inside the search: laps of just under an hour (line 115: 2.0 s for the question, 7.5 s for the edit) stay as slow as today, where that limit saved about 1 s. A bad hop the proof can't see is found only by the check, after the full search. Loops stay as slow as today.
+- Goal for TASKS.md: "Making a long line's track one way costs no more than deleting that track".
+
+## Proof, the worker's
+- `net/cycle_tests.rs`, all in R123's one test: the ring cases already there; the ring with its long piece first, from each terminus; a detour just under and just over the hour; a lopsided circle (A-B-C 80 min, C-A 3 h) that keeps its lap; the over-hour ring with `ASK_AT` 1 and with it never asked, which must agree. The tram shortcut runs over two plain nodes with tram track only between them, as the game refuses mixed track at a station.
+- `agent_cargo.py test --full`: the moved assert runs in all of it.
+- `edit-work.mjs <tree> --saves typical`, then `--saves big`, with two steps added to the tree's `checks/lib/edit-steps.mjs` and taken out before the report: the longest line's middle piece made one way on all tracks (question and edit), and the same piece deleted. Pass: one-way costs no more than deleting, and no other step is up over 1% on master in the same run. If a step is up because long hops ask `direct_s`, keep its answers in `HopBounds` (key: stops, tram, built or all, own pieces); not before.
+
+## The orchestrator's
+- `held-saves.mjs` on all held saves against master: no line newly stopped or rerouted without Anita's word.
+- In the game: draw a line whose return has only laps, and read the message.
+- The 550 clicks, master against the tree (`artifacts/trainworld/scratch/t8418/sweep.mjs` with its `root` pointed at each, then `cmp.mjs`): list every changed answer.
+
+## Production files
+- `trainworld/sim/src/track/net/cycle.rs`, `net/cut_off.rs`, `net/aims.rs`, `net/cycle_tests.rs`
+- `trainworld/docs/track-rules.md` (R123), `trainworld/docs/track-and-service.md`, `trainworld/wiki/tracks.md`, `trainworld/wiki/read/tracks.md`, `trainworld/changelog/next.json`

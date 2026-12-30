@@ -537,15 +537,3 @@ export function SwapLabel({ on, off, onText }: { on: boolean; off: string; onTex
 export function Built({ built }: { built: boolean }) {
   return built ? null : <p class="blueprint-tag">{t("widgets.blueprint")}</p>;
 }
-
-/** Construct (while a blueprint) on the left and Remove on the right of one row. */
-export function ConstructRemove({ built, construct, constructLabel, remove, removeLabel, removeTip }: {
-  built: boolean; construct: () => void; constructLabel: string; remove: () => void; removeLabel: string; removeTip: string;
-}) {
-  return (
-    <Actions>
-      {!built ? <button class="btn text" onClick={construct}>{constructLabel}</button> : <span />}
-      <button class="btn text" onClick={remove} data-tip={removeTip}>{removeLabel}</button>
-    </Actions>
-  );
-}

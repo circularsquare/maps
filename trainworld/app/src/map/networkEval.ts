@@ -4,7 +4,8 @@
 
 import { placeAlong, sameBands } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
-import { carsOf, isCabin, vehicleLengthM, DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { LineKind } from "../workers/demandProtocol";
+import { carCount, vehicleKind, vehicleMetres, DrawMap, SPEED_LEVEL, type DrawnEdge, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { metaAt, pathLength, phaseArriveS, phaseCount, phaseFirst, profileLine, profileRun, shownSeconds, tripDrawn, tripSeconds, type ProfileMeta } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
@@ -237,15 +238,15 @@ export function tripAt(n: NetworkBuffers, profile: number, dep: number, t: numbe
   const line = profileLine(profile), run = profileRun(profile);
   const s = profileS(n, profile, tau);
   const len = pathLength(n.meta, at);
-  const raw = n.lineCars?.[line] ?? 8, count = Math.max(1, carsOf(raw));
+  const count = carCount(n, line);
   // T-3250: a return run on its own way back is drawn along it, as a run 0 of its own (`geo`, `gr`)
   const { geo, gr, d } = trainFrame(n, profile, s);
   const rowLen = n.lineTable[geo * 4 + 2];
-  const trainM = Math.min(vehicleLengthM(raw), rowLen);
+  const trainM = Math.min(vehicleMetres(n, line), rowLen);
   const [pa, pb] = bay ? [bay[bayAt + 1], bay[bayAt + 3]] : [-1, -1];
   // the nearest its middle may come to either end of run 0 (T-3053; a cabin's gets there), as the train shader clamps it
-  const [lo, hi] = trainBounds(rowLen, gr, pa, pb, isCabin(raw) ? 0 : trainM);
-  const other = otherRow(n.lineTable, backBaseOf(n.lineTable, n.meta), line, geo, gr, bay, bayAt);
+  const [lo, hi] = trainBounds(rowLen, gr, pa, pb, vehicleKind(n, line) === LineKind.Cable ? 0 : trainM);
+  const other = otherRow(n.lineTable, backBaseOf(n.lineTable), line, geo, gr, bay, bayAt);
   const round = roundAt(n, profile, tau);
   const point = (x: number) => pointAt(n, line, run, geo, gr, len, other, bay, bayAt, x, place, round);
   return { ...point(d), s, gone: round ? goneS(n, profile, tau) : s, run, line, geo, gr, ex: 0, lo, hi, point, trainM, count };

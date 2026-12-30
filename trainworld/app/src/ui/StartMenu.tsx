@@ -11,15 +11,16 @@ import { choosing, diedSlot, failureScreenUp } from "../game/loading";
 import { display } from "../game/ui";
 import { FeedbackOpen } from "./FeedbackPanel";
 import { CoarseDemandCheck, CoresRow, IntercityCheck, UiScaleStepper } from "./SettingsTab";
-import { deleteClipsOf, failLists, listOtherSlots, listSlots, newGameName, StorageReadError, type OtherSlot, type SaveSlot } from "../workers/saveFile";
+import { deleteClipsOf, listOtherSlots, listSlots, newGameName, StorageReadError, type OtherSlot, type SaveSlot } from "../workers/saveFile";
 import { Spinner } from "./Spinner";
 import { BETA_BUILD, otherChannelHref } from "../game/trackBuild";
 import { CHOICE_PARAMS, type GameChoice } from "../workers/clockClient";
 import { groupHeads, groupVersions, type Copy, type GameGroup } from "../workers/versions";
 import { download, endSaveRun, loadingSave, prepareOpen, runSave, saveRun, SaveSays, topNotice, type Source } from "./saveRun";
 import { blockKeysOutside } from "../game/keys";
-import { NewGameSheet } from "./NewGame";
+import { ModButton, newGameDraft, NewGameSheet } from "./NewGame";
 import { newGameEnd, setStartAt } from "./locate";
+import { finishPageStart } from "./LoadingScreen";
 import { StartLogo } from "./StartLogo";
 import { AboutLink } from "./Credits";
 import { AccountButton, startAccountUi } from "./AccountPanel";
@@ -87,12 +88,6 @@ export function worldCover(el: HTMLElement): { center: [number, number]; zoom: n
   return { center: [10, 20], zoom: 1 + Math.max(0, Math.log2(w / 512), Math.log2(h / (512 * 3.345 / (2 * Math.PI)))) };
 }
 
-/** T-1567: the logo over the menu, in place of the welcome heading; `?logo=0` leaves it out (the
- * menu as before, heading and all). */
-const LOGO = new URLSearchParams(location.search).get("logo") !== "0";
-/** the logo is shown: main.ts hides the basemap's names behind it */
-export const START_LOGO = LOGO;
-
 /** T-988: the start menu waits this long at most for the account before opening a game anyway. */
 const SETTLE_WAIT_MS = 10_000;
 
@@ -127,10 +122,9 @@ function StartSettings() {
 
 /** T-3630: the menu's foot, on the menu and the new game sheet alike: the build, About, Submit feedback (one click,
  * in words), the language and a gear for the settings that matter before a game loads. */
-function StartFoot({ update }: { update: ComponentChildren }) {
+function StartFoot({ update, draft, openSheet }: { update: ComponentChildren; draft: ReturnType<typeof newGameDraft>; openSheet: () => void }) {
   const [open, setOpen] = useState(false);
   const foot = useRef<HTMLDivElement>(null);
-  const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!foot.current?.contains(e.target as Node)) setOpen(false); };
@@ -139,15 +133,7 @@ function StartFoot({ update }: { update: ComponentChildren }) {
     document.addEventListener("keydown", esc, true);
     return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc, true); };
   }, [open]);
-  // the menu keeps the foot's height free at its bottom, so a tall card or sheet never runs under it
-  useEffect(() => {
-    const el = bottom.current, menu = el?.closest<HTMLElement>(".start-menu");
-    if (!el || !menu) return;
-    const ro = new ResizeObserver(() => menu.style.setProperty("--foot-h", `${el.offsetHeight}px`));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return <div class="start-bottom" ref={bottom}>
+  return <div class="start-bottom">
     <div class="start-updates">{update}</div>
     <div class="start-foot" ref={foot}>
       {open && <StartSettings />}
@@ -156,8 +142,11 @@ function StartFoot({ update }: { update: ComponentChildren }) {
         <AboutLink class="start-link" />
         <FeedbackOpen class="start-link" />
         <LanguageSelect class="start-lang" />
-        <button class={"btn icon start-gear" + (open ? " on" : "")} data-tip={t("dock.settings")} aria-label={t("dock.settings")} aria-expanded={open}
-          onClick={() => setOpen(!open)}><Icon.gear /></button>
+        <div class="start-foot-icons">
+          <button class={"btn icon start-gear" + (open ? " on" : "")} data-tip={t("dock.settings")} aria-label={t("dock.settings")} aria-expanded={open}
+            onClick={() => setOpen(!open)}><Icon.gear /></button>
+          <ModButton draft={draft} onFile={() => { setOpen(false); openSheet(); }} />
+        </div>
       </div>
     </div>
   </div>;
@@ -186,6 +175,8 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   // T-1441: a first visit, with no saved game to pick, opens on the new game sheet
   const [sheet, setSheet] = useState(!hadAny);
   const manualSheet = useRef(false);
+  const openSheet = () => { endSaveRun(); manualSheet.current = true; setSheet(true); };
+  const [draft, setDraft] = useState(newGameDraft);
   useEffect(() => { if (!sheet && !failureScreenUp.peek()) first.current?.focus(); }, [sheet]);
   // T-988: the slots again once the account has settled them (downloads, deletions, forks)
   const [listed, setListed] = useState(initial);
@@ -197,8 +188,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
     void result.then((value) => { if (live) setListed(value); });
     return () => { live = false; };
   }, [changed]);
-  // T-5215: the slots the beta offers copies of, after render so the menu never blocks on reading another DB, and again on
-  // slotsChanged so sign-out-and-remove clears deleted cards immediately
+  // Read the other databases after render so the menu never blocks on them.
   const [otherSlots, setOtherSlots] = useState<OtherSlot[]>([]);
   useEffect(() => {
     let live = true;
@@ -236,19 +226,17 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
   });
   // T-728: the new game sheet; its game gets a slot of its own named after its start, so no saved game is replaced
   // T-1567: the logo stays mounted over both, so its trains run on when the sheet opens
-  // with the logo the welcome heading goes (Anita), the logo naming the menu
-  return <div class={LOGO ? "start-menu with-logo" : "start-menu"} role="dialog" aria-modal="true" aria-labelledby={LOGO && !sheet ? undefined : "start-title"} aria-label={LOGO && !sheet ? "trainsworld" : undefined}>
-    {LOGO && <StartLogo />}
+  return <div class="start-menu" role="dialog" aria-modal="true" aria-labelledby={sheet ? "start-title" : undefined} aria-label={sheet ? undefined : "trainsworld"}>
+    <StartLogo />
     {/* T-2753, T-3630: the language is in the foot, the same place on the menu and the sheet */}
     {sheet ? <div class="start-box new-game-box">
       <BetaBar />
       <div class="start-titlebar"><h1 id="start-title" class="big">{t("startMenu.newGame")}</h1><div class="start-top"><AccountButton kind="start" /></div></div>
-      <NewGameSheet heading={false} onBack={() => setSheet(false)} onStart={(game) => pick({ newGame: true, newSlot: newGameName(slots, game), game })} />
+      <NewGameSheet heading={false} draft={draft} onBack={() => { setDraft(newGameDraft()); setSheet(false); }} onStart={(game) => pick({ newGame: true, newSlot: newGameName(slots, game), game })} />
     </div> : <div class="start-box">
       <BetaBar />
-      {!LOGO && <h1 id="start-title" class="big">{t("startMenu.welcome")}</h1>}
       <div class="save-files">
-        <button ref={first} class="btn start-new" onClick={() => { endSaveRun(); manualSheet.current = true; setSheet(true); }}>{t("startMenu.newGame")}</button>
+        <button ref={first} class="btn start-new" onClick={openSheet}>{t("startMenu.newGame")}</button>
         <button class="btn start-file" disabled={loadingSave("file")} onClick={load}>{t("startMenu.loadFile")}</button>
         <div class="start-top"><AccountButton kind="start" /><CommunityButton start /></div>
       </div>
@@ -315,7 +303,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
       </>}
     </div>}
     {/* T-6310: the update row on the new game sheet too, where a first visit lands (a beta player new to this browser) */}
-    <StartFoot update={<UpdateRow onChangelog={() => setChangelog(true)} />} />
+    <StartFoot draft={draft} openSheet={openSheet} update={<UpdateRow onChangelog={() => setChangelog(true)} />} />
     <Changelog open={changelog} onClose={() => setChangelog(false)} />
   </div>;
 }
@@ -355,11 +343,13 @@ export function showStartMenu(onPick: (c: GameChoice) => void) {
   }
   // T-988: the slots settled against the account (signed in) while the menu is up
   const settling = settleOnStart().catch(() => {});
-  const q = new URLSearchParams(location.search);
-  if (q.get("debug") === "1") failLists(Number(q.get("listFails")) || 0);
   topNotice(takeOpenFailNotice());
   const listing = listSaves();
-  const show = (initial?: Listing) => { if (!done) render(h(Menu, { initial, listing, pick, settling }), root); };
+  const show = (initial?: Listing) => {
+    if (done) return;
+    render(h(Menu, { initial, listing, pick, settling }), root);
+    finishPageStart();
+  };
   void Promise.race([listing, new Promise<undefined>((resolve) => setTimeout(resolve, 3000))]).then(show);
 }
 

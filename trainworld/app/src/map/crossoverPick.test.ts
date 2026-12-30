@@ -3,6 +3,7 @@
 // out, before the tracks part, the double is picked as one stroke. Built and blueprint, in either drawing order.
 // Run with: npx vite-node src/map/crossoverPick.test.ts
 import "./testLocation";
+import { LineKind } from "../workers/demandProtocol";
 import { LANE_ONE, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
 import { CELL_SIDES } from "./cellIndex";
@@ -54,6 +55,8 @@ function overlay(pieces: (typeof host)[], flags: number, pxPerM: number): Overla
     lineWidths: null,
     buses: { any: false },
     stationAt: () => -1,
+    lotAt: () => -1,
+    floors: { zoom: 0 },
   };
   return {
     camMatrix: new Float64Array(16),
@@ -206,9 +209,46 @@ console.log(`crossoverPick: ${checks} crossover checks, 7 island checks, ${place
 
 // docs/ui-map.md "Picking"
 {
+  const ov = overlay([host], 0, 1), other = overlay([host], 0, 1);
+  let calls = 0;
+  for (const o of [ov, other]) {
+    o.renderer.net!.stationIds[0] = "before";
+    o.renderer.stationAt = () => { calls++; return 0; };
+  }
+  const first = new Event("mousemove"), next = new Event("mousemove");
+  const read = (move?: Event, x = 0, y = 0, trains = true, o = ov) =>
+    hoverOnly(() => pick(o, x, y, trains), move);
+  const count = (n: number) => assert(calls === n, `expected ${n} picks, got ${calls}`);
+  read(first);
+  read(first);
+  count(1);
+  read(next);
+  read(next, 1);
+  read(next, 1, 2);
+  read(next, 1, 2, false);
+  read(next, 1, 2, false, other);
+  count(6);
+  read(next);
+  pick(ov, 0, 0, true);
+  count(8);
+  // hoverWith reprojects the saved mouse after an edit without sharing its original pick.
+  ov.renderer.net!.stationIds[0] = "after";
+  const replay = read();
+  assert(replay?.kind === "station" && replay.station === "after", "saved mouse sees the edited station");
+  read();
+  count(10);
+}
+
+// docs/ui-map.md "Picking"
+{
   const ov = overlay([host, cross], 0, 5);
   let net = ov.renderer.net!;
   carryGrids(null, net);
+  const move = new Event("mousemove");
+  let calls = 0;
+  ov.renderer.stationAt = () => { calls++; return -1; };
+  for (let i = 0; i < 2; i++) hoverOnly(() => pick(ov, 0, 0, false), move);
+  assert(calls === 2, "a pending pick must be retried on the same move");
   function edit() {
     const old = net;
     const runs = Int32Array.of(0, 2, 0);
@@ -259,8 +299,9 @@ console.log(`crossoverPick: ${checks} crossover checks, 7 island checks, ${place
   const n = ov.renderer.net!;
   Object.assign(n, {
     phases: Float32Array.of(0, 0, 10, 0, 90, 900, 10, -0.5),
+    vehicles: Float32Array.of(160, 8, 8, LineKind.Train),
     meta: packMeta(1, [[profile, 0, 2, 110, 1000]]),
-    lineTable: Float32Array.of(0, 5, 1000, 250), samples: Float32Array.of(0, 0, 250, 0, 500, 0, 750, 0, 1000, 0),
+    lineTable: Float32Array.of(0, 5, 1000, 250, 0, 0, 0, 0), samples: Float32Array.of(0, 0, 250, 0, 500, 0, 750, 0, 1000, 0),
   });
   Object.assign(ov.renderer, { trainsHidden: false, trips: [profile, 0], tripCount: 1, tripsEpoch: 0,
     tripLag: () => lag, tripOnOffLevel: () => false });

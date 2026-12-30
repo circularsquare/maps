@@ -1,3 +1,4 @@
+import { isCurrency } from "../game/currency";
 import { changePurchase } from "../game/shop";
 import { checkPlaceLayout } from "../map/linePlace";
 // The clock worker (SPEC 6.5, 7; T-025): owns the network (the track model's `TrackApi`, T-040),
@@ -25,7 +26,7 @@ import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides, railsByPiece } from "./railPolylines";
 import { sameNumbers } from "../same";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
-import { isBorderPair, isBorderValue, isMercTrack, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
+import { isBorderPair, isBorderValue, isMercTrack, isNewerError, SAVE_LEVEL, readStored, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, readPending, sweepDeleted, readClip, writeClip, deleteClips } from "./saveFile";
 import type { EditOp, PreviewBox, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
@@ -53,7 +54,7 @@ import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, savedMark, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole } from "./clockPost";
 import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
-import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
+import { loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
 import { takeFeed } from "./clockWorked";
@@ -310,11 +311,9 @@ async function dispatch(msg: ToClock) {
       // The last game, unless the page asked for a new one (T-029).
       saves.testPage = !!(msg.fresh || msg.testPage);
       cs.guideWanted = msg.guide === true;
+      cs.browserCurrency = msg.browserCurrency;
       if (msg.backupMs && msg.backupMs > 0) saves.backupSteps = BACKUP_STEPS.map((s) => s / BACKUP_STEPS[0] * msg.backupMs!);
-      if (msg.readFails) failReads(msg.readFails);
       if (msg.maskWaitMs !== undefined) groundState.loadMaskWaitMs = msg.maskWaitMs;
-      if (import.meta.env.DEV && msg.loadPanic === true) panicState.panicOnLoad = true;
-      if (import.meta.env.DEV && msg.saveRoom) { const all = msg.saveRoom === "all"; refuseSaveBuffers((n) => !isRoomMade() && (all || n >= 1 << 20)); }
       // T-1196: the game picked in the saves panel before the page reloaded; a file or backup goes
       // into a slot of its own below (one that fails goes to the start menu, T-3773)
       send({ kind: "loadStep", step: "saves in the browser" }); // i18n-ignore (T-4072)
@@ -436,7 +435,7 @@ async function dispatch(msg: ToClock) {
       send({ kind: "failed", error, detail: panic ? stopModel(isMemoryFailure(error) ? error : "startup",panicDetail(err, "init")) : undefined });
     });
     // T-988: the game in hand claimed on the account, the other slots settled
-    void ready.then(() => { saves.initDone = true; if (import.meta.env.DEV && msg.loadPanic === "late") panicState.panicOnLoad = true; void cloudKick(); });
+    void ready.then(() => { saves.initDone = true; void cloudKick(); });
     addEventListener("online", () => { void cloudKick(); if (saves.cloudRetryAt) void cloudUp(saves.activeSlot); });
     setInterval(() => lapped("tick", tick), 1000);
     setInterval(() => { if (cs.api && cs.clk.rate > 0 && !clockAsked) { clockAsked = true; send({ kind: "clockAsk" }); } }, LIVE_MONEY_MS);
@@ -822,7 +821,9 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // state this edit sends, not only at the next network for demand
   if (op.op === "removeLine" || op.op === "undo" || op.op === "redo") tidyLineFares(a, op.op === "removeLine" ? op.line : undefined);
   if (op.op === "undo" || op.op === "redo") tidyStationFares(a);
-  if (charge > 0) bookCharge(seq, charge, trainCharge ?? a.last_train_charge());
+  // T-8352: an undo that takes back a crossover pays its price back, a charge below zero; trains bought with it can cancel it out
+  const forTrains = trainCharge ?? a.last_train_charge();
+  if (r === 0 && (charge !== 0 || forTrains !== 0)) bookCharge(seq, charge, forTrains);
   forget();
   const demand = a.dirty_demand_lines();
   // T-1780: blueprint track changes no train's run, so the trips and boarding account stand
@@ -845,7 +846,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // date when it arrives) after the previews asked meanwhile
   // T-3803: answered already, or once a world holding it went (a rows state when an edit comes before its own state);
   // an early answer's money split waits for the next state the page takes
-  let answered = at === "early" || at === "rows" || at === "patch", shares = at === "early" && charge > 0;
+  let answered = at === "early" || at === "rows" || at === "patch", shares = at === "early" && charge !== 0;
   const rest = () => {
     // T-3758: a line's fare mode changes no train's run, yet demand reads it (`snapshot`); T-3892: nor need a boat size (its riders, fares);
     // T-3915: nor BRT on a route with no road in town (its fares); T-3944: which a Construct turns on (`snapshot: "paid"`)
@@ -853,9 +854,9 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     if (demand.length || snap === true || (snap === "paid" && charge > 0) || stationsMoved(op.op)) scheduleSnapshot("edit " + op.op);
     else if (checkDemand) snapshotUnchanged(through);
     if (!answered) { answered = true; answer(); }
-    keep(charge > 0 ? undefined : { op, n: applyN, at: appliedAt });
-    // Paid for something: keep it (T-029, autosave on construct), at the next quiet moment (T-4457)
-    if (charge > 0) saves.due = true;
+    keep(charge !== 0 ? undefined : { op, n: applyN, at: appliedAt });
+    // Paid for something, or paid back: keep it (T-029, autosave on construct), at the next quiet moment (T-4457)
+    if (charge !== 0) saves.due = true;
   };
   const waiting: Waiting = { shareRows: at === "stateRows", owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
   const fail = () => {
@@ -1202,6 +1203,13 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     postCfg.diagramOn = msg.on;
     postCfg.diagramWhole = !!msg.whole;
     if (postCfg.diagramOn && cs.api) postDiagram();
+  },
+  currency: ({ code }) => {
+    if (!isCurrency(code)) return;
+    if (code !== cs.savedCurrency) markEdited();
+    cs.currency = cs.browserCurrency = code;
+    // A load ahead of this pick may have sent the page a different currency.
+    send({ kind: "currency", code: cs.currency });
   },
   diagramCut: (msg) => {
     const cities = msg.cities.filter((c) => c === NO_CITIES || isCity(c));

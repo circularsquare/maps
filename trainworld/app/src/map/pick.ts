@@ -10,11 +10,11 @@
 
 import { clock } from "../game/clock";
 import { display } from "../game/ui";
-import { world } from "../game/world";
+import { linesByNum, stationsById, world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import type { Selection } from "../game/types";
-import { profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
-import { LANE_ONE, lookWidth, trainsDrawn, vehicleLengthM, LANE_HALF_M, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
+import { backBaseOf, profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
+import { LANE_ONE, lookWidth, trainsDrawn, vehicleMetres, LANE_HALF_M, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
@@ -37,25 +37,6 @@ import { live } from "./live";
 
 export const SLOP_PX = 7;
 
-export function stretchLookup() {
-  let lastPiece: { lines: NetworkBuffers["lines"]; edge: number; next: number; stretches: Map<number, number> } | undefined;
-
-  // Before the world arrives the tag only needs the first line. Resume there if it later needs all riders.
-  return function(lines: NetworkBuffers["lines"], edge: number, needed: number): ReadonlyMap<number, number> {
-    if (lastPiece?.lines !== lines || lastPiece.edge !== edge) {
-      lastPiece = { lines, edge, next: 0, stretches: new Map() };
-    }
-    const { stretches } = lastPiece;
-    while (lastPiece.next < lines.count && stretches.size < needed) {
-      const i = lastPiece.next++;
-      if (lines.edge[i] !== edge) continue;
-      const num = lines.colour[i];
-      if (!stretches.has(num)) stretches.set(num, lines.stretch?.[i] ?? -1);
-    }
-    return stretches;
-  };
-}
-
 // topSeg already shifts the line to each rail, so only the rail's own half-width adds to the slop.
 export function lineSlop2(ov: Overlay) {
   const reach = SLOP_PX + Math.max(0, ov.renderer.laneReachPx - ov.renderer.stationStyle.halfPitchPx);
@@ -67,13 +48,19 @@ const SCRATCH = new Float64Array(6);
 // Only synchronous hover readers may give an incomplete answer while the grid builds.
 let hover: "ready" | "pending" | null = null;
 
-export function hoverOnly<T>(fn: () => T): T {
+let hoverMove: Event | undefined;
+let lastPick: { move: Event; ov: Overlay; px: number; py: number; trainsShown: boolean; sel: Selection } | undefined;
+
+export function hoverOnly<T>(fn: () => T, move?: Event): T {
   const previous = hover;
+  const previousMove = hoverMove;
+  hoverMove = move;
   hover ??= "ready";
   try {
     return fn();
   } finally {
     hover = previous;
+    hoverMove = previousMove;
   }
 }
 
@@ -324,13 +311,13 @@ function tripMayBeNear(n: NetworkBuffers, lb: LineBlocks, profile: number, dep: 
   const tau = t - dep;
   if (!tripDrawn(tau) || !phaseCount(n.meta, metaAt(n.meta, profile))) return false;
   const line = profileLine(profile);
-  if (line * 4 + 3 >= n.lineTable.length) return true;
+  if (line >= backBaseOf(n.lineTable)) return true;
   // (a return run on its own way back is placed along its own slot, T-3250)
   const { geo, d } = trainFrame(n, profile, profileS(n, profile, tau));
   const count = n.lineTable[geo * 4 + 1], len = n.lineTable[geo * 4 + 2], step = n.lineTable[geo * 4 + 3];
   const f = lb.first[geo], nb = lb.first[geo + 1] - f;
   if (!(step > 0) || count < 2) return lb.mark[f] === 1;
-  const margin = vehicleLengthM(n.lineCars?.[line] ?? 8) + 30;
+  const margin = vehicleMetres(n, line) + 30;
   const blockAt = (dd: number) => Math.min(nb - 1, Math.floor(Math.min(Math.floor(Math.max(0, Math.min(len, dd)) / step), count - 2) / LINE_BLOCK));
   for (let b = blockAt(d - margin), hi = blockAt(d + margin); b <= hi; b++) if (lb.mark[f + b]) return true;
   return false;
@@ -475,7 +462,10 @@ function cycleShared(ov: Overlay, n: NetworkBuffers, px: number, py: number, slo
 export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, current: Selection = null, chooseShared = false, size?: (num: number, seg: number) => number, narrows?: (edge: number) => boolean): Selection {
   // Only the live map can show track before its state has arrived.
   if (ov === live.overlay && ov.renderer.netVersion < 0) return null;
+  const move = !current && !chooseShared && !size && !narrows && cacheableHover() && hoverMove;
+  if (move && lastPick?.move === move && lastPick.ov === ov && lastPick.px === px && lastPick.py === py && lastPick.trainsShown === trainsShown) return lastPick.sel;
   const sel = pickHere(ov, px, py, trainsShown, current, chooseShared, size, narrows);
+  if (move && cacheableHover()) lastPick = { move, ov, px, py, trainsShown, sel };
   if (chooseShared) noteTrackClick(ov, px, py, sel?.kind === "track" ? sel.edge : -1);
   return sel;
 }
@@ -653,9 +643,9 @@ export function badgeAt(ov: Overlay, px: number, py: number): Selection {
 export function busStopHit(ov: Overlay, px: number, py: number): Selection {
   const hit = ov.renderer.buses.stopAt(ov, px, py), w = world.peek();
   if (!hit || hit.id === undefined || hit.id < 0 || !w) return null;
-  const l = w.save.lines.find((x) => x.num === hit.line);
+  const l = linesByNum(w).get(hit.line);
   const s = l && w.lineStats[l.id]?.bus?.stops.find((x) => x.id === hit.id);
   if (!s) return null;
-  if (s.station >= 0) return w.save.stations.some((x) => x.id === String(s.station)) ? { kind: "station", station: String(s.station) } : null;
+  if (s.station >= 0) return stationsById(w).has(String(s.station)) ? { kind: "station", station: String(s.station) } : null;
   return { kind: "busStop", stop: String(s.id), at: [s.lng, s.lat] };
 }

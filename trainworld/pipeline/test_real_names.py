@@ -12,6 +12,15 @@ import freeze
 
 
 class RealNamesTest(unittest.TestCase):
+    def test_taiwan_register_directions_and_branch_ends(self):
+        def label(name, lang):
+            return names.line_names({"name": name, "stops": [0, 1]}, [{"name": "Hsinchu"}, {"name": "Liujia"}],
+                                    {}, [{}, {}], "tw", [lang])[lang]
+
+        self.assertEqual(label("Western Trunk Line (north)", "zh-TW"), "縱貫線（北段）")
+        self.assertEqual(label("Western Trunk Line (south)", "zh-TW"), "縱貫線（南段）")
+        self.assertEqual(label("Nei Wan Liu Jia Xian Hsinchu - Liujia", "en"), "Neiwan and Liujia Line Hsinchu - Liujia")
+
     def setUp(self):
         self.save = {"nodes": [{"name": "Shoji", "x": 0.001, "y": -0.002},
                                {"name": "Shoji", "x": 1112, "y": 0},

@@ -1508,6 +1508,11 @@ pub fn solve(cap: &mut Capacity, net: &Network) {
     }
 }
 
+/// What the edit marked in `v` (per piece, node or line); anything it has no place for, such as removed track, counts as marked.
+fn flag(v: &[bool], i: u32) -> bool {
+    v.get(i as usize).copied().unwrap_or(true)
+}
+
 impl Capacity {
     /// Bring the resources up to date after an edit, rebuilding only around what it touched.
     /// `edges` and `nodes`: what the edit touched (geometry, ports, tracks, platforms, flying
@@ -1564,6 +1569,22 @@ impl Capacity {
             }
         }
         self.hot_single_neighbours(net, &mut he, &mut he_list);
+        // the lines on some edges
+        let mut mark = vec![false; lines.len()];
+        let mut cand = |cap: &Capacity, edges: &mut dyn Iterator<Item = u32>| -> Vec<u32> {
+            mark.iter_mut().for_each(|m| *m = false);
+            let mut v = vec![];
+            let mut add = |l: u32| if mark.get(l as usize) == Some(&false) { mark[l as usize] = true; v.push(l); };
+            for e in edges {
+                for &l in net.lines_on_edge(e) { add(l); }
+                // `lines_on_edge` omits return runs; pull lines already using `e` from kept resources too
+                for r in cap.resources_at(&[e], &[]) { for u in cap.users_of(r as usize) { add(u.line); } }
+            }
+            v.sort_unstable();
+            v
+        };
+        let c = cand(self, &mut he_list.iter().copied());
+        Self::hot_passing_ends(net, lines, &c, &mut he, &mut he_list);
         // hot tracks: those of hot edges, and every key of a section that goes (T-3444: by derived slot; the pieces
         // listed, `kk_list`, by `d_piece`, as a key is no longer `edge * 2 + dir`)
         let mut kk = vec![false; net.d_slots()];
@@ -1573,7 +1594,6 @@ impl Capacity {
                 kk[net.d_slot(d)] = true;
             }
         }
-        let flag = |v: &[bool], i: u32| v.get(i as usize).copied().unwrap_or(true);
         // T-1924: a line's following losses come from every line on its track, so all of them go
         // and are built again when any edge it runs over is hot
         let mut follow = vec![false; lines.len()];
@@ -1644,19 +1664,6 @@ impl Capacity {
 
         // ---- build them again
         let first_new = self.res.len();
-        let mut mark = vec![false; lines.len()];
-        let mut cand = |cap: &Capacity, edges: &mut dyn Iterator<Item = u32>| -> Vec<u32> {
-            mark.iter_mut().for_each(|m| *m = false);
-            let mut v = vec![];
-            let mut add = |l: u32| if !mark[l as usize] { mark[l as usize] = true; v.push(l); };
-            for e in edges {
-                for &l in net.lines_on_edge(e) { add(l); }
-                // `lines_on_edge` omits return runs; pull lines already using `e` from kept resources too
-                for r in cap.resources_at(&[e], &[]) { for u in cap.users_of(r as usize) { add(u.line); } }
-            }
-            v.sort_unstable();
-            v
-        };
         kk_list.sort_unstable();
         kk_list.dedup();
         let c = cand(self, &mut kk_list.iter().copied());

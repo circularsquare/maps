@@ -10,4 +10,6 @@ A general outline in her words, nothing decided; her question marks are kept.
 | 0.9 | "airplanes ??" | no task yet; airports as places trips go to are in the game |
 | 1.0 | "multiplayer ???" | no task yet |
 
+**Shared maps, taking turns** (T-5138, notes/T-5138-design.md) are built right after 0.6 (hers, 12-30: "yeah"), once Friends is live.
+
 The bus update (T-8317 to T-8320) comes some time after 0.6 (hers, 12-29).

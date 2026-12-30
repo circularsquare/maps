@@ -292,8 +292,8 @@ def best_boardings(ap):
 
 
 # T-2896: the share of a hub's passengers who start or end their air journey there (1 - the
-# operator's published transfer share, rounded down under Anita's undershoot rule, 2026-11-12;
-# notes/T-2896.md). A city's own `od_share` config comes first; US airports take DB1B's.
+# estimated transfer share, rounded down to 0.05 under Anita's undershoot rule, 2026-11-12;
+# notes/T-2896.md and notes/T-8409.md). A city's own `od_share` config comes first; US airports take DB1B's.
 HUB_OD_SHARE = {
     "LTFM": 0.5,   # Istanbul: close to half connecting (2025)
     "EDDF": 0.5,   # Frankfurt: 48.7% transfer (2025)
@@ -301,7 +301,21 @@ HUB_OD_SHARE = {
     "EHAM": 0.6,   # Amsterdam: 36.6% transfer (2025, Royal Schiphol Group)
     "OTHH": 0.25,  # Doha: 74% transfer (OAG via Gulf Times, 2025)
     "OMDB": 0.5,   # Dubai: 47% connecting (OAG via Gulf Times, 2025)
-    "WSSS": 0.7,   # Singapore: no published share found; judgement as Heathrow's
+    "WSSS": 0.65,  # Singapore: about a third in transit or transferring (2025)
+    "MPTO": 0.25,  # Panama City: 72% transfer (November 2025)
+    "OMAA": 0.40,  # Abu Dhabi: 60% transfer (October 2025)
+    "HAAB": 0.50,  # Addis Ababa: judgement, most of Ethiopian's passengers change planes here
+    "SBBR": 0.60,  # Brasilia: about 40% transfer (reported January 2026)
+    "EFHK": 0.65,  # Helsinki: 32.6% transfer (2025)
+    "LSZH": 0.70,  # Zurich: 28.6% transfer (2025)
+    "BIKF": 0.70,  # Keflavik: 27% transfer (2025)
+    "VHHH": 0.70,  # Hong Kong: 29% transfer (old OAG report, about 2017)
+    "VIDP": 0.75,  # Delhi: mean of 20% (May 2025) and 27% (May 2026)
+    "WMKK": 0.75,  # Kuala Lumpur: 24% transfer (old OAG report, about 2017)
+    "EKCH": 0.75,  # Copenhagen: 22.2% transfer (2025)
+    "EPWA": 0.75,  # Warsaw: 21% transfer (September 2025)
+    "LOWW": 0.75,  # Vienna: 20.2% transfer (2025)
+    "VOBL": 0.80,  # Bengaluru: 15.7% transfer (FY 2025-26)
     "EIDW": 0.95,  # Dublin: 1.7 of 36.43 million transfer (2025, Dublin Airport)
 }
 

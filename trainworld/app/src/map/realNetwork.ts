@@ -18,7 +18,7 @@
 // Freight, abandoned and under-construction rail (T-3464, T-4853) are in a second archive per region, `<cc>_extra.pmtiles`,
 // built by pipeline/real_extra.py (`k` freight, abandoned or construction). It is added only when Settings says All,
 // only for regions `extra.json` lists, and drawn under the region's passenger layer: freight thin, abandoned thinner
-// and short-dashed, under construction long-dashed. `?realExtra=<url prefix>` reads the manifest and archives from there instead (tests).
+// and short-dashed, under construction long-dashed.
 
 import * as maplibregl from "maplibre-gl";
 import { effect, signal } from "@preact/signals";

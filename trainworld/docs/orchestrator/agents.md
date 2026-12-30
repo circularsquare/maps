@@ -44,7 +44,9 @@ second run, consider whether it was sized wrong, and tell her which.
   For a Claude builder, make the printed Agent call. Use `--no-start` for just the brief and resolved file list.
   The plan supplies one Production files block. Give each file with its folder. A short path must have a unique match on
   master. A new file needs an existing parent folder. Without a block, supply `--files a,b#fn` or `--files none`.
-  Override defaults with `--tree`, `--model` or `--kind` (sim for sim changes, otherwise logic for app, otherwise tooling).
+  A plan that requires a game run and changes no app or sim files should include `Budget: logic` on its own line.
+  Override defaults with `--tree`, `--model` or `--kind`. The budget comes from `--kind`, then the plan, then the files
+  (sim for sim changes, otherwise logic for app, otherwise tooling).
   Pass `--trivial`, `--diagnosis`, `--anita-ok` and `--her-ok` directly to the brief. It collects plans, reviews, diagnoses and repeats by task id.
   Use `--todo` for a verbatim short-term item and `--her-words` for her exact words.
 - **Benchmarks an agent asks for** are run by a Helium worker, never from your own session: `tasks.py launch <name> --task T-123 --tree <tree>

@@ -495,7 +495,7 @@ def load_osm(src, inside):
     country = "rates" in d
     if country:
         src["rates"] = d["rates"]
-    import realauto
+    import realcountry
     skip = set(src.get("skip_service", ()))
     import re
 
@@ -514,7 +514,7 @@ def load_osm(src, inside):
     for r in rels:
         t = r["tags"]
         kind = OSM_KIND.get(t.get("route"))
-        if not kind or realauto.refused_service(t, country) or t.get("service") in skip:
+        if not kind or realcountry.refused_service(t, country) or t.get("service") in skip:
             continue
         # relations not tagged as high speed or long distance that are (`skip_name`, a regex)
         if src.get("skip_name") and re.search(src["skip_name"], label(r)):
@@ -1239,9 +1239,10 @@ def cmd_geom():
         for k in range(len(xy) - 1):
             i, j = idx[k], idx[k + 1]
             seg = best[min(i, j):max(i, j) + 1] if i is not None and j is not None and abs(j - i) >= 2 else None
+            slack = RAIL_SLACK if l.get("kind") == "commuter" and not l.get("hsr") else 2.0
             # an OSM relation's ways chained out of order make a hop far longer than it is
             if seg is not None and (l["feed"], l["route"]) in osm_shaped and \
-                    np.hypot(*np.diff(seg, axis=0).T).sum() > 2.0 * np.hypot(*(xy[k + 1] - xy[k])) + 1000.0:
+                    np.hypot(*np.diff(seg, axis=0).T).sum() > slack * np.hypot(*(xy[k + 1] - xy[k])) + 1000.0:
                 seg = None
             if seg is not None:
                 if j < i:
@@ -1315,6 +1316,8 @@ def out_or_work(name):
 REGION = {"nyc": "us", "lon": "gb", "par": "fr", "tyo": "jp", "seo": "kr", "tor": "ca", "sdj": "jp"}
 ROUTE_R = 150.0
 ROUTE_SLACK = 1.5
+# Songshan to Yilan follows the coast for 2.44 times the chord.
+RAIL_SLACK = 2.5
 ROUTE_SLACK_M = 400.0
 ROUTE_SHAPE_M = 120.0
 HEAD_M = 60.0
@@ -1527,10 +1530,11 @@ def cmd_gamesave():
     header.update(world_stamp())
     # lines with their whole trains set (T-1625): the cars they need, ordinary, high-speed and tram apart
     net = json.load(open(cfg["out"], encoding="utf-8")) if cfg.get("out") and os.path.exists(cfg["out"]) else {"lines": []}
-    if any("trains" in l for l in net["lines"]):
+    # A country sets just main-line fleets. The measured totals include metro and high-speed cars.
+    if net["lines"] and all("trains" in l for l in net["lines"]):
         need = {"rail": 0, "fast": 0, "tram": 0}
         for l in net["lines"]:
-            k = "tram" if l.get("kind") == "tram" else ("fast" if l.get("fast") else "rail")
+            k = "tram" if l.get("kind") == "tram" else ("fast" if l.get("fast") or l.get("hsr") else "rail")
             need[k] += max(l["trains"]) * l["cars"]
         header["fleet"], header["fleetFast"] = need["rail"], need["fast"]
         if need["tram"]:

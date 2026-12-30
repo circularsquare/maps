@@ -78,7 +78,11 @@ Chinese take theirs, as Intl (ICU) writes them for the locale.
   INR MXN, then by code); a symbol ending in a letter carries its space ("CHF 2.90", "kr 20.00"); a player who has
   not chosen starts on the currency of the first browser language that says one (`defaultCurrency`): a language with a
   region by its region (en-GB, es-MX), a plain ja, ko or zh by yen, won and yuan, zh-Hant by Taiwan's dollar (T-3316), the first such entry in the
-  list wins (`["ja", "en-US"]` is yen); any other plain language says nothing; USD when none does. Not on the account.
+  list wins (`["ja", "en-US"]` is yen); any other plain language says nothing; USD when none does.
+  Each game keeps its display currency across devices and in downloaded files (T-3572). Choosing one
+  also sets this browser's default. New games, including real networks, older saves without a choice,
+  and Community views and copies use that default. An unknown code stays in the save until the player
+  picks another currency. In the meantime the browser's default applies.
 - **Durations** (`duration`, `minutesText`, `playedText`, `minText`, `minRound`, `i18n/intl.ts` `formatDuration` and
   `formatDurationMin`): English `"42s"`, `"4min 8s"`, `"45min"`, `"1h 5min"`, `"2h"`, `"25h 10min"` (no space inside
   each part, a space between parts, zero trailing part omitted, over a day kept in hours; see `docs/text-style.md`).

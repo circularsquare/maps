@@ -157,7 +157,13 @@ def route_hops(graph, net, geo, avoid=frozenset()):
         r = graph.route(a, b, realnet.ROUTE_R, fam_of[li], extra)
         if r is None or len(r[0]) < 2:
             return None, "no route"
-        if length(r[0]) > realnet.ROUTE_SLACK * np.hypot(*(b - a)) + realnet.ROUTE_SLACK_M:
+        # Only the first, cheapest route may justify a long bend. A penalized reroute can
+        # go the long way round merely to avoid a busy chain or a different class.
+        slack = realnet.ROUTE_SLACK
+        if (extra is None and fam_of[li] == 0 and line_key(lines[li]) == "rail"
+                and all(graph.fam[c] == 0 and not graph.flags[c] & 8 for c, _, _ in r[3])):
+            slack = realnet.RAIL_SLACK
+        if length(r[0]) > slack * np.hypot(*(b - a)) + realnet.ROUTE_SLACK_M:
             return None, "detour"
         if g["hops"][k] and far_from(np.array(g["hops"][k]), r[0]) > realnet.ROUTE_SHAPE_M:
             return None, "off its shape"
@@ -270,6 +276,8 @@ def track_groups(graph, chains):
     both in tunnel or both not, joined by track within CONNECT_M (a pair's two tracks, mapped as
     two ways; a four-track trunk). Union over chain ids."""
     chains = sorted(chains)
+    if not chains:
+        return Union()
     samp = [chain_samples(graph, c) for c in chains]
     xy = np.concatenate([p for _, p, _ in samp])
     hd = np.concatenate([h for _, _, h in samp])

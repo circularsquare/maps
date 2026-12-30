@@ -1,13 +1,12 @@
-// UI state: which tab, what is selected, display settings, theme, build tool. Main thread only;
-// none of it is in the save. Settings and theme are remembered per browser (localStorage), which
+// UI state: which tab, what is selected, display settings, theme, build tool. Main thread only.
+// The game keeps its currency separately. Settings and theme are remembered per browser (localStorage), which
 // may be unavailable (private window), so every read and write is guarded.
 
-import { pageColours, UI_SCALE } from "./pageAppearance";
 import type { Icon } from "../map/icons";
 import { t } from "../i18n";
 import { batch, computed, effect, signal, type Signal } from "@preact/signals";
 import { AVERAGE_DAY, AWAY_DAY, awayNear, BACK_DAY, DEMAND_DAY_ON, DEMAND_DAY_PHRASE, OUT_DAY, rushRun, whenAway, whenBack, whenOut, type DemandDay } from "./days";
-import { defaultCurrency, type Currency } from "./currency";
+import { defaultCurrency, isCurrency, type Currency } from "./currency";
 import { loadNunito } from "./fonts";
 import { lighter } from "./lighter";
 import { mobileDevice } from "../workers/deviceMemory";
@@ -218,7 +217,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   bubbleColours: "mode",
   rampFrom: DEFAULT_RAMP.from,
   rampTo: DEFAULT_RAMP.to,
-  uiScale: UI_SCALE.initial,
+  uiScale: 0.9,
   dayShown: "average",
   usUnits: false,
   currency: defaultCurrency(),
@@ -298,7 +297,7 @@ const { mobileIntercity: _mobileIntercity, lineLoad: _lineLoad, intercity: _inte
 if (sound === false) migratedDisplay.soundVolume = 0;
 // T-703: the size default changed, and settings stored before had saved the old one with
 // everything else, so it is dropped once
-if ((saved.v ?? 1) < UI_SCALE.since) delete migratedDisplay.uiScale;
+if ((saved.v ?? 1) < 3) delete migratedDisplay.uiScale;
 // T-727: the real network became a default (faint), and the old default (off) was stored
 if ((saved.v ?? 1) < 4) delete migratedDisplay.realNetwork;
 // T-3289: the checkbox became a choice of none, passenger or all; a stored true is passenger
@@ -317,7 +316,7 @@ if ((saved.v ?? 1) < 11) delete migratedDisplay.stationUse;
 // T-2346: lines side by side are on to start with; the old default (off) was stored, so it is dropped once
 if ((saved.v ?? 1) < 12) delete migratedDisplay.lineBands;
 // T-2860: the currency now starts from the browser's region; every earlier player has USD stored, chosen or not, so it is dropped once (a stored other currency stays)
-if ((saved.v ?? 1) < 14 && migratedDisplay.currency === "USD") delete migratedDisplay.currency;
+if (!isCurrency(migratedDisplay.currency) || ((saved.v ?? 1) < 14 && migratedDisplay.currency === "USD")) delete migratedDisplay.currency;
 // Terrain shading became the default (Anita, 2026-11-17); the old default (off) was stored, so it is dropped once
 if ((saved.v ?? 1) < 15) delete migratedDisplay.hillshade;
 // T-4138: zoom buttons went off by default on phones; the old default (on) was stored with everything else, so a phone's is dropped once
@@ -402,6 +401,8 @@ const modeShapes = Object.fromEntries(Object.entries(MODE_SHAPES).map(([m, s]) =
 // T-3329: Map detail is gone, High for everyone; a stored Low is dropped
 delete (migratedDisplay as Record<string, unknown>).lighterMap;
 export const display = signal<DisplaySettings>({ ...DEFAULT_DISPLAY, ...migratedDisplay, modeShapes, trackColour, ...(VIDEO ? VIDEO_DISPLAY : {}) });
+export const gameCurrency = signal<Currency | null>(null);
+export const shownCurrency = computed(() => gameCurrency.value ?? display.value.currency);
 /** T-7630: `intercityTrips` is only ever changed by the player. "Load without intercity trips" marks the game in this tab
  * instead (what memory is free depends on what else is open, so the browser's setting would go stale): the next game to
  * load here while the mark has no slot, then that slot's. */
@@ -445,10 +446,12 @@ export const coarseDemand = () => display.peek().coarseDemand;
 // bubbles read the setting and call this again before building, so the order of effects is moot
 effect(() => setBubbleColours(display.value.bubbleColours, display.value.rampFrom, display.value.rampTo));
 export const dockLayout = signal<DockLayout>({ dockW: saved.dock?.dockW ?? null, paneH: saved.dock?.paneH ?? null, paneW: saved.dock?.paneW ?? null, phoneH: saved.dock?.phoneH ?? null, splitW: saved.dock?.splitW ?? null });
-const colours = pageColours(saved);
-export const THEMES = colours.themes;
-export const theme = signal<Theme>(colours.theme);
-export const shade = signal<Shade>(colours.shade);
+export const THEMES: Theme[] = ["pink", "blue", "green"];
+// Keep theme choices saved before the colour names changed.
+const oldThemes: Record<string, Theme> = { cream: "pink", sky: "blue", matcha: "green" };
+const savedTheme = saved.theme || "";
+export const theme = signal<Theme>(THEMES.find((t) => t === (oldThemes[savedTheme] || savedTheme)) || "pink");
+export const shade = signal<Shade>(saved.shade === "dark" ? "dark" : "light");
 /** T-3249, T-3267: the shade the map's own ink is drawn in: the dark theme's over satellite imagery shown at half strength or more, the panels' own below it (a faded image reads as the theme's background) */
 export const SAT_INK_FLIP = 0.5;
 export const mapShade = computed<Shade>(() => (display.value.satellite && (shade.value === "dark" || display.value.basemapContrast >= SAT_INK_FLIP) ? "dark" : shade.value));
@@ -795,8 +798,6 @@ export function setDoubleTrack() {
     resetBuildWays();
   });
 }
-/** the count the browser remembers (`build.tracks`) */
-export const trackCountPicked = (): 1 | 2 | 4 => countPicked.value;
 /** T-3968: the Advanced row's track count, 1 to `MAX_TRACKS`: single, double, or More laying `n`. */
 export function setTrackCount(n: number) {
   if (n === 1) return void setSingleTrack(true);
@@ -904,7 +905,7 @@ effect(() => {
 /** T-247: the UI scale as a CSS variable; style.css zooms the panels and sizes the map's tags by it */
 export const uiScale = computed(() => {
   const s = Number(display.value.uiScale);
-  return Number.isFinite(s) ? Math.min(UI_SCALE.max, Math.max(UI_SCALE.min, s)) : 1;
+  return Number.isFinite(s) ? Math.min(UI_SCALES[UI_SCALES.length - 1], Math.max(UI_SCALES[0], s)) : 1;
 });
 effect(() => {
   document.documentElement.style.setProperty("--ui", String(uiScale.value));

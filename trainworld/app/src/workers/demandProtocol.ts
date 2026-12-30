@@ -89,10 +89,10 @@ export interface DemandNetwork {
   /** T-4632: a sandbox's border table (game/borderTable.ts `bordersJson`), which every market part is composed with;
    * absent where it is empty */
   borders?: string;
-  /** T-3740 (`DemandApi.set_fare_zones`): each station's fare zone code (game/fareZones.ts, the fare area's id), 0
+  /** T-3740 (`FareIn`): each station's fare zone code (game/fareZones.ts, the fare area's id), 0
    * for none; absent where none has one */
   fz?: Uint32Array;
-  /** T-3758 (`set_fare_zones`): per route node (as `hopKm`) 1 where its line pays the distance fare; absent with no
+  /** T-3758 (`FareIn`): per route node (as `hopKm`) 1 where its line pays the distance fare; absent with no
    * `fz` or none */
   fzDist?: Uint8Array;
   /** T-3758: per route node the fare zone codes of the stations its trains pass to the next stop without stopping,
@@ -101,9 +101,9 @@ export interface DemandNetwork {
   fzPass?: Uint32Array;
   /** km per route node: each line's forward stops then reverse stops, 0 at each end */
   hopKm: Float32Array;
-  /** T-1626 (`DemandApi.set_fare_mul`): each route node's fare multiplier, as `hopKm`; absent: all 1 */
+  /** T-1626 (`FareIn.mul`): each route node's fare multiplier, as `hopKm`; absent: all 1 */
   fareW?: Float32Array;
-  /** T-3578 (`DemandApi.set_base_mul`): each route node's line's own fare multiplier, which the base takes
+  /** T-3578 (`FareIn.base_mul`): each route node's line's own fare multiplier, which the base takes
    * too, as `hopKm`; absent: all 1 */
   baseW?: Float32Array;
   /** T-6525: per station (parallel to `stXY`), the stop's rate and base fare multiples (`cityFareScales`),
@@ -307,8 +307,6 @@ export type ToDemand =
       /** T-2045: the focus pool's solve of `only`: kept once solved, though its free flow was
        * estimated (no whole solve ever reuses it there), so its zone answers after the next solve */
       keep?: boolean;
-      /** Only the focus pool divides morning origins among workers to estimate every period. */
-      part?: [number, number];
       /** T-1862: a cluster keeps its result only on exactly the network it solved */
       exactKeep?: boolean;
       /** T-2624: no free-flow preview after the edit: every line has the stops the shown
@@ -355,7 +353,7 @@ export type ToDemand =
   | { kind: "rows"; id: number; key: string; place: number }
   /** T-1174, dev server only (`twDemand.client.debugPanic`): make this worker's WASM panic, `now`
    * or in the running solve's next step */
-  | { kind: "debugPanic"; when: "now" | "solve" | "stall"; oom?: boolean }
+  | { kind: "debugPanic"; when: "now" | "solve"; oom?: boolean }
   /** T-4696, T-3160: the world's attractions as typed columns (`init`'s `attractionsFollow`) */
   | { kind: "attractions"; rows: AttractionPoints }
   /** T-1205: the pool has shrunk: this worker's periods from now on (`init`'s `periods`, `groups`) */
@@ -373,7 +371,7 @@ export type ToDemand =
   /** the city's cells and zones (static; any worker) in world metres */
   | { kind: "cells"; id: number; city: CityId }
   | { kind: "travel"; id: number; city: CityId; version: number; round: number; request: TravelRequest | null; bare: boolean }
-  /** rail trips by subzone over this worker's periods (`DemandApi.sub_sums`) */
+  /** rail trips by subzone over this worker's periods (`DemandApi.sub_sums_day`) */
   | { kind: "subSums"; id: number; city: CityId; version: number; round: number }
   /** commuters a day per cell by mode from every worker's `subSums` added up (one worker) */
   | { kind: "cellModes"; id: number; city: CityId; version: number; round: number; sums: Float32Array }
@@ -645,7 +643,7 @@ export type FromDemand =
   /** `localHeld` (T-2188): a cluster here holds a period from a local solve no whole solve has replaced since;
    * `unitMs` (T-3373 B stage 8): measured pass ms per period for each unit this worker solved (-1 for periods not solved or not timed here) */
   | { kind: "done"; version: number; memBytes: number; heap?: Heap; clusters?: [number, number]; periods?: [number, number]; local?: CityId[]; localHeld?: boolean; unitMs?: Record<string, number[]> }
-  /** a worker's `sub_sums` for one city once all its periods have `round` (sent unasked, T-119);
+  /** a worker's `sub_sums_day` for one city once all its periods have `round` (sent unasked, T-119);
    * `local` (T-2532): an edit's local result's, which its whole solve's of the same round replace */
   | { kind: "sums"; version: number; round: number; city: CityId; mask: number; sums: Float32Array; everyday: Float32Array | null; day?: number; local?: true }
   | { kind: "cells"; id: number; city: CityId; xy: Float32Array; h3: BigUint64Array; zone: Uint32Array; zoneXY: Float32Array }

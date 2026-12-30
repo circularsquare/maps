@@ -15,8 +15,6 @@ function lookOf(line: number): AheadLook {
   return { running: st?.status === "running", type: st?.type };
 }
 
-let last: { hidden: Set<number>; pieces: number[]; stations: number } | null = null;
-
 /** setNetwork builds against its own points while renderer.net still holds the previous ones. */
 function draw(c: Composed, incoming?: NetworkBuffers) {
   const o = live.overlay;
@@ -36,18 +34,12 @@ function draw(c: Composed, incoming?: NetworkBuffers) {
     pieces.push(piece);
   }
   if (pieces.length) m.track = [...c.track, strokesFromRows(pieces)];
-  last = { hidden: m.hideEdges, pieces: pieces.map(p => p.row.id), stations: m.stations.length };
   // (a bus or ferry line has no strokes)
   for (const [l, edges] of c.lines) if (!stats?.[String(l)]?.bus) m.lines.set(l, { edges, look: lookOf(l) });
   o.renderer.setAhead(m, !incoming);
   o.invalidate();
 }
 setAheadSink(draw);
-
-/** T-4214 stage E, for checks: what the last drawing ahead hid of the drawn network and drew from the tools' map (edge ids) */
-export function aheadNow() {
-  return last && { ...last, hidden: [...last.hidden] };
-}
 
 // T-4170: every edit's guess at its click, from its op
 setOpGuess(editGuess);

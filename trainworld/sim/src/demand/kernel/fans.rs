@@ -1,4 +1,5 @@
 use super::*;
+use crate::demand::network::LineKind;
 
 // docs/demand-runtime.md "Ferry fans" (M129–M130).
 
@@ -32,19 +33,19 @@ pub struct FanCosts {
     pub col: Vec<bool>,
 }
 
-/// Whether route node `r`'s line is one of the `ferry` lines.
-fn on_ferry(g: &Graph, ferry: &[bool], r: usize) -> bool {
-    ferry.get(g.rn_line[r] as usize).copied().unwrap_or(false)
+/// Whether route node `r`'s line is a ferry.
+fn on_ferry(g: &Graph, kind: &[LineKind], r: usize) -> bool {
+    kind.get(g.rn_line[r] as usize) == Some(&LineKind::Ferry)
 }
 
 /// The stations `st` and every ferry's ports: a fan's trip goes to and from the ports, which can be in
 /// nobody's access list.
-pub fn with_ports(g: &Graph, ferry: &[bool], st: &[u32]) -> Places<'static> {
+pub fn with_ports(g: &Graph, kind: &[LineKind], st: &[u32]) -> Places<'static> {
     let mut marked = vec![false; g.n_st];
     for &a in st {
         marked[a as usize] = true;
     }
-    for r in (0..g.rn_line.len()).filter(|&r| on_ferry(g, ferry, r)) {
+    for r in (0..g.rn_line.len()).filter(|&r| on_ferry(g, kind, r)) {
         marked[g.rn_station[r] as usize] = true;
     }
     Places::of(&marked)
@@ -53,9 +54,9 @@ pub fn with_ports(g: &Graph, ferry: &[bool], st: &[u32]) -> Places<'static> {
 impl FanCosts {
     /// `pl`: `with_ports`. `searched`: whether the trips' own strategies are searched to a station. The trip explorer's
     /// `sk` also reaches the stations at its trip's end, and no fan rides to a port by those.
-    pub fn new(g: &Graph, p: &Params, sk: &Skims, ferry: &[bool], pl: &Places, searched: impl Fn(usize) -> bool) -> Option<FanCosts> {
+    pub fn new(g: &Graph, p: &Params, sk: &Skims, kind: &[LineKind], pl: &Places, searched: impl Fn(usize) -> bool) -> Option<FanCosts> {
         let (s, nr) = (g.n_st, g.rn_line.len());
-        let is_ferry = |r: usize| on_ferry(g, ferry, r);
+        let is_ferry = |r: usize| on_ferry(g, kind, r);
         let mut port_of = vec![NO_FAN; s];
         let mut ports: Vec<u32> = vec![];
         for r in (0..nr).filter(|&r| is_ferry(r)) {
@@ -245,8 +246,8 @@ pub struct CommuteFans {
 
 impl CommuteFans {
     /// `searched` as `FanCosts::new` has it.
-    pub fn new(g: &Graph, p: &Params, sk: &Skims, ferry: &[bool], pl: &Places, searched: impl Fn(usize) -> bool) -> Option<CommuteFans> {
-        let mut fc = FanCosts::new(g, p, sk, ferry, pl, &searched)?;
+    pub fn new(g: &Graph, p: &Params, sk: &Skims, kind: &[LineKind], pl: &Places, searched: impl Fn(usize) -> bool) -> Option<CommuteFans> {
+        let mut fc = FanCosts::new(g, p, sk, kind, pl, &searched)?;
         let s = pl.len();
         // the trip home rides the legs back, towards the port left and the home station: a pair
         // whose way back reaches a station no strategy was searched to goes the ordinary way

@@ -79,4 +79,15 @@ function assert(cond: unknown, msg: string): asserts cond {
   assert(tr.onState(60, "W0", "W1").length === 0, "clear drops queued early shares");
 }
 
+// 6. T-8352: money paid back is placed where it was spent, so its worlds change places, laid with a patch, at a state or with an early answer
+{
+  const tr = new ChargeShareTracker<string>();
+  const swapped = (r: { before: string | null; after: string } | null | undefined, msg: string) => assert(r?.before === "W1" && r.after === "W0", `${msg}: ${JSON.stringify(r)}`);
+  tr.noteApplied(50, 60, "W0", "W1");
+  swapped(tr.onEdited({ seq: 50, ok: true, charge: -20.1 }, 61, "W0", "W0"), "laid with a patch");
+  swapped(tr.onEdited({ seq: 51, ok: true, charge: -20.1 }, 62, "W0", "W1"), "at the state");
+  assert(tr.onEdited({ seq: 52, ok: true, charge: -20.1, early: true }, 63, "W0", "W0") === null, "early refund queued");
+  swapped(tr.onState(64, "W0", "W1")[0], "early");
+}
+
 console.log("clockShares.test.ts: all assertions passed");

@@ -323,7 +323,7 @@ arrival permits leaving. This preserves strategies and downstream-first order. N
 [Track and service](track-and-service.md#fares-and-the-ledgers) defines the curve, stop prices,
 fare zones, multiples and limits. Use actual track length in each direction. Average first and
 last stop scales for the base and adjacent stop scales for each stretch, using the nearest city
-outside all zones. Convert money at the pack country's weight (M66, `set_fare_weight`).
+outside all zones. Convert money at the pack country's weight (M66, `FareIn.weight`).
 National income has a floor of 2% of the US figure (`pipeline/world_field.py`, `floor_income`).
 
 **From route to station pair.** Search prices distance at the first slope, using the average
@@ -1172,14 +1172,12 @@ round bumps `demandAskTurn` so the graph and top bar hover ask again.
 
 **The focus pool** (`demandAside.ts`, `demandFocus.ts`). To spare memory, skip it on phones, tablets,
 devices reporting at most 4 GB and 32-bit browsers, or after an out-of-memory failure (`ranOut`).
-One worker solves all periods by default (`?focusWorkers=n` up to the main count). The first handles
+One worker solves all periods. It handles
 aux questions between populations. Before the network arrives only a cached viewed zone can need it for
 questions. Under the hold it can also solve an edit held behind the load. Once the hold ends,
 a viewed or selected zone needing figures can get its own solve. It runs like a rough solve (no market, the free-flow
 round from one period, with estimates), but through every round and
-the capacity fit, kept as solved (`solve.keep`). With several focus workers, each solves a share of the morning peak's
-origins and estimates the other periods from its part. The page adds the parts (`set_part`, `addParts`). Each worker
-then drops its part and solves its own periods (`periodsOfWorker`). The main pool goes on solving and opening meanwhile, so the zone
+the capacity fit, kept as solved (`solve.keep`). The main pool goes on solving and opening meanwhile, so the zone
 takes about its own time, however big the save (notes/T-2045.md). Each round shows as the zone's figures and its
 lines' (`onlyLines`): alone while nothing else is shown, else put in the shown result as a cluster solved ahead is,
 and the load's own estimates keep them wherever the focus solve is as far on or done (`withFocus`). Its last round
@@ -1188,7 +1186,7 @@ zones and markets open in the background. The card and clock still follow the ga
 
 **The city view's zone** (`focusTarget`). The pool solves the reached zone in view first, then a selected city that
 has no figures or only an estimate. Moving the view can supersede the current solve. Questions about a zone shown from
-the focus pool go to its workers (`ask`, `target`, `cellModes`). It holds at most three zones (`FOCUS_MAX_ZONES`),
+the focus pool go to its worker (`ask`, `target`, `cellModes`). It holds at most three zones (`FOCUS_MAX_ZONES`),
 oldest closed first. Figures survive eviction, and revisiting the zone reopens it for questions.
 
 **With a cached result shown**, only zones covered by the cache keep its figures. For those zones the pool answers

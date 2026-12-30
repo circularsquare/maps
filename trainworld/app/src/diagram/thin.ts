@@ -4,13 +4,14 @@
 // the drawn pill of each station it stops at, and fitted with runs at 0, 45 and 90 degrees between those stations. Runs
 // in the layout worker. Pure: no DOM.
 
-import { fitOcti, rounded } from "./borders";
+import { endsAt, fitOcti, joinStraight, rounded, segD } from "./borders";
+import { DIRS8, hyp } from "./fmath";
 import { simplifyLine } from "../map/geo";
 import type { DiagramGraph } from "./graph";
 import type { CarryMap } from "./sheetThin";
 import type { DiagramLayout } from "./layout";
 import { carryMap, hopPts, type Carry, type SheetLines } from "./sheetLines";
-import { STUB, stubEnd, type Drawing, type V } from "./draw";
+import { STUB, stubEnd, RADIUS_W, STROKE_SHARE, THIN, pillSize, railLeg, straightPieces, sampleBend, type Drawing, type V } from "./draw";
 import type { DiagramWater } from "./water";
 import { toCoast, waterGrid, waterPath, wetAt } from "./ferryWater";
 
@@ -37,9 +38,9 @@ export interface ThinDrawn {
   /** its path as commands (draw.ts `toPath`); the Path2D made on the page when first painted */
   cmds: Float64Array;
   path?: Path2D;
-  /** its fitted vertices, x, y pairs (picks) */
+  /** x, y pairs for picks */
   ribbon: Float64Array;
-  /** its stops that are not at a station drawn on the diagram, x, y pairs */
+  /** its stops outside station pills, x, y pairs */
   stops: Float64Array;
 }
 
@@ -227,6 +228,185 @@ export function railMap(lines: SheetLines, real: DiagramGraph): CarryMap {
 /** each carry's rail map, made with its first thin lines (a new layout is a new carry) */
 const railMaps = new WeakMap<Carry, CarryMap>();
 
+const LANE = 0.5 + (THIN.stopR + THIN.stopOutline) * STROKE_SHARE, MAX_SHIFT = 6;
+type Leg = { c: number; lo: number; hi: number };
+
+function railLegs(d: Drawing) {
+  const legs = Array.from({ length: 4 }, (): Leg[] => []);
+  d.lines.forEach((line, i) => {
+    if (line.bus || line.ferry) return;
+    const r = d.ribbons[i];
+    for (const [a, b] of straightPieces(line.cmds, r)) {
+      const leg = railLeg(r[2 * a], r[2 * a + 1], r[2 * b], r[2 * b + 1]);
+      legs[leg.axis].push(leg);
+    }
+  });
+  for (const row of legs) {
+    row.sort((a, b) => a.c - b.c || a.lo - b.lo);
+    let n = 0;
+    for (const leg of row) {
+      const last = row[n - 1];
+      if (last && last.c === leg.c && last.hi >= leg.lo) last.hi = Math.max(last.hi, leg.hi);
+      else row[n++] = leg;
+    }
+    row.length = n;
+  }
+  return legs;
+}
+
+// The connected strip containing the bus, in coordinates along and left of travel.
+function blocked(row: Leg[], bus: Leg & { dir: number }, pitch: number) {
+  const { c, dir } = bus;
+  const reach = (MAX_SHIFT + LANE) * pitch, gap = LANE * pitch;
+  let i = 0, end = row.length;
+  while (i < end) {
+    const mid = (i + end) >> 1;
+    if (row[mid].c < c - reach) i = mid + 1;
+    else end = mid;
+  }
+  let lo = Infinity, hi = -Infinity, shared = 0;
+  for (; i < row.length && row[i].c <= c + reach; i++) {
+    const leg = row[i], delta = leg.c - c;
+    const overlap = Math.min(leg.hi, bus.hi) - Math.max(leg.lo, bus.lo);
+    if (overlap <= pitch) continue;
+    if (delta - gap > hi) {
+      if (hi >= 0) break;
+      lo = delta - gap;
+    }
+    hi = delta + gap;
+    if (Math.abs(delta) < gap) shared = Math.max(shared, overlap);
+  }
+  if (!shared) return null;
+  const left = dir < 4 ? hi : -lo, right = dir < 4 ? -lo : hi;
+  const allowed = (shift: number) => Math.abs(shift) < shared && Math.abs(shift) <= MAX_SHIFT * pitch ? shift : 0;
+  const strip = { left: allowed(left), right: allowed(-right), diff: right - left };
+  return strip.left || strip.right ? strip : null;
+}
+
+function besideRail(fit: number[], legs: Leg[][], pitch: number) {
+  // Station cuts can split one straight run. Keep only actual turns for the offset joins.
+  const closed = endsAt(fit), points = joinStraight(fit, closed);
+  if (closed) points.push(points[0], points[1]);
+  const runs: { u: number; v: number; length: number; strip: ReturnType<typeof blocked>; shift: number }[] = [];
+  for (let i = 0; i + 3 < points.length; i += 2) {
+    const x = points[i], y = points[i + 1], dx = points[i + 2] - x, dy = points[i + 3] - y;
+    const bus = railLeg(x, y, points[i + 2], points[i + 3]), length = hyp(dx, dy);
+    // Subtracting the endpoints of a tiny fitted jog can lose its exact angle.
+    const [u, v] = DIRS8[bus.dir];
+    runs.push({ u, v, length, strip: blocked(legs[bus.axis], bus, pitch), shift: 0 });
+  }
+  const n = runs.length, index = (i: number) => closed ? (i + n) % n : i, run = (i: number) => runs[index(i)];
+  const turn = (i: number, prev = i - 1) => {
+    const p = run(prev), q = run(i);
+    return p && q ? p.u * q.v - p.v * q.u : 0;
+  };
+  // Each run owns its ends. At a reversal the parallel lines have no intersection and need both ends.
+  const offset = (i: number, last: 0 | 1): [number, number] => {
+    const k = 2 * index(i + last), r = run(i);
+    return [points[k] - r.v * r.shift, points[k + 1] + r.u * r.shift];
+  };
+  const meet = (i: number, j: number): [number, number] | null => {
+    const t = turn(j, i);
+    if (!t) return null;
+    const p = run(i), q = run(j), k = 2 * index(j), x = points[k], y = points[k + 1];
+    // A skipped span leaves the two offsets measured from different bends.
+    const h = 2 * index(i + 1), shift = p.shift + (points[h + 1] - y) * p.u - (points[h] - x) * p.v;
+    return [x + (shift * q.u - q.shift * p.u) / t, y + (shift * q.v - q.shift * p.v) / t];
+  };
+  // A collapsed jog can leave its intersection beyond the next bend. Only the ends of
+  // the surviving straight matter, both for detecting folds and for drawing the path.
+  type Span = { from: [number, number]; to: [number, number]; r: typeof runs[number]; first: number; last: number };
+  const folds = ({ from: [x, y], to: [xx, yy], r }: Span) => (xx - x) * r.u + (yy - y) * r.v < -1e-9;
+  const continues = (p: Span, q: Span) =>
+    p.r.u === q.r.u && p.r.v === q.r.v && endsAt(p.to, ...q.from);
+  const spans = (a: number, b: number) => {
+    const out: Span[] = [];
+    if (closed) b = Math.min(b, a + n - 1);
+    for (let i = a; i <= b; i++) {
+      const r = run(i);
+      if (!r) continue;
+      const from = meet(i - 1, i) ?? offset(i, 0), to = meet(i, i + 1) ?? offset(i, 1);
+      if (endsAt(from, ...to)) continue;
+      const prev = out.at(-1), next = { from, to, r, first: i, last: i };
+      if (prev && continues(prev, next)) prev.to = to, prev.last = i;
+      else out.push(next);
+    }
+    if (closed && b - a + 1 === n && out.length > 1 && continues(out[out.length - 1], out[0])) {
+      const tail = out.pop()!;
+      out[0].from = tail.from;
+      out[0].first = tail.first;
+    }
+    return out;
+  };
+  // Start a loop at a break so that a shared stretch can straddle the terminus.
+  const first = closed ? Math.max(0, runs.findIndex((r, i) => !turn(i) || (!r.strip && r.length > pitch))) : 0;
+  for (let a = first; a < first + n; a++) {
+    if (!run(a).strip) continue;
+    let b = a, diff = 0;
+    for (let j = a; j < first + n; j++) {
+      if (j > a && !turn(j)) break;
+      const { strip, length } = run(j);
+      if (strip) b = j, diff += strip.diff;
+      else if (length > pitch) break;
+    }
+    const approach = Math.sign(turn(a)) + Math.sign(turn(b + 1));
+    const from = 2 * index(a), to = 2 * index(b + 1), dx = points[to] - points[from], dy = points[to + 1] - points[from + 1];
+    const side = Math.abs(diff) > pitch / 2 ? Math.sign(diff) : approach || (dx > 0 || (!dx && dy > 0) ? -1 : 1);
+    const place = (sign: number) => {
+      let missed = 0;
+      for (let j = a; j <= b; j++) {
+        const r = run(j);
+        if (!r.strip) continue;
+        r.shift = sign > 0 ? r.strip.left : r.strip.right;
+        if (!r.shift) missed += r.length;
+      }
+      return missed;
+    };
+    const missed = place(side);
+    if (missed || spans(a - 1, b + 1).some(folds)) {
+      const other = place(-side);
+      if (other > missed || (other === missed && spans(a - 1, b + 1).some(folds))) place(side);
+    }
+    a = b;
+  }
+  if (!runs.some((r) => r.shift)) return;
+  const moved: number[] = [], incoming: number[] = [];
+  const add = ([x, y]: [number, number], shift: number) => {
+    if (endsAt(moved, x, y)) return;
+    moved.push(x, y);
+    incoming.push(shift);
+  };
+  // Keeping either intersection of a folded span can send the bus back across its own bend.
+  const path = spans(0, n - 1), kept = path.filter((s) => !folds(s));
+  if (!kept.length) return;
+  const last = kept[kept.length - 1], tail = path[path.length - 1];
+  if (kept.length < path.length) {
+    let prev = closed ? kept.at(-1) : undefined;
+    for (const s of kept) {
+      if (prev && !endsAt(prev.to, ...s.from)) {
+        const at = meet(prev.last, s.first);
+        if (at && !folds({ ...prev, to: at }) && !folds({ ...s, from: at })) prev.to = s.from = at;
+        else {
+          prev.to = offset(prev.last, 1);
+          s.from = offset(s.first, 0);
+        }
+      }
+      prev = s;
+    }
+    if (!closed && kept[0] !== path[0]) {
+      add(path[0].from, 0);
+      kept[0].from = offset(kept[0].first, 0);
+    }
+    if (!closed && last !== tail) last.to = offset(last.last, 1);
+  }
+  for (const { from, to, r } of kept) { add(from, 0); add(to, r.shift); }
+  if (!closed && last !== tail) add(tail.to, 0);
+  if (moved.length < 4) return;
+  if (closed && endsAt(moved)) incoming[0] = incoming[incoming.length - 1];
+  const radius = (k: number, sine: number) => sine * incoming[k] > 0 && sine * (incoming[k + 1] ?? 0) > 0 ? RADIUS_W * STROKE_SHARE * pitch : CORNER * pitch;
+  return { moved, closed, radius };
+}
+
 /** The lines `ins` drawn on a layout: `map` the carried map (pitches per graph metre place), `K` layout units a pitch. */
 export function thinLines(ins: readonly ThinIn[], map: CarryMap, K: number, layout: DiagramLayout, d: Drawing): ThinDrawn[] {
   const pillsOf = new Map<number, number[]>();
@@ -243,6 +423,7 @@ export function thinLines(ins: readonly ThinIn[], map: CarryMap, K: number, layo
     return [bx, by];
   };
   const pitch = d.pitch, out: ThinDrawn[] = [];
+  const legs = ins.some((l) => !l.ferry) ? railLegs(d) : null;
   for (const L of ins) {
     const route = L.route.length >= 4 ? L.route : L.stops;
     const ns = L.stops.length / 2;
@@ -326,16 +507,40 @@ export function thinLines(ins: readonly ThinIn[], map: CarryMap, K: number, layo
       if (L.stubA) { const s = stubEnd(V, 0, L.stubA, STUB * pitch); fit.unshift(s[0], s[1]); }
       if (L.stubB) { const s = stubEnd(V, 1, L.stubB, STUB * pitch); fit.push(s[0], s[1]); }
     }
-    const ribbon = Float64Array.from(fit), cmd: number[] = [];
-    rounded(ribbon, false, CORNER * pitch, cmd);
-    // the stops not at a station drawn here: on the fitted line, nearest their carried place
+    const shift = !L.ferry && legs ? besideRail(fit, legs, pitch) : undefined;
+    let ribbon = Float64Array.from(shift?.moved ?? fit);
+    const cmd: number[] = [];
+    rounded(ribbon, shift?.closed ?? false, shift?.radius ?? CORNER * pitch, cmd);
+    if (shift) {
+      // The wider inside bend may miss a pill even when its sharp vertex touches it.
+      const path: number[] = [];
+      for (let i = 0; i < cmd.length;) {
+        if (cmd[i] === 2) {
+          sampleBend(cmd[i - 2], cmd[i - 1], cmd[i + 1], cmd[i + 2], cmd[i + 3], cmd[i + 4], (x, y) => path.push(x, y));
+          i += 5;
+        } else {
+          path.push(cmd[i + 1], cmd[i + 2]);
+          i += 3;
+        }
+      }
+      ribbon = Float64Array.from(path);
+    }
     const stops: number[] = [], drawn = new Set(anchors.filter((a) => a[3]).map((a) => a[0]));
     for (let q = 0; q < ns; q++) {
       const v = stopV[q];
-      if (L.node[q] >= 0 || drawn.has(v)) continue;
+      const node = L.node[q];
+      if (node >= 0 ? !shift : drawn.has(v)) continue;
       // a port moved onto the coast sits where the way over the water starts
       const at = sea?.at.get(v), [i, t] = nearestOn(ribbon, at ? at[0] : X[v], at ? at[1] : Y[v], 0);
-      stops.push(ribbon[i] + (ribbon[i + 2] - ribbon[i]) * t, ribbon[i + 1] + (ribbon[i + 3] - ribbon[i + 1]) * t);
+      const x = ribbon[i] + (ribbon[i + 2] - ribbon[i]) * t, y = ribbon[i + 1] + (ribbon[i + 3] - ribbon[i + 1]) * t;
+      if (node >= 0) {
+        const [r, outline] = pillSize(d, node);
+        if (pillsOf.get(node)?.some((j) => {
+          const [ax, ay, bx, by, extra] = d.pills[j];
+          return segD(x, y, ax, ay, bx, by) <= r + outline + extra + THIN.w * d.stroke / 2;
+        })) continue;
+      }
+      stops.push(x, y);
     }
     out.push({ id: L.id, colour: L.colour, ferry: L.ferry, cmds: Float64Array.from(cmd), ribbon, stops: Float64Array.from(stops) });
   }

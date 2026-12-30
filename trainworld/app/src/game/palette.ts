@@ -91,11 +91,6 @@ export const crowdRgb = (load: number, out: number[]) => rampRgb(CROWD_STOPS, lo
 /** Station rings and names on the map. */
 export const NET_INK = "#2b2b2b";
 
-/** A platform's edges inside its station box (T-236, Anita: "show the actual platforms as like
- * little blue lines"), on the map and in the complex map. A periwinkle: CIEDE2000 15 from the line
- * blue and the light blue (the palette's blues leave no room for more), 38 from white. */
-export const PLATFORM_BLUE = "#8085f0";
-
 /**
  * How commuters travel (T-097, Anita: red car, blue train, green walk):
  * the commuter bubbles and the mode-split bar in the top bar use these, whatever the
@@ -380,9 +375,9 @@ export const MODE_ICON_COLOURS = {
   intercity: "#5c62c6",
   hsr: "#44519d",
   tram: "#469bcb",
-  monorail: "#2f9a8f",
+  monorail: "#4db9ad",
   rubberTyred: "#2d7f96",
-  maglev: "#7481d6",
+  maglev: "#8b79d0",
   cable: "#b15994",
   bus: "#7c55b0",
   brt: "#9158ad",

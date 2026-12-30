@@ -127,6 +127,12 @@ keeps what it had and earns no more.
   alone (hover, for the busiest station or line, which). Then, after a gap, the firsts, earned ones first and the rest after them, each
   group in the list's order: a gold medal once earned, else an outline in its place, the name, the day at the right; one not earned is
   muted with its rule in the hover, an earned one's hover says what earned it and when.
+- **Region goals** opens from the map button beside the title. Each region has a colour for its highest
+  transit share goal in this game, or one for no goal yet. A sandbox contributes none. Include other games
+  starts off and appears only when another eligible game saved in this browser has a goal. Tick it for the
+  best across games, with the same exclusions as pale medals. Hover or tap for the name and best goal.
+  A dot marks a region until its outline loads or while it spans less than four pixels. Drag to pan and
+  use the wheel or pinch to zoom. Reopening starts at the whole world.
 - **The toast**: at the map's bottom left, above the tool notes (`#tools`): the step's medal (the highest tier's, or gold for a first;
   the folded one the accent's medal icon), the name in bold, one muted line of what was reached. Held 10 s (the pointer over it holds
   it), then a fade, in real seconds. Up to three stacked, newest at the bottom, the next shown at least 1 s after the
@@ -401,8 +407,7 @@ then removed from the address bar; other URL parameters are untouched.
   are then tied to no account). Saving or removing the recovery email and deleting ask for the current password, and a
   Google account deletes through Google's button instead.
 - **Signing out** signs out at once; the account's games stay in the browser,
-  tied to it, and sync again at the next sign-in. The "Remove games" choice (`signOutRemoving` in
-  `game/accountGames.ts`) is no longer offered (Anita, 2026-10-30).
+  tied to it, and sync again at the next sign-in.
 - **The sign-in question**: signing in, or a load already signed in, with slots tied to no
   account (made signed out, never answered) opens the account panel on a question whether to add them, with Add (lit) and Don't add;
   Don't add asks once more, saying games kept only in this browser are lost if its storage is
@@ -421,7 +426,8 @@ then removed from the address bar; other URL parameters are untouched.
 - **Modded games** (`game/modded.ts`): a game played in a page that is not the published game is marked
   modded in its save (`modded`: the reasons, never removed) and never ranks: the page sends the server's latch once
   (`{mode: "sandbox", modded: true}`, even with no figures sent before, so an older build can't list it either).
-  **Load a mod** in New game previews a local [settings file](modding.md). Starting marks just that game
+  **Load a mod** (the puzzle piece beside Settings on the main menu or after Back in a running game's New game sheet)
+  opens New game with a preview of a local [settings file](modding.md). Starting marks just that game
   and its copies. The active card in Saved games lists the reasons, including in a sandbox.
   The page itself is marked when a mod calls `trainsworld.markModded("<name>")` (always defined; the page's own mark goes on every
   game it plays after, the open one and any loaded or started), when the page is served from a site other than
@@ -766,9 +772,7 @@ notes/T-3817.md]
   cross, as a complex's do), and one train a line, a white pill, running with stops (the two dots and
   the t's bar are bare lines, no stations or train), drawn by the game's own
   network renderer at zoom 15 in a canvas of its own straight over the map, scaled to the screen; the
-  menu's dialog is named "trainsworld". The trains are the only motion. `?logo=0` leaves the logo out, as does a browser that refused the
-  graphics before ([ui-panels.md](ui-panels.md#loading) "Loading"): the card is
-  then headed with a welcome and only city, town and village names are hidden.
+  menu's dialog is named "trainsworld". The trains are the only motion.
 - **Foot**: one line at the bottom left, on the menu and
   the new game sheet alike, muted: the build, About this game, Submit feedback (opens the feedback form, as
   in Settings), the language picker (the Settings row's globe and select; here only, so a new player who lands on

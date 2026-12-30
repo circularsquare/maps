@@ -1,12 +1,29 @@
 {
   "what": "T-3225: the real networks built with no hand work from noritetsu's OSM extract (pipeline/realauto.py). Cities picked by annual metro ridership, the biggest 30 with a city pack that are not hand-made, from Wikipedia's List of metro systems (fetched 2026-11-11; the figure for each city is the sum of its metro systems in that table, millions a year, the table's own year). Tehran (820M) was skipped: Iran has no city packs. 'ship': false keeps a built city off the new game sheet; 'left' says which side its network keeps to (true is left), over the side measured from its tracks (realauto.running_side). 'tracks': true adds the lines OSM maps only as track (pipeline/realtracks.py, T-3935); `realauto.py tracklines` lists what it would add for any city.",
   "tph": {
-    "what": "T-8101: trains an hour each way at peak, midday and in the first hour, by network and route ref or name. Taiwan keeps the planned rates on Hsinchu - Keelung pending timetable review. Melbourne's two peak figures are rough (sources: notes/T-8101-plan.md).",
-    "tw": {"Hsinchu - Keelung": [5, 4, 0.5]},
+    "what": "T-8101: trains an hour each way at peak, midday and in the first hour, by network and route ref or name. Taiwan counts local and rapid local trains together. Its high_speed row covers all patterns (notes/T-8215.md). Melbourne's two peak figures are rough (sources: notes/T-8101-plan.md).",
+    "tw": {
+      "high_speed": [5, 3, 0],
+      "Hsinchu - Keelung": [2.4, 1.1, 0.5],
+      "Badu - Jingtong": [1, 0.25, 0.17],
+      "Changhua - Checheng": [0.64, 0.25, 0.17],
+      "Western Trunk Line (south)": [1.21, 0.25, 0.17],
+      "Western Trunk Line (north)": [3.21, 2.75, 0.5],
+      "Taitung Line": [0.5, 0.25, 0],
+      "South-link Line": [0.25, 0, 0],
+      "Yilan Line": [1.5, 1.25, 0.17],
+      "West Coast Line": [1.14, 0.75, 0.33],
+      "Taichung Line": [1.14, 0.5, 0.33],
+      "North-link Line": [0.71, 0.5, 0.17],
+      "Pingtung Line": [1, 0.5, 0],
+      "Shalun Line": [2.14, 1.75, 0],
+      "Shen'ao Line": [0.57, 0, 0],
+      "Chengzhui Line": [0.86, 0.5, 0]
+    },
     "mel": {"FKN": [10, 6, 3], "BEG": [6, 2, 1]}
   },
   "cities": [
-    {"id": "tw", "name": "Taiwan", "country": "TW", "start": "tai", "left": true},
+    {"id": "tw", "name": "Taiwan", "country": "TW", "start": "tai", "left": true, "ship": true},
     {"id": "sha", "name": "Shanghai", "riders_m": 3774, "ship": true},
     {"id": "bei", "name": "Beijing", "riders_m": 3621, "ship": true},
     {"id": "gua", "name": "Guangzhou", "riders_m": 3255, "ship": true},
@@ -41,6 +58,26 @@
     {"id": "fuk", "name": "Fukuoka", "ship": true, "left": true},
     {"id": "spk", "name": "Sapporo", "ship": true, "left": true},
     {"id": "hij", "name": "Hiroshima", "ship": true, "left": true},
-    {"id": "mel", "name": "Melbourne", "ship": true, "left": true}
+    {"id": "mel", "name": "Melbourne", "ship": true, "left": true},
+    {"id": "kun", "name": "Kunming", "ship": true},
+    {"id": "kao", "name": "Kaohsiung", "ship": true},
+    {"id": "nin", "name": "Ningbo", "ship": true},
+    {"id": "kua", "name": "Kuala Lumpur", "ship": true},
+    {"id": "dua", "name": "Dubai", "ship": true},
+    {"id": "riy", "name": "Riyadh", "ship": true},
+    {"id": "tas", "name": "Tashkent", "ship": true},
+    {"id": "bar", "name": "Barcelona", "ship": true},
+    {"id": "wdc", "name": "Washington, DC", "ship": true},
+    {"id": "mon", "name": "Montreal", "ship": true},
+    {"id": "cic", "name": "Chicago", "ship": true},
+    {"id": "bus", "name": "Busan", "ship": true},
+    {"id": "mum", "name": "Mumbai", "ship": true},
+    {"id": "ben", "name": "Bengaluru", "ship": true},
+    {"id": "rom", "name": "Rome", "ship": true},
+    {"id": "lis", "name": "Lisbon", "ship": true},
+    {"id": "sto", "name": "Stockholm", "ship": true},
+    {"id": "bru", "name": "Brussels", "ship": true},
+    {"id": "rio", "name": "Rio de Janeiro", "ship": true},
+    {"id": "bue", "name": "Buenos Aires", "ship": true}
   ]
 }

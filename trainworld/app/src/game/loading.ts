@@ -120,7 +120,7 @@ export function loadingHeld(): boolean {
 /** True while the loading card is up in the middle of the map (T-180, T-4346). The card stands in only for the load's own
  * news (its stage, bar and time left); everything else is said with it up too. */
 export function loadingCardShown(): boolean {
-  return loadingHeld() && !cardDismissed.value && !quietLoad.value;
+  return gameLoadSeq.value > 0 && loadingHeld() && !cardDismissed.value && !quietLoad.value;
 }
 
 /** T-1051: the game in hand has been loaded and its first demand is in (the moment the clock is let go,
@@ -576,8 +576,7 @@ export const lastAlive = () => aliveAt;
 let stepAt = performance.now();
 export const markStep = () => { stepAt = performance.now(); };
 export const lastStep = () => stepAt;
-/** (`?stallMs=N` sets it, for checks) */
-export const STALL_MS = Number(typeof location === "undefined" ? 0 : new URLSearchParams(location.search).get("stallMs")) || 90_000;
+export const STALL_MS = 90_000;
 /** T-2524: what each zone of `zoneLoads` is waiting on (the stage, game/loadBar.ts `STAGE_TEXT`) and the time
  * still expected, ms, as of `at` (performance.now()); null while there is no estimate */
 export interface ZoneStep { step: string; leftMs: number | null; at: number }

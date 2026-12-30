@@ -204,7 +204,7 @@ pub(super) struct FileHeld {
     /// the keys of the world and drives given
     pub(super) world: u64,
     pub(super) drives: u64,
-    /// (kept once used, for a composition after `forget_corridors`; dropped once refused)
+    /// (kept once used, for a composition after a border table change; dropped once refused)
     pub(super) file: std::cell::RefCell<Option<Rc<CorridorFile>>>,
     pub(super) state: Cell<u32>,
 }
@@ -260,7 +260,7 @@ impl MarketPacks {
         }
         let borders = BorderIn::default();
         let b = Built { zones: vec![], rule: w.rule, out: Some(w.frame), places: w.places, rows: w.rows, world: true, closed: false, drives: self.drives.clone(), attractions: vec![], borders };
-        let api = IntercityApi::on(Rc::new(build_for(b, None, None, None)?));
+        let api = IntercityApi::on(Rc::new(build_for(b, None, None, None, self.by_place.as_deref())?));
         let m = &*api.m;
         if !m.apart().cross.is_empty() || !m.apart().own.is_empty() {
             return Err("zones on two lands with no zone open".into());

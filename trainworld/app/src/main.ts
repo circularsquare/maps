@@ -9,6 +9,7 @@
 
 // T-4126: before anything reads storage
 import "./game/trackStorage";
+import "./ui/loading-card.css";
 import "./ui/style.css";
 import "./ui/style-inspector.css";
 import "./ui/style-main.css";
@@ -21,15 +22,12 @@ import "./i18n/parastoo.css";
 import { computed, effect } from "@preact/signals";
 import { MapMouseEvent } from "maplibre-gl";
 import { Fragment, h, render } from "preact";
-import { today } from "./game/today";
 import { clock, startClock } from "./game/clock";
-import { getWorldFrame, HOME_CITY } from "./game/cities";
+import { HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
-import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, dismissAsk, display, lineDraft, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, playerPick, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, typesPromptPending, viaTap, VIDEO } from "./game/ui";
+import { ask, buildLevel, dismissAsk, display, lineDraft, stopRowAdd, isBuildTool, loopTap, mapShade, offeredLevel, playerPick, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
-import { BAY_STRIDE } from "./map/terminalBays";
 import { hot, onHot } from "./map/hovered";
 import { cancelLink, linkHolds, linkPicked, linkTarget, linking } from "./game/links";
 import { ACTION_KEYS, DEMAND_KEY, levelBumpOfKeyCode, levelOfKeyCode, pickTool, TAB_KEYS, TOOL_KEYS, MAP_KEYS } from "./ui/toolKeys";
@@ -37,9 +35,9 @@ import { addAllPassedSelected, constructBlueprints, constructPick, newLineKey, t
 import { hideUiKey } from "./ui/hideUi";
 import { helpKey } from "./ui/HelpPanel";
 import { followCapsLock, keyIsTheirs, releaseSelectsAfterMousePick } from "./game/keys";
-import { edit, linesById, noticeLog, stationsById, stopsQueued, world } from "./game/world";
+import { linesById, stationsById, world } from "./game/world";
 import "./map/aheadShow"; // T-4145: draws the edits waiting to show (game/pending.ts)
-import { anyPending, pendingTaken, pendingVersion } from "./game/pending";
+import { pendingTaken } from "./game/pending";
 import { drawnEdgesOf } from "./map/lineAhead";
 import type { NetworkBuffers } from "./map/networkTypes";
 import { buildMovePlanDraw } from "./map/movePlan";
@@ -49,10 +47,7 @@ import { lineModesOff, MODE_BIT, setBlueprintsHidden, setHidden } from "./map/vi
 import { removeThing, setTrackHider } from "./game/remove";
 import { redo, undo } from "./game/fareUndo";
 import { followTrack } from "./game/trackZones";
-import { baseTrips, incomeByDay, lastSaved, moneyState } from "./game/money";
-import { lineRunFactor } from "./game/regionMoney";
 import { stretchMoney } from "./game/stretchMoney";
-import { faresOf } from "./game/fareCurve";
 import { hoverPath } from "./map/lineToolAhead";
 import { live } from "./map/live";
 import { answer, offsets, watchReach } from "./map/trackReach";
@@ -66,15 +61,12 @@ import { startCityBoundaries } from "./map/cityBoundaries";
 import { startZoneLoading } from "./map/zoneLoading";
 import { startRealmOverlay } from "./map/realmOverlay";
 import { startShade } from "./map/shadeLayer";
-import { openedZones } from "./game/openedZones";
 import { startZoneFocus } from "./map/zoneFocus";
 import { StationLabels } from "./map/stationLabels";
-import { phaseAt, profileV, stationIndexOf, tripAt } from "./map/networkEval";
+import { stationIndexOf } from "./map/networkEval";
 import { cityOverview } from "./map/intercityView";
 import { msaaHere, Overlay } from "./map/overlay";
-import { slotLines } from "./map/trackStrokes";
-import { pointAlong } from "./map/stationSnap";
-import { badgeAt, cacheableHover, carryGrids, hoverOnly, pick, SLOP_PX, trackAt } from "./map/pick";
+import { badgeAt, carryGrids, hoverOnly, pick } from "./map/pick";
 import { directionClick, directionTargetAt } from "./map/directionClicks";
 import { floorAt } from "./map/buildingFloors";
 import { carryEdgeGrid } from "./map/snapIndex";
@@ -105,7 +97,7 @@ import { holdTouchPan } from "./map/dragDraw";
 import { PencilTool } from "./map/pencilTool";
 import { FareZoneTool } from "./map/fareZoneTool";
 import { barPick, bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
-import { clickTracks, narrowsAt, trackUnder, usedAcross } from "./map/trackPick";
+import { clickTracks, narrowsAt, usedAcross } from "./map/trackPick";
 import { setTrackCheck } from "./game/achievements";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
@@ -122,22 +114,19 @@ import { placeTravelPin } from "./map/travelTime";
 import { startRestList } from "./map/hoverRest";
 import { startOverChrome } from "./map/overChrome";
 import { startStationLife } from "./map/stationLife";
-import { playBuild, soundLog, startBuildSounds } from "./map/buildSound";
+import { playBuild, startBuildSounds } from "./map/buildSound";
 import { openings, startOpeningDay } from "./game/openingDay";
 import { startLineFigures } from "./game/lineFigures";
 import { startEditNote } from "./game/editNote";
 import { startBorderMults } from "./game/borderMults";
 import { fifths, type Selection } from "./game/types";
-import { anchor, kAtY, toLngLat, toLocal } from "./map/geo";
-import { Debug, perfText } from "./ui/Debug";
 import { Dock } from "./ui/Dock";
 import { ToolNotes } from "./ui/ToolNotes";
 import { DemandStopped } from "./ui/DemandStopped";
 import { NewVersion } from "./ui/NewVersion";
 import { FiguresStopped } from "./ui/FiguresStopped";
-import { figuresPeaks, figuresStopped, figuresWhy, watchFigures } from "./game/figuresStopped";
+import { watchFigures } from "./game/figuresStopped";
 import { ModelStopped } from "./ui/ModelStopped";
-import { invariantRows } from "./game/runtimeInvariants";
 import { lighter } from "./game/lighter";
 import { openLighter, retryDiedLoad, retryLoadsInPage } from "./game/oomRetry";
 import { demandUpdating, solving } from "./game/demand";
@@ -155,29 +144,28 @@ import { guideNewGame } from "./game/guide";
 import { mountKeepDot } from "./ui/KeepDot";
 import { startTips } from "./ui/tip";
 import { startModded } from "./game/modded";
-import { setupDone, startLoadingGate } from "./ui/LoadingScreen";
+import { finishPageStart, setupDone, startLoadingGate } from "./ui/LoadingScreen";
 import { afterPaint } from "./game/busy";
-import { choosing, lastLoadDied, loadCannotFinish, loadFailure, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startup, startWithoutTrips, waitKey } from "./game/loading";
+import { choosing, lastLoadDied, loadCannotFinish, loadFailure, loadGraphicsGone, loadNoSimd, loadNoWebgl2, noteLoad, onGraphicsGone, onGraphicsLoss, startGameWait, startWithoutTrips, waitKey } from "./game/loading";
 import { webgl2State } from "./map/webgl2";
 import { hasWasmSimd } from "./map/wasmSimd";
 import { outOfMemoryText, refusedWhy } from "./game/loadText";
 import { startSaveSafety } from "./game/saveSafety";
-import { choiceFromUrl, showStartMenu, START_LOGO, worldCover } from "./ui/StartMenu";
+import { choiceFromUrl, showStartMenu, worldCover } from "./ui/StartMenu";
 import { viewStart } from "./ui/locate";
 import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
-import { ClockClient, clockWorkerStatus, manageSaveSlot, onLinesNumbered, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, stayInSlot } from "./workers/clockClient";
+import { ClockClient, manageSaveSlot, onLinesNumbered, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, onTrackAhead, retryGround, saveSlotsState, saveThen, stayInSlot } from "./workers/clockClient";
 import { openingFrom, switchNow, type GameChoice } from "./workers/clockSaves";
 import { setStartFiles } from "./workers/startFiles";
 import { askWorkerFiles, clockTookMs, scriptAgain } from "./workers/workerWarm";
 import type { FileFailed } from "./workers/wholeFiles";
 import { language, t } from "./i18n";
 import { demandQuietWhat, demandStuckSince, linesNumbered, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
-import { startDemandViews, viewStats } from "./map/demandViews";
+import { startDemandViews } from "./map/demandViews";
 import { startTripView } from "./map/tripView";
 import { modeColours } from "./game/palette";
 import { runningLine, setClockDiagnosis } from "./game/diagnostics";
-import { PROFILES, metaAt, phaseCount, phaseFirst } from "./map/profiles";
 
 // The mode colours are the network's, not the theme's (T-084): the top bar's split uses them. They
 // follow the bubble scheme (T-833).
@@ -262,10 +250,16 @@ const filesThenPool = async (startPool: (() => void) | null): Promise<string | n
 // T-5327: a game named by the address shows its loading card, the bunny moving, before the rest of the setup (the map,
 // the overlay and the panels hold the page another half second); waited for before the demand pool and the clock
 // worker start, so they still find the page set up as they always have
-if (urlChoice) await new Promise<void>((done) => afterPaint(done));
 const startLoad = (choice: GameChoice) => {
-  startMarket(choice.slot);
   startGameWait(waitKey(choice), choice);
+  finishPageStart();
+};
+if (urlChoice) {
+  startLoad(urlChoice);
+  await new Promise<void>((done) => afterPaint(done));
+}
+const startFiles = (choice: GameChoice) => {
+  startMarket(choice.slot);
   // T-3851: a game opened without calculating trips starts no demand pool at all
   if (choice.noTrips) startWithoutTrips();
   const filesIn = filesThenPool(choice.noTrips ? null : () => startDemand(HOME_CITY, !!choice.newGame && !choice.game?.real));
@@ -280,7 +274,7 @@ const startLoad = (choice: GameChoice) => {
     clockTookMs,
   });
 };
-if (urlChoice) startLoad(urlChoice);
+if (urlChoice) startFiles(urlChoice);
 
 // ---- map and overlay ----
 // T-927: the menu's class goes on before the map is made, so the map is sized without the dock
@@ -515,7 +509,6 @@ client.onState = (s) => {
     put();
   }
 };
-if (DEBUG) (window as any).twViews = { stats: viewStats, overlay: views.overlay, hover: views.hover, click: views.click };
 client.onTrips = (epoch, version, trips, board, ends, nexts, bays) => {
   renderer.setTrips(epoch, version, trips, board, ends, nexts, bays);
   overlay.invalidate();
@@ -593,17 +586,11 @@ const buildAbove = (x: number, y: number) => isBuildTool(tool.peek()) && (tools.
 // picked over a demand bubble drawn above it, for clicks and hovers alike; a bubble keeps its wider
 // reach (MIN_PICK_PX, bubblePad) only where none of those is near; so is a badge, a bus stop or a junction's mark (T-6167)
 const NET_FIRST = new Set(["line", "station", "train"]);
-let netFirstAt = { x: NaN, y: NaN, t: 0, hit: false };
 const netFirst = (x: number, y: number) => {
   if (tool.peek() !== "select" || linking.peek() !== null) return false;
   // T-1550: with the zone bubbles drawn (zoom 8.5 and below, `OVERVIEW_ZOOM`) the lines are a few pixels across them and a bubble is the target
   if (cityOverview.peek()) return false;
-  // a pointer move asks this several times (the tag, the cursor, the track tag): one pick serves them
-  const t = performance.now();
-  if (cacheableHover() && netFirstAt.x === x && netFirstAt.y === y && t - netFirstAt.t < 8) return netFirstAt.hit;
-  const hit = NET_FIRST.has(pick(overlay, x, y, display.peek().trains && !onMark(x, y))?.kind ?? "") || !!badgeAt(overlay, x, y);
-  if (cacheableHover()) netFirstAt = { x, y, t, hit };
-  return hit;
+  return NET_FIRST.has(pick(overlay, x, y, display.peek().trains && !onMark(x, y))?.kind ?? "") || !!badgeAt(overlay, x, y);
 };
 hoverAbove.at = (x, y) => onMark(x, y) || !!routeMarks.hoverAt(x, y) || buildAbove(x, y) || netFirst(x, y) || !!prevAbove?.(x, y);
 effect(() => {
@@ -722,11 +709,9 @@ startOverChrome(map); // T-4009
 startRestList(map, overlay, (x, y) => demandClick?.(x, y, false, true));
 // T-686: from the platforms' zoom, chimes, pops and faces as trains let riders off and on
 const stationLife = startStationLife(map, overlay, (notes) => client.post({ kind: "lineNotes", notes }));
-if (DEBUG) (window as any).twLife = stationLife;
 startBuildSounds(); // T-1282: placing and constructing blueprint
 map.on("load", () => {
-  // T-974: no city names behind the start menu; T-1567: no names at all behind its logo
-  effect(() => setBasemapLabels(map, display.value.basemapLabels && !(choosing.value && START_LOGO), choosing.value));
+  effect(() => setBasemapLabels(map, display.value.basemapLabels && !choosing.value));
   effect(() => setBasemapLanguage(map, language.value)); // T-2586
   const contrast = computed(() => display.value.basemapContrast);
   effect(() => { shade.value; setBasemapShade(map, mapShade.value, contrast.value); });
@@ -889,7 +874,7 @@ for (const k of ["keydown", "keyup"] as const) window.addEventListener(k, (e) =>
 }, true);
 window.addEventListener("blur", () => modifierMove());
 document.addEventListener("mouseleave", () => modifierMove());
-const hoverMap = (e: MapMouseEvent) => hoverOnly(() => {
+const hoverMap = (e: MapMouseEvent, move?: Event) => hoverOnly(() => {
   if (e.originalEvent.buttons) return; // dragging the map: no hover
   if (touchInput.peek()) return; // the mouse events a browser makes of a tap (T-1260)
   tools.hoverMouse = e.originalEvent;
@@ -926,8 +911,8 @@ const hoverMap = (e: MapMouseEvent) => hoverOnly(() => {
   const cur = linking.peek() !== null ? (linkTarget(pick(overlay, e.point.x, e.point.y, false)?.kind) ? "pointer" : "crosshair") : nodeDrag.hit(e.point.x, e.point.y) ? "grab" : demandHover?.(e.point.x, e.point.y) ? "pointer" : pick(overlay, e.point.x, e.point.y, display.peek().trains) ? "pointer" : "";
   // (written only when it changes: a style write each mouse move costs a restyle)
   if (map.getCanvas().style.cursor !== cur) map.getCanvas().style.cursor = cur;
-});
-map.on("mousemove", hoverMap);
+}, move);
+map.on("mousemove", (e) => hoverMap(e, e.originalEvent));
 // The focused control's own keys stay with it: all of them in a text field, the arrows, Enter and
 // Space in a select (game/keys.ts, T-183, the same rule as the search box's "/").
 releaseSelectsAfterMousePick();
@@ -1168,6 +1153,7 @@ if (!urlChoice && !lastDied) {
       if (choice.game) viewStart(choice.game.start, !choice.game.real);
       else if (!choice.newGame) client.fitNextGame(); // T-895: a saved game opens on its network
       startLoad(choice);
+      startFiles(choice);
       pauseNewGame(choice.newGame);
       guideNewGame(!!choice.newGame);
       client.start(choice);
@@ -1177,174 +1163,9 @@ if (!urlChoice && !lastDied) {
   });
 }
 
-// ---- ?debug=1: readout and probes ----
 if (DEBUG) {
-  render(h(Debug, null), document.getElementById("debug-root")!);
-  let mapMs = 0, mapN = 0, lastMapFrames = 0, lastAt = performance.now();
-  // MapLibre has no public frame-start hook; this wraps the internal `_render`, and the readout
-  // says "idle" if a release renames it.
-  const internal = map as unknown as { _render?: (ts: number) => unknown };
-  if (typeof internal._render === "function") {
-    const orig = internal._render.bind(map);
-    internal._render = (ts: number) => {
-      const a = performance.now();
-      const r = orig(ts);
-      mapMs += performance.now() - a;
-      mapN++;
-      return r;
-    };
-  }
-  setInterval(() => {
-    const now = performance.now();
-    const gap = overlay.frameGap.avg();
-    const mapPerS = ((overlay.mapFrames - lastMapFrames) * 1000) / (now - lastAt);
-    lastMapFrames = overlay.mapFrames;
-    lastAt = now;
-    const { hide, back, jump } = renderer.guard.steadyCounts;
-    perfText.value = [
-      `${renderer.tripCount.toLocaleString()} trips this hour`, // i18n-ignore
-      `Steady ${hide} hidden, ${back} back, ${jump} jumps`, // i18n-ignore
-      `Draw   ${overlay.drawMs.avg().toFixed(3)} ms avg, ${overlay.drawMs.max().toFixed(2)} max`, // i18n-ignore
-      `Map    ${mapN ? (mapMs / mapN).toFixed(2) + " ms, " + mapPerS.toFixed(0) + " frames/s" : "idle"}`, // i18n-ignore
-      `GPU    ${renderer.gpuMs === null ? "no timer" : renderer.gpuMs.toFixed(2) + " ms"}`, // i18n-ignore
-      `Frame  ${gap ? gap.toFixed(1) + " ms, worst " + overlay.frameGap.max().toFixed(0) + " ms" : "idle"}`, // i18n-ignore
-      `Clock  ${clock.ticking ? clock.rate() + "x" : "stopped"}, epoch ${renderer.epoch}, ${renderer.rebases} re-bases`, // i18n-ignore
-      `Worker ${clockWorkerStatus.value}`, // i18n-ignore
-    ].join("\n");
-    mapMs = mapN = 0;
-  }, 250);
-
-  // T-015 lag probe: after each frame, the offset between the basemap's camera and the overlay's.
-  const lag = { on: false, samples: [] as number[] };
-  const lagFrame = () => {
-    if (!lag.on) return;
-    const ch = new MessageChannel();
-    ch.port1.onmessage = () => {
-      const a = overlay.camMatrix, b = overlay.lastDrawnMatrix;
-      if (a && b) {
-        const c = map.getCenter();
-        const px = (m: ArrayLike<number>) => {
-          const x = (c.lng + 180) / 360, s = Math.sin((c.lat * Math.PI) / 180);
-          const y = 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
-          const w = m[3] * x + m[7] * y + m[15];
-          return [(m[0] * x + m[4] * y + m[12]) / w, (m[1] * x + m[5] * y + m[13]) / w];
-        };
-        const [ax, ay] = px(a), [bx, by] = px(b);
-        lag.samples.push(Math.hypot(((ax - bx) / 2) * overlay.canvas.clientWidth, ((ay - by) / 2) * overlay.canvas.clientHeight));
-      }
-    };
-    ch.port2.postMessage(0);
-    requestAnimationFrame(lagFrame);
-  };
-
-  // GPU train positions against the CPU's float64 evaluation of the same keyframes (T-016, T-025),
-  // on a context of its own.
-  const checkPrecision = (opts: { t: number; frames?: number; dt?: number }) => {
-    const n = renderer.net!;
-    const gl = document.createElement("canvas").getContext("webgl2")!;
-    const r = new NetworkRenderer();
-    r.init(gl);
-    r.setNetwork(n);
-    const errs: number[] = [];
-    let worst: { profile: number; t: number; tau: number; xyM: number; sideM: number; phase: number; start: number; next: number | null; speed: number } | undefined;
-    let maxM = -1, maxSideM = 0, shortMaxM = 0, longMaxM = 0, longCount = 0, longResidualM = 0;
-    for (let f = 0; f < (opts.frames ?? 60); f++) {
-      const t = opts.t + f * (opts.dt ?? 1);
-      const e = Math.floor(t / 3600) * 3600;
-      const src = (renderer as any).tripsBy.get(e);
-      if (!src) continue;
-      r.setTrips(e, src.version, src.data, undefined, src.ends, undefined, src.bays);
-      const gpu = r.probe(t, true);
-      for (let i = 0; i < r.tripCount; i++) {
-        const at = tripAt(n, src.data[i * 2], src.data[i * 2 + 1] + e, t, src.ends ? src.ends[i] + e : -Infinity,
-          undefined, src.bays, i * BAY_STRIDE);
-        if (!at) continue;
-        const [x, y, side] = at.row;
-        const xyM = Math.hypot(gpu[i * 3] - x, gpu[i * 3 + 1] - y) / kAtY(y, n.anchor);
-        const sideM = Math.abs(gpu[i * 3 + 2] - side), error = Math.hypot(xyM, sideM);
-        const tau = t - (src.data[i * 2 + 1] + e);
-        maxSideM = Math.max(maxSideM, sideM);
-        // T-6538 tracks elapsed-time precision separately once float32 seconds reach 2^16.
-        if (tau < 65536) shortMaxM = Math.max(shortMaxM, error);
-        else {
-          longCount++;
-          longMaxM = Math.max(longMaxM, error);
-          // Allow one float32 step each for the departure and elapsed seconds, at this sample's speed.
-          const step = 2 ** (Math.floor(Math.log2(tau)) - 23);
-          longResidualM = Math.max(longResidualM, error - 2 * step * profileV(n, src.data[i * 2], tau));
-        }
-        errs.push(error);
-        if (error > maxM) {
-          maxM = error;
-          const profile = src.data[i * 2];
-          const row = metaAt(n.meta, profile), first = phaseFirst(n.meta, row), count = phaseCount(n.meta, row);
-          const phase = phaseAt(n, first, count, tau), k = phase * 4, start = n.phases[k];
-          const next = phase + 1 < first + count ? n.phases[k + 4] : null;
-          const speed = n.phases[k + 2] + n.phases[k + 3] * Math.max(0, tau - start);
-          worst = { profile, t, tau, xyM, sideM, phase, start, next, speed };
-        }
-      }
-    }
-    // browsers keep a dozen or so contexts and drop the oldest past that, the game's own among them
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-    errs.sort((a, b) => a - b);
-    return { anchor: n.anchor ?? anchor(), n: errs.length, p50M: errs[errs.length >> 1], maxM: errs[errs.length - 1],
-      maxSideM, shortMaxM, longCount, longMaxM, longResidualM, worst };
-  };
-
-  (window as any).tw = {
-    // T-6758: the harness needs the game's live bindings on builds that serve no source modules.
-    tool, slotLines, pointAlong, trackAt, SLOP_PX, trackUnder,
-    edit, pendingVersion, bpPicked, clearBpPicked,
-    unsettled() {
-      const reasons: string[] = [];
-      if (tools.clickOnWay()) reasons.push("a map click in progress");
-      if (tools.placing) reasons.push("track being placed");
-      if (stopsQueued.peek()) reasons.push("stop edits queued");
-      if (client.unansweredEdits) reasons.push("an edit awaiting a reply");
-      if (anyPending()) reasons.push("an edit not shown yet");
-      return reasons;
-    },
-    startup, legacyPromptPending, typesPromptPending, loadChanges, today,
-    invariants: invariantRows,
-    failDemand: (why = "forced by ?debug=1") => loadCannotFinish(why), // T-2657: stop demand as if a worker died
-    figures: { peaks: figuresPeaks, stopped: figuresStopped, why: figuresWhy }, // T-3314, T-7172: the longest quiet seen, and the notice's signals
-    soundLog, noticeLog, map, overlay, renderer, labels, capacity, clock, world, selection, singleStation, complexOf, display, shade, tools, client, checkPrecision, moneyState, incomeByDay, lastSaved, pick, tripAt, lineRunFactor,
-    profiles: PROFILES, // T-3542: a trip's profile index, for checks (map/profiles.ts)
-    fareZoneTool, // T-3740: its draw and last numbers, for checks
-    // the current draw anchor (T-307), mercator 0..1, and conversions with it
-    get originMerc() { return anchor().merc; },
-    anchor, toLocal, toLngLat,
-    // T-2104: each line's base fare income a day, US$, under a share by boardings of `byBoardings` (1 the even share)
-    baseFares: (dv: Parameters<typeof baseTrips>[1], byBoardings?: number) => {
-      const w = world.peek(), m = moneyState.peek();
-      if (!w || !m) return null;
-      const base = faresOf(m.fares, m.fares).base * m.economy;
-      return Object.fromEntries([...baseTrips(w, dv, m.fares, "probe", byBoardings)].map(([id, t]) => [id, t * base]));
-    },
-    frame: () => { const f = getWorldFrame(); return { kind: f.kind, lon: f.lon, lat: f.lat }; }, packToLngLat, lngLatToPack,
-    select: (s: unknown) => (selection.value = s as any),
-    // T-729: the save's list of zones started in or reached
-    opened: () => { const o = openedZones.peek(); return o === null ? o : [...o]; },
-    lagStart: () => {
-      lag.samples = [];
-      if (!lag.on) {
-        lag.on = true;
-        requestAnimationFrame(lagFrame);
-      }
-    },
-    lagStop: () => {
-      lag.on = false;
-      const off = lag.samples.filter((v) => v > 0.01);
-      return { frames: lag.samples.length, framesOff: off.length, maxPx: Math.max(0, ...lag.samples) };
-    },
-    stats: () => ({ draws: overlay.frames, mapFrames: overlay.mapFrames, drawMs: overlay.drawMs.avg(), gap: overlay.frameGap.avg() }),
-    reset: () => {
-      overlay.frames = overlay.mapFrames = 0;
-      overlay.drawMs.clear();
-      overlay.frameGap.clear();
-    },
-  };
+  const { installDebugProbes } = await import("./debugProbes");
+  installDebugProbes({ map, overlay, renderer, labels, tools, client, views, stationLife });
 }
 setupDone(); // T-950: an uncaught error before this line ends the loading card
 

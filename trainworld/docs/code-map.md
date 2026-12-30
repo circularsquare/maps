@@ -74,6 +74,7 @@ Run commands from the maps root. For Python steps shown by script name, use `ven
 - `ways.rs`: inferred single-track ways and side flips
 - `world.rs`: `TrackWorld`, edit ops, undo/redo, dirty tracking
 - `world/ops.rs`, `world/history.rs`: applying edit ops, committing them with their charge and undo history
+- `world/again.rs`: what an undo or redo makes again after its step, and the crossovers built and paid back with an edit
 - `world/settle.rs`, `world/reroute.rs`, `world/impact.rs`: settling lines after an edit, rerouting them, and which lines it affects
 - `world/join.rs`, `world/put_back.rs`: joining pieces across plain joints, and taking back a click by its inverse
 - `world/remap.rs`: `TrackRemap` and `JoinPart` carrying paths, platforms, waypoints and run stops across splits, joins and anchor cuts
@@ -326,6 +327,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `trafficHold.ts`, `trafficHold.test.ts`: which of Traffic's widths are drawn: those the network on screen was laid out for; a line's last widths on the stops it has after an edit (`widthsOn`)
 - `demandViews.ts` wires the overlays. See `demandLayers.ts` for widths, `commuterView.ts` and `intercityView.ts` for bubbles and selections.
 - `trackHover.ts`, `networkTips.ts` and `trackTagRows.ts` build tags. `hoverRest.ts` covers the resting list.
+- `regionMap.ts` draws and navigates the world map of goals in `ui/RegionGoals.tsx`.
 - `cityBoundaries.ts` and `coarseOutlines.ts` cover exact and coarse outlines. `zoneFocus.ts` tracks the viewed zone.
 - `demFlat.ts`: flattened hillshade
 - `terrainTint.ts`, `terrainPaint.ts`: shared raster placement, build-time terrain wash and its reuse
@@ -362,7 +364,7 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `StartMenu.tsx` reads the [URL switches](#url-switches). `SavesPanel.tsx` owns the modal, `thumbShade.ts` the change from a thumbnail's saved theme to the current one.
   In `saveRun.tsx` storage writes wait for each other so a slow read can leave other choices open.
 - Account, community and feedback start at `AccountPanel.tsx`, `Community.tsx` and `FeedbackPanel.tsx`.
-- For a loading problem check `app/page-start.js` before `LoadingScreen.tsx`. See `loading-card.css` for the inline card and `style.css`, `style-inspector.css`, `style-main.css` and `style-screens.css` for UI styles.
+- For a loading problem check `app/page-start.js` before `LoadingScreen.tsx`. See `map/pageLogo.ts` for the inline logo, `loading-card.css` for the map card and `style.css`, `style-inspector.css`, `style-main.css` and `style-screens.css` for UI styles.
 - `Modal.tsx`, `widgets.tsx`, `tip.ts` and `scroller.ts` are shared. Keys, SVG bullets and focus holds live under `game/` (`app/src/game/keys.ts`, `app/src/game/bullet.ts`, `app/src/game/blurHold.ts`).
 
 #### inspector/
@@ -437,13 +439,13 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `app/src/ui/StartMenu.tsx` reads the opening choice in `choiceFromUrl`. `?new=1&city=<id>&mode=sandbox` starts a test game without a slot.
   `city` and `mode` alone leave the menu up. `?continue=1` resumes, `?paused=1` resumes paused and `?slot=<k>` selects a slot.
 - The saves panel passes `?load=file|restore|new&p=<pending id>`. Add `&trips=off` for file or restore. The new-game branch returns before that switch.
-- `?opened=all`, `?logo=0`, `?rawdem=1` for realm, logo and terrain checks.
+- `?opened=all` for realm checks.
 - `?demandWorkers=N` overrides Settings for integers from 1 through the number of periods. Other values including `auto` leave the normal choice in force.
-  See `app/src/workers/demandClientCores.ts`. Also `?focusWorkers=N`, `?memFree=MB` and `?lod=fine|coarse`.
+  See `app/src/workers/demandClientCores.ts`. Also `?lod=fine|coarse`.
 - `?patch=check` compares patched and whole results. See also `?perfOff=...`.
 - `?acct=local|live|off` sets or clears the saved local account server choice. On anita.garden the server is always live.
   `?share=<id>` opens a share. `?lang=<code>|pseudo` overrides language. `?notrack` saves the opt-out from play pings. `?track` clears it.
-- Timing overrides for checks are `?backupMs=N`, `?quietMs=N`, `?keepMs=N` and `?awayMs=N`.
+- Timing overrides for checks are `?backupMs=N`, `?quietMs=N` and `?keepMs=N`.
 
 ### Build
 
@@ -534,9 +536,8 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 - `ops/check_resources.py`, `ops/disk.py`, `ops/worktrees.py`, `ops/first_load_requests.mjs`: resource, disk, stale-worktree, first-load checks
 - `ops/feedback.py`, `ops/discord_reader.py`, `ops/latched.py`: feedback, Discord, leaderboard latches
 - `ops/nightly_backup.py`, `ops/pack_integrity.py`: nightly world data backup, and whether a registry and market rows fit a packs folder
-- `ops/save_health.py`, `ops/restore_game.py`, `ops/archive_bad_saves.py`, `ops/tree_guard.py`: save health/restore, worktree guard
+- `ops/save_health.py`, `ops/restore_game.py`, `ops/tree_guard.py`: save health/restore, worktree guard
 - `aws/bench.py`, `aws/guard.py`: AWS timing runs (Anita's account), hook guard
-- `aws/awslib.py` refuses the retired spot-build flow.
 - `country/` holds backup and restore tools, run helpers and per-country census and airport builders.
 
 ## pipeline/: city packs

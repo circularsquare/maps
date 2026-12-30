@@ -91,6 +91,8 @@ One solve job per batch, each `after` the one before (and after its `build T-603
 - `freeze.py moved`: list zones over 20%. Expect few outside the largest cities; look at each one that is under 1M people.
 - One big city per batch by its center's share of jobs: Seoul, Beijing, Madrid, Bangkok, Mumbai, Moscow, Istanbul, Buenos Aires. Beijing's two central districts: 10.7 to about 12.9%. Routed drives: only places that moved 1 km, and their neighbours. Airports at or above their staff figures.
 - Before publishing: `tools/release/riders_check.py`. Up to 16% on one line is expected in Seoul, 12% in Moscow.
+- **As one script:** `artifacts/trainworld/scratch/t791after/after.py <old freeze> <new freeze> <batch id> <countries>` (read only, about 2 minutes a part). Commuters may move up to about 1.5% per zone in countries of T-7041's list while the country's total holds.
+- **Korea and the Philippines (12-30, freeze 20261230-035528):** good. Seoul's center 20.7 to 24.9% of jobs, Pyongyang 41.9 to 45.7, Manila 11.7 to 14.4; mean commute KR 5.96 to 6.64 km, PH 5.78 to 6.20.
 ## 12. What Anita is told
 - **Before:** the hours, that Japan doesn't change, that saves keep working but riders on lines into big centers go up and outer lines go down, by up to 16% on one line in Seoul (estimate).
 - **After batches 1 and 2, then at the end:** what is in, one city's before and after, and that it is ready to publish. Publishing waits for her word.

@@ -65,6 +65,20 @@ fn tram_between_rail() -> (TrackApi, [u32; 3]) {
     (a, st)
 }
 
+fn t8203_edit_view_keeps_the_pick_before_a_line_has_a_path() {
+    let (mut a, st) = tram_between_rail();
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &st[..1], 2, 1, 0, 0, 0, "Train".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_type(id, TrainType::Metro as u8), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let from = net.edit_from(id);
+    let mut d = net.line_data(id).unwrap();
+    assert!(d.path.is_empty());
+    assert_eq!(from.see_stops(net, d.circuit.runs(), &d.stops, &d.circuit, d.pick).pick, TrainType::Metro);
+    d.pick = TrainType::Intercity;
+    assert_eq!(from.see(net, &d).pick, TrainType::Intercity);
+}
+
 /// T-3889: a tram line runs from a tram stop onto rail track to a rail station, at its 75 km/h
 /// there, with tram cars from the tram fleet; a train line between the two rail stations, which only
 /// tram track joins, is refused, saying why, until it stops at the tram stop (a tram line then). A line keeps the type
@@ -72,6 +86,22 @@ fn tram_between_rail() -> (TrackApi, [u32; 3]) {
 /// stop sends a pick back to Train.
 #[test]
 fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
+    for (kind, level, limit, reason) in [(TrackKind::StreetTram, 0.0, 60.0, 6.0), (TrackKind::StreetTram, 1.0, 75.0, 0.0), (TrackKind::Tram, 0.0, 75.0, 0.0)] {
+        let mut a = api();
+        a.set_cash(1e6);
+        a.set_route_kind(kind as u8);
+        let ends = [0.0, 0.0, 0.0, 0.0, level, 0.0, 0.0, 3000.0, 0.0, level];
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        for (x, name) in [(500.0, "West"), (2500.0, "East")] {
+            assert_eq!(a.add_station(2, edge_at(&a, x, 0.0), x, 0.0, 40, name.into()), 0, "{}", a.issues());
+        }
+        let stops = [station_at(&a, 500.0, 0.0), station_at(&a, 2500.0, 0.0)];
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, &stops, 6, 3, 1, 2, 0xff0000, "Tram".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let speeds = a.line_stretch_speeds(id);
+        assert!((speeds[1] - limit).abs() < 1e-6 && speeds[2] == reason, "{kind:?} at {level}: {speeds:?}");
+    }
     let (mut a, st) = tram_between_rail();
     let tram = a.new_line_id();
     assert_eq!(a.set_line_with_trains(tram, &st[1..], 6, 3, 1, 2, 0xff0000, "Tram-train".into()), 0, "{}", a.issues());
@@ -153,6 +183,7 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert_eq!(a.add_stop(metro, st[1]), 0, "{}", a.issues());
     assert_eq!((a.w.net.line_pick[metro as usize], a.w.net.line_type(metro)), (TrainType::Train, TrainType::Tram));
 
+    t8203_edit_view_keeps_the_pick_before_a_line_has_a_path();
     a_tram_line_from_an_old_save_turns_in_two_minutes();
 }
 
@@ -704,10 +735,18 @@ fn t7319_blueprint_station_waited_crossover_lifecycle() {
     assert!(!extra.is_empty(), "plan2 lays its own blueprint crossover distinct from waited");
     a.w.apply(Op::Line { id: plan2, data: None }).unwrap();
     assert!(extra.iter().any(|xo| live(&a).contains(xo)), "raw delete leaves plan2's crossover unwanted");
+    assert_eq!(a.set_train_counts(l, 3, 2, 2), 0, "{}", a.issues());
+    assert!(a.step_is_service(false));
     let fin = a.finalize_line_crossovers(l);
     assert!(fin[5] >= 1.0, "finalize_line_crossovers must clean up unwanted crossover (cleaned={})", fin[5]);
     assert_eq!(bp_xos(&a, mid_xo), vec![waited], "only the waited crossover remains");
     assert!(a.unneeded_turnbacks(&bp_xos(&a, mid_xo)).is_empty());
+    // T-8352: undoing the train count brings the cleaned crossover back and its redo takes it off, so the map needs a new network for both
+    assert!(!a.step_is_service(false));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(bp_xos(&a, mid_xo).len() > 1 && !a.step_is_service(true));
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(bp_xos(&a, mid_xo), vec![waited]);
     t7319_lengthen_over_waited_crossover();
     t7319_ordinary_delete_skips_route_search_with_waited_crossover();
     t7319_moving_blueprint_station_lays_and_undoes_crossover();

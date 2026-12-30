@@ -271,26 +271,16 @@ export class DemandQueries {
 
   /** Send `make(id)` to the given workers (all solving workers by default) and collect their replies. */
   private ask(make: (id: number) => Query, only?: number[], transfer: Transferable[] = [], zone?: CityId, t?: Target): Promise<Reply[]> {
-    let which = only ?? this.h.workers.slice(0, this.h.computeN).map((_, i) => i);
     this.syncFocus();
     const id = this.nextQuery++;
     // `zone`: a nearby zone's question (T-276), about that zone whatever the focus does meanwhile
     const city = zone ?? activeCity.peek(), epoch = this.focusEpoch;
     const q = make(id);
-    // T-2045: a question about a focus solve goes to the focus pool, the same worker index (the aux's
-    // to its aux, any other to its solving workers)
     const fp = this.h.asides.fpool, version = (q as { version?: number }).version;
     const pool = fp?.alive && version !== undefined && this.h.asides.fversions.has(version) ? fp : null;
-    // (one solving worker asked by name stays one: `flows`, its sums transferred, went to both of two focus
-    // workers, the second post threw on the detached buffer and the far end never came, T-2531)
-    if (pool) which = which.includes(this.h.computeN) ? [0] : only?.length === 1 ? [Math.min(only[0], pool.n - 1)] : pool.workers.map((_, i) => i);
-    // T-3373 B: about a split solve, to the workers holding what it asks about
     const route = pool ? null : this.splitRoute(q, city, only, t);
-    if (route) {
-      if (!route.to.length) return Promise.resolve([]);
-      which = route.to;
-    }
-    const workers = pool?.workers ?? this.h.workers;
+    if (route && !route.to.length) return Promise.resolve([]);
+    const which = pool ? [0] : route?.to ?? only ?? this.h.workers.slice(0, this.h.computeN).map((_, i) => i);
     return new Promise((done) => {
       this.pendingQueries.set(id, { left: which.length, replies: [], done: replies => {
         const result = route ? covered(replies, route.need) : replies;
@@ -302,7 +292,7 @@ export class DemandQueries {
       if (this.qlog.length > 200) this.qlog.shift();
       // T-260: the kind of day shown; each answer weighs its periods by it
       const round = t?.round ?? demandView.peek()?.round ?? -1;
-      for (const i of which) workers[i].postMessage({...q, city, round, day: shownDay.peek(), ...(t?.wait ? { wait: true } : {})}, transfer);
+      for (const i of which) (pool?.worker ?? this.h.workers[i]).postMessage({...q, city, round, day: shownDay.peek(), ...(t?.wait ? { wait: true } : {})}, transfer);
     });
   }
 
@@ -426,7 +416,7 @@ export class DemandQueries {
     if (this.h.asides.focusComing()) return new Promise<void>((r) => this.h.asides.fsent.push(r)).then(() => this.roundAnswer(key, run, tries, late));
     const t = this.target();
     // T-3492: a worker being replaced holds nothing yet: asked once the pool's solve again is out (`target` then
-    // waits for its final); not a question for the focus pool, whose workers were not replaced
+    // waits for its final); not a question for the focus pool, whose worker was not replaced
     if (this.h.memCtrl.reopening() && !(t && this.h.asides.fversions.has(t.version))) return new Promise<void>((r) => this.h.memCtrl.respawnWaits.push(r)).then(() => this.roundAnswer(key, run, tries, late));
     if (!t) return Promise.resolve(null);
     if (!t.wait) return run({ ...t, late });

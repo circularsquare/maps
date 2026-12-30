@@ -1,8 +1,8 @@
 // T-4896, T-5416, T-6207: a rail line's stops per run (`TrackApi::line_visits`) as the exact list's rows,
 // `platNumbers` joining `TrackApi::line_platform_visits` onto those rows, and the stop count the panel and Edit stops banner share. No DOM, so the tests run in node.
 
-import type { LineInput, LineStats } from "./types";
-import { turnedLine } from "./turnedLine";
+import type { LineInput, LineStats, LineVia } from "./types";
+import { hopRow, turnedLine, type TurnHop, type TurnRow } from "./turnedLine";
 
 /** A row of the list: the run (0 out, 1 back), its place on the line (`PlaceRef`), every stored `(run, index)` stop
  * this row stands for (its own, plus any dropped closing copy or merged terminus), the stop's slot in the
@@ -107,10 +107,80 @@ export function placeNow(st: Places | undefined, { n, seen }: PlaceRef): number 
   return found.size === 1 ? [...found][0] : null;
 }
 
-/** Single stop-count rule shared by the line inspector panel and the Edit stops banner. Only an
- * exact line lists its runs' visits; a simple line's visits (T-5416) are its Pinned/Auto platforms, not rows. */
+export type Call = { number: number; visit: Visit };
+export type GapPlace = Call | { via: LineVia; before: boolean };
+
+export function listedRows(n: number, loop: boolean, flip: boolean) {
+  const rows = Array.from({ length: loop ? n - 1 : n }, (_, i) => {
+    const gap = flip ? i - 1 : i;
+    return { i, occ: loop && !i ? [0, n - 1] : [i], gaps: gap >= 0 && gap < n - 1 ? [{ gap, reverse: flip }] : [] };
+  });
+  return flip ? rows.reverse() : rows;
+}
+
+export function plainWaypoints(hops: TurnHop[], vias: LineVia[], n: number): GapPlace[] {
+  if (!vias.length) return [];
+  return hops.flatMap(({ gap, reverse }) => {
+    const way = (run: number, at: number, before: boolean) => {
+      const held = vias.filter(v => v.run === run && v.gap === at).map(via => ({ via, before }));
+      return before ? held.reverse() : held;
+    };
+    const out = way(0, gap, reverse), back = way(1, n - 2 - gap, !reverse);
+    return reverse ? back.concat(out) : out.concat(back);
+  });
+}
+
+/** Rows in display order. A visit can stand for two stored stops, so walk both runs by their
+ * stored indices to keep the waypoints on either side of a shared end. */
+export function exactPlaces(rows: Pick<TurnRow, "occ" | "arc">[], visits: number[], vias: LineVia[], flip: boolean) {
+  const calls = rows.map((): Call[] => []);
+  const after = rows.map((): GapPlace[] => []);
+  const leading: GapPlace[] = [];
+  const rowOf = new Map<number, number>();
+  rows.forEach((row, k) => row.occ.forEach(i => rowOf.set(i, k)));
+  const runs: Call[][] = [[], []];
+  const numbered = exactRows(visits, flip);
+  let count = rows.length;
+  numbered.forEach((visit, i) => {
+    const call = { number: i + 1, visit };
+    const k = rowOf.get(visit.place);
+    if (k === undefined) count++;
+    else calls[k].push(call);
+    for (const [run, index] of visit.stops) runs[run][index] = call;
+  });
+  const hops: LineVia[][][] = [[], []];
+  for (const via of vias) (hops[via.run][via.gap] ??= []).push(via);
+  for (const run of flip ? [1, 0] : [0, 1]) {
+    const way = runs[run], up = (run === 1) !== flip;
+    let prev: number | undefined;
+    let pending: GapPlace[] = [];
+    const flush = (next?: number) => {
+      if (!pending.length) return;
+      const closing = prev !== undefined && next !== undefined && rows.length > 1 &&
+        way[0] === way[way.length - 1] && (up ? prev === 0 && next === rows.length - 1 : next === 0 && prev === rows.length - 1);
+      const reverse = prev === undefined || next === undefined || closing ? up : prev > next;
+      let gap: number;
+      if (closing) gap = rows.length - 1;
+      else if (prev === undefined) gap = next === undefined ? -1 : up ? next : next - 1;
+      else if (next === undefined) gap = up ? prev - 1 : prev;
+      else gap = run === 0 ? hopRow(rows, prev, next) : hopRow(rows, next, prev);
+      (after[gap] ?? leading).push(...(reverse ? pending.reverse() : pending));
+      pending = [];
+    };
+    way.forEach((call, index) => {
+      const k = rowOf.get(call.visit.place);
+      if (k !== undefined) {
+        flush(k);
+        prev = k;
+      } else if (call.visit.run === run && call.visit.stops[0][1] === index) pending.push(call);
+      for (const via of hops[run][index] ?? []) pending.push({ via, before: false });
+    });
+    flush();
+  }
+  return { calls, after, leading, count, total: numbered.length };
+}
+
 export function displayedStopCount(l: Pick<LineInput, "stops">, st: LineStats | undefined): number {
-  if (st?.exact && st.visits?.length) return exactRows(st.visits).length;
-  const turned = st ? turnedLine(l.stops, st) : null;
-  return turned ? turned.rows.length : l.stops.length - (st?.loop ? 1 : 0);
+  const rows = (st && turnedLine(l.stops, st))?.rows ?? listedRows(l.stops.length, !!st?.loop, false);
+  return st?.exact ? exactPlaces(rows, st.visits ?? [], [], false).count : rows.length;
 }

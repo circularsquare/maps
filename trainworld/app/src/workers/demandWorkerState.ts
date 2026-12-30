@@ -60,9 +60,8 @@ export const state = {
   groupMasks: [] as number[],
   /** T-1205: the periods the pool dealt this worker when it shrank, taken up between solves */
   dealt: null as Extract<ToDemand, { kind: "periods" }> | null,
-  /** `debugPanic` (dev server only): the next step of a solve panics / stalls / OOMs */
+  /** `debugPanic` (dev server only): the next step of a solve panics / OOMs */
   panicInSolve: false,
-  stallInSolve: false,
   oomPanic: false,
   work: null as Work | null,
   /** T-263: the world's attractions, loaded with the WASM */
@@ -121,8 +120,7 @@ export function keepSums(version: number, rounds: number[], id: CityId, a: Deman
 }
 export const sumsDays = (id: CityId) => (state.viewDay !== 0 && state.viewZones.has(id) ? [0, state.viewDay] : [state.viewDay]);
 export function sumsNow(id: CityId, a: DemandApi, day: number): Sums {
-  return day === 0 ? { mask: a.solved_mask(), sums: a.sub_sums(), everyday: everydayModes(everyday.get(id), 0) }
-    : { mask: a.solved_mask(), sums: a.sub_sums_day(day), everyday: everydayModes(everyday.get(id), day) };
+  return { mask: a.solved_mask(), sums: a.sub_sums_day(day), everyday: everydayModes(everyday.get(id), day) };
 }
 /** T-2215: six mode blocks per cell with the two No route blocks (trips no way serves, home end
  * and far end, T-2214) after them: the eight blocks every `cellModes`-like answer carries */

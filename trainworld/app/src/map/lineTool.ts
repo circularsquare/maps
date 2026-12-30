@@ -57,44 +57,39 @@ export function aimAt(tk: Tools, px: number, py: number, shiftKey: boolean): Aim
   const line = lineDraft.peek().line, stops = tk.stops, n = tk.pickNet;
   if (line === null || !stops || !n) return null;
   const shift = shiftKey && !touchInput.peek();
-  const onMark = stops.hit(px, py);
+  const hit = stops.hit(px, py);
+  const onMark = stops.stopHit(hit);
   const onStation = (): StopHit | null => {
     const i = tk.overlay.renderer.stationAt(px, py, (x, y) => tk.screen(x, y), 7);
     return i < 0 ? null : { id: n.stationIds[i], side: null, place: 0 };
   };
   const waypoint = (row?: RailAddPosition): Aim => {
-    const spot = viaTrack(tk, px, py);
+    const spot = viaTrack(tk, px, py, hit);
     if (!spot) return { hint: tr("toolNotes.exactWaypointHint", { touch: touchInput.peek() }), bad: true };
     const op = row ? placeOp(line, row.by, (by) => viaBy(line, row, by, spot)) : { op: "linePlace" as const, line, ...spot };
     return op ? { op, over: onMark } : rowGone();
   };
   const row = armedRow();
   if (row?.kind === "waypoint") return waypoint(row);
+  if (!row && shift && stops.isExact()) return waypoint();
+  if (!row && !onMark) {
+    const dot = stops.viaAt(px, py);
+    if (dot) return { op: { op: "linePlace", line, out: dot.via.n }, via: dot.via };
+    const xo = shift ? null : xoAt(tk, px, py);
+    if (xo) return { op: { op: "dropCrossover", line, at: xo.at }, xo };
+  }
+  const mark = onMark ?? onStation();
+  if (!mark) return row ? { hint: tr("exactStops.addStopHint"), bad: true } : shift ? waypoint() : null;
+  if (stops.isRefused(mark.id)) return { refused: mark };
+  if (!onMark && stops.isExact() && stops.hasPlats(mark.id)) {
+    return { hint: tr("tools.exactPlatHint", { touch: mobileDevice() }), bad: false };
+  }
   if (row) {
-    const mark = onMark ?? onStation();
-    if (!mark) return { hint: tr("exactStops.addStopHint"), bad: true };
-    if (stops.isRefused(mark.id)) return { refused: mark };
     const op = placeOp(line, row.by, (by) => stopBy(line, row, by, mark));
     return op ? { op, mark } : rowGone();
   }
-  // T-3981, T-5203
-  if (shift && stops.isExact()) return waypoint();
-  const station = (mark: StopHit): Aim =>
-    stops.isRefused(mark.id) ? { refused: mark } : { op: { op: shift ? "oneWayStop" : "toggleStop", line, station: Number(mark.id) }, mark };
-  // (a shift-click is about the station, whichever circle of it is under the pointer)
-  if (onMark && (shift || onMark.side === null)) return station({ id: onMark.id, side: null, place: 0 });
-  if (onMark) return { op: stops.circleOp(line, onMark), mark: onMark };
-  const dot = stops.viaAt(px, py);
-  if (dot) return { op: { op: "linePlace", line, out: dot.via.n }, via: dot.via };
-  const xo = shift ? null : xoAt(tk, px, py);
-  if (xo) return { op: { op: "dropCrossover", line, at: xo.at }, xo };
-  const drawn = onStation();
-  if (drawn) {
-    const aim = station(drawn);
-    // T-5122: where a station shows its circles, only a circle is a stop
-    return "op" in aim && stops.isExact() && stops.hasPlats(drawn.id) ? { hint: tr("tools.exactPlatHint", { touch: mobileDevice() }), bad: false } : aim;
-  }
-  return shift ? waypoint() : null;
+  if (!shift && mark.side !== null) return { op: stops.circleOp(line, mark), mark };
+  return { op: { op: shift ? "oneWayStop" : "toggleStop", line, station: Number(mark.id) }, mark: { id: mark.id, side: null, place: 0 } };
 }
 
 export function lineClick(tk: Tools, e: MapMouseEvent): Promise<void> | void {
@@ -151,8 +146,10 @@ export function lineClick(tk: Tools, e: MapMouseEvent): Promise<void> | void {
 
 /** T-4929: the track under the pointer a waypoint could go on: its piece, the track of it in `slot` (0 on single track) and
  * the share of the way along the piece */
-export function viaTrack(tk: Tools, px: number, py: number): TrackSpot | null {
-  return tk.stops?.hasLine() ? trackPoint(tk, px, py) : null;
+export function viaTrack(tk: Tools, px: number, py: number, hit?: StopHit | null): TrackSpot | null {
+  const stops = tk.stops;
+  if (!stops?.hasLine()) return null;
+  return stops.platformTrack(hit === undefined ? stops.hit(px, py) : hit) ?? trackPoint(tk, px, py);
 }
 
 export function trackPoint(tk: Tools, px: number, py: number, skipBusways = false) {

@@ -1,5 +1,6 @@
 // Messages from the main thread to the clock worker: edits, previews, queries, and settings (T-025).
 
+import type { Currency } from "../game/currency";
 import type { Channel } from "../game/trackBuild";
 import type { TrainType } from "../game/trainTypes";
 import type { EdgeId, Level, NodeId } from "../game/types";
@@ -426,20 +427,14 @@ export type ToClock =
   | { kind: "init"; pack: string; terrain: string; data: string;
       /** the worker's end of the page's data files (game/dataFiles.ts): a file both threads read is downloaded once */
       files: MessagePort;
+      browserCurrency: Currency;
       fresh?: boolean; testPage?: boolean; slot?: string; newSlot?: string; backupMs?: number; game?: NewGameSpec;
       /** T-1196, T-6180: the id of the pending load (`?p=`) the page opens */
       pending?: string; patch?: string;
       /** T-1822: a new normal game starts with the Getting started card (this browser has not finished it) */
       guide?: boolean;
-      /** T-2703: reads of the saved game to fail on purpose, for checks (`?debug=1&readFails=N`) */
-      readFails?: number;
       /** T-4072 (`?debug=1&maskWaitMs=N`): the load's wait for its water masks, ms, so a check sees them land late */
       maskWaitMs?: number;
-      /** T-3773: the next game opened panics after its decode, for checks (dev server, `?debug=1&loadPanic=1`); "late": the first load after the game has opened (T-3788) */
-      loadPanic?: boolean | "late";
-      /** T-3869, checks (dev server, `?debug=1&saveRoom=`): the buffers a save asks for refused as a browser short of
-       * memory refuses them, "big" those of 1 MB or more, "all" every one, until the page has made room ("roomMade") */
-      saveRoom?: "big" | "all";
       /** T-2802: the least the WASM memory grows by, bytes (`heapStep` in deviceMemory.ts) */
       heapStep?: number;
       channel: Channel;
@@ -466,6 +461,7 @@ export type ToClock =
   | { kind: "diagram"; on: boolean; whole?: boolean }
   /** T-3409: the schematic's chosen cities (zone ids, none for the whole network, kept in the save) and the station nodes
    * and bus and ferry stops in them; `whole` on "diagram": while cities are chosen, the whole network's graphs too (a share) */
+  | { kind: "currency"; code: Currency }
   | { kind: "diagramCut"; cities: string[]; stations: number[]; stops: number[] }
   /** T-1196: the page reloads into another game: save the one in hand, keep `pending` (the game the
    * reloaded page opens, when not a slot) and let go of the slot; answered with "left". T-7505: `inactive`: the save

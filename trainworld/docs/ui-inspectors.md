@@ -113,7 +113,7 @@ headings; the hovers say "in past 24h".
 **Riders by purpose** [`ui/inspector/PurposeSplit.tsx`]: under a line's riders and a station's (or complex's) boardings in
 the past 24 hours, a thin stacked bar in the purpose colours, in the purpose filter's order, with no key; hovering a
 segment gives the purpose and its share. Purposes with none here have no segment. Under the purpose filter the purpose
-drawn is ringed in the bar. A network over the station limit has one Long trips part, holidays among it.
+drawn is ringed in the bar.
 
 ## Lines tab and the line inspector
 
@@ -464,7 +464,7 @@ A block with no heading, only a rule above it:
   Waypoints are listed between the stops. While stops are edited, the stations the line passes between two stops are one row
   ("+ N stations passed"): a click on it gives Add and Cancel, a double click adds them at once.
 - The pointer on a row lights that station on the map and leaves the selection alone (every line's list).
-- **An exact line** lists its stops numbered in running order, out then back, instead (ui-building.md "Exact stops").
+- **An exact line** shows the stop numbers from the map before each station name (ui-building.md "Exact stops").
 - **In the Traffic track display** (not while stops are edited) each stretch of the bar is as wide as its riders over the
   day shown (both directions, the map's purpose filter, `dailyRiders`; after an edit, until demand has riders for the new
   stops, the last figures carried onto them by station or complex, 0 for a new stop's stretch, blank when under half the

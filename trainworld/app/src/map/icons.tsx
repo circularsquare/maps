@@ -139,10 +139,10 @@ export const Icon = {
     <path d="M10 10V4M10 10l5.7-1.85M10 10l3.5 4.85M10 10l-3.5 4.85M10 10L4.3 8.15" />
   </svg>,
   monorail: () => <svg class="mode" viewBox="0 0 20 20">
-    <rect x="4.75" y="1.25" width="10.5" height="9.5" rx="2.75" />
-    <path d="M4.75 4.75h10.5M8.25 11v6M11.75 11v6M6 17.25h8" />
-    <circle class="solid" stroke="none" cx="7.5" cy="7.5" r="1.65" />
-    <circle class="solid" stroke="none" cx="12.5" cy="7.5" r="1.65" />
+    <rect x="4.75" y="2.25" width="10.5" height="9.5" rx="2.75" />
+    <path d="M4.75 5.75h10.5M8.25 12v6M11.75 12v6M6 18.25h8" />
+    <circle class="solid" stroke="none" cx="7.5" cy="8.5" r="1.65" />
+    <circle class="solid" stroke="none" cx="12.5" cy="8.5" r="1.65" />
   </svg>,
   highSpeed: () => <svg class="mode" viewBox="0 0 20 20">
     <path d="M1.75 13.75h10.9c3.1 0 5.1-.8 5.1-2 0-1.65-3.8-4.6-8.35-5H1.75zM1.75 16.75h16.5" />
@@ -210,6 +210,7 @@ export const Icon = {
   collapseGroups: () => <svg viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="13" height="7" rx="3.5" /><circle class="solid" cx="5.5" cy="8" r="1.1" /><circle class="solid" cx="10.5" cy="8" r="1.1" /></svg>,
   goBack: () => <svg class="rtl-flip" viewBox="0 0 16 16"><path d="M13.5 8h-10M7 4.5L3.5 8 7 11.5" /></svg>,
   pin: () =><svg viewBox="0 0 16 16"><path d="M8 14.5s4.5-4.2 4.5-7.6a4.5 4.5 0 00-9 0c0 3.4 4.5 7.6 4.5 7.6z" /><circle cx="8" cy="6.8" r="1.6" /></svg>,
+  world: () => <svg viewBox="0 0 16 16"><path fill="currentColor" stroke="none" d="M.5 4 3 2.5 7 3 6 5 4 6 3 8 1 6ZM3 8l2-.5 2.5 2L4 14l.3-3L3 10ZM8 4l3-1 4.5.5-1 3-2 2L11 6.7 9 7l2 1-2 4-1-3H6.7L7 6l2-.5ZM12 11l2-1 1.5 2-3 .5Z" /></svg>,
   globe: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /><path d="M2 8h12M8 2c-2.2 2-2.2 10 0 12M8 2c2.2 2 2.2 10 0 12" /></svg>,
   // how commuters reach a station: on foot, or by a ride (car, bus, bike or lift)
   walk: () => <svg viewBox="0 0 16 16"><circle cx="9.5" cy="2.8" r="1.3" /><path d="M9.5 5.2l-1.8 3 2.3 2.3v3.7M7.7 8.2L5.3 9.4M9.6 6.4l2.4 1.8M7.7 8.2L6.2 14" /></svg>,
@@ -252,6 +253,7 @@ export const Icon = {
   busLayout: () => <svg viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="7.5" height="7.5" rx="1.6" /><path d="M1.5 8h7.5M3.3 12v1.6M7.2 12v1.6" /><circle class="solid" cx="3.3" cy="10" r=".6" /><circle class="solid" cx="7.2" cy="10" r=".6" /><path d="M11 3.2a4.6 4.6 0 0 1 2.4 8.2M12 11.4h2v-2" /></svg>,
   bug: () => <svg viewBox="0 0 16 16"><path d="M6.2 4.8a1.8 1.8 0 013.6 0" /><rect x="4.8" y="4.8" width="6.4" height="9.2" rx="3.2" /><path d="M8 7.6V14M4.8 8.6H2.4M4.8 11.6l-2.2 1.5M11.2 8.6h2.4M11.2 11.6l2.2 1.5M5.3 6.3L3.4 4.6M10.7 6.3l1.9-1.7" /></svg>,
   computer: () => <svg viewBox="0 0 16 16"><rect class="screen" x="1.5" y="2.5" width="13" height="8.5" rx="1" /><path d="M8 11v2.5M5 13.8h6" /></svg>,
+  puzzle: () => <svg viewBox="0 0 16 16"><path d="M2.5 4H5a2 2 0 1 1 3.5 0H11q1 0 1 1v2.5a2 2 0 1 1 0 3.5v2.5q0 1-1 1H8.5a2 2 0 1 0-3.5 0H2.5q-1 0-1-1V11a2 2 0 1 0 0-3.5V5q0-1 1-1Z" /></svg>,
   gear: () => (
     <svg viewBox="0 0 16 16">
       <path d="M6.83 3.14L7.09 1.26L8.91 1.26L9.17 3.14L10.61 3.74L12.13 2.59L13.41 3.87L12.26 5.39L12.86 6.83L14.74 7.09L14.74 8.91L12.86 9.17L12.26 10.61L13.41 12.13L12.13 13.41L10.61 12.26L9.17 12.86L8.91 14.74L7.09 14.74L6.83 12.86L5.39 12.26L3.87 13.41L2.59 12.13L3.74 10.61L3.14 9.17L1.26 8.91L1.26 7.09L3.14 6.83L3.74 5.39L2.59 3.87L3.87 2.59L5.39 3.74z" />

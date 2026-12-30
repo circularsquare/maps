@@ -2,7 +2,7 @@
 // Imports only `profiles.ts` and `trackSpecs.ts` at runtime so `rendererShaders.ts` and `networkEval.ts` can both import it without a cycle.
 import { CABLE_ROUND } from "../game/trackSpecs";
 import type { NetworkBuffers } from "./networkTypes";
-import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, PROFILE_VARS, SLOTS, TRAIN_TIME_EPS_S, metaAt, metaLines, pathLength, phaseCount, phaseFirst, profileLine, profileRun, type ProfileMeta } from "./profiles";
+import { PHASE_EPS_S, PROFILES_PER_LINE, PROFILES_PER_RUN, PROFILE_VARS, SLOTS, TRAIN_TIME_EPS_S, metaAt, pathLength, phaseCount, phaseFirst, profileLine, profileRun } from "./profiles";
 
 /** The phase of a profile's `count` phases from `first` that trip time `tau` is in: the last one starting by then, else the first. */
 export function phaseAt(n: NetworkBuffers, first: number, count: number, tau: number): number {
@@ -105,18 +105,22 @@ export function bendAt(n: Pick<NetworkBuffers, "sampleBend" | "bends">, si: numb
 }
 
 /** T-3250: the line table's slot of a line's return run where it takes its own way back (the clock
- * worker's second half of the table, after the `meta` lines), else -1. */
-export function backSlotOf(table: ArrayLike<number>, meta: ProfileMeta, line: number): number {
-  const lines = backBaseOf(table, meta);
-  if (!lines || line >= lines) return -1;
+ * worker's second half of the table, after the outbound rows), else -1. */
+export function backSlotOf(table: ArrayLike<number>, line: number): number {
+  const lines = backBaseOf(table);
+  if (line >= lines) return -1;
   return table[(lines + line) * 4 + 1] >= 2 ? lines + line : -1;
 }
 
-/** T-3250: the lines in the line table when it has a second half of return runs' own slots, else 0
- * (the train shader's `u_back_base`). */
-export function backBaseOf(table: ArrayLike<number>, meta: ProfileMeta): number {
-  const lines = metaLines(meta);
-  return lines > 0 && table.length >= lines * 8 ? lines : 0;
+export const lineOfRow = (base: number) => (row: number) => base > 0 && row >= base ? row - base : row;
+
+export function newLineTable(lines: number): Float32Array {
+  return new Float32Array(Math.max(1, lines) * 8);
+}
+
+/** A trains-only update can change meta before the geometry. Each half has one four-float row per line. */
+export function backBaseOf(table: ArrayLike<number>): number {
+  return Math.floor(table.length / 8);
 }
 
 /** Where profile `p`'s train `s` m along its run is drawn: the line table's row (`geo`, its line or
@@ -128,7 +132,7 @@ export function trainFrame(n: Pick<NetworkBuffers, "lineTable" | "meta">, p: num
 /** `trainFrame` written into `out` (T-4370: the train guard asks it of every train in view each frame) */
 export function trainFrameInto<T extends { geo: number; gr: number; d: number }>(n: Pick<NetworkBuffers, "lineTable" | "meta">, p: number, s: number, out: T): T {
   const line = profileLine(p), run = profileRun(p);
-  const slot = run === 1 ? backSlotOf(n.lineTable, n.meta, line) : -1;
+  const slot = run === 1 ? backSlotOf(n.lineTable, line) : -1;
   if (slot >= 0) { out.geo = slot; out.gr = 0; out.d = s; } else { out.geo = line; out.gr = run; out.d = run === 0 ? s : pathLength(n.meta, metaAt(n.meta, p)) - s; }
   return out;
 }

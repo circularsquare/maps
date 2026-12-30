@@ -257,7 +257,7 @@ pub(super) fn slot_cands(net: &Network, id: u32, d: &LineData, station: u32, cx:
 /// `search`, `order` is known to have no route.
 fn slot_cand(net: &Network, id: u32, d: &LineData, order: &[u32], cx: &ComplexesOnce, search: bool) -> Runs {
     let from = net.edit_from(id);
-    let hint = if search { PathHint::Search(from.see_stops(net, &Runs::default(), order, &d.circuit)) } else { PathHint::NoRoute };
+    let hint = if search { PathHint::Search(from.see_stops(net, &Runs::default(), order, &d.circuit, d.pick)) } else { PathHint::NoRoute };
     let mut runs = crate::track::runs::autofill_in(net, d.circuit.runs(), order, d.one_way, hint, cx);
     if d.exact {
         for (run, old) in runs.iter_mut().zip(d.circuit.runs()) {
@@ -499,14 +499,14 @@ impl TrackApi {
     /// Fallback when `best_runs` found no routing slot for `station`: refuse tram track, delegate `Some(line)` to
     /// `finish_line_edit` (refusing one-way or committing unrouted), else `no_route`.
     pub(super) fn refuse_no_insert(&mut self, id: u32, d: &LineData, station: u32, fallback: Option<LineData>) -> u32 {
-        if self.train_kept_off(&d.stops, station) {
+        if self.train_kept_off(&d.stops, station, d.pick) {
             return self.refuse(Issue::TramTrack { line: id });
         }
         if let Some(next) = fallback {
             return self.finish_line_edit(id, next, false, false, crossovers::EditKind::Add, Err(PlatReach::NoRoute));
         }
         if let Some(&anchor) = d.stops.iter().find(|&&s| self.w.net.tram_stop(s)).or_else(|| d.stops.first()) {
-            return self.no_route(id, anchor, station);
+            return self.no_route(id, anchor, station, d.pick);
         }
         self.refuse(Issue::LinePath { line: id })
     }

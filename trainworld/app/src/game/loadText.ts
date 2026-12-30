@@ -10,7 +10,6 @@ const outOfMemoryKey = (): MessageKey =>
 
 /** The two sentences, read when needed so they follow the language. */
 export const outOfMemoryText = () => t(outOfMemoryKey());
-export const loadFailedText = () => t("loadText.failed");
 
 /** Text from a worker, or stored from one: it sends message keys (docs/localization.md "Workers"), worded here; anything
  * else as it is. */

@@ -44,14 +44,14 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - world-rebuild | Next world rebuild | Fixes that wait for the next rebuild of every pack, gathered so they all ride along.
 - islands | Islands and ferries in trips | Trips between islands and across water: who drives, who flies, which ferries carry cars. | done:2026-12-24
 - car-free | Car-free homes | How many homes have no car, by country and region. | done:2026-11-16
-- route-choice | Walking and route choice | How riders pick between walking, changing lines and the train, including reports of odd walks.
+- route-choice | Walking and route choice | How riders pick between walking, changing lines and the train, including reports of odd walks. | done:2026-12-30
 - ridership-checks | Checks against real ridership | Comparing the game's riders with real counts in Japan, New York and elsewhere. | done:2026-12-24
 - demand-ideas | Demand model ideas | Bigger changes to how trips are made, most parked or waiting for her call.
 - demand-simplification | Demand simplification | One copy of each step after trips are made: purposes, mode choice, tallies, shared draws. | done:2026-12-24
 
 ## Schematic {area:schematic}
 
-- schematic | Better schematic | The schematic map as a whole: layout on big maps, city centres, buses and ferries, settings. | done:2026-12-01
+- schematic | Better schematic | The schematic map as a whole: layout on big maps, city centres, buses and ferries, settings.
 - schematic-rivers | Schematic rivers and water | Rivers drawn as one course on the right side of stations, and sea where it really is. Paused by her.
 - schematic-layout | Schematic layout fixes | Smaller layout faults: crossings and parallel lines lost, stations on the wrong side, names at busy stations.
 - schematic-speed | Schematic speed | How long the schematic takes to draw on big maps like all of Japan. | done:2026-12-01
@@ -63,7 +63,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - twstats | Play stats | The twstats page: who is playing, where, and for how long. | done:2026-12-19
 - open-source | Open source and mods | The public trainsworld repo, contributors' pull requests, and mod support.
 - accounts-server | Accounts and server | Accounts, security, server backups and the website.
-- achievements | Achievements | Achievements and other marks of progress: sea crossings, named crossings, city stamps.
+- achievements | Achievements | Achievements and other marks of progress: sea crossings, named crossings, city stamps. | done:2026-12-30
 - steam | Steam | A free downloadable version on Steam: the store page first, then the standalone build.
 
 ## Interface {area:interface}
@@ -87,10 +87,10 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 - board | Anita's board | This board, and her answers reaching the orchestrator. | done:2026-12-26
 - landings | Landings and worker tools | How trees land on master, and what the orchestrator's and workers' tools commit on the way.
-- code-health | Code health | Findings of the fortnightly code health review (docs/code-health.md) worth fixing. | done:2026-12-29
+- code-health | Code health | Findings of the fortnightly code health review (docs/code-health.md) worth fixing.
 - cleanup | Code and docs cleanup | Splitting big files, removing old paths, shorter agent docs.
 - checks | Checks and agent tools | Standing checks that fail or test the wrong thing, and agent tool fixes.
-- workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs. | done:2026-12-05
+- workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs.
 - world-tooling | World build tooling | The world run and join: speed, failures, preflight checks.
 - wiki | Wiki | The player wiki that agents read instead of the docs. | done:2026-11-30
 - releases | Releases | How versions reach players: publishing, a beta, keeping an older version playable. | done:2026-12-28

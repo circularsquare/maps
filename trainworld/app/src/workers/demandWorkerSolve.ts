@@ -201,7 +201,6 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
   if (total) for (const a of c.pops) if (here(a)) keepTrail(a, q, round - 1);
   for (const a of c.solveOrder) {
     if (import.meta.env.DEV && state.panicInSolve && a instanceof DemandApi) { state.panicInSolve = false; if (state.oomPanic) { oomNow(); return false; } a.debug_panic(); }
-    if (import.meta.env.DEV && state.stallInSolve) { state.stallInSolve = false; await new Promise<never>(() => {}); }
     if (!here(a) || (total === null && skip?.has(a))) continue;
     pass(r, c, a, round, q, total === null ? undefined : () => {
       let info: RefusalInfo | undefined;
@@ -264,49 +263,6 @@ function estimate(c: JobCluster, from: number, to: number, done: Set<Population>
     else if (!a.estimate(from, to)) return false;
   }
   for (const a of c.pops) { const b = boardsOf(a); b.free[to] = a.board(to); b.rounds[to] = undefined; }
-  return true;
-}
-
-const SPLIT_FROM = 0;
-// The focus pool can divide morning origins only if every population can estimate and no cluster kept a period.
-// Null falls back to whole periods, false stops for a newer network.
-async function splitRound(r: RunState, cs: JobCluster[], sums: [CityId, DemandApi][]): Promise<boolean | null> {
-  const { job, share, onlyLines, tools: { figures } } = r;
-  if (!share || cs.some((c) => c.reuse)) return null;
-  const t0 = performance.now();
-  const own = (a: Population): a is DemandApi | EverydayApi => !(a instanceof IntercityApi);
-  const all = PERIODS.map((_, q) => q);
-  // the populations' own periods are solved whole next; the others go
-  const drop = () => {
-    for (const c of cs) for (const a of c.pops) {
-      if (!own(a)) continue;
-      a.set_part(0, 1);
-      for (const q of all) if (!state.mine.includes(q)) { a.forget_period(q); boardsOf(a).free[q] = undefined; }
-    }
-  };
-  let ok = true;
-  try {
-    for (const c of cs) for (const a of c.solveOrder) {
-      if (!own(a)) continue;
-      a.set_part(share[0], share[1]);
-      a.solve(SPLIT_FROM);
-      await yieldNow();
-      if (state.pending) return false;
-    }
-    for (const c of cs) for (const a of c.solveOrder) for (let q = 0; q < PERIODS.length && ok; q++) if (own(a) && q !== SPLIT_FROM) ok = a.estimate(SPLIT_FROM, q);
-    if (!ok) return null;
-  } finally {
-    // (a part of the origins is never left in a population; on success the figures are read first)
-    if (!ok || state.pending) drop();
-  }
-  for (const c of cs) for (const a of c.pops) { const b = boardsOf(a); for (const q of all) { b.free[q] = a.board(q); b.rounds[q] = undefined; } }
-  for (const [id, a] of sums) keepSums(job.version, [0], id, a);
-  const ms = performance.now() - t0;
-  for (const q of all) {
-    const { msg, transfer } = figures(q, 0, ms, state.jobClusters, { at: share, noMarket: true });
-    sendMessage({ kind: "result", ...msg, ...onlyLines() }, transfer);
-  }
-  drop();
   return true;
 }
 
@@ -735,15 +691,6 @@ async function runBarrier(r: RunState) {
       while (round > 0 && state.mine.length && !state.pending && !goAllows(job.version, g, round)) await waitWake();
       if (state.pending) { r.stale = true; break; }
       if (round > 0) await tellRests(r, due, round - 1);
-      // T-1543: a rough solve's free flow in parts first; the opens waiting go on once it is out,
-      // and this worker's own round 0 follows (its results only stand in for missing parts)
-      let parted = false;
-      if (round === 0 && only) {
-        const res = await splitRound(r, late, sumsFor);
-        if (res === false) { r.stale = true; break; }
-        parted = !!res;
-        if (parted) setRough(false);
-      }
       state.stageRound = round;
       for (const q of state.mine) {
         await yieldNow();
@@ -768,9 +715,8 @@ async function runBarrier(r: RunState) {
         release_skims();
         if (r.stale) break;
         roundsHeld[q] = round;
-        // (after the parts, round 0's sums are theirs: every worker's must be of the same kind)
         let offScreen: typeof sumsFor = [];
-        if (q === state.mine[state.mine.length - 1] && !parted) {
+        if (q === state.mine[state.mine.length - 1]) {
           // sent unasked, ahead of this round's last result: the client holds every worker's by
           // the time it publishes the round, and the bubbles need no query to a worker that is
           // busy with the next round

@@ -88,6 +88,16 @@ class Upnext(unittest.TestCase):
         with mock.patch.object(tasks, "overlap_answers", clear_of):
             self.assertEqual(tasks.startable_upnext(self.r, ["T-1"]), (["T-1"], {}))
 
+    @mock.patch.object(tasks, "overlap_answers", clear_of)
+    def test_watch_only_suggests_briefs_that_fit_the_plan(self):
+        self.plan("T-1", "Proof: opened once.\n" + BLOCK)
+        self.plan("T-2", "No game run.\n" + BLOCK)
+        ready, waits = tasks.startable_upnext(self.r, ["T-1", "T-2"])
+        self.assertEqual(ready, ["T-2"])
+        self.assertIn("--kind logic", waits["T-1"])
+        self.plan("T-1", "Proof: opened once.\nBudget: logic\n" + BLOCK)
+        self.assertEqual(tasks.startable_upnext(self.r, ["T-1"]), (["T-1"], {}))
+
     def test_trivial_reason_goes_in_the_command_and_leaves_with_the_task(self):
         self.plan("T-1", "## Production files\n- trainworld/tools/tasks.py\n")
         self.add("T-1", trivial="a one-line fix")

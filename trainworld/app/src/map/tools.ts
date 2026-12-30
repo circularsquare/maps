@@ -71,7 +71,7 @@ import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type Waitin
 import { drawBand, placeMarks } from "./toolMarks";
 import { besideFor, joinPoint, onStart, pxPerMetre, snap, spotFamily, trackEndPts } from "./trackSnap";
 import { pointClick, pointHover } from "./toolPoint";
-import { cameraMoved, clearPreview, clickEnd, drawOnward, dropRun, endNode, ghostStrokes, ownTrackOut, realReq, requestPreview, schedulePaint, segmentClick, showPreview, standIn, straight, streetMove, streetReq, takeBackSegment, tooFar, trackClick, waitFrom, waiting } from "./trackDraw";
+import { cameraMoved, clearPreview, clickEnd, drawOnward, dropRun, endNode, ghostStrokes, ownTrackOut, requestPreview, schedulePaint, segmentClick, showPreview, snapMove, snapReq, standIn, straight, takeBackSegment, tooFar, trackClick, waitFrom, waiting } from "./trackDraw";
 import { addVia, aimAt, autoFast, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggleStop, viaTrack } from "./lineTool";
 
 export class Tools {
@@ -287,7 +287,7 @@ export class Tools {
     sendRoadTiles();
     onRoadsLanded(() => { if (tool.peek() === "track" && this.start) this.real?.active ? this.real.roadsLanded() : requestPreview(this); });
     // T-727d: the snap switch's routes along the real network
-    this.real = new RealSnap(map, overlay, client, (r) => realReq(this, r), (a, req) => {
+    this.real = new RealSnap(map, overlay, client, (r, at) => snapReq(this, r, at), (a, req) => {
       if (a) return this.start && this.showPreview(a, req ? JSON.stringify(req) : "");
       this.lastPreview = null;
       this.clearPreview();
@@ -296,7 +296,7 @@ export class Tools {
     }, () => this.place(), () => this.freeLevel());
     effect(() => this.real.setOn(snapMode.value));
     // T-2927: the street snap for tram track, its own route and preview as the real snap's
-    this.street = new StreetSnap(map, overlay, client, (r) => streetReq(this, r), (a, req) => {
+    this.street = new StreetSnap(map, overlay, client, (r, at) => snapReq(this, r, at), (a, req) => {
       if (a) return this.start && this.showPreview(a, req ? JSON.stringify(req) : "");
       // T-2996: an ordinary segment's ghost asked for replaces the street route's when it comes
       if (this.snapped || !requestPreview(this)) {
@@ -575,8 +575,7 @@ export class Tools {
     const picked = t === "station" ? this.autoPick() : null;
     this.hover = t === "line" ? null : picked ?? this.snap(e.point.x, e.point.y, e.lngLat);
     if (t === "track" && this.hover) this.hover = this.straight(this.hover);
-    if (t === "track") streetMove(this, e.point.x, e.point.y);
-    if (t === "track") this.real.move(e.point.x, e.point.y);
+    if (t === "track") snapMove(this, e.point.x, e.point.y);
     // T-1721: from any start, and before the first click for the ring
     this.hoverBeside = t === "track" && this.hover ? besideFor(this, this.hover,e.point.x, e.point.y, this.real.ringAt) : null;
     let ghost = false;
