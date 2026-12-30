@@ -212,6 +212,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8482 [P2] {L:map-look} Travel time to here follows the mouse
   - Context: Anita 12-30: button right of the pencil; the legend 'is like completely a different style from every other panel', make it match, bottom left like the track one; 'it shouldnt require a click, it shoud just show stuff from where you hover, like the track isochrone tool'. Picture: scratch/orchestrator/isochrone-legend.png. Why it did nothing: notes/diag-asia-bubbles-2026-12-30.md.
   - Goal: With Travel time to here on, moving the mouse over the map shows travel times to that spot, with a legend at the bottom left in the game's style
+- T-8483 [P2] {L:map-look} The map says when a city in view is deactivated
+  - Context: Anita 12-30, big Asia save: 'i just odnt see any deemand bubbles and no indication that anything is happening'. 168 cities, Osaka and Nagoya among them, are deactivated there, and the status tag skips such cities. notes/diag-asia-bubbles-2026-12-30.md has the cause and files.
+  - Goal: Zoomed in on a deactivated city with trip bubbles on, the player reads that it is deactivated and where to activate it
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
