@@ -2,6 +2,8 @@
 
 **Call made mid-build, 12-30 07:32 (orchestrator, to t8314):** T-8290 isn't landing: you needn't keep out of its lines any more.
 
+**Call made mid-build, 12-30 07:50 (orchestrator, to t8314):** Good. An Opus review runs beside you; its points come as a message, so keep the code still where you can. Your part now: WASM of your tree, typecheck, app tests of the changed files, gates, the Rust tests of the changed modules (the landing runs --full), then one game run on a copy of a held save with an Exact line: set a longer stop time at one stop, see the departures, the train count and the timetable chart follow; a stop time on a stop the line calls at twice; undo and redo; save, reload, still there; switch to Simple and back (the question names stop times). Two pictures, light and dark, of the editor. If the save has long trips and packs are refused, set TW_PACKS to the freeze 20261230-041116. Then run edit-work.mjs on your tree, typical, and report.
+
 ## Simplest model
 
 Store `stop_s: Option<u32>` once on the arriving `RunStop`. The stop already belongs to a direction and follows the player's edits. No station lookup, saved visit numbers, matching after reroutes or second timetable. `trainworld/sim/src/track/runs.rs:66–80,213–230`.
