@@ -98,27 +98,35 @@ impl<'a> Pass<'a> {
         use std::cmp::Reverse;
         let net = self.net;
         let Layer::Stop { stand, .. } = self.layers[j] else { unreachable!() };
+        let Layer::Stop { stand: to, .. } = self.layers[k] else { unreachable!() };
+        let v_top = self.aims[k].0.borrow().v_top;
+        let priority = |at: At, time: f64| {
+            let left = distance_to(net, net.path_nodes(at.p).1, [to.node, to.serves]) / v_top;
+            Reverse(((time + left).to_bits(), time.to_bits(), at))
+        };
         let mut open = BinaryHeap::new();
-        let mut seen = HashSet::new();
+        let mut best = HashMap::new();
         let mut successors = self.successors.borrow_mut();
         let mut nodes = vec![stand.node, stand.serves];
         nodes.dedup();
         for a in nodes.into_iter().flat_map(|n| self.into_node(n)) {
             let stops = self.stops(a, self.layers[j]).is_some();
             if stops || with.is_some() {
-                open.push(Reverse((0u64, At::stops(a))));
+                open.push(priority(At::stops(a), 0.0));
             }
             // A facing crossover behind the platform may fit even when the turn ahead does not.
             if let Some(off) = with.filter(|_| !stops) {
                 for (q, ..) in self.into_cands(successors.entry(a).or_default(), a, j, off) {
-                    open.push(Reverse((net.entry_time(q).to_bits(), At::turned(net, q))));
+                    open.push(priority(At::turned(net, q), net.entry_time(q)));
                 }
             }
         }
-        while let Some(Reverse((bits, at))) = open.pop() {
-            if !seen.insert(at) {
+        while let Some(Reverse((_, bits, at))) = open.pop() {
+            // A free crossover may shorten the remaining distance. Allow a cheaper arrival to reopen the state.
+            if best.get(&at).is_some_and(|&old| old <= bits) {
                 continue;
             }
+            best.insert(at, bits);
             let time = f64::from_bits(bits);
             let parts = successors.entry(at.p).or_default();
             if !at.stands && at.way != Way::Owes && self.stops(at.p, self.layers[k]).is_some() {
@@ -129,12 +137,12 @@ impl<'a> Pass<'a> {
                     return time;
                 }
                 for to in self.over_cands(parts, at, off) {
-                    open.push(Reverse((bits, to)));
+                    open.push(priority(to, time));
                 }
             }
             for x in self.hop_onward(parts, at, k, with.map(|off| (true, off))) {
                 let step = if at.stands { x.run_s.min(net.entry_time(x.q)) } else { x.run_s };
-                open.push(Reverse(((time + step).to_bits(), x.at())));
+                open.push(priority(x.at(), time + step));
             }
         }
         f64::INFINITY
@@ -248,7 +256,7 @@ impl<'a> Pass<'a> {
             cap: 0,
             labelled: 0,
             settled: 0,
-            reached: 0,
+            reached: SearchEnd::default(),
             cut: false,
             met_blueprint: false,
             any_room: false,

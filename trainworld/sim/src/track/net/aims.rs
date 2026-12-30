@@ -22,7 +22,8 @@ pub(super) fn distance_to(net: &Network, n: u32, [a, b]: StopNodes) -> f64 {
 pub(super) struct SideTable {
     from: StopNodes,
     turn: f64,
-    v_top: f64,
+    pub(super) v_top: f64,
+    max_seed: f64,
     /// Each state's time, and whether it is finished. One still waiting can be too dear, so only finished ones may be read.
     best: HashMap<(u32, u8), (f64, bool)>,
     open: BinaryHeap<std::cmp::Reverse<(u64, u32, u8, u64)>>,
@@ -30,9 +31,10 @@ pub(super) struct SideTable {
 
 impl SideTable {
     fn new(net: &Network, from: StopNodes, to: &[Seed], turn: f64, v_top: f64) -> Self {
-        let mut t = SideTable { from, turn, v_top, best: HashMap::new(), open: BinaryHeap::new() };
+        let mut t = SideTable { from, turn, v_top, max_seed: 0.0, best: HashMap::new(), open: BinaryHeap::new() };
         for &(n, by_side) in to {
             for (s, time) in by_side.into_iter().enumerate() {
+                t.max_seed = t.max_seed.max(time);
                 t.push(net, (n, s as u8), time);
             }
         }
@@ -56,11 +58,23 @@ impl SideTable {
         self.time_over(net, want, |_| true)
     }
 
+    /// Removing the largest charge for the way on leaves a lower bound even for a different arrival side.
+    pub(super) fn hop_floor(&mut self, net: &Network) -> f64 {
+        if !self.max_seed.is_finite() {
+            return 0.0;
+        }
+        self.from_time(net, |_| true) - self.max_seed
+    }
+
     /// The shared estimate may use shortcuts this line cannot take and carries costs beyond the stop.
     pub(super) fn direct_s(&self, net: &Network, to: StopNodes, allows: impl Fn(u32) -> bool) -> f64 {
         let mut table = Self::new(net, self.from, &to.map(|n| (n, [0.0; 2])), self.turn, self.v_top);
+        table.from_time(net, allows)
+    }
+
+    fn from_time(&mut self, net: &Network, allows: impl Fn(u32) -> bool) -> f64 {
         self.from.into_iter().flat_map(|n| [(n, 0), (n, 1)])
-            .map(|at| table.time_over(net, at, &allows)).fold(f64::INFINITY, f64::min)
+            .map(|at| self.time_over(net, at, &allows)).fold(f64::INFINITY, f64::min)
     }
 
     fn time_over(&mut self, net: &Network, want: (u32, u8), allows: impl Fn(u32) -> bool) -> f64 {

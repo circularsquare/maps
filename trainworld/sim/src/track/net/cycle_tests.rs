@@ -431,10 +431,10 @@ fn t8418_hour_detour_between_stops() {
         };
         let found = net.route_cycle_in(&c, None, cap, f64::INFINITY).map(|p| p.cycle);
         let (_, stopped, _, labels) = Network::take_search_counts();
-        (found, stopped, labels)
+        (found, stopped, labels, net.route_reach(&c))
     };
     let route = |r, view, cap| {
-        let (found, stopped, labels) = search(r, view, cap, false);
+        let (found, stopped, labels, _) = search(r, view, cap, false);
         (found.map(|c| c.past), stopped, labels)
     };
     let all_built = ring(None);
@@ -486,12 +486,15 @@ fn t8418_hour_detour_between_stops() {
         let (mut r, _) = oval(height_for(width / speed + HOP_LATE_S + extra));
         let detour = r.0.net.edge_time[r.3 as usize] - width / speed;
         assert!((detour - HOP_LATE_S - extra).abs() < 20.0, "detour {detour}s, offset {extra}s");
-        for _ in 0..2 {
+        for run in [1, 0] {
             for ask in [1, usize::MAX] {
                 let was = ASK_AT.replace(ask);
-                let found = built(&r, false);
+                let (found, _, _, reach) = search(&r, View::AsBuilt, CYCLE_SETTLE_MAX, false);
                 ASK_AT.set(was);
                 assert_eq!(found.is_some(), extra < 0.0, "from {}, extra {extra}, ask {ask}", r.1);
+                if extra > 0.0 {
+                    assert_eq!(reach, Some(Reach::Fails { run, stop: 0, next: 1, turn: false }));
+                }
             }
             std::mem::swap(&mut r.1, &mut r.2);
         }

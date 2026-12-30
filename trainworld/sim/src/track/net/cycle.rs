@@ -800,6 +800,12 @@ const NO_WAY_AT: usize = 20_000;
 
 const HOP_LATE_S: f64 = 3600.0;
 
+#[derive(Default)]
+struct SearchEnd {
+    layer: usize,
+    late: bool,
+}
+
 /// One route_cycle call's fixed inputs.
 struct Pass<'a> {
     net: &'a Network,
@@ -843,7 +849,7 @@ struct Pass<'a> {
     labelled: usize,
     settled: usize,
     /// How many layers can be served before the way breaks off, as far as the last `search` got to know.
-    reached: usize,
+    reached: SearchEnd,
     cut: bool,
     /// Whether a search of this pass could go otherwise without `View::built_only`: it came to blueprint, or a stop's
     /// own platforms are priced by it.
@@ -964,17 +970,20 @@ impl<'a> Pass<'a> {
         (table.borrow_mut().arriving(self.net, st.p) + base) * AIM_SLACK
     }
 
-    fn direct_s(&self, k: usize, past: bool) -> f64 {
+    fn too_late(&self, k: usize, seconds: f64, past: bool) -> bool {
+        if seconds <= HOP_LATE_S {
+            return false;
+        }
         let Layer::Stop { stand, .. } = self.layers[k] else { unreachable!() };
         let net = self.net;
-        self.aims[k].0.borrow().direct_s(net, [stand.node, stand.serves], |e| {
+        let mut aim = self.aims[k].0.borrow_mut();
+        if seconds <= aim.hop_floor(net) + HOP_LATE_S {
+            return false;
+        }
+        seconds > HOP_LATE_S + aim.direct_s(net, [stand.node, stand.serves], |e| {
             !net.edge_barred(e, self.c.tram)
                 && (past || !net.waits_on_piece(self.c.line_view(), e, || net.edge_built[e as usize]))
         })
-    }
-
-    fn too_late(&self, k: usize, seconds: f64, past: bool) -> bool {
-        seconds > HOP_LATE_S && seconds > self.direct_s(k, past) + HOP_LATE_S
     }
 
     /// Only the chosen lap decides. Two ways to the same state may have left the last stop at different times.
@@ -982,6 +991,7 @@ impl<'a> Pass<'a> {
         if self.c.is_loop() {
             return None;
         }
+        let mut earliest = None;
         loop {
             let last = &labels[end];
             let k = last.st.k as usize;
@@ -993,10 +1003,11 @@ impl<'a> Pass<'a> {
                 // The first label already paid for the stop and turn as well as the first entry.
                 let seconds = (last.cost - last.charged) - (first.cost - first.charged) + self.net.entry_time(first.st.p);
                 if self.too_late(k, seconds, past) {
-                    return Some(k);
+                    earliest = Some(k);
                 }
             }
-            end = first.prev?;
+            let Some(prev) = first.prev else { return earliest };
+            end = prev;
         }
     }
 
@@ -1151,7 +1162,7 @@ impl<'a> Pass<'a> {
     /// repeats off, so there `ub` cuts by the time without charges, which no recounted trip goes under.
     fn search(&mut self, starts: &[PathEntry], with: Option<&Candidates>, prepaid: &[Candidate], ub: f64) -> Option<Found> {
         self.settled = 0;
-        self.reached = 0;
+        self.reached = SearchEnd::default();
         let net = self.net;
         let mut labels: Vec<Label> = vec![];
         let mut best_at: HashMap<State, usize> = HashMap::new();
@@ -1208,8 +1219,9 @@ impl<'a> Pass<'a> {
             #[cfg(not(test))]
             let ask_at = NO_WAY_AT;
             if self.settled == ask_at && best.is_none() {
-                if let Some(k) = self.broken_hop(with).or_else(|| self.late_hop(with)) {
-                    self.reached = k;
+                let broken = self.broken_hop(with);
+                if let Some(layer) = broken.or_else(|| self.late_hop(with)) {
+                    self.reached = SearchEnd { layer, late: broken.is_none() };
                     break;
                 }
             }
@@ -1220,7 +1232,7 @@ impl<'a> Pass<'a> {
             let at_stop = stop_tie.is_some();
             let stop_past = at_stop && net.waits_on_stop(self.c.view, st.p);
             met_blueprint |= stop_past;
-            self.reached = self.reached.max(ku + usize::from(at_stop));
+            self.reached.layer = self.reached.layer.max(ku + usize::from(at_stop));
             // (a run's end: the train stands its turnaround there whether it reverses there or further on)
             let end = at_stop && !self.circle && (ku == self.k0 || ku == self.layers.len() - 1);
             let stand = stop_tie.unwrap_or(0.0) + if end { self.c.turn_s.terminus_s } else { 0.0 };
@@ -1386,7 +1398,7 @@ impl<'a> Pass<'a> {
         self.turns = propose::turns_on(&labels, &dropped, best.as_ref().map(|&(_, i, last)| (i, last.map(|c| (c.0, starts[labels[i].st.start])))));
         let ((past, cost, ..), i, last) = best?;
         if let Some(k) = self.late_on_lap(&labels, i, past) {
-            self.reached = k;
+            self.reached = SearchEnd { layer: k, late: true };
             return None;
         }
         #[cfg(test)]
@@ -1462,9 +1474,11 @@ impl Network {
                 if pass.search(&starts, None, &[], f64::INFINITY).is_some() {
                     return Some(Reach::Closes);
                 }
-                if deepest.is_none_or(|(reached, _)| pass.reached > reached) {
-                    let (run, stop, next, turn) = pass.last_stop(pass.reached);
-                    deepest = Some((pass.reached, Reach::Fails { run, stop, next, turn }));
+                let k = pass.reached.layer;
+                if deepest.is_none_or(|(reached, _)| k > reached) {
+                    let (run, stop, next, turn) = pass.last_stop(k);
+                    let (next, turn) = if pass.reached.late { (stop + 1, false) } else { (next, turn) };
+                    deepest = Some((k, Reach::Fails { run, stop, next, turn }));
                 }
             }
             deepest.map(|(_, fail)| fail)
