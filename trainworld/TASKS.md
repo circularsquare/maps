@@ -420,7 +420,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8339 [P2] {L:edit-speed} {after:T-3418} No freeze when the map stops with a build tool
   - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
   - Goal: Stopping the map redraws only shading that is new on the screen, in slices
-- T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
+- T-8342 [P3] {L:world-tooling} {waits:cloud builder B has it} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
 - T-8346 [P3] {L:achievements} Pale medals for achievements from your other games
@@ -480,13 +480,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8380 [P2] {L:edit-speed} Progress bars add up trips less often
   - Context: Package J of T-8333. While trips are calculated, the page adds up every worker's every piece ten times a second, 3 to 8 ms a time: about a tenth of its busy time while placing track. Plan notes/T-8380-plan.md.
   - Goal: While trips calculate on a big save, the page adds up the pieces at most twice a second and the bar still moves smoothly
-- T-8381 [P2] {L:edit-speed} {waits:its Opus review} No freeze when ground heights arrive after an edit
+- T-8381 [P2] {L:edit-speed} {waits:reviewed, goes in with the next app round} No freeze when ground heights arrive after an edit
   - Context: Package K of T-8333. When fetched ground changes a price, the clock worker builds the whole state in one block, then again: 21 of 164 edits in Anita's 12-29 recording, median 275 ms, longest 478. Plan notes/T-8381-plan.md.
   - Goal: Previews are answered while ground heights land, and the state is built once
 - T-8382 [P2] {L:map-look} {waits:T-3418's map on master} Travel time map shows more detail near stations
   - Context: Anita, 12-29, on T-3418's pictures: 'itd be nice if we had higher granularity at a local level. maybe even having lower granularity at a further level if thathelps, idk. especially far from stations.' After T-3418 is on master.
   - Goal: Zoomed in, the colors follow the walk from each station, without a slower map on a big save
-- T-8383 [P4] {L:edit-speed} Station tool past a loose end checks only nearby track
+- T-8383 [P4] {L:edit-speed} {waits:cloud builder B has it} Station tool past a loose end checks only nearby track
   - Context: T-8336's review, 12-29: stationTool.ts boxParts filters every edge on each pointer move when the pointer is just past a loose track end, and with several candidates every line segment too. Never measured: count first.
   - Goal: A pointer move past a loose end on the big save goes through only the track near it
 - T-8384 [P4] {L:edit-speed} Removing stops prices Sao Paulo's line 17 right first time
