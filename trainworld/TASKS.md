@@ -442,7 +442,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8381 [P2] {L:edit-speed} {waits:reviewed, goes in with the next app round} No freeze when ground heights arrive after an edit
   - Context: Package K of T-8333. When fetched ground changes a price, the clock worker builds the whole state in one block, then again: 21 of 164 edits in Anita's 12-29 recording, median 275 ms, longest 478. Plan notes/T-8381-plan.md.
   - Goal: Previews are answered while ground heights land, and the state is built once
-- T-8382 [P2] {L:map-look} Travel time map shows more detail near stations (taking, 2026-12-30, agent t8382)
+- T-8382 [P2] {L:map-look} {waits:reviewed, goes in with the round after T-7193's} Travel time map shows more detail near stations
   - Context: Anita, 12-29, on T-3418's pictures: 'itd be nice if we had higher granularity at a local level. maybe even having lower granularity at a further level if thathelps, idk. especially far from stations.' After T-3418 is on master.
   - Goal: Zoomed in, the colors follow the walk from each station, without a slower map on a big save
 - T-8384 [P4] {L:edit-speed} Removing stops prices Sao Paulo's line 17 right first time
