@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-30 14:43)
+# Trees waiting to land (landing agent, 12-30 15:06)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,7 +16,7 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Nothing is running. Master's sim/ (26fc4c0e1) passed the full Rust tests here (1,826 passed). **It crashes on opening the held Korea save**, see T-8466 below.
+Nothing is running. Last in: t4248b, 14:46 (6a1cddf4c, T-4248 landing 1; landing 2 stays open). Master's sim/ (26fc4c0e1) passed the full Rust tests here (1,826 passed). **It crashes on opening the held Korea save**, see T-8466 below.
 World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothing touches `pipeline/*.py` outside `real*.py`, nor realauto.json, without its word.
 
 - `--fixes-master` lands one tree alone, without `--and`. Run the whole round's sim/ in the joint tree first: the later finish then makes no run of its own.
@@ -26,15 +26,20 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
 
 ## Next, in this order
 
-1. **t4248b** (T-4248 landing 1, app only, r-565b1f6f): rebased, gates pass. A second Opus look at the five fixes of notes/T-4248-review-map.md is running since 14:42. Then land with `--left` (landing 2: ferry crossings,
-   short distances and distance fares over 180 degrees). No sim/ change, so it doesn't wait for T-8466.
-2. **t8466** (T-8466, sim, the Korea crash): Astra still writes in it. Its landing runs the held saves with trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save named (`--landing` doesn't open it).
-3. **One round of sim/ trees after it**, each rebased on bf6f4919d or just before it, gates pass, no conflicts. After T-8466 rebase again and make the WASM then:
-   - **t8461** (T-8461, r-9569f7a4): needs the full Rust run. Shares protocolEdits.ts with t4248b.
+1. **t8466** (T-8466, sim, the Korea crash, r-4a34a31f, no changelog item): code written, rebased, gates pass; Neon reviews it since 15:06. Then resume its builder once: findings, gates, and trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save
+   opening on its own WASM with master's rows and all its lines running. Then the full Rust run and the held saves with that save by name (`--landing` doesn't open it). It waits for nothing else.
+2. **One round of sim/ trees after it**, each rebased on 6a1cddf4c, gates pass, no conflicts. After T-8466 rebase again and make the WASM then:
+   - **t8461** (T-8461, r-9569f7a4): needs the full Rust run.
    - **t8452** (T-8452, r-3154a7b3): needs the full Rust run here. Looked at: track-rules.md changes only test names in the code column, so no `--rules-ok`. A test that loads a kept save must have `kept_save` in its name from then on.
    - **t7193m** (T-7193, `--rules-ok a-2026-12-30-13`, level 135 = 59 + 76 files, item t7193-1): needs WASM, edit-work typical and big, held saves, the full Rust run.
+   At most four sim/ trees a round. Round A: t8461, t8452, t7193m and whichever of the next two is ready first. Round B: the other, with t8460.
+   - **t8418** (T-8418, `--rules-ok a-2026-12-30-26`, R123's text is word for word hers, item t8418-1, r-3e1ef45d): a second Opus look at the five fixes of notes/T-8418-review-4.md runs since 15:06. No check has pressed Show on an over an hour hop in the game yet (both stations framed,
+     line 29 of Polska day 15922, reason 7, station 2607 to 2567): the orchestrator starts that look, `finish` doesn't cover it.
+   - **t8417** (T-8417, `--rules-ok a-2026-12-30-27`, R7's text is word for word hers, item t8417-1): Neon's last review said FIX 1, 2 (`Whole::target`; artifacts/trainworld/review/t8417-T-8417-code-written-20261230145731009755-neon.md). Its Astra builder
+     mends them since 15:03 and reports "ready to land"; read that small fix here, no further review. It passed the NYC run, 12 held saves and edit-work typical before that. t7193m also changes world/reroute.rs and wasm/links.rs, in other places.
+   - **t8460** (T-8460, `--rules-ok a-2026-12-30-30`, r-8cf71f4a): code written, Opus reviews it since 15:06. Then resume its builder once: findings, remaining tests, gates, changelog item, edit-work typical and big.
 
-Still being built, leave alone: t8418, t8417, t6660, t8460.
+Still being built, leave alone: t6660.
 
 - **claude/t-8414**: don't land it. The new plan of T-8438 replaces it.
 - Tree **t4248** stays until T-4248 landing 2 is on master.
