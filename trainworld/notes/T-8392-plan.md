@@ -1,5 +1,7 @@
 # T-8392: smaller station size hides station dots sooner
 
+**Call made mid-build, 12-30 01:39 (orchestrator, to t8392):** Neon review: trainworld/notes/T-8392-review.md in the main folder, FIX 2, both small. (1) blueprintBox.ts:647 keeps a zoom-9 cutoff of its own: remove it, stationAt and movePlanStationAt decide with dotPickable. (2) main.ts: the redraw must also follow the kept stops (lineDraft / keptStops), so that a stop added or removed while editing with the game paused shows at once. Also + 0.5 before int() at a_bflag.y in rendererShaders.ts. Then typecheck, stationWidth.test.ts, shader-varyings.mjs, gates. No game run: a look agent does the Vienna pictures.
+
 Written by reading master at 6ee14cec5; zooms worked out by script from the ramps in the code. No build or game run. Includes the orchestrator's calls and the gaps in `T-8392-check.md`.
 **Hers, 12-29:** "maybe we could just have it be such that like if it would be below the floor, we dont show it at all" and "mostl yjust for these insane ppl who build really dense tram networks".
 
