@@ -991,6 +991,8 @@ impl TrackApi {
                             let end_xo = open && i == 0 && self.w.net.turnbacks_enabled();
                             if let HopWay::Against(tk) = self.hop_way(runs[r][i].node, runs[r][i + 1].node, tram, end_xo) {
                                 against = Some((runs[r][i].serves, runs[r][i + 1].serves, tk));
+                                // (a stop clicked now is refused here, whatever stopped the line before)
+                                if station != u32::MAX { break 'line; }
                             }
                         }
                         PairGap::Joined | PairGap::Unnamed => {}

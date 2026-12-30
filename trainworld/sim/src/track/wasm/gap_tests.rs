@@ -339,6 +339,29 @@ fn t6139_one_way_single_refusal_marks_track() {
     assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (2, sb, sc));
     assert!(near(fs[0].a, [3000.0, 0.0], 15.0), "{:?}", fs[0]);
 
+    // A loop in two halves, stopped by missing track from B to C: a stop past A refused for one-way track is marked there,
+    // not at the gap.
+    let test_util::scenes::DoubleRing { mut a, st_a, st_b, st_c, st_d } = test_util::scenes::double_ring();
+    let x = station(&mut a, -300.0, 1500.0, "X");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let id = line(&mut a, &[st_a, st_b, st_c, st_d, st_a]);
+    let near_at = test_util::scenes::piece_near;
+    for side in [-2000.0, 2000.0] {
+        for y in [-800.0, -700.0] {
+            assert_eq!(a.add_point(near_at(&a, side, y), side, y), 0, "{}", a.issues());
+        }
+        assert_eq!(a.delete_edge(near_at(&a, side, -750.0)), 0, "{}", a.issues());
+    }
+    let north = near_at(&a, -550.0, 1500.0);
+    assert_eq!(a.set_tracks_way(&[north; 2], &[0, 1], &[W; 2]), 0, "{}", a.issues());
+    let fs = faults(&a, &[id], &[u32::MAX]);
+    assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (1, st_b, st_c), "{fs:?}");
+    assert_ne!(a.add_stop(id, x), 0, "one-way track refuses the stop");
+    assert!(a.issue_kinds().contains("OneWayReach"), "{}", a.issue_kinds());
+    let fs = faults(&a, &[id], &[x]);
+    assert_eq!(fs.len(), 1, "{fs:?}");
+    assert_eq!((fs[0].reason, fs[0].from, fs[0].to), (2, st_a, x), "{:?}", fs[0]);
+
     // All three tracks run into N, where trains turn and run back to the singles: T's circle on the track trains don't come in
     // on applies, and the reason given is that one.
     let mut a = tracks(&[(600.0, &[W, E, E])]);
