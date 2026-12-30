@@ -141,6 +141,52 @@ master shows the trains vanish.
 - Step 3 comes before `rowsBuilt`, and its state carries no `platforms`.
 - Two runs of player-big.save are fine: the first decides whether the rest is built.
 
+## Second step, lands apart: a line that stopped only for its own crossovers (12-29)
+
+From the trial of the built tree on player-big (Cairo area, Line 5, id 56). Read from the code and the trial's log; nothing
+was run for this. **The line's state (Planned or running) right after the removal was not read in the trial**, so run 1
+below comes first.
+
+### Cause
+
+Not the new timetable as such. A line that keeps running through an edit keeps its trains: `note_changes` stores the old
+pattern as an era and moves each running train to its place on the new path (T-206). The line here stops running:
+
+1. Ending the line a stop earlier needs a turnback there. In Edit stops it is laid as blueprint (T-5049).
+2. `line_constructed` is then false, so the line is Planned once its services are worked out: `lattice` is None and
+   `note_line_era` clears its eras. It has 0 trains, with the clock running too: the trial shows none for 44 s at 60 game
+   seconds a second, about 44 game minutes, where a running line sends one every 6.
+3. Leaving Edit stops (Enter, Done, Escape) runs `finalize_line_crossovers`, which builds the turnback. The line runs again,
+   but `note_line_era` takes it for a line that never ran: an empty era (`Lattice::NONE`) up to now. So only departures from
+   now on exist, and the line fills from its ends in about 20 game minutes. Paused, it stays empty.
+
+The trial's list of future departures and its 0 to 7 count were both read after an undo and an Enter, not after the removal.
+A save opened shows its trains at once because a line without eras runs its pattern for the whole day.
+
+On master too: T-8348 changes no Rust, and this dates from T-5049 (12-01) on top of T-206 (10-12). On master the trains go
+at the click, with T-8348 when the services are done.
+
+| Edit | Trains, by the code |
+|---|---|
+| Headway, train count, train length | kept (era) |
+| Stop removed, added or moved, the line turns where it did or over built crossovers | kept, moved to their place on the new path |
+| Stop edit that needs a new turnback or crossover (a new end, mostly) | gone until Edit stops ends, then from the ends |
+| Undo back over such an edit | from the ends |
+
+### Fix
+
+Its own task now: `T-8373-plan.md`.
+
+### Run and tests
+
+1. First, in the t8348 tree, player-big, clock stopped: Edit stops on line 56, remove its last stop, `wait.settled()`,
+   and read `tw.world.value.lineStats['56'].status` and `window.__snap().pos.length` (scratch/t8348/mon.js). Press Enter,
+   settle, read both again. Expected: `planned`, 0; then `running`, 0. **If it reads `running` with 0 trains before Enter, this
+   cause is wrong: stop and report.**
+2. In the same page, remove a middle stop of a line that keeps running and read both. Expected: `running`, and as many
+   trains as before the click. This is what T-8348's changelog line rests on; no trial has shown it yet.
+
+
 ## Production files
 
 - `trainworld/app/src/workers/clockMain.ts`

@@ -1452,7 +1452,7 @@ fn an_exact_stop_beside_a_station_stays_a_plain_stop_through_a_redraw_and_a_save
     assert_eq!(a.set_bus_hand(b), 0);
     assert!(!a.save().windows(4).any(|w| w == b"LBE1"), "none placed exactly: no block");
     // 120 m off the station at 6000: plain, it is the station's; exact, it stays where it was
-    assert_eq!(a.set_bus_stop_exact(b, 6120.0, 90.0), 0, "{}", a.issues());
+    assert_eq!(a.put_bus_stop(b, 6120.0, 90.0, true, None, None), 0, "{}", a.issues());
     let s = stops(&a, b);
     assert_eq!(s.iter().map(|c| c[4] as u8).collect::<Vec<_>>(), vec![KIND_END, KIND_MIDDLE, KIND_END], "{s:?}");
     assert!((s[1][1] - 6120.0).abs() < 1e-6, "{s:?}");
@@ -1489,7 +1489,7 @@ fn undoing_a_redraw_puts_the_stops_back_where_they_were() {
     for x in [1700.0, 3400.0, 2500.0] {
         assert_eq!(a.set_bus_stop(b, x, 90.0, true), 0, "{}", a.issues());
     }
-    assert_eq!(a.set_bus_stop_exact(b, 1830.0, 90.0), 0, "{}", a.issues());
+    assert_eq!(a.put_bus_stop(b, 1830.0, 90.0, true, None, None), 0, "{}", a.issues());
     let kinds: Vec<u8> = stops(&a, b).iter().map(|c| c[4] as u8).collect();
     assert_eq!(kinds, vec![KIND_END, KIND_STATION, KIND_MIDDLE, KIND_MIDDLE, KIND_STATION, KIND_END]);
     let (was, was_route) = (bits(&a, b), route_bits(&a, b));
@@ -2089,7 +2089,7 @@ fn stations_of(a: &TrackApi, l: u32) -> Vec<u32> {
 fn a_bus_stop_stays_at_the_station_it_was_placed_at() {
     let mut a = api();
     let (st, b) = manual_beside_rail(&mut a);
-    assert_eq!(a.set_bus_stop_at(b, 2000.0, 100.0, st[1]), 0, "{}", a.issues());
+    assert_eq!(a.put_bus_stop(b, 2000.0, 100.0, false, Some(st[1]), None), 0, "{}", a.issues());
     assert_eq!(a.set_bus_stop(b, 6000.0, 100.0, true), 0, "{}", a.issues());
     assert_eq!(stations_of(&a, b), [st[1], st[3]]);
     let near = [station_at(&mut a, 2040.0, 140.0, "Near"), station_at(&mut a, 6040.0, 140.0, "Nearer")];
@@ -2107,7 +2107,7 @@ fn a_bus_stop_stays_at_the_station_it_was_placed_at() {
     assert_eq!(a.copy_line(b, copy, "Copy".into(), None, None, None), 0, "{}", a.issues());
     a.settle_owed();
     assert_eq!((stations_of(&a, b), stations_of(&a, copy)), (vec![st[1], near[1]], vec![st[1], near[1]]));
-    assert_ne!(a.set_bus_stop_at(b, 3000.0, 100.0, u32::MAX), 0, "no station there");
+    assert_ne!(a.put_bus_stop(b, 3000.0, 100.0, false, Some(u32::MAX), None), 0, "no station there");
 }
 
 /// T-6490: a save from before stops stored their station has it stored on load: nothing moves, and it stays from then on.
@@ -2159,7 +2159,7 @@ fn a_bus_stop_follows_its_station_and_comes_out_there() {
     assert_eq!(a.set_bus_hand(b), 0);
     assert_eq!(a.add_brt_station(2000.0, 20.0, 0.0, "Road".into()), 0, "{}", a.issues());
     let s = a.last_brt_station();
-    assert_eq!(a.set_bus_stop_at(b, 2000.0, 0.0, s), 0, "{}", a.issues());
+    assert_eq!(a.put_bus_stop(b, 2000.0, 0.0, false, Some(s), None), 0, "{}", a.issues());
     let xs = |a: &TrackApi| stops(a, b).iter().map(|c| (c[1].round(), c[5])).collect::<Vec<_>>();
     let node = a.w.net.node_data(s).unwrap();
     let at = |x: f64| Op::Node { id: s, data: Some(NodeData { x, ..node.clone() }) };
@@ -2186,7 +2186,7 @@ fn deleting_a_station_leaves_its_bus_stop_on_the_street() {
     assert_eq!(a.set_bus_hand(b), 0);
     assert_eq!(a.add_brt_station(2000.0, 20.0, 0.0, "Road".into()), 0, "{}", a.issues());
     let s = a.last_brt_station();
-    assert_eq!(a.set_bus_stop_at(b, 2000.0, 0.0, s), 0, "{}", a.issues());
+    assert_eq!(a.put_bus_stop(b, 2000.0, 0.0, false, Some(s), None), 0, "{}", a.issues());
     let tph = a.w.net.line_tph[b as usize];
     assert_eq!(a.remove_station(s), 0, "{}", a.issues());
     a.settle_owed();
@@ -2209,8 +2209,8 @@ fn a_boarding_mark_keeps_its_stop_through_a_save_with_two_close_stations() {
     let mut a = api();
     let (st, b) = manual_beside_rail(&mut a);
     let near = station_at(&mut a, 2040.0, 140.0, "Near");
-    assert_eq!(a.set_bus_stop_at(b, 2000.0, 100.0, st[1]), 0, "{}", a.issues());
-    assert_eq!(a.set_bus_stop_at(b, 2040.0, 100.0, near), 0, "{}", a.issues());
+    assert_eq!(a.put_bus_stop(b, 2000.0, 100.0, false, Some(st[1]), None), 0, "{}", a.issues());
+    assert_eq!(a.put_bus_stop(b, 2040.0, 100.0, false, Some(near), None), 0, "{}", a.issues());
     assert_eq!(stations_of(&a, b), [st[1], near]);
     let mut d = a.w.net.line_data(b).unwrap();
     d.only = vec![(st[1], pack_only(BOARD_ONLY, 0))];

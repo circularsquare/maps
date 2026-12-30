@@ -17,6 +17,8 @@ const firsts: Record<FirstId, number> = {
   border: 3, bullet: 3, circle: 3, continents: 5, sea: 5, city: 10, intercity: 10,
   money: 15, busCity: 15, tramCity: 15, waterCity: 15, sleeper: 15, long: 15,
   pearls: 15, change: 15, yacht: 15, trainsfan: 15, city50: 20,
+  moneyPit: 3, scenic: 5, tourist: 10, equator: 5, town: 10, oneSeat: 15, everything: 15,
+  octuple: 15, cableCity: 15, stairs: 10, oneLine: 15, stationsWorld: 15, grandCentral: 10,
   andean: 10, allJapan: 15, orient: 15, ghan: 15, transcon: 20, siberian: 20, cape: 20, silk: 20,
   "nation:ES": 15, "nation:IT": 15, "nation:TW": 15, "nation:AU": 15,
   "nation:TR": 15, "nation:SG": 15, "nation:AR": 15, "nation:MY": 15,

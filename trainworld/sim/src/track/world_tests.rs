@@ -79,6 +79,31 @@ fn restoring_a_stop_edit_skips_construction_pricing() {
     let op = Op::Line { id, data: Some(line) };
     let tallies = || scans::take()[scans::Scan::TotalCost as usize];
     tallies();
+    let full = |w: &TrackWorld| (state(w), w.line_rates_all(), w.svc.spans.clone(), w.redo.len());
+    let initial = full(&w);
+    let next = |w: &mut TrackWorld| {
+        let r = w.apply(op.clone()).unwrap();
+        (full(w), r.charge)
+    };
+    let expected = next(&mut shinkansen().0);
+    for looks in 0.. {
+        let mut trial = shinkansen().0;
+        scans::take_steps();
+        trial.net.hover.begin_question();
+        let result = crate::track::hover::with_looks(looks, || trial.trial_with(op.clone(), |_| ()));
+        let steps = scans::take_steps();
+        if !trial.net.hover.end_question() {
+            assert!(result.is_ok() && looks > 2);
+            break;
+        }
+        assert!(result.is_err());
+        if looks == 2 {
+            assert!(steps.iter().all(|s| s.name != "tw.services_begin"), "{steps:?}");
+        }
+        assert_eq!(full(&trial), initial, "after {looks} looks");
+        assert_eq!(next(&mut trial), expected, "next edit after {looks} looks");
+    }
+    tallies();
     let (quote, stops) = w.trial_with(op.clone(), |w| w.net.line_data(id).unwrap().stops).unwrap();
     assert_eq!(tallies(), 2, "only the forward quote");
     assert!(quote.cost_before > 0.0);

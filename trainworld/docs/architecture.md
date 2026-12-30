@@ -149,7 +149,7 @@ Web first, so it can be shared as a link.
   else sees the model ahead of its state and an edit's answer comes with the first world holding it (the page splits a
   paid edit's charge by it).
 - **Every message kind has its answer to a waiting follow-up**: [the message table](../app/src/workers/clockFollowUpOrder.ts)
-  (`CLOCK_MSG_CLASS`) says which pass, wait or run it first. A panel reads its figures against the world it holds,
+  (`CLOCK_MSG_CLASS`) says which pass, wait or run it first, and when an edit is answered (`answerAt`). A panel reads its figures against the world it holds,
   so its questions wait in order (`keepUntilState`; a question from a game no longer in hand is answered empty,
   riders are dropped). Trips from a timer go after their state (`whenNoneWaits`). A new hour normally waits too.
   An epoch at least two hours ahead runs the follow-up first and replaces waiting epochs. Each edit's answer names the blocks run
@@ -414,7 +414,9 @@ Web first, so it can be shared as a link.
   them with the current links, shared stops and buildings. The page patches
   two `GroupIndex` maps from `worldDiff`, with `complexChanges` naming affected members for labels and achievements.
   The demand snapshot keeps consecutive numbers.
-- A line's drawn runs are sampled again only where the
+- While a stop or waypoint edit still owes train work, trains keep their last posted paths and times together.
+  If the running lines change or the old tables lack a line, only the rows go ahead of the new services.
+  A line's drawn runs are sampled again only where the
   model says they lie anywhere new on the track (`take_moved_lines`: their entries, offsets or length
   moved, or an edge under either run was touched); a settle's new timing, or a rebuild onto the same track, keeps
   them, ways back included. Where a run (its own way back too) moved only in a stretch (`take_moved_spans`: the entries from the first unlike one to the
@@ -584,6 +586,7 @@ Web first, so it can be shared as a link.
 
 ### Workers
 
+- An edit or save calls off the blueprint and Construct prices together, and the panels keep the last prices until the worker answers again.
 - **Simulation and demand**: Rust compiled to WebAssembly in Web Workers: one clock worker (track
   model, lines, money, the boarding account, autosave) and a pool of demand workers. The crate
   builds two WASM modules, the clock worker's and the demand workers', so each downloads only its

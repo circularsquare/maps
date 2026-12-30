@@ -238,7 +238,7 @@ export function moneyState(): MoneyBody {
     mode,
     ...(copyOf ? { copy: true } : {}),
     inputs: workedInputs(),
-    ...(cs.modded ? { modded: true } : {}),
+    ...(cs.modded?.length ? { modded: cs.modded } : {}),
     ...(Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}),
     game,
     fleets: Array.from(a.fleets()), fleetsNeeded: Array.from(a.fleet_needed()),

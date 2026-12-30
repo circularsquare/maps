@@ -16,7 +16,7 @@ import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
 import { AVERAGE_DAY, BACK_DAY, OUT_DAY } from "./days";
 import { PERIODS } from "./periods";
 import { LONG_LEGS } from "./purposes";
-import { HOLIDAY_B, PURPOSE_DAYS } from "./purposeTable";
+import { HOLIDAY_B, LONGER_WEEK, PURPOSE_DAYS } from "./purposeTable";
 import type { marketKinds, MarketEnd, MarketPeriod } from "./trip";
 import { patientFetch } from "../workers/patientFetch";
 import { gunzip, isGzip } from "../workers/packZip";
@@ -167,15 +167,14 @@ export const driveOf = (a: number, b: number): Drive => (a === b ? undefined : d
  * with their own shares. */
 const { out: SHARES, dayRate: WEEKEND, dayOut: WEEKEND_SHARES } = PURPOSE_DAYS.longer;
 
-/** Longer trips departing in period `q` on demand day `day` (game/days.ts `DemandDay`: a
- * superholiday's away day a Sunday's, T-264; its going-out day twice a weekday's at a weekday's
- * timing, its coming-back day twice a weekday's at a Sunday's, T-1373, before their lean), per
- * weekday trip. */
+const WEEKDAY_RATE = LONGER_WEEK / (5 + WEEKEND[0] + WEEKEND[1]);
+
+/** Departures per stored trip, before the rush days' lean or the weekend's touristy extra. */
 export function longerShare(day: number, q: number): number {
   const on = (d: number) => WEEKEND[d] * WEEKEND_SHARES[d][q];
   if (day === OUT_DAY) return RUSH_LONGER * SHARES[q];
   if (day === BACK_DAY) return RUSH_LONGER * WEEKEND_SHARES[1][q];
-  return day === 0 ? SHARES[q] : day === AVERAGE_DAY ? (5 * SHARES[q] + on(0) + on(1)) / 7 : on(Math.min(day, 2) - 1);
+  return WEEKDAY_RATE * (day === 0 ? SHARES[q] : day === AVERAGE_DAY ? (5 * SHARES[q] + on(0) + on(1)) / 7 : on(Math.min(day, 2) - 1));
 }
 /** days.rs `RUSH_LONGER` */
 const RUSH_LONGER = 2;
@@ -461,7 +460,7 @@ function pairFactors(p: MarketRow, q: MarketRow, km: number): [number, number] {
 function directed(p: MarketRow, q: MarketRow, [bg, bt]: [number, number], gr: number, tl: number): number {
   return (p.g > 0 ? bg * p.g * gr * q.a : 0) + (p.pop > 0 ? bt * p.pop * tl * q.ta : 0);
 }
-/** Two places' longer trips a weekday each way: near ones from the rows, far ones by the rule at
+/** Two places' stored longer trips each way: near ones from the rows, far ones by the rule at
  * their centres (`place_eachway`). */
 export function placeTrips(a: number, b: number): number {
   const p = marketRow(a), q = marketRow(b);

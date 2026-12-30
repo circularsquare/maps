@@ -456,6 +456,11 @@ the limited weekday result (M48). Explorer chances precede the limit.
 
 The rules and their figures are in [demand-rules.md](demand-rules.md) "Calendar"; this is how the days are worked out.
 
+For longer trips, the stored market keeps the units used to fit a week's trips. A weekday takes
+`LONGER_WEEK / (5 + Saturday rate + Sunday rate)` times the stored trips, about 1.061. The solve and
+corridor totals include this in `intercity.rs` `SHARES`. Queries starting from stored trips apply it
+in `days.rs` or `marketRule.ts` `longerShare`. Both rush days take 2.0 times the stored trips directly.
+
 **Only a weekday is solved.** Each period is solved on its own schedule level's trains, with its own shares and busiest-hour factor, so the
 three periods of high demand are three solves on the same trains. The solve has no clock: demand's period q is every region's own
 period q. Without crowding a trip's mode and route depend on its period's service only, and the solve keeps each period's loads, boardings and

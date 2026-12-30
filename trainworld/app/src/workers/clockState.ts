@@ -36,7 +36,7 @@ export const city = HOME_CITY;
  * other country charges them by its income over that country's until the player sets a scale. */
 export function startFares(spec?: NewGameSpec): Fares {
   const country = (spec?.start ? CITIES.find((x) => x.id === spec.start)?.country : undefined) ?? cityById(HOME_CITY).country;
-  return { ...faresOf({ nodes: startNodes(country) }, START_FARE), scales: { [START]: incomeScale(country) }, baseline: FARE_BASELINE, basis: "usd", income: FARE_E };
+  return { ...faresOf({ nodes: startNodes(country) }, START_FARE), ...spec?.mod?.fares, scales: { [START]: incomeScale(country) }, baseline: FARE_BASELINE, basis: "usd", income: FARE_E };
 }
 /** T-736: the boarding account's in-period shape strengths per kind of day and period, and the lag
  * (s) money lands after riders set out (game/moneyTiming.ts) */

@@ -94,7 +94,7 @@ fn intercity_market_is_symmetric_and_conserved() {
         let reverse = pairs.iter().find(|q| q.a == p.b && q.b == p.a).unwrap();
         assert_eq!(p.trips, reverse.trips);
     }
-    assert!((SHARES.iter().sum::<f32>() - 1.).abs() < 1e-6);
+    assert!((SHARES.iter().sum::<f32>() - crate::demand::days::day_rate(WEEKDAY, LONGER)).abs() < 1e-6);
 }
 impl IntercityApi {
     /// Per corridor (place pair): its two places, longer trips in period `q` and their rail trips.
@@ -395,7 +395,7 @@ fn intercity_selection_places_conserve_and_rail_is_within_all() {
     assert_eq!(all[0], 1.);
     let pairs = a.all_pairs();
     // those of the residents of the end each starts at
-    let theirs = |p: &Pair| p.trips * a.m.residents(&a.m.zones[p.a as usize], &a.m.zones[p.b as usize]);
+    let theirs = |p: &Pair| crate::demand::days::day_rate(WEEKDAY, LONGER) as f64 * p.trips * a.m.residents(&a.m.zones[p.a as usize], &a.m.zones[p.b as usize]);
     let want: f64 = pairs.iter().filter(|p| a.m.zones[p.a as usize].place == 0).map(theirs).sum();
     assert!(want > 0.);
     assert!((sum_markets(&all, 0) - want).abs() < 1e-6 * want.max(1.), "{all:?} vs {want}");
@@ -447,7 +447,7 @@ fn intercity_selection_places_conserve_and_rail_is_within_all() {
 /// in all kept: the loads by the lean's column, a selection's far ends by its places' lean.
 #[test]
 fn rush_days_lean_towards_smaller_places() {
-    use crate::demand::days::{BACK, OUT, RUSH_LONGER};
+    use crate::demand::days::{day_rate, BACK, OUT, RUSH_LONGER};
     let mut a = api();
     network(&mut a, 6., 1.);
     solve_all(&mut a);
@@ -469,8 +469,8 @@ fn rush_days_lean_towards_smaller_places() {
     let at = |day: u32| a.selection_flows_day(2, &[60000., 0.], &[1.], day)[1];
     let (wd, out, back) = (at(0), at(OUT as u32), at(BACK as u32));
     let l = m.lean(2, 0) as f64;
-    assert!(wd > 0. && (out - wd * RUSH_LONGER as f64 * (1. + l)).abs() < 1e-6 * wd);
-    let sun = at(2) / crate::demand::days::day_rate(2, LONGER) as f64;
+    assert!(wd > 0. && (out - wd * RUSH_LONGER as f64 / day_rate(WEEKDAY, LONGER) as f64 * (1. + l)).abs() < 1e-6 * wd);
+    let sun = at(2) / day_rate(2, LONGER) as f64;
     assert!((back - sun * RUSH_LONGER as f64 * (1. - l)).abs() < 1e-6 * wd, "{back} vs {}", sun * 2. * (1. - l));
 }
 /// T-1374: a rush day's trips lean further towards a touristy zone, its residents' trips out as
@@ -3181,7 +3181,7 @@ fn place_trip_bands_counts_commutes_everyday_and_long_trips() {
     ];
     let api2 = IntercityApi::new(&composition(&two, Some(&rows_json(&two)))).unwrap();
     let c01 = api2.m.corridor(0, 1);
-    let corr_trips = api2.m.trips_at(c01, 0, 1);
+    let corr_trips = day_rate(WEEKDAY, LONGER) as f64 * api2.m.trips_at(c01, 0, 1);
     let pair_long = all_long(&api2, 0, WEEKDAY) + all_long(&api2, 1, WEEKDAY);
     assert_eq!(api2.place_trip_bands(0, WEEKDAY).long[1].iter().sum::<f64>(), 0.0, "both places are AA");
     assert!(corr_trips > 0.0 && (pair_long - corr_trips).abs() <= 1e-4 * corr_trips, "{pair_long} vs {corr_trips}");

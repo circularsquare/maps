@@ -7,6 +7,11 @@
 import { tiers, tierKey } from "./shop";
 export { tierKey } from "./shop";
 import { complexTitle } from "./complexLead";
+import { attractionPoints } from "./attractions";
+import { metresBetween } from "./frame";
+import { attractionsNear, OCTUPLE, placeFeats } from "./placeFeats";
+import { edgesById, linesAtMap } from "./stops";
+import type { TransitMode } from "./transitModes";
 import { run0Stop, runsOf, stretchIndex } from "./lineRuns";
 import { computed, effect, signal } from "@preact/signals";
 import { CITIES, cityById, cityOfRecord, type City, type CityId } from "./cities";
@@ -14,7 +19,7 @@ import { complexes } from "./complexView";
 import { continentLabel, continentOf } from "./continents";
 import { CROSSINGS, crossingsOnPath, type CrossingId } from "./crossings";
 import { WEEKDAY_LONG } from "./days";
-import { settledDemand, demandHeld, demandUpdating, lineFiguresIn, zoneViews, type Corridors, type DayDemand, type DemandView } from "./demand";
+import { settledDemand, demandUpdating, lineFiguresIn, zoneViews, type Corridors, type DayDemand, type DemandView } from "./demand";
 import { bigDistance, clockTime, dayOf, millions, money, shorten, speed } from "./format";
 import { t, tCountry, tList, tNumber } from "../i18n";
 import { tPlace } from "../i18n/places";
@@ -23,18 +28,17 @@ import { stationZone } from "./listScope";
 import { playedSeconds, TRAINSFAN_HOURS, trainsfanReached } from "./hoursPlayed";
 import { aDay, incomeByDay, moneyState } from "./money";
 import { moneyCaughtUp } from "./demandFeed";
-import { linesPending } from "./lineFigures";
+import { figuresCurrent } from "./lineFigures";
 import { lineRunningADay } from "./profitEstimate";
 import { upkeepToday } from "./today";
 import { weekdayOf } from "./days";
 import { stationsById, world } from "./world";
-import { activeBuiltOf,RIDES_PER_PERSON, sumModes } from "./worldTotals";
+import { activeBuiltOf, RIDES_PER_PERSON, sumModes } from "./worldTotals";
 import { placeAt, zonesLoaded } from "./zones";
 import { modeOf } from "./vehicle";
 import type { LineInput, LineStats, StationInput, TrackEdge, WorldView } from "./types";
 import type { Complexes } from "./complexes";
-import { complexChanges } from "./complexes";
-import { checkPatches, freshly, freshNow, PerLine, sameBuilt, worldDiff } from "./worldDiff";
+import { checkPatches, freshly, PerLine, sameBuilt } from "./worldDiff";
 import { gameStamp, postAchievements, queryClock } from "../workers/clockClient";
 import type { Achieved } from "../workers/saveFile";
 import { laterTask } from "../workers/yieldNow";
@@ -69,6 +73,7 @@ export type CorridorId = "allJapan" | "orient" | "transcon" | "siberian" | "ande
 export type NationCode = "JP" | "US" | "ES" | "GB" | "IT" | "DE" | "KR" | "TW" | "CN" | "ID" | "MX" | "BR" | "AU" | "TR"
   | "SG" | "RU" | "IN" | "VN" | "PH" | "AR" | "MY";
 export type FirstId = "border" | "continents" | "sea" | "long" | "pearls" | "money" | "bullet" | "circle" | "change" | CityStepId | "busCity" | "tramCity" | "waterCity" | "intercity" | "yacht" | "sleeper" | "trainsfan"
+  | "moneyPit" | "scenic" | "tourist" | "equator" | "town" | "oneSeat" | "everything" | "octuple" | "cableCity" | "stairs" | "oneLine" | "stationsWorld" | "grandCentral"
   | CorridorId | "europe" | `nation:${NationCode}` | `crossing:${CrossingId}`;
 export interface First { id: FirstId; name: string; rule?: () => string; text: (a: Achieved | Detail) => string;
   /** the figure now, for the hover of a step not yet earned; "" while unknown */
@@ -80,6 +85,9 @@ export const SEA_M = 10_000;
 export const LONG_M = 5_000_000;
 export const PEARLS_M = 3_000_000;
 export const MONEY_USD = 200e6;
+const LOSS_USD = 50e6, SCENIC = 3, SCENIC_MIN_M = 20_000, TOURIST = 100;
+const TOWN_TRIPS = 1e6, TOWN_SHARE = 20, ONE_SEAT = 0.2, ONE_SEAT_TRIPS = 10e6;
+const STAIRS = 5, ONE_LINE_TRIPS = 3e6, STATIONS_WORLD = 1000, GRAND_CENTRAL = 10;
 export const BULLET_KMH = 300;
 export const CIRCLE_STOPS = 10;
 export const CHANGES_PER_TRIP = 1;
@@ -176,6 +184,19 @@ export const FIRSTS: First[] = [
   { id: "intercity", get name() { return t("achievements.nameIntercity"); }, rule: () => t("achievements.ruleIntercity", { share: INTERCITY_SHARE }), text: (a) => t("achievements.textIntercity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) },
   { id: "yacht", get name() { return t("achievements.nameYacht"); }, rule: () => t("achievements.ruleYacht", { amount: millions(YACHT_USD / 1e6) }), text: (a) => t("achievements.textYacht", { of: a.of, amount: money(a.v ?? 0) }) },
   { id: "sleeper", get name() { return t("achievements.nameSleeper"); }, rule: () => t("achievements.ruleSleeper", { hours: SLEEPER_S / 3600 }), text: (a) => t("achievements.textSleeper", { hours: decimals(a.v ?? 0, 1), of: a.of }) },
+  { id: "moneyPit", get name() { return t("achievements.nameMoneyPit"); }, rule: () => t("achievements.ruleMoneyPit", { amount: money(LOSS_USD) }), text: (a) => t("achievements.textMoneyPit", { of: a.of, amount: money(a.v ?? 0) }) },
+  { id: "scenic", get name() { return t("achievements.nameScenic"); }, rule: () => t("achievements.ruleScenic", { n: SCENIC }), text: (a) => t("achievements.textScenic", { of: a.of, n: decimals(a.v ?? 0, 1) }) },
+  { id: "tourist", get name() { return t("achievements.nameTourist"); }, rule: () => t("achievements.ruleTourist", { n: TOURIST }), text: () => t("achievements.ruleTourist", { n: TOURIST }) },
+  { id: "equator", get name() { return t("achievements.nameEquator"); }, rule: () => t("achievements.ruleEquator"), text: (a) => t("achievements.textEquator", { of: a.of }) },
+  { id: "town", get name() { return t("achievements.nameTown"); }, rule: () => t("achievements.ruleTown", { trips: short(TOWN_TRIPS), share: TOWN_SHARE }), text: (a) => t("achievements.textCity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) },
+  { id: "oneSeat", get name() { return t("achievements.nameOneSeat"); }, rule: () => t("achievements.ruleOneSeat", { n: decimals(ONE_SEAT, 1), trips: short(ONE_SEAT_TRIPS) }), text: (a) => t("achievements.textChange", { n: decimals(a.v ?? 0, 2) }) },
+  { id: "everything", get name() { return t("achievements.nameEverything"); }, rule: () => t("achievements.ruleEverything"), text: (a) => t("achievements.textEverything", { of: a.of }) },
+  { id: "octuple", get name() { return t("achievements.nameOctuple"); }, rule: () => t("achievements.ruleOctuple", { n: OCTUPLE }), text: () => t("achievements.ruleOctuple", { n: OCTUPLE }) },
+  { id: "cableCity", get name() { return t("achievements.nameCableCity"); }, rule: () => t("achievements.ruleCableCity", { share: MODE_SHARE.cable }), text: (a) => t("achievements.textCableCity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) },
+  { id: "stairs", get name() { return t("achievements.nameStairs"); }, rule: () => t("achievements.ruleStairs", { n: STAIRS }), text: (a) => t("achievements.textStairs", { of: a.of, n: a.v ?? 0 }) },
+  { id: "oneLine", get name() { return t("achievements.nameOneLine"); }, rule: () => t("achievements.ruleOneLine", { trips: short(ONE_LINE_TRIPS) }), text: (a) => t("achievements.textOneLine", { trips: short(a.v ?? 0), of: a.of }) },
+  { id: "stationsWorld", get name() { return t("achievements.nameStationsWorld"); }, rule: () => t("achievements.ruleStationsWorld", { n: tNumber(STATIONS_WORLD) }), text: (a) => t("achievements.textStationsWorld", { n: tNumber(a.v ?? 0), of: cityShown(a.of) }) },
+  { id: "grandCentral", get name() { return t("achievements.nameGrandCentral"); }, rule: () => t("achievements.ruleGrandCentral", { n: GRAND_CENTRAL }), text: (a) => t("achievements.textGrandCentral", { n: a.v ?? 0, of: a.of }) },
   // T-3520: hours played in this browser (game/hoursPlayed.ts); the figure is kept as hours
   { id: "trainsfan", get name() { return t("achievements.nameTrainsfan"); }, rule: () => t("achievements.ruleTrainsfan", { hours: TRAINSFAN_HOURS }), text: (a) => t("achievements.textTrainsfan", { hours: decimals(a.v ?? 0, 0) }),
     now: () => t("achievements.nowTrainsfan", { n: decimals(Math.min(playedSeconds.value / 3600, TRAINSFAN_HOURS), 1) }) },
@@ -194,7 +215,7 @@ export function when(at: number): string {
 }
 
 /** Rail lines with trains set at some level; a blueprint and a line with no trains never count. Buses and ferries
- * (`bus`, T-4708) are listed apart: only the city and yacht steps read them. */
+ * (`bus`, T-4708) are listed apart for steps that include them. */
 function runningLines(w: WorldView, bus = false): { l: LineInput; st: LineStats }[] {
   const out: { l: LineInput; st: LineStats }[] = [];
   for (const l of w.save.lines) {
@@ -219,14 +240,16 @@ const achWorld = computed<AchWorld | null>(() => {
 });
 
 /** T-4150 stage 2: what one running line gives the network's figures, kept while neither it nor its stations change */
-type NetPart = { zones: CityId[]; countries: string[]; continents: string[]; top: number; circle: number; crossings: CrossingId[] };
+type NetPart = { zones: CityId[]; countries: string[]; continents: string[]; top: number; circle: number; scenic: number; equator: boolean; crossings: CrossingId[] };
 const netParts = new PerLine<NetPart>();
-let netZl = NaN;
-function netPartOf(l: LineInput, st: LineStats, byId: Map<string, StationInput>, edgeById: ReadonlyMap<number, TrackEdge>, nodes: WorldView["nodes"]): NetPart {
+function netPartOf(l: LineInput, st: LineStats, byId: Map<string, StationInput>, edgeById: ReadonlyMap<number, TrackEdge>, nodes: WorldView["nodes"], had: Record<string, Achieved> | undefined): NetPart {
   const zones = new Set<CityId>(), countries = new Set<string>(), continents = new Set<string>();
+  let start: StationInput | undefined, end: StationInput | undefined;
   for (const id of l.stops) {
     const s = byId.get(id);
     if (!s?.built) continue;
+    start ??= s;
+    end = s;
     const z = stationZone(s);
     if (!z) continue;
     zones.add(z);
@@ -239,23 +262,35 @@ function netPartOf(l: LineInput, st: LineStats, byId: Map<string, StationInput>,
   // T-3128: a whole circle only: no turnaround partway (a stem or a loop-back) and no stop visited twice
   const stops = l.stops.length - 1;
   const circle = st.loop === "circle" && !st.bus && !st.reversals?.length && new Set(l.stops).size === stops ? stops : 0;
+  const direct = !had?.scenic && !st.loop && start && end && start !== end ? metresBetween(start.lng, start.lat, end.lng, end.lat) : 0;
+  let north = false, south = false;
+  const crossesEquator = (step: number) => {
+    const edge = edgeById.get(step >> 1);
+    if (!edge) return false;
+    const a = nodes.get(edge.a)?.lat ?? 0, b = nodes.get(edge.b)?.lat ?? 0;
+    north ||= a > 0 || b > 0;
+    south ||= a < 0 || b < 0;
+    return north && south;
+  };
   return {
     zones: [...zones], countries: [...countries], continents: [...continents],
+    scenic: direct >= SCENIC_MIN_M ? st.km * 1000 / direct : 0,
+    equator: !had?.equator && (st.path.some(crossesEquator) || !!st.back?.some(crossesEquator)),
     top: Math.max(0, ...st.stretches.map((x) => x.reached)), circle,
     crossings: crossingsOnPath(st.path, edgeById, nodes),
   };
 }
 function netFigures(w: AchWorld, zl: number) {
-  netParts.begin(w.w, zl === netZl);
-  netZl = zl;
-  let edges: Map<number, TrackEdge> | null = null;
-  const edgeById = () => (edges ??= new Map(w.w.edges.map((e) => [e.id, e])));
+  netParts.start(w.w, [zl, gameStamp.peek()]);
+  const had = moneyState.peek()?.achievements;
   const served = new Set<CityId>();
   const firsts = new Map<FirstId, Detail>();
   let sea: Detail | null = null, long: Detail | null = null, bullet: Detail | null = null, circle: Detail | null = null;
   for (const { l, st } of w.running) {
-    const p = netParts.get(l.id, () => netPartOf(l, st, w.byId, edgeById(), w.w.nodes));
+    const p = netParts.get(l.id, () => netPartOf(l, st, w.byId, edgesById(w.w), w.w.nodes, had));
     for (const z of p.zones) served.add(z);
+    if (!had?.scenic && p.scenic >= SCENIC && p.scenic > (firsts.get("scenic")?.v ?? 0)) firsts.set("scenic", { of: l.name, v: p.scenic });
+    if (!had?.equator && p.equator && !firsts.has("equator")) firsts.set("equator", { of: l.name });
     if (p.countries.length > 1 && !firsts.has("border")) firsts.set("border", { of: l.name, in: [...p.countries] });
     if (p.continents.length > 1 && !firsts.has("continents")) firsts.set("continents", { of: l.name, in: [...p.continents] });
     for (const c of p.crossings) if (!firsts.has(`crossing:${c}`)) firsts.set(`crossing:${c}`, { of: l.name });
@@ -410,115 +445,93 @@ function corridorSums(corr: Corridors, places: ReadonlyMap<number, CityId>): Map
   return sums;
 }
 
-/** T-4150 stage 2: the zones' views of a day's figures, once per figures */
-const zoneViewsKept = new WeakMap<object, { intercity: unknown; views: Map<CityId, DemandView> }>();
-function zoneViewsOf(d: DayDemand): Map<CityId, DemandView> {
-  let z = zoneViewsKept.get(d.cities);
-  if (!z || z.intercity !== d.intercity || freshNow()) {
-    z = { intercity: d.intercity, views: zoneViews(d) };
-    if (!freshNow()) zoneViewsKept.set(d.cities, z);
-  }
-  return z.views;
-}
-/** T-4150 stage 2: a running line's longest sure ride, kept while it, its stations and the figures are the same */
-const sleeperParts = new PerLine<number>();
-let sleeperView: WeakRef<DemandView> | null = null;
-
 /** The average day once trips are calculated for the network as it stands, null while they are being calculated or wait
  * for a paused game to run: every figure from trips, riders or money that can earn a step is read through it. */
-const finalDay = computed(() => (demandUpdating.value || demandHeld.value || linesPending.value.size ? null : settledDemand.value));
+const finalDay = computed(() => figuresCurrent.value ? settledDemand.value : null);
+/** Whether the world has come since the last game was loaded (the last game's stands until then). */
+const worldSinceLoad = signal(false);
+let worldAtLoad: unknown = null;
+effect(() => { void gameStamp.value; worldAtLoad = world.peek(); worldSinceLoad.value = false; });
+effect(() => { const w = world.value; if (w && w !== worldAtLoad) worldSinceLoad.value = true; });
+
 /** Only whole finals count, including coarse zones (T-4117). */
 export const demandFigures = signal<ReturnType<typeof demandFiguresOf> | null>(null);
+/** Rings and the Transfers hover keep their figures during an edit. Awards always read demandFigures. */
+export const shownDemandFigures = signal<typeof demandFigures.value>(null);
+type TrackCheck = (w: WorldView, running: ReadonlyMap<string, TransitMode>) => boolean;
+const drawn = signal<{ game: number; version: number; check: TrackCheck } | null>(null);
+export function setTrackCheck(check: TrackCheck, version: number) {
+  if (!canEarn.peek() || moneyState.peek()?.achievements?.octuple) return;
+  drawn.value = { game: gameStamp.peek(), version, check };
+}
+
+const canEarn = computed(() => {
+  const m = moneyState.value;
+  return !!m && m.mode !== "sandbox";
+});
+// A rename, recolour or blueprint replaces the world without replacing its final trip result.
+const result = computed(() => {
+  const day = canEarn.value && worldSinceLoad.value ? finalDay.value : null;
+  if (!day?.view) return null;
+  const w = world.peek(), had = moneyState.peek()?.achievements;
+  if (!w) return null;
+  return { day, game: gameStamp.value, version: w.version, tracks: !had?.octuple && w.edges.length > 0, tourist: !had?.tourist };
+});
+const drawnForResult = computed(() => {
+  const r = result.value;
+  if (!r?.tracks) return null;
+  const net = drawn.value;
+  return net && net.game === r.game && net.version >= r.version ? net.check : null;
+});
+let last: { day: WeakRef<DayDemand>; tracks: boolean; tourist: boolean } | null = null;
+effect(() => { gameStamp.value; last = null; shownDemandFigures.value = null; });
 effect(() => {
-  const w = achWorld.value, net = networkFigures.value;
-  void zonesLoaded.value;
-  const d = finalDay.value;
-  const v = d?.view;
-  if (!w || !net || !v) {
+  const r = result.value;
+  if (!r) {
     laterTask("demandFigures", null);
     demandFigures.value = null;
     return;
   }
-  const cx = complexes.value;
-  const game = gameStamp.peek();
-  // Never leave previous-input figures in demandFigures while metNow reads newer inputs.
+  const check = drawnForResult.value;
+  const points = r.tourist ? attractionPoints.value : null;
+  // A held result can become current again. Only a missing input arriving warrants another pass.
+  if (last?.day.deref() === r.day && (last.tracks || !check) && (last.tourist || !points?.n)) {
+    demandFigures.value = shownDemandFigures.peek();
+    return;
+  }
   demandFigures.value = null;
   laterTask("demandFigures", () => {
-    if (gameStamp.peek() !== game) return;
-    const out = demandFiguresOf(w, d, v, cx, net.zones);
-    if (checkPatches() && !sameBuilt(out, freshly(() => demandFiguresOf(w, d, v, cx, net.zones)))) console.error("T-4150 check: the demand achievement figures kept per line differ from a whole build");
-    demandFigures.value = out;
+    const w = achWorld.peek(), net = networkFigures.peek();
+    if (!w || !net) return;
+    const had = moneyState.peek()?.achievements;
+    const needs = (id: FirstId) => !had?.[id];
+    const cx = complexes.peek();
+    const build = () => demandFiguresOf(w, r.day, r.day.view!, cx, net.zones, needs, check);
+    const out = build();
+    if (checkPatches() && !sameBuilt(out, freshly(build))) console.error("T-4150 check: the demand achievement figures differ from a whole build");
+    last = { day: new WeakRef(r.day), tracks: !!check || !needs("octuple"), tourist: !!points?.n || !needs("tourist") };
+    shownDemandFigures.value = demandFigures.value = out;
   });
 });
-/** Rings and the Transfers hover keep their figures during an edit. Awards always read demandFigures. */
-export const shownDemandFigures = signal<typeof demandFigures.value>(null);
-effect(() => { gameStamp.value; laterTask("demandFigures", null); demandFigures.value = null; shownDemandFigures.value = null; });
-effect(() => {
-  const figures = demandFigures.value;
-  if (figures) shownDemandFigures.value = figures;
-});
-/** T-4284 stage 5: what the busiest station reads of each station of a view, one row each in the view's `stations` order (the
- * order its sums add in): boardings, changes, whether the world has the station, its name, and its complex as a group of
- * the rows' own (-1: none). Kept from the world and complexes last read while the view is the same: the stations the
- * world's diff and `complexChanges` name are read again, never every station. */
-interface StationRows { v: WeakRef<DemandView>; w: WorldView; cx: Complexes; at: Map<string, number>; boards: Float64Array; changes: Float64Array; on: Uint8Array; group: Int32Array; name: string[]; groups: Map<number, number> }
-let stationRowsLast: StationRows | null = null;
-function stationRowsOf(w: AchWorld, v: DemandView, cx: Complexes): StationRows {
-  const was = freshNow() ? null : stationRowsLast;
-  const moved = was && was.v.deref() === v ? complexChanges(was.cx, cx) : null;
-  const rows = was && moved ? was : null;
-  const groupOf = (r: StationRows, id: string) => {
-    const num = cx.of.get(id);
-    if (num === undefined) return -1;
-    let g = r.groups.get(num);
-    if (g === undefined) r.groups.set(num, (g = r.groups.size));
-    return g;
-  };
-  if (rows) {
-    for (const id of moved!) { const i = rows.at.get(id); if (i !== undefined) rows.group[i] = groupOf(rows, id); }
-    for (const [id, [, s]] of worldDiff(rows.w, w.w)!.stations) {
-      const i = rows.at.get(id);
-      if (i === undefined) continue;
-      rows.on[i] = s ? 1 : 0;
-      rows.name[i] = s ? complexTitle(s) : "";
-      rows.group[i] = groupOf(rows, id);
-    }
-    rows.w = w.w;
-    rows.cx = cx;
-    return rows;
-  }
-  const n = v.stations.size, byId = w.byId;
-  const out: StationRows = { v: new WeakRef(v), w: w.w, cx, at: new Map(), boards: new Float64Array(n), changes: new Float64Array(n), on: new Uint8Array(n), group: new Int32Array(n), name: new Array(n), groups: new Map() };
-  let i = 0;
-  for (const [id, sd] of v.stations) {
-    const s = byId.get(id);
-    out.at.set(id, i);
-    out.boards[i] = sd.boardings;
-    out.changes[i] = sd.transfers ?? 0;
-    out.on[i] = s ? 1 : 0;
-    out.name[i] = s ? complexTitle(s) : "";
-    out.group[i] = groupOf(out, id);
-    i++;
-  }
-  if (!freshNow()) stationRowsLast = out;
-  return out;
-}
 /** T-4708: the kinds of line that have a city step, and the share (%) of the city's trips a day each needs */
-type Mode = "bus" | "tram" | "ferry";
-const MODES: Mode[] = ["bus", "tram", "ferry"];
-const MODE_SHARE: Record<Mode, number> = { bus: BUS_SHARE, tram: TRAM_SHARE, ferry: FERRY_SHARE };
+const MODE_SHARE = { bus: BUS_SHARE, tram: TRAM_SHARE, ferry: FERRY_SHARE, cable: 6 };
+type Mode = keyof typeof MODE_SHARE;
+const MODE_ID: Record<Mode, FirstId> = { bus: "busCity", tram: "tramCity", ferry: "waterCity", cable: "cableCity" };
+const MODES = Object.keys(MODE_SHARE) as Mode[];
 /** T-4708: boardings a day at each city's stops, by the kind of line they are on (a trip that changes lines boards twice,
  * the demand figures keep no riders per kind of line). A bus or ferry line's stops are its `bus.stops`, a tram's its stations. */
-function boardingsByMode(w: AchWorld, v: DemandView): Map<CityId, Record<Mode, number>> {
+function boardingsByMode(w: AchWorld, v: DemandView, running: ReadonlyMap<string, TransitMode>, wanted: Mode[]) {
   const out = new Map<CityId, Record<Mode, number>>();
   const add = (z: CityId | null, m: Mode, n: number) => {
     if (!z || !(n > 0)) return;
     let e = out.get(z);
-    if (!e) out.set(z, (e = { bus: 0, tram: 0, ferry: 0 }));
+    if (!e) out.set(z, (e = { bus: 0, tram: 0, ferry: 0, cable: 0 }));
     e[m] += n;
   };
-  for (const { l, st } of [...w.buses, ...w.running.filter((x) => x.st.tram)]) {
-    const board = v.lines.get(l.id)?.boardings, m = modeOf(st) as Mode;
+  for (const { l, st } of [...w.buses, ...w.running]) {
+    const m = running.get(l.id) as Mode;
+    if (!wanted.includes(m)) continue;
+    const board = v.lines.get(l.id)?.boardings;
     if (!board) continue;
     if (st.bus) {
       if (board.length === st.bus.stops.length) st.bus.stops.forEach((s, k) => add(placeAt(s.lng, s.lat), m, board[k]));
@@ -529,111 +542,132 @@ function boardingsByMode(w: AchWorld, v: DemandView): Map<CityId, Record<Mode, n
   }
   return out;
 }
-function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes, served: CityId[]) {
+function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes, served: CityId[],
+  needs: (id: FirstId) => boolean, checkTracks: TrackCheck | null) {
   const run = w.running;
   const firsts = new Map<FirstId, Detail>();
-  // Trips a day: the Cities tab's World row, coarse zones included
+  // The four progress rings show today's figures even after a tier has been earned.
   const built = [...activeBuiltOf(w.w).keys()];
-  // (T-3509: each zone's trips within it, its far-apart parts' longer trips included)
-  const zones = zoneViewsOf(d);
+  const zones = zoneViews(d);
   const views = built.map((id) => zones.get(id)).filter((x) => x?.final);
   const trips = sumModes(views)?.rides.train ?? 0;
-  // T-4049: a city counts as served once its zone has CITY_MIN_RIDES transit trips a day, whatever the kind of line (railTripsPerDay counts them all)
   const cities = served.filter((id) => { const z = zones.get(id); return z?.final && z.railTripsPerDay >= CITY_MIN_RIDES; }).length;
-  // busiest station, by complex (each complex by a place of its own, one of none after them, in the order first met)
-  const rows = stationRowsOf(w, v, cx), nG = rows.groups.size;
-  const sum = new Float64Array(nG), top = new Float64Array(nG), names: string[] = new Array(nG), seen = new Uint8Array(nG), met: number[] = [];
+  const countTransfers = needs("change") || needs("oneSeat");
+  const groups = new Map<number | string, { total: number; top: number; name: string }>();
   let transfers = 0;
-  for (let i = 0; i < rows.on.length; i++) {
-    if (!rows.on[i]) continue;
-    transfers += rows.changes[i];
-    const c = rows.group[i], b = rows.boards[i];
-    // (a station in no complex: its own, ~i)
-    if (c < 0) { met.push(~i); continue; }
-    if (!seen[c]) { seen[c] = 1; top[c] = -1; names[c] = rows.name[i]; met.push(c); }
-    sum[c] += b;
-    if (b > top[c]) { top[c] = b; names[c] = rows.name[i]; }
+  for (const [id, sd] of v.stations) {
+    // Roadside bus stops have transfers but cannot win Busiest station.
+    if (countTransfers) transfers += sd.transfers ?? 0;
+    const s = w.byId.get(id);
+    if (!s) continue;
+    const key = cx.of.get(id) ?? id;
+    const group = groups.get(key);
+    if (!group) groups.set(key, { total: sd.boardings, top: sd.boardings, name: complexTitle(s) });
+    else {
+      group.total += sd.boardings;
+      if (sd.boardings > group.top) { group.top = sd.boardings; group.name = complexTitle(s); }
+    }
   }
   let station: Detail | null = null;
-  for (const k of met) {
-    const e = k >= 0 ? { n: sum[k], name: names[k] } : { n: rows.boards[~k], name: rows.name[~k] };
-    if (!station || e.n > station.v!) station = { of: e.name || undefined, v: e.n };
+  for (const { total, name } of groups.values()) {
+    if (!station || total > station.v!) station = { of: name || undefined, v: total };
   }
   let line: Detail | null = null, sleeper: Detail | null = null;
-  // whether the result is this network's: every running line has figures for its stops (after a load
-  // the last game's result can stand until the new one's lands)
   let covered = true;
-  sleeperParts.begin(w.w, v === sleeperView?.deref());
-  if (!freshNow()) sleeperView = new WeakRef(v);
+  const checkSleeper = needs("sleeper");
   for (const { l, st } of run) {
     const dm = v.lines.get(l.id);
     if (!dm || !lineFiguresIn(v, l.id, l.stops.length, st.backRun?.length)) { covered = false; continue; }
-    // T-3335: demandSums folds quad shares into their line, so dm.ridersPerDay is already the whole line
     if (!line || dm.ridersPerDay > line.v!) line = { of: l.name, v: dm.ridersPerDay };
-    const s = sleeperParts.get(l.id, () => longestRide(l, st, dm.loads, dm.board));
+    if (!checkSleeper) continue;
+    const s = longestRide(l, st, dm.loads, dm.board);
     if (s >= SLEEPER_S && (!sleeper || s / 3600 > sleeper.v!)) sleeper = { of: l.name, v: s / 3600 };
   }
-  sleeperParts.end();
   if (sleeper) firsts.set("sleeper", sleeper);
-  if (v.railTripsPerDay >= CHANGE_MIN_TRIPS && transfers / v.railTripsPerDay >= CHANGES_PER_TRIP) firsts.set("change", { v: transfers / v.railTripsPerDay });
-  // a city's own trips (the city steps) and its trips to and from other places
-  let city: Detail | null = null, inter: Detail | null = null;
-  const modes = boardingsByMode(w, v);
-  const modeBest: Partial<Record<Mode, Detail>> = {};
-  const places = new Map<number, CityId>();
+  const transfersPerTrip = countTransfers && v.railTripsPerDay > 0 ? transfers / v.railTripsPerDay : undefined;
+  if (transfersPerTrip !== undefined) {
+    if (needs("change") && v.railTripsPerDay >= CHANGE_MIN_TRIPS && transfersPerTrip >= CHANGES_PER_TRIP) firsts.set("change", { v: transfersPerTrip });
+    if (needs("oneSeat") && v.railTripsPerDay >= ONE_SEAT_TRIPS && transfersPerTrip < ONE_SEAT) firsts.set("oneSeat", { v: transfersPerTrip });
+  }
+  if (needs("oneLine") && run.length + w.buses.length === 1 && trips >= ONE_LINE_TRIPS) {
+    firsts.set("oneLine", { of: (run[0] ?? w.buses[0]).l.name, v: trips });
+  }
+  const placesWanted = {
+    tourist: needs("tourist") && attractionPoints.peek().n > 0, stationsWorld: needs("stationsWorld"),
+    stairs: needs("stairs"), grandCentral: needs("grandCentral"), everything: needs("everything"),
+  };
+  const modesWanted = MODES.filter(m => needs(MODE_ID[m]));
+  const checkAcross = checkTracks && needs("octuple");
+  const byLine = placesWanted.tourist || placesWanted.stationsWorld || placesWanted.grandCentral || placesWanted.everything;
+  const running = new Map<string, TransitMode>();
+  if (byLine || checkAcross || modesWanted.length) {
+    for (const { l, st } of [...run, ...w.buses]) running.set(l.id, modeOf(st));
+  }
+  if (byLine || placesWanted.stairs) {
+    const p = placeFeats(w.stations, byLine ? linesAtMap(w.w) : new Map(), running, cx.of, stationZone, placesWanted);
+    if (p.region && p.count >= STATIONS_WORLD) firsts.set("stationsWorld", { of: cityById(p.region)?.name, v: p.count });
+    if (p.levels && p.levels.levels.size >= STAIRS) firsts.set("stairs", { of: p.levels.name, v: p.levels.levels.size });
+    if (p.lines && p.lines.lines.size >= GRAND_CENTRAL) firsts.set("grandCentral", { of: p.lines.name, v: p.lines.lines.size });
+    if (p.modes?.modes.size === 5) firsts.set("everything", { of: p.modes.name });
+    if (placesWanted.tourist && attractionsNear(p.served, attractionPoints.peek(), TOURIST) >= TOURIST) firsts.set("tourist", { v: TOURIST });
+  }
+  if (checkAcross && checkTracks(w.w, running)) firsts.set("octuple", { v: OCTUPLE });
+  const citySteps = CITY_STEPS.filter(c => needs(c.id));
+  const town = needs("town"), intercity = needs("intercity"), europe = needs("europe");
+  const nations = NATIONS.filter(n => needs(`nation:${n.cc}`));
+  const modes = modesWanted.length ? boardingsByMode(w, v, running, modesWanted) : null;
+  const places = new Map<number, CityId>(), railIn = new Map<string, number>();
+  let railEurope = 0;
+  const best = (id: FirstId, name: string | undefined, share: number) => {
+    if (share > (firsts.get(id)?.v ?? 0)) firsts.set(id, { of: name, v: share });
+  };
   for (const id of built) {
     const c = cityById(id);
     if (!c) continue;
-    places.set(c.place, id);
+    if (intercity) places.set(c.place, id);
     const cv = zones.get(id);
-    if (cv?.final && cv.split.train >= CITY_STEPS[0].share && (!city || cv.split.train > city.v!)) city = { of: c.name, v: cv.split.train };
-    const b = modes.get(id);
-    if (b && cv?.final && cv.tripsPerDay > 0) {
-      for (const m of MODES) {
-        const share = (100 * b[m]) / cv.tripsPerDay, best = modeBest[m];
-        if (share >= MODE_SHARE[m] && (!best || share > best.v!)) modeBest[m] = { of: c.name, v: share };
+    if (!cv?.final) continue;
+    for (const step of citySteps) if (cv.split.train >= step.share) best(step.id, c.name, cv.split.train);
+    if (town && cv.tripsPerDay < TOWN_TRIPS && cv.split.train >= TOWN_SHARE) best("town", c.name, cv.split.train);
+    const b = modes?.get(id);
+    if (b && cv.tripsPerDay > 0) {
+      for (const m of modesWanted) {
+        const share = (100 * b[m]) / cv.tripsPerDay;
+        if (share >= MODE_SHARE[m]) best(MODE_ID[m], c.name, share);
       }
     }
+    if (!c.country) continue;
+    if (nations.length) railIn.set(c.country, (railIn.get(c.country) ?? 0) + cv.railTripsPerDay);
+    if (europe && continentOf(c.country, c.center[0], c.center[1]) === "Europe") railEurope += cv.railTripsPerDay;
   }
-  if (modeBest.bus) firsts.set("busCity", modeBest.bus);
-  if (modeBest.tram) firsts.set("tramCity", modeBest.tram);
-  if (modeBest.ferry) firsts.set("waterCity", modeBest.ferry);
   const corr = d.intercity?.corridors;
   if (corr && places.size) {
     for (const [p, e] of corridorSums(corr, places)) {
       if (e.all < INTERCITY_MIN_TRIPS) continue;
       const share = 100 * e.rail / e.all;
-      if (share >= INTERCITY_SHARE && (!inter || share > inter.v!)) inter = { of: cityById(places.get(p)!)?.name, v: share };
+      if (share >= INTERCITY_SHARE) best("intercity", cityById(places.get(p)!)?.name, share);
     }
   }
-  for (const c of CITY_STEPS) if (city && city.v! >= c.share) firsts.set(c.id, city);
-  if (inter) firsts.set("intercity", inter);
-  // T-3037: the share of each region's rides that trains carry (built zones' final views)
-  const railIn = new Map<string, number>();
-  let railEurope = 0;
-  for (const id of built) {
-    const c = cityById(id), cv = zones.get(id);
-    if (!c?.country || !cv?.final) continue;
-    railIn.set(c.country, (railIn.get(c.country) ?? 0) + cv.railTripsPerDay);
-    if (continentOf(c.country, c.center[0], c.center[1]) === "Europe") railEurope += cv.railTripsPerDay;
-  }
   const shareOf = (rail: number, people: number) => (100 * rail) / (RIDES_PER_PERSON * people);
-  if (shareOf(railEurope, EUROPE_PEOPLE) >= EUROPE_SHARE) firsts.set("europe", { v: shareOf(railEurope, EUROPE_PEOPLE) });
-  for (const n of NATIONS) { const v = shareOf(railIn.get(n.cc) ?? 0, n.people); if (v >= n.share) firsts.set(`nation:${n.cc}`, { of: n.cc, v }); }
-  const transfersPerTrip = v.railTripsPerDay > 0 ? transfers / v.railTripsPerDay : undefined;
+  if (europe && shareOf(railEurope, EUROPE_PEOPLE) >= EUROPE_SHARE) firsts.set("europe", { v: shareOf(railEurope, EUROPE_PEOPLE) });
+  for (const n of nations) {
+    const share = shareOf(railIn.get(n.cc) ?? 0, n.people);
+    if (share >= n.share) firsts.set(`nation:${n.cc}`, { v: share });
+  }
   return { trips, cities, station, line, firsts, covered, transfersPerTrip };
 }
 
 /** What the profits of one final result change with: the game hour and the clock worker's inputs (fares, prices). */
 const profitKey = computed(() => {
-  const m = moneyState.value, hour = m?.hours.at(-1)?.hour;
-  return !m || m.mode === "sandbox" || hour === undefined ? null : `${hour}|${m.inputs}`;
+  const m = moneyState.value, hour = m?.hours.at(-1)?.hour, had = m?.achievements;
+  if (!m || !canEarn.value || hour === undefined || (had?.moneyPit && had.money && had.pearls && had.yacht)) return null;
+  return `${hour}|${m.inputs}`;
 });
 /** Profits over the past 24 hours (the Lines tab's Money figure): the best rail line's, the best ferry line's, and the
  * longest rail line (m) of at least PEARLS_M in profit. Asked of the clock worker with each final result and as each game
  * hour turns, once the worker's fares are made from that result; null while trips are calculated and until the first
  * answer. `day` and `key`: what the answer was for. */
-export const profitFigures = signal<{ day: DayDemand; key: string; best: Detail | null; ferry: Detail | null; pearl: Detail | null } | null>(null);
+export const profitFigures = signal<{ day: DayDemand; key: string; worst: Detail | null; best: Detail | null; ferry: Detail | null; pearl: Detail | null } | null>(null);
 effect(() => { gameStamp.value; profitFigures.value = null; });
 let profitAsks = 0;
 effect(() => {
@@ -647,26 +681,28 @@ effect(() => {
     const fares = new Map<string, number>();
     for (let i = 0; i + 1 < d.length; i += 2) fares.set(String(d[i]), d[i + 1] * 1e6);
     const weekday = incomeByDay.peek()[0];
-    const profits = (bus: boolean) => runningLines(w, bus).flatMap(({ l, st }) => {
+    const m = moneyState.peek(), today = m?.ledger.at(-1)?.day, earned = m?.achievements;
+    let best: Detail | null = null, pearl: Detail | null = null, ferry: Detail | null = null, worst: Detail | null = null;
+    const lines = achWorld.peek();
+    if (!lines) return;
+    for (const { l, st } of [...lines.buses, ...lines.running]) {
+      if (earned?.moneyPit && (st.bus ? !st.bus.ferry || earned.yacht : earned.money && earned.pearls)) continue;
       const f = fares.get(l.id);
-      return f === undefined ? [] : [{ l, st, net: f - lineRunningADay(l) - upkeepToday(l, st, aDay(weekday?.lines.get(l.id)?.use)) }];
-    });
-    let best: Detail | null = null, pearl: Detail | null = null, ferry: Detail | null = null;
-    for (const { l, st, net } of profits(true)) if (st.bus?.ferry && (!ferry || net > ferry.v!)) ferry = { of: l.name, v: net };
-    for (const { l, st, net } of profits(false)) {
-      if (!best || net > best.v!) best = { of: l.name, v: net };
+      if (f === undefined) continue;
+      const net = f - lineRunningADay(l) - upkeepToday(l, st, aDay(weekday?.lines.get(l.id)?.use));
+      const first = earned?.moneyPit ? undefined : m?.lineDays[l.id]?.[0];
+      if (first !== undefined && today !== undefined && first <= today - 2 && (!worst || net < worst.v!)) worst = { of: l.name, v: net };
+      if (st.bus) {
+        if (!earned?.yacht && st.bus.ferry && (!ferry || net > ferry.v!)) ferry = { of: l.name, v: net };
+        continue;
+      }
+      if (!earned?.money && (!best || net > best.v!)) best = { of: l.name, v: net };
       const long = st.km * 1000;
-      if (net > 0 && long >= PEARLS_M && (!pearl || long > pearl.v!)) pearl = { of: l.name, v: long };
+      if (!earned?.pearls && net > 0 && long >= PEARLS_M && (!pearl || long > pearl.v!)) pearl = { of: l.name, v: long };
     }
-    profitFigures.value = { day, key, best, ferry, pearl };
+    profitFigures.value = { day, key, best, ferry, pearl, worst };
   });
 });
-
-/** Whether the world has come since the last game was loaded (the last game's stands until then). */
-const worldSinceLoad = signal(false);
-let worldAtLoad: unknown = null;
-effect(() => { void gameStamp.value; worldAtLoad = world.peek(); worldSinceLoad.value = false; });
-effect(() => { const w = world.value; if (w && w !== worldAtLoad) worldSinceLoad.value = true; });
 
 /** Every step met now, by key, with what met it, and whether every figure is in for a quiet working-out. */
 export const metNow = computed(() => {
@@ -686,6 +722,7 @@ export const metNow = computed(() => {
     for (const [k, d] of df.firsts) out[k] = d;
   }
   if (pf?.best && pf.best.v! >= MONEY_USD) out.money = pf.best;
+  if (pf?.worst && pf.worst.v! <= -LOSS_USD) out.moneyPit = { of: pf.worst.of, v: -pf.worst.v! };
   if (pf?.pearl) out.pearls = pf.pearl;
   if (pf?.ferry && pf.ferry.v! >= YACHT_USD) out.yacht = pf.ferry;
   if (trainsfanReached.value) out.trainsfan = { v: TRAINSFAN_HOURS };

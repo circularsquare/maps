@@ -491,11 +491,11 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
     from zoom 11 at 3.5 px radius, 5 at 13, 7 at 15. A ramp that crosses the ground (-1 to +1) gets
     one mark on each side. The hover says "Ramp up to +2" or "Ramp down to -2" (the level the colour
     shows), then "Blueprint" on blueprint track.
-  - A **planned crossover** (`M_XO`, T-8184) waiting for Construct is drawn from zoom 9 as a dark
-    blueprint-blue bar with round ends and a 1.5 px casing edge (2 px wider than `linePx`, at least
-    8 px, twice as long as wide; pale when switched off), sliding along its heading to stay 2 px
-    clear of a nearby station circle until zoomed in, and fading out over the same gap window
-    (`pairXoFade`) as the parted double track's own crossover fades in; no pointer finds it.
+  - A **planned crossover** (`M_XO`, T-8184) waiting for Construct is drawn from zoom 9 as a
+    round-ended bar with the blueprint track's light blue middle and dark blue rails (pale when
+    switched off). The bar is 2 px wider than the line, at least 8 px wide and twice as long,
+    with a 1.5 px casing edge. It slides along the track to stay 2 px clear of a nearby station
+    circle and fades out as bundled lines separate (`lanes.t`). No pointer finds it.
   The fill is the casing's. The Settings checkbox "Track issues" (on by default,
   saved with the display settings) controls flat crossings and junctions, converging and diverging one-way track, track gaps and their hovers. Ramps
   and refused crossings stay [T-673].

@@ -36,27 +36,44 @@ let serial = 0;
 function panel(node: number) {
   return { node, id: ++serial, picture: signal<Picture | null>(null) };
 }
-let open: ReturnType<typeof panel> | null = null;
+/** The pictures being shown, by station: the station panel's own, and in a complex those of its other stations. */
+const open = signal<ReadonlyMap<number, ReturnType<typeof panel>>>(new Map());
+/** The station whose picture the pointer was last in, the one an edit's own answer brings. */
+let pointed = -1;
 
 export function useStationPicture(node: number | null) {
   const current = useMemo(() => node === null ? null : panel(node), [node]);
   useLayoutEffect(() => {
-    open = current;
-    return () => { if (open === current) open = null; };
+    if (!current) return;
+    open.value = new Map(open.peek()).set(current.node, current);
+    return () => {
+      if (open.peek().get(current.node) !== current) return;
+      const left = new Map(open.peek());
+      left.delete(current.node);
+      open.value = left;
+    };
   }, [current]);
   return current?.picture.value ?? null;
 }
 
-export function pictureRequest() {
-  if (!open) return;
-  const { node, id, picture } = open;
-  return { node, id, stations: picture.peek()?.stations ?? [node] };
+/** The picture shown for station `node`, if any; a component that reads it follows it. */
+export const shownPicture = (node: number) => open.value.get(node)?.picture.value ?? null;
+
+export function pointAtPicture(node: number) {
+  pointed = node;
+}
+
+/** What to ask the worker for: the picture of `node`, or without one the picture an edit's answer brings. */
+export function pictureRequest(node?: number) {
+  const all = open.peek();
+  const asked = node === undefined ? all.get(pointed) ?? [...all.values()][0] : all.get(node);
+  return asked && { node: asked.node, id: asked.id, stations: asked.picture.peek()?.stations ?? [asked.node] };
 }
 
 export function takePicture(id: number, data: Float64Array) {
-  if (open?.id === id) open.picture.value = parse(data);
+  for (const p of open.peek().values()) if (p.id === id) p.picture.value = parse(data);
 }
 
 export function clearPicture() {
-  if (open) open.picture.value = null;
+  for (const p of open.peek().values()) p.picture.value = null;
 }

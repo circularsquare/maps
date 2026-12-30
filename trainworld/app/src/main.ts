@@ -104,7 +104,8 @@ import { holdTouchPan } from "./map/dragDraw";
 import { PencilTool } from "./map/pencilTool";
 import { FareZoneTool } from "./map/fareZoneTool";
 import { barPick, bpPicked, clearBpPicked, dropPicked, levelPicked, oneAsked, onlyOneKind, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
-import { clickTracks, narrowsAt, trackUnder } from "./map/trackPick";
+import { clickTracks, narrowsAt, trackUnder, usedAcross } from "./map/trackPick";
+import { setTrackCheck } from "./game/achievements";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
 import { JoinButtons } from "./map/joinButtons";
@@ -471,6 +472,7 @@ client.onState = (s) => {
     // a full state without a network changed nothing drawn: the worker posts it only after the network of every edit in it
     // (`later` in clockFollowUp.ts runs an earlier edit's state first, or joins it and keeps its network)
     renderer.netVersion = s.version;
+    if (renderer.net?.edgePts.size) setTrackCheck(usedAcross, s.version);
     views.networkChanged();
     const mp = buildMovePlanDraw(world.peek(), renderer.net);
     renderer.setMovePlan(mp?.strokes ?? null, mp?.stations ?? null, mp?.stationIds ?? []);

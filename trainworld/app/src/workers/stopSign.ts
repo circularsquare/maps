@@ -29,12 +29,15 @@ class StopSign {
 const pointerSign = new StopSign();
 /** A right click for a loop, which goes on while the pointer moves. */
 const clickSign = new StopSign();
+const priceSign = new StopSign();
 /** The train work owed by the newest edit that carries one. */
 const workSign = new StopSign();
 
 /** The sign `q` carries; none for a question that is never called off. */
 export function signFor(q: Question): string | undefined {
   switch (q.what) {
+    case "blueprintQuote":
+    case "constructCost": return priceSign.address();
     case "editPath":
     case "platformReach": return pointerSign.carriedBy(q);
     case "loopTiers":
@@ -68,8 +71,39 @@ const GOES_FIRST = new Set<ToClock["kind"]>(["edit", "leave", "saveSlot", "impor
 /** Before `msg` is posted: calls off what it would wait behind. */
 export function callOffFor(msg: ToClock) {
   if (!GOES_FIRST.has(msg.kind)) return;
+  priceSign.callOff();
   clickSign.callOff();
   if (msg.kind !== "edit" || !clickOf(pointerSign.asked, msg.op)) pointerSign.callOff();
+}
+
+/** Both prices share one refresh. A save is already ahead of the retry in the worker's queue.
+ * An edit can change the version, so let its answer reach the page first. */
+export class PriceRetry {
+  // null while a new version is coming. A deferred batch can deliver the edit before the
+  // skipped price's promise callback runs.
+  private refresh?: (() => void) | null;
+
+  skipped(pending: number, refresh: () => void) {
+    if (this.refresh === null) return;
+    this.refresh = refresh;
+    this.answered(pending);
+  }
+
+  // A patched or early edit can answer before its state. That version will ask by itself.
+  versionComing() {
+    this.refresh = null;
+  }
+
+  versionChanged() {
+    this.refresh = undefined;
+  }
+
+  answered(pending: number) {
+    if (pending || !this.refresh) return;
+    const refresh = this.refresh;
+    this.refresh = undefined;
+    refresh();
+  }
 }
 
 /** Worker: whether the sign at `url` is down. */

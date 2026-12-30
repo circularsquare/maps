@@ -101,7 +101,9 @@ svg.junction-map { display: block; margin: 8px auto 2px; width: 112px; height: 1
 /* T-3154, T-3173: a station's row: name, a Lines column of up to 3 bullets and a "+", figures, terminal button.
    T-6059: the rows share one grid, so the Lines column is as wide as the widest row's bullets and the name gives way */
 .rows.complex-stations { display: grid; grid-template-columns: minmax(0, 1fr) max-content auto auto 28px; column-gap: 8px; }
-.rows.pick.complex-stations > li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; padding-top: 1px; padding-bottom: 1px; }
+.rows.pick.complex-stations > li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; row-gap: 0; padding-top: 1px; padding-bottom: 1px; }
+.complex-picture { grid-column: 1 / -1; cursor: default; }
+.rows.pick.complex-stations > li:not(.on):has(.complex-picture:hover) { background: none; }
 .complex-stations .terminal-slot { display: inline-flex; justify-content: flex-end; }
 .complex-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .complex-name .btn.icon { width: 22px; min-width: 22px; height: 22px; }

@@ -649,6 +649,8 @@ export const tramTrack = computed(() => trackSettings.value.look === "tram");
 const REACH: Record<TrackLevels, number> = { three: BASE_REACH, five: LEVEL_MAX, any: LEVEL_CAP };
 /** T-3691, T-4711: how far up or down the levels offered go, from Settings' Track levels (posted to the sim as its `level_reach`). */
 export const levelReach = computed(() => REACH[display.value.trackLevels]);
+export const autoCrossovers = computed(() => display.value.autoCrossovers);
+export const quadByDirection = computed(() => display.value.quadByDirection);
 /** T-3691: the level buttons' levels, -3 to +3 or -5 to +5; with Any level the Show levels toggles' -5 to +5
  * (the level buttons are then one level between arrows, ui/widgets.tsx `LevelButtons`). */
 export const pickLevels = computed<readonly Level[]>(() => (display.value.trackLevels === "three" ? BASE_LEVELS : LEVELS));

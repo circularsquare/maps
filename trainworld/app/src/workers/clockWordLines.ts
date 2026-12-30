@@ -6,15 +6,6 @@ import { rgb } from "../game/palette";
 import type { Applied } from "./clockEdits";
 import type { EditOp, EditWord } from "./protocol";
 import { lineEdges, type Posted } from "./clockWord";
-import { TRAITS } from "./editTraits";
-
-/** An edit whose panel and list entries are all in the rows (the world and its money): they go before the full state,
- * which the drawn network follows with, and the answer goes with them. A line's name alone is rows-only already
- * (`nameOnly`), a new line with no stops too. Stop edits can show their rows before the trains settle. */
-export function rowsFirst(op: EditOp): boolean {
-  const t = TRAITS[op.op];
-  return !!(t.rowsFirst || t.lineStops);
-}
 
 const rgbOf = (c: number): [number, number, number] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 /** A copy drawn on its source's edges in its source's colour, and a new colour on the line, before the network. */

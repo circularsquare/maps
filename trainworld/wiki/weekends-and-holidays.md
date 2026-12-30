@@ -21,7 +21,7 @@ More of the weekend's long trips go to touristy places, ones with many attractio
 
 **Long holidays.** Spring Festival, Golden Week, Christmas and other long runs of days off empty the cities.
 
-- **Going out.** Just before it starts, trips between cities are {{sim/src/demand/days.rs:RUSH_LONGER|0}} times as many as on a weekday. Most go from the bigger place to the smaller one, up to {{sim/src/demand/intercity/costs.rs:(1+LEAN)/2*100|0}}% of a pair's trips. Touristy places pull harder still, up to {{sim/src/demand/intercity/costs.rs:(1+LEAN_MAX)/2*100|0}}%.
+- **Going out.** Just before it starts, trips between cities are almost twice as many as on a weekday. Most go from the bigger place to the smaller one, up to {{sim/src/demand/intercity/costs.rs:(1+LEAN)/2*100|0}}% of a pair's trips. Touristy places pull harder still, up to {{sim/src/demand/intercity/costs.rs:(1+LEAN_MAX)/2*100|0}}%.
 - **Away.** Local outings are {{sim/src/demand/purpose.rs:OUTING.away*100|0}}% of a Sunday's, since many people have gone. Attractions get {{sim/src/demand/purpose.rs:ATTRACTIONS_ROW.away}} times a Sunday's visits.
 - **Coming back.** At the end of it, the same rush runs the other way.
 

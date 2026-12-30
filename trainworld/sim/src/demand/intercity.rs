@@ -32,7 +32,15 @@ mod drives;
 pub(crate) mod market_trip;
 use drives::{Drive, Drives};
 
-pub const SHARES: [f32; PERIODS] = super::purpose::LONGER_ROW.out;
+pub const SHARES: [f32; PERIODS] = {
+    let mut shares = super::purpose::LONGER_ROW.out;
+    let mut q = 0;
+    while q < PERIODS {
+        shares[q] *= super::days::weekday_rate(LONGER);
+        q += 1;
+    }
+    shares
+};
 
 #[derive(Deserialize, Clone, Debug)]
 struct Rule {

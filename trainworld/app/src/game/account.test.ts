@@ -28,7 +28,7 @@ function page(status = 200, beta = false) {
   const data = new Map<string, string>();
   const storage = { getItem: (k: string) => data.get(k), setItem: (k: string, v: string) => data.set(k, v) };
   const calls: unknown[] = [];
-  const moneyState = signal({ game: 1, hours: [{ hour: 49 }], mode: "normal", modded: true, copy: false, achievements: { a: true } });
+  const moneyState = signal({ game: 1, hours: [{ hour: 49 }], mode: "normal", modded: ["Night buses"] as string[] | undefined, copy: false, achievements: { a: true } });
   const slots = { writable: true, active: "a", game: 1, slots: [{ key: "a", cloud: { id: "g" } }] };
   const scoreSettled = signal<string | null>("idle");
   const pointsPerDay = signal(new Map([["x", [100]]]));
@@ -79,10 +79,10 @@ const deleted = ["DELETE", "g", null];
   const p = page();
   const timers = p.watchAchievements();
   equal(timers(), 0);
-  p.change({ modded: false });
+  p.change({ modded: undefined });
   equal(timers(), 1);
   await p.tick();
-  p.change({ modded: true });
+  p.change({ modded: ["Night buses"] });
   await p.tick();
   await p.api.sendScores(true);
   await p.api.sendScores(true);
@@ -97,7 +97,7 @@ for (const patch of [{ mode: "sandbox" }, { copy: true }]) {
   await p.remove();
   equal(p.calls, [notice]);
   const plain = page();
-  plain.change({ ...patch, modded: false });
+  plain.change({ ...patch, modded: undefined });
   await plain.tick();
   equal(plain.calls, []);
   await plain.api.gameForShare();
@@ -107,7 +107,7 @@ for (const patch of [{ mode: "sandbox" }, { copy: true }]) {
 {
   const beta = page(200, true);
   await beta.tick();
-  beta.change({ modded: false });
+  beta.change({ modded: undefined });
   await beta.tick();
   equal(beta.calls, []);
   const loading = page();
@@ -144,10 +144,10 @@ for (const path of ["send", "share", "share copy"]) {
   if (path === "send") await p.tick();
   else {
     // Neither case has figures for sendScores, so gameForShare writes the new account's entry.
-    p.change({ modded: false, copy: path === "share copy" });
+    p.change({ modded: undefined, copy: path === "share copy" });
     await p.api.gameForShare();
     equal(p.entry().sandbox, path === "share copy" ? true : undefined);
-    p.change({ modded: true });
+    p.change({ modded: ["Night buses"] });
   }
   equal(p.entry().acct, "second");
   equal(p.entry().sent, undefined);

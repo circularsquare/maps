@@ -12,7 +12,7 @@ const typical = steps(["circle", "cities:2", "trips:1000000", "line:500000", "li
 const big = steps([...Object.keys(typical.achievements), "trips:10000000", "city", "cities:10", "intercity", "cities:25", "continents", "border", "sea", "tramCity"]);
 const bought = knownPurchases();
 check(points(null, bought).total === 0, "before the money state arrives");
-check(awards.size === 91 && points(steps(awards.keys()), bought).total === 1112, "all achievement awards");
+check(awards.size === 104 && points(steps(awards.keys()), bought).total === 1255, "all achievement awards");
 const stars = Object.fromEntries(Array.from({ length: 19 }, (_, i) => [i, 0]));
 check(points({ ...big, stars, goals: { 0: { 20: 1 }, 1: { 20: 2 } } }, bought).total === 123 + 23, "saved goals add to medals");
 const region = { stars: { london: 0 }, goals: { london: { 20: 0, 30: 0, 40: 0, 50: 0 } } };
@@ -35,7 +35,7 @@ check(!changePurchase("normal", typical, copy, "return", "wizard"), "repeated re
 check(points(typical, copy).unspent === 40 && bought.has("wizard"), "independent refund");
 
 const all = hats.map(h => h.id);
-check(points(steps(awards.keys()), new Set(all)).unspent === 1112 - 205, "all prices");
+check(points(steps(awards.keys()), new Set(all)).unspent === 1255 - 205, "all prices");
 const starts = [0, 3, 5.5, 8, 10, 11.5, 12.75, 13.5];
 for (const [i, id] of all.entries()) {
   const roll = starts[i];
