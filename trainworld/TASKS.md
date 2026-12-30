@@ -360,9 +360,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Was T-7769 (3 players), folded into T-7751, which closed 12-28 after new-game scenes passed. Counted then: 27 lines in older games still turn past their last stop, over 20 s lost, until a stop is edited.
   - Goal: A line that would gain from a crossover at its last station gets it, or an offer, without its stops being edited
   - Other: notes/T-7751-count-l3-result.md
-- T-8275 [P3] {L:timetables} A train held behind another line's train shows as held
-  - Context: Was T-6352, closed 12-28 as one sighting with a deep fix. Anita saw it. Flicker fixed, the train stands and hover counts the wait; the timetable still says it left.
-  - Goal: A train held at a shared platform shows as waiting, and its timetable agrees
+- T-8275 [P3] {L:timetables} Next stops count the wait of a held train
+  - Context: Was T-6352; Anita saw it. A train held 6 minutes behind another shows every time in its panel's list 6 minutes short, and later under a minute while it stands. Plan notes/T-8275-plan.md. The timetable stays the day's plan: holds exist only in the drawing, near the view. Close with that reason.
+  - Goal: The train panel's times to the next stops are right for a train that is waiting
   - Other: notes/flicker-2026-12-12.md
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
