@@ -1,31 +1,30 @@
-I only read the code; nothing was run. Paths are under `.tw-trees/t7193/trainworld/`; `passing.rs` is in `sim/src/track/`.
+Read only: I ran no tests and changed nothing. The game code passes. One new test will probably fail as written. Paths are under `.tw-trees/t7193/trainworld/sim/src/track/`.
 
-**Fixes, worst first**
-1. **A slower line can move onto the express's platform and stay there** (`passing.rs:276-283`, `:294`, `:309`). `free` only asks whether the fastest stop is automatic, not whether it has a way in.
-   - If the express is outside and the local inside, the local goes out first. If the express's search then fails (over 100 m longer, or another of its stops would shift), both stand on the passing track and the inner one is empty.
-   - Player sees: after an edit or opening an old save, an express that used to pass the local is stuck behind it. Later edits repeat the same failed search. The old order (fastest in first) couldn't do this. The note's "Left" admits it; no held save shows it.
-   - Mend: after the last round, put a slower stop moved in round one back where the fastest still stands outside. That result is stable.
-2. **With three or more platforms one way, the result depends on where the express was first placed** (`:301-304`). Only the outer platform and the one beside it are checked.
-   - If the express and a line that turns there share the third platform, `taken` is false and the express isn't on `outer`, so nothing moves. Placed on the outer platform, the same express would go to the middle one, clear of them.
-   - Player sees: at a six-track station, the express queues behind turning trains with a platform free. The docs (`track-and-service.md:1176`) say it takes the platform beside the passing track.
-   - Mend: also move a fastest stop whose own platform a slower line still uses.
-3. **A line that calls twice from the same side is judged by its first call** (`:259`, `:280`). A line reversing here partway arrives from the same side on both runs.
-   - If the first call is outside and the second inside, the second is never sent out. `:301` does read both calls, so it counts as "can't leave" and the express is sent out to share with the first call.
-   - The retry can create this state itself, since one landed target is enough (`:348-350`). `free` has the same gap for a pinned second call of the express.
-   - Mend: test all of the line's stops on that side, as `:304` does.
-4. **R117 contradicts the code** (`docs/track-rules.md:143`), and that file wins over the others. It still says the fastest never uses the passing track. Add "unless a slower line can't leave the track inside".
+**1. The three fixes: all in, each with its test, and each matches the review**
+- Renumbered line: a cut now takes the line back out of both the route list and the return list (`world/ops.rs:790-792`, `:828-831`). Test: `world_tests.rs:233-245`, using a two-way line.
+- Forced cuts and planned track: pieces listed only because a blueprint joint cut them are dropped (`world/ops.rs:645-657`), and stations are compared on built state and laid platforms only (`passing.rs:151-164`). Tests: `wasm/passloop_tests.rs:234-260` and `:710-711`.
+- Change of train type: the route list is used directly. Test: `wasm/passloop_tests.rs:638-643`, covering both platforms and undo.
 
-**Checked, no fault found**
-- **Settling:** I found no back-and-forth swap. Each search reads the network as it was before the sort, and a repeat sees the same blocked lines. The load sort runs once per old save.
-- **Order of lines and stations:** no effect within one sort; only starting platforms matter (fix 2).
-- **Three speeds, equal lines:** all but the fastest go out. Equally fast lines get the same target, and stay put if every line ties. If the slowest can't leave, the middle line and the express share the passing track, as at Medina, which the note accepts.
-- **Ending lines, one way track, exact lines, circles:** no fault beyond fix 3. With no second platform that way, a fastest line already outside keeps the slower ones in.
-- **Picked platforms, lists, waypoints:** never moved (`:102`, `:323`), and pins and lists are restored (`:345`). A list with both platforms blocks nobody, as the docs say.
-- **Losing its way or trains:** a move needs a full route past the same stations within 100 m of the original, over both rounds. Trains are lost only through fixes 1-3.
-- **Wiki, code comment:** both match the code; the wiki leaves out the rarer reasons, which is fine.
+**2. New faults: none that block landing**
+- Forced cuts: the cut halves are still refitted, so timetables still rebuild. Several cuts of one piece carry over correctly.
+- Undo and redo replay the stored inverse and never sort again. Previews run the same sorting code as the edit.
+- Old saves: Terminal platforms are restored before the one sort (`wasm/saves.rs:388-394`), and stops with a restored platform list are not moved.
+- Small gap, worth filing: only forced cuts are filtered, not joins. Once a planned crossover's cut has become real, deleting that crossover rejoins the piece (`wasm/turns.rs:1655-1712`, `world/join.rs:158-260`), so it counts as changed track (`passing.rs:148`).
+  - A lone express can then move to the passing track, though the docs say planning never sorts. That is the platform the rule wants anyway, and undo restores it.
 
-**Not blocking**
-- **Work:** at most four searches per line per edit, but a slower line with no way out now fails two on every edit or preview touching its station. The old code skipped them when the express was held outside. The note gives no edit count since this change, so run `edit-work.mjs` on both saves before landing.
-- **Leftovers:** none in the code. In `passloop_tests.rs:421`, `inner_terminal_platforms_must_be_free_to_swap` lost its list scene; what remains nearly repeats `:133-141`. Rename or drop it.
+**3. The leftover after deleting a line: leave it**
+- Master does nothing on deletion either, and the plan accepts this (`T-7193-plan.md:98`).
+- It is slightly worse than master in one case. Master spread lines drawn after the passing tracks over the least used platforms. Now both slower lines sit on the passing track, so deleting the express leaves the inner track empty.
+- "Until another edit" in the note is not always true. If the two lines are the same type and within 10% on stops per km, `passing.rs:252-254` skips them, so later edits won't separate them. It takes a platform pick by the player, or a change that makes one clearly faster. Correct the note.
+- Sorting on deletion is a small change, but it would not help tied lines and it contradicts the new test at `wasm/passloop_tests.rs:704-705`. File it separately.
 
-VERDICT: FIX 4
+**4. Test expectations**
+- **Probably wrong (the one fix):** `wasm/passloop_tests.rs:227-231` compares the line's whole data from the preview with the data after the real edit.
+  - That data includes trains per hour (`net/store.rs:647`). The real edit recalculates it from the new round trip (`world/settle.rs:1168-1172`), but the light preview runs no timetables (`world/history.rs:341-377`).
+  - The stop changes track, so the two values will probably differ. Compare only the stops, route and return path.
+- Least certain of the rest: the four-track case at `:234-260`. Its crossover position and passing state look plausible, but only a run can prove them.
+- The others read right: Fast trains, waypoint, fast here and slow there, the 10% band, all lines turning, old Terminal save, one-way legs, renumbered line.
+
+**Before landing:** run the full Rust tests and the edit-work counts, and check that save level 132 is still free.
+
+VERDICT: FIX 1
