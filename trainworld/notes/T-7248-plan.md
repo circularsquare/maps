@@ -27,6 +27,12 @@ mid-move gives the same track as on master. Budget row: App logic.
 **Docs, strings, changelog.** docs/ui-building.md "The route" ("the pointer resting 120 ms near real track") says the new rule; so does the comment at the top
 of `realSnap.ts`. No strings. Changelog, track: "the ghost follows the pointer while you draw along the real network".
 
+## After the check (this wins over the steps)
+- Every move during a search or fit starts the 120 ms timer again, so a long search isn't cut off every 120 ms while the pointer moves. `click()` and a move within `SAME_PX` clear `next` and the timer, so the timer can't drop the clicked spot while it is awaited.
+- `drop` also gives up a price on its way (`client.dropPreview()`) when the spot has already moved on to the next search: track the price by its `previewSeq`, as streetSnap.ts does, not by the spot's phase.
+- An answer "off" and a failed fit count as shown answers with their own seq, so an older price that comes late never covers them. The failed fit's ghost here is "line", not "red": the shared helper must not take the kind for the age.
+- Write the states and what moves between them as a short comment at the top of realSnap.ts, before the code.
+
 ## Production files
 - `trainworld/app/src/map/realSnap.ts`
 - `trainworld/app/src/map/streetSnap.ts`
