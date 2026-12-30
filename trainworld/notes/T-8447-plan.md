@@ -1,5 +1,7 @@
 # T-8447 plan: quieter bus and cable car arrivals; monorail and maglev colors
 
+**Call made mid-build, 12-30 09:21 (orchestrator, to t8447):** Sounds and monorail are right. Maglev is not: #8582b9 lost a third of its strength (chroma 12.8 to 8.2), so it reads grayer, and Anita asked for 'a tad redder'. Take #8b79d0: same lightness and strength, 16 degrees toward red. In the trips bar that is 11.6 from the bus (13.8 before): accepted, she asked for it; put the true numbers in the comment over TRANSIT_COLOURS and in your note. Merge or rebase nothing. No picture: my look agent takes it. Then report done.
+
 Hers, 12-30, with a picture of the track tool's mode buttons: "also i'd like the cable car sound to be like 35% as loud and the bus soudn to be like 60% as loud. also i feel like we have room to make the monorail mode color a little lighter in color, it curently feels quite similar to rubber tyred. and maybe it sits a little high rn and can be shifted down like a px. also maglev can be a tad redder".
 
 **Steps**
