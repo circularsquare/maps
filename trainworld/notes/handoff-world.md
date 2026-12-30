@@ -7,9 +7,9 @@ State only; rules in docs/orchestrator-world.md (shortened 12-24, her yes). Live
 trainworld orchestrator 11, local_0704de1e-5690-4050-9be8-4f618595b97e since 12-28 11:12; tell it when a job starts and ends. World data takes 4 cores while Anita is up, 6 when she's in bed.
 Successor: `reports.py register <your session id>` at takeover, else builders' reports aren't recorded (a missed one: `reports.py sweep --session <id> --since <UTC time>`).
 
-## State 12-29 19:15 (read this first; it overrides the sections below)
+## State 12-29 20:05 (read this first; it overrides the sections below)
 
-Good freeze: **20261229-190744** (publishable, synced 365c6d56f, given to orchestrator 11 at 19:14 for the evening's 8800): US student counts, five airports, 42 rebuilt cities with names files. No run is under way, no hold is left.
+Good freeze: **20261229-190744** (publishable, synced 365c6d56f): US student counts, five airports, 42 rebuilt cities with names files. **8800 runs on it since 20:00** (d734932d5). No run is under way, no hold is left.
 **Agent limit 8 for now** (Anita 12-29 through orchestrator 11: "maybe lets lower cap to 8 fornow"). It counts all agents of both orchestrators; a resume isn't refused by the tool, so look at `codex_agent.py list` first. Ten ran at 13:00: start or resume nothing until it is under 8.
 
 Running (Astra, `--pool world`; briefs in artifacts/trainworld/scratch/orchestrator/<name>-brief.md, plans in notes/T-*-plan.md):
@@ -21,8 +21,8 @@ Running (Astra, `--pool world`; briefs in artifacts/trainworld/scratch/orchestra
 
 Next, in this order:
 3. **T-3836** names: all landed (336f00b52 last), 42 names files written 18:49 with it and in the good freeze; Hong Kong 319 of 321 stations. Open: the look at four cities on the new 8800 (orchestrator 11's checker).
-4. **T-8215 Taiwan, landing A is written** (r-fb45723a, tree t8215, uncommitted): 507 stations, 54 lines, Taipei, Osaka and Berlin the same byte for byte. Review running since 19:12 (scratch/orchestrator/t8215-review.log, `--hold`). On PASS hand it to orchestrator 11 to land, then landing B (app, orchestrator 11's), then C (the build that ships). Then T-8347 (British test) may start.
-5. Big data run (notes/big-data-run.md, about 29 h): jobs rule, exclaves with ten Geofabrik files (in data/undo/keep-osm, downloaded), medical sites; the other countries' map files with the later batches if the first go well (Anita: "up to you. we should do it eventually tho"). Tell her before it starts.
+4. **T-8215 Taiwan: landing A is on master** (a648b00cc). Landing B (app) is orchestrator 11's, tree t8215b, starts after A. **When it says B is on master, C is mine**: build and ship Taiwan (T-8215-plan.md, the load check in "Settled after the check"; six stations without trains are listed in T-8215.md). Then T-8347 (British test) may start.
+5. **Big data run** (notes/big-data-run.md, about 29 h), from 12-30: waits for (a) T-8341 on master (expected about 21:00 on 12-29) and (b) **t791k**, all of South Korea on a copy (brief scratch/orchestrator/t791k-brief.md; report says go or no-go). Airport answers are filled (1,520, Anita's yes). Then: hard-link the map files, section 6's undo copy, tell Anita, queue batch 1. T-8368 (walks measured on the ground, orchestrator 11's) touches none of it; its counts come to me before it lands. Ten Geofabrik files are in data/undo/keep-osm; the other countries' files with the later batches if the first go well (Anita: "up to you. we should do it eventually tho"). Tell her before it starts.
 
 Open with Anita: nothing. The three Malaysia pictures of T-6033 are fine by her (12-29: "yeah malaysia screenshots look fine.").
 
