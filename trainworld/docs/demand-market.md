@@ -180,7 +180,7 @@ For M51–M52 and M181–M185, `Market::set_tourism` assigns each attraction in 
 to its nearest site within two 600 m squares either way across open packs. Add annual visits
 from `hol` ([Holiday places](country-data.md#holiday-places)). Unopened places contribute zero.
 `Market::day_weight` combines the signed rush adjustment and the symmetric
-`1 + tour_tilt × (t_a + t_b)` for touristiness t. The average day's tilt is about 0.19.
+`1 + tour_tilt × (t_a + t_b)` for touristiness t. The average day's tilt is about 0.18.
 Adding ends lets far totals use one plain sum per place and one weighted by touristiness.
 Each pass fills the longer trips' station to station trips times their pair's lean, and times its
 touristiness `t_a + t_b`, and times its holiday share ("The holiday share"), beside their own (three columns per station in the pass's window, T-1545;

@@ -36,7 +36,7 @@ def rust_const(text, name):
 
 
 def day_factors():
-    """(the average day's longer trips per weekday's, the tilt per unit of the two ends' touristiness), from the
+    """(the average day's longer trips per stored trip, the tilt per unit of the two ends' touristiness), from the
     sim's own tables (days.rs `day_rate` and `tour_tilt` for LONGER)."""
     purpose = (SIM / "purpose.rs").read_text(encoding="utf-8")
     row = re.search(r"pub const LONGER_ROW: Purpose = Purpose \{(.*?)\n\};", purpose, re.S)
@@ -46,8 +46,9 @@ def day_factors():
     pair = lambda k: [float(x) for x in re.search(rf"{k}: \[([\d.]+), ([\d.]+)\]", row.group(1)).groups()]
     r, t = pair("day_rate"), pair("day_tour")
     w = [float(a) / float(b) for a, b in (x.split("/") for x in week.group(1).split(","))]
-    rate = w[0] + w[1] * r[0] + w[2] * r[1]
-    return rate, (w[1] * r[0] * t[0] + w[2] * r[1] * t[1]) / rate
+    rate = rust_const(purpose, "LONGER_WEEK") / 7
+    weekday = rate / (w[0] + w[1] * r[0] + w[2] * r[1])
+    return rate, weekday * (w[1] * r[0] * t[0] + w[2] * r[1] * t[1]) / rate
 
 
 @cache

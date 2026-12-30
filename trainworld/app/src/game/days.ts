@@ -11,7 +11,7 @@ import { t } from "../i18n";
 import { lazyTexts } from "./lazyText";
 
 /** 0 weekday, 1 Saturday, 2 Sunday, 3 a superholiday's away day (T-264, a scaled Sunday), 4 its
- * going-out day and 5 its coming-back day (T-1373: a weekday and a Sunday with twice a weekday's
+ * going-out day and 5 its coming-back day (T-1373: a weekday and a Sunday with 1.885 times a weekday's
  * longer trips, leaning out of big places and back): an index into the per-day results. */
 export type DayKind = 0 | 1 | 2 | 3 | 4 | 5;
 export const DAY_KINDS: DayKind[] = [0, 1, 2, 3, 4, 5];

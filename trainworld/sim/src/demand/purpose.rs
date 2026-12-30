@@ -250,12 +250,15 @@ pub const ATTRACTIONS_ROW: Purpose = Purpose {
     cross: Cross::No,
     ..OUTING
 };
+/// A week's longer trips in the weekday units used to fit the market.
+pub const LONGER_WEEK: f32 = 8.17;
+
 /// The regional market's longer trips (`intercity.rs`): one share for both ways.
 pub const LONGER_ROW: Purpose = Purpose {
     key: "longer",
     out: [0.30, 0.35, 0.20, 0.10, 0.05],
     fan_share: 0.0,
-    day_rate: [1.69, 1.48],
+    day_rate: [1.40, 1.30],
     away: 1.0,
     // (T-1374's `TOUR_LEAN` strength, a game choice: only the market's pairs have touristy ends)
     day_tour: [0.5, 0.5],
@@ -366,6 +369,7 @@ mod tests {
              export const PURPOSE_KEYS = [{keys}] as const;\n\n\
              /** The everyday kinds whose outings cross zone lines, in the order of `IntercityApi.selection`'s blocks (`E_CROSS`). */\n\
              export const CROSS_KINDS = [{cross}] as const;\n\n\
+             export const LONGER_WEEK = {LONGER_WEEK};\n\n\
              /** The part of a longer trip's ordinary draw that is a holiday: inside a country, across a border. */\nexport const HOLIDAY_B = [{holiday}] as const;\n\n\
              /** By purpose: a weekday's outward period shares, a Saturday's and a Sunday's trips per weekday's and their\n \
              * outward shares (null: the weekday's), an away day's trips per Sunday's. */\n\

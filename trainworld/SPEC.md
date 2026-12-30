@@ -140,7 +140,8 @@ line** is counted inside a pack, commute or outing [T-5980].
   decides its weekend (Saturday and Sunday in most; Friday and Saturday in much of the Middle East,
   the day of rest running as a Sunday; a one-day weekend a Sunday) and its public holidays run as
   Sundays [T-872, docs/world.md "Calendar"]; Saturday and Sunday demand is worked out from the
-  weekday's solve per purpose and period (NHTS 2017 rates), the longer trips also leaning towards
+  weekday's solve per purpose and period. For longer trips Anita chose 1.40 on Saturday and 1.30 on
+  Sunday relative to a weekday (2026-12-29), with the same base total across the week. These trips also lean towards
   touristy zones, up to 1.5 times per touristy end [T-5958, docs/demand-rules.md M51]. The demand views show the average day
   (5 weekdays, a Saturday and a Sunday over 7) unless a weekday, a Saturday or a Sunday is chosen
   [T-464]. **Weekends** [T-3521]: each line runs its weekends (and public holidays) at a percent of
@@ -149,7 +150,7 @@ line** is counted inside a pack, commute or outing [T-5980].
   notes/T-264.md]: a run of days off around Spring Festival, Golden Week, Obon, Chuseok,
   Thanksgiving, Christmas, Eid and the like; its days away are a fourth kind, a Sunday with local
   outings at 0.7 and attractions at 1.5; its going-out day is a weekday and its coming-back day a
-  Sunday, each with longer trips twice a weekday's leaning out of big places and into touristy
+  Sunday, each with 1.885 times a weekday's longer trips leaning out of big places and into touristy
   zones, and back [T-1373, T-1374, docs/demand-market.md]. A calendar icon by the clock lists the runs coming within 21 days; its
   click shows the going-out day, and the Day choice offers the three kinds while one is near.
 - **Demand rules must hold up worldwide.** Keep the reasons each may fail and how to check it in

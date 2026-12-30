@@ -36,6 +36,7 @@ fn far_explorer_and_bubble_trips_are_the_corridors() {
     let sel = a.selection_all(p as u32, &xy, &share, &[], WEEKDAY as u32, a.solved_mask());
     let v = sel.dense(&a.m);
     // (in legs, as the app shows them)
+    let corridor = corridor * crate::demand::days::day_rate(WEEKDAY, LONGER) as f64;
     let bubble = selection::LEGS_OF_LONG * (v[1 + 8 * q] + v[1 + 8 * q + 4]);
     eprintln!("bubble {bubble:.1} ({} squares) in {} ms", share.len(), t0.elapsed().as_millis());
     assert!((bubble - corridor).abs() < 0.01 * corridor, "bubble {bubble} against the corridor's {corridor}");
