@@ -350,15 +350,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8314 [P2] {L:timetables} {waits:after T-7791 and T-8203's stored mode are on master; the plan is settled} Set how long trains stand at each stop, in Exact
   - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Design: notes/T-8314-design.md; after T-7791, same schedule window.
   - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
-- T-8073 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} Offer the 23 trial cities as real networks
+- T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks
   - Context: Anita 12-28: 'yes new cities', for 0.6, after a look at each on the map. The 23 with every line running stand in notes/T-8073.md. First each is opened in the game and looked at; the good ones ship through world data. Then menu entry, running side, names in all languages.
   - Goal: Each of the 23 can be picked as a real world network, and looks right on the map
-- T-8128 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} The rebuilt city networks are checked and shipped
-  - Context: Fukuoka, Madrid, Melbourne, Berlin and Saint Petersburg ship through world data (12-28). Osaka, Hong Kong and Moscow wait for T-8132. Toronto needs no new build: its shipped network runs all 40 lines.
-  - Goal: Each rebuilt network that loses nothing is in the game, and the lines still left out have a named cause
-- T-8135 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} Real networks' line ends run on by all that's missing
-  - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
-  - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
 - T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from
   - Context: Anita said yes to the whole country as one start (12-29). Landing A, the build, is on master. Left: landing B, Taiwan in the new game window (notes/T-8215-plan.md, 'Settled after the check' wins), then landing C, world data builds, judges and ships it. Japan later.
   - Goal: A player can pick Taiwan in the Real world network list and start with all its rail lines, high speed trains included

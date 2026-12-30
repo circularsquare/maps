@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8135 [P2] {L:real-networks} Real networks' line ends run on by all that's missing (2026-12-30): Osaka, Hong Kong and Moscow ship with every line running (12-29). The trial cities are built again under T-8073. Rest: T-8073.
+- T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped (2026-12-30): closed without code: Done through T-8248: Toronto, Osaka, Hong Kong and Moscow, which the last report still listed, were built again and shipped with the other 38 on 12-29; every line runs, no service lost.
 - T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money (2026-12-30): closed without code: On master in 4504237a4; its look passed.
 - T-8224 [P3] {L:other-modes} Interface sounds for clicks, trains and settings (2026-12-30): Click when the world changes, pop for trains and how things run, tick for settings, fares and selecting; sliders and colors tick once on release. Close check (Neon): done.
 - T-8337 [P2] {L:edit-speed} A hover asks only what is near the pointer (2026-12-29): closed without code: On master in b5198573f; compared with master at 571 spots in 8 views, same answers. The walk over a new piece's lines is T-8398.
