@@ -359,7 +359,7 @@ export const cs = {
   guideWanted: false,
   home: undefined as string | undefined,
   legacyAsked: false,
-  typesAsked: false,
+  typesAsked: true,
   busesOpposite: undefined as boolean | undefined,
   pageModded: [] as string[],
   modded: undefined as string[] | undefined,

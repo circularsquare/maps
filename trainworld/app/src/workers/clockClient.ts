@@ -89,9 +89,10 @@ const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdi
 const PANEL_HOLD_MS = 250;
 /** T-2766: the line tool's reads of the track model's lines, which pass while a stop click is out */
 const STOP_READS = new Set(["stopTiers", "markerTiers", "linePlatforms", "lineTurnSigns", "linePlatformsAgainst", "linePlatformUsers", "linePlatformVisits", "platformReach", "routeFaults", "lineDetours", "editPath", "passedStations"]);
-/** Identity distinguishes a skipped read from a computed empty answer. */
+/** Identity distinguishes a skipped or failed read from a computed empty answer. */
 export const SKIPPED_QUERY = new Float64Array(0);
-const copyAnswer = (d: Float64Array) => d === SKIPPED_QUERY ? d : d.slice();
+export const FAILED_QUERY = new Float64Array(0);
+const copyAnswer = (d: Float64Array) => d === SKIPPED_QUERY || d === FAILED_QUERY ? d : d.slice();
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
 type PickQuery = Extract<ClockQ, { what: "addTrack" | "rebuildQuote" | "movedFleet" }>;
 type ClientQuery = Exclude<ClockQ, PickQuery> | (PickQuery & { asker: object });
@@ -290,9 +291,9 @@ export function setHome(place: string | null) {
 export function markLegacyAsked() {
   current?.post({ kind: "legacyAsked" });
 }
-/** T-7985: remember that this save has handled the v0.6 train-type notice/offer. */
-export function markTypesAsked() {
-  current?.post({ kind: "typesAsked" });
+/** T-7985: remember that this save has handled the v0.6 train-type notice/offer; `silent` waits for the next save instead of writing at once. */
+export function markTypesAsked(silent = false) {
+  current?.post(silent ? { kind: "typesAsked", silent: true } : { kind: "typesAsked" });
 }
 export function postShop(action: "buy" | "return", item: string) {
   current?.post({ kind: "shop", action, item });
@@ -1377,7 +1378,7 @@ export class ClockClient {
         const f = this.queries.get(msg.seq);
         this.queries.delete(msg.seq);
         this.answered(msg.seq);
-        f?.(msg.skipped ? SKIPPED_QUERY : msg.data);
+        f?.(msg.failed ? FAILED_QUERY : msg.skipped ? SKIPPED_QUERY : msg.data);
         this.pollAnswered(msg.seq, msg.ms);
         break;
       }

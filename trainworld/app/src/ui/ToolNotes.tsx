@@ -28,7 +28,7 @@ import { AchievementToasts } from "./Achievements";
 import { BasemapNote } from "./BasemapNote";
 import { InstallBanner, installBannerApplies } from "./InstallBanner";
 import { RetryNote } from "./RetryNote";
-import { gameStamp, markLegacyAsked, markTypesAsked, purchaseText, queryClock, saveSlotsState } from "../workers/clockClient";
+import { FAILED_QUERY, gameStamp, markLegacyAsked, markTypesAsked, purchaseText, queryClock, saveSlotsState, SKIPPED_QUERY } from "../workers/clockClient";
 import { displayedStopCount } from "../game/exactRows";
 import { t, tNumber } from "../i18n";
 import { MapScale } from "./MapScale";
@@ -331,13 +331,18 @@ export function ToolNotes() {
       ]);
       if (gameStamp.peek() !== stamp) return;
       if (!stillReady()) { typesQueryGame.current = null; return; }
-      const hsr = hsrRes ? [...hsrRes] : [];
-      const metro = metroRes ? [...metroRes] : [];
+      if (!hsrRes || !metroRes || hsrRes === SKIPPED_QUERY || metroRes === SKIPPED_QUERY || hsrRes === FAILED_QUERY || metroRes === FAILED_QUERY) {
+        typesPromptPending.value = false;
+        return;
+      }
+      const hsr = [...hsrRes];
+      const metro = [...metroRes];
       const carsRes = metro.length ? await queryClock({ what: "lineTypesCars", lines: metro, type: "metro" }) : null;
       if (gameStamp.peek() !== stamp) return;
       if (!stillReady()) { typesQueryGame.current = null; return; }
       if (!hsr.length && !metro.length) {
         typesPromptPending.value = false;
+        markTypesAsked(true);
         return;
       }
       const rows: AskRow[] = [];

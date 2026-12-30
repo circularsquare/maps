@@ -454,8 +454,8 @@ export type ToClock =
   | { kind: "home"; home: string | null }
   /** T-5258: the legacy station redraw modal has been offered for this save */
   | { kind: "legacyAsked" }
-  /** T-7985: the v0.6 train-type notice/offer has been handled for this save */
-  | { kind: "typesAsked" }
+  /** T-7985: the v0.6 train-type notice/offer has been handled for this save; `silent` marks it dirty without saving at once */
+  | { kind: "typesAsked"; silent?: true }
   /** T-1029: the client could not take a state as changes to the last: post the next whole */
   | { kind: "wholeState" }
   /** T-2159: the network diagram is shown (its graph follows every network state) or hidden */

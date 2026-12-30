@@ -523,7 +523,8 @@ function failAnswer(msg: ToClock, issues: string[] = ["Internal"]) { // i18n-ign
   if (msg.kind === "leave") send({ kind: "left", error: "clockWorker.couldNotSaveLeaving" });
   if (msg.kind === "previewStation") send({ kind: "stationCheck", seq: msg.seq, ok: false, issues, cost: 0 }); // i18n-ignore
   if (isPreview(msg)) send({ kind: "preview", seq: msg.seq, ok: false, cost: 0, lengthM: 0, mult: 0, issues, verts: new Float64Array(0), pts: new Float32Array(0) });
-  if (msg.kind === "query" || msg.kind === "flipSide") send({ kind: "answer", seq: msg.seq, data: new Float64Array(0) });
+  if (msg.kind === "query") send({ kind: "answer", seq: msg.seq, data: new Float64Array(0), failed: true });
+  if (msg.kind === "flipSide") send({ kind: "answer", seq: msg.seq, data: new Float64Array(0) });
 }
 
 /** Once a wall second: autosave when due. */
@@ -1071,11 +1072,11 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       saves.dirty = true;
     }
   },
-  typesAsked: () => {
+  typesAsked: (msg) => {
     if (!cs.typesAsked) {
       cs.typesAsked = true;
       saves.dirty = true;
-      void autosave(); // persist immediately so closing the tab soon after answering does not re-ask
+      if (!msg.silent) void autosave(); // persist immediately so closing the tab soon after answering does not re-ask
     }
   },
   lineNotes: (msg) => {

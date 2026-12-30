@@ -1026,7 +1026,7 @@ export type FromClock =
    * blueprint, US$M */
   | { kind: "stationCheck"; seq: number; ok: boolean; issues: string[]; cost: number; /** T-3963: `TrackApi::preview_station_pick` rows, ends in local units */ pick?: number[]; /** the hover's boxes */ boxes?: PreviewBox[]; /** `TrackApi::preview_island`: the island between two of them */ island?: number[];/** T-5858: open-ground station's sim rails (in slot order, local units) and its station's `station_slot_offs` */ drawn?: { rails: Float32Array[]; offs: Float64Array }; /** the draw anchor version `drawn.rails` are relative to */ anchor?: number }
   /** a query's answer, in the track model's flat layout (pack metres); `ms`, the worker's own time for it (T-3801) */
-  | { kind: "answer"; seq: number; data: Float64Array; ms?: number; skipped?: true }
+  | { kind: "answer"; seq: number; data: Float64Array; ms?: number; skipped?: true; failed?: true }
   /** an autosave was written (Date.now()), its size, and worker ms to encode and to write */
   | { kind: "saved"; at: number }
   /** the answer to a save by hand (T-1251): when it was written, or why not */
