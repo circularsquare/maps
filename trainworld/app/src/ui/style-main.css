@@ -425,7 +425,6 @@ button.save-add:hover { color: var(--text); }
 /* T-2282: with the track options on the map, the blueprint follows the tools and takes the rest of the pane */
 .build-options { flex: none; padding: 10px 14px 12px; }
 .blueprint-controls { flex: none; padding: 8px 14px; border-top: 1px solid var(--rule); }
-.blueprint-panel { margin-top: 14px; }
 .blueprint-head { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
 .construct-total.bad { color: var(--bad); }
 .blueprint-head .bp-total { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; }
@@ -708,8 +707,6 @@ button.save-add:hover { color: var(--text); }
 .stn-label.plan { opacity: 0.6; }
 .stn-label.bus { font-size: calc(10.5px * var(--ui, 1)); opacity: 0.85; }
 html.no-blueprints .stn-label.plan { display: none; }
-.track-modes .group { display: grid; grid-template-columns: 1fr 1fr; }
-.track-modes .btn { white-space: normal; height: auto; min-height: 40px; line-height: 1.35; padding: 4px 6px; }
 .cap-marks { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .cap-plane, .mark-plane { position: absolute; inset: 0; }
 /* T-1772: a clock dot (map/capacityMarkers.ts draws it, 16 px); station names (z 2) draw over it */
@@ -808,13 +805,8 @@ html.no-blueprints .stn-label.plan { display: none; }
 .stop-name, .stop-name .name { unicode-bidi: plaintext; }
 .stop-name { cursor: pointer; }
 .stop-name:hover { text-decoration: underline; }
-.blueprint-corners { margin-top: 8px; }
-.blueprint-corners .add-corner { width: 100%; font-size: 12px; }
 .corner { min-width: 0; margin: 6px 0; padding: 6px; border: 1px solid var(--rule); }
 .corner legend { font-size: 12px; padding: 0 4px; }
-.corner-row { display: flex; gap: 6px; align-items: center; }
-.corner-row + .corner-row { margin-top: 6px; }
-.corner-row .grow { flex: 1; min-width: 0; }
 
 /* Station and commuter inspectors' marks. */
 .mk { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
