@@ -1,5 +1,7 @@
 # T-8417 plan: a cut of moved track keeps the move
 
+**Call made mid-build, 12-30 11:57 (orchestrator, to t8417):** Good stop; this one is mine to settle, not Anita's. Yes: the planned cuts use the existing exact planned-junction mode, so the crossover keeps its length, with the plan's clearance and ramp checks. If an exact cut would leave a part shorter than that mode allows for planned junctions today, both cuts slide together to the nearest spot where it doesn't, between the marks either side; never each by itself. The laid cut keeps snapping as now. If the planned shape and the laid shape then have a different number of corners on a part, that's fine as long as the ends and joints match. Note the choice in one line of notes/T-8417.md, build the rest as planned, then 'Code written'.
+
 **Fault.** A stop click can lay a crossover on built track that waits to move. Its two cuts end that stretch's move: the
 stretch goes back to its old place with a kink, its neighbours' blueprints stay, and Construct is refused ("Track alignment
 error"). Why a cut ended a move: T-4864 (bb14271ec) dropped a cut piece's plan so a reused id couldn't inherit a stale move,
