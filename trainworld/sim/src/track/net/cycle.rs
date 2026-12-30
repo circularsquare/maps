@@ -473,7 +473,8 @@ impl CycleRuns<'_> {
     /// subtracts on a partway reversal at a stop). Used when comparing cycles of different `LoopKind` or stop counts.
     pub fn real_cost_s(&self, cost_s: f64, kind: LoopKind) -> f64 {
         let end_stops = if kind == LoopKind::Circle { 1 } else { 2 };
-        let dwells: usize = self.runs.iter().map(|r| r.len().saturating_sub(end_stops)).sum();
+        // (`trips` gives a lap the other lap's stops too)
+        let dwells: usize = self.runs[..if self.one_way { 1 } else { 2 }].iter().map(|r| r.len().saturating_sub(end_stops)).sum();
         cost_s + dwells as f64 * self.turn_s.dwell_s
     }
 
@@ -1603,7 +1604,7 @@ impl Network {
         out
     }
 
-    /// One lap of a loop line (`c` holding it as its one run) in `mode`: the circle lap, the balloon lap, or of the two
+    /// One lap of a loop line (`c` as `trips` gives it) in `mode`: the circle lap, the balloon lap, or of the two
     /// the cheaper in real seconds (circle `cost_s + dwell_s` against balloon `cost_s`), tie to the circle. A lap found
     /// in balloon mode that `lap_kind` calls a circle is dropped: circle mode finds it for less.
     #[allow(clippy::too_many_arguments)]

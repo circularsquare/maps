@@ -130,6 +130,24 @@ fn t5415_circles_carry_on() {
         let run: f64 = cy.runs.iter().flatten().map(|&p| net.entry_time(p)).sum();
         assert!((cy.cost_s - run).abs() < 1e-6, "one_way {one_way}: {} against running {run}", cy.cost_s);
     }
+    // Between two stops a lap may also turn, for less running: the loop runs round where that costs at most the one dwell more
+    // that a circle stands, also where it runs both ways.
+    let two = [a, b, a];
+    let mut near = 0;
+    for terminus_s in (100..200).step_by(5).map(f64::from) {
+        let turn_s = TurnCosts { terminus_s, dwell_s: 30.0 };
+        let lap = |lap: LapMode, one_way: bool| {
+            let c = CycleRuns { runs: [&two, if one_way { &[] } else { &two }], vias: [&[], &[]], one_way, tram: false, motion: Default::default(), line: None, turn_s, exact: [&[], &[]], lap, no_partway: false, is_exact: false, view: View::Planned, own: [&[], &[]] };
+            net.route_cycle(&c).map(|c| (c.cost_s, c.runs[0].clone()))
+        };
+        let [circle, turning] = [LapMode::Circle, LapMode::Balloon].map(|mode| lap(mode, true).unwrap());
+        let more = turning.0 - circle.0;
+        near += u32::from(turn_s.dwell_s < more && more < 2.0 * turn_s.dwell_s);
+        // (turning at B both ways round is one and the same lap, so such a loop has no second one)
+        let both_ways = lap(LapMode::Either, false).map(|x| x.1);
+        assert_eq!((lap(LapMode::Either, true).unwrap().1, both_ways), if more < turn_s.dwell_s { (turning.1, None) } else { (circle.1.clone(), Some(circle.1)) }, "turning costs {more} s more");
+    }
+    assert!(near > 0, "premise: a lap that turns for one to two dwells more");
 }
 
 /// T-6021 (E10): exact loop lines (both balloon and circle) keep no partway reversals when their handed lap had none,
