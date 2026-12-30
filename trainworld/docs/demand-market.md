@@ -183,8 +183,8 @@ from `hol` ([Holiday places](country-data.md#holiday-places)). Unopened places c
 `1 + tour_tilt × (t_a + t_b)` for touristiness t. The average day's tilt is about 0.18.
 Adding ends lets far totals use one plain sum per place and one weighted by touristiness.
 Each pass fills the longer trips' station to station trips times their pair's lean, and times its
-touristiness `t_a + t_b`, and times its holiday share ("The holiday share"), beside their own (three columns per station in the pass's window, T-1545;
-left out on networks of more than 8,192 stations, `LEAN_OD_BYTES`, T-1503) and walks each on the
+touristiness `t_a + t_b`, and times its holiday share ("The holiday share"), beside their own
+(three columns per station in the pass's window, T-1545) and walks each on the
 same strategies as their own assignment (`r_avg`, averaged over rounds and cut by capacity like
 the commutes'); `lean_loads(q)` gives nine blocks, the lean's segment loads, boardings and
 alightings, then the touristiness', then the holidays'. Selections, a station's far zones (the station's end: the zone
@@ -263,8 +263,8 @@ row's `hx`, as `tx` is one number a place.
   line's and a station's split comes from `lean`'s holiday blocks over the weekday's long trips (`demandSums.ts`
   `holidayShares`), a selection's and the trip explorer's from the answers above, and the trip length graph's and
   the explorer's rows answer from `marketRule.ts` `holidayShare`, the same rule (`checks/t1148-market-rule.mjs`).
-- A line with long trips and no Holidays was not split (a network over the station limit, or figures kept by an
-  older build): under Holidays it counts all its long trips and says Long trips (`splitFilter`).
+- Figures kept by an older build may have long trips with no Holidays split. Under Holidays the line
+  then counts all its long trips and says Long trips (`splitFilter`).
 
 ## Distances and the regional API
 
