@@ -1,5 +1,7 @@
 # T-8350: trips calculated twice after an edit and a pan
 
+**Call made mid-build, 12-29 19:24 (orchestrator, to t8350):** Diagnosis: trainworld/notes/T-8350-diagnosis.md in the main checkout. Your code follows the plan; the new test's setup is wrong: waiting() seeds levels.fine without levels.touched, which the game's initFine() always sets, so near and left age out as left alone before refreshNow(). Seed touched with Date.now() for both, as initFine() does, in the helper, and check for yourself that this is the whole cause. No expected result changes. If older cases using waiting() then come out differently, stop and say which. Then the unit tests, gates and the typical-save game check as the plan says; if it doesn't get cores within ten minutes, report without it and list it under Left.
+
 Planned 2026-12-29, from the code on master and the log of T-8327's look (player-big.save, tree t8327). Nothing was run.
 
 **In short.** The task's cause is wrong in two places. The second calculation is not the whole network, and it doesn't
