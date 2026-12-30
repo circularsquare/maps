@@ -69,9 +69,8 @@ Strictly orchestrate, and answer her promptly:
    mid-landing; no ask. If the push is refused, mention it once and carry on.
 6. **Short final messages** with the For you block, as plain markdown (a bold heading, a bold sub-heading per kind, bullets), never in a code block. Each question
    is written out whole, with enough to decide on it: no ask ids, task ids or "as I said". File each, a proposal or a rule's wording too, with `asks.py add` before the
-   message goes out, one ask per question: the board is where she looks. Close an ask that is settled. **Ping her about the open ones**:
-   in the first message after about 3 hours with any still open, and in each morning summary, list them all again, written out
-   whole (this overrides your global file). No text before tool calls (she can't see it); after a close the Stop hook blocked, add only what is new.
+   message goes out, one ask per question: the board is where she looks. Close an ask that is settled. **Ask each question once**, in one message; the
+   board keeps it. List them again only when she asks what needs her: then all open ones, of every session, written out whole (hers, 12-29). No text before tool calls (she can't see it); after a close the Stop hook blocked, add only what is new.
 7. **Read only the verdict lines** of a review, report or diff and pass the path to the agent that acts on it; after a Gemini
    review, a diff's file list is enough.
 8. **Chain commands only on success**: in PowerShell `A; if ($LASTEXITCODE -eq 0) { B }`, never a bare `;` between steps;
