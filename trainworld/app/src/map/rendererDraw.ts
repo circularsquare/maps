@@ -20,7 +20,7 @@ import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { HOT_STATIONS, SEL_MAX, SEL_STRIDE, STROKE_STATION_UNITS as units, setTrackPaint, type TrackPaint } from "./rendererShaders";
 import { headingTable } from "./directionColour";
-import { bpRailsPx, bpTrackPx, casingPx, railHalfPx, LINE_PX, lineCapPx, linePx, lineRampPx, lineWidthPx, pairXoFade, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
+import { bpRailsPx, bpTrackPx, casingPx, railHalfPx, LINE_PX, lineCapPx, linePx, lineRampPx, lineWidthPx, pieceOuterPx, trackPx, trackRampPx, TRAM_WIDTH } from "./strokeWidth";
 import { flatMode, TOWER_FADE_M } from "./gradeMarks";
 import { sizeAt } from "./stopMarkers";
 import { hidden as vis } from "./visibility";
@@ -477,7 +477,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
   if (redraw) {
   pickBand(rnd, c);
   trackStrokes();
-  const xo: [number, number, number, number] = [linePx(zoom, dpr, c.k), 1 - pairXoFade(wLine, G, lanes), pxPerUnitAt(zoom) * dpr, Math.max(rnd.stationStyle.radius[1], 0.5 * sizeAt(zoom) + 1) * dpr];
+  const xo: [number, number, number, number] = [linePx(zoom, dpr, c.k), 1 - lanes.t, pxPerUnitAt(zoom) * dpr, Math.max(rnd.stationStyle.radius[1], 0.5 * sizeAt(zoom) + 1) * dpr];
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, c.flat, opt.rampMarks !== false, opt.paint === "level" ? rampEndSizes(c) : null, towerSizes(c), xo, "built"); // view: trackOverlay
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
   if (c.setup.oneWayChevrons)

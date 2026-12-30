@@ -27,8 +27,8 @@ import { compileOptional, interp, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uni
 import { LEVEL_RGB_GLSL } from "./rendererShaders";
 import type { Overlay } from "./overlay";
 import { CROSS_TRAMS_GLSL, crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_NO_PICK, M_PORTAL, M_RAMP, M_RAMPEND, M_REPEAT, M_TOWER, M_XO, MARK_STRIDE } from "./markData";
-import { LANE_M, TRACK_RGB } from "./rendererParts";
-import { CABLE_K, PILLAR_FADE_WIDTHS } from "./strokeWidth";
+import { BP_MID_RGB, BP_RAIL_RGB, LANE_M, TRACK_RGB } from "./rendererParts";
+import { bpRailsPx, CABLE_K, PILLAR_FADE_WIDTHS } from "./strokeWidth";
 import { quietBadgeRadius } from "./stationGeometry";
 import type { TipLine } from "./networkTips";
 import { elevationFact } from "./trackTagRows";
@@ -122,7 +122,7 @@ uniform float u_flat;        // 0: hide track issues
 uniform int u_level_hide;    // T-3420: the levels hidden (not drawn), a bit each from level -3
 uniform int u_no_bp;         // 1: blueprint marks are not drawn (Settings' Show blueprints)
 uniform vec4 u_tower;        // for a tower, device px: its two tracks' spacing, one built and one blueprint track's width, \`TOWER_FADE_M\`
-uniform vec3 u_xo;           // planned crossover bar: blue half-length (device px), blue half-width (device px), fade alpha (0..1)
+uniform vec4 u_xo;           // planned crossover bar: blue half-length (device px), blue half-width (device px), fade alpha (0..1), rail width (device px)
 uniform vec2 u_xo_slide;     // device px per local unit, and station circle radius + gap to clear (device px)
 uniform float u_dpr;
 in vec4 a_mark;              // x, y, shape, angle
@@ -174,8 +174,8 @@ uniform vec3 u_level_colours[${2 * LEVEL_MAX + 1}];
 uniform float u_thick;       // a ramp end's thickness, device px
 uniform vec4 u_tower;
 uniform vec3 u_track;
-uniform vec3 u_xo;
-uniform vec3 u_xo_off;
+uniform vec4 u_xo;
+uniform vec3 u_bp_mid, u_bp_rail, u_xo_off, u_xo_off_mid;
 in vec2 v_p;
 flat in vec4 v_m;
 flat in vec4 v_s;
@@ -221,7 +221,9 @@ void mark() {
     vec2 q = vec2(dot(v_p, dir), dot(v_p, vec2(-dir.y, dir.x)));
     float d = length(vec2(max(abs(q.x) - u_xo.y, 0.0), q.y)) - u_xo.y;
     bool off = int(v_s.x + 0.5) >= 2;
-    vec3 col = mix(u_fill, off ? u_xo_off : u_bp, cov(d));
+    vec3 rail = off ? u_xo_off : u_bp_rail;
+    vec3 mid = off ? u_xo_off_mid : u_bp_mid;
+    vec3 col = mix(mix(u_fill, rail, cov(d)), mid, cov(d + u_xo.w));
     float a = cov(d - ${XO_EDGE_PX.toFixed(1)} * u_dpr) * u_xo.z;
     o = vec4(col * a, a);
     return;
@@ -340,7 +342,7 @@ export class GradeMarks {
     // again after a lost context (T-953): the old buffers are gone, the renderer uploads anew
     this.built = this.drawing = null;
     this.prog = compileOptional(gl, GRADE_MARKS_VS, GRADE_MARKS_FS, "grade marks"); // i18n-ignore: diagnostics, not shown to players
-    if (this.prog) this.u = uniforms(gl, this.prog, [...PROJECT_UNIFORMS, "u_viewport", "u_r", "u_ink", "u_bp", "u_fill", "u_bad", "u_loose", "u_dpr", "u_quiet", "u_level_colours", "u_flat", "u_ramps", "u_level_hide", "u_no_bp", "u_rw", "u_ends", "u_thick", "u_tower", "u_track", "u_xo", "u_xo_slide", "u_xo_off"]);
+    if (this.prog) this.u = uniforms(gl, this.prog, [...PROJECT_UNIFORMS, "u_viewport", "u_r", "u_ink", "u_bp", "u_fill", "u_bad", "u_loose", "u_dpr", "u_quiet", "u_level_colours", "u_flat", "u_ramps", "u_level_hide", "u_no_bp", "u_rw", "u_ends", "u_thick", "u_tower", "u_track", "u_xo", "u_xo_slide", "u_bp_mid", "u_bp_rail", "u_xo_off", "u_xo_off_mid"]);
   }
 
   private upload(old: Instances | null, data: Float32Array | undefined): Instances | null {
@@ -433,8 +435,11 @@ export class GradeMarks {
     gl.uniform4fv(u.u_tower, hidden.modes & MODE_BIT.cable ? [0, 0, 0, 0] : tower);
     gl.uniform3fv(u.u_track, TRACK_RGB);
     const blueW = Math.max(xo[0] + XO_EXTRA_W_PX * dpr, XO_MIN_W_PX * dpr);
-    gl.uniform3f(u.u_xo, blueW, 0.5 * blueW, xo[1]);
+    gl.uniform4f(u.u_xo, blueW, 0.5 * blueW, xo[1], bpRailsPx(blueW, dpr).rail);
     gl.uniform2f(u.u_xo_slide, xo[2], xo[3] + XO_GAP_PX * dpr);
+    gl.uniform3fv(u.u_bp_mid, BP_MID_RGB);
+    gl.uniform3fv(u.u_bp_rail, BP_RAIL_RGB);
+    gl.uniform3fv(u.u_xo_off_mid, rgbf(shades.offMid));
     gl.uniform3fv(u.u_xo_off, rgbf(shades.offRail));
     gl.uniform1i(u.u_no_bp, which === "built" && hidden.blueprints ? 1 : 0);
     gl.bindVertexArray(s.vao);
