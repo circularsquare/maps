@@ -3,11 +3,14 @@
 /* each achievement's colour (its ring and its medals' ribbon), and the firsts' */
 :root { --ach-cities: #3a78c9; --ach-trips: #c8423b; --ach-station: #c97a12; --ach-line: #2f8f5b; --ach-first: #8558c2; }
 :root[data-shade="dark"] { --ach-cities: #6aa2ea; --ach-trips: #ec7b7b; --ach-station: #e9a24a; --ach-line: #5fbf87; --ach-first: #b28ae6; }
-.shop-totals, .shop-totals span, .shop-preview, .shop-item { display: flex; align-items: center; gap: 6px; }
-.shop-totals { justify-content: space-between; }
-.shop-totals svg { width: 16px; height: 16px; color: var(--accent); }
+.ach-title { margin-bottom: 8px; }
+.shop-totals, .shop-totals > span, .shop-actions, .shop-preview, .shop-item { display: flex; align-items: center; gap: 6px; }
+.shop-totals { flex-wrap: wrap; }
+.shop-actions { margin-inline-start: auto; }
+.shop-actions .btn.icon { width: 24px; min-width: 24px; height: 24px; }
+.shop-actions .btn.icon:hover { background: var(--tint); }
+.shop-totals > span > svg, .shop-actions button svg { width: 16px; height: 16px; color: var(--accent); }
 .ach-shop { border-bottom: 1px solid var(--rule); padding-bottom: 8px; margin-bottom: 10px; }
-.ach-shop .ach-all { color: var(--accent); }
 .shop-preview { justify-content: center; background: var(--tint); border-radius: 10px; margin: 6px 0; padding: 6px; }
 .shop-preview canvas { width: 26%; max-width: 72px; }
 .shop-balance { text-align: end; margin: 6px 0; }

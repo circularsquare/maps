@@ -15,6 +15,7 @@ import { t, tNumber } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { weekdayLong } from "../i18n/calendar";
 import { Icon } from "./widgets";
+import { tipPoints } from "./tip";
 
 /** "Monday, day 71, at 14:08" in the region's local time, as the top bar's clock names a day. */
 export function goalWhen(city: City, at: number): string {
@@ -24,7 +25,7 @@ export function goalWhen(city: City, at: number): string {
 
 export function goalTip(city: City, share: number, at: number | undefined): string {
   const tip = t("goalTicks.tip", { star: share === STAR_SHARE, reached: at !== undefined, share: tNumber(share), city: tPlace(city.id, city.name), when: at === undefined ? "" : goalWhen(city, at) });
-  return moneyState.value?.mode === "normal" ? tip + "\n" + t("goalTicks.points", { n: GOAL_POINTS[GOAL_SHARES.indexOf(share)] }) : tip;
+  return moneyState.value?.mode === "normal" ? tip + "\n" + tipPoints(GOAL_POINTS[GOAL_SHARES.indexOf(share)]) : tip;
 }
 
 /** T-2145 (Anita: "the bars at 10%, 20%, etc are a bit much"): the goals drawn as ticks; the higher

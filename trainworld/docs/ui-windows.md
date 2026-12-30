@@ -73,14 +73,15 @@ keeps what it had and earns no more.
   Gap, each a gate polyline along its water channel, crest or border; marked when a running rail line's path crosses it. The Bering
   Strait waits until a line can cross 180° longitude.
 - **Achievement shop** [T-5266]: each step pays once, including each tier and hidden step.
-  Hover a medal or its empty place for the award. Total points beside the medal count sum the
+  Achievement point counts have a star after the number, including prices and awards in hovers.
+  Hover a medal or its empty place for the award. Total beside the medal count sums the
   current awards for recorded steps (91 steps worth 1,112 points in all, by key in `game/shop.ts`)
   and each region's saved goals. At 10%, 20%, 30%, 40% and 50% transit they add 1, 2, 3, 5 and
   10 achievement points respectively, 21 in all (`game/goalRules.ts`). Old goals count immediately.
-  Open the shop above the list to see Unspent points, the total minus current prices of distinct
+  Click the square shop button beside Total to see Unspent, the total minus current prices of distinct
   purchases, floored at zero. A price change never takes a hat away. Buy requires enough unspent
   points. Return removes the item and its cost. Neither affects cash, network undo or leaderboard
-  scores. Click a picture to preview all three moods.
+  scores. Click a picture to preview the hat on three smiling riders.
   Cat ears cost 10 points, Flower crown and Bunny ears 15 each, Conductor's hat 20, Cowboy hat 25,
   Frog hat 30, Wizard hat 40 and Gold crown 50. Modded games use the same local awards and prices.
   In a sandbox “Sandbox games don’t earn achievements.” replaces the totals and shop under the title.

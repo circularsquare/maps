@@ -9,7 +9,9 @@
 // the game does not write (MapLibre's attribution button), a `title` met under the pointer is moved
 // to `data-tip` at once, before the browser's own tooltip would show.
 
-import { h, type ComponentChildren } from "preact";
+import { h, render, type ComponentChildren } from "preact";
+import { Icon } from "../map/icons";
+import { tNumber } from "../i18n";
 import { useEffect, useRef } from "preact/hooks";
 import { isLineShape, type LineShape } from "../game/lineShape";
 import { bulletChip } from "../game/bullet";
@@ -171,16 +173,23 @@ function fitStrips(tag: HTMLElement) {
 const KEY_HINTS = /[(（](?:(?:Ctrl\+|Shift\+)?(?:[A-Z0-9/,.+=-]|Esc|Enter|Delete|Space|Backspace|Caps Lock|Tab)|\/ or Ctrl\+F)[)）]/g;
 export const tipKeys = (text: string) => text.replace(KEY_HINTS, "\u0012$&\u0013");
 const KEY_HINT = /\u0012([(（])([^\u0013]*)([)）])\u0013/;
+const POINT_STAR = "\u0014";
+export const tipPoints = (n: number) => tNumber(n) + " " + POINT_STAR;
 /** T-1851: a negative amount of money in a hover ("−$1.2M", the minus `money()` writes) is red, as in the panels. */
-const NEG_MONEY = /(−\$[\d.,]+[KMBT]?)/;
+const INLINE = new RegExp(String.raw`(−\$[\d.,]+[KMBT]?|${POINT_STAR})`);
 function appendText(d: HTMLElement, text: string) {
-  const parts = text.split(NEG_MONEY);
+  const parts = text.split(INLINE);
   for (let i = 0; i < parts.length; i++) {
     if (!parts[i]) continue;
     if (i % 2 === 0) { d.append(parts[i]); continue; }
     const s = document.createElement("span");
-    s.className = "money-neg";
-    s.textContent = parts[i];
+    if (parts[i] === POINT_STAR) {
+      s.className = "ach-points";
+      render(h(Icon.star, {}), s);
+    } else {
+      s.className = "money-neg";
+      s.textContent = parts[i];
+    }
     d.append(s);
   }
 }

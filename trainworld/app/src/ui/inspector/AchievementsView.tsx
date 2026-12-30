@@ -6,7 +6,8 @@
 import { earned, STEPS, shownDemandFigures, FIRSTS, short, TIERED, tierKey, tierText, when, type Tiered } from "../../game/achievements";
 import { awards, hats, points, type Hat } from "../../game/shop";
 import { postShop } from "../../workers/clockClient";
-import { sprite, type Mood } from "../../map/faces";
+import { sprite, type Hair } from "../../map/faces";
+import { tipPoints } from "../tip";
 import { dayOf } from "../../game/format";
 import { t as tr, tNumber } from "../../i18n";
 import { moneyState } from "../../game/money";
@@ -30,7 +31,7 @@ function figureOf(id: Tiered["id"]): { v: number; of?: string } | null {
 /** A hover with how many players have the step, once the server has said (T-3038). */
 function withShare(tip: string, key: string): string {
   const s = shareOfPlayers(key);
-  return [tip, tr("shop.points", { n: awards.get(key)! }), s && tr("achievementsView.players", { share: s })].filter(Boolean).join("\n");
+  return [tip, tipPoints(awards.get(key)!), s && tr("achievementsView.players", { share: s })].filter(Boolean).join("\n");
 }
 
 /** The ring: `p` of the way round from the top, clockwise. */
@@ -78,55 +79,55 @@ const hatNames = {
   wizard: () => tr("shop.wizard"), crown: () => tr("shop.crown"),
 };
 
-function Picture({ id, mood }: { id: Hat; mood: Mood }) {
+function Points({ n }: { n: number }) {
+  return <span class="num ach-points" role="img" aria-label={tr("shop.points", { n })}>{tNumber(n)} <Icon.star /></span>;
+}
+
+function Picture({ id, hair = "", tint = 0, skin = -1 }: { id: Hat; hair?: Hair; tint?: number; skin?: number }) {
   // Privacy browsers can add noise when a canvas is read back as an image.
   const draw = useCallback((canvas: HTMLCanvasElement | null) => {
-    if (canvas) sprite({ mood, expr: "", acc: id, child: false, hair: "", tint: 0, skin: -1 }, canvas);
-  }, [id, mood]);
+    if (canvas) sprite({ mood: "happy", expr: "", acc: id, child: false, hair, tint, skin }, canvas);
+  }, [id, hair, tint, skin]);
   return <canvas ref={draw} aria-hidden="true" />;
 }
 
 function Shop({ bought, unspent }: { bought: Set<string>; unspent: number }) {
-  const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<Hat>("cat");
   return (
-    <section class="ach-shop">
-      <button class={"btn text ach-all" + (open ? " open" : "")} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon.chevron />{tr("shop.title")}
-      </button>
-      {open && <>
-        <div class="shop-preview" data-tip={tr("shop.preview")}>
-          <Picture id={preview} mood="happy" /><Picture id={preview} mood="tired" /><Picture id={preview} mood="sad" />
-        </div>
-        <div class="shop-balance" data-tip={tr("shop.unspentTip")}>{tr("shop.unspent")} <b class="num">{tNumber(unspent)}</b></div>
-        {hats.map(({ id, price }) => {
-          const owned = bought.has(id), short = !owned && unspent < price;
-          const name = hatNames[id](), cost = tr("shop.points", { n: price });
-          return (
-            <div class="shop-item" key={id}>
-              <button class="btn text shop-pic" aria-pressed={preview === id} data-tip={tr("shop.preview")} onClick={() => setPreview(id)}>
-                <Picture id={id} mood="happy" />{name}
+    <>
+      <div class="shop-preview" data-tip={tr("shop.preview")}>
+        <Picture id={preview} hair="long" tint={1} skin={4} />
+        <Picture id={preview} />
+        <Picture id={preview} hair="short" skin={1} />
+      </div>
+      <div class="shop-balance" data-tip={tr("shop.unspentTip")}>{tr("shop.unspent")} <b><Points n={unspent} /></b></div>
+      {hats.map(({ id, price }) => {
+        const owned = bought.has(id), short = !owned && unspent < price;
+        return (
+          <div class="shop-item" key={id}>
+            <button class="btn text shop-pic" aria-pressed={preview === id} data-tip={tr("shop.preview")} onClick={() => setPreview(id)}>
+              <Picture id={id} />{hatNames[id]()}
+            </button>
+            <span class="muted"><Points n={price} /></span>
+            <span data-tip={owned ? tr("shop.returnTip") : short ? tr("shop.short") : undefined}>
+              <button class="btn mini" disabled={short} onClick={(e) => {
+                // The worker can flip Buy to Return between the clicks of a double click.
+                if (e.detail > 1) return;
+                postShop(owned ? "return" : "buy", id);
+              }}>
+                {tr(owned ? "shop.return" : "shop.buy")}
               </button>
-              <span class="num muted" data-tip={cost}>{cost}</span>
-              <span data-tip={owned ? tr("shop.returnTip") : short ? tr("shop.short") : cost}>
-                <button class="btn mini" disabled={short} onClick={(e) => {
-                  // The worker can flip Buy to Return between the clicks of a double click.
-                  if (e.detail > 1) return;
-                  postShop(owned ? "return" : "buy", id);
-                }}>
-                  {tr(owned ? "shop.return" : "shop.buy")}
-                </button>
-              </span>
-            </div>
-          );
-        })}
-      </>}
-    </section>
+            </span>
+          </div>
+        );
+      })}
+    </>
   );
 }
 
 export function AchievementsView() {
   useEffect(loadAchievementCounts, []);
+  const [open, setOpen] = useState(false);
   const m = moneyState.value, got = m?.achievements ?? {};
   const bought = new Set(m?.bought);
   const { total, unspent } = points(m, bought);
@@ -136,17 +137,21 @@ export function AchievementsView() {
   const label = tr(all ? "achievementsView.showFewer" : "achievementsView.showAll");
   return (
     <>
-      <div class="title">
+      <div class="title ach-title">
         <span class="ach-mark"><Icon.medal /></span>
         <span class="name">{tr("achievementsView.title")}</span>
       </div>
-      {m && (m.mode === "sandbox" ? <p class="muted">{tr("achievementsView.sandbox")}</p> : <>
+      {m && (m.mode === "sandbox" ? <p class="muted">{tr("achievementsView.sandbox")}</p> : <section class="ach-shop">
         <div class="shop-totals">
           <span class="num" data-tip={tr("achievements.title")}><Icon.medal />{earned.value}/{STEPS.value}</span>
-          <span data-tip={tr("shop.totalTip")}>{tr("shop.total")} <b class="num">{tNumber(total)}</b></span>
+          <div class="shop-actions">
+            <span data-tip={tr("shop.totalTip")}>{tr("shop.total")} <b><Points n={total} /></b></span>
+            <button class={"btn icon" + (open ? " on" : "")} aria-label={tr("shop.title")} data-tip={tr("shop.title")}
+              aria-expanded={open} onClick={() => setOpen(!open)}><Icon.shop /></button>
+          </div>
         </div>
-        <Shop bought={bought} unspent={unspent} />
-      </>)}
+        {open && <Shop bought={bought} unspent={unspent} />}
+      </section>)}
       <ul class="rows ach-tiers">
         {TIERED.map((t) => <TierRow t={t} got={got} />)}
       </ul>

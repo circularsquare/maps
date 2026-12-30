@@ -7,7 +7,7 @@
 
 import type { Map as MlMap } from "maplibre-gl";
 import { moneyState } from "../game/money";
-import { hatAt, type Hat } from "../game/shop";
+import { hatAt, hats, type Hat } from "../game/shop";
 import { drawings } from "./riderHats";
 import { fitSparse } from "./gl";
 import type { Overlay } from "./overlay";
@@ -174,6 +174,14 @@ export function sprite(look: Look | Mood, c = document.createElement("canvas")):
   g.lineCap = "round";
   g.lineJoin = "round";
   const h = hair ? HAIR[l.tint % HAIR.length] : null;
+  // Only the shop pairs hair with hats drawn for bare heads.
+  const clipHair = h && acc && hats.some(hat => hat.id === acc && !hat.hair);
+  if (clipHair) {
+    g.save();
+    g.beginPath();
+    g.rect(0, my - 12, SPRITE, SPRITE);
+    g.clip();
+  }
   if (h && hair === "long") drawLongBack(g, mx, my, h);
   else if (h && hair === "ponytail") drawPonytail(g, mx, my, h);
   else if (h && hair === "wavy") drawWavyBack(g, mx, my, h);
@@ -185,6 +193,7 @@ export function sprite(look: Look | Mood, c = document.createElement("canvas")):
   g.strokeStyle = edge;
   g.stroke();
   if (h) { if (hair === "wavy") drawWavyFringe(g, mx, my, h); else drawFringe(g, mx, my, h, hair === "long"); }
+  if (clipHair) g.restore();
   g.fillStyle = ink;
   g.strokeStyle = ink;
   g.lineWidth = 3;

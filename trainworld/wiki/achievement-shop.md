@@ -1,6 +1,6 @@
 # How can I give riders cat ears?
 
-Open Cities, click the medal and open the Achievement shop. Click a picture to see how a happy, tired or sad rider looks in that hat.
+Open Cities, click the medal and click the shop button beside Total. Click a picture to see that hat on three riders.
 
 You earn points for each achievement, including each tier. Hover over a medal or an empty spot to see how many. You also earn points for each [[points-and-goals|region goal]]. By the time a region reaches {{app/src/game/goalRules.ts:GOAL_SHARES[4]|0}}% transit share, you’ve earned {{app/src/game/goalRules.ts:GOAL_POINTS[0]+GOAL_POINTS[1]+GOAL_POINTS[2]+GOAL_POINTS[3]+GOAL_POINTS[4]|0}} achievement points from its goals.
 
