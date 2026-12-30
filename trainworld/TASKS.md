@@ -334,7 +334,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
 - T-8183 [P3] {L:track-rework} {goal:T8} Planned moves of track draw lines and stations there too
-  - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'.
+  - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
 - T-8202 [P2] {L:track-rework} {waits:T-8201 and T-7911's change to the stop list; the track lead plans it then, from section T-8202 of notes/T-8200-plan.md} Exact stops look like the normal stop list
@@ -400,7 +400,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8334 [P2] {L:edit-speed} {waits:Anita's next recording on 8800, behind:question blueprintQuote} The blueprint's price never holds up the next click
   - Context: On master. Left: the orchestrator's count on Anita's recorded clicks, whether about half of the edit waiting is gone.
   - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
-- T-8339 [P2] {L:edit-speed} {after:T-3418} No freeze when the map stops with a build tool (taking, 2026-12-29, agent t8339)
+- T-8339 [P2] {L:edit-speed} {after:T-3418} {waits:in its review} No freeze when the map stops with a build tool
   - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
   - Goal: Stopping the map redraws only shading that is new on the screen, in slices
 - T-8342 [P3] {L:world-tooling} {waits:read and cleared, goes in with the next round} The play tool opens a save without lines

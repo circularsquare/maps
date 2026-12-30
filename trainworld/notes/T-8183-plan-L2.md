@@ -90,6 +90,8 @@ Derived state: the lines and stations in `planned`, made again with the plan's r
 - trainworld/app/src/workers/railPolylines.ts#stationRow#heldBox
 - trainworld/app/src/game/types.ts
 
+## Docs, changelog and checks
+
 Docs: trainworld/docs/ui-map.md "Picking" (its first sentence names lines and stations too) and trainworld/docs/track-and-service.md, the paragraph "A branch planned off constructed track has two places". Changelog: one item, area track, `--fix`: "Lines and stations planned on track you moved now show where they will be built."
 
 `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test move_plan`, then `test --full`; `agent_cargo.py wasm`; typecheck. About 90 minutes, Astra, with an Opus review. If it outgrows that, the safe boundary is after the lines (points 1 to 3 without stations).
