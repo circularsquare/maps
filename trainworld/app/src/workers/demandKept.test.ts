@@ -330,29 +330,42 @@ function tripsBars(h: ReturnType<typeof page>["h"]) {
   Object.assign(h.packs, { broken: new Set(), downloads: new Map(), bytes: new Map(), packAcks: new Map(), marketOpenMs: 0, guessTrips: () => 1000 });
   return bars;
 }
-const { LOD_COARSE, LOD_FINE } = await import("./demandLod");
-const { setDisplay } = await import("../game/ui");
+const { LOD_COARSE, LOD_FINE, VIEW_SETTLE_MS, EDIT_KEEP_MS, zonesGB, lodBudgetGB } = await import("./demandLod");
+const { setDisplay, selection } = await import("../game/ui");
 const clockAt = await import("../game/clock");
 (await import("../game/loading")).takeGameLoadHold(); // (the page's first load is over)
 {
   const [near, left, other] = CITIES.map((c) => c.id);
+  const { activeCity } = await import("../game/cities");
+  const { refiningZone } = await import("../game/demand");
   /** a page whose first whole solve is over, `near` and `left` open fine and `other` coarse, `left` no longer wanted fine */
   const waiting = async () => {
     const p = page(true), { h, result } = p, reopened: string[] = [], all = [near, left, other];
+    const viewed = new Set<typeof near>();
     const levels = new DemandLod({
-      knownReach: () => new Set(all), withoutBroken: (ids) => ids, viewedSet: () => new Set(), waiting: no, refineAside: none,
+      knownReach: () => new Set(all), withoutBroken: (ids) => ids, viewedSet: () => viewed, waiting: no,
+      refineAside: () => asides.refineAside(),
+      refreshComes: () => h.pub.refreshComes(),
+      flush: () => h.solver.flush(),
       isOpen: (id) => h.packs.opened.has(id), relevelable: (id) => h.packs.opened.has(id),
       reopen: (id) => { h.packs.opened.delete(id); reopened.push(id); levels.levelPosted.set(id, levels.openLevel(id)); },
     });
     (h as { levels: unknown }).levels = levels;
+    const { DemandAside } = await import("./demandAside");
+    const asides = new DemandAside(h as unknown as DemandClient);
+    const started: string[] = [];
+    asides["startFocus"] = () => { started.push(activeCity.peek()); };
+    Object.assign(h.asides, { shownCoarse: (s: Solve) => asides.shownCoarse(s) });
     for (const id of all) { h.packs.opened.add(id); levels.levelPosted.set(id, id === other ? LOD_COARSE : LOD_FINE); }
     levels.lodZones = new Set(all);
     levels.fine = new Set([near, left]);
+    for (const id of levels.fine) levels.touched.set(id, Date.now());
     Object.assign(h.packs, { solveNeed: () => new Set(all), allOpen: (need: Set<string>) => [...need].every((id) => h.packs.opened.has(id)) });
-    const solved = async (localHeld: boolean) => {
-      const row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const finish = (localHeld: boolean) => h.solver.receive(0, { kind: "done", version: h.version, memBytes: 5, localHeld } as unknown as FromDemand);
+    const row = (r: number) => [r, 10, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const solved = async (localHeld: boolean | null) => {
       for (let r = 0; r <= ROUNDS; r++) for (const q of DAY) result(q, { summary: row(r), citySummary: Object.fromEntries(all.map((id) => [id, row(r)])) });
-      h.solver.receive(0, { kind: "done", version: h.version, memBytes: 5, localHeld } as unknown as FromDemand);
+      if (localHeld !== null) finish(localHeld);
       await settled(h);
     };
     h.solver.dispatch(network(), 0);
@@ -363,8 +376,181 @@ const clockAt = await import("../game/clock");
     const check = () => { (levels as unknown as { lodApply(): void }).lodApply(); h.solver.flush(); };
     /** the zones opened again are open in every worker */
     const open = () => { for (const id of reopened) { h.packs.opened.add(id); levels.releveling.delete(id as typeof near); } h.solver.flush(); };
-    return { ...p, levels, reopened, solved, pub, check, open };
+    return { ...p, levels, reopened, solved, finish, pub, check, open, viewed, started, asides, row };
   };
+  const edited = async (local: boolean | null = true) => {
+    const p = await waiting(), { h, levels } = p;
+    levels.fine.add(left);
+    levels.edited.set(other, Date.now());
+    h.solver.dispatch(network(2), 0);
+    h.pub.endLocal(h.cur!);
+    await p.solved(local);
+    levels["lodCheck"]();
+    return p;
+  };
+  {
+    const before = activeCity.peek();
+    activeCity.value = other;
+    const { levels, h, reopened, pub, open, asked, solves } = await edited();
+    assert(levels.fine.has(other) && !reopened.length && asked() === 2 && refiningZone.peek() === null, "an unseen edit waits without showing a refinement");
+    levels.levelPosted.set(other, levels.openLevel(other));
+    assert(levels.levelPosted.get(other) === LOD_COARSE && h.solver.covers(h.cur!, levels.lodZones!), "a re-deal keeps the final valid");
+    pub.refreshNow();
+    assert(reopened.join() === other && asked() === 2, "the refresh opens the edited city first");
+    open();
+    assert(asked() === 3 && solves[2].refresh && !h.cur!.coarse!.includes(other) && !levels.refreshFine.size, "one quiet solve includes it fine");
+    activeCity.value = before;
+  }
+  {
+    const { h, levels, solved, reopened, finish } = await waiting();
+    h.solver.dispatch(network(2), 0);
+    h.pub.endLocal(h.cur!);
+    await solved(true);
+    const bars = tripsBars(h);
+    h.solver.dispatch(network(3), 0);
+    h.cur!.sentAt = 0;
+    levels.edited.set(other, Date.now());
+    bars.zoneProgress(10000);
+    await solved(null);
+    levels.lodSoon();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    bars.zoneProgress(11000);
+    assert(reopened.join() === other && tripsWait.peek() !== null, "a whole final keeps the bar for refinement before done despite an earlier local edit");
+    finish(false);
+  }
+  for (const select of [false, true]) for (const stage of ["waiting", "opening", "paused", "running"]) {
+    const before = activeCity.peek();
+    const { levels, viewed, reopened, open, asked, solves, pub, started } = await edited();
+    if (stage !== "waiting") pub.refreshNow();
+    if (stage === "running") open();
+    if (stage === "paused") {
+      clockAt.startClock(0).setRunning(false);
+      setDisplay("recalcWhilePaused", false);
+    }
+    if (!select || stage === "running") activeCity.value = other;
+    if (select) selection.value = { kind: "city", city: other };
+    else {
+      viewed.add(other);
+      levels.viewAt = { id: other, at: Date.now() - VIEW_SETTLE_MS };
+    }
+    levels["lodCheck"]();
+    if (stage === "running") {
+      assert(started.join() === other && asked() === 3 && solves[2].refresh,
+        select ? "refine the selected city in view during refresh" : "refine the settled view during refresh");
+    } else {
+      open();
+      assert(reopened.join() === other && asked() === 3 && !solves[2].refresh, "view or selection brings the refinement forward: " + stage + ", select=" + select);
+    }
+    if (stage === "paused") {
+      clockAt.clock.setRunning(true);
+      setDisplay("recalcWhilePaused", true);
+    }
+    selection.value = null;
+    activeCity.value = before;
+  }
+  {
+    const before = activeCity.peek();
+    const { h, levels, viewed, open, pub, asides, result, row } = await edited();
+    pub.refreshNow();
+    open();
+    const main = h.cur!;
+    const { newGot } = await import("./solveGot");
+    Object.assign(h, { asides });
+    asides["startFocus"] = () => { asides.fpool = { alive: true, end: none, go: none } as unknown as typeof asides.fpool; };
+    asides.focusSoon = none;
+    activeCity.value = other;
+    viewed.add(other);
+    levels.viewAt = { id: other, at: Date.now() - VIEW_SETTLE_MS };
+    levels["lodCheck"]();
+    assert(main.refresh && asides.frefine === other, "the quiet solve and side calculation overlap");
+    const version = ++h.version;
+    asides.fsolve = { ...main, version, cities: [other], got: newGot(ROUNDS), refresh: undefined };
+    for (const q of DAY) result(q, { summary: row(ROUNDS), citySummary: { [other]: row(ROUNDS) },
+      cluster: { cities: [other], market: false, lines: new Uint32Array() } }, main.version);
+    await settled(h);
+    const finished = h.pub.days[0].cities.get(other);
+    assert(finished && h.pub.cityVersion.get(other) === main.version && asides.fsolve, "the cluster finishes before the first side round");
+    const empty = new Float32Array();
+    for (const period of DAY) asides["focusMessage"](0, { kind: "result", period, version, summary: row(0), citySummary: { [other]: row(0) },
+      seg: empty, board: empty, alight: empty, loadOfCrush: empty, intercitySummary: [] } as unknown as FromDemand);
+    await settled(h);
+    assert(!asides.fsolve && !asides.fshown.has(other) && h.pub.days[0].cities.get(other) === finished, "side round zero leaves the finished city alone");
+    activeCity.value = before;
+  }
+  {
+    const before = activeCity.peek();
+    const { h, levels, viewed, open, pub, asked, solves } = await edited();
+    pub.refreshNow();
+    clockAt.startClock(0).setRunning(false);
+    setDisplay("recalcWhilePaused", false);
+    open();
+    activeCity.value = other;
+    viewed.add(other);
+    levels.viewAt = { id: other, at: Date.now() };
+    h.solver.flush();
+    assert(asked() === 2, "the paused refresh waits while the pan settles");
+    levels.viewAt.at -= VIEW_SETTLE_MS;
+    levels["lodCheck"]();
+    assert(asked() === 3 && !solves[2].refresh, "a settled view starts an ordinary solve for the already open pack while paused");
+    clockAt.clock.setRunning(true);
+    setDisplay("recalcWhilePaused", true);
+    activeCity.value = before;
+  }
+  {
+    const { levels, reopened, pub, h, solved, open } = await waiting();
+    setDisplay("coarseDemand", true);
+    levels.lodSwitched();
+    levels["lodCheck"]();
+    open();
+    await solved(false);
+    reopened.length = 0;
+    levels.edited.set(other, Date.now());
+    h.solver.dispatch(network(2), 0);
+    h.pub.endLocal(h.cur!);
+    await solved(true);
+    assert(pub.refreshTimer, "a local edit while coarse owes a refresh");
+    setDisplay("coarseDemand", false);
+    levels.lodSwitched();
+    levels["lodCheck"]();
+    assert([near, left, other].every((id) => reopened.includes(id)), "switching less detail off reopens edited and unedited cities immediately");
+  }
+  {
+    const { levels, reopened } = await edited();
+    levels.edited.set(other, Date.now() - EDIT_KEEP_MS);
+    levels["lodCheck"]();
+    assert(levels.edited.has(other) && !reopened.length, "the edit entry survives while the city waits");
+  }
+  {
+    const { levels, reopened, finish } = await edited(null);
+    assert(!reopened.length, "endLocal holds the city before done");
+    finish(false);
+    levels["lodCheck"]();
+    assert(reopened.join() === other, "without local figures the next check refines it");
+  }
+  {
+    const { levels, check, reopened } = await edited();
+    levels.fine.delete(left);
+    const all = [near, left, other], used = zonesGB(all, new Set([near, left])), full = zonesGB(all, new Set(all));
+    Object.defineProperty(navigator, "deviceMemory", { value: 8 * (used + full) / (2 * lodBudgetGB()), configurable: true });
+    assert(used <= lodBudgetGB() && lodBudgetGB() < full, "only the posted levels fit");
+    check();
+    delete (navigator as { deviceMemory?: number }).deviceMemory;
+    assert(!reopened.length, "a deferred promotion cannot evict another city");
+  }
+  {
+    const { pub, open, asked, solves } = await edited();
+    pub.refreshNow();
+    clockAt.startClock(0);
+    clockAt.clock.setRunning(false);
+    setDisplay("recalcWhilePaused", false);
+    pub.refreshNow();
+    clockAt.clock.setRunning(true);
+    pub.refreshNow();
+    assert(asked() === 2, "resuming still waits for the pack");
+    open();
+    assert(asked() === 3 && solves[2].refresh, "the promotion still belongs to the refresh");
+    setDisplay("recalcWhilePaused", true);
+  }
   // T-8327: the edit's final still covers every pack. Only the check held for
   // the edit note can tell whether another calculation is needed.
   for (const refine of [false, true]) {

@@ -128,7 +128,9 @@ export class DemandClientSolve {
     // away again: it is open, so solve it rather than leave its load unfinished)
     // (T-1223: or opened again at another level since)
     // (T-7621: a refresh that waited for these also when nothing changed, a zone looked at again: it ends there)
-    if (this.h.pub.refreshFor === s.version && this.onlyCoarser(s, need)) this.h.pub.refreshNow();
+    const levels = this.h.levels;
+    if (this.h.pub.refreshFor === s.version && this.fits(s, need, (was, is, id) =>
+      is || !was || (levels.refreshFine.has(id) && !levels.isLookedAt(id)))) this.h.pub.refreshNow();
     else if (!this.covers(s, need)) this.dispatch(s.svc, performance.now());
   }
 
@@ -139,15 +141,10 @@ export class DemandClientSolve {
     return this.fits(s, need, (was, is) => was === is);
   }
 
-  /** T-7621: `s` covers what a solve now would, but for zones gone from fine to coarse since. */
-  private onlyCoarser(s: Solve, need: Set<CityId>): boolean {
-    return this.fits(s, need, (was, is) => is || !was);
-  }
-
   /** `level`: whether a zone coarse or not in `s` (`was`) may be open coarse or not now (`is`) */
-  private fits(s: Solve, need: Set<CityId>, level: (was: boolean, is: boolean) => boolean): boolean {
+  private fits(s: Solve, need: Set<CityId>, level: (was: boolean, is: boolean, id: CityId) => boolean): boolean {
     const coarse = new Set(s.coarse), cities = new Set(s.cities), markets = new Set(s.markets);
-    return [...need].every((id) => this.h.packs.opened.has(id) && cities.has(id) && level(coarse.has(id), this.h.levels.levelPosted.get(id) === LOD_COARSE))
+    return [...need].every((id) => this.h.packs.opened.has(id) && cities.has(id) && level(coarse.has(id), this.h.levels.levelPosted.get(id) === LOD_COARSE, id))
       && this.h.packs.marketWanted.every((id) => this.h.packs.opened.has(marketItem(id)) || !this.h.packs.fetching.has(marketItem(id)))
       && [...this.h.packs.opened].every((item) => !isMarket(item) || markets.has(marketZone(item)));
   }

@@ -2,13 +2,13 @@
 // figures it puts on screen (T-4650, split from demandClient.ts).
 
 import { activeCity, viewedZone, type CityId } from "../game/cities";
-import { type DayDemand, type DemandView, demandView, focusZones } from "../game/demand";
+import { type DayDemand, type DemandView, demandView, focusZones, roughZones } from "../game/demand";
 import { FOCUS_WORKERS, FocusPool } from "./demandFocus";
 import { addressLimited, smallDevice } from "./deviceMemory";
 import { gameLoadArmed, markStep } from "../game/loading";
 import { isMemoryFailure } from "../game/loadText";
 import { zonesLoadForView } from "../game/zones";
-import { LOD_COARSE, LOD_FINE } from "./demandLod";
+import { LOD_COARSE } from "./demandLod";
 import type { FromDemand } from "./demandProtocol";
 import { addParts } from "./demandSums";
 import { CACHE_VERSION } from "./demandCache";
@@ -82,11 +82,12 @@ export class DemandAside {
   refineAside() {
     const id = activeCity.peek(), s = this.h.cur, svc = this.h.latest();
     if (this.h.levels.lod !== "auto" || this.h.failed || gameLoadArmed() || this.refineTimer || (this.fpool?.alive && !this.frefine)) return;
-    if (!s || !svc || !this.h.solver.firm() || !this.h.packs.solveNeed(svc)?.has(id)) return;
-    // the zone gone fine, which the solve in hand covers coarse; or an edit of the zone held behind that solve
-    const relevel = !this.h.hold && this.h.levels.levelPosted.has(id) && this.h.levels.levelFor(id) === LOD_FINE && s.cities.includes(id) && this.coarseIn(s, id);
+    if (!s || !svc || !this.h.solver.firm()) return;
+    // A quiet refresh can already cover the zone fine while the player still sees coarse figures.
+    const relevel = !this.h.hold && this.h.levels.refining(id) && s.cities.includes(id)
+      && (this.coarseIn(s, id) || (s.refresh && roughZones.peek().has(id) && this.h.levels.isLookedAt(id)));
     const edit = (this.refineIn() ?? Infinity) <= 0 && (this.h.levels.edited.get(id) ?? -Infinity) > Date.now() - (performance.now() - s.arrivedAt);
-    if (!relevel && !edit) return;
+    if ((!relevel && !edit) || !this.h.packs.solveNeed(svc)?.has(id)) return;
     if (this.fpool?.alive && this.frefine === id && (this.fsolve?.svc ?? svc) === svc) return;
     this.endFocus();
     this.startFocus();
@@ -379,9 +380,10 @@ export class DemandAside {
     this.h.pub.inOrder(s, async () => {
       // (a later edit has the same zone refined aside again, by another solve)
       if (this.fsolve !== s || !this.gameShown()) return;
-      // (the main pool's own solve of the network, sent since, has shown the zone)
+      // A quiet solve sent earlier can finish the zone fine before the first side round arrives.
       const w = this.h.cur;
-      if (w && w.svc === s.svc && w.version > s.version && (this.h.pub.cityVersion.get(id) === w.version || w.published >= ROUNDS)) return void this.endFocus();
+      if (w && w.svc === s.svc && (w.version > s.version || !this.coarseIn(w, id))
+        && (this.h.pub.cityVersion.get(id) === w.version || w.published >= ROUNDS)) return void this.endFocus();
       // (T-2793: only lines the main pool's shown figures have none for: on any other, its stops changed or not, its
       // riders from this zone alone would read far below the shown ones)
       const dv = demandView.peek();

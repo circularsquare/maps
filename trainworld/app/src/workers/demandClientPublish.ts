@@ -144,6 +144,15 @@ export class DemandClientPublish {
 
   clearRefreshTimer() {
     clearTimeout(this.refreshTimer);
+    if (this.refreshFor !== -1) {
+      this.refreshFor = -1;
+      this.h.levels.refreshFine.clear();
+    }
+  }
+
+  /** The final may show before the workers confirm whether local figures remain. */
+  refreshComes(): boolean {
+    return this.h.solver.doneBy.size < this.h.computeN ? !!this.h.cur?.endLocal : this.localEdits > 0;
   }
 
   noteCachedLocal() {
@@ -601,7 +610,7 @@ export class DemandClientPublish {
   }
 
   /** T-2188: the network shown solved whole again, quietly, while nothing else waits; a game paused with "Recalculate
-   * trips while paused" off waits for it to run, as an edit does (T-3427). T-7621: the zones waiting to go coarse open
+   * trips while paused" off waits for it to run, as an edit does (T-3427). The zones waiting to change level open
    * again first, and `flush` comes back here once they have: a solve sent before would leave them out. */
   refreshNow() {
     const s = this.h.cur, again = () => { this.refreshTimer = setTimeout(() => this.refreshNow(), REFRESH_IDLE_MS); };
@@ -611,8 +620,11 @@ export class DemandClientPublish {
     if (!s || s.published < ROUNDS || s.rough || this.h.waiting || this.h.hold || gameLoadArmed() || (!display.peek().recalcWhilePaused && !clock.running.peek())) return again();
     const need = this.h.packs.solveNeed(s.svc);
     const opening = this.h.levels.leave() || !need || !this.h.packs.allOpen(need);
-    this.refreshFor = opening ? s.version : -1;
-    if (opening) return again();
+    if (opening) {
+      this.refreshFor = s.version;
+      return again();
+    }
+    this.clearRefreshTimer();
     if (this.localEdits || this.refusedOwed(s) || !this.h.solver.covers(s, need)) this.h.solver.dispatch(s.svc, performance.now(), true);
   }
 
