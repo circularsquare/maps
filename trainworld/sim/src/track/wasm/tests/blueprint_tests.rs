@@ -442,6 +442,70 @@ fn t6362_station_over_built_and_planned_track() {
     }
     assert!(notes.is_empty(), "{}", notes.join("\n"));
 
+    // T-8251: a planned station too stays where it stands when its track is reshaped, whichever end the piece is drawn from.
+    let bent = |flip: bool, at: f64| {
+        let mut a = api();
+        let mut ends = [free(0.0, 0.0), free(900.0, 900.0)];
+        if flip {
+            ends.reverse();
+        }
+        assert_eq!(a.add_route(&ends.concat(), &[900.0, 0.0], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.set_edge_pis(e, &[900.0, 0.0, 300.0]), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, e, 900.0, at, 200, "P".into()), 0, "{}", a.issues());
+        let st = station_named(&a, "P");
+        (a, e, st)
+    };
+    let at = |a: &TrackApi, st: u32| [a.w.net.node_x[st as usize], a.w.net.node_y[st as usize]];
+    let reshape = |a: &mut TrackApi, e: u32, st: u32, pis: &[f64], within: f64, what: &str| {
+        let (was, before) = (at(a, st), a.save());
+        assert_eq!(a.preview_edge(e, pis)[0], 1.0, "{what}: {}", a.issues());
+        assert_eq!(a.set_edge_pis(e, pis), 0, "{what}: {}", a.issues());
+        let now = at(a, st);
+        assert!((now[0] - was[0]).hypot(now[1] - was[1]) < within, "{what}: {was:?} to {now:?}");
+        assert!(a.w.net.move_plan.is_empty());
+        check_valid(a);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.save(), before, "{what}");
+    };
+    for flip in [false, true] {
+        // at the end of the track, or halfway along its straight; the way there from the corner shorter and longer
+        for (y, within) in [(798.9, 1.1), (600.0, 0.05)] {
+            for (dx, dy) in [(0.0, 10.0), (0.0, -10.0), (0.0, 0.3), (60.0, 40.0)] {
+                let (mut a, e, st) = bent(flip, y);
+                let within = if dx > 0.0 { 60.0 } else { within };
+                reshape(&mut a, e, st, &[900.0 + dx, dy, 300.0], within, &format!("flip {flip}, station at {y}, corner by {dx}, {dy}"));
+            }
+        }
+        // the whole track moved: the station with it
+        let (mut a, e, st) = bent(flip, 600.0);
+        let (was, mid) = (at(&a, st), a.w.net.anchor_of(st));
+        let ends = [0, 1].map(|k| a.w.net.end_node(e, k));
+        assert_eq!(a.preview_move_nodes(&ends, 30.0, 200.0)[0], 1.0, "{}", a.issues());
+        assert_eq!(a.move_nodes(&ends, 30.0, 200.0), 0, "{}", a.issues());
+        assert_eq!((at(&a, st), a.w.net.anchor_of(st)), ([was[0] + 30.0, was[1] + 200.0], mid));
+    }
+    // track dragged shorter than the platform: refused, the station left
+    let mut a = api();
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(200.0, 0.0)].concat(), &[100.0, 180.0], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.set_edge_pis(e, &[100.0, 180.0, 60.0]), 0, "{}", a.issues());
+    let [x, y, _] = <[f64; 3]>::from(crate::track::geom::pos_at(a.w.net.edge_pieces(e), 0.5 * a.w.net.edge_len[e as usize]));
+    assert_eq!(a.add_station(2, e, x, y, 200, "P".into()), 0, "{}", a.issues());
+    let (st, before) = (station_named(&a, "P"), a.save());
+    let was = at(&a, st);
+    for r in [a.preview_edge(e, &[100.0, 5.0, 0.0])[0] as u32, 1 - a.set_edge_pis(e, &[100.0, 5.0, 0.0])] {
+        assert!(r == 0 && a.issue_kinds().contains("PlatformRoom"), "{}", a.issues());
+    }
+    assert_eq!((at(&a, st), a.save()), (was, before));
+    // a platform across a plain joint, a corner dragged on either side of it
+    for (st_x, k) in [(1950.0, 0), (1950.0, 1), (2050.0, 0), (2050.0, 1)] {
+        let (mut a, _, _, _, e1, e2, st) = drag_scene(false, st_x);
+        let x = 2000.0 * k as f64;
+        let pis = [x + 500.0, 0.0, 0.0, x + 1000.0, 60.0, 0.0, x + 1500.0, 0.0, 0.0];
+        reshape(&mut a, [e1, e2][k], st, &pis, 1.0, &format!("station at {st_x} over a joint, piece {k}"));
+    }
+
     // 9. Type picked after a staged blueprint drag survives Construct (the plan holds no type of its own).
     {
         let (mut a, _, _, _, e1, _, _) = drag_scene(true, 1000.0);
