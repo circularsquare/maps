@@ -215,7 +215,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:T-8314 on master, both change ToClock in protocolEdits.ts; the tree t4248b is on 9289c1282} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} {waits:T-8314 on master, both change ToClock in protocolEdits.ts; the tree t4248b is on 9289c1282} Track across the 180th meridian (taking, 2026-12-30, agent t4248b)
   - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Two landings, the map first (38 files), then ferries. Plan: notes/T-4248-plan-4.md. Tree t4248 stays until both are on master.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
@@ -292,9 +292,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8296 [P3] {L:timetables} {waits:a player's save} Trains vanish when a timetable is set
   - Context: Was T-7171 (report 1797626721-14486a66, 12-18), closed 12-27 as not reproducible. Timetable code changed in 0.5.1 and 0.5.2, which may cover it.
   - Goal: Setting a timetable never removes a train, and no train stops longer than its timetable says
-- T-8314 [P2] {L:timetables} Set how long trains stand at each stop, in Exact
-  - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Same schedule window as T-7791. Plan: notes/T-8314-plan.md
-  - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
@@ -302,7 +299,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: pipeline/realauto.py is at 1,997 lines and the gate stops at 2,000, so no real-network fix fits. Fukuoka's wrong line grouping (route master 12103631 names the Kagoshima line Nagasaki) needs one, and so does a list per city in realauto.json of lines to leave out (T-8073's hand drops). Seam: names, lines and routes, writing the save. Start after T-8215's landing B is on master.
   - Goal: The file is split along that seam with every city's save the same to the byte, Fukuoka's lines are named right at its next build, and a line dropped by hand stays out.
 - T-8405 [P3] {L:real-networks} {waits:cloud B builds the buses part on claude/t-8405; the trams and trains part after it} Trams and trains keep their own side in real networks
-  - Context: A real network has one running side, taken from its metro. So trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid may have it too. realauto.py already counts the side per kind (report r-3bcdfda6); realsave takes one --left for all.
+  - Context: The buses part is in (12-30). Left: trams and trains keep their own side in real networks. Now one side, the metro's, holds for all, so trams run on the left in Rome, Lisbon and Stockholm, and main trains on the wrong side in Brussels, Rio and Busan; Madrid isn't measured. realsave takes one --left for all. Plan: notes/T-8405-plan.md
   - Goal: In a rebuilt real network metro, trams and main trains each run on the side the map gives them, and no line loses service.
 - T-8410 [P3] {L:real-networks} Jakarta and Hamburg keep the bends in their track
   - Context: Jakarta's CB (Taman Mini - Cawang) and Hamburg's A3 (Henstedt-Ulzburg - Alveslohe) are drawn straight for 3.5 and 4.4 km where the track bends. Trimming at realshared.py:627 drops the bends (T-8215.md). Jakarta A and Sydney BMT are mended by T-8215.
@@ -340,7 +337,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Plan: notes/T-8371-plan.md, checked, two landings. L1: the turn back sign at every last station, always obeyed. L2: arrows beside it, stop and go on. L1 lands after Anita's yes to R93's new words
   - Goal: A click on the turn back sign always turns trains there
 - T-8401 [P3] {L:track-rework} {waits:cloud B builds it on claude/t-8401; R58 has her yes (a-2026-12-30-3)} Track joins no train can use are marked at stations
-  - Context: Review of T-8329: a single drawn from the loose track at a station, facing the wrong way, joins with no red mark; R58 leaves stations out. Count false marks on the saves first, then Anita's yes on R58's new text. Plan notes/T-8401-plan.md.
+  - Context: Nothing left, close it.
   - Goal: The red mark shows at a station too, never on track a running line uses
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
@@ -363,7 +360,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8419 [P2] {L:track-rework} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
   - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
   - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
-- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds
+- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds (taking, 2026-12-30, agent t8418)
   - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
   - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
@@ -375,27 +372,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8441 [P2] {L:small-fixes} {waits:t8403 and t8314 on master (style files)} Pinching on a phone zooms the map, never the panels
-  - Context: A player on Discord, passed on by Anita 12-30: 'the mobile web app zooms the ui on pinch which is easy to accidentally trigger, maybe zoom should be limited to map zoom'. Panel and text size in Settings (80 to 120%) stays the way to make text bigger.
-  - Goal: On a phone or tablet a pinch or double tap never zooms the page, and the map, charts and scrolling panels work as before
 - T-8444 [P3] {L:timetables} {waits:T-8454 (an Exact line's chart then shows the stored timetable, past hours too; see whether anything is left)} The timetable chart opens where its trains are
   - Context: Seen 12-30 on 8800, helsinki-day-121, Line 42 with no trains: set Exact and 288 a day; the chart stays empty at 18:00 to 19:50, since trains are drawn only from the moment of the change (19:58). Reopening or dragging later shows them. Lines that already had trains are fine. Pictures: scratch/looks132.
   - Goal: A line given its first trains shows them on the chart at once
-- T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game
-  - Context: Found in T-8442's review by reading: in ui/NewGame.tsx go() still calls onStart when Back was clicked while the real network was downloading, so the game starts though the player left the window. Files after T-8442.
-  - Goal: Back or Close during the download leaves the player where they were, and no game starts
-- T-8450 [P3] {L:schematic} A bus leaves a rail line from beside it
-  - Context: After T-8433 a bus beside a tram dips under it for a few pixels where it turns away, since the join goes to the rail's corner instead of where the shifted and the next run meet. Hong Kong Bus 1 near Jackson Rd, scratch/looks133/b-hk-after.png.
-  - Goal: A bus in the schematic turns away from the side it runs on, without crossing under the rail line
-- T-8451 [P4] {L:small-fixes} Save card text runs under its buttons on phones
-  - Context: Seen 12-30 in the start menu on a phone: the line with lines and stations goes under the download button when a save's name or place takes more rows. Picture scratch/looks133/t-phone-list-bottom.png. Not checked whether 0.5 does it too.
-  - Goal: On a phone every line of a save's card can be read beside its buttons
 - T-8454 [P1] {L:timetables} Exact schedule changes work or say why
   - Context: Anita 12-30 on 8800 (c20035e68), a tram line in Shenzhen, 243 and 241 trams: changing a time is refused without a reason, removing a tram says 'Trains per hour cannot be negative.', adding one failed once in silence, and the success click plays anyway. Reasons show bottom left behind the dark panel. Picture review/anita-1230-exact-schedule.png.
   - Goal: In the Exact schedule a valid change goes through, a refused one says why in the panel, and only a change that worked makes the click sound
-- T-8457 [P2] {L:small-fixes} The first loading screen is dark in the dark theme
-  - Context: Anita 12-30: 'yeah dark fine prob.' T-8439 made the first screen the big logo on white for everyone. The theme is known before the app loads only if index.html reads the stored setting (and the system's, for a new player) in its own small script. The logo's white train windows and outline have to work on dark.
-  - Goal: With the dark theme on, opening the game never flashes white, and the logo stays where it is
 - T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from
   - Context: Anita 12-30: a refused change should say why in the schedule panel, not bottom left behind the darkened map. The line crowding and advanced fares windows hide theirs the same way, and a refused undo there says nothing at all. Second half of T-8454's plan, on its own.
   - Goal: Any refused edit made in one of the three windows shows its reason in that window
@@ -428,21 +410,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8427 [P4] {L:cleanup} {waits:T-8443 on master (same arrow file)} Old pointer shortcut and second arrow sampler go
-  - Context: Neon's search of 12-30: the stationReach pre-check (the station index does its work since) and two older samplers for one way arrows beside sampleOneWayTracks. About 190 lines in app/src/map. Plan in notes.
-  - Goal: Stations are picked and one way arrows drawn by one piece of code each, with nothing a player could see
 - T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing (taking, 2026-12-30, agent t8452)
   - Context: 12-30: cloud A ran the full Rust tests on the exact commit, and finish ran them here again (20 minutes, 2 cores). A command of master_tests.py for the orchestrator only: commit, counts; refused unless the commit is on origin on a claude/ branch. The cloud must run Rust 1.99.0 as we do.
   - Goal: A landing whose sim/ passed at a cloud builder makes no second full run, and the record says who ran it
-- T-8453 [P3] {L:workflow} The landings test on files Rust reads fails on master
-  - Context: Found by t8448 on 12-30: purpose.rs reads docs/demand-rules.md at compile time, but the check that decides whether a landing runs the Rust tests again skips documentation. landings test 17 of 18 on master. Either the test reads its figures elsewhere or the check knows that file.
-  - Goal: A change to a file the Rust code reads makes a landing test it, and the landings test passes
-- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
-  - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint clicked in Edit stops had not come after 306 s and nothing on screen shows work. add_line_via tries about 100 places, each a search that finds no route. By reading, master too. Measured in T-8418.
-  - Goal: A waypoint on any line, running or stopped, is added in a few seconds, and the page shows that it is working meanwhile
-- T-8462 [P3] {L:workflow} Clash warnings ignore changes two trees inherited together
-  - Context: 12-30: t8305 and t8458 both start from t8454's tip, and the watch sent about 55 clash messages for files neither changed. It compares each tree with master. Compare from the two trees' own common commit, and send one message for a pair, with the files counted.
-  - Goal: A clash message means two trees each changed the same thing themselves, and a pair gets one message
+- T-8460 [P2] {L:edit-speed} {waits:T-8418 on master (its late hop), and Anita on R53 (a-2026-12-30-30)} A waypoint on a stopped line comes within seconds
+  - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. New rule: it goes in the hop the line's alert names, else the nearest; at most 2 searches. Plan: notes/T-8460-plan.md, Astra, Opus review.
+  - Goal: A waypoint clicked or dragged on a stopped line is in place after at most two searches
+- T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
+  - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
+  - Goal: Such a click ends after a few searches, with the answer it gives today
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
@@ -593,7 +569,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7962, merged 12-27 into T-7751, which closed with it undone. Counted 12-28: three saved lines still get no crossover for want of a few metres on one piece, though hand drawing works.
   - Goal: The game finds room for a crossover wherever the player's own tool does
   - Other: notes/T-7751-count-l3-result.md part 3, T-7960.md
-- T-8305 [P3] {L:track-simplify} Three station refusals say why (taking, 2026-12-30, agent t8305)
+- T-8305 [P3] {L:track-simplify} Three station refusals say why
   - Context: Was T-6615, closed 12-26 as hardly reachable in play. Three refusals all say 'That cannot be placed here.', so a player can't tell what to change. Wording goes to Anita first.
   - Goal: Each of the three refusals gives its own reason in plain words
   - Other: notes/refusals-2026-12-14.md

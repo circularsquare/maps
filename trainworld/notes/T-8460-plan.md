@@ -1,36 +1,40 @@
 # T-8460: a waypoint on a stopped line comes within seconds
 
-After T-8418 (needs its `late_on_lap` and `Reach::Fails.late`). Read from master and tree t8418; nothing built. The only times are T-8418's: line 29 of Polska day 15922, native test build, crossovers off.
+After T-8418 (uses its reason 7 and `Reach::Fails.late`). By reading, except the counts, which are from line 29 of Polska day 15922 in tree t8418's build.
 
-**Fault.** `price_vias` searches a line without a route once per place, without a limit, then tries a crossover proposal per place: 104 searches in 222 s, 32 proposals in 272 s, and stopped there. The waypoint then goes in unrouted at the place `added_behind` calls nearest in a straight line, for which no search was needed.
+**Fault.** `price_vias` searches a line without a route once per place with no limit, then proposes crossovers per place. Line 29: 104 full searches and up to 104 proposals (32 done when stopped). The waypoint then goes in the nearest hop, which needed no search.
 
-**Rule.** A line that has no route is asked once why. The waypoint goes where the refused trip already passes the clicked track; if it doesn't, to the nearest place in a straight line, as today. Only that one place is searched. It goes in whether or not the line then runs.
-- My first proposal, the least `cycle_floor`, is wrong here. It counts track either way, so the same two stations out and back tie, and run 0 wins; Dębica's late hop is on run 1. Track on a long way can also lie next to another hop.
+**Rule.** On a stopped line a free waypoint click goes in the hop its alert names, on that run; if the alert names no two stops, in the nearest hop as today (`added_behind`). No pricing of places, no crossover proposal.
+- Line 29: the first waypoint goes in Śródmieście to Szydłówek (run 0). The alert then names Dębica Wschodnia to Pustynia (run 1), and the next goes there.
+- Lost: a click meant for another hop still lands in the named one, and a waypoint no longer lays crossovers on a stopped line. The player can add it from the right row instead.
+- Unchanged: lines that run, rows, drags. Still slow, since they keep trying every place: a drag on a stopped line (`out` without `by`), and by reading a click on a running line where no trip can reach the track.
 
-**How (`via_slot`, before `price_vias`).**
-1. The line has no path: search it as it stands, without the new waypoint (1.8 s on line 29). If it finds a route (track changed, or an edit's view), price every place as today.
-2. The search ends late with a trip in hand: `late_on_lap` hands back that trip and all its late hops, not only the first. Find the clicked spot on it, in the direction it runs. In a late hop: that is the place. Only in other hops, or nowhere: nearest in a straight line.
-3. Ended by the early proof (`late_hop`), so no trip: nearest place. A long-way waypoint may then land in the wrong hop; the player drags it.
-4. No way at all, not late: nearest place, no search with the waypoint. A waypoint can't make a way.
-5. For a place from step 2: one search with the waypoint in. A trip: commit it as today. None: `Unrouted` with that place. Rows clicked from the list (`by`) and `WrongWay` keep their hop and refusal; the other run isn't searched, since a line without a route gave no trip there either.
+**1. The named hop, from one place.** Split the per-line part of `route_faults` (`wasm/gap.rs`) into `line_fault(line, station) -> Option<LineFault>`: today's row plus `hop: Option<(run, stop)>`. `route_faults` only turns it into rows, so rows don't change. Every branch already has the run and stop: the pair loop (`r`, `i`), `opposed_place` (`joint.run`, `joint.stop`; it must return them), and `Reach::Fails` (`run`, `stop`). Reason 3 has no hop.
+   In `via_slot`, when `line_broken` and neither `by` nor `out` is given:
+   - a hop: the place in it, behind the held waypoints `added_behind` says;
+   - reason 3: the nearest hop;
+   - no fault found (the line would run as it stands): price as today, where limits work.
+**2. Searches.** `line_fault` makes one at most (`reach`), none for a gap. Then one with the waypoint in, only for reason 7: that is what gives the line its route when the waypoint cures it. For other reasons a waypoint can't help, since it only narrows where trains may go: straight to `Unrouted`.
+**3. Hover.** `via_path` runs the click dry, so it gives the same place. A new spot forgets the hover's steps, so keep the named hop in `StopMemo` (`fault`: line and hop), cleared with it on every edit. `put_via_in` reads and fills it, as it does `via`, and passes the hop to `via_slot`. First spot: two searches; each later spot: one, and only for reason 7. A click after its finished hover: none.
+**4. Stops: not the same fault, no task.** Clicking Nagawczyna (3 km from Dębica Wschodnia) on line 29 makes about 16 searches with crossovers off or on (inferred from instruction counts, one station tried). It ends by offering crossovers, or by laying them, and then the line runs. D4 stays.
+**5. "Saving stops" tag: left out.** A click makes two searches at most, a stop click on that line about 16 without a tag. That leaves out the half of the task's goal about showing work.
+**6. R53**, for Anita's yes: "A free click picks the quickest round trip, on a stopped line the hop its alert names; one from a waypoint row goes next in that hop, in passing order." Kept: R25, R33, R123.
 
-**1. Stops: same rule, same task.** `price_slots` has the same loop: with no trip found there is no limit, so every place is searched and proposed for. `nearest_cut_off` already skips it, but only for a station proven cut off. A stop on the long way splits the late hop as a waypoint does, so the place is the late hop where the trip passes the station, else `nearest_runs`. Two differences: a normal line may still be put in order afterwards (R77), and platforms are filled as today. Not timed: time one stop click on line 29 first. If it is under 5 s, leave stops alone and say so in the report.
-**2. Line 29's two hops.** Its search has a trip in hand, so step 2 applies: Kielce's long way gives Śródmieście to Szydłówek (run 0), Dębica's gives Dębica Wschodnia to Pustynia (run 1). One waypoint leaves it stopped, but in the right hop; the second makes it run, the long way both times. Today neither would be sure of its hop. By reading: the timed case must show it.
-**3. The crossover proposal.** Keep one, because a waypoint click may lay the crossover a stopped line lacks. Ask it first for the line without the waypoint. Its search with crossovers has the same early proofs (`broken_hop`, `late_hop`), which a waypoint switches off; that is why it ran 26 s. No answer: no proposal with the waypoint, unless step 2 placed it in a late hop. An answer: one proposal with the waypoint. So at most two, bounded by proof and not by a clock. Whether the first is quick on line 29 isn't known: measure it before writing the rest. If it isn't, drop proposals on stopped lines; the next stop edit still offers them.
-**4. Hover.** `via_path` runs the same click dry, so the answer is the same. A new spot forgets the hover's steps, so the answers that don't depend on the spot (step 1, and the proposal without the waypoint) go in `StopMemo`, keyed by the line's data and view, and drop with it on any edit. First pointer move: about 2 s in the worker on line 29, in the pauses hovers already take (500 ms). Later moves: a straight-line comparison, plus one search (2 s on average, 4.8 s at most there) only over a late hop's long way.
-**5. While it works.** Stop clicks and waypoints are counted in `stopsQueued`; the "Saving stops" tag shows only after stop editing is left. Show the same tag during editing too, once an edit has been out for 1 s (my number, so quick clicks don't flash it). No new text. A waypoint click on the map is counted there (`sendLineEdit`). In `tools.ts` only the condition for the tag changes.
-**6. What a player loses.** On a stopped line the place may not be the quickest: nobody looks at the others. A waypoint that would have made the line run from another place leaves it stopped, mainly after step 3. They can drag it, or add it from a row of the stop list. Once the line runs, nothing moves a waypoint by itself. Lines that run: no change.
-
-**Rules touched.** R53 gets one sentence, for Anita's yes: "On a line that isn't running it goes where the refused trip passes it, else to the nearest hop." Kept: R25 (stays on its track and run), R77, R33, R80, R123.
-**Tests (extend).** `t8418_hour_detour_between_stops`: two late hops, one on each run; a waypoint on each long way lands in its hop, the second makes it run. `t6022_unreachable_waypoint_breaks_line`: `take_search_counts` stays the same with twice the stops. `t7618_a_waypoint_click_builds_what_its_hover_showed`: also on a stopped line, and one whose end crossover is gone. `t7162_stop_clicks_commit_unrouted_and_refuse_wrong_way`: the same for a stop. Timed once for the report, line 29 before and after: a waypoint on the direct track (piece 818), on each long way, a hover move and a stop. Aim: under 5 s each. With `bound_mode` Check off for these: Check compares against every place.
-**Names.** New: `RefusedTrip`, `stopped_place`; neither is in master or t8418. T-7193 (`passing.rs`) touches none of these files. T-8371's plan doesn't name `vias.rs`; whoever lands second rebases.
-**Builder.** Opus: search and memo in one change. Review: the memo's key, and steps 2 and 3.
+**Tests (extend).** Counts from `take_search_counts` (states settled, proposals), always against `reach` on the same line, no seconds.
+- `t8418_late_hop_names_its_stations` (gap tests): `line_fault`'s run and stop, for a late hop on run 0 and on run 1.
+- `t8418_hour_detour_between_stops`: a waypoint on the long way lands in the named hop, on run 1 too, and the line runs.
+- `t6022_unreachable_waypoint_breaks_line`: a second waypoint, on the line now stopped: no proposals, states at most `reach` plus one search.
+- `t7618_a_waypoint_click_builds_what_its_hover_showed`: also on a stopped line; the click after the hover settles no states.
+**Budget row: Edit speed.** `agent_cargo.py test`, `agent_cargo.py wasm`, then `edit-work.mjs <tree> --saves typical`: no edit there does more work than on master. For the report, line 29 once in a throwaway test (`agent_cargo.py test <name> --save <a copy in the tree>`): 104 searches on master, 2 at most here; proposals 0.
+**Builder.** Astra can build it: the places and branches are settled. Opus review beside Neon's, since it changes a track rule.
+**Names.** New: `LineFault`, `line_fault`; no clash on master or in t8418. T-7193 and T-8371 don't name these functions.
+## Settled (orchestrator, 12-30)
+- A waypoint dragged on a stopped line stays in its own hop: same rule, no pricing of places. A test row for it beside the click's.
+- A running line whose clicked track no trip can reach is a task of its own.
+- R53 waits for Anita's yes (a-2026-12-30-30). Built after T-8418.
 
 ## Production files
-- `trainworld/sim/src/track/net/cycle.rs` #late_on_lap #route_reach #RefusedTrip
-- `trainworld/sim/src/track/wasm/vias.rs` #via_slot #price_vias #stopped_place
-- `trainworld/sim/src/track/wasm/slot_price.rs` #price_slots
-- `trainworld/sim/src/track/wasm/stop_places.rs` #best_or_nearest
+- `trainworld/sim/src/track/wasm/gap.rs` #route_faults #line_fault #opposed_place
+- `trainworld/sim/src/track/wasm/vias.rs` #put_via_in #via_slot
 - `trainworld/sim/src/track/world.rs` #StopMemo
-- `trainworld/app/src/map/tools.ts`
 - `trainworld/docs/track-rules.md`
