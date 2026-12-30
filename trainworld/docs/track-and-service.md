@@ -2599,7 +2599,9 @@ Greedy on
   and leave service at A only), and headways even out as
   trains turn. At a change of period the new departures share the fleet already out.
   A train that had left service before
-  a change never comes back. In steady service with a fleet set by count every train is ready at
+  a change never comes back. A line that had trains and stopped only to wait for its own unbuilt crossovers
+  (`Service::waited`, not saved) gets no era when it runs again: its timetable's trains are out at once, partway along
+  it too, as in an opened save (T-8373); where its trains had opened a moment before, only those that left since are out. Every other line that starts fills from its ends. In steady service with a fleet set by count every train is ready at
   exactly its next departure and nothing stands longer; a headway line's stand their share of the
   time over at each end. Each drawn trip names the trip its train
   runs next: the fourth number per trip of `TrackApi.trips` is that trip's profile (line, direction,
@@ -3367,7 +3369,7 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   account holds the departures actually drawn around the change: a train that has not entered
   service carries nobody, and trains that left before the change keep their loads. When a
   line's trains start within that day (a change from a pattern with no trains: a new line, or
-  trains set on one that had none; T-680, `RunAccount::open`), its platforms start empty and
+  trains set on one that had none, but not one back from waiting for its own crossovers; T-680, `RunAccount::open`), its platforms start empty and
   riders arrive at the arrival rate, each stop from one headway before the first train to reach
   it (T-848, `RunAccount::stop_open`): trains enter only at the ends, so a stop along a long line
   sees its first train up to a run after the opening, and its riders come for that train as on

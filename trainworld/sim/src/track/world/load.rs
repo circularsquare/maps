@@ -784,9 +784,10 @@ impl TrackWorld {
         let settled = self.net.rates_settled;
         (self.net.rates_from_save, self.net.phases_placed) = (settled, true);
         // trains already running keep their patterns (each era carries its own slots)
-        let (eras, shifts) = (std::mem::take(&mut self.svc.eras), std::mem::take(&mut self.svc.shifts));
+        let svc = &mut self.svc;
+        let kept = (std::mem::take(&mut svc.eras), std::mem::take(&mut svc.shifts), std::mem::take(&mut svc.waited));
         self.reload();
-        (self.svc.eras, self.svc.shifts) = (eras, shifts);
+        (self.svc.eras, self.svc.shifts, self.svc.waited) = kept;
     }
 
     /// T-3542: the edit that sets the game's rows (`line` None) or line `line`'s own (0: the game's)

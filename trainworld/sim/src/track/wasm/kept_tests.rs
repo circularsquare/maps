@@ -228,6 +228,186 @@ fn t6837_end_stop_drop_meta_matches_phases_while_owed() {
     assert!(a.svc_geom(l0).is_some(), "settled line {l0} regains service geometry");
     assert_ne!(a.line_phase_stamp(l0), empty_stamp, "settled line {l0} must regain a non-empty phase stamp");
     check_step(&mut a, &l1_before, l1_stamp_before, "settled after drop");
+    t8373_trains_come_back_once_the_lines_crossover_is_built();
+}
+
+/// T-8373 (docs/track-and-service.md 6.3, "Trains join and leave at the ends"): a line that had trains and stopped only to
+/// wait for its own crossovers has its timetable's trains out at once, as in the opened save; any other fills from its ends.
+fn t8373_trains_come_back_once_the_lines_crossover_is_built() {
+    const NOW: f64 = 86400.0 + 11.0 * 3600.0 + 7.0 * 60.0;
+    // (a trip's 10 numbers, `line_trips`; NaN where it has none)
+    let trips = |a: &TrackApi, l: u32, at: f64| a.line_trips(l, at, at + 0.001).into_iter().map(|v| if v.is_nan() { -1.0 } else { v }).collect::<Vec<f64>>();
+    let out = |a: &TrackApi, l: u32| trips(a, l, NOW);
+    let running = |a: &TrackApi, l: u32| a.w.svc.lines[l as usize].running;
+    let opened = |a: &TrackApi, l: u32| {
+        let mut b = TrackApi::new(-73.985, 40.758, true);
+        assert!(b.load(&a.save()));
+        b.set_now(NOW);
+        out(&b, l)
+    };
+    let partway = |a: &TrackApi, trips: &[f64], at: f64| trips.chunks_exact(10).filter(|t| {
+        let left = at - t[4];
+        left > 120.0 && left < a.w.svc.lines.iter().flat_map(|ls| ls.round_trip).fold(0.0, f64::max) / 2.0 - 120.0
+    }).count();
+    let scene = |answer_first: bool, counts: u32| {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_cash(1e9);
+        let (l, st) = rail(&mut a, 12, 2000.0, 0.0, true);
+        assert_eq!(a.set_train_counts(l, counts, counts, counts), 0, "{}", a.issues());
+        a.settle_owed();
+        a.set_now(NOW);
+        a.set_answer_first(answer_first);
+        (a, l, st)
+    };
+    let drop_first = |a: &mut TrackApi, l: u32| {
+        assert_eq!(a.take_stop(l, a.w.net.line_stops(l)[0]), 0, "{}", a.issues());
+        a.settle_owed();
+        let from = a.w.net.edit_from(l);
+        assert!(!running(a, l) && from.running && !from.own.is_empty(), "the line waits for its own crossover");
+        assert!(out(a, l).is_empty());
+    };
+    let build = |a: &mut TrackApi, l: u32| {
+        assert!(!a.finalize_line_crossovers(l).is_empty(), "{}", a.issues());
+        a.settle_owed();
+        assert!(running(a, l), "{}", a.issues());
+    };
+    let all_back = |a: &TrackApi, l: u32, what: &str| {
+        let now = out(a, l);
+        assert!(a.w.svc.eras_of(l as usize).is_empty(), "{what}: no era");
+        assert_eq!(now, opened(a, l), "{what}: as the opened save");
+        assert!(partway(a, &now, NOW) > 0, "{what}: some partway along: {now:?}");
+    };
+    for first in [true, false] {
+        let what = format!("answer first {first}");
+        let (mut a, l, _) = scene(first, 4);
+        let had = out(&a, l);
+        assert!(partway(&a, &had, NOW) > 0);
+        drop_first(&mut a, l);
+        assert_eq!(a.undo(), 0);
+        a.settle_owed();
+        assert_eq!(out(&a, l), had, "{what}: undone while it waits");
+        drop_first(&mut a, l);
+        build(&mut a, l);
+        all_back(&a, l, &what);
+        // two stops off, then the build
+        let (mut a, l, _) = scene(first, 4);
+        drop_first(&mut a, l);
+        drop_first(&mut a, l);
+        build(&mut a, l);
+        all_back(&a, l, &format!("{what}, two off"));
+        // more trains while it waits: the count set is what runs
+        let (mut a, l, _) = scene(first, 4);
+        drop_first(&mut a, l);
+        assert_eq!(a.set_train_counts(l, 6, 6, 6), 0, "{}", a.issues());
+        a.settle_owed();
+        build(&mut a, l);
+        all_back(&a, l, &format!("{what}, 6 trains"));
+        assert!(out(&a, l).len() / 10 <= 6, "6 trains at most");
+        // a line on the same track that kept running
+        let (mut a, l, st) = scene(first, 4);
+        let other = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(other, &st, 3, 3, 3, 0, 0x2d7dd2, "Other".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        a.w.svc.eras.clear();
+        let had = out(&a, other);
+        assert!(!had.is_empty());
+        drop_first(&mut a, l);
+        build(&mut a, l);
+        all_back(&a, l, &format!("{what}, beside another"));
+        let deps = |t: &[f64]| t.chunks_exact(10).map(|t| (t[0], t[4])).collect::<Vec<_>>();
+        assert_eq!(deps(&out(&a, other)), deps(&had), "{what}: the other line's trains run on");
+        // no cash for the crossover at first, and the game's periods split meanwhile
+        let (mut a, l, _) = scene(first, 4);
+        drop_first(&mut a, l);
+        a.set_cash(0.0);
+        a.finalize_line_crossovers(l);
+        assert!(!running(&a, l), "{what}: not paid for");
+        a.set_cash(1e9);
+        assert_eq!(a.set_game_periods(5), 0, "{}", a.issues());
+        a.settle_owed();
+        build(&mut a, l);
+        all_back(&a, l, &format!("{what}, paid for later"));
+        // trains at weekends only are trains (`NOW` is a weekday)
+        let (mut a, l, _) = scene(first, 4);
+        assert_eq!(a.set_line_row_weekend(l, vec![4, 4, 4], vec![]), 0, "{}", a.issues());
+        assert_eq!(a.set_train_counts(l, 0, 0, 0), 0, "{}", a.issues());
+        a.settle_owed();
+        drop_first(&mut a, l);
+        build(&mut a, l);
+        assert!(out(&a, l).is_empty() && a.w.svc.eras_of(l as usize).is_empty(), "{what}: trains at weekends only");
+        assert!((1..7).any(|d| partway(&a, &trips(&a, l, NOW + d as f64 * 86400.0), NOW + d as f64 * 86400.0) > 0), "{what}: out at the weekend");
+
+        // trains set a moment before the stop goes have not run, or only for the minutes since: those that left are out
+        for (minutes, weekend, before) in [(0, 0, 0), (0, 4, 0), (10, 0, 0), (10, 0, 4)] {
+            let (mut a, l, _) = scene(first, before);
+            assert_eq!(a.set_line_row_weekend(l, vec![weekend; 3], vec![]), 0, "{}", a.issues());
+            a.settle_owed();
+            a.w.svc.eras.clear();
+            // (taken off ten minutes earlier, the trains of before still finish their runs)
+            a.set_now(NOW - (minutes + 10) as f64 * 60.0);
+            assert_eq!(a.set_train_counts(l, 0, 0, 0), 0, "{}", a.issues());
+            a.settle_owed();
+            a.set_now(NOW - minutes as f64 * 60.0);
+            assert_eq!(a.set_train_counts(l, 4, 4, 4), 0, "{}", a.issues());
+            a.settle_owed();
+            a.set_now(NOW);
+            let had = out(&a, l);
+            let what = format!("{what}, set {minutes} minutes before, {weekend} at weekends, {before} before");
+            drop_first(&mut a, l);
+            assert_eq!(a.undo(), 0);
+            a.settle_owed();
+            assert_eq!(out(&a, l), had, "{what}: undone while it waits");
+            drop_first(&mut a, l);
+            build(&mut a, l);
+            let now = out(&a, l);
+            assert_eq!(now.is_empty(), minutes == 0, "{what}: {now:?}");
+            assert!(now.chunks_exact(10).all(|t| t[4] >= NOW - minutes as f64 * 60.0 - 60.0), "{what}: none that left before: {now:?}");
+            assert_eq!(now, opened(&a, l), "{what}: as the opened save");
+        }
+
+        // from the ends: no trains before, none until after the build
+        let (mut a, l, _) = scene(first, 0);
+        drop_first(&mut a, l);
+        build(&mut a, l);
+        assert_eq!(a.set_train_counts(l, 4, 4, 4), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(out(&a, l).is_empty(), "{what}: trains set once it runs enter at the ends");
+        // its trains taken off while it waits; the mark is gone once it runs, so the next stop off is no return
+        let (mut a, l, _) = scene(first, 4);
+        drop_first(&mut a, l);
+        assert_eq!(a.set_train_counts(l, 0, 0, 0), 0, "{}", a.issues());
+        a.settle_owed();
+        build(&mut a, l);
+        assert!(out(&a, l).is_empty());
+        drop_first(&mut a, l);
+        assert_eq!(a.set_train_counts(l, 4, 4, 4), 0, "{}", a.issues());
+        a.settle_owed();
+        build(&mut a, l);
+        assert!(out(&a, l).is_empty(), "{what}: trains enter at the ends");
+        // it waits for a planned station too
+        let (mut a, l, _) = scene(first, 4);
+        let end = *a.w.net.line_stops(l).last().unwrap();
+        let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
+        assert_eq!(a.add_route(&[1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, x + 2000.0, y, -1.0], &[], 2, false), 0, "{}", a.issues());
+        let far = a.route_end();
+        let far = tool_station(&mut a, far, 120, "Far");
+        drop_first(&mut a, l);
+        assert_eq!(a.add_stop(l, far), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(!a.w.net.edit_from(l).running);
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(running(&a, l) && out(&a, l).is_empty(), "{what}: from the ends after waiting for a station");
+        // a new line that needs a turnback
+        let (mut a, _, st) = scene(first, 4);
+        let new = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(new, &st[1..5], 4, 4, 4, 0, 0x2d7dd2, "New".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        let from = a.w.net.edit_from(new);
+        assert!(!running(&a, new) && !from.own.is_empty(), "it waits for its crossovers");
+        build(&mut a, new);
+        assert!(out(&a, new).is_empty(), "{what}: a new line fills from its ends");
+    }
 }
 
 fn t7310_links_leave_dots_separate_and_flag_both_sides_of_a_split() {

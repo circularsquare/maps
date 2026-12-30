@@ -47,6 +47,14 @@ impl Lattice {
     pub fn timing_key(&self, moves: &Moves) -> TimingKey {
         TimingKey { lat: Lattice { cal: Cal::NONE, ..self.clone() }, moves: moves.clone() }
     }
+
+    /// Whether any train leaves on any day, in the line's own hours included.
+    pub fn has_trains(&self) -> bool {
+        let own = self.hours.own_on.iter().zip(&self.hours.own).take(self.hours.n as usize);
+        self.tph.iter().any(|&t| t > 0.0)
+            || self.rest_on && self.rest_tph.iter().any(|&t| t > 0.0)
+            || own.filter(|(on, _)| **on).any(|(_, rows)| rows[WEEKDAYS].0 > 0.0 || self.rest_on && rows[WEEKEND].0 > 0.0)
+    }
 }
 
 /// T-4544: what a line's variants were worked out for: its pattern and its moves (a moved train changes the
