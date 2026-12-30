@@ -1,19 +1,17 @@
 import { Marker, MercatorCoordinate, type Map as MlMap } from "maplibre-gl";
-import { computed, effect, untracked } from "@preact/signals";
+import { effect, untracked } from "@preact/signals";
 import { cityById, getWorldFrame, widenBox, worldToLonLat, zonesTouching } from "../game/cities";
 import { demandAskTurn } from "../game/demand";
 import { isActive } from "../game/inactiveCities";
 import { loadMarketRows, marketRow } from "../game/marketRule";
 import { zoneShown } from "../game/realms";
 import { mercLat } from "../game/terrain";
-import { display } from "../game/ui";
 import { placeAt } from "../game/zones";
 import { t, tNumber } from "../i18n";
 import { BUBBLE_RES, cellWidthM } from "../workers/commutersProtocol";
 import { travelQueries } from "../workers/demandClient";
 import type { TravelPin, TravelPoint } from "../workers/demandProtocol";
 import { addFinder, refreshHover } from "./demandHover";
-import { bubbleLevel } from "./demandOverlay";
 import { styleUp } from "./styleReady";
 import { mapRaster, rasterBox, type RasterBox } from "./terrainTint";
 import { travelColour, travelParts, travelPending, travelPin, travelStatus, travelTarget as target, travelVersion, watchTravel, type TravelCells } from "./travelState";
@@ -112,7 +110,7 @@ export function startTravelTime(map: MlMap) {
     const pinRoad = marketRow(cityById(pin.city).place)?.road ?? NaN;
     const metres = 1 / (512 * 2 ** map.getZoom() * MercatorCoordinate.fromLngLat(map.getCenter()).meterInMercatorCoordinateUnits());
     const limit = Math.min(300_000, Math.ceil(map.getCanvas().clientWidth * map.getCanvas().clientHeight / 16));
-    let res: number = BUBBLE_RES[bubbleLevel(map.getZoom())];
+    let res: number = BUBBLE_RES[0];
     while (turn === wanted) {
       const width = cellWidthM(res);
       if (width < 4 * metres && res > 0) { res--; continue; }
@@ -156,11 +154,10 @@ export function startTravelTime(map: MlMap) {
       marker.setLngLat(worldToLonLat(point.x, point.y)).addTo(map);
     }
   });
-  const detail = computed(() => display.value.bubbleDetail);
   effect(() => {
     const point = target.value;
     if (!point) return;
-    void travelVersion.value, demandAskTurn.value, detail.value;
+    void travelVersion.value, demandAskTurn.value;
     // A snapshot with unchanged service advances both world counters in the same task.
     let obsolete = false;
     queueMicrotask(() => {

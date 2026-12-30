@@ -77,9 +77,10 @@ fresh answers alone. Reuse a busy city's cells only at that resolution,
 otherwise leave its area blank until it answers. Before the first picture
 the key says Calculating travel times.
 
-Use the fastest time in each demand bubble area without weighting or folding.
-Coarsen the grouping to keep areas about four screen pixels across or larger,
-with at most 300,000 per picture. The key marks 15, 30, 45, 60, 90 and 120
+Start with individual cells regardless of the bubble detail setting. Group
+them only as needed to keep areas about four screen pixels across or larger
+and fit at most 300,000 per picture. Show the fastest time in each area
+without smoothing. The key marks 15, 30, 45, 60, 90 and 120
 minutes. Grey means unreachable. Water and gaps have no time.
 
 The simulation measures journeys **toward** the pin on the whole connected network
@@ -90,8 +91,7 @@ perceived penalties influence which departures to take. They add no minutes
 to the result. Ignore crowding and waits for room. Use the current network
 even when intercity trips are off or a regional refresh is pending.
 
-Use the demand subzone's walks at both ends, including bus access. Where a
-cell has no commute subzone, use its own station walks. Take the
+Use each cell's own station walks at both ends, including bus access. Take the
 shortest total over station pairs and walking the whole way. A direct walk
 can serve a cell without stations. It must stay on connected land and within
 the walking model's 10 km reach, including detours around water within a pack.

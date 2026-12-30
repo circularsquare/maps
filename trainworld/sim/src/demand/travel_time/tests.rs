@@ -93,6 +93,17 @@ fn travel_time_city_adds_the_access_walk() {
 
 // docs/ui-demand-views.md "Travel time to here"
 #[test]
+fn travel_time_cells_of_one_subzone_keep_their_own_walks() {
+    let api = connected();
+    let sz = api.sz.as_ref().unwrap();
+    assert_ne!(sz.cell[0], u32::MAX);
+    assert_eq!(sz.cell[0], sz.cell[1]);
+    let t = api.travel_cells(&[0, 1], &[8., f32::INFINITY], Some(2), 0., 0., &[]);
+    assert!((t[1] - t[0] - api.base.walk_min(1000.)).abs() < 0.01);
+}
+
+// docs/ui-demand-views.md "Travel time to here"
+#[test]
 fn travel_time_no_commuters_uses_cell_walk_at_both_ends() {
     let api = connected();
     assert_eq!(api.sz.as_ref().unwrap().cell[3], u32::MAX);
