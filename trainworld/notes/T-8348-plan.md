@@ -175,28 +175,7 @@ at the click, with T-8348 when the services are done.
 
 ### Fix
 
-A line that stopped running only to wait for its own crossovers comes back as if it had not stopped: no empty era, so its
-timetable's trains under way at that minute are there at once, paused or not.
-
-1. `service.rs`: `Service::waited: Vec<bool>`, beside `eras`; named in `line_state`'s list as left alone.
-2. `service/eras.rs`, `note_line_era` (resize it with `eras` in `note_changes`):
-   - no pattern after the edit: `waited[l] = (was_lat.is_some() || waited[l])` and, only then asked,
-     `net.edit_from(l)` has `running` and a non-empty `own`. Eras and shifts are cleared as now.
-   - a pattern after, none before, and `waited[l]`: clear eras and shifts, return true, push no era.
-   - a pattern before and after: `waited[l] = false`, the rest as now.
-   The mark stays set in the second case, so asking twice gives the same answer (the late-read check in `owed_worked` does).
-3. `world/load.rs`, `reslot`: carry `waited` over the reload with `eras` and `shifts`.
-4. `docs/track-and-service.md` 6.3, "Trains join and leave at the ends": one sentence for this case.
-
-Not saved: a save finishes the crossovers first (`finalizeBeforeSave`). A line whose crossovers could not be paid and that is
-reloaded fills from its ends, as today. Cost: `edit_from` for a line that has just stopped or is marked, no other line; no
-more trips are sent than for any running line.
-
-**A rule moves**: T-206 says trains join only at the ends (Anita, 10-12, about trains jumping on a running line). Here
-the line is empty before, so nothing jumps, but trains do appear along the line. A new line still fills from its ends.
-
-**What stays**: the line has no trains while Edit stops is open. Running it over unbuilt crossovers would touch "only
-constructed track carries trains", and a line that can't pay would run free. T-7229's goal covers that wait.
+Its own task now: `T-8373-plan.md`.
 
 ### Run and tests
 
@@ -206,14 +185,7 @@ constructed track carries trains", and a line that can't pay would run free. T-7
    cause is wrong: stop and report.**
 2. In the same page, remove a middle stop of a line that keeps running and read both. Expected: `running`, and as many
    trains as before the click. This is what T-8348's changelog line rests on; no trial has shown it yet.
-3. New Rust test beside `t6340_...` in `wasm/tests/reach_tests.rs`: a running line loses its end stop, 0 trips while it waits,
-   and after `finalize_line_crossovers` the trips at that minute equal those of the same line with no eras. A new line
-   with a turnback still has none before its first departure. No expected result changes.
-4. After the fix, run 1 again: `planned`, 0; then `running`, 7.
 
-Files of this step (not T-8348's): `trainworld/sim/src/track/service.rs`, `trainworld/sim/src/track/service/eras.rs`,
-`trainworld/sim/src/track/world/load.rs`, `trainworld/sim/src/track/wasm/tests/reach_tests.rs`,
-`trainworld/docs/track-and-service.md`.
 
 ## Production files
 
