@@ -516,9 +516,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8384 [P4] {L:edit-speed} Removing stops prices Sao Paulo's line 17 right first time
   - Context: T-8021, 12-29: on Sao Paulo day 925 ten stop removals on line 17 have a stored price 1.2 s off its search (1150.53 against 1151.74 s) and no other switch fits, so the cause is another one than T-8021's. Players see nothing; only our own check. notes/T-8021.md.
   - Goal: The two prices agree there without relaxing assert_price, or the difference is shown harmless
-- T-8385 [P3] {L:small-fixes} Loading card goes away before the trips are done
-  - Context: Measured 12-29 on 8800 (d734932d5), player-big, computer full, one trip worker: the card reached its end at 883 s as promised, but four 'Calculating trips...' tags stayed until 1217 s, with no time left shown. artifacts/trainworld/scratch/names/big.txt. Diagnosis: notes/T-8385-diagnosis.md.
-  - Goal: On a big save, the card or the trips bar covers all the calculating, or the rest is named for what it is
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
