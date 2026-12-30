@@ -2135,13 +2135,15 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   A proposed turnback past a platform and a shunt against a track's way both require at least two tracks
   on each piece. One-way entries and exits use `StubTurns::shunt_in` and `shunt_out`.
   The train takes the first usable continuation at each joint or switch, avoiding busways and staying
-  off tram track when coming from rail. It retraces the same track (`shunt_walk`, `shunt_span`,
-  `shunt_len_at`) after running E = the longest train that the platforms
+  off tram track when coming from rail. A shunt is measured from the first switch on the way in
+  that leaves room to turn on the final piece, unless the return passes both switches and a station
+  separates them. Then the nearer switch with room counts. The train retraces the same track
+  (`shunt_walk`, `reversal`) after running E = the longest train that the platforms
   of both runs' own stops take + 40 m; intermediate pieces run whole and the reversal pair runs the
   remaining stretch, drawn, timed and booked on those tracks. The first reversal after a run end's stop
   is that stop's turn and costs nothing more (including a fresh shunt); a shunt runs against a track's
-  way only between that reversal and the crossover next to it (`wrong_cost` skips the crossover move of
-  a shunt). None where the stretch before a station or track end is shorter than E, or ends at a stop of
+  way only between that reversal and the crossover next to it (`wrong_cost` skips every move in the shunt).
+  None where the stretch before a station or track end is shorter than E, or ends at a stop of
   the run; nowhere else. A track end nearer than E is itself where the train turns. A station at a track end that is no stop of the
   line is turned at the same way, without stopping (T-3595: so building on from a loose end a line turns
   at, to a station, never leaves it nowhere to turn; Network::turn_end). An edit that builds past a

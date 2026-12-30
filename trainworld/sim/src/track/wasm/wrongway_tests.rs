@@ -121,7 +121,9 @@ fn t6124_shunt_through_plain_joint_not_capped() {
     let ls = &a.w.svc.lines[l as usize];
     for r in 0..2 {
         let k = net.path_reversals(&paths[r])[0];
-        assert_eq!(net.shunt_span(&paths[r], k), Some(2), "run {r}: shunt spans 2 pieces");
+        let stops = net.line_run_stops(l);
+        assert!(matches!(net.reversal(net.shunt_m(&stops), &stops[r], &paths[r], k), crate::track::shunt::Reversal::Shunt { span: 2, .. }),
+            "run {r}: shunt spans 2 pieces");
         // Confirm the first piece of the shunt really is a >450 m stub turn's slow leg.
         assert!(net.wrong_slow(paths[r][k - 2]).is_some(), "run {r}: first shunt leg has a stub slow window");
         let run = &ls.runs[r];

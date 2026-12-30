@@ -410,13 +410,13 @@ fn her_t5348_shunt_through_plain_joint() {
             let revs = net.path_reversals(&paths[r]);
             assert_eq!(revs.len(), 1, "{label} run {r}: one reversal");
             let k = revs[0];
-            assert_eq!(net.shunt_span(&paths[r], k), Some(2), "{label} run {r}: shunt spans 2 pieces across plain joint");
+            let super::shunt::Reversal::Shunt { span: 2, rem } = net.reversal(e, &net.line_run_stops(l)[r], &paths[r], k)
+                else { panic!("{label} run {r}: shunt spans 2 pieces across plain joint") };
             let run = &ls.runs[r];
             let at = run.shunts.first().map(|&x| x as usize).expect("run shunts");
             let in_len = run.seg_len(at - 2) + run.seg_len(at - 1);
             let out_len = run.seg_len(at) + run.seg_len(at + 1);
             assert!((in_len - e).abs() < 1e-3 && (out_len - e).abs() < 1e-3, "{label} run {r}: total shunt legs = E ({e}), got {in_len}/{out_len}");
-            let rem = net.shunt_len_at(e, &paths[r], k).unwrap();
             let (w0, w1, _) = run.window(net, at);
             assert!((w1 - w0 - rem).abs() < 1e-6, "{label} run {r}: reversal leg drawn over rem={rem}: {w0}..{w1}");
         }

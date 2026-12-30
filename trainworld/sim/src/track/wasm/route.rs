@@ -695,14 +695,15 @@ impl TrackApi {
     fn crossover_ops(&mut self, segs: Vec<super::crossovers::ChainSeg>, ends: [super::crossovers::XoEnd; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         let plan = self.plan_manual_crossover(&super::crossovers::ManualCrossoverReq { segs, ends, way: 0, fit: Fit::Normal }, false)?;
         self.route_is_crossover = true;
-        Ok(self.drawn_single(plan))
+        Ok(self.drawn_single(plan, [None; 2]))
     }
 
     /// Set the route tool's state from a crossover or merge as planned.
-    fn drawn_single(&mut self, plan: super::crossovers::PlannedCrossover) -> (Op, Vec<Pi>, Vec<u32>, Vec<u32>) {
+    fn drawn_single(&mut self, plan: super::crossovers::PlannedCrossover, picks: [Option<TrackPick>; 2]) -> (Op, Vec<Pi>, Vec<u32>, Vec<u32>) {
         self.route_pieces = vec![plan.single];
         self.route_junctions = plan.ends.to_vec();
         self.route_end = plan.ends[1].0;
+        self.route_picked = [0, 1].map(|k| picks[k].map(|_| plan.ends[k].0));
         self.route_arc.clear();
         (self.route_line, self.route_express) = (None, None);
         self.route_bridges.clear();
@@ -857,7 +858,7 @@ impl TrackApi {
                     if (offs[1] - offs[0]).abs() <= 0.5 {
                         continue;
                     }
-                    return Some(self.merge_ops(req, offs, tail_k));
+                    return Some(self.merge_ops(req, offs, tail_k, picks));
                 }
             }
         }
@@ -865,7 +866,7 @@ impl TrackApi {
     }
 
     /// Lay the merge `drawn_tail_merge` found, its end `tail_k` on the single track, and populate route-tool state.
-    fn merge_ops(&mut self, mut req: super::crossovers::ManualCrossoverReq, offs: [f64; 2], tail_k: usize) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+    fn merge_ops(&mut self, mut req: super::crossovers::ManualCrossoverReq, offs: [f64; 2], tail_k: usize, picks: [Option<TrackPick>; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         use super::crossovers::{xo_room, XoCut, XoEnd};
         let net = &self.w.net;
         xo_room(net, &req.segs, offs, req.segs.iter().map(|s| s.s1 - s.s0).sum())?;
@@ -882,7 +883,7 @@ impl TrackApi {
         let plan = self.lay_along(&req, snapped, &spans, offs, false, XoCut::Merge)?;
         self.route_tracks = 1;
         self.preview_dots.clear();
-        Ok(self.drawn_single(plan))
+        Ok(self.drawn_single(plan, picks))
     }
 
     fn route_op_ramped(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
@@ -1019,6 +1020,7 @@ impl TrackApi {
             }
         }
         self.route_end = rb.node;
+        self.route_picked = [pick0.map(|_| ra.node), pick1.map(|_| rb.node)];
         let shifted = [&ra, &rb].map(|r| Self::shifted_orig(&self.w.net, r));
         let count = if quad { 2 } else { tracks };
         let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];

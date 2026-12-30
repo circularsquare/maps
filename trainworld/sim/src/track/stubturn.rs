@@ -605,15 +605,11 @@ impl Network {
         m[m.partition_point(|x| x.0 < p)..].iter().take_while(move |x| x.0 == p).map(|x| x.1)
     }
 
-    /// `StubW::slow_s` of each of a run's moves that has one, with the entry the move leads to, skipping the first-leg
-    /// moves into and out of each shunt (`shunt::Network::shunt_spans`).
+    /// A stub turn's extra seconds belong to the entry its switch move leads to, outside shunts.
     pub fn wrong_cost<'a>(&'a self, e: f64, stops: &[u32], path: &'a [PathEntry]) -> impl Iterator<Item = (usize, f64)> + 'a {
         let sh = self.shunt_spans(e, stops, path);
         (0..path.len().saturating_sub(1))
-            .filter(move |&i| {
-                let (p, q) = (path[i], path[i + 1]);
-                !sh.iter().any(|&(k, m)| (i + m + 1 == k && self.stub_shunt_in_ok(p, q)) || (i == k + m - 1 && self.stub_shunt_out_ok(p, q)))
-            })
+            .filter(move |&i| !self.shunt_move(&sh, i, path[i], path[i + 1]))
             .filter_map(|i| Some((i + 1, self.stub_w(path[i], path[i + 1])?.slow_s)))
     }
 

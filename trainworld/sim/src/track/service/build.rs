@@ -163,19 +163,16 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     let served_nodes = visits.nodes(net, &psegs);
     let shunt_m = net.shunt_m(&c.runs);
     let shunt_spans = net.shunt_spans(shunt_m, &served_nodes, &psegs);
-    let shunts: Vec<usize> = shunt_spans.iter().map(|&(k, _)| k).collect();
-    run.shunts = shunts.iter().map(|&k| k as u32).collect();
+    run.shunts = shunt_spans.iter().map(|&(k, ..)| k as u32).collect();
     let mut s = 0.0;
     run.node_s.push(0.0);
     let mut raw: Vec<[f64; 2]> = vec![];
     let top = net.line_run_top(l);
     for (i, &p) in run.segs.iter().enumerate() {
         let e = net.d_piece(p.edge());
-        let leg = shunt_leg(shunts.iter().copied(), i);
-        let len = match leg {
-            Some(into) => net.shunt_len_at(shunt_m, &psegs, if into { i + 1 } else { i }).unwrap_or(shunt_m),
-            None => net.d_len(p),
-        };
+        let (leg, len) = shunt_spans.iter()
+            .find_map(|&(k, _, rem)| shunt_leg([k], i).map(|into| (Some(into), rem)))
+            .unwrap_or_else(|| (None, net.d_len(p)));
         let (w0, w1, whole) = shunt_window(net.d_window(p.edge()), p.dir(), leg, len);
         run.seg_off.push(s);
         // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
@@ -183,7 +180,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         let cap = net.v_cap(e).min(top);
         let mut lims = net.track_limits(e, net.track(net.d_track(p.edge())).key, cap);
         // (shunts turn within 440 m and stay at full speed, though they share the first pieces of a long stub turn)
-        let in_shunt = shunt_spans.iter().any(|&(k, m)| i >= k - m && i < k + m);
+        let in_shunt = shunt_spans.iter().any(|&(k, m, _)| i >= k - m && i < k + m);
         if !in_shunt {
             if let Some([a, b]) = net.wrong_slow(psegs[i]) {
                 lims = geom::cap_limits(&lims, &[(a, b, WRONG_WAY_V)]);

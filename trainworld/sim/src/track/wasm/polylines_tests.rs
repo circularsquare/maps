@@ -456,7 +456,8 @@ fn single_track_with_loops_joins_and_stands_on_its_rails() {
     assert_eq!(a.add_route(&ends(free(2000.0, 0.0), free(4000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
     let (w, j) = (node_near(&a, 1000.0, 0.0), node_near(&a, 2000.0, 0.0));
     let legs = [(1.0, WAY_AB), (-1.0, WAY_BA)].map(|(y, way)| {
-        a.set_route_join(&[1000.0, 2.0 * y, 2000.0, 4.0 * y]);
+        // (from the double, the track that runs its way: the one on the other side)
+        a.set_route_join(&[1000.0, -2.0 * y, 2000.0, 4.0 * y]);
         a.set_route_ways(&[way]);
         assert_eq!(a.add_route(&ends(at_node(&a, w), at_node(&a, j)), &[1500.0, 40.0 * y, 0.0, 0.0], 1, false), 0, "{}", a.issues());
         piece_near(&a, 1500.0, 40.0 * y)
