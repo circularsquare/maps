@@ -166,7 +166,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8203 [P2] {L:other-modes} {waits:1a cleared, in the next sim round; 1b waits for Anita's answer on tram stops} Each line stores its own mode
   - Context: 1b and later: lines store tram; waits for Anita's answer.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
-- T-8204 [P3] {L:other-modes} Drawing and sound read each line's stored mode (taking, 2026-12-30, agent t8204)
+- T-8204 [P3] {L:other-modes} Drawing and sound read each line's stored mode
   - Context: Trains drawn, held apart, heard and charted are told from buses, boats and cabins by a length number (under 1 is no train). A longer bus or shorter train would break it; none today. Also the tram speed hover, which calls raised street tram track ordinary tram track. Places 2 and 4 to 9, notes/mode-inferred-audit.md.
   - Goal: One stored mode per line reaches the map, sound and charts, and the length number means length only
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
@@ -218,7 +218,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:T-8204 (network.ts, rendererDraw.ts, trainSound.ts); plan 4 is checked} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} {waits:t8204 on master (network.ts, rendererDraw.ts, trainSound.ts); plan 4 is checked} Track across the 180th meridian
   - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Two landings, the map first (38 files), then ferries. Plan: notes/T-4248-plan-4.md. Trees t4248, stack90 and stack91 stay until both are on master.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
@@ -390,7 +390,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8429 [P3] {L:loading} One city's bad data no longer drops its neighbors' trips
   - Context: From T-8428's diagnosis: one market pack that doesn't fit refuses every pack sent with it, and a load sends them all together. MarketPacks::add checks each pack's own targets, so only the bad one is refused, by name. Plan: notes/T-8429-plan.md.
   - Goal: A pack that doesn't fit is refused alone and named; the others open
-- T-8433 [P2] {L:map-look} Buses still vanish beside a tram in the schematic (taking, 2026-12-30, agent t8433)
+- T-8433 [P2] {L:schematic} Buses still vanish beside a tram in the schematic (taking, 2026-12-30, agent t8433)
   - Context: 8800 on 12-30 (1ff998fca, has T-8421): hongkong-tram-bus-day3, Bus 1 shows from Jackson Rd east and is hidden under Line 1 from there to Bonham Strand; a stub starts from nowhere. With Redraw with buses it shows all the way. Pictures: scratch/looks130/4b-schematic-zoom.png, 4c-redraw-with-buses.png.
   - Goal: In the schematic no bus is hidden under a rail line it runs beside, on any held save with both
 
@@ -425,9 +425,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8432 [P2] {L:checks} A landing with an outdated save level is refused
   - Context: T-7193 waited while master's level went up: its LOCALS_OUT_LEVEL stayed 132, so today's saves would have skipped its sorting on load (caught by hand 12-30). T-4248's old tree had the same. finish runs the gates after the rebase, so a gate catches it.
   - Goal: gates.mjs refuses a tree whose new or changed *_LEVEL in save.rs isn't the tree's own level
-- T-8434 [P3] {L:workflow} A brief says the plan's own counts are allowed
+- T-8434 [P3] {L:workflow} A brief says the plan's own counts are allowed (taking, 2026-12-30, agent t8434)
   - Context: After T-8431: t8433 stopped too (12-30), over a node count its plan asks for, because the budget line says no other measuring. Four builders stopped on such a clash in one night, each costing a round.
   - Goal: A builder never stops because its plan asks for a count or test that the budget line doesn't mention
+- T-8435 [P3] {L:cleanup} Trip solves no longer split by origin share
+  - Context: Found 12-30 after T-8426: set_part is used by one test and its helper only, so the solve always takes all origins.
+  - Goal: The commute and everyday solves have no origin shares, and trip figures are the same to the byte
+- T-8436 [P3] {L:cleanup} One start and one finish for the three agent runners
+  - Context: gemini_agent.py, claude_agent.py and codex_agent.py each carry a copy; since 10-20, 11 of 15 commits to the Astra runner had to change all three.
+  - Goal: Opening and closing a run is written once for all three runners, and their tests pass unchanged
+- T-8437 [P4] {L:cleanup} Remove app exports that nothing reads
+  - Context: 18 exports in 16 files, about 85 lines, found by reading 12-30. pieceWordBefore looks unused but is live (clockWord.ts builds its name): it stays.
+  - Goal: The listed exports are gone and the typecheck and app tests pass
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
