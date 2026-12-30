@@ -37,13 +37,13 @@ import { answerAt } from "./clockFollowUpOrder";
 import { TRAITS } from "./editTraits";
 import { applyColours } from "./protocolState";
 import { keepDemandCosts, keepDemandFine } from "../game/inactiveCities";
-import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, snapshotUnchanged, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
+import { bookCharge, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, snapshotUnchanged, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
 import { apply, copyLineShape, cornersArr, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, paidFor, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_BOX_HEADER, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
-import { forget, game, mainState, planeToLocal, planStands, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
+import { forget, game, mainState, planeToLocal, planStands, previewMarkRows, redrawNetwork, restart, rowsCanGo, sendRows, sendState, takePlaces, takeTrafficWidths } from "./clockMain";
 import { whenPlaced, type PlacePass } from "./linePlaces";
 import { bookTrains, canSettle, gameNow, moneyState, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
 import { regionEntries } from "./ledgerStore";
@@ -54,7 +54,7 @@ import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, savedMark, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole } from "./clockPost";
 import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
-import { loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
+import { loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setThumbShade, slotSummary, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
 import { takeFeed } from "./clockWorked";
@@ -362,39 +362,8 @@ async function dispatch(msg: ToClock) {
       if (!msg.fresh && !msg.newSlot) await stampAll(null).catch(() => {}); // T-2037
       send({ kind: "loadStep", step: "reading the save" }); // i18n-ignore
       const stored = msg.fresh || msg.newSlot ? null : await readStored(saves.activeSlot);
-      if (!stored && saves.activeSlot) saves.unwritten = saves.activeSlot;
-      if (stored) heldFrom(stored); else heldNew();
-      if (msg.fresh || msg.newSlot) {
-        // T-728, T-731: the start menu's choice; a real network is written to its slot at once
-        if (msg.game?.real) {
-          try {
-            await newGame(msg.game);
-            saves.dirty = true;
-            void autosave();
-            return;
-          } catch (err) {
-            if (msg.newSlot) {
-              // T-3788: a start from the menu that fails leaves no empty slot behind: back to the start menu, as an open that failed
-              const panicked = isPanic(err) ? afterLoadPanic(err) : null;
-              letGoSlot();
-              send({ kind: "openFailed", from: "new", name: msg.newSlot, ...openFailReason(err, panicked, loadFailKey(String(err))) });
-              if (panicked === null) console.error("real network did not load:", err);
-              return;
-            }
-            if (isPanic(err)) {
-              const why = afterLoadPanic(err);
-              if (!cs.api) throw err; // out of memory: no empty game goes on in its place
-              send({ kind: "loaded", from: "new", clock: START_CLOCK, error: SAVE_PANIC, why, game });
-            } else send({ kind: "loaded", from: "new", clock: START_CLOCK, error: (console.error("real network did not load:", err), loadFailKey(String(err))), game });
-          }
-        }
-        const empty = msg.game && { ...msg.game, real: undefined };
-        // a start on another clock than New York's starts again at its own morning
-        if (startClock(empty) !== START_CLOCK) { await newGame(empty); return; }
-        setNewGame(empty);
-        cs.api!.set_right_hand(empty?.rightHand ?? true);
-      }
       if (stored) {
+        heldFrom(stored);
         try {
           const converted = await loadGame(stored.bytes, "autosave");
           if (converted && saves.activeLease) { saves.dirty = true; await autosave(); }
@@ -417,11 +386,33 @@ async function dispatch(msg: ToClock) {
           return;
         }
       }
-      keep();
-      sendOpened();
-      sendHome();
-      sendState();
-      send({ kind: "snapshot", snapshot: buildSnapshot(), why: "start" });
+      if (saves.activeSlot) saves.unwritten = saves.activeSlot;
+      heldNew();
+      // T-728, T-731: the start menu's choice; a real network is written to its slot at once
+      if (msg.game?.real) {
+        try {
+          await newGame(msg.game);
+          saves.dirty = true;
+          void autosave();
+          return;
+        } catch (err) {
+          if (msg.newSlot) {
+            // T-3788: a start from the menu that fails leaves no empty slot behind: back to the start menu, as an open that failed
+            const panicked = isPanic(err) ? afterLoadPanic(err) : null;
+            letGoSlot();
+            send({ kind: "openFailed", from: "new", name: msg.newSlot, ...openFailReason(err, panicked, loadFailKey(String(err))) });
+            if (panicked === null) console.error("real network did not load:", err);
+            return;
+          }
+          if (isPanic(err)) {
+            const why = afterLoadPanic(err);
+            if (!cs.api) throw err; // out of memory: no empty game goes on in its place
+            send({ kind: "loaded", from: "new", clock: START_CLOCK, error: SAVE_PANIC, why, game });
+          } else send({ kind: "loaded", from: "new", clock: START_CLOCK, error: (console.error("real network did not load:", err), loadFailKey(String(err))), game });
+        }
+      }
+      const empty = msg.game && { ...msg.game, real: undefined };
+      await newGame(empty);
     })().then(() => send({ kind: "openEnded" }), (err) => {
       // T-2703: a start that failed writes no slot
       const slot = saves.activeSlot;
