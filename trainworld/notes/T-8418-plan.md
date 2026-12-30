@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-30 10:23 (orchestrator, to t8418):** Good, the plan stands. The oval fixture: a tenth of a second is needlessly fine. Use extra in [-60.0, 60.0] and let the premise hold within 20 seconds: just under and just over an hour is what it has to show. Expected results stay. Then finish as planned: the module's tests, WASM, edit-work typical, then big, each with its own claim. An Opus review of the code runs now and comes to you as a message.
 
+**Call made mid-build, 12-30 10:25 (orchestrator, answering t8418's question 1):** Finish the focused test, then report 'Code written' with its result and stop: a tree is rebased by the orchestrator between two runs, never under a running worker. I rebase it and resume you for the module tests, WASM and edit-work, with the review's points if there are any. Question: "Master has newer sim and app changes since t8418 branched at 5c54ad90e. edit-work requires rebase and matching WASM. agent-tree.mjs rebase commits WIP and workers must not commit. Can you rebase t8418 for me after the focused test or tell me how to proceed? I recommend an orchestrator rebase before the module tests and WASM. The only pending process is the focused Rust test."
+
 **What happens.** The click asks which lines change (`trackWays` / `oneWays`), then the edit searches again. On player-big, before T-8370: 5 s for the question, 12 to 55 s for the edit.
 **Cause.** The click turns the whole stretch between two junctions one way. The return must serve the stops there against the only way left, so it runs a whole lap of the network per stop: line 35 goes from 970 to 15,385 km. Each lap floods the network again, and the edit then works out the timetable of a line that long.
 
