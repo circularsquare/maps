@@ -204,7 +204,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} {waits:the track lead's call: may a line reach a passing track over a crossover; and HSR5 at Banha} Where both stop, the slower line takes the passing track
+- T-7193 [P2] {L:passing-tracks} {waits:its two last faults, with its builder; then player-big and the held saves again} Where both stop, the slower line takes the passing track (taking, 2026-12-30, agent t7193)
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -323,7 +323,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} {waits:part 2 with its builder, by the design round of 12-30} Planned moves of track draw lines and stations there too (taking, 2026-12-30, agent t8183b)
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:part 2 is built: its third review and its Rust tests} Planned moves of track draw lines and stations there too
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
@@ -381,7 +381,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8334 [P2] {L:edit-speed} {waits:Anita's next recording on 8800, behind:question blueprintQuote} The blueprint's price never holds up the next click
   - Context: On master. Left: the orchestrator's count on Anita's recorded clicks, whether about half of the edit waiting is gone.
   - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
-- T-8346 [P3] {L:achievements} {waits:three small points of its review with its builder; goes in after T-8250} Pale medals for achievements from your other games (taking, 2026-12-30, agent t8346)
+- T-8346 [P3] {L:achievements} {waits:cleared; goes in after T-8250 and T-8392, with its save checks and pictures} Pale medals for achievements from your other games
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Each save's entry in the saves list carries its achievements and goals. Copies, modded games and sandboxes don't count.
   - Goal: An achievement earned in another game shows a pale medal here, with that game's name on hover
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
@@ -477,7 +477,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8407 [P3] {L:checks} Repair standing check smoke.mjs
+- T-8407 [P3] {L:checks} {waits:being mended in the next app round: 15 old translations of the water message} Repair standing check smoke.mjs
   - Context: smoke.mjs failed on 72b8bf617ee277bad0216f675a1b87979cd645c4, last passed 00136097761636253074f2613ae18aefcd5270ce. Log artifacts/trainworld/standing/2026-12-30T06-19-32-743Z/smoke.mjs.retry.log chrome at close: 10 processes, affinity 0xFFFC PASS real nyc start SMOKE FAILED: 1 of 35 checks, 559 s
   - Goal: The check passes on master or is deleted if nothing needs it.
 
