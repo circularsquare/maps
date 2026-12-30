@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "t8183b-1",
+      "text": "Lines and stations planned on track you moved now show where they will be built.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8183",
+      "by": "t8183b",
+      "at": "2026-12-30T05:21:46Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c227",
       "text": "joined stations show each station's platforms",
       "edited": null,

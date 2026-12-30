@@ -1241,8 +1241,8 @@ the schematic. Drawings cost nothing and have no effect on service. [T-3654]
 
 ## Picking
 
-Track not built yet that a pending move bends is drawn, marked and picked only at its planned place (T-7546,
-`workers/clockMain.ts` `readPlan`); constructed track at both, the planned one in blueprint blue.
+Track, lines and stations waiting for Construct are drawn, marked and picked only at their planned places (T-8183,
+`workers/clockMain.ts` `readPlan`); constructed track and stations at both, the planned ones in blueprint blue. Running lines stay where trains run.
 Clicks reach only what is drawn on top [T-486]: a click never acts on something drawn beneath
 another clickable thing. Picking follows drawing order [`map/pick.ts`, `main.ts` `selectAt`], top
 first: editing handles (a selected stretch's corner squares, which take their own presses, and the

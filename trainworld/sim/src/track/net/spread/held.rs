@@ -52,6 +52,7 @@ impl HeldGroup {
 }
 
 /// Curves Construct lays again after every group's turn.
+#[derive(Clone)]
 struct Again {
     stations: Vec<u32>,
     pushes: Option<Vec<Push>>,
@@ -89,10 +90,18 @@ pub struct HeldSpreads {
     layouts: RefCell<Option<Layouts>>,
 }
 
+impl Clone for HeldSpreads {
+    fn clone(&self) -> Self {
+        Self { groups: self.groups.clone(), again: self.again.clone(), moved: self.moved.clone(), layouts: RefCell::default() }
+    }
+}
+
 /// What a refresh moved in Construct's layout.
 #[derive(Default)]
 pub(crate) struct HeldMoved {
     pub(crate) pieces: Vec<u32>,
+    /// A move preview can change where lines end without moving their rails.
+    pub(crate) rails: Vec<u32>,
     pub(crate) nodes: Vec<u32>,
 }
 
@@ -119,6 +128,29 @@ fn taken<K: Ord, V>(from: &mut BTreeMap<K, V>, pick: impl Fn(&V) -> bool) -> BTr
 }
 
 impl Network {
+    pub(crate) fn with_refreshed_held<T>(&mut self, mut rails: Vec<u32>, mut hosts: Vec<u32>, nodes: &[u32], mut before: BTreeSet<u32>, read: impl FnOnce(&Network, &HeldMoved) -> T) -> T {
+        struct Restore<'a>(&'a mut Network, HeldSpreads);
+        impl Drop for Restore<'_> {
+            fn drop(&mut self) { std::mem::swap(&mut self.0.held, &mut self.1); }
+        }
+        // A local refresh needs the pushes outside its reach. Keep today's cached layouts out of the trial.
+        let trial = self.held.clone();
+        let saved = std::mem::replace(&mut self.held, trial);
+        let guard = Restore(self, saved);
+        hosts.extend_from_slice(&rails);
+        let moved = guard.0.refresh_held(&hosts, nodes);
+        hosts.extend_from_slice(&moved.pieces);
+        rails.extend(moved.pieces);
+        for set in [&mut rails, &mut hosts] {
+            set.sort_unstable();
+            set.dedup();
+        }
+        guard.0.in_construct_layout(|net| {
+            before.extend(net.stations_about(&hosts));
+            read(net, &HeldMoved { pieces: hosts, rails, nodes: before.into_iter().collect() })
+        })
+    }
+
     /// Whether Construct's layout differs from today's.
     pub(crate) fn construct_moves(&self) -> bool {
         !self.held.moved.is_empty()
@@ -249,6 +281,14 @@ impl Network {
         Reads { pieces: near, stations: stations.into_iter().map(|n| self.spread_node(n)).collect() }
     }
 
+    fn stop_nodes_of(&self, n: u32) -> Vec<u32> {
+        self.station_of(n).map_or_else(|| vec![n], |s| self.station_nodes(s).to_vec())
+    }
+
+    pub(crate) fn stations_about(&self, pieces: &[u32]) -> BTreeSet<u32> {
+        self.about(pieces).stations.into_iter().flat_map(|n| self.stop_nodes_of(n)).collect()
+    }
+
     /// When Construct lays the group of `held`, solving it from that station.
     pub(super) fn first_of(&self, held: impl Iterator<Item = u32>) -> Option<When> {
         held.map(|m| Turns::order(self.station_built(m), m)).min()
@@ -302,7 +342,7 @@ impl Network {
             was.extend(grown);
             let laid = || active.iter().copied().filter(|&m| self.is_held(m));
             let when = self.first_of(laid()).unwrap();
-            let moves = laid().flat_map(|m| self.station_of(m).map_or_else(|| vec![m], |s| self.station_nodes(s).to_vec()))
+            let moves = laid().flat_map(|m| self.stop_nodes_of(m))
                 .flat_map(|m| self.covered_shift_ends(m, true).moves).collect();
             asked.insert(when, HeldGroup { active, off, covers: LaidEnds { moves, ..LaidEnds::default() }, ..HeldGroup::default() });
         }
@@ -408,8 +448,8 @@ impl Network {
         let mut stations: BTreeSet<u32> = self.about(&pieces).stations.into_iter()
             .filter(|&n| !self.is_laid(Shown::Station(n)) || self.station_faces_any(n, face_blueprint)).collect();
         stations.extend(diff.iter().flat_map(|m| m.stations.iter().copied()));
-        let nodes = stations.into_iter().flat_map(|n| self.station_of(n).map_or_else(|| vec![n], |s| self.station_nodes(s).to_vec())).collect();
-        HeldMoved { pieces, nodes }
+        let nodes = stations.into_iter().flat_map(|n| self.stop_nodes_of(n)).collect();
+        HeldMoved { pieces, nodes, ..Default::default() }
     }
 
     /// Where another group's solve can read `g`.

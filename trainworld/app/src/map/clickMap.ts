@@ -17,7 +17,7 @@ import { carryEdgeGrid, edgeGridOf } from "./snapIndex";
 import { patchEdges, pendingPatches, pendingRows } from "../game/pending";
 import { noteSide } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
-import { notePlanned, patchRows, toWorld } from "../workers/clockSnapshot";
+import { patchRows, toWorld } from "../workers/clockSnapshot";
 import { applyLinePatch } from "../workers/clockPatchLines";
 import type { ClockState, MapPatch } from "../workers/protocol";
 import { live } from "./live";
@@ -70,7 +70,6 @@ function buildWorld(from: WorldView, base: ClockState, rows: ReturnType<typeof p
   // Tool caches distinguish successive edits between the worker's whole-number versions.
   const state = { ...base, edges, nodes, lines, movePlanRows, heldPatch, version: base.version + rows.length / 1000 };
   const view = toWorld(state, false, ids);
-  notePlanned(ids.nodes, from, view);
   noteSide(from, view, ids);
   cached = { rows, state, view };
   return view;

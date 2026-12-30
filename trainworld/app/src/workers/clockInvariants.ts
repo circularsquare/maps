@@ -6,7 +6,7 @@
 import type { InvariantBreak } from "./protocolState";
 import { cs, lappedAsync, send } from "./clockState";
 import { drawnJoinBreaks } from "../map/drawnJoins";
-import { drawnLines, game, keptLineRails, stateRows } from "./clockMain";
+import { drawnLines, game, keptLineRails, plannedLines, stateRows } from "./clockMain";
 import { followUp } from "./clockFollowUp";
 import { isPanic, MODEL_RESTORED, panicState, quiet, recover } from "./clockPanic";
 import { placesFinal } from "./linePlaces";
@@ -46,7 +46,9 @@ function checkDrawn(model: NonNullable<typeof cs.api>, ids: Uint32Array, kept: R
     const { rails, entries } = drawnLines();
     // Until their places are in, lines are drawn on their own tracks, with gaps the layout closes.
     if (joinsRead) for (const b of drawnJoinBreaks(rails, entries, ids)) breaks.push(b);
-    for (const line of linesDiffer(kept, linesById(fresh), ids)) {
+    const expected = linesById(fresh);
+    for (const [id, rows] of plannedLines) expected.set(id, rows);
+    for (const line of linesDiffer(kept, expected, ids)) {
       breaks.push({ inv: "I5", line, node: null, cause: "kept rows out of date", detail: "kept drawn rows differ from the sim's" }); // i18n-ignore: dev only
     }
   }

@@ -174,8 +174,240 @@ fn planned_joint(a: &mut TrackApi, j: u32, branch: u32) -> (f64, f64, [f64; 2]) 
     .unwrap()
 }
 
+fn pic_rows(a: &TrackApi, st: u32) -> (f64, Vec<(u8, Option<u32>)>) {
+    let v = a.station_picture(st);
+    let right = v[0];
+    let mut out = vec![];
+    let mut k = 2;
+    for _ in 0..v[1] as usize {
+        let (stop, nrows) = (v[k], v[k + 4] as usize);
+        k += 5;
+        for _ in 0..nrows {
+            if stop == f64::from(st) {
+                out.push((v[k + 1] as u8, (v[k + 3] >= 0.0).then_some(v[k + 3] as u32)));
+            }
+            k += super::platpic::PICTURE_ROW + v[k + 7] as usize;
+        }
+    }
+    (right, out)
+}
+
+fn waiting_move_rows(a: &mut TrackApi) -> (BTreeMap<u32, Vec<f64>>, Vec<f64>, BTreeSet<u32>) {
+    use super::polylines::RAIL_STRIDE;
+    fn take_box(rows: &[f64], mut k: usize, frames: &mut BTreeMap<u32, Vec<f64>>) -> usize {
+        let start = k;
+        let anchor = rows[k] != 0.0;
+        let id = k + 4 + rows[k + 1] as usize;
+        k = id + 3 + if anchor { 2 } else { 0 };
+        k += 6 + rows[k + 5] as usize;
+        if anchor { k += 1 + rows[k] as usize; }
+        assert!(frames.insert(rows[id] as u32, rows[start..k].to_vec()).is_none());
+        k
+    }
+    let rows = a.move_plan_rows();
+    let mut k = 4;
+    for _ in 0..rows[1] as usize {
+        let n = rows[k + 5] as usize;
+        k += 6 + n * 3 + n.saturating_sub(1);
+    }
+    let mut frames = BTreeMap::new();
+    for _ in 0..(rows[2] + rows[3]) as usize {
+        k = take_box(&rows, k, &mut frames);
+    }
+    let rails = rows[k + 2..][..rows[k + 1] as usize * RAIL_STRIDE].chunks_exact(RAIL_STRIDE).map(|r| r[0] as u32).collect();
+    k += 1 + rows[k] as usize;
+    let end = k + 1 + rows[k] as usize;
+    let lines = rows[k + 1..end].to_vec();
+    k = end;
+    while k < rows.len() {
+        k = take_box(&rows, k, &mut frames);
+    }
+    assert_eq!(k, rows.len());
+    (frames, lines, rails)
+}
+
+fn waiting_branch_drawing() {
+    use super::test_util::{at_node, ends, node_near, scenes::station_named};
+    let (mut a, main, west, _, running) = built_straight_line();
+    let extend = |a: &mut TrackApi, from, to, name: &str| {
+        let j = node_near(a, from, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(a, j), free(to, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, e, (from + to) / 2.0, 0.0, 200, name.into()), 0, "{}", a.issues());
+        station_named(a, name)
+    };
+    let near = extend(&mut a, 4000.0, 7000.0, "Near");
+    let far = extend(&mut a, 7000.0, 10000.0, "Far");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let start = extend(&mut a, 0.0, -3000.0, "Branch");
+    for st in [near, far] {
+        let (right, rows) = pic_rows(&a, st);
+        assert_eq!(a.set_platform_edges(st, rows[0].1.unwrap(), right, 1, 1), 0, "{}", a.issues());
+        assert!(a.w.net.station_built(st) && a.w.net.station_planned(st));
+    }
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &[start, far], 4, 2, 0, 6, 0, "Branch".into()), 0, "{}", a.issues());
+    let live = a.line_polylines_of(&[running]);
+    let joint = a.w.net.edge_a[main as usize];
+    assert_eq!(a.move_node(joint, 0.0, 200.0), 0, "{}", a.issues());
+    assert_eq!(a.line_polylines_of(&[running]), live);
+    let hover = a.click_path(line, west);
+    assert!(hover[4 + hover[3] as usize] > 0.0, "{hover:?}");
+    assert_eq!(a.toggle_stop(line, west), 0, "{}", a.issues());
+    let (frames, rows, _) = waiting_move_rows(&mut a);
+    assert!(rows[0] > 0.0);
+    assert_eq!(&hover[4 + hover[3] as usize..], rows.as_slice());
+    assert_eq!(a.discard_move_plan(), 0, "{}", a.issues());
+    assert!(a.move_plan_rows().is_empty());
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_constructed_box(&a, start, &frames[&start]);
+    assert_constructed_points(&a, line, &rows);
+}
+
+fn assert_constructed_box(a: &TrackApi, station: u32, frame: &[f64]) {
+    let built = a.planned_platform_box(station);
+    let root = 5 + built[1] as usize;
+    assert_eq!(frame.len(), built.len());
+    for (i, (&x, &y)) in frame.iter().zip(&built).enumerate() {
+        assert!(i == root || x.to_bits() == y.to_bits() || (x - y).abs() <= 0.001, "box {i}: {x} vs {y}");
+    }
+}
+
+fn assert_constructed_points(a: &TrackApi, line: u32, rows: &[f64]) {
+    use super::polylines::{LINE_PT_STRIDE, LINE_STRIDE, LINE_STROKE};
+    // E19 can combine two strokes after Construct. Compare every point of the underlying runs.
+    let points = |buf: &[f64]| {
+        let base = 1 + buf[0] as usize * LINE_STRIDE;
+        let mut pts = vec![];
+        for row in buf[1..base].chunks_exact(LINE_STRIDE).filter(|r| r[8] as u32 & LINE_STROKE == 0) {
+            assert_eq!(row[0] as u32, line);
+            let first = base + row[LINE_STRIDE - 2] as usize * LINE_PT_STRIDE;
+            pts.extend(buf[first..].chunks_exact(LINE_PT_STRIDE).take(row[LINE_STRIDE - 1] as usize).map(|p| [p[0], p[1]]));
+        }
+        pts
+    };
+    let planned = points(rows);
+    let built = points(&a.line_polylines_of(&[line]));
+    assert!(!planned.is_empty());
+    assert_eq!(planned.len(), built.len());
+    for (p, q) in planned.iter().zip(built) {
+        assert!((p[0] - q[0]).hypot(p[1] - q[1]) / a.w.net.k_at(q[1]) <= 0.001, "{p:?} vs {q:?}");
+    }
+}
+
+fn waiting_line_beside_move(joined: bool, built: bool) {
+    use super::test_util::{ends, scenes::{station_named, TEMPLATE_ISLAND}};
+    let (mut a, main, _, _, _) = built_straight_line();
+    let y = 8.0 * a.w.net.k_at(0.0);
+    assert_eq!(a.add_route(&ends(free(0.0, y), free(4000.0, y)), &[], 2, false), 0, "{}", a.issues());
+    let beside = a.route_pieces[0];
+    assert_eq!(a.set_tracks_way(&[beside, beside], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    // At +40 m the join faces Mid away from Isle, so Isle can make room entirely on its far side.
+    let third_y = -40.0 * a.w.net.k_at(0.0);
+    let third = joined.then(|| {
+        assert_eq!(a.add_route(&ends(free(0.0, third_y), free(4000.0, third_y)), &[], 2, false), 0, "{}", a.issues());
+        a.route_pieces[0]
+    });
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let [left, mid, right] = [(300.0, "Left"), (2000.0, "Mid"), (3700.0, "Right")].map(|(x, name)| {
+        assert_eq!(a.add_station(2, beside, x, y, 120, name.into()), 0, "{}", a.issues());
+        station_named(&a, name)
+    });
+    let other = third.map(|e| {
+        assert_eq!(a.add_station(2, e, 2000.0, third_y, 120, "Other".into()), 0, "{}", a.issues());
+        let other = station_named(&a, "Other");
+        assert_eq!(a.join_station(other, mid), 0, "{}", a.issues());
+        other
+    });
+    if built {
+        assert_eq!(a.construct(&[], &[mid]), 0, "{}", a.issues());
+        let (right, rows) = pic_rows(&a, mid);
+        assert_eq!(a.set_platform_edges(mid, rows[0].1.unwrap(), right, 1, 1), 0, "{}", a.issues());
+        assert!(a.w.net.station_built(mid) && a.w.net.station_planned(mid));
+    }
+    assert_eq!(a.add_station_as(3, main, 2000.0, 0.0, 200, "Isle".into(), TEMPLATE_ISLAND, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    let bits = |rows: Vec<f64>| rows.into_iter().map(f64::to_bits).collect::<Vec<_>>();
+    let offsets = |n: &Network| n.edge_recs[beside as usize].recs().iter()
+        .map(|r| n.track_off_at(beside, r.key, 2000.0).own_line_m()).collect::<Vec<_>>();
+    let was = a.w.net.in_construct_layout(offsets);
+    let old_box = bits(a.planned_platform_box(mid));
+    let before = a.held_rails_rows(&[], &[]);
+    assert_eq!(a.set_edge_pis(main, &[2000.0, -100.0, 0.0]), 0, "{}", a.issues());
+    assert!(!a.w.net.move_plan.touches_edge(&a.w.net, beside));
+    let next = a.in_move_layout(|n, _| offsets(n)).unwrap();
+    assert_ne!(was, next, "the move must change the rails at Mid: joined={joined}, built={built}");
+    let moved = bits(a.move_plan_rows());
+    assert_eq!(a.undo(), 0);
+    assert!(a.move_plan_rows().is_empty());
+    assert!(a.held_rails_rows(&[], &[]).iter().map(|x| x.to_bits()).eq(before.iter().map(|x| x.to_bits())));
+    assert_eq!(a.redo(), 0);
+    assert_eq!(bits(a.move_plan_rows()), moved);
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &[left, right], 4, 2, 0, 6, 0, "Beside".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.line_constructed(line));
+    assert!(!a.w.net.line_path(line).is_empty());
+    assert!(a.w.net.line_path(line).iter().all(|&p| path_edge(p) == beside));
+    let hover = a.click_path(line, mid);
+    assert!(hover[4 + hover[3] as usize] > 0.0, "{hover:?}");
+    assert_eq!(a.toggle_stop(line, mid), 0, "{}", a.issues());
+    let (frames, rows, _) = waiting_move_rows(&mut a);
+    assert_ne!(bits(frames[&mid].clone()), old_box);
+    assert!(rows[0] > 0.0);
+    assert_eq!(&hover[4 + hover[3] as usize..], rows.as_slice());
+    assert_ne!(a.line_polylines_of(&[line]), rows);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_constructed_points(&a, line, &rows);
+    assert_constructed_box(&a, mid, &frames[&mid]);
+    if let Some(n) = other { assert_constructed_box(&a, n, &frames[&n]); }
+}
+
+fn waiting_line_to_sliding_station() {
+    use super::test_util::scenes::station_named;
+    let (mut a, main, _, east, _) = built_straight_line();
+    assert_eq!(a.add_station(2, main, 1400.0, 0.0, 120, "Start".into()), 0, "{}", a.issues());
+    let start = station_named(&a, "Start");
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &[start, east], 4, 2, 0, 6, 0, "Slide".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.line_constructed(line));
+    let before = a.line_polylines_of(&[line]);
+    assert_eq!(a.move_node(east, 3200.0, 0.0), 0, "{}", a.issues());
+    assert!(a.w.net.move_plan.edges.is_empty() && a.w.net.move_plan.anchors.contains_key(&east));
+    let (_, rows, rails) = waiting_move_rows(&mut a);
+    assert!(rails.is_empty(), "sliding the station painted track {rails:?}");
+    assert!(rows[0] > 0.0);
+    assert_ne!(rows, before);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_constructed_points(&a, line, &rows);
+}
+
+fn waiting_platform_gains_neighbour() {
+    use super::test_util::{ends, scenes::station_named};
+    let (mut a, main, ..) = built_straight_line();
+    let k = a.w.net.k_at(0.0);
+    let y = 40.0 * k;
+    assert_eq!(a.add_route(&ends(free(0.0, y), free(4000.0, y)), &[], 2, false), 0, "{}", a.issues());
+    let beside = a.route_pieces[0];
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, beside, 2000.0, y, 120, "Mid".into()), 0, "{}", a.issues());
+    let mid = station_named(&a, "Mid");
+    assert_eq!(a.w.net.station_beside(mid), [None, None]);
+    assert_eq!(a.set_edge_pis(main, &[2000.0, 28.0 * k, 0.0]), 0, "{}", a.issues());
+    let (frames, _, _) = waiting_move_rows(&mut a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.net.station_beside(mid).iter().any(Option::is_some));
+    assert_constructed_box(&a, mid, &frames[&mid]);
+}
+
 #[test]
 fn t7546_a_branch_follows_its_moved_track() {
+    waiting_line_to_sliding_station();
+    waiting_platform_gains_neighbour();
+    waiting_branch_drawing();
+    waiting_line_beside_move(false, false);
+    waiting_line_beside_move(true, false);
+    waiting_line_beside_move(false, true);
     use crate::track::{frame::FrameKind, geom, heights, save};
     let (mut a, e, _, _, l) = built_straight_line();
     assert_eq!(a.set_edge_pis(e, &[2000.0, 400.0, 0.0]), 0, "{}", a.issues());
@@ -603,6 +835,7 @@ fn t7546_a_dragged_joint_follows_a_cut_of_its_track() {
         };
         let ((j, x), (_, y)) = (branch(&mut a, from, 1500.0), branch(&mut a, 2000.0, -1500.0));
         assert_eq!(a.move_node(j, from + 150.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(waiting_move_rows(&mut a).2, BTreeSet::from([x]), "only the branch moves");
         let was = (planned_joint(&mut a, j, x).2, planned_spot(&mut a, x, 700.0, 0.0));
         assert_eq!(a.construct(&[y], &[]), 0, "{}", a.issues());
         assert!(a.w.net.edge_built[y as usize] && a.w.net.edge_len[e as usize] < 2001.0, "built, and the track is cut");
@@ -877,6 +1110,15 @@ fn t7230_held_rails_rows_are_constructs_rails() {
         (full, out)
     };
 
+    assert_eq!(a.set_edge_pis(e, &[1500.0, 100.0, 0.0]), 0, "{}", a.issues());
+    let save = a.save();
+    let held = |a: &TrackApi| a.held_rails_rows(&[], &[]).into_iter().map(f64::to_bits).collect::<Vec<_>>();
+    let before = held(&a);
+    assert!(!a.move_plan_rows().is_empty());
+    assert_eq!(a.save(), save);
+    assert_eq!(held(&a), before);
+    assert_eq!(a.undo(), 0);
+
     let rails_before = snapshot_rails(&a.w.net, 2.0);
     let (full_node, by_node) = parse(&a.held_rails_rows(&[], &[av]));
     let (full_edge, by_edge) = parse(&a.held_rails_rows(&[e], &[]));
@@ -1016,23 +1258,6 @@ fn t7230_held_rails_rows_are_constructs_rails() {
     }
 
     // T-7249: built station with held changes (add a side, add a platform, and a change that moves nothing).
-    let pic_rows = |a: &TrackApi, st: u32| -> (f64, Vec<(u8, Option<u32>)>) {
-        let v = a.station_picture(st);
-        let right = v[0];
-        let mut out = vec![];
-        let mut k = 2;
-        for _ in 0..v[1] as usize {
-            let (stop, nrows) = (v[k], v[k + 4] as usize);
-            k += 5;
-            for _ in 0..nrows {
-                if stop == f64::from(st) {
-                    out.push((v[k + 1] as u8, (v[k + 3] >= 0.0).then_some(v[k + 3] as u32)));
-                }
-                k += super::platpic::PICTURE_ROW + v[k + 7] as usize;
-            }
-        }
-        (right, out)
-    };
     let assert_matches_construct = |label: &str, a: &mut TrackApi, st: u32, piece: u32| {
         assert!(a.w.net.station_built(st) && a.w.net.station_planned(st), "{label}: expected built held station");
         let before = snapshot_rails(&a.w.net, 2.0);

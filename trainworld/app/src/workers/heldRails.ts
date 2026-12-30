@@ -11,8 +11,23 @@ export function heldFrame(box: HeldBox) {
   return { slotOffs: box.slotOffs, faces: box.faces, beside: box.beside, ...way };
 }
 
+const placed = new WeakMap<ClockNode, { box: HeldBox; row: ClockNode }>();
+export function nodeAsPlanned(n: ClockNode, box: HeldBox | undefined, lngLat: (x: number, y: number) => [number, number]): ClockNode {
+  if (!box || (n.platform > 0 ? n.stationBuilt && !n.plannedFrame : n.builtPorts > 0)) return n;
+  let at = placed.get(n);
+  if (at?.box !== box) {
+    const { x, y, level, heading } = box, [lng, lat] = lngLat(x, y);
+    const position = { x, y, lng, lat, heading };
+    const row = n.stationBuilt
+      ? { ...n, plannedFrame: { ...heldFrame(box), at: position } }
+      : { ...n, ...position, level, ...(n.platform > 0 ? { line: undefined, lineOffs: undefined, ...heldFrame(box) } : {}), ...("mid" in box ? { anchorM: box.mid } : {}) };
+    placed.set(n, at = { box, row });
+  }
+  return at.row;
+}
+
 /** New platforms have their own drawing. Compare only the station spanning the already laid slots. */
-export function boxChanges(n: ClockNode, box: HeldBox): boolean {
+export function boxChanges(n: Pick<ClockNode, "x" | "y" | "lat" | "slots" | "slotOffs" | "faces" | "beside" | "lineOffs" | "kind" | "brtStation"> & { line?: ArrayLike<number> }, box: HeldBox): boolean {
   const k = mercK(box.y);
   const moved = (a: number, b: number) => Math.abs(a - b) > LAYOUT_EPS_M;
   if (Math.hypot(n.x - box.x, n.y - box.y) > k * LAYOUT_EPS_M) return true;

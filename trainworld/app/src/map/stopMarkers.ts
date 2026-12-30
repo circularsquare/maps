@@ -37,7 +37,8 @@ import { lineDrawnReversed } from "../game/northUp";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
 import { CHEV_PX_PER_UNIT, headingChevron, setTurnSign } from "./trackTagRows";
-import { slotLines } from "./trackStrokes";
+import { nearestPoint, slotLines } from "./trackStrokes";
+import { plannedRails } from "./movePlan";
 import { edgeOff, hidden, slotHidden } from "./visibility";
 import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
@@ -766,6 +767,8 @@ export class StopMarkers {
    * (`anchor` / `slotsOn`, `placeSlots`), as its box is spanned (`stationSpans`). */
   private platAnchors(
     n: NonNullable<Overlay["renderer"]["net"]>,
+    id: string,
+    node: TrackNode | undefined,
     e: TrackEdge | undefined,
     i: number,
     plats: readonly Plat[],
@@ -775,6 +778,7 @@ export class StopMarkers {
     const pts = n.edgePts.get(e.id);
     if (!pts || pts.length < 6) return undefined;
     const lines = slotLines(pts, e);
+    const w = world.peek(), plan = w && plannedRails(w).get(e.id);
     const at = fractionAlong(pts, n.stations[i * 3], n.stations[i * 3 + 1]);
     // (a node station's box runs from its track end along a way: the buttons sit along its axis at its middle)
     const mx = n.stationShape?.[i * 4] ?? 0, my = n.stationShape?.[i * 4 + 1] ?? 0;
@@ -784,7 +788,8 @@ export class StopMarkers {
     for (const p of plats) {
       const slot = places.get(p.place);
       if (p.place === 255 || slot === undefined || slot >= lines.length) continue;
-      const [lx, ly] = pointAlong(lines[slot], at);
+      const rail = plan && this.planned(id, node, e, slot) && plan.tracks[plan.order[slot]];
+      const [lx, ly] = rail ? nearestPoint(rail, n.stations[i * 3], n.stations[i * 3 + 1]) : pointAlong(lines[slot], at);
       out.set(p, this.overlay.toScreen(lx + ax * k, ly + ay * k));
     }
     return out.size ? out : undefined;
@@ -878,7 +883,7 @@ export class StopMarkers {
         const axisRad = ((ref.side === 1 ? refDeg - 180 : refDeg) * Math.PI) / 180;
         const node = w?.nodes.get(Number(id)), places = platformSlots(node);
         const edge = this.stationEdge(node);
-        const anchors = this.platAnchors(n, edge, i, plats, places);
+        const anchors = this.platAnchors(n, id, node, edge, i, plats, places);
         const lengthM = n.stationLength?.[i] ?? 200;
         const lv = this.stations.get(id)?.level ?? 0;
         const items = stationCircles(id, lv, plats, x, y, axisRad, lengthM, mPerPx, platD, anchors, this.stationTracks(id));

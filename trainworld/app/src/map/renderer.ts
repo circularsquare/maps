@@ -273,7 +273,11 @@ export class NetworkRenderer {
    * when all are plain: picking reaches across wide lines (T-227) */
   lineWidths: Float32Array | null = null;
   /** the network has blueprint track: it and its lines are drawn after the rest (T-695) */
-  hasBlueprint = false;
+  get hasBlueprint() {
+    const t = this.net?.track;
+    // Blueprint track sorts last. A move on built track has its own buffer.
+    return !!this.movePlan || (!!t?.count && (t.flags[t.count - 1] & F_BLUEPRINT) !== 0);
+  }
   hasRoads = false;
   /** ST_ROOM if some box draws a waiting room (T-1416), drawn in a station draw of its own */
   annexes = 0;
@@ -809,9 +813,7 @@ export class NetworkRenderer {
     }
     // (the picture changed, whatever was uploaded)
     this.uploads++;
-    // blueprint track sorts last (network.ts)
-    this.hasBlueprint = n.track.count > 0 && (n.track.flags[n.track.count - 1] & F_BLUEPRINT) !== 0;
-    // and built busways first
+    // Built busways sort first.
     this.hasRoads = n.track.count > 0 && (n.track.flags[0] & (F_LOOK | F_BLUEPRINT)) === BUSWAY_LOOK;
     this.annexes = 0;
     for (let i = 0; i < n.stationCount; i++) this.annexes |= n.stations[i * 3 + 2] & ST_ROOM;
