@@ -23,7 +23,7 @@ import { PICK_COL, PICK_HDR, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "..
 import { kAtY, mercToLocal, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
 import { drawnEach, oneBox, standardLayout, stationSpans } from "./trackStrokes";
-import { type TrackEdge, type TrackNode } from "../game/types";
+import { type TrackEdge, type TrackNode, type WorldView } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { boxKind, spanFlags, ST_CABLE, ST_TRAM, stationLook, boxLineShape, PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, runFaces, shapeFromPoints, shiftedPlatform, islandOutline, spanBox, spanForRun, spanLine, stationPath, stationShape, waysThrough, worldLineToLocal, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
@@ -726,14 +726,17 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
 /** How far from its spot a station placed on an edge may be found on the tools' map, m */
 const PLACED_NEAR_M = 5;
 
+/** The ids of the pieces that touch `node`, a loop's once, from the kept layout: the ghost asks on every pointer move (T-8383). */
+const piecesAt=(tk: Tools, w: WorldView, node: number): number[] => [...new Set(layout(tk, w).byNode.get(node))];
+
 /** What a station's box at spot `h` is laid along on the tools' map: the track either way from it, and its outside side
  * on single track; null where the map has no track there */
-function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<number>[]; perM: number; outside: ((sh: PlatformShape) => number) | null } | null {
+export function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<number>[]; perM: number; outside: ((sh: PlatformShape) => number) | null } | null {
   const n=tk.pickNet,w=clickWorld();
   if (!n || !w) return null;
   // T-4671: a station inside a piece has no track end at it; the piece it stands in is its one track
   const anchor=h.kind==="node"?w.nodes.get(h.node)?.anchor:undefined;
-  const candidates=h.kind==="edge"?[h.edge]:anchor!==undefined&&n.edgePts.has(anchor)?[anchor]:w.edges.filter(e=>e.a===h.node||e.b===h.node).map(e=>e.id);
+  const candidates=h.kind==="edge"?[h.edge]:anchor!==undefined&&n.edgePts.has(anchor)?[anchor]:piecesAt(tk,w,h.node);
   if (candidates.length>1) {
     const usage=new Map<number,Set<number>>();
     for (let i=0;i<n.lines.count;i++) {
@@ -787,11 +790,11 @@ export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: Tra
   const others=(n: number): readonly ClockEdge[] => {
     if (n===node) return at;
     const w=clickWorld();
-    return (w?.edges ?? []).filter((e)=>(e.a===n||e.b===n)&&!(h.kind==="edge"&&e.id===h.edge)).map((e)=>clock(e));
+    return w ? piecesAt(tk,w,n).flatMap((id)=>{ const e=h.kind==="edge"&&id===h.edge ? undefined : edgeOf(w,id); return e ? [clock(e)] : []; }) : [];
   };
   return stationOutside(node, platformEdge, others, (n,id)=>{
     if (n===node) return way(n,id);
-    const e=clickWorld()?.edges.find((x)=>x.id===id), p=tk.pickNet?.edgePts.get(id);
+    const w=clickWorld(), e=w ? edgeOf(w,id) : undefined, p=tk.pickNet?.edgePts.get(id);
     return !e||!p?new Float32Array(0):e.a===n?p:reversed(p);
   }, sh.ax, sh.ay, rightHand.peek()===false);
 }
