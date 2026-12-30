@@ -85,3 +85,8 @@ No new strings. Reused: "Daily trams", "to {station}", "via {station}", "5 trams
 - `trainworld/app/src/game/trainPicks.test.ts`
 - `trainworld/sim/src/track/wasm/balloon_tests.rs`
 - `trainworld/sim/src/track/wasm/edit_table_tests.rs`
+
+## For the builder
+The tree starts from T-8458's tip, which holds T-8454 too (neither on master yet): read `SchedulePanel.tsx` and `schedule.rs` as they are in the tree. The computer
+is full: write everything first, then one Rust compile (`--min 2`) and the filters named above. Pictures of the panel on Anita's Shenzhen copy (Line 1, 243 and
+245) at desktop and phone width: `artifacts/trainworld/review/t8461-desktop.png`, `t8461-phone.png`. An Opus review follows.
