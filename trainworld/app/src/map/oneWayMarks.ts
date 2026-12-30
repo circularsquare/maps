@@ -14,6 +14,7 @@ import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, t
 import { LEVEL_M, LEVEL_MAX } from "../game/types";
 import { setTrackPaint, STROKE_STATION_UNITS, TRACK_PAINT_GLSL, TRACK_PAINT_UNIFORMS, type TrackPaint } from "./rendererShaders";
 import { hidden, LEVEL_HIDDEN_GLSL } from "./visibility";
+import { againstIndex } from "./runRows";
 
 /** A run of one-way track whose marks all sit nearer a stop than this, ground metres, gets one mark that ignores stop clearance. */
 const LONE_CLEAR_M = 100;
@@ -49,15 +50,16 @@ export const CHEVRON_STRIDE = SEGMENT + 1;
 
 /** Direction-view look bitfield from track `way` (1/2 one-way along chevron direction, 3 two-way)
  * and whether the player set it (`set`, R55). */
-export function chevronLook(way: 1 | 2 | 3, set: boolean): number {
-  return (way === 3 ? 3 : 1) | (set ? 4 : 0);
+export function chevronLook(way: 1 | 2 | 3, set: boolean, mark: "against" | "extra" | undefined = undefined): number {
+  return (way === 3 ? 3 : 1) | (set ? 4 : 0) | (mark ? 8 : 0) | (mark === "extra" ? 16 : 0);
 }
 
 /** Peer-clearance group of a chevron at offset `lo`: 0 one-way single, 1 one-way bundle,
  * 2 two-way single, 3 two-way bundle. Keeping two-way apart from one-way preserves other views'
  * clearance; keeping single apart from bundle prevents hidden bundle marks from suppressing visible singles. */
 export function chevronGroup(data: ArrayLike<number>, lo: number): 0 | 1 | 2 | 3 {
-  const both = (data[lo + CHEVRON_LOOK] & 3) === 3;
+  const look = data[lo + CHEVRON_LOOK];
+  const both = (look & 3) === 3 || (look & 16) !== 0;
   const single = data[lo + CHEVRON_SEP] >= 1e6;
   return ((both ? 2 : 0) + (single ? 0 : 1)) as 0 | 1 | 2 | 3;
 }
@@ -95,6 +97,7 @@ export interface OneWayTrack {
   way: 1 | 2 | 3;
   /** whether the player set this track's way (R55) rather than automatic */
   set: boolean;
+  against?: readonly number[];
   /** ground metres to nearest parallel track in same bundle, or 1e9 for standalone single track */
   sepM: number;
   /** 0 built, 1 blueprint, 2 switched-off blueprint */
@@ -135,6 +138,13 @@ export function sampleOneWayTracks(tracks: readonly OneWayTrack[], stops: StopGr
     const k = kAtY(pts[1], frame), Lm = L / k, sign = tr.way === 2 ? -1 : 1;
     const count = Math.max(1, Math.floor(Lm / CHEVRON_STEP_M));
     const bpVal = trackBand(tr.bpCode);
+    const spans = tr.against, hits = spans && new Set<number>();
+    const emit = (s: NonNullable<ReturnType<typeof samplePolyline>>, near: number, extra = false) => {
+      const index = spans ? againstIndex(spans, s[5] / L) : -1;
+      if (index >= 0) hits!.add(index);
+      const look = chevronLook(tr.way, tr.set, extra ? "extra" : index >= 0 ? "against" : undefined);
+      out.push(s[0], s[1], s[3], s[4], tr.sepM, 1e9, s[2], bpVal, tr.edgeId, near, tr.speed, look, s[5], 0);
+    };
     if (count === 1) {
       let bestSample = samplePolyline(pts, cum, n, 0.5 * L, sign);
       if (!bestSample) continue;
@@ -147,14 +157,18 @@ export function sampleOneWayTracks(tracks: readonly OneWayTrack[], stops: StopGr
           if (near > bestNear) { bestNear = near; bestSample = s; }
         }
       }
-      out.push(bestSample[0], bestSample[1], bestSample[3], bestSample[4], tr.sepM, 1e9, bestSample[2], bpVal, tr.edgeId, bestNear, tr.speed, chevronLook(tr.way, tr.set), bestSample[5], 0);
+      emit(bestSample, bestNear);
     } else {
       for (let i = 0; i < count; i++) {
         const s = samplePolyline(pts, cum, n, ((i + 0.5) / count) * L, sign);
         if (!s) continue;
-        const near = stops.nearest(s[0], s[1]) / k;
-        out.push(s[0], s[1], s[3], s[4], tr.sepM, 1e9, s[2], bpVal, tr.edgeId, near, tr.speed, chevronLook(tr.way, tr.set), s[5], 0);
+        emit(s, stops.nearest(s[0], s[1]) / k);
       }
+    }
+    if (spans) for (let i = 0; i < spans.length; i += 2) {
+      if (hits!.has(i)) continue;
+      const s = samplePolyline(pts, cum, n, (spans[i] + spans[i + 1]) * 0.5 * L, sign);
+      if (s) emit(s, stops.nearest(s[0], s[1]) / k, true);
     }
   }
 }
@@ -434,12 +448,14 @@ void main() {
   int bpCode = int(-a_band.w - 0.5);
   bool bp = bpCode >= 1;
   int look = int(a_more.w + 0.5);
-  bool both = lone && (look & 3) == 3;
+  bool twoWay = (look & 3) == 3;
+  bool direction = u_paint == 4; // view: trackOverlay
+  bool both = lone && (twoWay || (direction && (look & 8) != 0));
   float w, h, t;
   bool placed = u_places && !lone;
   vec3 place = placed && u_band > 0.0 ? placeBetween(a_place, u_place_scale) : vec3(0.0);
   if (lone) {
-    if (both && u_paint != 4) { // view: trackOverlay
+    if (!direction && (twoWay || (look & 16) != 0)) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
     }
     if (levelHidden(a_band.z) || (u_no_bp && bp && a_more.x >= 0.0)) {

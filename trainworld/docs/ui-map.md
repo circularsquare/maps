@@ -416,7 +416,10 @@ slot along the rest just because the piece continues (`sim/src/track/places/`, v
     (until about zoom 15.1 in New York), that stroke is split lengthwise, each half its own track's colour (Anita 12-11:
     "red beside blue. itll read as purple but thats okay"). Every track also gets contrasting chevrons (darker in light
     theme, lighter in dark theme; outward `< >` on two-way track), from zoom 13 on single track and once parallel tracks
-    are drawn apart (4 m on screen wider than one track) on double and wider track. The track hover colours its
+    are drawn apart (4 m on screen wider than one track) on double and wider track. Where trains or trams turning
+    back run against a track's direction (R121), the chevrons and hover arrow point both ways in that track's colour.
+    This includes planned lines and every platform used at a Terminal. The hover explains the turn below the direction
+    setting while the track is drawn separately. The track hover colours its
     direction arrow as the map draws that track (grey for two-way, pale while automatic), adds whether the direction is automatic or set manually
     (omitted on 2+ track zoomed out where tracks share one stroke), and with the Select tool or no tool lists the
     direction clicks (`map/directionClicks.ts`, `game/blueprintPick.ts` `directTracks` [T-6135]): right-click flips a

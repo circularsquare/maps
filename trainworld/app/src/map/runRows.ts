@@ -39,6 +39,8 @@ export interface RunRows {
   back: number[];
   /** Per sent run, ranges of [folded entry, spine 0/1 or turn 2/3, raw entry, count]. */
   drawing?: number[][];
+  /** [piece, slot, w0, w1] windows against the track's direction across all platforms. */
+  against?: number[];
   /** throat length (m) from each run's last stop back to the outermost divergence/join node; 0 where not turning */
   throat: [number, number];
   /** alternate-platform ways for turning ends (`line_run_rows`) */
@@ -48,7 +50,7 @@ export interface RunRows {
 }
 
 /** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, throat0, throat1, nPlaces0, ...places0, nPlaces1, ...places1,
- * nWays, ...ways, nWalks, ...walks, ...drawing]`. Flags: 1 mirror, 2/4 runs on, then 3 bits each from 32 and 256 for
+ * nWays, ...ways, nWalks, ...walks, ...drawing, nAgainst, ...against]`. Flags: 1 mirror, 2/4 runs on, then 3 bits each from 32 and 256 for
  * `why` at the end of run 0/1; undefined for none. */
 export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   if (!v.length) return undefined;
@@ -84,7 +86,7 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   const alt = readWays();
   const walks = readWays();
   const drawing: number[][] = [];
-  while (at < v.length) {
+  while (at < v.length && drawing.length < (back.length ? 2 : 1)) {
     const n = v[at++] * 4;
     drawing.push(Array.from({ length: n }, () => v[at++]));
   }
@@ -94,7 +96,42 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
     places,
     why: [(v[0] >> 5) & 7, (v[0] >> 8) & 7],
     own, back, throat, alt, walks, drawing,
+    ...(at < v.length ? { against: Array.from({ length: v[at++] * 4 }, () => v[at++]) } : {}),
   };
+}
+
+export type Against = Map<number, Map<number, number[]>>;
+
+export function againstTracks(lines: Iterable<{ runRows?: RunRows }>): Against {
+  const result: Against = new Map();
+  for (const { runRows } of lines) {
+    const a = runRows?.against;
+    if (!a) continue;
+    for (let i = 0; i < a.length; i += 4) {
+      const piece = a[i], slot = a[i + 1];
+      let tracks = result.get(piece);
+      if (!tracks) result.set(piece, tracks = new Map());
+      let spans = tracks.get(slot);
+      if (!spans) tracks.set(slot, spans = []);
+      let lo = a[i + 2], hi = a[i + 3], j = 0;
+      while (j < spans.length && spans[j + 1] < lo) j += 2;
+      let end = j;
+      while (end < spans.length && spans[end] <= hi) {
+        lo = Math.min(lo, spans[end]);
+        hi = Math.max(hi, spans[end + 1]);
+        end += 2;
+      }
+      spans.splice(j, end - j, lo, hi);
+    }
+  }
+  return result;
+}
+
+export function againstIndex(spans: readonly number[], fraction: number): number {
+  for (let i = 0; i < spans.length; i += 2) {
+    if (fraction >= spans[i] && fraction <= spans[i + 1]) return i;
+  }
+  return -1;
 }
 
 const NO_PATH: number[] = [];

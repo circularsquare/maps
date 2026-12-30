@@ -23,6 +23,32 @@ function trackBetween(lng0: number, lat0: number, lng1: number, lat1: number, wa
   return { pts: new Float32Array([x0, y0, 0, x1, y1, 0]), way, set, sepM, bpCode: 0, edgeId: 1, speed: 100 };
 }
 
+{
+  const { lng, lat } = HOME_ANCHOR;
+  const track = trackBetween(lng, lat, lng + 0.02, lat, 2, true);
+  const plain: number[] = [];
+  sampleOneWayTracks([track], emptyStops, plain);
+  for (const against of [[0, 0.5], [0.01, 0.02]]) {
+    const marked: number[] = [];
+    sampleOneWayTracks([{ ...track, against }], emptyStops, marked);
+    let hit = false;
+    for (let i = 0; i < plain.length; i += CHEVRON_STRIDE) {
+      const f = (plain[i] - track.pts[0]) / (track.pts[3] - track.pts[0]);
+      const inside = f >= against[0] && f <= against[1];
+      hit ||= inside;
+      for (let j = 0; j < CHEVRON_STRIDE; j++) {
+        assert(marked[i + j] === plain[i + j] + (inside && j === CHEVRON_LOOK ? 8 : 0), "only the second head changes");
+      }
+    }
+    assert(marked.length === plain.length + (hit ? 0 : CHEVRON_STRIDE), "one extra arrow only when missed");
+    if (!hit) {
+      assert(marked[plain.length + CHEVRON_LOOK] === (5 | 8 | 16), "Direction only, both heads, track colour");
+      const f = (marked[plain.length] - track.pts[0]) / (track.pts[3] - track.pts[0]);
+      assert(Math.abs(f - 0.015) < 1e-8, "extra arrow in the middle");
+    }
+  }
+}
+
 // 1. Sampled chevron directions (local x east, local y south) and chevronLook (1 one-way, 3 two-way, +4 set).
 {
   const { lng, lat } = HOME_ANCHOR;

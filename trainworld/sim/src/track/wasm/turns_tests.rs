@@ -196,7 +196,7 @@ fn clock_secs(a: &TrackApi) -> f64 {
 }
 
 /// `double` with a crossover drawn before one end and one drawn just past the other (W where `west`), and line 0 on it.
-fn turn_past_an_end(west: bool, auto: bool) -> TrackApi {
+pub(in crate::track::wasm) fn turn_past_an_end(west: bool, auto: bool) -> TrackApi {
     let (mut a, w, es) = double(false);
     let drawn = if west {
         [[3000.0, -2.0, 2850.0, 2.0], [720.0, 2.0, 570.0, -2.0]]
