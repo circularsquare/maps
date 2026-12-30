@@ -39,7 +39,7 @@ Scripts in `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/t8454/`: `
 - `trainworld/app/src/workers/protocolState.ts`
 - `trainworld/app/src/game/trainMove.ts`
 - `trainworld/app/src/game/issues.ts`
-- `trainworld/app/src/game/editTraits.ts`
+- `trainworld/app/src/workers/editTraits.ts`
 - `trainworld/app/src/game/format.ts`
 - `trainworld/app/src/map/buildSound.ts`
 - `trainworld/app/src/map/buildSound.test.ts`
