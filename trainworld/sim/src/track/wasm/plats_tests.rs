@@ -464,6 +464,13 @@ fn an_end_turned_past_keeps_its_other_platforms() {
     assert!(!net.turns_back(*net.line_path(l).last().unwrap(), net.back_path(l).unwrap()[0]), "premise: trains turn past the station");
     let other = (0..2).find(|&p| Some(p) != end.place).unwrap();
     assert_eq!(lit_at(&a, l, t).len(), 2);
+    // T-8169: another line's map shows it leaving the platform its way runs through only the way it came
+    let before = a.save();
+    let through = line(&mut a, &[w, t]);
+    let on: std::collections::BTreeSet<_> = a.line_platform_users(through).chunks(4).filter(|u| (u[0], u[3]) == (t as f64, l as f64)).map(|u| (u[1] as u8, u[2] as u8)).collect();
+    let own = end.place.unwrap();
+    assert_eq!(on, [(end.side, own), (end.side, other as u8), (1 - end.side, other as u8)].into());
+    a.load(&before);
     assert_eq!(a.platform_stop(l, t, end.side as u32, other as u32), 0, "{}", a.issues());
     let left = a.w.net.line_runs(l)[0].last().map(|s| (s.node, s.place));
     assert_eq!(left, Some((t, end.place)));
@@ -642,6 +649,18 @@ fn a_sold_terminal_takes_the_lists_off() {
     let was = a.w.net.line_runs(l).clone();
     let lit = |a: &TrackApi| a.w.net.line_runs(l).each_ref().map(|r| r.last().unwrap().lit != 0);
     assert_eq!(lit(&a), [true; 2]);
+    // T-8169: another line's map shows this one on every platform it turns back on, in both directions, Exact stops or not
+    let before = a.save();
+    let other = line(&mut a, &stops);
+    for exact in [false, true] {
+        assert_eq!(a.set_line_exact(other, exact), u32::from(!exact), "{}", a.issues());
+        let on: std::collections::BTreeSet<_> = a.line_platform_users(other).chunks(4).filter(|u| u[3] == l as f64).map(|u| [u[0], u[1], u[2]].map(|x| x as u32)).collect();
+        for end in was.each_ref().map(|r| *r.last().unwrap()) {
+            let turns = (0..16).filter(|p| end.lit >> p & 1 != 0).flat_map(|p| [0, 1].map(|side| [end.node, side, p])).collect::<Vec<_>>();
+            assert!(turns.len() == 4 && turns.iter().all(|x| on.contains(x)), "exact {exact}: {turns:?} not in {on:?}");
+        }
+    }
+    a.load(&before);
     assert_eq!(a.set_station_upgrade(&stops[1..], TERMINAL, false), 0, "{}", a.issues());
     assert_eq!(lit(&a), [false, true]);
     assert_eq!(a.w.net.line_runs(l)[0].last().unwrap().place, was[0].last().unwrap().place);

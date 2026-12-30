@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "t8169-2",
+      "text": "zoom in while editing stops to pick a stop's platform",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8169",
+      "by": "cloud",
+      "at": "2026-12-30T05:08:37Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "t8169-1",
+      "text": "while editing stops, platforms show which other lines use them",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8169",
+      "by": "cloud",
+      "at": "2026-12-30T05:08:37Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c227",
       "text": "joined stations show each station's platforms",
       "edited": null,

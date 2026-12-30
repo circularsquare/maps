@@ -246,7 +246,7 @@ impl Network {
     /// How many lines but `but` use each platform of station `n`, by key: stop there, turn back there or run past it, on
     /// either way.
     pub(crate) fn place_users(&self, n: u32, but: u32) -> [usize; 16] {
-        let lines: Vec<u32> = super::passing::rail_lines_at_both_ways(self, n).into_iter().filter(|&l| l != but).collect();
+        let lines: Vec<u32> = super::passing::rail_lines_at_both_ways(self, &[n]).into_iter().filter(|&l| l != but).collect();
         let mut keys: Vec<(u32, u16)> = lines.iter().map(|&l| {
             let stops = self.line_plats(l).iter().filter(|x| x.0 == n).fold(0, |keys, x| keys | 1u16 << x.2);
             let lists = self.line_runs(l).iter().filter_map(|run| run.last()).filter(|s| s.node == n).fold(0, |keys, s| keys | s.lit);
