@@ -200,7 +200,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} {waits:cleared; its own round after stack104, with the save lists} Where both stop, the slower line takes the passing track
+- T-7193 [P2] {L:passing-tracks} {waits:why 187 of 636 ways still share a platform, with the track lead} Where both stop, the slower line takes the passing track
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -395,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8365 [P3] {L:track-rework} {waits:reviewed, goes in with a later sim round} Opening check accepts old platforms that fill their piece
   - Context: Track lead 12-29 (notes/T-8365.md): the rails stay as they are. Two stations in one of 55 saves, and today's game refuses to lay such a station. A smooth curve would move built track on opening. Left: the red banner in our own checks on player-big, which players never see.
   - Goal: player-big opens without the I8 banner, and Boston's three places are still reported
-- T-8366 [P4] {L:track-rework} {waits:the track lead's call on how a waiting move holds a waypoint, then T-8183 on master} Waypoints stay put when their track is reshaped
+- T-8366 [P4] {L:track-rework} {waits:T-8183 on master, then cloud builder B builds the track lead's model} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
 - T-8370 [P1] {L:track-rework} {after:T-7911} {waits:its count on the held saves, then the track lead's word on one shape} Trains backing out of a platform run over crossovers
@@ -419,7 +419,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
-- T-8398 [P3] {L:edit-speed} {waits:the Speed view keeps its riders, then the comparison once more} Hovering a new piece no longer walks the whole network (taking, 2026-12-30, agent t8398)
+- T-8398 [P3] {L:edit-speed} {waits:the Speed view keeps its riders, then the comparison once more} Hovering a new piece no longer walks the whole network
   - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 - T-8399 [P3] {L:passing-tracks} {after:T-7193} Planning no longer moves a running train to another platform
@@ -428,7 +428,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8406 [P3] {L:passing-tracks} {after:T-7193} Picking one platform moves none of the line's other stops
   - Context: On player-big, picking Banha side 0 for HSR5 also moves its stops on Banha side 1 and at Shibin El-Kawm. Lines 44 and 99 end there and turn back over the inner track; plat_uses counts that as running through, so the router leans 1.5 s off it. The rule says without stopping.
   - Goal: A line that ends at a station no longer counts as running through it.
-- T-8400 [P2] {L:small-fixes} Returning trains jump to another track after New line (taking, 2026-12-30, agent t8400)
+- T-8400 [P2] {L:small-fixes} {waits:reviewed, in the next app round} Returning trains jump to another track after New line
   - Context: Read, not run: a new line without stops makes the page read other lines' return rows as own rows, until the next network. Returning trains are drawn on the way out; seen where the way back differs (loops, one-way track). Found by two ?patch=check errors in New York, 12-29.
   - Goal: Both checks stay silent after adding lines and trains
 - T-8402 [P3] {L:cleanup} {waits:reviewed and mended, in the next sim round} Every demand rule's named test fails when it is broken
@@ -440,7 +440,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
   - Context: While a move of track waits for Construct, planned lines and stations show at their new place once T-8183 part 2 is in, but flat crossing marks (wasm/kept.rs:1621) and cable car towers (wasm/snapshot.rs:283) still stand where the track was. Same as before that change. Found in notes/T-8183-review-L2c.md.
   - Goal: While a move waits, crossing marks and towers show where Construct will put them, read from the same set as the lines.
-- T-8411 [P3] {L:cleanup} The three trip calculators share fares, lines and readers (taking, 2026-12-30, agent t8411)
+- T-8411 [P3] {L:cleanup} {waits:an Opus review, then equal trip figures on both builds} The three trip calculators share fares, lines and readers (taking, 2026-12-30, agent t8411)
   - Context: Code scan 12-30 (notes/code-health-2026-12-30-demand-ui.md, points 1 to 4): local, everyday and longer trips each repeat eleven readers and ten fare setters, ferries are told twice, and five exports have no caller. Every new fare rule costs three copies, and a wrong order of calls caused T-3512.
   - Goal: One set of fare inputs and one set of readers, about 300 lines fewer, every trip figure the same to the bit
 - T-8412 [P4] {L:cleanup} {waits:cleared, in the next app round} Fare rows, tool notes and the schematic's rivers without copies
