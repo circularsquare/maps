@@ -434,7 +434,7 @@ fn t7750_removing_crossover_keeps_player_directions() {
         // Pick the automatic blueprint crossover closest to station A (x = 200).
         let xo = s
             .a
-            .placed_turnbacks
+            .w.net.placed_turnbacks
             .iter()
             .map(|&(e, _)| e)
             .filter(|&e| s.a.w.net.edge_ok(e) && !s.a.w.net.edge_built[e as usize])

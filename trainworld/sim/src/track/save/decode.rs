@@ -685,7 +685,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32, corne
             net.loaded_crossovers.push(id);
         }
         if level >= 4 && (fl >> 9 & 1) != 0 {
-            net.auto_turnbacks.push(id);
+            net.placed_turnbacks.insert((id, 0));
         }
     }
     if level >= CONNS_BODY_LEVEL as u64 {

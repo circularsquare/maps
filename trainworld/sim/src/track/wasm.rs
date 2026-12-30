@@ -88,17 +88,7 @@ pub struct TrackApi {
     /// T-4776: the 4 button lays two pairs, as it did before, for the tests of old saves' quads.
     #[cfg(test)]
     pub(super) old_quads: bool,
-    /// T-4798 / T-5049: with `auto_crossovers` off, still lay terminus turnbacks (tests of that layer alone).
-    /// Tests of bare routing turn both off, since pre-T-4798 they assume `set_line_with_trains` splits no edge.
-    #[cfg(test)]
-    pub(super) auto_turnbacks: bool,
-    /// T-5049 / T-5120: auto-build crossovers during Edit stops (temporary blueprints until `finalize_line_crossovers`),
-    /// ON by default in tests too so they route as the game does; tests of bare routing call `set_auto_crossovers(false)`.
-    pub(super) auto_crossovers: bool,
     quad_by_direction: bool,
-    /// Auto-laid turnback crossovers keyed by `(edge_id, single_end_id_0)` (end ids are never reused)
-    /// so cleanup only removes game-laid crossovers and never deletes a player-drawn two-way crossover.
-    placed_turnbacks: HashSet<(u32, u32)>,
     crossover_offer: Option<crossovers::OfferState>,
     /// T-5475: active during a dry run (`edits::dry`), holding the rollback stack for trial commits.
     dry: Option<edits::DryRun>,
@@ -413,11 +403,7 @@ impl TrackApi {
             route_laid_ways: vec![],
             #[cfg(test)]
             old_quads: false,
-            #[cfg(test)]
-            auto_turnbacks: true,
-            auto_crossovers: true,
             quad_by_direction: false,
-            placed_turnbacks: HashSet::new(),
             crossover_offer: None,
             dry: None,
             route_legs: vec![],

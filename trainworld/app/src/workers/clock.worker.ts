@@ -47,7 +47,7 @@ import { forget, game, mainState, planeToLocal, planStands, previewMarkRows, red
 import { whenPlaced, type PlacePass } from "./linePlaces";
 import { bookTrains, canSettle, gameNow, moneyState, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
 import { regionEntries } from "./ledgerStore";
-import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
+import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, useBuildSettings, openFailReason, panicDetail, panicLater, panicNow, panicState, panicWhy, recover, repairPending, SAVE_PANIC, stopModel } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, namePatch, patchMiss, sendOutside } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
@@ -278,6 +278,7 @@ async function dispatch(msg: ToClock) {
     groundState.terrainBase = msg.terrain;
     setDataBase(msg.data);
     dataFilesFrom(msg.files);
+    cs.build = msg.build;
     cs.outlinesRead = outlinesGot.then(() => {
       outlinesInitialized = true;
       applyWorkerOutlines(latestOutlines);
@@ -673,7 +674,7 @@ function finalizeBeforeSave(line: number | undefined) {
   cs.edited = true;
   const res = cs.api.finalize_line_crossovers(line);
   bookTrains(cs.api.take_trains_bought());
-  if (res.length >= 6 && (res[0] > 0 || res[5] > 0)) {
+  if (res[0] > 0) {
     const charge = cs.api.last_charge();
     if (charge > 0) bookCharge(0, charge, cs.api.last_train_charge());
     markEdited();
@@ -741,7 +742,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
   const purchase = bookTrains(a.take_trains_bought(), applied.r === 0 && TRAITS[msg.op.op].constructionNotice);
   const moved = a.take_service_moved();
-  const { r, noop, dirty, line, node, stations, skipped, charge: charged, trainCharge, why, pasted, crossovers, autoSpaceWhy, clickTier } = applied;
+  const { r, noop, line, node, stations, skipped, charge: charged, trainCharge, why, pasted, crossovers, autoSpaceWhy, clickTier } = applied;
   if (noop) {
     refusedLast = -1;
     a.set_edit_lead(0);
@@ -779,11 +780,11 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   };
   let crossoverOffer: ReturnType<typeof readOffer>;
   const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, issueNodes, charge, purchase, line, node, stations, paid: paidFor(op), skipped, pasted, crossovers, crossoverOffer, autoSpaceWhy, clickTier, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
-  if (r !== 0 && !dirty) {
+  if (r !== 0) {
     crossoverOffer = readOffer();
     return answer();
   }
-  if (r === 0) successfulEdits++;
+  successfulEdits++;
   placedNameless(a, msg.op, game);
   // T-4145: what the page can show of the edit before its rows and network
   // T-4170: and whether a network follows (`later`'s `net` below: none for a service edit or a rename sent as rows)
@@ -824,7 +825,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   if (op.op === "undo" || op.op === "redo") tidyStationFares(a);
   // T-8352: an undo that takes back a crossover pays its price back, a charge below zero; trains bought with it can cancel it out
   const forTrains = trainCharge ?? a.last_train_charge();
-  if (r === 0 && (charge !== 0 || forTrains !== 0)) bookCharge(seq, charge, forTrains);
+  if (charge !== 0 || forTrains !== 0) bookCharge(seq, charge, forTrains);
   forget();
   const demand = a.dirty_demand_lines();
   // T-1780: blueprint track changes no train's run, so the trips and boarding account stand
@@ -977,11 +978,8 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     markEdited();
   },
   buildSettings: (msg) => {
-    const a = cs.api!;
-    a.set_bind_new(msg.bindNew);
-    a.set_level_reach(msg.levelReach);
-    a.set_auto_crossovers(msg.autoCrossovers);
-    a.set_quad_by_direction(msg.quadByDirection);
+    cs.build = msg;
+    useBuildSettings(cs.api!);
   },
   clearCrossoverOffer: () => {
     cs.api!.clear_crossover_offer();

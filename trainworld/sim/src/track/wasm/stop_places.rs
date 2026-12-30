@@ -450,7 +450,7 @@ impl TrackApi {
     /// a kept place that a click took because a better one couldn't be built is no answer. None where the hover pauses.
     pub(super) fn stop_pick(&mut self, id: u32, d: &LineData, station: u32, cx: &ComplexesOnce, left_out: &[Runs], platform: bool) -> Option<Result<StopPick, Vec<LineData>>> {
         let net = &self.w.net;
-        let turnbacks = self.turnbacks_enabled();
+        let turnbacks = self.w.net.turnbacks_enabled();
         let as_stored = d.circuit.runs() == net.line_runs(id);
         let mut cut = std::borrow::Cow::Borrowed(d);
         if d.exact {
@@ -514,7 +514,7 @@ impl TrackApi {
     /// The quickest of `cands` not in `left_out`, and true; where none has a route the nearest, and false: only the first
     /// pick may be that one. None too where the hover pauses.
     pub(super) fn best_or_nearest(&self, id: u32, d0: &LineData, cands: &[LineData], allow_dup: bool, left_out: &[Runs]) -> Option<(LineData, bool)> {
-        match choose_runs(&self.w.net, id, d0, cands, self.turnbacks_enabled(), left_out, allow_dup) {
+        match choose_runs(&self.w.net, id, d0, cands, self.w.net.turnbacks_enabled(), left_out, allow_dup) {
             Some(i) => Some((cands[i].clone(), true)),
             None if left_out.is_empty() && !self.w.net.hover.paused() => self.nearest_runs(id, cands, allow_dup).map(|line| (line, false)),
             None => None,
@@ -525,7 +525,7 @@ impl TrackApi {
     pub(super) fn nearest_cut_off(&self, id: u32, d0: &LineData, cands: &[LineData]) -> Option<(LineData, bool)> {
         #[cfg(test)]
         if crate::track::net::bound_mode() == crate::track::net::Bound::Check {
-            self.w.net.hover.afresh(|| assert!(choose_runs(&self.w.net, id, d0, cands, self.turnbacks_enabled(), &[], false).is_none(), "the new stop of line {id} is no cut off"));
+            self.w.net.hover.afresh(|| assert!(choose_runs(&self.w.net, id, d0, cands, self.w.net.turnbacks_enabled(), &[], false).is_none(), "the new stop of line {id} is no cut off"));
         }
         self.nearest_runs(id, cands, false).map(|line| (line, false))
     }
@@ -613,7 +613,7 @@ impl TrackApi {
             && tapped_stop(&self.w.net, before.circuit.runs().iter().flatten(), station).is_none()
             && crate::track::runs::stand_in_to_stop(before.circuit.runs(), station).is_none()
         {
-            let Some(places) = super::order_table::unpassed_one_way_places(&self.w.net, id, &before, station, self.turnbacks_enabled()) else { return HOVER_PAUSED };
+            let Some(places) = super::order_table::unpassed_one_way_places(&self.w.net, id, &before, station, self.w.net.turnbacks_enabled()) else { return HOVER_PAUSED };
             for p in places.into_iter().take(2) {
                 // Between two stops the click tells where the line goes, not the hover (E25), also after an end was tried
                 // and refused.

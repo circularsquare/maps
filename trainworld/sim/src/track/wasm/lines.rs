@@ -557,7 +557,7 @@ impl TrackApi {
         let len = net.line_run_m(line, 0, net.line_path(line));
         let Some((edges, stops, buses)) = self.line_parts(line) else { return vec![] };
         let ops = self.construct_ops(&edges, &stops, &buses);
-        let is_xo = |o: &Op| matches!(*o, Op::Edge { id, .. } if net.is_crossover_single(id) || self.is_auto_turnback(id));
+        let is_xo = |o: &Op| matches!(*o, Op::Edge { id, .. } if net.is_crossover_single(id) || self.w.net.is_auto_turnback(id));
         let crossovers = !ops.is_empty() && ops.iter().all(is_xo);
         vec![len, crossovers as u8 as f64]
     }
@@ -879,7 +879,7 @@ impl TrackApi {
         if let Some(r) = self.w.net.line_bus.get(id as usize).and_then(|b| b.as_ref()) {
             return if r.built { self.commit(op, EditMode::free(true)) } else { self.run_answered(op) };
         }
-        self.run_remove_line_turnbacks(id, op)
+        self.run_answered(op)
     }
 }
 
@@ -1076,7 +1076,7 @@ impl TrackApi {
                 };
                 let way = usize::from(!beside_one(0, i0) && beside_one(1, i1));
                 let way = if can_drop(1 - way) { way } else { 1 - way };
-                let auto_xo = self.turnbacks_enabled();
+                let auto_xo = self.w.net.turnbacks_enabled();
                 let [like, other] = [way, 1 - way].map(|r| {
                     let line = keep_in(r);
                     let cost = super::slot_price::choose_runs_in(net, id, &d, std::slice::from_ref(&line), auto_xo, None).map(|c| c.1);
@@ -1168,14 +1168,14 @@ impl TrackApi {
         if !tram && self.tram_only(a, b) {
             return Some(Issue::TramTrack { line });
         }
-        matches!(self.hop_way(a, b, tram, self.turnbacks_enabled()), HopWay::Against(_))
+        matches!(self.hop_way(a, b, tram, self.w.net.turnbacks_enabled()), HopWay::Against(_))
             .then_some(Issue::OneWayReach { line })
     }
 
     pub(super) fn no_route(&mut self, line: u32, a: u32, b: u32, pick: TrainType) -> u32 {
         let tram = self.w.net.run_type([&[a, b], &[]], pick) == TrainType::Tram;
         let issue = self.hop_refusal(line, a, b, tram).unwrap_or_else(|| {
-            if matches!(self.hop_way(b, a, tram, self.turnbacks_enabled()), HopWay::Against(_)) {
+            if matches!(self.hop_way(b, a, tram, self.w.net.turnbacks_enabled()), HopWay::Against(_)) {
                 Issue::NoWayBack { line }
             } else {
                 Issue::LinePath { line }
@@ -1648,7 +1648,7 @@ mod plan_info_tests {
     /// crossovers alone are left in the blueprint: `(api, line, w2, e)`.
     fn crossovers_left() -> (TrackApi, u32, u32, u32) {
         let mut a = TrackApi::new(-73.985, 40.758, true);
-        a.auto_turnbacks = true;
+        a.w.net.auto_turnbacks = true;
         a.set_cash(1e9);
         assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
         let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();

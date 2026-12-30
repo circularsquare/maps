@@ -47,7 +47,7 @@ impl TrackApi {
             && self.no_return(l) && !self.runs_join(l);
         let mut m = Vec::new();
         let mut mids = Vec::new();
-        for l in self.rail_lines() {
+        for l in self.w.net.rail_lines() {
             let fails = lenient && net.check_line(l).is_err();
             let dropped = link_broken.binary_search(&l).is_ok();
             let again = retry.binary_search(&l).is_ok();
@@ -83,7 +83,7 @@ impl TrackApi {
     /// every join: one stored since the mends can give the loop its return lap, so it looks for both laps first.
     pub(super) fn one_way_old_loops(&mut self) {
         let mut set = vec![];
-        for l in self.rail_lines() {
+        for l in self.w.net.rail_lines() {
             let net = &self.w.net;
             if !matches!(net.check_line(l), Err(Issue::NoLapBack { .. })) {
                 continue;
@@ -134,14 +134,14 @@ impl TrackApi {
     /// stays: building it makes the move.
     pub(super) fn build_old_returns(&mut self) {
         let net = &self.w.net;
-        let ran: Vec<u32> = self.rail_lines().filter(|&l| net.check_line(l).is_ok()).collect();
+        let ran: Vec<u32> = self.w.net.rail_lines().filter(|&l| net.check_line(l).is_ok()).collect();
         let waiting: Vec<u32> = ran.iter().copied().filter(|&l| self.w.was_built(l) && !net.line_constructed(l)).collect();
         if waiting.is_empty() {
             return;
         }
         for l in waiting {
             let net = &self.w.net;
-            let mut edges: Vec<u32> = self.stored_paths(l).into_iter().flatten().filter(|&&p| !net.entry_built(p)).map(|&p| path_edge(p)).collect();
+            let mut edges: Vec<u32> = self.w.net.stored_paths(l).into_iter().flatten().filter(|&&p| !net.entry_built(p)).map(|&p| path_edge(p)).collect();
             edges.sort_unstable();
             edges.dedup();
             if edges.is_empty() || edges.iter().any(|&e| net.move_plan.touches_edge(net, e)) {
@@ -189,9 +189,9 @@ impl TrackApi {
 
     pub(super) fn far_end_lines(&self) -> Vec<u32> {
         let net = &self.w.net;
-        self.rail_lines().filter(|&l| {
+        self.w.net.rail_lines().filter(|&l| {
             !net.line_broken[l as usize] && CycleInput::line(net, l, View::of_built(net.line_constructed(l)))
-                .is_some_and(|inp| !net.far_end_turns(&inp.runs(), self.stored_paths(l)).is_empty())
+                .is_some_and(|inp| !net.far_end_turns(&inp.runs(), self.w.net.stored_paths(l)).is_empty())
         }).collect()
     }
 
@@ -204,7 +204,7 @@ impl TrackApi {
         let laid = self.relay_load_lines(lines, Some(MidRun::LastTry));
         self.mend.laid.extend(laid);
         if saved_since_04 {
-            let lines = self.rail_lines()
+            let lines = self.w.net.rail_lines()
                 .filter(|&l| self.mend.mended.binary_search(&l).is_err() && self.routed_by_game(l) && self.w.net.has_detour(l))
                 .collect();
             self.relay_load_lines(lines, None);
@@ -216,7 +216,7 @@ impl TrackApi {
     /// ones, as in its first mend. Call it once every join is stored, since until then the ways to a platform can't be read and
     /// `lit_turns` lays none, and before the steps that only move lines that run.
     pub(super) fn relay_old_ends(&mut self) {
-        let (ok, auto) = (self.lines_running(), self.turnbacks_enabled());
+        let (ok, auto) = (self.lines_running(), self.w.net.turnbacks_enabled());
         let mut kept = vec![];
         for l in self.mend.relaid.clone() {
             let net = &self.w.net;
@@ -249,7 +249,7 @@ impl TrackApi {
     /// What line `l`'s stored round trip costs, and its length, m.
     fn stored_trip(&self, l: u32) -> (RouteCost, f64) {
         let net = &self.w.net;
-        let paths = self.stored_paths(l).map(|p| p.to_vec());
+        let paths = self.w.net.stored_paths(l).map(|p| p.to_vec());
         CycleInput::line(net, l, View::of_built(self.w.was_built(l)))
             .and_then(|inp| Some((net.cycle_rank(&inp.runs(), &paths)?, cycle_len_m(net, &inp.runs(), &paths))))
             .unwrap_or((RouteCost::INF, f64::INFINITY))
@@ -265,7 +265,7 @@ impl TrackApi {
         if !lines.is_empty() {
             let ok = self.lines_running();
             lines.retain(|&l| ok[l as usize]);
-            let lay = mid.filter(|_| self.turnbacks_enabled());
+            let lay = mid.filter(|_| self.w.net.turnbacks_enabled());
             let only_better = mid.is_none_or(|mid| mid == MidRun::LastTry);
             // Even a rejected relay leaves a running line to protect from later splits.
             let kept: Vec<_> = lines.iter().enumerate().filter_map(|(k, &l)| {
@@ -308,7 +308,7 @@ impl TrackApi {
     /// Each rail line that fails its check takes a way on the track that is there, laying none. One with no way stays
     /// as it was.
     pub(super) fn route_broken_lines(&mut self) {
-        let lines: Vec<u32> = self.rail_lines().filter(|&l| self.w.net.check_line(l).is_err()).collect();
+        let lines: Vec<u32> = self.w.net.rail_lines().filter(|&l| self.w.net.check_line(l).is_err()).collect();
         for l in lines {
             self.mend_on_track(l, &[], None);
         }
@@ -319,14 +319,14 @@ impl TrackApi {
     /// every line of `ok` on a piece it split still runs.
     pub(super) fn keeps_mend(&self, l: u32, laid: &Laid, ok: &[bool], was: Option<(RouteCost, f64)>) -> bool {
         let net = &self.w.net;
-        let on_new = |x| self.stored_paths(x).into_iter().flatten().any(|&p| laid.edges.contains(&path_edge(p)));
+        let on_new = |x| self.w.net.stored_paths(x).into_iter().flatten().any(|&p| laid.edges.contains(&path_edge(p)));
         !laid.sketched.is_empty()
             && net.check_line(l).is_ok()
             && was.is_none_or(|(was, was_m)| {
                 let (cost, m) = self.stored_trip(l);
                 cost.better_than(was, 1e-3) && m < was_m
             })
-            && (laid.edges.is_empty() || self.rail_lines().filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok()))
+            && (laid.edges.is_empty() || self.w.net.rail_lines().filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok()))
     }
 
     /// A kept mend can add zero pieces when a new route works on existing track.
@@ -359,7 +359,7 @@ impl TrackApi {
             self.w.keep(laid.sketched);
             for &x in &laid.singles {
                 if self.w.net.edge_ok(x) {
-                    self.w.net.auto_turnbacks.push(x);
+                    self.w.net.placed_turnbacks.insert((x, 0));
                 }
             }
         } else {
@@ -398,7 +398,7 @@ impl TrackApi {
 #[cfg(any(test, not(target_arch = "wasm32")))]
 impl TrackApi {
     pub fn reroute_on_track(&mut self) {
-        self.relay_load_lines(self.rail_lines().collect(), None);
+        self.relay_load_lines(self.w.net.rail_lines().collect(), None);
     }
 }
 

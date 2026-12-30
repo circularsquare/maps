@@ -130,10 +130,10 @@ impl TrackApi {
         // Drop the temporary `TrackApi` (and its service build) before `place_ids` edits `self`.
         let src = {
             let mut tmp = TrackApi::new(0.0, 0.0, true);
-            tmp.auto_crossovers = self.auto_crossovers;
+            tmp.w.net.auto_crossovers = self.w.net.auto_crossovers;
             #[cfg(test)]
             {
-                tmp.auto_turnbacks = self.auto_turnbacks;
+                tmp.w.net.auto_turnbacks = self.w.net.auto_turnbacks;
             }
             tmp.set_load_level(level);
             if !tmp.open_save(bytes) {

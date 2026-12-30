@@ -408,7 +408,7 @@ export interface BuildSettings {
   bindNew: boolean;
   /** how far up or down levels go, the game's own tools too: 3, 5 or 30 (T-3691, T-4711) */
   levelReach: number;
-  /** leaving Edit stops builds the crossovers a line needs (T-5054) */
+  /** editing stops lays the crossovers a line needs, and leaving Edit stops builds them (T-5054) */
   autoCrossovers: boolean;
   /** four tracks run two and two by direction */
   quadByDirection: boolean;
@@ -427,6 +427,8 @@ export type ToClock =
   | { kind: "init"; pack: string; terrain: string; data: string;
       /** the worker's end of the page's data files (game/dataFiles.ts): a file both threads read is downloaded once */
       files: MessagePort;
+      /** (with the start, as opening a save reads it) */
+      build: BuildSettings;
       browserCurrency: Currency;
       fresh?: boolean; testPage?: boolean; slot?: string; newSlot?: string; backupMs?: number; game?: NewGameSpec;
       /** T-1196, T-6180: the id of the pending load (`?p=`) the page opens */

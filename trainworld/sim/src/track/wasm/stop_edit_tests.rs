@@ -831,7 +831,7 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
             // (an edit in between, so putting D back searches for its route)
             assert_eq!(s.a.set_station_props(d, 400, "D1".into()), 0, "{}", s.a.issues());
             let xo_before = crossovers(&s.a);
-            let placed_before = s.a.placed_turnbacks.len();
+            let placed_before = s.a.w.net.placed_turnbacks.len();
 
             let hp = s.a.click_path(l, d);
             assert!(hp.len() > 3 && hp[0] >= 1.0 && hp[0] <= 4.0, "expected accepted hover, got {:?}", &hp[..hp.len().min(3)]);
@@ -850,7 +850,7 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
             let after_hover_states = Network::take_search_counts().0;
             let xo_after = crossovers(&s.a);
             assert!(xo_after.iter().any(|e| !xo_before.contains(e)), "re-adding D must lay D's turnback crossover");
-            assert!(s.a.placed_turnbacks.len() > placed_before, "replayed click must record its placed turnback");
+            assert!(s.a.w.net.placed_turnbacks.len() > placed_before, "replayed click must record its placed turnback");
 
             let (mut twin, l2, [a2, b2, c2, d2]) = t5916_one_way_double_line();
             assert_eq!(twin.a.take_stop(l2, d2), 0, "{}", twin.a.issues());
@@ -1329,7 +1329,7 @@ fn t5916_end_stop_removed_auto_off_commits_unrouted() {
 
     let (mut s, l, [a, b, c, d]) = t5916_one_way_double_line();
     s.a.set_auto_crossovers(false);
-    s.a.auto_turnbacks = false;
+    s.a.w.net.auto_turnbacks = false;
     assert_eq!(s.a.take_stop(l, d), 0, "{}", s.a.issues());
     assert_eq!(s.a.w.net.line_stops(l), &[a, b, c]);
     assert!(s.a.w.net.line_path(l).is_empty(), "no path stored when removal cannot close a cycle");

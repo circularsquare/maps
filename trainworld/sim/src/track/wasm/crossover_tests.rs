@@ -778,7 +778,7 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
     });
     assert!(has_4track_alt, "alt rows must include 4-track slot {expected_4_slot} (alt_stub_slot={alt_stub_slot}): {:?}", alt.rows);
 
-    let found = a.line_crossovers(l);
+    let found = a.w.net.line_crossovers(l);
     assert!(found.contains(&xo1) && found.contains(&xo2), "the line must take both legs ({xo1}, {xo2}): {found:?}");
     assert_eq!(picture_line_platforms(&a, es, l), 2);
 
@@ -1421,7 +1421,7 @@ fn t7401_join_crossover_is_offered_and_only_where_needed() {
     assert!(!old.line_broken(broken) && !old.line_broken(l), "{}", old.issues());
     assert_eq!(old.load_changes(&[]), [4, broken, 0]);
     // (a crossover splits pieces the running line uses, so its route is compared by length)
-    let length = |a: &TrackApi| -> f64 { a.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
+    let length = |a: &TrackApi| -> f64 { a.w.net.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
     assert_eq!([&alone, &old].map(|a| singles(a).len()), [before.len(), drawn], "only what drawing the broken line lays");
     assert!((length(&old) - length(&alone)).abs() < 1.0, "{} with the broken line, {} alone", length(&old), length(&alone));
 
@@ -1646,7 +1646,7 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
         assert!(!trunk_slots.is_empty(), "alt rows must include 4-track trunk rows: {:?}", alt.rows);
         assert!(trunk_slots.iter().all(|&s| s == 0 || s == 3), "alt trunk rows must be on slot 0 or 3 only: {trunk_slots:?}");
 
-        let found = a.line_crossovers(l);
+        let found = a.w.net.line_crossovers(l);
         assert!(legs.iter().all(|x| found.contains(x)), "the line must take both legs {legs:?}: {found:?}");
         assert_eq!(picture_line_platforms(a, es, l), 2);
         unused_leg
@@ -1694,7 +1694,7 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
         .expect("inner single on slots 1 and 2");
     assert_eq!(leg_slots(&a, inner_xo), [1, 2], "inner single must join trunk slots 1 and 2");
 
-    let found = a.line_crossovers(l);
+    let found = a.w.net.line_crossovers(l);
     assert!(!found.contains(&inner_xo), "the line must ignore the inner single {inner_xo}: {found:?}");
     a.w.settle_owed();
     let _ = check_outer(&a, l, [kept_leg, mate_leg]);
@@ -1775,8 +1775,8 @@ fn a_shared_crossover_goes_with_the_line_that_needed_it() {
         assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, name.into()), 0, "{}", a.issues());
         l
     });
-    let planned: Vec<u32> = singles(&a).into_iter().filter(|&x| a.is_blueprint_turnback(x)).collect();
-    assert!(planned.iter().any(|x| lines.iter().all(|&l| a.line_crossovers(l).contains(x))), "one is shared: {planned:?}");
+    let planned: Vec<u32> = singles(&a).into_iter().filter(|&x| a.w.net.is_blueprint_turnback(x)).collect();
+    assert!(planned.iter().any(|x| lines.iter().all(|&l| a.w.net.line_crossovers(l).contains(x))), "one is shared: {planned:?}");
     let fin = a.finalize_line_crossovers(lines[1]);
     assert!(fin[0] > 0.0 && fin[1] > 0.0, "{fin:?}");
     let all = (a.save(), a.cash());
@@ -1839,10 +1839,10 @@ fn seven_platforms_off_a_double_share_an_x() {
     let over = |a: &TrackApi, way: &AltWay| -> Vec<u32> {
         way.entries.iter().map(|&p| path_edge(p)).filter(|&x| a.w.net.crossover(x).is_some()).collect()
     };
-    let ways = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.stored_paths(l), View::Planned);
+    let ways = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.w.net.stored_paths(l), View::Planned);
     let before = ways(&a);
     let crossed: Vec<[Vec<u32>; 2]> = before.iter().map(|w| w.each_ref().map(|w| over(&a, w.as_ref().expect("a way")))).collect();
-    let route: Vec<u32> = a.stored_paths(l).concat().iter().map(|&p| path_edge(p)).collect();
+    let route: Vec<u32> = a.w.net.stored_paths(l).concat().iter().map(|&p| path_edge(p)).collect();
     let spare = x_legs.iter().copied().find(|x| !route.contains(x)).expect("the line runs over one leg");
     // Tracks that meet the line's own track of the double join its run before the X; the others cross by the spare leg.
     let across = crossed.iter().filter(|c| c.concat() == [spare]).count();
@@ -1858,7 +1858,7 @@ fn seven_platforms_off_a_double_share_an_x() {
 
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.w.settle_owed();
-    let running = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.stored_paths(l), View::AsBuilt);
+    let running = |a: &TrackApi| a.w.net.turn_ways(es, &tracks, a.w.net.stored_paths(l), View::AsBuilt);
     let built = running(&a);
     assert!(built.iter().flatten().all(Option::is_some), "{built:?}");
 

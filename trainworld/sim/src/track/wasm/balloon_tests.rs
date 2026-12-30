@@ -59,7 +59,7 @@ fn t6537_open_oval_runs_one_lap() {
 fn t6537_turn_again_and_undo() {
     let (mut a, l, [first, second, _]) = oval_line(false);
     a.set_auto_crossovers(true);
-    a.auto_turnbacks = true;
+    a.w.net.auto_turnbacks = true;
     assert_eq!(a.set_line_with_trains(l, &[first, second], 4, 2, 2, 0, 0, "Oval".into()), 0, "{}", a.issues());
     a.settle_owed();
     let stands = |a: &TrackApi| a.w.svc.lines[l as usize].close_stands();

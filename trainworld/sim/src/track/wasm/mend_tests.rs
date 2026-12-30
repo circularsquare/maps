@@ -129,7 +129,7 @@ fn t7112_her_day56_gets_an_auto_crossover() {
     let (mut b, west, east) = load_t7112_fixture("t7112-berlin-day-56.save").unwrap();
     assert_ways_by_pos(&b, &a, &new_xo);
     b.set_auto_crossovers(false);
-    b.auto_turnbacks = false;
+    b.w.net.auto_turnbacks = false;
     let l = b.new_line_id();
     assert_eq!(b.set_line_with_trains(l, &[], 4, 2, 0, 0, 0, "L".into()), 0, "{}", b.issues());
     assert_eq!(b.toggle_stop(l, west), 0, "{}", b.issues());
@@ -338,7 +338,7 @@ fn t6400_load_routed_line_gets_the_edit_crossovers() {
     let (mut a, stops) = track();
     old_line(&mut a, 0, &stops);
     a.set_auto_crossovers(true);
-    a.auto_turnbacks = true;
+    a.w.net.auto_turnbacks = true;
     let v = double_at(&mut a, 20_000.0);
     assert_eq!(a.set_line_with_trains(1, &v, 4, 2, 0, 0, 0, "V".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -1060,7 +1060,7 @@ fn t6416_her_niigata_parallel_tracks_cross_nothing() {
 fn assert_settled(name: &str, a: &mut TrackApi) {
     let snapshot = |a: &TrackApi, l| (a.w.net.line_data(l), a.line_broken(l), a.line_run_rows(l));
     let before: Vec<_> = (0..a.w.net.line_count() as u32).map(|l| snapshot(a, l)).collect();
-    let broken: Vec<_> = a.rail_lines().filter(|&l| a.line_broken(l)).collect();
+    let broken: Vec<_> = a.w.net.rail_lines().filter(|&l| a.line_broken(l)).collect();
     eprintln!("T6209 {name} mended {:?} broken {broken:?}", a.load_mended());
     assert!(a.w.net.touch.is_empty(), "{name}: {:?}", a.w.net.touch);
     a.w.reload();
@@ -1387,7 +1387,7 @@ fn t6973_her_leeds_regent_st_on_both_tracks() {
         assert!(lit, "Regent St side 0 place {place} must be lit");
     }
 
-    let xos = a.line_crossovers(line);
+    let xos = a.w.net.line_crossovers(line);
     assert!(xos.contains(&29) && xos.contains(&46), "line_crossovers must hold 29 and 46: {xos:?}");
 }
 

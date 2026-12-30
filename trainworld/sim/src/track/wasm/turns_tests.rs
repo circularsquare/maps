@@ -208,7 +208,7 @@ pub(in crate::track::wasm) fn turn_past_an_end(west: bool, auto: bool) -> TrackA
     }
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     a.set_auto_crossovers(auto);
-    a.auto_turnbacks = auto;
+    a.w.net.auto_turnbacks = auto;
     add_line(&mut a, 0, w, es);
     assert!(!a.line_broken(0) && a.runs_join(0));
     a
@@ -585,13 +585,13 @@ fn t7460_a_bare_track_end_partway_gets_its_crossover() {
 fn t7526_a_last_try_keeps_a_crossover_for_five_percent_or_a_minute() {
     let scene = |past: f64| {
         let scenes::Straight { mut a, stations } = scenes::straight(2, 80000.0, &[(1500.0, "A"), (60000.0, "B")]);
-        (a.auto_crossovers, a.auto_turnbacks) = (false, false);
+        (a.w.net.auto_crossovers, a.w.net.auto_turnbacks) = (false, false);
         draw_xo(&mut a, 1700.0, 2.0, 1810.0, -2.0);
         draw_xo(&mut a, 60000.0 + past, -2.0, 60000.0 + past + 110.0 * past.signum(), 2.0);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         add_line(&mut a, 0, stations[0], stations[1]);
         assert!(!a.line_broken(0) && a.runs_join(0), "{}", a.issues());
-        (a.auto_crossovers, a.auto_turnbacks) = (true, true);
+        (a.w.net.auto_crossovers, a.w.net.auto_turnbacks) = (true, true);
         a
     };
     let secs = |a: &TrackApi| {
@@ -645,11 +645,11 @@ fn t7526_a_last_try_keeps_a_crossover_for_five_percent_or_a_minute() {
 /// Line 1 has a platform the player picked, so it keeps its way. Both ran, so nothing is laid for them, at a Terminal either.
 fn check_saved_detours(mut a: TrackApi) {
     use crate::track::save::DETOURS_LEVEL;
-    let trip = |a: &TrackApi, l: u32| -> f64 { a.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
+    let trip = |a: &TrackApi, l: u32| -> f64 { a.w.net.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
     let short = [0, 1].map(|l| trip(&a, l));
     let net = &a.w.net;
     let around = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).max_by(|&x, &y| net.edge_len[x as usize].total_cmp(&net.edge_len[y as usize])).unwrap();
-    (a.auto_crossovers, a.auto_turnbacks) = (false, false);
+    (a.w.net.auto_crossovers, a.w.net.auto_turnbacks) = (false, false);
     for l in [0, 1] {
         assert!((0..2).any(|slot| a.add_line_via(l, around, slot, 0.5) == 0), "{}", a.issues());
         let mut d = a.w.net.line_data(l).unwrap();
@@ -671,7 +671,7 @@ fn check_saved_detours(mut a: TrackApi) {
     let (save, laid) = (a.save(), singles(&a).len());
     for (level, want, auto) in [(DETOURS_LEVEL - 1, [short[0], long[1]], true), (DETOURS_LEVEL - 1, [short[0], long[1]], false), (DETOURS_LEVEL, long, true)] {
         let mut b = api();
-        (b.auto_crossovers, b.auto_turnbacks) = (auto, auto);
+        (b.w.net.auto_crossovers, b.w.net.auto_turnbacks) = (auto, auto);
         b.set_load_level(level);
         assert!(b.load(&save));
         let got = [0, 1].map(|l| trip(&b, l));
@@ -682,7 +682,7 @@ fn check_saved_detours(mut a: TrackApi) {
     // `relay_old_ends` on line 0, noted as laid again. `mended`: the load had to mend it. `set`: the player set its Terminal end.
     for (auto, mended, set, lays) in [(false, false, false, false), (false, true, false, true), (true, false, false, true), (true, false, true, false)] {
         let mut b = api();
-        (b.auto_crossovers, b.auto_turnbacks) = (auto, auto);
+        (b.w.net.auto_crossovers, b.w.net.auto_turnbacks) = (auto, auto);
         assert!(b.load(&save));
         if set {
             let mut d = b.w.net.line_data(0).unwrap();
@@ -711,9 +711,9 @@ fn check_saved_detours(mut a: TrackApi) {
 fn check_saved_loop_detour() {
     use crate::track::save::DETOURS_LEVEL;
     use crate::track::wasm::test_util::{at_node, ends, node_near};
-    let trip = |a: &TrackApi| -> f64 { a.stored_paths(0).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
+    let trip = |a: &TrackApi| -> f64 { a.w.net.stored_paths(0).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
     let scenes::DoubleRing { mut a, st_c, st_d, .. } = scenes::double_ring();
-    (a.auto_crossovers, a.auto_turnbacks) = (false, false);
+    (a.w.net.auto_crossovers, a.w.net.auto_turnbacks) = (false, false);
     add_line(&mut a, 0, st_c, st_d);
     assert_eq!(a.set_stops(0, &[st_c, st_d, st_c]), 0, "{}", a.issues());
     assert_eq!(a.set_line_one_way(0, true), 0, "{}", a.issues());
@@ -775,7 +775,7 @@ fn t6313_a_line_turns_back_past_a_junction() {
 /// Every crossover west of `x` in `junction_turn_scene`: whether line 0 runs over it, and whether it is past the fork.
 fn laid_west_of(a: &TrackApi, x: f64) -> Vec<(bool, bool)> {
     singles(a).into_iter().filter(|&s| a.w.net.is_crossover_single(s) && mid_x(a, s) < x)
-        .map(|s| (a.line_crossovers(0).contains(&s), mid_x(a, s) > 356.232))
+        .map(|s| (a.w.net.line_crossovers(0).contains(&s), mid_x(a, s) > 356.232))
         .collect()
 }
 
@@ -1112,7 +1112,7 @@ fn every_platform_where_two_doubles_meet() {
     a.w.allow_invariant_breaks();
     let far = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.crossover(x).is_some() && a.w.net.node_x[a.w.net.edge_a[x as usize] as usize] > 2000.0).unwrap();
     let mut gone = vec![];
-    a.drop_turnback_ops(far, &mut gone, &mut vec![]);
+    a.w.drop_crossover_ops(far, &mut gone, &mut vec![]);
     assert!(!a.w.net.line_path(l).is_empty() && !a.runs_join(l));
     for load in [true, false] {
         let mut laid = Laid::default();
@@ -1171,8 +1171,8 @@ fn every_platform_where_two_doubles_meet() {
     assert!((a.total_cost() - bare - 65.88).abs() < 0.01, "{}", a.total_cost() - bare);
     // the 450 m count from the platform, not from the joint
     let (a, _, e, l) = two_doubles(4, 616.0, 1);
-    let (_, at) = a.line_ends(l).into_iter().find(|x| x.1.station == e).unwrap();
-    let line = a.end_runs(l, e);
+    let (_, at) = a.w.net.line_ends(l).into_iter().find(|x| x.1.station == e).unwrap();
+    let line = a.w.net.end_runs(l, e);
     let places = a.w.net.past_joints(&at, [&line[0], &line[1]]);
     assert!(matches!(places[..], [(m, _)] if m > 420.0 && m < 450.0), "{places:?}");
     assert_eq!([places[0].0, 0.0].map(|m| a.w.net.leg_has_room(e, places[0].1, false, m)), [false, true]);
@@ -1286,7 +1286,7 @@ fn a_load_repair_lays_the_pair_for_an_old_list() {
         let mut undo = vec![a.w.sketch(Op::Line { id: l, data: Some(d) }, false).unwrap()];
         let west = |e: u32| a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 2000.0;
         for x in laid.iter().copied().filter(|&x| term || west(x)).collect::<Vec<_>>() {
-            a.drop_turnback_ops(x, &mut undo, &mut vec![]);
+            a.w.drop_crossover_ops(x, &mut undo, &mut vec![]);
         }
         let mut b = api_rich();
         assert!(b.load(&a.save()));
@@ -1390,8 +1390,8 @@ fn four_platforms_come_off_down_to_any_one(drawn: bool) {
     if !drawn {
         let own = end(&a).place.unwrap() as u32;
         let only = if own < 2 { 3 } else { 0 };
-        let (r, at) = a.line_ends(l).remove(0);
-        let ways = a.lit_ways(l, r, &at, View::Planned);
+        let (r, at) = a.w.net.line_ends(l).remove(0);
+        let ways = a.w.net.lit_ways(l, r, &at, View::Planned);
         let way = ways.iter().find(|x| x.0 == only as usize).unwrap();
         let gone = way.2.iter().flatten().flat_map(|w| &w.entries).map(|&p| path_edge(p)).find(|&x| a.edge_crossover(x)).unwrap();
         assert_eq!(a.delete_pieces(&[gone], &[]), 0, "{}", a.issues());
@@ -1453,7 +1453,7 @@ fn t6823_an_auto_crossover_across_singles_is_cleaned_up() {
         assert!(!a.w.net.edge_built[xo as usize], "drawn crossover starts as blueprint");
         assert!(a.w.net.orphan_host(xo).is_none(), "no host double beside two singles");
         let end0 = a.w.net.edge_recs[xo as usize].recs()[0].end[0];
-        a.placed_turnbacks.insert((xo, end0));
+        a.w.net.placed_turnbacks.insert((xo, end0));
 
         a.set_auto_crossovers(true);
         let l = 0;
@@ -1462,7 +1462,7 @@ fn t6823_an_auto_crossover_across_singles_is_cleaned_up() {
     };
 
     let (mut a, l, xo, _) = build();
-    assert!(a.line_crossovers(l).contains(&xo), "line_crossovers lists crossover across singles");
+    assert!(a.w.net.line_crossovers(l).contains(&xo), "line_crossovers lists crossover across singles");
     assert!(
         a.droppable_crossovers(l).chunks_exact(3).any(|c| c[0] as u32 == xo),
         "droppable_crossovers lists crossover across singles"
@@ -1551,7 +1551,7 @@ fn t6889_turnback_laid_across_split_singles() {
     assert!(net.stub_crossover(xo, 0), "stub_crossover is true");
     assert!(net.is_crossover_single(xo), "is_crossover_single is true");
     assert!(net.edge_recs[xo as usize].is_crossover(), "carries crossover mark");
-    assert!(a.is_auto_turnback(xo), "registered as automatic turnback");
+    assert!(a.w.net.is_auto_turnback(xo), "registered as automatic turnback");
     assert_eq!(a.line_plan_info(l)[1], 1.0, "Construct counts only the auto crossovers");
 
     let back = net.back_path(l).unwrap();
@@ -1615,7 +1615,7 @@ fn t6889_offer_accepted_across_split_singles() {
 
     let mut a = api();
     a.set_auto_crossovers(false);
-    a.auto_turnbacks = false;
+    a.w.net.auto_turnbacks = false;
     for (x, y) in [(40.0, 200.0), (1200.0, 3000.0)] {
         assert_eq!(a.add_route(&ends(free(x, 0.0), free(y, 0.0)), &[], 2, false), 0, "{}", a.issues());
     }
@@ -1738,7 +1738,7 @@ fn t7112_arrival_turn_over_a_two_way_single() {
     // Upper leg (into W's westbound arrival track) both ways; lower leg one-way eastbound, so only arrival flavour
     // can turn at W.
     let (mut a, w, es) = split_singles_scene([3, 1]);
-    a.auto_turnbacks = false;
+    a.w.net.auto_turnbacks = false;
     let upper = scenes::piece_near(&a, 700.0, 12.0);
     let lower = scenes::piece_near(&a, 700.0, -12.0);
     assert_eq!(a.w.net.edge_way(upper), 0, "premise: upper leg is two-way");
@@ -2071,7 +2071,7 @@ fn t7359_shunt_before_an_unbuilt_station() {
     let &[(k, m, _)] = net.shunt_spans(e, &[es, w], back).as_slice() else { panic!("run 1 turns past E in one shunt") };
     assert_eq!(net.path_nodes(back[k - 1]).1, u, "the shunt's leg ends at U");
     assert!(net.stub_move_past(back[k - m - 1], back[k - m]), "a walk past U offers the way in too");
-    assert!(!cy.past && !a.rests_on_unbuilt(0) && a.waited_ends(0, None).unwrap_or_default().is_empty());
+    assert!(!cy.past && !a.rests_on_unbuilt(0) && a.w.net.waited_ends(0, None).unwrap_or_default().is_empty());
     // Case D: U is a stop of run 0 alone. No track lays such a line's shunt, so U is put on its stored run by hand.
     let (r0, r1) = ([w, u, es], [es, w]);
     let paths = [&cy.runs[0][..], &back[..]];
@@ -2079,7 +2079,7 @@ fn t7359_shunt_before_an_unbuilt_station() {
     assert!(!net.cycle_past(&planned([&r0, &r1], LapMode::Either), &cy.runs), "run 0's stop does not end run 1's shunt");
     a.w.net.update_line_runs(0, |runs| runs[0].insert(1, crate::track::net::RunStop::auto(u)));
     assert_eq!(a.w.net.line_run_stops(0), [r0.to_vec(), r1.to_vec()]);
-    assert!(!a.rests_on_unbuilt(0) && a.waited_ends(0, None).unwrap_or_default().is_empty());
+    assert!(!a.rests_on_unbuilt(0) && a.w.net.waited_ends(0, None).unwrap_or_default().is_empty());
     // An edit's snapshot reads planned lines alone.
     a.w.net.station_mut(w).unwrap().built = false;
     assert!(!a.w.net.line_constructed(0));
@@ -2115,7 +2115,7 @@ fn t7435_a_run_shunts_onto_a_piece_ending_at_a_stop_it_skips() {
         let net = &a.w.net;
         assert_eq!(net.line_run_stops(l), runs.map(<[u32]>::to_vec), "line {l}");
         let r = l as usize ^ 1;
-        let path = a.stored_paths(l)[r];
+        let path = a.w.net.stored_paths(l)[r];
         let shunts = net.shunts(net.shunt_m(&net.line_run_stops(l)), &skips, path);
         let k = shunts.into_iter().find(|&k| net.path_nodes(path[k - 1]).1 == m).unwrap_or_else(|| panic!("line {l} shunts towards M: {path:?}"));
         let (from, to) = net.line_windows(l, r, path)[k].expect("a window");
@@ -2498,13 +2498,13 @@ fn t7359_unbuilt_station_on_a_two_way_leg() {
     let u = stand(&mut a, 1150.0, false);
     assert!(!a.w.net.station_built(u) && !a.w.net.line_broken[0]);
     let net = &a.w.net;
-    for path in a.stored_paths(0) {
+    for path in a.w.net.stored_paths(0) {
         assert!(path.windows(2).all(|w| net.path_nodes(w[0]).1 != u || !net.stub_move_past(w[0], w[1])), "the move past U is ordinary");
     }
     assert!(a.rests_on_unbuilt(0));
-    assert_eq!(a.waited_ends(0, None).unwrap_or_default(), [first]);
-    assert_eq!(a.waited_ends(0, Some(&[Passed::Station(u)])).unwrap_or_default(), [first]);
-    assert!(a.waited_ends(0, Some(&[Passed::Station(second)])).unwrap_or_default().is_empty());
+    assert_eq!(a.w.net.waited_ends(0, None).unwrap_or_default(), [first]);
+    assert_eq!(a.w.net.waited_ends(0, Some(&[Passed::Station(u)])).unwrap_or_default(), [first]);
+    assert!(a.w.net.waited_ends(0, Some(&[Passed::Station(second)])).unwrap_or_default().is_empty());
 }
 
 /// Case F: U stands on the two-way track between the crossover and the joint where First's wrong-way leg starts, so no
@@ -2519,12 +2519,12 @@ fn t7359_unbuilt_station_before_the_first_one_way_leg() {
     let u = stand(&mut a, 1400.0, false);
     assert!(!a.w.net.station_built(u) && !a.w.net.line_broken[0]);
     let net = &a.w.net;
-    for path in a.stored_paths(0) {
+    for path in a.w.net.stored_paths(0) {
         assert!(path.windows(2).all(|w| net.path_nodes(w[0]).1 != u || !net.stub_move_ok(w[0], w[1])), "no stub move at U");
     }
     assert!(a.rests_on_unbuilt(0));
-    assert_eq!(a.waited_ends(0, None).unwrap_or_default(), [first]);
-    assert_eq!(a.waited_ends(0, Some(&[Passed::Station(u)])).unwrap_or_default(), [first]);
+    assert_eq!(a.w.net.waited_ends(0, None).unwrap_or_default(), [first]);
+    assert_eq!(a.w.net.waited_ends(0, Some(&[Passed::Station(u)])).unwrap_or_default(), [first]);
 }
 
 fn shunt_switches(gap: f64) -> TrackApi {

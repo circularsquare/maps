@@ -267,7 +267,7 @@ impl Network {
             node_heading: _, node_free: _,
             edge_alive: _, edge_a: _, edge_b: _, edge_tracks: _, edge_built: _, edge_day: _, edge_off: _, edge_pis: _, edge_laid_ramps: _,
             edge_kind: _, edge_sep: _, edge_recs: _, edge_limit: _, edge_ramp: _, edge_shift: _, edge_bundle: _, bundle_members: _,
-            next_bundle: _, bundles_known: _, loaded_crossovers: _, auto_turnbacks: _, cycle_lenient: _, edge_infer: _,
+            next_bundle: _, bundles_known: _, loaded_crossovers: _, placed_turnbacks: _, auto_crossovers: _, #[cfg(test)] auto_turnbacks: _, cycle_lenient: _, edge_infer: _,
             edge_len: _, edge_pieces: _, edge_vert: _, edge_water: _, edge_terrain: _, edge_roads: _, edge_cost: _,
             edge_time: _, edge_free: _, pis: _, laid_ramps: _, pieces: _, verts: _, water: _, terrain_spans: _, road_spans: _,
 

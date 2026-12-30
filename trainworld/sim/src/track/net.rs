@@ -1357,9 +1357,15 @@ pub struct Network {
     /// T-3974: the pieces a save from before drawn crossovers marked as a crossover's diagonal (T-338), kept only
     /// until `TrackWorld::reload_with` has found bundles without them. They loaded as plain pieces limited to 50 km/h.
     pub loaded_crossovers: Vec<u32>,
-    /// T-5049: auto-placed turnback crossovers read from TWT7 bundle flag bit 9, consumed by `TrackApi::load`
-    /// to restore `placed_turnbacks` across save/reload.
-    pub auto_turnbacks: Vec<u32>,
+    /// The crossovers the game laid (`net/planned_xo.rs`), each by its piece and the end id its track starts with, which no
+    /// other gets: only these go when unused, never one the player drew. Saved as TWT7 bundle flag bit 9 (`name_loaded_turnbacks`).
+    pub(crate) placed_turnbacks: std::collections::HashSet<(u32, u32)>,
+    /// T-5049: whether an edit to a line's stops lays the crossovers it needs, planned (the player's setting). On by default
+    /// in tests too, so they route as the game does; tests of bare routing call `set_auto_crossovers(false)`.
+    pub(crate) auto_crossovers: bool,
+    /// T-4798: with `auto_crossovers` off, still lay the crossovers lines turn back over (tests of that layer alone).
+    #[cfg(test)]
+    pub(crate) auto_turnbacks: bool,
     /// Set only while `TrackApi::load` derives a save from before full cycles were checked (`save::OLD_CYCLES`),
     /// so its lines are judged as that save's build judged them until the load mends them. Never saved.
     pub(crate) cycle_lenient: bool,
@@ -1918,6 +1924,9 @@ pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 mod keeps;
 pub mod move_plan;
 mod turn_end;
+mod planned_xo;
+#[cfg(test)]
+pub(in crate::track) use planned_xo::LINES_ASKED;
 #[cfg(test)]
 pub(in crate::track) use turn_end::WAYS_ASKED;
 pub use turn_end::{AltWay, EndAlt, EndTurn, EndWhy};

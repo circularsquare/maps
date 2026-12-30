@@ -901,7 +901,7 @@ fn t7764_a_line_drawn_on_past_a_one_way_end_stops_there_one_way() {
     for case in 0..32 {
         let [right_hand, eastbound, from_west, mid_too, auto] = [16, 8, 4, 2, 1].map(|bit| case & bit != 0);
         let mut s = scenes::double_line();
-        (s.a.auto_crossovers, s.a.auto_turnbacks) = (auto, auto);
+        (s.a.w.net.auto_crossovers, s.a.w.net.auto_turnbacks) = (auto, auto);
         if !right_hand {
             let _ = s.a.flip_right_hand();
         }

@@ -17,7 +17,7 @@ mod migrate_runs;
 mod tests;
 
 pub use decode::{decode, decode_at, decode_read};
-pub use encode::{encode, encode_with_auto};
+pub use encode::encode;
 #[cfg(test)]
 pub(crate) use encode::{encode_at_level, encode_old};
 pub use frame::convert_frame;

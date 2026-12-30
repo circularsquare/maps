@@ -121,7 +121,10 @@ impl Network {
             next_bundle: 1,
             bundles_known: true,
             loaded_crossovers: vec![],
-            auto_turnbacks: vec![],
+            placed_turnbacks: Default::default(),
+            auto_crossovers: true,
+            #[cfg(test)]
+            auto_turnbacks: true,
             cycle_lenient: false,
             unmarked_crossovers: false,
             unmarked_branches: false,

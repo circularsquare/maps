@@ -1301,9 +1301,10 @@ impl Network {
     /// Marks the crossovers of a network from before the mark was saved, by their shape and the game's list of its own
     /// (one between two single tracks has no shape to tell it by).
     pub(crate) fn mark_laid_crossovers(&mut self) {
+        let game = self.laid_by_game();
         for e in 0..self.edge_count() as u32 {
             if self.edge_ok(e) && self.edge_tracks[e as usize] == 1
-                && (self.crossover(e).is_some() || self.orphan_host(e).is_some() || self.auto_turnbacks.contains(&e))
+                && (self.crossover(e).is_some() || self.orphan_host(e).is_some() || game.contains(&e))
             {
                 self.edge_recs[e as usize].mark_crossover();
             }

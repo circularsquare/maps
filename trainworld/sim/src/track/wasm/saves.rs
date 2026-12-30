@@ -239,7 +239,7 @@ fn has_auto_off_track_step(net: &Network, path: &[crate::track::net::PathEntry])
 
 impl TrackApi {
     fn broken_by_joins(&mut self, change: fn(&mut Network) -> Vec<u32>) -> Vec<u32> {
-        let mut lines: Vec<_> = self.rail_lines().filter(|&l| self.w.net.check_line(l).is_ok()).collect();
+        let mut lines: Vec<_> = self.w.net.rail_lines().filter(|&l| self.w.net.check_line(l).is_ok()).collect();
         if change(&mut self.w.net).is_empty() {
             lines.clear();
         } else {
@@ -299,6 +299,11 @@ impl TrackApi {
                 net.terrain = self.w.net.terrain.clone();
                 net.roads = self.w.net.roads.clone();
                 net.streets = self.w.net.streets.clone();
+                net.auto_crossovers = self.w.net.auto_crossovers;
+                #[cfg(test)]
+                {
+                    net.auto_turnbacks = self.w.net.auto_turnbacks;
+                }
                 // T-3750: names those saves gave buildings are copies of a station's name, the typed
                 // ones not told apart: each building then shows its complex's name
                 if level <= save::OLD_BUILDING_NAMES {
@@ -330,6 +335,8 @@ impl TrackApi {
                 if self.w.net.conns_old {
                     crate::progress::step("old off-track links");
                     let auto_jumped: Vec<u32> = self
+                        .w
+                        .net
                         .rail_lines()
                         .filter(|&l| {
                             self.w.net.check_line(l).is_err()
@@ -378,7 +385,7 @@ impl TrackApi {
                 self.mend.no_passing.dedup();
                 let mut routed = std::mem::take(&mut self.w.load_routed);
                 routed.extend(changed);
-                if level <= save::OLD_CYCLES && self.turnbacks_enabled() {
+                if level <= save::OLD_CYCLES && self.w.net.turnbacks_enabled() {
                     routed.extend(self.far_end_lines());
                 }
                 routed.retain(|l| self.mend.mended.binary_search(l).is_err());
@@ -426,20 +433,13 @@ impl TrackApi {
                 if level < save::HAND_STATIONS_LEVEL {
                     crate::track::bus::store_hand_stations(&mut self.w.net, level < save::BUS_STATIONS_LEVEL);
                 }
-                self.w.rebuild_service();
-                crate::progress::step("trains and stops");
-                self.placed_turnbacks.clear();
                 if std::mem::take(&mut self.w.net.unmarked_crossovers) {
                     self.w.net.mark_laid_crossovers();
                 }
-                for xo in std::mem::take(&mut self.w.net.auto_turnbacks) {
-                    if self.w.net.edge_ok(xo) && self.w.net.edge_tracks[xo as usize] == 1 {
-                        let end0 = self.w.net.edge_recs[xo as usize].recs()[0].end[0];
-                        if end0 != 0 {
-                            self.placed_turnbacks.insert((xo, end0));
-                        }
-                    }
-                }
+                self.w.net.name_loaded_turnbacks();
+                self.w.drop_loaded_crossovers();
+                self.w.rebuild_service();
+                crate::progress::step("trains and stops");
                 self.joints_onto_track();
                 self.crossover_offer = None;
                 // lines saved at a frequency, not trains, are given trains (T-1146), and derived
@@ -643,16 +643,8 @@ impl TrackApi {
         let n = &self.w.net;
         prefix(n.node_count(), |i| n.node_ok(i)) && prefix(n.edge_count(), |i| n.edge_ok(i))
     }
-    pub(super) fn auto_xos(&self) -> Vec<u32> {
-        self.placed_turnbacks
-            .iter()
-            .map(|&(xo, _)| xo)
-            .filter(|&xo| self.is_auto_turnback(xo))
-            .collect()
-    }
-
     pub fn save(&self) -> Vec<u8> {
-        let mut out = save::encode_with_auto(&self.w.net, &self.auto_xos());
+        let mut out = save::encode(&self.w.net);
         let eras = self.w.svc.encode_eras(&self.w.net);
         if !eras.is_empty() {
             let n = eras.len() as u32;

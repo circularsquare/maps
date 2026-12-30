@@ -251,10 +251,10 @@ fn a_bound_says_no_more_than_the_search() {
     auto_off(&mut a);
     lay_tail_crossover(&mut a);
     // (without the leg its trains don't take, they come to the other platform only over the crossover past the station)
-    let paths = a.stored_paths(l).map(|p| p.to_vec());
+    let paths = a.w.net.stored_paths(l).map(|p| p.to_vec());
     let taken = |x: u32| paths.iter().flatten().any(|&p| crate::track::net::path_edge(p) == x);
     let near = |x: u32| a.w.net.project(x, 2700.0, 0.0).1 < 1000.0;
-    let leg = a.line_crossovers(l).into_iter().find(|&x| !taken(x) && near(x)).unwrap();
+    let leg = a.w.net.line_crossovers(l).into_iter().find(|&x| !taken(x) && near(x)).unwrap();
     assert_eq!(a.delete_edge(leg), 0, "{}", a.issues());
     a.w.settle_owed();
     let input = |a: &TrackApi, keys: u16, pinned: bool| {
@@ -454,9 +454,9 @@ fn an_end_turned_past_keeps_its_other_platforms() {
     }
     let l = line(&mut a, &[w, t]);
     assert_eq!(lit_at(&a, l, t).len(), 1, "a new end there gets no second platform");
-    a.auto_crossovers = true;
+    a.w.net.auto_crossovers = true;
     assert_eq!(a.second_platforms(&[t]).len(), 0, "nor does one whose station gets a Terminal");
-    a.auto_crossovers = false;
+    a.w.net.auto_crossovers = false;
     a.w.net.line_circuit[l as usize] = with_end(&a, l, |s| s.lit = 0b11).circuit;
     a.w.reload();
     let end = *a.w.net.line_runs(l)[0].last().unwrap();
@@ -476,7 +476,7 @@ fn an_end_turned_past_keeps_its_other_platforms() {
     assert_eq!(left, Some((t, end.place)));
 }
 
-/// A platform taken off asks what crossovers a line keeps, and the ways at its end, only of lines near them.
+/// A platform taken off asks what crossovers a line keeps, and the ways at its end, only of lines on track they lead to.
 fn a_click_asks_only_lines_near_its_crossovers() {
     let mut a = api();
     a.set_cash(1e9);
@@ -497,14 +497,14 @@ fn a_click_asks_only_lines_near_its_crossovers() {
     });
     let [(l, t, far), (beside, ends_beside, _), (away, ..)] = lines;
     let asked = || crate::track::net::WAYS_ASKED.take();
-    let lines_asked = || crate::track::wasm::crossovers::LINES_ASKED.take();
+    let lines_asked = || crate::track::net::LINES_ASKED.take();
     asked();
     lines_asked();
     assert_eq!(a.can_platform_stop(l, t, 0, far), super::platforms::PlatReach::Ok);
     let at = asked();
     assert!(at.contains(&t) && !at.contains(&ends_beside), "{at:?}");
     let of = lines_asked();
-    assert!([l, beside].iter().all(|x| of.contains(x)) && !of.contains(&away), "{of:?}");
+    assert!(of.contains(&l) && !of.contains(&beside) && !of.contains(&away), "{of:?}");
 }
 
 /// An end open to any platform in an old save turned trains on one where there is no Terminal, a tram stop too.
@@ -567,7 +567,7 @@ fn older_saves_keep_the_platforms_ends_used() {
         b.w.settle_owed();
         b
     };
-    let look = |a: &TrackApi, l: u32| (a.w.net.line_runs(l).clone(), a.stored_paths(l).map(|p| p.to_vec()), a.w.net.line_trains[l as usize], a.w.net.line_tph[l as usize], a.w.svc.lines[l as usize].ends.clone());
+    let look = |a: &TrackApi, l: u32| (a.w.net.line_runs(l).clone(), a.w.net.stored_paths(l).map(|p| p.to_vec()), a.w.net.line_trains[l as usize], a.w.net.line_tph[l as usize], a.w.svc.lines[l as usize].ends.clone());
 
     let scenes::DoubleLine { mut a, line: l, main, .. } = scenes::double_line();
     a.w.settle_owed();
@@ -1065,7 +1065,7 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
         assert_eq!(a.take_stop(l, nc), 0, "{}", a.issues());
         let now = singles(&a);
         assert_eq!((had.len(), now.len()), (2, 2 + usize::from(built)), "built={built}: {had:?} {now:?}");
-        assert_eq!(a.unneeded_turnbacks(&now), Vec::<u32>::new(), "built={built}");
+        assert_eq!(a.w.net.unused_planned(&now, None), Vec::<u32>::new(), "built={built}");
         if !built {
             continue;
         }
@@ -1218,6 +1218,8 @@ fn t6144_her_quad_loop_adds_a_stop_per_passed_platform() {
     let path = std::env::var("T6144_SAVE").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/scratch/t6144/fetched/trainsworld-helsinki-day-108.save"));
     let mut a = crate::track::wasm::mend::mend_tests::load_real(&path).unwrap_or_else(|| panic!("T6144: no save at {path}"));
     let l = a
+        .w
+        .net
         .rail_lines()
         .find(|&l| a.w.net.line_name[l as usize].contains("51"))
         .expect("T6144: Line 51 not found in save");
@@ -1429,7 +1431,7 @@ fn t6205_real_saves_invariant_every_lit_platform_has_visit() {
         let a = crate::track::wasm::mend::mend_tests::load_real(&path).unwrap_or_else(|| panic!("T6205: no save at {path}"));
         let mut checked = 0usize;
         let mut path_e: Vec<u32> = vec![];
-        for l in a.rail_lines() {
+        for l in a.w.net.rail_lines() {
             let Some(d) = a.w.net.line_data(l).filter(|d| d.exact) else { continue };
             checked += 1;
             if exact_closed(&d.circuit.runs()[0]) && !crate::track::net::line_runs_once(&d) && d.circuit.runs()[1].is_empty() {
@@ -1505,7 +1507,7 @@ fn t6207_her_ring_start_circle_has_its_number() {
     eprintln!("T6207 line 45 pairs (len {}): {:?}", pairs45_raw.len(), pairs45_raw);
 
     let mut checked = 0usize;
-    for l in a.rail_lines() {
+    for l in a.w.net.rail_lines() {
         let Some(d) = a.w.net.line_data(l).filter(|d| d.exact) else { continue };
         checked += 1;
         let made = crate::track::net::made(&d);
@@ -1602,7 +1604,7 @@ fn t7152_tashkent_load_fills_blank_exact_stop() {
     let a = crate::track::wasm::mend::mend_tests::load_real(&save).unwrap_or_else(|| panic!("T7152: no save at {save}"));
 
     let mut checked = 0usize;
-    for l in a.rail_lines() {
+    for l in a.w.net.rail_lines() {
         let Some(d) = a.w.net.line_data(l).filter(|d| d.exact) else { continue };
         checked += 1;
         for r in 0..2 {
@@ -1750,7 +1752,7 @@ pub(super) fn a_seven_track_throat_keeps_every_way() {
     let all_alone = |a: &TrackApi, l: u32, what: &str| {
         let net = &a.w.net;
         for key in 0..7 {
-            let ways = a.on_platform_alone(l, 0, 1 << key, &net.edit_from(l)).and_then(|x| x.1);
+            let ways = a.w.net.on_platform_alone(l, 0, 1 << key, &net.edit_from(l)).and_then(|x| x.1);
             let ways = ways.unwrap_or_else(|| panic!("{what}: platform {key} lost its way"));
             assert!(ways.iter().flatten().all(|&p| net.node_x[net.path_nodes(p).1 as usize] < 500.0), "{what}: platform {key} past the station");
         }
@@ -1889,7 +1891,7 @@ fn a_drawn_station_keeps_the_ways(a: &mut TrackApi, l: u32, tracks: u32, draw: i
         let on = |path: &[PathEntry]| path.iter().map(|&p| (path_edge(p), path_dir(p), path_key(p))).collect::<Vec<_>>();
         let mut all = vec![on(net.line_path(l)), on(&net.back_path(l).unwrap())];
         for key in 0..tracks {
-            let alone = a.on_platform_alone(l, 0, 1 << key, &net.edit_from(l)).and_then(|x| x.1);
+            let alone = a.w.net.on_platform_alone(l, 0, 1 << key, &net.edit_from(l)).and_then(|x| x.1);
             all.extend(alone.unwrap_or_else(|| panic!("platform {key} has no way")).iter().map(|p| on(p)));
         }
         all.iter_mut().for_each(|w| w.dedup());

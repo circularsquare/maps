@@ -1060,7 +1060,7 @@ fn assert_end_turns_over_an_x(a: &TrackApi, l: u32, over: usize, label: &str) {
     let crossovers = |path: &[&[PathEntry]]| -> Vec<u32> { path.concat().iter().map(|&p| path_edge(p)).filter(|&e| a.w.net.crossover(e).is_some()).collect() };
     let ways = crossovers(&[&alt.way_in.entries, &alt.way_out.entries]);
     assert_eq!(ways.len(), over, "{label}: crossovers on the second platform's ways {ways:?}");
-    let [arrive, depart] = a.stored_paths(l);
+    let [arrive, depart] = a.w.net.stored_paths(l);
     let mut own = crossovers(&[&arrive[alt.way_in.join_idx as usize + 1..], &depart[..alt.way_out.join_idx as usize]]);
     own.dedup();
     let [leg] = own[..] else { panic!("{label}: the line turns over one crossover: {own:?}") };
@@ -1360,7 +1360,7 @@ fn t6565_drawn_crossover_on_running_line_owes_nothing() {
     assert_eq!(c.construct_all(), 0);
     c.settle_owed();
     for (x0, y0, x1, y1) in [(1000.0, -2.0, 1150.0, 2.0), (2850.0, 2.0, 3000.0, -2.0)] { crate::track::wasm::test_util::draw_xo(&mut c, x0, y0, x1, y1); }
-    c.auto_turnbacks = false;
+    c.w.net.auto_turnbacks = false;
     let (wc, esc, lc) = (crate::track::wasm::test_util::node_near(&c, 800.0, 0.0), crate::track::wasm::test_util::node_near(&c, 3200.0, 0.0), c.new_line_id());
     assert_eq!(c.set_line_with_trains(lc, &[wc, esc], 4, 2, 0, 0, 0, "L".into()), 0);
     assert_eq!(c.line_plan_info(lc)[1], 1.0, "only drawn crossovers left");
@@ -1505,7 +1505,7 @@ fn terminal_bought_over_a_drawn_leg_makes_its_junctions_real() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     a.settle_owed();
-    assert!(a.line_ends(l).iter().any(|(_, n)| n.station == stops[1]) && a.line_crossovers(l).contains(&drawn), "the line turns at East on the drawn leg");
+    assert!(a.w.net.line_ends(l).iter().any(|(_, n)| n.station == stops[1]) && a.w.net.line_crossovers(l).contains(&drawn), "the line turns at East on the drawn leg");
     assert_eq!((crossovers_sharing(&a, drawn).len(), a.w.net.edge_recs[e as usize].blueprint_nodes().len()), (1, 2));
     assert_eq!(a.set_station_upgrade(&[stops[1]], TERMINAL, true), 0, "{}", a.issues());
     a.settle_owed();
@@ -1636,10 +1636,10 @@ fn t7227_longer_platform_drops_blueprint_crossover() {
     let (mut m_bp, em, stm) = setup_mid();
     let (mut m_tw, _, _) = setup_mid();
     add_bp_and_twin_xo(&mut m_bp, &mut m_tw, em, [1100.0, 1250.0], [0, 1]);
-    m_bp.auto_crossovers = false;
-    m_bp.auto_turnbacks = false;
-    m_tw.auto_crossovers = false;
-    m_tw.auto_turnbacks = false;
+    m_bp.w.net.auto_crossovers = false;
+    m_bp.w.net.auto_turnbacks = false;
+    m_tw.w.net.auto_crossovers = false;
+    m_tw.w.net.auto_turnbacks = false;
     assert_ne!(m_tw.set_station_props(stm, 300, "Mid".into()), 0, "twin refuses lengthen with auto_crossovers=false");
     assert_ne!(m_bp.set_station_props(stm, 300, "Mid".into()), 0, "bp must refuse lengthen with auto_crossovers=false");
     assert!(m_bp.issue_kinds().contains("PlatformCrossing"), "bp lengthen refusal must be PlatformCrossing, got: {}", m_bp.issue_kinds());
@@ -1658,10 +1658,10 @@ fn t7227_longer_platform_drops_blueprint_crossover() {
     let (mut e_bp, es, s0e) = setup();
     let (mut e_tw, _, _) = setup();
     add_bp_and_twin_xo(&mut e_bp, &mut e_tw, es, [150.0, 300.0], [0, 1]);
-    e_bp.auto_crossovers = false;
-    e_bp.auto_turnbacks = false;
-    e_tw.auto_crossovers = false;
-    e_tw.auto_turnbacks = false;
+    e_bp.w.net.auto_crossovers = false;
+    e_bp.w.net.auto_turnbacks = false;
+    e_tw.w.net.auto_crossovers = false;
+    e_tw.w.net.auto_turnbacks = false;
     assert_ne!(e_tw.set_station_props(s0e, 240, "West".into()), 0, "twin refuses end-station lengthen with auto_crossovers=false");
     assert_ne!(e_bp.set_station_props(s0e, 240, "West".into()), 0, "bp must refuse end-station lengthen with auto_crossovers=false");
     assert_eq!(e_bp.issue_kinds(), e_tw.issue_kinds(), "bp end-station lengthen refusal matches twin");
@@ -1676,8 +1676,8 @@ fn t7227_longer_platform_drops_blueprint_crossover() {
     ns.settle_owed();
     let en = edge_under(&ns, 1000.0, 0.0);
     draw_crossover(&mut ns, en, [150.0, 300.0], [0, 1]);
-    ns.auto_crossovers = false;
-    ns.auto_turnbacks = false;
+    ns.w.net.auto_crossovers = false;
+    ns.w.net.auto_turnbacks = false;
     assert_ne!(ns.set_station_props(n0, 240, "Node".into()), 0, "node station must refuse lengthen over bp crossover");
     assert!(ns.issue_kinds().contains("PlatformCrossing"), "node station lengthen refusal must be PlatformCrossing, got: {}", ns.issue_kinds());
 }

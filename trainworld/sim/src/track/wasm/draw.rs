@@ -790,7 +790,7 @@ impl TrackApi {
                 return self.refuse_all(i);
             }
         };
-        let relays = self.turnbacks_enabled() && self.dry.is_none();
+        let relays = self.w.net.turnbacks_enabled() && self.dry.is_none();
         let drawn_xos = if self.route_is_crossover { self.route_pieces.clone() } else { vec![] };
         let commit = |a: &mut Self, op: Op| {
             a.w.drawn_xos.clone_from(&drawn_xos);
@@ -807,7 +807,7 @@ impl TrackApi {
                 let mut touched = if tracks == 1 { pieces } else { vec![] };
                 touched.sort_unstable();
                 touched.dedup();
-                self.commit_station_relay(vec![op], &touched, &[], &cut_off, commit)
+                self.commit_station_relay(vec![op], &touched, &cut_off, commit)
             }
             Ok(op) => commit(self, op),
             Err(i) => {
@@ -837,7 +837,7 @@ impl TrackApi {
     fn cut_off_lines(&self) -> Vec<u32> {
         let net = &self.w.net;
         let mut parts: Vec<Vec<u32>> = vec![];
-        self.rail_lines().filter(|&l| net.line_broken[l as usize]).filter(|&l| {
+        self.w.net.rail_lines().filter(|&l| net.line_broken[l as usize]).filter(|&l| {
             let Some(first) = net.line_run_stops(l).into_iter().flatten().next() else { return false };
             let i = parts.iter().position(|p| p.binary_search(&first).is_ok()).unwrap_or_else(|| {
                 parts.push(net.track_part([first].into_iter()));

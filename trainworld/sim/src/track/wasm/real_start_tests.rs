@@ -53,7 +53,7 @@ fn measure_starts(level: Option<u32>) {
         let flat = flat.len();
         let mut counts = [0, 0, 0, 0, 0, stations, flat, used];
         let mut routes = std::collections::hash_map::DefaultHasher::new();
-        for l in a.rail_lines() {
+        for l in a.w.net.rail_lines() {
             (l, &net.line_data(l).unwrap().stops, net.line_path(l)).hash(&mut routes);
             counts[0] += 1;
             if a.w.svc.lines[l as usize].running {
@@ -75,7 +75,7 @@ fn measure_starts(level: Option<u32>) {
         eprintln!("{id} {rail} {running} {back} {lap} {path} {stations} {flat} {used} {elapsed:.3} {mend:.3} {pinned} {:016x}", routes.finish());
         if id == "cai" && level.is_none() {
             a.flip_right_hand();
-            let flipped = a.rail_lines().filter(|&l| a.w.svc.lines[l as usize].running).count();
+            let flipped = a.w.net.rail_lines().filter(|&l| a.w.svc.lines[l as usize].running).count();
             eprintln!("Cairo running after side flip {flipped}/{rail}");
         }
     }

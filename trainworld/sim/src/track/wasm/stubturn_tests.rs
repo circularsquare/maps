@@ -274,7 +274,7 @@ fn a_shunt_ends_at_its_own_switch() {
     a.w.settle_owed();
     draw(&mut a, 4832.0, -2.0, 2.0);
     // (a search compares its price with the found trip's as the line check measures it)
-    (0..4).for_each(|key| _ = a.on_platform_alone(l, 0, 1 << key, &a.w.net.edit_from(l)));
+    (0..4).for_each(|key| _ = a.w.net.on_platform_alone(l, 0, 1 << key, &a.w.net.edit_from(l)));
     assert!(a.line_running(l) && a.line_issue(l).is_empty(), "{}", a.line_issue(l));
 }
 

@@ -37,20 +37,13 @@ fn path_out(w: &mut W, net: &Network, path: &[PathEntry], edge_id: &[u32], spans
 }
 
 /// Encode the network's inputs, as TWT7.
-/// Only marks crossovers in the decoder's `net.auto_turnbacks` handoff. Use `TrackApi::save` for a live game.
 pub fn encode(net: &Network) -> Vec<u8> {
-    encode_as(net, BODY_LEVEL, &net.auto_turnbacks)
-}
-
-/// T-5049: encode the network's inputs as TWT7, marking auto-placed turnback crossovers in `auto_xos`
-/// via TWT7 bundle flag bit 9 so they survive save/reload.
-pub fn encode_with_auto(net: &Network, auto_xos: &[u32]) -> Vec<u8> {
-    encode_as(net, BODY_LEVEL, auto_xos)
+    encode_as(net, BODY_LEVEL)
 }
 
 #[cfg(test)]
 pub(crate) fn encode_at_level(net: &Network, level: u32) -> Vec<u8> {
-    encode_as(net, level, &net.auto_turnbacks)
+    encode_as(net, level)
 }
 
 /// T-3953: the network as builds before the track rework wrote it (TWT4, TWT5 or TWT6 by its frame), for the tests of
@@ -147,11 +140,11 @@ fn write_blocks(w: &mut W, c: &EncodeCtx) {
     }
 }
 
-fn encode_as(net: &Network, level: u32, auto_xos: &[u32]) -> Vec<u8> {
+fn encode_as(net: &Network, level: u32) -> Vec<u8> {
     let (nodes, edges, lines, node_id, edge_id, line_id) = dense_ids(net);
     let ctx = EncodeCtx { net, nodes: &nodes, edges: &edges, lines: &lines, node_id: &node_id, edge_id: &edge_id, line_id: &line_id };
     let mut w = W(vec![]);
-    body_at(&mut w, net, &nodes, &edges, &node_id, level, auto_xos);
+    body_at(&mut w, net, &nodes, &edges, &node_id, level);
     write_lines(&mut w, &ctx, true);
     write_blocks(&mut w, &ctx);
     w.0
@@ -223,8 +216,8 @@ pub(super) fn put_ramps(w: &mut W, ramps: &[LaidRamp]) {
 }
 
 /// Only tests request older body levels to reproduce the layout of earlier saves.
-fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32], level: u32, auto_xos: &[u32]) {
-    let auto_xos: std::collections::HashSet<_> = auto_xos.iter().copied().collect();
+fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32], level: u32) {
+    let auto_xos = net.laid_by_game();
     let ids = level >= CONNS_BODY_LEVEL;
     let fifths = level >= FIFTHS_BODY;
     w.0.extend_from_slice(MAGIC_TWT7);

@@ -33,8 +33,7 @@ impl TrackApi {
     }
 
     pub fn edge_crossover(&self, edge: u32) -> bool {
-        let n = &self.w.net;
-        n.edge_ok(edge) && n.edge_recs[edge as usize].is_crossover()
+        self.w.net.crossover_piece(edge)
     }
 
     /// The edges that run one way (`edge_way`), as pairs: edge, way.

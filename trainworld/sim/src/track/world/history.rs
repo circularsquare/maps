@@ -114,7 +114,7 @@ impl TrackWorld {
         self.redo.clear();
     }
     /// T-1073: whether the edit an undo (or redo) would apply changes only train counts or headways.
-    /// Not where the step also takes back or makes again a track edit off the history (a crossover cleaned up, T-8352).
+    /// Not where the step also takes back or makes again a track edit off the history (one joined to it, T-8352).
     pub fn step_is_service(&self, redo: bool) -> bool {
         fn only_counts(op: &Op) -> bool {
             match op {
@@ -1575,7 +1575,7 @@ impl TrackWorld {
 
     /// The edit applied and derived as `how` says; nothing changed where it is refused. Problems
     /// already there (an old save under a newer water mask, say) must not block fixing things nearby.
-    fn apply_checked(&mut self, op: Op, how: Apply) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
+    fn apply_checked(&mut self, op: Op, how: Apply) -> Result<Applied, Vec<Issue>> {
         let probe = if how != Apply::Restore { crate::track::invariants::EditProbe::before(&self.net, &op, matches!(how, Apply::Trial { .. }), (self.undo.len(), self.redo.len()), self as *const TrackWorld as usize) } else { None };
         let r = self.apply_checked_core(op, how);
         if let Some(mut p) = probe {
@@ -1590,7 +1590,13 @@ impl TrackWorld {
         r
     }
 
-    fn apply_checked_core(&mut self, op: Op, how: Apply) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
+    fn apply_checked_core(&mut self, op: Op, how: Apply) -> Result<Applied, Vec<Issue>> {
+        let done = self.apply_checked_once(op, how)?;
+        // (undo and redo put back what the edit took, these crossovers among it)
+        Ok(if how == Apply::Restore { done } else { self.drop_unused_crossovers(done, matches!(how, Apply::Trial { .. })) })
+    }
+
+    pub(super) fn apply_checked_once(&mut self, op: Op, how: Apply) -> Result<Applied, Vec<Issue>> {
         let (checked, trial) = (how != Apply::Restore, matches!(how, Apply::Trial { .. }));
         let mend = !matches!(how, Apply::PutBack | Apply::Trial { mend: false });
         let drawn_xos = if trial { vec![] } else { std::mem::take(&mut self.drawn_xos) };

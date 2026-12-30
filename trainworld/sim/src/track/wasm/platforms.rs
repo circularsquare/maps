@@ -460,7 +460,7 @@ impl TrackApi {
             }
             for end in net.line_runs(other).iter().filter_map(|run| run.last()).filter(|s| s.side < 2 && asked(s.node)) {
                 // Trains leave each of them by the side they came in, but where the line's own way runs on past the station.
-                let [come, go] = self.end_runs(other, end.node);
+                let [come, go] = self.w.net.end_runs(other, end.node);
                 let turns = come.last().zip(go.first()).is_none_or(|(&a, &b)| net.turns_back(a, b));
                 for p in (0..16u8).filter(|&p| end.lit >> p & 1 != 0) {
                     push(end.node, end.side, p, other);
@@ -803,13 +803,13 @@ impl TrackApi {
     /// none for: the one beside its own that fewest other lines use. No line leaves the platform it has.
     pub(super) fn second_platforms(&mut self, stations: &[u32]) -> Vec<Op> {
         let mut laid = Laid::default();
-        for l in self.rail_lines().collect::<Vec<_>>() {
+        for l in self.w.net.rail_lines().collect::<Vec<_>>() {
             for r in 0..2 {
                 let auto = |s: &RunStop| !s.is_pinned() && s.lit.count_ones() < 2 && stations.contains(&s.node);
                 if !self.w.net.line_runs(l)[r].last().is_some_and(auto) {
                     continue;
                 }
-                if let Some((keys, ..)) = self.free_platforms(l, r, self.turnbacks_enabled()).and_then(|all| all.into_iter().find(|x| x.1)) {
+                if let Some((keys, ..)) = self.free_platforms(l, r, self.w.net.turnbacks_enabled()).and_then(|all| all.into_iter().find(|x| x.1)) {
                     self.light_end(l, r, keys, &mut laid);
                 }
             }
@@ -841,7 +841,7 @@ impl TrackApi {
             return None;
         }
         let station = net.line_runs(l)[r].last()?.node;
-        let line = self.end_runs(l, station);
+        let line = self.w.net.end_runs(l, station);
         let arrive = *line[0].last().filter(|&&p| net.path_nodes(p).1 == station)?;
         line[1].first().filter(|&&p| net.turns_back(arrive, p))?;
         let at = net.end_stand(arrive)?;
@@ -1087,7 +1087,7 @@ impl TrackApi {
                 if ones.is_empty() { ends.push(with_runs(net, d, cand)) } else { cands.extend(ones.into_iter().map(|runs| with_runs(net, d, runs))) }
             }
         }
-        match choose_runs_where(net, id, d, &cands, self.turnbacks_enabled(), None, Some(station)) {
+        match choose_runs_where(net, id, d, &cands, self.w.net.turnbacks_enabled(), None, Some(station)) {
             Some((i, ..)) => Ok(cands.swap_remove(i)),
             None => {
                 cands.extend(ends);
@@ -1331,8 +1331,8 @@ impl TrackApi {
             return Ok(self.commit_unrouted(id, &d, pre_ops, kind));
         }
 
-        let turnbacks = self.turnbacks_enabled();
-        let auto_crossovers = self.auto_crossovers;
+        let turnbacks = self.w.net.turnbacks_enabled();
+        let auto_crossovers = self.w.net.auto_crossovers;
         let cached = fresh.then(|| {
             self.w.stop_memo.outcome.as_ref().and_then(|(k, v)| {
                 (k.id == id
@@ -1464,14 +1464,14 @@ impl TrackApi {
         // (or on OneTrackStop / NoWayBack) ask the crossover planner.
         let sketch_pre = |this: &mut Self| if pre_ops.is_empty() { Ok(None) } else { this.w.sketch(Op::Batch(pre_ops.clone()), false).map(Some) };
         let Ok(pre_inv) = sketch_pre(self) else { return Err(PlatReach::NoRoute) };
-        let (routed, seed) = route_on_track(&self.w.net, id, &d, from.see(&self.w.net, &d), self.auto_crossovers, known_route);
+        let (routed, seed) = route_on_track(&self.w.net, id, &d, from.see(&self.w.net, &d), self.w.net.auto_crossovers, known_route);
         let routed_existing = match routed {
             Ok((mut ld, _)) if on_track_ok(&self.w.net, id, &ld, allow_dup) => {
                 ld.end_at_turns(&self.w.net);
                 Some(ld)
             }
             Ok(_) => None,
-            Err(ld) if self.turnbacks_enabled() => Some(ld),
+            Err(ld) if self.w.net.turnbacks_enabled() => Some(ld),
             Err(_) => None,
         };
         if let Some(inv) = pre_inv {
@@ -1675,7 +1675,7 @@ impl TrackApi {
                 return quickest(self, &everywhere(self, station_cut_off)?);
             }
             let net = &self.w.net;
-            for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.turnbacks_enabled()).ok_or(PlatReach::NoRoute)?.into_iter().take(2) {
+            for p in super::order_table::unpassed_one_way_places(net, id, &d, station, self.w.net.turnbacks_enabled()).ok_or(PlatReach::NoRoute)?.into_iter().take(2) {
                 let runs = p.runs(net, id, &d, station, &cx).ok_or(PlatReach::NoRoute)?;
                 if let Some(best) = self.pick_best_runs(id, &d, pinned(net, &with_runs(net, &d, runs)), left_out) {
                     return Ok((best, EditKind::Add, true));
@@ -1751,7 +1751,7 @@ impl TrackApi {
 
     /// Score candidates on the one router (`choose_runs` + `beats_choice`). None too where the hover pauses.
     pub(super) fn pick_best_runs(&self, id: u32, d0: &LineData, mut cands: Vec<LineData>, left_out: &[Runs]) -> Option<LineData> {
-        choose_runs(&self.w.net, id, d0, &cands, self.turnbacks_enabled(), left_out, false).map(|i| cands.swap_remove(i))
+        choose_runs(&self.w.net, id, d0, &cands, self.w.net.turnbacks_enabled(), left_out, false).map(|i| cands.swap_remove(i))
     }
 }
 

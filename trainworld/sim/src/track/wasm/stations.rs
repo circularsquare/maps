@@ -844,11 +844,11 @@ impl TrackApi {
                 if !want.is_empty() {
                     want.extend_from_slice(&edges);
                 }
-                if !dry && self.turnbacks_enabled() {
+                if !dry && self.w.net.turnbacks_enabled() {
                     let mut touched: Vec<u32> = planned.iter().map(|p| p.piece).collect();
                     touched.sort_unstable();
                     touched.dedup();
-                    self.commit_station_relay(ops, &touched, &[], &[], |a, op| a.attempt_with(op, dry, None, &want))
+                    self.commit_station_relay(ops, &touched, &[], |a, op| a.attempt_with(op, dry, None, &want))
                 } else {
                     self.attempt_with(Op::Batch(ops), dry, trial.map(|out| (made.as_slice(), out)), &want)
                 }
@@ -1165,7 +1165,7 @@ impl TrackApi {
             self.run(op)
         };
         if r == 0 {
-            self.placed_turnbacks.extend(laid.placed);
+            self.w.net.placed_turnbacks.extend(laid.placed);
         } else {
             self.release(&laid.nodes, &laid.edges);
         }
@@ -1414,7 +1414,7 @@ impl TrackApi {
             }
             // Drop blueprint crossovers before built ones so a shared junction's built value is measured cleanly.
             reached.sort_by_key(|&xo| was_built(&self.w.net, xo));
-            let users = users.get_or_init(|| self.crossover_users());
+            let users = users.get_or_init(|| self.w.net.crossover_users());
             let before = laid.ops.len();
             for xo in reached {
                 let paid_built = was_built(&self.w.net, xo);
@@ -1423,7 +1423,7 @@ impl TrackApi {
                 let mark = laid.ops.len();
                 // (read before the drop: a line that loses its crossover is not running after it)
                 let users: Vec<(u32, bool)> = users.get(&xo).into_iter().flatten().map(|&l| (l, self.w.net.line_constructed(l))).collect();
-                self.drop_turnback_ops(xo, &mut laid.sketched, &mut laid.ops);
+                self.w.drop_crossover_ops(xo, &mut laid.sketched, &mut laid.ops);
                 if laid.ops.len() > mark {
                     if paid_built {
                         moved.value += value;
@@ -1448,16 +1448,15 @@ impl TrackApi {
         &mut self,
         ops: Vec<Op>,
         touched: &[u32],
-        old_xos: &[u32],
         cut_off: &[u32],
         mut commit: impl FnMut(&mut Self, Op) -> u32,
     ) -> u32 {
-        let laid = self.relay_station_ops(&ops, touched, old_xos, cut_off);
+        let laid = self.relay_station_ops(&ops, touched, cut_off);
         if !laid.ops.is_empty() {
             let mut all = ops.clone();
             all.extend(laid.ops);
             if commit(self, Op::Batch(all)) == 0 {
-                self.placed_turnbacks.extend(laid.placed);
+                self.w.net.placed_turnbacks.extend(laid.placed);
                 return 0;
             }
         }
@@ -1471,7 +1470,7 @@ impl TrackApi {
         let mut moved = 0.0;
         let over = self.w.net.over_crossovers(node);
         if d.platform > self.w.net.platform_len(node) {
-            if self.turnbacks_enabled() {
+            if self.w.net.turnbacks_enabled() {
                 moved = self.clear_crossovers(node, d.platform, users, &mut laid, &mut lines, &|net, xo| net.edge_built[xo as usize]).value;
                 // Rejoining a crossover's host can change both the home piece and its chainage.
                 if let Some(now) = self.w.net.station_data(node) {
@@ -1519,7 +1518,7 @@ impl TrackApi {
         }
         let net = &self.w.net;
         if old != d.platform {
-            let remove_xos = self.turnbacks_enabled();
+            let remove_xos = self.w.net.turnbacks_enabled();
             if let Some((e, mid, shift)) = self.w.net.platform_shift(node, d.platform, remove_xos) {
                 if shift.abs() > 1e-6 {
                     return Ok((self.slide_op(node, d, e, mid, shift)?, none));
