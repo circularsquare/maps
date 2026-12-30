@@ -1,5 +1,7 @@
 # T-8314 — Stop times in Exact
 
+**Call made mid-build, 12-30 07:32 (orchestrator, to t8314):** T-8290 isn't landing: you needn't keep out of its lines any more.
+
 ## Simplest model
 
 Store `stop_s: Option<u32>` once on the arriving `RunStop`. The stop already belongs to a direction and follows the player's edits. No station lookup, saved visit numbers, matching after reroutes or second timetable. `trainworld/sim/src/track/runs.rs:66–80,213–230`.
