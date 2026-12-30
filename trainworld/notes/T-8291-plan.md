@@ -1,5 +1,7 @@
 # T-8291 plan: holidays and rush days work the same on the largest networks
 
+**Call made mid-build, 12-30 05:38 (orchestrator, answering t8291's question 1):** Your recommendation is right: code, docs, the filtered test and the check now, and stop there. The Japan save's memory and riders are measured from outside before it lands; the plan's step 1 is not yours any more. Say in your report which function decides the peak, and which kinds of day change on a network past 8,192 stations by reading, so the measuring knows what to look at. Question: "T-8291 plan requires Japan before/after figures and +25% peak stop, but brief forbids figure diff and extra measuring, with Code written stop after one filtered test and check. demand_mem --lines only outputs weekday boardings, no day variants. Should I do code and docs plus filtered rush_days_lean_towards_smaller_places and check now and leave Japan measurement to landing (recommended given budget), or run Japan before edits here and if so how to get day breakdown?"
+
 **What a player sees now.** On a connected network past 8,192 stations: on superholiday rush days the trains' long trips don't lean from big places to small
 ones and back; and Holidays has no part of its own on lines and stations, only one Long trips part (T-7842). Bubbles, selections and the trip explorer do lean
 and do split there, so the two disagree. Cause: `intercity/pass.rs`, `lean_on = s * s * 4 <= LEAN_OD_BYTES` (`costs.rs`, 256 MB). It guarded a table of every
