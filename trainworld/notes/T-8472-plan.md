@@ -4,6 +4,8 @@
 
 **Call made mid-build, 12-30 15:22 (orchestrator, answering t8472's question 2):** Confirmed: sideSwitch.ask is a known failure on master (it waits for T-8405's translation), not yours. Go on: remaining gates, Vite config, the one game check. Name that failure in one line of your report; it isn't something left of your task. Question: "T-8472 named i18n check failed solely on sideSwitch.ask {side} missing in English for all 15 translations. No change here to that key. Pipeline tests still finishing. Brief says stop and report on named failure, CLAUDE says go on for master failures. Can you confirm master result and whether I should run remaining gates, Vite config and planned one game check? I would run them and report the unrelated failures as left unless told otherwise."
 
+**Call made mid-build, 12-30 15:25 (orchestrator, answering t8472's question 3):** Confirmed: it fails the same way on master (I just ran it there). Not yours. Leave it, name it in one line, and report done if your own checks pass. Question: "Pipeline suite 673 tests, one skipped, one error in test_freeze_app.FreezeAppTests.test_every_path_the_app_and_sim_reach_is_in_their_copy line 38 relative_to(TW) on maps/.tw-trees. No new paths outside app/src in my code. Is this also confirmed on master? I would leave unrelated paths alone and report done if confirmed, otherwise left."
+
 Written from master on 2026-12-30; nothing was run. One landing. Joining and cutting: `notes/real-network-join-design.md`.
 
 Budget: logic
