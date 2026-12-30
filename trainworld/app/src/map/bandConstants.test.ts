@@ -3,7 +3,7 @@ import { acrossAt, BAND_SHARE, BAND_STRIDE, bandGapPx, bandWidth, copyBands, joi
 import { PLACE_COPY_SCALE, PLACE_SCALE, PLACE_STRIDE, placeAt, placeScale } from "./linePlace";
 import { runBreak, significance, simplified } from "./strokeLod";
 import { kAtY, pxPerUnitAt } from "./geo";
-import { STROKE_VS } from "./rendererShaders";
+import { STROKE_VS } from "./strokeShaders";
 import { LINE_K, lineRampPx, TRACK_K, trafficWidth, TRAM_WIDTH } from "./strokeWidth";
 
 function assert(cond: unknown, msg: string): asserts cond {

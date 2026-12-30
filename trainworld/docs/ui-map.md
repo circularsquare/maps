@@ -245,7 +245,7 @@ and follows the blueprint width on planned single and double track.
 ### High-speed track
 
 - **High-speed track** [T-817, `F_HSR` in `map/networkTypes.ts`, the stroke shaders in
-  `map/rendererShaders.ts`]: bare track and the drawing ghost carry a centre stripe (casing colour
+  `map/strokeShaders.ts`]: bare track and the drawing ghost carry a centre stripe (casing colour
   on built track, rail colour on blueprints and the ghost), fading in from 3 to 5 CSS px
   (`HSR_STRIPE_PX`). Ordinary trains keep their ordinary line [T-1494]. Only built high-speed track
   gets extra width as one stroke, 1.4 times at zoom 9 and below, 1.25 at 11 and 1 from 13

@@ -8,7 +8,7 @@
 import { BUSWAY_LOOK, F_BLUEPRINT, F_CABLE, F_HSR, F_MONORAIL, F_PAIR_XO, F_RUBBER, F_MAGLEV, F_TRAM, LANE_ONE, lineLook, lookWidth } from "./networkTypes";
 import "./testLocation";
 import { GHOST_MIN_PX, GHOST_OUTLINE_PX, HSR_STRIPE_PX, HSR_WIDTH, LANE_PART_PX, LINE_PX, MUTE, laneModes, laneOffPx, laneState, placesClosed, smoothstep, viewStrokeSetup } from "./rendererParts";
-import { STROKE_FS, STROKE_VS } from "./rendererShaders";
+import { STROKE_FS, STROKE_VS } from "./strokeShaders";
 import { CABLE_K, CABLE_WIDTH, HSR_SOLID_BY, HSR_WHITE_SHARE, LINE_K, LINE_VIEW_WIDTH, TRACK_K, TRAM_WIDTH, VIEW_DIFFERENCES, WIDTH_CHANGES, WIRE_OFF, WIRE_SHARE, bpRailsPx, bpTrackPx, casingPx, railHalfPx, lineCapPx, linePx, lineRampPx, lineSpreadPx, lineWidthEased, lineWidthPx, pieceOuterPx, trafficWidth, trackPx, trackRampPx, type ViewParityCase, type ViewParityField } from "./strokeWidth";
 import { kAtLat, pxPerUnitAt } from "./geo";
 import { BAND_SHARE, bandGapPx, bandWidth } from "./bandConstants";
@@ -1082,8 +1082,8 @@ const checkSource = (name: string, src: string, extraLine?: (line: string, inSet
 };
 const endFnAt = STROKE_VS.indexOf("StrokeEnd strokeEnd(");
 assert(endFnAt > 0, "STROKE_VS missing StrokeEnd strokeEnd(");
-checkSource("rendererShaders.ts#STROKE_VS", STROKE_VS.slice(endFnAt));
-checkSource("rendererShaders.ts#STROKE_FS", STROKE_FS);
+checkSource("strokeShaders.ts#STROKE_VS", STROKE_VS.slice(endFnAt));
+checkSource("strokeShaders.ts#STROKE_FS", STROKE_FS);
 checkSource("rendererParts.ts", rendererPartsSrc, (code, inSetup) => inSetup && /\btraffic\b/.test(code) && !/const traffic\b/.test(code));
 checkSource("rendererDraw.ts", rendererDrawSrc);
 checkSource("renderer.ts", rendererSrc);

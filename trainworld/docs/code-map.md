@@ -276,7 +276,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `mapView.ts`, `basemap.ts`, `satTiles.ts`, `openMapTiles.ts`, `styleReady.ts`, `moving.ts`: MapLibre map, Positron repaint, regional satellite tiles, mirrors, context-loss guard, move throttle
 - `overlay.ts`, `gl.ts`: WebGL2 overlay canvas, frame loop, flat/globe projection
 - `webgl2.ts`, `graphicsInfo.ts`, `wasmSimd.ts`, `canvasRead.ts`: capability checks and PNG fallback
-- `renderer.ts` coordinates the WebGL2 renderer. Follow a pass through `rendererDraw.ts`, `rendererStrokes.ts` and `rendererShaders.ts`.
+- `renderer.ts` coordinates the WebGL2 renderer. Follow a pass through `rendererDraw.ts`, `rendererStrokes.ts`, `strokeShaders.ts` and `rendererShaders.ts`.
   `strokeWidth.test.ts` runs built stroke widths from `STROKE_VS` itself.
 - `linePlace.ts` reads the lines' stored places. Each rail stroke end references its point's Line row and then Traffic's if it has one.
   CPU and shader must interpolate the same map-axis move and width share between zoom keys, independent of travel direction.
