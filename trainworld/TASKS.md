@@ -267,10 +267,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-8265 [P3] {L:track-drawing} {waits:T-4248 on master first} A network can go all the way round the Earth
-  - Context: Anita 12-29: one line doesn't have to, the network should; riders change on foot between two stations at the gap. Not small, 300 to 600 lines in three landings after T-4248 (notes/T-4248-walk-gap.md, with the track lead's two rules).
-  - Goal: Track ends at a station on each side of a gap of at most a 300 m walk, and riders cross it
-- T-8266 [P3] {L:track-drawing} Drawing the last piece round the Earth adds both stations
+- T-8265 [P3] {L:track-drawing} {waits:T-4248 and T-8368 on master first} A network can go all the way round the Earth
+  - Context: Anita 12-29: one line doesn't have to, the network should; riders change on foot at the gap. Plan notes/T-8265-plan.md with the track lead's calls: one landing, 80 minutes, after T-4248 and T-8368. The map's cut lies in an empty strip at least 60 m wide. Goal Track 4 needs a line with Anita's yes before the refusal ships.
+  - Goal: Track ends at a station on each side of a gap of at least 60 m, and riders cross it on foot
+- T-8266 [P3] {L:track-drawing} {waits:T-8265 on master first; its gap never on the 180th meridian} Drawing the last piece round the Earth adds both stations
   - Context: Anita 12-29: ideally players just draw a track across and it builds this setup by itself. After the walkable gap; 450 to 800 lines, or the middle size, when the piece ends on existing track (notes/T-4248-auto-gap.md).
   - Goal: Closing the ring takes one drawn piece
 - T-3523 [P3] {L:open-source} {after:v0.6} Make the public repo the real one
