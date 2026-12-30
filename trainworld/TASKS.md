@@ -44,10 +44,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8241 [P3] {L:new-countries} Zones for Fiji, Chukotka and the Aleutians
   - Context: None is registered, so T-4248's lookups over 180 have nothing to find, and a station on Adak would charge Petropavlovsk's fares, the nearest zone's. Their boxes and outlines must run on past 180, which the pipeline doesn't write yet (T-4248's landing 2, notes/T-4248.md on claude/t-4248-l2). World data's.
   - Goal: Stations in Fiji, Chukotka and the Aleutians have a zone of their own country
-- T-3659 [P3] {L:solve-speed} {waits:the open-source sync that carries the ports, then Anita's yes to the replies} Contributors' speed-up pull requests
-  - Context: You, 2026-11-18: "PRs from caelum418 that have to do with speedups that we should look at". Both ported by hand with credit: 24 (layout about twice as fast), and 23's stations-only fares and once-a-zone logs (tree pr23, same figures to the bit, no saving visible on NYC). Its deferred walking times were left out.
-  - Goal: Both replies posted after the sync that carries the ports; drafts in notes/T-3659.md.
-  - Other: notes/T-3659.md
 - T-8282 [P3] {L:solve-speed} The same intercity network always shows the same profit (taking, 2026-12-30, agent t8282)
   - Context: Was T-6287 (player report 1796732708), merged 12-24 into T-6581, which checked riders and fares. Undo didn't restore profit. T-7858 may have fixed it: check that first on an intercity save.
   - Goal: Undoing an edit brings an intercity line's profit back to what it was
@@ -211,10 +207,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} {waits:reviews done, goes in after T-7911's sixth part} Isochrone map mode
-  - Context: Landing 2 is on master: click a place and the map shows the travel time from it. Left: the finer hexagons are T-8382; names and texts wait for Anita's list. Plan: notes/T-3418-plan.md.
-  - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
-  - Other: Plan: notes/T-3418-plan.md
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -274,10 +266,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-6660 [P4] {L:track-rework} {goal:T9} {waits:takes merge 1 of T-6334-merges.md in; to Anita once T-8370 and T-8183 part 2 are in} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
-- T-7549 [P2] {L:track-rework} {goal:S1} {waits:city rebuilds (world data)} Every line runs on the premade real networks
-  - Context: Landing 1 is in (12-28). Eight cities built again: 779 of 783 lines run. Five ship (T-8128); Osaka's Kinosaki and L, Moscow 43 and Hong Kong Tramways are still left out, two causes, planned in T-8132 (its landing 2 is part of that). Toronto needs no new build: its shipped network runs all 40 lines.
-  - Goal: All 1,838 lines on the 41 real networks run at start and on rebuild; Hong Kong 751, 751P and 761P go straight around Hang Mei Tsuen and Tin Shui Wai
-  - Other: Found by T-6338; logs scratch/t6338/resave-all-1.log and -2.log; Berlin 43, 131 and 132 run with one track both ways near the end, the builder can do that itself (ends in notes/T-7497-plan.md). Hong Kong 751, 751P and 761P (from T-7682): for two of the three the track joins facing the wrong way, not a missing join (notes/T-7558-trace.md section 7)
 - T-7911 [P1] {L:track-rework} {waits:T-8370, then Anita plays it on 8800} Terminals work the way players expect
   - Context: Landing 6 is on master. T-8370, T-8169's map part and T-8188 go with it before any update.
   - Goal: A design for you first: which platforms trains use at a line's end, and what the Terminal upgrade is for
@@ -318,9 +306,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8314 [P2] {L:timetables} {waits:T-8203's stored mode on master; the plan is settled} Set how long trains stand at each stop, in Exact
   - Context: Anita's yes 12-29 (passing tracks session): 'ok lets build it like this.' Players ask to set stop times or force a pass (g159, near g158, report 1798337522). Simple stays automatic (T-4858). Design: notes/T-8314-design.md; after T-7791, same schedule window.
   - Goal: On an Exact line a longer stop time can be set per stop and direction, a minimum never below the train type's dwell, with passing waits on top
-- T-8215 [P3] {L:real-networks} {waits:a gap in the big data run, then its code can go on master} All of Taiwan as one real network to start from
-  - Context: Landings A, B and C's code are on master. Left: Taiwan goes into the game with the next freeze. Japan later.
-  - Goal: A player can pick Taiwan in the Real world network list and start with all its rail lines, high speed trains included
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
@@ -407,6 +392,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8421 [P3] {L:map-look} {waits:cleared, in the next app round} A bus on a tram street shows in the schematic
   - Context: Look at 28acddf97, 12-30: in Rome's real network a bus on Viale Trastevere, 1.4 km along trams 3 and 8, shows as one short dash; T-5987 draws buses beside rail lines but not here. Pictures scratch/looks8800-1230b/schematic.png and bus-map.png.
   - Goal: The whole bus line shows beside the trams, as it does beside a train line
+- T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
+  - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
+  - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server

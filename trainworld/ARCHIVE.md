@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-3418 [P3] {L:map-look} Isochrone map mode (2026-12-30): closed without code: The map mode and its finer hexagons (T-8382) are in; its seven texts are in Anita's list of new texts.
+- T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from (2026-12-30): closed without code: Taiwan is in the game with all 53 lines running, high speed included (freeze 20261230-041116); Japan is T-8425.
+- T-7549 [P2] {L:track-rework} {goal:S1} Every line runs on the premade real networks (2026-12-30): closed without code: Every line runs on the 42 real networks (T-8128, T-8248); Hong Kong 751, 751P and 761P have no detour in the rebuilt network.
+- T-3659 [P3] {L:solve-speed} Contributors' speed-up pull requests (2026-12-30): closed without code: Both pull requests were answered and closed: 24 on 11-21, 23 on 12-18, with credit on the public commits.
 - T-8422 [P3] {L:track-rework} A waypoint's place is priced by the stops' own search (2026-12-30): closed without code: Not worth it: one search would keep nine differences inside the function every stop edit uses, for about 75 lines; the rule stays (notes/T-8422-plan.md)
 - T-8289 [P4] {L:track-rework} Deleting a line beside passing tracks settles the others immediately (2026-12-30): Deleting a line beside passing tracks updates the other lines' trip times right away, the same as opening the save again. Close check (Neon): done.
 - T-8210 [P3] {L:edit-speed} Laying a crossover replans every overtake it touches (2026-12-30): On player-big the busy stop's undo does 5% less work and the long waypoint's undo 4%, no edit more; every line's times are the same on both player saves. Close check (Neon): done.
