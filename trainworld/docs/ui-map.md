@@ -547,7 +547,7 @@ takes its heading colour at full strength. On shared roads the top line shows, w
 Built busways show only their kerbs. The route hover adds a matching arrow beside the name, double-headed on
 two-way stretches, including on a built busway. A click there still opens the busway. Ferry landings stay plain
 track grey without an arrow.
-Its stop rings are half filled, the half on the right of the way the buses go, where the sim serves the stop one way (`line_stop_ways`, T-3147), and the bus stop hover has the line's chevron after its bullet. In stop editing, the hover over a stop served one way has "One way stop" above "Click to remove the stop" (T-3211). A train loop run one way
+Its stop rings are half filled, the half on the side of the way they go that buses keep to (`busRightHand`, world.md "Buses in a real network"), where the sim serves the stop one way (`line_stop_ways`, T-3147), and the bus stop hover has the line's chevron after its bullet. In stop editing, the hover over a stop served one way has "One way stop" above "Click to remove the stop" (T-3211). A train loop run one way
 has a tiny white chevron on the line instead, on the edges its path runs once (a balloon's tail runs both
 ways), from zoom 13 where the line or its band is at least 4.5 px wide, in the Line view only.
 Train chevrons are spaced about 300 m apart. Selecting the line draws its 500 m

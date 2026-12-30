@@ -666,6 +666,8 @@ export interface ClockState {
   platforms?: Float64Array;
   /** T-3297: the running side, false where trains keep left (`TrackApi.right_hand`); absent: right */
   rightHand?: boolean;
+  /** T-8405: the same for buses, the other side where `SaveHeader.busesOpposite` */
+  busRightHand?: boolean;
   /** T-4774: the game has a piece of 3 or more tracks, so the station bar shows its track count; absent: as last posted */
   wide?: boolean;
   /** absent as posted when `moneyPatch` carries it: the client puts it back before anything reads the state */

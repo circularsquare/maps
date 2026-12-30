@@ -9,7 +9,7 @@
 import { effect, untracked } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { lineDraft, stopEditing } from "../game/ui";
-import { edit, stationNames, world } from "../game/world";
+import { busRightHand, edit, stationNames, world } from "../game/world";
 import { editsOut, editsSentCount } from "../game/pending";
 import { gameStamp, queryClock } from "../workers/clockClient";
 import type { ClockBus } from "../workers/protocol";
@@ -282,7 +282,7 @@ export class BusStopMarkers {
       m.sx = p[0];
       m.sy = p[1];
       m.el.style.transform = `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px)`;
-      if (m.way) m.el.style.background = halfFill(headingAtPlane(this.overlay, m.way.x, m.way.y, m.way.heading));
+      if (m.way) m.el.style.background = halfFill(headingAtPlane(this.overlay, m.way.x, m.way.y, m.way.heading), busRightHand.peek());
     }
     if (this.ghostAt) {
       this.rings(this.ghostAt);

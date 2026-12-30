@@ -30,7 +30,7 @@ import { inkOn, levelColour } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
 import type { LineInput, LineVia, StationInput, TrackEdge, TrackNode, WorldView } from "../game/types";
 import { stopRowAdd, lineDraft, loopTap, newLine, stopEditing, viaTap } from "../game/ui";
-import { afterStopEdits, say, stopsQueued, world } from "../game/world";
+import { afterStopEdits, rightHand, say, stopsQueued, world } from "../game/world";
 import { bulletNode } from "../game/bullet";
 import { exactRows, lastRowAt, platNumbers, type PlaceRef } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
@@ -958,7 +958,7 @@ export class StopMarkers {
       this.setNum(m, label);
       const way = stop ? this.oneWay.get(id) : undefined;
       const heading = way === undefined ? null : headingOnScreen(this.overlay, n, id, way, this.index);
-      m.el.style.background = label ? "" : halfFill(heading);
+      m.el.style.background = label ? "" : halfFill(heading, rightHand.peek());
       if (heading === null) {
         if (m.chev) m.chev.style.display = "none";
       } else {

@@ -3,7 +3,6 @@
 // following the driving side); clicking a half cycles both -> arrow in (board) -> arrow out (disembark) -> both.
 import { ALIGHT_ONLY, BOARD_ONLY, onlyFor, type LineStats, type StopOnly } from "../../game/types";
 import { vehicleOf } from "../../game/vehicle";
-import { rightHand } from "../../game/world";
 import { t, type MessageKey } from "../../i18n";
 import { Icon } from "../widgets";
 
@@ -39,10 +38,11 @@ function HalfSvg({ side, kind }: { side: "left" | "right"; kind: 0 | StopOnly })
  * only for a stop that is set one way, or under the pointer where a click can set it. */
 export const stopMarkClass = (packed: number, editable: boolean): string => (editable ? " has-split" : "") + (packed ? " is-split" : "");
 
-/** Side of the stop circle for `run` given list direction `flip` and driving side (`rightHand`).
+/** Side of the stop circle for `run` given list direction `flip` and driving side `right`
+ * (game/world.ts `busRightHand` for a bus line, else `rightHand`).
  * In right-hand driving, going up the list is on the right and going down is on the left; left-hand flips them. */
-export function runSide(run: 0 | 1, flip: boolean): "left" | "right" {
-  return (run === (flip ? 1 : 0)) === rightHand.value ? "left" : "right";
+export function runSide(run: 0 | 1, flip: boolean, right: boolean): "left" | "right" {
+  return (run === (flip ? 1 : 0)) === right ? "left" : "right";
 }
 
 /** When `runs` has exactly one stopping run bit set, return that run (0 or 1); otherwise null. */
@@ -52,10 +52,10 @@ export function oneRun(runs: number): 0 | 1 | null {
 
 /** T-3041, T-5892: for a stop the line serves one way (`LineStats.oneWayAt`), the half of its dot that is filled,
  * the stopping run's side (the left where both runs stop); null for a stop served both ways. */
-export function oneWaySide(st: Pick<LineStats, "oneWayAt" | "stopRuns"> | undefined, stop: string, flip: boolean): "left" | "right" | null {
+export function oneWaySide(st: Pick<LineStats, "oneWayAt" | "stopRuns"> | undefined, stop: string, flip: boolean, right: boolean): "left" | "right" | null {
   if (st?.oneWayAt?.[stop] === undefined) return null;
   const run = oneRun(st.stopRuns?.[stop] ?? 3);
-  return run === null ? "left" : runSide(run, flip);
+  return run === null ? "left" : runSide(run, flip, right);
 }
 
 /** A stops-list row's class for its one-way dot (style-inspector.css `li.oneway`). */
@@ -73,11 +73,12 @@ export function DotHit({ oneWay, tip, onClick }: { oneWay?: string; tip?: string
   return <span class={"stop-hit" + (onClick ? "" : " info")} data-tip={text} onClick={onClick} />;
 }
 
-/** T-4333: split stop circle with left and right halves following the driving side (`rightHand`).
+/** T-4333: split stop circle with left and right halves following the driving side `right` (`runSide`).
  * Only halves whose run stops at this station (`runs` bitmask) are active. */
-export function SplitStopDot({ packed, flip, runs, editable, dirLabels, oneWay, onSet }: {
+export function SplitStopDot({ packed, flip, right, runs, editable, dirLabels, oneWay, onSet }: {
   packed: number;
   flip: boolean;
+  right: boolean;
   runs: number;
   editable: boolean;
   dirLabels: [string, string];
@@ -86,7 +87,7 @@ export function SplitStopDot({ packed, flip, runs, editable, dirLabels, oneWay, 
   onSet: (run: 0 | 1, kind: 0 | StopOnly) => void;
 }) {
   if (!editable && !packed) return null;
-  const leftRun: 0 | 1 = runSide(0, flip) === "left" ? 0 : 1;
+  const leftRun: 0 | 1 = runSide(0, flip, right) === "left" ? 0 : 1;
   const rightRun: 0 | 1 = (1 - leftRun) as 0 | 1;
 
   const renderHalf = (side: "left" | "right", run: 0 | 1) => {

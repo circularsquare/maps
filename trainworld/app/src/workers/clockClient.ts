@@ -30,7 +30,7 @@ import { accountVersion } from "../game/boarding";
 import { demandCovered, demandEdit, demandUpdating } from "../game/demand";
 import { display, gameCurrency, setDisplay, autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
-import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
+import { afterStopEdits, busRightHand, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
 import { dropEstimatedQuotes } from "../game/quotes";
 import { money } from "../game/format";
@@ -1072,6 +1072,7 @@ export class ClockClient {
       this.worldBefore = world.value;
       worldIsRows.value = !!msg.state.rows;
       if (msg.state.rightHand !== undefined) rightHand.value = msg.state.rightHand;
+      if (msg.state.busRightHand !== undefined) busRightHand.value = msg.state.busRightHand;
       if (msg.state.wide !== undefined) wideTrack.value = msg.state.wide;
       if (import.meta.env.DEV) timed("dev.checkPatched", () => this.checkPatched(msg.state));
       if (invariantsOn()) timed("dev.invariants", () => invariants.snapshot("state", stateViolations(msg.state)));

@@ -811,6 +811,7 @@ function* buildStateSteps(rowsOnly: boolean, pieces: boolean) {
     ...(platforms ? { platforms } : {}),
     wide: stateRows.wide,
     rightHand: a.right_hand(),
+    busRightHand: a.right_hand() !== (cs.busesOpposite === true),
     cash: a.cash(),
     builtCost,
     blueprintCost,

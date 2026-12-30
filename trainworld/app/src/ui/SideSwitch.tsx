@@ -41,7 +41,7 @@ export function SideRow() {
   const pick = (to: boolean) => {
     if (to === right) return;
     if (!w || !w.edges.length) { void flip(); return; }
-    ask.value = { text: t("sideSwitch.ask", { side: to ? "right" : "left" }), yes: t("sideSwitch.switch"), no: t("sideSwitch.keep"), run: () => void flip() };
+    ask.value = { text: t("sideSwitch.ask"), yes: t("sideSwitch.switch"), no: t("sideSwitch.keep"), run: () => void flip() };
   };
   return (
     <>

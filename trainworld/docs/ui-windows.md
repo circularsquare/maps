@@ -353,7 +353,7 @@ then removed from the address bar; other URL parameters are untouched.
   Picking another place clears the network choice. Switching to Normal from a country network
   selects its start city and clears the network choice.
 - **No running side control** (`game/runningSide.ts`): the sheet never asks. The game's running side, for
-  trains, trams and buses alike (world.md "Running side"), comes from the shipped save for a real network. An empty start uses the
+  trains, trams and buses alike but for the buses of some real networks (world.md "Running side"), comes from the shipped save for a real network. An empty start uses the
   side the start country's railways keep to. On the world map (and at a location outside every zone), the sheet
   uses the player's own country from the browser's time zone, then its language's region (`homeCountry`, no
   permission prompt), else Right. Settings' "Trains run on" changes it later.

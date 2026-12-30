@@ -233,6 +233,9 @@ export interface SaveHeader extends Partial<Record<FleetField, number>> {
   inactive?: string[];
   /** T-5258: whether the legacy station redraw modal has already been offered for this save */
   legacyAsked?: true;
+  /** T-8405: buses keep to the other side than trains (game/runningSide.ts `busesOppositeOf`), set once in a game begun
+   * from a real network and true after a switch of side too; absent in every other game: the same side */
+  busesOpposite?: boolean;
   /** T-7985: whether the v0.6 train-type notice/offer has already been handled for this save */
   typesAsked?: true;
 }
@@ -406,7 +409,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   drawings: true,
   game: true, format: true, rules: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, ...fleetFields(true as const), fares: true, ledger: true, hours: true, regions: true, lineDays: true, running: true, stars: true, goals: true, notes: true, shapes: true, madeSymbols: true, hidden: true, schematic: true, currency: true, mode: true, start: true,
-  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, bought: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true, typesAsked: true,
+  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, release: true, guide: true, achievements: true, bought: true, home: true, copy: true, lineage: true, modded: true, borders: true, inactive: true, legacyAsked: true, typesAsked: true, busesOpposite: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
 export const SAVE_HEADER_FIELDS: ReadonlySet<string> = new Set(Object.keys(HEADER_FIELDS));

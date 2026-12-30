@@ -35,7 +35,7 @@ import { brokenLineText, detourText, lineDetours, routeFaults, showFault } from 
 import { locatePoints } from "../locate";
 import { HELD_COL, HELD_STRIDE } from "../../workers/infoRows";
 import { shown as pendingShown } from "../../game/pending";
-import { noteHeadwayLimits, edit, linesAt, refusalText, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, rowCount, fleetOf } from "../../game/world";
+import { noteHeadwayLimits, edit, linesAt, refusalText, say, stationNames, stationsById, stationsByNum, setLineCars, stepLineCars, pendingCars, world, linesById, linesByNum, rightHand, rowCount, fleetOf } from "../../game/world";
 import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
 import { linesStoppingAt } from "../../game/placeLineOrder";
 import { live } from "../../map/live";
@@ -747,7 +747,7 @@ function RailLineInspector({ id }: { id: string }) {
     const dot = dotClick(i, row);
     const only = st.stopOnly?.[s] ?? 0;
     const runs = st.stopRuns?.[s] ?? 3;
-    const oneWay = oneWaySide(st, s, flip);
+    const oneWay = oneWaySide(st, s, flip, rightHand.value);
     // while stops are edited a click on the dot takes the stop out instead
     const canSplit = !editingStops && runs !== 0;
     const dirLabels: [string, string] = st.loop
@@ -766,7 +766,7 @@ function RailLineInspector({ id }: { id: string }) {
         {row?.arc === "end" && st.oneWay && <i class="dir" aria-hidden="true" />}
         {looks && !drawn && above >= 0 && looks[above] && <StretchHalf s={looks[above]} down={false} />}
         {looks && !drawn && below >= 0 && looks[below] && <StretchHalf s={looks[below]} down />}
-        <SplitStopDot packed={only} flip={flip} runs={runs} editable={canSplit} dirLabels={dirLabels} oneWay={oneWayTip(st, oneWay)}
+        <SplitStopDot packed={only} flip={flip} right={rightHand.value} runs={runs} editable={canSplit} dirLabels={dirLabels} oneWay={oneWayTip(st, oneWay)}
           onSet={(run, kind) => void stopEdit({ op: "stopOnly", line: l.num, station: Number(s), run, kind })} />
         {/* the split control's halves carry the one-way hover where it shows; otherwise the hit area does */}
         {(dot || !(canSplit || only)) && <DotHit oneWay={oneWayTip(st, oneWay)} tip={dot?.tip} onClick={dot?.click} />}
