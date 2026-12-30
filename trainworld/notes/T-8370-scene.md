@@ -12,3 +12,9 @@ From the track lead, 12-29, read off her save on 8800. Metres along a nearly str
 **Second half:** add built crossovers between platform tracks one at a time at 5 > 98, 104 > 204 and 224 > 282 (her save has one or two legs in each). No way is lost, and `line_issue` stays empty after `finalize_line_crossovers`.
 
 On 8800's code (d734932d5) the first click on the northernmost platform lays 5 that nothing uses, and finalize then leaves `LinePath`. The replay on the real save is the track lead's, on the tree's WASM.
+
+## The track lead's replay on landing 6 (5f2b463f9), 12-29 20:57
+
+- **Without the extra throat crossovers, landing 6 is already right:** the 4 northern lay nothing, each of the 3 southern one with its other leg at -5 > -79, all seven in six orders only that one. So the first test is green on landing 6.
+- **With the crossovers of the old rule built in the throat** (her save as it is) it is still wrong: the northernmost platform lays one past the station (580 > 479, round trip 990 s), so does the one beside it; the two southernmost run past the station and lose the turn back signs; all seven lit gave round trips up to 2,236 s and the fourth platform on the wrong side. The second test is red until change 1.
+- **One more case for the end:** on the throat with those crossovers built, light all seven in the order 6, 0, 3, 1, 5, 2, 4 (0 = north). Every one is lit on the arrival side and nothing is laid.
