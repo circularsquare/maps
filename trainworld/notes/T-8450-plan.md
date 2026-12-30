@@ -23,7 +23,7 @@ Otherwise the drawing stays as it is today. In Hong Kong the diagonal then meets
 - **Not covered:** a bus that really changes sides still crosses once. Bus 1 does so at Jackson Rd, where the south side is the smaller move.
 
 **Steps**
-1. Start once T-8433 is on master. In `besideRail`, add one pass over `kept` after the block that joins across folded runs and before the loop that adds points. For a match, set `p.to = q.from = at` and splice the jog out. Going in order, each fold test sees ends already moved. Choice of side, shifts and `spans` don't change.
+1. Start once T-8433 is on master. In `besideRail`, add one pass over `kept` after the block that joins across folded runs and before the loop that adds points. For a match, set `p.to = q.from = at` and splice the jog out. Going in order, each fold test sees ends already moved. Choice of side, shifts and `spans` don't change. A span can hold several runs: drop it only when `j.first === j.last && !j.r.shift && j.r.length <= pitch`, and read p's shift and turn from `p.last`, q's from `q.first`, as `meet` does (T-8450-check.md).
 2. In `docs/ui-diagram.md` "Buses beside rail", add after the folded-run sentences: "A jog of up to one pitch that would take the bus under the rail and back is skipped the same way."
 3. Copy `scratch/t8433/recheck.mjs` to `scratch/t8450/`, change its output path, and run it once on one core over T-8433's cached layouts.
 

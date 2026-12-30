@@ -399,7 +399,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game
   - Context: Found in T-8442's review by reading: in ui/NewGame.tsx go() still calls onStart when Back was clicked while the real network was downloading, so the game starts though the player left the window. Files after T-8442.
   - Goal: Back or Close during the download leaves the player where they were, and no game starts
-- T-8450 [P3] {L:schematic} A bus leaves a rail line from beside it
+- T-8450 [P3] {L:schematic} {waits:T-8433 on master (thin.ts); plan and check are ready} A bus leaves a rail line from beside it
   - Context: After T-8433 a bus beside a tram dips under it for a few pixels where it turns away, since the join goes to the rail's corner instead of where the shifted and the next run meet. Hong Kong Bus 1 near Jackson Rd, scratch/looks133/b-hk-after.png.
   - Goal: A bus in the schematic turns away from the side it runs on, without crossing under the rail line
 - T-8451 [P4] {L:small-fixes} Save card text runs under its buttons on phones
