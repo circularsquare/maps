@@ -185,19 +185,28 @@ def tree_tasks(root=None):
 
 
 def clash_lines(told, root=None):
-    """(line, task_ids) for each file two owners changed (two open trees, or a tree and the main tree: checks/overlap.mjs),
-    once per file and set of owners; told holds the keys reported, and a clash that is gone leaves it."""
+    """Notify a pair only when a file joins its clashes, even beyond the three shown."""
     found = overlap(["--json"], root)
     if found is None:
         return []
     by_tree = tree_tasks(root)
-    now = {}
+    pairs = {}
     for c in found:
+        pair = tuple(sorted(c["owners"]))
         fns = f" ({', '.join(c['fns'])})" if c.get("fns") else ""
-        key = f"clash: {c['file'].removeprefix('trainworld/')}{fns} changed by {' and '.join(c['owners'])}"
-        now[key] = list(dict.fromkeys(t for o in c["owners"] for t in by_tree.get(o.lower(), ())))
-    out = [(k + "; the second to land meets a conflict (a main-tree copy blocks the landing): settle who keeps it", now[k])
-           for k in sorted(set(now) - told)]
+        pairs.setdefault(pair, {})[c["file"].removeprefix("trainworld/")] = fns
+    now = set()
+    out = []
+    for pair, files in sorted(pairs.items()):
+        keys = {json.dumps([*pair, file]) for file in files}
+        now.update(keys)
+        if keys <= told:
+            continue
+        sample = ", ".join(f + files[f] for f in sorted(files)[:3])
+        count = "1 file" if len(files) == 1 else f"{len(files)} files"
+        line = f"clash: {' and '.join(pair)} changed {count} in common ({sample})"
+        tids = list(dict.fromkeys(t for o in pair for t in by_tree.get(o.lower(), ())))
+        out.append((line + "; the second to land meets a conflict (a main-tree copy blocks the landing): settle who keeps it", tids))
     told.intersection_update(now)
     told.update(now)
     return out
