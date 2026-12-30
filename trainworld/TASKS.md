@@ -267,7 +267,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Set aside by Anita on 12-24. Widening or narrowing a station slides the track joining it sideways, which can leave a bend at about 1 station in 140. A smooth curve costs about 120 lines and could refuse deleting a station. Come back when the slide can go from loading too.
   - Goal: After any station edit the joining track is one smooth curve, with no sideways slide left in the code
   - Other: notes/T-7619-plan.md
-- T-8265 [P3] {L:track-drawing} A network can go all the way round the Earth
+- T-8265 [P3] {L:track-drawing} {waits:T-4248 on master first} A network can go all the way round the Earth
   - Context: Anita 12-29: one line doesn't have to, the network should; riders change on foot between two stations at the gap. Not small, 300 to 600 lines in three landings after T-4248 (notes/T-4248-walk-gap.md, with the track lead's two rules).
   - Goal: Track ends at a station on each side of a gap of at most a 300 m walk, and riders cross it
 - T-8266 [P3] {L:track-drawing} Drawing the last piece round the Earth adds both stations
@@ -501,6 +501,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8367 [P3] {L:small-fixes} Hair fits under the shop's hats
   - Context: From T-8361's sheet (artifacts/trainworld/scratch/t8361/hats.png; Anita: 'achievements looks fine'). Under the conductor's hat and the frog hat the hair is cut off flat, so square corners stick out at the sides; with cat and bunny ears a dark tuft of the long hair shows between the ears, on riders on the map too. In map/faces.ts, after T-8361 and T-8315.
   - Goal: No corner or tuft shows at four times the size, on any of the eight hats
+- T-8368 [P2] {L:route-choice} Walks between stations are measured on the ground everywhere
+  - Context: Found while planning T-8265, 12-29: trips between zones measure walks at New York's latitude, so the 300 m reach east-west is about 247 m in London and 396 m on the equator. Shifts trips in existing games, so world data sees the figures first.
+  - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server

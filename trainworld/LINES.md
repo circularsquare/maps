@@ -44,7 +44,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - world-rebuild | Next world rebuild | Fixes that wait for the next rebuild of every pack, gathered so they all ride along.
 - islands | Islands and ferries in trips | Trips between islands and across water: who drives, who flies, which ferries carry cars. | done:2026-12-24
 - car-free | Car-free homes | How many homes have no car, by country and region. | done:2026-11-16
-- route-choice | Walking and route choice | How riders pick between walking, changing lines and the train, including reports of odd walks. | done:2026-12-21
+- route-choice | Walking and route choice | How riders pick between walking, changing lines and the train, including reports of odd walks.
 - ridership-checks | Checks against real ridership | Comparing the game's riders with real counts in Japan, New York and elsewhere. | done:2026-12-24
 - demand-ideas | Demand model ideas | Bigger changes to how trips are made, most parked or waiting for her call.
 - demand-simplification | Demand simplification | One copy of each step after trips are made: purposes, mode choice, tallies, shared draws. | done:2026-12-24
