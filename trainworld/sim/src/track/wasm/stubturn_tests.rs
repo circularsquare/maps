@@ -171,6 +171,7 @@ fn t5415_stub_turn_arrival_side() {
     the_router_and_the_line_check_agree();
     an_old_save_moves_a_line_off_a_refused_way();
     a_line_with_a_drawn_stop_runs_once_it_is_built();
+    a_stand_ins_trains_start_anew_where_they_stand();
     each_crossover_a_line_lays_passes_its_check();
     no_line_runs_from_crossover_to_crossover();
     a_crossover_on_both_ways_track_takes_no_turn();
@@ -948,5 +949,49 @@ fn a_line_with_a_drawn_stop_runs_once_it_is_built() {
         runs_there(&a);
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         runs_there(&a);
+    }
+}
+
+/// T-8370: a train starts its run anew at the station it stops at, also where its line's stop is stored at another that stands in
+/// for it (X, on track no train gets to). With S only drawn the line runs as it does with S built: not at all where
+/// trains would come to S owing a crossover, and straight through where they cross before S and again after it.
+fn a_stand_ins_trains_start_anew_where_they_stand() {
+    use crate::track::runs::RunStop;
+    use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
+    use crate::track::net::LapMode;
+    use crate::track::wasm::test_util::{ends, free};
+    for (north_only, crossovers, runs) in [(false, &[(700.0, 2.0), (1400.0, -2.0)][..], false), (true, &[(500.0, -2.0), (700.0, 2.0), (2500.0, -2.0)], true)] {
+        let at_s = |a: &mut TrackApi| {
+            if !north_only {
+                return station(a, 1800.0, "S");
+            }
+            let e = edge_at(a, 1800.0);
+            assert_eq!(a.add_station_as(3, e, 1800.0, 0.0, 120, "S".into(), scenes::TEMPLATE_SINGLE, 1, 1800.0, 2.0), 0, "{}", a.issues());
+            a.last_stations()[0]
+        };
+        let [built, drawn] = [true, false].map(|built| {
+            let mut a = jointed_double(&[0.0, 1000.0, 2400.0, 4000.0], &[1]);
+            let [w, e] = [(300.0, "W"), (2700.0, "E")].map(|(x, name)| station(&mut a, x, name));
+            for &(x, y) in crossovers {
+                draw_xo(&mut a, x, y, x - 60.0, -y);
+            }
+            assert_eq!(a.add_route(&ends(free(6000.0, 0.0), free(7000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            let x = station(&mut a, 6500.0, "X");
+            let of_x = a.construct_all();
+            let s = at_s(&mut a);
+            assert_eq!((of_x, if built { a.construct_all() } else { 0 }), (0, 0), "{}", a.issues());
+            let node = if built { s } else { x };
+            let at = |n: u32| if n == node { RunStop { serves: s, ..RunStop::auto(node) } } else { RunStop::auto(n) };
+            let [out, back] = [[w, node, e], [e, node, w]];
+            let exact = [out.map(at), back.map(at)];
+            let trip = a.w.net.route_cycle(&CycleRuns {
+                runs: [&out, &back], vias: [&[], &[]], one_way: false, tram: false, motion: Default::default(), line: None,
+                turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&exact[0], &exact[1]], lap: LapMode::Either, no_partway: false,
+                is_exact: false, view: crate::track::net::View::Planned, own: [&[], &[]],
+            });
+            assert!(trip.iter().flat_map(|c| &c.runs).all(|run| a.w.net.ways_hold(run, [&[w, s, e], &[]])), "S built {built}");
+            trip.map(|c| c.cost_s.round())
+        });
+        assert!(built.is_some() == runs && drawn == built, "S built {built:?} s, S drawn {drawn:?} s");
     }
 }

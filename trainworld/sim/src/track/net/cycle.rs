@@ -963,7 +963,9 @@ impl<'a> Pass<'a> {
     /// candidates), candidate turn. Where it may reverse partway (`shunt` its cost), each shunt past its switch
     /// (`shunt.rs`), as one step to its way back, which its legs beyond the node already run. On the way back,
     /// wrong-way exits and the host track's through move at a planned junction (`shunt_out`) cost 0 extra.
-    fn next(&self, parts: &mut Successors, At { p: st, from_shunt, way, .. }: At, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<(usize, f64)>) -> Vec<Onward> {
+    fn next(&self, parts: &mut Successors, At { p: st, from_shunt, stands, way }: At, turn_s: Option<f64>, with: Option<(bool, &Candidates)>, shunt: Option<(usize, f64)>) -> Vec<Onward> {
+        // (a stand-in's stop is in `runs` at its node, but trains may stand at the station it serves)
+        let Some(way) = (if stands { way.clear() } else { Some(way) }) else { return vec![] };
         let rules = StepRules {
             may_turn: turn_s.is_some(),
             shunt: shunt.map(|(slot, _)| ShuntRule { slot, shunt_m: self.shunt_m, stops: self.c.runs[slot] }),
@@ -1202,7 +1204,7 @@ impl<'a> Pass<'a> {
             let mut successors = self.successors.borrow_mut();
             let parts = successors.entry(st.p).or_default();
             let mut steps: Vec<(usize, Onward)> = self
-                .next(parts, At { from_shunt: st.from_shunt, ..At::on(st.p, st.way) }, turn_s, with.filter(|o| at_stop || free || !o.not_partway).map(|o| (free, o)), shunt)
+                .next(parts, At { from_shunt: st.from_shunt, stands: at_stop, ..At::on(st.p, st.way) }, turn_s, with.filter(|o| at_stop || free || !o.not_partway).map(|o| (free, o)), shunt)
                 .into_iter()
                 .map(|x| (ku + usize::from(at_stop), Onward { extra_s: stand + x.extra_s, ..x }))
                 .collect();
@@ -1289,7 +1291,10 @@ impl<'a> Pass<'a> {
                         // (a route that lays crossovers is checked once they are laid)
                         let laid = lays || !self.fixed.is_empty();
                         #[cfg(test)]
-                        assert!(laid || self.route_to(&labels, i).is_none_or(|route| net.ways_hold(&route.iter().map(|st| st.p).collect::<Vec<_>>(), self.c.runs)), "line {:?} takes a way its check refuses", self.c.line);
+                        assert!(laid || self.route_to(&labels, i).is_none_or(|route| {
+                            let stood: Vec<u32> = route.iter().filter(|st| self.stops(st.p, self.layers[st.k as usize]).is_some()).map(|st| net.path_nodes(st.p).1).collect();
+                            net.ways_hold(&route.iter().map(|st| st.p).collect::<Vec<_>>(), [&self.c.runs.concat(), &stood])
+                        }), "line {:?} takes a way its check refuses", self.c.line);
                         if laid || self.passes_vias(&labels, i) {
                             best = Some((rank, i, cand));
                         } else {
