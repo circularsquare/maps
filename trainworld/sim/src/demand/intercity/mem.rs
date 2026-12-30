@@ -119,6 +119,7 @@ impl MarketPacks {
         let rows = self.world.rows.as_ref();
         r.add("world rows (Row)", rows.map_or(0, |v| vb(v) + v.iter().map(|w| w.zone.capacity() + w.country.capacity() + vb(&w.near) + vb(&w.commute) + vb(&w.air) + w.air.iter().map(|a| vb(&a.1)).sum::<usize>() + vb(&w.fg)).sum::<usize>()));
         r.add("world attractions", vb(&self.world.attractions));
+        r.add("world row index", self.by_place.as_ref().map_or(0, vb));
         let mut z = 0;
         for p in self.zones.values() {
             z += p.zone.capacity() + p.country.capacity() + vb(&p.zones) + vb(&p.zone_nh) + vb(&p.sites.x) + vb(&p.sites.y) + col(&p.sites.pop) + col(&p.sites.jobs) + ix(&p.sites.zone) + vb(&p.site_park) + col(&p.cell_pop) + vb(&p.hol) + vb(&p.hol_sq)

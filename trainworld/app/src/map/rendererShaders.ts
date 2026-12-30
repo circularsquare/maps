@@ -1,6 +1,6 @@
 import { PLACE_GLSL } from "./linePlace";
-import { CAR_M, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
-import { CABIN_BELOW } from "./networkTypes";
+import { CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/boarding";
+import { LineKind } from "../workers/demandProtocol";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
 import { PROJECT_GLSL } from "./gl";
@@ -840,22 +840,17 @@ void main() {
   if ((u_pass == 0) == chosen || !trainDist(L, d, line, runLen)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // T-3420: a hidden line's trains
   if (texelFetch(u_line_colours, ivec2(line % ${LINES_W}, line / ${LINES_W}), 0).a < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  vec2 carInfo = texelFetch(u_cars, tc(line, ${LINES_W}), 0).xy;
-  float rawCars = carInfo.x, held = carInfo.y;
-  // a tram (T-2926): its sections as a whole number plus a half; 2.4 m across, sections end to end
-  bool tram = rawCars >= 1.0 && fract(rawCars) > 0.25;
-  if (tram) rawCars = floor(rawCars);
-  // a bus (T-1464): one car under a full car's length, which is its value here; narrower than a train.
-  // A boat (T-2194): below 0, its length in cars; one hull, 8 m across
-  bool boat = rawCars < 0.0;
-  bool cabin = !boat && rawCars < ${CABIN_BELOW.toFixed(1)};
-  bool bus = !boat && !cabin && rawCars < 0.99;
+  vec4 carInfo = texelFetch(u_cars, tc(line, ${LINES_W}), 0);
+  float vehicleM = carInfo.x, held = carInfo.y, cars = carInfo.z;
+  int kind = int(carInfo.w);
+  bool tram = kind == ${LineKind.Tram};
+  bool boat = kind == ${LineKind.Ferry};
+  bool cabin = kind == ${LineKind.Cable};
+  bool bus = kind == ${LineKind.Bus};
   // cabins 72 m apart would be one smear further out
   if (cabin && !u_detail && u_pass != 1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float cars = boat ? 1.0 : max(1.0, rawCars);
   // T-2957: a bus is one straight body; its minimum on-screen size is 0.65 as long (Anita undid the extra 10%, 2026-11-10)
   const float BUS_LEN = 0.65;
-  float vehicleM = abs(rawCars) * ${CAR_M.toFixed(1)};
   v_boat = boat ? 1.0 : 0.0;
   int car = u_detail ? gl_VertexID / 6 : 0;
   if (float(car) >= cars) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }

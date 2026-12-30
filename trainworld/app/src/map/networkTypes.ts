@@ -2,7 +2,7 @@
 // clock worker and the main thread. Kept free of worker-only imports so main-thread modules never
 // pull the network builder into the UI bundle.
 
-import { CAR_M } from "../game/boarding";
+import { LineKind } from "../workers/demandProtocol";
 import type { ProfileMeta } from "./profiles";
 import type { BuildingDraw } from "./buildingNet";
 import type { Anchor, Pts } from "./geo";
@@ -11,24 +11,25 @@ import { CABLE_WIDTH, TRAM_WIDTH } from "./strokeWidth";
 
 export { levelAtStart, levelCode } from "./levelCode";
 
-/** A bus line's `lineCars` (T-1464): one car of this share of a train car's 20 m, narrower than a train's
- * (rendererShaders.ts); below 1, so it tells a bus from a train. T-5565: per bus size, Standard 12 m, Articulated 18 m
- * (`bus::BusSize::len_m`). */
-export const BUS_CAR = [0.6, 0.9] as const;
-/** T-2194: a ferry line's: below 0, a boat of this many train cars' 20 m, drawn as one pointed hull; T-3892: per
- * boat size, Small 25 m, Medium 35 m, Large 90 m (`ferry::Boat::len_m`). */
-export const BOAT_CAR = [-1.25, -1.75, -4.5] as const;
-/** A cable car line's: a cabin 3 m long. */
-export const CABIN_CAR = 0.15;
-/** Between a cabin and the shortest bus. */
-export const CABIN_BELOW = 0.3;
-export const isCabin = (raw: number) => raw >= 0 && raw < CABIN_BELOW;
-/** Whether line `line`'s trains are drawn at this zoom, as TRAIN_VS has it: cabins only where trains show their cars
- * (`detailed`, the renderer's `detailedTrains`). */
-export const trainsDrawn = (n: Pick<NetworkBuffers, "lineCars">, line: number, detailed: boolean) => {
-  const raw = n.lineCars?.[line] ?? 8;
-  return detailed || !isCabin(raw);
-};
+// One RGBA texel per line, shared with TRAIN_VS. Capacity is in train cars for the load gauge.
+export const VEHICLE_SIZE = 4;
+const LENGTH = 0, CAPACITY = 1, COUNT = 2, KIND = 3;
+type Vehicles = Pick<NetworkBuffers, "vehicles">;
+export function setVehicle(data: Float32Array, line: number, lengthM: number, capacity: number, count: number, kind: typeof LineKind[keyof typeof LineKind]) {
+  const i = line * VEHICLE_SIZE;
+  data[i + LENGTH] = lengthM;
+  data[i + CAPACITY] = capacity;
+  data[i + COUNT] = count;
+  data[i + KIND] = kind;
+}
+export const vehicleMetres = (n: Vehicles, line: number) => n.vehicles[line * VEHICLE_SIZE + LENGTH];
+export const carCount = (n: Vehicles, line: number) => n.vehicles[line * VEHICLE_SIZE + COUNT];
+export const vehicleKind = (n: Vehicles, line: number) => n.vehicles[line * VEHICLE_SIZE + KIND];
+export function isRailVehicle(n: Vehicles, line: number) {
+  const kind = vehicleKind(n, line);
+  return kind === LineKind.Train || kind === LineKind.Tram;
+}
+export const trainsDrawn = (n: Vehicles, line: number, detailed: boolean) => detailed || vehicleKind(n, line) !== LineKind.Cable;
 
 /** One 4 m pitch in a stroke byte. A double spread around an island needs up to 26 m. */
 export const LANE_ONE = 36;
@@ -90,12 +91,7 @@ export const PAIR_LOOK_GLSL = `int pairLook(int a, int b) {
   int wa = a & 3, wb = b & 3;
   return (wa == wb ? wa : 3) | (a & b & 4);
 }`;
-/** A tram line's `lineCars` is its sections plus this, so the car shader tells it from a train of as many cars
- * (readers of the count use `carsOf`). */
-export const TRAM_MARK = 0.5;
-/** The cars a `lineCars` entry stands for: a bus (below 1) and a boat (below 0) as given, a tram's without its mark. */
-export const carsOf = (raw: number) => (raw >= 1 ? Math.floor(raw) : raw);
-export const vehicleLengthM = (raw: number) => Math.abs(carsOf(raw)) * CAR_M;
+
 export const LANE_HALF_M = 2;
 
 /** T-2258: the shortest segment of built track and line strokes, plane m. The shader shifts a band
@@ -347,10 +343,7 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   sampleBend?: Float32Array;
   /** per bend point, deviations from linear interpolation in x, y (local units) and side (ground metres) */
   bends?: Float32Array;
-  /** Actual 20 m cars per train, indexed by line id; absent in old synthetic fixtures. */
-  lineCars?: Float32Array;
-  /** Car-equivalent rider capacity per line, indexed by line id (`accountCars`); absent in old synthetic fixtures. */
-  lineCapacity?: Float32Array;
+  vehicles: Float32Array;
   /** T-7086, T-6477: per-line `WAY_HDR` header (throats, partner ways, past-stop walks) then way/walk offsets from
    * each row's end sample (lineTails.ts); absent: none */
   lineTail?: Float32Array;

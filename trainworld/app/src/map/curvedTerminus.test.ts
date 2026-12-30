@@ -4,6 +4,7 @@
 // Run with: npm run test:ts --prefix trainworld/app src/map/curvedTerminus.test.ts
 import { rowWays, throatAt, WAY_ENTRY, WAY_HDR, wayAt, wayHeader, waysGlsl } from "./lineTails";
 import { lineAt } from "./networkEval";
+import { LineKind } from "../workers/demandProtocol";
 import type { NetworkBuffers } from "./networkTypes";
 import { packMeta, profileOf } from "./profiles";
 import draw from "./rendererDraw.ts?raw";
@@ -212,6 +213,7 @@ checked++;
     [walkWorld], WAY_HDR,
   );
   const sn = {
+    vehicles: Float32Array.of(160, 8, 8, LineKind.Train),
     samples: sSamples, sampleSide: sSide, lineTable: sTable, lineTail: sTail,
     meta: packMeta(1, [[0, 0, 2, 100, 100]]),
     phases: new Float32Array([0, 0, 1, 0, 100, 100, 0, 0]),

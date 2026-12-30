@@ -368,7 +368,7 @@ impl TrackApi {
     /// Per stretch between stops of run 0 (T-817): the highest speed the trains reach there, the
     /// highest the limits allow, km/h, and what sets that limit: 0 the trains' top speed, 1 the
     /// track (ordinary track's 160), 2 curves, 3 a crossover, 4 a piece's own speed limit (T-3405), 5 a ramp
-    /// (T-3027).
+    /// (T-3027), 6 street-running tram track, 7 dedicated tram track.
     pub fn line_stretch_speeds(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
         let Some(s) = self.svc_line(line) else { return vec![] };
@@ -397,7 +397,19 @@ impl TrackApi {
                     let v = own.min(cap).min(top);
                     if v > best + 1e-9 {
                         best = v;
-                        why = if top <= cap && top <= own { 0.0 } else if cap <= own { if cap < net.v_kind_cap(e) { 4.0 } else { 1.0 } } else if l.ramp { 5.0 } else { 2.0 };
+                        why = if top <= cap && top <= own {
+                            0.0
+                        } else if cap <= own {
+                            if cap < net.v_kind_cap(e) {
+                                4.0
+                            } else {
+                                match net.edge_kind[e as usize] {
+                                    TrackKind::StreetTram => 6.0,
+                                    TrackKind::Tram => 7.0,
+                                    _ => 1.0,
+                                }
+                            }
+                        } else if l.ramp { 5.0 } else { 2.0 };
                     }
                 }
             }
