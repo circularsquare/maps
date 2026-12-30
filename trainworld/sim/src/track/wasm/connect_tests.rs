@@ -25,7 +25,7 @@ fn t6580_a_single_keeps_its_end_when_its_track_goes() {
         (0..=steps).map(|i| rail.point(rail.len() * i as f64 / steps as f64)).collect::<Vec<_>>()
     };
     let before = sample(&a);
-    assert_eq!(a.delete_tracks(&[host], &[0]), 0, "{}", a.issues());
+    assert_eq!(a.delete_station_track(&[host], &[0], &[], u32::MAX), 0, "{}", a.issues());
     assert!(a.w.net.linked_ends(single << 1, 0).is_empty());
     assert!(a.loose_track_ends().chunks_exact(3).any(|c| c == [single, 0, 0]));
     let after = sample(&a);

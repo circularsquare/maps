@@ -1136,7 +1136,7 @@ fn brt_lane_has_no_weekend_bus_cap() {
     let lev = a.w.net.period_slot()[0];
     let rest = |a: &TrackApi, l: u32| a.w.net.line_tph_rest[l as usize][lev] as f64;
     for l in [l1, l2] {
-        assert_eq!(a.set_line_weekend_headways(l, 30, 30, 30, 50, 50, 50), 0, "{}", a.issues());
+        assert_eq!(a.set_line_row_weekend(l, vec![30, 30, 30], vec![50, 50, 50]), 0, "{}", a.issues());
     }
     let (p1, p2) = (rest(&a, l1), rest(&a, l2));
     assert!(a.w.net.rest_solved && p1 + p2 > 105.0, "{p1} {p2}");

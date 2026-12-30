@@ -372,7 +372,7 @@ fn riders_wait_at_ports() {
     }
     a.set_riders(v, 0);
     while a.boarding_step(8) {}
-    let h = a.boarding_hour(86400.0 + 8.0 * 3600.0);
+    let h = a.boarding_hour_kept(86400.0 + 8.0 * 3600.0);
     let (trips, loads, queues) = (h[0] as usize, h[1] as usize, h[2] as usize);
     assert!(trips > 0 && queues > 0, "{:?}", &h[..5]);
     let q0 = 5 + 2 * trips + loads;

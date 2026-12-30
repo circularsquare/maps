@@ -352,7 +352,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             a.add_track(&[u(0)], v[1] as i32);
         }
         "deleteTrack" => {
-            a.delete_tracks(&[u(0)], &[v[1] as u8]);
+            a.delete_station_track(&[u(0)], &[v[1] as u8], &[], u32::MAX);
         }
         "rebuild" => {
             a.rebuild_pieces(&[u(0)], &[], v[1] as f64, v[2] as i32);

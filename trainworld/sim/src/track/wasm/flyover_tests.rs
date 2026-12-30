@@ -65,7 +65,7 @@ fn t3103_badge_only_where_moves_cross() {
     assert!(!pairs.is_empty());
     let mut crossing = vec![];
     for dir in [1, 2] {
-        assert_eq!(a.set_edge_oneway(leg, dir), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[leg], &[dir]), 0, "{}", a.issues());
         assert_eq!(a.w.net.conns_at(j), pairs);
         crossing.push(junction_crosses(&a.w.net, j));
     }

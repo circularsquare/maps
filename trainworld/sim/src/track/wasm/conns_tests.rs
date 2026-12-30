@@ -620,7 +620,7 @@ fn t6551_delete_tracks_keeps_straight_joins() {
     let all_edges1 = vec![e1; 6];
     assert_eq!(a.set_tracks_way(&all_edges1, &all_slots, &all_both), 0, "{}", a.issues());
     // Delete slots 4 and 5 of e1
-    assert_eq!(a.delete_tracks(&[e1, e1], &[4, 5]), 0, "{}", a.issues());
+    assert_eq!(a.delete_station_track(&[e1, e1], &[4, 5], &[], u32::MAX), 0, "{}", a.issues());
     assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "no diagonal leads: {:?}", a.w.net.leads_at(&[e0, e1]));
     let mv = moves(&a, j);
     for s in 0..4usize {
@@ -648,7 +648,7 @@ fn t6551_delete_tracks_keeps_straight_joins() {
                     let target = if del_first { e0 } else { e1 };
                     let del_cnt = if n >= 4 { 2usize } else { 1 };
                     let slots: Vec<u8> = if left_side { (0..del_cnt as u8).collect() } else { (n - del_cnt as u8..n).collect() };
-                    assert_eq!(a.delete_tracks(&vec![target; del_cnt], &slots), 0, "n={n} built={built}: {}", a.issues());
+                    assert_eq!(a.delete_station_track(&vec![target; del_cnt], &slots, &[], u32::MAX), 0, "n={n} built={built}: {}", a.issues());
                     assert!(a.w.net.leads_at(&[e0, e1]).is_empty(), "n={n} built={built}: no leads");
                     assert!(a.w.net.off_track_pairs(j).is_empty(), "n={n} built={built}: no off-track pairs");
                     assert!(a.w.net.node_ends(j).iter().all(|x| x.at.id != 0), "n={n} built={built}: all end ids stored");
@@ -684,7 +684,7 @@ fn t6551_delete_tracks_keeps_straight_joins() {
             let joined = |a: &TrackApi| (1..5).filter(|&k| moves(a, n[k]).iter().any(|&((x, _), (y, _))| x != y)).count();
             let runs = |a: &TrackApi| [(0, 1), (1, 0)].map(|(i, j)| a.hop_way(stops[i], stops[j], false, true) == HopWay::Reaches);
             assert_eq!((joined(&a), runs(&a)), (4, [true, true]), "{case}");
-            let r = if minus { a.remove_outer_track(&mid, side as i32 * 2 - 1) } else { a.delete_tracks(&mid, &[side; 3]) };
+            let r = if minus { a.remove_outer_track(&mid, side as i32 * 2 - 1) } else { a.delete_station_track(&mid, &[side; 3], &[], u32::MAX) };
             assert_eq!(r, 0, "{case}: {}", a.issues());
             assert!(mid.iter().all(|&x| a.w.net.edge_tracks[x as usize] == 1), "{case}");
             // one one-way track is left in the middle, so trains still get through, one way only
@@ -931,7 +931,7 @@ fn t7286_laying_oneway_single_links_to_carrying_track() {
     let before_rev = a.w.net.linked_ends(sgl << 1, 0);
     assert_eq!(before_rev.len(), 1);
     assert_eq!(before_rev[0].1, 1);
-    assert_eq!(a.set_edge_oneway(sgl, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[sgl], &[2]), 0, "{}", a.issues());
     assert_eq!(a.w.net.end_join(sgl << 1), Join::Link);
     assert_eq!(a.w.net.linked_ends(sgl << 1, 0), before_rev, "R12: One way keeps link on slot 1");
     assert_eq!(code_of(&a, sgl), 2, "side code stays right (2)");

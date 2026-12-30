@@ -1,7 +1,7 @@
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::path_edge;
-use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, scenes};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, scenes, slot};
 
 fn check_flip(a: &mut TrackApi, edge: u32, slots: &[u8], ways: &[u8], expected: &[(u32, u32)]) -> Vec<f64> {
     check_ways(a, &vec![edge; slots.len()], slots, ways, expected)
@@ -73,7 +73,7 @@ fn scene(right_hand: bool) -> (Scene, u32) {
     let bow_y = if right_hand { 400.0 } else { -400.0 };
     let scenes::Chain { mut a, nodes: [w, x, _, y, _], stations: [st_w, st_e], .. } = scenes::chain(a, Some(bow_y));
     let bypass = piece(&a, x, y, 1);
-    assert_eq!(a.set_edge_oneway(bypass, 3), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[bypass], &[3]), 0, "{}", a.issues());
     (Scene { a, w, st_e }, st_w)
 }
 
@@ -81,11 +81,6 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     l
-}
-
-/// The slot of piece `e`'s track running `way`.
-fn slot(a: &TrackApi, e: u32, way: u8) -> u8 {
-    a.w.net.slot_ways(e).iter().position(|&w| w == way).unwrap() as u8
 }
 
 fn runs(a: &TrackApi, l: u32) -> bool {

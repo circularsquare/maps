@@ -117,7 +117,7 @@ export const SLEEPER_RIDERS = 1;
  * New York save carries 1.2% of the US's rides, the Tokyo save's Seoul and Busan 5.1% of Korea's (its Japan
  * 3.1%), so a country needs several cities of that size, more where it is small (notes/T-3037.md). The countries
  * are those with the most play (Anita's playtime map). `people`: the region's population, the zone populations
- * summed (checks/nation-people.mjs), at `RIDES_PER_PERSON` rides each, as the world's share is (T-1301). */
+ * summed, at `RIDES_PER_PERSON` rides each, as the world's share is (T-1301). */
 export const EUROPE_SHARE = 5, EUROPE_PEOPLE = 709_948_408;
 export const NATIONS: { cc: NationCode; share: number; people: number }[] = [
   { cc: "JP", share: 10, people: 126_117_819 }, { cc: "US", share: 2, people: 327_534_599 }, { cc: "ES", share: 3, people: 45_649_934 },

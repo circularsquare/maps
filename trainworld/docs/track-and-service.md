@@ -377,7 +377,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `branch_through` gives no through pair there and that junction end says nothing, so each keeps its
   track's way and trains leave on one and come back on the other. A line of a loaded save whose path runs
   against a way its track now takes is moved through its
-  same stops on load (`reroute_against_ways`), as an edit changing a way moves it. The player sets a way on the selection bar's track picture: right-click flips a one-way track or turns a two-way one one way (R65), Shift-click switches one way and two way, Alt-click goes back to automatic ( ui-building.md "One piece in the selection bar"; `TrackApi::set_edge_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,
+  same stops on load (`reroute_against_ways`), as an edit changing a way moves it. The player sets a way on the selection bar's track picture: right-click flips a one-way track or turns a two-way one one way (R65), Shift-click switches one way and two way, Alt-click goes back to automatic ( ui-building.md "One piece in the selection bar"; `TrackApi::set_edges_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,
   `edge_infer` the run's own way, `edge_way` and `oneway_edges` the way, `join_edges` the joins that count).
   A track's joins and pairs stay as laid. Where the joined track can't feed the set way, the junction shows the
   no-train badge and lines reroute or show broken. **A set way spreads** (T-3957, the T-3662 fix,
@@ -444,7 +444,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   edit (`Network::back_watch`, which also names the lines keeping a return over the touched pieces, since
   `lines_on_edge` holds forward paths only). Setting the flag also moves the **forward** path of
   every line that ran against it, through its same stops (`CycleInput::on_track`), in the same edit (a Batch);
-  the app asks first, listing the lines whose way changes ("{line} takes another way", `oneway_effects`) and
+  the app asks first, listing the lines whose way changes ("{line} takes another way", `oneway_effects_many`) and
   those whose trains would then stop at another platform or station for a stop ("{line} will stop at another platform at
   {station}", T-4772: rows of three, line, kind and stop). A platform row appears only when the set of (node, place)
   pairs serving the station changes and a run that stops there before and after uses a platform it did not use there before.
@@ -2095,8 +2095,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`LineData::outer`), so every line below a group has that group's name and bullet, and a group
   holding only groups needs no table of its own. `TrackApi.set_group_members(lines, groups, group,
   parent)` puts lines and groups straight in a group (0: none) as one undoable edit, making a new
-  one inside `parent`, refused for a group put in itself or in one inside it; `set_line_group(lines,
-  group)` is the same for lines alone, a new group at the top. A joining line takes the group's
+  one inside `parent`, refused for a group put in itself or in one inside it. A joining line takes the group's
   chain. A group lasts while at least one line carries it at any depth, except that deleting a line
   also dissolves its outermost group in the same edit when only one line is left directly in it and
   that group has no name or custom bullet (T-7839).

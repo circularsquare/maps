@@ -538,13 +538,13 @@ function ops(api, rnd) {
         const a = at.get(e.a), b = at.get(e.b), far = e.a === node.id ? b : a, what = pick(['station', 'station', 'delete', 'double', 'oneway', 'node']);
         if (what === 'delete') return api.delete_edge(e.id);
         if (what === 'double') return e.tracks === 1 ? api.add_track(Uint32Array.from([e.id]), 0) : -1;
-        if (what === 'oneway') return e.tracks === 1 ? api.set_edge_oneway(e.id, pick([0, 1, 2, 3])) : -1;
+        if (what === 'oneway') return e.tracks === 1 ? api.set_edges_oneway(Uint32Array.of(e.id), Uint8Array.of(pick([0, 1, 2, 3]))) : -1;
         if (what === 'node') return far && far.ports === 2 && !far.platform ? addNodeStation(api, far, m.edges, pick([120, 200, 300]), 'Ash') : -1;
         return a && b ? api.add_station(2, e.id, (a.x + b.x) / 2, (a.y + b.y) / 2, 160, 'Oak') : -1;
       }
       return -1;
     },
-    oneWay: (m) => { const es = m.edges.filter((e) => e.tracks === 1); return es.length ? api.set_edge_oneway(pick(es).id, pick([0, 1, 2, 3])) : -1; },
+    oneWay: (m) => { const es = m.edges.filter((e) => e.tracks === 1); return es.length ? api.set_edges_oneway(Uint32Array.of(pick(es).id), Uint8Array.of(pick([0, 1, 2, 3]))) : -1; },
     // (the edit bench's: a piece of track off a node, then a station on it, which cuts it in two)
     trackStation: (m) => {
       const [x, y] = near(m), t = rnd() * 2 * Math.PI, x2 = x + Math.cos(t) * 1500, y2 = y + Math.sin(t) * 1500;

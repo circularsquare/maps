@@ -8,8 +8,8 @@
 # pins that cmd.exe off Anita's reserved cores (BelowNormal, VeryLow IO) so the job inherits it, then
 # runs <path.cmd> and prints "pid <cmd pid> rc <0 = started>". Three seconds later it lists the cmd's
 # child processes (the python of the run is one of them); -NoChildren skips the wait and the list.
-# Write the cmd's PID and the python PID into your task notes before waiting
-# (`waitany.ps1 <pid>` waits for either), and `python cores.py claim ... --pid <python pid>`.
+# Write the cmd's PID and the python PID into your task notes before waiting,
+# and run `python cores.py claim ... --pid <python pid>`.
 param([string]$Cmd, [string]$Cwd, [switch]$NoChildren)
 if (-not $Cmd -or $Cmd -in @('--help', '-h', '/?')) {
     foreach ($l in (Get-Content $MyInvocation.MyCommand.Path)) { if ($l -notmatch '^#') { break }; $l -replace '^# ?', '' }

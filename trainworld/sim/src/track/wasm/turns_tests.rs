@@ -369,7 +369,7 @@ fn t6671_a_turnback_past_the_platform_steps_past_a_crossover() {
     // One-way crossover ~30 m past B's platform end (3060), running westbound (3170 -> 3090): cannot turn the
     // eastbound arrival on the south track and occupies that diagonal on its host, so the walk must step past it.
     let manual = draw_xo(&mut a, 3090.0, -2.0, 3170.0, 2.0);
-    assert_eq!(a.set_edge_oneway(manual, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[manual], &[2]), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let manual_host = a.w.net.crossover(manual).and_then(|r| r.only_host()).expect("manual crossover host");
     let plain_beyond = edge_at(&a, 3300.0);
@@ -1427,13 +1427,13 @@ fn t7219_branches_on_single_keep_existing_ways() {
         assert_eq!(a.w.net.edge_way(siding), east_way(&a, siding), "siding takes the single's eastbound way");
         // T-7253: a branch the player explicitly set one-way ends an automatic single run there (while player-set
         // halves stay as set); returning the branch to automatic restores the single's automatic way.
-        assert_eq!(a.set_edge_oneway(siding, 3 - east_way(&a, siding)), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[siding], &[3 - east_way(&a, siding)]), 0, "{}", a.issues());
         if ways == [0, 0] {
             let lower_w = scenes::piece_near(&a, 400.0, -12.0);
             let lower_e = scenes::piece_near(&a, 900.0, -12.0);
             assert_eq!(a.w.net.edge_way(lower_w), 0, "one-way branch ends automatic run (west half two-way)");
             assert_eq!(a.w.net.edge_way(lower_e), 0, "one-way branch ends automatic run (east half two-way)");
-            assert_eq!(a.set_edge_oneway(siding, 0), 0, "{}", a.issues());
+            assert_eq!(a.set_edges_oneway(&[siding], &[0]), 0, "{}", a.issues());
         }
         check_existing(&a, &[siding], "after restoring siding to automatic (or on set legs)");
         assert_eq!(a.delete_edge(siding), 0, "{}", a.issues());
@@ -1476,14 +1476,14 @@ fn t7219_branches_on_single_keep_existing_ways() {
     let east = scenes::piece_near(&a, 900.0, -12.0);
     // Siding leaves eastbound, so the opposite-side stem is `west`. Setting `west` to two-way (3) makes `siding`
     // two-way even while `east` stays automatic one-way.
-    assert_eq!(a.set_edge_oneway(west, 3), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[west], &[3]), 0, "{}", a.issues());
     assert_eq!(a.edge_oneway(west), 3);
     assert_eq!(a.edge_oneway(east), 0, "set way stops at the fork");
     assert_eq!(a.w.net.edge_way(east), east_way(&a, east), "east stays automatic one-way");
     assert_eq!(a.w.net.edge_way(siding), 0, "siding reads its opposite-side stem (west, set two-way)");
     // Reversing `west` to westbound (opposite of east's automatic eastbound) flips `siding` to westbound.
     let west_wb = 3 - east_way(&a, west);
-    assert_eq!(a.set_edge_oneway(west, west_wb), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[west], &[west_wb]), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_way(siding), 3 - east_way(&a, siding), "siding reads west's set westbound way");
 }
 

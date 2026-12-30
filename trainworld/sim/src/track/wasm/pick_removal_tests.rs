@@ -679,7 +679,7 @@ fn ramps_beside_platforms(shown: &dyn Fn(&mut crate::track::wasm::TrackApi, &str
             deletes(&mut a, e, &[if left { 0 } else { 1 }], 1104.0, &label);
             // One track of the two: the ramp has to stay for the other.
             let before = a.save();
-            assert_ne!(a.delete_track_parts(&[e], &[0], &[if left { 0 } else { 1 }]), 0, "{label}");
+            assert_ne!(a.delete_station_track(&[e], &[0], &[if left { 0 } else { 1 }], u32::MAX), 0, "{label}");
             assert_eq!(a.issue_kinds(), "SplitRamp:Junction", "{label}");
             assert!(a.save() == before, "{label}");
         }

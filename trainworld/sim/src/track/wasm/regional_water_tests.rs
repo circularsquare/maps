@@ -82,7 +82,8 @@ fn a_mask_added_under_track_matches_a_full_rebuild() {
 fn regional_water_union_survives_legacy_network_load() {
     let mut a = api();
     let legacy = a.save();
-    a.set_water(25.0, 0.0, 0.0, 1, 1, &[0, 2], &[0, 1]);
+    a.clear_water();
+    a.append_water(25.0, 0.0, 0.0, 1, 1, &[0, 2], &[0, 1], 0.0, 0.0, 1.0, 1.0);
     a.append_water(25.0, 0.0, 0.0, 1, 1, &[0, 2], &[0, 1], -100000.0, -90000.0, 0.98, 1.0);
     assert!(a.w.net.water_mask.is_water(12.0, 12.0));
     assert!(a.w.net.water_mask.is_water(-99988.0, -89988.0));
@@ -92,8 +93,9 @@ fn regional_water_union_survives_legacy_network_load() {
     assert_eq!(a.w.net.origin_lon, -73.985);
     assert_eq!(a.w.net.origin_lat, 40.758);
     assert!(a.w.net.water_mask.is_water(-99988.0, -89988.0));
-    a.set_water(25.0, 0.0, 0.0, 1, 1, &[0, 2], &[0, 1]);
-    assert!(!a.w.net.water_mask.is_water(-99988.0, -89988.0), "legacy setter replaces coverage");
+    a.clear_water();
+    a.append_water(25.0, 0.0, 0.0, 1, 1, &[0, 2], &[0, 1], 0.0, 0.0, 1.0, 1.0);
+    assert!(!a.w.net.water_mask.is_water(-99988.0, -89988.0), "reloading coverage replaces the previous masks");
     a.clear_water();
     assert!(a.w.net.water_mask.is_empty());
 }

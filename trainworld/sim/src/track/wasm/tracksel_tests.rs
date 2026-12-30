@@ -73,7 +73,7 @@ fn t3662_one_kerbside_piece_switched() {
             })
             .collect();
         let piece = edge_near(&a, 2500.0, 30.0);
-        assert_eq!(a.set_edge_oneway(piece, 3), 0, "{what}: {}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[piece], &[3]), 0, "{what}: {}", a.issues());
         assert_eq!(leg_ways(&a, 2500.0, 30.0), vec![0], "{what}: the whole leg both ways");
         for (&l, (old_d, old_back)) in lines.iter().zip(&before) {
             let net = &a.w.net;

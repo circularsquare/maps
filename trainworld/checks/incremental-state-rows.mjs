@@ -267,7 +267,7 @@ function makeModel(seed) {
     busRoute: (m) => { const l = m.lines.filter((x) => x.bus); if (!l.length) return -1; const [x, y] = nearby(m); return api.set_bus_route(pick(l).id, Float64Array.from([x, y, 1, x + 2200, y - 900, 1])); },
     fleet: () => { const fleets = api.fleets(); fleets[0] = Math.floor(rnd() * 400); api.set_fleets(fleets); return 0; },
     // T-4113: what only an edge's own calls answer (its one-way setting, its kind)
-    oneWay: (m) => { const es = m.edges.filter((e) => e.tracks === 1); return es.length ? api.set_edge_oneway(pick(es).id, pick([0, 1, 2, 3])) : -1; },
+    oneWay: (m) => { const es = m.edges.filter((e) => e.tracks === 1); return es.length ? api.set_edges_oneway(Uint32Array.of(pick(es).id), Uint8Array.of(pick([0, 1, 2, 3]))) : -1; },
     edgeKind: (m) => { const es = m.edges.filter((e) => !e.built); return es.length ? api.set_edges_kind(Uint32Array.from([pick(es).id, pick(es).id]), pick([1, 2, 3])) : -1; },
     // T-4130: a piece of some train line's track, built or not, deleted (the line stops counting, with its path kept)
     breakLine: (m) => { const ls = m.lines.filter((l) => l.ok && !l.bus && api.line_path(l.id).length); if (!ls.length) return -1; const p = api.line_path(pick(ls).id); return api.delete_edge(p[Math.floor(rnd() * p.length)] >> 1); },

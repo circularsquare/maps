@@ -377,15 +377,15 @@ export type ToDemand =
   | { kind: "subSums"; id: number; city: CityId; version: number; round: number }
   /** commuters a day per cell by mode from every worker's `subSums` added up (one worker) */
   | { kind: "cellModes"; id: number; city: CityId; version: number; round: number; sums: Float32Array }
-  /** one station's riders over this worker's periods (`DemandApi.station_riders`); `station`
+  /** one station's riders over this worker's periods (`DemandApi.station_riders_day`); `station`
    * indexes the solve's station list (`DemandNetwork.stXY`) */
   | { kind: "station"; id: number; city: CityId; version: number; round: number; station: number }
-  /** a selection's rail trips over this worker's periods (`DemandApi.flow_rail`, T-098); `end`
+  /** a selection's rail trips over this worker's periods (`DemandApi.flow_rail_day`, T-098); `end`
    * 0 homes, 1 jobs; `cells` pack cell ids */
   | { kind: "flowRail"; id: number; city: CityId; version: number; round: number; end: number; cells: Uint32Array }
   | { kind: "purposes"; id: number; city: CityId; version: number; round: number; end: number; cells: Uint32Array }
   /** the selection's commuters by mode spread over the far end, from every worker's `flowRail`
-   * added up (`DemandApi.flows`, one worker) */
+   * added up (`DemandApi.flows_day`, one worker) */
   | { kind: "flows"; id: number; city: CityId; version: number; round: number; end: number; cells: Uint32Array; sums: Float32Array }
   /** longer trips (T-118) of a bubble selection's cells over this worker's periods
    * (`IntercityApi.selection_all_day` + `selection_rail_day`); `end` 0 homes, 1 jobs; `cells` pack cell ids of `city` */

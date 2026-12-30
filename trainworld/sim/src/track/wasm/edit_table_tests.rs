@@ -122,12 +122,12 @@ impl Edit {
         let Layout { api, piece, station, stretch } = layout;
         match self {
             Add(side) => api.add_track(&[*piece], *side),
-            Delete(slots) => api.delete_tracks(&vec![*piece; slots.len()], slots),
+            Delete(slots) => api.delete_station_track(&vec![*piece; slots.len()], slots, &[], u32::MAX),
             DeleteAll(slots) => {
                 let edges: Vec<_> = stretch.iter().flat_map(|&e| slots.iter().map(move |_| e)).collect();
-                api.delete_tracks(&edges, &slots.repeat(stretch.len()))
+                api.delete_station_track(&edges, &slots.repeat(stretch.len()), &[], u32::MAX)
             }
-            DeleteSouth => api.delete_tracks(&[stretch[1]], &[8]),
+            DeleteSouth => api.delete_station_track(&[stretch[1]], &[8], &[], u32::MAX),
             Station(slots, part) => api.delete_station_track(&vec![*piece; slots.len()], slots,
                 &vec![*part; slots.len()], *station),
             Whole(slot) => api.delete_station_track(&[*piece], &[*slot], &[u32::MAX], u32::MAX),
@@ -667,7 +667,7 @@ fn t8186_a_ramp_beside_a_junction_clears_what_it_crosses() {
                 // The unchecked length change bypasses the API's price updates.
                 a.reset_kept();
             } else {
-                a.set_water(200.0, -100.0, -100.0, 1, 1, &[0, 2], &[0, 1]);
+                a.append_water(200.0, -100.0, -100.0, 1, 1, &[0, 2], &[0, 1], 0.0, 0.0, 1.0, 1.0);
             }
             if built {
                 let issues = a.w.net.validate(&[e], station.as_slice(), &[]);
@@ -723,7 +723,7 @@ fn t8186_a_ramp_beside_a_junction_clears_what_it_crosses() {
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &scene.stations, 4, 2, 1, 0, 0, "AB".into()), 0, "{}", a.issue_kinds());
     let e = piece_near(&a, 1500.0, 0.0);
-    assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_edges_oneway(&[e], &[1]), 0, "{}", a.issue_kinds());
     assert!(a.line_broken(line) && !a.w.net.line_path(line).is_empty());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     assert_eq!(a.w.net.built_tracks(e), 1);
@@ -1365,7 +1365,7 @@ fn t7883_what_a_cable_refuses() {
     let rail = |from: [f64; 5], to: [f64; 5]| -> Try { Box::new(move |a| draw(a, TrackKind::Regular, from, to, 2)) };
     let refused: Vec<(&str, Try, Why)> = vec![
         ("a third track", Box::new(|a| a.add_track(&[e], 1)), Box::new(|i| matches!(i, Issue::AddTrack { .. }))),
-        ("one track taken away", Box::new(|a| a.delete_tracks(&[e], &[0])), Box::new(is_pair)),
+        ("one track taken away", Box::new(|a| a.delete_station_track(&[e], &[0], &[], u32::MAX)), Box::new(is_pair)),
         ("one track drawn", cable(at(0.0, 3000.0, 1.0), at(1000.0, 3000.0, 1.0), 1), Box::new(is_pair)),
         ("both tracks one way", Box::new(|a| a.set_tracks_way(&[e], &[0], &[1])), Box::new(is_pair)),
         ("a track both ways", Box::new(|a| a.set_tracks_way(&[e], &[0], &[3])), Box::new(is_pair)),

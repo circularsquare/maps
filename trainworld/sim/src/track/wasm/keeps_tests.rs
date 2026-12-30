@@ -4,6 +4,10 @@ use super::*;
 use crate::track::bus::{KIND_CROSSING, KIND_MIDDLE, KIND_STATION};
 use crate::track::wasm::test_util::tool_station;
 
+fn connected_keeps(a: &TrackApi, station: u32) -> Vec<u32> {
+    a.keep_connections().chunks_exact(3).filter(|row| row[1..] == [0, station]).map(|row| row[0]).collect()
+}
+
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e6);
@@ -67,7 +71,7 @@ fn naming_a_bus_stop_moves_no_stop_and_undoes() {
     assert!(a.keeps().is_empty() && a.bus_stop_keep(id) == u32::MAX);
 
     assert_eq!(a.name_keep(u32::MAX, x, y, "Elm St".into()), 0, "{}", a.issues());
-    let k = a.last_keep();
+    let k = a.w.net.keep_near(x, y).unwrap();
     assert_ne!(k, u32::MAX);
     assert_eq!(a.keep_name(k), "Elm St");
     // the line's stops are where they were, ids and kinds included; the named one within a millimetre
@@ -79,12 +83,12 @@ fn naming_a_bus_stop_moves_no_stop_and_undoes() {
     assert_eq!(a.bus_stop_keep(id), k);
     let ks = a.bus_stop_keeps(b);
     assert!(ks.iter().enumerate().all(|(j, &v)| v == if j == m { k as f64 } else { -1.0 }), "{ks:?}");
-    assert_eq!(a.keep_at(x, y + 30.0), k);
-    assert_eq!(a.keep_at(x, y + 200.0), u32::MAX);
+    assert_eq!(a.w.net.keep_near(x, y + 30.0), Some(k));
+    assert_eq!(a.w.net.keep_near(x, y + 200.0), None);
 
     // naming the stop again renames that kept stop; undo and redo
     assert_eq!(a.name_keep(u32::MAX, x, y, "Oak St".into()), 0, "{}", a.issues());
-    assert_eq!((a.last_keep(), a.keeps().len(), a.keep_name(k)), (k, 3, "Oak St".to_string()));
+    assert_eq!((a.w.net.keep_near(x, y).unwrap(), a.keeps().len(), a.keep_name(k)), (k, 3, "Oak St".to_string()));
     let epoch = a.keep_epoch();
     assert_eq!(a.undo(), 0);
     assert_eq!(a.keep_name(k), "Elm St");
@@ -94,7 +98,7 @@ fn naming_a_bus_stop_moves_no_stop_and_undoes() {
 
     // an empty name clears it: the kept stop goes and the stops are exactly as before
     assert_eq!(a.name_keep(k, x, y, "  ".into()), 0, "{}", a.issues());
-    assert!(a.keeps().is_empty() && a.last_keep() == u32::MAX);
+    assert!(a.keeps().is_empty() && a.w.net.keep_near(x, y).is_none());
     assert_eq!(bits(&a, b), before_bits);
     assert_eq!(a.undo(), 0);
     assert_eq!((a.keep_name(k), a.bus_stop_keep(id)), ("Oak St".to_string(), k));
@@ -124,7 +128,7 @@ fn a_named_stop_stays_put_when_its_line_is_extended_a_station_is_built_or_a_line
     let m = s0.iter().position(|c| c[4] == KIND_MIDDLE as f64 && c[1] > 4000.0).unwrap();
     let (x, y) = (s0[m][1], s0[m][2]);
     assert_eq!(a.name_keep(u32::MAX, x, y, "Elm St".into()), 0, "{}", a.issues());
-    let k = a.last_keep();
+    let k = a.w.net.keep_near(x, y).unwrap();
     assert_eq!(keep_of(&a, b, x, y), k);
     // the line without the kept stop: each edit below moves that stop, so it is held there
     let moved = |f: &TrackApi| stop_at(f, b, x, y).is_none();
@@ -175,7 +179,7 @@ fn a_spaced_line_stops_at_a_kept_stop_and_a_stop_by_hand_takes_one() {
     // a kept stop 600 m short of the second stop's place: within half the spacing, so the line stops there instead
     let (x, y) = (spaced[1][1] - 600.0, 0.0);
     assert_eq!(a.name_keep(u32::MAX, x, y, "Elm St".into()), 0, "{}", a.issues());
-    let k = a.last_keep();
+    let k = a.w.net.keep_near(x, y).unwrap();
     assert_eq!(keep_of(&a, b, x, y), k, "{:?}", stops(&a, b));
     assert!(stop_at(&a, b, spaced[1][1], spaced[1][2]).is_none());
     // by hand: the kept stop holds nothing, and a stop placed 20 m from it is its
@@ -196,9 +200,9 @@ fn kept_stops_round_trip_through_a_save_and_older_saves_have_none() {
     let mid: Vec<&Vec<f64>> = s.iter().filter(|c| c[4] == KIND_MIDDLE as f64 && c[1] > 2000.0 && c[1] < 4000.0).collect();
     let (p, q) = (mid[0], mid[1]);
     assert_eq!(a.name_keep(u32::MAX, p[1], p[2], "Elm St".into()), 0, "{}", a.issues());
-    let k1 = a.last_keep();
+    let k1 = a.w.net.keep_near(p[1], p[2]).unwrap();
     assert_eq!(a.connect_keep(u32::MAX, q[1], q[2], 0, st[1], 0.0, 0.0), 0, "{}", a.issues());
-    let k2 = a.last_keep();
+    let k2 = a.w.net.keep_near(q[1], q[2]).unwrap();
     assert_eq!(a.connect_keep(k1, 0.0, 0.0, 1, k2, 0.0, 0.0), 0, "{}", a.issues());
     // a kept stop no bus stop takes: forgotten at the next load
     assert_eq!(a.name_keep(u32::MAX, 2500.0, 3000.0, "Nowhere".into()), 0, "{}", a.issues());
@@ -215,7 +219,7 @@ fn kept_stops_round_trip_through_a_save_and_older_saves_have_none() {
     assert_eq!((c.keep_name(c1), c.keep_name(c2)), ("Elm St".to_string(), String::new()));
     assert_eq!(c.keep_links(c1), vec![1, c2]);
     assert_eq!(c.keep_links(c2), vec![0, st[1], 1, c1]);
-    assert_eq!(c.station_keeps(st[1]), vec![c2]);
+    assert_eq!(connected_keeps(&c, st[1]), vec![c2]);
     // and again: the same bytes
     assert_eq!(c.save(), {
         let mut d = api();
@@ -246,8 +250,8 @@ fn connections_are_made_from_a_bus_stop_removed_from_either_side_and_undone() {
     // to a station: free, and no stop moves
     let cash = a.cash();
     assert_eq!(a.connect_keep(u32::MAX, p[1], p[2], 0, st[1], 0.0, 0.0), 0, "{}", a.issues());
-    let k = a.last_keep();
-    assert_eq!((a.keep_links(k), a.station_keeps(st[1]), a.keep_name(k)), (vec![0, st[1]], vec![k], String::new()));
+    let k = a.w.net.keep_near(p[1], p[2]).unwrap();
+    assert_eq!((a.keep_links(k), connected_keeps(&a, st[1]), a.keep_name(k)), (vec![0, st[1]], vec![k], String::new()));
     assert_eq!(a.keep_connections(), vec![k, 0, st[1]], "every connection that holds, with its kept stop");
     assert_eq!(a.cash(), cash);
     assert_eq!(bits(&a, b).len(), bus_bits.len());
@@ -277,7 +281,7 @@ fn connections_are_made_from_a_bus_stop_removed_from_either_side_and_undone() {
     assert_eq!(a.disconnect_keep(k2, 1, k), 1, "not connected now");
     // the last connection of a stop with no name: it goes, and the stops are as before
     assert_eq!(a.disconnect_keep(k, 0, st[1]), 0, "{}", a.issues());
-    assert!(a.keeps().is_empty() && a.station_keeps(st[1]).is_empty());
+    assert!(a.keeps().is_empty() && connected_keeps(&a, st[1]).is_empty());
     assert_eq!(bits(&a, b), bus_bits);
     // a named one stays
     assert_eq!(a.undo(), 0);
@@ -312,11 +316,11 @@ fn a_connection_to_a_removed_station_ends_and_its_unnamed_stop_goes_with_it() {
     let s = stops(&a, b);
     let m = s.iter().min_by(|p, q| (p[1] - 3000.0).abs().total_cmp(&(q[1] - 3000.0).abs())).unwrap().clone();
     assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, st, 0.0, 0.0), 0, "{}", a.issues());
-    let k = a.last_keep();
+    let k = a.w.net.keep_near(m[1], m[2]).unwrap();
     assert_eq!(a.remove_station(st), 0, "{}", a.issues());
     // (its services worked out after its answer, as the clock worker does before its state: T-4272)
     a.settle_owed();
-    assert!(a.keep_links(k).is_empty() && a.station_keeps(st).is_empty());
+    assert!(a.keep_links(k).is_empty() && connected_keeps(&a, st).is_empty());
     // the bare stop goes in the same edit; an undo brings it and the connection back
     assert_eq!(keep_of(&a, b, m[1], m[2]), u32::MAX);
     assert_eq!(a.undo(), 0);
@@ -339,7 +343,7 @@ fn a_station_built_again_on_a_removed_ones_node_is_not_connected() {
     let s = stops(&a, b);
     let m = s.iter().min_by(|p, q| (p[1] - 3000.0).abs().total_cmp(&(q[1] - 3000.0).abs())).unwrap().clone();
     assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, st1, 0.0, 0.0), 0, "{}", a.issues());
-    let k = a.last_keep();
+    let k = a.w.net.keep_near(m[1], m[2]).unwrap();
     assert_eq!(a.name_keep(k, 0.0, 0.0, "Oak St".into()), 0, "{}", a.issues());
     assert_eq!(a.remove_station(st1), 0, "{}", a.issues());
     a.settle_owed();
@@ -347,7 +351,7 @@ fn a_station_built_again_on_a_removed_ones_node_is_not_connected() {
     assert_eq!((a.keep_name(k), a.keep_links(k)), ("Oak St".to_string(), vec![]));
     let st2 = tool_station(&mut a, n, 120, "South");
     a.settle_owed();
-    assert!(a.keep_links(k).is_empty() && a.station_keeps(st2).is_empty());
+    assert!(a.keep_links(k).is_empty() && connected_keeps(&a, st2).is_empty());
     assert_eq!(a.undo(), 0);
     assert_eq!(a.undo(), 0);
     assert_eq!(a.keep_links(k), vec![0, st1], "undoing the removal gives the connection back");
@@ -368,7 +372,7 @@ fn an_out_and_back_bus_route_holds_a_kept_stop_on_both_passes() {
     ];
     let b = line(&mut a, &route);
     assert_eq!(a.name_keep(u32::MAX, 1100.0, 0.0, "Stem Stop".into()), 0, "{}", a.issues());
-    let k = a.last_keep();
+    let k = a.w.net.keep_near(1100.0, 0.0).unwrap();
     let held: Vec<Vec<f64>> = stops(&a, b).into_iter().filter(|s| a.bus_stop_keep(s[0] as u32) == k).collect();
     assert_eq!(held.len(), 2, "kept stop held on both outbound and return passes: {held:?}");
     for s in &held {
@@ -412,9 +416,9 @@ fn of_two_kept_stops_within_50m_a_route_holds_the_nearer_one() {
     // K1 on la at (2000, 0), K2 on lb at (2025, 45): hypot(25, 45) = 51.48 m > 50 m (distinct keeps),
     // but K1 projects onto lb at (2000, 45) (45 m off lb, 25 m earlier than K2 which is 0 m off lb)
     assert_eq!(a.name_keep(u32::MAX, 2000.0, 0.0, "Alpha".into()), 0, "{}", a.issues());
-    let k1 = a.last_keep();
+    let k1 = a.w.net.keep_near(2000.0, 0.0).unwrap();
     assert_eq!(a.name_keep(u32::MAX, 2025.0, 45.0, "Beta".into()), 0, "{}", a.issues());
-    let k2 = a.last_keep();
+    let k2 = a.w.net.keep_near(2025.0, 45.0).unwrap();
     assert_ne!(k1, k2);
     assert_eq!(keep_of(&a, la, 2000.0, 0.0), k1, "la holds K1 (0 m off la)");
     assert_eq!(keep_of(&a, lb, 2025.0, 45.0), k2, "lb holds K2 (0 m off lb), not K1 (45 m off lb)");
@@ -447,7 +451,7 @@ fn an_lbk1_entry_outside_the_world_is_skipped_on_load() {
     a.w = TrackWorld::new(Network::new(0.0, 0.0, true));
     let b = line(&mut a, &[0.0, 0.0, 1.0, 6000.0, 0.0, 1.0]);
     assert_eq!(a.name_keep(u32::MAX, 2000.0, 0.0, "Elm St".into()), 0, "{}", a.issues());
-    let k0 = a.last_keep();
+    let k0 = a.w.net.keep_near(2000.0, 0.0).unwrap();
     // inject an out-of-world entry between two valid entries (as a frame conversion can produce)
     let k1 = a.w.net.alloc_keep();
     a.w.net.keeps[k1 as usize] = Some(crate::track::bus::keep::KeptStop {
@@ -457,7 +461,7 @@ fn an_lbk1_entry_outside_the_world_is_skipped_on_load() {
         links: vec![],
     });
     assert_eq!(a.name_keep(u32::MAX, 2600.0, 0.0, "Oak St".into()), 0, "{}", a.issues());
-    let k2 = a.last_keep();
+    let k2 = a.w.net.keep_near(2600.0, 0.0).unwrap();
     assert_eq!(a.connect_keep(k2, 0.0, 0.0, 1, k0, 0.0, 0.0), 0, "{}", a.issues());
     let bytes = a.save();
 
@@ -480,7 +484,7 @@ fn a_link_to_a_skipped_lbk1_entry_is_dropped_so_its_slot_can_be_reused() {
     let k1 = a.w.net.alloc_keep();
     a.w.net.keeps[k1 as usize] = Some(crate::track::bus::keep::KeptStop { x: 1e9, y: 1e9, name: "Outside".into(), links: vec![] });
     assert_eq!(a.name_keep(u32::MAX, 2600.0, 0.0, "Oak St".into()), 0, "{}", a.issues());
-    let k2 = a.last_keep();
+    let k2 = a.w.net.keep_near(2600.0, 0.0).unwrap();
     a.w.net.keeps[k2 as usize].as_mut().unwrap().links.push(crate::track::bus::keep::KeepLink::Keep(k1));
     let bytes = a.save();
 
@@ -492,7 +496,7 @@ fn a_link_to_a_skipped_lbk1_entry_is_dropped_so_its_slot_can_be_reused() {
     // a new kept stop takes the free slot; it must not pick up the old link
     assert_eq!(c.name_keep(u32::MAX, 4000.0, 0.0, "Pine St".into()), 0, "{}", c.issues());
     assert!(c.keep_links(c2).is_empty(), "the skipped entry's link did not come back");
-    assert!(c.keep_links(c.last_keep()).is_empty());
+    assert!(c.keep_links(c.w.net.keep_near(4000.0, 0.0).unwrap()).is_empty());
 }
 
 #[test]
@@ -506,7 +510,7 @@ fn a_kept_stop_its_station_left_bare_goes_in_the_same_edit_and_undo_brings_it_ba
     let s = stops(&a, b);
     let m = s.iter().min_by(|p, q| (p[1] - 3000.0).abs().total_cmp(&(q[1] - 3000.0).abs())).unwrap().clone();
     assert_eq!(a.connect_keep(u32::MAX, m[1], m[2], 0, st, 0.0, 0.0), 0, "{}", a.issues());
-    let k = a.last_keep();
+    let k = a.w.net.keep_near(m[1], m[2]).unwrap();
     let before = stops(&a, b);
 
     assert_eq!(a.remove_station(st), 0, "{}", a.issues());

@@ -173,7 +173,7 @@ fn t7508_a_blueprint_platform_the_other_way_does_without_stops_no_line() {
     assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[], 1, false), 0, "{}", a.issue_text());
     let [double, single] = [-6.0 * k, 0.0].map(|y| scenes::piece_near(&a, 3000.0, y));
     assert_eq!([double, single].map(|e| a.w.net.edge_tracks[e as usize]), [2, 1], "premise: a double and a single side by side");
-    assert_eq!(a.set_edge_oneway(single, 3), 0, "{}", a.issue_text());
+    assert_eq!(a.set_edges_oneway(&[single], &[3]), 0, "{}", a.issue_text());
     for (x, name) in [(500.0, "P"), (5500.0, "Q")] {
         let e = scenes::piece_near(&a, x, 0.0);
         assert_eq!(a.add_station_as(3, e, x, 0.0, 60, name.into(), scenes::TEMPLATE_SINGLE, 1, x, 0.0), 0, "{}", a.issue_text());

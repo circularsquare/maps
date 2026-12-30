@@ -27,10 +27,6 @@ impl TrackApi {
     pub fn keep_name(&self, id: u32) -> String {
         self.w.net.keep(id).map_or(String::new(), |k| k.name.clone())
     }
-    /// The kept stop nearest (x, y) within `KEEP_M`; `u32::MAX` for none.
-    pub fn keep_at(&self, x: f64, y: f64) -> u32 {
-        self.w.net.keep_near(x, y).unwrap_or(u32::MAX)
-    }
     /// The kept stop bus stop `stop` (an id `bus_stops` gives) is, as its line's service places it; `u32::MAX`
     /// for none, a station's stop, or no such stop.
     pub fn bus_stop_keep(&self, stop: u32) -> u32 {
@@ -51,10 +47,6 @@ impl TrackApi {
     pub fn keep_epoch(&self) -> u32 {
         self.w.net.keep_epoch
     }
-    /// The kept stop the last `name_keep` or `connect_keep` named or connected from (`u32::MAX`: none, or it went).
-    pub fn last_keep(&self) -> u32 {
-        self.last_keep
-    }
     /// A kept stop's connections that hold, made from either side, 2 numbers each: kind (0 a station, 1 a kept stop)
     /// and the station's node or the kept stop's id.
     pub fn keep_links(&self, id: u32) -> Vec<u32> {
@@ -66,16 +58,11 @@ impl TrackApi {
         let net = &self.w.net;
         net.keep_ids().flat_map(|k| net.keep_links(k).into_iter().flat_map(move |l| match l { KeepLink::Station(n) => [k, 0, n], KeepLink::Keep(o) => [k, 1, o] })).collect()
     }
-    /// The kept stops connected to station `node`.
-    pub fn station_keeps(&self, node: u32) -> Vec<u32> {
-        self.w.net.station_keeps(node)
-    }
 
     /// Name kept stop `id`, or the bus stop at (x, y) with `id` `u32::MAX` (its kept stop within `KEEP_M`, else a
     /// new one there). An empty name clears it, and a kept stop left with no name and no connection goes. 0 done,
     /// or nothing to change; else refused.
     pub fn name_keep(&mut self, id: u32, x: f64, y: f64, name: String) -> u32 {
-        self.last_keep = u32::MAX;
         let net = &self.w.net;
         let name = if name.trim().is_empty() { String::new() } else { name };
         let id = if id == u32::MAX { net.keep_near(x, y).unwrap_or(u32::MAX) } else { id };
@@ -85,20 +72,17 @@ impl TrackApi {
             }
             let k = self.w.net.alloc_keep();
             let r = self.run(Op::Keep { id: k, data: Some(KeptStop { x: quant(x), y: quant(y), name, links: vec![] }) });
-            if r == 0 { self.last_keep = k } else { self.w.net.release_keep(k) }
+            if r != 0 { self.w.net.release_keep(k) }
             return r;
         }
         let Some(old) = net.keep(id).cloned() else { return self.refuse(Issue::NoSuchKeep { keep: id }) };
         if old.name == name {
-            self.last_keep = id;
             return 0;
         }
         let mut after = net.keeps.clone();
         after[id as usize] = Some(KeptStop { name, ..old });
         let gone = keep_empty(net, &after, id);
-        let r = self.run(Op::Keep { id, data: if gone { None } else { after[id as usize].take() } });
-        if r == 0 && !gone { self.last_keep = id }
-        r
+        self.run(Op::Keep { id, data: if gone { None } else { after[id as usize].take() } })
     }
 
     /// Connect kept stop `id` (`u32::MAX`: the bus stop at (x, y), as `name_keep`) to a station (`kind` 0, `target`
@@ -106,7 +90,6 @@ impl TrackApi {
     /// to `LINK_MAX_M` apart. 0 done; refused where the target is no station or kept stop, the same kept stop (or one
     /// within `KEEP_M`), already connected or too far.
     pub fn connect_keep(&mut self, id: u32, x: f64, y: f64, kind: u8, target: u32, tx: f64, ty: f64) -> u32 {
-        self.last_keep = u32::MAX;
         let net = &self.w.net;
         let id = if id == u32::MAX { net.keep_near(x, y).unwrap_or(u32::MAX) } else { id };
         let from = match net.keep(id) {
@@ -156,9 +139,7 @@ impl TrackApi {
         data.links.push(to);
         ops.push(Op::Keep { id: src, data: Some(data) });
         let r = self.run(Op::Batch(ops));
-        if r == 0 {
-            self.last_keep = src;
-        } else {
+        if r != 0 {
             for k in made { self.w.net.release_keep(k) }
         }
         r

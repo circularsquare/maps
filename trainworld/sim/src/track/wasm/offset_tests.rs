@@ -124,7 +124,7 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
     assert_eq!(a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off.map(|o| o.cm())).collect::<Vec<_>>(), e2_stored, "e3 continues the 4 m spacing");
 
     // 4. Delete the outermost north track (slot 0, +6 m) of e3: surviving 3 tracks stay at [+2, -2, -6] (zero shift)
-    assert_eq!(a.delete_tracks(&[e3], &[0]), 0, "{}", a.issues());
+    assert_eq!(a.delete_station_track(&[e3], &[0], &[], u32::MAX), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_tracks[e3 as usize], 3);
     assert_eq!(
         a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off.map(|o| o.cm())).collect::<Vec<_>>(),
@@ -150,9 +150,9 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
     let mut c = api();
     assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
     let q = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
-    assert_eq!(c.delete_tracks(&[q], &[0]), 0, "{}", c.issues());
+    assert_eq!(c.delete_station_track(&[q], &[0], &[], u32::MAX), 0, "{}", c.issues());
     assert_eq!(c.w.net.edge_recs[q as usize].recs().iter().map(|r| r.off.map(|o| o.cm())).collect::<Vec<_>>(), vec![Some(200), Some(-200), Some(-600)]);
-    assert_eq!(c.delete_tracks(&[q], &[2]), 0, "{}", c.issues());
+    assert_eq!(c.delete_station_track(&[q], &[2], &[], u32::MAX), 0, "{}", c.issues());
     assert_eq!(c.w.net.edge_recs[q as usize].recs().iter().map(|r| r.off.map(|o| o.cm())).collect::<Vec<_>>(), vec![None, None]);
 
     // 7. Connecting a spread 4-track station end to an existing unspread 4-track end keeps placed rails put

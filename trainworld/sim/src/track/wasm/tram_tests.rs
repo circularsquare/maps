@@ -763,7 +763,7 @@ fn t7319_unbuilt_station_turnless_and_load_reroute() {
     let mut a = api_rich();
     a.w = w;
     for e in [lp0, lp1] {
-        assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[e], &[1]), 0, "{}", a.issues());
     }
     assert!(a.w.net.turnless(nb));
     // Place a built station at 4800 (breaks any shunt from j3) and an unbuilt station Bp at 5150 past it.
@@ -2151,7 +2151,8 @@ fn t7380_side_switch_avoids_blueprint_partner_track() {
     assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
     let quick = scenes::piece_near(&a, -1000.0, -1500.0);
     assert_eq!(a.w.net.edge_a[quick as usize], node_near(&a, 0.0, -1500.0));
-    assert_eq!(a.delete_track(quick, 1), 0, "{}", a.issues());
+    let slot = crate::track::wasm::test_util::slot(&a, quick, crate::track::compile::WAY_BA);
+    assert_eq!(a.delete_station_track(&[quick], &[slot], &[], u32::MAX), 0, "{}", a.issues());
     let quick = scenes::piece_near(&a, -1000.0, -1500.0);
     assert_eq!(a.add_track(&[quick], 1), 0, "{}", a.issues());
     assert!(a.w.net.edge_built[quick as usize] && a.w.net.edge_planned(quick), "one track built, its partner blueprint");
@@ -2883,7 +2884,7 @@ fn t7352_a_one_way_station_is_served_the_way_built_track_does() {
     let mut a = crate::track::wasm::test_util::api_no_auto();
     a.w = w;
     for x in leg {
-        assert_eq!(a.set_edge_oneway(x, 1), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[x], &[1]), 0, "{}", a.issues());
     }
     assert_eq!(a.set_edges_limit(&slow, 40), 0, "{}", a.issues());
     let l = a.new_line_id();
@@ -2927,7 +2928,7 @@ fn t7352_one_way_stop_with_a_stand_in_stays_on_built_track() {
     let mut a = crate::track::wasm::test_util::api_no_auto();
     a.w = w;
     for x in leg.into_iter().chain(out) {
-        assert_eq!(a.set_edge_oneway(x, 1), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[x], &[1]), 0, "{}", a.issues());
     }
     assert_eq!(a.set_edges_limit(&slow, 40), 0, "{}", a.issues());
     assert_eq!(a.join_station(mate, mid), 0, "{}", a.issues());
