@@ -1085,8 +1085,8 @@ fn t7203_copy_and_construct_on_full_track_keep_the_first_lines_trains() {
     assert_eq!(a.w.net.line_runs(copy)[0][1].stop_s, None);
     let mut pasted = crate::track::wasm::test_util::api_rich();
     assert_eq!(pasted.paste(&a.save(), TrackApi::save_level()), 0);
-    assert!(pasted.rail_lines().any(|l| pasted.w.net.line_runs(l)[0].len() == 3));
-    assert!(pasted.rail_lines().all(|l| pasted.w.net.line_runs(l).iter().flatten().all(|s| s.stop_s.is_none())));
+    assert!(pasted.w.net.rail_lines().any(|l| pasted.w.net.line_runs(l)[0].len() == 3));
+    assert!(pasted.w.net.rail_lines().all(|l| pasted.w.net.line_runs(l).iter().flatten().all(|s| s.stop_s.is_none())));
 }
 
 /// Two planned lines on track that turns one train every 4 minutes, each set to run every 4 minutes.
