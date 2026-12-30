@@ -13,7 +13,7 @@ import { display } from "../game/ui";
 import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import type { Selection } from "../game/types";
-import { profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
+import { backBaseOf, profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
 import { LANE_ONE, lookWidth, trainsDrawn, vehicleLengthM, LANE_HALF_M, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
@@ -324,7 +324,7 @@ function tripMayBeNear(n: NetworkBuffers, lb: LineBlocks, profile: number, dep: 
   const tau = t - dep;
   if (!tripDrawn(tau) || !phaseCount(n.meta, metaAt(n.meta, profile))) return false;
   const line = profileLine(profile);
-  if (line * 4 + 3 >= n.lineTable.length) return true;
+  if (line >= backBaseOf(n.lineTable)) return true;
   // (a return run on its own way back is placed along its own slot, T-3250)
   const { geo, d } = trainFrame(n, profile, profileS(n, profile, tau));
   const count = n.lineTable[geo * 4 + 1], len = n.lineTable[geo * 4 + 2], step = n.lineTable[geo * 4 + 3];

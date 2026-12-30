@@ -122,7 +122,7 @@ export function uploadTrainTables(
   put: (name: TexName, field: string | string[] | null, make: () => [ArrayBufferView, TexKind, number]) => void,
 ) {
   const tt = performance.now();
-  const was0 = rnd.sampleSlots, bendsWere = rnd.bendSlots, base = backBaseOf(n.lineTable, n.meta);
+  const was0 = rnd.sampleSlots, bendsWere = rnd.bendSlots, base = backBaseOf(n.lineTable);
   const rows = sampleRows(n.lineTable, base);
   rnd.sampleSlots = planSlots(was0, rows, TEX_W);
   if (!(rnd.bendSlots && rnd.sampleSlots === was0 && same.has("sampleBend") && same.has("bends")))
@@ -150,7 +150,7 @@ export function planPhases(rnd: NetworkRenderer, meta: ProfileMeta): SlotLayout 
 function curveTable(n: NetworkBuffers, S: SlotLayout, old?: ReadonlyMap<number, Float32Array>, changed?: ReadonlySet<number>): [TexKind, SlotLayout, SlotSrc] {
   const rows = new Map<number, Float32Array>();
   const samples = n.sampleCurve, bands = n.lines.band, places = n.lines.places;
-  const base = backBaseOf(n.lineTable, n.meta);
+  const base = backBaseOf(n.lineTable);
   for (const key of S.at.keys()) {
     const first = S.first.get(key)!, size = S.count.get(key)!;
     const kept = old?.get(key);

@@ -3,7 +3,7 @@ import { lineBlocks } from "./trainCull";
 
 const geometry = {
   samples: Float32Array.of(0, 0, 10, 0),
-  lineTable: Float32Array.of(0, 2, 10, 10),
+  lineTable: Float32Array.of(0, 2, 10, 10, 0, 0, 0, 0),
   sampleBend: Float32Array.of(1, 0),
   bends: Float32Array.of(0, 4, 0),
 };

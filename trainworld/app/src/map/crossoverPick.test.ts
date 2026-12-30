@@ -260,7 +260,7 @@ console.log(`crossoverPick: ${checks} crossover checks, 7 island checks, ${place
   Object.assign(n, {
     phases: Float32Array.of(0, 0, 10, 0, 90, 900, 10, -0.5),
     meta: packMeta(1, [[profile, 0, 2, 110, 1000]]),
-    lineTable: Float32Array.of(0, 5, 1000, 250), samples: Float32Array.of(0, 0, 250, 0, 500, 0, 750, 0, 1000, 0),
+    lineTable: Float32Array.of(0, 5, 1000, 250, 0, 0, 0, 0), samples: Float32Array.of(0, 0, 250, 0, 500, 0, 750, 0, 1000, 0),
   });
   Object.assign(ov.renderer, { trainsHidden: false, trips: [profile, 0], tripCount: 1, tripsEpoch: 0,
     tripLag: () => lag, tripOnOffLevel: () => false });

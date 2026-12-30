@@ -201,7 +201,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
   t = stepSince("layers.nums", t);
   if (import.meta.env.DEV && checkPatches() && timed("dev.check.nums", () => !sameBuilt(nums, freshly(() => lineNumbers(w, dv, period))))) console.error("T-4284 check: the demand layers' line numbers kept per line differ from a whole build");
   const stretchOf = L.stretch;
-  const T = net.lineTable, base = backBaseOf(T, net.meta);
+  const T = net.lineTable, base = backBaseOf(T);
 
   // widths per stroke segment (T-227, T-274; T-4153 incremental on edits)
   let lineWidth: Float32Array;
@@ -311,15 +311,15 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
   let rowsTouched = 0, samplesTouched = 0;
   if (was && strokeOf && stretchOf) {
     const keys = new Set<number>();
-    const P = was.net.lineTable, pBase = backBaseOf(P, was.net.meta);
+    const P = was.net.lineTable, pBase = backBaseOf(P);
     const moved = was.net === net ? null : new Set(net.patch!.stretches);
     for (let r = 0; r * 4 + 1 < T.length; r++) {
       const first = T[r * 4], c = T[r * 4 + 1];
       if (!(c > 0)) continue;
       const key = rowKey(r, base), line = key >> 1;
-      const pr = key & 1 ? (pBase > 0 ? pBase + line : -1) : line;
+      const pr = key & 1 ? pBase + line : line;
       const prev = was.fill.get(key);
-      const same = !!prev && pr >= 0 && pr * 4 + 1 < P.length && P[pr * 4 + 1] === c && !moved?.has(line) && sameFill(was.nums.get(line), nums.get(line)) && was.pending.has(line) === pending.has(line);
+      const same = !!prev && line < pBase && P[pr * 4 + 1] === c && !moved?.has(line) && sameFill(was.nums.get(line), nums.get(line)) && was.pending.has(line) === pending.has(line);
       if (same) fill.set(key, prev);
       else { fill.set(key, fillRow(r, first, c)); keys.add(key); rowsTouched++; samplesTouched += c; }
     }

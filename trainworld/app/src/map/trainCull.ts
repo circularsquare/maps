@@ -128,16 +128,14 @@ export class TrainIndex {
     this.net = n;
     const lb = lineBlocks(n);
     this.lb = lb;
-    const backBase = backBaseOf(n.lineTable, n.meta);
-    const rows = (n.lineTable.length / 4) | 0;
-    const lineCount = backBase > 0 ? backBase : rows;
+    const lineCount = backBaseOf(n.lineTable);
     const lineBoxes = new Float32Array(lineCount * 4);
     const linePad = new Float32Array(lineCount);
     const T = n.lineTable, b = lb.box, first = lb.first;
     for (let l = 0; l < lineCount; l++) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       const addRow = (r: number) => {
-        if (r >= rows || T[r * 4 + 1] < 1.5) return;
+        if (T[r * 4 + 1] < 1.5) return;
         for (let k = first[r], e = first[r + 1]; k < e; k++) {
           const o = k * 4;
           if (b[o] < x0) x0 = b[o];
@@ -147,7 +145,7 @@ export class TrainIndex {
         }
       };
       addRow(l);
-      if (backBase > 0 && l + backBase < rows) addRow(l + backBase);
+      addRow(l + lineCount);
       if (x0 <= x1) {
         const kLine = kAtY(0.5 * (y0 + y1), a);
         const cars = drawnCars(n.lineCars?.[l] ?? 8);
