@@ -257,6 +257,8 @@ impl Service {
     }
 
     /// Push an era for line `l` when its pattern, trip lengths, or moves changed; returns whether it changed.
+    /// T-8373: none for one that had trains and stopped only to wait for its own unbuilt crossovers (`waited`): with no
+    /// era its pattern runs the whole day, as in an opened save, so its trains are out at once, partway along it too.
     #[allow(clippy::too_many_arguments)]
     fn note_line_era(
         &mut self,
@@ -271,8 +273,17 @@ impl Service {
         let Some(after) = self.lattice(net, l) else {
             self.eras[l].clear();
             self.shifts[l].clear();
+            self.waited[l] = (self.waited[l] || was_lat.is_some_and(Lattice::has_trains)) && {
+                let now = net.edit_from(l as u32);
+                now.running && !now.own.is_empty()
+            };
             return false;
         };
+        if std::mem::take(&mut self.waited[l]) && was_lat.is_none() {
+            self.eras[l].clear();
+            self.shifts[l].clear();
+            return true;
+        }
         let was = was_lat.cloned().unwrap_or(Lattice::NONE);
         let lens = self.trip_lens(net, l);
         let reshaped = was_lens.is_some_and(|b| b.iter().zip(&lens).any(|(x, y)| (x - y).abs() > 1e-6));
@@ -297,7 +308,7 @@ impl Service {
 
     /// After an edit at game time `now` (T-206): a running line whose pattern changed keeps its
     /// old one for departures before `now`, so its trains in service run on; a line not running
-    /// before had no departures. A line that stops running forgets its eras. A train running
+    /// before had no departures, but for one that waited for its own crossovers (`note_line_era`). A line that stops running forgets its eras. A train running
     /// when its profile changed is drawn from where it was (`shifts`): at the same place, or
     /// standing at the same stop for the time it had left there.
     pub fn note_changes(&mut self, net: &Network, before: &Before, now: f64) {
@@ -308,6 +319,7 @@ impl Service {
         let mut moved = before.noted.map(|n| self.touched_since(n));
         self.eras.resize(self.lines.len(), vec![]);
         self.shifts.resize(self.lines.len(), vec![]);
+        self.waited.resize(self.lines.len(), false);
         for (l, lat, moves, lens) in &before.lines {
             if *l < self.lines.len() {
                 let c = self.note_line_era(net, now, *l, lat.as_ref(), Some(moves), Some(lens), &before.flight);

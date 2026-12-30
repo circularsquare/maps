@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c223",
+      "text": "fixed a line losing all its trains when you moved its last stop and it needed a new crossover",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8373",
+      "by": "t8373",
+      "at": "2026-12-30T03:25:14Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c222",
       "text": "fewer long trips on weekends, slightly more on weekdays",
       "edited": null,

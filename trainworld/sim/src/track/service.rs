@@ -927,6 +927,8 @@ pub struct Service {
     /// Per line, trains running when an edit changed their profile: (run, departure, seconds
     /// their drawing is moved by), so each carries on from where it was (T-206). Pruned with eras.
     pub shifts: Vec<Vec<(u8, f64, f64)>>,
+    /// T-8373: per line, whether it had trains and stopped only to wait for its own unbuilt crossovers (`note_line_era`). Never saved.
+    pub waited: Vec<bool>,
     /// T-4544: per line, its moved departures as they run now: the player's (`Network::line_moves`), each clamped to the room
     /// its train has now (T-4547, `TrackWorld::clamp_moves`), so a train that has lost its room runs less, and runs the
     /// stored seconds again when the room comes back. Empty for most.
@@ -993,7 +995,7 @@ impl Service {
         let Service {
             lines, moves,
             // an edit's train work leaves these to `note_changes` and the clock worker, so the reading sees them as they stand
-            eras: _, shifts: _, cal: _,
+            eras: _, shifts: _, waited: _, cal: _,
             cap: _, pairs: _, changed: _, changed_all: _, edited: _, kept_changed: _, kept_all: _, timing_memo: _, timing_keys: _,
             spaced: _, timing_held: _, moved: _, spans: _, taken_spans: _, recut_only: _,
         } = self;

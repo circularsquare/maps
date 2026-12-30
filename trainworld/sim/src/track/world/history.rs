@@ -1023,7 +1023,7 @@ impl TrackWorld {
         }).collect();
         let real = at.is_finite();
         #[cfg(test)]
-        let check = o.full_before.as_ref().map(|_| (self.svc.eras.clone(), self.svc.shifts.clone()));
+        let check = o.full_before.as_ref().map(|_| (self.svc.eras.clone(), self.svc.shifts.clone(), self.svc.waited.clone()));
         #[cfg(test)]
         let run_at = if real { Some(at) } else { o.full_before.as_ref().map(|_| 86400.0 + 12.0 * 3600.0) };
         #[cfg(not(test))]
@@ -1034,18 +1034,22 @@ impl TrackWorld {
                 self.svc.note_changes(&self.net, &before, t);
             }
             #[cfg(test)]
-            if let (Some(full), Some((orig_eras, orig_shifts))) = (o.full_before.as_ref(), check) {
+            if let (Some(full), Some((orig_eras, orig_shifts, orig_waited))) = (o.full_before.as_ref(), check) {
                 let (mut got_eras, mut got_shifts) = (self.svc.eras.clone(), self.svc.shifts.clone());
                 got_eras.resize(self.svc.lines.len(), vec![]);
                 got_shifts.resize(self.svc.lines.len(), vec![]);
+                let mut got_waited = std::mem::replace(&mut self.svc.waited, orig_waited.clone());
+                got_waited.resize(self.svc.lines.len(), false);
                 self.svc.eras = orig_eras.clone();
                 self.svc.shifts = orig_shifts.clone();
                 self.svc.note_changes(&self.net, full, t);
                 assert_eq!(got_eras, self.svc.eras, "late scoped eras differ from whole before_edit");
                 assert_eq!(got_shifts, self.svc.shifts, "late scoped shifts differ from whole before_edit");
+                assert_eq!(got_waited, self.svc.waited, "late scoped waits differ from whole before_edit");
                 if !real {
                     self.svc.eras = orig_eras;
                     self.svc.shifts = orig_shifts;
+                    self.svc.waited = orig_waited;
                 }
             }
         }
