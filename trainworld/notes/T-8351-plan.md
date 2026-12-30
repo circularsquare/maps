@@ -23,6 +23,14 @@ New Rust test: for a move that needs one more, one that needs none, a weekend on
 `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test exact_daily` (name the new test to match), `venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm`, `npm run check --prefix trainworld/app`, one game run with `node trainworld/checks/play.mjs`: an Exact line, the mouse held mid-drag, one screenshot on a time that needs another train; drop it and the panel shows the same count.
 Docs: `docs/ui-inspectors.md` "Meeting on single track", `docs/ui-panels.md` "Hover tags". Changelog: "dragging a train on the timetable chart shows its new time, and tells you when the line needs another train". Waits for nothing. Astra, about 60 min.
 
+## After the check (this wins over the steps)
+
+- The find holds: with a button down the hover tag is hidden and unwatched (T-8351-check.md).
+- No new `#[test]` under sim/src/track: extend `exact_daily_fleet_counts_each_slot_trip` or `exact_daily_weekend_cost_and_undo_delete`.
+- Game run on the typical save, or New York with two Exact lines on single track. Not reproduced in two runs: stop and report the shape needed.
+- The first move past 4 px still hides the tag (capture before bubble): the probe moves in several steps, and the tag must show from the second one on.
+- `carsCost` takes cars: `(new trains - trains now) * st.cars`. `SchedulePanel.tsx` imports it.
+
 ## Production files
 - `trainworld/app/src/ui/tip.ts#startTips`
 - `trainworld/app/src/ui/inspector/MareyChart.tsx#MareyBody`
