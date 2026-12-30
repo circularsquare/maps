@@ -1192,7 +1192,10 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   count its own bar from empty, and the time left is the pace so far (none before the first unit is done, and it may go up when
   the lines start). The network's arrival ends it; the normal card then starts from an empty bar. A save with nothing to convert
   never shows it. The map card shows the percentage under the bar on the left (the count instead during conversion)
-  and in the bar's hover ("42% loaded"). Before the main menu the page shows "Loading..." and just the bar.
+  and in the bar's hover ("42% loaded"). Until the main menu opens or a game starts loading, the page shows only
+  the menu logo on white in both themes. Startup errors appear below it. The window size sets the logo's position
+  on the opening screen and throughout the start menu, so changing sheets leaves the logo in place. The sheet scrolls
+  between the logo and the footer. On short screens the whole menu can scroll too, with the footer below the sheet.
   The card has no Cancel (a reload does the same). While
   loading the game and city data it takes no input but the bar's hover (a press elsewhere pans the map beneath). Once the map
   and network are in and only trips are left to calculate (`STAGE_TEXT.demand`), a drag moves the card anywhere inside the

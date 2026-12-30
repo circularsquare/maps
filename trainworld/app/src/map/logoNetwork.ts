@@ -20,6 +20,9 @@ import { packMeta, profileOf } from "./profiles";
 
 /** The zoom the logo is drawn at: boxes as the game draws them close in. */
 export const LOGO_ZOOM = 15;
+export const LOGO_START = 300;
+/** Three quarters of the available width, up to 1.05 times the design size before shrinking. */
+export const logoWidth = (w: number) => `clamp(90px, 75vw - 24px, ${w * 1.05 * 0.75}px)`;
 /** Metres a design px spans at LOGO_ZOOM (on the equator a local unit is a metre). */
 const M = unitPerPxAt(LOGO_ZOOM);
 const ANCHOR = makeAnchor(0, 0, -1);

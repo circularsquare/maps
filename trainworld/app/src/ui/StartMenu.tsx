@@ -20,6 +20,7 @@ import { download, endSaveRun, loadingSave, prepareOpen, runSave, saveRun, SaveS
 import { blockKeysOutside } from "../game/keys";
 import { ModButton, newGameDraft, NewGameSheet } from "./NewGame";
 import { newGameEnd, setStartAt } from "./locate";
+import { finishPageStart } from "./LoadingScreen";
 import { StartLogo } from "./StartLogo";
 import { AboutLink } from "./Credits";
 import { AccountButton, startAccountUi } from "./AccountPanel";
@@ -124,7 +125,6 @@ function StartSettings() {
 function StartFoot({ update, draft, openSheet }: { update: ComponentChildren; draft: ReturnType<typeof newGameDraft>; openSheet: () => void }) {
   const [open, setOpen] = useState(false);
   const foot = useRef<HTMLDivElement>(null);
-  const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!foot.current?.contains(e.target as Node)) setOpen(false); };
@@ -133,15 +133,7 @@ function StartFoot({ update, draft, openSheet }: { update: ComponentChildren; dr
     document.addEventListener("keydown", esc, true);
     return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc, true); };
   }, [open]);
-  // the menu keeps the foot's height free at its bottom, so a tall card or sheet never runs under it
-  useEffect(() => {
-    const el = bottom.current, menu = el?.closest<HTMLElement>(".start-menu");
-    if (!el || !menu) return;
-    const ro = new ResizeObserver(() => menu.style.setProperty("--foot-h", `${el.offsetHeight}px`));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return <div class="start-bottom" ref={bottom}>
+  return <div class="start-bottom">
     <div class="start-updates">{update}</div>
     <div class="start-foot" ref={foot}>
       {open && <StartSettings />}
@@ -353,7 +345,11 @@ export function showStartMenu(onPick: (c: GameChoice) => void) {
   const settling = settleOnStart().catch(() => {});
   topNotice(takeOpenFailNotice());
   const listing = listSaves();
-  const show = (initial?: Listing) => { if (!done) render(h(Menu, { initial, listing, pick, settling }), root); };
+  const show = (initial?: Listing) => {
+    if (done) return;
+    render(h(Menu, { initial, listing, pick, settling }), root);
+    finishPageStart();
+  };
   void Promise.race([listing, new Promise<undefined>((resolve) => setTimeout(resolve, 3000))]).then(show);
 }
 

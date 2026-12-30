@@ -364,7 +364,7 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `StartMenu.tsx` reads the [URL switches](#url-switches). `SavesPanel.tsx` owns the modal, `thumbShade.ts` the change from a thumbnail's saved theme to the current one.
   In `saveRun.tsx` storage writes wait for each other so a slow read can leave other choices open.
 - Account, community and feedback start at `AccountPanel.tsx`, `Community.tsx` and `FeedbackPanel.tsx`.
-- For a loading problem check `app/page-start.js` before `LoadingScreen.tsx`. See `loading-card.css` for the inline card and `style.css`, `style-inspector.css`, `style-main.css` and `style-screens.css` for UI styles.
+- For a loading problem check `app/page-start.js` before `LoadingScreen.tsx`. See `map/pageLogo.ts` for the inline logo, `loading-card.css` for the map card and `style.css`, `style-inspector.css`, `style-main.css` and `style-screens.css` for UI styles.
 - `Modal.tsx`, `widgets.tsx`, `tip.ts` and `scroller.ts` are shared. Keys, SVG bullets and focus holds live under `game/` (`app/src/game/keys.ts`, `app/src/game/bullet.ts`, `app/src/game/blurHold.ts`).
 
 #### inspector/

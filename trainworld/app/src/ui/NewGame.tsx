@@ -93,42 +93,25 @@ const LIST_ROOM = MAX_HITS * 24 + 8;
 /** the least gap kept between the pinned box and the window's top and bottom, CSS px */
 const PIN_MARGIN = 16;
 
-/** T-2748: the box holding the sheet keeps its top while the player types, so the search's list
- * lengthens it downward only (Anita, 2026-11-07). The top is where the box sat centred, raised if
- * need be so a full list still fits above the window's bottom; worked out again on a resize and when
- * the start menu's logo takes its size. The start menu centres its box (with the logo above it, or
- * not) and the saves panel is a centred dialog: the menu is given the offset of its first item as its
- * top padding and set to start there, the dialog a top margin. */
+/** The saves dialog needs room to grow downward as search results arrive. The start menu
+ * already has a fixed top below the logo. */
 function usePinnedTop(sheet: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
-    const box = sheet.current?.closest<HTMLElement>(".start-box, dialog");
+    const box = sheet.current?.closest("dialog");
     if (!box) return;
-    const menu = box.closest<HTMLElement>(".start-menu");
-    const logo = menu?.querySelector<HTMLElement>(".start-logo") ?? null;
-    const unpin = () => {
-      if (menu) { menu.classList.remove("pinned"); menu.style.paddingTop = ""; }
-      else { box.style.marginTop = ""; box.style.marginBottom = ""; }
-    };
+    const unpin = () => { box.style.marginTop = ""; box.style.marginBottom = ""; };
     const pin = () => {
       unpin();
-      // CSS zoom scales the box and its margin as they draw
+      // CSS zoom scales the box and its margin as they draw.
       const zoom = (box as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
-      const lead = (logo ?? box).getBoundingClientRect().top, b = box.getBoundingClientRect();
-      const top = Math.max(PIN_MARGIN, Math.min(lead, innerHeight - PIN_MARGIN - LIST_ROOM * zoom - (b.bottom - lead)));
-      if (menu) {
-        menu.style.paddingTop = `${top - menu.getBoundingClientRect().top}px`;
-        menu.classList.add("pinned");
-      } else {
-        box.style.marginTop = `${top / zoom}px`;
-        box.style.marginBottom = "auto";
-      }
+      const { top, height } = box.getBoundingClientRect();
+      const pinned = Math.max(PIN_MARGIN, Math.min(top, innerHeight - PIN_MARGIN - LIST_ROOM * zoom - height));
+      box.style.marginTop = `${pinned / zoom}px`;
+      box.style.marginBottom = "auto";
     };
     pin();
     addEventListener("resize", pin);
-    // the logo is sized by its own effect, after this one
-    const sized = logo ? new ResizeObserver(pin) : null;
-    if (logo) sized!.observe(logo);
-    return () => { removeEventListener("resize", pin); sized?.disconnect(); unpin(); };
+    return () => { removeEventListener("resize", pin); unpin(); };
   }, []);
 }
 

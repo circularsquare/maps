@@ -8,7 +8,20 @@
     <!-- here, not in the stylesheet: the map sizes its canvases from #map, so #map must never take its size from
          them. Without this a page whose stylesheet failed grows the map without end. -->
     <style>#map { contain: size; }</style>
-    <!--loading-card-css-->
+    <style>
+      .opening {
+        position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 101;
+        --bg: white; --text: #333;
+        overflow: auto; scrollbar-gutter: stable both-edges; text-align: center; background: var(--bg); color: var(--text); color-scheme: light;
+      }
+      /* Center the logo and a default New game sheet as one block, independent of the menu contents. */
+      :root { --start-top: max(16px, calc((100dvh - 600px) / 2)); }
+      #page-status { padding: var(--start-top) 16px 16px; }
+      #page-status svg { display: block; margin: auto; max-width: 100%; height: auto; stroke-linecap: butt; }
+      #page-start { padding: 0 24px 24px; font: 18px/1.5 system-ui,sans-serif; }
+      #page-start p { max-width: 28em; margin: 0 auto 16px; }
+      #page-start button { font: inherit; padding: 8px 20px; border-radius: 8px; background: none; color: inherit; cursor: pointer; border: 2px solid; }
+    </style>
     <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com; worker-src 'self' blob:" />
     <title>trainsworld</title>
     <meta name="description" content="Build trains around the world! A free web train building game." />
@@ -33,6 +46,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   </head>
   <body>
+    <div id="page-loading" class="opening" data-nosnippet>
+      <div id="page-status" role="status"><!--page-logo--></div>
+      <div id="page-errors"></div>
+    </div>
     <div id="game" data-nosnippet>
       <div id="dock-root"></div>
       <div id="main">
@@ -40,15 +57,7 @@
         <div id="map"></div>
         <div id="tools-root"></div>
         <div id="debug-root"></div>
-        <!-- No whitespace nodes before the train or its parents: moving them during hydration restarts the animation. -->
-        <div id="loading-root"><div class="loading-card-wrap"><div class="loading-card-pos"><div
-            class="loading-card" role="status"><div class="bunny-train" aria-hidden="true"><!--bunny-train--></div>
-              <p class="big"></p>
-              <span class="load-bar quiet" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="load-fill" style="width:0%"></i></span>
-              <p class="load-left small muted num"><span></span></p>
-            </div>
-          </div></div>
-        </div>
+        <div id="loading-root"></div>
       </div>
     </div>
     <script nomodule src="legacy-browser.js"></script>
