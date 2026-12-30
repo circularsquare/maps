@@ -15,6 +15,12 @@ const MOVED_BY: readonly (MovedBy | null)[] = [null, "own", "with", "gap", "auto
  * this trip ran). Game seconds. */
 export interface LineTrip { p: number; dep: number; end: number; next: number; at: number; moved: number; by: MovedBy | null; otherLine: number | null; otherAt: number | null; set: number }
 
+/** The same chart can get fresh trip objects as the rest of the world loads. */
+export function sameDepartures(before: readonly LineTrip[], now: readonly LineTrip[]): boolean {
+  return before.length === now.length && before.every(({ p, dep, at }, i) =>
+    p === now[i].p && dep === now[i].dep && at === now[i].at);
+}
+
 export function lineTrips(d: Float64Array): LineTrip[] {
   const out: LineTrip[] = [];
   for (let i = 0; i + TRIP_STRIDE <= d.length; i += TRIP_STRIDE) {

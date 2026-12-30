@@ -811,10 +811,13 @@ export type FromClock =
    * edit (`stationName`), ground that re-priced track the page holds patched (T-4506, clockPatch.ts `patchOutside`) */
   | { kind: "outside"; patch?: MapPatch }
   | { kind: "networkAbandoned"; seq: number }
+  | { kind: "snapshotUnchanged"; through: number }
   | {
       kind: "applied";
       seq: number;
       word: EditWord;
+      /** The clock still has to check or send the network for demand. */
+      demand?: boolean;
       /** T-4170: no network follows (a service edit, a rename, a fare or loan edit) */
       noNet?: true;
       /** T-4214: the clickable map's patch, when the edit can be patched */

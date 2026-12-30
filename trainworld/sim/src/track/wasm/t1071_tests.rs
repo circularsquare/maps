@@ -169,7 +169,7 @@ fn t3521_a_weekday_change_moves_a_weekend_at_its_percent() {
     assert_eq!(a.set_line_weekend_share(id, 50), 0, "{}", a.issues());
     assert_eq!(a.set_train_counts(id, 5, 3, 2), 0, "{}", a.issues());
     assert_eq!(weekend_of(&a, id), vec![3.0, 2.0, 1.0], "half, rounded up");
-    assert_eq!(a.set_line_weekend_counts(id, 1, 1, 0), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![1, 1, 0], vec![]), 0, "{}", a.issues());
     assert_eq!(a.set_train_counts(id, 6, 3, 2), 0, "{}", a.issues());
     assert_eq!(a.line_weekend(id), vec![50.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0], "counts of its own are left as set");
     assert_eq!(a.set_line_weekend_share(id, 50), 0, "{}", a.issues());
@@ -230,7 +230,7 @@ fn t3521_a_headway_weekend_runs_its_headway() {
     assert_eq!(a.set_auto_headway(id, 480, 480, 600), 0, "{}", a.issues());
     runs_every(&a, "150% after a weekday edit", [300.0, 300.0, 360.0]);
     let more = a.w.net.line_trains[id as usize].unwrap().map(|x| x + 2);
-    assert_eq!(a.set_line_weekend_counts(id, more[0], more[1], more[2]), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![more[0], more[1], more[2]], vec![]), 0, "{}", a.issues());
     let rest = a.line_tph_rest(id);
     assert!((0..3).all(|lev| rest[lev] > a.w.net.line_tph[id as usize][ROW_SLOT[lev]] * 1.2), "two trains more run more often: {rest:?}");
 
@@ -266,20 +266,20 @@ fn t3557_a_stepped_weekend_headway_is_run() {
     // would otherwise run their own faster rate)
     let rest0 = a.line_tph_rest(id);
     let m = a.w.net.line_trains[id as usize].unwrap();
-    assert_eq!(a.set_line_weekend_headways(id, n, m[1], m[2], h, 0, 0), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![n, m[1], m[2]], vec![h, 0, 0]), 0, "{}", a.issues());
     let rest1 = a.line_tph_rest(id);
     assert!((3600.0 / rest1[0] as f64 - h as f64).abs() <= 0.005 * h as f64 + 0.5, "High every {h} s: {}", 3600.0 / rest1[0] as f64);
     assert!((1..3).all(|lev| (rest1[lev] - rest0[lev]).abs() <= 0.005 * rest0[lev]), "the other levels as they ran: {rest0:?} then {rest1:?}");
-    assert_eq!(a.set_line_weekend_headways(id, n, n, n, h, h, h), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![n, n, n], vec![h, h, h]), 0, "{}", a.issues());
     let run = |a: &TrackApi, lev: usize| 3600.0 / a.line_tph_rest(id)[lev] as f64;
     assert!((0..3).all(|lev| (run(&a, lev) - h as f64).abs() <= 0.005 * h as f64 + 0.5), "every {h} s: {} {} {}", run(&a, 0), run(&a, 1), run(&a, 2));
     assert_eq!(a.line_weekend(id)[5..], [h as f64; 3]);
     // a count edit at one level drops that level's headway only
-    assert_eq!(a.set_line_weekend_counts(id, n + 1, n, n), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![n + 1, n, n], vec![]), 0, "{}", a.issues());
     assert_eq!(a.line_weekend(id)[5..], [0.0, h as f64, h as f64]);
     assert!(run(&a, 0) < h as f64 - 1.0, "that level runs its trains' own rate");
     // the headways save and load
-    assert_eq!(a.set_line_weekend_headways(id, n, n, n, h, h, h), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![n, n, n], vec![h, h, h]), 0, "{}", a.issues());
     let mut b = TrackApi::new(-73.985, 40.758, true);
     assert!(b.load(&a.save()));
     assert_eq!(b.line_weekend(id), a.line_weekend(id));
@@ -294,16 +294,16 @@ fn t3557_a_stepped_weekend_headway_is_run() {
 fn the_fleet_is_the_most_of_either_kind_of_day() {
     let (mut a, id) = six_train_line();
     let cars = cars_needed(&a.w)[0];
-    assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![6, 2, 2], vec![]), 0, "{}", a.issues());
     assert_eq!(cars_needed(&a.w)[0], cars * 3, "six trains on a weekend, two on weekdays");
     assert_eq!(a.set_train_counts(id, 1, 1, 1), 0, "{}", a.issues());
     assert_eq!(cars_needed(&a.w)[0], cars * 3, "a weekday cut keeps the weekend's six trains");
-    assert_eq!(a.set_line_weekend_counts(id, 1, 1, 1), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![1, 1, 1], vec![]), 0, "{}", a.issues());
     assert_eq!(cars_needed(&a.w)[0], cars / 2, "one train every day");
     let (mut a, id) = line_api();
     assert_eq!(a.set_line_weekend_share(id, 200), 0, "{}", a.issues());
     assert_eq!(cars_needed(&a.w)[0], cars * 2, "twice the weekdays'");
-    assert_eq!(a.set_line_weekend_counts(id, 1, 1, 0), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![1, 1, 0], vec![]), 0, "{}", a.issues());
     assert_eq!(cars_needed(&a.w)[0], cars, "fewer at the weekend: the weekdays' fleet");
 }
 
@@ -333,7 +333,7 @@ fn count(trips: &[u32]) -> usize {
 fn weekend_counts_undo_and_redo_to_the_bit() {
     let (mut a, id) = six_train_line();
     let (w0, sat0, tue0) = (a.line_weekend(id), saturday_trips(&a), tuesday_trips(&a));
-    assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![6, 2, 2], vec![]), 0, "{}", a.issues());
     assert!(a.step_is_service(false), "a weekend edit is a service edit");
     let (rates, sat) = (a.line_tph_rest(id), saturday_trips(&a));
     assert!(count(&sat) > count(&sat0), "{} trips with six weekend trains, {} with two", count(&sat), count(&sat0));
@@ -348,7 +348,7 @@ fn weekend_counts_undo_and_redo_to_the_bit() {
     assert_eq!(saturday_trips(&a), sat);
 
     let (mut a, id) = six_train_line();
-    assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![6, 2, 2], vec![]), 0, "{}", a.issues());
     assert_eq!(a.remove_line(id), 0, "{}", a.issues());
     a.settle_owed();
     assert!(a.line_weekend(id).is_empty());
@@ -365,7 +365,7 @@ fn weekend_counts_undo_and_redo_to_the_bit() {
 #[test]
 fn holidays_run_the_weekend_trains_and_load_as_they_ran() {
     let (mut a, id) = line_api();
-    assert_eq!(a.set_line_weekend_counts(id, 6, 2, 0), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![6, 2, 0], vec![]), 0, "{}", a.issues());
     // local Tuesday (day 2) a public holiday
     let rows = [id as f64, 3.0, 1.0, 0.0, 2.0, 1.0, 3.0, 0.0];
     a.set_line_rows(rows.to_vec());
@@ -382,7 +382,7 @@ fn holidays_run_the_weekend_trains_and_load_as_they_ran() {
 
     // the holiday runs more trains than the weekday, and taken off it puts the weekday's back
     let (mut a, id) = line_api();
-    assert_eq!(a.set_line_weekend_counts(id, 8, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![8, 2, 2], vec![]), 0, "{}", a.issues());
     let week = tuesday_trips(&a);
     a.set_line_rows(vec![id as f64, 3.0, 1.0, 0.0, 2.0, 1.0, 3.0, 0.0]);
     let hol = tuesday_trips(&a);
@@ -396,12 +396,12 @@ fn holidays_run_the_weekend_trains_and_load_as_they_ran() {
 #[test]
 fn weekend_only_and_weekday_only_lines_run_on_their_days() {
     let (mut a, id) = line_api();
-    assert_eq!(a.set_line_weekend_counts(id, 2, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![2, 2, 2], vec![]), 0, "{}", a.issues());
     assert_eq!(a.set_train_counts(id, 0, 0, 0), 0, "{}", a.issues());
     assert_eq!(count(&tuesday_trips(&a)), 0, "no trains on a Tuesday");
     assert!(count(&saturday_trips(&a)) > 0, "trains on a Saturday");
     let (mut b, id) = line_api();
-    assert_eq!(b.set_line_weekend_counts(id, 0, 0, 0), 0, "{}", b.issues());
+    assert_eq!(b.set_line_row_weekend(id, vec![0, 0, 0], vec![]), 0, "{}", b.issues());
     assert!(count(&tuesday_trips(&b)) > 0, "trains on a Tuesday");
     assert_eq!(count(&saturday_trips(&b)), 0, "no trains on a Saturday");
 }
@@ -412,7 +412,7 @@ fn weekend_only_and_weekday_only_lines_run_on_their_days() {
 fn weekend_counts_equal_to_the_weekdays_settle_nothing_more() {
     let (mut a, id) = line_api();
     let sat = saturday_trips(&a);
-    assert_eq!(a.set_line_weekend_counts(id, 2, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![2, 2, 2], vec![]), 0, "{}", a.issues());
     assert!(!a.w.net.rest_solved);
     assert!(!a.w.svc.lattice(&a.w.net, id as usize).unwrap().rest_on);
     assert_eq!(saturday_trips(&a), sat);
@@ -427,7 +427,7 @@ fn weekend_counts_equal_to_the_weekdays_settle_nothing_more() {
 #[test]
 fn a_percent_for_every_line_is_one_edit() {
     let (mut a, id) = six_train_line();
-    assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![6, 2, 2], vec![]), 0, "{}", a.issues());
     assert_eq!(a.set_weekend_share_all(50), 0, "{}", a.issues());
     assert_eq!(a.line_weekend(id), vec![50.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0]);
     assert!(a.step_is_service(false));
@@ -452,7 +452,7 @@ fn t3521_accounts_and_running_costs_per_kind_of_day() {
     };
     let (wk0, we0) = (deps(&a, WEEKDAYS), deps(&a, WEEKEND));
     assert_eq!(wk0, we0, "the same trains every day at 100%");
-    assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![6, 2, 2], vec![]), 0, "{}", a.issues());
     assert_eq!(deps(&a, WEEKDAYS), wk0, "the weekday account's trains as they were");
     assert!(deps(&a, WEEKEND) > we0, "{} weekend departures with six trains, {we0} with two", deps(&a, WEEKEND));
 
@@ -496,7 +496,7 @@ fn a_periods_run_rate_has_the_trains_finishing_after_service_ends() {
     };
     let (mut a, id) = line_api();
     check(&a, id, [false, false]);
-    assert_eq!(a.set_line_weekend_counts(id, 2, 2, 0), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(id, vec![2, 2, 0], vec![]), 0, "{}", a.issues());
     check(&a, id, [false, true]);
     let (mut a, id) = line_api();
     assert_eq!(a.set_train_counts(id, 2, 2, 0), 0, "{}", a.issues());

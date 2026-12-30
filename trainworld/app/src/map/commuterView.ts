@@ -968,7 +968,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   // T-885: a selected city's view (zoomed out, no local bubbles) takes a Shift box over its other cities
   // T-4330: the Select tool's Demand bubbles mode draws the box at once, as Shift does
   const bubblePick = () => tool.peek() === "blueprint" && selectMode.peek() === "demand";
-  const boxes = () => (tool.peek() === "select" || bubblePick()) && display.peek().commuters && ((!!shown && !cityOverview.peek()) || selection.peek()?.kind === "city");
+  const boxes = () => (tool.peek() === "select" || bubblePick()) && display.peek().commuters && !view.canvas.hidden && ((!!shown && !cityOverview.peek()) || selection.peek()?.kind === "city");
   // MapLibre's own Shift-drag zoom (main.ts keeps it on in the select tool) is off from before its
   // handlers see the press (they listen on the canvas container too, registered first) until the
   // button is up

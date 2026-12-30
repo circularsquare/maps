@@ -18,6 +18,10 @@
 
 **Call made mid-build, 12-29 23:01 (orchestrator, to t7193):** Third Opus review: trainworld/notes/T-7193-review-3.md. The game code passes, all three fixes are in. Left: 1. One test is probably wrong: wasm/passloop_tests.rs:227-231 compares a line's whole data from the preview with the data after the real edit. The real edit recalculates trains per hour, a light preview runs no timetables. Compare only the stops, the route and the return path. (Approved: it still checks that the preview shows the real platforms.) 2. notes/T-7193.md: after an express is deleted, two lines within 10% on stops per km stay on the passing track until the player picks a platform or one becomes clearly faster, not "until another edit". A task is filed for it, change no code. 3. Your three Rust commands, with --min 2 and up to 40 minutes of waiting for cores, since nothing here has run since the last fixes: t7193 first, then a_renumbered_line_is_not_rerouted. The full run is the landing's. If a test fails on its setup, fix it; if an expected result looks wrong, stop and report.
 
+**Call made mid-build, 12-30 01:10 (orchestrator, to t7193):** The landing's full Rust run (GitHub 52691036566, tree stack100: yours on today's master) has one failure: t4796_four_track_aabb_anchor_becomes_six_tracks, sim/src/track/overtake/tests.rs:673. A player adds passing tracks at a four-track station and presses Construct; the edit's answer should report that the local's stop moved (Impact::StopMoved), and edit_impact() is empty now. The assertions before it hold, those after it never ran. The expected answer is Anita's word (2026-12-05: reported, not asked first), so the test stays as it is. First bring your tree onto master (git merge or rebase as agent-tree.mjs does it). Find the cause by reading: does the sorting move the stop before the impact is taken, does the impact compare after the sorting on both sides, or does the local now rightly not move. Write that in ten lines in notes/T-7193.md, then mend it at the place where impact reads the stops, so that every edit that moves a stop by sorting reports it, not this one test. If the local rightly keeps its stop now, stop and report with the platforms before and after: that is a question for the track lead. Then the whole overtake and impact tests by filter, and agent_cargo.py check. Trains an hour on two lines of player-big are looked at apart from this, don't touch them.
+
+**Call made mid-build, 12-30 01:40 (orchestrator, to t7193):** The track lead has answered both points, in trainworld/notes/T-7193-plan.md in the main folder (a5f1f6b6a); read these two sections again, they win over step 4: 'Which moves count as a change of track' and 'A move has to hold'. (1) t4796 stays as it is. only_tracks_differ compares the way, not the pieces, for all three uses: both runs pass the same stations in the same order and neither gets more than 100 m longer or shorter; so a way over crossovers is a change of track. (2) move_stops: during that search every stop of the line is held, the aimed ones at their target, the other Auto ones where they stand; afterwards each has its own pin and lit again, nothing held reaches the stored line, the undo or edit_impact. If that fails, one search as now, kept only if at least one aim landed and no stop without an aim moved. At most two searches per moving line and round; no new cost, no change to the router. The two together haven't been tried: your focused tests must show t4796 passing with the hold in, unchanged, beside the section's three tests. If they work against each other, stop and report with the trace, no third mechanism. Then agent_cargo.py check, the overtake, passloop, oneleg and impact filters, gates, notes/T-7193.md. No player save runs: the landing makes them. No cores within ten minutes: Code written, with the commands under Left.
+
 Track lead, 12-29, against master 35a29a950 (T-7911's landings 3 to 5). Read from the code, with one count over players' saves. No test was run. Checked 12-29 (`T-7193-check.md`, pass with fixes, all worked in). The plan of 12-20 is in this file's history.
 
 **Anita, 12-19:** "yes slower line can aim at passing and express keeps through." **12-29, to the rule below:** "okay" (through the orchestrator).
@@ -42,7 +46,51 @@ Track lead, 12-29, against master 35a29a950 (T-7911's landings 3 to 5). Read fro
 **Rules: 0 added, 0 removed, R117 reworded** (28 words, checked, hers).
 Old: "When passing tracks are built, lines stopping there with no platform picked move onto them, except the fastest of several."
 New: "At a station with passing tracks, lines stopping there with no platform picked use them, except the fastest of several, even if that moves a line drawn earlier."
-R32 (untouched lines keep their way) gives way only as the row says, and only by a change of track on the same pieces.
+R32 (untouched lines keep their way) gives way only as the row says, and only by a change of track on the same way ("Which moves count as a change of track").
+
+## A move has to hold (track lead, 12-30, after the first landing round; this wins over step 4)
+
+**Found on the landing's build (stack100), opening players' saves on copies.** The ranking is right. The moves mostly don't happen, and some move a stop nobody aimed at. Both come from `move_stops`: it writes the platform into an Auto stop and
+searches, and in that search an Auto stop's platform is worth 0.05 s (`AUTO_MOVE_TIE_S`).
+- **Too weak to move:** any way that is 0.05 s quicker wins, and the passing track is a little slower to enter. On half of the 55 saves, a fast and a slower line still share a platform at 202 of 636 ways (255 before the change). Picked by
+  hand, 63 of 65 such ways on `na-883` and `asianita-678` separate over the same pieces, and three lines took all their 14, 13 and 15 picks at once. (Some ways counted there are right as they are: a third line runs through.)
+- **Too weak to stay (HSR5, player-big):** line 44 ends at Banha and line 99 at Shibin El-Kawm; both turn back over the inner track, and `plat_uses` counts that as running through, so the router leans 1.5 s off it. HSR5 stood on the inner
+  track there. Its aims at four other places make it search again, and 1.5 s beats 0.05 s. Picking Banha side 0 by hand does the same on today's master.
+- **HSR1 and HSR6 join HSR4 (Al Shahid Abd Al Moneim Riyad St):** they moved in as the fastest, and HSR4 should have moved out. By hand it can, over the same pieces. That its aim lost to a quicker way is my reading, not traced.
+
+**Rule: in this search, a stop stands where it is aimed, and every other stop stands where it stood.**
+
+1. In `move_stops`, hold every stop of the line for the search as a picked platform is held (`RunStop::hold`: the aimed ones at their target, the other Auto ones that have a platform where they are), then give each stop back its own `pin` and
+   `lit`. Nothing held may reach the stored line, the undo or `edit_impact`.
+2. Keep the result only if `only_tracks_differ` and every held stop is where it was held.
+3. If that fails, search once as now, with the aims unheld, and keep it only if at least one aim landed **and no stop without an aim moved**. So one bad aim doesn't cost a line its others. At most two searches per moving line and round.
+4. No new cost and no change to `AUTO_MOVE_TIE_S` or the router.
+
+**Tests** (in the ones this task adds):
+- Passing station B, and a third line that ends at the next passing station and turns back over its inner track. The express stands on the inner track at both. An edit that makes it move at B leaves its stop at the other.
+- The slower line is on the inner track and the passing track is slower to enter: it still moves out.
+- After a move every stop is Auto again, with its list as before; a later edit can move it.
+
+**On the landing's build** (scripts in `artifacts/trainworld/scratch/track-lead/`): `term1229/p4.mjs` on both builds, then `e279.py`: **pairs joined must be 0** (4 now: player-big 2, sandbox day 73 2). If a pair still joins, a slower line can't leave the
+inner track there: send me the place. `e281.mjs 0 2` (point `dir` at the build): shared and other together well under 202 of 636. More lines move than in the first round, so the list of lines over 1% fewer trains is made again.
+
+**Judged:** lines 42 (3.76 to 3.68 an hour) and 246 (8.48 to 8.43) on the outer track are the rule's price, and fine. With every shared way of `na-883` sorted by hand, two slower lines get 18% and 24% quicker round trips and a third gets 1.4% longer.
+
+### Which moves count as a change of track (track lead, 12-30, for `t4796_four_track_aabb_anchor_becomes_six_tracks`)
+
+**The test stays as it is; the plan was wrong.** On master an edit takes whatever route the search finds; only the two steps on opening an old save compare pieces. This plan put that comparison on edits too, which nobody meant. In the test the local
+reaches the new outer platforms over four crossovers, each beside the piece it replaces, and that is a change of track.
+
+**`only_tracks_differ` compares the way, not the pieces: both runs pass the same stations in the same order, and neither run is more than 100 m longer or shorter than before.** (And something changed, as now.) This replaces the piece comparison
+for all three uses: the sort, `move_off_through_tracks`, `reroute_off_passing_sides`.
+- Why not "a crossover beside the piece it replaces, between the same two ends": a node between the crossover's ends cuts the piece beside it in two, and tracks laid as a piece of their own beside the others are the same case again. Length and stations cover all of
+  them, with no word about crossovers.
+- 100 m is my pick: a crossover or a passing track adds centimetres to a few metres, and another way worth the name adds more.
+- Rename it to say what it is now (`same_way`, say). In `track-rules.md` R32 and R117 keep their wording.
+- **Flat junctions:** the sort uses built crossovers only and lays none. Where the way over them crosses the other direction, the line can lose trains. The router doesn't price that today, so it isn't refused here either: the landing's list of lines
+  over 1% fewer trains shows it. A line on that list that crosses the other direction's track to reach its platform comes to me.
+- **Test:** `t4796` unchanged. One case more: where the only way to the passing platform is over 100 m longer, the line stays.
+- **Landing:** opening the saves is counted again, player-big and the held saves, both lists (pairs joined, lines over 1% fewer trains).
 
 ## Changes (under `trainworld/sim/src/track/`)
 

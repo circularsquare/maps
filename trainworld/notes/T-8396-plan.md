@@ -1,5 +1,7 @@
 # T-8396: Delete dead code behind LINE_PATH_AHEAD
 
+**Call made mid-build, 12-29 23:19 (orchestrator, to t8396):** Point 8 of the plan's After the check (after T-8362) is lifted: t8362 is still running and changes stop_edit_tests.rs too. Start now, keep your edits in that file small, the second to land settles the conflict. No cores within ten minutes: Code written, commands under Left.
+
 **Why it is a flag:** T-6075 (`trainworld/ARCHIVE.md:2219`; no `notes/T-6075*.md`) set `LINE_PATH_AHEAD = false` (`lineAhead.ts:19-22`) because drawing uncalculated rail stand-ins on raw track looks wrong against bands, per-track routing, and turnbacks. `git grep` shows nothing ever flips it, hover previews now use `line_polylines` (`hoverPath`), and nothing speaks for keeping it.
 
 **What stays vs goes:**

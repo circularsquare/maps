@@ -27,6 +27,6 @@ export async function settleNewLineColour(num: number) {
   const mates = city === undefined ? Infinity : w.save.lines.filter((l) => { const s = at.get(l.stops[0]); return s && stationZone(s) === city; }).length - 1;
   const colour = settledColour(line.colour, beside, mates);
   if (colour.toLowerCase() === picked.colour) return;
-  const a = await edit({ op: "lineLook", line: num, colour }, true);
+  const a = await edit({ op: "lineLook", line: num, colour }, true, true);
   if (a.ok) picked = { line: num, colour: colour.toLowerCase() };
 }

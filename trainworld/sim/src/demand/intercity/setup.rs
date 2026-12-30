@@ -409,21 +409,12 @@ impl IntercityApi {
         for g in &m.groups {
             // the stations in this group's frame
             let mut net = net0.clone();
-            if let (Some(a), Some(f)) = (&m.anchor, &g.frame) {
-                if a != f {
-                    for s in 0..net.st_x.len() {
-                        let (lon, lat) = a.to_lonlat(net.st_x[s] as f64, net.st_y[s] as f64);
-                        let (x, y) = f.from_lonlat(lon, lat);
-                        net.st_x[s] = x as f32;
-                        net.st_y[s] = y as f32;
-                    }
-                    for c in &mut net.catches {
-                        for p in &mut c.pts {
-                            let (lon, lat) = a.to_lonlat(p[0] as f64, p[1] as f64);
-                            let (x, y) = f.from_lonlat(lon, lat);
-                            *p = [x as f32, y as f32];
-                        }
-                    }
+            if let Some(local) = m.group_projection(g) {
+                for (x, y) in net.st_x.iter_mut().zip(&mut net.st_y) {
+                    (*x, *y) = local.station((*x, *y));
+                }
+                for c in &mut net.catches {
+                    local.stretch(&mut c.pts);
                 }
             }
             let acc = build_access(&g.city, &net, &self.base);
@@ -601,7 +592,8 @@ impl IntercityApi {
             return Err("intercity network arrays disagree".into());
         };
         // T-4094: the market has no cells, so a run's stops share its figures equally
-        let svc = Service::build(st_xy, off, stops, times, tph, cars, &net_in, &bus_pts, (self.base.station_merge_m, self.base.bus_merge_m))?;
+        let plane = crate::demand::network::Plane::new(self.m.anchor.filter(|_| self.m.world));
+        let svc = Service::build(plane, st_xy, off, stops, times, tph, cars, &net_in, &bus_pts, (self.base.station_merge_m, self.base.bus_merge_m))?;
         // T-124: as `DemandApi::set_network`, access is kept with the layout and a period with
         // its level's inputs
         let old = self.svc.as_ref();

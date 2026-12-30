@@ -4,6 +4,11 @@
 - **Approved:** `t7227_branch_construct_keeps_auto_joins`, Layout B, `Some(1)` becomes `Some(0)`, in both copies.
 - **In the game run, also:** after the click, the red mark shows at the join of a picked rail that runs the other way. If it doesn't, stop and tell me: without it the player gets a join that doesn't work and no sign of it.
 - A single drawn where the ring marks no rail keeps today's swap.
+- **At a station too (12-30, on fault 1 of `T-8329-review.md`): the join stays on the picked rail, and this lands without waiting for a mark.** No swap at stations and no exception in R5. The likely way there is a second single
+  drawn from the loose rail with the direction forgotten. On the picked rail, turning that single's direction round makes it right. After today's swap both singles hang on one rail, and turning it round doesn't help. Until the mark
+  comes, the direction arrows on the two tracks are the sign. My "stop and tell me" above is answered by this.
+- The mark at stations is a task of its own, `T-8401-plan.md`: it changes R58, which needs Anita's yes and a count first.
+- One more test row: a pick on a rail that runs the other way, laid as a tail merge, drawn each way round. The join is on the picked rail both times.
 
 
 Read on master (15dda7a96 and later) on 12-29; nothing was run. The fault comes from T-8183's game look (report r-f8589bf0). **Worth doing, small.**

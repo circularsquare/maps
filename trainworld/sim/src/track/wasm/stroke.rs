@@ -282,7 +282,8 @@ pub(super) fn street_over_water(net: &Network, pieces: Vec<(Line, TrackKind)>) -
     pieces
         .into_iter()
         .map(|(p, k)| {
-            let wet = k == TrackKind::Tram && p.from.is_ground() && p.ramps.is_empty() && !bridge::water(net.water_mask.as_ref(), &net.fit_shape(&p.v), false).is_empty();
+            let wet = k == TrackKind::Tram && p.from.is_ground() && p.ramps.is_empty()
+                && !bridge::water(net.water_mask.as_ref(), &net.fit_shape(&p.v), [true; 2], [p.from, p.to()]).is_empty();
             (p, if wet { TrackKind::StreetTram } else { k })
         })
         .collect()
@@ -335,8 +336,6 @@ pub(super) const LEVEL_WITH_M: f64 = 15.0;
 const QUAD_EASE_TOL: f64 = 0.5;
 /// How long the express pair takes to swing out to its place beside the drawn pair, m.
 pub(super) const QUAD_TAPER: f64 = 150.0;
-/// A route through more vertices than this is cut into many pieces, so the water along it is read finely (`bridge::water`).
-pub(super) const LONG_ROUTE_VERTS: usize = 16;
 
 /// The express pair of a quad route (T-255): from the drawn route's `verts` (end, lead-in, the
 /// `clicks` corners from index `first`, lead-in, end), a double track starting and ending at the
@@ -625,19 +624,6 @@ pub(super) fn locate_or_stop(net: &Network, mut e: u32, mut s: f64, mut dir_fwd:
         e = o;
     }
     Err(None)
-}
-
-/// T-656: a segment that needed a bridge and had no room for the ramps fails ground over water;
-/// the player is told about the ramps instead, `short` naming the end that has no room (T-2414).
-pub(super) fn bridge_refusal(issues: Vec<Issue>, short: &Issue) -> Vec<Issue> {
-    let mut out: Vec<Issue> = vec![];
-    for i in issues {
-        let i = if matches!(i, Issue::GroundOverWater { .. }) { short.clone() } else { i };
-        if !out.contains(&i) {
-            out.push(i);
-        }
-    }
-    out
 }
 
 /// Plane metres per ground metre at plane `y` in a scaled (Mercator) frame, else exactly 1.

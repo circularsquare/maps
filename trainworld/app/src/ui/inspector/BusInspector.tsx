@@ -287,13 +287,13 @@ function StopsHead({ l, bus }: { l: LineInput; bus: ClockBus }) {
       <div class="h divided">
         {t("busInspector.stops")}
         <span class="right" data-tip={hand ? t("busInspector.spacingHandTip") : undefined}>
-          <Segmented<boolean> options={[[false, t("busInspector.spacingAuto")], [true, t("busInspector.spacingHand")]]} value={hand} onChange={choose} />
+          <Segmented<boolean> quiet options={[[false, t("busInspector.spacingAuto")], [true, t("busInspector.spacingHand")]]} value={hand} onChange={choose} />
         </span>
       </div>
       {!hand && (
         <ul class="rows">
           <Row label={<span data-tip={t("busInspector.spacingTip", { auto: spacing === SPACING_STEPS[0] })}>{t("busInspector.spacing")}</span>}>
-            <Stepper wide label={t("busInspector.spacing")} value={shortDistance(spacing)} onStep={step}
+            <Stepper quiet wide label={t("busInspector.spacing")} value={shortDistance(spacing)} onStep={step}
               type={{ text: String(+metresToShown(spacing).toFixed(2)), set: typed }} />
           </Row>
         </ul>
@@ -369,7 +369,7 @@ function BoatSize({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }
   return (
     <li>
       <span class="grow">{t("busInspector.boat")}</span>
-      <Segmented<Boat>
+      <Segmented<Boat> quiet
         options={sizes.map(([b, name]) => [b, <span data-tip={tip(b)}>{name}</span>])}
         value={now}
         onChange={(boat) => { if (boat !== now) void edit({ op: "ferryBoat", line: l.num, boat }); }}
@@ -395,7 +395,7 @@ function BusSizeRow({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus
   return (
     <li>
       <span class="grow">{t("busInspector.busSize")}</span>
-      <Segmented<BusSize>
+      <Segmented<BusSize> quiet
         options={sizes.map(([b, name]) => [b, <span data-tip={tip(b)}>{name}</span>])}
         value={now}
         onChange={(size) => { if (size !== now) void edit({ op: "busSize", line: l.num, size }); }}

@@ -4,7 +4,7 @@
 // already sounding. The audio context is the game's one (audioOut.ts).
 
 import type { TransitMode } from "../game/transitModes";
-import { chime, dryMarimba, harborBell, mutedString, type ArrivalVoice } from "./buildVoices";
+import { arrivalHz, CROWDED_RATIO, chime, dryMarimba, harborBell, mutedString, type ArrivalVoice } from "./buildVoices";
 import { audioOut } from "./audioOut";
 import { STATION_BOX_ZOOM } from "./stationGeometry";
 
@@ -67,10 +67,6 @@ export interface Arrival {
   crowded: boolean;
 }
 
-/** The notes are the 12 semitones from C5 (T-706). */
-const C5 = 523.25;
-/** A minor third down. */
-const CROWDED_RATIO = 0.84;
 /** The first five lines of a city take these semitones in this order: C, E, G, D, A, a major
  * pentatonic, so a new city starts out sounding pleasant. */
 const FIRST_LINES = [0, 4, 7, 2, 9];
@@ -125,7 +121,7 @@ export class StationSound {
     }
     const dest: AudioNode = pan ?? out;
     const length = soundLength(Math.random());
-    const f = C5 * 2 ** (a.note / 12) * (a.crowded ? CROWDED_RATIO : 1);
+    const f = arrivalHz(a.note) * (a.crowded ? CROWDED_RATIO : 1);
     if (!arrivalVoice[a.mode](dest, now, level, f, a.crowded, length === "short" ? 0.6 : 1)) return;
     (bus ? this.buses : this.recent).push(now);
     const cap = together ? 0 : a.speed === 1 || length !== "full" ? 2 : MAX_POPS; // i18n-ignore

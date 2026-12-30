@@ -2649,7 +2649,6 @@ pub fn smooth_edges_u16(d: &mut [u16], pill: &[u8], band: &[u8], w: u32, h: u32,
 }
 
 /// Zhang-Suen thinning (`sheetThin.ts::skeleton`), in place.
-#[wasm_bindgen]
 pub fn skeleton_wasm(img: &mut [u8], bw: u32, bh: u32) {
     let bw = bw as usize;
     let bh = bh as usize;

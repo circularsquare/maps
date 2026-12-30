@@ -56,7 +56,8 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
 - **One tag, never the browser's tooltip** [T-210, `ui/tip.ts`]: every hover outside the map
   canvas (panels, top bar, buttons, the complex and junction maps, DOM markers) is the map tags'
   look, shown at once under the pointer, below right of it and flipped to stay in the window; a
-  press, scroll, key (not a modifier alone) or the pointer leaving the page hides it. When the
+  press, scroll, key (not a modifier alone) or the pointer leaving the page hides it. With a button held down,
+  only a target marked `data-tip-drag` shows a tag, while dragging a train on the timetable chart [T-8351]. When the
   window loses focus (Win+Shift+S for a screenshot) every hover, the map's too, stays up until the
   pointer next moves over the page, leaving ignored till then [T-483, `game/blurHold.ts`]. Text lives in `data-tip` (SVG shapes
   too); no `title` attribute is written anywhere, and one met under the pointer (MapLibre's
@@ -1259,7 +1260,8 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
 
 - **Every wait's time left is worked out fresh from what has been measured** [Anita 12-11; `tickWait` in
   `game/loadBarCore.ts`]: the loading card's, the whole solve still running after it (and a kept result's network solved again),
-  each zone loading on the map, and the status tag's. Progress ticks every 0.1 s. A wait keeps when it began and
+  each zone loading on the map, and the status tag's. Progress ticks every 0.1 s. A finished or resting piece can take
+  up to half a second to count in the estimate, and other changes count on the next tick. A wait keeps when it began and
   its bar's place. The bar's fraction
   is the time gone over the time gone plus the time left, and the time left may go up. Where the time left comes from:
   - A whole solve's, from before it is sent to its end, is one rule [`game/loadLeft.ts`]: for each pass (crowding round) still

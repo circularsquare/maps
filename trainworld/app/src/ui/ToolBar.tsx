@@ -24,7 +24,7 @@ import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
 import { reachOn, toggleReach } from "../map/trackReach";
 import { levelTip, multText, trackMult, unitPrice, upkeepAt } from "./trackPrice";
-import { Icon, LevelButtons, ModeIcons, Stepper, TrackCountButtons, trackTypeIcons } from "./widgets";
+import { tickIf, Icon, LevelButtons, ModeIcons, Stepper, TrackCountButtons, trackTypeIcons } from "./widgets";
 import { t, tNumber, tRich, type MessageKey } from "../i18n";
 import { tipKeys } from "./tip";
 import { mobileDevice } from "../workers/deviceMemory";
@@ -123,6 +123,7 @@ function WayPicker() {
   const defWay = (i: number): 1 | 2 | 3 => (n === 1 ? 3 : defaultWayFor(i, n, rh, display.value.quadByDirection));
   const setSlot = (i: number, w: number) => {
     const next = Array.from({ length: n }, (_, k) => picked[k] ?? 0);
+    tickIf(next[i] !== w);
     next[i] = w;
     buildWays.value = next.some((v) => v > 0) ? next : [];
   };
@@ -181,10 +182,10 @@ function AdvancedSettings({ plain, ramps }: { plain: boolean; ramps: boolean }) 
         <span class="build-toggles">
           {ramps && <button class={"btn icon" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
             data-tip={t("toolBar.rampTip")}
-            onClick={() => (autoRamp.value = !autoRamp.peek())}><Icon.autoRamp /></button>}
+            onClick={() => { autoRamp.value = !autoRamp.peek(); tickIf(true); }}><Icon.autoRamp /></button>}
           <button class={"btn icon" + (keepPlacing.value ? " on" : "")} aria-label={t("toolBar.keepPlacing")} aria-pressed={keepPlacing.value}
             data-tip={tipKeys(t(mobileDevice() ? "toolBar.keepPlacingTipTouch" : "toolBar.keepPlacingTip"))}
-            onClick={toggleKeepPlacing}><Icon.keepPlacing /></button>
+            onClick={() => { toggleKeepPlacing(); tickIf(true); }}><Icon.keepPlacing /></button>
           <button class={"btn icon" + (reachOn.value ? " on" : "")} aria-label={t("toolBar.reach")} aria-pressed={reachOn.value}
             data-tip={t("toolBar.reachTip")} onClick={() => inClickOrder(toggleReach)}><Icon.eyedropper /></button>
         </span>
@@ -245,25 +246,25 @@ function TrackBar() {
                 {/* T-3069: tram track's own real network snap (tram and light rail), beside Snap to streets; the two exclude each other */}
                 <button class={"btn icon" + (snapRealTram.value ? " on" : "")} aria-label={t("toolBar.snapReal")} aria-pressed={snapRealTram.value}
                   data-tip={t("toolBar.snapReal")}
-                  onClick={() => { const on = !snapRealTram.peek(); batch(() => { snapRealTram.value = on; if (on) snapStreets.value = snapBeside.value = false; }); }}><Icon.snapReal /></button>
+                  onClick={() => { tickIf(true); const on = !snapRealTram.peek(); batch(() => { snapRealTram.value = on; if (on) snapStreets.value = snapBeside.value = false; }); }}><Icon.snapReal /></button>
                 <button class={"btn icon tb-streets" + (snapStreets.value ? " on" : "")} aria-label={t("toolBar.snapStreets")} aria-pressed={snapStreets.value}
                   data-tip={t("toolBar.snapStreets") + (mobileDevice() || snapRealTram.value ? "" : "\n" + t("toolBar.snapStreetsCtrl", { on: snapStreets.value }))}
-                  onClick={() => { const on = !snapStreets.peek(); batch(() => { snapStreets.value = on; if (on) { snapRealTram.value = false; setQuadTrack(false); } }); }}><Icon.snapStreets /></button>
+                  onClick={() => { tickIf(true); const on = !snapStreets.peek(); batch(() => { snapStreets.value = on; if (on) { snapRealTram.value = false; setQuadTrack(false); } }); }}><Icon.snapStreets /></button>
               </>
             ) : (
               <>
                 {real && <button class={"btn icon" + (snapReal.value ? " on" : "")} aria-label={t("toolBar.snapReal")} aria-pressed={snapReal.value}
                   data-tip={t("toolBar.snapReal")}
-                  onClick={() => { const on = !snapReal.peek(); snapReal.value = on; if (on) snapBeside.value = snapRoads.value = false; }}><Icon.snapReal /></button>}
+                  onClick={() => { tickIf(true); const on = !snapReal.peek(); snapReal.value = on; if (on) snapBeside.value = snapRoads.value = false; }}><Icon.snapReal /></button>}
                 <button class={"btn icon" + (snapRoads.value ? " on" : "")} aria-label={t("toolBar.snapRoads")} aria-pressed={snapRoads.value}
                   data-tip={t("toolBar.snapRoads") + (mobileDevice() ? "" : "\n" + t("toolBar.snapRoadsCtrl"))}
-                  onClick={() => { const on = !snapRoads.peek(); snapRoads.value = on; if (on) snapBeside.value = snapReal.value = false; }}><Icon.snapRoads /></button>
+                  onClick={() => { tickIf(true); const on = !snapRoads.peek(); snapRoads.value = on; if (on) snapBeside.value = snapReal.value = false; }}><Icon.snapRoads /></button>
               </>
             )}
             {/* beside is shared by both track types, so it turns off both real snaps (and roads), whichever type is picked later */}
             {!(tram && snapStreets.value) && <button class={"btn icon" + (besideOn.value ? " on" : "")} aria-label={t("toolBar.snapBeside")} aria-pressed={besideOn.value}
               data-tip={t("toolBar.snapBesideTip")}
-              onClick={() => { const on = !besideOn.peek(); batch(() => { snapBeside.value = on; if (on) snapReal.value = snapRoads.value = snapRealTram.value = false; }); }}><Icon.snapBeside /></button>}
+              onClick={() => { tickIf(true); const on = !besideOn.peek(); batch(() => { snapBeside.value = on; if (on) snapReal.value = snapRoads.value = snapRealTram.value = false; }); }}><Icon.snapBeside /></button>}
           </span>
           <button class={"btn icon tb-advanced" + (adv ? " on" : "")} aria-label={t("toolBar.advanced")} data-tip={t("toolBar.advanced")} aria-expanded={adv}
             onClick={() => (buildAdvanced.value = !buildAdvanced.peek())}><Icon.gear /></button>
@@ -359,6 +360,7 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
       <div class="group tb-count" role="group" aria-label={t("toolBar.platformTracks")}>
         {all.map(([k, label, I]) => (
           <button class={"btn icon" + (on === k ? " on" : "")} aria-label={label} aria-pressed={on === k} data-tip={label} disabled={disabled} onClick={() => {
+            tickIf(on !== k);
             stationTemplate.value = k;
             if (k === "outer" && stationTracks.peek() < 3) stationTracks.value = 4;
           }}><I /></button>
@@ -396,7 +398,7 @@ function SelectBar() {
       <div class="tb-row">
         <div class="group tb-kind">
           {selectModes().map(([k, label, I]) => (
-            <button class={`btn icon sm-${k}` + (m === k ? " on" : "")} aria-label={label} aria-pressed={m === k} data-tip={label} onClick={() => pickSelectMode(k)}><I /></button>
+            <button class={`btn icon sm-${k}` + (m === k ? " on" : "")} aria-label={label} aria-pressed={m === k} data-tip={label} onClick={() => { pickSelectMode(k); tickIf(m !== k); }}><I /></button>
           ))}
         </div>
         {m !== "demand" && <ScopeButtons scope={selectScope} allCtrl="toolBar.selectAllCtrl" oneCtrl="toolBar.selectOneCtrl" />}
@@ -411,7 +413,7 @@ function ScopeButtons({ scope, allCtrl, oneCtrl }: { scope: Signal<TrackScope>; 
     const on = scope.value === to;
     return (
       <button class={"btn icon" + (on ? " on" : "")} aria-label={t(label)} aria-pressed={on}
-        data-tip={t(label) + (!mobileDevice() && !on ? "\n" + t(ctrl) : "")} onClick={() => (scope.value = to)}><I /></button>
+        data-tip={t(label) + (!mobileDevice() && !on ? "\n" + t(ctrl) : "")} onClick={() => { scope.value = to; tickIf(!on); }}><I /></button>
     );
   };
   return (

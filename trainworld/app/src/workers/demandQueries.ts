@@ -17,6 +17,7 @@ import { readMarketPeriod, readTripPeriod, tripKey, type MarketPeriod, type Rout
 import { CACHE_VERSION } from "./demandCache";
 import { ROUNDS } from "./demandLoadModel";
 import type { DemandClient, Reply, Solve } from "./demandClient";
+import type { TravelAnswer, TravelRequest } from "./demandProtocol";
 
 const FLOWS_FIRST_MS = 1000;
 /** T-2746: the same wait with no solve running, a guard only: the far end's `flows` is posted within ~100 ms */
@@ -453,6 +454,38 @@ export class DemandQueries {
       const t2 = this.target();
       return t2?.wait && t2.version === t.version && t2.round > t.round ? this.roundAnswer(key, run, tries - 1, late) : null;
     });
+  }
+
+  travelOpen(city: CityId) { return this.h.packs.isOpen(city) || this.h.levels.releveling.has(city); }
+
+  travel(city: CityId, version: number, request: TravelRequest) {
+    return this.tracked<TravelAnswer>(async late => {
+      const h = this.h, packs = h.packs, area = "pin" in request;
+      const missing = area ? new Float64Array() : "noCell";
+      if (!area) packs.travelCity = city;
+      if (h.levels.releveling.has(city)) { late.n++; return null; }
+      if (!packs.isOpen(city) && (area || !await packs.openTravelPin(city) || packs.travelCity !== city)) return missing;
+      // Reopening a transit pack can leave only geometry available until the paused solve resumes.
+      const settled = h.log.find(s => s.version === version);
+      if (settled && !settled.cities.includes(city)) version = -1;
+      const bare = version === -1 && (!packs.opened.has(city) || packs.isBare(city));
+      const holder = bare ? h.auxAt : h.placedHolders(city)[0];
+      if (holder === undefined || !h.workers[holder]) return missing;
+      const pending = h.cur && !h.cur.dead && h.solver.doneBy.size < h.computeN;
+      // A refused quiet refresh still installed the same service on the workers.
+      if (h.cur?.refresh && h.cur.refused && !pending && version >= 0) version = h.cur.version;
+      const [r] = await this.ask(id => ({ kind: "travel", id, version, request, bare }),
+        [holder], [], city, { ...shownTarget(version, demandView.peek()?.round ?? -1), late });
+      if (r?.kind === "travel" && r.answer) return r.answer;
+      if (version !== -1 || h.levels.releveling.has(city)) { late.n ||= 1; return null; }
+      return missing;
+    });
+  }
+
+  clearTravel(city: CityId | undefined) {
+    this.h.packs.travelCity = city;
+    const msg: ToDemand = { kind: "travel", id: -1, city: activeCity.peek(), version: -1, round: -1, request: null, bare: false };
+    for (const worker of this.h.workers) worker.postMessage(msg);
   }
 
   cityCells(zone?: CityId): Promise<CityCells | null> {

@@ -253,7 +253,7 @@ fn mixed_hours_none_low_reads_zero_trains_and_tph() {
     assert!(info[13] > 0.0 && info[5] > 0.0, "high weekday still runs");
     // Custom weekend with 0 trains in low
     let hi = info[13] as u32;
-    assert_eq!(a.set_line_weekend_headways(id, hi.saturating_sub(1).max(1), hi.saturating_sub(1).max(1), 0, 360, 360, 0), 0);
+    assert_eq!(a.set_line_row_weekend(id, vec![hi.saturating_sub(1).max(1), hi.saturating_sub(1).max(1), 0], vec![360, 360, 0]), 0);
     let wk = a.line_weekend(id);
     assert_eq!(wk[4], 0.0, "weekend low trains must be 0");
     let rest = a.line_tph_rest(id);
@@ -278,11 +278,11 @@ fn t6267_row_setters_match_three_level_on_three_rows() {
     };
     let (ra, rb) = (a.set_line_row_trains(id, vec![5, 3, 2]), b.set_train_counts(id, 5, 3, 2));
     same(&mut a, &mut b, ra, rb, "trains");
-    let (ra, rb) = (a.set_line_row_weekend(id, vec![3, 2, 1], vec![]), b.set_line_weekend_counts(id, 3, 2, 1));
+    let [ra, rb] = [&mut a, &mut b].map(|api| api.set_line_row_weekend(id, vec![3, 2, 1], vec![]));
     same(&mut a, &mut b, ra, rb, "weekend counts");
     let (ra, rb) = (a.set_line_row_headways(id, vec![600, 900, 1800]), b.set_auto_headway(id, 600, 900, 1800));
     same(&mut a, &mut b, ra, rb, "headways");
-    let (ra, rb) = (a.set_line_row_weekend(id, vec![2, 2, 1], vec![900, 0, 3600]), b.set_line_weekend_headways(id, 2, 2, 1, 900, 0, 3600));
+    let [ra, rb] = [&mut a, &mut b].map(|api| api.set_line_row_weekend(id, vec![2, 2, 1], vec![900, 0, 3600]));
     same(&mut a, &mut b, ra, rb, "weekend headways");
     let (ra, rb) = (a.set_line_row_trains(id, vec![6, 3, 1]), b.set_train_counts(id, 6, 3, 1));
     same(&mut a, &mut b, ra, rb, "trains on a headway line");

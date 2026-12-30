@@ -728,6 +728,8 @@ export function pointInPoly(poly: ArrayLike<number>, px: number, py: number, pro
   }
   return inside || (padding > 0 && minD2 <= padding * padding);
 }
+/** ST_SHARED enlarges the dot where multiple lines stop. ST_DOUBLE draws both sides of double track. */
+export const ST_SHARED = 1, ST_BLUEPRINT = 2, ST_OFF = 8, ST_DOUBLE = 16;
 
 /** A station's upgrades as drawn, in its flags (network.ts, T-1416): its complex's waiting room on
  * this box, on the + side of the platform with ST_FLIP (facilityPlace.ts, T-1528), park and ride
@@ -776,7 +778,7 @@ float boxSidePx(float truePx, float perLoc, float mPx, int flags, int side, bool
 `;
 export const DOT_GLSL = `
 float dotRadius(int flags, vec2 radius, float line, float ring, float pixel) {
-  float r = ((flags & 1) != 0 ? radius.y : radius.x) * ((flags & ${ST_TRAM}) != 0 ? ${TRAM_DOT.toFixed(2)} : 1.0);
+  float r = ((flags & ${ST_SHARED}) != 0 ? radius.y : radius.x) * ((flags & ${ST_TRAM}) != 0 ? ${TRAM_DOT.toFixed(2)} : 1.0);
   return max(r, ${(0.5 * PLAIN_COVER).toFixed(2)} * line + ring + pixel);
 }
 `;

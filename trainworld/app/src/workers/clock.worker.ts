@@ -36,7 +36,7 @@ import { answerAt } from "./clockFollowUpOrder";
 import { TRAITS } from "./editTraits";
 import { applyColours } from "./protocolState";
 import { keepDemandCosts, keepDemandFine } from "../game/inactiveCities";
-import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
+import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, snapshotUnchanged, stationsMoved, stepBoarding, turnHour } from "./clockDemand";
 import { apply, copyLineShape, cornersArr, designOf, FOLD_SPLIT, holdClip, freeEnds, issues, paidFor, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, rowsOwed, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitForState, waitsFollowUp, Waiting, whenNoneWaits, whenStateWent } from "./clockFollowUp";
@@ -111,7 +111,7 @@ function tripsNow(e: number) {
 /** T-4145: an accepted edit's word with nothing to draw (the money-only, link, building and loan edits), so the page's
  * entry for it is armed and goes with the next state, as every other edit's; `noNet` (T-4214): no network follows (a
  * fare or loan edit), so no map click waits for one */
-const plainWord = (seq: number, noNet: boolean) => send({ kind: "applied", seq, word: {}, ...(noNet ? { noNet: true as const } : {}) });
+const plainWord = (seq: number, noNet: boolean, demand: boolean) => send({ kind: "applied", seq, word: {}, demand, ...(noNet ? { noNet: true as const } : {}) });
 /** T-4145: the newest edit refused since the last one accepted, -1 for none: an undo asked while it was unanswered is
  * refused, so the step under it is not taken back instead */
 let refusedLast = -1;
@@ -462,7 +462,8 @@ async function dispatch(msg: ToClock) {
   }
   if (msg.kind === "leave") {
     finalizeBeforeSave(msg.finalizeLine);
-    return await leave(msg);
+    cs.handling = true;
+    try { return await leave(msg); } finally { cs.handling = false; }
   }
   if (msg.kind === "stay") return await stay();
   if (panicState.modelDown) {
@@ -489,6 +490,7 @@ async function dispatch(msg: ToClock) {
   if (panicState.previewsOffAt === cs.trackVersion && jumpsAhead(msg)) return failAnswer(msg, []);
   const changes = !isPreview(msg) && msg.kind !== "query";
   if (changes) todayState.todayGen++;
+  cs.handling = changes;
   try {
     if (msg.kind === "edit") panicState.lastEdit = msg.op.op;
     if (msg.kind === "saveSlot") return await manageSlot(msg);
@@ -498,6 +500,7 @@ async function dispatch(msg: ToClock) {
     // (one still stepping goes on in its own tasks)
     if (followUp && !followUp.step && !followUp.job && jumpsAhead(msg)) startNow(followUp);
   } finally {
+    cs.handling = false;
     // T-3803: a follow-up an edit went ahead of and no edit's took in (the edit refused, or one with no state) goes
     // on its own
     if (followUp?.carry) {
@@ -648,7 +651,7 @@ function settingEdit(seq: number, op: EditOp) {
   const t = TRAITS[op.op], s = runSetting(op);
   cs.changes++;
   if (s.ok) {
-    plainWord(seq, !s.drawn);
+    plainWord(seq, !s.drawn, !!t.snapshot);
     markEdited();
     if (s.charge > 0) bookCharge(seq, s.charge, 0);
     if (s.tidied) forget();
@@ -809,7 +812,8 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   }
   const patchFirst = !!patch && TRAITS[op.op].patchFirst;
   if (patchFirst) word.canRedo = a.can_redo();
-  send({ kind: "applied", seq, word, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
+  const checkDemand = TRAITS[op.op].demand !== "neutral", through = cs.changes;
+  send({ kind: "applied", seq, word, demand: checkDemand, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
   crossoverOffer = readOffer();
   markEdited();
   if (op.op === "copyLine" && line !== undefined) copyLineShape(op.line, line);
@@ -846,6 +850,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     // T-3915: nor BRT on a route with no road in town (its fares); T-3944: which a Construct turns on (`snapshot: "paid"`)
     const snap = TRAITS[op.op].snapshot;
     if (demand.length || snap === true || (snap === "paid" && charge > 0) || stationsMoved(op.op)) scheduleSnapshot("edit " + op.op);
+    else if (checkDemand) snapshotUnchanged(through);
     if (!answered) { answered = true; answer(); }
     keep(charge > 0 ? undefined : { op, n: applyN, at: appliedAt });
     // Paid for something: keep it (T-029, autosave on construct), at the next quiet moment (T-4457)
@@ -853,6 +858,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   };
   const waiting: Waiting = { shareRows: at === "stateRows", owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
   const fail = () => {
+    if (checkDemand) snapshotUnchanged(through);
     // An early answer can still leave clicks waiting for this edit's network.
     if (answered) send({ kind: "networkAbandoned", seq: msg.seq });
     else { answered = true; failAnswer(msg); }

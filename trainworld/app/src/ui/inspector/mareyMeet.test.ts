@@ -2,6 +2,7 @@
 // Rules: docs/ui-inspectors.md "The timetable chart", docs/track-and-service.md "Exact daily trains"
 // Run with: npm run test:ts --prefix trainworld/app src/ui/inspector/mareyMeet.test.ts
 import type { LocalCamera } from "../../map/gl";
+import { lineTrips, sameDepartures } from "./lineTrips";
 import { profileS } from "../../map/networkEval";
 import type { NetworkBuffers } from "../../map/networkTypes";
 import { metaAt, packMeta, phaseCount, phaseFirst, profileOf, tripSeconds } from "../../map/profiles";
@@ -37,6 +38,11 @@ function courseOf(p: number, rows: number[]): Course {
 }
 const out = courseOf(OUT, OUT_ROWS), back = courseOf(BACK, BACK_ROWS);
 const B = 30000;
+const departures = lineTrips(new Float64Array([OUT, B, B + 580, NaN, B, 0, 0, NaN, NaN, 0]));
+const refreshed = departures.map((t) => ({ ...t }));
+assert(sameDepartures(departures, refreshed), "fresh objects for the same departures keep the drag");
+assert(!sameDepartures(departures, [{ ...refreshed[0], dep: B + 15 }]), "undoing a move ends the drag");
+assert(!sameDepartures(departures, []), "removing the departure ends the drag");
 const train = (key: string, dep: number, c: Course): Train => ({ key, dep, c });
 const other = train("back", B, back);
 

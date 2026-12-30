@@ -633,6 +633,8 @@ export type ToClock =
         | { what: "fasterLines"; from: TrainType; to: TrainType }
         | { what: "lineTypesCars"; lines: number[]; type: TrainType }
         | { what: "lineDaily"; line: number; weekend?: boolean }
+        /** [fleet after the move, fleet now] in the same timetable, empty for an invalid departure move. */
+        | { what: "movedFleet"; line: number; run: number; fromSec: number; toSec: number; weekend: boolean }
         | { what: "trainRoom"; line: number; share?: number; run: number; dep: number }
         | { what: "lineMarks"; line: number }
         | { what: "lineStopPicks"; line: number }

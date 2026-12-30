@@ -108,7 +108,7 @@ pub(crate) fn tallinn(two_way: bool, s_x: Option<f64>, end_x: f64) -> (TrackApi,
     let mut a = api();
     a.w = w;
     for &e in &lp {
-        assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[e], &[1]), 0, "{}", a.issues());
     }
     if two_way {
         for &e in &trunk {
@@ -140,7 +140,7 @@ fn heathrow_with(hc_station: bool) -> (TrackApi, [u32; 3]) {
     let mut a = api();
     a.w = w;
     for &e in &lp {
-        assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[e], &[1]), 0, "{}", a.issues());
     }
     (a, [n[1], t4, n[4]])
 }
@@ -167,7 +167,7 @@ fn t5426_lent_reversal_only_from_turnless_end() {
     assert!(stopped.iter().all(|&s| s) && at[0] < at[1]);
     let loop_pieces: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]].contains(&t4)).collect();
     for e in loop_pieces {
-        assert_eq!(a.set_edge_oneway(e, 3), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[e], &[3]), 0, "{}", a.issues());
     }
     assert!(!a.w.net.turnless(t4));
     assert!(matched(&a).is_none(), "neither end lends: a reversal off the stops is refused");
@@ -931,7 +931,7 @@ fn t6544_end_loop_one_way_track() {
     let mut s = teardrop(TeardropShape { loop_tracks: 1, ..Default::default() });
     let a = &mut s.a;
     let stops = [s.first, s.mid, s.k, s.mid, s.first];
-    assert_eq!(a.set_edge_oneway(s.loop_out, 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[s.loop_out], &[1]), 0, "{}", a.issues());
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &stops, 6, 4, 2, 0, 0, "B".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
@@ -959,7 +959,7 @@ fn t6545_end_loop_even_spacing_periods_daily_weekend() {
 
     let (mut s, id) = end_loop();
     // Different weekend trains so weekends exercise `rest_off` (weekdays already have 6/4/2).
-    assert_eq!(s.a.set_line_weekend_counts(id, 4, 2, 2), 0, "{}", s.a.issues());
+    assert_eq!(s.a.set_line_row_weekend(id, vec![4, 2, 2], vec![]), 0, "{}", s.a.issues());
     let check_even = |a: &TrackApi, what: &str| {
         let ls = &a.w.svc.lines[id as usize];
         assert!(ls.loop_meet.is_some(), "{what}: expected loop_meet");

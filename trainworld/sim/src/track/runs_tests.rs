@@ -438,7 +438,8 @@ fn t5475_previews_leave_the_game_as_it_was() {
             assert_eq!(t.set_line_with_trains(broken, &[sx, sy], 4, 2, 0, 0, 0, "B".into()), 0, "{}", t.issue_text());
             assert_eq!(t.set_line_exact(broken, true), 0, "{}", t.issue_text());
             let b_mid = scenes::piece_near(&t, 1000.0, 1000.0);
-            assert_eq!(t.delete_track(b_mid, 0), 0, "{}", t.issue_text());
+            let slot = crate::track::wasm::test_util::slot(&t, b_mid, crate::track::compile::WAY_AB);
+            assert_eq!(t.delete_station_track(&[b_mid], &[slot], &[], u32::MAX), 0, "{}", t.issue_text());
             assert!(t.line_broken(broken), "second line must be broken before previews");
             (t, st, l, 2000.0)
         };
@@ -875,13 +876,13 @@ fn t5674_resplit_invariant_across_leg_flips() {
         let piece = scenes::piece_near(&a, 2500.0, 30.0);
         let orig_way = a.w.net.edge_way(piece);
         let before_two_way = a.w.net.line_runs(l_pnq).clone();
-        assert_eq!(a.set_edge_oneway(piece, 3), 0, "rh={right_hand}: {}", a.issue_text());
+        assert_eq!(a.set_edges_oneway(&[piece], &[3]), 0, "rh={right_hand}: {}", a.issue_text());
         check_all(&a, "two-way");
         assert_eq!(has_stand_in(&a), (1, 1), "rh={right_hand}: E20 cost gate keeps stand-in S where reaching N is slower");
         assert_eq!(a.w.net.line_runs(l_pnq), &before_two_way, "rh={right_hand}: E20 cost gate keeps stored runs unchanged across two-way toggle");
 
         let before_back = a.w.net.line_runs(l_pnq).clone();
-        assert_eq!(a.set_edge_oneway(piece, orig_way), 0, "rh={right_hand}: {}", a.issue_text());
+        assert_eq!(a.set_edges_oneway(&[piece], &[orig_way]), 0, "rh={right_hand}: {}", a.issue_text());
         check_all(&a, "back-to-one-way");
         assert_eq!(a.w.net.line_runs(l_pnq), &before_back, "rh={right_hand}: flipped back keeps runs unchanged");
         assert_eq!(has_stand_in(&a), (1, 1), "rh={right_hand}: one-way leg keeps stand-in S");
@@ -1117,11 +1118,11 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
         let (mut tw, [twp, twq, twn, _tws]) = kerbside_complex(right_hand);
         let leg_e = scenes::piece_near(&tw, 2500.0, 30.0);
         let orig_w = tw.w.net.edge_way(leg_e);
-        assert_eq!(tw.set_edge_oneway(leg_e, 3), 0, "rh={right_hand}: {}", tw.issue_text());
+        assert_eq!(tw.set_edges_oneway(&[leg_e], &[3]), 0, "rh={right_hand}: {}", tw.issue_text());
         let twl = tw.new_line_id();
         assert_eq!(tw.set_line_with_trains(twl, &[twp, twn, twq], 4, 2, 0, 0, 0, "TW".into()), 0, "{}", tw.issue_text());
         assert_eq!(tw.w.net.line_runs(twl).iter().filter(|r| r.iter().any(|s| s.serves == twn)).count(), 2, "rh={right_hand}: two-way leg serves both runs");
-        assert_eq!(tw.set_edge_oneway(leg_e, orig_w), 0, "rh={right_hand}: {}", tw.issue_text());
+        assert_eq!(tw.set_edges_oneway(&[leg_e], &[orig_w]), 0, "rh={right_hand}: {}", tw.issue_text());
         assert!(tw.w.net.line_broken[twl as usize], "rh={right_hand}: kerbside line breaks without end crossovers");
         let twl2 = tw.new_line_id();
         assert_eq!(tw.set_line_with_trains(twl2, &[twp, twq], 4, 2, 0, 0, 0, "XO".into()), 0, "rh={right_hand}: {}", tw.issue_text());
@@ -1150,8 +1151,8 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
             assert_eq!(a.add_station_as(2, north_e, 3000.0, 400.0, 60, "N".into(), scenes::TEMPLATE_SINGLE, 1, 3000.0, 400.0), 0, "{}", a.issue_text());
             let (p, q, n) = (scenes::station_named(&a, "P"), scenes::station_named(&a, "Q"), scenes::station_named(&a, "N"));
             let north_e = a.w.net.anchor_of(n).expect("N anchor").0;
-            assert_eq!(a.set_edge_oneway(north_e, 3), 0, "{}", a.issue_text());
-            assert_eq!(a.set_edge_oneway(south_e, 3), 0, "{}", a.issue_text());
+            assert_eq!(a.set_edges_oneway(&[north_e], &[3]), 0, "{}", a.issue_text());
+            assert_eq!(a.set_edges_oneway(&[south_e], &[3]), 0, "{}", a.issue_text());
             assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
             let sl = a.new_line_id();
             assert_eq!(a.set_line_with_trains(sl, &[p, n, q], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_text());
@@ -1159,7 +1160,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
             assert_eq!(a.w.net.line_runs(sl).iter().filter(|r| r.iter().any(|s| s.serves == n)).count(), 2, "rh={right_hand}: both runs stop at N before edit");
             let (u, v) = (a.w.net.edge_a[north_e as usize], a.w.net.edge_b[north_e as usize]);
             let w2e = if a.w.net.node_x[u as usize] < a.w.net.node_x[v as usize] { 1 } else { 2 };
-            assert_eq!(a.set_edge_oneway(north_e, w2e), 0, "rh={right_hand}: {}", a.issue_text());
+            assert_eq!(a.set_edges_oneway(&[north_e], &[w2e]), 0, "rh={right_hand}: {}", a.issue_text());
             assert!(a.w.net.one_way_station(n), "rh={right_hand}: N is one-way after edit");
             assert!(!a.w.net.line_broken[sl as usize], "rh={right_hand}: line not broken: {:?}", a.w.net.check_line(sl));
             assert!(a.w.net.line_runs(sl)[0].iter().any(|s| s.serves == n), "rh={right_hand}: run toward Q stops at N");
@@ -1192,7 +1193,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
             assert_eq!(nodes.len(), 2, "premise: one station, a stop on each track");
             let other = nodes[usize::from(nodes[0] == n)];
             for m in [n, other] {
-                assert_eq!(a.set_edge_oneway(a.w.net.anchor_of(m).unwrap().0, 3), 0, "{}", a.issue_text());
+                assert_eq!(a.set_edges_oneway(&[a.w.net.anchor_of(m).unwrap().0], &[3]), 0, "{}", a.issue_text());
             }
             assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
             let l = a.new_line_id();
@@ -1222,7 +1223,7 @@ fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
                 assert!(a.w.net.line_broken[l as usize], "{tag}: premise: no way back");
                 assert_eq!(a.set_edges_oneway(&edges[1..], &[3, 3]), 0, "{tag}: {}", a.issue_text());
             } else {
-                assert_eq!(a.set_edge_oneway(track, way(&a, track)), 0, "{tag}: {}", a.issue_text());
+                assert_eq!(a.set_edges_oneway(&[track], &[way(&a, track)]), 0, "{tag}: {}", a.issue_text());
             }
             let mut want = [Some(n); 2];
             if !pinned {

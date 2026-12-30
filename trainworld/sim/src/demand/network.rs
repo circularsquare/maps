@@ -50,8 +50,80 @@ impl LineKind {
     }
 }
 
+use crate::shared::frame::{Frame, EARTH_R, WORLD_W};
+
+/// Only the market spans latitudes. Local packs already use metres.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(crate) struct Plane(Option<Frame>);
+
+impl Plane {
+    pub(crate) fn new(anchor: Option<Frame>) -> Self {
+        Self(anchor)
+    }
+
+    fn scale(f: Frame, y: f64) -> f64 {
+        f.scale_at(f.lat0 + (y / EARTH_R).to_degrees()).0
+    }
+
+    fn width(f: Frame) -> f64 {
+        WORLD_W * f.scale_at(0.).0
+    }
+
+    fn short(dx: f64, width: f64) -> f64 {
+        if dx.abs() > width / 2. { dx - width.copysign(dx) } else { dx }
+    }
+
+    pub(crate) fn step(self, (x, y): (f32, f32), (u, v): (f32, f32)) -> (f32, f32) {
+        let dx = match self.0 {
+            None => u - x,
+            Some(f) => (Self::short(u as f64 - x as f64, Self::width(f)) / Self::scale(f, (y as f64 + v as f64) / 2.)) as f32,
+        };
+        (dx, v - y)
+    }
+
+    fn from_platform(self, a: (f32, f32), offset: (f32, f32), b: (f32, f32)) -> (f32, f32) {
+        // Preserve local rounding. In the market the offset is already in ground metres.
+        if self.0.is_none() {
+            self.step((a.0 + offset.0, a.1 + offset.1), b)
+        } else {
+            let (dx, dy) = self.step(a, b);
+            (dx - offset.0, dy - offset.1)
+        }
+    }
+
+    /// A mean straddling 180 must stay with its members.
+    pub(crate) fn add_x(self, sum: &mut f32, count: f32, x: f32) {
+        let mut next = x;
+        if let Some(f) = self.0 {
+            if count > 0. {
+                let near = *sum as f64 / count as f64;
+                next = (near + Self::short(x as f64 - near, Self::width(f))) as f32;
+            }
+        }
+        *sum += next;
+    }
+
+    /// Keep cells local to avoid widening every search for one northern station.
+    pub(crate) fn columns(self, x: f32, y: f32, origin: f32, size: f32) -> impl Iterator<Item = i32> {
+        let col = |x: f32| ((x - origin) / size).floor() as i32;
+        let mut rx = 1;
+        let mut across = None;
+        if let Some(f) = self.0 {
+            rx = Self::scale(f, y as f64).ceil() as i32;
+            let width = Self::width(f);
+            let from_centre = x as f64 + width * f.lon0 / 360.;
+            if from_centre.abs() + rx as f64 * size as f64 >= width / 2. {
+                across = Some(col((x as f64 - width.copysign(from_centre)) as f32));
+            }
+        }
+        let bx = col(x);
+        (bx - rx..=bx + rx).chain(across.into_iter().flat_map(move |b| b - rx..=b + rx))
+    }
+}
+
 #[derive(Clone)]
 pub struct Network {
+    pub(crate) plane: Plane,
     /// Station position, metres from the pack origin.
     pub st_x: Vec<f32>,
     pub st_y: Vec<f32>,
@@ -293,6 +365,7 @@ const MERGE_KM: f64 = 0.35;
 
 pub fn synth_network() -> Network {
     let mut net = Network {
+        plane: Plane::default(),
         st_x: vec![],
         st_y: vec![],
         line_name: vec![],
@@ -376,6 +449,21 @@ pub fn synth_network() -> Network {
 }
 
 impl Network {
+    /// T-4094: a folded bus group's walks use the closest real stops, not the group's centre.
+    pub(crate) fn walk_d2(&self, a: usize, b: usize, offset: (f32, f32)) -> f32 {
+        match self.bus_walks.as_deref().filter(|w| w.merged(a) || w.merged(b)) {
+            Some(w) => w.between(a as u32, b as u32).map_or(f32::INFINITY, |d| d * d),
+            None => {
+                let (dx, dy) = self.plane.from_platform(self.station(a), offset, self.station(b));
+                dx.powi(2) + dy.powi(2)
+            }
+        }
+    }
+
+    pub(crate) fn station(&self, s: usize) -> (f32, f32) {
+        (self.st_x[s], self.st_y[s])
+    }
+
     pub fn n_stations(&self) -> usize {
         self.st_x.len()
     }

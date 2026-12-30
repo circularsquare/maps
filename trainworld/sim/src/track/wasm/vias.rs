@@ -13,7 +13,7 @@ use crate::track::vias::TrackSpot;
 impl TrackApi {
     /// T-4929: a waypoint on the track in `slot` of piece `edge` (0 for its one track), `at` its share of the way along
     /// the piece from end a, added to rail line `id`: in the hop, and among that hop's waypoints, where the line's full
-    /// cycle costs least in seconds (`route_cycle` / `propose_cycle`); its stops stay as they are. One undoable edit.
+    /// cycle costs least among the places searched (`price_vias`); its stops stay as they are. One undoable edit.
     /// An unreachable waypoint stays on the line, which then has no route.
     pub fn add_line_via(&mut self, id: u32, edge: u32, slot: u32, at: f64) -> u32 {
         self.clicked(Pointed::Track { line: id, edge, slot, at }, |a| a.recorded(id, |a| a.put_via_in(id, None, None, edge, slot, at)))
@@ -358,6 +358,13 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
     })).collect::<Option<_>>()?;
     let least = (0..places.len()).filter(|&i| auto_xo && floors[i] > 0.0).min_by(|&a, &b| floors[a].total_cmp(&floors[b]));
     let near = least.and_then(|i| input(places[i])).map_or(f64::INFINITY, |inp| net.near_limit(&inp.runs()));
+    // Far off a long line, searching past this saved only about a minute on a trip of hours.
+    const MORE_PLACES: usize = 15;
+    // Capture before with_bound switches modes: the comparison checks the estimates alone.
+    #[cfg(test)]
+    let check = crate::track::net::bound_mode() == crate::track::net::Bound::Check;
+    #[cfg(not(test))]
+    let check = false;
     // Quickest estimate first (`cycle_floor`), up to the first place whose estimate is over the best trip found. Until one
     // is found the limit is a little over the least estimate, and goes up where no trip fits under it: a place with no way,
     // or only a long one, would be searched to its end first. Not `bounded`, every place in order. A trip has to
@@ -374,9 +381,10 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
             let mut found: Vec<OnTrackTrip> = vec![];
             // The quickest trip so far that keeps the return run (one that does beats one that doesn't at any cost).
             let mut quickest = RouteCost::INF;
-            for &i in &order {
+            let mut stop_at = order.len();
+            for (pos, &i) in order.iter().enumerate() {
                 let limit = if bounded { quickest.search_limit() } else { f64::INFINITY };
-                if bounded && floors[i] > reach.min(limit + TIE_S) {
+                if pos == stop_at || (bounded && floors[i] > reach.min(limit + TIE_S)) {
                     break;
                 }
                 // (up to the tie, and a hair over, since the search returns only trips under its bound)
@@ -395,6 +403,10 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
                 let Some(trip) = trip else { continue };
                 if trip.keeps_back {
                     quickest = quickest.min(trip.cost);
+                    // Zeroes come first, in line order alone (every place on some Exact loops).
+                    if bounded && !check && floors[i] > 0.0 && !trip.cost.past {
+                        stop_at = stop_at.min(pos + 1 + MORE_PLACES);
+                    }
                 }
                 found.push(trip);
             }
@@ -417,7 +429,7 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
     #[cfg(test)]
     let on_track = |last: f64| {
         use crate::track::net::{bound_mode, with_bound, Bound};
-        if bound_mode() == Bound::Check {
+        if check {
             let on = with_bound(Bound::On, || run_pass1(true, last));
             let off = with_bound(Bound::Off, || run_pass1(false, last));
             if net.hover.paused() {
@@ -440,7 +452,7 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
     #[cfg(not(test))]
     let on_track = |last: f64| run_pass1(true, last);
     #[cfg(test)]
-    if crate::track::net::bound_mode() == crate::track::net::Bound::Check && from.running && !places.is_empty() {
+    if check && from.running {
         let cand0 = with_via(d, places[0]);
         let view0 = from.see(net, &cand0);
         if view0.view != crate::track::net::View::AsBuilt {
@@ -490,4 +502,68 @@ fn price_vias(net: &Network, id: u32, d: &LineData, from: &EditFrom, places: &[V
         return far.map(pick);
     }
     best3.map(|b| ViaPick { place: b.2, runs: None })
+}
+
+#[test]
+fn t8217_unbuilt_spur_keeps_searching_after_a_shunt() {
+    use crate::track::net::{with_bound, Bound, Tracks, View};
+    use crate::track::tests::{edge_with, node, single};
+    use test_util::scenes::{piece_near, TEMPLATE_SINGLE};
+
+    let mut a = test_util::api_no_auto();
+    let [end, joint, switch, far] = [-4000.0, 1500.0, 3000.0, 9000.0].map(|x| node(&mut a.w, x, 0.0, 0));
+    for (u, v) in [(end, joint), (joint, switch), (switch, far)] {
+        single(&mut a.w, u, v, &[], 0).unwrap();
+    }
+    // Trains cannot turn at the far west end instead of shunting.
+    let tail = node(&mut a.w, -5000.0, 0.0, 0);
+    let approach = single(&mut a.w, tail, end, &[], 0).unwrap();
+    test_util::set_ways_here(&mut a, &[(approach, 0, 1)]);
+    // The detour must exceed both preliminary time limits for the cutoff to matter.
+    let spur = node(&mut a.w, 23500.0, 20000.0, 0);
+    let piece = edge_with(&mut a.w, switch, spur, &[(3500.0, 0.0)], 0, Tracks::new(1), false).unwrap();
+    let stop = |a: &mut TrackApi, x, name: &str| {
+        let e = piece_near(a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SINGLE, 0, x, -10.0), 0, "{}", a.issues());
+        a.last_stations()[0]
+    };
+    // Crossing the switch to visit the spur requires a shunt across the planned station.
+    // Only West to Mid stays west of the switch, but its detour has a higher estimate.
+    let mut stops = vec![];
+    for i in 0..10 {
+        stops.push(stop(&mut a, 4600.0 + 400.0 * i as f64, &format!("East {i}")));
+        stops.push(stop(&mut a, -3300.0 + 400.0 * i as f64, &format!("West {i}")));
+    }
+    let mid = stop(&mut a, 1000.0, "Mid");
+    stops.push(mid);
+    stops.push(stop(&mut a, 8600.0, "End"));
+    assert_eq!(a.construct(&[], &stops), 0, "{}", a.issues());
+    stop(&mut a, 2920.0, "Inside shunt");
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops[..2], 4, 2, 1, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    assert_eq!(a.set_stops(l, &stops), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let own = net.line_run_stops(l);
+    assert_eq!(own[0], stops);
+    assert!(!net.edge_built[piece as usize]);
+    let d = net.line_data(l).unwrap();
+    let spot = TrackSpot { piece, key: net.edge_recs[piece as usize].recs()[0].key, s: net.edge_len[piece as usize] as f32 * 0.5 };
+    let hops = (0..2).flat_map(|r| run_hop_cands(r, &own[r], None));
+    let places = via_places(&d, spot, hops, None, &[]);
+    let input = CycleInput::of(net, l, &with_via(&d, places[0]), View::Planned).unwrap();
+    let first = net.route_cycle(&input.runs()).expect("East to West via the spur");
+    assert!(first.past && !net.shunts(net.shunt_m(&input.runs), &input.runs[0], &first.runs[0]).is_empty());
+
+    let from = net.edit_from(l);
+    let [bounded, full] = [Bound::On, Bound::Off].map(|mode| with_bound(mode, || {
+        let pick = HopBounds::scoped(net, || price_vias(net, l, &d, &from, &places, false)).unwrap();
+        let p = pick.place;
+        let input = CycleInput::of(net, l, &with_via(&d, p), View::Planned).unwrap();
+        let runs = pick.runs.unwrap();
+        assert!(!net.cycle_past(&input.runs(), &runs));
+        assert!(net.shunts(net.shunt_m(&own), &own[p.run], &runs[p.run]).is_empty());
+        (p, own[p.run][p.hop], own[p.run][p.hop + 1])
+    }));
+    assert_eq!(bounded, full);
 }

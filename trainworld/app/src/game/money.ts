@@ -17,11 +17,12 @@ import { fleetKind, fleetStock } from "./fleets";
 import { ownsVehicles } from "./vehicle";
 import { fleetOf, setCarBuyCheck, setTrainBuyCheck, world } from "./world";
 import { zonesLoaded } from "./zones";
-import type { LineId, LineInput, LineStats, WorldView } from "./types";
+import type { LineId, LineInput, LineStats, StationInput, WorldView } from "./types";
 import { checkPatches, freshly, sameBuilt } from "./worldDiff";
 import { timed } from "./stepTimes";
 import { incomeFor, keptEqual, SNAP_CHECK, termsOf, useByStop, type Income, type MoneyTerms } from "./moneyRules";
 import { shownDay } from "./ui";
+import { edgesById, linesAtMap } from "./stops";
 import type { MoneyState, RegionNow } from "../workers/protocol";
 import type { DayLedger, HourLedger } from "../workers/saveFile";
 
@@ -75,15 +76,27 @@ const sameList = (a: readonly unknown[] | undefined, b: readonly unknown[] | und
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 };
-/** The same network as these figures read it: each line's id, number, stops, status and stop
- * positions, each station's place, whether it is built and whether it is a tram stop (`riderRate`). */
-function sameShape(a: WorldView, b: WorldView): boolean {
-  const la = a.save.lines, lb = b.save.lines, sa = a.save.stations, sb = b.save.stations;
-  if (la.length !== lb.length || sa.length !== sb.length) return false;
+type Shape = { w: WorldView; stations?: StationInput[] };
+function moneyStations(shape: Shape) {
+  const { w } = shape;
+  return shape.stations ??= w.save.stations.filter(s => {
+    if (s.built || linesAtMap(w).has(s.id)) return true;
+    // Even a planned station splits a Profit stretch on built track.
+    const n = w.nodes.get(s.num);
+    return n && (n.builtPorts > 0 || (n.anchor !== undefined && edgesById(w).get(n.anchor)?.built));
+  });
+}
+function sameStations(sa: StationInput[], sb: StationInput[]): boolean {
+  if (sa.length !== sb.length) return false;
   for (let i = 0; i < sa.length; i++) {
     const x = sa[i], y = sb[i];
     if (x.id !== y.id || x.lng !== y.lng || x.lat !== y.lat || x.built !== y.built || x.tram !== y.tram) return false;
   }
+  return true;
+}
+function sameShape(held: Shape, next: Shape): boolean {
+  const a = held.w, b = next.w, la = a.save.lines, lb = b.save.lines;
+  if (la.length !== lb.length) return false;
   for (let i = 0; i < la.length; i++) {
     const x = la[i], y = lb[i];
     if (x.id !== y.id || x.num !== y.num || !sameList(x.stops, y.stops)) return false;
@@ -93,7 +106,8 @@ function sameShape(a: WorldView, b: WorldView): boolean {
     if (p.status !== q.status || p.type !== q.type || !sameList(p.backRun, q.backRun) || !sameList(p.stopS[0], q.stopS[0]) || !sameList(p.stopS[1], q.stopS[1])) return false;
     if (p.bus !== q.bus && !sameBus(p.bus, q.bus)) return false;
   }
-  return true;
+  if (a.save.stations === b.save.stations && la === lb && a.nodes === b.nodes && a.edges === b.edges) return true;
+  return sameStations(moneyStations(held), moneyStations(next));
 }
 /** T-1464: a bus line's stops in the same places, built or not, the same road length; T-3892: a ferry line's boat
  * size too (its fare multiple); T-3907: on BRT or not (its upkeep); T-7662: the share of its road that is paid for; T-5565: its bus size (its running cost). */
@@ -102,13 +116,23 @@ function sameBus(a: LineStats["bus"], b: LineStats["bus"]): boolean {
   if (a.built !== b.built || a.roadM !== b.roadM || a.paidShare !== b.paidShare || a.buswayM !== b.buswayM || a.plannedBuswayM !== b.plannedBuswayM || a.stops.length !== b.stops.length || a.ferry?.boat !== b.ferry?.boat || a.size !== b.size || a.brt !== b.brt || a.townM !== b.townM || a.laneM !== b.laneM || a.newM !== b.newM) return false;
   return sameList(a.busways, b.busways) && a.stops.every((s, i) => s.id === b.stops[i].id && s.lng === b.stops[i].lng && s.lat === b.stops[i].lat);
 }
-let shaped: WorldView | null = null;
+let shaped: Shape | null = null;
+// "loaded" can arrive while the previous game's last world is still on screen.
+let before: WorldView | null | undefined;
+export function forgetMoneyWorld() {
+  before = world.peek();
+}
 /** `world` for the money, points and region figures: the last world while its network is the same
  * as they read it (`sameShape`), so the clock's states redo their sums only when that changes. */
 export const moneyWorld = computed<WorldView | null>(() => {
   const w = world.value;
-  if (!w || !shaped || !sameShape(shaped, w)) shaped = w;
-  return shaped;
+  if (!w) { shaped = null; return null; }
+  if (w === before) return shaped?.w ?? w;
+  if (w === shaped?.w && before === undefined) return w;
+  const next = { w };
+  if (before !== undefined || !shaped || w.version <= shaped.w.version || !sameShape(shaped, next)) shaped = next;
+  before = undefined;
+  return shaped.w;
 });
 
 let incomeMemo: { w: WorldView | null; t: MoneyTerms | null; zl: number; views: (DemandView | null)[]; out: Income[] } | null = null;

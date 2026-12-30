@@ -372,6 +372,18 @@ const trackColour = (saved.v ?? 1) < 10
 
 export const tab = signal<Tab>(saved.tab && TABS.includes(saved.tab) ? saved.tab : "lines");
 export const selection = signal<Selection>(null);
+
+export function playerPick(hit: Selection, cur = selection.peek()) {
+  selection.value = hit;
+  if (!hit || hit === cur) return;
+  if (cur?.kind === hit.kind) {
+    if (hit.kind === "busStop" && cur.kind === "busStop" && hit.stop === cur.stop) return;
+    if (hit.kind === "commuters" && cur.kind === "commuters" && hit.end === cur.end &&
+        hit.cells.length === cur.cells.length && hit.cells.every((v, i) => v === cur.cells[i])) return;
+    if (Object.entries(hit).every(([key, v]) => Reflect.get(cur, key) === v)) return;
+  }
+  displaySound?.();
+}
 export const troubleOpen = signal(false);
 
 /** T-2774: `?video=1`, the launch video's view (video.tsx). Its settings hold for that page only and
@@ -854,8 +866,33 @@ export const shownDayPhrase = computed(() => (superDay.value ? t("days.perSuper"
 /** "on a weekday", "on a day of Golden Week", "a day": the points hovers' ending. */
 export const shownDayOn = computed(() => (superDay.value ? t("days.onSuper", { when: superDay.value }) : DEMAND_DAY_ON[shownDay.value]));
 
-export function setDisplay<K extends keyof DisplaySettings>(k: K, v: DisplaySettings[K]) {
+let displaySound: (() => void) | undefined;
+export function setDisplaySound(play: () => void) { displaySound = play; }
+
+/** A drag applies each value immediately. The control ticks once on change. */
+export function previewDisplay<K extends keyof DisplaySettings>(k: K, v: DisplaySettings[K]) {
+  if (display.peek()[k] === v) return false;
   display.value = { ...display.value, [k]: v };
+  return true;
+}
+
+// preact/compat rewrites JSX onChange to input, which fires throughout a drag.
+function tickOnChange(input: HTMLInputElement | null) {
+  if (!input) return;
+  const tick = () => displaySound?.();
+  input.addEventListener("change", tick);
+  return () => input.removeEventListener("change", tick);
+}
+
+export function displayInput(preview: (input: HTMLInputElement) => void) {
+  return {
+    onInput: (e: { currentTarget: HTMLInputElement }) => preview(e.currentTarget),
+    ref: tickOnChange,
+  };
+}
+
+export function setDisplay<K extends keyof DisplaySettings>(k: K, v: DisplaySettings[K]) {
+  if (previewDisplay(k, v) && k !== "foldedSettings" && k !== "foldedRows") displaySound?.();
 }
 
 effect(() => {

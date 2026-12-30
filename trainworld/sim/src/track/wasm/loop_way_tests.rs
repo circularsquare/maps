@@ -31,7 +31,7 @@ fn t6668_old_ring_on_one_way_track_loads_broken() {
     let (mut a, n, e) = triangle();
     let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
     assert_eq!(a.set_train_counts(l, 4, 2, 2), 0, "{}", a.issues());
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     // Without the stored return, which runs against the one-way track, each load looks for one itself.
     a.w.net.line_back[l as usize] = None;
     let bytes = a.save();
@@ -71,7 +71,7 @@ fn t7553_a_04_loop_on_one_way_track_loads_one_way() {
     assert!(!two_way.line_one_way(l) && !two_way.line_broken(l));
     assert!(two_way.load_changes(&[l]).is_empty());
 
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     a.w.net.line_back[l as usize] = None;
     let (lap, trains) = (a.w.net.line_path(l).to_vec(), a.w.net.line_trains[l as usize]);
     let b = load(&a);
@@ -117,7 +117,7 @@ fn t6122_both_ways_ring_on_one_way_track_is_broken() {
     assert_eq!(a.set_train_counts(l, 2, 2, 2), 0, "{}", a.issues());
     let back_before = a.w.net.line_back[l as usize].clone();
     // AB one way: both-ways ring has no return lap -> broken with NoLapBack, setting and stored lap 1 kept
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     assert!(a.w.net.line_broken[l as usize] && !a.w.svc.lines[l as usize].running);
     assert_eq!(a.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
     assert!(!a.w.net.line_one_way[l as usize], "setting stays Both ways");
@@ -146,7 +146,7 @@ fn t6122_both_ways_ring_on_one_way_track_is_broken() {
     assert_eq!(a.issue_kinds(), "NoLapBack");
     assert!(a.w.net.line_one_way[l as usize] && a.line_one_way(l));
     // AB two-way again: still One way (nothing repairs her setting)
-    assert_eq!(a.set_edge_oneway(e[0], 0), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[0]), 0, "{}", a.issues());
     assert!(a.w.net.line_one_way[l as usize] && a.line_one_way(l) && one_lap(&a));
     assert_eq!(a.w.net.line_trains[l as usize], Some([3, 2, 1]));
 }
@@ -179,8 +179,8 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
     let east = |net: &crate::track::net::Network, e: u32, w: u8| (net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize]) == (w == 1);
     let way = |net: &crate::track::net::Network, e: u32, want_east: bool| if east(net, e, 1) == want_east { 1u8 } else { 2 };
     let (w_a, w_b) = (way(net, legs[0], true), way(net, legs[1], false));
-    assert_eq!(a.set_edge_oneway(legs[0], w_a), 0, "{}", a.issues());
-    assert_eq!(a.set_edge_oneway(legs[1], w_b), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[legs[0]], &[w_a]), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[legs[1]], &[w_b]), 0, "{}", a.issues());
     let mut st = vec![];
     for (x, y) in [(1000.0, 0.0), (5000.0, 0.0), (3000.0, 3000.0), (3000.0, -75.0)] {
         let n = &a.w.net;
@@ -233,7 +233,7 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
     assert!(termini(&a).is_empty(), "{:?}", termini(&a));
     assert_eq!(a.remove_line(k), 0, "{}", a.issues());
     let w_b2 = way(&a.w.net, legs[1], true);
-    assert_eq!(a.set_edge_oneway(legs[1], w_b2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[legs[1]], &[w_b2]), 0, "{}", a.issues());
     assert!(a.w.net.line_broken[l as usize] && !a.w.net.line_one_way[l as usize], "both legs east: broken, setting stays both ways");
     assert_eq!(a.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
     a_loops_ways_start_at_one_station();
@@ -304,10 +304,10 @@ fn t6122_broken_ring_mends_when_track_allows() {
     };
     assert!(!a.w.svc.lines[l as usize].one_way && !one_lap(&a), "starts running two laps");
     assert_eq!(back_nodes(&a, l), vec![n[0], n[2], n[1], n[0]]);
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     assert!(a.w.net.line_broken[l as usize] && !a.w.svc.lines[l as usize].running, "one-way track breaks it");
     assert_eq!(a.w.net.check_line(l), Err(crate::track::net::Issue::NoLapBack { line: l }));
-    assert_eq!(a.set_edge_oneway(e[0], 0), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[0]), 0, "{}", a.issues());
     let impact = a.edit_impact();
     let mended = impact.chunks_exact(3).any(|c| c[0] as u32 == l && c[1] as u8 == crate::track::world::Impact::Mended as u8);
     assert!(mended, "two-way again mends the broken ring: {impact:?}");
@@ -320,7 +320,7 @@ fn t6122_broken_ring_mends_when_track_allows() {
 #[test]
 fn t6122_loop_closed_on_one_way_track_is_set_one_way() {
     let (mut a, n, e) = triangle();
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[n[0], n[1]], 4, 2, 2, 0, 0, "L".into()), 0, "{}", a.issues());
     let tiers = a.loop_tiers(l);

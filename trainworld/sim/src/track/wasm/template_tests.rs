@@ -125,7 +125,8 @@ fn t6619_side_station_passing_tracks() {
     let (e, mid) = net.anchor_of(s.mid).unwrap();
     let (lanes, _) = net.lanes_around(e, mid, len as f64);
     assert_eq!(lanes.iter().map(|l| l.piece).collect::<Vec<_>>(), [e, e, e, e, f]);
-    assert!(!a.can_join_island(s.mid, south));
+    let nodes = |n| net.station_nodes(net.station_of(n).unwrap());
+    assert!(a.join_island_pairs(nodes(s.mid), nodes(south)).is_empty());
 }
 
 /// T-5413: a wide double's spacing does not reach an unrelated single 15 m off its outer track: two stations' tracks, not one.
@@ -157,7 +158,7 @@ fn t5413_deleted_inner_tracks_clamp_lane_gap() {
     let mut a = api();
     let e = route(&mut a, 8);
     for _ in 0..6 {
-        assert_eq!(a.delete_tracks(&[e], &[1]), 0, "{}", a.issues());
+        assert_eq!(a.delete_station_track(&[e], &[1], &[], u32::MAX), 0, "{}", a.issues());
     }
     let e = (0..a.w.net.edge_count() as u32).find(|&g| a.w.net.edge_ok(g)).unwrap();
     let net = &a.w.net;

@@ -1194,6 +1194,95 @@ const clockAt = await import("../game/clock");
   assert(!mapBlank.peek(), "a second game shows from its state too");
 }
 
+// docs/ui-panels.md "Time left and bars" (T-8380)
+{
+  const { newTally, notePiece, notePlan, noteRests, planOf } = await import("../game/loadLeft");
+  const { h } = page(false);
+  h.solver.dispatch(network(), 0);
+  const bars = tripsBars(h), client = h as unknown as DemandClient, s = h.cur!;
+  const a = { c: 0, id: zone, ev: false, q: 0 }, b = { ...a, id: "b", c: 1 };
+  const plan = planOf([a, b], new Map());
+  let sizes = { cities: new Map([[zone, 10000], ["b", 20000]]), groups: [{ ms: 0, cities: [zone, "b"] }], share: [1], zones: 2, stops: 2 };
+  const t = newTally();
+  s.tally = t;
+  s.sentAt = 0;
+  notePlan(t, 0, plan, 0);
+  const left = (now: number, to = ROUNDS, only = false) => bars["left"](s, sizes, to, now, only);
+  const exact = (now: number, why: string, to = ROUNDS, only = false) =>
+    assert(left(now, to, only) === wholeLeft(client, s, sizes, to, now, only), why);
+  const initial = left(0);
+  notePiece(t, 0, a, 0, 80, 80);
+  assert(left(100) === initial - 100, "time passes while a finished piece waits");
+  exact(200, "a different target has its own sum", 0);
+  assert(left(499) === initial - 499, "another target did not replace the sum");
+  exact(500, "a finished piece counts after half a second");
+  const beforeRest = left(500);
+  noteRests(t, 1, 0, -1, [b]);
+  assert(left(600) === beforeRest - 100, "a rest waits too");
+  exact(1000, "a rest counts after half a second");
+  s.tally = newTally();
+  notePlan(s.tally, 0, plan, 0);
+  exact(1010, "new tally with the same plan");
+  sizes = { ...sizes, cities: new Map([[zone, 30000], ["b", 20000]]) };
+  exact(1020, "new network sizes");
+  notePlan(s.tally, 0, planOf([a], new Map()), 0);
+  exact(1030, "replacement plan");
+  notePlan(s.tally, 1, planOf([b], new Map()), 0);
+  h.computeN = 2;
+  exact(1040, "another worker");
+  s.tally.plans = [];
+  exact(1050, "plans cleared");
+  const owner = [0];
+  Object.assign(h, { holding: { solver: (id: string) => id === zone ? owner : [0] } });
+  owner[0] = 1;
+  exact(1060, "a changed deal before plans arrive");
+  h.computeN = 1;
+  notePlan(s.tally, 0, planOf([a, b], new Map(), 0), 0);
+  s.ahead = { cities: [zone], key: zone };
+  const ahead = { byRound: [], published: -1, roundAt: [1060] };
+  s.got.clusterRes = new Map([[zone, ahead]]);
+  exact(1070, "all groups");
+  exact(1070, "only the group ahead", ROUNDS, true);
+  ahead.published = 0;
+  exact(1080, "a pass ahead published", ROUNDS, true);
+  ahead.roundAt[0] = 1080;
+  exact(1090, "changed pass time", ROUNDS, true);
+  exact(1100, "all groups after the pass ahead");
+  s.published = 0;
+  exact(1110, "a whole pass published");
+  const speed = localStorage.getItem;
+  try {
+    const prior = left(1110);
+    localStorage.getItem = () => "2";
+    assert(left(1111) === prior - 1, "a new starting speed waits for the next sum");
+    exact(1610, "the next sum reads the starting speed");
+  } finally { localStorage.getItem = speed; }
+}
+
+// docs/ui-panels.md "Time left and bars" (T-8380). Panning can add a city before the current solve finishes.
+{
+  const { newTally, notePlan, planOf } = await import("../game/loadLeft");
+  const { h } = page(false);
+  h.solver.dispatch(network(), 0);
+  const bars = tripsBars(h), s = h.cur!, fetching = CITIES[1].id;
+  const client = h as unknown as DemandClient;
+  s.cities = [zone];
+  s.tally = newTally();
+  notePlan(s.tally, 0, planOf([{ c: 0, id: zone, ev: false, q: 0 }], new Map()), 0);
+  client.packs.opened.add(zone);
+  client.packs.fetching.add(fetching);
+  client.packs.solveNeed = () => new Set([zone, fetching]);
+  Object.assign(h.levels, { releveling: new Set() });
+  const sums = new Set();
+  for (let now = 8000; now < 9000; now += 100) {
+    bars.zoneProgress(now);
+    assert(bars.zoneWaits.has(fetching) && bars["sums"].size === 1, "the new city's wait leaves the running solve's sum intact");
+    for (const sum of bars["sums"].values()) sums.add(sum);
+  }
+  assert(sums.size === 2, "the running solve sums twice in ten ticks while another city loads");
+  bars.endTrips();
+}
+
 // docs/ui-panels.md "Status and busy tags" (T-8327). A final can arrive before the
 // packs for the next calculation, or the clock that advances the tag can stop entirely.
 {

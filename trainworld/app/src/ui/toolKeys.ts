@@ -4,7 +4,7 @@ import type { JSX } from "preact";
 import { BASE_LEVELS, type Level } from "../game/types";
 import { closeNetworkView, deleteMode, display, inClickOrder, isBuildTool, selectScope, tool, type Tab, type Tool } from "../game/ui";
 import { live } from "../map/live";
-import { Icon } from "./widgets";
+import { Icon, tickIf } from "./widgets";
 import { t, type MessageKey } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
 
@@ -73,5 +73,6 @@ export function pickTool(v: Tool) {
       tool.value = v;
       if (isBuildTool(v)) closeNetworkView();
     }
+    tickIf(tool.peek() !== cur);
   });
 }

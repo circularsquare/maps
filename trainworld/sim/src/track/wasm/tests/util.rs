@@ -1123,3 +1123,8 @@ pub(crate) fn hover_is_click(
     }
     rows
 }
+
+/// The slot of piece `e`'s track running `way`.
+pub(crate) fn slot(a: &TrackApi, e: u32, way: u8) -> u8 {
+    a.w.net.slot_ways(e).iter().position(|&w| w == way).unwrap() as u8
+}

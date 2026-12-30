@@ -200,7 +200,17 @@ impl IntercityApi {
     /// T-4753: the open 6 km zone of market place `place` whose position is nearest (x, y), market metres, and within
     /// `max_m`: its global id, then its distance; empty when none.
     pub fn zone_near(&self, place: u32, x: f64, y: f64, max_m: f64) -> Vec<f64> {
-        let best = self.m.zones.iter().filter(|z| z.place == place as usize).map(|z| (z.gid, ((z.x as f64 - x).powi(2) + (z.y as f64 - y).powi(2)).sqrt())).filter(|&(_, d)| d <= max_m).min_by(|a, b| a.1.total_cmp(&b.1));
+        let point = self.m.out_frame.map(|f| {
+            let (lon, lat) = f.to_lonlat(x, y);
+            unit(lon, lat)
+        });
+        let best = self.m.zones.iter().filter(|z| z.place == place as usize).map(|z| {
+            let d = match point {
+                Some(u) => chord_km(&u, &z.u) * 1000.,
+                None => ((z.x as f64 - x).powi(2) + (z.y as f64 - y).powi(2)).sqrt(),
+            };
+            (z.gid, d)
+        }).filter(|&(_, d)| d <= max_m).min_by(|a, b| a.1.total_cmp(&b.1));
         best.map_or(vec![], |(g, d)| vec![g as f64, d])
     }
     /// T-377: the network with stations as longitude and latitude (a world composition): put in
@@ -215,22 +225,12 @@ impl IntercityApi {
     pub fn set_network_ll_beside(&mut self, part: &IntercityApi, st_ll: &[f64], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], net_in: NetIn) -> Result<f64, String> {
         self.set_network_ll_in(st_ll, line_n, stops, times, tph, cars, net_in, Some(part))
     }
-    /// Longitude and latitude pairs as x, y in the market's plane (a closed world's are that already).
-    fn plane(&self, ll: &[f64]) -> Vec<f32> {
-        match &self.m.anchor {
-            Some(a) => ll.chunks_exact(2).flat_map(|p| {
-                let (x, y) = a.from_lonlat(p[0], p[1]);
-                [x as f32, y as f32]
-            }).collect(),
-            None => ll.iter().map(|&v| v as f32).collect(),
-        }
-    }
     #[allow(clippy::too_many_arguments)]
     fn set_network_ll_in(&mut self, st_ll: &[f64], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], net_in: NetIn, part: Option<&IntercityApi>) -> Result<f64, String> {
         if st_ll.len() % 2 != 0 || st_ll.iter().any(|v| !v.is_finite()) {
             return Err("intercity station positions".into());
         }
-        let (xy, bus_pts) = (self.plane(st_ll), self.plane(&net_in.bus_pts));
+        let (xy, bus_pts) = (project(self.m.anchor, st_ll), project(self.m.anchor, &net_in.bus_pts));
         self.set_network_in(&xy, line_n, stops, times, tph, cars, net_in, bus_pts, part)
     }
     /// Drops the periods, solved at other fares, when `changed` (`FareInputs`' setters).
@@ -298,22 +298,6 @@ impl IntercityApi {
     }
     pub fn solve(&mut self, q: usize) -> bool {
         self.solve_at(q, None)
-    }
-    /// Global zone ids. A closed zone still belongs to a known place.
-    pub fn travel_walkable(&self, origins: &[u32], pin: u32) -> Vec<u8> {
-        let m = &self.m;
-        let road = |gid: u32| m.gid_place.get(gid as usize).and_then(|&i| m.places.get(i as usize)).map(|p| p.road);
-        let Some(to) = road(pin) else { return vec![] };
-        let mut out = Vec::with_capacity(origins.len());
-        for &gid in origins {
-            let Some(from) = road(gid) else { return vec![] };
-            let walk = match m.comp_of_gid[gid as usize] {
-                u32::MAX => same_land(from, to),
-                h => !m.everyday_apart(h, pin),
-            };
-            out.push(walk as u8);
-        }
-        out
     }
     /// T-1735: period `q` solved in one pass at the crowding the loads `total` give (as
     /// `crowd_with_external` takes them), for a window's pairs solved beside a market frozen at its
@@ -755,18 +739,4 @@ impl IntercityApi {
     pub fn same_market(&self, other: &IntercityApi) -> bool {
         Rc::ptr_eq(&self.m, &other.m)
     }
-}
-
-// docs/ui-demand-views.md "Travel time to here"
-#[test]
-fn travel_walkable_uses_the_place_for_closed_zones() {
-    use super::tests::{composition, rows_json, world_packs};
-    let packs = world_packs();
-    let rows = rows_json(&packs);
-    let api = IntercityApi::new(&composition(&packs[..1], Some(&rows))).unwrap();
-    let gid = |i: usize| api.m.places[i].off;
-    assert_eq!(api.travel_walkable(&[gid(0), gid(1), gid(3)], gid(0)), [1, 1, 0]);
-    assert_eq!(api.travel_walkable(&[gid(0)], gid(3)), [0]);
-    assert!(api.travel_walkable(&[u32::MAX], gid(0)).is_empty());
-    assert!(api.travel_walkable(&[gid(0)], u32::MAX).is_empty());
 }

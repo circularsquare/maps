@@ -1,5 +1,7 @@
 # T-8339: no freeze when the map stops with a build tool out
 
+**Call made mid-build, 12-30 00:04 (orchestrator, to t8339):** Neon's review passes the code but for one point: terrainTint.ts calls checkPatches() without import.meta.env.DEV, so the comparison (and up to 16 MB of kept pixels) is in a player's build. Gate it with import.meta.env.DEV && checkPatches(), as clockClient.ts does, and see that the whole verifier falls away with it. If you find it is one line, also repaint when the map is resized without a move (map 'resize'); if it is more, leave it and say so. Then the typecheck, terrainPaint.test.ts and gates, no new game run, and report.
+
 **Calls after the check (orchestrator, 12-29; notes/T-8339-check.md, PASS WITH FIXES). They come before the text below:**
 - Built after T-3418's landing 2 is on master. Its shared helpers for the image's box and drawing (`rasterBox`, `mapRaster`, `updateImage`) stay the one copy: move or reuse them, don't write `wanted` again. Read master's terrainTint.ts first.
 - Hiding the wash keeps the image (visibility only), so putting the tool away and taking it out again paints nothing.

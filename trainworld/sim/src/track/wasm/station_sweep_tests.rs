@@ -102,8 +102,8 @@ fn t5787_station_stays_where_clicked_near_a_joint() {
             .unwrap();
         // T-6551: removing the non-platform track (slot 1) on one side keeps the platform track (slot 0) joined 1-to-1
         // in line across the joint, so it cleanly succeeds; removing slot 1 on the west side too leaves no zero-length edge.
-        assert_eq!(a.delete_tracks(&[anchor_edge], &[1]), 0, "{}", a.issues());
-        assert_eq!(a.delete_tracks(&[west_edge], &[1]), 0, "{}", a.issues());
+        assert_eq!(a.delete_station_track(&[anchor_edge], &[1], &[], u32::MAX), 0, "{}", a.issues());
+        assert_eq!(a.delete_station_track(&[west_edge], &[1], &[], u32::MAX), 0, "{}", a.issues());
         assert!(a.w.net.edge_len.iter().enumerate().all(|(i, &l)| !a.w.net.edge_ok(i as u32) || l > 0.01), "no zero-length edge");
         let l = (0..a.w.net.line_count() as u32).find(|&i| a.w.net.line_ok(i)).unwrap();
         let ld = a.w.net.line_data(l).unwrap();

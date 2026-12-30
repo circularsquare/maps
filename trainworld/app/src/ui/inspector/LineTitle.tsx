@@ -31,7 +31,7 @@ function useLiveColour(l: LineInput | undefined, setPreview: (hex: string | null
     s.hex = null;
     s.busy = true;
     s.last = performance.now();
-    void edit({ op: "lineLook", line: l.num, colour: hex }, true).then(() => {
+    void edit({ op: "lineLook", line: l.num, colour: hex }, true, true).then(() => {
       s.busy = false;
       s.gap = Math.max(200, 6 * (performance.now() - s.last)); // a slow machine follows less often, so edits take a fraction of its time
     });

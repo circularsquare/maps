@@ -271,6 +271,15 @@ row's `hx`, as `tx` is one number a place.
 **The market's distances are on the ground** (T-128). Each zone centre goes through its pack's
 frame to the unit sphere and zone pairs are measured by great circle (`zone_km`; the same as
 `track::frame::great_circle`); far places by their centres'. The decay and the drive time follow.
+The nearest zone to a click uses the same great-circle distance after converting the click
+from the market's output frame. For station merges, walks and line lengths, the first open
+place supplies the coordinate origin. East-west distances take the short way across 180 degrees
+and use the cosine of the pair's mean latitude in place of the origin's. North-south metres
+need no correction. Local trips keep the pack's own metres.
+
+For access, each zone uses the copy of a station nearest its central meridian. A bus
+stretch starts in that same frame. Each following point uses the longitude nearest
+the previous point, so a route on the opposite side of the world stays there.
 An old single pack (`sites` with a market column, the tests' fixtures) opens as a
 closed world over its own zones with the ground curve alone.
 

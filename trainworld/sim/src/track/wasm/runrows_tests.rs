@@ -176,7 +176,7 @@ fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
     }
     assert_eq!((ways.len(), node), (on_loop.len(), s.junction), "round the loop: {ways:?}");
     for &(e, way) in &ways {
-        assert_eq!(a.set_edge_oneway(e, way), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[e], &[way]), 0, "{}", a.issues());
     }
     // a stop in the middle of the arc's second half, past K
     let lp = piece_near(&a, jx + 1900.0, -500.0);
@@ -217,7 +217,7 @@ fn t4811_a_ring_of_one_way_track_sends_both_halves() {
     let mut a = api();
     a.w = w;
     for &x in &e {
-        assert_eq!(a.set_edge_oneway(x, 1), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[x], &[1]), 0, "{}", a.issues());
     }
     for &x in &e[..2] {
         let (px, py) = mid_of(&a, x);
@@ -490,7 +490,7 @@ fn t6477_runs_on_sends_no_walk() {
     let mut a = api();
     a.w = w;
     for &x in &e {
-        assert_eq!(a.set_edge_oneway(x, 1), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[x], &[1]), 0, "{}", a.issues());
     }
     for &x in &e[..2] {
         let (px, py) = mid_of(&a, x);

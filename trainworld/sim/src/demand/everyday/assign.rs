@@ -334,7 +334,7 @@ fn stop_fares_on_fans_sailings() {
         fans.add_rides(&g, &rides, &mut work);
         let mut other = LaneLoads::zero(4, 6);
         add_fan_rides(&g, fc, &rides, &mut other);
-        assert!((fc.cost[2] - (2.5 + 60. * FAN_RIDE_W + first + last + change)).abs() < 0.001, "{}", fc.cost[2]);
+        assert!((fc.cost[2] - (2.5 + 60. * 0.1 + first + last + change)).abs() < 0.001, "{}", fc.cost[2]);
         for paid in [work.rn_fare_x, other.rn_fare_x] {
             assert_eq!(paid.iter().sum::<f32>(), change);
         }

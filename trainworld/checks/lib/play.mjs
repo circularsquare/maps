@@ -176,6 +176,7 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
   const g = actions(d);
   if (save) {
     let started;
+    const before = await page.evaluate(STATE.opened);
     if (saveVia === 'post') {
       started = await importSave(page, await readFile(save));
     } else {
@@ -183,7 +184,7 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
       started = await page.evaluate(() => performance.now());
       await d.control({ name: 'Open a file' }, { file: save });
     }
-    await page.waitForFunction(STATE.fileReady, { started, post: saveVia === 'post' }, { timeout: READY_MS });
+    await page.waitForFunction(STATE.fileReady, { started, post: saveVia === 'post', before }, { timeout: READY_MS });
   }
   // T-6096: watch shown red invariant banners through SEE.invariants, printing each once when it appears and failing at close
   const seenInvariants = [];

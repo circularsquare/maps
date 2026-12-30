@@ -122,12 +122,12 @@ impl Edit {
         let Layout { api, piece, station, stretch } = layout;
         match self {
             Add(side) => api.add_track(&[*piece], *side),
-            Delete(slots) => api.delete_tracks(&vec![*piece; slots.len()], slots),
+            Delete(slots) => api.delete_station_track(&vec![*piece; slots.len()], slots, &[], u32::MAX),
             DeleteAll(slots) => {
                 let edges: Vec<_> = stretch.iter().flat_map(|&e| slots.iter().map(move |_| e)).collect();
-                api.delete_tracks(&edges, &slots.repeat(stretch.len()))
+                api.delete_station_track(&edges, &slots.repeat(stretch.len()), &[], u32::MAX)
             }
-            DeleteSouth => api.delete_tracks(&[stretch[1]], &[8]),
+            DeleteSouth => api.delete_station_track(&[stretch[1]], &[8], &[], u32::MAX),
             Station(slots, part) => api.delete_station_track(&vec![*piece; slots.len()], slots,
                 &vec![*part; slots.len()], *station),
             Whole(slot) => api.delete_station_track(&[*piece], &[*slot], &[u32::MAX], u32::MAX),
@@ -667,7 +667,7 @@ fn t8186_a_ramp_beside_a_junction_clears_what_it_crosses() {
                 // The unchecked length change bypasses the API's price updates.
                 a.reset_kept();
             } else {
-                a.set_water(100.0, -50.0, -50.0, 1, 1, &[0, 2], &[0, 1]);
+                a.append_water(200.0, -100.0, -100.0, 1, 1, &[0, 2], &[0, 1], 0.0, 0.0, 1.0, 1.0);
             }
             if built {
                 let issues = a.w.net.validate(&[e], station.as_slice(), &[]);
@@ -723,7 +723,7 @@ fn t8186_a_ramp_beside_a_junction_clears_what_it_crosses() {
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &scene.stations, 4, 2, 1, 0, 0, "AB".into()), 0, "{}", a.issue_kinds());
     let e = piece_near(&a, 1500.0, 0.0);
-    assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_edges_oneway(&[e], &[1]), 0, "{}", a.issue_kinds());
     assert!(a.line_broken(line) && !a.w.net.line_path(line).is_empty());
     assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
     assert_eq!(a.w.net.built_tracks(e), 1);
@@ -1023,7 +1023,7 @@ fn t8192_edits_lay_ramps_clear() {
     // would cross the river on the ground.
     for (others, ramp) in [(&[410.0, 600.0][..], [209.0, 409.0]), (&[540.0], [211.0, 411.0])] {
         let mut a = new();
-        a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 425.0 && x < 450.0));
+        a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 425.0 && x < 575.0));
         a.w.reload();
         for &x in others {
             across(&mut a, x, -1.0);
@@ -1081,11 +1081,11 @@ fn t8192_edits_lay_ramps_clear() {
         row(format!("a drawn branch to {level}"), &a, code, e, &[[180.0, 380.0]], 0);
     }
 
-    // A bridge over water from 500 to 600 m, other track a level up `off` m short of the shore.
+    // A bridge over water from 500 to 625 m, other track a level up `off` m short of the shore.
     for (off, ramp) in [(20.0, [279.0, 479.0]), (60.0, [239.0, 439.0]), (110.0, [189.0, 389.0]), (150.0, [366.0, 486.0])] {
         let mut a = new();
         across(&mut a, 500.0 - off, 1.0);
-        a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 500.0 && x < 600.0));
+        a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 500.0 && x < 625.0));
         a.w.reload();
         let ends = ends(free(0.0, 0.0), free(1200.0, 0.0));
         let shown = a.preview_route(&ends, &[], 2, false);
@@ -1094,17 +1094,17 @@ fn t8192_edits_lay_ramps_clear() {
         let raised: Vec<f64> = shown[13..].chunks_exact(3).filter(|p| p[2] > LEVEL_H - 1e-6).map(|p| p[0].round()).collect();
         let code = a.add_route(&ends, &[], 2, false);
         let e = a.route_pieces[0];
-        let far = if off == 150.0 { [615.0, 735.0] } else { [615.0, 815.0] };
+        let far = if off == 150.0 { [640.0, 760.0] } else { [640.0, 840.0] };
         row(format!("a bridge, other track {off} m off"), &a, code, e, &[ramp, far], usize::from(off != 150.0));
         assert_eq!([raised[0], raised[raised.len() - 1]], [ramp[1], far[0]], "the preview's bridge, {off} m off");
     }
 
     // Two rivers, other track a level up 20 m short of the first: every ramp keeps its 200 m, also those with nothing in
     // the way, and between rivers with no room for two of them the track stays up.
-    for (second, ramps) in [(1500.0, vec![[279.0, 479.0], [615.0, 815.0], [1286.0, 1486.0], [1615.0, 1815.0]]), (930.0, vec![[279.0, 479.0], [1040.0, 1240.0]])] {
+    for (second, ramps) in [(1525.0, vec![[279.0, 479.0], [640.0, 840.0], [1311.0, 1511.0], [1665.0, 1865.0]]), (955.0, vec![[279.0, 479.0], [1090.0, 1290.0]])] {
         let mut a = new();
         across(&mut a, 480.0, 1.0);
-        a.w.net.set_water_mask(Box::new(move |x: f64, _y: f64| x > 500.0 && x < 600.0 || x > second && x < second + 100.0));
+        a.w.net.set_water_mask(Box::new(move |x: f64, _y: f64| x > 500.0 && x < 625.0 || x > second && x < second + 125.0));
         a.w.reload();
         let code = a.add_route(&ends(free(0.0, 0.0), free(2400.0, 0.0)), &[], 2, false);
         let e = a.route_pieces[0];
@@ -1114,26 +1114,26 @@ fn t8192_edits_lay_ramps_clear() {
     // Shorter ramps where they cross less on one level: a second track lies under the far 200 m ramp, past the 120 m one.
     let mut a = new();
     across(&mut a, 480.0, 1.0);
-    across(&mut a, 780.0, 1.0);
-    a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 500.0 && x < 600.0));
+    across(&mut a, 805.0, 1.0);
+    a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 500.0 && x < 625.0));
     a.w.reload();
     let ends = ends(free(0.0, 0.0), free(2400.0, 0.0));
     a.preview_route(&ends, &[], 2, false);
     let labels: Vec<f64> = a.preview_ramp_labels().chunks_exact(3).map(|l| l[0].round()).collect();
     let code = a.add_route(&ends, &[], 2, false);
     let e = a.route_pieces[0];
-    row("shorter for fewer on one level".into(), &a, code, e, &[[319.0, 479.0], [615.0, 775.0]], 1);
-    assert_eq!(labels, [399.0, 695.0], "the hover's speed labels, in the middle of the ramps");
+    row("shorter for fewer on one level".into(), &a, code, e, &[[319.0, 479.0], [640.0, 800.0]], 1);
+    assert_eq!(labels, [399.0, 720.0], "the hover's speed labels, in the middle of the ramps");
 
     // Between close rivers too, where the shorter ones go down under track that the longer ones would stay up to meet.
     let mut a = new();
     across(&mut a, 480.0, 1.0);
-    across(&mut a, 765.0, 1.0);
-    a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 500.0 && x < 600.0 || x > 930.0 && x < 1030.0));
+    across(&mut a, 790.0, 1.0);
+    a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 500.0 && x < 625.0 || x > 955.0 && x < 1080.0));
     a.w.reload();
     let code = a.add_route(&ends, &[], 2, false);
     let e = a.route_pieces[0];
-    row("down between close rivers".into(), &a, code, e, &[[359.0, 479.0], [615.0, 735.0], [791.0, 911.0], [1040.0, 1160.0]], 1);
+    row("down between close rivers".into(), &a, code, e, &[[359.0, 479.0], [640.0, 760.0], [816.0, 936.0], [1090.0, 1210.0]], 1);
 
     // A ramp the edit doesn't lay stays, and the edit is refused for it.
     let mut a = new();
@@ -1365,7 +1365,7 @@ fn t7883_what_a_cable_refuses() {
     let rail = |from: [f64; 5], to: [f64; 5]| -> Try { Box::new(move |a| draw(a, TrackKind::Regular, from, to, 2)) };
     let refused: Vec<(&str, Try, Why)> = vec![
         ("a third track", Box::new(|a| a.add_track(&[e], 1)), Box::new(|i| matches!(i, Issue::AddTrack { .. }))),
-        ("one track taken away", Box::new(|a| a.delete_tracks(&[e], &[0])), Box::new(is_pair)),
+        ("one track taken away", Box::new(|a| a.delete_station_track(&[e], &[0], &[], u32::MAX)), Box::new(is_pair)),
         ("one track drawn", cable(at(0.0, 3000.0, 1.0), at(1000.0, 3000.0, 1.0), 1), Box::new(is_pair)),
         ("both tracks one way", Box::new(|a| a.set_tracks_way(&[e], &[0], &[1])), Box::new(is_pair)),
         ("a track both ways", Box::new(|a| a.set_tracks_way(&[e], &[0], &[3])), Box::new(is_pair)),

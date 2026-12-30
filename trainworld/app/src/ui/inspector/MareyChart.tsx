@@ -23,7 +23,7 @@ import type { NetworkBuffers } from "../../map/networkTypes";
 import { queryClock } from "../../workers/clockClient";
 import { useClockQuery, useFirstAsk, useLatestAnswer } from "../useClockQuery";
 import { clipPath, gradePasses, sharedStretches, type Pass, type Shared } from "./mareyShare";
-import { lineTrips, type LineTrip } from "./lineTrips";
+import { lineTrips, sameDepartures, type LineTrip } from "./lineTrips";
 import { metaAt, pathLength, phaseCount, phaseFirst, PROFILE_VARS, profileRun, SLOTS, tripSeconds } from "../../map/profiles";
 import { profileS } from "../../map/networkEval";
 import { timeAt } from "../../map/trainGuard";
@@ -179,6 +179,11 @@ const placedPath = (r: Run, k: number, x0: number) => {
   return out;
 };
 
+export interface DailyMove {
+  drop(): void;
+  tip(live: () => boolean): Promise<string>;
+}
+
 /** The chart of line `l`, `width` px wide, under a timetable (T-3469). `win`: the trips asked for, game s
  * (the table's day); `view`: the time at the plot's left edge, game s, and the scale, px a game second,
  * both the table's. `plotH` sets the height of its stops' span (else by its stop count), and
@@ -190,7 +195,8 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   l: LineInput; st: LineStats; links: Links | null; width: number; plotH?: number; group?: ReadonlySet<number>;
   win: { t0: number; t1: number }; view: { t0: number; k: number }; dir?: number; hot: string | null; onHot: (k: string | null) => void;
   picked?: string | null; onPick?: (k: string | null) => void;
-  exact?: boolean; adding?: boolean; onAddAt?: (gameSec: number) => void; onDragMove?: (run: number, dep: number, newDep: number) => void;
+  exact?: boolean; adding?: boolean; onAddAt?: (gameSec: number) => void;
+  onDragMove?: (run: number, dep: number, newDep: number) => DailyMove;
   weekendAt?: (gameSec: number) => boolean;
 }) {
   const r0 = DEBUG ? performance.now() : 0;
@@ -402,8 +408,27 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   const runOf = (key: string | null) => (key === null ? null : (drawn?.runs.find((r) => r.key === key) ?? otherDrawn?.runs.find((r) => r.key === key) ?? null));
   // T-5116: dragging an own train horizontally in Exact mode previews and moves it in 15 s steps
   const [dragState, setDragState] = useState<{ key: string; to: number; r: Run } | null>(null);
-  const dragRef = useRef<{ id: number; key: string; run: number; dep: number; at: number; startX: number; to: number; r: Run; moved: boolean } | null>(null);
+  const dragRef = useRef<{ id: number; key: string; run: number; dep: number; at: number; startX: number; to: number; r: Run; moved: boolean; drop?: () => void; trips: Trip[] } | null>(null);
   const justDragged = useRef(false);
+  const endDrag = (cv: HTMLCanvasElement | null) => {
+    const d = dragRef.current;
+    if (!d) return;
+    dragRef.current = null;
+    setDragState(null);
+    justDragged.current = d.moved;
+    if (d.moved) {
+      cv?.removeAttribute("data-tip-drag");
+      cv?.setAttribute("data-tip", "");
+    }
+  };
+  useLayoutEffect(() => {
+    const cv = canvas.current;
+    return () => endDrag(cv);
+  }, [l.num, exact, !!st.daily, weekendAt]);
+  useLayoutEffect(() => {
+    const d = dragRef.current;
+    if (d && answer && !sameDepartures(d.trips, answer.trips)) endDrag(canvas.current);
+  }, [answer]);
   const lit = runOf(dragState?.key ?? hot), sel = runOf(picked);
   const view0 = view.t0;
   /** where trains are on single track at once: a train being dragged by where it is now */
@@ -544,13 +569,13 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     return { key, tip, run, px };
   };
   const onDown = (e: PointerEvent) => {
-    if (!exact || adding || !onDragMove || e.button !== 0) return;
+    if (!exact || !st.daily || adding || !onDragMove || e.button !== 0) return;
     const { run } = hitAt(e);
     if (!run || run.colour || run.run === undefined || run.dep === undefined) return;
     e.stopPropagation();
     const cv = canvas.current;
     cv?.setPointerCapture(e.pointerId);
-    const d = { id: e.pointerId, key: run.key, run: run.run, dep: run.dep, at: run.at ?? run.dep, startX: e.clientX, to: run.dep, r: run, moved: false };
+    const d = { id: e.pointerId, key: run.key, run: run.run, dep: run.dep, at: run.at ?? run.dep, startX: e.clientX, to: run.dep, r: run, moved: false, trips: answer!.trips };
     dragRef.current = d;
     setDragState({ key: d.key, to: d.to, r: run });
   };
@@ -565,11 +590,19 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       if (!d.moved && Math.abs(dx) < 4) return;
       const { dep, meet } = dropAt(d.r, d.dep + dx / k);
       if (d.moved && dep === d.to) return;
+      const move = dep !== d.dep ? onDragMove?.(d.run, d.at, dep) : undefined;
       d.moved = true;
       d.to = dep;
+      d.drop = move?.drop;
       setDragState({ key: d.key, to: dep, r: movedRun(d.r, dep) });
       cv.style.cursor = "ew-resize";
-      cv.setAttribute("data-tip", local(dep) + (meet ? "\n" + tr("mareyChart.meetTip", { station: names.get(String(meet.node)) ?? "", time: local(meet.at(dep)) }) : ""));
+      const tip = local(dep) + (meet ? "\n" + tr("mareyChart.meetTip", { station: names.get(String(meet.node)) ?? "", time: local(meet.at(dep)) }) : "");
+      cv.setAttribute("data-tip-drag", "");
+      cv.setAttribute("data-tip", tip);
+      const live = () => dragRef.current === d && d.drop === move?.drop && canvas.current === cv;
+      void move?.tip(live).then((extra) => {
+        if (extra && live()) cv.setAttribute("data-tip", tip + "\n" + extra);
+      });
       return;
     }
     if (adding) {
@@ -590,14 +623,9 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     const d = dragRef.current;
     if (!d || d.id !== e.pointerId) return;
     e.stopPropagation();
-    dragRef.current = null;
-    setDragState(null);
-    justDragged.current = d.moved;
-    if (d.moved && d.to !== d.dep) {
-      onDragMove?.(d.run, d.at, d.to);
-    } else if (!d.moved) {
-      onPick?.(d.key);
-    }
+    endDrag(canvas.current);
+    if (d.moved) d.drop?.();
+    else onPick?.(d.key);
   };
   const onClick = (e: MouseEvent) => {
     if (justDragged.current) { justDragged.current = false; return; }

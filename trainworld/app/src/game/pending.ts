@@ -9,6 +9,7 @@
 // T-6773: a click can outlive its draw anchor, so each entry keeps the anchor of all its positions.
 
 import { computed, signal } from "@preact/signals";
+import { timed } from "./stepTimes";
 import type { EdgeLook, EditOp, EditWord, MapPatch, StationBox } from "../workers/protocol";
 import { TRAITS } from "../workers/editTraits";
 import { clearPicture, takePicture } from "./stationPicture";
@@ -378,14 +379,31 @@ function arm(e: Entry, upTo: number, noNet = false): boolean {
 let last: { seq: number; was: NetworkBuffers; ok: boolean; word: number; netIn: boolean } | null = null;
 let netNow: () => NetworkBuffers | null = () => null;
 let undoShow: ((was: NetworkBuffers, now: NetworkBuffers) => Show) | null = null;
-let undoWarm: ((n: NetworkBuffers) => void) | null = null;
+type Warm = (n: NetworkBuffers, until: number) => boolean;
+let undoWarm: Warm | null = null;
 /** map/aheadShow.ts: the network drawn now, the undo's show from the network before an edit and the one now, and that
  * comparison's work on one network done ahead */
-export function setUndoSource(net: () => NetworkBuffers | null, show: (was: NetworkBuffers, now: NetworkBuffers) => Show, warm: (n: NetworkBuffers) => void) { netNow = net; undoShow = show; undoWarm = warm; }
+export function setUndoSource(net: () => NetworkBuffers | null, show: (was: NetworkBuffers, now: NetworkBuffers) => Show, warm: Warm) { netNow = net; undoShow = show; undoWarm = warm; }
 /** both networks an undo would compare, worked out in idle moments (on a big save a few hundred ms at the click otherwise) */
-function warmLater(l: NonNullable<typeof last>) {
-  const idle = (f: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 200));
-  idle(() => { if (last === l) undoWarm?.(l.was); idle(() => { const n = netNow(); if (last === l && n) undoWarm?.(n); }); });
+function warmLater(l: NonNullable<typeof last>, n: NetworkBuffers) {
+  const warm = undoWarm;
+  if (!warm) return;
+  // The current drawing may soon be the next undo's only intact source.
+  let target = n;
+  function step(idle?: IdleDeadline) {
+    if (last !== l || netNow() !== n) return;
+    const until = performance.now() + Math.max(4, Math.min(8, idle?.timeRemaining() ?? 0));
+    if (timed("undo.warm", () => warm!(target, until))) {
+      if (target === l.was) return;
+      target = l.was;
+    }
+    schedule();
+  }
+  function schedule() {
+    if ("requestIdleCallback" in window) requestIdleCallback(step, { timeout: 200 });
+    else setTimeout(step, 0);
+  }
+  schedule();
 }
 /** edits outside the track model's undo history: the page keeps the fares' own (game/fareUndo.ts), loans have none */
 const offHistory = (op: EditOp) => TRAITS[op.op].history === "off";
@@ -493,7 +511,7 @@ export function pendingTaken(upTo: number, what: { net?: NetworkBuffers; rows?: 
   let map = false, any = false;
   /** the lines the cleared entries drew, the newest's edges each, for the dev check that the network holds them */
   const held = new Map<number, Set<number> | null>();
-  if (what.net && last && !last.netIn && last.word >= 0 && last.word <= upTo) { last.netIn = true; warmLater(last); }
+  if (what.net && last && !last.netIn && last.word >= 0 && last.word <= upTo) { last.netIn = true; warmLater(last, what.net); }
   for (const e of inOrder()) {
     if (what.net && e.map && (e.patch || e.anchor !== anchor())) map = any = true;
     if (e.armed < 0 || e.armed > upTo) continue;

@@ -342,17 +342,18 @@ then removed from the address bar; other URL parameters are untouched.
   is picked: the game starts on the world map (its tutorial card begins with zooming into a city) with Homes on and every realm shown
   (zones.md "Realms"), so the zones' zoomed-out bubbles show and take a click as anywhere (ui-demand-views.md
   "Zoomed far out").
-- **Real world network** (a sandbox only): a list of every city with a real network, by name
+- **Real world network** (a sandbox only): a list of shipped networks, by name
   (`game/realNetworks.json`, written by `pipeline/realauto.py ship`; architecture.md 11), blank to begin
-  with, so the player picks one on purpose. Picking a city makes it the start; picking another
-  start in any other way blanks the list again. The game starts from that network, built and
-  running.
+  with, so the player picks one on purpose. Each network has a start zone. The network id selects the save and names file.
+  For a country network the list, Start button and slot use the country name and the city search stays blank.
+  Picking another place clears the network choice. Switching to Normal from a country network
+  selects its start city and clears the network choice.
 - **No running side control** (`game/runningSide.ts`): the sheet never asks. The game's running side, for
   trains, trams and buses alike (world.md "Running side"), comes from the shipped save for a real network. An empty start uses the
   side the start country's railways keep to. On the world map (and at a location outside every zone), the sheet
   uses the player's own country from the browser's time zone, then its language's region (`homeCountry`, no
   permission prompt), else Right. Settings' "Trains run on" changes it later.
-- **Start**, naming the zone picked or located, bigger than the other buttons and centred in the sheet's last row, with Back at its
+- **Start**, naming the network or zone picked or located, bigger than the other buttons and centred in the sheet's last row, with Back at its
   left. If a real network cannot be downloaded, a
   line says so and the sheet stays.
 - The slot is named after the start ("Tokyo", "Tokyo sandbox", "World", then " 2" and on).

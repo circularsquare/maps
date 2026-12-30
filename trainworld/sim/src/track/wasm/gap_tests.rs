@@ -307,7 +307,7 @@ fn t6139_one_way_single_refusal_marks_track() {
             .find(|&e| net.edge_ok(e) && net.project(e, 2000.0, 0.0).1 < 5.0)
             .expect("single under 2000")
     };
-    assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e], &[1]), 0, "{}", a.issues());
 
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[s1], 6, 4, 2, 0, 0, "L".into()), 0, "{}", a.issues());
@@ -441,7 +441,7 @@ fn closed_loop_no_lap_back_gets_no_turn_row() {
     let mut a = api();
     a.w = w;
     let l = crate::track::tests::line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     assert!(a.line_broken(l));
     assert_eq!(a.w.net.check_line(l), Err(Issue::NoLapBack { line: l }));
 
@@ -720,7 +720,7 @@ fn t7199_other_track_of_a_double_names_the_hop() {
         .find(|&e| net.edge_tracks[e as usize] == 1).unwrap();
     let outward = if net.edge_a[direct as usize] == joint { 1 } else { 2 };
     // Only W to B has a shorter way. The direct branch runs against B to W.
-    assert_eq!(a.set_edge_oneway(direct, outward), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[direct], &[outward]), 0, "{}", a.issues());
     let id = line(&mut a, &[w, b]);
     let row = a.line_detours(id);
     assert_eq!(&row[..2], &[w as f64, b as f64]);
@@ -887,7 +887,7 @@ fn both_branches_turned() -> Shape {
     // Turn all three branch pieces westbound (against A -> B).
     for e in [north, south1, south2] {
         let dir = if a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] { 2 } else { 1 };
-        assert_eq!(a.set_edge_oneway(e, dir), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[e], &[dir]), 0, "{}", a.issues());
     }
     (a, id, vec![sa, sb])
 }

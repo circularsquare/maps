@@ -477,10 +477,11 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         land_codes,
         grouped,
         rule,
-        ground,
         world,
         from_rows,
-        anchor: groups.first().and_then(|g| g.frame),
+        out_frame,
+        // Only the station plane needs a constant north-south scale.
+        anchor: groups.first().and_then(|g| g.frame).map(|f| if world { Frame::equirect(f.lon0, f.lat0) } else { f }),
         places,
         countries,
         rules,

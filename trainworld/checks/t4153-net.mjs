@@ -15,14 +15,14 @@
 //     or phases changed), and a speed limit on the longest running rail line must fail the check (stage 11)
 //   --self-test=stations: a station's numbers are kept unless its own node's row changed, and a copy of the line sharing
 //     the most track (its stops then served by one more line) must fail the check
-//   --self-test=<pass> (a patched pass with one input left out, each with its own edits: legs, lined, facilities,
-//     buildings, and st-lined, one input of the stations' dirty set; stage 10's inner (the stations a line
+//   --self-test=<pass> (a patched pass with one input left out, each with its own edits: legs, facilities,
+//     buildings; stage 10's inner (the stations a line
 //     stopped at before its stops changed), pass-moved (the lines through a station that became a passing station),
 //     pass-reads (what a passing station's way out read off the line's path) and tables (a slot's stroke base kept with
 //     its samples when a line before it in drawing order changed its stroke count); stage 12's tables-drop (a slot written
 //     in place by a build dropped part way, then undone, not marked to be compared again) and posted (the post takes a
 //     samples' table written in place for the one it posted, as the same array); the check must fail. Not planted: the
-//     dirty set's other inputs (the edges' ends, the removed edges, the nodes whose ways were sorted again,
+//     station dirty set's inputs (the edges' ends, the removed edges, the nodes whose ways were sorted again,
 //     the outside records), which cover one another or a station's own row, which carries its heading)
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -59,7 +59,7 @@ globalThis.__TW_SAVE_LEVEL__ ??= 0;
 const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { isMercTrack } from '@app/src/workers/saveFile.ts'; export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { cs } from '@app/src/workers/clockState.ts'; export { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE } from '@app/src/workers/infoRows.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { ownPathOf, backPathOf, foldedRowWindows, ROW } from '@app/src/map/runRows.ts'; export { drawingRows, UNDRAWN_M } from '@app/src/map/networkLines.ts'; export { setAnchor, makeAnchor, anchor, kAtY } from '@app/src/map/geo.ts'; export { netWork, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, sampleValue, tripAt } from '@app/src/map/networkEval.ts'; export { metaAt, profileLine, profileRun, tripSeconds } from '@app/src/map/profiles.ts'; export { F_FADED } from '@app/src/map/networkTypes.ts'; export { BAY_STRIDE } from '@app/src/map/terminalBays.ts'; export { LINE_FADED } from '@app/src/workers/railPolylines.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
-const FAULTS = ['legs', 'lined', 'facilities', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
+const FAULTS = ['legs', 'facilities', 'buildings', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
 const faultArg = process.argv.find((a) => a.startsWith('--self-test=') && FAULTS.includes(a.slice(12)))?.slice(12) ?? '';
 const SELF = faultArg ? 'fault' : process.argv.includes('--self-test=speeds') ? 'speeds' : process.argv.includes('--self-test=stations') ? 'stations' : '';
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -538,13 +538,13 @@ function ops(api, rnd) {
         const a = at.get(e.a), b = at.get(e.b), far = e.a === node.id ? b : a, what = pick(['station', 'station', 'delete', 'double', 'oneway', 'node']);
         if (what === 'delete') return api.delete_edge(e.id);
         if (what === 'double') return e.tracks === 1 ? api.add_track(Uint32Array.from([e.id]), 0) : -1;
-        if (what === 'oneway') return e.tracks === 1 ? api.set_edge_oneway(e.id, pick([0, 1, 2, 3])) : -1;
+        if (what === 'oneway') return e.tracks === 1 ? api.set_edges_oneway(Uint32Array.of(e.id), Uint8Array.of(pick([0, 1, 2, 3]))) : -1;
         if (what === 'node') return far && far.ports === 2 && !far.platform ? addNodeStation(api, far, m.edges, pick([120, 200, 300]), 'Ash') : -1;
         return a && b ? api.add_station(2, e.id, (a.x + b.x) / 2, (a.y + b.y) / 2, 160, 'Oak') : -1;
       }
       return -1;
     },
-    oneWay: (m) => { const es = m.edges.filter((e) => e.tracks === 1); return es.length ? api.set_edge_oneway(pick(es).id, pick([0, 1, 2, 3])) : -1; },
+    oneWay: (m) => { const es = m.edges.filter((e) => e.tracks === 1); return es.length ? api.set_edges_oneway(Uint32Array.of(pick(es).id), Uint8Array.of(pick([0, 1, 2, 3]))) : -1; },
     // (the edit bench's: a piece of track off a node, then a station on it, which cuts it in two)
     trackStation: (m) => {
       const [x, y] = near(m), t = rnd() * 2 * Math.PI, x2 = x + Math.cos(t) * 1500, y2 = y + Math.sin(t) * 1500;
@@ -631,17 +631,6 @@ function lay(api, o, rnd, n, len, tracks, from, heading) {
   return ids.every((i) => i !== undefined) ? { ids, at, h } : null;
 }
 const SCENES = {
-  // a station on single track that a line runs through without stopping, the line removed (the station's line through it
-  // goes, its stops do not change), and that undone
-  'st-lined': (api, o, rnd) => {
-    const c = lay(api, o, rnd, 4, 500, 1);
-    if (!c) return null;
-    const sts = [c.ids[1], c.ids[2], c.ids[3]].map((n) => placeNodeStation(api, o, n, 120, 'Birch')), id = api.new_line_id();
-    if (sts.some((x) => x === null)) return null;
-    const [a, , b] = sts;
-    if (api.set_line_with_trains(id, Uint32Array.from([a, b]), 2, 2, 2, 8, 0xff0000, 'Pass') !== 0) return null;
-    return [() => api.remove_line(id), () => api.undo()];
-  },
   // a station with a waiting room and a car park, then a track laid across the ground beside it, and that undone
   facilities: (api, o, rnd) => {
     const c = lay(api, o, rnd, 4, 500, 1);
@@ -685,8 +674,6 @@ function plannedStation(api, o, rnd) {
   const e = m.edges.find((x) => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id));
   return e ? api.add_station(2, e.id, (a.x + b.x) / 2, (a.y + b.y) / 2, 160, 'Oak') : -1;
 }
-// (the lined pass's own fault, the changed edges' ends left unlooked at, shows in the same edit)
-SCENES.lined = SCENES['st-lined'];
 // T-4153 stage 10: two lines on double track through three passing stations, one stopping at each and one at the middle one
 // only (it stops on the running track there, the other on the outer track), then the first's stop there dropped, and undone
 // (T-4153 stage 12: a station on a long line's track whose build is dropped after the lines piece, which writes the samples'

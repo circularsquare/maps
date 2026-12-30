@@ -329,7 +329,7 @@ fn her_t5348_turn_past_crossover() {
         let pts = [2.0, mid as f64, 2400.0, -2.0, 0.0, 2.0, mid as f64, 3400.0, -2.0, 0.0];
         assert_eq!(a.add_route(&pts, &[2650.0, -250.0, 0.0, 0.0, 3150.0, -250.0, 0.0, 0.0], 1, false), 0, "{label} siding: {}", a.issue_text());
         let siding = singles(&a).into_iter().find(|s| !drawn.contains(s)).expect("siding single");
-        assert_eq!(a.set_edge_oneway(siding, 1), 0, "{label} oneway: {}", a.issue_text());
+        assert_eq!(a.set_edges_oneway(&[siding], &[1]), 0, "{label} oneway: {}", a.issue_text());
         let (wx, wy, _) = geom::pos_at(a.w.net.edge_pieces(siding), a.w.net.edge_len[siding as usize] * 0.5);
         assert_eq!(a.add_station_as(3, siding, wx, wy, 120, "W".into(), TEMPLATE_SINGLE, 0, wx, wy - 10.0), 0, "{label} W: {}", a.issue_text());
         assert_eq!(a.construct_all(), 0, "{label}: {}", a.issue_text());

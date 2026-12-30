@@ -116,38 +116,6 @@ impl TrackApi {
         if self.w.net.line_weekend[id as usize] == weekend { return 0; }
         self.run(Op::Weekend { id, weekend })
     }
-    /// T-3521: set a line's whole trains at high, medium and low demand on weekends by hand (counts as
-    /// `set_train_counts` takes them); its percent is kept for the panel. One undoable edit.
-    pub fn set_line_weekend_counts(&mut self, id: u32, high: u32, medium: u32, low: u32) -> u32 {
-        if !self.w.net.line_ok(id) { return self.refuse(Issue::NoSuchLine { line: id }) }
-        let c = [high, medium, low];
-        let was = self.w.net.line_weekend[id as usize];
-        // a headway stepped to stays only at a level whose count did not change
-        let now = self.w.weekend_counts(id as usize).or(self.w.net.line_trains[id as usize]).unwrap_or([0; 3]);
-        let headways = std::array::from_fn(|i| if c[i] == now[i] { was.headways[i] } else { 0 });
-        let weekend = Weekend { counts: Some(c), headways, ..was };
-        if was == weekend { return 0; }
-        let op = self.high_rows(id, Op::Weekend { id, weekend }, |x| x.weekend_counts = [c[0]; 2]);
-        self.run(op)
-    }
-    /// T-3557: set a headway line's weekend trains by hand as `set_line_weekend_counts`, and the
-    /// headways in seconds they run (0 = a level run by count): the weekends then run that headway,
-    /// as the weekdays' headway line does.
-    pub fn set_line_weekend_headways(&mut self, id: u32, high: u32, medium: u32, low: u32, h_high: u32, h_medium: u32, h_low: u32) -> u32 {
-        if !self.w.net.line_ok(id) { return self.refuse(Issue::NoSuchLine { line: id }) }
-        let c = [high, medium, low];
-        let mut headways = [h_high, h_medium, h_low];
-        // a level not stepped keeps the headway the weekends ran there, or its trains would run
-        // their own rate at it
-        if let Some(cur) = self.w.weekend_auto(id as usize) {
-            for i in 0..3 { if headways[i] == 0 && c[i] > 0 { headways[i] = cur[i]; } }
-        }
-        let was = self.w.net.line_weekend[id as usize];
-        let weekend = Weekend { counts: Some(c), headways, ..was };
-        if was == weekend { return 0; }
-        let op = self.high_rows(id, Op::Weekend { id, weekend }, |x| (x.weekend_counts, x.weekend_headways) = ([c[0]; 2], [headways[0]; 2]));
-        self.run(op)
-    }
     /// T-3742: nudge row `row` of line `id` (its rows in the day's order) `by` seconds later, earlier when negative,
     /// within half its headway (`TrackWorld::nudge_op`), on weekends when `weekend` (T-4510): one undoable service edit that buys nothing. 0 when it went
     /// ahead or there was nothing to move.
@@ -490,8 +458,7 @@ impl TrackApi {
         out
     }
     /// T-3542: set line `id`'s whole trains on weekends per row by hand (`line_period_count` of them,
-    /// the day's order), as `set_line_weekend_counts` does for three rows; `headways` per row in
-    /// seconds (0 = a row run by count), as `set_line_weekend_headways`, or empty to keep only the
+    /// the day's order). Give headways in seconds per row (0 for a row run by count), or none to keep only the
     /// headways of rows whose count did not change. One undoable edit.
     pub fn set_line_row_weekend(&mut self, id: u32, counts: Vec<u32>, headways: Vec<u32>) -> u32 {
         let Some(d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
@@ -509,7 +476,7 @@ impl TrackApi {
                 if c[p] != now[p] { h[p] = 0; }
             } else {
                 h[p] = headways[i];
-                // a row not stepped keeps the headway the weekends ran there (`set_line_weekend_headways`)
+                // a row not stepped keeps the headway the weekends ran there
                 if h[p] == 0 && c[p] > 0 { if let Some(a) = cur { h[p] = a[p]; } }
             }
         }
@@ -664,37 +631,19 @@ impl TrackApi {
     /// T-5116: move a departure on `run` of exact daily line `id` from `from_sec` to `to_sec`
     /// (`0..86400`). One undoable edit.
     pub fn move_daily_train(&mut self, id: u32, run: u32, from_sec: u32, to_sec: u32, weekend: bool) -> u32 {
-        let (net, l) = (&self.w.net, id as usize);
-        let Some(daily) = net.daily_of(l) else {
+        let Some(next) = self.moved_daily(id, run, from_sec, to_sec, weekend) else {
             return self.refuse(Issue::LineSchedule { line: id });
         };
-        if run > 1 {
-            return self.refuse(Issue::LineSchedule { line: id });
-        }
-        let (from_sec, to_sec) = (from_sec % 86400, to_sec % 86400);
-        if from_sec == to_sec {
+        if from_sec % 86400 == to_sec % 86400 {
             return 0;
         }
-        let row = if weekend { WEEKEND } else { WEEKDAYS };
-        let list = &daily.deps_on(row)[run as usize];
-        let Some((idx, &found)) = list.iter().enumerate().min_by_key(|(_, &s)| {
-            let d = (s as i64 - from_sec as i64).abs();
-            d.min(86400 - d)
-        }) else {
-            return self.refuse(Issue::LineSchedule { line: id });
-        };
-        let diff = (found as i64 - from_sec as i64).abs();
-        if diff.min(86400 - diff) > 2 {
-            return self.refuse(Issue::LineSchedule { line: id });
-        }
-        if list.iter().enumerate().any(|(i, &s)| i != idx && s == to_sec) {
-            return self.refuse(Issue::LineSchedule { line: id });
-        }
-        let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
-        let mut next = (**daily).clone();
-        next.deps_on_mut(row)[run as usize][idx] = to_sec;
-        next.normalize(one_way);
         self.run(Op::DailySchedule { id, daily: Some(std::rc::Rc::new(next)) })
+    }
+
+    pub fn moved_daily_fleet(&self, id: u32, run: u32, from_sec: u32, to_sec: u32, weekend: bool) -> Vec<f64> {
+        let Some(next) = self.moved_daily(id, run, from_sec, to_sec, weekend) else { return vec![] };
+        let (svc, net, l) = (&self.w.svc, &self.w.net, id as usize);
+        vec![svc.daily_fleet_most_for(net, l, &next) as f64, svc.daily_fleet_most(net, l) as f64]
     }
 
     /// T-5116: set whether exact daily line `id`'s weekends run the same departures as weekdays
@@ -714,6 +663,30 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    fn moved_daily(&self, id: u32, run: u32, from_sec: u32, to_sec: u32, weekend: bool) -> Option<DailySchedule> {
+        let l = id as usize;
+        let daily = self.w.net.daily_of(l)?;
+        let row = if weekend { WEEKEND } else { WEEKDAYS };
+        let list = daily.deps_on(row).get(run as usize)?;
+        let (from_sec, to_sec) = (from_sec % 86400, to_sec % 86400);
+        if from_sec == to_sec {
+            return Some((**daily).clone());
+        }
+        let distance = |s: u32| {
+            let d = s.abs_diff(from_sec);
+            d.min(86400 - d)
+        };
+        let (idx, &found) = list.iter().enumerate().min_by_key(|(_, &s)| distance(s))?;
+        if distance(found) > 2 || list.iter().enumerate().any(|(i, &s)| i != idx && s == to_sec) {
+            return None;
+        }
+        let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
+        let mut next = (**daily).clone();
+        next.deps_on_mut(row)[run as usize][idx] = to_sec;
+        next.normalize(one_way);
+        Some(next)
+    }
+
     fn edit_daily_count(&mut self, id: u32, weekend: bool, change: impl Fn(&mut DailySchedule, usize, &Spacing)) -> u32 {
         let net = &self.w.net;
         let l = id as usize;

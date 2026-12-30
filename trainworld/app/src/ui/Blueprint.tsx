@@ -269,7 +269,7 @@ function PickLimit() {
   return (
     <span class="bp-limit">
       <button class={"btn icon" + (on ? " on" : "")} aria-label={label} aria-pressed={on} data-tip={label} onClick={toggle}><Icon.speedLimit /></button>
-      {on && <Stepper wide label={label} value={value === null ? t("blueprint.limitMixed") : speed(value)} onStep={step} />}
+      {on && <Stepper quiet wide label={label} value={value === null ? t("blueprint.limitMixed") : speed(value)} onStep={step} />}
     </span>
   );
 }
@@ -323,14 +323,14 @@ export function BlueprintBar() {
           <span class="count" data-tip={t("blueprint.selectedTip", { piece })}><span class="bp-ico"><Icon.marquee /></span><span class="bp-short">{tNumber(shown)}</span><span class="bp-label">{t("blueprint.selected", { count: tNumber(shown) })}</span></span>
           {s.edges > 0 && <span class="num" data-tip={lengthTip}>{distance(s.placeM)}</span>}
           <TrackPicture />
-          {canLevel && <div class="bp-levels"><LevelButtons value={chosenLevel} lowest={s.lowest} tip={levelTip} onPick={pickLevel} /></div>}
+          {canLevel && <div class="bp-levels"><LevelButtons quiet={!s.built} value={chosenLevel} lowest={s.lowest} tip={levelTip} onPick={pickLevel} /></div>}
           {canLevel && (
             <button class={"btn bp-level" + (s.level === null ? "" : " lv on")} style={s.level === null ? undefined : { "--lc": levelColour(s.level), "--lk": inkOn(levelColour(s.level)) }}
               data-tip={s.level === null ? t("blueprint.levelMixed") : levelName(s.level)} aria-label={t("blueprint.level")} aria-expanded={levels}
               onClick={() => setLevels(!levels)}>{s.level === null ? <Icon.autoLevel /> : levelLabel(s.level)}</button>
           )}
           {s.hsr + s.regular + trams > 0 && typeOptions.length > 1 && (
-            <ModeIcons options={typeOptions} isOn={typeOn} onPick={pickType} label={t("toolBar.trackType")} cls="bp-type" />
+            <ModeIcons quiet={!s.built} options={typeOptions} isOn={typeOn} onPick={pickType} label={t("toolBar.trackType")} cls="bp-type" />
           )}
           {bpPicked.value.edges.length > 0 && (
             <button class="btn icon" data-tip={t("dock.tabTip", { name: t("trackInspector.addPointTip"), key: POINT_KEY.toUpperCase() })} aria-label={t("trackInspector.addPoint")} onClick={() => pickTool("point")}>
@@ -355,7 +355,7 @@ export function BlueprintBar() {
       </div>
       {canLevel && levels && (
         <div class="blueprint-levels touch-levels">
-          <LevelButtons value={chosenLevel} lowest={s.lowest} tip={levelTip} onPick={pickLevel} close={() => setLevels(false)} />
+          <LevelButtons quiet={!s.built} value={chosenLevel} lowest={s.lowest} tip={levelTip} onPick={pickLevel} close={() => setLevels(false)} />
         </div>
       )}
     </>

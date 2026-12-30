@@ -1077,14 +1077,12 @@ impl TrackWorld {
 
     /// Cost and validity of a fitted alignment not yet built (the drawing tool's preview runs the same
     /// code): its track cost (water included) and its geometry problems.
-    pub fn preview_fit(&self, f: super::geom::Fit, tracks: u8, kind: super::params::TrackKind) -> (super::geom::Fit, f64, bool) {
+    pub fn preview_fit(&self, f: super::geom::Fit, tracks: u8, kind: super::params::TrackKind) -> (super::geom::Fit, f64) {
         let mut wet = vec![];
         super::cost::water_spans(f.len, |s| { let (x, y, _) = super::geom::pos_at(&f.pieces, s); (x, y) }, self.net.water_mask.as_ref(), &mut wet);
         let ground = self.ground_of(&f);
         let c = super::cost::track_cost_t(f.len, &f.vert, &wet, &ground, tracks, kind);
-        let ground_wet = super::geom::low_wet(&f.vert, &wet).is_some();
-        let ok = f.issues.is_empty() && !ground_wet;
-        (f, c, ok)
+        (f, c)
     }
 
     /// The terrain spans of a fitted alignment (T-1270, `cost::terrain_spans`).

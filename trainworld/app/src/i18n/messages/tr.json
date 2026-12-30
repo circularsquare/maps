@@ -1257,7 +1257,6 @@
   "issues.edgeLoop": "Ray aynı yerde başlayıp bitemez.",
   "issues.fallback": "Bu buraya konamaz.",
   "issues.flatCrossing": "Teleferikler aynı seviyede başka bir rayla kesişemez.",
-  "issues.groundOverWater": "Zemin seviyesindeki ray suyu geçemez. Viyadük ya da tünel seç.",
   "issues.insertStop": "Bu durak eklenince istasyonları birleştiren ray kalmıyor. Ray bağlantılarını kontrol et.",
   "issues.internal": "Bu düzenleme başarısız oldu ve geri alındı.",
   "issues.levelRange": "Seviyeler −30 ile +30 arasında.",

@@ -50,7 +50,7 @@ export function TrainStops({ line, shares, board, drawn, trip, run, seg, stopS, 
   const load = (h: BoardHour, t: number) => tripLoad(h, trip, run0Stretch(line.stops, st?.backRun, run, t)) ?? 0;
   const net = live.overlay?.renderer.net;
   const tripS = net ? tripSeconds(net.meta, metaAt(net.meta, profile)) : 0;
-  const now = clock.now() - dep;
+  const now = clock.now() - dep - (live.overlay?.renderer.tripLag(trip) ?? 0);
   const shift = w.lineStats[line.id]?.shift ?? 0;
   // T-886: the other lines calling at each stop or its complex, for changing trains
   const cx = complexes.value, linesAt = linesAtMap(w);

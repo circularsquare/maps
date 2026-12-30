@@ -65,7 +65,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     assert_eq!(a.set_line_cars(la, 4), 0, "{}", a.issues());
     same(&mut a, "cars");
     // a weekend by headway reads the track limits
-    assert_eq!(a.set_line_weekend_headways(la, 4, 3, 2, 900, 1200, 1800), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(la, vec![4, 3, 2], vec![900, 1200, 1800]), 0, "{}", a.issues());
     same(&mut a, "a weekend by headway");
     let e = (0..a.w.net.edge_count() as u32)
         .find(|&e| {
@@ -119,7 +119,8 @@ fn kept_flags_match_join_and_one_track_getters() {
     let east_edge = (0..a.w.net.edge_count() as u32)
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] > 4000.0)
         .unwrap();
-    assert_eq!(a.delete_track(east_edge, 0), 0, "{}", a.issues());
+    let slot = crate::track::wasm::test_util::slot(&a, east_edge, crate::track::compile::WAY_AB);
+    assert_eq!(a.delete_station_track(&[east_edge], &[slot], &[], u32::MAX), 0, "{}", a.issues());
     let single_edge = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
     let double_edge = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
 

@@ -206,6 +206,9 @@ export interface StrokeMerge {
   write: () => void;
 }
 
+// A patch can overwrite an older network's views while an idle reader is between slices.
+export let strokeWrites = 0;
+
 /**
  * The page's side: the set made whole from the one before it, `prev`, and what was posted, `msg` in
  * `mode` (`ranges`: see `StrokePost`). "patch" is views of `prev`'s own buffers, longer or shorter,
@@ -254,7 +257,10 @@ export function planStrokes(kind: StrokeKind, prev: Strokes | undefined, msg: St
       for (let k = 0, from = 0; k < ranges.length; from += ranges[k + 1], k += 2) v.set(tail.subarray(from * w, (from + ranges[k + 1]) * w), ranges[k] * w);
     });
   }
-  return { strokes: out as unknown as Strokes, write: () => writes.forEach((x) => x()) };
+  return { strokes: out as unknown as Strokes, write() {
+    strokeWrites++;
+    for (const write of writes) write();
+  } };
 }
 
 /** `planStrokes`, then its write. */

@@ -8,7 +8,7 @@
 
 import { backLoadAt, backLoads, figuresFit } from "../game/lineRuns";
 import { lineLoadsFor, type DemandView } from "../game/demand";
-import { loadFailure, tripsOff } from "../game/loading";
+import { noTrips } from "../game/loading";
 import type { PurposeFilter } from "../game/purposes";
 import type { LineInput, LineStats, WorldView } from "../game/types";
 import type { NetworkBuffers } from "./networkTypes";
@@ -277,7 +277,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
   // figures for yet (T-324: drawn striped, never like a full train)
   const strokeOf = net.sampleStroke;
   const pending = new Set<number>();
-  if (!loadFailure.peek() && !tripsOff.peek()) for (const l of w.save.lines) if (w.lineStats[l.id]?.status === "running" && l.stops.length >= 2 && !nums.has(l.num)) pending.add(l.num);
+  if (!noTrips.peek()) for (const l of w.save.lines) if (w.lineStats[l.id]?.status === "running" && l.stops.length >= 2 && !nums.has(l.num)) pending.add(l.num);
   // (a sample's stroke is its line's own, its slot's base added: T-4153)
   const strokeBase = net.sampleStrokeBase;
   const fillRow = (r: number, first: number, c: number): Float32Array => {

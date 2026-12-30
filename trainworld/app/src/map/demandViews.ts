@@ -27,6 +27,8 @@ import { timed } from "../game/stepTimes";
 import { hoverAbove, hoverAt, startHover } from "./demandHover";
 import { DemandOverlay } from "./demandOverlay";
 import { startIntercityView } from "./intercityView";
+import { travelOpen } from "./travelState";
+import { startTravelTime } from "./travelTime";
 import type { Overlay } from "./overlay";
 import { StationCircles, stationCircles } from "./stationCircles";
 import { TrafficHold } from "./trafficHold";
@@ -146,6 +148,8 @@ export function startDemandViews(overlay: Overlay, map: MlMap, post: (msg: Traff
   startAttractionMarks(map, overlay);
   // ---- longer trips of a selection (T-118) ----
   const intercity = startIntercityView(view, map);
+  startTravelTime(map);
+  effect(() => { view.canvas.hidden = travelOpen.value; });
 
   return {
     networkChanged() {
@@ -153,6 +157,7 @@ export function startDemandViews(overlay: Overlay, map: MlMap, post: (msg: Traff
       circles.invalidate();
     },
     click(px, py, add, under = false) {
+      if (travelOpen.peek()) return undefined;
       if (!under && above(px, py)) return undefined; // the network picks the selected station
       const picked = commuters.click(px, py, add) ?? intercity.click(px, py);
       if (picked !== undefined) return picked;

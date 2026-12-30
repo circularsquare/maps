@@ -51,17 +51,35 @@ test('discovery preserves a newer game on the port and treats only ESRCH as abse
 });
 
 test('file loads report a fresh refusal in place or on return to the menu', (t) => {
-  const tw = { client: { lastLoad: { from: 'file' } }, world: { value: { save: { lines: [] } } }, tools: {}, noticeLog: [] };
+  const tw = { client: { lastLoad: { from: 'file' } }, world: { value: { save: { lines: [{}] } } }, moneyState: { value: { game: 3 } }, tools: {}, noticeLog: [] };
   globalThis.window = { tw };
   globalThis.document = { querySelector: () => null };
   t.after(() => { delete globalThis.window; delete globalThis.document; });
-  const ready = (post) => STATE.fileReady({ started: 10, post });
+  const before = STATE.opened();
+  const ready = (post, on = before) => STATE.fileReady({ started: 10, post, before: on });
+  // "loaded" comes before the saved game's first state: the page still holds the game before it, lines or none
+  assert.equal(ready(true), false);
+  tw.world.value.save.lines = [];
+  assert.equal(ready(true), false);
+  // its state is in, without a line (also where the page had no money record before)
+  tw.moneyState.value = { game: 4 };
+  assert.equal(ready(true), true);
+  assert.equal(ready(false, { ...before, game: null }), true);
+  // the panel loads the page again, where the first game counts from the same number
+  tw.moneyState.value = { game: 3 };
+  const reloaded = { ...before, page: before.page - 1 };
+  assert.equal(ready(false, reloaded), true);
+  const { value } = tw.world;
+  tw.world.value = tw.moneyState.value = null;
+  assert.equal(ready(false, reloaded), false);
+  tw.world.value = value;
+  // refused: the game before stays, and its lines do not count
+  tw.moneyState.value = { game: 3 };
+  tw.world.value.save.lines = [{}];
   tw.noticeLog.push({ at: 5, bad: true, text: 'old' });
   assert.equal(ready(true), false);
   tw.noticeLog.push({ at: 11, bad: true, text: 'missing city' });
   assert.throws(() => ready(true), /Save refused: missing city/);
-  tw.world.value.save.lines.push({});
-  assert.equal(ready(true), true);
   tw.client.lastLoad = null;
   assert.throws(() => ready(false), /Save refused: missing city/);
   delete window.tw;

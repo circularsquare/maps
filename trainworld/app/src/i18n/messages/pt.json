@@ -1257,7 +1257,6 @@
   "issues.edgeLoop": "A via não pode começar e terminar no mesmo lugar.",
   "issues.fallback": "Isto não pode ser colocado aqui.",
   "issues.flatCrossing": "Teleféricos não podem cruzar outras vias no mesmo nível.",
-  "issues.groundOverWater": "Via no nível do solo não pode atravessar água. Escolha um viaduto ou túnel.",
   "issues.insertStop": "Nenhuma via liga estas estações com essa parada incluída. Confira as ligações das vias.",
   "issues.internal": "Essa edição falhou e foi desfeita.",
   "issues.levelRange": "Os níveis vão de −30 a +30.",

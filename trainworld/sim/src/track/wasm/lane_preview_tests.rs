@@ -288,7 +288,7 @@ fn t6081_loose_quad_setup() -> (TrackApi, u32, u32, u32, u32, u32) {
     let s1 = *alive(&a).iter().find(|&&e| a.w.net.edge_tracks[e as usize] == 1 && e != s0).unwrap();
     // Left NE single one-way arriving at `far`
     let way_into_far = if a.w.net.edge_b[s0 as usize] == far { 1 } else { 2 };
-    assert_eq!(a.set_edge_oneway(s0, way_into_far), 0, "oneway s0: {}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[s0], &[way_into_far]), 0, "oneway s0: {}", a.issues());
     // Delete the quad between station end and far node
     assert_eq!(a.delete_edge(quad_ext), 0, "delete quad_ext: {}", a.issues());
     (a, mid, far, s0, s1, east_d)
@@ -576,8 +576,8 @@ fn t6081_opposite_ways_join_shows_unusable_badge() {
     } else {
         (pieces[1], pieces[0])
     };
-    assert_eq!(c.delete_tracks(&[e_w], &[0]), 0, "delete one track from west double: {}", c.issues());
-    assert_eq!(c.delete_tracks(&[e_e], &[1]), 0, "delete opposite track from east double: {}", c.issues());
+    assert_eq!(c.delete_station_track(&[e_w], &[0], &[], u32::MAX), 0, "delete one track from west double: {}", c.issues());
+    assert_eq!(c.delete_station_track(&[e_e], &[1], &[], u32::MAX), 0, "delete opposite track from east double: {}", c.issues());
     assert!(!c.w.net.one_sided(mid_c), "mid_c remains two-sided");
     assert!(c.w.net.one_way_single(e_w) && c.w.net.one_way_single(e_e), "both remaining pieces are one-way singles");
     assert_eq!(c.w.net.node_unusable(mid_c), 0, "unjoined opposite-side singles show no converging/diverging badge");

@@ -14,6 +14,8 @@ import type { FareArea } from "../game/fareCurve";
  * is constructed (a line planned over blueprint track is left out until it runs).
  */
 export interface NetworkSnapshot {
+  /** Accepted clock changes covered even if the page has to wait for station footprints. */
+  upTo?: number;
   /** increases with every snapshot; a newer one replaces an older one */
   version: number;
   city: string;

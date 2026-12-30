@@ -58,10 +58,9 @@ impl StationGrid {
         let items = by_bucket.iter().map(|&(_, s)| s).collect();
         StationGrid { minx, miny, size, w, h, keys, off, items }
     }
-    pub(super) fn near(&self, x: f32, y: f32, mut f: impl FnMut(u32)) {
-        let bx = ((x - self.minx) / self.size).floor() as i32;
+    pub(super) fn near(&self, plane: crate::demand::network::Plane, x: f32, y: f32, mut f: impl FnMut(u32)) {
         let by = ((y - self.miny) / self.size).floor() as i32;
-        for gx in (bx - 1).max(0)..=(bx + 1).min(self.w - 1) {
+        for gx in plane.columns(x, y, self.minx, self.size).filter(|gx| (0..self.w).contains(gx)) {
             for gy in (by - 1).max(0)..=(by + 1).min(self.h - 1) {
                 let k = (gx as i64 * self.h as i64 + gy as i64) as u64;
                 if let Ok(i) = self.keys.binary_search(&k) {

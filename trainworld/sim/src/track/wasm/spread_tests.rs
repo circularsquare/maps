@@ -2924,7 +2924,7 @@ fn t6478_branch_off_single_past_closed_curve_keeps_placed_rails() {
         let e = a.route_pieces[0];
         assert_eq!(a.add_station_as(3, e, 900.0, 0.0, 200, "Mid".into(), TEMPLATE_ISLAND, 2, 900.0, 0.0), 0, "{}", a.issues());
         let st = a.last_stations()[0];
-        assert_eq!(a.delete_track_parts(&[e], &[0], &[1]), 0, "delete one track past station: {}", a.issues());
+        assert_eq!(a.delete_station_track(&[e], &[0], &[1], u32::MAX), 0, "delete one track past station: {}", a.issues());
         let far = (0..a.w.net.edge_count() as u32)
             .find(|&p| a.w.net.edge_ok(p) && a.w.net.edge_tracks[p as usize] == 1)
             .expect("single piece past station");
@@ -3005,7 +3005,7 @@ fn t6478_branch_off_single_past_closed_curve_keeps_placed_rails() {
     // a 1-track branch must carry both pushes so it stays joined on the unpushed rail.
     let (mut a, e1, j, st) = island_across_joint();
     let far = a.w.net.node_ports[j as usize].ends().iter().map(|&c| c >> 1).find(|&p| p != e1).unwrap();
-    assert_eq!(a.delete_tracks(&[far], &[0]), 0, "{}", a.issues());
+    assert_eq!(a.delete_station_track(&[far], &[0], &[], u32::MAX), 0, "{}", a.issues());
     assert_eq!(a.set_station_props(st, 200, "Mid".into()), 0, "{}", a.issues());
     let x = a.w.net.node_x[j as usize] + 30.0;
     let snap = snapshot_rails(&a.w.net, 2.0);
@@ -3228,7 +3228,7 @@ fn t6554_widen_and_narrow_at_side_platform() {
         .into_iter()
         .filter(|&(pe, k, _)| pe != e || kept_keys.contains(&k))
         .collect();
-    assert_eq!(a.delete_tracks(&[e, e], &[0, 5]), 0, "{}", a.issues());
+    assert_eq!(a.delete_station_track(&[e, e], &[0, 5], &[], u32::MAX), 0, "{}", a.issues());
     assert_rails_kept("t6554 6->4", &a.w.net, &before_narrow, 1.0);
 }
 

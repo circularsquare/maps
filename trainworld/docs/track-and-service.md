@@ -252,7 +252,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   saves read whole levels). Track at 0.4 prices as 0.6 of level 0's and 0.4 of level 1's (`Lv::blend`: track with its
   terrain surcharge, stations, junctions, crossovers, flat crossings, upgrades, upkeep), whole levels as the table, so
   no existing price moves; the quote's rows group by whole level. Flat track at a fraction under a whole level is
-  refused over water (below). Roads and crossings read metres: 0.4 pays for roads and 0.6 clears them, and two
+  refused over water beyond the ground track limit (below). Roads and crossings read metres: 0.4 pays for roads and 0.6 clears them, and two
   tracks cross only a full level (8 m) apart. The game's tools step by whole levels from where they start.
   Settings' Track levels picks what the level buttons offer: -3 to +3 (the default), -5 to +5, or Any level, one level
   between a down and an up arrow, to -30 and +30 (`DisplaySettings.trackLevels`); the game's own tools (a ramp over
@@ -377,7 +377,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   `branch_through` gives no through pair there and that junction end says nothing, so each keeps its
   track's way and trains leave on one and come back on the other. A line of a loaded save whose path runs
   against a way its track now takes is moved through its
-  same stops on load (`reroute_against_ways`), as an edit changing a way moves it. The player sets a way on the selection bar's track picture: right-click flips a one-way track or turns a two-way one one way (R65), Shift-click switches one way and two way, Alt-click goes back to automatic ( ui-building.md "One piece in the selection bar"; `TrackApi::set_edge_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,
+  same stops on load (`reroute_against_ways`), as an edit changing a way moves it. The player sets a way on the selection bar's track picture: right-click flips a one-way track or turns a two-way one one way (R65), Shift-click switches one way and two way, Alt-click goes back to automatic ( ui-building.md "One piece in the selection bar"; `TrackApi::set_edges_oneway`, free, one undo step, 0 to 3; `edge_oneway` gives the set value,
   `edge_infer` the run's own way, `edge_way` and `oneway_edges` the way, `join_edges` the joins that count).
   A track's joins and pairs stay as laid. Where the joined track can't feed the set way, the junction shows the
   no-train badge and lines reroute or show broken. **A set way spreads** (T-3957, the T-3662 fix,
@@ -444,7 +444,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   edit (`Network::back_watch`, which also names the lines keeping a return over the touched pieces, since
   `lines_on_edge` holds forward paths only). Setting the flag also moves the **forward** path of
   every line that ran against it, through its same stops (`CycleInput::on_track`), in the same edit (a Batch);
-  the app asks first, listing the lines whose way changes ("{line} takes another way", `oneway_effects`) and
+  the app asks first, listing the lines whose way changes ("{line} takes another way", `oneway_effects_many`) and
   those whose trains would then stop at another platform or station for a stop ("{line} will stop at another platform at
   {station}", T-4772: rows of three, line, kind and stop). A platform row appears only when the set of (node, place)
   pairs serving the station changes and a run that stops there before and after uses a platform it did not use there before.
@@ -793,13 +793,19 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
 
 #### Water, bridges and ramps
 
-- **No track at ground level over water** (level 0 is invalid where the water mask says water), except street
-  tram track (T-3106): a street crosses water on a bridge, so `StreetTram` edges may run at level 0 over water,
-  and drawing it lays no ramps (the sim does not know which stretches of the street are bridge, so all street
-  tram edges are exempt). Tram track off the street, street track reshaped by hand (it becomes `Tram`) and
-  rail keep the rule, and so does a station over water, whatever the track. Rebuilding applies the same
-  check: street tram track rebuilt as tram track or rail at ground level over water is refused.
-  Bridges and tunnels over or under water add 2.5 to track's multiplier (6.4). The mask is 25 m pixels in the city
+- **Ground track crosses up to 100 m of unbroken water** measured along the track, including across joints.
+  Both water limits count through a junction only to the opposite side. A planned junction counts
+  from its position on the host track, just as it will after Construct.
+  The drawing counts gaps of one sample (12.5 m) or less as water. Each bank can shift half a sample
+  in the drawing and again on a cut piece, so validation allows two samples of slack (125 m in all).
+  A drawing gets no slack: its finished line, however it was made, is refused where it lies low over more than 100 m
+  (`TrackApi::low_over_water`). A bridge with no room refuses nothing by itself.
+  The whole crossing counts even when only part of it lies low. Street tram track has no such limit
+  because the street has its own bridge. Off-street tram track, including street tram track reshaped
+  or rebuilt as tram track, follows the same rule as rail.
+  At ground level a station's middle must be dry on every kind of track. Its platforms must also
+  stay clear of water of any length except on street tram track.
+  Water adds 2.5 to ordinary double track's multiplier even at ground level (6.4). The mask is 25 m pixels in the city
   pack; water narrower than ~50 m (creeks, ditches, small ponds) is not in it, since a railway
   crosses those at grade (notes/T-030.md). A point counts as water where the 0/1 values of the four cells around it, weighted by closeness to
   their centres, add to 0.8 or more (`WATER_READ`, T-3553, which replaced T-3524's 12 m margin): the pixels
@@ -808,22 +814,19 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   shore). The world's coarse mask is read by its cell, without this. Outside every pack's mask the world's coarse mask
   decides (T-1285, zones.md 6): the sea and large lakes in cells of 1/60 degree, so open sea between
   zones is water like water inside them. Ground level means within half a level (4 m) of the
-  ground, so the low end of a ramp counts too: bridge and tunnel approaches start on land. Flat track at a fraction
-  is too low over water under a whole level (so 0.4 and 0.6, and -0.4 and -0.6, are refused; a ramp's upper half
+  ground, so the low end of a ramp counts too. Flat track at a fraction
+  below a whole level also counts as low (so 0.4 and 0.6, and -0.4 and -0.6, count as low; a ramp's upper half
   passes as before), `geom::low_over_water` (T-4754).
 - **A bridge by itself** (T-656, `track/bridge.rs`): a route drawn at level 0 (clicked corners and a snapped
-  real route's included, T-667, T-727) that crosses water is raised to level 1 over each
-  crossing. The ramp up (the route's length, "Levels": 200 m at 160, 400 m at 320, 750 m at 600) ends 14.5 m before the water and the ramp down starts 14.5 m after
-  it, so both lie on land, on straights and curves alike; at the first or last crossing, where the full ramp has no room and the end cannot stay up or be lifted, that ramp alone shortens to the room available down to the kind's floor, leaving the other ramps at full length (T-8158). Everything else stays level 0. Crossings less than two ramps and their shores apart (429 m with 200 m ramps) share
+  real route's included, T-667, T-727) is raised to level 1 over each crossing longer than 100 m. The ramp up (the route's length, "Levels": 200 m at 160, 400 m at 320, 750 m at 600) ends 14.5 m before the water and the ramp down starts 14.5 m after
+  it, on straights and curves alike; at the first or last crossing, where the full ramp has no room and the end cannot stay up or be lifted, that ramp alone shortens to the room available down to the kind's floor, leaving the other ramps at full length (T-8158). Everything else stays level 0. Crossings less than two ramps and their shores apart (429 m with 200 m ramps) share
   one bridge, since the ramp down and the ramp up would not fit between them: it stays up over the land
   between, priced as any viaduct [T-2414]. The shape is unchanged and gets no corners: the ramps are stored
   beside it (`heights::Line`), and the route is cut into pieces as any other, with no joint on a ramp. An old
   two-pair quad bridges each pair on its own. One edit and one undo step; the preview (`preview_route`)
   and `add_route` share the code, so the ghost shows the bridge, its price and the elevation
   reached (`0 +1` in the tag). Another level is left as drawn.
-  Through more than 16 vertices (a snapped real route) the water is read every 3.1 m, a quarter of the usual
-  step, since each piece is checked with its own samples [T-1187].
-  A new end (a free click, not track already there) over water, or on land with no room for its
+  A new end (a free click, not track already there) over water of any length, or on land with no room for its
   ramp before the water, stays up at level 1, with no ramp on its side, so a segment may end or
   start mid-river or on an island with one ramp, or none; an old two-pair quad's express pair, sharing that
   end, must stay up there too [T-1269, T-2414]. A segment drawn at ground level from or to an end
@@ -2015,8 +2018,12 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Trains cannot take waypoints on tram track, and neither trains nor trams can take one on a busway (R26).
   An unreachable waypoint on allowed track goes where it adds the least straight-line distance. A row pinned to the wrong
   direction on one-way track still refuses the click. Where the quickest place cannot be built, the same trials as for
-  a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) prices every hop on both runs,
-  picking the cheapest cycle in seconds (run 0 wins ties). For a line with a waypoint, where the game may build crossovers, a
+  a stop take the next place that works, or keep the first with the line broken. Unpinned placement (`add_line_via`) estimates every hop on both runs
+  and picks the quickest round trip it finds (run 0 wins ties). Each search on existing track tries all places without estimates
+  first, then those with estimates in increasing order. Among places with estimates it checks at most 15 more after finding
+  a trip that keeps the return run and has no step the router ranks last (`RouteCost::past`), such as a shunt
+  across an unbuilt station.
+  For a line with a waypoint, where the game may build crossovers, a
   waypoint or stop edit looks for a trip on existing track up to twice the trip's least possible time (`near_limit`), then for one over
   new crossovers (`propose_cycle`), and then on existing track again, up to that one's time or without a limit where there is none: new
   crossovers are looked for on built track first, so a planned line can have a quicker way over blueprint track. A running line's near trip that waits on something unbuilt may
@@ -2088,8 +2095,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`LineData::outer`), so every line below a group has that group's name and bullet, and a group
   holding only groups needs no table of its own. `TrackApi.set_group_members(lines, groups, group,
   parent)` puts lines and groups straight in a group (0: none) as one undoable edit, making a new
-  one inside `parent`, refused for a group put in itself or in one inside it; `set_line_group(lines,
-  group)` is the same for lines alone, a new group at the top. A joining line takes the group's
+  one inside `parent`, refused for a group put in itself or in one inside it. A joining line takes the group's
   chain. A group lasts while at least one line carries it at any depth, except that deleting a line
   also dissolves its outermost group in the same edit when only one line is left directly in it and
   that group has no name or custom bullet (T-7839).
@@ -2646,8 +2652,8 @@ In a **sandbox** game [T-728] every price, fare and cost is the same, but no edi
 money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-panels.md).
 
 - **Over or under water: track's multiplier +2.5** at any level (T-1890, T-1928: a +1 bridge is
-  3.5x, a -2 tunnel 4.1x); stations, junctions and crossings over water cost 2x. **Level 0 cannot be built
-  over water**; a ground-level segment drawn across it becomes a bridge (6.1). Water comes from a
+  3.5x, a -2 tunnel 4.1x). Stations, junctions and crossings over water cost 2x. At level 0 a short
+  crossing still pays the water surcharge (6.1, "Water, bridges and ramps"). Water comes from a
   mask in the pack (T-030), and outside every pack's mask from the world's coarse mask (T-1285).
 - **Long water** (T-1930, Anita 2026-11-02): a viaduct (+1 and up, the bridge a ground segment
   becomes included) or a cut and cover tunnel (-1) is refused over more than 30 km of unbroken

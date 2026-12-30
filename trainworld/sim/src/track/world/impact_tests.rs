@@ -176,7 +176,7 @@ fn a_line_on_a_detour_takes_a_shorter_way() {
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     assert_eq!((route(&a.w, l), a.edit_impact()), (straight.clone(), moved.to_vec()), "drawn again");
 
-    assert_eq!(a.set_edge_oneway(cut, 1), 0, "{}", a.issue_text());
+    assert_eq!(a.set_edges_oneway(&[cut], &[1]), 0, "{}", a.issue_text());
     assert_eq!(uses(&a, cut).iter().filter(|&&u| u).count(), 1, "one way");
     let one_way = line_snap(&a.w, l);
     assert_eq!(a.set_tracks_way(&[cut], &[0], &[3]), 0, "{}", a.issue_text());
@@ -226,7 +226,7 @@ fn only_an_edit_that_opens_the_shorter_way_moves_a_line() {
     a.w.apply(Op::Line { id: l, data: Some(round) }).unwrap();
     let round = line_snap(&a.w, l);
     assert!(!a.line_broken(l) && !round.0.iter().any(|&p| path_edge(p) == cut), "on the long way beside the shorter one");
-    assert_eq!(a.set_edge_oneway(cut, 1), 0, "{}", a.issue_text());
+    assert_eq!(a.set_edges_oneway(&[cut], &[1]), 0, "{}", a.issue_text());
     assert_eq!(line_snap(&a.w, l), round, "turned one way");
 
     assert_eq!(a.undo(), 0);
@@ -412,7 +412,7 @@ fn t5496_removal_report_parity() {
         let s4 = add_st(&mut a, 3500.0, 2000.0, "E");
         if case % 3 == 0 {
             let far = edge_near(&a, 2000.0, 2000.0);
-            let _ = a.set_edge_oneway(far, 1);
+            let _ = a.set_edges_oneway(&[far], &[1]);
         }
         let lines = [
             make_line(&mut a, &[s0, s1], "L0"),
@@ -509,8 +509,8 @@ fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_loads_broke
     assert_eq!(legs.len(), 2);
     let way = |net: &Network, e: u32, east: bool| if (net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize]) == east { 1u8 } else { 2 };
     let (w_a, w_b) = (way(&a.w.net, legs[0], true), way(&a.w.net, legs[1], false));
-    assert_eq!(a.set_edge_oneway(legs[0], w_a), 0, "{}", a.issue_text());
-    assert_eq!(a.set_edge_oneway(legs[1], w_b), 0, "{}", a.issue_text());
+    assert_eq!(a.set_edges_oneway(&[legs[0]], &[w_a]), 0, "{}", a.issue_text());
+    assert_eq!(a.set_edges_oneway(&[legs[1]], &[w_b]), 0, "{}", a.issue_text());
     let s0 = add_st(&mut a, 1000.0, 0.0, "S0");
     let s1 = add_st(&mut a, 5000.0, 0.0, "S1");
     let s2 = add_st(&mut a, 3000.0, 3000.0, "S2");

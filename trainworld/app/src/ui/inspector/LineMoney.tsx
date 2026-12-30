@@ -67,7 +67,7 @@ export function LineFare({ l }: { l: LineInput }) {
       {!!m.fares.zones?.length && (
         <li>
           <span class="grow">{t("lineMoney.fareMode")}</span>
-          <Segmented<boolean> options={[[false, t("lineMoney.fareZones")], [true, t("lineMoney.fareDistance")]]} value={dist}
+          <Segmented<boolean> quiet options={[[false, t("lineMoney.fareZones")], [true, t("lineMoney.fareDistance")]]} value={dist}
             onChange={(to) => { if (to !== dist) void edit({ op: "lineFareDist", line: l.num, dist: to }); }} />
         </li>
       )}
@@ -75,7 +75,7 @@ export function LineFare({ l }: { l: LineInput }) {
         <span class="grow" data-tip={t("lineMoney.fareTip")}>{t("lineMoney.fare")}</span>
         {kindMul !== 1 && <span class="muted small" data-tip={t("lineMoney.farePaid", { value: text(kindMul * mul) })}>{t("lineMoney.fareKind", { kind, value: text(kindMul) })}</span>}
         {mul !== 1 && <button class="btn icon" aria-label={t("lineMoney.fareBack", { value: text(1) })} data-tip={t("lineMoney.fareBack", { value: text(1) })} onClick={() => set(1)}><Icon.undo /></button>}
-        <Stepper value={text(mul)} wide label={t("lineMoney.fareLabel")} onStep={(d) => { if (d < 0 ? mul <= 0 : mul >= LINE_FARE_MAX) return false; return set(Math.round(mul * 100) / 100 + d * 0.05); }}
+        <Stepper quiet value={text(mul)} wide label={t("lineMoney.fareLabel")} onStep={(d) => { if (d < 0 ? mul <= 0 : mul >= LINE_FARE_MAX) return false; return set(Math.round(mul * 100) / 100 + d * 0.05); }}
           type={{ text: mul.toFixed(2), set, tip: t("lineMoney.fareTip") }} />
       </li>
       {passesLimit(m.fares.nodes, mul * highestBase, mul * kindMul * highestRate) && <FareLimitNote />}

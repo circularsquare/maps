@@ -1,5 +1,7 @@
 # T-8382: the travel time map shows more detail near stations
 
+**Call made mid-build, 12-30 00:12 (orchestrator, to t8382):** Approved: compare with a tolerance, (difference - expected).abs() < 0.01 minutes; it is rounding after subtracting eight minutes, the figure itself stays 13. Two walks that are equal would still fail it, so it proves the same. Say so in the report as a changed comparison. Then the rest: the remaining travel_time tests, WASM, typecheck, gates, and the Cairo pictures in light and dark, near and zoomed out. Wait up to 40 minutes for cores (claim --min 2, the computer is full tonight); if they don't come, leave the exact commands under Left.
+
 Worth doing: yes. It is small and makes the map both finer and more correct.
 **The rule afterwards:** every small area shows its own walk plus the time from its station, drawn as finely as four screen pixels allow.
 Code read in tree t3418b (T-3418 landing 2, not on master yet); nothing was built or run.

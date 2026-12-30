@@ -8,7 +8,7 @@ import { LEVEL_SHOWN_GLSL } from "./visibility";
 import { LEVEL_MAX } from "../game/types";
 import { TRAIN_EVAL_GLSL } from "./trainEval";
 import { TRAIN_ROW_GLSL } from "./terminalBays";
-import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, CORNER_GLSL, DOT_GLSL, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
+import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, CORNER_GLSL, DOT_GLSL, ST_BLUEPRINT, ST_OFF, ST_DOUBLE, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_RUN } from "./profiles";
 import { DIRECTION_GLSL } from "./directionColour";
 
@@ -212,16 +212,16 @@ void main() {
   v_scr = vec4(1.0, 0.0, 0.0, 1.0);
   v_crowd = a_crowd;
   int flags = int(a_st.z + 0.5);
-  v_lane = (flags & 16) != 0 ? 1.0 : 0.0;
-  v_alpha = (flags & 8) != 0 ? 0.3 : (flags & 2) != 0 ? 0.6 : 1.0; // 8: a blueprint switched off (T-333)
+  v_lane = (flags & ${ST_DOUBLE}) != 0 ? 1.0 : 0.0;
+  v_alpha = (flags & ${ST_OFF}) != 0 ? 0.3 : (flags & ${ST_BLUEPRINT}) != 0 ? 0.6 : 1.0;
   vec2 half_vp = u_viewport * 0.5;
   vec2 corner = vec2(float(gl_VertexID & 1) * 2.0 - 1.0, gl_VertexID < 2 ? -1.0 : 1.0);
   bool boxes = u_boxes > 0.5;
   bool sel = a_sel > 0.5;
-  bool noCrowd = !boxes || (flags & 2) != 0 || max(a_crowd.x, a_crowd.y) <= 0.0;
+  bool noCrowd = !boxes || (flags & ${ST_BLUEPRINT}) != 0 || max(a_crowd.x, a_crowd.y) <= 0.0;
   bool noAnnex = u_room > 0 && (!boxes || (flags & ${ST_ROOM}) == 0);
   bool inBld = (flags & ${ST_BUILDING}) != 0;
-  if ((u_no_bp == 1 && (flags & 2) != 0) || (u_pass == 1) != sel || (u_layer == 2 && noCrowd) || noAnnex || (u_bld == 1 && inBld) || (u_bld == 2 && !inBld)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if ((u_no_bp == 1 && (flags & ${ST_BLUEPRINT}) != 0) || (u_pass == 1) != sel || (u_layer == 2 && noCrowd) || noAnnex || (u_bld == 1 && inBld) || (u_bld == 2 && !inBld)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // zoomed out a dot's pie is its platforms' crowd (T-228, T-553): the fullest side's share, and
   // whether it is full
   if (!boxes) v_crowd = vec4(a_dcrowd, 0.0, 0.0);
@@ -557,7 +557,7 @@ void main() {
   if (a_sel < -0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int flags = int(a_st.z + 0.5);
   bool sel = a_sel > 0.5;
-  if ((u_no_bp == 1 && (flags & 2) != 0) || (u_pass == 1) != sel) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if ((u_no_bp == 1 && (flags & ${ST_BLUEPRINT}) != 0) || (u_pass == 1) != sel) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec2 half_vp = u_viewport * 0.5;
   vec2 mid = a_st.xy + a_shape.xy;
   vec4 c = project(mid);
@@ -607,7 +607,7 @@ void main() {
   v_w = edges.y - edges.x;
   v_len = len / u_pixel;
   v_dpr = u_pixel;
-  v_alpha = (flags & 8) != 0 ? 0.3 : 1.0;
+  v_alpha = (flags & ${ST_OFF}) != 0 ? 0.3 : 1.0;
   v_mode = mode;
   v_use = ivec2((packed >> 3) & 3, (packed >> 5) & 3);
   c.xy += (along * pos.x + across * pos.y) / half_vp * c.w;
