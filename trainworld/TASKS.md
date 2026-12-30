@@ -319,7 +319,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Track joined to a switched-off move still shows as on, but Construct all leaves it out.
   - Goal: Construct all builds exactly what shows as switched on, and R81 has no except
   - Other: notes/T-6334-candidates.md, section E
-- T-8183 [P3] {L:track-rework} {goal:T8} {waits:one failing test of part 2, with its builder} Planned moves of track draw lines and stations there too (taking, 2026-12-30, agent t8183b)
+- T-8183 [P3] {L:track-rework} {goal:T8} {waits:a last narrow review and a look, then the sim round after stack104} Planned moves of track draw lines and stations there too
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
@@ -395,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8365 [P3] {L:track-rework} {waits:reviewed, goes in with a later sim round} Opening check accepts old platforms that fill their piece
   - Context: Track lead 12-29 (notes/T-8365.md): the rails stay as they are. Two stations in one of 55 saves, and today's game refuses to lay such a station. A smooth curve would move built track on opening. Left: the red banner in our own checks on player-big, which players never see.
   - Goal: player-big opens without the I8 banner, and Boston's three places are still reported
-- T-8366 [P4] {L:track-rework} {waits:cloud builder B, after T-8402's last points} Waypoints stay put when their track is reshaped
+- T-8366 [P4] {L:track-rework} {waits:being built by cloud builder B} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
 - T-8370 [P1] {L:track-rework} {after:T-7911} {waits:its count on the held saves, then the track lead's word on one shape} Trains backing out of a platform run over crossovers
@@ -431,7 +431,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8400 [P2] {L:small-fixes} Returning trains jump to another track after New line
   - Context: Read, not run: a new line without stops makes the page read other lines' return rows as own rows, until the next network. Returning trains are drawn on the way out; seen where the way back differs (loops, one-way track). Found by two ?patch=check errors in New York, 12-29.
   - Goal: Both checks stay silent after adding lines and trains
-- T-8402 [P3] {L:cleanup} {waits:three cells and a shorter note with cloud builder B} Every demand rule's named test fails when it is broken
+- T-8402 [P3] {L:cleanup} {waits:reviewed and mended, in the next sim round} Every demand rule's named test fails when it is broken
   - Context: T-6852 broke 57 demand rules on purpose: 19 of the named tests didn't notice (7 wrong, 12 emptied). The 113 Check cells filled before were never tried. Also no test covers what a longer trip's car, sea crossing and flight cost (M194, M196, M197, M199). Cloud builder B.
   - Goal: Each Check cell in demand-rules.md names a test that fails when its rule is broken
 - T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list
@@ -440,6 +440,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move
   - Context: While a move of track waits for Construct, planned lines and stations show at their new place once T-8183 part 2 is in, but flat crossing marks (wasm/kept.rs:1621) and cable car towers (wasm/snapshot.rs:283) still stand where the track was. Same as before that change. Found in notes/T-8183-review-L2c.md.
   - Goal: While a move waits, crossing marks and towers show where Construct will put them, read from the same set as the lines.
+- T-8411 [P3] {L:cleanup} The three trip calculators share fares, lines and readers
+  - Context: Code scan 12-30 (notes/code-health-2026-12-30-demand-ui.md, points 1 to 4): local, everyday and longer trips each repeat eleven readers and ten fare setters, ferries are told twice, and five exports have no caller. Every new fare rule costs three copies, and a wrong order of calls caused T-3512.
+  - Goal: One set of fare inputs and one set of readers, about 300 lines fewer, every trip figure the same to the bit
+- T-8412 [P4] {L:cleanup} Fare rows, tool notes and the schematic's rivers without copies
+  - Context: Code scan 12-30 (notes/code-health-2026-12-30-demand-ui.md, points 6 to 8): three copies of one fare row, two copies of a check and five of a heading in the tool notes, and two sums in the schematic that it already has.
+  - Goal: About 75 lines fewer, and the Money tab, the tool notes and the schematic look the same
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -575,10 +581,6 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7874, closed 12-25 as brief with a costly fix. Reproduced: undoing a removal, the restored piece stays missing until the new network arrives.
   - Goal: The preview an undo shows at once matches the network that follows
   - Other: notes/T-7874.md
-- T-8307 [P4] {L:small-fixes} {waits:cleared, in the next app round} Points hold while an only line's end is moved
-  - Context: Was T-8066, closed 12-28 as half a second, unreported. Moving the only running line's end can send the leaderboard a 0 until the next send. Avoid the wait that hid points (T-7865).
-  - Goal: Points and the fare estimate never use a figure from before the edit
-  - Other: artifacts/trainworld/review/fix-study-2026-12-27/finished-figures-plan.md
 - T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
   - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button is dropped. Counted 12-26: 4 of the 10 held-save lines with a detour lose it once the game may lay its own crossover, and nothing says so until the line is edited. Existing track is T-7960.
   - Goal: A line with a long detour gets a shorter way without a click, where one exists
@@ -732,7 +734,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-5764 [P3] {L:achievements} {waits:T-8346 on master first} A map of all regions by highest goal reached
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29. Replaces the 13 colors by peak share of 12-07: saves keep goals and no peak. Six colors, all 4,950 regions, small ones as dots, a box for other games (needs the pale medals task).
   - Goal: The achievements view opens a map of the world colored by each region's best goal, right on old saves too
-- T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it (taking, 2026-12-30, agent t5987)
+- T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it
   - Context: After T-5647 (12-09) a bus on the same street as a rail line is drawn along it in the schematic, mostly hidden under it. Her 12-09: 'we can file buses drawing beside rail line as p4, i do want it but its not high prio'.
   - Goal: In the schematic, a bus that shares a street with a rail line is drawn beside the rail line, visible.
 - T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days

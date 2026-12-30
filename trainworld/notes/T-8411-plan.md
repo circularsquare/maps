@@ -1,0 +1,49 @@
+# T-8411: the three trip calculators share fares, lines and readers
+
+From the scan `code-health-2026-12-30-demand-ui.md`, points 1 to 4. Astra, about 2 hours, one tree, sim/src/demand and two worker files.
+**Nothing a player sees changes, and every trip figure stays the same to the last bit.** No changelog, no strings, no new stored value.
+
+## Now
+`DemandApi` (local), `EverydayApi` and `IntercityApi` (longer trips) take the same inputs and answer the same questions, each with its own copy:
+- `set_ferry` tells them again which lines are ferries, though `NetIn.kind` already does (`Service.kind`, `Network.line_kind`).
+- About ten `set_fare*`, `set_base*`, `set_per_stop` calls, in an order that matters (`set_fare_weight` before `set_fares`; a wrong order was T-3512).
+- Eleven readers (`forget_period`, `dropped`, `seg`, `board`, `alight`, `base_extra`, `fare_extra`, `transfers_in`, `transfers_day`, `load_of_crush`, `solved_mask`).
+- Five exports nobody calls from the app: `crowd`, `selection` with `selection_day`, `cell_modes`, `forget_corridors`, `sub_sums`.
+
+## Change, each step compiles and passes its tests before the next
+1. **Ferries.** Read the kind the network already has; `set_ferry` and the two `ferry` lists go. The mode is read, never guessed. Tests set `NetIn.kind`.
+2. **Dead exports.** Leave the WASM interface: plain Rust functions where Rust still calls them, deleted where only a test did and the test checks nothing else. The worker calls `sub_sums_day(day)`.
+3. **Fares.** One `FareIn` like `NetIn` (same way of making sure every field is named, `allNamed` / `satisfies` in demandWorkerTools.ts), one `set_fare_inputs` per calculator that applies it in the right order inside Rust. The single setters stay private for tests only where that is shorter than building a `FareIn`.
+4. **Readers.** One shared piece in sim/src/demand/ that works on what all three have (`Service`, the solved periods); each export is one line. `load_of_crush` goes back beside the others. Where one of the three differs on purpose, keep the difference and say in the note what it is; don't make them alike.
+
+If a step comes out longer than what it replaces, leave it out and say so.
+
+## What could go wrong
+- A copy that differs quietly (a bound, a default, an empty list): compare the copies line by line first and list the differences in the note. One that changes a figure is a question, not a tidy-up.
+- Order of the fare inputs, and which of them survive a new network: today a setter called once keeps its value; `FareIn` must be sent wherever any of them was.
+- WASM memory: a struct with typed arrays is freed once, as `NetIn` is.
+- src/bin/calib.rs and src/bin/demand_mem.rs call some of these too.
+
+## Checks
+Rust: the demand tests by filter after each step, `agent_cargo.py check`, then WASM and the typecheck. No figure run in the tree: the landing compares the trip figures of the typical save, equal to the last digit. Report the net lines and each difference found between the copies.
+
+## Docs
+docs/code-map.md only if it names a moved file.
+
+## Production files
+- `trainworld/sim/src/demand/api.rs`
+- `trainworld/sim/src/demand/api/setup.rs`
+- `trainworld/sim/src/demand/api/fares.rs`
+- `trainworld/sim/src/demand/api/solve.rs`
+- `trainworld/sim/src/demand/api/pass.rs`
+- `trainworld/sim/src/demand/api/views.rs`
+- `trainworld/sim/src/demand/everyday.rs`
+- `trainworld/sim/src/demand/everyday/selection.rs`
+- `trainworld/sim/src/demand/intercity/exports.rs`
+- `trainworld/sim/src/demand/intercity/selection.rs`
+- `trainworld/sim/src/demand/intercity/build.rs`
+- `trainworld/sim/src/demand/trip.rs`
+- `trainworld/sim/src/bin/calib.rs`
+- `trainworld/sim/src/bin/demand_mem.rs`
+- `trainworld/app/src/workers/demandWorkerTools.ts`
+- `trainworld/app/src/workers/demandWorkerState.ts`
