@@ -105,3 +105,9 @@ Estimate: 75 min, Astra. Waits for landing 1 on master.
 - `trainworld/docs/ui-demand-views.md`
 - `trainworld/docs/code-map.md`
 VERDICT: simplest
+
+## Settled after the check (`T-8482-check-L2.md`)
+- `void loadMarketRows()` goes in the `travelOpen` effect of `startTravelTime` (`travelTime.ts`), not in `watchTravel`: there it would fetch inside `travelState.test.ts`.
+- The kept ownership is compared by value (view box, resolution, cell centers and radii), never by object: `ask` makes new objects each time. It is dropped when the tool closes.
+- `loadMarketRows()` also fetches `market-drives.bin`; the first click's timing in the report counts both files.
+- Scale B is Anita's pick (12-30); the check read the plan just before that was written in.
