@@ -17,10 +17,10 @@
    and the speed buttons. The clock and speed buttons have fixed widths and the bar takes the rest. The
    name takes what it needs up to a cap, on two lines at most with an ellipsis (its whole name on
    hover). The split is one row (bar, then the train share), centred in the bar (T-349). */
-.city { flex: none; width: max-content; max-width: 140px; white-space: normal; overflow: hidden; overflow-wrap: anywhere;
+.city { min-width: 0; max-width: 140px; white-space: normal; overflow: hidden; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.split { flex: 1; min-width: 0; display: flex; align-items: center; font-variant-numeric: tabular-nums; }
-.split-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 24px; }
+.split { flex: 1; min-width: min-content; display: flex; align-items: center; font-variant-numeric: tabular-nums; }
+.split-row { flex: 1; display: flex; align-items: center; gap: 10px; height: 24px; }
 .split-row.updating .bar, .split-row.updating .pct { opacity: 0.6; }
 .bar-box { flex: 1; min-width: 60px; position: relative; display: block; height: 10px; }
 .pct { display: inline-block; width: 5ch; text-align: left; }
@@ -378,7 +378,7 @@ section + section > .changelog-head { margin-top: 16px; }
 .save-cloud svg { width: 15px; height: 15px; }
 button.save-add { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 button.save-add:hover { color: var(--text); }
-.cash.sandbox { color: var(--muted); }
+#topbar .cash.sandbox { width: max-content; min-width: 0; color: var(--muted); }
 .game-mode { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* T-927: the dock and top bar take no room either, so the world map fills the page behind the menu */
 .choosing #dock-root, .choosing #topbar-root, .choosing #tools-root { display: none; }
@@ -984,7 +984,7 @@ html.no-blueprints .stn-label.plan { display: none; }
   #topbar { height: auto; padding: 8px 10px 4px 12px;
     display: grid; grid-template-columns: minmax(min-content, max-content) 1fr auto auto auto;
     grid-template-areas: "city . cash rule clock" "split split split rule speed"; gap: 1px 10px; }
-  #topbar .city { grid-area: city; width: auto; max-width: 150px; min-width: 0; overflow-wrap: break-word; margin-bottom: -1px; }
+  #topbar .city { grid-area: city; max-width: 150px; overflow-wrap: break-word; margin-bottom: -1px; }
   #topbar .cash { grid-area: cash; margin-bottom: -1px; }
   #topbar .bar-rule { display: block; grid-area: rule; align-self: stretch; width: 1px; background: var(--rule); }
   #topbar .clock { grid-area: clock; justify-self: end; max-width: 100%; height: auto; padding-left: 0; border-left: 0; margin-bottom: -1px; }
