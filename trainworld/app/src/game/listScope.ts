@@ -18,7 +18,7 @@ export type ListScope = "here" | "world";
 /** T-1021: the world as the Lines and Stations tabs list it, a task after `world`: a big save's
  * first state and the tab's rows were one 700 ms task; apart, neither passes 300 ms. */
 export const listWorld = signal(world.peek());
-export const listStats = { lines: 0, lineRows: 0, stations: 0, stationRows: 0 };
+export const listStats = { lines: 0, lineRows: 0, stations: 0, stationRows: 0, stationBuilds: 0, stationSorts: 0 };
 if (import.meta.env?.DEV && typeof window !== "undefined") (window as unknown as { twListStats: typeof listStats }).twListStats = listStats;
 
 let lastMain = listWorld.peek();
