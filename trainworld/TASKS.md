@@ -240,7 +240,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} {waits:T-8411 on master (everyday.rs)} Track across the 180th meridian
   - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Two landings, the map first, then ferries. Plan: notes/T-4248-plan-3.md. Trees t4248, stack90 and stack91 stay until both are on master.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares over it are right
   - Other: notes/T-4248.md
@@ -317,7 +317,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Drag built track without constructing: planned track joined to it is drawn at its new place, but a planned line over it stays at the old one (T-8179's review, read, not run). T-8179 gives planned stations one rule; moves still have their own way of drawing. Anita, 12-28: 'make this right the neat way'. Plan: notes/T-8183-plan-L2.md.
   - Goal: Whatever waits for Construct, moves included, is drawn from one layout by one rule
   - Other: notes/T-8179-plan2.md; track lead plans it after T-8179
-- T-8202 [P2] {L:track-rework} {waits:built; review, then Anita sees its pictures} Exact stops look like the normal stop list
+- T-8202 [P2] {L:track-rework} {waits:built; review, then Anita sees its pictures} Exact stops look like the normal stop list (taking, 2026-12-30, agent t8202)
   - Context: Anita 12-28, players on Discord ask for it: with Exact stops on, the list is a plain numbered strip, each station once per direction, without times, other lines' bullets or loops. After the two loop tasks: same rows.
   - Goal: One stop list for every line; Exact stops adds only the stop numbers and the editing of each direction.
 - T-8273 [P3] {L:track-rework} {waits:adds a new note after an edit, so its wording goes to Anita first, with only the cases where she didn't take the stop off herself; plan in notes/T-8273-plan.md, not checked yet} An Exact line names a stop lost one way
@@ -377,7 +377,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8352 [P3] {L:small-fixes} {waits:cleared, in the round with T-8169; a game run with clicks and cash first} Undo survives a crossover built after stop editing
   - Context: Found 12-29, same before: remove a line's end stop, Stop editing: the game builds the crossover the new end needs ($40.1M in the look) and the whole undo list empties, as Construct does. The player only edited stops. The track lead decides how.
   - Goal: After Stop editing, Ctrl+Z still brings back the line as it was
-- T-8355 [P3] {L:cleanup} {waits:T-7193 and stack103 on master, same files (passing.rs, mend.rs)} Rerouting and station data say each thing once
+- T-8355 [P3] {L:cleanup} {waits:T-7193 on master, same files} Rerouting and station data say each thing once
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
 - T-8366 [P4] {L:track-rework} {waits:T-8183 on master, then cloud builder B builds the track lead's model} Waypoints stay put when their track is reshaped
@@ -437,7 +437,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8270 [P1] {L:accounts-server} {waits:the app half is on master; the server deploy with 0.6, her yes} A long game's account save nears its size limit
   - Context: The game's half is on master. Left: the server deploy with the 6 MiB limit (before or with the update that carries this) and the live repair; another helper prepared that branch from 56ff0943c.
   - Goal: Long games keep saving to the account
-- T-2375 [P4] {L:cleanup} {waits:stack104 on master (main.ts, style-main.css), planned} Move debug probes out of main.ts
+- T-2375 [P4] {L:cleanup} {waits:a free builder's place; everything it needed is on master} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
@@ -514,7 +514,7 @@ T-1345's LODES lumps (T-043).
 Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto airport (T-283).
 
 ### Russia's build (held)
-- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even
+- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even (taking, 2026-12-30, agent t791after)
   - Context: The big data run solves the places with it (notes/big-data-run.md); its changelog item comes with the first batch.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
@@ -713,7 +713,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-5764 [P3] {L:achievements} A map of all regions by highest goal reached
+- T-5764 [P3] {L:achievements} A map of all regions by highest goal reached (taking, 2026-12-30, agent t5764)
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29. Replaces the 13 colors by peak share of 12-07: saves keep goals and no peak. Six colors, all 4,950 regions, small ones as dots, a box for other games (needs the pale medals task).
   - Goal: The achievements view opens a map of the world colored by each region's best goal, right on old saves too
 - T-5987 [P4] {L:map-look} {waits:reviewed; a look at a big bus network, then the next app round} Buses on a rail line's street drawn beside it
