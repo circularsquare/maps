@@ -1337,7 +1337,7 @@ fn t7883_what_a_cable_refuses() {
         let id = a.new_line_id();
         a.set_line_with_trains(id, &stops, 2, 2, 2, 0, 0xff0000, format!("L{id}"))
     };
-    let bill = a.w.net.blueprint_cost_items();
+    let bill = a.w.net.blueprint_cost_items(&[]);
     let stations: Vec<_> = bill.chunks_exact(7).filter(|r| r[0] == 1.0 && r[1] == 1.0).collect();
     assert_eq!(stations.len(), 2, "{stations:?}");
     assert!(stations.iter().any(|r| r[5] == 6.0 && r[6] == 60.0), "{stations:?}");

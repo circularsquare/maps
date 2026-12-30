@@ -447,16 +447,7 @@ impl TrackApi {
     /// T-2269: the blueprint priced piece by piece (`Network::blueprint_piece_costs`), adding each switched-on
     /// station's crossover replacement price from `construct_batch`'s single sketch so per-part rows match the total.
     pub fn blueprint_piece_costs(&mut self) -> Vec<f64> {
-        let net = &self.w.net;
-        let mut out = net.blueprint_piece_costs();
-        // Construct all leaves these planned (`construct_blueprint_ops`), and a junction that needs one of them
-        let unneeded = self.unneeded_turnbacks(&net.blueprint_edges());
-        for r in out.chunks_exact_mut(5).filter(|_| !unneeded.is_empty()) {
-            let builds = |e: usize| net.edge_built[e] || !net.edge_off[e] && !unneeded.contains(&(e as u32));
-            if r[0] == 0.0 && unneeded.contains(&(r[1] as u32)) || r[0] == 2.0 && net.priced_ends(r[1] as u32, builds) < 3 {
-                r[4] = 0.0;
-            }
-        }
+        let mut out = self.w.net.blueprint_piece_costs(&self.unused_crossovers());
         let needs_clear = out.chunks_exact(5).any(|r| {
             r[0] == 1.0 && r[4] > 0.5 && !self.w.net.crossovers_in_way(r[1] as u32).is_empty()
         });
@@ -491,7 +482,7 @@ impl TrackApi {
             if self.w.net.hover.called_off() { return vec![]; }
             // (Construct all is refused then, charging nothing: the blueprint's own prices and the moves' own are all there is
             // to show, and a row keeps Construct pressable so the refusal reaches the player)
-            let mut rows = self.w.net.blueprint_cost_items();
+            let mut rows = self.w.net.blueprint_cost_items(&self.unused_crossovers());
             // Move charges aren't part of the standing network's value.
             let off = self.kept_unbuilt() - rows.chunks_exact(7).map(|r| r[6]).sum::<f64>();
             rows.insert(0, off);

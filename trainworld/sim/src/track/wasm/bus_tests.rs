@@ -803,7 +803,7 @@ fn a_brt_line_runs_at_its_floor_is_paid_for_saved_and_undone() {
     // in town: the dense 3.6 km of road, where a plain bus is under BRT's floor; open country's 37.4 is not
     let town = a.bus_town_m(b);
     assert!((town - 3600.0).abs() <= 100.0, "{town}");
-    let rows = a.w.net.blueprint_cost_items();
+    let rows = a.w.net.blueprint_cost_items(&[]);
     let brt_row = rows.chunks_exact(7).find(|r| r[0] == 16.0).expect("a BRT row");
     assert!((brt_row[5] - town).abs() < 1e-6 && (brt_row[6] - town / 1000.0 * BRT_COST_PER_KM).abs() < 1e-6, "{brt_row:?}");
     assert!((a.w.net.total_cost() - a.w.net.built_cost() - rows.chunks_exact(7).map(|r| r[6]).sum::<f64>()).abs() < 1e-8);
@@ -819,7 +819,7 @@ fn a_brt_line_runs_at_its_floor_is_paid_for_saved_and_undone() {
     assert!(a.bus_lane_marks(b).is_empty());
     assert_eq!(a.set_bus_brt(b, true), 0, "{}", a.issues());
     assert!(a.cash() == cash && !a.bus_brt(b) && a.bus_brt_bp(b) && (time(&a) - plain).abs() < 1e-6);
-    let rows = a.w.net.blueprint_cost_items();
+    let rows = a.w.net.blueprint_cost_items(&[]);
     assert!(rows.chunks_exact(7).any(|r| r[0] == 16.0 && (r[5] - town).abs() < 1e-6), "{rows:?}");
     assert!((a.line_build_cost(b) - town / 1000.0 * BRT_COST_PER_KM).abs() < 1e-6, "{}", a.line_build_cost(b));
     let marks = a.bus_lane_marks(b);
@@ -829,7 +829,7 @@ fn a_brt_line_runs_at_its_floor_is_paid_for_saved_and_undone() {
     assert!(saved.windows(4).any(|w| w == b"LBQ1"));
     assert!(a.load(&saved) && a.bus_brt_bp(b) && !a.bus_brt(b));
     assert_eq!(a.set_bus_brt(b, false), 0);
-    assert!(!a.bus_brt_bp(b) && a.w.net.blueprint_cost_items().chunks_exact(7).all(|r| r[0] != 16.0));
+    assert!(!a.bus_brt_bp(b) && a.w.net.blueprint_cost_items(&[]).chunks_exact(7).all(|r| r[0] != 16.0));
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert!(a.bus_brt_bp(b) && a.cash() == cash);
     // Construct pays the rise in built value and the buses run faster
@@ -924,7 +924,7 @@ fn brt_lines_on_one_road_share_its_lanes() {
     let l3 = a.new_line_id();
     assert_eq!(a.set_bus_line(l3, &[100.0, 0.0, 1.0, 2900.0, 0.0, 1.0], 480, 600, 1200, 0, "C".into()), 0, "{}", a.issues());
     assert_eq!(a.set_bus_brt(l3, true), 0, "{}", a.issues());
-    let rows = a.w.net.blueprint_cost_items();
+    let rows = a.w.net.blueprint_cost_items(&[]);
     assert!(rows.chunks_exact(7).filter(|r| r[0] == 16.0).all(|r| r[5] <= 100.0), "{rows:?}");
     assert!((a.w.net.total_cost() - a.w.net.built_cost() - rows.chunks_exact(7).map(|r| r[6]).sum::<f64>()).abs() < 1e-8);
     // a save keeps the sharing
@@ -1042,7 +1042,7 @@ fn a_brt_station_serves_all_bus_lines() {
     let s = a.last_brt_station();
     assert!(a.is_brt_station(s) && a.brt_stations() == vec![s] && !a.is_port(s));
     // a blueprint row of its own, kind 17, at US$2M
-    let rows = a.w.net.blueprint_cost_items();
+    let rows = a.w.net.blueprint_cost_items(&[]);
     let row = rows.chunks_exact(7).find(|r| r[0] == 17.0).expect("a BRT station row");
     assert!(row[5] == 1.0 && row[6] == BRT_STATION_COST, "{row:?}");
     let cash = a.cash();
@@ -1189,13 +1189,13 @@ fn a_busway_costs_runs_buses_at_its_speed_and_saves() {
     assert!(!ways.is_empty() && ways.iter().all(|&e| a.w.net.edge_kind[e as usize] == TrackKind::Busway), "{ways:?}");
     let len: f64 = ways.iter().map(|&e| a.w.net.edge_len[e as usize]).sum();
     // the blueprint: its own row at US$25M a km, the whole blueprint
-    let rows = a.w.net.blueprint_cost_items();
+    let rows = a.w.net.blueprint_cost_items(&[]);
     let row = rows.chunks_exact(7).find(|r| r[0] == 0.0 && r[2] == BUSWAY_ROW as f64).expect("a busway row");
     assert!((row[5] - len).abs() < 1e-6 && (row[6] - len / 1000.0 * 25.0).abs() < 1e-6, "{row:?} {len}");
     assert!((a.w.net.total_cost() - a.w.net.built_cost() - len / 1000.0 * 25.0).abs() < 1e-6);
     // undo takes the blueprint away, redo puts it back
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert!(a.w.net.blueprint_cost_items().chunks_exact(7).all(|r| r[2] != BUSWAY_ROW as f64));
+    assert!(a.w.net.blueprint_cost_items(&[]).chunks_exact(7).all(|r| r[2] != BUSWAY_ROW as f64));
     assert_eq!(a.redo(), 0, "{}", a.issues());
     // a bus line along it, BRT and a plain one, each constructed while the busway is still blueprint
     let k = (K_CORNER | K_ROAD) as f64;

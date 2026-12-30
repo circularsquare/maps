@@ -204,9 +204,11 @@ impl Rows {
 
 impl Network {
     /// Standalone prices for a refused batch. A successful Construct uses its trial's built values.
-    pub fn blueprint_cost_items(&self) -> Vec<f64> {
+    /// `skip`: the pieces Construct all leaves planned though switched on (`TrackApi::unused_crossovers`).
+    pub fn blueprint_cost_items(&self, skip: &[u32]) -> Vec<f64> {
+        let off = |e: usize| self.edge_off[e] || skip.contains(&(e as u32));
         let mut rows = Rows::default();
-        for e in self.blueprint_edges() {
+        for e in self.blueprint_edges().into_iter().filter(|e| !skip.contains(e)) {
             let extra = self.edge_built[e as usize];
             let share = self.edge_share(e) - if extra { self.built_share(e) } else { 0.0 };
             rows.track(self, e, share, extra, 1.0);
@@ -225,14 +227,14 @@ impl Network {
                     rows.station(self, n, self.station_price(n, wet), self.upgrades_cost(n), false);
                 }
             }
-            if self.built_ports(id) < 3 && self.priced_ends(id, |e| self.edge_built[e] || !self.edge_off[e]) >= 3 {
+            if self.built_ports(id) < 3 && self.priced_ends(id, |e| self.edge_built[e] || !off(e)) >= 3 {
                 rows.junction(self, n, cost::junction_cost(self.node_level[n], self.node_flying[n], wet()), 1.0);
             }
         }
         for x in &self.crossings {
             if let CrossKind::Flat(level) = x.kind {
                 let (e1, e2) = (x.e1 as usize, x.e2 as usize);
-                if (!self.edge_built[e1] || !self.edge_built[e2]) && !self.edge_off[e1] && !self.edge_off[e2] {
+                if (!self.edge_built[e1] || !self.edge_built[e2]) && !off(e1) && !off(e2) {
                     let wet = self.water_mask.is_water(x.x, x.y);
                     rows.add(4, level, 0, wet, 0, 1.0, cost::crossing_cost(level, wet));
                 }
@@ -267,13 +269,14 @@ impl Network {
     /// one, switched-off ones too, for the Build tab's breakdown by stretch. Five numbers a row: kind
     /// (0 a piece of track, 1 a station or port with its upgrades, 2 a junction with any flyover, 3 a
     /// flat crossing, 4 a passage), two ids (a crossing's two edges, a passage's two stations, else
-    /// the edge or node twice), US$M, and 1 when `blueprint_cost_items` counts it (the same tests).
-    pub fn blueprint_piece_costs(&self) -> Vec<f64> {
+    /// the edge or node twice), US$M, and 1 when `blueprint_cost_items` counts it (the same tests and `skip`).
+    pub fn blueprint_piece_costs(&self, skip: &[u32]) -> Vec<f64> {
+        let off = |e: usize| self.edge_off[e] || skip.contains(&(e as u32));
         let mut out = vec![];
         let mut row = |kind: u8, a: usize, b: usize, cost: f64, on: bool| out.extend([kind as f64, a as f64, b as f64, cost, on as u8 as f64]);
         for e in 0..self.edge_count() {
             if self.edge_alive[e] && !self.edge_built[e] {
-                row(0, e, e, self.edge_cost[e], !self.edge_off[e]);
+                row(0, e, e, self.edge_cost[e], !off(e));
             } else if self.edge_planned(e as u32) {
                 row(0, e, e, self.planned_cost(e as u32), true);
             }
@@ -293,7 +296,7 @@ impl Network {
             }
             let nn = n as u32;
             if self.priced_ends(nn, |_| true) >= 3 && self.priced_ends(nn, |e| self.edge_built[e]) < 3 {
-                let on = self.priced_ends(nn, |e| self.edge_built[e] || !self.edge_off[e]) >= 3;
+                let on = self.priced_ends(nn, |e| self.edge_built[e] || !off(e)) >= 3;
                 row(2, n, n, cost::junction_cost(level, self.node_flying[n], is_wet()), on);
             }
         }
@@ -302,7 +305,7 @@ impl Network {
                 let (e1, e2) = (x.e1 as usize, x.e2 as usize);
                 if !self.edge_built[e1] || !self.edge_built[e2] {
                     let wet = self.water_mask.is_water(x.x, x.y);
-                    row(3, e1, e2, cost::crossing_cost(level, wet), !self.edge_off[e1] && !self.edge_off[e2]);
+                    row(3, e1, e2, cost::crossing_cost(level, wet), !off(e1) && !off(e2));
                 }
             }
         }

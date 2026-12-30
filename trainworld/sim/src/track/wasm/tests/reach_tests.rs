@@ -963,7 +963,7 @@ fn assert_disabled_price(xo_a: f64, xo_b: f64, waited: bool) {
     let quote = a.blueprint_quote();
     if !waited {
         let station = |rows: Vec<f64>| rows.chunks_exact(5).find(|r| r[0] == 1.0 && r[1] == mid as f64).unwrap()[3];
-        let replacement = station(a.blueprint_piece_costs()) - station(a.w.net.blueprint_piece_costs());
+        let replacement = station(a.blueprint_piece_costs()) - station(a.w.net.blueprint_piece_costs(&[]));
         let old = a.blueprint_cost() - quote[1..].chunks_exact(7).map(|r| r[6]).sum::<f64>();
         assert!(replacement > 0.0 && (route - old - replacement).abs() < 1e-6, "route={route} old={old} replacement={replacement}");
         assert!((quote[0] - route).abs() < 1e-6, "off={} route={route}", quote[0]);
@@ -1275,6 +1275,22 @@ fn t7329_prices_joined_passage_and_scissors() {
     assert_eq!(s.set_station_props(end_st, 340, "End".into()), 0, "{}", s.issues());
     assert!(s.w.net.crossovers_in_way(end_st).len() >= 2, "scissors has >=2 built crossovers in way");
     assert_prices_agree(&mut s, "scissors");
+
+    // T-8414: planned scissors no line uses any more stay planned, and the price of a crossing they are part of with them
+    let (mut u, end_st, _, ul) = terminus_line(false);
+    assert_eq!(u.set_station_upgrade(&[end_st], crate::track::upgrades::TERMINAL, true), 0, "{}", u.issues());
+    // (the raw edit skips the cleanup)
+    u.w.apply(crate::track::world::Op::Line { id: ul, data: None }).unwrap();
+    let unused = u.unused_crossovers();
+    // a track across them, whose crossing of each is priced only with it
+    let x = u.crossover_spot(unused[0])[0];
+    assert_eq!(u.add_route(&[free(x, -300.0), free(x, 300.0)].concat(), &[], 1, false), 0, "{}", u.issues());
+    assert_eq!(u.unused_crossovers(), unused);
+    assert!(u.w.net.crossings.iter().any(|c| matches!(c.kind, crate::track::net::CrossKind::Flat(_)) && [c.e1, c.e2].iter().any(|e| unused.contains(e))));
+    let refused: f64 = u.w.net.blueprint_cost_items(&unused).chunks(7).map(|r| r[6]).sum();
+    let charged = assert_prices_agree(&mut u, "unused_scissors");
+    assert!((refused - charged).abs() < 1e-6, "as shown where Construct all is refused: {refused}, charged {charged}");
+    assert!(unused.iter().all(|&xo| !u.w.net.edge_built[xo as usize]));
 
     // 4. Two blueprint stations reaching the same built crossover: paid once.
     let (mut t, m1, _, _) = t7329_scene_at(620.0, 700.0, 520.0);

@@ -403,12 +403,16 @@ impl TrackApi {
         self.construct_blueprint_ops(&buses)
     }
 
+    /// T-8414: the crossovers the game planned and no line uses any more. Construct all and its prices leave them planned, and
+    /// leaving Edit stops takes them away.
+    pub(super) fn unused_crossovers(&self) -> Vec<u32> {
+        self.unneeded_turnbacks(&self.w.net.blueprint_edges())
+    }
+
     pub(super) fn construct_blueprint_ops(&self, buses: &[u32]) -> Vec<Op> {
         let net = &self.w.net;
-        let mut edges = net.blueprint_edges();
-        // T-8414: a crossover the game planned and no line uses any more stays planned: leaving Edit stops takes it away
-        let unneeded = self.unneeded_turnbacks(&edges);
-        edges.retain(|e| !unneeded.contains(e));
+        let (mut edges, unused) = (net.blueprint_edges(), self.unused_crossovers());
+        edges.retain(|e| !unused.contains(e));
         self.construct_ops_with_plan(&edges, &net.blueprint_stations(), buses, true)
     }
 
