@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 8f7b1e6e-6714-4479-b413-cf0fbd1654e7, name trainworld orchestrator 11, account 1 (app, new login), since 2026-12-28 11:12
-Updated: 2026-12-30 14:32
+Orchestrator: session 534ff867-24ec-43dd-9a94-5d1cef45a40b, name trainworld orchestrator 14, account 1 (app, after the login swap), since 2026-12-30 14:40
+Updated: 2026-12-30 14:40
 
 ## Next (one block, rewritten in place; whole file at most 70 lines; history is in git; state only: lessons and rules go in docs/orchestrator/, never here)
 **0.5.2.1 is live since 12-27 17:36** (56ff0943c on freeze 20261225-120044, which is kept; it reads the v0.5.2 data folder; open-source copy a374c53; texts back on master b74d59ea6). **A repair for live players starts from 56ff0943c, never from the tip of release-0.5.2.1** (that tip merged master and holds 0.6 work); keep the branch, nothing else holds that commit. **0.6 = the new modes and the new long trips together**, notes/plan-0.6.md; smaller updates may go out before it, no dates unless she asks. **New modes go first among the sim work** (hers, 12-27 00:06).
