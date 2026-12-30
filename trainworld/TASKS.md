@@ -25,7 +25,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: 12-13 the 15 GB cap refused Oslo and Prague: osm_sweep kept 8.5 GB nothing would read, Japan's regional extracts (no plan row names them) and gated airport rows' extracts (a join reads no OSM). Freed by hand. Fix: a gated row whose next step is a join, and an extract no row uses, count as done. After the 12-14 freeze.
   - Goal: A round of gated rebuilds before one join fits under the 15 GB cap without hand deletes
 - T-6852 [P2] {L:world-tooling} {waits:reviewed, goes in with the next app round} A counter for the demand rules page
-  - Context: Landings 1 to 4 and the comments in the code are on master. Left: landing 5 of notes/T-6852-plan4.md, the counter for the demand rules page.
+  - Context: All five landings are on master, the counter is trainworld/checks/demand-rules.mjs and finds no rule named by nothing. Nothing left, close it.
   - Goal: Every rule on the demand rules page is named by at least one test or piece of code, and a counter says which aren't.
   - Other: Plan: notes/T-6852-plan5.md (the comment pass)
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
@@ -414,7 +414,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8379 [P2] {L:track-rework} {after:T-8370} Compare laid terminal crossovers with the best possible set
   - Context: Anita, 12-29: 'maybe we need a dedicated solver or something?' On the layout sweep, try every set of 1, then 2, then 3 crossovers per throat and compare with what the game lays: how many, and seconds. Count only; the track lead decides on a solver from it
   - Goal: Terminals get the fewest crossovers that serve the picked platforms
-- T-8381 [P2] {L:edit-speed} {waits:a new measurement: the first one tested a case the change leaves alone on purpose (notes/T-8381-diagnosis.md)} No freeze when ground heights arrive after an edit
+- T-8381 [P2] {L:edit-speed} {waits:measured, passes; goes in with the next app round} No freeze when ground heights arrive after an edit
   - Context: Package K of T-8333. When fetched ground changes a price, the clock worker builds the whole state in one block, then again: 21 of 164 edits in Anita's 12-29 recording, median 275 ms, longest 478. Plan notes/T-8381-plan.md.
   - Goal: Previews are answered while ground heights land, and the state is built once
 - T-8382 [P2] {L:map-look} {waits:reviewed, goes in with the round after T-7193's} Travel time map shows more detail near stations

@@ -42,3 +42,7 @@ VERDICT: PASS (the change, for the recording's case, by reading; the game run is
 VERDICT: FAIL (the measurement: wrong case, cut off at 140 s, check mode on)
 
 DIAGNOSIS: The test's quick clicks without a ghost make ground land while the next edit waits for its water masks, where T-8381 deliberately keeps the old whole build, so 5 against 6 says nothing about the 21 blocks between edits in Anita's recording, which the change does remove by reading.
+
+## Measured again, 12-30 01:05 (look agent, the run of section 4)
+
+Copy of play.save, no patch=check, 24 of 24 answers in every run, two runs each. Without the change (looks3): forced:outside on 7 answers, 3,857 ms, and on 18 answers, 10,585 ms. With it (stack99): 0 answers in both. Own ground and masks 1 to 3 ms a run. Ground did land with the change: 8 blocks fetched in the second run, 6 of them inside its 1.3 s. The runs without took 33 to 60 s, with it about 1.3 s (previews waited up to 30 s without), so clicks and landings overlap less evenly. PASS. Script: artifacts/trainworld/scratch/t8381-measure/measure.js.
