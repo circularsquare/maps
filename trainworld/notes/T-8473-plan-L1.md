@@ -1,5 +1,30 @@
 # T-8473 landing 1: a network keeps its running side in a game of the other side
 
+**Answer to the failing flyover scene, 12-30 (track lead, to t8473).** The scene is right and the code is one reader short; my plan missed it. Keep every assertion.
+
+*What happens.* The branch gets the main's directions (R68) only as the edit ends: `carried_ways`, called in `end_ops` from `lay_joins`. `with_flyovers` plans before
+that, on an unchecked `sketch`, which doesn't run `lay_joins`. So there the main says [2, 1] and the new branch still has no ways of its own, which reads as the
+game's [1, 2]. `lay_flyover` now asks `side_of(fwd)` and picks the right leg to go over, but `build_flyover` takes the branch's track for the plain leg and the far
+ends by those ways (`d.tracks.ways`, `far_d.tracks.ways`), so the legs swap sides at the cut, `junction_crosses` says so and every candidate is dropped. In a game
+of the main's own side the two agree, which is why only the turned save fails.
+
+*Run on master* (`artifacts/trainworld/scratch/track-lead/sides/fly2.mjs`, `fly3.mjs`): your whole scene lays the two legs with ramps in the save opened as it is, both
+sides, main planned or constructed, and a flat double branch in the turned one. And with the main on the game's side, so `crossing_out` is right on master too: a branch
+given the main's ways gets its flyover, one given the opposite ways gets none, in all four cases. That is the state the tree plans from. Not run: the tree itself.
+
+*The mend: the flyover is planned on the branch as it will be laid.*
+1. `world/reroute.rs`: take the part of `end_ops` that copies ways (its `for run in &laid.runs` loop) out as one function that gives the pieces of a run whose ways change
+   and their tracks; `end_ops` uses it. No second copy of the rule.
+2. `wasm/flyover.rs` `with_flyovers`: in the first junction's sketch, ask it for `route_edges`. Where it gives anything, unsketch, add those `Op::Edge`s to `ops` and sketch
+   again, before `plan_flyover`. They stay in the edit, also where the junction stays flat: the end of the edit then finds nothing left to copy. Where branch and main
+   agree it gives nothing, so nothing is added and the edit is what it was.
+3. Nothing else plans on a branch before its ways are copied: the preview's flat badge reads the full trial, `finish_single_way` handles singles itself. `side_of(fwd)`
+   in `lay_flyover` stays, and `build_flyover` keeps decoding with the game's side.
+
+Not `sketch_ended` in place of `sketch`: it stores the end eases too, and those would change flyovers that are right today.
+The prints in `flyover.rs` and `flip_tests.rs` go. If the turned save's branch still differs after this, print `slot_ways` of `re` and `fwd` at the top of `lay_flyover`: they
+must be the same side; if they are, stop and report.
+
 **Call made mid-build, 12-30 16:55 (orchestrator, to t8473):** The track lead judged the failing check and reviewed your diff. Its text is at the top of notes/T-8473-plan-L1.md on master (commit 9dfc53cd5): follow it as written.  In short: your code's direction 1 is right; the new test's scene was wrong (Mid's station lays its passing loop at once, so the added track was a third one).  Change in the code: (1) loops.rs 480-495 `loop_tracks`: a new station's loop takes the near side, `default_way(2, slot, net.side_near(p))`. (2) `added_track_way` and `passing_sides`: a stored 0 is always read by the game's side; only the choice of a new track's side uses the near side. (3) `station_layout`, `may_stop`, `station_add_quote` and `station_add_ops`: one helper for all four.  Change in the new part of the test only: the three scenes the note gives, with its expected ways. No older expectation changes; if one fails, stop and ask.  Then finish landing 1's remaining checks from the plan and report done. The cores are full: one run at a time. fresh.mjs and act.mjs are run at the landing.
 
 **Call made mid-build, 12-30 17:10 (orchestrator, answering t8473's question 1):** Yes: match flyover_game's setup (main a blueprint through the save, auto crossovers on) and keep every assertion. One thing beside it, by reading only: say in the report why a branch from a constructed main gets no ramps here, and whether master does the same in that case. If only your tree does, that is a fault of this landing: stop and say so. Question: "T-8473 rerun passed the three revised scenes up to flip_tests.rs:126, then failed legs.len() >= 2 && legs.iter().any(nonempty ramps). The extra branch is drawn on a constructed main after reload, unlike flyover_game which branches from a blueprint with auto crossovers on. May I adjust only the new flyover setup to match flyover_game (keep the test main blueprint through save, enable auto crossovers), keeping every assertion, or stop for track lead review? I prefer matching the known working setup."
