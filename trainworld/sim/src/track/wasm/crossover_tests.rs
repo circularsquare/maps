@@ -1528,7 +1528,7 @@ fn two_lines_past_a_seven_track_fan(terminal: bool, auto: bool) {
             d.circuit.change_stop(0, last, |s| s.lit = 0);
             assert!(a.sketch_line(blue, d, &mut laid));
             (laid.from.turned, laid.trip_limit) = (Some(vec![]), limit);
-            a.pick_free_platforms(blue, true, &mut laid);
+            a.pick_free_platforms(blue, Some(false), &mut laid);
             let keys = a.w.net.line_runs(blue)[0].last().unwrap().keys();
             assert!((keys & was.0 == 0) == moves && laid.trip_limit.is_some_and(|s| moves || Some(s) == limit), "{keys:b}");
         }
@@ -1701,6 +1701,8 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
     t6973_scissors_past_a_fan_turn_on_both_platforms();
     seven_platforms_off_a_double_share_an_x();
     two_lines_share_a_crossover_on_a_double();
+    a_free_pair_gets_its_way_out(true);
+    a_free_pair_gets_its_way_out(false);
 }
 
 /// A double widening into `tracks` platform tracks at E, a Terminal with its platforms on islands, and W on the double: E, W,
@@ -1758,6 +1760,29 @@ fn two_lines_share_a_crossover_on_a_double() {
     assert_eq!(at_e(&a), [first[0]; 2], "across the first one");
     let turn = &a.w.svc.lines[blue as usize].ends[0];
     assert_eq!((turn.places(), turn.why, end(&a, red).keys()), (8, None, reds));
+}
+
+/// T-7911: a fan whose only crossovers stand beside the first line's platforms, on the middle tracks. Trains get into the
+/// four on one side of them and not out again: a second line ends on a free pair there, and gets the one crossover it lacks.
+/// With automatic crossovers off it shares the first line's platforms.
+fn a_free_pair_gets_its_way_out(auto: bool) {
+    let (mut a, [es, w, _]) = double_into(8);
+    for y in [-2.0, 2.0] {
+        crate::track::wasm::test_util::draw_xo(&mut a, 290.0, y, 370.0, -y);
+    }
+    let mut line = |a: &mut TrackApi, name: &str| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, name.into()), 0, "{}", a.issues());
+        a.w.settle_owed();
+        (a.w.net.line_runs(l)[0].last().unwrap().keys(), a.w.svc.lines[l as usize].ends[0].places(), singles(a).len())
+    };
+    let red = line(&mut a, "Red");
+    if !auto {
+        crate::track::wasm::test_util::auto_off(&mut a);
+    }
+    let blue = line(&mut a, "Blue");
+    assert_eq!((red.0.count_ones(), red.1, blue.0.count_ones(), blue.1), (2, 2, 2, 2), "{red:?} {blue:?}");
+    assert_eq!((red.0 & blue.0 == 0, blue.2 - red.2), (auto, usize::from(auto)), "{red:?} {blue:?}");
 }
 
 /// T-7911: a double widening into seven platform tracks. One X on the double gives every platform a way in and out;

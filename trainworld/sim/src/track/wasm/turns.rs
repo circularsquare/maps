@@ -1140,7 +1140,7 @@ impl TrackApi {
         }
         // (a crossover laid above can also take a new end off the platforms it was given)
         let routed = !self.w.net.line_path(l).is_empty();
-        let picked = routed && (laid || !had_path) && self.pick_free_platforms(l, self.turnbacks_enabled(), out);
+        let picked = routed && (laid || !had_path) && self.pick_free_platforms(l, self.turnbacks_enabled().then_some(built), out);
         if routed && (picked || moved) {
             let before_sc = out.singles.len();
             self.lit_turns(l, built, false, view, out, &mut known);
@@ -1217,7 +1217,7 @@ impl TrackApi {
     /// turn while it runs, and gets the crossover it will need once the station is constructed.
     pub(in crate::track::wasm) fn lay_edit(&mut self, l: u32, refuse: bool, laid: &mut Laid, seed: Option<CycleSeed>) -> Result<(), LayErr> {
         if !self.w.net.line_path(l).is_empty() {
-            self.pick_free_platforms(l, self.turnbacks_enabled(), laid);
+            self.pick_free_platforms(l, self.turnbacks_enabled().then_some(false), laid);
         }
         let Some(d) = self.w.net.line_data(l) else { return Ok(()) };
         let view = laid.from.see(&self.w.net, &d).view;
@@ -1536,7 +1536,7 @@ impl TrackApi {
     /// Lay the crossovers line `l`'s trains lack to get in and out of each platform they turn back on, at the Terminal ends
     /// `at` takes, one at a time: each can serve several platforms, so what is lacking is asked again after it. One that
     /// opens no way is taken off again. `ways` is the view that finds a way there already.
-    pub(super) fn lay_lit_turns(&mut self, l: u32, at: impl Fn(u32) -> bool, built: bool, ways: View, out: &mut Laid) {
+    pub(in crate::track::wasm) fn lay_lit_turns(&mut self, l: u32, at: impl Fn(u32) -> bool, built: bool, ways: View, out: &mut Laid) {
         for station in self.line_ends(l).into_iter().map(|x| x.1).filter(|n| n.terminal && at(n.station)).map(|n| n.station).collect::<Vec<_>>() {
             // (each crossover laid can cut the pieces and move the runs)
             let ask = |api: &Self| {
