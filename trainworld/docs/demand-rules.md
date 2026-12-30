@@ -221,11 +221,11 @@ For the calculations see [demand-runtime.md](demand-runtime.md#gravity-between-z
 
 | # | Rule | Source | Code | Check |
 |---|---|---|---|---|
-| M98 | Stations within 100 m merge in chains for demand, skipping direct joins between consecutive stops on one line. | T-161 | `api/service.rs` `merge_stations` | `api/tests.rs` `walking_transfers_and_merged_stations` |
+| M98 | Stations within 100 m merge in chains for demand, skipping direct joins between consecutive stops on one line. | T-161 | `api/service.rs` `merge_stations`, `network.rs` `Plane::step` | `api/tests.rs` `walking_transfers_and_merged_stations` |
 | M99 | Stations sharing an island platform merge even beyond 100 m. | T-5166 | `api/service.rs` `merge_stations` | `api/tests.rs` `island_stations_merge_past_merge_distance` |
 | M100 | Stations the player separates never merge or gain a walking connection by proximity. | Anita T-4048 | `api/service.rs` `merge_stations` | `api/tests.rs` `separated_stations_are_never_merged` |
-| M101 | Consecutive bus stops served by the same lines can count as one stop within 500 m of each other. | Anita T-4158 | `busmerge.rs` `groups`, `MERGE_M` | none yet |
-| M102 | Riders can change on foot within 300 m between stations or 150 m for a walk touching a bus stop. | Anita T-4079 | `network.rs` `walk_reach_m` | `kernel/tests.rs` `a_bus_stops_walks_are_shorter_and_slower_without_a_passage` |
+| M101 | Consecutive bus stops served by the same lines can count as one stop within 500 m of each other. | Anita T-4158 | `busmerge.rs` `groups`, `MERGE_M`, `network.rs` `Plane::step` | `busmerge/tests.rs` `northern_bus_groups_and_walks_use_ground_metres` |
+| M102 | Riders can change on foot within 300 m between stations or 150 m for a walk touching a bus stop. | Anita T-4079 | `network.rs` `walk_reach_m`, `Plane::step` | `kernel/tests.rs` `market_walks_on_the_ground`, `a_bus_stops_walks_are_shorter_and_slower_without_a_passage` |
 | M103 | Within a complex riders can walk between any two stations regardless of distance. | T-161 | `kernel/search.rs` `complex_members` | `kernel/tests.rs` `complex_members_are_walking_transfers` |
 | M104 | Connecting a bus stop to another stop or station joins their complexes for riders and keeps the stop separate for boarding counts. | Anita T-4083 | `app/src/workers/clockDemand.ts` `joinConnected` | `kernel/tests.rs` `a_bus_stop_connected_to_a_station_walks_at_any_distance` |
 | M105 | Each change costs 2 minutes plus waiting and walking between platforms. | Anita T-717 | `kernel.rs` `transfer_min` | `kernel/tests.rs` `a_change_costs_fixed_minutes_and_the_walk_between_platforms` |

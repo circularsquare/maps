@@ -993,6 +993,58 @@ struct Streets {
 fn place_land(place: usize, local: i64) -> i64 {
     -(1i64 << 40) - ((place as i64) << 16) + local
 }
+/// Longitude and latitude pairs as x, y in the market's plane (a closed world's are that already).
+fn project(anchor: Option<Frame>, ll: &[f64]) -> Vec<f32> {
+    match anchor {
+        Some(a) => ll.chunks_exact(2).flat_map(|p| {
+            let (x, y) = a.from_lonlat(p[0], p[1]);
+            [x as f32, y as f32]
+        }).collect(),
+        None => ll.iter().map(|&v| v as f32).collect(),
+    }
+}
+
+struct GroupProjection {
+    anchor: Frame,
+    frame: Frame,
+    same_half: Option<f64>,
+}
+
+impl Market {
+    fn group_projection(&self, g: &Group) -> Option<GroupProjection> {
+        let (anchor, frame) = (self.anchor.filter(|_| self.world)?, g.frame?);
+        let same_half = (anchor == frame).then(|| anchor.from_lonlat(anchor.lon0 + 180., anchor.lat0).0);
+        Some(GroupProjection { anchor, frame, same_half })
+    }
+}
+
+impl GroupProjection {
+    fn near(&self, (x, y): (f32, f32), reference: &mut f64) -> (f32, f32) {
+        let (lon, lat) = self.anchor.to_lonlat(x as f64, y as f64);
+        *reference += crate::shared::frame::wrap_lon(lon - *reference);
+        let (x, y) = self.frame.from_lonlat(*reference, lat);
+        (x as f32, y as f32)
+    }
+
+    /// Even the anchor's own group can need the other copy of a merged station at 180.
+    fn station(&self, pos: (f32, f32)) -> (f32, f32) {
+        if self.same_half.is_some_and(|half| (pos.0 as f64).abs() <= half) {
+            pos
+        } else {
+            let mut lon = self.frame.lon0;
+            self.near(pos, &mut lon)
+        }
+    }
+
+    /// Wrapping each point to the zone would draw a bus on the opposite meridian through it.
+    fn stretch(&self, points: &mut [[f32; 2]]) {
+        let mut lon = self.frame.lon0;
+        for point in points {
+            *point = self.near((*point).into(), &mut lon).into();
+        }
+    }
+}
+
 /// One place's sites, in its pack's frame: the access search and the rides work in its plane.
 struct Group {
     frame: Option<Frame>,
@@ -1018,13 +1070,12 @@ struct Market {
     /// T-1431: some place's riders come in income groups (their fares then need the fare km, `fare_col`)
     grouped: bool,
     rule: Rule,
-    /// zone distances on the sphere; false: a plane pack (straight in its plane)
-    ground: bool,
     /// stations come as longitude and latitude (`set_network_ll`), else in the pack's plane
     world: bool,
     /// rows from the world (1) or derived at opening (0)
     from_rows: bool,
     anchor: Option<Frame>,
+    out_frame: Option<Frame>,
     places: Vec<Place>,
     countries: Vec<String>,
     /// T-1204: the pair rules of the open places (every pair of places was 300 MB a worker)

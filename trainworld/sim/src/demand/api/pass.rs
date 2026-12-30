@@ -21,6 +21,7 @@ impl DemandApi {
     pub(crate) fn period_net(svc: &Service, q: usize) -> Network {
         let nl = svc.cars.len();
         let mut net = Network {
+            plane: svc.plane,
             st_x: svc.st_x.clone(),
             st_y: svc.st_y.clone(),
             line_name: vec![String::new(); nl],

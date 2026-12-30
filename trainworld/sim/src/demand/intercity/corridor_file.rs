@@ -67,7 +67,7 @@ impl Market {
         let (p, q, rule) = (&self.places[i], &self.places[j], &self.rule);
         let km = if i == j {
             0.
-        } else if self.ground {
+        } else if self.out_frame.is_some() {
             chord_km(&p.u, &q.u)
         } else {
             ((p.x - q.x).hypot(p.y - q.y) / 1000.) as f64

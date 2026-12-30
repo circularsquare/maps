@@ -19,7 +19,7 @@ impl Market {
             let (p, q) = (&self.places[a], &self.places[b]);
             let km = if a == b {
                 0.
-            } else if self.ground {
+            } else if self.out_frame.is_some() {
                 chord_km(&p.u, &q.u)
             } else {
                 ((p.x - q.x).hypot(p.y - q.y) / 1000.) as f64
@@ -188,7 +188,7 @@ impl Market {
     /// `TOUR_REACH` squares of it, of any open place; one with none is in no open place. T-6048: plus
     /// each zone's holiday visits a year (`resort`, by zone; zones past its end have none).
     pub(super) fn set_tourism(&mut self, attractions: &[[f64; 3]], resort: &[f64]) {
-        if (attractions.is_empty() && resort.is_empty()) || !self.ground {
+        if (attractions.is_empty() && resort.is_empty()) || self.out_frame.is_none() {
             return;
         }
         let pad = (TOUR_REACH as f64 + 1.) * SITE_M as f64;
@@ -241,7 +241,7 @@ impl Market {
     }
     #[inline(always)]
     pub(super) fn zone_km(&self, a: &Zone, b: &Zone) -> f64 {
-        if self.ground {
+        if self.out_frame.is_some() {
             chord_km(&a.u, &b.u)
         } else {
             ((a.x - b.x).hypot(a.y - b.y) / 1000.) as f64
@@ -268,7 +268,7 @@ impl Market {
         if si != u32::MAX && sj != u32::MAX {
             r.out[si as usize * r.open.len() + sj as usize]
         } else {
-            pair_rule(&self.places, &self.countries, &self.rule, &self.borders, self.ground, &self.drives, i, j)
+            pair_rule(&self.places, &self.countries, &self.rule, &self.borders, self.out_frame.is_some(), &self.drives, i, j)
         }
     }
     /// T-2216 stage 2: zone `z`'s land (`Zone::land`), its place's landmass on its pack's main part.
@@ -313,15 +313,10 @@ impl Market {
                 cells[fill[b] as usize] = i as u32;
                 fill[b] += 1;
             }
+            let local = self.group_projection(g);
             for s in 0..ns {
-                let (sx, sy) = match (&self.anchor, &g.frame) {
-                    (Some(a), Some(f)) if a != f => {
-                        let (lon, lat) = a.to_lonlat(net.st_x[s] as f64, net.st_y[s] as f64);
-                        let (x, y) = f.from_lonlat(lon, lat);
-                        (x as f32, y as f32)
-                    }
-                    _ => (net.st_x[s], net.st_y[s]),
-                };
+                let pos = net.station(s);
+                let (sx, sy) = local.as_ref().map_or(pos, |projection| projection.station(pos));
                 // (no nearer site here than the best so far: the box is farther)
                 let (dx, dy) = ((x0 - sx).max(sx - x1).max(0.), (y0 - sy).max(sy - y1).max(0.));
                 if dx * dx + dy * dy >= best[s].0 {
@@ -765,7 +760,7 @@ impl Market {
     pub(super) fn closed_places(&self, market: usize, closed: &[usize]) -> Vec<ClosedPlace> {
         let mut out = Vec::with_capacity(closed.len());
         for &p in closed {
-            let r = pair_trip_rule(&self.places, &self.rule, &self.borders, self.ground, market, p);
+            let r = pair_trip_rule(&self.places, &self.rule, &self.borders, self.out_frame.is_some(), market, p);
             if r.near {
                 let ew = self.near.get(&(market.min(p) as u32, market.max(p) as u32)).copied().unwrap_or(0.);
                 if ew > 0. {
@@ -776,7 +771,7 @@ impl Market {
                 if gc == 0. && tc == 0. {
                     continue;
                 }
-                let bk = pair_trip_rule(&self.places, &self.rule, &self.borders, self.ground, p, market);
+                let bk = pair_trip_rule(&self.places, &self.rule, &self.borders, self.out_frame.is_some(), p, market);
                 let (bg_ab, bt_ab) = (r.bg, r.bt);
                 let (bg_ba, bt_ba) = (bk.bg, bk.bt);
                 if bg_ab == 0. && bt_ab == 0. && bg_ba == 0. && bt_ba == 0. {

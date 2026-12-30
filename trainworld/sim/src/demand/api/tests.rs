@@ -128,15 +128,15 @@ fn islands_reach_the_period_networks() {
 #[test]
 fn separated_stations_are_never_merged() {
     let xy = [0.0, 0.0, 50.0, 0.0, 90.0, 0.0];
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[], &[], &[]);
+    let (_, _, map) = merge_stations(Default::default(), &xy, &[0], &[], 100.0, &[], &[], &[]);
     assert_eq!(map, vec![0, 0, 0]);
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[1, 0, 2, 0], &[], &[]);
+    let (_, _, map) = merge_stations(Default::default(), &xy, &[0], &[], 100.0, &[1, 0, 2, 0], &[], &[]);
     assert_eq!(map, vec![0, 1, 1], "0 kept from both; 1 and 2 still one");
     // a third station within the merge distance of both (a bus stop between them, say) takes one of them, not both
     let xy = [0.0, 0.0, 80.0, 0.0, 40.0, 0.0];
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[], &[], &[]);
+    let (_, _, map) = merge_stations(Default::default(), &xy, &[0], &[], 100.0, &[], &[], &[]);
     assert_eq!(map, vec![0, 0, 0]);
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[0, 1], &[], &[]);
+    let (_, _, map) = merge_stations(Default::default(), &xy, &[0], &[], 100.0, &[0, 1], &[], &[]);
     assert_eq!(map, vec![0, 1, 0], "the station between goes with the first, the other stays apart");
 }
 
@@ -151,13 +151,13 @@ fn island_stations_merge_past_merge_distance() {
     let off = [0, 2, 4];
     let stops = [0, 1, 2, 3];
     let islands = [0, 7, 7, 0, 7, 0, 0, 7];
-    let (sx, _, map) = merge_stations(&xy, &off, &stops, 100.0, &[], &[], &[]);
+    let (sx, _, map) = merge_stations(Default::default(), &xy, &off, &stops, 100.0, &[], &[], &[]);
     assert_eq!(map, vec![0, 1, 2, 3], "340 m apart stays separate without an island");
     assert_eq!(sx.len(), 4);
-    let (sx, _, map) = merge_stations(&xy, &off, &stops, 100.0, &[], &[], &islands);
+    let (sx, _, map) = merge_stations(Default::default(), &xy, &off, &stops, 100.0, &[], &[], &islands);
     assert_eq!(map, vec![0, 1, 1, 2], "shared island merges 1 and 2 past 100 m");
     assert!((sx[1] - 170.0).abs() < 1e-4, "merged centre is midpoint: {}", sx[1]);
-    let (_, _, map) = merge_stations(&xy, &off, &stops, 100.0, &[1, 2], &[], &islands);
+    let (_, _, map) = merge_stations(Default::default(), &xy, &off, &stops, 100.0, &[1, 2], &[], &islands);
     assert_eq!(map, vec![0, 1, 2, 3], "separated stations stay apart even with shared island id");
 }
 
@@ -1088,6 +1088,21 @@ fn far_rail_stays_within_reach() {
 /// walking (300 m by default) or, within 100 m, at one merged station.
 #[test]
 fn walking_transfers_and_merged_stations() {
+    let frame = crate::shared::frame::Frame::equirect(0., 40.758);
+    let plane = crate::demand::network::Plane::new(Some(frame));
+    let merged = |lat, metres| {
+        let y = frame.from_lonlat(0., lat).1 as f32;
+        let x = (metres * frame.scale_at(lat).0) as f32;
+        let (_, _, map) = merge_stations(plane, &[90., y, 90. + x, y], &[0], &[], 100., &[], &[], &[]);
+        map[0] == map[1]
+    };
+    assert!(merged(60., 90.));
+    assert!(!merged(0., 120.));
+    let edge = frame.from_lonlat(180., 40.758).0 as f32;
+    let (x, _, map) = merge_stations(plane, &[edge - 40., 0., -edge + 40., 0.], &[0], &[], 100., &[], &[], &[]);
+    assert_eq!(map, [0, 0]);
+    assert!((x[0] - edge).abs() < 2.);
+
     let run = |gap: f32, xfer: f32| {
         let (mut api, mut xy, n, stops, times, tph, cars) = small();
         api.params_mut().xfer_walk_m = xfer;

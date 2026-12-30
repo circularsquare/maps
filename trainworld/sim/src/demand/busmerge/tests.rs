@@ -25,7 +25,27 @@ fn lay(xy: &[f32], off: &[u32], stops: &[u32], times: &[f32], ok: bool) -> Layou
     let map: Vec<u32> = (0..n as u32).collect();
     let (px, py): (Vec<f32>, Vec<f32>) = (xy.iter().step_by(2).copied().collect(), xy.iter().skip(1).step_by(2).copied().collect());
     let place_ok = vec![ok; n];
-    layout(&Real { st_xy: xy, off, stops, times, st_map: &map, px: &px, py: &py, place_ok: &place_ok, on: &[] }, 300.0)
+    layout(&Real { plane: Plane::default(), st_xy: xy, off, stops, times, st_map: &map, px: &px, py: &py, place_ok: &place_ok, on: &[] }, 300.0)
+}
+
+/// docs/demand-market.md "Distances and the regional API"
+/// M101 and M102. The first 400 m pair folds and the next stop is a
+/// 130 m walk from its last member, even when the map stretches both gaps.
+#[test]
+fn northern_bus_groups_and_walks_use_ground_metres() {
+    let f = crate::shared::frame::Frame::equirect(0., 40.758);
+    let plane = Plane::new(Some(f));
+    let (_, off, stops, times) = line(4, 400.);
+    let scale = f.scale_at(60.).0 as f32;
+    let px = [0., 400., 530., 1200.].map(|x| x * scale);
+    let py = [f.from_lonlat(0., 60.).1 as f32; 4];
+    let xy: Vec<_> = px.iter().zip(py).flat_map(|(&x, y)| [x, y]).collect();
+    let l = layout(&Real { plane, st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &stops, px: &px, py: &py, place_ok: &[true; 4], on: &[] }, MERGE_M);
+    assert_eq!(l.st_map, [0, 0, 1, 2]);
+    let fold = l.fold.unwrap();
+    assert!((fold.walks.as_ref().unwrap().between(0, 1).unwrap() - 130.).abs() < 1e-3);
+    assert_eq!(fold.nearest(0, px[2], py[2]), 1);
+    assert_eq!(fold.out_pairs(&[0., 1., 8.]), [1., 2., 8.]);
 }
 
 /// T-4094: stops 200 m apart pair up (the third is 400 m from the first); times keep their sum but the
@@ -117,7 +137,7 @@ fn changes_at_the_nearest_stops() {
     let (px, py): (Vec<f32>, Vec<f32>) = (xy.iter().step_by(2).copied().collect(), xy.iter().skip(1).step_by(2).copied().collect());
     // stops 5..7 are line 2's own (a crossing place does not fold), so only lines 0 and 1 merge
     let place_ok: Vec<bool> = (0..n).map(|p| p < 5).collect();
-    let mut l = layout(&Real { st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &map, px: &px, py: &py, place_ok: &place_ok, on: &[] }, 300.0);
+    let mut l = layout(&Real { plane: Plane::default(), st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &map, px: &px, py: &py, place_ok: &place_ok, on: &[] }, 300.0);
     let f = l.fold.as_mut().expect("merged");
     f.weigh(&[0.0, 200.0], &[10.0, 10.0], &[100.0, 300.0]);
     let pos = |f: &Fold, r: f32| f.rn_pos(r as usize);
@@ -182,7 +202,7 @@ fn a_connected_stop_is_never_merged() {
     assert_eq!(ok, vec![true; 6], "complexes of one stop each change nothing");
     unmerge_connected(&mut ok, &map, &[0, 1, 2, 3, 4, 2]);
     assert_eq!(ok, vec![true, true, false, true, true, false]);
-    let l = layout(&Real { st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &map, px: &px, py: &py, place_ok: &ok, on: &[] }, 300.0);
+    let l = layout(&Real { plane: Plane::default(), st_xy: &xy, off: &off, stops: &stops, times: &times, st_map: &map, px: &px, py: &py, place_ok: &ok, on: &[] }, 300.0);
     let f = l.fold.as_ref().expect("the others merge");
     assert_eq!(l.stops.len(), 4, "{:?}", l.stops);
     assert!(f.walks.as_ref().map_or(true, |w| !w.merged(l.st_map[2] as usize) && !w.merged(l.st_map[5] as usize)), "the connected stops are no group");

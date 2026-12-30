@@ -25,6 +25,7 @@ fn crowding_rounds_stop_once_settled() {
 
 pub(crate) fn common_test_net(lines: &[&[u32]], tph: &[f32], ride: &[f32]) -> Network {
     let mut net = Network {
+        plane: Default::default(),
         st_x: vec![0.0, 2000.0, 4000.0, 4000.0], st_y: vec![0.0, 0.0, 0.0, 2000.0],
         line_name: vec![String::new(); lines.len()], line_off: vec![0], line_stops: vec![],
         hop_min: vec![], hop_back: vec![], line_speed_kmh: vec![0.0; lines.len()],
@@ -907,6 +908,7 @@ fn a_circle_rides_the_short_way_through_its_first_stop() {
         let ride: Vec<f32> = (0..7).map(|k| if k < 6 { 2.0 } else if wrap { 0.5 } else { 0.0 }).collect();
         let back: Vec<f32> = (0..7).map(|k| if k > 0 { 2.0 } else if wrap { 0.5 } else { 0.0 }).collect();
         Network {
+            plane: Default::default(),
             st_x: st.iter().map(|s| s.0).collect(), st_y: st.iter().map(|s| s.1).collect(),
             line_name: vec![String::new()], line_off: vec![0, 7], line_stops: stops.to_vec(),
             hop_min: ride, hop_back: back, line_speed_kmh: vec![0.0],
@@ -988,6 +990,7 @@ fn split_line_rides_through_carry_on_end() {
         let st = [(0.0, 0.0), (2000.0, 0.0), (4000.0, 0.0), (0.0, 4000.0), (2000.0, 2000.0)];
         // line 0 (A): 0-1-2; line 1 (A:back): 2-4-0. Run 1 of each disabled via span = -1.
         let mut net = Network {
+            plane: Default::default(),
             st_x: st.iter().map(|s| s.0).collect(), st_y: st.iter().map(|s| s.1).collect(),
             line_name: vec![String::new(); 2], line_off: vec![0, 3, 6], line_stops: vec![0, 1, 2, 2, 4, 0],
             hop_min: vec![2.0, 2.0, if carry { 0.5 } else { 0.0 }, 2.0, 2.0, if carry { 0.5 } else { 0.0 }],
@@ -1033,6 +1036,7 @@ fn split_line_rides_through_carry_on_end() {
 fn one_ended_carry_on_rides_into_way_back() {
     let p = common_test_params();
     let net = Network {
+        plane: Default::default(),
         st_x: vec![0.0, 2000.0, 4000.0], st_y: vec![0.0; 3],
         line_name: vec![String::new()], line_off: vec![0, 3], line_stops: vec![0, 1, 2],
         hop_min: vec![2.0, 2.0, 0.5], hop_back: vec![0.0, 2.0, 2.0], line_speed_kmh: vec![0.0],
@@ -1063,6 +1067,7 @@ fn one_ended_carry_on_rides_into_way_back() {
 fn a_passed_stop_boards_and_alights_nobody() {
     let p = common_test_params();
     let mut net = Network {
+        plane: Default::default(),
         st_x: vec![0.0, 3000.0, 6000.0], st_y: vec![0.0; 3],
         line_name: vec![String::new()], line_off: vec![0, 3], line_stops: vec![0, 1, 2],
         hop_min: vec![2.0, 2.0, 0.0], hop_back: vec![0.0, 1.5, 1.5], line_speed_kmh: vec![0.0],
@@ -1091,6 +1096,7 @@ fn a_passed_stop_boards_and_alights_nobody() {
 /// getting off only (`SPAN_NO_BOARD`) on both runs, and station 3 200 m from 1 on no line, a walk away.
 fn only_net(at_1: f32) -> Network {
     let mut net = Network {
+        plane: Default::default(),
         st_x: vec![0.0, 3000.0, 6000.0, 3200.0], st_y: vec![0.0; 4],
         line_name: vec![String::new()], line_off: vec![0, 3], line_stops: vec![0, 1, 2],
         hop_min: vec![2.0, 2.0, 0.0], hop_back: vec![0.0, 2.0, 2.0], line_speed_kmh: vec![0.0],
@@ -1705,6 +1711,54 @@ fn separated_stations_take_no_walk() {
     assert_eq!(walks(true, false, true), by_passage, "kept apart, then a passage: its walk");
 }
 
+/// docs/demand-market.md "Distances and the regional API"
+/// M102. A change from the platform costs only the part left to walk.
+#[test]
+fn market_walks_on_the_ground() {
+    use crate::shared::frame::{Frame, EARTH_R};
+    let frame = Frame::equirect(0., 40.758);
+    let p = Params { xfer_walk_m: 300., ..common_test_params() };
+    let walk = |lat: f64, east: f32, north: f32, platform: f32, market: bool| {
+        let mut net = common_test_net(&[&[0, 2]], &[6.], &[2.]);
+        let y = frame.from_lonlat(0., lat).1 as f32;
+        let scale = frame.scale_at(lat).0 as f32;
+        net.plane = network::Plane::new(market.then_some(frame));
+        net.st_x = vec![250., 250. + east * scale, 4000., 0.];
+        net.st_y = vec![y, y + north, y, y + 2000.];
+        net.stop_x = vec![250. + platform * scale, 4000.];
+        net.stop_y = vec![y, y];
+        let g = build_graph(&net, &p);
+        let rn = g.n_st;
+        (g.adj_off[rn] as usize..g.adj_off[rn + 1] as usize).find(|&e| g.adj_to[e] == 1).map(|e| g.adj_cost[e] / p.w_xfer)
+    };
+    assert!((walk(60., 266., 0., 0., true).unwrap() - p.xfer_min(266.)).abs() < 1e-4);
+    assert!((walk(60., 266., 0., 40., true).unwrap() - p.xfer_min(226.)).abs() < 1e-4);
+    assert_eq!(walk(0., 350., 0., 0., true), None);
+    for lat in [0., 60.] {
+        assert_eq!(walk(lat, 0., 266., 0., true), walk(lat, 0., 266., 0., false));
+        assert_eq!(walk(lat, 0., 350., 0., true), None);
+    }
+    let local = 266. * frame.scale_at(0.).0 as f32;
+    let local_min = p.xfer_min((250. + local) - 250.) * p.w_xfer / p.w_xfer;
+    assert_eq!(walk(0., 266., 0., 0., false).unwrap().to_bits(), local_min.to_bits());
+    assert_eq!(walk(60., 266., 0., 0., false), None);
+    assert!(walk(0., 350., 0., 0., false).is_some());
+
+    let crossing = |lon: f64, gap: f64| {
+        let mut net = common_test_net(&[&[0, 2]], &[6.], &[2.]);
+        let f = Frame::equirect(0., 0.);
+        net.plane = network::Plane::new(Some(f));
+        let half = (gap / 2. / EARTH_R).to_degrees();
+        net.st_x[0] = f.from_lonlat(lon - half, 0.).0 as f32;
+        net.st_x[1] = f.from_lonlat(if lon == 180. { -180. + half } else { lon + half }, 0.).0 as f32;
+        let g = build_graph(&net, &p);
+        (0..g.st_walk_off[1] as usize).find(|&e| g.st_walk_to[e] == 1).map(|e| g.st_walk_min[e])
+    };
+    // At 180 degrees the stored f32 positions are two metres apart per representable step.
+    assert!((crossing(180., 200.).unwrap() - crossing(100., 200.).unwrap()).abs() <= p.xfer_min(2.));
+    assert_eq!(crossing(180., 400.), None);
+}
+
 /// T-4079: a bus stop's walks reach `BUS_WALK_M`, not `xfer_walk_m`; a walk with no passage at a bus stop or a
 /// BRT station takes `CONNECTION_MIN` more; a passage there walks as any passage; between stations, as before.
 #[test]
@@ -1888,6 +1942,7 @@ fn a_lollipop_line_changes_onto_itself_at_its_junction() {
         let mut st: Vec<(f32, f32)> = vec![(-4000.0, 0.0), (-2000.0, 0.0), (0.0, 0.0)];
         st.extend((0..8).map(|i| { let a = (i as f32 + 0.5) * std::f32::consts::PI / 4.0 - std::f32::consts::PI; (3000.0 + 3000.0 * a.cos(), 3000.0 * a.sin()) }));
         Network {
+            plane: Default::default(),
             st_x: st.iter().map(|s| s.0).collect(), st_y: st.iter().map(|s| s.1).collect(),
             line_name: vec![String::new()], line_off: vec![0, n as u32], line_stops: stops,
             hop_min: (0..n).map(|k| if k + 1 < n { 2.0 } else { 0.0 }).collect(), hop_back: vec![], line_speed_kmh: vec![0.0],
@@ -1950,6 +2005,7 @@ fn a_lollipop_line_changes_onto_itself_at_its_junction() {
 fn bent_line(gap: f32) -> Network {
     let st: [(f32, f32); 7] = [(-3000.0, -1500.0), (0.0, 0.0), (3000.0, -1500.0), (5000.0, gap / 2.0), (3000.0, gap + 1500.0), (0.0, gap), (-3000.0, gap + 1500.0)];
     Network {
+        plane: Default::default(),
         st_x: st.iter().map(|s| s.0).collect(), st_y: st.iter().map(|s| s.1).collect(),
         line_name: vec![String::new()], line_off: vec![0, 7], line_stops: (0..7).collect(),
         hop_min: vec![3.0, 6.0, 6.0, 6.0, 6.0, 3.0, 0.0], hop_back: vec![], line_speed_kmh: vec![0.0],
@@ -3028,6 +3084,7 @@ fn leaf_stations_leave_every_strategy_as_it_was() {
     let ring = |wrap: bool| {
         let st: Vec<(f32, f32)> = (0..6).map(|i| { let a = i as f32 * std::f32::consts::PI / 3.0; (3000.0 * a.cos(), 3000.0 * a.sin()) }).collect();
         Network {
+            plane: Default::default(),
             st_x: st.iter().map(|s| s.0).collect(), st_y: st.iter().map(|s| s.1).collect(),
             line_name: vec![String::new()], line_off: vec![0, 7], line_stops: vec![0, 1, 2, 3, 4, 5, 0],
             hop_min: (0..7).map(|k| if k < 6 { 2.0 } else if wrap { 0.5 } else { 0.0 }).collect(), hop_back: vec![], line_speed_kmh: vec![0.0],
@@ -3132,6 +3189,7 @@ fn t6545_end_loop_stem_wait_is_half_headway_loop_is_own() {
     let n = stops.len();
     let st = [(-4000.0, 0.0), (-2000.0, 0.0), (0.0, 0.0), (1500.0, 1000.0), (1500.0, -1000.0)];
     let net = Network {
+        plane: Default::default(),
         st_x: st.iter().map(|s| s.0).collect(), st_y: st.iter().map(|s| s.1).collect(),
         line_name: vec![String::new()], line_off: vec![0, n as u32], line_stops: stops,
         hop_min: (0..n).map(|k| if k + 1 < n { 2.0 } else { 0.0 }).collect(), hop_back: vec![], line_speed_kmh: vec![0.0],
