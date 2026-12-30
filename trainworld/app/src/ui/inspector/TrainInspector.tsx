@@ -3,7 +3,7 @@
 import { run0Stretch, runStops } from "../../game/lineRuns";
 import { clock } from "../../game/clock";
 import { demandView, lineDemand } from "../../game/demand";
-import { loadFailure, tripsOff } from "../../game/loading";
+import { noTrips } from "../../game/loading";
 import { PERIODS, periodAt } from "../../game/periods";
 import { exact } from "../../game/format";
 import { lowerWord, t } from "../../i18n";
@@ -103,7 +103,7 @@ function OnBoard({ line, run, s, stopS, what, profile, dep }: { line: LineInput;
       <ul class="rows">
         <Row label={t("trainInspector.riders")}>
           {/* the train is drawn striped while the riders are being worked out */}
-          <span class="muted">{t(loadFailure.value || tripsOff.value ? "trainInspector.unavailable" : "trainInspector.calculating")}</span>
+          <span class="muted">{t(noTrips.value ? "trainInspector.unavailable" : "trainInspector.calculating")}</span>
         </Row>
       </ul>
     );

@@ -144,6 +144,20 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
   .tool-bar.draw-bar .tb-row { display: flex; justify-content: center; gap: 4px; }
 }
 .map-find { display: flex; align-items: center; gap: 6px; max-width: 100%; }
+.travel-row { display: flex; align-items: flex-start; gap: 6px; max-width: 100%; }
+.travel-key { width: 318px; min-width: 0; background: var(--bg); border: 1px solid var(--rule);
+  padding: 7px 10px; border-radius: 9px; box-shadow: 0 2px 6px #0002; font-size: 12px; }
+.travel-key strong { margin-inline-end: 8px; }
+.travel-key [role=status] { display: inline-block; font-size: 11px; }
+.travel-ramp { height: 9px; margin: 6px 0 3px; border-radius: 5px; }
+.travel-marks { direction: ltr; display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 7.142857%;
+  font-size: 10px; text-align: center; font-weight: 700; }
+.travel-pin { z-index: 3; width: 20px; height: 26px; pointer-events: none; filter: drop-shadow(0 1px 2px #0008); }
+.travel-pin::before, .travel-pin::after { box-sizing: content-box; }
+.travel-pin::before { content: ""; display: block; width: 16px; height: 16px; border: 2px solid white;
+  border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #b52243; }
+.travel-pin::after { content: ""; position: absolute; left: 7px; top: 7px; width: 6px; height: 6px;
+  background: white; border-radius: 50%; }
 .demand-selector { display: flex; flex-wrap: wrap; max-width: 100%; }
 /* T-5512: single top-centre stack for tool bars, selection bar, and error notices so they never overlap */
 .map-top-center { position: absolute; left: 0; right: 0; top: calc(10px * var(--ui, 1));

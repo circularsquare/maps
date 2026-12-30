@@ -45,6 +45,7 @@ import {
   setZoneSource,
   demandSolving,
   editsSettling,
+  demandCovered,
   demandHeld,
 } from "../game/demand";
 import { DemandAside } from "./demandAside";
@@ -610,7 +611,9 @@ export class DemandClient {
     this.packs.releaseView();
     let svc = serviceFromSnapshot(snap);
     const key = keyOf(svc);
-    if (this.pauseHolds(snap, key)) return;
+    const paused = this.pauseHolds(snap, key);
+    if (snap.upTo !== undefined) demandCovered(snap.upTo);
+    if (paused) return;
     // the first network after a whole-game load is the one the clock waits for (T-149)
     const gameLoad = takeGameLoadHold();
     if (gameLoad) endConverting();
@@ -731,6 +734,7 @@ export class DemandClient {
 }
 
 let client: DemandClient | null = null;
+export const travelQueries = () => client?.queries;
 /** T-3313: the pool's state for a feedback report ("" before it starts) */
 export const demandDiagnosis = () => client?.diagnosis() ?? "";
 export const demandStuckSince = () => client?.stuckSince() ?? null;

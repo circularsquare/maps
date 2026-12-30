@@ -89,6 +89,16 @@ function mapPairs(xy: ArrayLike<number>, to: (x: number, y: number) => readonly 
   return out;
 }
 
+export function cityNetwork(m: DemandNetwork, city: CityId) {
+  const xy = m.stXY.slice();
+  for (let k = 0; k < xy.length; k += 2) {
+    const w = worldToCity(xy[k], xy[k + 1], city);
+    xy[k] = w.x; xy[k + 1] = w.y;
+  }
+  const busPoints = mapPairs(m.catchXY ?? [], (x, y) => { const w = worldToCity(x, y, city); return [w.x, w.y]; });
+  return { xy, net: netIn(m, busPoints) };
+}
+
 function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { sub: IntercityApi; part: IntercityApi }) {
   for (const p of pops) {
     if (p instanceof IntercityApi) c.views.set(p, clusterView(c));
@@ -112,13 +122,8 @@ function setUpPops(ctx: JobCtx, c: JobCluster, pops: Population[], beside?: { su
       const city = c.cities.find((id) => cities.get(id) === p || everyday.get(id) === p)!;
       fares = popFares(m, city);
       p.set_fare_weight(fares.weight);
-      const xy = m.stXY.slice();
-      for (let k = 0; k < xy.length; k += 2) {
-        const w = worldToCity(xy[k], xy[k + 1], city);
-        xy[k] = w.x; xy[k + 1] = w.y;
-      }
-      const busPoints = mapPairs(m.catchXY ?? [], (x, y) => { const w = worldToCity(x, y, city); return [w.x, w.y]; });
-      ctx.setupMs += p.set_network(xy, m.lineN, m.stops, m.times, m.tph, m.cars, netIn(m, busPoints));
+      const { xy, net } = cityNetwork(m, city);
+      ctx.setupMs += p.set_network(xy, m.lineN, m.stops, m.times, m.tph, m.cars, net);
       if (p instanceof DemandApi) layoutAt(p, ctx.version, ctx.exactLayout);
       p.set_ferry(m.kind?.includes(LineKind.Ferry) ? m.kind.map((k) => Number(k === LineKind.Ferry)) : new Uint8Array(0)); // T-2196, T-3892: the outings' fans and the commute's
     }

@@ -116,6 +116,8 @@ import { RouteMarks } from "./map/routeMarks";
 import { startRouteFaults } from "./game/routeFaults";
 import { lineSizeAt, startTrackHover } from "./map/trackHover";
 import { startTerrainTint } from "./map/terrainTint";
+import { travelOpen } from "./map/travelState";
+import { placeTravelPin } from "./map/travelTime";
 import { startRestList } from "./map/hoverRest";
 import { startOverChrome } from "./map/overChrome";
 import { startStationLife } from "./map/stationLife";
@@ -547,6 +549,7 @@ effect(() => {
   selection.value;
   tool.value;
   world.value;
+  travelOpen.value;
   void edgeEditor.refresh();
 });
 // Dragging blueprint nodes: track ends, junctions, stations (T-093).
@@ -707,7 +710,10 @@ map.on("load", () => {
   const shading = computed(() => display.value.dayNightShading);
   effect(() => setDayTint(map, shading.value ? dayTint(shade.value, sunStep.value) : null));
   effect(() => setSatellite(map, display.value.satellite)); // T-3249
-  effect(() => setHillshade(map, display.value.hillshade)); // T-1270
+  effect(() => {
+    travelOpen.value;
+    setHillshade(map, display.value.hillshade);
+  });
   effect(() => setBusRoadHint(map, tool.value === "bus", display.value.busOneWay)); // T-2883
   effect(() => (townVersion.value, townChanged(map))); // T-3913
   effect(() => setTramRoadHint(map, tool.value === "track" && trackSettings.value.snaps === "tram" && snapStreets.value && !snapRealTram.value)); // T-2998
@@ -739,6 +745,7 @@ effect(() => {
 // ---- picking and tools ----
 map.on("click", (e) => {
   if (consumeHandledTap()) return;
+  if (travelOpen.peek()) return placeTravelPin(map, e.lngLat);
   if (tool.peek() === "cities") cityPicks.click(e.originalEvent);
   else if (tool.peek() === "trip") tripTool.click(e); // T-195
   else if (pickingBubbles()) pickBubble(e.point.x, e.point.y, e.originalEvent.shiftKey);
@@ -748,6 +755,7 @@ map.on("click", (e) => {
 });
 // T-3361: a double click on a train follows it with the camera (and a finger's double tap does not zoom there)
 map.on("dblclick", (e) => {
+  if (travelOpen.peek()) return;
   if (tool.peek() !== "select" || linking.peek() !== null) return;
   const { x, y } = e.point, cur = selection.peek();
   const hit = pick(overlay, x, y, display.peek().trains && !onMark(x, y), cur);
@@ -935,6 +943,11 @@ window.addEventListener("keydown", (e) => {
   // next Esc leaves the tool (tools.key); with no tool on, the selection clears, then the diagram closes (below).
   if (e.key === "Escape" && ask.peek()) {
     dismissAsk();
+    e.preventDefault();
+    return;
+  }
+  if (e.key === "Escape" && travelOpen.peek()) {
+    travelOpen.value = false;
     e.preventDefault();
     return;
   }

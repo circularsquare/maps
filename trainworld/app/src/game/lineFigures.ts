@@ -6,7 +6,7 @@ import { clock } from "./clock";
 import { gameStamp } from "../workers/clockSaves";
 import { editStamp, lineStopped, quietEdits, resetEdits, wideCovered, wideEdits } from "./editCap";
 import { demandBehindFrom, demandHeld, demandUpdating, demandView, finalWorld, networkWorld } from "./demand";
-import { loadFailure, loadProgress, tripsOff } from "./loading";
+import { loadProgress, noTrips } from "./loading";
 import { openedZones } from "./openedZones";
 import { nowInactiveText } from "./lineRunning";
 import { say, world } from "./world";
@@ -17,9 +17,6 @@ import { t } from "../i18n";
  * "change" for one already running whose stops or service changed */
 export type PendingKind = "build" | "change";
 
-/** No riders will come: trips are off, or demand could not load or stopped. Nothing waits for them, a line's figures or the clock. */
-const noneComing = computed(() => tripsOff.value || loadFailure.value !== null);
-
 /** Lines whose riders are being worked out again after an edit, and why. */
 export const linesPending = signal<ReadonlyMap<string, PendingKind>>(new Map());
 // A stopped or deleted line has no running row to mark pending while its old trips are still shown.
@@ -29,7 +26,7 @@ const linesOwed = signal<ReadonlyMap<string, PendingKind>>(new Map());
 export const linesCalculating = computed(() => {
   const pending = linesPending.value, owed = linesOwed.value;
   let out: Map<string, PendingKind> | null = owed.size ? new Map([...pending, ...owed]) : null;
-  if (!noneComing.value && (demandUpdating.value || demandHeld.value)) {
+  if (!noTrips.value && (demandUpdating.value || demandHeld.value)) {
     const w = world.value, lines = demandView.value?.lines;
     if (w) for (const l of w.save.lines) {
       if (pending.has(l.id) || owed.has(l.id)) continue;
@@ -86,7 +83,7 @@ const FORGET_EDITS_MS = 30000;
  * view refined, a pack opened on a pan, the zone in view's place in a solve's queue), so the cap is the
  * same wherever the view is. */
 export const demandCapped = computed(() => {
-  if (noneComing.value) return false;
+  if (noTrips.value) return false;
   const pending = linesPending.value, updating = demandUpdating.value;
   // T-2409: a new line with no riders yet costs and earns nothing
   if (updating && [...pending.values()].includes("build")) return true;
@@ -156,7 +153,7 @@ export function startLineFigures() {
       break;
     }
     prev = next;
-    if (!changed.length || noneComing.peek()) return;
+    if (!changed.length || noTrips.peek()) return;
     const set = new Map(linesPending.peek());
     const owed = new Map(linesOwed.peek());
     // a line still constructing stays so until its riders land
@@ -184,7 +181,7 @@ export function startLineFigures() {
   // T-2658: the whole final for the world as it is settles every line; a final of an older network (another
   // edit's, the moment before the held one is sent) only those changed before it
   finalWorld.subscribe((at) => settleAll(at));
-  noneComing.subscribe((none) => { if (none) settleAll(); });
+  noTrips.subscribe((none) => { if (none) settleAll(); });
 
   let wasUpdating = demandUpdating.peek();
   demandUpdating.subscribe((on) => {

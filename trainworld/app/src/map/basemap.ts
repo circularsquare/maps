@@ -27,6 +27,7 @@ import { busRoadFilter, fastRoadExpr, railRoadFilter } from "./busRoads";
 import { townGeometry } from "./townArea";
 import { demBytes, flattenDem, onRedraw } from "./demFlat";
 import { canvasReadsTrue } from "./canvasRead";
+import { travelOpen } from "./travelState";
 import { regionalPicture, type Rgb } from "./satTiles";
 import { TILEJSON_PROTOCOL, openMapTiles, routedTileJson } from "./openMapTiles";
 
@@ -399,7 +400,7 @@ function restyle(style: maplibregl.StyleSpecification): maplibregl.StyleSpecific
     const visibility = display.peek().hillshade ? "visible" : "none";
     style.layers.splice(at, 0,
       { id: HILLSHADE, type: "hillshade", source: DEM, layout: { visibility: demReadable() ? visibility : "none" }, paint: {} },
-      { ...(JSON.parse(JSON.stringify(water)) as typeof water), id: WATER_OVER_SHADE, layout: { visibility } } as maplibregl.LayerSpecification);
+      { ...(JSON.parse(JSON.stringify(water)) as typeof water), id: WATER_OVER_SHADE, layout: { visibility: showWater(display.peek().hillshade) ? "visible" : "none" } } as maplibregl.LayerSpecification);
   }
   for (const layer of style.layers) {
     const paint = ((layer as any).paint ??= {});
@@ -518,7 +519,11 @@ function orderSatellite(map: maplibregl.Map, on: boolean) {
 
 /** Whether a basemap layer is drawn: the terrain setting takes the shading away. */
 function layerVisible(id: string) {
-  return id === HILLSHADE ? hillshadeOn && demReadable() : id === WATER_OVER_SHADE ? hillshadeOn : true;
+  return id === HILLSHADE ? hillshadeOn && demReadable() : id === WATER_OVER_SHADE ? showWater(hillshadeOn) : true;
+}
+
+function showWater(shade: boolean) {
+  return shade || travelOpen.peek();
 }
 
 /** The imagery's opacity is the Base map slider (0-1) over the drawn map at its 0% look, so 0% is Map mode's own

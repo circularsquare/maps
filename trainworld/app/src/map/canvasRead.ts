@@ -106,10 +106,7 @@ function chunk(kind: string, body: Uint8Array): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-/** RGBA pixels (not premultiplied) as a PNG, made without a canvas. */
-export const encodePng = (rgba: Uint8ClampedArray, width: number, height: number): Promise<Blob> => encodePngRows(width, height, () => rgba);
-
-/** The same a strip at a time, so a big picture's pixels are never all in memory: `rowsFrom(y)` gives the pixels of
+/** RGBA pixels as a PNG a strip at a time, so a big picture's pixels are never all in memory: `rowsFrom(y)` gives the pixels of
  * the next whole rows from row `y`, one or more, the first strip the tallest. */
 export async function encodePngRows(width: number, height: number, rowsFrom: (y: number) => Uint8ClampedArray | Promise<Uint8ClampedArray>): Promise<Blob> {
   const stride = width * 4;

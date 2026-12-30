@@ -6,7 +6,7 @@
 import type { ComponentChildren } from "preact";
 import { computed, effect, signal } from "@preact/signals";
 import { t } from "../i18n";
-import { choosing, gameReady, loadFailure, tripsOff } from "../game/loading";
+import { choosing, gameReady, noTrips } from "../game/loading";
 import { display, marketRun } from "../game/ui";
 import { mobileDevice } from "../workers/deviceMemory";
 import { Icon } from "./widgets";
@@ -30,7 +30,7 @@ const reportsLowMemory = () => {
 
 const note = computed<Note | null>(() => {
   // both are about calculating trips
-  if (loadFailure.value || tripsOff.value || !gameReady.value || choosing.value) return null;
+  if (noTrips.value || !gameReady.value || choosing.value) return null;
   const run = marketRun.value, open = (n: Note) => !closed.value.includes(n);
   if (reportsLowMemory() && open("memory")) return "memory";
   return run?.off && !run.mark && !display.value.intercityTrips && open("off") ? "off" : null;

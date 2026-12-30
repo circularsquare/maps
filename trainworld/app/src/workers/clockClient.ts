@@ -26,7 +26,7 @@ import { clockStepNow, fitView, gameStateIn, holdForGameLoad, loadCannotFinish, 
 import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
-import { demandUpdating } from "../game/demand";
+import { demandCovered, demandEdit, demandUpdating } from "../game/demand";
 import { autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
@@ -1393,9 +1393,13 @@ export class ClockClient {
         if (patch) pendingOutside(patch, msg.upTo);
         break;
       }
+      case "snapshotUnchanged":
+        demandCovered(msg.through);
+        break;
       case "applied": {
         const { seq, word, upTo, patch } = msg;
         if (!msg.noNet) this.priceRetry.versionComing();
+        if (msg.demand) demandEdit.value = upTo;
         applyColours(this.lastNet, word);
         const before = patch ? clickWorld() : null;
         pendingWord(seq, word, upTo, !!msg.noNet, this.takePatch(upTo, patch));
@@ -1446,6 +1450,7 @@ export class ClockClient {
         break;
       }
       case "snapshot":
+        msg.snapshot.upTo = msg.upTo;
         networkSnapshot.value = msg.snapshot;
         noteSnapshotWhy(msg.why);
         for (const f of snapshotListeners) f(msg.snapshot);

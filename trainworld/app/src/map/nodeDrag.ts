@@ -18,6 +18,7 @@ import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { reshapeSettings, selection, tool } from "../game/ui";
 import { edit, say, stationsByNum, world } from "../game/world";
+import { travelOpen } from "./travelState";
 import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
 import { handleRule, MARKS_ZOOM, NODE_HIT_PX, stationEnds } from "./dragHandles";
@@ -100,7 +101,7 @@ export class NodeDrag {
   hit(px: number, py: number, radius = NODE_HIT_PX): Hit | null {
     const w = world.peek();
     const t = tool.peek();
-    if (!w || (t !== "select" && t !== "track")) return null;
+    if (travelOpen.peek() || !w || (t !== "select" && t !== "track")) return null;
     let best = radius * radius, hit: Hit | null = null;
     const stByNum = stationsByNum(w);
     const s = selection.peek();
