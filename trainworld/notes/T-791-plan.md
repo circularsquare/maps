@@ -14,6 +14,8 @@
 
 **Call made mid-build, 12-29 14:38 (orchestrator, to t791):** T-6033 is on master (3c22e3661). Rebase your tree: node trainworld/checks/agent-tree.mjs rebase t791, settle tier0.py and world_run.py (both sides stay: borders and the reading stage are T-6033's, jobs and solve_staged yours), then agent-tree.mjs continue t791. tier0.py stays under 2,000 lines: if the merge goes over, move more of the jobs code to job_density.py, never drop a check. Then the job_density and zone_borders tests, pipeline discovery, ruff, gates, and Moscow's replay once more (one core; the queue is long, so claim early): 17.18 to 21.89%. Report in 8 lines, with what the merge changed. If a command is refused, report at once.
 
+**Call made mid-build, 12-29 19:36 (orchestrator, to t791k):** Put the scratch tree under artifacts/trainworld/scratch/t791k/, not in your own tree: a junction to data/raw inside an agent tree could take the real files with it when the tree is removed. At the end remove only the junction itself (rmdir on the link, never a recursive delete), check that trainworld/data/raw still has its folders, and say in the report that the link is gone. Leave the rest of the scratch tree.
+
 **Settled after the second check (world data, 12-29; T-791-check-2.md).** All four fixes go in:
 1. `pack_gate.py#joint_figures` works out the top cell and top zone figures that the joint gate now checks (production file).
 2. `read_pack --unsolved` skips every test of balance, pull, kept share and rates in `check_gravity`, not one of them; the structural tests stay. `tier0 --jobs` brings the header's commute total along.
