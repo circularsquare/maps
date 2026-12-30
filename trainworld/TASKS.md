@@ -516,7 +516,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8391 [P3] {L:small-fixes} Undo cases of the one path check fail on master
   - Context: Landing agent 12-29: checks/t4170-one-path fails three cases on plain master, 'nothing drawn at its click': undo of a delete, of a copy and of a new line. Find out whether the check or the game is wrong.
   - Goal: The one path check passes on master
-- T-8392 [P2] {L:map-look} {waits:its plan} Smaller station size hides station dots sooner when zooming out
+- T-8392 [P2] {L:map-look} {waits:T-8357 on master, same files} Smaller station size hides station dots sooner when zooming out
   - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes.
   - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
 
