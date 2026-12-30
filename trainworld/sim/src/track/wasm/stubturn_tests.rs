@@ -168,9 +168,10 @@ fn t5415_stub_turn_arrival_side() {
     a_shunt_ends_at_its_own_switch();
 }
 
-/// T-8370: a step of a walk past a crossover joins no run against a track's way from one crossover to another without a
-/// turn: between two stations 400 m apart, where trains of either could turn over both crossovers, or before one alone.
+/// T-8370: a run against a track's way from one crossover to another without a turn breaks the rule, and one to where the
+/// train turns keeps it: between two stations 400 m apart, where trains of either could turn over both crossovers, or before one alone.
 fn no_run_between_two_crossovers() {
+    let mut refused = 0;
     for stations in [&[(1800.0, "P"), (2200.0, "Q")][..], &[(1800.0, "P")], &[(2200.0, "Q")]] {
         for (first, second) in [(false, false), (false, true), (true, false), (true, true)] {
             let mut a = double(4000.0, false);
@@ -183,20 +184,28 @@ fn no_run_between_two_crossovers() {
             let net = &a.w.net;
             let single = |p: PathEntry| net.edge_tracks[path_edge(p) as usize] == 1;
             // every run onto a track against its way from a crossover, as far as steps with no turn take it
-            let mut next: Vec<PathEntry> = net.stub_moves().iter().filter(|&&(p, q)| single(p) && wrong_way(net, q)).map(|m| m.1).collect();
-            assert!(stations.len() == 2 || (first, second) == (true, true) || !next.is_empty());
-            let mut seen = vec![];
-            while let Some(p) = next.pop() {
-                for q in net.stub_from(p).filter(|&q| !net.turns_back(p, q)) {
-                    assert!(!single(q), "{stations:?} {first} {second}: from one crossover to the other with no turn");
-                    if wrong_way(net, q) && !seen.contains(&q) {
-                        seen.push(q);
-                        next.push(q);
+            let into = net.stub_moves().iter().filter(|&&(p, q)| single(p) && wrong_way(net, q));
+            let mut runs: Vec<Vec<PathEntry>> = into.map(|&(p, q)| vec![p, q]).collect();
+            assert_eq!(runs.is_empty(), first && second);
+            while let Some(run) = runs.pop() {
+                let p = *run.last().unwrap();
+                for q in net.stub_from(p).filter(|q| !run.contains(q)) {
+                    let on = [&run[..], &[q]].concat();
+                    if net.turns_back(p, q) || !single(q) {
+                        assert!(net.ways_hold(on.iter().copied()), "{stations:?} {first} {second}: {on:?}");
+                    } else {
+                        assert!(!net.ways_hold(on.iter().copied()), "{stations:?} {first} {second}: from one crossover to the other with no turn");
+                        refused += 1;
+                        continue;
+                    }
+                    if !net.turns_back(p, q) {
+                        runs.push(on);
                     }
                 }
             }
         }
     }
+    assert!(refused > 0, "premise: the table joins such runs");
 }
 
 /// T-8370: a line that runs and turns over a crossover 600 m before its last station keeps that way while a crossover is

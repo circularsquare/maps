@@ -1770,7 +1770,7 @@ pub(super) fn a_seven_track_throat_keeps_every_way() {
         }
     }
     // A line that turns at the plain station keeps its turn there over the nearest crossover, whichever of the two is a
-    // Terminal, and the turns are worked out again each time that changes.
+    // Terminal, which changes no turn.
     let (mut a, e) = scene(true);
     ladder.iter().for_each(|&(x, slots)| cross(&mut a, x, slots));
     let (was, near, l) = (singles(&a), node_near(&a, -141.0), a.new_line_id());
@@ -1783,10 +1783,10 @@ pub(super) fn a_seven_track_throat_keeps_every_way() {
     };
     assert!(turns_near(&a) && singles(&a) == was);
     let table = a.w.net.stubs.clone();
-    for (on, same) in [(true, false), (false, true)] {
+    for on in [true, false] {
         assert_eq!(a.set_station_upgrade(&[near], crate::track::upgrades::TERMINAL, on), 0, "{}", a.issues());
         a.w.settle_owed();
-        assert_eq!(a.w.net.stubs == table, same, "Terminal {on}");
+        assert!(a.w.net.stubs == table, "Terminal {on}");
         assert!(turns_near(&a) && a.line_issue(l).is_empty(), "Terminal {on}");
     }
     // A station drawn on the double behind the crossovers takes no way before Construct.
