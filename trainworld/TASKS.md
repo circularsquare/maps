@@ -264,7 +264,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P4] {L:track-simplify} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
-- T-8209 [P2] {L:track-simplify} {waits:T-8169 on master; the track lead checks row 4 of its plan first} A stop or waypoint goes exactly where it was clicked
+- T-8209 [P2] {L:track-simplify} A stop or waypoint goes exactly where it was clicked (taking, 2026-12-30, agent t8209)
   - Context: Anita 12-28: 'there should be no exceptions to like exact mode clicking a waypoint or stop, it should go exactly where u click.' Three clicks break it: Add a stop after beside the circles, the same on a circle without Exact stops, and a waypoint on a platform circle. notes/T-8209-plan.md, checked; R25's wording has her yes.
   - Goal: With Exact stops on, a click lands on the platform or track clicked, or is refused with its reason
 - T-8239 [P3] {L:track-simplify} {waits:T-8232 and T-8065 part 2 on master, same code; then cloud builder B} A shortened loop's new end keeps its arriving platform
@@ -564,7 +564,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7554, closed 12-26 as named on the update card and slowing every load. C06 L415 needs a longer route search. The other line's naming is done (T-7469).
   - Goal: C06 L415 runs after loading if that costs other saves nothing
   - Other: notes/T-7554-plan.md landing 2; check the save first
-- T-8289 [P4] {L:track-rework} {waits:cloud B builds it (claude/t-8289)} Deleting a line beside passing tracks settles the others immediately
+- T-8289 [P4] {L:track-rework} {waits:cleared; goes in with the round after stack120} Deleting a line beside passing tracks settles the others immediately
   - Context: Was T-7594, closed 12-26 as rare and unreported. Read in code, not run: the remaining lines wait a few seconds too long at each such station until the save is reopened.
   - Goal: After such an edit the lines have the same times as when the save is reopened
   - Other: notes/T-7589.md
@@ -668,7 +668,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
-- T-8291 [P4] {L:demand-ideas} Superholiday rush on networks past 8,000 stations (taking, 2026-12-30, agent t8291)
+- T-8291 [P4] {L:demand-ideas} {waits:built; memory and riders on the Japan save to be measured, and a review} Superholiday rush on networks past 8,000 stations
   - Context: Was T-1503, closed 12-24 as very large networks only and unreported. Past 8,192 stations, holiday rush days don't lean the longer trips. The old table is gone, so lifting the limit only costs time.
   - Goal: Holiday rush days behave the same however big the network is
   - Other: notes/T-264.md
