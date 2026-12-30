@@ -47,9 +47,10 @@ export function dragNodes(p: BpPicked): number[] {
   if (p.nodes) return p.nodes;
   const w = world.peek();
   const ids = new Set(p.stations);
-  if (w && p.edges.length) {
-    const picked = new Set(p.edges);
-    for (const e of w.edges) if (picked.has(e.id)) ids.add(e.a), ids.add(e.b);
+  // (in the world's order, ascending ids)
+  for (const id of w ? [...p.edges].sort((a, b) => a - b) : []) {
+    const e = edgeOf(w!, id);
+    if (e) ids.add(e.a), ids.add(e.b);
   }
   return [...ids];
 }

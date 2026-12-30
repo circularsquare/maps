@@ -12,6 +12,7 @@ import { drawingSpec, TRACK_SPECS } from "../game/trackKinds";
 import { edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
 import { edit, say } from "../game/world";
+import { edgeOf } from "../game/worldDiff";
 import { type PiInput, type RouteEnd, type RouteTrackPick } from "../workers/protocol";
 import { type PreviewAnswer } from "../workers/clockClient";
 import { kAtY, toLngLat, toLocal } from "./geo";
@@ -27,7 +28,7 @@ import { playBuild } from "./buildSound";
 import { HELD_NEAR_PX, HELD_START_PX, MAX_PIECE_KM, WAIT_MS, doubleClick, placedAt, standInPts, tooFarText, type LngLatish, type Placed, type Snap } from "./toolParts";
 import { clickWaiting, tryClicks } from "./toolWait";
 import type { Tools } from "./tools";
-import { besideFor, edgeById, nearestWindow, onStart } from "./trackSnap";
+import { besideFor, nearestWindow, onStart } from "./trackSnap";
 
 export function trackClick(tk: Tools, e: MapMouseEvent) {
   // T-445: a double click ends a run; its first click placed the last segment
@@ -409,7 +410,7 @@ function leaveStart(tk: Tools, st: Placed, h: Snap): Leave {
 /** T-7247: `o` from a node moved onto the drawn ends of the rails its picked track carries on, each rail easing to the
  * tool's spacing by `h`: only the worker knows how long the ramp is, so until it answers the ghost's two ends are right */
 function onRails(tk: Tools, st: Placed, o: Leave, h: Snap): Leave {
-  const { w, n } = tk.snapMap, node = endNode(st.end), e = w && st.pick && edgeById(tk, w).get(st.pick.piece);
+  const { w, n } = tk.snapMap, node = endNode(st.end), e = w && st.pick && edgeOf(w, st.pick.piece);
   if (!o.dir || !n || !e || !st.pick || (e.a !== node && e.b !== node)) return o;
   const { tracks, spacing } = tangentSpec(tk), ends = tk.trackEndPts(n, e, node), { slot, slot2 = slot } = st.pick;
   const p = ends[slot], q = ends[slot2];

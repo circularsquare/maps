@@ -14,17 +14,22 @@
 
 import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
+import { bpPicked, dragNodes } from "../game/blueprintPick";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { reshapeSettings, selection, tool } from "../game/ui";
+import type { TrackNode, WorldView } from "../game/types";
 import { edit, say, stationsByNum, world } from "../game/world";
+import { edgeOf } from "../game/worldDiff";
 import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
-import { handleRule, MARKS_ZOOM, NODE_HIT_PX, stationEnds } from "./dragHandles";
+import { handleRule, MARKS_ZOOM, NODE_HIT_PX, selectedNodes, stationEnds } from "./dragHandles";
 import { drawTangent, endHeading } from "./curveCircle";
 import { toLocal } from "./geo";
 import { live } from "./live";
 import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
+import { pointerLocal } from "./pick";
+import { edgePad, edgesNear, nodesNear } from "./snapIndex";
 import { dragTrack, previewStrokes } from "./trackStrokes";
 import type { Overlay } from "./overlay";
 import { suppressTap, TOUCH_HANDLE_PX, TOUCH_SLOP_PX } from "./touch";
@@ -51,6 +56,28 @@ export function endDrag(overlay: Overlay) {
   setGrabbing(false);
   overlay.renderer.setPreview(null);
   overlay.invalidate();
+}
+
+/** The points that can have a handle (`handleRule`) within `radius` px of a screen point, with others, in the world's order:
+ * what is selected or picked, and with the track tool what is near. A handle is drawn at its point, on the drawn end of its
+ * track (`nodeHandleLocal`; the network drawn can be older than the world) or where a pending move puts it. */
+function handlePoints(w: WorldView, overlay: Overlay, px: number, py: number, radius: number): Iterable<TrackNode> {
+  const p = bpPicked.peek(), ids = new Set([...selectedNodes(), ...(p.built ? [] : dragNodes(p))]);
+  if (tool.peek() === "track") {
+    const at = pointerLocal(overlay, px, py), net = overlay.renderer.net;
+    if (!at) return w.nodes.values();
+    const reach = radius * at[2] + (net ? edgePad(net) : 0);
+    const near = nodesNear(w, at[0], at[1], reach), drawn = net ? edgesNear(net, at[0], at[1], reach) : [];
+    if (!near || !drawn) return w.nodes.values();
+    for (const n of near) ids.add(n.id);
+    for (const { edge } of drawn) {
+      const e = edgeOf(w, edge);
+      if (e) ids.add(e.a), ids.add(e.b);
+    }
+    for (const id of w.movePlan?.nodes.keys() ?? []) ids.add(id);
+    for (const id of w.movePlan?.anchors.keys() ?? []) ids.add(id);
+  }
+  return [...ids].sort((a, b) => a - b).flatMap((id) => w.nodes.get(id) ?? []);
 }
 
 export class NodeDrag {
@@ -104,10 +131,10 @@ export class NodeDrag {
     let best = radius * radius, hit: Hit | null = null;
     const stByNum = stationsByNum(w);
     const s = selection.peek();
-    const selEdge = s?.kind === "track" ? w.edges.find((x) => x.id === s.edge) : undefined;
+    const selEdge = s?.kind === "track" ? edgeOf(w, s.edge) : undefined;
     const net = this.overlay.renderer.net;
     const handle = handleRule();
-    for (const n of w.nodes.values()) {
+    for (const n of handlePoints(w, this.overlay, px, py, radius)) {
       if (n.bus || n.port || n.brtStation) continue; // a bus stop, a port (T-2194) or a BRT station (T-3378) is no node of the track (T-1464)
       const st = n.platform > 0 ? stByNum.get(n.id) : undefined;
       if (st ? stationOff(st.id, st.built) : nodeOff(n.id, n.builtPorts)) continue;
