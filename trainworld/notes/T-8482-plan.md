@@ -110,21 +110,15 @@ Budget row: App logic (typecheck + 1 game run showing the change; no benchmarks)
 Estimate: 90 min, Astra. T-8382, a smaller change to the same files, took 2 h 35 min from launch to landing against a plan of 60.
 
 ## Production files
-Landing 1 is on master (45d6ee250). Now: the first click landing, whose plan is `T-8482-plan-first-click.md`; everything else in this file is done.
-- `trainworld/app/src/game/demand.ts#sentNetwork`
-- `trainworld/app/src/workers/demandClientSolve.ts#dispatch`
-- `trainworld/app/src/workers/demandClient.ts#submitNetwork#settleIdle`
-- `trainworld/app/src/workers/demandClientPublish.ts#forgetFigures`
-- `trainworld/app/src/workers/demandClientPacks.ts#auxWanted#travelCity#auxOpened`
-- `trainworld/app/src/workers/demandQueries.ts#travel`
-- `trainworld/app/src/workers/demandWorkerQuery.ts#query`
-- `trainworld/app/src/workers/demandWorkerPlan.ts#setupAuxCity`
-- `trainworld/app/src/workers/travelQueries.test.ts`
-- `trainworld/app/src/map/travelState.ts#travelVersion#travelBehind#travelNote`
+Landing 1 (45d6ee250) and the first click landing (c1c85adf6) are on master. Now: landing 2, whose plan is `T-8482-plan-L2.md`; everything else in this file is done.
+- `trainworld/app/src/map/travelPicture.ts` (new)
+- `trainworld/app/src/map/travelPicture.test.ts` (new)
+- `trainworld/app/src/map/travelTime.ts#picture#startTravelTime`
+- `trainworld/app/src/map/travelState.ts#travelMarks#travelPosition#travelPercent#travelGradient#travelColour#travelTag#watchTravel`
 - `trainworld/app/src/map/travelState.test.ts`
-- `trainworld/app/src/map/travelTime.ts#startTravelTime`
+- `trainworld/app/src/ui/ToolNotes.tsx#TimeBar`
 - `trainworld/docs/ui-demand-views.md`
-- `trainworld/docs/demand-runtime.md`
+- `trainworld/docs/code-map.md`
 VERDICT: simplest
 
 ## Settled by the orchestrator (12-30)
