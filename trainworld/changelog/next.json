@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c220",
+      "text": "fixed trains losing their way out of a platform when another crossover was built between it and the one they use",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8370",
+      "by": "cloud",
+      "at": "2026-12-30T03:50:58Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c219",
       "text": "at a terminal, crossovers now go where the platform tracks meet and are shared, so fewer are added",
       "edited": null,
