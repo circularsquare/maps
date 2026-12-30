@@ -384,9 +384,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
   - Context: Taiwan shipped first (T-8215). Japan has about 857 lines. 660 of 8,980 listed stations have no mapped line within 500 m, likely mostly the builder's fault. Few lines have a mapped train frequency. Anita sees Japan's counts before it is built.
   - Goal: A player can pick Japan in the Real world network list and start with all its rail lines, Shinkansen included
-- T-8428 [P2] {L:checks} Test copies of the game always use matching city data
-  - Context: Diagnosed 12-30: a tree keeps the last freeze's registry while data/packs moves on with a world run, so packs are refused and long trips are missing in game checks (275 packs in t8287). Old saves and live are fine. Plan: notes/T-8428-plan.md.
-  - Goal: A tree's page serves the freeze that fits its registry, or refuses to start and says why
 - T-8429 [P3] {L:loading} One city's bad data no longer drops its neighbors' trips
   - Context: From T-8428's diagnosis: one market pack that doesn't fit refuses every pack sent with it, and a load sends them all together. MarketPacks::add checks each pack's own targets, so only the bad one is refused, by name. Plan: notes/T-8429-plan.md.
   - Goal: A pack that doesn't fit is refused alone and named; the others open
@@ -399,6 +396,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8439 [P1] {L:loading} The first loading screen is just the big logo (taking, 2026-12-30, agent t8439)
   - Context: Anita 12-30, of the card on opening the page: 'i dont like it. … could we switch to just showing this big trainsworld logo? also it should look white so that the big logo doesn't stand out weirdly against the light background.' Only the screen before the main menu; the map's own loading card stays.
   - Goal: Opening the page shows only the big trains world! logo on a white page until the main menu
+- T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
+  - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
+  - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
+- T-8441 [P2] {L:small-fixes} Pinching on a phone zooms the map, never the panels
+  - Context: A player on Discord, passed on by Anita 12-30: 'the mobile web app zooms the ui on pinch which is easy to accidentally trigger, maybe zoom should be limited to map zoom'. Panel and text size in Settings (80 to 120%) stays the way to make text bigger.
+  - Goal: On a phone or tablet a pinch or double tap never zooms the page, and the map, charts and scrolling panels work as before
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -423,13 +426,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
-  - Context: Neon's search of 12-30: twelve scripts for the friend's retired AWS account (they refuse to start since 11-24), a one-off save converter, an old save scanner that can't read today's saves, a broken video recorder. About 2,150 lines, no callers.
+  - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
 - T-8427 [P4] {L:cleanup} {waits:T-8204 (renderer.ts)} Old pointer shortcut and second arrow sampler go
   - Context: Neon's search of 12-30: the stationReach pre-check (the station index does its work since) and two older samplers for one way arrows beside sampleOneWayTracks. About 190 lines in app/src/map. Plan in notes.
   - Goal: Stations are picked and one way arrows drawn by one piece of code each, with nothing a player could see
 - T-8434 [P3] {L:workflow} A brief says the plan's own counts are allowed
-  - Context: After T-8431: t8433 stopped too (12-30), over a node count its plan asks for, because the budget line says no other measuring. Four builders stopped on such a clash in one night, each costing a round.
+  - Context: One line in trainworld/CLAUDE.md, waits for Anita.
   - Goal: A builder never stops because its plan asks for a count or test that the budget line doesn't mention
 - T-8435 [P3] {L:cleanup} Trip solves no longer split by origin share (taking, 2026-12-30, agent t8435)
   - Context: Found 12-30 after T-8426: set_part is used by one test and its helper only, so the solve always takes all origins.
