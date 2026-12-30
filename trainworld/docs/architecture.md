@@ -185,6 +185,8 @@ Web first, so it can be shared as a link.
 
 #### Drawing ahead
 
+After a network arrives, the page prepares the undo comparison in short idle slices, finishing any remaining work at the click.
+
 - **Every edit's word goes first of all**: right after an edit is applied, before anything else it
   sends, the worker posts `applied` (workers/clockWord.ts, one file per kind of edit: a line's new edges, edges and
   stations hidden or with a new look, station boxes, colours, the charge). The page shows edits ahead of the network

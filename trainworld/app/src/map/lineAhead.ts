@@ -6,6 +6,8 @@
 // segments with the look changed. Station boxes are drawn by the station shader from `standInStations`.
 
 import { BAND_STRIDE, copyBands } from "./bandConstants";
+import { strokeWrites } from "./strokePost";
+import { checkPatches } from "../game/worldDiff";
 import { levelsCode } from "./levelCode";
 import { movedTriples, strokeLook } from "./trackStrokes";
 import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, lineLook, type NetworkBuffers, type Strokes } from "./networkTypes";
@@ -358,14 +360,15 @@ export function joinStations(parts: RawStations[]): RawStations {
 }
 
 /** A number per key from what each stroke of `s` draws (position, flags, level, lanes), for telling two networks apart. */
-const sigCache = new WeakMap<Strokes, Map<number, number>>();
-function signatures(s: Strokes, keys: ArrayLike<number>): Map<number, number> {
-  const kept = sigCache.get(s);
-  if (kept) return kept;
-  const out = new Map<number, number>(), seg = s.seg, fl = s.flags, lv = s.level, ed = s.edge, ln = s.lane;
+type Pass = { out: Map<number, number>; at: number; writes: number };
+const sigCache = new WeakMap<Strokes, Pass>();
+function advance(s: Strokes, keys: ArrayLike<number>, out: Map<number, number>, at: number, until?: number) {
+  const seg = s.seg, fl = s.flags, lv = s.level, ed = s.edge, ln = s.lane;
   // (a key's strokes mostly come together: its hash is carried along and put in the map when the key changes)
   let k = -1, h = 0;
-  for (let i = 0; i < s.count; i++) {
+  let i = at;
+  for (; i < s.count; i++) {
+    if (until !== undefined && i !== at && (i & 4095) === 0 && performance.now() >= until) break;
     const ki = keys[i];
     if (ki !== k) {
       if (k >= 0) out.set(k, h);
@@ -380,13 +383,35 @@ function signatures(s: Strokes, keys: ArrayLike<number>): Map<number, number> {
     h = (Math.imul(h, 31) + fl[i] * 7 + lv[i] + ed[i] * 3 + (ln ? ln[2 * i] + ln[2 * i + 1] * 256 : 0)) | 0;
   }
   if (k >= 0) out.set(k, h);
-  sigCache.set(s, out);
-  return out;
+  return i;
+}
+function signatures(s: Strokes, keys: ArrayLike<number>): Map<number, number>;
+function signatures(s: Strokes, keys: ArrayLike<number>, until: number): Map<number, number> | null;
+function signatures(s: Strokes, keys: ArrayLike<number>, until?: number) {
+  let pass = sigCache.get(s);
+  // Finished hashes still describe the old drawing even after its buffers are reused.
+  if (pass?.at === s.count) return pass.out;
+  if (!pass || pass.writes !== strokeWrites) {
+    pass = { out: new Map(), at: 0, writes: strokeWrites };
+    sigCache.set(s, pass);
+  }
+  pass.at = advance(s, keys, pass.out, pass.at, until);
+  if (pass.at < s.count) return null;
+  if (checkPatches()) {
+    const fresh = new Map<number, number>();
+    advance(s, keys, fresh, 0);
+    const mismatch = changedKeys(fresh, pass.out).values().next();
+    if (!mismatch.done) console.error("Undo stroke signature differs for key", mismatch.value);
+  }
+  return pass.out;
 }
 /** T-4145: the undo's comparisons of network `n` worked out ahead (an idle moment after it is drawn) */
-export function warmUndo(n: NetworkBuffers) {
-  signatures(n.track, n.track.edge);
-  signatures(n.lines, n.lines.colour);
+export function warmUndo(n: NetworkBuffers, until: number) {
+  if (sigCache.get(n.track)?.at !== n.track.count) {
+    if (!signatures(n.track, n.track.edge, until)) return false;
+    if (n.lines.count && performance.now() >= until) return false;
+  }
+  return !!signatures(n.lines, n.lines.colour, until);
 }
 const changedKeys = (a: Map<number, number>, b: Map<number, number>) => {
   const out = new Set<number>();
