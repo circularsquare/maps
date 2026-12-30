@@ -443,6 +443,7 @@ async function dispatch(msg: ToClock) {
     return;
   }
   await ready;
+  if (msg.kind === "saveSlot" && msg.action === "earned") return manageSlot(msg);
   if (followUp && msg.kind === "edit" && TRAITS[msg.op.op].tidyUp) await waitForState();
   if (!cs.api) await repairPending();
   // T-4214: a name its stations took when applied (or for a station refused, or another game's) has nothing left to do

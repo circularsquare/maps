@@ -13,7 +13,7 @@ import { SHADES } from "../game/shadeTable";
 import { shiftAt } from "../game/localTime";
 import { canvasReadsTrue } from "../map/canvasRead";
 import { saveNetKey } from "./demandCache";
-import { LEGACY_SAVE_CITY as city, FLEET_FIELDS, cleanLineage, currentZones, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, newGameId, SAVE_NEWER, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, newGameHeader, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, cleanDrawings, cleanNewHeadways } from "./saveFile";
+import { LEGACY_SAVE_CITY as city, FLEET_FIELDS, cleanLineage, currentZones, earnedOf, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, newGameId, SAVE_NEWER, isMercTrack, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, newGameHeader, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, cleanDrawings, cleanNewHeadways } from "./saveFile";
 import type { ToClock } from "./protocol";
 import { isMemoryFailure } from "../game/loadText";
 import { intoNewSlot, newClipBox, NO_MEMORY_TO_SAVE, saves } from "./slots";
@@ -32,6 +32,13 @@ import { EDGE_INFO_STRIDE, LINE_COL, LINE_INFO_STRIDE, NODE_COL, NODE_INFO_STRID
 import { runningRelease } from "../game/release";
 import { LEGACY_04_LEVEL } from "./cloud";
 
+function savedAwards() {
+  return {
+    stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals),
+    ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}),
+  };
+}
+
 /** `m`: the network and counts kept after the last edit, for a model that has stopped (a download still works) */
 function header(m: typeof kept = null): SaveHeader {
   const a = cs.api!;
@@ -41,7 +48,7 @@ function header(m: typeof kept = null): SaveHeader {
   FLEET_FIELDS.forEach((key, i) => { if (counts[i]) fleets[key] = counts[i]; });
   return {
     ...(cs.drawings.length ? { drawings: cs.drawings } : {}),
-    game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), ...fleets, ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals), running, ...savedLineRecords(lineIds, cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes, m ? null : a), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.achievements ? { achievements: Object.fromEntries(cs.achievements) } : {}), ...(cs.bought.size ? { bought: [...cs.bought] } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(inactive.length ? { inactive } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}), ...(cs.typesAsked ? { typesAsked: true as const } : {}) };
+    game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), release: runningRelease(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: cs.clk.t,cash: m?.cash ?? a.cash(), ...loanToSave(cs.loan), ...fleets, ledger: ledgerDays().map(rounded), hours: ledgerHours().map(rounded), regions: savedRegions(rounded), ...savedAwards(), running, ...savedLineRecords(lineIds, cs.fares, lineDays.size ? savedLineDays(true) : undefined, cs.lineNotes, m ? null : a), ...(cs.diagramCities.length ? { schematic: [...cs.diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: cs.opened && [...cs.opened], ...(cs.demandFine ? { demandFine: cs.demandFine } : {}), ...(cs.demandBuilt?.length ? { demandBuilt: cs.demandBuilt } : {}), ...(cs.demandCosts && Object.keys(cs.demandCosts).length ? { demandCosts: cs.demandCosts } : {}), newCars: cs.newLineCars, ...(Object.keys(cs.newLineHeadway).length ? { newHeadway: cs.newLineHeadway } : {}), ...(cs.newLineWeekendShare !== null ? { newWeekendShare: cs.newLineWeekendShare } : {}), ...(cs.guide ? { guide: cs.guide } : {}), ...(cs.bought.size ? { bought: [...cs.bought] } : {}), ...(cs.home ? { home: cs.home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(cs.modded ? { modded: cs.modded } : {}), ...(mode === "sandbox" && Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}), ...(inactive.length ? { inactive } : {}), ...(cs.legacyAsked ? { legacyAsked: true as const } : {}), ...(cs.typesAsked ? { typesAsked: true as const } : {}) };
 }
 /** The inactive cities a save made now opens with. */
 const savedInactive = () => saves.nextInactive?.ids ?? inactiveCities();
@@ -162,13 +169,14 @@ let lastSummary: { game: number; summary: SlotSummary } | null = null;
  * finds no memory is the game's last one. */
 export async function slotSummary(): Promise<SlotSummary> {
   const g = game, inactive = savedInactive();
+  const earned = earnedOf({ ...savedAwards(), mode, copy: copyOf, lineage, modded: cs.modded });
   try {
     lastSummary = { game: g, summary: await drawSummary() };
   } catch (err) {
     if (!outOfRoom(err) || lastSummary?.game !== g) throw err;
   }
   // (never part of the card kept: it is this save's list, which the next may not have)
-  return { ...lastSummary.summary, ...(inactive.length ? { inactive } : {}) };
+  return { ...lastSummary.summary, earned, ...(inactive.length ? { inactive } : {}) };
 }
 async function drawSummary(): Promise<SlotSummary> {
   // a save never waits long on them: without them a station takes the nearest centre's name

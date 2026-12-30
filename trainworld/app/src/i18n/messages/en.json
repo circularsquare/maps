@@ -283,6 +283,7 @@
   "achievements.textShare": "Transit carries {share} of trips in {place}",
   "achievements.when": "{weekday}, day {day}, at {time}",
   "achievementsView.day": "day {day}",
+  "achievementsView.elsewhere": "Earned in {name}",
   "achievementsView.firstReached": "{text}\nReached on {when}",
   "achievementsView.players": "{share} of players have this",
   "achievementsView.tierReached": "{text}, reached on {when}",

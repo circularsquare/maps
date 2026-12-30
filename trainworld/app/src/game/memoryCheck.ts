@@ -12,7 +12,7 @@
 
 import { t } from "../i18n";
 import { cityById, isCity } from "./cities";
-import { decodeSave, readStored, type SaveHeader } from "../workers/saveFile";
+import { decodeSaveHeader, readStored, type SaveHeader } from "../workers/saveFile";
 import { poolBytes, workersFor } from "../workers/demandClient";
 import { Holding, MARKET_UNIT } from "../workers/demandPlan";
 import { deviceGB } from "../workers/deviceMemory";
@@ -98,7 +98,7 @@ export async function saveRefusal(src: { bytes: Uint8Array; cities?: string[]; i
   try {
     const slot = "bytes" in src ? src : await readStored(src.key);
     if (!slot?.bytes) return null;
-    const header = slot.cities?.length ? null : (await decodeSave(slot.bytes)).header;
+    const header = slot.cities?.length ? null : await decodeSaveHeader(slot.bytes);
     return memoryRefusal(zonesOf(header, slot), soft);
   } catch { return null; }
 }

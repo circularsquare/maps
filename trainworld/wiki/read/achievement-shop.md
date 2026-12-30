@@ -4,6 +4,8 @@ Open Cities, click the medal and click the shop button beside Total. Click a pic
 
 You earn points for each achievement, including each tier. Hover over a medal or an empty spot to see how many. You also earn points for each [region goal](points-and-goals.md). By the time a region reaches 50% transit share, you’ve earned 21 achievement points from its goals.
 
+A pale medal is one you earned in another game. Its points count only in that game.
+
 You can spend your unspent points on hats and return a hat to get the points back. You keep your medals.
 
 Watch riders disembark with Faces on. Some will wear the hats you bought, in any city. Buying another hat leaves your chances of seeing cat ears the same.

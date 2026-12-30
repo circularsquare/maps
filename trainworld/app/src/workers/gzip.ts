@@ -1,13 +1,13 @@
-import * as codec from "./gzipCore";
+import { codecs } from "./saveCodec";
 
-type Operation = "compressGzip" | "decompressGzip";
+type Operation = keyof typeof codecs;
 let worker: Worker | null = null, seq = 0;
 const waiting = new Map<number, { resolve: (bytes: Uint8Array<ArrayBuffer>) => void; reject: (error: Error) => void }>();
 
 /** The clock already runs in a worker; file pickers and Community use a separate codec worker
  * so a large save never compresses or inflates on the UI thread. */
 function call(op: Operation, bytes: Uint8Array, maxBytes = Infinity): Promise<Uint8Array<ArrayBuffer>> {
-  if (typeof document === "undefined") return Promise.resolve(op === "compressGzip" ? codec.compressGzip(bytes) : codec.decompressGzip(bytes, maxBytes));
+  if (typeof document === "undefined") return Promise.resolve(codecs[op](bytes, maxBytes));
   if (!worker) {
     worker = new Worker(new URL("./gzip.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = ({ data }: MessageEvent<{ seq: number; bytes?: Uint8Array<ArrayBuffer>; error?: string }>) => {
@@ -32,3 +32,4 @@ function call(op: Operation, bytes: Uint8Array, maxBytes = Infinity): Promise<Ui
 
 export const compressGzip = (raw: Uint8Array): Promise<Uint8Array<ArrayBuffer>> => call("compressGzip", raw);
 export const decompressGzip = (bytes: Uint8Array, maxBytes = Infinity): Promise<Uint8Array<ArrayBuffer>> => call("decompressGzip", bytes, maxBytes);
+export const decompressSaveFront = (bytes: Uint8Array) => call("decompressSaveFront", bytes);
