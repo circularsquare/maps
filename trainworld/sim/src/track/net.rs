@@ -1635,6 +1635,9 @@ pub struct Network {
     pub station_ways_old: bool,
     /// A save or clip below `save::STORED_JOINS_LEVEL` still using its original joins. Never saved.
     pub conns_old: bool,
+    /// Opened from a save below `save::LIT_LEVEL`, whose lines' ends have no list of their own yet, until `light_old_ends`.
+    /// Never saved.
+    pub ends_old: bool,
     /// Until the first settle, older runs still distinguish a one-way call from a pass.
     pub one_way_marks_old: bool,
     /// Below `save::LINKED_ENDS_LEVEL` until the first resettle or paste.
@@ -1912,6 +1915,5 @@ mod turn_end;
 #[cfg(test)]
 pub(in crate::track) use turn_end::WAYS_ASKED;
 pub use turn_end::{AltWay, EndAlt, EndTurn, EndWhy};
-pub(in crate::track) use turn_end::TurnNeed;
-pub(in crate::track) use turn_end::other_platform_slot;
+pub(in crate::track) use turn_end::{EndStand, TurnNeed, TurnStart};
 pub use move_plan::{MoveGroup, MovePlan, PlannedShape};

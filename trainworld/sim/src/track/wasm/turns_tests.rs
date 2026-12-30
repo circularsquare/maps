@@ -642,7 +642,7 @@ fn t7526_a_last_try_keeps_a_crossover_for_five_percent_or_a_minute() {
 }
 
 /// T-7847: a 0.5 save holding lines 0 and 1 on a long way round takes line 0 to the short one on existing track, once.
-/// Line 1 has a platform the player picked, so it keeps its way.
+/// Line 1 has a platform the player picked, so it keeps its way. Both ran, so nothing is laid for them, at a Terminal either.
 fn check_saved_detours(mut a: TrackApi) {
     use crate::track::save::DETOURS_LEVEL;
     let trip = |a: &TrackApi, l: u32| -> f64 { a.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
@@ -662,15 +662,47 @@ fn check_saved_detours(mut a: TrackApi) {
     a.w.derive_pending();
     let long = [0, 1].map(|l| trip(&a, l));
     assert!([0, 1].iter().all(|&l| !a.line_broken(l) && a.w.net.line_constructed(l) && long[l as usize] > short[l as usize] + 2000.0), "{short:?} > {long:?} m, {}", a.issues());
+    let end = *a.w.net.line_stops(0).last().unwrap();
+    assert_eq!(a.set_station_upgrade(&[end], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    a.w.net.ends_old = true;
+    let ends = crate::track::service::build_line(&a.w.net, 0).ends;
+    assert!(ends.iter().any(|e| e.station == Some(end) && e.why.is_some()), "premise: line 0's Terminal end lacks its second platform: {:?}", ends.map(|e| e.why));
+    a.w.net.ends_old = false;
     let (save, laid) = (a.save(), singles(&a).len());
-    for (level, want) in [(DETOURS_LEVEL - 1, [short[0], long[1]]), (DETOURS_LEVEL, long)] {
+    for (level, want, auto) in [(DETOURS_LEVEL - 1, [short[0], long[1]], true), (DETOURS_LEVEL - 1, [short[0], long[1]], false), (DETOURS_LEVEL, long, true)] {
         let mut b = api();
-        b.set_auto_crossovers(true);
+        (b.auto_crossovers, b.auto_turnbacks) = (auto, auto);
         b.set_load_level(level);
         assert!(b.load(&save));
         let got = [0, 1].map(|l| trip(&b, l));
         assert!([0, 1].iter().all(|&l| !b.line_broken(l as u32) && (got[l] - want[l]).abs() < 1.0), "level {level}: {got:?} m, want {want:?}");
-        assert_eq!((singles(&b).len(), b.load_changes(&[0, 1])), (laid, vec![]), "level {level}");
+        assert_eq!((singles(&b).len(), b.load_changes(&[0, 1])), (laid, vec![]), "level {level}, auto {auto}");
+        assert_eq!(b.mend.relaid.contains(&0), level < DETOURS_LEVEL, "level {level}");
+    }
+    // `relay_old_ends` on line 0, noted as laid again. `mended`: the load had to mend it. `set`: the player set its Terminal end.
+    for (auto, mended, set, lays) in [(false, false, false, false), (false, true, false, true), (true, false, false, true), (true, false, true, false)] {
+        let mut b = api();
+        (b.auto_crossovers, b.auto_turnbacks) = (auto, auto);
+        assert!(b.load(&save));
+        if set {
+            let mut d = b.w.net.line_data(0).unwrap();
+            let r = d.circuit.runs().iter().position(|run| run.last().unwrap().node == end).unwrap();
+            let k = d.circuit.runs()[r].len() - 1;
+            d.circuit.change_stop(r, k, |s| s.pin_to(s.node, s.side, s.place));
+            b.w.net.set_line(0, Some(d)).unwrap();
+            b.w.derive_pending();
+        }
+        b.w.net.ends_old = true;
+        b.mend.relaid = [0].into();
+        b.mend.mended = if mended { vec![0] } else { vec![] };
+        let state = |b: &TrackApi| (singles(b).len(), trip(b, 0).round());
+        let was = state(&b);
+        b.relay_old_ends();
+        assert_eq!(state(&b) != was, lays, "auto {auto}, mended {mended}, set {set}: {was:?} > {:?}", state(&b));
+        if set {
+            b.relay_load_lines(vec![0], Some(MidRun::Never));
+            assert_ne!(state(&b), was, "premise: laying it again would change it");
+        }
     }
     check_saved_loop_detour();
 }
@@ -967,30 +999,264 @@ fn t6666_dropping_the_last_way_to_turn_back_breaks_the_line() {
     );
 }
 
-/// T-6215 (D2): on a quad with default ways (A A B B, partners 1-2 and 0-3), `other_platform_slot` pairs each track
-/// with its partner rather than the nearest lower slot; a two-way track is its own partner and falls back to nearest.
+/// T-6215, T-7911: at a Terminal on a quad, any two platforms the player leaves lit get the crossovers trains turn over.
 #[test]
-fn t6215_a_terminal_x_takes_the_partner_track() {
-    use crate::track::net::other_platform_slot;
-    let mut a = crate::track::wasm::test_util::api_rich();
-    a.set_quad_by_direction(true);
-    let crate::track::wasm::test_util::scenes::Straight { mut a, stations } =
-        crate::track::wasm::test_util::scenes::straight_on(a, 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
-    let st_e = stations[1];
-    let e = a.w.net.anchor_of(st_e).expect("E anchored").0;
-    for (s_in, want) in [(1, 2), (2, 1), (0, 3), (3, 0)] {
-        assert_eq!(
-            other_platform_slot(&a.w.net, st_e, e, s_in),
-            Some(want),
-            "default quad: slot {s_in} should pair with partner {want}"
-        );
+fn t6215_any_two_platforms_of_four_get_their_crossovers() {
+    use crate::track::wasm::test_util::{api_rich, scenes};
+    for pair in [0b0011u32, 0b0101, 0b1001, 0b0110, 0b1010, 0b1100] {
+        let mut a = api_rich();
+        a.set_quad_by_direction(true);
+        let scenes::Straight { mut a, stations } = scenes::straight_on(a, 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+        let e = stations[1];
+        assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        for on in [true, false] {
+            for key in 0..4u32 {
+                let end = *a.w.net.line_runs(l)[0].last().unwrap();
+                if (pair >> key & 1 == 1) == on && end.keys() >> key & 1 != u16::from(on) {
+                    assert_eq!(a.platform_stop(l, e, end.side as u32, key), 0, "{pair:04b}, {key} on {on}: {}", a.issues());
+                }
+            }
+        }
+        a.w.settle_owed();
+        let turn = &a.w.svc.lines[l as usize].ends[0];
+        assert_eq!((a.w.net.line_runs(l)[0].last().unwrap().keys() as u32, turn.places(), turn.why), (pair, 2, None));
     }
-    assert_eq!(a.set_tracks_way(&[e], &[0], &[3]), 0, "{}", a.issues());
-    assert_eq!(
-        other_platform_slot(&a.w.net, st_e, e, 0),
-        Some(1),
-        "two-way slot 0 is its own partner, so nearest platform slot (1) wins"
-    );
+    a_load_repair_lays_the_pair_for_an_old_list();
+    a_platform_with_no_room_alone_says_so();
+    a_crossover_bought_at_the_other_end_stays();
+    a_line_broken_elsewhere_gets_no_word_of_room();
+    four_platforms_come_off_down_to_any_one(false);
+    four_platforms_come_off_down_to_any_one(true);
+}
+
+/// Automatic crossovers off and three drawn Xs in the way: the click that would leave the platform no crossover fits for says
+/// there is no room, as pointing at it does, and the line stays as it was.
+fn a_platform_with_no_room_alone_says_so() {
+    use crate::track::wasm::platforms::PlatReach;
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+    let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    let e = stations[1];
+    assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    for (x, y) in [(3000.0, 0.0), (2880.0, 4.0), (2760.0, -4.0)] {
+        draw_xo(&mut a, x, y - 2.0, x + 80.0, y + 2.0);
+        draw_xo(&mut a, x, y + 2.0, x + 80.0, y - 2.0);
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    auto_off(&mut a);
+    let end = |a: &TrackApi| *a.w.net.line_runs(l)[0].last().unwrap();
+    let side = end(&a).side;
+    assert_eq!(a.platform_stop(l, e, side as u32, 0), 1);
+    assert_eq!(a.apply_crossover_offer(), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(l, e, side as u32, 2), 0, "{}", a.issues());
+    assert_eq!(end(&a).keys(), 0b1001);
+    assert_eq!(a.can_platform_stop(l, e, side, 3), PlatReach::NoRoom { from: e, to: e });
+    assert_eq!(a.platform_stop(l, e, side as u32, 3), 1);
+    assert!(a.issue_text().contains("NoRoomForCrossovers"), "{}", a.issues());
+    assert_eq!((end(&a).keys(), a.line_broken(l)), (0b1001, false));
+}
+
+/// Automatic crossovers off and one drawn crossover near E: E's first platform alone needs a crossover at W too, and leaving
+/// Edit stops keeps it. With nothing left to build, leaving asks for no route.
+fn a_crossover_bought_at_the_other_end_stays() {
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+    let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 6000.0, &[(800.0, "W"), (5200.0, "E")]);
+    let e = stations[1];
+    assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    draw_xo(&mut a, 4735.0, -2.0, 4815.0, 2.0);
+    auto_off(&mut a);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let end = |a: &TrackApi| *a.w.net.line_runs(l)[0].last().unwrap();
+    let at_w = |a: &TrackApi| singles(a).iter().filter(|&&x| a.w.net.node_x[a.w.net.edge_a[x as usize] as usize] < 2000.0).count();
+    for key in [3, 2, 1, 0] {
+        if end(&a).keys() >> key & 1 == 0 && a.platform_stop(l, e, end(&a).side as u32, key) != 0 {
+            assert_eq!(a.apply_crossover_offer(), 0, "{key}: {}", a.issues());
+        }
+        let laid = at_w(&a);
+        a.finalize_line_crossovers(l);
+        assert_eq!(at_w(&a), laid, "{key}: W keeps its crossovers");
+    }
+    assert_eq!((end(&a).keys(), at_w(&a)), (0b1111, 2));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    Network::take_search_counts();
+    a.finalize_line_crossovers(l);
+    assert_eq!(Network::take_search_counts(), (0, 0, 0, 0), "nothing left to build, no route asked for");
+    for key in 1..4 {
+        assert_eq!(a.platform_stop(l, e, end(&a).side as u32, key), 0, "{key} off: {}", a.issues());
+    }
+    assert_eq!((end(&a).keys(), a.line_broken(l)), (1, false));
+}
+
+/// A line broken in the middle isn't told that E has no room for a crossover, by a click on a platform there or by pointing at it.
+fn a_line_broken_elsewhere_gets_no_word_of_room() {
+    use crate::track::wasm::platforms::PlatReach;
+    use crate::track::wasm::test_util::{api_rich, scenes};
+    for auto in [false, true] {
+        let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+        let e = stations[1];
+        assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        a.w.settle_owed();
+        if !auto {
+            crate::track::wasm::test_util::auto_off(&mut a);
+        }
+        let end = *a.w.net.line_runs(l)[0].last().unwrap();
+        let mid = scenes::piece_near(&a, 2000.0, 0.0);
+        assert_eq!(a.set_tracks_way(&[mid; 4], &[0, 1, 2, 3], &[1; 4]), 0, "{}", a.issues());
+        a.w.settle_owed();
+        assert!(a.line_broken(l) && !a.w.net.line_path(l).is_empty(), "premise: broken, with its old route");
+        let off = end.keys().trailing_zeros();
+        assert_eq!(a.can_platform_stop(l, e, end.side, off), PlatReach::NoRoute, "auto {auto}");
+        assert_eq!(a.platform_stop(l, e, end.side as u32, off), 1);
+        assert!(a.issue_text().contains("LinePath"), "auto {auto}: {}", a.issues());
+    }
+}
+
+/// An old save's open end names every platform while a load repair lays a line again: its own and the paired one get the
+/// crossovers they lack, the others none, and an end where the player set a platform only those of its round trip. So the
+/// line keeps its trains an hour through opening, saving and opening again. `bare`: a file from before the joins were stored,
+/// where a way to a platform can't be read until they are. `auto`: the setting for automatic crossovers, which opening a save
+/// asks only for lines it didn't have to mend. `term`: false for two stations without a Terminal, one with its Xs still there: no list.
+fn a_load_repair_lays_the_pair_for_an_old_list() {
+    use crate::track::wasm::test_util::{api_rich, auto_off, from_old_save, scenes};
+    let singles = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.crossover(e).is_some()).collect::<Vec<_>>();
+    for (set, bare, auto, term) in [(false, false, true, true), (true, false, true, true), (false, true, true, true), (false, true, false, true), (false, false, true, false)] {
+        // (a joint just past each platform, so its crossovers lie beyond one)
+        let scenes::Straight { mut a, stations } = scenes::straight_in_parts(api_rich(), 4, &[880.0, 3120.0, 4000.0], &[(800.0, "W"), (3200.0, "E")]);
+        assert_eq!(a.set_station_upgrade(&stations, crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stations, 60, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.w.settle_owed();
+        let (tph, laid) = (a.w.net.line_tph[l as usize], singles(&a));
+        // (as an old save has it, without the crossovers its round trip needs)
+        let mut d = a.w.net.line_data(l).unwrap();
+        for r in 0..2 {
+            d.circuit.change_stop(r, 1, |s| if set { s.pin_to(s.node, s.side, s.place) } else { s.light(0b1111) });
+        }
+        let mut undo = vec![a.w.sketch(Op::Line { id: l, data: Some(d) }, false).unwrap()];
+        let west = |e: u32| a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 2000.0;
+        for x in laid.iter().copied().filter(|&x| term || west(x)).collect::<Vec<_>>() {
+            a.drop_turnback_ops(x, &mut undo, &mut vec![]);
+        }
+        let mut b = api_rich();
+        assert!(b.load(&a.save()));
+        for inv in undo.into_iter().rev() {
+            a.w.unsketch(inv);
+        }
+        if !term {
+            // (written straight in, since taking a Terminal off takes its spare Xs too)
+            for &node in &stations {
+                let d = b.w.net.station_data(node).unwrap();
+                b.w.sketch(Op::Station { node, data: Some(StationData { upgrades: 0, ..d }) }, false).unwrap();
+            }
+            for r in 0..2 {
+                b.w.net.line_circuit[l as usize].change_stop(r, 1, |s| s.light(0b1111));
+            }
+        }
+        if bare {
+            for e in (0..b.w.net.edge_count() as u32).filter(|&e| b.w.net.edge_ok(e)).collect::<Vec<_>>() {
+                let d = b.w.net.edge_data(e).unwrap();
+                b.w.sketch(from_old_save(e, EdgeData { tracks: d.tracks.cleared_at(0).cleared_at(1), ..d }), false).unwrap();
+            }
+            assert!(b.w.net.edge_recs.iter().all(|t| *t == t.cleared_at(0).cleared_at(1)), "premise: no join stored");
+            for n in 0..b.w.net.node_count() as u32 {
+                b.w.net.set_conns(n, vec![]);
+            }
+        }
+        let old = b.save();
+        let open = |bytes: &[u8], level: u32| {
+            let mut b = api_rich();
+            if !auto {
+                auto_off(&mut b);
+            }
+            b.set_load_level(level);
+            assert!(b.load(bytes));
+            let ends = b.w.svc.lines[l as usize].ends.each_ref().map(|e| e.places());
+            assert_eq!((b.line_broken(l), ends), (false, if set || !term { [1, 1] } else { [2, 2] }), "level {level}, set {set}, bare {bare}, auto {auto}, term {term}");
+            if !term {
+                assert_eq!(b.w.net.line_runs(l).each_ref().map(|run| run.last().unwrap().lit), [0, 0], "level {level}");
+            }
+            assert!(!term || (singles(&b).len() < laid.len()) == set, "level {level}: {} of {}", singles(&b).len(), laid.len());
+            b
+        };
+        let once = open(&old, 60);
+        let twice = open(&once.save(), TrackApi::save_level());
+        let [now, then] = [&once, &twice].map(|b| b.w.net.line_tph[l as usize]);
+        assert_eq!(now, then);
+        assert_eq!(now == tph, !set && term, "{now:?} for {tph:?}, bare {bare}");
+    }
+}
+
+/// T-7911: automatic crossovers off, a click that adds a platform offers the crossovers it lacks for the line to run on that
+/// one alone, so the other three come off without a refusal. `drawn`: with Xs there that lead to each platform only over
+/// another one's. Where one of its crossovers was deleted since, the click that leaves a platform alone offers it again.
+fn four_platforms_come_off_down_to_any_one(drawn: bool) {
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+    let mut a = api_rich();
+    a.set_quad_by_direction(drawn);
+    let scenes::Straight { mut a, stations } = scenes::straight_on(a, 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    let e = stations[1];
+    assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    for (x, y) in [(3000.0, 0.0), (2880.0, 4.0), (2760.0, -4.0)].into_iter().filter(|_| drawn) {
+        draw_xo(&mut a, x, y - 2.0, x + 80.0, y + 2.0);
+        draw_xo(&mut a, x, y + 2.0, x + 80.0, y - 2.0);
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    a.w.settle_owed();
+    auto_off(&mut a);
+    let end = |a: &TrackApi| *a.w.net.line_runs(l)[0].last().unwrap();
+    let click = |a: &mut TrackApi, key: u32| a.platform_stop(l, e, end(a).side as u32, key);
+    let mut offered = 0;
+    let mut add_rest = |a: &mut TrackApi| {
+        for key in [3, 2, 1, 0] {
+            if end(a).keys() >> key & 1 != 0 {
+                continue;
+            }
+            Network::take_search_counts();
+            assert_eq!(a.can_platform_stop(l, e, end(a).side, key), crate::track::wasm::platforms::PlatReach::Ok);
+            assert_eq!(Network::take_search_counts().2, 0, "a hover plans no crossovers");
+            if click(a, key) != 0 {
+                assert!(a.issue_text().contains("NeedCrossovers"), "{key}: {}", a.issues());
+                assert_eq!(a.apply_crossover_offer(), 0, "{}", a.issues());
+                offered += 1;
+            }
+        }
+        // (leaving Edit stops drops the crossovers no line uses, which no platform may need)
+        a.finalize_line_crossovers(l);
+        a.w.settle_owed();
+        assert_eq!((end(a).keys(), a.w.svc.lines[l as usize].ends[0].places()), (0b1111, 4));
+    };
+    // (among the drawn Xs platform 3 finds no room beside 0 alone)
+    for only in if drawn { [0, 1, 2, 3] } else { [3, 0, 1, 2] } {
+        add_rest(&mut a);
+        for key in [1, 0, 2, 3].into_iter().filter(|&key| key != only) {
+            assert_eq!(click(&mut a, key), 0, "only {only}, {key} off: {}", a.issues());
+        }
+        assert_eq!((end(&a).keys(), a.line_broken(l)), (1 << only, false));
+    }
+    add_rest(&mut a);
+    assert!(offered > 0);
+    if !drawn {
+        let own = end(&a).place.unwrap() as u32;
+        let only = if own < 2 { 3 } else { 0 };
+        let (r, at) = a.line_ends(l).remove(0);
+        let ways = a.lit_ways(l, r, &at, View::Planned);
+        let way = ways.iter().find(|x| x.0 == only as usize).unwrap();
+        let gone = way.2.iter().flatten().flat_map(|w| &w.entries).map(|&p| path_edge(p)).find(|&x| a.edge_crossover(x)).unwrap();
+        assert_eq!(a.delete_pieces(&[gone], &[]), 0, "{}", a.issues());
+        let others: Vec<u32> = (0..4).filter(|&key| key != only).collect();
+        assert_eq!(others[..2].iter().map(|&key| click(&mut a, key)).collect::<Vec<_>>(), [0, 0], "{}", a.issues());
+        assert_eq!(click(&mut a, others[2]), 1);
+        assert!(a.issue_text().contains("NeedCrossovers"), "{}", a.issues());
+        assert_eq!((a.apply_crossover_offer(), end(&a).keys(), a.line_broken(l)), (0, 1 << only, false), "{}", a.issues());
+    }
 }
 
 #[test]
@@ -1875,7 +2141,8 @@ fn t7447_a_crossover_at_a_dead_end_gets_its_x() {
     let (mut a, _) = dead_end_line(&[1500.0, 4000.0], Some([1520.0, 2.0, 1630.0, -2.0]));
     let (net, end) = (&a.w.net, node_near(&a, 1500.0));
     let need = TurnNeed::at(net, end, edge_at(&a, 1510.0), 1, 1, 0);
-    let mate = |facing| net.throat_crossover(&need, Some(facing), None, View::Planned);
+    let (e, s, fwd, slots) = net.arrival_start(&need).unwrap();
+    let mate = |facing| net.crossover_on_side_info(end, e, s, fwd, slots, Some(facing), None, View::Planned);
     assert_ne!(mate(false).is_some(), mate(true).is_some(), "one leg stands there");
     let (facing, start) = (mate(false).is_some(), net.arrival_start(&need));
     let mut out = Laid::default();

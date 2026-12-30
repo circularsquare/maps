@@ -398,7 +398,6 @@ fn clicks_with_automatic_crossovers_off() {
 
     let (mut a, l, _, t) = scene();
     terminals(&mut a, &[t]);
-    set_end(&mut a, l);
     auto_off(&mut a);
     let own = own(&a, l);
     let list = |a: &mut TrackApi, keys: u16| {

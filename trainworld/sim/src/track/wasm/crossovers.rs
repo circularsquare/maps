@@ -8,6 +8,7 @@
 use super::*;
 use crate::track::lateral::LineOff;
 use crate::track::net::{path_dir, path_edge, path_key, path_part, EditFrom, PathEntry, View, DAY_UNKNOWN};
+use crate::track::shunt::XoStretch;
 pub(super) use manual_crossover::{invert_map, xo_room, ChainSeg, ManualCrossoverReq, NodeEnd, XoCut, XoEnd};
 use manual_crossover::{XoCuts, XoSingle};
 pub(super) use turns::CycleInput;
@@ -269,7 +270,7 @@ impl TrackApi {
         }
         let Ok(inv) = self.w.sketch(base_op.clone(), false) else { return base_op };
         let mut laid = Laid { sketched: vec![inv], from: from.clone(), ..Laid::default() };
-        self.pick_free_platforms(id, false, &mut laid);
+        self.pick_free_platforms(id, None, &mut laid);
         self.unsketch_laid(&mut laid);
         if laid.ops.is_empty() { base_op } else { Op::Batch(std::iter::once(base_op).chain(laid.ops).collect()) }
     }
@@ -391,23 +392,60 @@ impl TrackApi {
         }
     }
 
-    /// With turnbacks off, a platform added at a line's end that trains have no way in or out of gets an offer of the
-    /// crossovers it needs: `NeedCrossovers`, or `NoRoomForCrossovers` where they don't fit. None where it needs none.
+    /// With turnbacks off, a platform added at a line's end gets an offer of the crossovers it needs, `NeedCrossovers`: for a
+    /// way in and out, or `NoRoomForCrossovers` where they don't fit, and for the line to run on it alone, so that the others
+    /// can come off in any order. None where it needs none.
     fn offer_way_to_platform(&mut self, id: u32, base_op: &Op, edit: PendingLineEdit, from: EditFrom, before: &[Option<EndWays>; 2]) -> Option<Issue> {
         let inv = self.w.sketch(base_op.clone(), false).ok()?;
-        let Some(station) = self.lit_without_way(id, before) else {
-            self.w.unsketch(inv);
+        let mut laid = Laid { sketched: vec![inv], from: from.clone(), ..Laid::default() };
+        if let Some(station) = self.lit_without_way(id, before) {
+            self.lay_lit_turns(id, |n| n == station, false, View::Planned, &mut laid);
+            if self.lit_without_way(id, before).is_some() || laid.specs.len() != laid.singles.len() {
+                self.price_laid(&mut laid, false);
+                return Some(Issue::NoRoomForCrossovers { line: id, from: station, to: station });
+            }
+        }
+        if let Some(alone) = self.added_alone(id, before, &from) {
+            if self.dry.is_some() {
+                // (a hover only asks whether the click makes an offer, and the plan is a search of its own)
+                self.price_laid(&mut laid, false);
+                self.set_offer(CrossoverOffer { line: id, price: 0.0, previews: vec![], specs: vec![], edit, pre_ops: vec![], saved_s: None });
+                return Some(Issue::NeedCrossovers { line: id });
+            }
+            let (_, offer) = self.plan_crossovers_for_edit_inner(PendingLineEdit::Line { id, data: alone, allow_dup: true }, None, from);
+            let mark = laid.mark();
+            if !offer.is_some_and(|offer| self.lay_specs(&offer.specs, &mut laid)) {
+                self.unlay_to(&mut laid, mark);
+            }
+        }
+        let needs = !laid.specs.is_empty();
+        let price = self.price_laid(&mut laid, needs);
+        if !needs {
             return None;
-        };
-        let mut laid = Laid { sketched: vec![inv], from, ..Laid::default() };
-        self.ensure_terminal_scissors(id, |n| n == station, false, View::Planned, &mut laid);
-        let fits = self.lit_without_way(id, before).is_none() && laid.specs.len() == laid.singles.len();
-        let price = self.price_laid(&mut laid, fits);
-        if !fits {
-            return Some(Issue::NoRoomForCrossovers { line: id, from: station, to: station });
         }
         self.set_offer(CrossoverOffer { line: id, price, previews: laid.previews, specs: laid.specs, edit, pre_ops: vec![], saved_s: None });
         Some(Issue::NeedCrossovers { line: id })
+    }
+
+    /// Line `l` with only the platform its sketched edit added at a Terminal end, where it has no route so.
+    fn added_alone(&self, l: u32, before: &[Option<EndWays>; 2], from: &EditFrom) -> Option<LineData> {
+        let (r, new) = self.end_ways(l).into_iter().zip(before).enumerate().find_map(|(r, (now, was))| {
+            let (now, was) = (now?, was.filter(|was| Some(was.station) == now.map(|now| now.station))?);
+            let new = now.keys & !was.keys;
+            (new.count_ones() == 1).then_some((r, new))
+        })?;
+        let (d, runs) = self.on_platform_alone(l, r, new, from)?;
+        runs.is_none().then_some(d)
+    }
+
+    /// Line `l` with only the platform `key` (a bit) at the end of its run `r`, and its route so.
+    pub(super) fn on_platform_alone(&self, l: u32, r: usize, key: u16, from: &EditFrom) -> Option<(LineData, Option<[Vec<PathEntry>; 2]>)> {
+        let net = &self.w.net;
+        let mut d = net.line_data(l)?;
+        let last = d.circuit.runs()[r].len().checked_sub(1)?;
+        d.circuit.change_stop(r, last, |s| s.pick(key));
+        let runs = CycleInput::route(net, l, &d, from.see(net, &d));
+        Some((d, runs))
     }
 
     /// Sketch `base_op`, clean up any blueprint auto crossovers in `old_xos` left unneeded, and commit both as one
@@ -549,11 +587,11 @@ impl TrackApi {
         self.svc_geom(id).map_or_else(Vec::new, |ls| alt_ends_in(&self.w.net, id, ls))
     }
 
-    /// T-5049, T-5350: when `upgrades::TERMINAL` is turned on at `stations`, lay both legs of the arrival-side scissors
-    /// for every open rail/tram line terminating there (built on built station and track, blueprint on blueprint,
-    /// degrading cleanly if room allows one leg only); when turned off, clean up the blueprint ones no line uses.
-    pub(super) fn plan_terminal_scissors_ops(&mut self, base_ops: &[Op], stations: &[u32], on: bool) -> (Vec<Op>, Vec<u32>, Vec<u32>, Vec<(u32, u32)>) {
-        let lines: Vec<u32> = self.rail_lines().filter(|&l| self.line_turns(l).iter().any(|n| stations.contains(&n.station))).collect();
+    /// T-5049, T-5350: when `upgrades::TERMINAL` is turned on at `stations`, lay the crossovers every open rail/tram line
+    /// terminating there lacks for the platforms it turns back on (built on built station and track, blueprint on blueprint,
+    /// and those that fit where not all do); when turned off, clean up the blueprint ones no line uses.
+    pub(super) fn plan_terminal_turns_ops(&mut self, base_ops: &[Op], stations: &[u32], on: bool) -> (Vec<Op>, Vec<u32>, Vec<u32>, Vec<(u32, u32)>) {
+        let lines: Vec<u32> = self.rail_lines().filter(|&l| self.line_ends(l).iter().any(|(_, n)| stations.contains(&n.station))).collect();
         if !self.turnbacks_enabled() || base_ops.is_empty() || lines.is_empty() {
             return (vec![], vec![], vec![], vec![]);
         }
@@ -569,9 +607,12 @@ impl TrackApi {
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
         if on {
             for l in lines {
-                let built = self.line_turns(l).iter().filter(|n| stations.contains(&n.station)).all(|n| self.w.net.station_built(n.station));
-                self.ensure_terminal_scissors(l, |_| true, built, View::Planned, &mut laid);
-                self.write_cycle_runs(l, false, View::Planned, &mut laid, &mut None);
+                let built = self.line_ends(l).iter().filter(|(_, n)| stations.contains(&n.station)).all(|(_, n)| self.w.net.station_built(n.station));
+                if self.runs_join(l) {
+                    self.lay_lit_turns(l, |_| true, built, View::Planned, &mut laid);
+                } else {
+                    self.relay_broken([(l, turns::Relay { built, running: self.w.net.edit_from(l).running })], &mut laid);
+                }
             }
         } else {
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
@@ -597,6 +638,8 @@ pub(super) struct CrossoverSpec {
     pub turn: bool,
     /// The node its first end meets, where that was there already (`lay_join`).
     pub node: Option<u32>,
+    /// It goes on the two nodes of a crossover there already (`lay_alongside`).
+    pub alongside: bool,
 }
 
 /// T-3975: the line edit paired with a pending crossover offer.
@@ -689,6 +732,21 @@ fn find_piece_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<(u32, [f64
         }
     }
     best.map(|b| (b.1, b.2, b.3))
+}
+
+/// The crossover whose two nodes `spec` goes on, with `lay_alongside`'s slots and which node comes first.
+fn find_host_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<(XoStretch, [usize; 2], bool)> {
+    (0..net.edge_count() as u32).filter(|&x| net.edge_ok(x)).find_map(|x| {
+        let st = net.crossover_stretch(x)?;
+        let recs = &net.edge_recs[st.edge as usize];
+        let [Some(a), Some(b)] = spec.keys.map(|k| recs.slot_of(k)) else { return None };
+        let at = |k: usize, w: usize| {
+            let n = st.nodes[w] as usize;
+            (net.node_x[n] - spec.ends[k][0]).hypot(net.node_y[n] - spec.ends[k][1]) < 0.5
+        };
+        let far = [false, true].into_iter().find(|&far| at(0, usize::from(far)) && at(1, usize::from(!far)))?;
+        Some((st, [usize::from(a), usize::from(b)], far))
+    })
 }
 
 /// Find the live 2+ track piece `spec` runs along from node `n`, returning `lay_join`'s end, slots and length.
@@ -932,6 +990,10 @@ impl TrackApi {
             if let Some(n) = spec.node {
                 find_join_for_spec(&self.w.net, n, spec).is_some_and(|(c, slots, length)| self.lay_join(n, c, slots, length, false, laid))
             } else {
+                let host = if spec.alongside { find_host_for_spec(&self.w.net, spec) } else { None };
+                if host.is_some_and(|(st, slots, from_hi)| self.lay_alongside(st, slots, from_hi, false, Fit::Tight, laid)) {
+                    return true;
+                }
                 let plan = if let Some((e, clicks, slots)) = find_piece_for_spec(&self.w.net, spec) {
                     Fit::ORDER.into_iter().find_map(|fit| self.plan_crossover(e, clicks, slots, spec.way, false, fit).ok())
                 } else {
@@ -958,7 +1020,8 @@ impl TrackApi {
     pub(super) fn price_laid(&mut self, laid: &mut Laid, offered: bool) -> f64 {
         self.unsketch_laid(laid);
         // automatic crossovers lay the offer without asking, and a hover only asks whether there is one
-        let shown = offered && !self.auto_crossovers && self.dry.is_none();
+        // (nor inside an edit still sketched, which the kept prices know nothing of: that offer's price is never read)
+        let shown = offered && !self.auto_crossovers && self.dry.is_none() && !self.w.has_sketch();
         let price = if shown {
             let mut reader = super::kept::PriceReader::new(&mut self.kept, &mut self.touched);
             self.w.trial_cost(Op::Batch(laid.ops.clone()), &mut reader).unwrap_or(0.0)
@@ -999,7 +1062,7 @@ impl TrackApi {
         if self.turnbacks_enabled() {
             let _ = self.lay_edit(id, false, &mut laid, None);
         } else {
-            self.pick_free_platforms(id, false, &mut laid);
+            self.pick_free_platforms(id, None, &mut laid);
         }
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
@@ -1063,7 +1126,12 @@ impl TrackApi {
             }
         }
         // 2. Collect auto-placed blueprint crossovers used by `line` and partition by host piece `built`.
-        let xos = self.line_crossovers(line);
+        let mut xos = self.line_crossovers(line);
+        let others: Vec<u32> = candidates.into_iter().filter(|&xo| self.is_blueprint_turnback(xo) && !xos.contains(&xo)).collect();
+        if !others.is_empty() {
+            let alone = self.alone_crossovers(line);
+            xos.extend(others.into_iter().filter(|xo| alone.contains(xo)));
+        }
         let mut to_build: Vec<u32> = vec![];
         let mut stay_bp: usize = 0;
         for xo in xos.into_iter().filter(|&xo| self.is_blueprint_turnback(xo)) {

@@ -528,8 +528,13 @@ impl TrackApi {
             Ok((d, kind, more)) => {
                 let snap = (self.dry.is_none() && kind != EditKind::Removal)
                     .then(|| self.click_snapshot(id)).flatten();
+                let ran = !self.w.net.line_broken[id as usize];
                 let r = if matches!(kind, EditKind::Removal | EditKind::Light) {
-                    self.commit_line(id, d, vec![], kind, false).unwrap_or_else(|why| self.refuse_reach(id, why))
+                    self.commit_line(id, d, vec![], kind, false).unwrap_or_else(|why| {
+                        // (a line that ran to this end lacks only a crossover for the platforms left)
+                        let no_room = ran && kind == EditKind::Light && why == PlatReach::NoRoute;
+                        self.refuse_reach(id, if no_room { PlatReach::NoRoom { from: station, to: station } } else { why })
+                    })
                 } else {
                     self.put_stop(id, d, false, more, |a, left_out| Some(a.plan_click(id, station, side, place, left_out).ok()?.0))
                 };
@@ -744,9 +749,10 @@ const FREE_PLATFORM_TRIES: usize = 3;
 impl TrackApi {
     /// Put each end that line `l`'s edit gave it (`EditFrom::turned`) on the platforms fewest other lines use, two side by
     /// side at a Terminal. A platform the player picked stays. Called once the line has a route, before crossovers are laid for
-    /// its platforms, or with no crossovers to come (`lays`) for those that have a way in and out. Whether any end was given a
-    /// list.
-    pub(super) fn pick_free_platforms(&mut self, l: u32, lays: bool, laid: &mut Laid) -> bool {
+    /// its platforms (`lays`: whether built ones), or with none to come for those that have a way in and out. Two that trains
+    /// only lack a way out of get it laid here, once for each end, since no route ends there without. Whether any end was given
+    /// a list.
+    pub(super) fn pick_free_platforms(&mut self, l: u32, lays: Option<bool>, laid: &mut Laid) -> bool {
         let from = laid.from.clone();
         let new = |net: &Network, r: usize| net.line_runs(l)[r].last().is_some_and(|s| from.gave_end(s));
         if !(0..2).any(|r| new(&self.w.net, r)) {
@@ -758,15 +764,18 @@ impl TrackApi {
         }
         let limit = laid.trip_limit;
         for r in 0..2 {
-            let Some((limit, choices)) = limit.filter(|_| new(&self.w.net, r)).and_then(|s| Some((s, self.free_platforms(l, r, lays)?))) else { continue };
-            let mut tries = 0;
-            for (keys, has_own) in choices {
+            let Some((limit, choices)) = limit.filter(|_| new(&self.w.net, r)).and_then(|s| Some((s, self.free_platforms(l, r, lays.is_some())?))) else { continue };
+            let (mut tries, mut way_out) = (0, lays);
+            for (keys, has_own, lacks_way_out) in choices {
                 if has_own {
                     self.light_end(l, r, keys, laid);
                     break;
                 }
                 tries += 1;
                 if tries <= FREE_PLATFORM_TRIES && self.move_end(l, r, keys, limit, laid) {
+                    break;
+                }
+                if lacks_way_out && way_out.take().is_some_and(|built| self.lay_way_out(l, r, keys, limit, built, laid)) {
                     break;
                 }
             }
@@ -784,7 +793,7 @@ impl TrackApi {
                 if !self.w.net.line_runs(l)[r].last().is_some_and(auto) {
                     continue;
                 }
-                if let Some((keys, _)) = self.free_platforms(l, r, self.turnbacks_enabled()).and_then(|all| all.into_iter().find(|x| x.1)) {
+                if let Some((keys, ..)) = self.free_platforms(l, r, self.turnbacks_enabled()).and_then(|all| all.into_iter().find(|x| x.1)) {
                     self.light_end(l, r, keys, &mut laid);
                 }
             }
@@ -793,11 +802,24 @@ impl TrackApi {
         laid.ops
     }
 
-    /// The platforms the end of line `l`'s run `r` can have, best first, and whether its own is among them: each two side by
-    /// side at a Terminal, else each one. Fewest other lines, then fewest ways in or out lacking, then two of one island,
+    /// `move_end` once the crossovers that let trains out of the platforms `keys` are laid. None stays where it can't.
+    fn lay_way_out(&mut self, l: u32, r: usize, keys: u16, limit: f64, built: bool, laid: &mut Laid) -> bool {
+        let mark = laid.mark();
+        let Some(end) = self.w.net.line_runs(l)[r].last().copied() else { return false };
+        self.light_end(l, r, end.keys() | keys, laid);
+        self.lay_lit_turns(l, |n| n == end.node, built, crate::track::net::View::Planned, laid);
+        let there = laid.singles.len() > mark[5] && self.move_end(l, r, keys, limit, laid);
+        if !there {
+            self.unlay_to(laid, mark);
+        }
+        there
+    }
+
+    /// The platforms the end of line `l`'s run `r` can have, best first, whether its own is among them, and whether they are
+    /// two that trains get into and only lack a way out of: each two side by side at a Terminal, else each one. Fewest other lines, then fewest ways in or out lacking, then two of one island,
     /// then nearest its own. Without crossovers to come (`lays`), only those with a way in and out. None where trains turn past
     /// the station: they use the platforms that track leads to.
-    fn free_platforms(&self, l: u32, r: usize, lays: bool) -> Option<Vec<(u16, bool)>> {
+    fn free_platforms(&self, l: u32, r: usize, lays: bool) -> Option<Vec<(u16, bool, bool)>> {
         let net = &self.w.net;
         if net.line_loop(l) == crate::track::net::LoopKind::Circle {
             return None;
@@ -806,19 +828,21 @@ impl TrackApi {
         let line = self.end_runs(l, station);
         let arrive = *line[0].last().filter(|&&p| net.path_nodes(p).1 == station)?;
         line[1].first().filter(|&&p| net.turns_back(arrive, p))?;
-        let (need, side) = (net.turn_need(arrive)?, net.arrive_side(arrive)?);
-        let recs = &net.edge_recs[need.edge as usize];
+        let at = net.end_stand(arrive)?;
+        let side = at.side;
+        let recs = &net.edge_recs[at.edge as usize];
         let mut plats: Vec<(usize, u8, _)> = net
-            .piece_tracks(need.edge)
+            .piece_tracks(at.edge)
             .filter_map(|t| Some((recs.slot_of(net.track(t).key)? as usize, net.arrive_place(station, side, t)?, t)))
             .collect();
         plats.sort_unstable_by_key(|x| x.0);
-        let own = plats.iter().find(|x| x.0 == need.slot_in)?.1;
+        let own = plats.iter().find(|x| x.0 == at.slot)?.1;
         let users = net.place_users(station, l);
         let tracks: Vec<_> = plats.iter().map(|x| x.2).collect();
         let ways = net.turn_ways(station, &tracks, [&line[0], &line[1]], crate::track::net::View::Planned);
+        let shut: Vec<bool> = ways.iter().map(|w| w[0].is_some() && w[1].is_none()).collect();
         let lacks: Vec<usize> = plats.iter().zip(ways).map(|(x, w)| if x.1 == own { 0 } else { w.iter().filter(|w| w.is_none()).count() }).collect();
-        let faces = super::across::wedge::island_slots(net, need.edge, net.node_platforms(station).filter_map(|x| x.1.at()), true);
+        let faces = super::across::wedge::island_slots(net, at.edge, net.node_platforms(station).filter_map(|x| x.1.at()), true);
         let faces = |slot: usize, side: u16| faces.iter().any(|x| x.0 == slot && x.1 & side != 0);
         let one_island = |i: usize, j: usize| i + 1 == j && faces(i, crate::track::net::FACE_RIGHT) && faces(j, crate::track::net::FACE_LEFT);
         let choices = |n: usize| {
@@ -827,15 +851,16 @@ impl TrackApi {
                 .map(|i| {
                     let set = &plats[i..i + n];
                     let sum = |of: &dyn Fn(usize) -> usize| (i..i + n).map(of).sum::<usize>();
-                    let near = set.iter().map(|x| x.0.abs_diff(need.slot_in)).min();
+                    let near = set.iter().map(|x| x.0.abs_diff(at.slot)).min();
                     let rank = (sum(&|k| users[plats[k].1 as usize]), sum(&|k| lacks[k]), !one_island(set[0].0, set[n - 1].0), near);
-                    (rank, set.iter().fold(0, |keys, x| keys | 1u16 << x.1), set.iter().any(|x| x.1 == own))
+                    let way_out = n > 1 && (i..i + n).any(|k| lacks[k] > 0) && (i..i + n).all(|k| lacks[k] == 0 || shut[k]);
+                    (rank, set.iter().fold(0, |keys, x| keys | 1u16 << x.1), set.iter().any(|x| x.1 == own), way_out)
                 })
                 .collect();
             out.sort_by_key(|x| x.0);
-            out.into_iter().map(|x| (x.1, x.2)).collect::<Vec<_>>()
+            out.into_iter().map(|x| (x.1, x.2, x.3)).collect::<Vec<_>>()
         };
-        let pairs = if need.is_terminal { choices(2) } else { vec![] };
+        let pairs = if at.terminal { choices(2) } else { vec![] };
         Some(if pairs.is_empty() { choices(1) } else { pairs })
     }
 
@@ -1199,7 +1224,7 @@ impl TrackApi {
         let mut ops = self.plan_removal_ops(l, d, view);
         let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return ops };
         let mut laid = Laid { sketched: vec![inv], from, ..Laid::default() };
-        self.pick_free_platforms(l, false, &mut laid);
+        self.pick_free_platforms(l, None, &mut laid);
         sketched.append(&mut laid.sketched);
         if let Some(op) = laid.ops.pop() {
             ops = vec![op];

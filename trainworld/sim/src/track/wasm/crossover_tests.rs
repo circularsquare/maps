@@ -671,9 +671,8 @@ fn t5830_deleting_turnback_crossover_breaks_or_reroutes_instead_of_refusing() {
 }
 
 /// T-6973: arrival-side scissors past a 2-to-4 widening fan are found by the shared scissors finder, so a Terminal
-/// turns on both platforms (`terminal_alt_ends`, `throat_crossover`, station picture) and toggling Terminal lays no
+/// turns on both platforms (`terminal_alt_ends`, `line_crossovers`, station picture) and toggling Terminal lays no
 /// duplicate crossover.
-#[test]
 fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
     use crate::track::net::path_edge;
     use crate::track::wasm::test_util::at_node;
@@ -779,10 +778,8 @@ fn t6973_scissors_past_a_fan_turn_on_both_platforms() {
     });
     assert!(has_4track_alt, "alt rows must include 4-track slot {expected_4_slot} (alt_stub_slot={alt_stub_slot}): {:?}", alt.rows);
 
-    let need = a.line_turns(l).into_iter().find(|n| n.station == es).expect("TurnNeed at E");
-    let line = Some(a.stored_paths(l));
-    let found = [a.w.net.throat_crossover(&need, Some(false), line, crate::track::net::View::Planned), a.w.net.throat_crossover(&need, Some(true), line, crate::track::net::View::Planned)];
-    assert!(found.contains(&Some(xo1)) && found.contains(&Some(xo2)), "throat_crossover must find both legs ({xo1}, {xo2}): {found:?}");
+    let found = a.line_crossovers(l);
+    assert!(found.contains(&xo1) && found.contains(&xo2), "the line must take both legs ({xo1}, {xo2}): {found:?}");
     assert_eq!(picture_line_platforms(&a, es, l), 2);
 
     let singles_before = singles(&a).len();
@@ -1531,7 +1528,7 @@ fn two_lines_past_a_seven_track_fan(terminal: bool, auto: bool) {
             d.circuit.change_stop(0, last, |s| s.lit = 0);
             assert!(a.sketch_line(blue, d, &mut laid));
             (laid.from.turned, laid.trip_limit) = (Some(vec![]), limit);
-            a.pick_free_platforms(blue, true, &mut laid);
+            a.pick_free_platforms(blue, Some(false), &mut laid);
             let keys = a.w.net.line_runs(blue)[0].last().unwrap().keys();
             assert!((keys & was.0 == 0) == moves && laid.trip_limit.is_some_and(|s| moves || Some(s) == limit), "{keys:b}");
         }
@@ -1648,10 +1645,8 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
         assert!(!trunk_slots.is_empty(), "alt rows must include 4-track trunk rows: {:?}", alt.rows);
         assert!(trunk_slots.iter().all(|&s| s == 0 || s == 3), "alt trunk rows must be on slot 0 or 3 only: {trunk_slots:?}");
 
-        let need = a.line_turns(l).into_iter().find(|n| n.station == es).expect("TurnNeed at E");
-        let line = Some(a.stored_paths(l));
-        let found = [a.w.net.throat_crossover(&need, Some(false), line, crate::track::net::View::Planned), a.w.net.throat_crossover(&need, Some(true), line, crate::track::net::View::Planned)];
-        assert!(found.contains(&Some(legs[0])) && found.contains(&Some(legs[1])), "throat_crossover with line must find both legs {legs:?}: {found:?}");
+        let found = a.line_crossovers(l);
+        assert!(legs.iter().all(|x| found.contains(x)), "the line must take both legs {legs:?}: {found:?}");
         assert_eq!(picture_line_platforms(a, es, l), 2);
         unused_leg
     };
@@ -1698,41 +1693,109 @@ fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
         .expect("inner single on slots 1 and 2");
     assert_eq!(leg_slots(&a, inner_xo), [1, 2], "inner single must join trunk slots 1 and 2");
 
-    let need = a.line_turns(l).into_iter().find(|n| n.station == es).expect("TurnNeed at E");
-    let any_found = a.w.net.throat_crossover(&need, None, None, crate::track::net::View::Planned);
-    assert_eq!(any_found, Some(inner_xo), "throat_crossover with no line must find nearer inner single {inner_xo}, got {any_found:?}");
-    let line = Some(a.stored_paths(l));
-    let line_found = [a.w.net.throat_crossover(&need, Some(false), line, crate::track::net::View::Planned), a.w.net.throat_crossover(&need, Some(true), line, crate::track::net::View::Planned)];
-    assert!(!line_found.contains(&Some(inner_xo)), "throat_crossover with line must ignore inner single {inner_xo}: {line_found:?}");
+    let found = a.line_crossovers(l);
+    assert!(!found.contains(&inner_xo), "the line must ignore the inner single {inner_xo}: {found:?}");
     a.w.settle_owed();
     let _ = check_outer(&a, l, [kept_leg, mate_leg]);
 
+    t6973_scissors_past_a_fan_turn_on_both_platforms();
     seven_platforms_off_a_double_share_an_x();
+    two_lines_share_a_crossover_on_a_double();
+    a_free_pair_gets_its_way_out(true);
+    a_free_pair_gets_its_way_out(false);
+}
+
+/// A double widening into `tracks` platform tracks at E, a Terminal with its platforms on islands, and W on the double: E, W,
+/// and where the tracks widen.
+fn double_into(tracks: u8) -> (TrackApi, [u32; 3]) {
+    use crate::track::wasm::test_util::at_node;
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(2500.0, 0.0), free(500.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let joint = node_near(&a, 500.0);
+    assert_eq!(a.add_route(&[at_node(&a, joint), free(0.0, 0.0)].concat(), &[], tracks, false), 0, "{}", a.issues());
+    let piece = |a: &TrackApi, n: u8| (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == n).expect("piece");
+    let (fan, island) = (piece(&a, tracks), crate::track::wasm::stations::TEMPLATE_ISLAND);
+    assert_eq!(a.add_station_as(3, fan, 200.0, 0.0, 160, "E".into(), island, tracks, 200.0, 0.0), 0, "{}", a.issues());
+    let double = piece(&a, 2);
+    assert_eq!(a.add_station(3, double, 2300.0, 0.0, 160, "W".into()), 0, "{}", a.issues());
+    let (es, w) = (node_near(&a, 200.0), node_near(&a, 2300.0));
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    (a, [es, w, joint])
+}
+
+/// T-7911: two lines ending on eight platforms off a double, four tracks each way, with nothing drawn. One crossover on the double serves the pair
+/// the first line gets and another pair for the second line; the first platform that needs the other direction gets it laid
+/// across, and from then on every platform works and no click lays anything.
+fn two_lines_share_a_crossover_on_a_double() {
+    let (mut a, [es, w, joint]) = double_into(8);
+    let at_e = |a: &TrackApi| -> Vec<[u32; 2]> {
+        let n = &a.w.net;
+        singles(a).into_iter().filter_map(|x| n.crossover_stretch(x)).map(|st| st.nodes).filter(|st| st.iter().all(|&v| n.node_x[v as usize] < 1500.0)).collect()
+    };
+    let end = |a: &TrackApi, l: u32| *a.w.net.line_runs(l)[0].last().unwrap();
+    let mut line = |a: &mut TrackApi, name: &str| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, name.into()), 0, "{}", a.issues());
+        a.w.settle_owed();
+        assert_eq!((end(a, l).keys().count_ones(), a.w.svc.lines[l as usize].ends[0].places()), (2, 2), "{name}");
+        l
+    };
+    let red = line(&mut a, "Red");
+    let first = at_e(&a);
+    assert_eq!(first.len(), 1, "one crossover, on the double");
+    assert!(first[0].iter().all(|&v| a.w.net.node_x[v as usize] > a.w.net.node_x[joint as usize]));
+    let (reds, blue) = (end(&a, red).keys(), line(&mut a, "Blue"));
+    assert_eq!((end(&a, blue).keys() & reds, at_e(&a)), (0, first.clone()), "two free platforms, and nothing laid");
+    let mut laid = vec![];
+    for key in 0..8 {
+        if !end(&a, blue).lights(key) {
+            let was = at_e(&a).len();
+            assert_eq!(a.platform_stop(blue, es, end(&a, blue).side as u32, key as u32), 0, "{}", a.issues());
+            laid.push(at_e(&a).len() - was);
+        }
+    }
+    a.w.settle_owed();
+    assert_eq!(laid, [1, 0, 0, 0, 0, 0], "the first of the four tracks the other way lays the rest of the X");
+    assert_eq!(at_e(&a), [first[0]; 2], "across the first one");
+    let turn = &a.w.svc.lines[blue as usize].ends[0];
+    assert_eq!((turn.places(), turn.why, end(&a, red).keys()), (8, None, reds));
+}
+
+/// T-7911: a fan whose only crossovers stand beside the first line's platforms, on the middle tracks. Trains get into the
+/// four on one side of them and not out again: a second line ends on a free pair there, and gets the one crossover it lacks.
+/// With automatic crossovers off it shares the first line's platforms.
+fn a_free_pair_gets_its_way_out(auto: bool) {
+    let (mut a, [es, w, _]) = double_into(8);
+    for y in [-2.0, 2.0] {
+        crate::track::wasm::test_util::draw_xo(&mut a, 290.0, y, 370.0, -y);
+    }
+    let mut line = |a: &mut TrackApi, name: &str| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, name.into()), 0, "{}", a.issues());
+        a.w.settle_owed();
+        (a.w.net.line_runs(l)[0].last().unwrap().keys(), a.w.svc.lines[l as usize].ends[0].places(), singles(a).len())
+    };
+    let red = line(&mut a, "Red");
+    if !auto {
+        crate::track::wasm::test_util::auto_off(&mut a);
+    }
+    let blue = line(&mut a, "Blue");
+    assert_eq!((red.0.count_ones(), red.1, blue.0.count_ones(), blue.1), (2, 2, 2, 2), "{red:?} {blue:?}");
+    assert_eq!((red.0 & blue.0 == 0, blue.2 - red.2), (auto, usize::from(auto)), "{red:?} {blue:?}");
 }
 
 /// T-7911: a double widening into seven platform tracks. One X on the double gives every platform a way in and out;
 /// without its leg the line doesn't run, only the platforms that need that leg lack a way.
 fn seven_platforms_off_a_double_share_an_x() {
     use crate::track::net::{path_edge, AltWay, View};
-    use crate::track::wasm::test_util::{at_node, draw_xo};
+    use crate::track::wasm::test_util::draw_xo;
 
-    let mut a = api();
-    a.set_cash(1e9);
-    assert_eq!(a.add_route(&[free(2500.0, 0.0), free(500.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
-    let joint = node_near(&a, 500.0);
-    assert_eq!(a.add_route(&[at_node(&a, joint), free(0.0, 0.0)].concat(), &[], 7, false), 0, "{}", a.issues());
-    let piece = |a: &TrackApi, n: u8| (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == n).expect("piece");
-    let fan = piece(&a, 7);
-    let island = crate::track::wasm::stations::TEMPLATE_ISLAND;
-    assert_eq!(a.add_station_as(3, fan, 200.0, 0.0, 160, "E".into(), island, 7, 200.0, 0.0), 0, "{}", a.issues());
-    let double = piece(&a, 2);
-    assert_eq!(a.add_station(3, double, 2300.0, 0.0, 160, "W".into()), 0, "{}", a.issues());
-    let (es, w) = (node_near(&a, 200.0), node_near(&a, 2300.0));
+    let (mut a, [es, w, joint]) = double_into(7);
     draw_xo(&mut a, 560.0, -2.0, 620.0, 2.0);
     draw_xo(&mut a, 560.0, 2.0, 620.0, -2.0);
     let x_legs = singles(&a);
     assert_eq!(x_legs.len(), 2, "an X on the double");
-    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     crate::track::wasm::test_util::light_all_ends(&mut a);
@@ -1767,7 +1830,7 @@ fn seven_platforms_off_a_double_share_an_x() {
     let built = running(&a);
     assert!(built.iter().flatten().all(Option::is_some), "{built:?}");
 
-    // Every platform lit: with the track paired with the one they arrive on not built, the others stay.
+    // Every platform lit: with a track beside the one they arrive on not built, the others stay.
     let mut d = a.w.net.line_data(l).unwrap();
     let last = d.circuit.runs()[0].len() - 1;
     let all = a.w.net.station_places(es).into_iter().fold(0, |keys, p| keys | 1u16 << p);
@@ -1775,7 +1838,7 @@ fn seven_platforms_off_a_double_share_an_x() {
     assert_eq!(a.run(crate::track::world::Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
     a.w.settle_owed();
     let used = a.w.net.edge_recs[e as usize].slot_of(crate::track::net::path_key(*a.w.net.line_path(l).last().unwrap())).unwrap() as usize;
-    let pair = crate::track::net::other_platform_slot(&a.w.net, es, e, used).unwrap();
+    let pair = if used == 0 { 1 } else { used - 1 };
     let places = |a: &TrackApi| crate::track::service::build_line(&a.w.net, l).ends[0].places();
     assert_eq!(places(&a), 7);
     a.w.net.edge_recs[e as usize].recs_mut()[pair].planned = true;

@@ -266,7 +266,7 @@ impl TrackApi {
         plans.push(self.w.apply_plan(Op::Batch(ops.to_vec()), true)?);
         let mut brought = vec![];
         for (l, ends) in turned {
-            let at_terminal = || self.line_turns(l).iter().any(|n| n.is_terminal && ends.contains(&n.station));
+            let at_terminal = || self.line_ends(l).iter().any(|(_, n)| n.terminal && ends.contains(&n.station));
             if !self.w.net.line_constructed(l) || (self.runs_join(l) && !at_terminal()) {
                 continue;
             }

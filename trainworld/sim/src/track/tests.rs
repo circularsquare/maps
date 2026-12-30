@@ -200,11 +200,27 @@ fn headways(tph: [f32; 3]) -> [u32; 3] {
     tph.map(|t| if t > 0.0 { (3600.0 / t).round() as u32 } else { 0 })
 }
 
+/// New line `id` as `d`, its trains turned back on two platforms at its ends at Terminals: the crossovers each takes, and the
+/// line routed afresh over them.
+fn lit_line(w: &mut TrackWorld, id: u32, d: LineData) -> Op {
+    let lit = |w: &TrackWorld, op| with_line_data(op, &|d| light(&w.net, d));
+    let (op, _) = super::wasm::mend::cycle_line(w, id, d.clone());
+    let mut ops = vec![lit(w, op)];
+    let Ok(first) = w.sketch(ops[0].clone(), false) else { return ops.remove(0) };
+    let at = w.net.line_data(id).unwrap();
+    ops.push(super::wasm::mend::cycle_line(w, id, at).0);
+    let second = w.sketch(ops[1].clone(), false).unwrap();
+    let (op, _) = super::wasm::mend::cycle_line(w, id, d);
+    ops.push(lit(w, op));
+    w.unsketch(second);
+    w.unsketch(first);
+    Op::Batch(ops)
+}
+
 fn line_with(w: &mut TrackWorld, stops: &[u32], tph: [f32; 3], headway: bool) -> u32 {
     let id = w.net.alloc_line();
     let d = line_data(w, stops, id, Some([0; 3]));
-    let (op, _) = super::wasm::mend::cycle_line(w, id, d);
-    let op = with_line_data(op, &|d| light(&w.net, d));
+    let op = lit_line(w, id, d);
     w.apply(op.clone()).unwrap();
     let trains = trains_for(w, id, tph);
     w.undo().unwrap().unwrap();
@@ -1270,10 +1286,8 @@ fn shared_track_splits_its_capacity() {
     let short = line(&mut w, &ns[1..4], [8.0, 3.0, 1.0]);
     // the short line's ends turn on both platforms, so the shared track is what limits
     for n in [ns[1], ns[3]] {
-        super::wasm::TrackApi::apply_terminal_with_scissors(&mut w, n, true);
+        super::wasm::test_util::set_terminal(&mut w, n, true);
     }
-    let op = light_op(&w.net).unwrap();
-    w.apply(op).unwrap();
     set_counts(&mut w, long, [40, 4, 2]);
     set_counts(&mut w, short, [40, 4, 2]);
     assert!((fullest(&w, HIGH) - 1.0).abs() < 1e-4, "{}", fullest(&w, HIGH));
@@ -1297,8 +1311,7 @@ fn shared_track_splits_its_capacity() {
 pub(super) fn new_line(w: &mut TrackWorld, stops: &[u32], trains: [u32; 3]) -> u32 {
     let id = w.net.alloc_line();
     let d = line_data(w, stops, id, Some(trains));
-    let (op, _) = super::wasm::mend::cycle_line(w, id, d);
-    let op = with_line_data(op, &|d| light(&w.net, d));
+    let op = lit_line(w, id, d);
     w.apply(op).unwrap();
     id
 }

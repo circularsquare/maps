@@ -1,6 +1,7 @@
 //! T-5490: helpers the track tests share: the api a test starts from, the route tool's ends, and lookups by place.
 
 use super::stations::{TEMPLATE_OUTER, TEMPLATE_SIDE, TEMPLATE_SINGLE};
+use super::crossovers::EditKind;
 use super::TrackApi;
 use crate::track::bus::HandAt;
 use crate::track::ends::LaidEnds;
@@ -235,11 +236,41 @@ pub(crate) fn tool_station(a: &mut TrackApi, n: u32, platform: u16, name: &str) 
     a.last_stations()[0]
 }
 
-/// Turn every line's trains back on two platforms at its ends at Terminals, as clicking the second one there does.
+/// Turn every line's trains back on two platforms at its ends at Terminals, as clicking the second one there does, which
+/// lays the crossovers it lacks. Where they don't fit the list stays, as an old save can hold one.
 pub(crate) fn light_all_ends(a: &mut TrackApi) {
-    if let Some(op) = crate::track::tests::light_op(&a.w.net) {
-        assert_eq!(a.run(op), 0, "{}", a.issues());
+    let Some(op) = crate::track::tests::light_op(&a.w.net) else { return };
+    for op in if let Op::Batch(ops) = op { ops } else { vec![op] } {
+        let Op::Line { id, data: Some(d) } = &op else { unreachable!() };
+        match a.commit_line(*id, d.clone(), vec![], EditKind::Light, false) {
+            Ok(0) => {}
+            Err(super::platforms::PlatReach::NoRoom { .. }) => assert_eq!(a.run(op), 0, "{}", a.issues()),
+            other => panic!("{other:?}: {}", a.issues()),
+        }
     }
+}
+
+/// `light_all_ends` with no crossover laid for the platforms, as an old save can hold them.
+pub(crate) fn light_all_ends_bare(a: &mut TrackApi) {
+    let op = crate::track::tests::light_op(&a.w.net).expect("an end with one platform");
+    assert_eq!(a.run(op), 0, "{}", a.issues());
+}
+
+/// Buy station `n` in world `w` a Terminal and turn its lines' trains back on two platforms, with the crossovers they need,
+/// or sell it: one undoable edit, already built.
+pub(crate) fn set_terminal(w: &mut crate::track::world::TrackWorld, n: u32, on: bool) {
+    use crate::track::upgrades::TERMINAL;
+    let mut d = w.net.station_data(n).unwrap();
+    d.upgrades = if on { d.upgrades | TERMINAL } else { d.upgrades & !TERMINAL };
+    let mut ops = vec![Op::Station { node: n, data: Some(d) }];
+    let empty = crate::track::world::TrackWorld::new(Network::new(0.0, 0.0, true));
+    let mut a = TrackApi::of_world(std::mem::replace(w, empty));
+    let inv = a.w.sketch(ops[0].clone(), false).unwrap();
+    ops.extend(crate::track::tests::light_op(&a.w.net));
+    a.w.unsketch(inv);
+    ops.extend(a.plan_terminal_turns_ops(&ops, &[n], on).0);
+    *w = a.into_world();
+    w.apply(Op::Batch(ops)).unwrap();
 }
 
 /// Click off the other lit platforms where line `l`'s way out ends, which leaves the one it arrives at.

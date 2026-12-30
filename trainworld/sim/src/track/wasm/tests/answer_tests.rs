@@ -554,7 +554,6 @@ fn t6567_line_delete_and_new_are_answered() {
     assert!(c.line_phases(0).is_empty());
 }
 
-#[test]
 fn t7226_auto_crossover_clears_blueprint_nodes_and_stretch() {
     use crate::track::geom;
 
@@ -799,9 +798,9 @@ fn t7326_line_planned_first_then_blueprint_scissors() {
     test_util::auto_off(&mut twin);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
-    crate::track::wasm::test_util::light_all_ends(&mut a);
+    crate::track::wasm::test_util::light_all_ends_bare(&mut a);
     assert_eq!(twin.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", twin.issues());
-    crate::track::wasm::test_util::light_all_ends(&mut twin);
+    crate::track::wasm::test_util::light_all_ends_bare(&mut twin);
     a.settle_owed();
     twin.settle_owed();
     assert_eq!(a.w.svc.lines[l as usize].ends[0].places(), 1);
@@ -1374,6 +1373,9 @@ fn t6565_drawn_crossover_on_running_line_owes_nothing() {
 
 #[test]
 fn t7227_one_drawn_leg_gets_its_x() {
+    // (first, so that nothing below hides it)
+    t7226_auto_crossover_clears_blueprint_nodes_and_stretch();
+
     let (mut a, e, stops) = built_terminal_corridor(4000.0);
     let (mut twin, _, stops_t) = built_terminal_corridor(4000.0);
     assert_eq!(stops, stops_t);
@@ -1394,12 +1396,21 @@ fn t7227_one_drawn_leg_gets_its_x() {
     assert_eq!((a.w.net.edge_recs[e as usize].blueprint_nodes().len(), a.w.net.edge_len[e as usize]), (2, len), "the second leg leaves the host whole");
 
     let check_x = |api: &TrackApi, label: &str| {
-        // (the line goes in and out over the drawn leg, so the other platform is straight on, both ways)
-        assert_end_turns_over_an_x(api, l, 0, label);
+        // (one leg takes the line's own trains over, the other those of the second platform)
+        assert_end_turns_over_an_x(api, l, 1, label);
         assert_eq!(api.w.svc.lines[l as usize].ends[0].places(), 2, "{label}: two platforms");
     };
     check_x(&a, "blueprint");
     check_x(&twin, "twin");
+    // T-7911: the crossover that saves over 20 s is laid at West and used at once, as at plain stations.
+    let (mut plain, e_plain, _) = built_terminal_corridor(4000.0);
+    for n in stops {
+        assert_eq!(plain.set_station_upgrade(&[n], crate::track::upgrades::TERMINAL, false), 0, "{}", plain.issues());
+    }
+    draw_crossover(&mut plain, e_plain, [1400.0, 1550.0], [0, 1]);
+    assert_eq!(plain.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", plain.issues());
+    let trip_s = |api: &TrackApi| api.round_trip_s(l, &crate::track::wasm::crossovers::Laid::default()).unwrap();
+    assert!(trip_s(&a) <= trip_s(&plain) + crate::track::params::XO_TIE_S, "{} s at Terminals, {} s at plain stations", trip_s(&a), trip_s(&plain));
     assert_eq!(a.line_summary(l), twin.line_summary(l));
     assert_ways_and_alt_match(&a, &twin, l);
 
@@ -1494,7 +1505,7 @@ fn terminal_bought_over_a_drawn_leg_makes_its_junctions_real() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 2, 0, 0xd7263d, "Line".into()), 0, "{}", a.issues());
     a.settle_owed();
-    assert!(a.line_turns(l).iter().any(|n| n.station == stops[1]) && a.line_crossovers(l).contains(&drawn), "the line turns at East on the drawn leg");
+    assert!(a.line_ends(l).iter().any(|(_, n)| n.station == stops[1]) && a.line_crossovers(l).contains(&drawn), "the line turns at East on the drawn leg");
     assert_eq!((crossovers_sharing(&a, drawn).len(), a.w.net.edge_recs[e as usize].blueprint_nodes().len()), (1, 2));
     assert_eq!(a.set_station_upgrade(&[stops[1]], TERMINAL, true), 0, "{}", a.issues());
     a.settle_owed();

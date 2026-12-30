@@ -526,8 +526,17 @@ pub(crate) fn ring_of_tracks(tracks: u8) -> DoubleRing {
 
 /// `straight` laid on `a`, for a test that needs the other running side.
 pub(crate) fn straight_on(a: TrackApi, tracks: u8, len: f64, stations: &[(f64, &str)]) -> Straight {
+    straight_in_parts(a, tracks, &[len], stations)
+}
+
+/// `straight_on` drawn as one route up to each x of `parts` in turn, with a plain joint between two.
+pub(crate) fn straight_in_parts(a: TrackApi, tracks: u8, parts: &[f64], stations: &[(f64, &str)]) -> Straight {
     let mut b = Build::on(a, "straight");
-    b.route(free(0.0, 0.0), free(len, 0.0), &[], tracks);
+    let mut from = free(0.0, 0.0);
+    for &x in parts {
+        b.route(from, free(x, 0.0), &[], tracks);
+        from = at_node(&b.a, node_near(&b.a, x, 0.0));
+    }
     let template = if tracks > 2 { TEMPLATE_ISLAND } else { TEMPLATE_SIDE };
     let stations = stations.iter().map(|&(x, name)| b.station(name, x, 0.0, 120, template, tracks, 0.0)).collect();
     Straight { a: b.finish(&[]), stations }
