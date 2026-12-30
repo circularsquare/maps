@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names (2026-12-30): All 42 real networks rebuilt and shipped 12-29 with trains fitted to the track and every line named; alerts at opening fell (Hong Kong 16 to 13, Tokyo 8 to 1, New York 7 to 1). On 8800.
+- T-3836 [P3] {L:real-networks} Real network names in the player's language (2026-12-30): All 42 real networks show station and line names in English and the city's own language; a third language only where 80% of stations have it. Seen on 8800 in Tokyo, Osaka, Paris, Delhi and Fukuoka. Hand-written gaps: pipeline/real_names.json.
+- T-8393 [P2] {L:small-fixes} Station names cut to one letter in joined stations (2026-12-30): Every row of a joined station shows a readable name, however many lines stop there. Close check (Neon): done.
 - T-8135 [P2] {L:real-networks} Real networks' line ends run on by all that's missing (2026-12-30): Osaka, Hong Kong and Moscow ship with every line running (12-29). The trial cities are built again under T-8073. Rest: T-8073.
 - T-8128 [P2] {L:real-networks} The rebuilt city networks are checked and shipped (2026-12-30): closed without code: Done through T-8248: Toronto, Osaka, Hong Kong and Moscow, which the last report still listed, were built again and shipped with the other 38 on 12-29; every line runs, no service lost.
 - T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money (2026-12-30): closed without code: On master in 4504237a4; its look passed.

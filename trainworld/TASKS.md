@@ -273,10 +273,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-plan.md (the settings file, Anita's small version of 12-29)
-- T-3836 [P3] {L:real-networks} Real network names in the player's language
-  - Context: World data closes it when the names files are on 8800.
-  - Goal: A new game on a real network has station and line names in the game's language where the map has them; codes and later language changes leave names alone.
-  - Other: Plan: notes/T-3836-plan.md
 - T-3453 [P3] {L:schematic-layout} {after:v0.6} Finer schematic grid near dense cities
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
@@ -356,9 +352,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from (taking, 2026-12-30, agent t8215c)
   - Context: Anita said yes to the whole country as one start (12-29). Landings A, the build, and B, the New game window, are on master. Left: landing C, world data builds, judges and ships Taiwan (notes/T-8215-plan.md, 'Settled after the check' wins). Japan later.
   - Goal: A player can pick Taiwan in the Real world network list and start with all its rail lines, high speed trains included
-- T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
-  - Context: World data rebuilds the 42 cities with it, once, and ships them.
-  - Goal: A fresh real network opens without track alerts the real one wouldn't have, and lines sharing a letter can be told apart in the list
 - T-8256 [P3] {L:real-networks} Real networks store their track joins when built
   - Context: The cities in the game are still the old builds; they are rebuilt once, together with T-8257 and T-8248.
   - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops.
@@ -586,9 +579,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
-- T-315 [P3] {L:jobs-places} {waits:world data: a rebuild of the US zones; plan T-315-plan.md} Tier 0 universities sized by their own enrolment
-  - Context: The US rule is on master. Left: rebuild the 228 US zones with the next data run and compare students per zone (the ten that move most), then look for official counts per institution in France and Germany.
-  - Goal: Students on the right campuses: official counts in the US zones, and per institution in France and Germany.
+- T-315 [P3] {L:jobs-places} Official student counts per institution in France and Germany
+  - Context: The US is done: 227 zones use official counts since 12-29 (16.1 to 10.4 million students), on 8800. Left: official counts per institution in France and Germany, as the US has. A download needs Anita's yes first.
+  - Goal: Students in French and German zones are on the right campuses, by official counts.
   - Other: notes/T-315.md
 
 ## Someday
