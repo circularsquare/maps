@@ -767,8 +767,12 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
         }
         let Some(mut d) = net.line_data(l) else { continue };
         // (a line that loses its tram stops any other way stays a tram line)
-        if d.pick == TrainType::Tram && d.stops.iter().any(|&n| net.tram_stop(n)) && !d.stops.iter().any(|&n| stop_after(n)) {
-            d.pick = TrainType::Train;
+        if d.pick == TrainType::Tram {
+            // (the platforms of both ways beside the listed stops, as `Network::routed_type`)
+            let at = [&d.stops[..], &crate::track::runs::all_nodes(d.circuit.runs())].concat();
+            if at.iter().any(|&n| net.tram_stop(n)) && !at.iter().any(|&n| stop_after(n)) {
+                d.pick = TrainType::Train;
+            }
         }
         ops.push(Op::Line { id: l, data: Some(d) });
     }
