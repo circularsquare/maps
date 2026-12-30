@@ -150,6 +150,7 @@ function Notice() {
   // T-1260: a finger taps, and has no Enter key
   const touch = touchInput.value;
   const draftLine = tl === "line" && draft.line !== null && world.value ? linesByNum(world.value).get(draft.line) : undefined;
+  const stats = draftLine && world.value?.lineStats[draftLine.id];
   // T-3118, T-4984: with the Loop or Waypoint button on, what the next tap does
   const looping = loopTap.value;
   const viaing = viaTap.value;
@@ -159,7 +160,7 @@ function Notice() {
     : viaing ? t("toolNotes.viaTap")
     : tl === "ferry" && stopRowAdd.value?.mode === "ferry" ? t("ferryDraw.addPortHint")
     : rowAdd ? (rowAdd.kind === "waypoint" ? t("toolNotes.exactWaypointHint", { touch }) : t("exactStops.addStopHint"))
-    : draftLine && world.value?.lineStats[draftLine.id]?.bus ? t("toolNotes.busHandHint", { touch })
+    : stats?.bus ? t("toolNotes.busHandHint", { touch })
     : tl === "line" && draft.stops.length === 1 ? t("toolNotes.lineNext", { touch })
     : tl === "trip" && sel?.kind === "trip" && !sel.to ? t("toolNotes.tripEnd", { touch })
     : tl === "line" ? t("toolNotes.lineHint", { touch })
@@ -185,8 +186,6 @@ function Notice() {
     : joining(linkFrom) ? t("toolNotes.joining", { station: (world.value && stationsById(world.value).get(linkFrom.join)?.name) || t("toolNotes.aStation") })
     : t("toolNotes.passage", { name: (linkFrom !== null && world.value && stationsById(world.value).get(linkFrom)?.name) || t("toolNotes.aStation") })) : SIMPLE.has(mode) ? t("toolNotes.simple", { mode }) : mode === "fares" ? t("toolNotes.fareZones") : mode === "cities" ? t("citiesBar.title") : undefined;
   if (!show && !ghostBad && !hint && !bus && !ferry && !building && !simple) return null;
-  // stop editing (T-233): which line, how many stops, and the way out
-  const editing = tl === "line" && draft.line !== null && world.value ? linesByNum(world.value).get(draft.line) : undefined;
   const sq = mode !== "select" && <span class="mode-sq" style={{ background: clickColour(mode) }} />;
   // T-3118: on touch a Loop button stands in for the right click (a held finger works too)
   const loopButton = (on: boolean) => touch && on && (
@@ -196,53 +195,43 @@ function Notice() {
   const viaButton = (on: boolean) => touch && on && (
     <button class={"btn text" + (viaing ? " on" : "")} aria-pressed={viaing} onClick={() => { viaTap.value = !viaing; if (!viaing) { loopTap.value = false; stopRowAdd.value = null; } }}>{t("toolNotes.waypoint")}</button>
   );
+  function heading(title: string, actions?: preact.JSX.Element) {
+    return (
+      <p class={actions ? "stop-edit-head" : "stop-edit-head mode-desc"}>
+        <span>{sq}{title}</span>
+        {actions ? <span class="bus-acts">{actions}</span>
+          : <button class="btn icon mini mode-stop" data-tip={t("toolNotes.stopTip")} aria-label={t("toolNotes.stop")} onClick={() => (mode === "passage" ? cancelLink() : live.tools?.exit())}><Icon.cross /></button>}
+      </p>
+    );
+  }
+  function finish(label: string, disabled: boolean, run: () => void) {
+    return <>
+      <button class="btn text" data-tip={KEY_ESC} onClick={() => live.tools?.exit()}>{t("toolNotes.cancel")}</button>
+      <button class="btn text" data-tip={KEY_ENTER} disabled={disabled} onClick={run}>{label}</button>
+    </>;
+  }
+  function route(title: string, points: number, existing: boolean, run: () => void) {
+    const ready = points >= 2;
+    return heading(title, <>
+      {loopButton(ready)}
+      {finish(existing ? t("toolNotes.saveRoute") : t("toolNotes.makeLine"), !ready, run)}
+    </>);
+  }
+  const railActions = !!draftLine && draftLine.stops.length >= 2 && !stats?.bus;
   return (
     <div id="tool-notes">
-      {simple && (
-        <p class="stop-edit-head mode-desc">
-          <span>{sq}{simple}</span>
-          <button class="btn icon mini mode-stop" data-tip={t("toolNotes.stopTip")} aria-label={t("toolNotes.stop")} onClick={() => (mode === "passage" ? cancelLink() : live.tools?.exit())}><Icon.cross /></button>
-        </p>
-      )}
-      {bus && (
-        <p class="stop-edit-head">
-          <span>{sq}{t("toolNotes.busHead", { route: !!busLine, name: busLine?.name, points: bus.points })}</span>
-          <span class="bus-acts">
-            {loopButton(bus.points >= 2)}
-            <button class="btn text" data-tip={KEY_ESC} onClick={() => live.tools?.exit()}>{t("toolNotes.cancel")}</button>
-            <button class="btn text" data-tip={KEY_ENTER} disabled={bus.points < 2} onClick={() => void live.tools?.bus.finish()}>{busLine ? t("toolNotes.saveRoute") : t("toolNotes.makeLine")}</button>
-          </span>
-        </p>
-      )}
-      {ferry && (
-        <p class="stop-edit-head">
-          <span>{sq}{t("toolNotes.ferryHead", { route: !!ferryLine, name: ferryLine?.name, ports: ferry.points })}</span>
-          <span class="bus-acts">
-            {loopButton(ferry.points >= 2)}
-            <button class="btn text" data-tip={KEY_ESC} onClick={() => live.tools?.exit()}>{t("toolNotes.cancel")}</button>
-            <button class="btn text" data-tip={KEY_ENTER} disabled={ferry.points < 2} onClick={() => void live.tools?.ferry.finish()}>{ferryLine ? t("toolNotes.saveRoute") : t("toolNotes.makeLine")}</button>
-          </span>
-        </p>
-      )}
-      {building && (
-        <p class="stop-edit-head">
-          <span>{sq}{t("toolNotes.buildingHead", { isNew: building.id === null, corners: building.corners })}</span>
-          <span class="bus-acts">
-            <button class="btn text" data-tip={KEY_ESC} onClick={() => live.tools?.exit()}>{t("toolNotes.cancel")}</button>
-            <button class="btn text" data-tip={KEY_ENTER} disabled={!building.closed} onClick={() => void live.tools?.building.finish()}>{building.id === null ? t("toolNotes.construct") : t("toolNotes.saveOutline")}</button>
-          </span>
-        </p>
-      )}
-      {editing && (
-        <p class="stop-edit-head">
-          <span>{sq}{t("toolNotes.editing", { name: editing.name, stops: displayedStopCount(editing, world.value?.lineStats[editing.id]) })}</span>
-          <span class="bus-acts">
-            {loopButton(editing.stops.length >= 2 && !world.value?.lineStats[editing.id]?.bus)}
-            {viaButton(editing.stops.length >= 2 && !world.value?.lineStats[editing.id]?.bus)}
-            <button class="btn text" onClick={() => live.tools?.exit()}>{t("toolNotes.done")}</button>
-          </span>
-        </p>
-      )}
+      {simple && heading(simple)}
+      {bus && route(t("toolNotes.busHead", { route: !!busLine, name: busLine?.name, points: bus.points }),
+        bus.points, !!busLine, () => void live.tools?.bus.finish())}
+      {ferry && route(t("toolNotes.ferryHead", { route: !!ferryLine, name: ferryLine?.name, ports: ferry.points }),
+        ferry.points, !!ferryLine, () => void live.tools?.ferry.finish())}
+      {building && heading(t("toolNotes.buildingHead", { isNew: building.id === null, corners: building.corners }),
+        finish(building.id === null ? t("toolNotes.construct") : t("toolNotes.saveOutline"), !building.closed, () => void live.tools?.building.finish()))}
+      {draftLine && heading(t("toolNotes.editing", { name: draftLine.name, stops: displayedStopCount(draftLine, stats) }), <>
+        {loopButton(railActions)}
+        {viaButton(railActions)}
+        <button class="btn text" onClick={() => live.tools?.exit()}>{t("toolNotes.done")}</button>
+      </>)}
       {hint && <p class="muted">{hint}</p>}
       {(pinned.value || answer.value) && <ReachScale />}
       {show && n.bad ? <p class="bad">

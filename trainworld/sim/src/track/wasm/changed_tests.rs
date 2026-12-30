@@ -84,6 +84,6 @@ fn weekend_edits_list_lines_whose_rates_do_not_move() {
     // Single-line share and manual counts matching weekdays still list the line
     assert_eq!(a.set_line_weekend_share(small, 70), 0, "{}", a.issues());
     assert_eq!(a.take_changed_lines(), vec![small]);
-    assert_eq!(a.set_line_weekend_counts(small, 3, 2, 1), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(small, vec![3, 2, 1], vec![]), 0, "{}", a.issues());
     assert_eq!(a.take_changed_lines(), vec![small]);
 }

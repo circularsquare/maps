@@ -4,9 +4,8 @@
 // T-4617: a sandbox's border multipliers are settings of the same kind, kept as steps beside the fares'.
 
 import { computed, signal } from "@preact/signals";
-import { perStopFare, tidyPerStop, tidyNodes, type FareNode } from "./fareCurve";
+import { perStopFare, sameNodes, tidyPerStop, tidyNodes, type FareNode } from "./fareCurve";
 import { moneyState } from "./money";
-import { noteFareEdit } from "./fareEstimate";
 import { gameStamp } from "../workers/clockClient";
 import { edit, editsSent, setBorder, setFarePerStop, setFares } from "./world";
 import { keyIsTheirs } from "./keys";
@@ -26,7 +25,6 @@ const what = (e: Ends) => ("fares" in e ? "fares" : "perStop" in e ? "perStop" :
 /** The value of setting `key` sent in the past 3 s, if any */
 const recent = (key: string): Ends | undefined => { const s = sent.get(key); return s && performance.now() - s.t < 3000 ? s.ends : undefined; };
 
-const sameNodes = (a: FareNode[] | undefined, b: FareNode[]) => !!a && JSON.stringify(a) === JSON.stringify(b);
 const borderNow = (pair: string) => moneyState.peek()?.borders?.[pair] ?? null;
 /** Whether the game's setting is `e`, or is about to be (sent in the past 3 s); after a load it
  * is neither, so a step from the game before cannot apply. */
@@ -36,11 +34,10 @@ function isNow(e: Ends): boolean {
   if ("perStop" in e) return perStopFare(moneyState.peek()?.fares) === e.perStop || (!!r && "perStop" in r && r.perStop === e.perStop);
   return borderNow(e.pair) === e.value || (!!r && "pair" in r && r.value === e.value);
 }
-const send = (e: Ends) => {
+const send = (e: Ends, silent = true) => {
   sent.set(what(e), { ends: e, t: performance.now() });
-  if ("pair" in e) return setBorder(e.pair, e.value);
-  noteFareEdit();
-  return "perStop" in e ? setFarePerStop(e.perStop) : setFares(e.fares);
+  if ("pair" in e) return setBorder(e.pair, e.value, silent);
+  return "perStop" in e ? setFarePerStop(e.perStop, silent) : setFares(e.fares, silent);
 };
 const fresh = () => {
   if (editsSent.peek() === at && gameStamp.peek() === atGame) return;
@@ -67,7 +64,7 @@ function change(from: Ends | undefined, to: Ends, same: boolean) {
     undone.length = 0;
     version.value++;
   }
-  return send(to);
+  return send(to, same);
 }
 
 /** The player's fare change: sent, and kept as a step to undo. */

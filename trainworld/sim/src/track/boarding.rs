@@ -975,14 +975,6 @@ impl Boarding {
         self.ensure(net, svc);
         self.hour_blocks(net, svc, epoch, &svc.trips(net, epoch, epoch + 3600.0), None)
     }
-
-    /// `hour` with the hour's trips as `Service::trips` gives them, already worked out (T-4456: the model keeps them), and
-    /// each line's trips number (`TripMemo`), by which a line's share of the array is kept while its trips stand.
-    pub fn hour_with(&mut self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip], vers: &[u32]) -> Vec<f32> {
-        self.ensure(net, svc);
-        self.hour_blocks(net, svc, epoch, trips, Some(vers))
-    }
-
     /// T-4240: `hour`, bringing up to date only the accounts whose line's service changed, of the kind of day the hour
     /// reads (`ensure_hours_some`, T-3550): a line out of date for new riders alone gives the loads of the riders its
     /// account was made from, lined up with its trips all the same (its service is the one they were worked out on).
@@ -991,7 +983,7 @@ impl Boarding {
         self.hour_blocks(net, svc, epoch, &svc.trips(net, epoch, epoch + 3600.0), None)
     }
 
-    /// `hour_kept` with the hour's trips worked out already (`hour_with`).
+    /// `hour_kept` with the hour's trips worked out already and each line's trip version from `TripMemo`.
     pub fn hour_kept_with(&mut self, net: &Network, svc: &Service, epoch: f64, trips: &[Trip], vers: &[u32]) -> Vec<f32> {
         let (t0, made) = (now_ms(), self.made);
         self.ensure_hours_some(net, svc, usize::MAX, &[epoch]);

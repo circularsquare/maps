@@ -1,7 +1,7 @@
 // The demand pool's loading bars (T-243, T-1195, T-4650): the load in hand's, the whole solve still running after its
 // card, and each loading zone's, from the demand client; each one `Wait` (game/loadBarCore.ts `tickWait`), its time left
 // worked out fresh each tick (T-6202). A whole solve's is one rule from before it is sent to its end, game/loadLeft.ts
-// through demandLoadModel.ts `wholeLeft` (T-7916); a zone's packs are `dataLeft`.
+// through demandLoadModel.ts `wholeInputs` (T-7916); a zone's packs are `dataLeft`.
 
 import { activeCity, type CityId } from "../game/cities";
 import { demandUpdating, focusZones } from "../game/demand";
@@ -9,10 +9,12 @@ import { editStamp } from "../game/editCap";
 import { editPrior } from "../game/editLeft";
 import { choosing, convertingNow, noteLoad, gameLoadArmed, gameWait, loadProgress, startup, zoneLoads, zoneSteps, type ZoneStep } from "../game/loading";
 import { barPlace, leftOf, rememberWait, STAGE_TEXT, type Stage, tickWait, type Wait } from "../game/loadBar";
-import { openingMs, rememberSpeed } from "../game/loadLeft";
-import { ROUNDS, READY_ROUND, HOLD_ROUND, OPEN_MS_PER_MB, PACE_SOLVE_MS, unitsLeft, OPEN_CITY_MS, OPEN_MARKET_MS, GUESS_BYTES, loadSizes, marketItem, isMarket, marketZone, serviceSizes, stopCount, wholeLeft } from "./demandLoadModel";
+import { leftAt, loadLeft, openingMs, partsOf, rememberSpeed, startSpeed, type Sizes, type Tally } from "../game/loadLeft";
+import { timed } from "../game/stepTimes";
+import { checkPatches } from "../game/worldDiff";
+import { ROUNDS, READY_ROUND, HOLD_ROUND, OPEN_MS_PER_MB, PACE_SOLVE_MS, unitsLeft, OPEN_CITY_MS, OPEN_MARKET_MS, GUESS_BYTES, loadSizes, marketItem, isMarket, marketZone, serviceSizes, stopCount, wholeInputs, wholeLeft } from "./demandLoadModel";
 import { addTrips, stepTrips, tripsWait, type TripsWait } from "../game/tripsWait";
-import type { DemandClient } from "./demandClient";
+import type { DemandClient, Solve } from "./demandClient";
 
 /** the load the percentage describes: its items, the solve that completes it, its bar (`Wait`);
  * `since`, `wait`: T-884, when the wait the bar measures began (a game load's: its pick or load) and
@@ -26,6 +28,15 @@ export interface LoadJob extends Wait {
 }
 
 const PROGRESS_GAP_MS = 100;
+const PIECE_SUM_MS = 500;
+
+interface PieceSum {
+  at: number;
+  deps: unknown[];
+  parts: ReturnType<typeof partsOf>;
+  start: number;
+  snapshot?: Tally;
+}
 
 /** The loading bar: the load in hand's stages (`jobProgress`) and each loading zone's own bar (`zoneProgress`), written to
  * game/loading.ts's signals from the demand client. */
@@ -73,8 +84,36 @@ export class DemandProgress {
       return;
     }
     this.progressAt = t0;
-    this.jobProgress();
-    this.zoneProgress();
+    timed("bars.progress", () => {
+      this.jobProgress();
+      this.zoneProgress();
+    });
+  }
+
+  private sums = new Map<string, PieceSum>();
+
+  private left(s: Solve | null, sizes: Sizes, to: number, now: number, only = false) {
+    const { plans, tally, passes, complete } = wholeInputs(this.h, s, sizes, only);
+    const key = `${to}:${only}`;
+    // A guessed plan depends on the holding plan, which changes in place.
+    if (!complete) this.sums.delete(key);
+    const deps = [tally, sizes, this.h.computeN, ...plans, ...passes.at, ...passes.ahead];
+    let sum = this.sums.get(key);
+    const check = checkPatches();
+    if (!sum || now - sum.at >= PIECE_SUM_MS || deps.some((v, i) => v !== sum!.deps[i]) || (check && !sum.snapshot)) {
+      const start = startSpeed();
+      const parts = timed("bars.parts", () => partsOf(sizes, plans, tally, start, to, passes));
+      const snapshot = check && complete ? {
+        ...tally, plans, at: [...tally.at], first: new Map(tally.first), last: new Map(tally.last),
+        rest: new Map(tally.rest), told: new Map(tally.told),
+      } : undefined;
+      sum = { at: now, deps, parts, start, snapshot };
+      if (complete) this.sums.set(key, sum);
+    }
+    const ms = leftAt(sum.parts, now);
+    if (check && sum.snapshot && ms !== loadLeft(sizes, plans, sum.snapshot, sum.start, to, now, passes))
+      console.error("T-8380 check: time left from kept pieces differs from the full sum", key);
+    return ms;
   }
 
   private trips: TripsWait | null = null;
@@ -120,7 +159,7 @@ export class DemandProgress {
     if (whole || kept) {
       const version = whole ? s!.version : -1, measured = whole && s!.published >= 0;
       if (this.solveWait?.version !== version) this.solveWait = { version, since: whole ? s!.sentAt : now, best: 0 };
-      const ms = whole ? wholeLeft(this.h, s, serviceSizes(this.h, s!.svc, s!.cities), ROUNDS, now) : unsent();
+      const ms = whole ? this.left(s, serviceSizes(this.h, s!.svc, s!.cities), ROUNDS, now) : unsent();
       tickWait(this.solveWait, { now, left: ms, measured });
       left = { leftMs: ms, measured };
     } else this.solveWait = null;
@@ -308,7 +347,7 @@ export class DemandProgress {
       if (zones && at) {
         const sizes = early ? loadSizes(early.layout, zones, (id) => this.h.packs.guessTrips(id, early.svc)) : serviceSizes(this.h, at, zones);
         const only = !!(this.h.hold && run?.ahead && [...this.h.packs.viewedSet()].every((id) => run.ahead!.cities.includes(id)));
-        left = wholeLeft(this.h, run, sizes, doneRound, now, only) + this.openLeft(job, packs, loaded, now, run?.tally?.last.size ? null : openingMs(sizes));
+        left = this.left(run, sizes, doneRound, now, only) + this.openLeft(job, packs, loaded, now, run?.tally?.last.size ? null : openingMs(sizes));
         // (packs still opening after the first pass: their time is a guess, and the card stays at half)
         measured = !!run && allLoaded && ((only ? run.got.clusterRes?.get(run.ahead!.key)?.published : run.published) ?? -1) >= 0;
       }
@@ -347,20 +386,23 @@ export class DemandProgress {
    * after a batch's last, T-1195) */
   private packsLeft(items: readonly string[], loaded: (item: string) => boolean, now: number): { download: number; open: number } {
     let got = 0, total = 0, begun = 0, inLine = 0, dlStart = Infinity, openLeft = 0;
+    if (items.every(loaded)) return { download: 0, open: 0 };
+    const downloaded = items.every((i) => this.h.packs.bytes.has(i) || loaded(i));
     const markets = items.filter(isMarket).length;
     for (const item of items) {
+      const done = loaded(item);
       let size = 0;
-      for (const f of isMarket(item) ? [`${marketZone(item)}.market.json`] : [`${item}.json`, `${item}.bin`]) {
+      if (!downloaded) for (const f of isMarket(item) ? [`${marketZone(item)}.market.json`] : [`${item}.json`, `${item}.bin`]) {
         const d = this.h.packs.downloads.get(f);
         if (d) { begun++; got += Math.min(d.got, d.total || d.got); total += d.total || d.got; dlStart = Math.min(dlStart, d.at); size += d.total || d.got; }
-        else if (!this.h.packs.bytes.has(item) && !loaded(item)) inLine++;
+        else if (!done && !this.h.packs.bytes.has(item)) inLine++;
       }
+      if (done) continue;
       const mb = (this.h.packs.bytes.get(item) ?? (size || GUESS_BYTES)) / 1e6;
       const ms = isMarket(item) ? Math.max(OPEN_MARKET_MS, this.h.packs.marketOpenMs) / markets + mb * OPEN_MS_PER_MB.market : OPEN_CITY_MS + mb * OPEN_MS_PER_MB.city;
-      if (!loaded(item)) openLeft += ms * (1 - Math.min(1, (isMarket(item) ? 0.3 : 0.9) * (this.h.packs.packAcks.get(item) ?? 0) / Math.max(1, this.h.placedHolders(item).length)));
+      openLeft += ms * (1 - Math.min(1, (isMarket(item) ? 0.3 : 0.9) * (this.h.packs.packAcks.get(item) ?? 0) / Math.max(1, this.h.placedHolders(item).length)));
     }
     if (begun) total += inLine * total / begun;
-    const downloaded = items.every((i) => this.h.packs.bytes.has(i) || loaded(i));
     const dlLeft = downloaded ? 0 : got > 0 && total > got ? (now - dlStart) * (total - got) / got : 300;
     return { download: dlLeft, open: openLeft };
   }

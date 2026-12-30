@@ -14,7 +14,7 @@
 
 import { computed, effect, signal } from "@preact/signals";
 import { AVERAGE_DAY, DAY_KINDS, DEMAND_DAYS } from "./days";
-import { demandByDay, demandHeld, demandUpdating, finalWorld, networkWorld } from "./demand";
+import { demandByDay, demandEdit, demandHeld, demandUpdating, finalWorld, networkWorld } from "./demand";
 import { checkPatches, sameBuilt } from "./worldDiff";
 import { linesCalculating } from "./lineFigures";
 import { demandStopped, loadProgress } from "./loading";
@@ -105,10 +105,11 @@ export const pointsBeforeCover = workedBeforeCover;
 /** T-3639, T-3644: whether the figures are a whole final of the network as it is ("solved"), or there is nothing running
  * to solve ("idle"), and the clock worker's points are made from them (`moneyCaughtUp`). Before that a score is a load's
  * or an edit's early figure, the past 24 hours' before any solve, or (a game just opened in a running page) the last
- * game's view. The board is sent only then, and the score on screen shows only then. */
+ * game's view. Until demand has seen each accepted edit, even an idle network can be temporary
+ * while the only running line's end moves. Keep the last score on screen and skip sending. */
 export const scoreSettled = computed<"solved" | "idle" | null>(() => {
   const w = moneyWorld.value, net = networkWorld.value;
-  if (!moneyCaughtUp.value) return null;
+  if (demandEdit.value !== null || !moneyCaughtUp.value) return null;
   // (a load's focus figures come only while its whole solve runs; T-2533 can keep the pool's zone after it, a hair off)
   if (!w || demandUpdating.value || demandHeld.value || loadProgress.value || net < 0 || finalWorld.value < net) return null;
   if (!w.save.lines.some((l) => w.lineStats[l.id]?.status === "running")) return "idle";

@@ -78,13 +78,6 @@ impl Network {
         }
         out
     }
-    /// The kept stops connected to station `node`.
-    pub fn station_keeps(&self, node: u32) -> Vec<u32> {
-        if !self.is_station(node) {
-            return vec![];
-        }
-        self.keep_ids().filter(|&k| self.keep(k).is_some_and(|p| p.links.contains(&KeepLink::Station(node)))).collect()
-    }
     /// The kept stop nearest (x, y) within `KEEP_M` ground metres.
     pub fn keep_near(&self, x: f64, y: f64) -> Option<u32> {
         let ids: Vec<u32> = self.keep_ids().collect();

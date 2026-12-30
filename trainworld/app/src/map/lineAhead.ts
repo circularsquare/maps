@@ -6,20 +6,17 @@
 // segments with the look changed. Station boxes are drawn by the station shader from `standInStations`.
 
 import { BAND_STRIDE, copyBands } from "./bandConstants";
+import { strokeWrites } from "./strokePost";
+import { checkPatches } from "../game/worldDiff";
 import { levelsCode } from "./levelCode";
 import { movedTriples, strokeLook } from "./trackStrokes";
 import { LANE_ONE, F_BLUEPRINT, F_LOOK, F_FADED, F_HSR, F_OFF, F_PLACEMENT, lineLook, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
 import { PLACE_STRIDE } from "./linePlace";
 import { fractionAlong } from "./stationSnap";
-import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_ONE, ST_ONE_NEG } from "./stationGeometry";
+import { boxLineShape, platformPoints, PLATFORM_POINTS, spanBox, spanFlags, ST_BLUEPRINT, ST_ONE, ST_ONE_NEG } from "./stationGeometry";
 import type { EdgeLook, StationBox } from "../workers/protocol";
 import type { TrainType } from "../game/trainTypes";
-
-/** T-6075: draw a rail line's changed path ahead of the calculated network (`aheadStrokes`, T-4114); off because
- * bands, track choices and turnbacks make the uncalculated stand-in look wrong until the network replaces it. Line
- * deletion (`edges: null`) still hides the line at the click. */
-export const LINE_PATH_AHEAD = false;
 
 /** what a line's strokes show of it: whether its trains run, and their type */
 export interface AheadLook { running: boolean; type: TrainType | undefined }
@@ -121,22 +118,6 @@ export function edgesWithoutEnd(n: NetworkBuffers, line: number, stop: number, s
   }
   if (!end.size) return null;
   return keep;
-}
-
-/** T-4147: the edges a line's strokes draw once its stops before `lo` or from `hi` on are cut away (`endLineAt`: the
- * stretches lo..hi-1 stay), from network `n`; null where the network cannot tell (nothing cut, or nothing left). */
-export function edgesInStretches(n: NetworkBuffers, line: number, lo: number, hi: number): Set<number> | null {
-  const L = n.lines;
-  if (!L.stretch) return null;
-  const keep = new Set<number>();
-  let cut = false;
-  for (let i = 0; i < L.count; i++) {
-    if (L.colour[i] !== line) continue;
-    const s = L.stretch[i];
-    if (s >= lo && s < hi) keep.add(L.edge[i]);
-    else cut = true;
-  }
-  return cut && keep.size ? keep : null;
 }
 
 /** T-4145: stroke `i` of `s` with an edge's look: flags, level (`k` of `m` segments along the edge) and track count */
@@ -307,8 +288,7 @@ export function standInStations(boxes: readonly StationBox[]): RawStations {
     const halfM = b.plat / 2 * b.perM;
     const sh0 = boxLineShape(b.way, b.ways, halfM);
     const { sh, half } = spanBox(sh0, b.perM, span, b.look);
-    // as network.ts flags a station: 2 blueprint, 4 a line through it
-    st.set([b.lx, b.ly, (b.built ? 0 : 2) | 4 | (b.side ? ST_ONE | (b.side < 0 ? ST_ONE_NEG : 0) : 0) | b.look | spanFlags(span)], i * 3);
+    st.set([b.lx, b.ly, (b.built ? 0 : ST_BLUEPRINT) | (b.side ? ST_ONE | (b.side < 0 ? ST_ONE_NEG : 0) : 0) | b.look | spanFlags(span)], i * 3);
     axis.set([sh.ax, sh.ay], i * 2);
     shape.set([sh.mx, sh.my, sh.phi, half], i * 4);
     line.set(platformPoints(sh), i * P2);
@@ -358,14 +338,15 @@ export function joinStations(parts: RawStations[]): RawStations {
 }
 
 /** A number per key from what each stroke of `s` draws (position, flags, level, lanes), for telling two networks apart. */
-const sigCache = new WeakMap<Strokes, Map<number, number>>();
-function signatures(s: Strokes, keys: ArrayLike<number>): Map<number, number> {
-  const kept = sigCache.get(s);
-  if (kept) return kept;
-  const out = new Map<number, number>(), seg = s.seg, fl = s.flags, lv = s.level, ed = s.edge, ln = s.lane;
+type Pass = { out: Map<number, number>; at: number; writes: number };
+const sigCache = new WeakMap<Strokes, Pass>();
+function advance(s: Strokes, keys: ArrayLike<number>, out: Map<number, number>, at: number, until?: number) {
+  const seg = s.seg, fl = s.flags, lv = s.level, ed = s.edge, ln = s.lane;
   // (a key's strokes mostly come together: its hash is carried along and put in the map when the key changes)
   let k = -1, h = 0;
-  for (let i = 0; i < s.count; i++) {
+  let i = at;
+  for (; i < s.count; i++) {
+    if (until !== undefined && i !== at && (i & 4095) === 0 && performance.now() >= until) break;
     const ki = keys[i];
     if (ki !== k) {
       if (k >= 0) out.set(k, h);
@@ -380,13 +361,35 @@ function signatures(s: Strokes, keys: ArrayLike<number>): Map<number, number> {
     h = (Math.imul(h, 31) + fl[i] * 7 + lv[i] + ed[i] * 3 + (ln ? ln[2 * i] + ln[2 * i + 1] * 256 : 0)) | 0;
   }
   if (k >= 0) out.set(k, h);
-  sigCache.set(s, out);
-  return out;
+  return i;
+}
+function signatures(s: Strokes, keys: ArrayLike<number>): Map<number, number>;
+function signatures(s: Strokes, keys: ArrayLike<number>, until: number): Map<number, number> | null;
+function signatures(s: Strokes, keys: ArrayLike<number>, until?: number) {
+  let pass = sigCache.get(s);
+  // Finished hashes still describe the old drawing even after its buffers are reused.
+  if (pass?.at === s.count) return pass.out;
+  if (!pass || pass.writes !== strokeWrites) {
+    pass = { out: new Map(), at: 0, writes: strokeWrites };
+    sigCache.set(s, pass);
+  }
+  pass.at = advance(s, keys, pass.out, pass.at, until);
+  if (pass.at < s.count) return null;
+  if (checkPatches()) {
+    const fresh = new Map<number, number>();
+    advance(s, keys, fresh, 0);
+    const mismatch = changedKeys(fresh, pass.out).values().next();
+    if (!mismatch.done) console.error("Undo stroke signature differs for key", mismatch.value);
+  }
+  return pass.out;
 }
 /** T-4145: the undo's comparisons of network `n` worked out ahead (an idle moment after it is drawn) */
-export function warmUndo(n: NetworkBuffers) {
-  signatures(n.track, n.track.edge);
-  signatures(n.lines, n.lines.colour);
+export function warmUndo(n: NetworkBuffers, until: number) {
+  if (sigCache.get(n.track)?.at !== n.track.count) {
+    if (!signatures(n.track, n.track.edge, until)) return false;
+    if (n.lines.count && performance.now() >= until) return false;
+  }
+  return !!signatures(n.lines, n.lines.colour, until);
 }
 const changedKeys = (a: Map<number, number>, b: Map<number, number>) => {
   const out = new Set<number>();

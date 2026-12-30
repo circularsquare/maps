@@ -1024,7 +1024,8 @@ impl TrackApi {
     pub(super) fn price_laid(&mut self, laid: &mut Laid, offered: bool) -> f64 {
         self.unsketch_laid(laid);
         // automatic crossovers lay the offer without asking, and a hover only asks whether there is one
-        let shown = offered && !self.auto_crossovers && self.dry.is_none();
+        // (nor inside an edit still sketched, which the kept prices know nothing of: that offer's price is never read)
+        let shown = offered && !self.auto_crossovers && self.dry.is_none() && !self.w.has_sketch();
         let price = if shown {
             let mut reader = super::kept::PriceReader::new(&mut self.kept, &mut self.touched);
             self.w.trial_cost(Op::Batch(laid.ops.clone()), &mut reader).unwrap_or(0.0)

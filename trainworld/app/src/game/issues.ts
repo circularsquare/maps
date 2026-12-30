@@ -9,6 +9,7 @@ import { specOf, TRACK_SPECS, type TrackSpec } from "./trackKinds";
 import type { EditOp } from "../workers/protocol";
 import { edgeOf } from "./worldDiff";
 import { trackSettings, stationOnTram, stationTrack, tool, tramTrack } from "./ui";
+import { SMALL_WATER_M } from "./trackSpecs";
 import { CAR_M } from "./boarding";
 import { linesByNum, world } from "./world";
 import { parseRoom } from "../map/stationSnap";
@@ -41,7 +42,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   "Geom:RadiusTooSmall": (spec) => t("issues.radiusTooSmall", { radius: length(currentSpec(spec).minRadius) }),
   "Geom:LevelRange": () => t("issues.levelRange"),
   NodeLevel: () => t("issues.levelRange"),
-  GroundOverWater: () => t("issues.groundOverWater"),
+  GroundOverWater: () => t("issues.groundOverWater", { distance: length(SMALL_WATER_M) }),
   BridgeNoRoom: () => t("issues.bridgeNoRoom"),
   BridgeNoRoomStation: () => t("issues.bridgeNoRoomStation"),
   BridgeNoRoomJunction: () => t("issues.bridgeNoRoomJunction"),

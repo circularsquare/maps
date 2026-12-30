@@ -206,7 +206,7 @@ impl Frame {
     }
 }
 
-fn wrap_lon(d: f64) -> f64 {
+pub(crate) fn wrap_lon(d: f64) -> f64 {
     let mut d = d % 360.0;
     if d > 180.0 {
         d -= 360.0;

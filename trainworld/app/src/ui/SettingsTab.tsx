@@ -11,7 +11,7 @@ import { exact } from "../game/format";
 import { awayNear, rushRun, whenAway, whenBack, whenOut } from "../game/days";
 import { lighter } from "../game/lighter";
 import { ownSettings } from "../game/oomRetry";
-import { ask, display, marketChanged, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, STATION_NAME_SOURCES, type StationNameSource, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
+import { ask, display, displayInput, marketChanged, previewDisplay, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, STATION_NAME_SOURCES, type StationNameSource, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
 import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
@@ -21,7 +21,7 @@ import { saveAndReturn } from "./saveRun";
 import { BETA_BUILD } from "../game/trackBuild";
 import { coresAuto, coresCapped, coresChanged, coresEstimate, coresMax, coresPicked } from "../workers/demandClient";
 import { mobileDevice } from "../workers/deviceMemory";
-import { Check, Icon, LevelToggles, ModeToggles, Segmented, ShapePicker, Stepper } from "./widgets";
+import { Check, Icon, LevelToggles, ModeToggles, Segmented, ShapePicker, Stepper, tickIf } from "./widgets";
 import { hiddenLevels, hiddenModes, hideBlueprints, hideBlueprintsView, showAllShown, toggleLevel, toggleMode } from "../game/lineVisibility";
 import { modeShown,SHAPE_MODES } from "../game/modes";
 import { Credits } from "./Credits";
@@ -89,88 +89,88 @@ export function SettingsTab() {
         {/* the day every demand figure is for, not only the bubbles' (T-2345) */}
         <div class="slider" data-tip={t("settingsTab.dayTip")}>
           <span>{t("settingsTab.day")}</span>
-          <Segmented<DayShown> options={worded(DAY_OPTIONS)} value={days.some(([k]) => k === d.dayShown) ? d.dayShown : DAY_OPTIONS.some(([k]) => k === d.dayShown) ? d.dayShown : "average"} onChange={(v) => setDisplay("dayShown", v)} />
+          <Segmented<DayShown> quiet options={worded(DAY_OPTIONS)} value={days.some(([k]) => k === d.dayShown) ? d.dayShown : DAY_OPTIONS.some(([k]) => k === d.dayShown) ? d.dayShown : "average"} onChange={(v) => setDisplay("dayShown", v)} />
         </div>
         {days.length > 0 && (
           <div class="slider day-super" data-search-follow>
             <span />
-            <Segmented<DayShown> options={days} value={d.dayShown} onChange={(v) => setDisplay("dayShown", v)} />
+            <Segmented<DayShown> quiet options={days} value={d.dayShown} onChange={(v) => setDisplay("dayShown", v)} />
           </div>
         )}
         <div class="slider">
           <span>{t("settingsTab.purpose")}</span>
           <PurposeSelect />
         </div>
-        <Slider wide label={t("settingsTab.bubbleSize")} min={0.25} max={2} step={0.05} value={d.bubbleSize} percent set={(v) => setDisplay("bubbleSize", v)} />
-        <Slider wide label={t("settingsTab.opacity")} min={0.2} max={1} step={0.05} value={d.bubbleOpacity} percent set={(v) => setDisplay("bubbleOpacity", v)} />
+        <Slider wide label={t("settingsTab.bubbleSize")} min={0.25} max={2} step={0.05} value={d.bubbleSize} percent set={(v) => previewDisplay("bubbleSize", v)} />
+        <Slider wide label={t("settingsTab.opacity")} min={0.2} max={1} step={0.05} value={d.bubbleOpacity} percent set={(v) => previewDisplay("bubbleOpacity", v)} />
         {/* finer bubbles are more and smaller ones, at the same area per trip */}
         <Slider wide label={t("settingsTab.detail")} min={DETAIL_RANGE.min} max={DETAIL_RANGE.max} step={1} value={d.bubbleDetail}
-          tip={t("settingsTab.detailTip")} set={(v) => setDisplay("bubbleDetail", v)} />
+          tip={t("settingsTab.detailTip")} set={(v) => previewDisplay("bubbleDetail", v)} />
         {/* the bubbles' colours; bars and swatches by mode keep the mode colours */}
         <div class="slider">
           <span>{t("settingsTab.colors")}</span>
-          <Segmented<BubbleScheme> options={worded(SCHEME_OPTIONS)} value={d.bubbleColours} onChange={(v) => setDisplay("bubbleColours", v)} />
+          <Segmented<BubbleScheme> quiet options={worded(SCHEME_OPTIONS)} value={d.bubbleColours} onChange={(v) => setDisplay("bubbleColours", v)} />
         </div>
         {d.bubbleColours === "ramp" && (
           <div class="pickers" data-search-follow>
             <label>
-              <input type="color" value={d.rampFrom} onInput={(e) => setDisplay("rampFrom", (e.target as HTMLInputElement).value)} />
+              <input type="color" value={d.rampFrom} {...displayInput((input) => previewDisplay("rampFrom", input.value))} />
               {t("settingsTab.ramp0")}
             </label>
             <label>
-              <input type="color" value={d.rampTo} onInput={(e) => setDisplay("rampTo", (e.target as HTMLInputElement).value)} />
+              <input type="color" value={d.rampTo} {...displayInput((input) => previewDisplay("rampTo", input.value))} />
               {t("settingsTab.ramp100")}
             </label>
           </div>
         )}
         {/* T-3695: the mode split bars' transit part by kind of line; the bubbles keep their three colours */}
         <div class="checks">
-          <Check checked={d.transitModes} onChange={(v) => setDisplay("transitModes", v)}>
+          <Check quiet checked={d.transitModes} onChange={(v) => setDisplay("transitModes", v)}>
             {t("settingsTab.transitModes")}
           </Check>
         </div>
-        <Slider wide label={t("settingsTab.stationSize")} min={0.5} max={2} step={0.05} value={d.stationDotSize} percent set={(v) => setDisplay("stationDotSize", v)} />
-        <Slider wide label={t("settingsTab.stationCircleSize")} min={0.5} max={2} step={0.05} value={d.stationCircleSize} percent set={(v) => setDisplay("stationCircleSize", v)} />
+        <Slider wide label={t("settingsTab.stationSize")} min={0.5} max={2} step={0.05} value={d.stationDotSize} percent set={(v) => previewDisplay("stationDotSize", v)} />
+        <Slider wide label={t("settingsTab.stationCircleSize")} min={0.5} max={2} step={0.05} value={d.stationCircleSize} percent set={(v) => previewDisplay("stationCircleSize", v)} />
       </SettingsSection>
       <SettingsSection title="settingsTab.show">
         <div class="checks">
-          <Check checked={d.drawings} onChange={(v) => setDisplay("drawings", v)}>
+          <Check quiet checked={d.drawings} onChange={(v) => setDisplay("drawings", v)}>
             {t("draw.show")}
           </Check>
-          <Check checked={d.trains} onChange={(v) => setDisplay("trains", v)}>
+          <Check quiet checked={d.trains} onChange={(v) => setDisplay("trains", v)}>
             {t("settingsTab.trains")}
           </Check>
-          <Check checked={d.stations} onChange={(v) => setDisplay("stations", v)}>
+          <Check quiet checked={d.stations} onChange={(v) => setDisplay("stations", v)}>
             {t("settingsTab.stations")}
           </Check>
-          <Check checked={d.stationNames}onChange={(v) => setDisplay("stationNames", v)}>
+          <Check quiet checked={d.stationNames}onChange={(v) => setDisplay("stationNames", v)}>
             {t("settingsTab.stationNames")}
           </Check>
-          <Check checked={d.capacity} onChange={(v) => setDisplay("capacity", v)}>
+          <Check quiet checked={d.capacity} onChange={(v) => setDisplay("capacity", v)}>
             <span data-tip={t("settingsTab.capacityTip")}>{t("settingsTab.capacity")}</span>
           </Check>
-          <Check checked={d.fullMarks} onChange={(v) => setDisplay("fullMarks", v)}>
+          <Check quiet checked={d.fullMarks} onChange={(v) => setDisplay("fullMarks", v)}>
             <span data-tip={t("settingsTab.crowdedTip")}>{t("settingsTab.crowded")}</span>
           </Check>
-          <Check checked={d.flatMarks} onChange={(v) => setDisplay("flatMarks", v)} tip={t("settingsTab.trackIssuesTip")}>
+          <Check quiet checked={d.flatMarks} onChange={(v) => setDisplay("flatMarks", v)} tip={t("settingsTab.trackIssuesTip")}>
             {t("settingsTab.flatMarks")}
           </Check>
-          <Check checked={d.rampMarks} onChange={(v) => setDisplay("rampMarks", v)}>
+          <Check quiet checked={d.rampMarks} onChange={(v) => setDisplay("rampMarks", v)}>
             {t("settingsTab.rampMarks")}
           </Check>
-          <Check checked={d.lineBands} onChange={(v) => setDisplay("lineBands", v)}>
+          <Check quiet checked={d.lineBands} onChange={(v) => setDisplay("lineBands", v)}>
             {t("settingsTab.lineBands")}
           </Check>
-          <Check checked={d.basemapLabels} onChange={(v) => setDisplay("basemapLabels", v)}>
+          <Check quiet checked={d.basemapLabels} onChange={(v) => setDisplay("basemapLabels", v)}>
             {t("settingsTab.mapLabels")}
           </Check>
-          <Check checked={d.hillshade} onChange={(v) => setDisplay("hillshade", v)}>
+          <Check quiet checked={d.hillshade} onChange={(v) => setDisplay("hillshade", v)}>
             <span data-tip={t("settingsTab.terrainTip")}>{t("settingsTab.terrain")}</span>
           </Check>
-          <Check checked={d.attractionsAndAirports} onChange={(v) => setDisplay("attractionsAndAirports", v)}>
+          <Check quiet checked={d.attractionsAndAirports} onChange={(v) => setDisplay("attractionsAndAirports", v)}>
             {t("settingsTab.attractionsAndAirports")}
           </Check>
-          <Check checked={d.faces} onChange={(v) => setDisplay("faces", v)}>
+          <Check quiet checked={d.faces} onChange={(v) => setDisplay("faces", v)}>
             {t("settingsTab.faces")}
           </Check>
         </div>
@@ -179,7 +179,7 @@ export function SettingsTab() {
           <LevelToggles hidden={hiddenLevels.value} onToggle={toggleLevel} />
           <div class="level-modes">
             <ModeToggles hidden={hiddenModes.value} onToggle={toggleMode} />
-            {anyHidden && <button class="btn text mini" onClick={showAllShown}>{t("settingsTab.showAll")}</button>}
+            {anyHidden && <button class="btn text mini" onClick={() => { showAllShown(); tickIf(true); }}>{t("settingsTab.showAll")}</button>}
           </div>
         </div>
         <div class="checks">
@@ -190,30 +190,30 @@ export function SettingsTab() {
       </SettingsSection>
       <GameMode />
       <SettingsSection title="settingsTab.realNetwork">
-        <Segmented<RealNetworkShown> options={worded(REAL_OPTIONS)} value={d.realNetwork} onChange={(v) => setDisplay("realNetwork", v)}
+        <Segmented<RealNetworkShown> quiet options={worded(REAL_OPTIONS)} value={d.realNetwork} onChange={(v) => setDisplay("realNetwork", v)}
           tips={(v) => (v === "all" ? t("settingsTab.realAllTip") : undefined)} />
         {/* T-3570: small rings on real stations, the name on hover; off by default */}
         <div class="checks">
-          <Check checked={d.realStations} onChange={(v) => setDisplay("realStations", v)}>
+          <Check quiet checked={d.realStations} onChange={(v) => setDisplay("realStations", v)}>
             {t("settingsTab.realStations")}
           </Check>
         </div>
       </SettingsSection>
-      <Slider label={t("settingsTab.volume")} min={0} max={1} step={0.05} value={d.soundVolume} percent set={(v) => setDisplay("soundVolume", v)} />
+      <Slider label={t("settingsTab.volume")} min={0} max={1} step={0.05} value={d.soundVolume} percent set={(v) => previewDisplay("soundVolume", v)} />
       <SettingsSection title="settingsTab.map">
         <div class="stack">
-          <Segmented<Projection> options={worded(PROJECTION_OPTIONS)} value={d.projection === "globe" ? "globe" : "flat"} onChange={(v) => setDisplay("projection", v)} />
-          <Segmented<Ground> options={worded(GROUND_OPTIONS)} value={d.satellite ? "satellite" : "map"} onChange={(v) => setDisplay("satellite", v === "satellite")}
+          <Segmented<Projection> quiet options={worded(PROJECTION_OPTIONS)} value={d.projection === "globe" ? "globe" : "flat"} onChange={(v) => setDisplay("projection", v)} />
+          <Segmented<Ground> quiet options={worded(GROUND_OPTIONS)} value={d.satellite ? "satellite" : "map"} onChange={(v) => setDisplay("satellite", v === "satellite")}
             tips={(v) => (v === "satellite" ? t("settingsTab.satelliteTip") : undefined)} />
         </div>
-        <Slider label={t("settingsTab.lineWidth")} min={LINE_SCALE_MIN} max={LINE_SCALE_MAX} step={0.05} value={d.lineWidth} percent set={(v) => setDisplay("lineWidth", v)} />
+        <Slider label={t("settingsTab.lineWidth")} min={LINE_SCALE_MIN} max={LINE_SCALE_MAX} step={0.05} value={d.lineWidth} percent set={(v) => previewDisplay("lineWidth", v)} />
         <Slider label={t("settingsTab.basemap")} min={0} max={1} step={0.05} value={d.basemapContrast} percent
-          tip={t("settingsTab.basemapTip")} set={(v) => setDisplay("basemapContrast", v)} />
+          tip={t("settingsTab.basemapTip")} set={(v) => previewDisplay("basemapContrast", v)} />
         <div class="checks">
-          <Check checked={d.rotateMap} onChange={(v) => setDisplay("rotateMap", v)}>
+          <Check quiet checked={d.rotateMap} onChange={(v) => setDisplay("rotateMap", v)}>
             {t("settingsTab.rotate")}
           </Check>
-          <Check checked={d.zoomButtons} onChange={(v) => setDisplay("zoomButtons", v)}>
+          <Check quiet checked={d.zoomButtons} onChange={(v) => setDisplay("zoomButtons", v)}>
             {t("settingsTab.zoomButtons")}
           </Check>
         </div>
@@ -223,7 +223,7 @@ export function SettingsTab() {
           <Segmented options={SHADE_NAMES.map((s) => [s, t(SHADE_NAME[s])] as [Shade, string])} value={shade.value} onChange={(v) => (shade.value = v)} />
           <Segmented options={THEMES.map((th) => [th, t(THEME_NAME[th])] as [Theme, string])} value={theme.value} onChange={(v) => (theme.value = v)} />
           <div class="checks">
-            <Check checked={d.dayNightShading} onChange={(v) => setDisplay("dayNightShading", v)}>
+            <Check quiet checked={d.dayNightShading} onChange={(v) => setDisplay("dayNightShading", v)}>
               {t("settingsTab.dayNightShading")}
             </Check>
           </div>
@@ -232,15 +232,15 @@ export function SettingsTab() {
       <UiScale />
       <SettingsSection title="settingsTab.localization">
         <LanguageRow />
-        <Segmented<Units> options={worded(UNIT_OPTIONS)} value={d.usUnits ? "us" : "metric"} onChange={(v) => setDisplay("usUnits", v === "us")} />
+        <Segmented<Units> quiet options={worded(UNIT_OPTIONS)} value={d.usUnits ? "us" : "metric"} onChange={(v) => setDisplay("usUnits", v === "us")} />
         <CurrencyRow />
       </SettingsSection>
       <SettingsSection title="settingsTab.performance">
         <div class="checks">
-          <Check checked={d.runInBackground} onChange={(v) => setDisplay("runInBackground", v)}>
+          <Check quiet checked={d.runInBackground} onChange={(v) => setDisplay("runInBackground", v)}>
             {t("settingsTab.runInBackground")}
           </Check>
-          <Check checked={d.recalcWhilePaused} onChange={(v) => setDisplay("recalcWhilePaused", v)}>
+          <Check quiet checked={d.recalcWhilePaused} onChange={(v) => setDisplay("recalcWhilePaused", v)}>
             {t("settingsTab.recalcWhilePaused")}
           </Check>
           <IntercityCheck />
@@ -257,10 +257,10 @@ export function SettingsTab() {
           <NameSourceRow label={t("settingsTab.nameTram")} setting="tramNameSource" />
           <div class="slider" data-tip={t("settingsTab.stationNameLangTip")}>
             <span>{t("settingsTab.language")}</span>
-            <Segmented<StationNameLang> options={worded(STATION_NAME_LANG_OPTIONS)} value={d.stationNameLang} onChange={(v) => setDisplay("stationNameLang", v)} />
+            <Segmented<StationNameLang> quiet options={worded(STATION_NAME_LANG_OPTIONS)} value={d.stationNameLang} onChange={(v) => setDisplay("stationNameLang", v)} />
           </div>
           <div class="checks">
-            <Check checked={bindShown()} onChange={bindNew}>
+            <Check quiet checked={bindShown()} onChange={bindNew}>
               {t("settingsTab.bindNew")}
             </Check>
           </div>
@@ -271,7 +271,7 @@ export function SettingsTab() {
             {SHAPE_MODES.filter(({ mode }) => modeShown(mode)).map(({ mode, vehicle: m, name }) => (
               <div class="slider" key={mode}>
                 <span>{t(name)}</span>
-                <ShapePicker value={d.modeShapes[m]} onChange={(s) => setDisplay("modeShapes", { ...display.peek().modeShapes, [m]: s })} />
+                <ShapePicker quiet value={d.modeShapes[m]} onChange={(s) => setDisplay("modeShapes", { ...display.peek().modeShapes, [m]: s })} />
               </div>
             ))}
           </div>
@@ -304,7 +304,7 @@ function TileCacheRow() {
   return (
     <div class="slider">
       <span data-tip={t("settingsTab.tileCacheTip")}>{t("settingsTab.tileCache")}</span>
-      <input type="range" min={TILE_CACHE_MIN} max={TILE_CACHE_MAX} step={TILE_CACHE_STEP} value={n} aria-label={t("settingsTab.tileCache")} onInput={(e) => setDisplay("tileCache", Number((e.target as HTMLInputElement).value))} />
+      <input type="range" min={TILE_CACHE_MIN} max={TILE_CACHE_MAX} step={TILE_CACHE_STEP} value={n} aria-label={t("settingsTab.tileCache")} {...rangeInput((v) => previewDisplay("tileCache", v))} />
       <span class="slider-pct">{tNumber(n)}</span>
       <button class={"btn text mini" + (auto ? " on" : "")} aria-pressed={auto} onClick={() => setDisplay("tileCache", auto ? n : null)}>{t("settingsTab.tileCacheAuto")}</button>
     </div>
@@ -370,12 +370,16 @@ const LineOrderRow = () => (
 /** T-2636: the language picker, first from the browser. */
 const LanguageRow = () => <LanguageSelect class="slider" />;
 
+function rangeInput(set: (v: number) => void) {
+  return displayInput((input) => set(input.valueAsNumber));
+}
+
 /** A labelled range input. `wide` aligns its label column with longer labels in the same section. */
 function Slider({ label, min, max, step, value, tip, percent: pct, wide, set }: { label: string; min: number; max: number; step: number; value: number; tip?: string; percent?: boolean; wide?: boolean; set: (v: number) => void }) {
   return (
     <label class={"slider" + (wide ? " wide" : "")}>
       <span>{label}</span>
-      <input type="range" min={min} max={max} step={step} value={value} data-tip={tip} onInput={(e) => set(Number((e.target as HTMLInputElement).value))} />
+      <input type="range" min={min} max={max} step={step} value={value} data-tip={tip} {...rangeInput(set)} />
       {/* T-1851: the value in a fixed-width tabular figure, so the bar never changes length while dragging */}
       <span class="slider-pct">{pct ? percent(value) : ""}</span>
     </label>
@@ -420,21 +424,21 @@ function GameMode() {
   // the player's own, in every game and before one is loaded
   const playerChecks = (
     <div class="checks">
-      <Check checked={display.value.autoCrossovers} onChange={(v) => setDisplay("autoCrossovers", v)}>
+      <Check quiet checked={display.value.autoCrossovers} onChange={(v) => setDisplay("autoCrossovers", v)}>
         <span data-tip={t("settingsTab.autoCrossoversTip")}>{t("settingsTab.autoCrossovers")}</span>
       </Check>
-      <Check checked={display.value.quadByDirection} onChange={(v) => setDisplay("quadByDirection", v)}>
+      <Check quiet checked={display.value.quadByDirection} onChange={(v) => setDisplay("quadByDirection", v)}>
         {t("settingsTab.quadByDirection")}
       </Check>
       {modeShown("bus") && (
-        <Check checked={display.value.busOneWay} onChange={(v) => setDisplay("busOneWay", v)}>
+        <Check quiet checked={display.value.busOneWay} onChange={(v) => setDisplay("busOneWay", v)}>
           {t("settingsTab.busOneWay")}
         </Check>
       )}
-      <Check checked={display.value.legacyTime} onChange={(v) => setDisplay("legacyTime", v)}>
+      <Check quiet checked={display.value.legacyTime} onChange={(v) => setDisplay("legacyTime", v)}>
         {t("settingsTab.legacyTime")}
       </Check>
-      <Check checked={display.value.splitOnDoubleClick} onChange={(v) => setDisplay("splitOnDoubleClick", v)}>
+      <Check quiet checked={display.value.splitOnDoubleClick} onChange={(v) => setDisplay("splitOnDoubleClick", v)}>
         {t("settingsTab.splitOnDoubleClick")}
       </Check>
     </div>
@@ -443,7 +447,7 @@ function GameMode() {
   const levels = (
     <div class="slider">
       <span>{t("settingsTab.trackLevels")}</span>
-      <Segmented<TrackLevels> options={worded(LEVEL_OPTIONS)} value={display.value.trackLevels} onChange={(v) => setDisplay("trackLevels", v)} />
+      <Segmented<TrackLevels> quiet options={worded(LEVEL_OPTIONS)} value={display.value.trackLevels} onChange={(v) => setDisplay("trackLevels", v)} />
     </div>
   );
   return (
@@ -482,7 +486,7 @@ function UiScale() {
     <SettingsSection title="settingsTab.uiScale">
       <UiScaleStepper />
       <div class="checks">
-        <Check checked={display.value.sideBySide} onChange={(v) => setDisplay("sideBySide", v)}>
+        <Check quiet checked={display.value.sideBySide} onChange={(v) => setDisplay("sideBySide", v)}>
           {t("settingsTab.sideBySide")}
         </Check>
       </div>
@@ -500,7 +504,7 @@ export function UiScaleStepper() {
     setDisplay("uiScale", to);
     return undefined;
   };
-  return <Stepper wide label={t("settingsTab.uiScaleLabel")} value={<span>{percent(s)}</span>} onStep={step} />;
+  return <Stepper quiet wide label={t("settingsTab.uiScaleLabel")} value={<span>{percent(s)}</span>} onStep={step} />;
 }
 
 /** a wait as the Cores lines say it: to 5 s under a minute, to 10 s under ten minutes, else to the minute */
@@ -521,7 +525,6 @@ export function CoresRow() {
   if (max < 2) return null;
   const picked = coresPicked(display.value.cores), auto = picked === null;
   const n = picked ?? coresAuto();
-  const pick = (v: number | null) => setDisplay("cores", v);
   const est = coresEstimate(n), capped = coresCapped(), changed = coresChanged();
   const gb = est ? est.bytes / 2 ** 30 : null, budget = budgetGB();
   const bad = gb !== null && budgetKind() !== "unknown" && gb > 0.85 * budget;
@@ -529,9 +532,9 @@ export function CoresRow() {
     <div class="cores">
       <div class="slider">
         <span data-tip={t("settingsTab.coresTip")}>{t("settingsTab.cores")}</span>
-        <input type="range" min={1} max={max} step={1} value={n} aria-label={t("settingsTab.cores")} onInput={(e) => pick(Number((e.target as HTMLInputElement).value))} />
+        <input type="range" min={1} max={max} step={1} value={n} aria-label={t("settingsTab.cores")} {...rangeInput((v) => previewDisplay("cores", v))} />
         <span class="slider-pct">{tNumber(n)}</span>
-        <button class={"btn text mini" + (auto ? " on" : "")} aria-pressed={auto} onClick={() => pick(auto ? n : null)}>{t("settingsTab.coresAuto")}</button>
+        <button class={"btn text mini" + (auto ? " on" : "")} aria-pressed={auto} onClick={() => setDisplay("cores", auto ? n : null)}>{t("settingsTab.coresAuto")}</button>
       </div>
       {gb !== null && <div class={bad ? "memory-bad" : "muted"} data-tip={bad && auto ? t("settingsTab.coresMemoryTip", { gb: gbText(budget) }) : undefined}>{t(changed ? "settingsTab.coresMemoryWill" : "settingsTab.coresMemory", { gb: gbText(gb) })}</div>}
       {est?.loadMs != null && <div class="muted">{t(changed ? "settingsTab.coresLoadWill" : "settingsTab.coresLoad", { time: waitText(est.loadMs) })}</div>}
@@ -555,7 +558,7 @@ function ReloadRow({ more }: { more: boolean }) {
 /** T-4117: every zone coarse, on every device; here and in the start menu's settings. */
 export function CoarseDemandCheck() {
   return (
-    <Check checked={display.value.coarseDemand} onChange={(v) => setDisplay("coarseDemand", v)}>
+    <Check quiet checked={display.value.coarseDemand} onChange={(v) => setDisplay("coarseDemand", v)}>
       <span data-tip={t("settingsTab.coarseDemandTip")}>{t("settingsTab.coarseDemand")}</span>
     </Check>
   );
@@ -564,7 +567,7 @@ export function CoarseDemandCheck() {
 /** T-2838, T-3630: trips between cities, on every device; here and in the start menu's settings. */
 export function IntercityCheck() {
   return <>
-    <Check checked={display.value.intercityTrips} onChange={(v) => setDisplay("intercityTrips", v)}>
+    <Check quiet checked={display.value.intercityTrips} onChange={(v) => setDisplay("intercityTrips", v)}>
       <span data-tip={t("settingsTab.mobileIntercityTip")}>{t("settingsTab.mobileIntercity")}</span>
     </Check>
     {marketChanged() && <ReloadRow more={display.value.intercityTrips} />}

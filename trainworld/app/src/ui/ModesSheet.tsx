@@ -8,6 +8,7 @@ import { levelLabel } from "../game/format";
 import { noteModesHeld } from "../game/modesHeld";
 import { t } from "../i18n";
 import { Modal } from "./Modal";
+import { playBuild } from "../map/buildSound";
 import { Icon } from "./widgets";
 
 const modesOpen = signal(false);
@@ -30,7 +31,10 @@ function Box({ modes, label }: { modes: readonly ModeSpec[]; label: ComponentChi
   const on = boxed.some((m) => modeShown(m.id));
   return (
     <label class="check" data-tip={held ? t("modesSheet.held") : undefined}>
-      <input type="checkbox" checked={on} disabled={held} onChange={() => boxed.forEach((m) => setModeChecked(m.id as GearMode, !on))} />
+      <input type="checkbox" checked={on} disabled={held} onChange={() => {
+        boxed.forEach((m) => setModeChecked(m.id as GearMode, !on));
+        playBuild("pop");
+      }} />
       {label}
     </label>
   );

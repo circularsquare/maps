@@ -38,7 +38,7 @@ fn network(right_hand: bool, oneway: u8) -> TrackApi {
     unjoin(&mut a);
     if oneway != 0 {
         let s = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
-        assert_eq!(a.set_edge_oneway(s, oneway), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[s], &[oneway]), 0, "{}", a.issues());
     }
     a
 }
@@ -95,7 +95,7 @@ fn t6487_setting_a_way_keeps_the_link() {
         let before = joins(&a);
         let saved = a.save();
         for (dir, effective) in [(3 - was, 3 - was), (3, 0), (0, was), (was, was)] {
-            assert_eq!(a.set_edge_oneway(s, dir), 0, "{}", a.issues());
+            assert_eq!(a.set_edges_oneway(&[s], &[dir]), 0, "{}", a.issues());
             assert_eq!((a.edge_oneway(s), a.edge_way(s)), (dir, effective));
             assert_eq!(link(&a), (other, slot_was));
             joins_kept(&before, &a);
@@ -124,10 +124,10 @@ fn t6487_setting_a_way_keeps_the_link() {
         assert_eq!(a.set_line_with_trains(l, &[w, b], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
         assert!(a.w.net.line_path(l).iter().any(|&p| path_edge(p) == s));
         let before = joins(&a);
-        let fx = a.oneway_effects(s, 3 - was);
+        let fx = a.oneway_effects_many(&[s], &[3 - was]);
         assert!(fx.chunks_exact(3).any(|r| r[0] == l as f64 && r[1] == 0.0), "{fx:?}");
-        let rows = a.dry(true, |a| a.set_edge_oneway(s, 3 - was)).rows;
-        assert_eq!(a.set_edge_oneway(s, 3 - was), 0, "{}", a.issues());
+        let rows = a.dry(true, |a| a.set_edges_oneway(&[s], &[3 - was])).rows;
+        assert_eq!(a.set_edges_oneway(&[s], &[3 - was]), 0, "{}", a.issues());
         assert_eq!(a.edit_impact(), crate::track::world::impact_triples(&rows));
         joins_kept(&before, &a);
         assert_eq!(a.set_tracks_way(&[d], &[slot], &[0]), 0, "{}", a.issues());
@@ -157,10 +157,10 @@ fn t3164_one_way_pieces_no_train_can_use() {
         assert_eq!(flag(&a), 0, "both ways");
         // W into b, E automatic (both ways): fine
         let (wi, ei) = (into(&a, w), into(&a, e));
-        assert_eq!(a.set_edge_oneway(w, wi), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[w], &[wi]), 0, "{}", a.issues());
         assert_eq!(flag(&a), 0, "one way into a two-way piece");
         // one way through
-        assert_eq!(a.set_edge_oneway(e, 3 - ei), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[e], &[3 - ei]), 0, "{}", a.issues());
         assert_eq!(flag(&a), 0, "one way straight through");
         // pointing into each other (asked together, each keeps its own; one alone spreads through b, T-3957)
         assert_eq!(a.set_edges_oneway(&[w, e], &[wi, ei]), 0, "{}", a.issues());

@@ -30,6 +30,8 @@ mod reroute;
 mod settle;
 
 pub(crate) use history::{flat_crossings_built, CostReader, KeptTrial};
+#[cfg(feature = "track-api")]
+pub(crate) use history::Sketch;
 pub use history::HistoryMode;
 pub use impact::{to_triples as impact_triples, Impact, LineImpact};
 pub(crate) use ops::{cluster_spread_ops, edge_set_in, merge_dirty};
@@ -529,9 +531,10 @@ pub struct TrackWorld {
     /// Tests: whether edits and drop assert the rule checks (`invariants_tests.rs`; off for a test that breaks them on purpose).
     #[cfg(test)]
     pub(crate) invariants: bool,
-    /// Tests: the plans applied and not yet taken back (`apply_plan`); `line_broken` describes the network without them.
-    #[cfg(test)]
+    /// `line_broken` describes the network without these plans.
     plans_on: usize,
+    /// Sketches and kept trials change the network without notifying price readers.
+    sketches: Vec<Op>,
 }
 
 impl TrackWorld {

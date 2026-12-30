@@ -849,16 +849,21 @@ export function complexOfNodes(): Uint32Array {
 
 /** T-4585: what asked for the snapshot on its way, for the diagnostics (`why`) */
 const snapWhy = new Set<string>();
+export function snapshotUnchanged(through: number) {
+  // Joined edits share the next snapshot if any of them changed service.
+  if (!snapWhy.size) send({ kind: "snapshotUnchanged", through });
+}
 export function scheduleSnapshot(why = "edit") {
-  clearTimeout(snapTimer);
   if (cs.midLoad) return;
+  clearTimeout(snapTimer);
   snapWhy.add(why);
   armSnapshot();
 }
 function armSnapshot() {
   snapTimer = setTimeout(() => {
-    if (!cs.api || cs.midLoad) return;
-    if (!quiet(SNAPSHOT_DEBOUNCE_MS)) return armSnapshot();
+    if (!cs.api) return;
+    // A failed import leaves the current game owing its pre-load edits.
+    if (cs.midLoad || !quiet(SNAPSHOT_DEBOUNCE_MS)) return armSnapshot();
     lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); // i18n-ignore: diagnostics, not shown to players
   }, SNAPSHOT_DEBOUNCE_MS) as unknown as number;
 }

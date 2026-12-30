@@ -98,8 +98,8 @@ fn t2214_sado_ferry() {
 
     // T-2256: far-end selection from Sado's homes: no walk or car off the island, no no-way on it
     let sado_cells: Vec<u32> = (0..n as u32).filter(|&c| on(c as usize)).collect();
-    let fr = a.flow_rail(0, &sado_cells);
-    let fl = a.flows(0, &sado_cells, &fr);
+    let fr = a.flow_rail_day(0, &sado_cells, WEEKDAY as u32);
+    let fl = a.flows_day(0, &sado_cells, &fr, WEEKDAY as u32);
     let k = fl[6] as usize;
     assert_eq!(fl.len(), 13 + 5 * k);
     let (mut off_r, mut off_w, mut off_d, mut off_u, mut on_u) = (0f64, 0f64, 0f64, 0f64, 0f64);
@@ -148,7 +148,7 @@ fn t2214_sado_ferry() {
     assert!((eoff_u - eunr).abs() <= 1e-3 * eunr.max(1.0));
 }
 
-/// T-2256: synthetic two-part city (mainland part 0, island part 1) verifying far-end `flows` and
+/// T-2256: synthetic two-part city (mainland part 0, island part 1) verifying far-end `flows_day` and
 /// everyday `selection_sparse_day` / `selection_day` show no car or walk across the water, and no
 /// no-way trips within one land part, both without and with a ferry.
 #[test]
@@ -200,8 +200,8 @@ fn t2256_far_end_parts() {
         let cm = a.modes_cells(a.sz.as_ref(), &sums, WEEKDAY as u32);
         let island = [2u32, 3];
         for end in 0..2u32 {
-            let fr = if with_ferry { a.flow_rail(end, &island) } else { vec![] };
-            let fl = a.flows(end, &island, &fr);
+            let fr = if with_ferry { a.flow_rail_day(end, &island, WEEKDAY as u32) } else { vec![] };
+            let fl = a.flows_day(end, &island, &fr, WEEKDAY as u32);
             let k = fl[6] as usize;
             assert_eq!(fl.len(), 13 + 5 * k);
             let (mut off_w, mut off_d, mut off_u, mut on_u) = (0f64, 0f64, 0f64, 0f64);
@@ -224,7 +224,7 @@ fn t2256_far_end_parts() {
             assert_eq!(off_d, 0.0, "with_ferry={with_ferry} end={end}: off-island drive");
             assert_eq!(on_u, 0.0, "with_ferry={with_ferry} end={end}: on-island no-way");
             assert!(off_u > 0.0 || with_ferry, "with_ferry={with_ferry} end={end}: off-island no-way");
-            // totals match cell_modes + cell_unreach_day, and far + cut == total
+            // totals match cell_modes_day + cell_unreach_day, and far + cut == total
             let base = if end == 0 { 0 } else { 3 };
             let unr_b = if end == 0 { 6 } else { 7 };
             let want = [
@@ -242,8 +242,8 @@ fn t2256_far_end_parts() {
             }
             // mixed selection (one mainland cell + one island cell) also conserves all 4 totals
             let mixed = [0u32, 2];
-            let mfr = if with_ferry { a.flow_rail(end, &mixed) } else { vec![] };
-            let mfl = a.flows(end, &mixed, &mfr);
+            let mfr = if with_ferry { a.flow_rail_day(end, &mixed, WEEKDAY as u32) } else { vec![] };
+            let mfl = a.flows_day(end, &mixed, &mfr, WEEKDAY as u32);
             let mk = mfl[6] as usize;
             let mwant = [
                 (cm[base * 4] + cm[base * 4 + 2]) as f64,
@@ -258,8 +258,8 @@ fn t2256_far_end_parts() {
             }
             // with every cell selected, all walking, driving and no-way legs are inside it
             let all = [0u32, 1, 2, 3];
-            let afr = if with_ferry { a.flow_rail(end, &all) } else { vec![] };
-            let afl = a.flows(end, &all, &afr);
+            let afr = if with_ferry { a.flow_rail_day(end, &all, WEEKDAY as u32) } else { vec![] };
+            let afl = a.flows_day(end, &all, &afr, WEEKDAY as u32);
             let ak = afl[6] as usize;
             let inside = &afl[9 + 5 * ak..];
             for (m, want) in [(1, afl[1]), (2, afl[2]), (3, afl[7 + 4 * ak])] {

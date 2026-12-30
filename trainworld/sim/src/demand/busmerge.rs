@@ -7,7 +7,7 @@
 //! as `build_graph` does on both sides: line after line, its stops in order, then reversed.
 
 use super::api::TIMES_PER_STOP;
-use super::network::PERIODS;
+use super::network::{Plane, PERIODS};
 use std::collections::HashMap;
 
 /// Stops of one line this close (between their places' centres, metres) may be one demand station.
@@ -19,6 +19,7 @@ const FLOOR: f32 = 0.25;
 const NONE: u32 = u32::MAX;
 
 pub(crate) struct Fold {
+    plane: Plane,
     /// Real and demand route nodes.
     nr: usize,
     nd: usize,
@@ -75,7 +76,7 @@ impl Walks {
     }
 }
 
-fn walks_of(st_xy: &[f32], st_map: &[u32], merged: &[bool]) -> Walks {
+fn walks_of(plane: Plane, st_xy: &[f32], st_map: &[u32], merged: &[bool]) -> Walks {
     let reach = super::network::BUS_WALK_M;
     let ns = st_map.len();
     let key = |i: usize| ((st_xy[2 * i] / reach).floor() as i32, (st_xy[2 * i + 1] / reach).floor() as i32);
@@ -89,15 +90,17 @@ fn walks_of(st_xy: &[f32], st_map: &[u32], merged: &[bool]) -> Walks {
         if !merged[a as usize] {
             continue;
         }
-        let (cx, cy) = key(i);
-        for dx in -1..=1 {
+        let (_, cy) = key(i);
+        let pos = (st_xy[2 * i], st_xy[2 * i + 1]);
+        for cx in plane.columns(pos.0, pos.1, 0., reach) {
             for dy in -1..=1 {
-                for &j in cells.get(&(cx + dx, cy + dy)).map_or(&[][..], |v| &v[..]) {
+                for &j in cells.get(&(cx, cy + dy)).map_or(&[][..], |v| &v[..]) {
                     let b = st_map[j as usize];
                     if b == a {
                         continue;
                     }
-                    let d = (st_xy[2 * i] - st_xy[2 * j as usize]).hypot(st_xy[2 * i + 1] - st_xy[2 * j as usize + 1]);
+                    let (dx, dy) = plane.step(pos, (st_xy[2 * j as usize], st_xy[2 * j as usize + 1]));
+                    let d = dx.hypot(dy);
                     if d <= reach {
                         let e = best.entry((a.min(b), a.max(b))).or_insert(f32::INFINITY);
                         *e = e.min(d);
@@ -126,6 +129,7 @@ pub(crate) struct Layout {
 /// The real network the merge starts from: the snapshot's lines and the 100 m places
 /// (`merge_stations`: `st_map` and the centres), and which places may merge (`places_ok`).
 pub(crate) struct Real<'a> {
+    pub plane: Plane,
     pub st_xy: &'a [f32],
     pub off: &'a [u32],
     pub stops: &'a [u32],
@@ -216,7 +220,10 @@ fn groups(r: &Real, merge_m: f32) -> (Vec<u32>, Vec<u32>) {
     let mut group = vec![NONE; np];
     let mut size: Vec<u32> = vec![];
     let mut mem: Vec<Vec<usize>> = vec![];
-    let d2 = |a: usize, b: usize| (r.px[a] - r.px[b]).powi(2) + (r.py[a] - r.py[b]).powi(2);
+    let d2 = |a: usize, b: usize| {
+        let (dx, dy) = r.plane.step((r.px[a], r.py[a]), (r.px[b], r.py[b]));
+        dx.powi(2) + dy.powi(2)
+    };
     let m2 = merge_m * merge_m;
     for l in 0..r.off.len() - 1 {
         let (a, b) = (r.off[l] as usize, r.off[l + 1] as usize);
@@ -301,7 +308,7 @@ pub(crate) fn layout(r: &Real, merge_m: f32) -> Layout {
             (sx.len() - 1) as u32
         }) as usize;
         st_map[i] = d as u32;
-        sx[d] += r.st_xy[2 * i];
+        r.plane.add_x(&mut sx[d], cnt[d], r.st_xy[2 * i]);
         sy[d] += r.st_xy[2 * i + 1];
         cnt[d] += 1.0;
     }
@@ -388,6 +395,7 @@ pub(crate) fn layout(r: &Real, merge_m: f32) -> Layout {
     }
     let stop_st: Vec<u32> = r.stops.to_vec();
     let mut fold = Fold {
+        plane: r.plane,
         nr,
         nd,
         rd,
@@ -404,7 +412,7 @@ pub(crate) fn layout(r: &Real, merge_m: f32) -> Layout {
         share: vec![1.0; ns],
         m_off: vec![],
         members: vec![],
-        walks: Some(std::sync::Arc::new(walks_of(r.st_xy, &st_map, &merged))),
+        walks: Some(std::sync::Arc::new(walks_of(r.plane, r.st_xy, &st_map, &merged))),
     };
     // members of the groups, numbered by station
     let mut m_off = vec![0u32; nd_st + 1];
@@ -472,7 +480,7 @@ pub(crate) fn layout(r: &Real, merge_m: f32) -> Layout {
         let (k0, k1) = (fold.first[j] as usize, fold.first[j + 1] as usize);
         for k in k0..k1 {
             let s = r.stops[k] as usize;
-            stop_xy[2 * j] += r.st_xy[2 * s];
+            r.plane.add_x(&mut stop_xy[2 * j], (k - k0) as f32, r.st_xy[2 * s]);
             stop_xy[2 * j + 1] += r.st_xy[2 * s + 1];
         }
         let c = (k1 - k0) as f32;
@@ -604,7 +612,8 @@ impl Fold {
         let mut best = (f32::INFINITY, NONE);
         for &r in self.run(d) {
             let (sx, sy) = self.rn_pos(r as usize);
-            let dd = (sx - x).powi(2) + (sy - y).powi(2);
+            let (dx, dy) = self.plane.step((x, y), (sx, sy));
+            let dd = dx.powi(2) + dy.powi(2);
             if dd < best.0 {
                 best = (dd, r);
             }
@@ -721,7 +730,8 @@ impl Fold {
                 let (x, y) = self.rn_pos(ra as usize);
                 let rb = self.nearest(b, x, y);
                 let (bx, by) = self.rn_pos(rb as usize);
-                let d = (bx - x).hypot(by - y);
+                let (dx, dy) = self.plane.step((x, y), (bx, by));
+                let d = dx.hypot(dy);
                 best = best.min(d);
                 near.push((ra, rb, d));
             }

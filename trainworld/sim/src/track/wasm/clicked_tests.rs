@@ -29,7 +29,7 @@ fn t6476_nisu() {
             let start = at_node(&a, j);
             let tail = lay(&mut a, start, free(3000.0, 0.0), 2);
             assert_eq!(a.add_station_as(3, e, 1896.0, 0.0, 200, "Nisu".into(), draw::TEMPLATE_ISLAND, 2, 1896.0, 0.0), 0, "{}", a.issues());
-            assert_eq!(a.delete_tracks(&[tail], &[0]), 0, "{}", a.issues());
+            assert_eq!(a.delete_station_track(&[tail], &[0], &[], u32::MAX), 0, "{}", a.issues());
             let before = snapshot_rails(&a.w.net, 2.0);
             let through = a.w.net.joined_ends(e, 1, 1);
             assert_eq!(through.len(), 1);
@@ -110,7 +110,7 @@ fn t6481_slide_through_joint() {
         let tail = lay(&mut a, node, free(4000.0, 0.0), 3);
         assert_eq!(a.add_station(3, e, 1896.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
         if loose {
-            assert_eq!(a.delete_tracks(&[tail], &[0]), 0, "{}", a.issues());
+            assert_eq!(a.delete_station_track(&[tail], &[0], &[], u32::MAX), 0, "{}", a.issues());
         }
         let at = [2.0, e as f64, 1980.0, 0.0, 0.0];
         click(&mut a, e, 0, at[2], false);

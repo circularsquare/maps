@@ -456,14 +456,15 @@ fn single_track_with_loops_joins_and_stands_on_its_rails() {
     assert_eq!(a.add_route(&ends(free(2000.0, 0.0), free(4000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
     let (w, j) = (node_near(&a, 1000.0, 0.0), node_near(&a, 2000.0, 0.0));
     let legs = [(1.0, WAY_AB), (-1.0, WAY_BA)].map(|(y, way)| {
-        a.set_route_join(&[1000.0, 2.0 * y, 2000.0, 4.0 * y]);
+        // (from the double, the track that runs its way: the one on the other side)
+        a.set_route_join(&[1000.0, -2.0 * y, 2000.0, 4.0 * y]);
         a.set_route_ways(&[way]);
         assert_eq!(a.add_route(&ends(at_node(&a, w), at_node(&a, j)), &[1500.0, 40.0 * y, 0.0, 0.0], 1, false), 0, "{}", a.issues());
         piece_near(&a, 1500.0, 40.0 * y)
     });
     a.set_route_ways(&[]);
     let stem = edge_over(&a, 3000.0);
-    assert_eq!(a.delete_tracks(&[stem, stem], &[0, 2]), 0, "{}", a.issues());
+    assert_eq!(a.delete_station_track(&[stem, stem], &[0, 2], &[], u32::MAX), 0, "{}", a.issues());
     let pieces = [legs[0], legs[1], stem];
     let end_id = |a: &TrackApi, e: u32| a.w.net.node_ends(j).iter().find(|x| x.edge == e).unwrap().at.id;
     let moves = legs.map(|e| (end_id(&a, stem), end_id(&a, e)));
@@ -770,7 +771,7 @@ fn t7147_pushed_apart_double_pairs_only_where_one_stroke_covers() {
         assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", b.issues());
         let e = edge_over(&b, 1500.0);
         // Delete the two inner tracks (+2, -2) so the remaining double sits 12 m apart (+6, -6).
-        assert_eq!(b.delete_tracks(&[e, e], &[1, 2]), 0, "{}", b.issues());
+        assert_eq!(b.delete_station_track(&[e, e], &[1, 2], &[], u32::MAX), 0, "{}", b.issues());
         assert_eq!(b.set_tracks_way(&[e, e], &[0, 1], &[2, 1]), 0, "{}", b.issues());
         assert_eq!(b.add_station(3, e, 300.0, 0.0, 120, "S0".into()), 0, "{}", b.issues());
         assert_eq!(b.add_station(3, e, 2700.0, 0.0, 120, "S1".into()), 0, "{}", b.issues());
@@ -1064,7 +1065,7 @@ fn t7147_off_centre_double_draws_on_its_middle() {
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let e = edge_over(&a, 1500.0);
     // Delete the two left tracks (+6, +2) so the remaining double sits off its centre line at -2 and -6 (mean -4).
-    assert_eq!(a.delete_tracks(&[e, e], &[0, 1]), 0, "{}", a.issues());
+    assert_eq!(a.delete_station_track(&[e, e], &[0, 1], &[], u32::MAX), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_tracks[e as usize], 2);
     assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[2, 1]), 0, "{}", a.issues());
     for (x, name) in [(300.0, "S0"), (1500.0, "S1"), (2700.0, "S2")] {

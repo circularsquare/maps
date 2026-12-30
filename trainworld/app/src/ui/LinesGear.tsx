@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { LINE_COLS, linesView, setOff, type LineCol } from "../game/linesView";
 import { LINE_TYPE_RANK, LINE_TYPES } from "../game/modes";
 import type { LineType } from "../game/transitModes";
-import { Icon, ModeIcons } from "./widgets";
+import { Icon, ModeIcons, tickIf } from "./widgets";
 
 /** a line type's icon and name, by the Type column's rank (`LINE_TYPES`) */
 export const TYPE_ICONS = LINE_TYPES.map((m) => Icon[m.icon]);
@@ -33,7 +33,7 @@ export function LinesGear({ types, cities, leftOut }: { types: LineType[]; citie
   const cityOff = cities.filter(([id]) => offCities.has(id)).length;
   const check = (on: boolean, label: string, flip: () => void, some = false, k?: string): JSX.Element => (
     <label class="check" key={k}>
-      <input type="checkbox" class={some ? "some" : undefined} checked={on} onChange={flip} />
+      <input type="checkbox" class={some ? "some" : undefined} checked={on} onChange={() => { flip(); tickIf(true); }} />
       <span>{label}</span>
     </label>
   );
@@ -46,7 +46,7 @@ export function LinesGear({ types, cities, leftOut }: { types: LineType[]; citie
           {types.length >= 2 && (
             <div class="gear-sec">
               <div class="h">{t("linesTab.gearTypes")}</div>
-              <ModeIcons label={t("linesTab.gearTypes")} isOn={(m) => !offTypes.has(m)} onPick={(m) => setOff("types", [m], !offTypes.has(m))}
+              <ModeIcons toggle label={t("linesTab.gearTypes")} isOn={(m) => !offTypes.has(m)} onPick={(m) => setOff("types", [m], !offTypes.has(m))}
                 options={types.map((m) => { const rank = LINE_TYPE_RANK[m]; return { value: m, label: typeName(rank), icon: TYPE_ICONS[rank], colour: LINE_TYPES[rank].colour }; })} />
             </div>
           )}

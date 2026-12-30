@@ -1155,7 +1155,6 @@ export class FerryDraw implements DrawTool {
     }
     const a = await edit({ op: "ferryRoute", line, ports: ports.map((p) => ({ node: p.node })), route: routeArray(r) }, true);
     if (!a.ok) say(t("ferryDraw.changeFailed"), true);
-    else playBuild("pop");
     return a.ok;
   }
 

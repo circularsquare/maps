@@ -142,7 +142,10 @@ impl LineSlots {
             let stops = net.stops(l);
             line_len[l] = stops
                 .windows(2)
-                .map(|w| (net.st_x[w[1] as usize] - net.st_x[w[0] as usize]).hypot(net.st_y[w[1] as usize] - net.st_y[w[0] as usize]))
+                .map(|w| {
+                    let (dx, dy) = net.plane.step(net.station(w[0] as usize), net.station(w[1] as usize));
+                    dx.hypot(dy)
+                })
                 .sum();
             let lid = l as u32;
             for s in stops.iter().copied().chain(net.back_only(l)) {
@@ -274,7 +277,7 @@ pub fn access_options(zones: &Zones, net: &Network, p: &Params, places: &[(usize
     for (pi, &(i, x, y)) in places.iter().enumerate() {
         {
             let a = place(Some(i));
-            grid.near(x, y, |s| {
+            grid.near(Default::default(), x, y, |s| {
                 let s = s as usize;
                 let d2 = (net.st_x[s] - x).powi(2) + (net.st_y[s] - y).powi(2);
                 if d2 > max2 || st_lines[s].is_empty() {

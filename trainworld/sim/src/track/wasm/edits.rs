@@ -1366,7 +1366,7 @@ impl TrackApi {
             return 0.0;
         }
         d.flying = true;
-        self.w.trial(Op::Node { id: node, data: Some(d) }).map_or(0.0, |r| r.cost_after - r.cost_before)
+        self.trial(Op::Node { id: node, data: Some(d) }).map_or(0.0, |r| r.cost_after - r.cost_before)
     }
 
     /// The preview layout shared by `preview_route` and `preview_edge`:
@@ -1376,7 +1376,7 @@ impl TrackApi {
     ///
     /// `fit` is the alignment built.
     pub(super) fn preview_out<V: Vertex>(&mut self, r: Result<EditResult, Vec<Issue>>, verts: &[V], fit: geom::Fit, tracks: u8, kind: TrackKind) -> Vec<f64> {
-        let (f, track, _) = self.w.preview_fit(fit, tracks, kind);
+        let (f, track) = self.w.preview_fit(fit, tracks, kind);
         self.preview_marks = trial_crossings(&r);
         let (roads, road_cost) = self.w.road_charge_of(&f, kind);
         let (ok, cost) = match &r {
@@ -1470,7 +1470,7 @@ impl TrackApi {
             debug_assert!(!redo);
             if let Some(inv) = d.undo.pop() {
                 d.ops.pop();
-                self.w.unsketch(inv);
+                let _ = self.w.apply_and_derive_trial(inv);
             }
             return 0;
         }

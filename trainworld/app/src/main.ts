@@ -26,7 +26,7 @@ import { clock, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, dismissAsk, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, typesPromptPending, viaTap, VIDEO } from "./game/ui";
+import { ask, buildLevel, dismissAsk, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, playerPick, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, typesPromptPending, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { BAY_STRIDE } from "./map/terminalBays";
@@ -116,10 +116,12 @@ import { RouteMarks } from "./map/routeMarks";
 import { startRouteFaults } from "./game/routeFaults";
 import { lineSizeAt, startTrackHover } from "./map/trackHover";
 import { startTerrainTint } from "./map/terrainTint";
+import { travelOpen } from "./map/travelState";
+import { placeTravelPin } from "./map/travelTime";
 import { startRestList } from "./map/hoverRest";
 import { startOverChrome } from "./map/overChrome";
 import { startStationLife } from "./map/stationLife";
-import { soundLog, startBuildSounds } from "./map/buildSound";
+import { playBuild, soundLog, startBuildSounds } from "./map/buildSound";
 import { openings, startOpeningDay } from "./game/openingDay";
 import { startLineFigures } from "./game/lineFigures";
 import { startEditNote } from "./game/editNote";
@@ -547,6 +549,7 @@ effect(() => {
   selection.value;
   tool.value;
   world.value;
+  travelOpen.value;
   void edgeEditor.refresh();
 });
 // Dragging blueprint nodes: track ends, junctions, stations (T-093).
@@ -707,7 +710,10 @@ map.on("load", () => {
   const shading = computed(() => display.value.dayNightShading);
   effect(() => setDayTint(map, shading.value ? dayTint(shade.value, sunStep.value) : null));
   effect(() => setSatellite(map, display.value.satellite)); // T-3249
-  effect(() => setHillshade(map, display.value.hillshade)); // T-1270
+  effect(() => {
+    travelOpen.value;
+    setHillshade(map, display.value.hillshade);
+  });
   effect(() => setBusRoadHint(map, tool.value === "bus", display.value.busOneWay)); // T-2883
   effect(() => (townVersion.value, townChanged(map))); // T-3913
   effect(() => setTramRoadHint(map, tool.value === "track" && trackSettings.value.snaps === "tram" && snapStreets.value && !snapRealTram.value)); // T-2998
@@ -739,6 +745,7 @@ effect(() => {
 // ---- picking and tools ----
 map.on("click", (e) => {
   if (consumeHandledTap()) return;
+  if (travelOpen.peek()) return placeTravelPin(map, e.lngLat);
   if (tool.peek() === "cities") cityPicks.click(e.originalEvent);
   else if (tool.peek() === "trip") tripTool.click(e); // T-195
   else if (pickingBubbles()) pickBubble(e.point.x, e.point.y, e.originalEvent.shiftKey);
@@ -748,6 +755,7 @@ map.on("click", (e) => {
 });
 // T-3361: a double click on a train follows it with the camera (and a finger's double tap does not zoom there)
 map.on("dblclick", (e) => {
+  if (travelOpen.peek()) return;
   if (tool.peek() !== "select" || linking.peek() !== null) return;
   const { x, y } = e.point, cur = selection.peek();
   const hit = pick(overlay, x, y, display.peek().trains && !onMark(x, y), cur);
@@ -795,12 +803,12 @@ function selectAt(x: number, y: number, e: MouseEvent) {
     const alone = singleStation.peek();
     if (hit?.kind === "station" && cur?.kind === "station" && hit.station !== alone) {
       const members = complexOf(cur.station);
-      if (members.length > 1 && members.includes(hit.station)) { openAlone(hit.station); live.overlay?.invalidate(); return; }
+      if (members.length > 1 && members.includes(hit.station)) { openAlone(hit.station); playBuild("tick"); live.overlay?.invalidate(); return; }
     }
     if (hit?.kind === "track") bpPicked.value = onlyOneKind({ ...clickTracks(was, hit.edge, overlay.screenToLocal(x, y), one), stations: [] });
     // T-4341: a floor pick() left is an empty building's (pick() stays without it for the hovers, the cursor and the build tools)
     const floor = hit ? null : floorAt(overlay, x, y);
-    selection.value = hit ?? (floor ? { kind: "building", id: floor.id } : null);
+    playerPick(hit ?? (floor ? { kind: "building", id: floor.id } : null), cur);
   }
 }
 capacity.selectClick = selectAt;
@@ -808,8 +816,9 @@ capacity.selectClick = selectAt;
 const pickingBubbles = () => tool.peek() === "blueprint" && selectMode.peek() === "demand";
 /** A click with the Select tool on demand bubbles: the bubble under it, Shift adding; a click on none clears. */
 function pickBubble(x: number, y: number, add: boolean) {
+  const cur = selection.peek();
   const hit = demandClick?.(x, y, add);
-  if (hit) selection.value = hit;
+  if (hit) playerPick(hit, cur);
   else if (!add) selection.value = null;
 }
 const hasPick = () => bpPicked.peek().edges.length + bpPicked.peek().stations.length > 0;
@@ -935,6 +944,11 @@ window.addEventListener("keydown", (e) => {
   // next Esc leaves the tool (tools.key); with no tool on, the selection clears, then the diagram closes (below).
   if (e.key === "Escape" && ask.peek()) {
     dismissAsk();
+    e.preventDefault();
+    return;
+  }
+  if (e.key === "Escape" && travelOpen.peek()) {
+    travelOpen.value = false;
     e.preventDefault();
     return;
   }

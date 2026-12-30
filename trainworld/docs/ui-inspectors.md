@@ -572,7 +572,10 @@ colour on the rule marks each of its trains passing: the line's trains near a do
 (shown only on a line with other lines to draw) hides the other lines' trains and dots but not the rules; on at first,
 remembered on this device with the display settings (`chartOtherLines`).
 
-**Meeting on single track** [T-7791, `ui/inspector/mareyMeet.ts`]: on a line set to Exact, a train dragged on the chart takes a
+**Meeting on single track** [T-7791, `ui/inspector/mareyMeet.ts`]: while dragging a train on an Exact timetable chart, the
+player sees the new departure time. If the line needs more trains across weekdays and weekends, the hover adds the new
+total and the cost of any extra cars to buy. Changing the line's departures or timetable mode during a drag cancels
+the move [T-8351]. A train dragged on the chart takes a
 departure close by (6 px) at which it meets a train coming the other way at a station without either waiting for the other, and
 the hover names the station and the time. A meeting is only the two trains' times: nothing is saved, no other departure moves,
 and it is worked out again from the times and tracks there are. Each train's time on a stretch of two-way single track is the
@@ -806,7 +809,8 @@ instead.
   before its first), each with the bullets of the other lines calling at it or any station of its complex after its name, the
   minutes until it arrives (from the train's own running profile) and the riders getting off there: its load arriving (the
   boarding account's) times the line's alighting share at that stop in the period it arrives in, as the account lets them off;
-  everyone at the end of the line. The list moves on at each stop and the minutes each game minute.
+  everyone at the end of the line. For a held train, the times count from where the train is drawn.
+  The list moves on at each stop and the minutes each game minute.
 - **Random rider** [`ui/inspector/OneRider.tsx`, `game/riderSample.ts`]: while riders are aboard, one rider drawn from them, with
   two icon buttons in its heading (pick another, open the trip in the trip explorer). The account holds no per-rider data, so the
   draw follows how it lets people on and off: where the rider got on is a stop at or behind the train, weighted by what boarded
@@ -876,8 +880,9 @@ instead.
   live or work" or inter-city trips sections.
 - **Complex view**, under a subtitle with how many stations it has:
   - **Its stations** [`ComplexStations` in `ui/inspector/StationInspector.tsx`]: one row per station of the complex, busiest by the
-    forecast first so the order holds through the day (a line order the player set reorders them): name (muted on a blueprint), up
-    to three chips of the lines stopping there (a name once, by top-level line group in the Lines tab's order, busiest first
+    forecast first so the order holds through the day (a line order the player set reorders them): name (muted on a blueprint,
+    full name on hover), then as many line bullets as fit after reserving about 12 letters for the name, with "+" for the rest
+    (a name once, by top-level line group in the Lines tab's order, busiest first
     within each, or in the order picked in Settings' "Sort lines by"), each selecting its line, riders waiting now at it (red when its platform is full or a last train left riders behind),
     boardings there in the past 24 hours, and the station view's terminal button (same price and click; a port has none,
     TerminalButton in `ui/inspector/StationUpgrades.tsx`). A click on the row opens that station alone in station view

@@ -3,7 +3,7 @@
 
 import { signal } from "@preact/signals";
 import type { LineId } from "./types";
-import { clickSound, edit, world } from "./world";
+import { edit, world } from "./world";
 
 /** A row's offset as stepped and not yet shown by the worker's readout (`lineNudges`): `target` the offset (s) the
  * cell shows meanwhile, `sent` what the edits sent reach, `from` the world version holding them (Infinity while
@@ -31,7 +31,6 @@ export function stepNudge(id: LineId, row: number, now: number, to: number, week
   const p = m.get(k) ?? { target: now, sent: now, busy: false, from: Infinity };
   m.set(k, { ...p, target: to });
   pendingNudge.value = m;
-  clickSound({ op: "nudgeRow" });
   if (!p.busy) void send(id, row, k, weekend);
 }
 
@@ -42,7 +41,7 @@ async function send(id: LineId, row: number, k: string, weekend: boolean) {
     if (!p) return;
     const by = p.target - p.sent;
     if (Math.abs(by) < 1e-6) break;
-    const a = await edit({ op: "nudgeRow", line: Number(id), row, by, weekend }, false, true);
+    const a = await edit({ op: "nudgeRow", line: Number(id), row, by, weekend });
     if (!a.ok) return put(k, null);
     put(k, { sent: p.sent + by });
   }

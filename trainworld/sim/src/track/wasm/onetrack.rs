@@ -32,11 +32,11 @@ impl TrackApi {
         }
         // the way a trial takes without refusal, else the first way's refusal
         let first = self.station_for_one(node, &d, 1);
-        if self.w.trial(Op::Station { node, data: Some(first.clone()) }).is_ok() {
+        if self.w.trial_check(Op::Station { node, data: Some(first.clone()) }, |_| ()).is_ok() {
             return self.station_one_op(node, first);
         }
         let second = self.station_for_one(node, &d, 2);
-        if self.w.trial(Op::Station { node, data: Some(second.clone()) }).is_ok() {
+        if self.w.trial_check(Op::Station { node, data: Some(second.clone()) }, |_| ()).is_ok() {
             return self.station_one_op(node, second);
         }
         self.station_one_op(node, first)

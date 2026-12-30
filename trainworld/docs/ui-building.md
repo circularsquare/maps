@@ -339,6 +339,7 @@ Track is drawn through points, double and quad alike. The geometry is in [track-
   Multi-track pieces are picked across their
   whole drawn width (outer track offset plus half a track's width, never under the usual 8 px).
   A single with a picked track links only to that track and leaves tangent to that track's line.
+  That holds whichever way the picked track runs; only where none is picked does a single with a direction join the track running its way.
   The dot sits on that track. Each preview and the click send the same pick (`RouteAsk.pick`).
 - **Meeting the rails**. [R89](track-rules.md) eases over 80 m, proportionally longer for jumps above 6 m.
   Overlapping bundle ramps shrink proportionally to fit. Singles and bundles narrower than both ends blend two off-centre
@@ -1036,7 +1037,7 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
   of every piece out to the nearest branch points both ways, through stations (single track: its pieces). Which one
   is decided by the pick before the double click's first click, so nothing waits on a timer; plain selecting does
   the same. The panel of a traced track sums its length; Remove takes that track on every piece in one edit
-  (`delete_tracks`). **Shift+click with tracks picked** (one, or traced) adds the same track along the shortest way to
+  (`delete_station_track`). **Shift+click with tracks picked** (one, or traced) adds the same track along the shortest way to
   the piece clicked, whichever of its tracks is under the pointer (`trackPathTo`): through stations, joints
   and junctions, on to a piece of as many tracks that carries straight on, in the same place from the left, never past
   a loose end, so the bar's track picture then changes the whole span's way at once. Where that track does not get

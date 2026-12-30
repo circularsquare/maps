@@ -291,10 +291,7 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   lineIds: string[];
   /** per line id: r, g, b, 255 */
   lineColours: Uint8Array;
-  /** per station: x, y, flags (1 transfer, 2 blueprint, 4 a line runs through, 8 switched off, 16
-   * on double track: a platform each side close in, T-658; ST_ROOM and ST_FLIP the complex's waiting
-   * room drawn on this box, T-1528; ST_PARK park and ride here; ST_TERMINAL, T-1416; ST_BUFFER a
-   * terminal at a track end, T-1527) */
+  /** Per station: x, y, flags (ST_* in stationGeometry.ts). */
   stations: P;
   /** Per station: half the platform along its track at the platform's middle, local units (T-144). */
   stationAxis?: Float32Array;

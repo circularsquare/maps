@@ -889,18 +889,7 @@ export class NetworkRenderer {
     this.planCount = 0;
     if (n.plannedStations?.count) {
       const ps = n.plannedStations;
-      this.planVao = gl.createVertexArray()!;
-      const pv = this.planVao;
-      this.res.push({ del: () => gl.deleteVertexArray(pv) });
-      gl.bindVertexArray(pv);
-      attrib(this, this.stationProg, "a_st", buffer(this, ps.st), 3, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_axis", buffer(this, ps.axis), 2, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_shape", buffer(this, ps.shape), 4, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(ps.count)), 1, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(ps.count * 2)), 2, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(ps.count * 4)), 4, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(ps.count)), 1, gl.FLOAT, 1);
-      this.planLineTex = texture(this, ps.line.length >= P2 ? ps.line : new Float32Array(2), "rg32f", TEX_W);
+      [this.planVao, this.planLineTex] = this.uploadRawStations(ps, this.res);
       this.planCount = ps.count;
     }
     this.extraVao = null;
@@ -1092,9 +1081,8 @@ export class NetworkRenderer {
     this.ahead = m;
     if (build) this.buildAhead();
   }
-  /** T-4114: the version of the last full state put in (main.ts), whose edits the network drawn holds, so a guess at a
-   * click knows whether it shows the stops the world holds; -1 for track drawn ahead of a load's first state. A signal, so a
-   * panel that reads the network drawn is drawn again with it, paused too */
+  /** The last full state whose edits the drawn network holds, or -1 before a load's first state.
+   * Panels that read the network need to redraw with it even while paused. */
   readonly netShown = signal(-1);
   get netVersion() { return this.netShown.peek(); }
   set netVersion(v: number) { this.netShown.value = v; }
@@ -1352,7 +1340,7 @@ export class NetworkRenderer {
     this.setMovePlan(this.movePlanSrc, this.movePlanStSrc, this.movePlanStIds);
   }
 
-  /** Stations drawn apart from the network's (stand-ins and move plans): their VAO and platform line texture,
+  /** Stations drawn apart from the network's: their VAO and platform line texture,
    * freed with `res`. */
   private uploadRawStations(s: RawStations, res: { del: () => void }[]): [WebGLVertexArrayObject, WebGLTexture] {
     const gl = this.gl, prog = this.stationProg, m = Math.max(1, s.count);

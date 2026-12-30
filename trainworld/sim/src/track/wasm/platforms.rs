@@ -415,7 +415,7 @@ impl TrackApi {
     }
 
     /// One button per pointer read so an edit waits for at most one dry click. Empty if the button is gone.
-    /// With `path`, appends the dry click's `[n, edges(n), rows...]` tail when the click succeeds.
+    /// With `path`, appends the dry click's line rows when the click succeeds.
     pub fn platform_reach_at(&mut self, line: u32, station: u32, side: u8, place: u32, path: bool) -> Vec<f64> {
         self.pointed(Pointed::Platform { line, station, side: side as u32, place }, |a| {
             let Some((d, rows)) = a.reach_buttons(line, station) else { return vec![] };
@@ -1220,7 +1220,7 @@ impl TrackApi {
 
     /// `plan_removal_ops` for line `l`, which loses a stop as its station goes: an end that gives it takes free platforms
     /// that have a way in and out, for no crossovers are laid. Left sketched in `sketched`, for the next line to count.
-    pub(super) fn plan_lost_stop(&mut self, l: u32, d: LineData, from: crate::track::net::EditFrom, view: crate::track::net::View, sketched: &mut Vec<Op>) -> Vec<Op> {
+    pub(super) fn plan_lost_stop(&mut self, l: u32, d: LineData, from: crate::track::net::EditFrom, view: crate::track::net::View, sketched: &mut Vec<Sketch>) -> Vec<Op> {
         let mut ops = self.plan_removal_ops(l, d, view);
         let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return ops };
         let mut laid = Laid { sketched: vec![inv], from, ..Laid::default() };

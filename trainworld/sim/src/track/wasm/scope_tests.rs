@@ -185,8 +185,8 @@ fn ring(a: &mut TrackApi) -> (u32, [u32; 2]) {
     let east = |net: &crate::track::net::Network, e: u32| if net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize] { 1u8 } else { 2 };
     let west = |net: &crate::track::net::Network, e: u32| 3 - east(net, e);
     let (wa, wb) = (east(net, legs[0]), west(net, legs[1]));
-    assert_eq!(a.set_edge_oneway(legs[0], wa), 0, "{}", a.issues());
-    assert_eq!(a.set_edge_oneway(legs[1], wb), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[legs[0]], &[wa]), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[legs[1]], &[wb]), 0, "{}", a.issues());
     let mut st = vec![];
     for (x, y) in [(1000.0, 0.0), (5000.0, 0.0), (3000.0, 3000.0)] {
         let n = &a.w.net;

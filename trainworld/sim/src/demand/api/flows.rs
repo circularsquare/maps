@@ -22,8 +22,8 @@ pub(in crate::demand) fn inside_legs(chosen: &[bool], far: impl Iterator<Item = 
 impl DemandApi {
     // --- Flows (T-098 for T-097's bubbles; notes/T-098.md): for a set of cells at one end of the
     // commute (homes, or jobs), all their commuters by mode spread over the other end. Two steps,
-    // like `sub_sums` and `cell_modes`: every worker gives the rail part of its periods
-    // (`flow_rail`), the main thread adds them up, one worker spreads everything (`flows`).
+    // like `sub_sums` and `cell_modes_day`: every worker gives the rail part of its periods
+    // (`flow_rail_day`), the main thread adds them up, one worker spreads everything (`flows_day`).
 
     /// The selection's share of each subzone at its end (`end` 0: homes, 1: jobs), by the
     /// commuters living or working in the selected cells. Repeated or unknown cells are ignored.
@@ -46,7 +46,15 @@ impl DemandApi {
     }
 
 
-    /// `flow_rail` on a kind of day (T-260): each period weighed by the commute's load factor.
+    /// Step 1, every worker: the selected cells' rail trips over this worker's solved periods,
+    /// three blocks of `n_subzones`: by subzone at the far end; and for the selected subzones at
+    /// their own end, rail trips and the walkers rail takes (whole subzones, not
+    /// scaled to the selection; `flows_day` does that per cell, as `cell_modes_day` does). Trips, both
+    /// directions: add every worker's blocks and pass the sum to `flows_day`. Riders boarding at a
+    /// station are assumed to spread over the stations they ride to like all its riders, and
+    /// riders leaving at a station over the places they walk to like all of them (as
+    /// `station_riders_day`): exact at the near end, a little blurred at the far end. Empty with no
+    /// network.
     pub fn flow_rail_day(&self, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
         self.flow_rail_in(self.selection_view(None), end, cells, day)
     }
@@ -128,20 +136,14 @@ impl DemandApi {
     }
 
     /// Step 2, one worker: the selected cells' commuters a day by mode, from `sums` (every
-    /// worker's `flow_rail` added up), packed: `[rail, walk, drive, cut rail, cut walk, cut drive,
+    /// worker's `flow_rail_day` added up), packed: `[rail, walk, drive, cut rail, cut walk, cut drive,
     /// n, n far cells (pack order).., their rail.., walk.., drive.., no-way, cut no-way,
     /// their no-way.., inside rail, walk, drive, no-way]` (inside: legs whose far cell is selected too). The first three and `no-way` are the selection's totals and match
-    /// `cell_modes` and `cell_unreach_day` summed over the selected cells. Far cells are
+    /// `cell_modes_day` and `cell_unreach_day` summed over the selected cells. Far cells are
     /// every cell at the other end with commuters from (or to) the selection, rail included;
     /// cells that together hold the last `FLOW_CUT` of them, the smallest, are left out and
     /// their commuters added to the cut totals, so the far cells plus the cut add up to the
     /// totals. Cell indices are exact in f32. Empty if `sums` does not fit the current network.
-    pub fn flows(&self, end: u32, cells: &[u32], sums: &[f32]) -> Vec<f32> {
-        self.flows_day(end, cells, sums, WEEKDAY as u32)
-    }
-
-    /// `flows` on a kind of day (T-260), from that day's `flow_rail_day`: everyone and the
-    /// walkers scaled by the day's commute rate.
     pub fn flows_day(&self, end: u32, cells: &[u32], sums: &[f32], day: u32) -> Vec<f32> {
         self.flows_in(self.selection_view(None), end, cells, sums, day)
     }
@@ -171,7 +173,7 @@ impl DemandApi {
         let (fw, fwsub, fzone) = if home { (&self.city.jobs, sjobs, &self.z.jobs) } else { (&self.city.pop, spop, &self.z.pop) };
         // T-276: each zone's trips kept in the pack per unit of weight
         let kz = if home { &self.home_k } else { &self.work_k };
-        // the near end, cell by cell as `cell_modes` does
+        // the near end, cell by cell as `cell_modes_day` does
         let (mut rail, mut walk, mut drive, mut lost) = (0f64, 0f64, 0f64, 0f64);
         let mut ws = vec![0f64; nslots];
         let mut seen = vec![false; n];

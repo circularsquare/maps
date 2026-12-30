@@ -231,6 +231,8 @@ export function loadComplete() {
  * its save's step, game/lighter.ts): no demand pool starts, and the load is over once the network is in. Calculating trips
  * reloads the page into the game with the pool (workers/clockClient.ts `calculateTrips`). Set once, as the game starts. */
 export const tripsOff = signal(false);
+/** No new trip figures can arrive, even if the player continues after a failed start. */
+export const noTrips = computed(() => tripsOff.value || loadFailure.value !== null);
 export function startWithoutTrips() {
   tripsOff.value = true;
   noteLoadWorkers(0);
@@ -259,7 +261,7 @@ let graphicsTimer = 0;
  * by a kept result, a load given up on and a game opened without trips. */
 let figuresIn = false;
 export function finalFiguresIn() { figuresIn = true; }
-const calculatingFirst = () => !figuresIn && !tripsOff.peek() && !loadFailure.peek() && !demandIdle.peek();
+const calculatingFirst = () => !figuresIn && !noTrips.peek() && !demandIdle.peek();
 /** T-7628: where the player was when the graphics went: a pick made while the page waits for them to come back does not
  * move it. "calculating": in a game whose first final figures are not in; "recalculating": they are, and trips were being
  * calculated again. */
@@ -530,7 +532,7 @@ if (typeof document !== "undefined") {
 effect(() => {
   if (!(gameReady.value || demandIdle.value)) return;
   // T-3940: the slot that died loaded whole this time
-  if (mark?.slot && mark.slot === diedSlot() && !loadFailure.peek() && !tripsOff.peek()) setDiedSlot(null);
+  if (mark?.slot && mark.slot === diedSlot() && !noTrips.peek()) setDiedSlot(null);
   markPlaying();
 });
 

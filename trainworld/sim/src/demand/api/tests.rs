@@ -128,15 +128,15 @@ fn islands_reach_the_period_networks() {
 #[test]
 fn separated_stations_are_never_merged() {
     let xy = [0.0, 0.0, 50.0, 0.0, 90.0, 0.0];
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[], &[], &[]);
+    let (_, _, map) = merge_stations(Default::default(), &xy, &[0], &[], 100.0, &[], &[], &[]);
     assert_eq!(map, vec![0, 0, 0]);
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[1, 0, 2, 0], &[], &[]);
+    let (_, _, map) = merge_stations(Default::default(), &xy, &[0], &[], 100.0, &[1, 0, 2, 0], &[], &[]);
     assert_eq!(map, vec![0, 1, 1], "0 kept from both; 1 and 2 still one");
     // a third station within the merge distance of both (a bus stop between them, say) takes one of them, not both
     let xy = [0.0, 0.0, 80.0, 0.0, 40.0, 0.0];
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[], &[], &[]);
+    let (_, _, map) = merge_stations(Default::default(), &xy, &[0], &[], 100.0, &[], &[], &[]);
     assert_eq!(map, vec![0, 0, 0]);
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[0, 1], &[], &[]);
+    let (_, _, map) = merge_stations(Default::default(), &xy, &[0], &[], 100.0, &[0, 1], &[], &[]);
     assert_eq!(map, vec![0, 1, 0], "the station between goes with the first, the other stays apart");
 }
 
@@ -151,13 +151,13 @@ fn island_stations_merge_past_merge_distance() {
     let off = [0, 2, 4];
     let stops = [0, 1, 2, 3];
     let islands = [0, 7, 7, 0, 7, 0, 0, 7];
-    let (sx, _, map) = merge_stations(&xy, &off, &stops, 100.0, &[], &[], &[]);
+    let (sx, _, map) = merge_stations(Default::default(), &xy, &off, &stops, 100.0, &[], &[], &[]);
     assert_eq!(map, vec![0, 1, 2, 3], "340 m apart stays separate without an island");
     assert_eq!(sx.len(), 4);
-    let (sx, _, map) = merge_stations(&xy, &off, &stops, 100.0, &[], &[], &islands);
+    let (sx, _, map) = merge_stations(Default::default(), &xy, &off, &stops, 100.0, &[], &[], &islands);
     assert_eq!(map, vec![0, 1, 1, 2], "shared island merges 1 and 2 past 100 m");
     assert!((sx[1] - 170.0).abs() < 1e-4, "merged centre is midpoint: {}", sx[1]);
-    let (_, _, map) = merge_stations(&xy, &off, &stops, 100.0, &[1, 2], &[], &islands);
+    let (_, _, map) = merge_stations(Default::default(), &xy, &off, &stops, 100.0, &[1, 2], &[], &islands);
     assert_eq!(map, vec![0, 1, 2, 3], "separated stations stay apart even with shared island id");
 }
 
@@ -881,8 +881,8 @@ fn short_commutes_walk_unless_the_train_is_better() {
         }
     }
     let v = api.summary(1);
-    let sums = api.flow_rail(1, &[1]);
-    let flows = api.flows(1, &[1], &sums);
+    let sums = api.flow_rail_day(1, &[1], WEEKDAY as u32);
+    let flows = api.flows_day(1, &[1], &sums, WEEKDAY as u32);
     let tot = (flows[0] + flows[1] + flows[2]) as f64;
     assert!((flows[1] as f64 / tot - v[3] / v[1]).abs() < 1e-3, "{} against {}", flows[1] as f64 / tot, v[3] / v[1]);
 }
@@ -930,16 +930,16 @@ fn views_with_no_network() {
         api.solve(q);
         walk += api.summary(q)[3];
     }
-    let cm = api.cell_modes(&api.sub_sums());
+    let cm = api.cell_modes_day(&api.sub_sums(), WEEKDAY as u32);
     let nc = api.cell_xy().len() / 2;
     assert_eq!(cm.len(), 6 * nc);
     let tot = |b: usize| cm[b * nc..(b + 1) * nc].iter().map(|&v| v as f64).sum::<f64>();
     assert_eq!(tot(0), 0.0);
     assert!((tot(1) / (walk / 2.0) - 1.0).abs() < 2e-3, "walk {} vs {}", tot(1), walk / 2.0);
     let cell = (0..nc).find(|&c| cm[c] + cm[nc + c] + cm[2 * nc + c] > 0.0).unwrap() as u32;
-    let rail = api.flow_rail(0, &[cell]);
+    let rail = api.flow_rail_day(0, &[cell], WEEKDAY as u32);
     assert!(rail.is_empty());
-    assert!(!api.flows(0, &[cell], &rail).is_empty());
+    assert!(!api.flows_day(0, &[cell], &rail, WEEKDAY as u32).is_empty());
 }
 
 /// The demand views (T-078): per-cell modes add up to the day's rail and walk, a station's
@@ -957,7 +957,7 @@ fn views_add_up() {
         walk += s[3];
     }
     assert_eq!(api.solved_mask(), (1 << PERIODS) - 1);
-    let cm = api.cell_modes(&api.sub_sums());
+    let cm = api.cell_modes_day(&api.sub_sums(), WEEKDAY as u32);
     let nc = api.cell_xy().len() / 2;
     assert_eq!(cm.len(), 6 * nc);
     let tot = |b: usize| cm[b * nc..(b + 1) * nc].iter().map(|&v| v as f64).sum::<f64>();
@@ -967,10 +967,10 @@ fn views_add_up() {
         assert!((tot(b + 1) / (walk / 2.0) - 1.0).abs() < 2e-3, "{end} walk {} vs {}", tot(b + 1), walk / 2.0);
         assert!(((tot(b) + tot(b + 1) + tot(b + 2)) / commuters - 1.0).abs() < 2e-3, "{end} all");
     }
-    assert!(api.cell_modes(&[1.0]).is_empty());
+    assert!(api.cell_modes_day(&[1.0], WEEKDAY as u32).is_empty());
     let nz = api.zone_xy().len() / 2;
     let riders = |st: u32| {
-        let r = api.station_riders(st);
+        let r = api.station_riders_day(st, WEEKDAY as u32);
         let (nh, nw) = (r[0] as usize, r[1] as usize);
         let sum = |a: usize, k: usize| r[a..a + k].iter().map(|&v| v as f64).sum::<f64>();
         let (home, work) = (sum(4 + nh, nh), sum(4 + 2 * nh + nw, nw));
@@ -988,10 +988,10 @@ fn views_add_up() {
     let (x, y) = (api.cell_xy()[2 * c_end], api.cell_xy()[2 * c_end + 1]);
     // home cells ride from up to `ride_max_m` from their group's centre (T-371)
     assert!((x - xy[0]).hypot(y - xy[1]) < api.base.ride_max_m + 9000.0, "a catchment cell beyond the ride's bound");
-    assert!(api.station_riders(9999).is_empty());
+    assert!(api.station_riders_day(9999, WEEKDAY as u32).is_empty());
 }
 
-/// Flows (T-098): a selection's totals match `cell_modes` over its cells, at both ends; the
+/// Flows (T-098): a selection's totals match `cell_modes_day` over its cells, at both ends; the
 /// far cells plus the cut add up to them; the cut is small.
 #[test]
 fn flows_add_up() {
@@ -1001,7 +1001,7 @@ fn flows_add_up() {
         api.solve(q);
         api.crowd(q);
     }
-    let cm = api.cell_modes(&api.sub_sums());
+    let cm = api.cell_modes_day(&api.sub_sums(), WEEKDAY as u32);
     let cxy = api.cell_xy();
     let nc = cxy.len() / 2;
     let near = |x: f32, y: f32, r: f32| -> Vec<u32> { (0..nc as u32).filter(|&c| (cxy[2 * c as usize] - x).hypot(cxy[2 * c as usize + 1] - y) < r).collect() };
@@ -1011,7 +1011,7 @@ fn flows_add_up() {
     for (si, sel) in sels.iter().enumerate() {
         assert!(!sel.is_empty());
         for end in 0..2u32 {
-            let f = api.flows(end, sel, &api.flow_rail(end, sel));
+            let f = api.flows_day(end, sel, &api.flow_rail_day(end, sel, WEEKDAY as u32), WEEKDAY as u32);
             let b = 3 * end as usize;
             // a cell named twice counts once
             let mut uniq = sel.clone();
@@ -1021,7 +1021,7 @@ fn flows_add_up() {
             let k = f[6] as usize;
             for m in 0..3 {
                 let got = f[m] as f64;
-                assert!((got - want[m]).abs() <= 1e-3 * total.max(1.0), "selection {si} end {end} mode {m}: {got} vs cell_modes {}", want[m]);
+                assert!((got - want[m]).abs() <= 1e-3 * total.max(1.0), "selection {si} end {end} mode {m}: {got} vs cell_modes_day {}", want[m]);
                 let far: f64 = f[7 + (m + 1) * k..7 + (m + 2) * k].iter().map(|&v| v as f64).sum();
                 assert!((far + f[3 + m] as f64 - got).abs() <= 1e-3 * total.max(1.0), "selection {si} end {end} mode {m}: far {far} + cut {} vs {got}", f[3 + m]);
                 assert!(f[3 + m] as f64 >= -2e-3 * total.max(1.0), "selection {si} end {end} mode {m}: cut {}", f[3 + m]);
@@ -1040,7 +1040,7 @@ fn flows_add_up() {
             }
         }
     }
-    assert!(api.flows(0, &sels[0], &[1.0]).is_empty());
+    assert!(api.flows_day(0, &sels[0], &[1.0], WEEKDAY as u32).is_empty());
 }
 
 /// T-1920: a home cell's far rail lands only on the work cells its own trips reach (the work cell's
@@ -1055,10 +1055,10 @@ fn far_rail_stays_within_reach() {
     }
     let sz = api.sz.as_ref().unwrap();
     // the home with rail and the longest walk, so some work cells are out of its reach
-    let rail = api.cell_modes(&api.sub_sums());
+    let rail = api.cell_modes_day(&api.sub_sums(), WEEKDAY as u32);
     let o = (0..api.city.len()).filter(|&c| rail[c] > 0.0 && sz.walk_c[c].is_finite()).max_by(|&a, &b| sz.walk_c[a].total_cmp(&sz.walk_c[b])).unwrap();
-    let fr = api.flow_rail(0, &[o as u32]);
-    let f = api.flows(0, &[o as u32], &fr);
+    let fr = api.flow_rail_day(0, &[o as u32], WEEKDAY as u32);
+    let f = api.flows_day(0, &[o as u32], &fr, WEEKDAY as u32);
     let (reach, win) = api.far_reach(Some(sz), true, &[o as u32]);
     let k = f[6] as usize;
     let ns = sz.n;
@@ -1088,6 +1088,21 @@ fn far_rail_stays_within_reach() {
 /// walking (300 m by default) or, within 100 m, at one merged station.
 #[test]
 fn walking_transfers_and_merged_stations() {
+    let frame = crate::shared::frame::Frame::equirect(0., 40.758);
+    let plane = crate::demand::network::Plane::new(Some(frame));
+    let merged = |lat, metres| {
+        let y = frame.from_lonlat(0., lat).1 as f32;
+        let x = (metres * frame.scale_at(lat).0) as f32;
+        let (_, _, map) = merge_stations(plane, &[90., y, 90. + x, y], &[0], &[], 100., &[], &[], &[]);
+        map[0] == map[1]
+    };
+    assert!(merged(60., 90.));
+    assert!(!merged(0., 120.));
+    let edge = frame.from_lonlat(180., 40.758).0 as f32;
+    let (x, _, map) = merge_stations(plane, &[edge - 40., 0., -edge + 40., 0.], &[0], &[], 100., &[], &[], &[]);
+    assert_eq!(map, [0, 0]);
+    assert!((x[0] - edge).abs() < 2.);
+
     let run = |gap: f32, xfer: f32| {
         let (mut api, mut xy, n, stops, times, tph, cars) = small();
         api.params_mut().xfer_walk_m = xfer;

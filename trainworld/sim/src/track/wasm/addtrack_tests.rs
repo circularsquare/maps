@@ -1095,7 +1095,7 @@ fn t7389_edits_near_blueprint_node_keep_all_track() {
         }),
         ("one track of a stretch deleted", || {
             let (a, _) = double_with_crossover();
-            edits_as_split_twin(a, false, |a| a.delete_track_parts(&[scenes::piece_near(a, 500.0, 0.0)], &[0], &[0]));
+            edits_as_split_twin(a, false, |a| a.delete_station_track(&[scenes::piece_near(a, 500.0, 0.0)], &[0], &[0], u32::MAX));
         }),
         ("passing loop far from a branch", || edits_as_split_twin(single_with_branch(1500.0), true, place_side_station)),
         ("passing loop reaching past a branch", || edits_as_split_twin(single_with_branch(1083.0), true, place_side_station)),

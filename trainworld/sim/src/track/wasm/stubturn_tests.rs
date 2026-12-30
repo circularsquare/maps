@@ -118,7 +118,7 @@ fn t6822_split_singles_turn_at_a_drawn_crossover() {
 
     // The two crossovers share a short approach. It must not chain their wrong-way walks.
     let second = draw(&mut a, (730.0, 12.0), (940.0, -6.0));
-    assert_eq!(a.set_edge_oneway(second, 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[second], &[1]), 0, "{}", a.issues());
     let net = &a.w.net;
     let approach = scenes::piece_between(&a, net.end_node(first, 1), net.end_node(second, 0));
     assert!(net.edge_len[approach as usize] < crate::track::throat::THROAT_MAX_M);

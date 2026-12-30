@@ -117,7 +117,7 @@ impl TrackApi {
                 return vec![-1.0, 0.0, 1.0];
             }
         };
-        let r = self.w.trial(Op::Batch(ops));
+        let r = self.trial(Op::Batch(ops));
         self.release(&fresh.0, &fresh.1);
         let price = r.as_ref().map_or(-1.0, |r| r.cost_after - r.cost_before);
         let ok = r.is_ok();
@@ -278,7 +278,7 @@ impl TrackApi {
         let cands: Vec<usize> = (0..total).filter(|&idx| first_choice[idx].is_some()).collect();
         if !cands.is_empty() {
             let try_ops: Vec<Op> = cands.iter().flat_map(|&idx| first_choice[idx].as_ref().unwrap().iter().cloned()).collect();
-            match self.w.trial(Op::Batch(try_ops.clone())) {
+            match self.trial(Op::Batch(try_ops.clone())) {
                 Ok(res) => {
                     for &idx in &cands {
                         in_batch[idx] = true;
@@ -303,7 +303,7 @@ impl TrackApi {
                         let rest: Vec<usize> = cands.into_iter().filter(|&idx| !is_blamed[idx]).collect();
                         if !rest.is_empty() {
                             let rest_ops: Vec<Op> = rest.iter().flat_map(|&idx| first_choice[idx].as_ref().unwrap().iter().cloned()).collect();
-                            if let Ok(res) = self.w.trial(Op::Batch(rest_ops.clone())) {
+                            if let Ok(res) = self.trial(Op::Batch(rest_ops.clone())) {
                                 for &idx in &rest {
                                     in_batch[idx] = true;
                                 }
@@ -343,7 +343,7 @@ impl TrackApi {
         let trial = if step2_placed.is_empty() {
             Ok(batch_trial.expect("accepted batch trial"))
         } else {
-            match self.w.trial(Op::Batch(ops.clone())) {
+            match self.trial(Op::Batch(ops.clone())) {
                 Ok(res) => Ok(res),
                 Err(issues) => {
                     let first_err = issues.into_iter().next();
@@ -364,7 +364,7 @@ impl TrackApi {
                             reasons[idx] = Some(map_fallback(idx));
                         }
                         ops = first_ops;
-                        self.w.trial(Op::Batch(ops.clone()))
+                        self.trial(Op::Batch(ops.clone()))
                     }
                 }
             }

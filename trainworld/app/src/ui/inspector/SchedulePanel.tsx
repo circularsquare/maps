@@ -18,7 +18,8 @@ import { groupName, lineGroups } from "../../game/lineGroups";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
 import { ask, display, setDisplay } from "../../game/ui";
 import { edit, linesById, linesByNum, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationsById, stopLabel, stopsById, world } from "../../game/world";
-import { headwaySet } from "../../game/format";
+import { headwaySet, money } from "../../game/format";
+import { carsCost } from "../../game/money";
 import { t, tList, tNumber, tRich } from "../../i18n";
 import { tipKeys } from "../tip";
 import { queryClock } from "../../workers/clockClient";
@@ -238,7 +239,7 @@ function Periods({ l, st }: { l: LineInput; st: LineStats }) {
   return (
     <div class="sp-periods">
       <span class="sp-periods-label">{t("schedulePanel.periods")}</span>
-      <Segmented<number> options={PERIOD_CHOICES} value={game} onChange={(to) => switchPeriods(l, to, false, game, to)} />
+      <Segmented<number> quiet options={PERIOD_CHOICES} value={game} onChange={(to) => switchPeriods(l, to, false, game, to)} />
       {own > 0 ? <span /> : (
         <button type="button" class="btn text mini sp-periods-own" data-tip={t("schedulePanel.setForLineTip")}
           onClick={() => setPeriods(n, l.id)}>{t("schedulePanel.setForLine")}</button>
@@ -246,7 +247,7 @@ function Periods({ l, st }: { l: LineInput; st: LineStats }) {
       {own > 0 && (
         <>
           <span class="sp-periods-label">{t("schedulePanel.thisLine")}</span>
-          <Segmented<number> options={PERIOD_CHOICES} value={own} onChange={(to) => switchPeriods(l, to, true, n, to)} />
+          <Segmented<number> quiet options={PERIOD_CHOICES} value={own} onChange={(to) => switchPeriods(l, to, true, n, to)} />
           <button type="button" class="btn text mini sp-periods-own" onClick={() => switchPeriods(l, 0, true, n, game)}>{t("schedulePanel.useGame")}</button>
         </>
       )}
@@ -290,14 +291,14 @@ function ExactControls({ l, st, daily, viewingWeekend }: {
     <div class="sp-exact">
       <div class="sp-exact-row">
         <span class="sp-periods-label" data-tip={t("schedulePanel.dailyTrainsTip", { vehicle })}>{label}</span>
-        <Stepper value={dailyCount(counts, st)} label={label} jump
+        <Stepper quiet value={dailyCount(counts, st)} label={label} jump
           onStep={step}
           type={{ text: one === null ? "" : String(one), set: setCount }} />
         <span class="muted sp-exact-fleet">{t("schedulePanel.dailyFleet", { count: daily.fleet, vehicle })}</span>
       </div>
       <div class="sp-exact-row">
         <span class="sp-periods-label">{t("schedule.weekends")}</span>
-        <Segmented<boolean>
+        <Segmented<boolean> quiet
           options={[[true, t("schedulePanel.dailyWeekendsSame")], [false, t("schedulePanel.dailyWeekendsCustom")]]}
           value={!daily.hasWeekend}
           onChange={(same) => { void edit({ op: "setDailyWeekendSame", line: l.num, same }); }} />
@@ -309,6 +310,7 @@ function ExactControls({ l, st, daily, viewingWeekend }: {
 function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyState }) {
   const w = world.value!;
   const rv = vehicleOf(st);
+  const asker = useRef(null);
   const [adding, setAdding] = useState(false);
   const [autoSpaceAlert, setAutoSpaceAlert] = useState<string | null>(null);
   useEffect(() => { setAdding(false); setAutoSpaceAlert(null); }, [l.num, daily.isDaily]);
@@ -340,7 +342,21 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
         <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H} alert={autoSpaceAlert}
           exact={daily.isDaily} ownWeekends={daily.hasWeekend} adding={daily.isDaily && adding}
           onAddAt={daily.isDaily ? (run, sec, weekend) => { setAdding(false); void edit({ op: "addDailyTrain", line: l.num, run, sec, weekend }); } : undefined}
-          onDragMove={daily.isDaily ? (run, fromSec, toSec, weekend) => { void edit({ op: "moveDailyTrain", line: l.num, run, fromSec, toSec, weekend }); } : undefined}
+          onDragMove={daily.isDaily ? (run, fromSec, toSec, weekend) => {
+            const move = { line: l.num, run, fromSec, toSec, weekend };
+            return {
+              drop: () => { void edit({ op: "moveDailyTrain", ...move }); },
+              tip: async (live) => {
+                const answer = await queryClock({ what: "movedFleet", ...move, asker }, false, live);
+                if (!answer?.length) return "";
+                const [count, current] = answer;
+                if (count <= current) return "";
+                const price = carsCost(l.id, (count - current) * st.cars);
+                return t("schedulePanel.dailyFleet", { count, vehicle: rv })
+                  + (price > 0 ? "\n" + t("lineInspector.extraCars", { price: money(price * 1e6) }) : "");
+              },
+            };
+          } : undefined}
           onRemove={daily.isDaily ? (run, sec, weekend) => { void edit({ op: "removeDailyTrain", line: l.num, run, sec, weekend }); } : undefined}
           tools={daily.isDaily
             ? <><button type="button" class={"btn text mini" + (adding ? " on" : "")} aria-pressed={adding} onClick={() => setAdding(!adding)}>{adding ? t("schedulePanel.addingTrain") : t("schedulePanel.addTrain", { vehicle: rv })}</button><OthersToggle any={any} /></>
@@ -442,7 +458,7 @@ export function SchedulePanel() {
       };
       body = (
         <Frame label={t("schedulePanel.label", { line: l.name })} title={<><Chip line={l} plain /><span class="sp-name">{l.name}</span></>}
-          mode={holdsTrack(st.type) ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip", { vehicle })}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
+          mode={holdsTrack(st.type) ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip", { vehicle })}><Segmented quiet options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
           actions={
             <button
               type="button"

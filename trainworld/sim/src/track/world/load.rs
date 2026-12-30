@@ -70,7 +70,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { load_routed: vec![], load_no_passing: vec![], load_lines: Some(vec![]), #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_memo: Default::default(), net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, first: None, counts_lowered: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, owed: None, owed_done: None, runs: 0, impact: vec![], drawn_xos: vec![], end_k_owed: vec![], #[cfg(test)] invariants: true, #[cfg(test)] plans_on: 0 };
+        let mut w = TrackWorld { load_routed: vec![], load_no_passing: vec![], load_lines: Some(vec![]), #[cfg(feature = "track-api")] order_table: None, #[cfg(feature = "track-api")] stop_memo: Default::default(), net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, first: None, counts_lowered: false, svc_rest: None, svc_week: None, weekend_as_saved: false, rebuild_all: false, owed: None, owed_done: None, runs: 0, impact: vec![], drawn_xos: vec![], end_k_owed: vec![], #[cfg(test)] invariants: true, plans_on: 0, sketches: vec![] };
         w.reload_with(merge, true);
         w
     }
@@ -784,9 +784,10 @@ impl TrackWorld {
         let settled = self.net.rates_settled;
         (self.net.rates_from_save, self.net.phases_placed) = (settled, true);
         // trains already running keep their patterns (each era carries its own slots)
-        let (eras, shifts) = (std::mem::take(&mut self.svc.eras), std::mem::take(&mut self.svc.shifts));
+        let svc = &mut self.svc;
+        let kept = (std::mem::take(&mut svc.eras), std::mem::take(&mut svc.shifts), std::mem::take(&mut svc.waited));
         self.reload();
-        (self.svc.eras, self.svc.shifts) = (eras, shifts);
+        (self.svc.eras, self.svc.shifts, self.svc.waited) = kept;
     }
 
     /// T-3542: the edit that sets the game's rows (`line` None) or line `line`'s own (0: the game's)

@@ -600,19 +600,33 @@ fn cut_running_quote(build: impl Fn() -> TrackApi) {
     let undone = undo(&mut twin);
     assert!(undone.0 != before.0 && undone.1 == before.1);
     let mut finished = build();
-    assert!(finished.blueprint_quote().len() > 1);
+    let quote = finished.blueprint_quote();
+    assert!(quote.len() > 1);
+    let bits = |rows: &[f64]| rows.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let price: f64 = quote[1..].chunks_exact(7).map(|r| r[6]).sum();
     let kept = finished.save() == before.0;
     for looks in 0.. {
-        let mut a = build();
-        a.begin_question();
-        let rows = crate::track::hover::with_looks(looks, || a.blueprint_quote());
-        let off = a.end_question();
+        let ask = || {
+            let mut a = build();
+            a.begin_question();
+            let rows = crate::track::hover::with_looks(looks, || a.blueprint_quote());
+            let off = a.end_question();
+            (a, rows, off)
+        };
+        let (mut a, rows, off) = ask();
         let after = state(&a);
         assert!(after.0 == before.0, "save changed after {looks} looks, completed quote kept save = {kept}");
         assert!(after.2 == before.2, "timetables after {looks} looks");
         assert!(after.3 == before.3, "weekend after {looks} looks");
         assert!(after == before, "line or money changed after {looks} looks");
         assert!(undo(&mut a) == undone, "undo after {looks} looks");
+        let (mut a, _, _) = ask();
+        super::kept_tests::same(&mut a, "after a quote on a running line");
+        assert_eq!(bits(&a.blueprint_quote()), bits(&quote), "repeated after {looks} looks");
+        super::kept_tests::same(&mut a, "after repeating the quote");
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert!((price - a.last_charge()).abs() < 1e-8, "charge after {looks} looks");
+        super::kept_tests::same(&mut a, "after Construct");
         if !off {
             assert!(kept && looks > 3 && rows.len() > 1);
             break;
@@ -674,9 +688,13 @@ fn blueprint_construct_run() {
     let state = |a: &TrackApi| (a.save(), a.phases(), a.w.svc.spans.clone(), a.cash(), a.fleet(), a.can_undo(), a.can_redo());
     let before = state(&a);
     for looks in 0.. {
+        use crate::track::scans::{self, Scan};
+        scans::take();
         a.begin_question();
         let rows = crate::track::hover::with_looks(looks, || a.blueprint_quote());
         let off = a.end_question();
+        assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "quote after {looks} looks");
+        super::kept_tests::same(&mut a, "after a blueprint question");
         assert_eq!(state(&a), before, "blueprint after {looks} looks");
         if !off {
             assert!(looks > 0 && rows.len() > 1);

@@ -169,7 +169,7 @@ impl TrackApi {
                 // Single-track stations can change base station price (loop vs 2-track), so price via the edit's own dry run.
                 match self.w.passing_ops(node, false) {
                     Ok((ops, fresh)) => {
-                        let c = self.w.trial(Op::Batch(ops)).map_or(f64::NAN, |r| (r.cost_after - r.built_after) - (r.cost_before - r.built_before));
+                        let c = self.trial(Op::Batch(ops)).map_or(f64::NAN, |r| (r.cost_after - r.built_after) - (r.cost_before - r.built_before));
                         self.release(&fresh.0, &fresh.1);
                         c
                     }

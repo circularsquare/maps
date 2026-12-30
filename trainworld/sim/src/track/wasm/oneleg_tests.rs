@@ -29,7 +29,7 @@ fn pair_track(right_hand: bool, gap: f64) -> TrackApi {
     let east = |net: &crate::track::net::Network, e: u32, w: u8| (net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize]) == (w == 1);
     for (k, &e) in legs.iter().enumerate() {
         let w = if east(&a.w.net, e, 1) == (k == 0) { 1 } else { 2 };
-        assert_eq!(a.set_edge_oneway(e, w), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[e], &[w]), 0, "{}", a.issues());
     }
     let net = &a.w.net;
     assert!(east(net, legs[0], net.edge_way(legs[0])) != east(net, legs[1], net.edge_way(legs[1])), "the legs run opposite ways");
@@ -372,7 +372,7 @@ fn t7186_one_way_single_station_takes_passing_tracks() {
         let leg_edges: Vec<u32> = (0..a3.w.net.edge_count() as u32).filter(|&e| a3.w.net.edge_ok(e)).collect();
         for &e in &leg_edges {
             let w = if a3.w.net.node_x[a3.w.net.edge_a[e as usize] as usize] < a3.w.net.node_x[a3.w.net.edge_b[e as usize] as usize] { WAY_AB } else { WAY_BA };
-            assert_eq!(a3.set_edge_oneway(e, w), 0, "{tag} node: {}", a3.issues());
+            assert_eq!(a3.set_edges_oneway(&[e], &[w]), 0, "{tag} node: {}", a3.issues());
         }
         let home_e = leg_edges[0];
         let home_end = if a3.w.net.edge_a[home_e as usize] == mid { 0 } else { 1 };

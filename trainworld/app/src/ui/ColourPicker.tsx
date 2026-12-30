@@ -138,10 +138,14 @@ export function ColourPicker({ value, onPreview, onCommit }: {
           onKeyDown={(e) => { if (!composing(e) && e.key === "Enter") { typed(e.currentTarget.value.trim()); e.currentTarget.blur(); } }} />
       </div>
       <div class={"cpick-presets" + (armed ? " removing" : "")}>
-        {presets.map((c) => (
-          <button type="button" class={"swatch" + (c.toLowerCase() === hex ? " on" : "")} style={{ "--c": c }} aria-label={c}
-            onClick={() => { if (armed) { removePaletteColor(c); setRemoving(false); } else commit(hexToHsv(c)); }} />
-        ))}
+        {presets.map((c) => {
+          const selected = c.toLowerCase() === hex;
+          return <button type="button" class={"swatch" + (selected ? " on" : "")} style={{ "--c": c }} aria-label={c}
+            onClick={() => {
+              if (armed) { removePaletteColor(c); setRemoving(false); }
+              else if (!selected) commit(hexToHsv(c));
+            }} />;
+        })}
         <button type="button" class="swatch add" data-tip={t("colourPicker.addTip")} aria-label={t("colourPicker.add")}
           onClick={() => { setRemoving(false); addPaletteColor(hex); }}>+</button>
         <button type="button" class={"swatch rm" + (armed ? " on" : "")} data-tip={t("colourPicker.removeTip")} aria-label={t("colourPicker.remove")} aria-pressed={armed}

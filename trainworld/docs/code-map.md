@@ -327,7 +327,8 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 - `demandViews.ts` wires the overlays. See `demandLayers.ts` for widths, `commuterView.ts` and `intercityView.ts` for bubbles and selections.
 - `trackHover.ts`, `networkTips.ts` and `trackTagRows.ts` build tags. `hoverRest.ts` covers the resting list.
 - `cityBoundaries.ts` and `coarseOutlines.ts` cover exact and coarse outlines. `zoneFocus.ts` tracks the viewed zone.
-- `demFlat.ts`, `terrainTint.ts`: flattened hillshade and build-time terrain wash
+- `demFlat.ts`: flattened hillshade
+- `terrainTint.ts`, `terrainPaint.ts`: shared raster placement, build-time terrain wash and its reuse
 
 ### src/ferry/
 
@@ -476,6 +477,7 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 - `walk.mjs` compares camera shots and counts I5 drawing breaks by save and cause, including held saves without cameras. After an 8800 build, `tools/ops/snap8800.py` asks whether a walk is due.
   The baseline lives in `artifacts/trainworld/walk/state.json`. Detached Windows launches share `lib/hidden.mjs`.
 - `lib/play.mjs` drives the pointer and panels. Add reads in `lib/reads.mjs` and actions in `lib/actions.mjs`.
+- `demand-rules.mjs` counts the rows of [the demand rules](demand-rules.md) that a test, only code or nothing names. It shares `track-rules.mjs`'s reading of the page.
 - `memory-breakdown.mjs`: memory by process, context and worker role on a save, a focus city alone against a big save (`compare`); what it measures and what it found: `docs/memory-breakdown.md`
 - `play.mjs`, `wait.mjs`, `cores.mjs`: persistent probe, log waiter, core claiming
 - `lib/progress.mjs`: progress lines (elapsed, item counts) for long runs, and `runChild`, which forwards a child's progress to the parent's log; `tools/progress.py` is the Python twin (`Progress`, `run_child`)

@@ -6,7 +6,7 @@
 import { live } from "../map/live";
 import type { NetworkBuffers, Strokes } from "../map/networkTypes";
 import { drawnEdgesOf, type RawStations } from "../map/lineAhead";
-import { PLATFORM_POINTS } from "../map/stationGeometry";
+import { PLATFORM_POINTS, ST_BLUEPRINT, ST_OFF } from "../map/stationGeometry";
 import type { EdgeLook, EditOp } from "../workers/protocol";
 import { ahead, shown, type Show } from "./pending";
 import { blueprintTotalNow, constructTotalNow } from "./quotes";
@@ -19,9 +19,6 @@ import { WHOLE_PIECE } from "../workers/protocolEdits";
 /** T-4608: an edit's pieces named whole: a piece with a part named is cut by the edit, and the part is not its row */
 const wholeOf = (op: { edges: number[]; parts?: number[] }) => (op.parts ? op.edges.filter((_, k) => (op.parts![k] ?? WHOLE_PIECE) === WHOLE_PIECE) : op.edges);
 
-/** the station buffers' blueprint flag (map/network.ts flags a station: 2 blueprint) */
-const ST_BLUEPRINT = 2;
-
 /** an edit's track type (`edgesKind`: 1 regular, 2 high speed, 3 tram) as the track model numbers it */
 const KIND_OF_OP = { 1: TRACK_SPECS.regular, 2: TRACK_SPECS.highSpeed, 3: TRACK_SPECS.tram } as const;
 
@@ -32,9 +29,6 @@ function keptLimit(e: TrackEdge, kmh: number): number {
   const top = spec === TRACK_SPECS.streetTram ? TRACK_SPECS.tram.vCapKmh : spec.vCapKmh;
   return kmh <= 0 || kmh >= top ? 0 : Math.max(LIMIT_MIN, kmh);
 }
-
-/** the station flag for a station switched off (network.ts) */
-const ST_OFF = 8;
 
 /** Blueprint stations `ids` of the network, in the buffers' form with their flags changed by `flag` (built: the
  * blueprint flag off; switched off or on). Null where none of them is drawn as blueprint. */

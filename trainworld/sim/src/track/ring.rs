@@ -243,17 +243,25 @@ impl LineData {
 
     /// Take off every stop `keep(run, index, stop)` refuses, an end asked for by its arriving copy. Returns whether any went.
     pub(crate) fn drop_stops(&mut self, net: &Network, keep: impl Fn(usize, usize, &RunStop) -> bool) -> bool {
-        let Some(ring) = ring(&self.circuit) else {
+        let removed = if let Some(ring) = ring(&self.circuit) {
+            let edit = ring.without(self.exact, |i| keep(ring.at[i].0, ring.at[i].1, &ring.stops[i]));
+            *self = self.recut(net, &ring, &edit, None);
+            edit.stops.len() < ring.stops.len()
+        } else {
             let was = self.circuit.clone();
             let keep = |r: usize, i: usize, _: &RunStop| {
                 let (r, i) = was.arrival(r, i);
                 keep(r, i, &was.runs()[r][i])
             };
-            return self.circuit.update_runs(net, |runs| drop_stops_where(runs, self.exact, keep));
+            self.circuit.update_runs(net, |runs| drop_stops_where(runs, self.exact, keep))
         };
-        let edit = ring.without(self.exact, |i| keep(ring.at[i].0, ring.at[i].1, &ring.stops[i]));
-        *self = self.recut(net, &ring, &edit, None);
-        edit.stops.len() < ring.stops.len()
+        if removed && self.circuit.runs().iter().all(Vec::is_empty) {
+            self.circuit = Circuit::default();
+            self.one_way = false;
+            self.only.clear();
+            self.xo_drops.clear();
+        }
+        removed
     }
 
     /// Take the one stop `(run, index)` off an open exact line's ring. False where it has no ring or no such stop.

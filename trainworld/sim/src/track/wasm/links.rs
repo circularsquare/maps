@@ -760,11 +760,6 @@ impl TrackApi {
         flat_rows(self.removal_rows(stations, |a| a.delete_parts(edges, parts, stations)))
     }
 
-    /// `removal_lines` for `delete_track_parts` (removing specific track slots).
-    pub fn track_removal_lines(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Vec<f64> {
-        self.station_track_removal_lines(edges, slots, parts, u32::MAX)
-    }
-
     /// Removal preview report: `[1.0]` when the edit would be refused, else `[0.0]` followed per affected line by
     /// `[line, loses, eff, vias, n, lost_0, ..., lost_{n-1}]`. Runs `delete_station_track` when `slots` is non-empty.
     pub fn removal_report(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], stations: &[u32], at: u32) -> Vec<f64> {
@@ -874,8 +869,8 @@ pub(super) struct RemovalRow {
     pub lost: Vec<u32>,
 }
 
-/// Legacy 4-number-per-row adapter for `removal_parts_lines` and `station_track_removal_lines`.
-pub(super) fn flat_rows(rows: Option<Vec<RemovalRow>>) -> Vec<f64> {
+/// Legacy 4-number-per-row adapter for `removal_parts_lines`.
+fn flat_rows(rows: Option<Vec<RemovalRow>>) -> Vec<f64> {
     rows.map_or_else(Vec::new, |v| v.into_iter().flat_map(|r| [r.line as f64, r.loses as u8 as f64, r.eff as f64, r.vias as f64]).collect())
 }
 
@@ -1210,8 +1205,7 @@ impl TrackApi {
         Ok(targets)
     }
 
-    /// Build `RemoveTarget`s for partial-track removal (`delete_track`, `delete_tracks`, `delete_track_parts`,
-    /// `track_removal_spans`), validating slot bounds, non-duplicate `(edge, slot, part)`, and keeping at least one track.
+    /// Partial-track removal requires valid slots, distinct (edge, slot, part) picks and at least one remaining track.
     pub(super) fn track_remove_targets(&self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Result<Vec<RemoveTarget>, Issue> {
         let net = &self.w.net;
         if edges.is_empty() || slots.is_empty() {
@@ -1456,7 +1450,7 @@ impl TrackApi {
         let start = ops.len();
         ops.extend(edge_edits.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }));
         ops.extend(conn_ops);
-        let narrowed = self.way_conns(&ops[start..]);
+        let narrowed = self.way_conns(&ops[start..], &[]);
         ops.extend(narrowed);
 
         // Bare nodes left with no edges and no staying station go too.
@@ -1495,7 +1489,7 @@ impl TrackApi {
             ops.push(Op::Line { id: l, data: Some(d) });
         }
         if !rail.is_empty() {
-            let mut sketched: Vec<Op> = self.w.sketch(Op::Batch(ops.clone()), false).ok().into_iter().collect();
+            let mut sketched: Vec<Sketch> = self.w.sketch(Op::Batch(ops.clone()), false).ok().into_iter().collect();
             for (l, mut d, running, from) in rail {
                 d = super::lines::line_without(&self.w.net, l, &d, |rs| {
                     st.binary_search(&rs.node).is_err() && st.binary_search(&rs.serves).is_err()

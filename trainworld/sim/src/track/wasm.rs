@@ -26,7 +26,7 @@ use super::save;
 use super::streets::StreetGrid;
 use super::throat::Fit;
 use super::world::join::{line_beside, line_of, vertices_of, Beside};
-use super::world::{auto_trains, ChargeError, EditResult, KeptTrial, Local, Op, TrackWorld};
+use super::world::{auto_trains, ChargeError, EditResult, KeptTrial, Local, Op, Sketch, TrackWorld};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -129,10 +129,10 @@ pub struct TrackApi {
     /// Whether the line just shaped is a bridge over water (`bridged`), and the drawing's pieces that are.
     route_on_bridge: bool,
     route_bridges: Vec<u32>,
-    /// T-656: the last route crossed water and had no room for a bridge's ramps.
-    bridge_refused: bool,
-    /// T-2414: what the refusal names, `BridgeNoRoom` or the end short of room.
-    bridge_short: Issue,
+    /// T-656: the line just shaped crosses water with no room for a bridge's ramps, so other ways are tried.
+    bridge_failed: bool,
+    /// T-8272: why the last route is refused, where it lies too low over water (`low_over_water`).
+    water_refused: Option<Issue>,
     /// T-418: a route from a heading to a free end is one tangent arc (`set_route_tangent`).
     route_tangent: bool,
     /// T-5417: true when the op returned by `route_op_at` is a player-drawn crossover (`crossover_ops`).
@@ -218,6 +218,8 @@ pub struct TrackApi {
     route_arc: Vec<f64>,
     /// The end node of the last route asked about (new or existing).
     route_end: u32,
+    /// Its first and last node, each where the player picked the track it joins there.
+    route_picked: [Option<u32>; 2],
     /// Per rendered segment of the last route/edge preview, authoritative geometry speed km/h.
     preview_speeds: Vec<f32>,
     /// Per rendered segment of the last route/edge/node preview, its track as `Strokes.lane`: 0 single, 255 double (T-3134).
@@ -266,8 +268,6 @@ pub struct TrackApi {
     last_port: u32,
     /// T-3378: the node the last `add_brt_station` added, `u32::MAX` if it was refused.
     last_brt_station: u32,
-    /// T-4080: the kept stop the last `name_keep` or `connect_keep` left (`last_keep`).
-    last_keep: u32,
     /// T-3647: the save level of the game the next `load` opens (`set_load_level`), else this build's.
     load_level: u32,
     load_names: Option<saves::LoadNames>,
@@ -434,8 +434,8 @@ impl TrackApi {
             route_line: None,
             route_on_bridge: false,
             route_bridges: vec![],
-            bridge_refused: false,
-            bridge_short: Issue::BridgeNoRoom,
+            bridge_failed: false,
+            water_refused: None,
             route_tangent: false,
             route_is_crossover: false,
             impact: vec![],
@@ -471,6 +471,7 @@ impl TrackApi {
             ramp_last: true,
             route_arc: vec![],
             route_end: u32::MAX,
+            route_picked: [None; 2],
             preview_speeds: vec![],
             preview_lanes: vec![],
             preview_marks: vec![],
@@ -493,7 +494,6 @@ impl TrackApi {
             link_charge: 0.0,
             last_port: u32::MAX,
             last_brt_station: u32::MAX,
-            last_keep: u32::MAX,
             load_level: save::LEVEL,
             load_names: None,
             mend: Default::default(),

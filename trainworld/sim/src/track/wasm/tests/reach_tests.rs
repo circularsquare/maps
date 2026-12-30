@@ -197,7 +197,7 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
         assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
         d.path.clear();
         d.back.iter_mut().for_each(|b| b.path.clear());
-        s.a.w.sketch(crate::track::world::Op::Line { id: l, data: Some(d) }, false).unwrap();
+        s.a.w.apply_and_derive_trial(crate::track::world::Op::Line { id: l, data: Some(d) }).unwrap();
         let inp = CycleInput::line(&s.a.w.net, l, View::Planned).unwrap();
         let trip = s.a.w.net.propose_cycle(&inp.runs(), &mut Candidates::default()).unwrap().laid;
         assert_eq!(trip.len(), 2, "{len}: {trip:?}");
@@ -269,7 +269,7 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
     assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
     let mut d = a.w.net.line_data(l).unwrap();
     d.circuit.change_stop(0, 1, |s| s.light(0b1111));
-    a.w.sketch(crate::track::world::Op::Line { id: l, data: Some(d) }, false).unwrap();
+    let listed = a.w.sketch(crate::track::world::Op::Line { id: l, data: Some(d) }, false).unwrap();
     let e = edge_under(&a, 2000.0, 0.0);
     let keys = [0, 1].map(|x| a.w.net.edge_recs[e as usize].recs()[x].key);
     let mut laid = crossovers::Laid::default();
@@ -287,6 +287,7 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
 
     // Where the crossovers are built at once, a second try that wins drops the one too many and builds the others too.
     a.unsketch_laid(&mut laid);
+    a.w.unsketch(listed);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let mut laid = crossovers::Laid::default();
     let mut d = a.w.net.line_data(l).unwrap();

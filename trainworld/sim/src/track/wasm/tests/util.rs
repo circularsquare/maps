@@ -108,7 +108,7 @@ pub(crate) fn lay_ramp_at(a: &mut TrackApi, e: u32, s0: f64, s1: f64) {
     let mut d = a.w.net.edge_data(e).unwrap();
     assert_eq!(d.ramps.len(), 1, "piece {e}");
     d.ramps[0] = crate::track::heights::LaidRamp::new(s0, s1, d.ramps[0].to);
-    a.w.sketch(from_old_save(e, d), false).unwrap();
+    a.w.apply_and_derive_trial(from_old_save(e, d)).unwrap();
 }
 
 pub(crate) fn mid_of(a: &TrackApi, e: u32) -> (f64, f64) {
@@ -1153,4 +1153,9 @@ pub(crate) fn hover_is_click(
         used[idx.unwrap()] = true;
     }
     rows
+}
+
+/// The slot of piece `e`'s track running `way`.
+pub(crate) fn slot(a: &TrackApi, e: u32, way: u8) -> u8 {
+    a.w.net.slot_ways(e).iter().position(|&w| w == way).unwrap() as u8
 }

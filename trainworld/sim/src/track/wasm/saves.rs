@@ -259,9 +259,11 @@ impl TrackApi {
         }
         // Derive only (not `settle_net`), so neither moved nor unmoved lines re-route past the step's guard.
         self.w.derive_pending();
-        if !self.undo_worse(&was, &moved).is_empty() {
+        let restored = self.undo_worse(&was, &moved);
+        if !restored.is_empty() {
             self.w.derive_pending();
         }
+        self.mend.relaid.extend(moved.into_iter().filter(|l| !restored.contains(l)));
     }
 
     /// Replace the network with a saved one, without posting loading progress. False if the bytes are not a save.
@@ -361,6 +363,7 @@ impl TrackApi {
                         let view = crate::track::net::View::of_built(self.w.was_built(l));
                         self.write_cycle_runs(l, false, view, &mut plan, &mut None);
                     }
+                    self.w.keep(plan.sketched);
                     if !plan.ops.is_empty() {
                         self.w.settle_net();
                     }
@@ -400,6 +403,9 @@ impl TrackApi {
                 if level <= save::LEGACY_04_LEVEL {
                     self.one_way_old_loops();
                 }
+                if level < save::LIT_LEVEL {
+                    self.relay_old_ends();
+                }
                 if level < save::THROUGH_TRACK_LEVEL {
                     self.move_lines_once(reroute_off_passing_sides);
                 }
@@ -412,7 +418,7 @@ impl TrackApi {
                     self.build_old_returns();
                 }
                 if level < save::LIT_LEVEL {
-                    self.w.net.light_old_ends();
+                    self.w.net.light_old_ends(&self.mend.relaid);
                 }
                 if level < save::END_STATIONS_LEVEL {
                     crate::track::bus::store_end_stations(&mut self.w.net);

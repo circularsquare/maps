@@ -173,7 +173,7 @@ fn t7508_a_blueprint_platform_the_other_way_does_without_stops_no_line() {
     assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[], 1, false), 0, "{}", a.issue_text());
     let [double, single] = [-6.0 * k, 0.0].map(|y| scenes::piece_near(&a, 3000.0, y));
     assert_eq!([double, single].map(|e| a.w.net.edge_tracks[e as usize]), [2, 1], "premise: a double and a single side by side");
-    assert_eq!(a.set_edge_oneway(single, 3), 0, "{}", a.issue_text());
+    assert_eq!(a.set_edges_oneway(&[single], &[3]), 0, "{}", a.issue_text());
     for (x, name) in [(500.0, "P"), (5500.0, "Q")] {
         let e = scenes::piece_near(&a, x, 0.0);
         assert_eq!(a.add_station_as(3, e, x, 0.0, 60, name.into(), scenes::TEMPLATE_SINGLE, 1, x, 0.0), 0, "{}", a.issue_text());
@@ -1489,6 +1489,35 @@ fn t7210_broken_line_reads_no_service_while_owed() {
     assert!(s.a.owes(), "control click leaves service work owed");
     let ctrl = info_row(&s.a, l_ctrl);
     assert_eq!((ctrl[2], ctrl[3], ctrl[4]), (1.0, 1.0, 0.0), "routable line stays running while owed");
+
+    for exact in [false, true] {
+        let scenes::DoubleLine { mut a, line, west, east, main, .. } = scenes::double_line();
+        assert_eq!(a.set_stops(line, &[west, east]), 0, "{}", a.issues());
+        if exact {
+            assert_eq!(a.set_line_exact(line, true), 0, "{}", a.issues());
+        }
+        let entry = a.w.net.line_path(line).iter().copied().find(|&p| crate::track::net::path_edge(p) == main).unwrap();
+        let slot = a.w.net.edge_recs[main as usize].slot_of(crate::track::net::path_key(entry)).unwrap();
+        assert_eq!(a.add_line_via(line, main, slot as u32, 0.75), 0, "{}", a.issues());
+        assert_eq!(a.set_line_one_way(line, true), 0, "{}", a.issues());
+        assert_eq!(info_row(&a, line)[3], 1.0);
+        a.set_answer_first(true);
+        for (stop, left) in [(east, 1), (west, 0)] {
+            assert_eq!(a.toggle_stop(line, stop), 0, "{}", a.issues());
+            assert_eq!(a.line_stops(line).len(), left);
+            assert!(a.owes());
+            let owed = info_row(&a, line);
+            assert_eq!(&owed[2..5], &[0.0; 3], "exact {exact}, {left} stops");
+            assert!(a.settle_owed());
+            assert_eq!(info_row(&a, line), owed);
+            let d = a.w.net.line_data(line).unwrap();
+            assert_eq!((d.circuit.has_vias(), d.one_way), (left == 1, left == 1));
+        }
+        assert_eq!(a.undo(), 0);
+        let restored = a.w.net.line_data(line).unwrap();
+        assert_eq!(restored.stops, [west]);
+        assert!(restored.circuit.has_vias() && restored.one_way);
+    }
 }
 
 /// An exact line's stops as its trains run them: an open line's ring, a loop's laps.

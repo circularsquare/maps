@@ -110,7 +110,7 @@ function BorderRows({ cc, name }: { cc: string; name: string }) {
               <span class="grow place-link" onClick={() => (selection.value = { kind: "country", country: o })}>{other}</span>
               <span class="val border-trips" data-tip={tr("cityInspector.destinationTip", { count: exact(trips), phrase: shownDayPhrase.value, city: name, place: other })}>{tr("inspector.perDay", { value: count(trips) })}</span>
               {sandbox
-                ? <Stepper value={borderText(v)} label={tr("countryView.borderLabel")} onStep={(d) => put(stepBorder(v, own, d))}
+                ? <Stepper quiet value={borderText(v)} label={tr("countryView.borderLabel")} onStep={(d) => put(stepBorder(v, own, d))}
                     type={{ text: Number.isFinite(v) ? String(Number(v.toPrecision(3))) : "", set: (x) => { if (!Number.isFinite(x)) return false; put(Math.min(BORDER_TOP, Math.max(0, x))); return true; }, tip }} />
                 : <span class="val border-mult" data-tip={tip + "\n" + tr("countryView.sandboxOnly")}>{borderText(v)}</span>}
               {sandbox && (set !== undefined

@@ -20,7 +20,7 @@ impl Service {
             return Err("a stop names a station that is not in the list".into());
         }
         let bus_pts: Vec<f32> = net_in.bus_pts.iter().map(|&v| v as f32).collect();
-        Service::build(st_xy, line_off, stops, times, tph, cars, net_in, &bus_pts, (p.station_merge_m, p.bus_merge_m))
+        Service::build(Default::default(), st_xy, line_off, stops, times, tph, cars, net_in, &bus_pts, (p.station_merge_m, p.bus_merge_m))
     }
 }
 

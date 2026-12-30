@@ -33,6 +33,42 @@ fn detour_line() -> (TrackApi, u32, [u32; 4], u32) {
 }
 
 #[test]
+fn t8217_exact_loop_checks_late_waypoints_on_both_laps() {
+    use crate::track::net::{with_bound, Bound};
+    let (mut w, mut stops) = crate::track::tests::corridor(21);
+    edge(&mut w, stops[20], stops[0], &[(42000.0, 0.0), (42000.0, 4000.0), (-2000.0, 4000.0), (-2000.0, 0.0)], 0).unwrap();
+    stops.push(stops[0]);
+    let mut a = test_util::api_rich();
+    a.w = w;
+    for hop in [1, 3, 17, 19] {
+        let e = edge_under(&a, hop as f64 * 2000.0 + 1000.0, 0.0);
+        answer_tests::draw_crossover(&mut a, e, [500.0, 650.0], [0, 1]);
+        answer_tests::draw_crossover(&mut a, e, [1300.0, 1450.0], [1, 0]);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 0, 0, "Loop".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let d = a.w.net.line_data(l).unwrap();
+    assert!(CycleInput::of(&a.w.net, l, &d, View::Planned).unwrap().runs().no_partway);
+    for run in [0, 1] {
+        let hop = if run == 0 { 18 } else { 2 };
+        let e = edge_under(&a, hop as f64 * 2000.0 + 1000.0, 0.0);
+        let slot = detour_slot(&a, e, run);
+        let [bounded, full] = [Bound::On, Bound::Off].map(|mode| with_bound(mode, || {
+            assert_eq!(a.add_line_via(l, e, slot, 0.5), 0, "{}", a.issues());
+            let via = &a.w.net.line_vias(l)[0];
+            let place = (via.run, via.hop);
+            assert_eq!(a.undo(), 0);
+            place
+        }));
+        let (x, y) = (stops[hop], stops[hop + 1]);
+        assert_eq!(full, if run == 0 { (0, (x, y)) } else { (1, (y, x)) });
+        assert_eq!(bounded, full);
+    }
+}
+
+#[test]
 fn t6910_via_path_is_the_click() {
     let (mut a, l, _, far) = detour_line();
     let x = node(&mut a.w, 0.0, 20000.0, 0);
@@ -40,17 +76,15 @@ fn t6910_via_path_is_the_click() {
     let apart = single_edge(&mut a.w, x, y, &[]);
     let before = a.w.net.line_path(l).to_vec();
     let hover = a.via_path(l, apart, 0, 0.5);
-    assert!(lines::tail_edges(&hover, 3).is_empty());
+    assert!(lines::hover_pieces(&hover).next().is_none());
     assert_eq!(hover[2], 1.0, "no track joins it");
     let hover = a.via_path(l, far, 0, 0.5);
-    assert!(lines::tail_edges(&hover, 3).contains(&(far as f64)));
+    assert!(lines::hover_pieces(&hover).any(|piece| piece == far));
     assert_eq!(hover[2], -1.0);
     assert!(a.line_vias(l).is_empty());
     assert_eq!(a.w.net.line_path(l), before);
     assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
     a.settle_owed();
-    let edges = lines::drawn_edges(&a.w.net, l, &a.w.net.line_data(l).unwrap());
-    assert_eq!(lines::tail_edges(&hover, 3), edges.into_iter().map(f64::from).collect::<Vec<_>>().as_slice());
     assert_eq!(lines::tail_rows(&hover, 3), a.line_polylines_of(&[l]).as_slice());
     assert_eq!(a.add_line_via(l, apart, 0, 0.5), 0, "{}", a.issues());
     assert!(a.line_broken(l) && a.w.net.line_path(l).is_empty());

@@ -19,9 +19,9 @@ type QueryHandlers = {
 };
 
 function tailToWorld(data: Float64Array, prefix: number): Float64Array {
-  const tail = pathTail(data, prefix);
-  if (!tail || !tail.rows.length) return data;
-  const rows = tail.rows, p = packed(rows, LINE_STRIDE, LINE_PT_STRIDE);
+  const rows = pathTail(data, prefix);
+  if (!rows) return data;
+  const p = packed(rows, LINE_STRIDE, LINE_PT_STRIDE);
   for (let i = p.pt(0); i + 1 < rows.length; i += LINE_PT_STRIDE) {
     const [x, y] = worldXY(rows[i], rows[i + 1]);
     rows[i] = x;
@@ -89,6 +89,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   fasterLines: (a, q) => new Float64Array(a.faster_lines(trainTypeCode(q.from), trainTypeCode(q.to))),
   lineTypesCars: (a, q) => new Float64Array(a.line_types_cars(new Uint32Array(q.lines), trainTypeCode(q.type))),
   lineDaily: (a, q) => a.line_daily_deps(q.line, !!q.weekend),
+  movedFleet: (a, q) => a.moved_daily_fleet(q.line, q.run, q.fromSec, q.toSec, q.weekend),
   trainRoom: (a, q) => a.train_room(q.line, q.run, q.dep),
   lineMarks: (a, q) => a.line_marks(q.line),
   lineStopPicks: (a, q) => a.line_stop_picks(q.line),

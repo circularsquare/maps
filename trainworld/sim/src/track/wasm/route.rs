@@ -94,7 +94,7 @@ impl TrackApi {
             let last = std::mem::replace(&mut self.ramp_last, true);
             let refused = match &r {
                 _ if !self.route_levels || last && bridges.is_empty() => None,
-                Ok((op, ..)) => self.w.sketch(op.clone(), true).map(|inv| self.w.unsketch(inv)).err(),
+                Ok((op, ..)) => self.refused_for(op),
                 Err(_) => Some(vec![]),
             };
             let Some(issues) = refused else { return r };
@@ -124,6 +124,14 @@ impl TrackApi {
     fn route_op_long(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool, len: u16) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         self.route_ramp_m = len;
         geom::with_ramps(Ramps::of(len, self.route_kind_of(tracks)), || self.route_op_at(ends, pis, tracks, flying))
+    }
+
+    /// What refuses the route just made, laid by `op`: water it lies too low over, else the checks.
+    pub(super) fn refused_for(&mut self, op: &Op) -> Option<Vec<Issue>> {
+        match &self.water_refused {
+            Some(i) => Some(vec![i.clone()]),
+            None => self.w.sketch(op.clone(), true).map(|inv| self.w.unsketch(inv)).err(),
+        }
     }
 
     fn release_route(&mut self, r: &Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue>) {
@@ -175,7 +183,7 @@ impl TrackApi {
         let beside = self.route_beside;
         let first = self.route_op_plain(ends, pis, tracks);
         let viable = |s: &mut Self, r: &Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue>| match r {
-            Ok((op, ..)) => s.w.sketch(op.clone(), true).map(|inv| s.w.unsketch(inv)).is_ok(),
+            Ok((op, ..)) => s.refused_for(op).is_none(),
             Err(_) => false,
         };
         // T-3713: a route that must turn back on itself to meet a bare end (the player let go on the track
@@ -687,18 +695,19 @@ impl TrackApi {
     fn crossover_ops(&mut self, segs: Vec<super::crossovers::ChainSeg>, ends: [super::crossovers::XoEnd; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         let plan = self.plan_manual_crossover(&super::crossovers::ManualCrossoverReq { segs, ends, way: 0, fit: Fit::Normal }, false)?;
         self.route_is_crossover = true;
-        Ok(self.drawn_single(plan))
+        Ok(self.drawn_single(plan, [None; 2]))
     }
 
     /// Set the route tool's state from a crossover or merge as planned.
-    fn drawn_single(&mut self, plan: super::crossovers::PlannedCrossover) -> (Op, Vec<Pi>, Vec<u32>, Vec<u32>) {
+    fn drawn_single(&mut self, plan: super::crossovers::PlannedCrossover, picks: [Option<TrackPick>; 2]) -> (Op, Vec<Pi>, Vec<u32>, Vec<u32>) {
         self.route_pieces = vec![plan.single];
         self.route_junctions = plan.ends.to_vec();
         self.route_end = plan.ends[1].0;
+        self.route_picked = [0, 1].map(|k| picks[k].map(|_| plan.ends[k].0));
         self.route_arc.clear();
         (self.route_line, self.route_express) = (None, None);
         self.route_bridges.clear();
-        self.bridge_refused = false;
+        self.water_refused = None;
         (Op::Batch(plan.ops), plan.verts, plan.nodes, plan.edges)
     }
 
@@ -849,7 +858,7 @@ impl TrackApi {
                     if (offs[1] - offs[0]).abs() <= 0.5 {
                         continue;
                     }
-                    return Some(self.merge_ops(req, offs, tail_k));
+                    return Some(self.merge_ops(req, offs, tail_k, picks));
                 }
             }
         }
@@ -857,7 +866,7 @@ impl TrackApi {
     }
 
     /// Lay the merge `drawn_tail_merge` found, its end `tail_k` on the single track, and populate route-tool state.
-    fn merge_ops(&mut self, mut req: super::crossovers::ManualCrossoverReq, offs: [f64; 2], tail_k: usize) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+    fn merge_ops(&mut self, mut req: super::crossovers::ManualCrossoverReq, offs: [f64; 2], tail_k: usize, picks: [Option<TrackPick>; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         use super::crossovers::{xo_room, XoCut, XoEnd};
         let net = &self.w.net;
         xo_room(net, &req.segs, offs, req.segs.iter().map(|s| s.s1 - s.s0).sum())?;
@@ -874,7 +883,7 @@ impl TrackApi {
         let plan = self.lay_along(&req, snapped, &spans, offs, false, XoCut::Merge)?;
         self.route_tracks = 1;
         self.preview_dots.clear();
-        Ok(self.drawn_single(plan))
+        Ok(self.drawn_single(plan, picks))
     }
 
     fn route_op_ramped(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
@@ -889,12 +898,9 @@ impl TrackApi {
                 }
                 self.route_levels = true;
                 if let Ok((op, _, nn, ne)) = &r {
-                    if !self.ramp_failed {
-                        if let Ok(inv) = self.w.sketch(op.clone(), true) {
-                            self.w.unsketch(inv);
-                            self.ramp_try = Ramp::Flat;
-                            return r;
-                        }
+                    if !self.ramp_failed && self.refused_for(op).is_none() {
+                        self.ramp_try = Ramp::Flat;
+                        return r;
                     }
                     let (nn, ne) = (nn.clone(), ne.clone());
                     self.release(&nn, &ne);
@@ -959,8 +965,7 @@ impl TrackApi {
         self.route_arc.clear();
         self.route_line = None;
         self.route_bridges.clear();
-        self.bridge_refused = false;
-        self.bridge_short = Issue::BridgeNoRoom;
+        (self.bridge_failed, self.water_refused) = (false, None);
         let drawn = tracks;
         let tracks = [(&ra, pick0), (&rb, pick1)]
             .into_iter()
@@ -1015,6 +1020,7 @@ impl TrackApi {
             }
         }
         self.route_end = rb.node;
+        self.route_picked = [pick0.map(|_| ra.node), pick1.map(|_| rb.node)];
         let shifted = [&ra, &rb].map(|r| Self::shifted_orig(&self.w.net, r));
         let count = if quad { 2 } else { tracks };
         let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
@@ -1058,7 +1064,7 @@ impl TrackApi {
         // T-2414, T-8158, T-8159: no room for a full ramp between a dead end of blueprint track and
         // the water: try lifting that end (only if the lifted piece passes checks), else shorten the
         // drawn ramp down to the kind's floor, else lift with the drawn ramp down to the floor.
-        if self.bridge_refused && can_raise {
+        if self.bridge_failed && can_raise {
             let mut raise = [None, None];
             for (k, node) in [(0, ra.node), (1, rb.node)] {
                 if existing[k] {
@@ -1077,7 +1083,7 @@ impl TrackApi {
                     let mut up = verts.clone();
                     let last = up.len() - 1;
                     for (k, i) in [(0, 0), (1, last)] { if which[k] { up[i].level = up[i].level.up(1); } }
-                    (api.bridge_refused, api.ramp_found, api.ramp_failed) = (false, false, false);
+                    (api.bridge_failed, api.ramp_found, api.ramp_failed) = (false, false, false);
                     if let Some(b) = api.ramped(&up, lift, on, full) {
                         for (k, r) in [(0, &mut *ra), (1, &mut *rb)] {
                             if let (true, Some(o)) = (which[k], &raise[k]) {
@@ -1094,22 +1100,22 @@ impl TrackApi {
             if try_lifts(self, true, &mut ra, &mut rb, &mut ops, &mut verts, &mut line) {
                 lifted = true;
             } else {
-                (self.bridge_refused, self.ramp_found, self.ramp_failed) = (false, false, false);
+                (self.bridge_failed, self.ramp_found, self.ramp_failed) = (false, false, false);
                 let floor_line = self.shaped(&verts, lift, on, false);
-                if !self.bridge_refused {
+                if !self.bridge_failed {
                     line = floor_line;
                 } else if try_lifts(self, false, &mut ra, &mut rb, &mut ops, &mut verts, &mut line) {
                     lifted = true;
                 } else {
-                    self.bridge_refused = true;
+                    self.bridge_failed = true;
                     (self.ramp_found, self.ramp_failed) = before;
                 }
             }
         }
         let on_bridge = self.route_on_bridge;
-        if self.bridge_refused {
-            self.bridge_short = self.short_end(&verts, [&ra, &rb], lift, at_station);
-        }
+        self.water_refused = self.low_over_water(&line, lift).map(|s| {
+            if self.bridge_failed { self.short_end(&verts, [&ra, &rb], lift, at_station) } else { Issue::GroundOverWater { edge: u32::MAX, s } }
+        });
         lift_end(&mut ops, &mut ra, line.from);
         lift_end(&mut ops, &mut rb, line.to());
         // T-3027: a route whose ramps a shorter length might fit (`route_op`)
@@ -1161,6 +1167,9 @@ impl TrackApi {
             // with the drawn pair stays up only where that one does
             let ex_lift = [lift[0] && beside_a.is_none(), lift[1] && beside_b.is_none()];
             let ex = self.shaped(&ex, ex_lift, on, false);
+            if self.water_refused.is_none() && self.low_over_water(&ex, ex_lift).is_some() {
+                self.water_refused = Some(Issue::BridgeNoRoom);
+            }
             let on_bridge = self.route_on_bridge;
             let ex_ends = [ex.from, ex.to()];
             for (k, own, r) in [(0, own_a, &ra), (1, own_b, &rb)] {

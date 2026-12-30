@@ -86,12 +86,6 @@ impl TrackApi {
     pub fn has_riders(&self) -> bool {
         self.boarding.has_riders()
     }
-    /// The hour at `epoch` of the boarding account, lined up with `trips(epoch)`
-    /// (`Boarding::hour` has the layout). Brings the account up to date first.
-    pub fn boarding_hour(&mut self, epoch: f64) -> Vec<f32> {
-        let (trips, vers) = self.trip_memo.get_mut().hour_with_versions(&self.w.net, &self.w.svc, epoch);
-        self.boarding.hour_with(&self.w.net, &self.w.svc, epoch, trips, vers)
-    }
     /// T-4456: `boarding_hour_kept` in one walk with nothing kept per line, for `?patch=check`.
     pub fn boarding_hour_whole(&self, epoch: f64) -> Vec<f32> {
         let (t0, t1) = hour_window(epoch);
@@ -102,7 +96,7 @@ impl TrackApi {
     pub fn boarding_step(&mut self, max_lines: u32) -> bool {
         self.boarding.ensure_some(&self.w.net, &self.w.svc, max_lines as usize)
     }
-    /// T-4240: `boarding_hour`, bringing up to date only the accounts of lines whose service changed (an edit's,
+    /// The boarding hour lined up with `trips(epoch)`, updating only accounts of lines whose service changed (an edit's,
     /// `Boarding::hour_kept`): a line out of date for new riders alone gives its last loads until `boarding_step`
     /// reaches it, so an edit's trips never wait for every line's account after new riders.
     pub fn boarding_hour_kept(&mut self, epoch: f64) -> Vec<f32> {

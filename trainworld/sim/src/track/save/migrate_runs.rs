@@ -1,8 +1,9 @@
 //! T-5416 / T-5677: load-time migration of pre-level-72 saves from `load_table` into `line_runs`, before `keep_backs`.
 
 use crate::track::circuit::{find_hop, laps_with, passed_before, Circuit, Entry, Ground};
-use crate::track::net::{run_stop_nodes, EXACT_ONLY, LineData, LoopKind, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules};
-use crate::track::runs::{has_unserved, serve_unserved, stops_at, stops_closed, Stand};
+use crate::track::compile::TrackId;
+use crate::track::net::{run_stop_nodes, EndWhy, EXACT_ONLY, LineData, LoopKind, Network, PathEntry, Pin, RoutedBack, RunStop, Runs, SavedStops, StopRules, View};
+use crate::track::runs::{has_unserved, run_after, serve_unserved, stops_at, stops_closed, Stand};
 use crate::track::vias::TrackSpot;
 
 /// A waypoint as a save has it (`LRW1`, `LRW2`): after row `row` of the `rows` its run lists there (`SavedStops::listed`),
@@ -21,8 +22,10 @@ pub struct SavedVia {
 impl Network {
     /// Give the ends of lines from saves below `LIT_LEVEL` the platforms their trains used: an end open to any platform,
     /// and on a normal line each at a Terminal the player set no platform at, used its own and the one paired with it where
-    /// trains had a way there. A line without a route has all of the station's until it runs again.
-    pub(crate) fn light_old_ends(&mut self) {
+    /// trains had a way there. A line without a route has all of the station's until it runs again. One of `relaid`, laid
+    /// again or moved on opening, can end on another platform than its trains used: where they have no way to the one paired
+    /// with it, it gets the nearest one they have.
+    pub(crate) fn light_old_ends(&mut self, relaid: &std::collections::BTreeSet<u32>) {
         self.ends_old = false;
         for l in 0..self.line_count() as u32 {
             let i = l as usize;
@@ -57,11 +60,31 @@ impl Network {
             for (r, k) in ends {
                 // (one that only waits for construction keeps its list)
                 if used[r].station.is_none() || used[r].why.is_some() {
-                    self.line_circuit[i].change_stop(r, k, |s| s.lit = 0);
+                    let cut_off = matches!(used[r].why, Some(EndWhy::MissingCrossover | EndWhy::NoRoom));
+                    let near = if cut_off && relaid.contains(&l) { self.nearest_open(l, r) } else { None };
+                    self.line_circuit[i].change_stop(r, k, |s| {
+                        s.lit = 0;
+                        s.light(near.unwrap_or(0));
+                    });
                 }
             }
         }
         self.refresh_line_views();
+    }
+
+    /// The platform nearest the one run `r` of line `l` ends on that its trains can get in and out of too, as its bit.
+    fn nearest_open(&self, l: u32, r: usize) -> Option<u16> {
+        let runs = [self.line_path(l).to_vec(), self.back_path(l).unwrap_or_default()];
+        let out = run_after(self.line_loop(l) != LoopKind::None, r);
+        let at = self.end_stand(*runs[r].last()?)?;
+        let slot = |t: TrackId| self.edge_recs[at.edge as usize].slot_of(self.track(t).key).map(usize::from);
+        let mut tracks: Vec<TrackId> = self.piece_tracks(at.edge)
+            .filter(|&t| slot(t).is_some_and(|s| s != at.slot && self.slot_has_platform(at.station, at.edge, s, true)))
+            .collect();
+        tracks.sort_by_key(|&t| slot(t).map(|s| s.abs_diff(at.slot)));
+        let ways = self.turn_ways(at.station, &tracks, [&runs[r], &runs[out]], View::AsBuilt);
+        let open = tracks.iter().zip(ways).find(|(_, w)| w.iter().all(Option::is_some))?.0;
+        Some(1 << self.arrive_place(at.station, at.side, *open)?)
     }
 
     /// The hop of its run's own stops that `v` of `d` is in: of those its row spans, the one it lies nearest to (more than

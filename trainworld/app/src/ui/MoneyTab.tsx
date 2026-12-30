@@ -173,7 +173,7 @@ export function FareScaleRow({ f, place }: { f: Fares; place: string }) {
   return (
     <li>
       <span class="fr-what">{t("moneyTab.countryFares", { name })}</span>
-      <Stepper value={text(m.shown)} wide label={t("moneyTab.fareScale")} onStep={(d) => set(stepMultiple(m.shown, d))}
+      <Stepper quiet value={text(m.shown)} wide label={t("moneyTab.fareScale")} onStep={(d) => set(stepMultiple(m.shown, d))}
         type={{ text: m.shown.toFixed(2), set, tip: t("moneyTab.countryFaresTip", { name, ref: tCountry(m.ref) }) }} />
       <span class="group">
         {!f.byCity && <button class="btn icon" aria-label={t("moneyTab.makeRef")} data-tip={`${t("moneyTab.makeRef")}\n${t("moneyTab.makeRefSame")}`} onClick={() => void setFareRef(place)}><Icon.anchor /></button>}
@@ -183,35 +183,15 @@ export function FareScaleRow({ f, place }: { f: Fares; place: string }) {
   );
 }
 
-/** T-1626: the fare multiplier on high-speed lines: a stepper by 0.05, typed on a click, and a
- * button back to the default once the player has set another. */
-export function RailFareRow({ kind, fares }: { kind: RailFare; fares: Parameters<typeof railFare>[1] }) {
-  const mul = railFare(kind, fares), usual = RAIL_FARES[kind], own = mul !== usual;
-  const set = (v: number) => void setRailFare(kind, tidyHsr(v));
+function FareMulRow({ label, fare, tip, mul, usual, onChange }: {
+  label: string; fare: string; tip: string; mul: number; usual: number; onChange: (v: number) => void;
+}) {
+  const set = (v: number) => onChange(tidyHsr(v));
   const text = (v: number) => `${fix2(v)}x`;
-  return (
-    <li>
-      <span class="fr-what" data-tip={t(kind === "hsr" ? "moneyTab.hsrTip" : "moneyTab.maglevTip")}>{t(kind === "hsr" ? "moneyTab.hsr" : "moneyTab.maglev")}</span>
-      <Stepper value={text(mul)} wide label={t(kind === "hsr" ? "moneyTab.hsrFare" : "moneyTab.maglevFare")} onStep={(d) => set(Math.round(mul * 100) / 100 + d * 0.05)}
-        type={{ text: mul.toFixed(2), set, tip: t(kind === "hsr" ? "moneyTab.hsrTip" : "moneyTab.maglevTip") }} />
-      {own
-        ? <button class="btn icon" aria-label={t("moneyTab.backToUsual")} data-tip={t("moneyTab.backTo", { value: text(usual) })} onClick={() => set(usual)}><Icon.undo /></button>
-        : <span />}
-    </li>
-  );
-}
-
-/** T-3028: the fare multiplier on bus lines, as the ferry one; T-3915: on BRT lines with `brt`. */
-export function BusFareRow({ mul, brt = false }: { mul: number; brt?: boolean }) {
-  const set = (v: number) => void setFareBus(tidyHsr(v), brt);
-  const text = (v: number) => `${fix2(v)}x`;
-  const usual = brt ? BRT_FARE : BUS_FARE;
-  const [label, fare, tip] = brt ? [t("busInspector.brt"), t("moneyTab.brtFare"), t("moneyTab.brtFareTip")]
-    : [t("moneyTab.busFareRow"), t("moneyTab.busFare"), t("moneyTab.busFareTip")];
   return (
     <li>
       <span class="fr-what" data-tip={tip}>{label}</span>
-      <Stepper value={text(mul)} wide label={fare} onStep={(d) => set(Math.round(mul * 100) / 100 + d * 0.05)}
+      <Stepper quiet value={text(mul)} wide label={fare} onStep={(d) => set(Math.round(mul * 100) / 100 + d * 0.05)}
         type={{ text: mul.toFixed(2), set, tip }} />
       {mul !== usual
         ? <button class="btn icon" aria-label={t("moneyTab.backToUsual")} data-tip={t("moneyTab.backTo", { value: text(usual) })} onClick={() => set(usual)}><Icon.undo /></button>
@@ -219,6 +199,26 @@ export function BusFareRow({ mul, brt = false }: { mul: number; brt?: boolean })
     </li>
   );
 }
+
+export function RailFareRow({ kind, fares }: { kind: RailFare; fares: Parameters<typeof railFare>[1] }) {
+  const [label, fare, tip] = kind === "hsr" ? [t("moneyTab.hsr"), t("moneyTab.hsrFare"), t("moneyTab.hsrTip")]
+    : [t("moneyTab.maglev"), t("moneyTab.maglevFare"), t("moneyTab.maglevTip")];
+  return <FareMulRow label={label} fare={fare} tip={tip} mul={railFare(kind, fares)} usual={RAIL_FARES[kind]} onChange={(v) => void setRailFare(kind, v)} />;
+}
+
+export function BusFareRow({ mul, brt = false }: { mul: number; brt?: boolean }) {
+  const [label, fare, tip] = brt ? [t("busInspector.brt"), t("moneyTab.brtFare"), t("moneyTab.brtFareTip")]
+    : [t("moneyTab.busFareRow"), t("moneyTab.busFare"), t("moneyTab.busFareTip")];
+  return <FareMulRow label={label} fare={fare} tip={tip} mul={mul} usual={brt ? BRT_FARE : BUS_FARE} onChange={(v) => void setFareBus(v, brt)} />;
+}
+
+export function FerryFareRow({ mul, boat = MEDIUM }: { mul: number; boat?: Boat }) {
+  const [label, fare, tip] = boat === 0 ? [t("moneyTab.ferrySmall"), t("moneyTab.ferrySmallFare"), t("moneyTab.ferrySmallTip")]
+    : boat === 2 ? [t("moneyTab.ferryLarge"), t("moneyTab.ferryLargeFare"), t("moneyTab.ferryLargeTip")]
+    : [t("moneyTab.ferry"), t("moneyTab.ferryFare"), t("moneyTab.ferryTip")];
+  return <FareMulRow label={label} fare={fare} tip={tip} mul={mul} usual={FERRY_FARES[boat]} onChange={(v) => void setFareFerry(v, boat)} />;
+}
+
 /** T-3915: which kinds of line run, for the fare rows: high speed, plain bus, BRT, and the boat sizes Small to
  * Large; each kind's row shows only while one of its lines exists. */
 export function fareKindsInUse(w: NonNullable<typeof world.value>) {
@@ -233,27 +233,6 @@ export function fareKindsInUse(w: NonNullable<typeof world.value>) {
     else if (st.bus) (st.bus.brt ? (brt = true) : (bus = true));
   }
   return { fast, maglev, bus, brt, boats: ([0, 1, 2] as const).filter((b) => boats.has(b)) };
-}
-
-/** T-2194: the fare multiplier on ferry lines, as the high-speed one (notes/T-2177.md 3.7); T-3892: one per boat
- * size, each with its own default. */
-export function FerryFareRow({ mul, boat = MEDIUM }: { mul: number; boat?: Boat }) {
-  const set = (v: number) => void setFareFerry(tidyHsr(v), boat);
-  const text = (v: number) => `${fix2(v)}x`;
-  const usual = FERRY_FARES[boat];
-  const [label, fare, tip] = boat === 0 ? [t("moneyTab.ferrySmall"), t("moneyTab.ferrySmallFare"), t("moneyTab.ferrySmallTip")]
-    : boat === 2 ? [t("moneyTab.ferryLarge"), t("moneyTab.ferryLargeFare"), t("moneyTab.ferryLargeTip")]
-    : [t("moneyTab.ferry"), t("moneyTab.ferryFare"), t("moneyTab.ferryTip")];
-  return (
-    <li>
-      <span class="fr-what" data-tip={tip}>{label}</span>
-      <Stepper value={text(mul)} wide label={fare} onStep={(d) => set(Math.round(mul * 100) / 100 + d * 0.05)}
-        type={{ text: mul.toFixed(2), set, tip }} />
-      {mul !== usual
-        ? <button class="btn icon" aria-label={t("moneyTab.backToUsual")} data-tip={t("moneyTab.backTo", { value: text(usual) })} onClick={() => set(usual)}><Icon.undo /></button>
-        : <span />}
-    </li>
-  );
 }
 const fleetHeld = (m: MoneyState, f: Fleet): boolean => { const k = fleetStock(m, f); return k.owned > 0 || k.needed > 0; };
 /** T-3892: the boat sizes with boats owned or needed, Small to Large. */
@@ -346,7 +325,7 @@ export function TransferFareRow({ fare, base, scale }: { fare: number; base: num
     <li>
       <span class="fr-what">{t("moneyTab.transferFare")}</span>
       {/* T-2798: in the shown currency, stepped from the figure shown, back to US$ for the game */}
-      <Stepper value={price(shown)} wide label={t("moneyTab.transferFareLabel")} onStep={(d) => set(fromShown(roundTo(toShown(shown), currencySpec().grain) + d * currencySpec().fareStep))}
+      <Stepper quiet value={price(shown)} wide label={t("moneyTab.transferFareLabel")} onStep={(d) => set(fromShown(roundTo(toShown(shown), currencySpec().grain) + d * currencySpec().fareStep))}
         type={{ text: priceTyped(shown), set: (v) => set(fromShown(v)), tip: t("moneyTab.transferTip") }} />
       <span />
     </li>

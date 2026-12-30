@@ -60,8 +60,8 @@ pub(super) fn split_world(right_hand: bool, rail: u8) -> (TrackApi, u32, u32, u3
         let ow = net.edge_way(o);
         let want_east = !east(net, o, ow);
         let w = if east(net, legs[k], 1) == want_east { 1 } else { 2 };
-        assert_eq!(a.set_edge_oneway(legs[k], w), 0, "{}", a.issues());
-        assert_eq!(a.set_edge_oneway(o, ow), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[legs[k]], &[w]), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[o], &[ow]), 0, "{}", a.issues());
         let net = &a.w.net;
         let ways: Vec<u8> = legs.iter().map(|&e| net.edge_way(e)).collect();
         assert!(ways.iter().all(|&w| w != 0) && east(net, legs[0], ways[0]) != east(net, legs[1], ways[1]), "right hand {right_hand}: legs run one way each, {ways:?}");

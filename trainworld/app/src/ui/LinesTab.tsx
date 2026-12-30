@@ -14,7 +14,7 @@ import { COUNT_MS, countingRiders, openings } from "../game/openingDay";
 import { createLine } from "../game/lineActions";
 import { boatsText, busesText, count, money } from "../game/format";
 import type { Demand, LineInput, LineStats, LineStatus, StationInput } from "../game/types";
-import { lineSort, selection, uiScale } from "../game/ui";
+import { lineSort, selection, uiScale, playerPick } from "../game/ui";
 import { busStopsById, edit, renameLine, stationsById } from "../game/world";
 import { closedGroups, directGroup, groupName, groupTree, lineGroups, setAllGroups, toggleGroup } from "../game/lineGroups";
 import "../game/groupsClosed";
@@ -746,7 +746,7 @@ export function LinesTab() {
   }
   function pick(id: string) {
     if (dragged.current) return;
-    selection.value = id.startsWith("g:") ? { kind: "group", group: Number(id.slice(2)) } : { kind: "line", line: id };
+    playerPick(id.startsWith("g:") ? { kind: "group", group: Number(id.slice(2)) } : { kind: "line", line: id });
   }
   // T-3420: the lines hidden on the map, and whether the rows show their eyes
   const hid = hiddenLines.value, eyes = visToggles.value;
@@ -775,7 +775,7 @@ export function LinesTab() {
     const on = !isOpen && sel?.kind === "group" && sel.group === it.g;
     return (
       <li key={drop} class={"group-row" + (on ? " on" : "") + dp.cls + (it.ls.every((l) => hid.has(l.id)) ? " hidden-line" : "") + (marks.get(drop) ?? "") + (drag?.on && drag.id === drop ? " dragged" : "")} style={dp.style} data-drop={drop} onPointerDown={(e) => pointerDown(e, drop)}
-        onClick={() => { if (!dragged.current) selection.value = { kind: "group", group: it.g }; }} onDblClick={() => locateLine(it.ls.flatMap((l) => l.stops))}>
+        onClick={() => { if (!dragged.current) playerPick({ kind: "group", group: it.g }); }} onDblClick={() => locateLine(it.ls.flatMap((l) => l.stops))}>
         {eyes && <VisToggle ids={it.ls.map((l) => l.id)} group />}
         <button class={"btn icon mini chevron" + (isOpen ? " open" : "")} data-tip={isOpen ? t("linesTab.closeGroupTip") : t("linesTab.openGroupTip")} aria-label={isOpen ? t("linesTab.closeGroup") : t("linesTab.openGroup")}
           aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); if (e.detail < 2) toggleGroup(it.g); }}

@@ -727,7 +727,7 @@ mod drawn_tests {
             let off = (laid.0 - net.node_x[j as usize]).hypot(laid.1 - net.node_y[j as usize]) / net.k_at(laid.1);
             assert!((off - 2.0).abs() < 1e-3, "drawn on a track of the main: {off} m off its node");
             for way in [1u8, 2] {
-                assert_eq!(a.set_edge_oneway(s, way), 0, "{}", a.issues());
+                assert_eq!(a.set_edges_oneway(&[s], &[way]), 0, "{}", a.issues());
                 assert_eq!(at_j(&a), laid,"right_hand {right_hand} way {way}: the leg stays where it was laid");
             }
         }

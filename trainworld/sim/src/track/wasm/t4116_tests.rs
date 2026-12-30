@@ -14,7 +14,7 @@ fn a_one_way_loops_return_run_reads_nothing() {
     a.w = w;
     let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
     assert!(!a.run_samples(l, 1, 50.0, 0.25, 0, usize::MAX).is_empty(), "two ways round: a return run to draw");
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
     assert!(a.line_one_way(l));
     assert!(!a.run_samples(l, 0, 50.0, 0.25, 0, usize::MAX).is_empty());

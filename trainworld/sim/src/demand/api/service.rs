@@ -2,7 +2,7 @@
 //! carried over to the demand stations, and which periods a new snapshot leaves as they were.
 
 use super::*;
-use crate::demand::network::LineKind;
+use crate::demand::network::{LineKind, Plane};
 
 /// One demand station for snapshot stations within `merge_m` of each other (single linkage), or
 /// sharing a non-zero island platform id (`islands`, T-5166: long overhanging islands whose centres
@@ -12,7 +12,7 @@ use crate::demand::network::LineKind;
 /// without a walk. Two stations next to each other on one line are never merged, nor two the player
 /// separated (`apart`, snapshot station pairs, flat; T-4048), even through a third near both.
 /// Returns the merged positions (means) and the map snapshot station -> demand station.
-pub(crate) fn merge_stations(st_xy: &[f32], line_off: &[u32], stops: &[u32], merge_m: f32, apart: &[u32], back: &[u32], islands: &[u32]) -> (Vec<f32>, Vec<f32>, Vec<u32>) {
+pub(crate) fn merge_stations(plane: Plane, st_xy: &[f32], line_off: &[u32], stops: &[u32], merge_m: f32, apart: &[u32], back: &[u32], islands: &[u32]) -> (Vec<f32>, Vec<f32>, Vec<u32>) {
     let n = st_xy.len() / 2;
     let mut parent: Vec<usize> = (0..n).collect();
     fn find(p: &mut [usize], mut i: usize) -> usize {
@@ -52,7 +52,6 @@ pub(crate) fn merge_stations(st_xy: &[f32], line_off: &[u32], stops: &[u32], mer
             parent[a.max(b)] = a.min(b);
         };
         if merge_m > 0.0 {
-            // a grid of merge_m cells: candidates are in the 3 x 3 block around a station
             let mut cells: std::collections::HashMap<(i32, i32), Vec<usize>> = std::collections::HashMap::new();
             let key = |i: usize| ((st_xy[2 * i] / merge_m).floor() as i32, (st_xy[2 * i + 1] / merge_m).floor() as i32);
             for i in 0..n {
@@ -60,15 +59,17 @@ pub(crate) fn merge_stations(st_xy: &[f32], line_off: &[u32], stops: &[u32], mer
             }
             let m2 = merge_m * merge_m;
             for i in 0..n {
-                let (cx, cy) = key(i);
-                for dx in -1..=1 {
+                let (_, cy) = key(i);
+                let a = (st_xy[2 * i], st_xy[2 * i + 1]);
+                for cx in plane.columns(a.0, a.1, 0., merge_m) {
                     for dy in -1..=1 {
-                        let Some(js) = cells.get(&(cx + dx, cy + dy)) else { continue };
+                        let Some(js) = cells.get(&(cx, cy + dy)) else { continue };
                         for &j in js {
                             if j <= i || adjacent.contains(&(i as u32, j as u32)) {
                                 continue;
                             }
-                            let d2 = (st_xy[2 * i] - st_xy[2 * j]).powi(2) + (st_xy[2 * i + 1] - st_xy[2 * j + 1]).powi(2);
+                            let (dx, dy) = plane.step(a, (st_xy[2 * j], st_xy[2 * j + 1]));
+                            let d2 = dx.powi(2) + dy.powi(2);
                             if d2 <= m2 {
                                 try_merge(&mut parent, &mut foes, i, j);
                             }
@@ -119,7 +120,7 @@ pub(crate) fn merge_stations(st_xy: &[f32], line_off: &[u32], stops: &[u32], mer
         }
         let k = id[r] as usize;
         map[i] = k as u32;
-        sx[k] += st_xy[2 * i];
+        plane.add_x(&mut sx[k], cnt[k], st_xy[2 * i]);
         sy[k] += st_xy[2 * i + 1];
         cnt[k] += 1.0;
     }
@@ -215,6 +216,7 @@ pub(crate) fn demand_catches(st_map: &[u32], n: usize, stops: &[u32], catch_n: &
 
 /// The network as the snapshot packs it (`set_network`).
 pub(crate) struct Service {
+    pub(crate) plane: Plane,
     /// Demand stations: the snapshot's stations, those within `Params::station_merge_m` of each
     /// other merged into one (`st_map`: snapshot station -> demand station).
     pub(crate) st_x: Vec<f32>,
@@ -373,13 +375,13 @@ impl Service {
     /// stations within `merge.0` one place, a line's runs of bus places within `merge.1` one station (T-4094,
     /// `busmerge`; its stops weighed equally until `Fold::weigh`).
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn build(st_xy: &[f32], line_off: Vec<u32>, stops: &[u32], times: Vec<f32>, tph: Vec<[f32; PERIODS]>, cars: &[f32], net: &NetIn, bus_pts: &[f32], merge: (f32, f32)) -> Result<Service, String> {
+    pub(crate) fn build(plane: Plane, st_xy: &[f32], line_off: Vec<u32>, stops: &[u32], times: Vec<f32>, tph: Vec<[f32; PERIODS]>, cars: &[f32], net: &NetIn, bus_pts: &[f32], merge: (f32, f32)) -> Result<Service, String> {
         let kind = net.check(st_xy.len() / 2, &line_off)?;
         // every field by name, so a new one doesn't compile until it is read
         let NetIn { complex, ups, passages, apart, bus_n, bus_pts: _, kind: _, street, back, on, span, gaps, islands } = net;
         let nl = line_off.len() - 1;
         let nstops = stops.len();
-        let (px, py, places) = merge_stations(st_xy, &line_off, stops, merge.0, apart, back, islands);
+        let (px, py, places) = merge_stations(plane, st_xy, &line_off, stops, merge.0, apart, back, islands);
         let ok = if merge.1 > 0.0 && !bus_n.is_empty() {
             let n = px.len();
             let (_, bus) = demand_catches(&places, n, stops, bus_n, bus_pts);
@@ -391,7 +393,7 @@ impl Service {
             vec![]
         };
         let on = runs_on_for(on, nl);
-        let real = busmerge::Real { st_xy, off: &line_off, stops, times: &times, st_map: &places, px: &px, py: &py, place_ok: &ok, on: &on };
+        let real = busmerge::Real { plane, st_xy, off: &line_off, stops, times: &times, st_map: &places, px: &px, py: &py, place_ok: &ok, on: &on };
         let busmerge::Layout { st_x, st_y, st_map, line_off: d_off, stops: d_stops, times: d_times, stop_xy, fold } = busmerge::layout(&real, merge.1);
         let n = st_x.len();
         let back = demand_back(&st_map, stops, back);
@@ -405,6 +407,7 @@ impl Service {
         };
         let (catches, st_bus) = demand_catches(&st_map, n, stops, bus_n, bus_pts);
         Ok(Service {
+            plane,
             catches,
             st_bus,
             st_tram: tram_stops(&st_map, n, stops, &line_off, &kind, ups),
@@ -473,7 +476,8 @@ impl Service {
     /// Stations, lines, stops, cars and complexes equal: station access, subzones and the
     /// served pairs come out the same, since they never read run times or trains an hour.
     pub(crate) fn same_layout(&self, o: &Service) -> bool {
-        same_bits(&self.st_x, &o.st_x)
+        self.plane == o.plane
+            && same_bits(&self.st_x, &o.st_x)
             && same_bits(&self.st_y, &o.st_y)
             && self.st_map == o.st_map
             && self.line_off == o.line_off

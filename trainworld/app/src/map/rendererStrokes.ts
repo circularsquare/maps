@@ -11,6 +11,7 @@ import { BAND_STRIDE } from "./bandConstants";
 import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, GATHER_PAD_PX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP, type PickedStrokes } from "./rendererParts";
 import type { NetworkRenderer } from "./renderer";
 import { sameBytes } from "../same";
+import { timed } from "../game/stepTimes";
 
 type TextureFormat = keyof typeof GL_FORMAT;
 export type TexKind = Exclude<TextureFormat, "rgba16i">;
@@ -794,9 +795,11 @@ export function workLod(rnd: NetworkRenderer, s: StrokeVao, st: StrokeLodState, 
   const step = () => {
     if (rnd.lodOf.get(s) !== st) return;
     const t0 = performance.now();
-    if (st.speed === undefined) st.speed = src.speed ? shownSpeed(src.speed, src.trainSpeed) : null;
-    st.sig ??= new Float32Array(src.count);
-    st.sigAt = significance(src, st.speed, st.sig, st.sigAt, t0 + 8);
+    if (st.speed === undefined) timed("strokes.speeds", () => {
+      st.speed = src.speed ? shownSpeed(src.speed, src.trainSpeed) : null;
+      st.sig = new Float32Array(src.count);
+    });
+    else st.sigAt = significance(src, st.speed, st.sig!, st.sigAt, t0 + 8);
     rnd.lodMs += performance.now() - t0;
     // the picture drawn meanwhile is the same, so nothing is redrawn when done: the next
     // stroke redraw takes the copy

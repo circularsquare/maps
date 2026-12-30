@@ -25,7 +25,7 @@ use crate::track::world::TrackRemap;
 #[derive(Default)]
 pub(in crate::track::wasm) struct Laid {
     pub ops: Vec<Op>,
-    pub sketched: Vec<Op>,
+    pub sketched: Vec<Sketch>,
     pub nodes: Vec<u32>,
     pub edges: Vec<u32>,
     pub placed: Vec<(u32, u32)>,
@@ -1066,8 +1066,12 @@ impl TrackApi {
     }
 
     /// The crossovers line `l`'s trains lack for the platforms they turn back on. `near`: before an edit lays the line's
-    /// crossovers, which a whole search would hold up.
+    /// crossovers, which a whole search would hold up. Until an old save's joins are stored it lays none: the ways to a
+    /// platform are read from them, and `relay_old_ends` lays these lines again.
     fn lit_turns(&mut self, l: u32, built: bool, near: bool, view: View, out: &mut Laid, known: &mut Known) {
+        if self.w.net.conns_old {
+            return;
+        }
         let existing = CycleInput::line(&self.w.net, l, out.line_view(view))
             .and_then(|inp| if near { self.existing_near(&inp, out, known) } else { self.existing_cycle(&inp, out, known) });
         // (a drawn crossover can't stand in for the built one a running line lost, where that is built again now)
@@ -1620,7 +1624,7 @@ impl TrackApi {
 
     /// Sketch removal of one crossover `xo` (clearing its links and rejoining the halves of any piece
     /// really split for it where compatible), appending ops and inverses.
-    pub(in crate::track::wasm) fn drop_turnback_ops(&mut self, xo: u32, sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
+    pub(in crate::track::wasm) fn drop_turnback_ops(&mut self, xo: u32, sketched: &mut Vec<Sketch>, ops_out: &mut Vec<Op>) {
         let (n1, n2, mid, linked) = {
             let net = &self.w.net;
             let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
@@ -1733,7 +1737,7 @@ impl TrackApi {
     }
 
     /// Sketch removal of any unused blueprint crossovers in `old_xos`, appending ops and inverses.
-    pub(in crate::track::wasm) fn sketch_cleanup_turnbacks(&mut self, old_xos: &[u32], sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
+    pub(in crate::track::wasm) fn sketch_cleanup_turnbacks(&mut self, old_xos: &[u32], sketched: &mut Vec<Sketch>, ops_out: &mut Vec<Op>) {
         for xo in self.unneeded_turnbacks(old_xos) {
             self.drop_turnback_ops(xo, sketched, ops_out);
         }

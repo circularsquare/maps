@@ -257,7 +257,10 @@ export class DemandClientPublish {
         // (T-3542: per period, as the service's)
         if (d) { d.stops = l.stops; if (sl) { d.tph = Array.from(sl.tph); d.cars = sl.cars; d.runCost = sl.runCost; } }
       }
-      if (fares) for (const d of v.view.lines.values()) d.solvedFares = fares;
+      if (fares) {
+        v.view.solvedFares = fares;
+        for (const d of v.view.lines.values()) d.solvedFares = fares;
+      }
       madeOut.push({ view: v.view, cities: v.cities, intercity: { ...v.intercity, corridors: this.corridorsOf(v.intercity.corridors) } });
       // Unpack one kind of day per task, and keep signal subscribers out of the last day's task.
       await yieldNow();

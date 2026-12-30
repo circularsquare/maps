@@ -15,18 +15,6 @@
       "fix": true
     },
     {
-      "id": "c228",
-      "text": "at a terminal, crossovers now go where the platform tracks meet and are shared, so fewer are added",
-      "edited": null,
-      "hidden": false,
-      "task": "T-7911",
-      "by": "cloud",
-      "at": "2026-12-30T04:17:55Z",
-      "rev": 1,
-      "area": "track",
-      "fix": false
-    },
-    {
       "id": "c227",
       "text": "joined stations show each station's platforms",
       "edited": null,

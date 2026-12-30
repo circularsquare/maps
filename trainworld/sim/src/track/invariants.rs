@@ -16,7 +16,8 @@
 //!   inside it with no curve (`push_end_breaks`).
 //!
 //! I0, I3, I4, I6, I7 and I8 are noted as they happen (`take_noted`); I1 and I2 are checked a line at a time
-//! (`line_breaks`). I8 also reads every pushed piece once when a game opens.
+//! (`line_breaks`). I8 also reads every pushed piece once when a game opens, and lets
+//! old platforms that fill their piece through there.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
@@ -38,6 +39,8 @@ pub const HEIGHT_KEPT_M: f64 = 0.05;
 const END_INSIDE_M: f64 = 0.1;
 /// I8: how far a rail may shift between there and the end, or over the place a push stops, ground m.
 const END_JUMP_M: f64 = 0.5;
+/// I8: how near its own station's platform end a push stops there, m.
+const PLATFORM_END_M: f64 = 0.1;
 /// I3: points per track of each piece sampled before an edit.
 const SAMPLES: usize = 5;
 /// What is held of the noted breaks before the page takes them; more are counted, not kept.
@@ -105,7 +108,7 @@ pub fn note_dead(d: u32) {
 
 /// I8 on the pieces an edit may have moved the rails of (`Derived::rails`).
 pub(crate) fn note_push_ends(net: &Network, rails: &[u32]) {
-    net.push_end_breaks(rails.iter().copied()).into_iter().chain(net.push_join_breaks(rails)).for_each(note);
+    net.push_end_breaks(rails.iter().copied(), false).into_iter().chain(net.push_join_breaks(rails)).for_each(note);
 }
 
 /// The breaks noted since the last call, and how many more were not kept.
@@ -290,8 +293,9 @@ impl Network {
         None
     }
 
-    /// I8's breaks on those of `pieces` a station pushes tracks of.
-    pub fn push_end_breaks(&self, pieces: impl IntoIterator<Item = u32>) -> Vec<Break> {
+    /// I8's breaks on those of `pieces` a station pushes tracks of. As a game opens (`opening`), a push that stops where the
+    /// station's own platform does is none: older versions laid platforms that leave their piece no room to close up.
+    pub fn push_end_breaks(&self, pieces: impl IntoIterator<Item = u32>, opening: bool) -> Vec<Break> {
         let spreads = self.spread_all();
         let mut out = vec![];
         for e in pieces.into_iter().filter(|e| spreads.pieces.contains(e)) {
@@ -305,9 +309,10 @@ impl Network {
                     }
                 }
                 for (o, p) in track_pushes(&spreads, e, r.key) {
-                    for s in (0..2).filter(|&w| p.l[w] <= 0.0).map(|w| p.s[w]).filter(|s| (END_INSIDE_M..len - END_INSIDE_M).contains(s)) {
+                    for (w, s) in (0..2).filter(|&w| p.l[w] <= 0.0).map(|w| (w, p.s[w])).filter(|x| (END_INSIDE_M..len - END_INSIDE_M).contains(&x.1)) {
                         let jump = rail.off_at(s - END_INSIDE_M).gap(rail.off_at(s + END_INSIDE_M)).abs();
-                        if jump >= END_JUMP_M {
+                        let at_platform = || self.platform_spans(*o, true).iter().any(|&(on, _, lo, hi)| on == e && ([lo, hi][w] - s).abs() <= PLATFORM_END_M);
+                        if jump >= END_JUMP_M && !(opening && at_platform()) {
                             out.push(Break { inv: "I8", line: NONE, node: *o, detail: format!("piece {e} track {} shifts {jump:.2} m at {s:.0} m", r.key) });
                         }
                     }

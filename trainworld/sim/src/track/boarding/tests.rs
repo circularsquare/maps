@@ -1862,7 +1862,7 @@ fn set_exact_runs_for(t: &mut crate::track::wasm::TrackApi, id: u32, fwd_stops: 
 /// T-6957 (docs/track-and-service.md "6.6 Boarding: each train's load, each platform's crowd"):
 /// an asymmetric exact line whose two runs stop at different counts boards on each run's own stops,
 /// counts both runs in `today`, places run 1's boardings at the matching run-0 station, and reports
-/// run 1's queues in `boarding_hour` with run 0's station offset (-1 when unshared).
+/// run 1's queues in `boarding_hour_kept` with run 0's station offset (-1 when unshared).
 #[test]
 fn t6957_the_way_back_boards_on_its_own_stops() {
     use crate::track::wasm::test_util::scenes::double_line;
@@ -1942,7 +1942,7 @@ fn t6957_the_way_back_boards_on_its_own_stops() {
         assert_eq!(svc_n, want_n, "{label}: back_slots total");
         assert_eq!(visit_r1_places, svc_slots, "{label}: line_visits run-1 places match back_slots");
 
-        let h = s.a.boarding_hour(2.0 * DAY + 8.0 * 3600.0);
+        let h = s.a.boarding_hour_kept(2.0 * DAY + 8.0 * 3600.0);
         let (nt, nl, nq) = (h[0] as usize, h[1] as usize, h[2] as usize);
         let q0 = 5 + 2 * nt + nl;
         let east_s = s.a.w.svc.lines[l as usize].runs[0].stop_s[n0 - 1] as f32;
@@ -2012,7 +2012,7 @@ fn t6957_return_trip_loads_cover_skipped_and_split_stretches() {
         let epoch = 2.0 * DAY + 8.0 * 3600.0;
         let (from, to) = crate::track::service::hour_window(epoch);
         let trips = s.a.w.svc.trips(&s.a.w.net, from, to);
-        let h = s.a.boarding_hour(epoch);
+        let h = s.a.boarding_hour_kept(epoch);
         let nt = h[0] as usize;
         assert_eq!(nt, trips.len(), "{label}: trip count matches");
         let loads0 = 5 + 2 * nt;

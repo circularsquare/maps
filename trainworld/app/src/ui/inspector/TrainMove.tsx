@@ -81,7 +81,7 @@ export function AutoSpace({ l, vehicle, shares, onAlert }: { l: LineInput; vehic
   const st = w?.lineStats[l.id];
   if (!shares || st?.loop) return null;
   return (
-    <Check checked={on} tip={t("trainMove.autoSpaceTip", { vehicle })} onChange={(v) => {
+    <Check quiet checked={on} tip={t("trainMove.autoSpaceTip", { vehicle })} onChange={(v) => {
       pendingMove.value = null;
       onAlert?.(null);
       void edit({ op: "autoSpace", line: l.num, on: v }, false, false).then((a) => {
@@ -156,7 +156,7 @@ export function TrainMove({ m, vehicle, moved, version, nameOf, shift, onExactMo
   };
   const exactLabel = m.exact ? exactTimeText(m.at + now, shift) : null;
   return (
-    <Stepper value={exactLabel ?? offsetText(now)} label={t("schedule.offsetLabel")} steps={{ by: NUDGE_STEPS, tip: t("schedule.offsetSteps") }}
+    <Stepper quiet value={exactLabel ?? offsetText(now)} label={t("schedule.offsetLabel")} steps={{ by: NUDGE_STEPS, tip: t("schedule.offsetSteps") }}
       tipDown={tip(-1)} tipUp={tip(1)}
       type={{
         text: exactLabel ?? String(Math.round(now) || 0),

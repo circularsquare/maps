@@ -30,8 +30,8 @@ fn a_line_takes_another_way_in_the_same_edit_and_undo_puts_it_back() {
     let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
     assert_eq!(a.w.net.line_path(l), &[a.w.net.entry_for(e[0], 0)]);
     assert_eq!(runs(&a, l)[1], vec![a.w.net.entry_for(e[0], 1)]);
-    assert_eq!(a.oneway_effects(e[0], 1), vec![l as f64, 1.0, 0.0], "its way back would change");
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.oneway_effects_many(&[e[0]], &[1]), vec![l as f64, 1.0, 0.0], "its way back would change");
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     // out over AB, back round by C
     assert_eq!(a.w.net.line_path(l), &[a.w.net.entry_for(e[0], 0)]);
     let back = runs(&a, l)[1].clone();
@@ -40,8 +40,8 @@ fn a_line_takes_another_way_in_the_same_edit_and_undo_puts_it_back() {
     assert!(!a.w.net.line_broken[l as usize]);
     assert!(a.w.svc.lines[l as usize].running);
     // reversing sends the way out round by C and the way back over AB
-    assert_eq!(a.oneway_effects(e[0], 2), vec![l as f64, 1.0, 0.0]);
-    assert_eq!(a.set_edge_oneway(e[0], 2), 0, "{}", a.issues());
+    assert_eq!(a.oneway_effects_many(&[e[0]], &[2]), vec![l as f64, 1.0, 0.0]);
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[2]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_path(l).len(), 2);
     // (the whole ring turned with it, T-3957: back over AB)
     assert_eq!(runs(&a, l)[1], vec![a.w.net.entry_for(e[0], 1)], "back over AB");
@@ -53,7 +53,7 @@ fn a_line_takes_another_way_in_the_same_edit_and_undo_puts_it_back() {
     assert_eq!(a.undo(), 0);
     assert_eq!(a.edge_oneway(e[0]), 0);
     assert_eq!(runs(&a, l)[1], vec![a.w.net.entry_for(e[0], 1)]);
-    assert!(a.oneway_effects(e[0], 0).is_empty());
+    assert!(a.oneway_effects_many(&[e[0]], &[0]).is_empty());
 }
 
 #[test]
@@ -65,19 +65,19 @@ fn a_line_with_no_other_way_breaks_it_naming_the_line() {
     cut.built = false;
     a.w.apply(Op::DeleteEdge { id: e[1] }).unwrap();
     let _ = &mut cut;
-    assert_eq!(a.oneway_effects(e[0], 1), vec![l as f64, 0.0, 0.0]);
+    assert_eq!(a.oneway_effects_many(&[e[0]], &[1]), vec![l as f64, 0.0, 0.0]);
     // T-5417: setting one-way with no other way succeeds and reports Broken (undo restores)
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     assert!(a.line_broken(l));
     assert_eq!(a.edit_impact(), vec![l as f64, 1.0, 0.0]);
     assert_eq!(a.undo(), 0);
     assert_eq!(a.edge_oneway(e[0]), 0, "undo restores");
     // turning a broken line's track back to both ways takes nothing from it
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     assert!(a.line_broken(l));
     assert_eq!(a.track_way_effects(&[e[0]], &[0], &[3]), Vec::<f64>::new());
     assert_eq!(a.oneway_effects_many(&[e[0]], &[3]), Vec::<f64>::new());
-    assert_eq!(a.set_edge_oneway(e[0], 3), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[3]), 0, "{}", a.issues());
     assert!(!a.line_broken(l));
     assert!(a.w.svc.lines[l as usize].running);
 }
@@ -110,12 +110,12 @@ fn one_way_single_track_has_double_tracks_capacity_per_direction() {
     assert!(!before.is_empty() && before.iter().all(|x| x.0 == ResKind::Section));
     // the loop goes A to B to C to A: each edge as drawn
     for &x in &e {
-        assert_eq!(a.set_edge_oneway(x, 1), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[x], &[1]), 0, "{}", a.issues());
     }
     assert_eq!(track_res(&a), before, "setting the ring one way leaves its track resources unchanged");
     assert!(a.w.svc.lines[l as usize].running);
     // against the loop's way: the whole ring turns (T-3957), and the loop takes the long way to each stop
-    assert_eq!(a.set_edge_oneway(e[0], 2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[2]), 0, "{}", a.issues());
     assert!(e.iter().all(|&x| a.edge_oneway(x) == 2));
     assert!(!a.w.net.line_broken[l as usize]);
 }
@@ -126,7 +126,7 @@ fn one_way_single_track_has_double_tracks_capacity_per_direction() {
 fn a_line_does_not_run_while_its_way_back_is_blueprint() {
     let (mut a, n, e) = triangle();
     let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
-    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[e[0]], &[1]), 0, "{}", a.issues());
     assert!(a.w.svc.lines[l as usize].running);
     let mut d = a.w.net.edge_data(e[1]).unwrap();
     d.built = false;
@@ -159,7 +159,7 @@ pub(super) fn loop_past(a: &mut TrackApi, y: f64) -> [u32; 6] {
         station(w, x, 200);
     }
     for &x in &one {
-        assert_eq!(a.set_edge_oneway(x, 1), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[x], &[1]), 0, "{}", a.issues());
     }
     n
 }
@@ -179,11 +179,11 @@ fn t5356_oneway_effects_ignores_unrelated_lines() {
     let e_spur = single(&mut a.w, sw_a, sw_b, &[], 0).unwrap();
     a.reset_kept();
     let nw_before = (a.w.net.line_path(l_nw).to_vec(), a.w.net.line_back[l_nw as usize].clone());
-    assert!(a.oneway_effects(e_spur, 1).is_empty(), "unrelated line must not be warned on one-way");
-    assert_eq!(a.set_edge_oneway(e_spur, 1), 0, "{}", a.issues());
-    assert!(a.oneway_effects(e_spur, 3).is_empty(), "unrelated line must not be warned on two-way (pin)");
-    assert!(a.oneway_effects(e_spur, 0).is_empty(), "unrelated line must not be warned on two-way (auto)");
-    assert_eq!(a.set_edge_oneway(e_spur, 3), 0, "{}", a.issues());
+    assert!(a.oneway_effects_many(&[e_spur], &[1]).is_empty(), "unrelated line must not be warned on one-way");
+    assert_eq!(a.set_edges_oneway(&[e_spur], &[1]), 0, "{}", a.issues());
+    assert!(a.oneway_effects_many(&[e_spur], &[3]).is_empty(), "unrelated line must not be warned on two-way (pin)");
+    assert!(a.oneway_effects_many(&[e_spur], &[0]).is_empty(), "unrelated line must not be warned on two-way (auto)");
+    assert_eq!(a.set_edges_oneway(&[e_spur], &[3]), 0, "{}", a.issues());
     assert_eq!((a.w.net.line_path(l_nw).to_vec(), a.w.net.line_back[l_nw as usize].clone()), nw_before);
 }
 
@@ -390,7 +390,7 @@ fn t7117_set_way_carries_past_a_crossover_end() {
     reach.sort_unstable();
     assert_eq!(reach, upper, "oneway_reach names the whole upper leg across the crossover end");
 
-    assert_eq!(a.set_edge_oneway(west_upper, east_way(&a, west_upper)), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[west_upper], &[east_way(&a, west_upper)]), 0, "{}", a.issues());
     for &e in &upper {
         let want = east_way(&a, e);
         assert_eq!(a.edge_oneway(e), want, "upper leg piece {e} set eastbound");
@@ -402,7 +402,7 @@ fn t7117_set_way_carries_past_a_crossover_end() {
     }
 
     // Use automatic way (0) clears the set way on the whole upper leg.
-    assert_eq!(a.set_edge_oneway(west_upper, 0), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[west_upper], &[0]), 0, "{}", a.issues());
     for &e in &upper {
         assert_eq!(a.edge_oneway(e), 0, "upper leg piece {e} cleared to automatic");
     }
@@ -552,7 +552,7 @@ fn t7117_set_way_stops_at_a_fork() {
     let trunk_e = scenes::piece_near(&a, 2250.0, 0.0);
 
     assert_eq!(a.oneway_reach(&[trunk_w]), vec![trunk_w], "reach stops at the fork");
-    assert_eq!(a.set_edge_oneway(trunk_w, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[trunk_w], &[2]), 0, "{}", a.issues());
     assert_eq!(a.edge_oneway(trunk_w), 2);
     assert_eq!(a.edge_oneway(top), 0, "top passing-loop leg untouched");
     assert_eq!(a.edge_oneway(bot), 0, "bottom passing-loop leg untouched");
@@ -1017,13 +1017,13 @@ fn t7253_sao_paulo_line2_reaches_its_middle_stop() {
     }
     assert_eq!(a.run(Op::Batch(link_ops)), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_way(1744), 0, "E1744 is still two-way after linking and before toggling E1745");
-    assert_eq!(a.set_edge_oneway(1745, 0), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[1745], &[0]), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_way(1744), 1, "E1744 derives one-way when E1745 is automatic");
     let auto_saved = a.save();
     let mut mid = TrackApi::new(-46.63, -23.55, true);
     assert!(mid.load(&auto_saved));
     assert_eq!(all_ways(&a), all_ways(&mid), "ways after setting E1745 automatic match reload");
-    assert_eq!(a.set_edge_oneway(1745, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[1745], &[2]), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_way(1744), 0, "E1744 is two-way again after toggling E1745");
     let edited = a.save();
     let mut c = TrackApi::new(-46.63, -23.55, true);

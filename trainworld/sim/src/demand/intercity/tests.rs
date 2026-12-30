@@ -736,7 +736,7 @@ fn zone_distances_are_on_the_ground_when_the_pack_names_its_frame() {
     let plane = IntercityApi::new(&format!("{{{body}}}")).unwrap();
     let frame = r#""frame":{"kind":"equirect","lon":-73.985,"lat":40.758}"#;
     let ground = IntercityApi::new(&format!("{{{frame},{body}}}")).unwrap();
-    assert!(!plane.m.ground && ground.m.ground);
+    assert!(plane.m.out_frame.is_none() && ground.m.out_frame.is_some());
     let km = |a: usize, b: usize| great_circle(places[a].0, places[a].1, places[b].0, places[b].1) / 1000.;
     for (i, j) in [(0, 1), (0, 2), (0, 3), (1, 2), (2, 3)] {
         let (zi, zj) = (&ground.m.zones[i], &ground.m.zones[j]);
@@ -991,6 +991,97 @@ fn world_lines_timed(a: &mut IntercityApi, with_far: bool, across_sea: bool, tim
     let k = 2 * stops.len();
     a.set_fares(2., 0.1, &vec![20.; k]).unwrap();
 }
+
+/// docs/demand-market.md "Distances and the regional API". A short stretch crossing
+/// 77 E is half a world away from the homes at 103 W.
+#[test]
+fn bus_on_the_opposite_meridian_does_not_serve_the_zone() {
+    let packs = [
+        zpack(0, (0., 40.), "AA", 1., 0, &[(0., 0., 100000., 50000.)]),
+        zpack(1, (-103., 20.), "AA", 1., 0, &[(0., 0., 200000., 90000.)]),
+        zpack(2, (77., 20.), "AA", 1., 0, &[(0., 0., 200000., 90000.)]),
+    ];
+    let rows = rows_json(&packs);
+    for open in [&packs[1..], &packs[..]] {
+        let mut api = IntercityApi::new(&composition(open, Some(&rows))).unwrap();
+        let bus = NetIn {
+            kind: vec![crate::demand::network::LineKind::Bus as u8],
+            bus_n: vec![2, 2],
+            bus_pts: vec![76.997, 20., 77.003, 20., 77.02, 20., 77.025, 20.],
+            ..Default::default()
+        };
+        let times = [60., 0., 60., 0., 60., 0., 0., 60., 0., 60., 0., 60.];
+        api.set_network_ll(&[76.997, 20., 77.02, 20.], &[2], &[0, 1], &times, &[6.; 3], &[1.], bus).unwrap();
+        let homes = |place| api.m.zones.iter().position(|z| z.place == place).unwrap();
+        assert!(api.access[homes(1)].is_empty());
+        assert!(!api.access[homes(2)].is_empty());
+    }
+}
+
+/// docs/demand-market.md "Distances and the regional API". A click in the output frame
+/// is 556 m from the zone on the ground, though 715 m apart in the plane.
+#[test]
+fn zone_near_uses_the_output_frame() {
+    let packs = [zpack(0, (1., 60.), "AA", 1., 0, &[(0., 0., 200000., 90000.)])];
+    let a = IntercityApi::new(&composition(&packs, Some(&rows_json(&packs)))).unwrap();
+    let (x, y) = Frame::equirect(0., 50.).from_lonlat(1.01, 60.);
+    let near = a.zone_near(0, x, y, 600.);
+    assert_eq!(near.len(), 2);
+    assert!((near[1] - 556.).abs() < 1.);
+}
+
+/// docs/demand-market.md "Distances and the regional API". The two neighbourhoods by
+/// the same interchange must both be able to ride to the distant place.
+#[test]
+fn merged_station_at_180_serves_both_sides() {
+    let packs = [
+        zpack(0, (179.9998, 0.), "AA", 1., 0, &[(0., 0., 200000., 90000.)]),
+        zpack(1, (-179.9998, 0.), "AA", 1., 0, &[(0., 0., 200000., 90000.)]),
+        zpack(2, (179., 0.), "AA", 1., 0, &[(0., 0., 200000., 90000.)]),
+    ];
+    let world = composition(&packs, Some(&rows_json(&packs)));
+    for (east, west) in [(0, 1), (1, 0)] {
+        let mut a = IntercityApi::new(&world).unwrap();
+        let mut ll = [0., 0., 0., 0., 179., 0., -179., 0.];
+        ll[2 * east] = 179.9998;
+        ll[2 * west] = -179.9998;
+        let times = [600., 0., 600., 0., 600., 0., 0., 600., 0., 600., 0., 600.].repeat(2);
+        a.set_network_ll(&ll, &[2, 2], &[east as u32, 2, west as u32, 3], &times, &[12.; 6], &[8.; 2], NetIn::default()).unwrap();
+        assert_eq!(a.station_map()[0], a.station_map()[1]);
+        a.set_fares(1., 0.1, &[111.; 8]).unwrap();
+        solve_all(&mut a);
+        for place in [0, 1] {
+            let flows = a.selection_flows(place, &[0., 0.], &[1.]);
+            assert!(flows[2 + 8 * 2] > 0., "place {place}, east station {east}");
+        }
+    }
+}
+
+/// docs/demand-market.md "Distances and the regional API". The first open place supplies
+/// the projection even when none of its residents can reach the trains.
+#[test]
+fn a_southern_place_does_not_break_a_northern_change() {
+    let packs = [
+        zpack(0, (0., 40.), "AA", 1., 0, &[(0., 0., 100000., 50000.)]),
+        zpack(1, (-1., 60.), "AA", 1., 0, &[(0., 0., 200000., 90000.)]),
+        zpack(2, (1., 60.), "AA", 1., 0, &[(0., 0., 200000., 90000.)]),
+    ];
+    let rows = rows_json(&packs);
+    let riders = |open: &[String]| {
+        let mut a = IntercityApi::new(&composition(open, Some(&rows))).unwrap();
+        let half = (133. / (EARTH_R * 60f64.to_radians().cos())).to_degrees();
+        let ll = [-1., 60., -half, 60., half, 60., 1., 60.];
+        let times = [600., 0., 600., 0., 600., 0., 0., 600., 0., 600., 0., 600.].repeat(2);
+        a.set_network_ll(&ll, &[2, 2], &[0, 1, 2, 3], &times, &[12.; 6], &[8.; 2], NetIn::default()).unwrap();
+        a.set_fares(1., 0.1, &[55.; 8]).unwrap();
+        solve_all(&mut a);
+        (0..PERIODS).map(|q| a.summary(q)[2]).sum::<f64>()
+    };
+    let north = riders(&packs[1..]);
+    let both = riders(&packs);
+    assert!(north > 0. && (both - north).abs() < north * 1e-3, "{north} vs {both}");
+}
+
 #[test]
 fn world_market_serves_zones_in_every_frame_and_across_the_sea() {
     let packs = world_packs();
@@ -2719,7 +2810,7 @@ fn corridor_mode_two_ways(m: &Market, a: usize, b: usize) -> [f32; 2] {
             return (r.car, r.air);
         }
         let (p, q) = (&m.places[i], &m.places[j]);
-        let km = if i == j { 0. } else if m.ground { chord_km(&p.u, &q.u) } else { ((p.x - q.x).hypot(p.y - q.y) / 1000.) as f64 };
+        let km = if i == j { 0. } else if m.out_frame.is_some() { chord_km(&p.u, &q.u) } else { ((p.x - q.x).hypot(p.y - q.y) / 1000.) as f64 };
         let near = km < m.rule.near_km;
         let mut r = PairRule { near, km, ..PairRule::default() };
         r.car = p.road == q.road;

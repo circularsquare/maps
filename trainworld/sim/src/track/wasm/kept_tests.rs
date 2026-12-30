@@ -7,7 +7,7 @@ use crate::track::wasm::test_util::{meta_line, meta_phases, tool_station};
 
 const HOURS: [f64; 5] = [4.0, 6.0, 4.0, 4.0, 6.0];
 
-fn same(a: &mut TrackApi, what: &str) {
+pub(super) fn same(a: &mut TrackApi, what: &str) {
     let d = a.kept_check(&HOURS);
     assert!(d.is_empty(), "{what}: {d}");
 }
@@ -65,7 +65,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     assert_eq!(a.set_line_cars(la, 4), 0, "{}", a.issues());
     same(&mut a, "cars");
     // a weekend by headway reads the track limits
-    assert_eq!(a.set_line_weekend_headways(la, 4, 3, 2, 900, 1200, 1800), 0, "{}", a.issues());
+    assert_eq!(a.set_line_row_weekend(la, vec![4, 3, 2], vec![900, 1200, 1800]), 0, "{}", a.issues());
     same(&mut a, "a weekend by headway");
     let e = (0..a.w.net.edge_count() as u32)
         .find(|&e| {
@@ -103,6 +103,7 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     t7310_only_nearby_pairs_tested();
     t7310_line_turns_old_junction_platform_into_building();
     t7738_kept_pricing_and_money_refusal();
+    t8362_price_questions();
 }
 
 /// T-7056: incremental edge join and one-track station flags match the WASM getters (`join_edges`,
@@ -119,7 +120,8 @@ fn kept_flags_match_join_and_one_track_getters() {
     let east_edge = (0..a.w.net.edge_count() as u32)
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] > 4000.0)
         .unwrap();
-    assert_eq!(a.delete_track(east_edge, 0), 0, "{}", a.issues());
+    let slot = crate::track::wasm::test_util::slot(&a, east_edge, crate::track::compile::WAY_AB);
+    assert_eq!(a.delete_station_track(&[east_edge], &[slot], &[], u32::MAX), 0, "{}", a.issues());
     let single_edge = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
     let double_edge = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
 
@@ -227,6 +229,186 @@ fn t6837_end_stop_drop_meta_matches_phases_while_owed() {
     assert!(a.svc_geom(l0).is_some(), "settled line {l0} regains service geometry");
     assert_ne!(a.line_phase_stamp(l0), empty_stamp, "settled line {l0} must regain a non-empty phase stamp");
     check_step(&mut a, &l1_before, l1_stamp_before, "settled after drop");
+    t8373_trains_come_back_once_the_lines_crossover_is_built();
+}
+
+/// T-8373 (docs/track-and-service.md 6.3, "Trains join and leave at the ends"): a line that had trains and stopped only to
+/// wait for its own crossovers has its timetable's trains out at once, as in the opened save; any other fills from its ends.
+fn t8373_trains_come_back_once_the_lines_crossover_is_built() {
+    const NOW: f64 = 86400.0 + 11.0 * 3600.0 + 7.0 * 60.0;
+    // (a trip's 10 numbers, `line_trips`; NaN where it has none)
+    let trips = |a: &TrackApi, l: u32, at: f64| a.line_trips(l, at, at + 0.001).into_iter().map(|v| if v.is_nan() { -1.0 } else { v }).collect::<Vec<f64>>();
+    let out = |a: &TrackApi, l: u32| trips(a, l, NOW);
+    let running = |a: &TrackApi, l: u32| a.w.svc.lines[l as usize].running;
+    let opened = |a: &TrackApi, l: u32| {
+        let mut b = TrackApi::new(-73.985, 40.758, true);
+        assert!(b.load(&a.save()));
+        b.set_now(NOW);
+        out(&b, l)
+    };
+    let partway = |a: &TrackApi, trips: &[f64], at: f64| trips.chunks_exact(10).filter(|t| {
+        let left = at - t[4];
+        left > 120.0 && left < a.w.svc.lines.iter().flat_map(|ls| ls.round_trip).fold(0.0, f64::max) / 2.0 - 120.0
+    }).count();
+    let scene = |answer_first: bool, counts: u32| {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_cash(1e9);
+        let (l, st) = rail(&mut a, 12, 2000.0, 0.0, true);
+        assert_eq!(a.set_train_counts(l, counts, counts, counts), 0, "{}", a.issues());
+        a.settle_owed();
+        a.set_now(NOW);
+        a.set_answer_first(answer_first);
+        (a, l, st)
+    };
+    let drop_first = |a: &mut TrackApi, l: u32| {
+        assert_eq!(a.take_stop(l, a.w.net.line_stops(l)[0]), 0, "{}", a.issues());
+        a.settle_owed();
+        let from = a.w.net.edit_from(l);
+        assert!(!running(a, l) && from.running && !from.own.is_empty(), "the line waits for its own crossover");
+        assert!(out(a, l).is_empty());
+    };
+    let build = |a: &mut TrackApi, l: u32| {
+        assert!(!a.finalize_line_crossovers(l).is_empty(), "{}", a.issues());
+        a.settle_owed();
+        assert!(running(a, l), "{}", a.issues());
+    };
+    let all_back = |a: &TrackApi, l: u32, what: &str| {
+        let now = out(a, l);
+        assert!(a.w.svc.eras_of(l as usize).is_empty(), "{what}: no era");
+        assert_eq!(now, opened(a, l), "{what}: as the opened save");
+        assert!(partway(a, &now, NOW) > 0, "{what}: some partway along: {now:?}");
+    };
+    for first in [true, false] {
+        let what = format!("answer first {first}");
+        let (mut a, l, _) = scene(first, 4);
+        let had = out(&a, l);
+        assert!(partway(&a, &had, NOW) > 0);
+        drop_first(&mut a, l);
+        assert_eq!(a.undo(), 0);
+        a.settle_owed();
+        assert_eq!(out(&a, l), had, "{what}: undone while it waits");
+        drop_first(&mut a, l);
+        build(&mut a, l);
+        all_back(&a, l, &what);
+        // two stops off, then the build
+        let (mut a, l, _) = scene(first, 4);
+        drop_first(&mut a, l);
+        drop_first(&mut a, l);
+        build(&mut a, l);
+        all_back(&a, l, &format!("{what}, two off"));
+        // more trains while it waits: the count set is what runs
+        let (mut a, l, _) = scene(first, 4);
+        drop_first(&mut a, l);
+        assert_eq!(a.set_train_counts(l, 6, 6, 6), 0, "{}", a.issues());
+        a.settle_owed();
+        build(&mut a, l);
+        all_back(&a, l, &format!("{what}, 6 trains"));
+        assert!(out(&a, l).len() / 10 <= 6, "6 trains at most");
+        // a line on the same track that kept running
+        let (mut a, l, st) = scene(first, 4);
+        let other = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(other, &st, 3, 3, 3, 0, 0x2d7dd2, "Other".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        a.w.svc.eras.clear();
+        let had = out(&a, other);
+        assert!(!had.is_empty());
+        drop_first(&mut a, l);
+        build(&mut a, l);
+        all_back(&a, l, &format!("{what}, beside another"));
+        let deps = |t: &[f64]| t.chunks_exact(10).map(|t| (t[0], t[4])).collect::<Vec<_>>();
+        assert_eq!(deps(&out(&a, other)), deps(&had), "{what}: the other line's trains run on");
+        // no cash for the crossover at first, and the game's periods split meanwhile
+        let (mut a, l, _) = scene(first, 4);
+        drop_first(&mut a, l);
+        a.set_cash(0.0);
+        a.finalize_line_crossovers(l);
+        assert!(!running(&a, l), "{what}: not paid for");
+        a.set_cash(1e9);
+        assert_eq!(a.set_game_periods(5), 0, "{}", a.issues());
+        a.settle_owed();
+        build(&mut a, l);
+        all_back(&a, l, &format!("{what}, paid for later"));
+        // trains at weekends only are trains (`NOW` is a weekday)
+        let (mut a, l, _) = scene(first, 4);
+        assert_eq!(a.set_line_row_weekend(l, vec![4, 4, 4], vec![]), 0, "{}", a.issues());
+        assert_eq!(a.set_train_counts(l, 0, 0, 0), 0, "{}", a.issues());
+        a.settle_owed();
+        drop_first(&mut a, l);
+        build(&mut a, l);
+        assert!(out(&a, l).is_empty() && a.w.svc.eras_of(l as usize).is_empty(), "{what}: trains at weekends only");
+        assert!((1..7).any(|d| partway(&a, &trips(&a, l, NOW + d as f64 * 86400.0), NOW + d as f64 * 86400.0) > 0), "{what}: out at the weekend");
+
+        // trains set a moment before the stop goes have not run, or only for the minutes since: those that left are out
+        for (minutes, weekend, before) in [(0, 0, 0), (0, 4, 0), (10, 0, 0), (10, 0, 4)] {
+            let (mut a, l, _) = scene(first, before);
+            assert_eq!(a.set_line_row_weekend(l, vec![weekend; 3], vec![]), 0, "{}", a.issues());
+            a.settle_owed();
+            a.w.svc.eras.clear();
+            // (taken off ten minutes earlier, the trains of before still finish their runs)
+            a.set_now(NOW - (minutes + 10) as f64 * 60.0);
+            assert_eq!(a.set_train_counts(l, 0, 0, 0), 0, "{}", a.issues());
+            a.settle_owed();
+            a.set_now(NOW - minutes as f64 * 60.0);
+            assert_eq!(a.set_train_counts(l, 4, 4, 4), 0, "{}", a.issues());
+            a.settle_owed();
+            a.set_now(NOW);
+            let had = out(&a, l);
+            let what = format!("{what}, set {minutes} minutes before, {weekend} at weekends, {before} before");
+            drop_first(&mut a, l);
+            assert_eq!(a.undo(), 0);
+            a.settle_owed();
+            assert_eq!(out(&a, l), had, "{what}: undone while it waits");
+            drop_first(&mut a, l);
+            build(&mut a, l);
+            let now = out(&a, l);
+            assert_eq!(now.is_empty(), minutes == 0, "{what}: {now:?}");
+            assert!(now.chunks_exact(10).all(|t| t[4] >= NOW - minutes as f64 * 60.0 - 60.0), "{what}: none that left before: {now:?}");
+            assert_eq!(now, opened(&a, l), "{what}: as the opened save");
+        }
+
+        // from the ends: no trains before, none until after the build
+        let (mut a, l, _) = scene(first, 0);
+        drop_first(&mut a, l);
+        build(&mut a, l);
+        assert_eq!(a.set_train_counts(l, 4, 4, 4), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(out(&a, l).is_empty(), "{what}: trains set once it runs enter at the ends");
+        // its trains taken off while it waits; the mark is gone once it runs, so the next stop off is no return
+        let (mut a, l, _) = scene(first, 4);
+        drop_first(&mut a, l);
+        assert_eq!(a.set_train_counts(l, 0, 0, 0), 0, "{}", a.issues());
+        a.settle_owed();
+        build(&mut a, l);
+        assert!(out(&a, l).is_empty());
+        drop_first(&mut a, l);
+        assert_eq!(a.set_train_counts(l, 4, 4, 4), 0, "{}", a.issues());
+        a.settle_owed();
+        build(&mut a, l);
+        assert!(out(&a, l).is_empty(), "{what}: trains enter at the ends");
+        // it waits for a planned station too
+        let (mut a, l, _) = scene(first, 4);
+        let end = *a.w.net.line_stops(l).last().unwrap();
+        let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
+        assert_eq!(a.add_route(&[1.0, end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, x + 2000.0, y, -1.0], &[], 2, false), 0, "{}", a.issues());
+        let far = a.route_end();
+        let far = tool_station(&mut a, far, 120, "Far");
+        drop_first(&mut a, l);
+        assert_eq!(a.add_stop(l, far), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(!a.w.net.edit_from(l).running);
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(running(&a, l) && out(&a, l).is_empty(), "{what}: from the ends after waiting for a station");
+        // a new line that needs a turnback
+        let (mut a, _, st) = scene(first, 4);
+        let new = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(new, &st[1..5], 4, 4, 4, 0, 0x2d7dd2, "New".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        let from = a.w.net.edit_from(new);
+        assert!(!running(&a, new) && !from.own.is_empty(), "it waits for its crossovers");
+        build(&mut a, new);
+        assert!(out(&a, new).is_empty(), "{what}: a new line fills from its ends");
+    }
 }
 
 fn t7310_links_leave_dots_separate_and_flag_both_sides_of_a_split() {
@@ -426,6 +608,127 @@ fn t7335_cut_drawn_join() {
     assert_eq!(a.remove_join(p, r, &[q, r]), 0);
     assert!(a.station_links().is_empty());
     assert_eq!(a.station_apart(), vec![p, q, p, r]);
+}
+
+fn t8362_price_questions() {
+    use crate::track::scans::{self, Scan};
+    use crate::track::wasm::test_util::{at_node, draw_xo, edge_at, ends, free, scenes::piece_near};
+
+    fn ask<T>(a: &mut TrackApi, tag: &str, question: impl FnOnce(&mut TrackApi) -> T) -> (T, u64) {
+        a.kept_now();
+        scans::take();
+        scans::take_steps();
+        let answer = question(a);
+        assert_eq!(scans::take()[Scan::TotalCost as usize], 0, "{tag}");
+        let nodes = scans::take_steps().iter().filter(|s| s.name == "kept.nodes").map(|s| s.count).sum();
+        same(a, tag);
+        (answer, nodes)
+    }
+
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0);
+    let joint = a.route_end();
+    assert_eq!(a.add_route(&ends(at_node(&a, joint), free(4000.0, 0.0)), &[], 2, false), 0);
+    let hover = |a: &mut TrackApi| {
+        assert_eq!(a.preview_station(1, joint, 2000.0, 0.0, 120), 0, "{}", a.issues());
+        a.station_cost().to_bits()
+    };
+    let near = ask(&mut a, "joint", hover);
+    assert!(near.1 > 0);
+    let (line, far) = rail(&mut a, 10, 2000.0, 8000.0, true);
+    let far_hover = ask(&mut a, "joint with distant stations", hover);
+    assert_eq!(far_hover.1, near.1);
+    assert_eq!(ask(&mut a, "same joint again", hover), far_hover);
+    let open = ends(free(0.0, 4000.0), free(300.0, 4000.0));
+    assert_eq!(ask(&mut a, "open ground", |a| a.preview_free_station(&open, 4, 120)).0, 0);
+    assert_ne!(ask(&mut a, "occupied station", |a| a.preview_station(1, far[1], 2000.0, 8000.0, 120)).0, 0);
+    let piece = edge_at(&a, 1000.0);
+    assert!(ask(&mut a, "add track", |a| a.preview_add_track(&[piece], 1)).0[0] > 0.0);
+    let xo = draw_xo(&mut a, 620.0, -2.0, 700.0, 2.0);
+    assert_eq!(ask(&mut a, "add track to crossover", |a| a.preview_add_track(&[xo], 0)).0[0], -1.0);
+
+    let p = a.w.net.node_platforms(far[1]).next().unwrap().0 .0;
+    assert_eq!(a.set_platform_edges(far[1], p, 0.0, 1, 1), 0);
+    assert_eq!(a.add_route(&ends(free(0.0, 12000.0), free(2000.0, 12000.0)), &[], 2, false), 0);
+    let moved = piece_near(&a, 1000.0, 12000.0);
+    assert_eq!(a.construct(&[moved], &[]), 0);
+    assert_eq!(a.set_edge_pis(moved, &[1000.0, 12200.0, 0.0]), 0, "{}", a.issues());
+    assert!(a.has_move_plan());
+    let drawing = ends(free(0.0, 14000.0), free(2000.0, 14000.0));
+    let expected = a.preview_route(&drawing, &[], 2, false);
+    assert_eq!(expected[0], 1.0, "{}", a.issues());
+    let before = a.save();
+    let click = a.dry_click(line, false, super::click_path::Adds::Nothing, |api| {
+        assert_eq!(api.set_line_cars(line, 3), 0);
+        api.take_back();
+        0
+    });
+    assert_eq!(click.code, 0);
+    assert_eq!(a.preview_route(&drawing, &[], 2, false), expected);
+    assert_eq!(a.save(), before);
+    same(&mut a, "planned drawing after a hover took back its trial");
+    let quote = ask(&mut a, "move, held side and crossover", TrackApi::blueprint_quote).0;
+    let again = ask(&mut a, "same quote", TrackApi::blueprint_quote).0;
+    assert_eq!(quote.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), again.into_iter().map(f64::to_bits).collect::<Vec<_>>());
+    let price: f64 = quote[1..].chunks_exact(7).map(|r| r[6]).sum();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!((price - a.last_charge()).abs() < 1e-8);
+    same(&mut a, "constructed");
+
+    let mut a = super::passloop_tests::single_run(false, true).0;
+    let e = piece_near(&a, 2500.0, 0.0);
+    assert_eq!(ask(&mut a, "beside passing loop", |a| a.preview_station(2, e, 2500.0, 0.0, 200)).0, 0);
+
+    let (mut a, st, e, pieces) = super::offset_tests::connector_scene(super::stations::TEMPLATE_ISLAND, 2, None);
+    assert_eq!(a.construct(&[e, pieces[0]], &[]), 0);
+    assert_eq!(a.set_station_props(st, 280, "S".into()), 0);
+    assert!(a.w.net.fully_held(st));
+    a.kept_now();
+    assert_eq!(a.add_route(&open, &[], 2, false), 0);
+    assert!(ask(&mut a, "unbuilt held island after distant track", TrackApi::blueprint_quote).0.len() > 1);
+    mixed_prices();
+}
+
+fn mixed_prices() {
+    use super::stroke_direct_tests::next;
+    use crate::track::wasm::test_util::{ends, free};
+    let mut seed = 8362;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
+    let e = a.route_pieces[0];
+    assert_eq!(a.construct_all(), 0);
+    let mut succeeded = 0;
+    for step in 0..200 {
+        let x = 500.0 + next(&mut seed, 6) as f64 * 1000.0;
+        let len = [120, 200, 280][next(&mut seed, 3) as usize];
+        let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.is_station(n) && (a.w.net.node_x[n as usize] - x).abs() < 1.0);
+        let column = step as f64 * 30.0;
+        let track = ends(free(column, 1000.0), free(column, 3000.0));
+        let edited = match (next(&mut seed, 12), st) {
+            (1, _) => { a.preview_station(2, e, x, 0.0, len); false }
+            (2, _) => a.add_route(&track, &[], 2, false) == 0,
+            (3, _) => { a.preview_route(&track, &[], 2, false); false }
+            (4, _) => a.undo() == 0,
+            (5, _) => { a.blueprint_quote(); false }
+            (6, _) => {
+                assert_ne!(a.add_route(&ends(free(x, 0.0), free(x, 0.0)), &[], 2, false), 0);
+                false
+            }
+            (8, _) if a.can_redo() => a.redo() == 0,
+            (_, None) => a.add_station(2, e, x, 0.0, len, "S".into()) == 0,
+            (7, Some(n)) => a.remove_station(n) == 0,
+            (_, Some(n)) if a.w.net.platform_len(n) != len => a.set_station_props(n, len, "S".into()) == 0,
+            (_, Some(n)) => a.remove_station(n) == 0,
+        };
+        succeeded += usize::from(edited);
+        same(&mut a, &format!("seed 8362 step {step}"));
+        // In tests trial_tally compares both sums bit for bit with a fresh pass.
+        a.with_trial_reader(|w, reader| w.net.trial_tally(None, false, Some(reader.unwrap())));
+    }
+    eprintln!("{succeeded} successful edits in 200 steps");
+    assert!(succeeded >= 130, "only {succeeded} successful edits in 200 steps");
 }
 
 /// T-7738: paid edits price from the kept figures with no whole-network cost sum; an edit refused

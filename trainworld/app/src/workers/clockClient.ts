@@ -23,10 +23,10 @@ import { setInactive } from "../game/inactiveCities";
 import { hiddenZones, setGameStart } from "../game/realms";
 import { home } from "../game/home";
 import { clockStepNow, fitView, gameStateIn, holdForGameLoad, loadCannotFinish, markAlive, networkInWithoutTrips, noteClockStep, noteConverting, noteLoad, noteLoadSlot } from "../game/loading";
-import { lastSaved, liveMoney, setMoneyState } from "../game/money";
+import { forgetMoneyWorld, lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
-import { demandUpdating } from "../game/demand";
+import { demandCovered, demandEdit, demandUpdating } from "../game/demand";
 import { autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
@@ -92,7 +92,7 @@ const STOP_READS = new Set(["stopTiers", "markerTiers", "linePlatforms", "lineTu
 export const SKIPPED_QUERY = new Float64Array(0);
 const copyAnswer = (d: Float64Array) => d === SKIPPED_QUERY ? d : d.slice();
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
-type PickQuery = Extract<ClockQ, { what: "addTrack" | "rebuildQuote" }>;
+type PickQuery = Extract<ClockQ, { what: "addTrack" | "rebuildQuote" | "movedFleet" }>;
 type ClientQuery = Exclude<ClockQ, PickQuery> | (PickQuery & { asker: object });
 type PickRequest = { q: PickQuery; asker: object; live: () => boolean };
 /** One asker of a read waiting on the page. `live` false once its panel no longer wants the answer (closed, or
@@ -1296,6 +1296,7 @@ export class ClockClient {
         tool.value = "select";
         lineDraft.value = { line: null, stops: [] };
         this.forgetSent();
+        forgetMoneyWorld();
         // T-715: the clock the hold above sent is the old game's, which the worker ignores
         if (msg.game !== gameStamp.peek() && !msg.sameNumbers) { linesNumberedSink?.(msg.reason === "rebuilt"); numberedAt.value = msg.game; }
         gameStamp.value = msg.game; // (the feeds send the figures shown again under it)
@@ -1393,9 +1394,13 @@ export class ClockClient {
         if (patch) pendingOutside(patch, msg.upTo);
         break;
       }
+      case "snapshotUnchanged":
+        demandCovered(msg.through);
+        break;
       case "applied": {
         const { seq, word, upTo, patch } = msg;
         if (!msg.noNet) this.priceRetry.versionComing();
+        if (msg.demand) demandEdit.value = upTo;
         applyColours(this.lastNet, word);
         const before = patch ? clickWorld() : null;
         pendingWord(seq, word, upTo, !!msg.noNet, this.takePatch(upTo, patch));
@@ -1446,6 +1451,7 @@ export class ClockClient {
         break;
       }
       case "snapshot":
+        msg.snapshot.upTo = msg.upTo;
         networkSnapshot.value = msg.snapshot;
         noteSnapshotWhy(msg.why);
         for (const f of snapshotListeners) f(msg.snapshot);

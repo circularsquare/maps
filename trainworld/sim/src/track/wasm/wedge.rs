@@ -799,22 +799,6 @@ impl TrackApi {
         }
         out
     }
-
-    /// T-5166: true if joining station `node` to station `to` (`join_station`) would form a joined island platform.
-    pub fn can_join_island(&self, node: u32, to: u32) -> bool {
-        let net = &self.w.net;
-        let (Some(a), Some(b)) = (net.station_of(node), net.station_of(to)) else { return false };
-        if a == b {
-            return false;
-        }
-        if [node, to].iter().any(|&n| net.station_berth(n).is_some() || net.station_road(n).is_some()) {
-            return false;
-        }
-        if net.station_built(node) != net.station_built(to) || net.station_upgrades(node) != net.station_upgrades(to) {
-            return false;
-        }
-        !self.join_island_pairs(net.station_nodes(a), net.station_nodes(b)).is_empty()
-    }
 }
 
 #[cfg(test)]

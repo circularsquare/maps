@@ -4,6 +4,31 @@
 - The neighbours a waypoint is held between are its own line's waypoints, stations and branch ends. Another line's waypoint doesn't count: the order between two lines means nothing, and would only push this one off its nearest point.
 - Step 5: R25's wording in `track-rules.md` stays as it is (Anita approves rule texts, and planned stations have no row for this either). Only its code and test columns get the new names. The rule itself goes in `track-and-service.md`, beside planned stations.
 
+## The model for a waiting move (track lead, 12-30, after `T-8366-review.md`; wins over Change 3 and the rest below)
+
+**What holds the place: nothing per waypoint. Each planned shape remembers how far its piece was dragged whole.** `PlannedShape` gets `by: (f64, f64)`, the sum of the drags that moved the piece whole. A waypoint's planned place is worked out, never
+stored: where it is laid, plus `by`, then the nearest point of the planned shape, held in order as built. `rides_whole` goes.
+
+- **Why not a place per waypoint, as `anchors` has for stations:** a station has an id, a waypoint has none. Stored places would have to follow every line edit, cut and undo while the move waits. Worked out from the laid place, there is nothing to follow.
+- **Writing it:** `merge_op_into_plan` adds the drag's step to `by` for each piece in `rigid_edges`, which all moved by that one step. `MovePlan::shape` keeps the `by` a piece had, as it does `off_street`.
+- **Fault 1:** 300 m along itself, then a corner 20 m: projected from 300 m along, so it rode, as the station did. A radius alone leaves `by` at 0, so it is projected too. A whole drag alone gives the old `s`, with no case of its own.
+- **Not the same as a station, on purpose:** a station is projected at each drag, a waypoint once from its laid place. After several reshapes they can come out some metres apart; the order between them holds. Dragged away and back, the waypoint is exactly where it was.
+- **A cut while the move waits:** `TrackRemap` carries the laid spot to its part, as today; `cut_moving` gives each part the whole piece's `by`. A piece that loses its planned shape loses `by` with it.
+- **A waypoint deleted, added or dragged, the line edited or deleted, undo, discard, one move group of several:** nothing to do. The next view works it out from the line as it is then.
+- **Fault 2 can't happen, by one rule at the one way out:** a line taken out of the planned view gets its laid spots back. Both edits that copy a line out go through `laid_drawing` (`change_blueprint`, `add_route`). Do it there, before its early return
+  for pieces that don't move, for every line op. A spot the edit left as the view had it goes back to the laid spot it came from, to the bit, as a station's `Mid` does in `laid_ops`; one the edit itself moved, to another piece say, goes through
+  `carried`, as a joint does. Two laid spots can share one planned spot (the clamp), so match them by their place in the line's own order, not by `s`.
+- **Fault 3:** the dots of a line that waits come from the same planned view as its drawn line (`in_move_layout`, T-8183 part 2). `line_vias` divides by that view's length there. No second way to work a dot out.
+- **Save:** `by` is stored with the planned shape, as `docs/` says for a new field; a save without it reads 0. So a move already waiting in an older save projects its waypoints from the ground. That is right for every reshape, and for a drag sideways.
+- **Work:** return at once when no planned shape holds a waypoint. Fit each planned shape once per call: `move_plan_ops` asks for the same fit for the eases.
+
+**Tests on top of those below**, on built track, each compared with a station beside the waypoint where there is one: moved whole along itself, then a corner; a radius alone; cut while waiting, then Construct; saved and loaded while waiting, then
+Construct; reshape, then rail to tram, then discard, `s` the same to the bit; the same with a new planned branch.
+
+**Stop and tell me** if a line leaves the planned view anywhere but `laid_drawing`, or if a piece in `rigid_edges` can move by another step than the drag's.
+
+**Files on top of those below:** `wasm/move_plan.rs`, `wasm/move_draw.rs`, `wasm/vias.rs`, the save code of the planned shape (`save/blocks/mid.rs` and its writer).
+
 Sim, about 60 lines. Opus, about 50 minutes. After T-8362 (it holds edits.rs and wasm/move_plan.rs). From reading master 12-29.
 
 ## Now

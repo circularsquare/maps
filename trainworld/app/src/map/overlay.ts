@@ -98,9 +98,6 @@ export class Overlay {
   /** Runs after each draw, set while the camera follows a train (map/cameraFollow.ts); every frame is then
    * drawn, as while the camera moves. */
   afterDraw: (() => void) | null = null;
-  /** MapLibre frames drawn while the camera moves: their gaps, ms (unused since the lighter map's Auto went, T-2840). */
-  onMovingFrame: ((gapMs: number) => void) | null = null;
-  private lastMapFrame = 0;
   private lastOpt: DrawOptions | null = null;
   lastDrawnTime?: number;
 
@@ -143,9 +140,6 @@ export class Overlay {
           this.cam = cameraFrom(args.defaultProjectionData);
           this.camMatrix = this.cam.merc;
           this.mapFrames++;
-          const t = performance.now();
-          if (this.moving && this.lastMapFrame) this.onMovingFrame?.(t - this.lastMapFrame);
-          this.lastMapFrame = this.moving ? t : 0;
           this.draw();
           for (let i = 0; i < this.afterMapFrame.length; i++) tracePhase(`map-frame-hook-${i}`, this.afterMapFrame[i]);
           // the view may have changed what moves: zoomed in to the trains, say

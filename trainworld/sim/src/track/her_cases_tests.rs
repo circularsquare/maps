@@ -329,7 +329,7 @@ fn her_t5348_turn_past_crossover() {
         let pts = [2.0, mid as f64, 2400.0, -2.0, 0.0, 2.0, mid as f64, 3400.0, -2.0, 0.0];
         assert_eq!(a.add_route(&pts, &[2650.0, -250.0, 0.0, 0.0, 3150.0, -250.0, 0.0, 0.0], 1, false), 0, "{label} siding: {}", a.issue_text());
         let siding = singles(&a).into_iter().find(|s| !drawn.contains(s)).expect("siding single");
-        assert_eq!(a.set_edge_oneway(siding, 1), 0, "{label} oneway: {}", a.issue_text());
+        assert_eq!(a.set_edges_oneway(&[siding], &[1]), 0, "{label} oneway: {}", a.issue_text());
         let (wx, wy, _) = geom::pos_at(a.w.net.edge_pieces(siding), a.w.net.edge_len[siding as usize] * 0.5);
         assert_eq!(a.add_station_as(3, siding, wx, wy, 120, "W".into(), TEMPLATE_SINGLE, 0, wx, wy - 10.0), 0, "{label} W: {}", a.issue_text());
         assert_eq!(a.construct_all(), 0, "{label}: {}", a.issue_text());
@@ -410,13 +410,13 @@ fn her_t5348_shunt_through_plain_joint() {
             let revs = net.path_reversals(&paths[r]);
             assert_eq!(revs.len(), 1, "{label} run {r}: one reversal");
             let k = revs[0];
-            assert_eq!(net.shunt_span(&paths[r], k), Some(2), "{label} run {r}: shunt spans 2 pieces across plain joint");
+            let super::shunt::Reversal::Shunt { span: 2, rem } = net.reversal(e, &net.line_run_stops(l)[r], &paths[r], k)
+                else { panic!("{label} run {r}: shunt spans 2 pieces across plain joint") };
             let run = &ls.runs[r];
             let at = run.shunts.first().map(|&x| x as usize).expect("run shunts");
             let in_len = run.seg_len(at - 2) + run.seg_len(at - 1);
             let out_len = run.seg_len(at) + run.seg_len(at + 1);
             assert!((in_len - e).abs() < 1e-3 && (out_len - e).abs() < 1e-3, "{label} run {r}: total shunt legs = E ({e}), got {in_len}/{out_len}");
-            let rem = net.shunt_len_at(e, &paths[r], k).unwrap();
             let (w0, w1, _) = run.window(net, at);
             assert!((w1 - w0 - rem).abs() < 1e-6, "{label} run {r}: reversal leg drawn over rem={rem}: {w0}..{w1}");
         }

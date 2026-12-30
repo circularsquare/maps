@@ -86,18 +86,8 @@ fn station_times(svc: &Service, p: &Params, g: &Graph, ends: &[f32]) -> Vec<f32>
 }
 
 impl DemandApi {
-    fn travel_walks(&self, sz: &Subzones, svc: &Service, c: usize, mut take: impl FnMut(usize, f32)) {
-        let u = sz.cell[c];
-        if u != u32::MAX {
-            for k in sz.walk(u as usize) {
-                take(sz.acc_st[k] as usize, sz.acc_t[k]);
-            }
-        } else if sz.walk_c[c].is_finite() {
-            // Zero commute weight can leave a reachable cell out of every subzone.
-            for (_, s, m) in self.cell_walks(&self.base, sz, svc, c) {
-                take(s as usize, self.base.walk_min(m));
-            }
-        }
+    fn travel_access(&self, svc: &Service) -> Access {
+        build_access(&self.city, &Self::period_net(svc, 0), &self.base)
     }
 }
 
@@ -128,14 +118,16 @@ impl DemandApi {
     pub fn travel_pin(&self, x: f32, y: f32) -> Vec<f64> {
         let Some(d) = self.nearest_cell(x, y) else { return vec![] };
         let mut out = vec![d as f64, self.city.x[d] as f64, self.city.y[d] as f64];
-        if let (Some(sz), Some(svc)) = (&self.sz, &self.svc) {
+        if let Some(svc) = &self.svc {
+            let acc = self.travel_access(svc);
             let mut walks = HashMap::new();
-            self.travel_walks(sz, svc, d, |s, t| {
-                walks.entry(s).and_modify(|best: &mut f32| *best = best.min(t)).or_insert(t);
-            });
+            for k in acc.of(d) {
+                let t = acc.walk[k];
+                walks.entry(acc.st[k]).and_modify(|best: &mut f32| *best = best.min(t)).or_insert(t);
+            }
             if !walks.is_empty() {
-                for (i, &s) in svc.st_map.iter().enumerate() {
-                    if let Some(&t) = walks.get(&(s as usize)) {
+                for (i, s) in svc.st_map.iter().enumerate() {
+                    if let Some(&t) = walks.get(s) {
                         out.extend([i as f64, t as f64]);
                     }
                 }
@@ -155,13 +147,12 @@ impl DemandApi {
         let transit = if times.is_empty() {
             None
         } else {
-            let (Some(svc), Some(sz)) = (&self.svc, &self.sz) else { return vec![] };
+            let Some(svc) = &self.svc else { return vec![] };
             if times.len() != svc.st_map.len() {
                 return vec![];
             }
-            merged_times(svc, times.iter().copied().enumerate()).map(|t| (svc, sz, t))
+            merged_times(svc, times.iter().copied().enumerate()).map(|t| (self.travel_access(svc), t))
         };
-        let mut via = HashMap::new();
         let p = &self.base;
         cells.iter().enumerate().map(|(i, &cell)| {
             let o = cell as usize;
@@ -171,14 +162,10 @@ impl DemandApi {
             };
             let m = distance * factor;
             let mut best = if !apart && p.walk_trip_cost(m / 1000.0) < NO_WALK { p.walk_min(m) } else { f32::INFINITY };
-            if let Some((svc, sz, t)) = &transit {
-                let by_rail = || {
-                    let mut v = f32::INFINITY;
-                    self.travel_walks(sz, svc, o, |s, w| v = v.min(w + t[s]));
-                    v
-                };
-                let u = sz.cell[o];
-                best = best.min(if u == u32::MAX { by_rail() } else { *via.entry(u).or_insert_with(by_rail) });
+            if let Some((acc, t)) = &transit {
+                for k in acc.of(o) {
+                    best = best.min(acc.walk[k] + t[acc.st[k] as usize]);
+                }
             }
             best
         }).collect()

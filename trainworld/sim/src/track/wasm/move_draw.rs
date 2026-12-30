@@ -384,7 +384,7 @@ impl TrackApi {
     /// `redrawn`, laid by `ops` at their planned place, with each end on track that moves dragged back to where that
     /// track is now (`moved_by_inner`), and the new nodes there.
     fn bent_back(&mut self, ops: &[Op], planned: &Place, redrawn: &BTreeSet<u32>) -> Result<Vec<Op>, Vec<Issue>> {
-        let mut undo = vec![self.w.sketch(Op::Batch(ops.to_vec()), false)?];
+        let first = self.w.sketch(Op::Batch(ops.to_vec()), false)?;
         let net = &self.w.net;
         let ends: BTreeSet<u32> = redrawn.iter().filter(|&&e| net.edge_ok(e)).flat_map(|&e| [net.edge_a[e as usize], net.edge_b[e as usize]]).collect();
         struct Drag { node: u32, to: (f64, f64, Lv), by: (f64, f64), ways: Option<(f64, f64)> }
@@ -423,7 +423,13 @@ impl TrackApi {
             placed.push(Op::Edge { id: e, data: Some(d.clone()) });
             shapes.insert(e, d);
         }
-        undo.push(self.w.sketch(Op::Batch(placed), false)?);
+        let mut undo = match self.w.sketch(Op::Batch(placed), false) {
+            Ok(second) => vec![first, second],
+            Err(issues) => {
+                self.w.unsketch(first);
+                return Err(issues);
+            }
+        };
         // Ends that move alike, without turning, take the track between them along whole.
         let alike = drags.iter().all(|(d, _)| d.by == drags[0].0.by && d.ways.is_none_or(|(a, b)| geom::wrap(b - a).abs() < 1e-9));
         let groups: Vec<&[(Drag, NodeData)]> = if alike && drags.len() > 1 { vec![&drags[..]] } else { drags.chunks(1).collect() };

@@ -96,6 +96,8 @@ export interface DemandView {
    * purposes add up to `lines` and `stations`. Absent purposes carried no riders. Keyed by the
    * shown purposes (game/purposes.ts `PURPOSES`): "school" counts university too (T-192). */
   purposes?: Map<PurposeKey, PurposeDemand>;
+  /** Early line results can have newer fares than the totals and sensitivity. */
+  solvedFares?: Fares;
   /** T-1300: rail trips a day per curve dollar dearer on every fare (negative), the local layers'
    * and the market's; each one's reach (its sensitivity-weighted mean trip km over its
    * rider-weighted one); and the market's rail trips a day (the rest of `railTripsPerDay` is local) */
@@ -420,6 +422,12 @@ export const editsSettling = signal(false);
 /** T-3427: a network from the player's edits waits for the game to run before it is solved ("Recalculate
  * trips while paused" off), so the figures shown are from before those edits */
 export const demandHeld = signal(false);
+/** Clock change accepted but not yet covered by a demand snapshot (or ruled out by the clock). */
+export const demandEdit = signal<number | null>(null);
+export function demandCovered(upTo: number) {
+  const edit = demandEdit.peek();
+  if (edit !== null && upTo >= edit) demandEdit.value = null;
+}
 /** T-2045: the zones shown from their own solve during a game load (the focus pool), true once it
  * has its last round: settled, which counts as final until the load's whole solve replaces it */
 export const focusZones = signal<ReadonlyMap<CityId, boolean>>(new Map());

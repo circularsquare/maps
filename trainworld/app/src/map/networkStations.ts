@@ -21,13 +21,13 @@ import {
 import { platformShapeAt } from "./networkEval";
 import type { LinesBuildResult } from "./networkLines";
 import type { ExtraStationBoxes, NetPatch, WedgeDraw } from "./networkTypes";
-import { fault } from "./selfTest";
 import {
   PLATFORM_POINTS,
   facesBySlot,
   offAlong,
   ST_BUFFER,
   ST_BUILDING,
+  ST_SHARED, ST_BLUEPRINT, ST_OFF, ST_DOUBLE,
   ST_ONE,
   ST_ONE_NEG,
   ST_PARK,
@@ -249,7 +249,6 @@ export interface StationsCacheView {
   passages: Map<number, PassageEntry>;
   facilities: FacilityCache;
   ways: { side: EdgeSide; counts: Map<number, number>; ways: Map<number, number[]> } | null;
-  lined: { side: EdgeSide; counts: Map<number, number>; lined: Set<number> } | null;
   bldBoxes: EdgeBoxes;
   outside: Map<number, StationOutsideCache>;
   stArr: StationArrCache | null;
@@ -257,7 +256,6 @@ export interface StationsCacheView {
 }
 
 export interface StationsBuildResult {
-  lined: Set<number>;
   waysAt: Map<number, number[]>;
   st: NodeRow[];
   stationIds: string[];
@@ -302,31 +300,6 @@ export function buildStations(
   /** what was kept for side `k` holds for this build's, or does once patched at the nodes `side` was */
   const followsSide = (k: EdgeSide) => k === side || (!!side.touched && k === prevSide);
 
-  // whether a line runs through each node, so a station's box covers it (one line width since T-190)
-  // (T-4153: patched at the nodes whose edges changed and the ends of edges whose count of lines did; `linedNew` the nodes
-  // that changed, null when worked out whole)
-  const kl = cache.lined;
-  let lined: Set<number>, linedNew: Set<number> | null = new Set();
-  if (kl && kl.side === side && kl.counts === onEdge) lined = kl.lined;
-  else if (kl && counted.edges && kl.counts === countsWas && followsSide(kl.side)) {
-    const ln = (lined = new Set(kl.lined)), changed = linedNew!;
-    const look = (n: number) => {
-      const v = nodeEnds.get(n)?.ids, has = !!v && v.some((id) => !!onEdge.get(id));
-      if (has === ln.has(n)) return;
-      if (has) ln.add(n);
-      else ln.delete(n);
-      changed.add(n);
-    };
-    if (kl.side !== side) for (const n of side.touched!) look(n);
-    if (fault !== "lined") for (const e of counted.edges) {
-      const x = edgeEnds.get(e);
-      if (x) { look(x.a); look(x.b); }
-    }
-  } else {
-    lined = new Set<number>();
-    linedNew = null;
-    for (const e of s.edges) if (onEdge.get(e.id)) lined.add(e.a).add(e.b);
-  }
   const st = nodesSame && cache.nodes!.st ? cache.nodes!.st : s.nodes.filter((n) => n.platform > 0);
   const stationIds = cache.nodes?.stationIds && cache.nodes.st === st ? cache.nodes.stationIds : st.map((n) => String(n.id));
   const stations = new Float64Array(st.length * 3);
@@ -398,11 +371,11 @@ export function buildStations(
   };
   const edgesOf = (node: number) => (waysAt.get(node) ?? []).map((id) => edgeEnds.get(id)!);
   // T-4153: the stations whose numbers may differ from the last finished build's (`NetCache.stArr`): those at a node whose
-  // row, edges, ways, lines through it or stops changed, at an end of a piece of track made again,
+  // row, edges, ways or stops changed, at an end of a piece of track made again,
   // and single-track ones whose way out to a join read an edge or node that changed; null: every one
   const ka = cache.stArr;
   let stDirty: Set<number> | null = null;
-  if (ka && nodeDiff && diff && kept0 && waysNew && linedNew && counted.stops && ka.rh === s.rightHand && (side === prevSide || side.touched)) {
+  if (ka && nodeDiff && diff && kept0 && waysNew && counted.stops && ka.rh === s.rightHand && (side === prevSide || side.touched)) {
     const d = (stDirty = new Set(nodeDiff));
     const endsOf = (id: number) => { const x = edgeEnds.get(id); if (x && !stationTrust) d.add(x.a).add(x.b); };
     if (side !== prevSide) for (const n of side.touched!) d.add(n);
@@ -410,7 +383,6 @@ export function buildStations(
     for (const id of rowsNew) endsOf(id);
     for (const e of diff.removed) d.add(e.a).add(e.b);
     for (const n of waysNew) d.add(n);
-    if (fault !== "st-lined") for (const n of linedNew) d.add(n);
     if (!stationTrust) for (const n of counted.stops) d.add(n);
     const rowMoved = (e: number) => rowsNew.has(e) || gone.has(e);
     // (a station inside a piece is drawn along it; T-5429: any station's box spans the piece its slots count on)
@@ -515,7 +487,7 @@ export function buildStations(
     stationLine.set(box.line, i * 2 * PLATFORM_POINTS);
     const drawnSpan = boxSpans(c)[0];
     stationTracks[i] = drawnSpan ? (drawnSpan.off - drawnSpan.mid) / Math.cos(n.lat * Math.PI / 180) : 0;
-    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | (pe?.tracks === 2 && !one ? 16 : 0) | (one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0) | spanFlags(drawnSpan) | look | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
+    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? ST_SHARED : 0) | (n.stationBuilt ? 0 : ST_BLUEPRINT) | (n.stationOff ? ST_OFF : 0) | (pe?.tracks === 2 && !one ? ST_DOUBLE : 0) | (one ? ST_ONE | (one.side < 0 ? ST_ONE_NEG : 0) : 0) | spanFlags(drawnSpan) | look | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
     return c !== prevC;
   };
   let stPatch: NetPatch["stations"];
@@ -566,7 +538,7 @@ export function buildStations(
     if (!c?.extra?.length) continue;
     extraStart.set(i, extraList.length);
     const lx = stations[i * 3], ly = stations[i * 3 + 1];
-    const flag = Math.round(stations[i * 3 + 2]) & (1 | 2 | 4 | 8 | ST_LOOK);
+    const flag = Math.round(stations[i * 3 + 2]) & (ST_SHARED | ST_BLUEPRINT | ST_OFF | ST_LOOK);
     c.extra.forEach((ex, k) => extraList.push({ owner: i, lx, ly, flag: flag | spanFlags(c.spans?.[k + 1]), ...ex }));
   }
   // T-5092: faint platform rectangles matching each station's actual side/island layout (4 floats per strip)
@@ -635,7 +607,7 @@ export function buildStations(
         continue;
       }
     }
-    if ((flags & 16) !== 0) platOut.push(i, 4, 0, -1, i, 4, 0, 1);
+    if ((flags & ST_DOUBLE) !== 0) platOut.push(i, 4, 0, -1, i, 4, 0, 1);
   }
   const stationPlatforms = new Float32Array(platOut);
   const extraBoxes: ExtraStationBoxes<Float64Array> | undefined = extraList.length ? (() => {
@@ -693,7 +665,7 @@ export function buildStations(
     const look = stationLook(n, n.brtStation), tram = look === ST_TRAM;
     for (const span of stationSpans(slotOffs, n.plannedSlots, true, end, lineOffs, faces, { lat: n.lat, beside, tram })) {
       const { sh, half } = spanBox(sh0, perM, span, look);
-      planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | look, sh, half });
+      planBoxes.push({ lx: p[0], ly: p[1], flag: ST_BLUEPRINT | spanFlags(span) | look, sh, half });
     }
   }
   const plannedStations = planBoxes.length ? (() => {
@@ -709,7 +681,7 @@ export function buildStations(
   })() : undefined;
 
   return {
-    lined, waysAt, st, stationIds, stations, stationAxis, stationShape, stationLine, stationTracks,
+    waysAt, st, stationIds, stations, stationAxis, stationShape, stationLine, stationTracks,
     stationPlatforms, ...(offsets.length ? { platformOffsets: new Float32Array(offsets) } : {}), stationWedges, plannedStations, extraBoxes, stIndex,
     stationsSeen, outsideSeen, stArr, stPatch, nodeWorld,
   };

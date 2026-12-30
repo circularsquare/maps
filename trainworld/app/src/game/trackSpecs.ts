@@ -86,6 +86,7 @@ export const SINGLE_TRACK_COST = 0.6;
 export const STATION_FIXED_M = 50;
 export const STATION_LEVEL_200 = [175.0, 150.0, 125.0, 100.0, 75.0, 25.0, 40.0, 55.0, 70.0, 85.0, 100.0] as const;
 export const SINGLE_STATION_COST = 0.7;
+export const SMALL_WATER_M = 100;
 export const WATER_COST = 2;
 export const WATER_SURCHARGE = 2.5;
 export const HAND_STATION_REACH_M = 120;

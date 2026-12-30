@@ -60,11 +60,6 @@ impl TrackApi {
         }
         self.run_chains(chains)
     }
-    /// Put `lines` in `group` (0: out of any group), one undoable edit; a group no line is in yet is
-    /// made at the top. A line joining takes the group's name.
-    pub fn set_line_group(&mut self, lines: &[u32], group: u32) -> u32 {
-        self.set_group_members(lines, &[], group, 0)
-    }
     /// A line's group, 0 for none.
     pub fn line_group(&self, id: u32) -> u32 {
         if self.w.net.line_ok(id) { self.w.net.line_group[id as usize] } else { 0 }

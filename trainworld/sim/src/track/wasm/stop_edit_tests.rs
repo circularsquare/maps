@@ -1095,40 +1095,25 @@ fn t6972_accepted_click_after_hover_replays_its_op() {
     });
 }
 
-/// T-5685 / T-5875 (R36): `click_path` is a dry run of `toggle_stop`, so its edges and tier agree with the real click
+/// T-5685 / T-5875 (R36): `click_path` is a dry run of `toggle_stop`, so its rows and tier agree with the real click
 /// across simple and exact lines, detours, teardrops, passed stations (`four_track`), balloon stem growth,
 /// extending an exact line past a shared end (`single_loop`), and stand-in swap, pick and out (`stand_in_tests`).
 #[test]
 fn t5685_click_path_is_the_commit() {
-    let committed_edges = |a: &TrackApi, id: u32, live_before: &std::collections::BTreeSet<u32>| -> Vec<f64> {
-        let net = &a.w.net;
-        let back = if net.line_runs_once(id) {
-            &[][..]
-        } else {
-            net.line_back[id as usize].as_ref().map_or(&[][..], |b| b.path.as_slice())
-        };
-        crate::track::net::app_path(net.line_path(id))
-            .into_iter()
-            .chain(crate::track::net::app_path(back))
-            .map(|p| p >> 1)
-            .filter(|e| live_before.contains(e))
-            .map(|e| e as f64)
-            .collect()
-    };
     let check_click = |a: &mut TrackApi, id: u32, s: u32, tag: &str| -> bool {
         let hover = a.click_path(id, s);
-        let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
         let code = super::order_table::with_order(false, || a.toggle_stop(id, s));
-        let hover_edges = super::lines::tail_edges(&hover, 3);
-        if hover_edges.is_empty() {
+        let rows = super::lines::tail_rows(&hover, 3);
+        if rows.is_empty() || rows[0] == 0.0 {
             assert!(
                 code != 0 || a.resolved_offer().is_some() || a.w.net.line_path(id).is_empty(),
-                "{tag}: empty hover edges must refuse, offer crossovers, or leave no path"
+                "{tag}: no hover rows must mean refusal, a crossover offer, or no path"
             );
             false
         } else {
             assert_eq!(code, 0, "{tag}: {}", a.issues());
-            assert_eq!(committed_edges(a, id, &live_before), hover_edges, "{tag}: hover path matches committed path");
+            a.settle_owed();
+            assert_eq!(a.line_polylines_of(&[id]).as_slice(), rows, "{tag}: hover path matches committed path");
             true
         }
     };
@@ -1291,7 +1276,6 @@ fn t5685_click_path_is_the_commit() {
         assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
         let hover = s.a.click_path(s.line, off1);
         assert_eq!(hover[0], -1.0, "unpassed one-way mid hover answers -1: {hover:?}");
-        assert!(super::lines::tail_edges(&hover, 3).is_empty(), "no hover edges");
         assert!(super::lines::tail_rows(&hover, 3).is_empty(), "no hover rows");
         assert_eq!(s.a.toggle_stop(s.line, off1), 0, "click still adds stop: {}", s.a.issues());
         assert!(s.a.w.net.line_stops(s.line).contains(&off1));
@@ -1337,12 +1321,10 @@ fn t5916_end_stop_removed_auto_off_commits_unrouted() {
         assert_ne!(crossovers(&off), crossovers(&was), "premise: D's crossover goes with its stop");
         let hover = s.a.click_path(l, d);
         assert_eq!(whole(&s.a), off, "a hover changes nothing");
-        let there: Vec<u32> = crossovers(&off);
         assert_eq!(if toggles { s.a.toggle_stops(l, &[d, d, d]) } else { s.a.toggle_stop(l, d) }, 0, "{}", s.a.issues());
         assert_eq!(whole(&s.a), was);
-        let ld = s.a.w.net.line_data(l).unwrap();
-        let drawn: Vec<f64> = super::lines::drawn_edges(&s.a.w.net, l, &ld).into_iter().filter(|e| there.contains(e)).map(f64::from).collect();
-        assert_eq!(super::lines::tail_edges(&hover, 3), drawn, "the hover's route is the click's");
+        s.a.settle_owed();
+        assert_eq!(super::lines::tail_rows(&hover, 3), s.a.line_polylines_of(&[l]).as_slice(), "the hover's route is the click's");
     }
 
     let (mut s, l, [a, b, c, d]) = t5916_one_way_double_line();

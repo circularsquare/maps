@@ -34,8 +34,8 @@ export interface MovedLines {
  * state (`patchedLines`). */
 export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, ClockLine>, patchedLines?: ReadonlySet<number>, newRow?: (li: Float64Array, i: number) => ClockLine): MovedLines | string {
   // While answered edits owe their services, what those say of a line (ok and running,
-  // its return run's stops) is from before the edits, except a broken line, which reads as not running at once;
-  // what the track says (its path, stops and broken flag) is now. A line only the train work moved waits for the state.
+  // its return run's stops) is from before the edits. Broken lines and non-bus lines with fewer than two stops
+  // read as stopped at once. The path, stops and broken flag are current. A line only the train work moved waits for the state.
   const owed = api.owes(), noted = owed ? api.peek_edited_lines() : api.peek_noted_lines();
   if (noted[0] === ALL) return "every line noted";
   if (!noted.length) return { lines: [], goneLines: [], newLines: [] };

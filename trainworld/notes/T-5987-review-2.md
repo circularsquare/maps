@@ -1,0 +1,14 @@
+**Model & length:** Simpler than round 1 — `end(i, last)` + `add()` in [thin.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/thin.ts#L244-L286) handle U-turns, loops, and collapsed jogs in one pass without endpoint-overwrite bookkeeping, and [joinStraight](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/borders.ts#L165-L183) removes duplication with `filleted`. No new piece is longer than needed.
+
+**4 faults mended & tested:**
+1. **Angle tolerance:** `project` ([thin.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/thin.ts#L165-L171)) now uses `parallel(..., length)` (`1e-9 * length`), matching `fitOcti`/`joinStraight`; tested at [thin.test.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/thin.test.ts#L47-L48).
+2. **U-turn:** Stretches break at `!turn(j)` and `end()` keeps each run's own shifted endpoint when `t === 0` ([thin.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/thin.ts#L244-L256)); tested at [thin.test.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/thin.test.ts#L49-L50).
+3. **Loops:** `closed` wraps indices via `index()`, starts stretches at a break (`first`), and passes `closed` to `rounded` ([thin.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/thin.ts#L228-L290)); tested at [thin.test.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/thin.test.ts#L51-L52).
+4. **Collapsed jog:** `add()` drops duplicate vertices within `1e-9` (`endsAt`), keeping the corner vertex and both surviving shifts for `rounded` ([thin.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/thin.ts#L280-L289)); tested at [thin.test.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/thin.test.ts#L53-L55).
+
+**Regression checks:**
+- **Rail / ferry via `borders.ts`:** Unchanged — `parallel`, `endsAt`, `straight`, and `joinStraight(v, closed)` in [borders.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t5987/trainworld/app/src/diagram/borders.ts#L158-L183) are algebraically identical to the prior checks; rail does not call `borders.ts` and ferries skip `besideRail`.
+- **Closed loops with first/last on different sides:** At a corner (`turn(0) !== 0`), `first` starts at a break so runs `n-1` and `0` share one stretch; at a U-turn (`turn(0) === 0`), `end()` emits both ends, `endsAt(moved)` is false, `incoming[0]`/`incoming[m] ?? 0` stay `0`, and `rounded(..., true, ...)` closes them cleanly.
+- **One run / two points / NaN:** A 1-run bus shifts both ends (`turn(0)=turn(1)=0`); degenerate 2-point/empty inputs exit via `project` (`dx*u+dy*v > 0`) or `moved.length < 4`; `end` only divides by non-zero `DIRS8` cross-products (`±SQRT1_2`, `±1`), so no NaN path.
+
+VERDICT: PASS

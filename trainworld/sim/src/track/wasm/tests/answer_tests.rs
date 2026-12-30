@@ -1944,7 +1944,7 @@ fn t7227_crossover_from_joint_to_mid_piece_both_orders() {
 
 fn t7227_branch_construct_keeps_auto_joins() {
     use crate::track::tracks::Join;
-    use crate::track::wasm::test_util::node_near;
+    use crate::track::wasm::{tests::offset_tests::preview_polylines, test_util::node_near};
 
     // Layout A: built double with a blueprint double branch off its middle; Construct -> trunk halves stay Join::Auto,
     // and deleting the branch lets the trunk rejoin.
@@ -1976,9 +1976,10 @@ fn t7227_branch_construct_keeps_auto_joins() {
     let (join_ops, _) = a.w.unjoin_near(e_west_a, a.w.net.edge_len[e_west_a as usize], 500.0).expect("Layout A: unjoin_near rejoins trunk halves");
     assert!(!join_ops.is_empty());
 
-    // Layout B: construct a branch off a built double, then draw a one-way single from the same junction picking the
-    // wrong-way track: way_conns must move it to the right-way track, matching a real-split twin.
-    let setup_b = |real_split: bool| {
+    // Layout B: construct a branch off a built double, then draw a one-way single from the same junction, or to it. It
+    // joins the track the player picks, here the one that runs the other way, and the junction is marked: no train can take
+    // it. With no track picked it joins the one that runs its way. All as on a real-split twin.
+    let setup_b = |real_split: bool, picked: bool, to: bool| {
         let mut b = api();
         b.set_cash(6000.0);
         let r0 = ends(free(0.0, 0.0), free(2000.0, 0.0));
@@ -1998,25 +1999,61 @@ fn t7227_branch_construct_keeps_auto_joins() {
         b.settle_owed();
         let j = node_near(&b, 1000.0, 0.0);
         let e_west = edge_under(&b, 500.0, 0.0);
-        // Draw a one-way eastbound single leaving j toward (1600, -600), picking the wrong-way westbound track (slot 0).
-        let s_ends = ends(at_node(&b, j), free(1600.0, -600.0));
+        assert_eq!(b.w.net.node_unusable(j), 0, "premise: no mark");
+        // The single runs between j and (1600, -600); trains leaving j on it need the eastbound track (slot 1).
         let len_w = b.w.net.edge_len[e_west as usize];
-        b.set_route_pick(&[e_west as f64, 0.0, len_w]);
+        let (none, on) = ([-1.0, 0.0, 0.0], [e_west as f64, f64::from(u8::from(to)), len_w]);
+        let (s_ends, pick) = if to { (ends(free(1600.0, -600.0), at_node(&b, j)), [none, on]) } else { (ends(at_node(&b, j), free(1600.0, -600.0)), [on, none]) };
+        let pick = if picked { pick.concat() } else { vec![] };
         b.set_route_ways(&[1]);
+        b.set_route_pick(&pick);
+        let ghost = b.preview_route(&s_ends, &[], 1, false);
+        let ghost = preview_polylines(&ghost, &b.preview_speeds).concat();
+        let ghost = if to { *ghost.last().unwrap() } else { ghost[0] };
+        b.set_route_pick(&pick);
         assert_eq!(b.add_route(&s_ends, &[], 1, false), 0, "{}", b.issues());
         b.set_route_ways(&[]);
         let single = b.route_pieces[0];
-        let linked = b.w.net.linked_ends(single << 1 | 0, 0);
+        let linked = b.w.net.linked_ends(single << 1 | u32::from(to), 0);
         let slot_on_west = linked.iter().find_map(|&(o, sl)| (o >> 1 == e_west).then_some(sl));
+        let laid = b.w.net.rail(single, b.w.net.edge_recs[single as usize].recs()[0].key).point(if to { b.w.net.edge_len[single as usize] } else { 0.0 });
+        assert!((laid[0] - ghost[0]).hypot(laid[1] - ghost[1]) < 1e-3, "the ghost joins where the track does: {ghost:?} {laid:?}");
+        assert_eq!(b.w.net.node_unusable(j) != 0, picked, "marked where no train can take the junction");
         (b, j, e_west, slot_on_west)
     };
-    let (b_bp, j_bp, e_west_bp, slot_bp) = setup_b(false);
-    let (_, _, _, slot_tw) = setup_b(true);
+    let (b_bp, j_bp, e_west_bp, slot_bp) = setup_b(false, true, false);
+    let (_, _, _, slot_tw) = setup_b(true, true, false);
     for r in b_bp.w.net.edge_recs[e_west_bp as usize].recs() {
         assert_eq!(r.join[1], Join::Auto, "Layout B: trunk end at {j_bp} must stay Join::Auto");
     }
-    assert_eq!(slot_bp, Some(1), "Layout B: one-way single must move from wrong-way slot 0 to right-way slot 1");
+    assert_eq!(slot_bp, Some(0), "Layout B: the picked track");
     assert_eq!(slot_bp, slot_tw, "Layout B: blueprint construct must match split twin");
+    assert_eq!([setup_b(false, false, false).3, setup_b(true, false, false).3], [Some(1); 2], "Layout B, no track picked");
+    assert_eq!([setup_b(false, true, true).3, setup_b(false, false, true).3], [Some(1), Some(0)], "Layout B, drawn to the junction: picked, not picked");
+
+    // A single laid as a merge onto the track that carries on past the double, from the double's other rail, which runs the
+    // other way: drawn from that rail or to it, it joins there.
+    for to in [false, true] {
+        let mut c = api();
+        assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+        let (host, j) = (c.route_pieces[0], node_near(&c, 1000.0, 0.0));
+        // eastbound trains keep to slot 1
+        let (loose, len) = (usize::from(to), c.w.net.edge_len[host as usize]);
+        let on = c.w.net.rail(host, c.w.net.edge_recs[host as usize].recs()[1 - loose].key).point(len);
+        c.set_route_join(&[on[0], on[1], f64::NAN, f64::NAN]);
+        assert_eq!(c.add_route(&ends(at_node(&c, j), free(3000.0, on[1])), &[], 1, false), 0, "{}", c.issues());
+        c.set_route_join(&[]);
+        let onto = [2.0, c.route_pieces[0] as f64, 1200.0, on[1], 0.0];
+        let (none, pick) = ([-1.0, 0.0, 0.0], [host as f64, loose as f64, len]);
+        let (s_ends, picks) = if to { ([onto, at_node(&c, j)], [none, pick]) } else { ([at_node(&c, j), onto], [pick, none]) };
+        c.set_route_ways(&[1]);
+        c.set_route_pick(&picks.concat());
+        assert_eq!(c.add_route(&s_ends.concat(), &[], 1, false), 0, "to {to}: {}", c.issues());
+        let merge = c.route_pieces[0];
+        assert!(c.w.net.host_run(merge).is_some_and(|r| r.tail), "to {to}: laid as a merge");
+        let joined = c.w.net.linked_ends(merge << 1 | u32::from(to), 0);
+        assert!(joined.iter().any(|&(o, sl)| o >> 1 == host && sl == loose) && joined.iter().all(|&(o, sl)| o >> 1 != host || sl == loose), "to {to}: on the picked rail: {joined:?}");
+    }
 }
 
 #[test]

@@ -190,7 +190,7 @@ export class DemandClientPacks {
   bareKept = new Map<CityId, BareFigures>();
   /** bytes of each item, the weight of its opening in the percentage */
   bytes = new Map<string, number>();
-  onOpen: { item: string; f: (ok: boolean) => void }[] = [];
+  onOpen: { item: string; f: (ok: boolean) => void; pin: boolean }[] = [];
   onAuxOpen: { item: CityId; bareOk?: boolean; f: (ok: boolean) => void }[] = [];
   onBareOpen: { item: CityId; f: (ok: boolean) => void }[] = [];
   /** T-7552: zones whose bubbles asked for a bare copy (`bubbleCopy`) and whose full answer is still out: the copy stays
@@ -463,6 +463,44 @@ export class DemandClientPacks {
     return this.opened.has(item) || this.bareOpen.has(item as CityId);
   }
 
+  // A pin can be outside the packs kept for bubbles, especially at a wide zoom.
+  private pinCity?: CityId;
+  get travelCity() { return this.pinCity; }
+  set travelCity(id: CityId | undefined) {
+    const old = this.pinCity;
+    this.pinCity = id;
+    if (old && old !== id) {
+      this.releasePin(old);
+      this.sweep();
+    }
+  }
+
+  private pinOnly(id: CityId) {
+    return !this.bubbleCopies.has(id) && this.keepSet()?.has(id) === false;
+  }
+
+  private releasePin(id: CityId) {
+    if (this.bareOpen.has(id) && this.pinOnly(id)) this.closeBare([id]);
+  }
+
+  openTravelPin(id: CityId) {
+    if (this.h.failed || this.broken.has(id) || isInactive(id)) return Promise.resolve(false);
+    // A nearby download may already have finished and be waiting for its turn to draw bubbles.
+    const held = this.auxHeld.get(id);
+    if (held && !this.fetching.has(id) && !this.fetchingBare.has(id)) {
+      this.auxHeld.delete(id);
+      this.postBare(held);
+    } else this.want(id, false);
+    return this.whenOpen(id, true);
+  }
+
+  private endRelevel(id: CityId) {
+    if (!this.h.levels.releveling.delete(id)) return false;
+    // Failure or a paused refresh can leave the version unchanged.
+    this.h.queries.staleDone();
+    return true;
+  }
+
   /** T-325: `city` is answered by the aux worker's bare copy: open bare, and the figures it shows are no solve's that
    * covers it (`solvedShown`; a city reached since stays bare until one is). */
   isBare(city: CityId): boolean {
@@ -548,6 +586,7 @@ export class DemandClientPacks {
     const reached = this.knownReach();
     if (!reached) return null;
     const keep = new Set<string>([...this.viewedSet(), ...nearbyZones.peek(), ...reached]);
+    if (this.travelCity) keep.add(this.travelCity);
     for (const id of this.marketZones(this.h.latest())) keep.add(marketItem(id));
     return keep;
   }
@@ -678,7 +717,7 @@ export class DemandClientPacks {
       this.prefetched.delete(id as CityId);
       this.h.pub.cityVersion.delete(id as CityId);
       this.h.levels.levelPosted.delete(id as CityId);
-      this.h.levels.releveling.delete(id as CityId);
+      this.endRelevel(id as CityId);
       this.h.queries.dropCells(id);
       this.logLoad(id, false, "closedAt");
     }
@@ -927,7 +966,17 @@ export class DemandClientPacks {
     else this.fetchingUndecided.add(id);
     const log: LoadLog = { item: id, requestedAt: performance.now(), ...(mode === "bare" ? { bare: true } : {}) };
     this.h.start.loads.push(log);
+    const pin = mode === "bare" && this.travelCity === id;
+    const cancelled = () => {
+      if (!pin || this.travelCity === id || !this.pinOnly(id)) return false;
+      this.fetchingBare.delete(id);
+      log.closedAt = performance.now();
+      this.onOpen = this.onOpen.filter(w => w.pin && w.item === id ? (w.f(false), false) : true);
+      this.settleWaiters();
+      return true;
+    };
     this.downloadPack(id).then(([header, bin]) => {
+      if (cancelled()) return;
       log.downloadedAt = performance.now();
       this.recovered(id);
       // T-351: fetched before the reach was known: bare if it is known now and leaves the zone out,
@@ -980,6 +1029,7 @@ export class DemandClientPacks {
       } else this.postBare(pack);
       if (mode === "undecided") this.postMarkets();
     }).catch((err) => {
+      if (cancelled()) return;
       const why = `city pack ${id}: ${String(err)}`; // i18n-ignore: a developer diagnostic
       if (mode === "bare" && this.fetching.has(id)) return this.bareMissed(id, why);
       this.unreachable(id, id, why);
@@ -1189,7 +1239,7 @@ export class DemandClientPacks {
   }
 
   private nearbyWaits(id: CityId): boolean {
-    if (!this.inGameLoad() || id === activeCity.peek() || !nearbyZones.peek().includes(id)) return false;
+    if (!this.inGameLoad() || id === this.travelCity || id === activeCity.peek() || !nearbyZones.peek().includes(id)) return false;
     if (!focusFirst.peek()) return this.fetchingUndecided.size > 0 || this.packsDownloading();
     // A drawing, a failed attempt or switching bubbles off can all finish without another download.
     this.focusWatch ??= focusFirst.subscribe((waiting) => {
@@ -1244,7 +1294,7 @@ export class DemandClientPacks {
     this.auxOpen.delete(item as CityId);
     this.fetchingUndecided.delete(item as CityId);
     this.prefetched.delete(item as CityId);
-    this.h.levels.releveling.delete(item as CityId);
+    this.endRelevel(item as CityId);
     this.onOpen = this.onOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
     this.onAuxOpen = this.onAuxOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
     const tries = (this.misses.get(item) ?? 0) + 1;
@@ -1353,7 +1403,7 @@ export class DemandClientPacks {
       const log = lastLoad(this.h.start.loads, (l) => l.item === item && !l.bare);
       if (log?.downloadedAt !== undefined && log.openedAt === undefined) this.marketOpenMs = performance.now() - log.downloadedAt;
     }
-    if (this.h.levels.releveling.delete(item as CityId)) this.h.levels.lodShown();
+    if (this.endRelevel(item as CityId)) this.h.levels.lodShown();
     if (this.openFails.delete(item)) this.recovered(item);
     this.logLoad(item, false, "openedAt");
     this.settleWaiters();
@@ -1371,7 +1421,10 @@ export class DemandClientPacks {
     this.h.pub.addBareViews();
     // (a zone drawn whose bubbles asked before its copy was open asks again)
     if (this.drawnZones().some((id) => id in figures)) demandAskTurn.value++;
+    const waiting = this.onOpen;
     this.settleWaiters();
+    // The pin may have moved after the bytes went to the helper.
+    for (const w of waiting) if (w.pin && w.item !== this.travelCity && w.item in figures) this.releasePin(w.item);
     // T-7552: a copy for a zone's bubbles let go while the aux worker had it in line
     if (Object.keys(figures).some((id) => this.fetching.has(id) && !this.bubbleCopies.has(id as CityId))) this.sweep();
     if (trackZones.peek().built.size) this.ensure(); // T-1047: the next zone track crosses
@@ -1399,12 +1452,12 @@ export class DemandClientPacks {
     for (const by of this.ackedBy) by?.delete(item);
   }
 
-  whenOpen(item: string): Promise<boolean> {
+  whenOpen(item: string, pin = false): Promise<boolean> {
     if (this.h.failed) return Promise.resolve(false);
     if ((this.opened.has(item) && this.h.memCtrl.allReady()) || this.bareOpen.has(item as CityId)) return Promise.resolve(true);
     // (a pack that would not open twice is not tried again, nor an inactive city's; its bare copy, open before, still answers)
     if (this.broken.get(item) === 0 || isInactive(item as CityId)) return Promise.resolve(false);
-    return new Promise((f) => this.onOpen.push({ item, f }));
+    return new Promise((f) => this.onOpen.push({ item, f, pin }));
   }
 
   closeStrays() {

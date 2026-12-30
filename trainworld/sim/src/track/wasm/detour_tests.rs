@@ -210,7 +210,7 @@ fn crossover_price_is_the_cost_rise(a: &mut TrackApi, e: u32, clicks: [f64; 2]) 
 fn offer_price_is_the_charge_where_built_value_falls() {
     let mut a = api();
     let (west, east) = (600.0, 2245.0);
-    a.set_water(east - west, west, (west - east) / 2.0, 1, 1, &[0, 2], &[0, 1]);
+    a.append_water(east - west, west, (west - east) / 2.0, 1, 1, &[0, 2], &[0, 1], 0.0, 0.0, 1.0, 1.0);
     let mut ends = [free(0.0, 0.0), free(2500.0, 0.0)].concat();
     (ends[4], ends[9]) = (-2.0, -2.0);
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());

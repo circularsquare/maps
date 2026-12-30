@@ -54,6 +54,35 @@ closest pair, airport and Holidays), the same in the pie, bars, filter swatch an
 
 ## Travel time to here
 
+With trips enabled, the clock under station ridership hides demand bubbles and
+their picks. Click or tap to set a destination. Each move of the pin clears the
+previous picture. Escape or another click on the clock restores the previous
+bubble settings. The pin and picture are not saved.
+
+The pin city's worker answers once per destination and final network. Each
+visible, loaded city's worker, including the helper for a city without stations,
+applies those station times to its own walks. Panning reuses those answers.
+Show walks alone without lines or in a city outside the settled network.
+A transit city waiting for its new level of detail still has transit, even
+if recalculation is paused. Open a missing destination pack on demand and
+keep it through network edits. Moving or removing the pin releases that
+pack unless something else needs it. Reject the pin if the pack is broken
+or the worker finds no cell there.
+
+The picture and hover times are either current or marked as updating. This
+includes edits held while paused. A question waits only for work that will
+wake it when it ends, even on failure. Otherwise answer with what is available.
+Keep the pin and draw the other cities' answers. Choose the resolution from
+fresh answers alone. Reuse a busy city's cells only at that resolution,
+otherwise leave its area blank until it answers. Before the first picture
+the key says Calculating travel times.
+
+Start with individual cells regardless of the bubble detail setting. Group
+them only as needed to keep areas about four screen pixels across or larger
+and fit at most 300,000 per picture. Show the fastest time in each area
+without smoothing. The key marks 15, 30, 45, 60, 90 and 120
+minutes. Grey means unreachable. Water and gaps have no time.
+
 The simulation measures journeys **toward** the pin on the whole connected network
 using midday service (10:00–16:00). For each pair of distinct stations, use the
 passenger route's expected real minutes, including ordinary waits, rides, changes
@@ -62,13 +91,11 @@ perceived penalties influence which departures to take. They add no minutes
 to the result. Ignore crowding and waits for room. Use the current network
 even when intercity trips are off or a regional refresh is pending.
 
-Use the demand subzone's walks at both ends, including bus access. Where a
-cell has no commute subzone, use its own station walks. Take the
+Use each cell's own station walks at both ends, including bus access. Take the
 shortest total over station pairs and walking the whole way. A direct walk
 can serve a cell without stations. It must stay on connected land and within
 the walking model's 10 km reach, including detours around water within a pack.
 Across packs use straight distance. The places must share a road landmass.
-When both regional zones are open, their land parts must agree too.
 No journey includes driving. A cell with neither option is unreachable.
 
 ## The demand selector and purpose filter

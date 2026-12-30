@@ -13,6 +13,9 @@
 /** [trip km, US$] */
 export type FareNode = [number, number];
 
+export const sameNodes = (a: FareNode[] | undefined, b: FareNode[]) =>
+  !!a && a.length === b.length && a.every(([km, fare], i) => km === b[i][0] && fare === b[i][1]);
+
 export interface Fares {
   base: number;
   perKm: number;

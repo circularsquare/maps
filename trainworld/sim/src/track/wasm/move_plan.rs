@@ -129,7 +129,7 @@ impl TrackApi {
     /// climbing to it. Writes both into `next`, keeps the sketch up to date for the joints after it (`undo`), and returns
     /// the branches reshaped. Err: also where a joint is on a ramp, once every joint has followed (`joints_onto_track`
     /// keeps them all).
-    fn joints_follow(&mut self, joints: Vec<(u32, u32, f64, f64)>, next: &mut MovePlan, undo: &mut Vec<Op>) -> Result<Vec<u32>, Issue> {
+    fn joints_follow(&mut self, joints: Vec<(u32, u32, f64, f64)>, next: &mut MovePlan, undo: &mut Vec<Sketch>) -> Result<Vec<u32>, Issue> {
         let (mut branches, mut on_ramp) = (vec![], Ok(()));
         let ends: BTreeSet<u32> = joints.iter().flat_map(|j| self.w.net.node_ports[j.0 as usize].ends()).map(|&c| c >> 1).collect();
         for (j, e, was, way) in joints {
@@ -260,7 +260,7 @@ impl TrackApi {
             Err(i) => return self.refuse_all(i),
         };
         let trial_ops = self.w.net.move_plan_ops(&next, true);
-        if let Err(issues) = self.w.trial(Op::Batch(trial_ops)) {
+        if let Err(issues) = self.w.trial_check(Op::Batch(trial_ops), |_| ()) {
             return self.refuse_all(issues);
         }
         self.run(Op::MovePlan(next))
@@ -329,7 +329,7 @@ impl TrackApi {
             Err(i) => return self.refuse_all(i),
         };
         let trial_ops = self.w.net.move_plan_ops(&next, true);
-        if let Err(issues) = self.w.trial(Op::Batch(trial_ops)) {
+        if let Err(issues) = self.w.trial_check(Op::Batch(trial_ops), |_| ()) {
             return self.refuse_all(issues);
         }
         self.run(Op::MovePlan(next))
@@ -564,7 +564,7 @@ impl TrackApi {
         if ops.is_empty() {
             return 0.0;
         }
-        self.w.trial(Op::Batch(ops)).map_or(0.0, |r| r.charge)
+        self.trial(Op::Batch(ops)).map_or(0.0, |r| r.charge)
     }
 
     /// Construct cost (US$M) of a single pending move group `root`, matching `construct_move_group`.
@@ -588,7 +588,7 @@ impl TrackApi {
         let mut out = vec![groups.len() as f64];
         for g in groups {
             let (ops, _) = self.move_plan_construct_ops(Some(&[g.root]), true, false);
-            let cost = if ops.is_empty() { 0.0 } else { self.w.trial(Op::Batch(ops)).map_or(0.0, |r| r.charge) };
+            let cost = if ops.is_empty() { 0.0 } else { self.trial(Op::Batch(ops)).map_or(0.0, |r| r.charge) };
             out.extend([
                 g.root as f64,
                 g.off as u8 as f64,

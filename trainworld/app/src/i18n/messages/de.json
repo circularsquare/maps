@@ -1257,7 +1257,6 @@
   "issues.edgeLoop": "Ein Gleis darf nicht am selben Ort anfangen und enden.",
   "issues.fallback": "Das lässt sich hier nicht platzieren.",
   "issues.flatCrossing": "Seilbahnen können andere Gleise nicht auf derselben Ebene kreuzen.",
-  "issues.groundOverWater": "Ebenerdiges Gleis kann kein Wasser queren. Nimm ein Viadukt oder einen Tunnel.",
   "issues.insertStop": "Kein Gleis verbindet diese Stationen mit der zusätzlichen Haltestelle. Prüfe die Gleisverbindungen.",
   "issues.internal": "Die Änderung ist fehlgeschlagen und wurde rückgängig gemacht.",
   "issues.levelRange": "Ebenen reichen von −30 bis +30.",

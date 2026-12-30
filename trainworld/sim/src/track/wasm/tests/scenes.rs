@@ -423,9 +423,12 @@ pub(crate) fn pick_leg(a: &mut TrackApi, west: u32, east: u32, y: f64) {
     a.set_route_join(&[a.w.net.node_x[west as usize], offset, a.w.net.node_x[east as usize], offset]);
 }
 
+/// Two singles from `west` to `east`, round `gap` to the north and the south; each picks the track running its way,
+/// one that runs both ways the track on its side.
 pub(crate) fn legs(a: &mut TrackApi, west: u32, east: u32, x: f64, gap: f64, ways: [u8; 2]) {
     for (y, way) in [(gap, ways[0]), (-gap, ways[1])] {
-        pick_leg(a, west, east, y);
+        let right = if a.w.net.right_hand { 1.0 } else { -1.0 };
+        pick_leg(a, west, east, [y, -right, right, y][way as usize]);
         if way == 0 {
             a.set_route_ways(&[]);
         } else {
@@ -452,7 +455,8 @@ pub(crate) fn teardrop(shape: TeardropShape) -> TeardropTail {
     // (the legs leave the junction straight, apart, as a branch leaves `y_junction`'s trunk; the arc is tangent to both)
     for (y, way) in [(400.0, 1), (-400.0, 2)] {
         if loop_tracks == 1 {
-            b.a.set_route_join(&[jx, y, f64::NAN, f64::NAN]);
+            // (the track running the leg's way, right-hand: the one on the other side)
+            b.a.set_route_join(&[jx, -y, f64::NAN, f64::NAN]);
             b.a.set_route_ways(&[way]);
         }
         b.route(at_node(&b.a, junction), free(jx + 1000.0 * s, y * s), &[], loop_tracks);
@@ -522,8 +526,17 @@ pub(crate) fn ring_of_tracks(tracks: u8) -> DoubleRing {
 
 /// `straight` laid on `a`, for a test that needs the other running side.
 pub(crate) fn straight_on(a: TrackApi, tracks: u8, len: f64, stations: &[(f64, &str)]) -> Straight {
+    straight_in_parts(a, tracks, &[len], stations)
+}
+
+/// `straight_on` drawn as one route up to each x of `parts` in turn, with a plain joint between two.
+pub(crate) fn straight_in_parts(a: TrackApi, tracks: u8, parts: &[f64], stations: &[(f64, &str)]) -> Straight {
     let mut b = Build::on(a, "straight");
-    b.route(free(0.0, 0.0), free(len, 0.0), &[], tracks);
+    let mut from = free(0.0, 0.0);
+    for &x in parts {
+        b.route(from, free(x, 0.0), &[], tracks);
+        from = at_node(&b.a, node_near(&b.a, x, 0.0));
+    }
     let template = if tracks > 2 { TEMPLATE_ISLAND } else { TEMPLATE_SIDE };
     let stations = stations.iter().map(|&(x, name)| b.station(name, x, 0.0, 120, template, tracks, 0.0)).collect();
     Straight { a: b.finish(&[]), stations }

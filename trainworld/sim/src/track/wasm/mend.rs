@@ -2,6 +2,8 @@
 //! mend off the undo history. After repairs, the edit's writer
 //! retries running lines whose returns failed the fill or whose routes changed, except those already mended.
 
+use std::collections::BTreeSet;
+
 use super::*;
 use super::crossovers::{detour::cycle_len_m, Laid, MidRun};
 use crate::track::net::{CycleInput, RouteCost, View};
@@ -14,9 +16,11 @@ pub(crate) struct MendOut {
     pub was: Vec<crate::track::world::LineNote>,
     /// The lines mended, in id order.
     pub mended: Vec<u32>,
-    pub laid: Vec<u32>,
-    /// The loops set One way, in id order (`one_way_old_loops`).
-    pub one_way: Vec<u32>,
+    pub laid: BTreeSet<u32>,
+    /// The lines a repair or a one-time move gave another round trip or other tracks, so perhaps other end platforms.
+    pub relaid: BTreeSet<u32>,
+    /// The loops set One way (`one_way_old_loops`).
+    pub one_way: BTreeSet<u32>,
     pub no_passing: Vec<u32>,
 }
 
@@ -66,8 +70,6 @@ impl TrackApi {
         self.mend.mended.retain(|l| m.binary_search(l).is_err());
         self.mend.mended.extend(&mended);
         self.mend.mended.sort_unstable();
-        self.mend.laid.sort_unstable();
-        self.mend.laid.dedup();
         // A lenient load settles its lines under the strict check only here, in the first call; any other load did so when
         // it opened. After that, a running line keeps its route past the crossovers laid for others.
         let only = (!self.w.net.conns_old).then_some(&m[..]);
@@ -120,7 +122,7 @@ impl TrackApi {
                 self.w.net.line_tph[l as usize] = rates;
                 lines.push(l);
                 if one_way {
-                    self.mend.one_way.push(l);
+                    self.mend.one_way.insert(l);
                 }
             }
         }
@@ -176,7 +178,7 @@ impl TrackApi {
                 crate::progress::step_of("mending old lines", crate::progress::Unit::Lines, k, lines.len());
                 let added = self.mend_one(l, &ok, mids[k], None);
                 if added.is_some_and(|n| n > 0) {
-                    self.mend.laid.push(l);
+                    self.mend.laid.insert(l);
                 }
                 ok[l as usize] = added.is_some();
                 added.is_some()
@@ -201,13 +203,39 @@ impl TrackApi {
         let lines = self.mend.mended.iter().copied().filter(|&l| self.w.net.has_detour(l)).collect();
         let laid = self.relay_load_lines(lines, Some(MidRun::LastTry));
         self.mend.laid.extend(laid);
-        self.mend.laid.sort_unstable();
-        self.mend.laid.dedup();
         if saved_since_04 {
             let lines = self.rail_lines()
                 .filter(|&l| self.mend.mended.binary_search(&l).is_err() && self.routed_by_game(l) && self.w.net.has_detour(l))
                 .collect();
             self.relay_load_lines(lines, None);
+        }
+    }
+
+    /// Lay the lines repaired so far once more, as an edit does, where a Terminal end lacks the way to the platform paired with
+    /// its own; an end the player set needs none. A line the load mended gets its crossovers whatever the setting for automatic
+    /// ones, as in its first mend. Call it once every join is stored, since until then the ways to a platform can't be read and
+    /// `lit_turns` lays none, and before the steps that only move lines that run.
+    pub(super) fn relay_old_ends(&mut self) {
+        let (ok, auto) = (self.lines_running(), self.turnbacks_enabled());
+        let mut kept = vec![];
+        for l in self.mend.relaid.clone() {
+            let net = &self.w.net;
+            let short = |(end, run): (&crate::track::net::EndTurn, &Vec<RunStop>)| end.why.is_some()
+                && end.station.is_some_and(|n| net.station_upgrades(n) & crate::track::upgrades::TERMINAL != 0)
+                && !run.last().is_some_and(|s| s.stand().fixed());
+            if !ok[l as usize] || !auto && self.mend.mended.binary_search(&l).is_err()
+                || !crate::track::service::build_line(net, l).ends.iter().zip(net.line_runs(l)).any(short) {
+                continue;
+            }
+            let Some(added) = self.mend_one(l, &ok, MidRun::Never, None) else { continue };
+            kept.push(l);
+            if added > 0 {
+                self.mend.laid.insert(l);
+            }
+        }
+        if !kept.is_empty() {
+            // (every other line keeps its route past the crossovers laid for these)
+            self.settle_mended(&kept, Some(&kept));
         }
     }
 
@@ -235,10 +263,7 @@ impl TrackApi {
         lines.sort_unstable();
         lines.dedup();
         if !lines.is_empty() {
-            let net = &self.w.net;
-            let ok: Vec<_> = (0..net.line_count() as u32)
-                .map(|l| net.line_ok(l) && !net.line_broken[l as usize] && net.check_line(l).is_ok())
-                .collect();
+            let ok = self.lines_running();
             lines.retain(|&l| ok[l as usize]);
             let lay = mid.filter(|_| self.turnbacks_enabled());
             let only_better = mid.is_none_or(|mid| mid == MidRun::LastTry);
@@ -265,7 +290,19 @@ impl TrackApi {
     }
 
     fn mend_on_track(&mut self, l: u32, ok: &[bool], was: Option<(RouteCost, f64)>) -> bool {
-        self.try_turns(l, None, &mut Laid::default(), |api, plan| api.keeps_mend(l, plan, ok, was))
+        let mut laid = Laid::default();
+        let kept = self.try_turns(l, None, &mut laid, |api, plan| api.keeps_mend(l, plan, ok, was));
+        self.w.keep(laid.sketched);
+        if kept {
+            self.mend.relaid.insert(l);
+        }
+        kept
+    }
+
+    /// For each line, whether it runs and passes its check.
+    fn lines_running(&self) -> Vec<bool> {
+        let net = &self.w.net;
+        (0..net.line_count() as u32).map(|l| net.line_ok(l) && !net.line_broken[l as usize] && net.check_line(l).is_ok()).collect()
     }
 
     /// Each rail line that fails its check takes a way on the track that is there, laying none. One with no way stays
@@ -313,12 +350,13 @@ impl TrackApi {
             // Storing the joins can drop one of a laid piece's, never one between two other pieces: those are stored
             // already, and only a pair added here can be dropped.
             if !joined || !self.keeps_mend(l, &laid, ok, was) {
-                self.w.unsketch(inv);
+                let _ = self.w.apply_and_derive_trial(inv);
                 keep = false;
             }
         }
         if keep {
-            laid.sketched.clear();
+            self.mend.relaid.insert(l);
+            self.w.keep(laid.sketched);
             for &x in &laid.singles {
                 if self.w.net.edge_ok(x) {
                     self.w.net.auto_turnbacks.push(x);

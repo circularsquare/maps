@@ -422,7 +422,7 @@ export type GameMode = "normal" | "sandbox";
 /** How a new game starts (T-728): its mode, its start zone (none for the world map), and for a
  * sandbox the start zone's real network as save bytes (T-731). */
 /** `rightHand` defaults to true for empty starts. Real networks carry their side in the save. */
-export interface NewGameSpec { mode: GameMode; start?: string; real?: ArrayBuffer; names?: RealNames; rightHand?: boolean; mod?: import("../game/modSettings").ModSettings }
+export interface NewGameSpec { mode: GameMode; start?: string; real?: ArrayBuffer; realId?: string; realName?: string; names?: RealNames; rightHand?: boolean; mod?: import("../game/modSettings").ModSettings }
 
 export function newGameHeader(spec?: NewGameSpec) {
   return {
@@ -1469,11 +1469,11 @@ export function nextGameName(slots: { name: string }[]): string {
   return `Game ${n}`; // i18n-ignore: a slot's saved name
 }
 
-/** A new game's slot name (T-728): its start city, or "World" for a map start, then " sandbox" for
+/** A new game's slot name (T-728): its real network or start city, or "World" for a map start, then " sandbox" for
  * a sandbox, then " 2", " 3" and on if a slot already has the name. */
 export function newGameName(slots: { name: string }[], spec: NewGameSpec): string {
   const start = registry.cities.find((c) => c.id === spec.start);
-  const base = (start ? zoneName(start.id, start.name) : "World") + (spec.mode === "sandbox" ? " sandbox" : ""); // i18n-ignore: a slot's saved name
+  const base = (spec.realName ?? (start ? zoneName(start.id, start.name) : "World")) + (spec.mode === "sandbox" ? " sandbox" : ""); // i18n-ignore: a slot's saved name
   const names = new Set(slots.map((s) => s.name));
   let name = base;
   for (let n = 2; names.has(name); n++) name = `${base} ${n}`;

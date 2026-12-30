@@ -26,6 +26,7 @@ import { LEVEL_MAX } from "../game/types";
 import { compileOptional, interp, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { LEVEL_RGB_GLSL } from "./rendererShaders";
 import type { Overlay } from "./overlay";
+import { pointsAt, pointsNear } from "./pointGrid";
 import { CROSS_TRAMS_GLSL, crossTrams, M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_NO_PICK, M_PORTAL, M_RAMP, M_RAMPEND, M_REPEAT, M_TOWER, M_XO, MARK_STRIDE } from "./markData";
 import { BP_MID_RGB, BP_RAIL_RGB, LANE_M, TRACK_RGB } from "./rendererParts";
 import { bpRailsPx, CABLE_K, PILLAR_FADE_WIDTHS } from "./strokeWidth";
@@ -393,7 +394,11 @@ export class GradeMarks {
         const shape = marks[i + 2];
         let dup = false;
         if (shape === M_CROSSING || shape === M_JUNCTION) {
-          for (let j = 0; j < this.marks.length && !dup; j += MARK_STRIDE) dup = !M_NO_PICK.has(this.marks[j + 2]) && Math.abs(this.marks[j] - marks[i]) < SAME_PLACE && Math.abs(this.marks[j + 1] - marks[i + 1]) < SAME_PLACE;
+          const near = pointsNear(this.marks, MARK_STRIDE, marks[i], marks[i + 1], SAME_PLACE);
+          for (let k = 0; k < (near?.length ?? this.marks.length / MARK_STRIDE) && !dup; k++) {
+            const j = (near?.[k] ?? k) * MARK_STRIDE;
+            dup = !M_NO_PICK.has(this.marks[j + 2]) && Math.abs(this.marks[j] - marks[i]) < SAME_PLACE && Math.abs(this.marks[j + 1] - marks[i + 1]) < SAME_PLACE;
+          }
         }
         if (!dup) for (let k = 0; k < MARK_STRIDE; k++) out.push(marks[i + k]);
       }
@@ -465,16 +470,20 @@ export function markAt(ov: Overlay, marks: Float32Array, px: number, py: number,
   const at = new Float64Array(2);
   // T-4400: a mark on track of a hidden kind only
   const skip = pickSkip.get(marks);
-  for (let i = 0; i < marks.length; i += MARK_STRIDE) {
+  const near = pointsAt(ov, marks, MARK_STRIDE, px, py, markReach(Math.max(...radii)));
+  for (let k = 0; k < (near?.length ?? marks.length / MARK_STRIDE); k++) {
+    const i = (near?.[k] ?? k) * MARK_STRIDE;
     if (skip?.(i)) continue;
     const r = markRadius(marks[i + 2], marks[i + 4], marks[i + 5], view);
     if (r <= 0) continue;
     ov.toScreenInto(marks[i], marks[i + 1], at);
     const dist = Math.hypot(at[0] - px, at[1] - py);
-    if (dist <= Math.max(r, 5) + 1 && dist < bestD) [best, bestD] = [i, dist];
+    if (dist <= markReach(r) && dist < bestD) [best, bestD] = [i, dist];
   }
   return best;
 }
+
+const markReach = (radius: number) => Math.max(radius, 5) + 1;
 
 /** The hover tag for the mark at `i` of `marks`; a flat junction's or crossing's trains an hour in demand period `period`
  * from `w` (T-4794). */

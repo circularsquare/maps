@@ -1,10 +1,13 @@
 // The game's one audio context (T-686, T-1282), shared by the station sounds and the building sounds.
 // Browsers keep audio silent until the page has had a click or a key, so nothing plays before one.
 
+import { warmBells } from "./buildVoices";
 import { effect } from "@preact/signals";
 import { display } from "../game/ui";
 import { live } from "./live";
 import { decodeSamples, fetchSamples } from "./samples";
+
+const idle = (f: () => void) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 200));
 
 let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
@@ -39,6 +42,7 @@ function open() {
         s.buffer = c.createBuffer(1, 1, c.sampleRate);
         s.connect(o);
         s.start();
+        warmBells(c, idle);
       });
     }
   } catch {
@@ -47,9 +51,8 @@ function open() {
   }
 }
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && globalThis.document?.baseURI) {
   let held = 0, timer = 0;
-  const idle = (f: () => void) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 200));
   const later = () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => idle(() => {

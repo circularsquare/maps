@@ -402,7 +402,7 @@ fn t7617_joints_whose_lines_do_not_meet() {
         let tag = format!("island {island}, drawn back to it {back}");
         let mut m = map(false);
         let old = m.lay([-2000.0, 0.0], 0.0, if island { 5 } else { 3 });
-        assert_eq!(m.a.delete_tracks(&[old], &[0]), 0, "{tag}: {}", m.a.issues());
+        assert_eq!(m.a.delete_station_track(&[old], &[0], &[], u32::MAX), 0, "{tag}: {}", m.a.issues());
         if island {
             let (x, y) = m.at(-135.0, -2.0);
             assert_eq!(m.a.add_station_as(3, old, x, y, 200, "S".into(), scenes::TEMPLATE_ISLAND, 2, x, y), 0, "{tag}: {}", m.a.issues());
@@ -475,7 +475,7 @@ fn t7617_joints_whose_lines_do_not_meet() {
             let mut m = map(false);
             let old = m.lay([-2000.0, 0.0], 0.0, n);
             for _ in &gone {
-                assert_eq!(m.a.delete_tracks(&[old], &[gone[0]]), 0, "{tag}: {}", m.a.issues());
+                assert_eq!(m.a.delete_station_track(&[old], &[gone[0]], &[], u32::MAX), 0, "{tag}: {}", m.a.issues());
             }
             let k = n - gone.len() as u8;
             if k == 1 {
@@ -558,7 +558,7 @@ fn moved_line(by: i64) -> (TrackApi, u32, u32) {
 }
 
 /// The next number under `n` of a fixed sequence.
-fn next(seed: &mut u64, n: u64) -> u64 {
+pub(super) fn next(seed: &mut u64, n: u64) -> u64 {
     *seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
     (*seed >> 33) % n
 }

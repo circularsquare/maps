@@ -153,7 +153,7 @@ fn t7161_one_port_end_with_turnless_far_stop() {
     let mut api = api_rich();
     api.w = w;
     for e in [lp0, lp1] {
-        assert_eq!(api.set_edge_oneway(e, 1), 0, "{}", api.issues());
+        assert_eq!(api.set_edges_oneway(&[e], &[1]), 0, "{}", api.issues());
     }
     let net = &api.w.net;
     assert_eq!(net.port_count(a), 1);

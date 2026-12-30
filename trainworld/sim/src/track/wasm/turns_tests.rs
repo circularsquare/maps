@@ -123,8 +123,7 @@ fn t5951_a_shunt_continues_across_two_single_track_pieces() {
     assert_eq!(legs.iter().copied().map(path_edge).collect::<Vec<_>>(), [first, second]);
     assert!((rem - 119.0).abs() < 1e-6);
     let path = [arrival, h, legs[1], net.shunt_back(legs[1]).unwrap(), net.shunt_back(h).unwrap()];
-    assert_eq!(net.shunt_span(&path, 3), Some(2));
-    assert_eq!(net.shunt_len_at(240.0, &path, 3), Some(rem));
+    assert_eq!(net.reversal(240.0, &[], &path, 3), crate::track::shunt::Reversal::Shunt { span: 2, rem });
 }
 
 #[test]
@@ -274,7 +273,7 @@ fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
         assert_eq!(a.construct_all(), 0, "{}", a.issues());
         for &x in &ramps {
             let (op, ..) = a.route_op(&[0.0, 0.0, x, -400.0, 0.0, 0.0, 0.0, x, 400.0, 1.0], &[], 1, false).unwrap();
-            a.w.sketch(op, false).unwrap();
+            a.w.apply_and_derive_trial(op).unwrap();
             let over = scenes::piece_near(&a, x, 300.0);
             lay_ramp_at(&mut a, over, 300.0, 500.0);
         }
@@ -316,7 +315,7 @@ fn t7404_a_turn_past_the_platform_costs_what_it_was_quoted() {
         }
         let data = EdgeData { pis: vec![geom::Corner::new(quant(from + t), 0.0, quant(r))], ..crate::track::tests::piece_data(na, nb, &[], tracks, true) };
         let e = a.w.net.alloc_edge();
-        a.w.sketch(lay_piece(&a.w.net, e, data), false).unwrap();
+        a.w.apply_and_derive_trial(lay_piece(&a.w.net, e, data)).unwrap();
         // C leaves no room for a crossover before B.
         let [a_st, _, b_st] = [(500.0, "A"), (1420.0, "C"), (1500.0, "B")].map(|(x, name)| {
             assert_eq!(a.add_station(3, edge_at(&a, x), x, 0.0, 60, name.into()), 0, "{}", a.issues());
@@ -369,7 +368,7 @@ fn t6671_a_turnback_past_the_platform_steps_past_a_crossover() {
     // One-way crossover ~30 m past B's platform end (3060), running westbound (3170 -> 3090): cannot turn the
     // eastbound arrival on the south track and occupies that diagonal on its host, so the walk must step past it.
     let manual = draw_xo(&mut a, 3090.0, -2.0, 3170.0, 2.0);
-    assert_eq!(a.set_edge_oneway(manual, 2), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[manual], &[2]), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let manual_host = a.w.net.crossover(manual).and_then(|r| r.only_host()).expect("manual crossover host");
     let plain_beyond = edge_at(&a, 3300.0);
@@ -643,7 +642,7 @@ fn t7526_a_last_try_keeps_a_crossover_for_five_percent_or_a_minute() {
 }
 
 /// T-7847: a 0.5 save holding lines 0 and 1 on a long way round takes line 0 to the short one on existing track, once.
-/// Line 1 has a platform the player picked, so it keeps its way.
+/// Line 1 has a platform the player picked, so it keeps its way. Both ran, so nothing is laid for them, at a Terminal either.
 fn check_saved_detours(mut a: TrackApi) {
     use crate::track::save::DETOURS_LEVEL;
     let trip = |a: &TrackApi, l: u32| -> f64 { a.stored_paths(l).into_iter().flatten().map(|&p| a.w.net.entry_len(p)).sum() };
@@ -663,15 +662,47 @@ fn check_saved_detours(mut a: TrackApi) {
     a.w.derive_pending();
     let long = [0, 1].map(|l| trip(&a, l));
     assert!([0, 1].iter().all(|&l| !a.line_broken(l) && a.w.net.line_constructed(l) && long[l as usize] > short[l as usize] + 2000.0), "{short:?} > {long:?} m, {}", a.issues());
+    let end = *a.w.net.line_stops(0).last().unwrap();
+    assert_eq!(a.set_station_upgrade(&[end], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    a.w.net.ends_old = true;
+    let ends = crate::track::service::build_line(&a.w.net, 0).ends;
+    assert!(ends.iter().any(|e| e.station == Some(end) && e.why.is_some()), "premise: line 0's Terminal end lacks its second platform: {:?}", ends.map(|e| e.why));
+    a.w.net.ends_old = false;
     let (save, laid) = (a.save(), singles(&a).len());
-    for (level, want) in [(DETOURS_LEVEL - 1, [short[0], long[1]]), (DETOURS_LEVEL, long)] {
+    for (level, want, auto) in [(DETOURS_LEVEL - 1, [short[0], long[1]], true), (DETOURS_LEVEL - 1, [short[0], long[1]], false), (DETOURS_LEVEL, long, true)] {
         let mut b = api();
-        b.set_auto_crossovers(true);
+        (b.auto_crossovers, b.auto_turnbacks) = (auto, auto);
         b.set_load_level(level);
         assert!(b.load(&save));
         let got = [0, 1].map(|l| trip(&b, l));
         assert!([0, 1].iter().all(|&l| !b.line_broken(l as u32) && (got[l] - want[l]).abs() < 1.0), "level {level}: {got:?} m, want {want:?}");
-        assert_eq!((singles(&b).len(), b.load_changes(&[0, 1])), (laid, vec![]), "level {level}");
+        assert_eq!((singles(&b).len(), b.load_changes(&[0, 1])), (laid, vec![]), "level {level}, auto {auto}");
+        assert_eq!(b.mend.relaid.contains(&0), level < DETOURS_LEVEL, "level {level}");
+    }
+    // `relay_old_ends` on line 0, noted as laid again. `mended`: the load had to mend it. `set`: the player set its Terminal end.
+    for (auto, mended, set, lays) in [(false, false, false, false), (false, true, false, true), (true, false, false, true), (true, false, true, false)] {
+        let mut b = api();
+        (b.auto_crossovers, b.auto_turnbacks) = (auto, auto);
+        assert!(b.load(&save));
+        if set {
+            let mut d = b.w.net.line_data(0).unwrap();
+            let r = d.circuit.runs().iter().position(|run| run.last().unwrap().node == end).unwrap();
+            let k = d.circuit.runs()[r].len() - 1;
+            d.circuit.change_stop(r, k, |s| s.pin_to(s.node, s.side, s.place));
+            b.w.net.set_line(0, Some(d)).unwrap();
+            b.w.derive_pending();
+        }
+        b.w.net.ends_old = true;
+        b.mend.relaid = [0].into();
+        b.mend.mended = if mended { vec![0] } else { vec![] };
+        let state = |b: &TrackApi| (singles(b).len(), trip(b, 0).round());
+        let was = state(&b);
+        b.relay_old_ends();
+        assert_eq!(state(&b) != was, lays, "auto {auto}, mended {mended}, set {set}: {was:?} > {:?}", state(&b));
+        if set {
+            b.relay_load_lines(vec![0], Some(MidRun::Never));
+            assert_ne!(state(&b), was, "premise: laying it again would change it");
+        }
     }
     check_saved_loop_detour();
 }
@@ -1085,12 +1116,15 @@ fn a_line_broken_elsewhere_gets_no_word_of_room() {
 
 /// An old save's open end names every platform while a load repair lays a line again: its own and the paired one get the
 /// crossovers they lack, the others none, and an end where the player set a platform only those of its round trip. So the
-/// line keeps its trains an hour through opening, saving and opening again.
+/// line keeps its trains an hour through opening, saving and opening again. `bare`: a file from before the joins were stored,
+/// where a way to a platform can't be read until they are. `auto`: the setting for automatic crossovers, which opening a save
+/// asks only for lines it didn't have to mend. `term`: false for two stations without a Terminal, one with its Xs still there: no list.
 fn a_load_repair_lays_the_pair_for_an_old_list() {
-    use crate::track::wasm::test_util::{api_rich, scenes};
+    use crate::track::wasm::test_util::{api_rich, auto_off, from_old_save, scenes};
     let singles = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.crossover(e).is_some()).collect::<Vec<_>>();
-    for set in [false, true] {
-        let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+    for (set, bare, auto, term) in [(false, false, true, true), (true, false, true, true), (false, true, true, true), (false, true, false, true), (false, false, true, false)] {
+        // (a joint just past each platform, so its crossovers lie beyond one)
+        let scenes::Straight { mut a, stations } = scenes::straight_in_parts(api_rich(), 4, &[880.0, 3120.0, 4000.0], &[(800.0, "W"), (3200.0, "E")]);
         assert_eq!(a.set_station_upgrade(&stations, crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &stations, 60, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
@@ -1103,27 +1137,56 @@ fn a_load_repair_lays_the_pair_for_an_old_list() {
             d.circuit.change_stop(r, 1, |s| if set { s.pin_to(s.node, s.side, s.place) } else { s.light(0b1111) });
         }
         let mut undo = vec![a.w.sketch(Op::Line { id: l, data: Some(d) }, false).unwrap()];
-        for &x in &laid {
+        let west = |e: u32| a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 2000.0;
+        for x in laid.iter().copied().filter(|&x| term || west(x)).collect::<Vec<_>>() {
             a.drop_turnback_ops(x, &mut undo, &mut vec![]);
         }
-        let old = a.save();
+        let mut b = api_rich();
+        assert!(b.load(&a.save()));
         for inv in undo.into_iter().rev() {
             a.w.unsketch(inv);
         }
+        if !term {
+            // (written straight in, since taking a Terminal off takes its spare Xs too)
+            for &node in &stations {
+                let d = b.w.net.station_data(node).unwrap();
+                b.w.sketch(Op::Station { node, data: Some(StationData { upgrades: 0, ..d }) }, false).unwrap();
+            }
+            for r in 0..2 {
+                b.w.net.line_circuit[l as usize].change_stop(r, 1, |s| s.light(0b1111));
+            }
+        }
+        if bare {
+            for e in (0..b.w.net.edge_count() as u32).filter(|&e| b.w.net.edge_ok(e)).collect::<Vec<_>>() {
+                let d = b.w.net.edge_data(e).unwrap();
+                b.w.sketch(from_old_save(e, EdgeData { tracks: d.tracks.cleared_at(0).cleared_at(1), ..d }), false).unwrap();
+            }
+            assert!(b.w.net.edge_recs.iter().all(|t| *t == t.cleared_at(0).cleared_at(1)), "premise: no join stored");
+            for n in 0..b.w.net.node_count() as u32 {
+                b.w.net.set_conns(n, vec![]);
+            }
+        }
+        let old = b.save();
         let open = |bytes: &[u8], level: u32| {
             let mut b = api_rich();
+            if !auto {
+                auto_off(&mut b);
+            }
             b.set_load_level(level);
             assert!(b.load(bytes));
             let ends = b.w.svc.lines[l as usize].ends.each_ref().map(|e| e.places());
-            assert_eq!((b.line_broken(l), ends), (false, if set { [1, 1] } else { [2, 2] }), "level {level}, set {set}");
-            assert_eq!(singles(&b).len(), if set { 2 } else { laid.len() }, "level {level}, set {set}: crossovers");
+            assert_eq!((b.line_broken(l), ends), (false, if set || !term { [1, 1] } else { [2, 2] }), "level {level}, set {set}, bare {bare}, auto {auto}, term {term}");
+            if !term {
+                assert_eq!(b.w.net.line_runs(l).each_ref().map(|run| run.last().unwrap().lit), [0, 0], "level {level}");
+            }
+            assert!(!term || (singles(&b).len() < laid.len()) == set, "level {level}: {} of {}", singles(&b).len(), laid.len());
             b
         };
         let once = open(&old, 60);
         let twice = open(&once.save(), TrackApi::save_level());
         let [now, then] = [&once, &twice].map(|b| b.w.net.line_tph[l as usize]);
         assert_eq!(now, then);
-        assert_eq!(now == tph, !set, "{now:?} for {tph:?}");
+        assert_eq!(now == tph, !set && term, "{now:?} for {tph:?}, bare {bare}");
     }
 }
 
@@ -1310,7 +1373,8 @@ fn t6889_turnback_laid_across_split_singles() {
         assert_eq!(a.add_route(&ends(free(x, 0.0), free(y, 0.0)), &[], 2, false), 0, "{}", a.issues());
     }
     let (left, right) = (node_near(&a, 200.0), node_near(&a, 1200.0));
-    scenes::one_way_legs(&mut a, left, right, 700.0, 12.0);
+    // (each leg on its own side of the track, so a piece's side tells its leg)
+    scenes::legs(&mut a, left, right, 700.0, 12.0, [2, 1]);
     let (w, es) = (station(&mut a, 120.0, "W"), station(&mut a, 2600.0, "E"));
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let before_counts = leg_counts(&a);
@@ -1626,13 +1690,13 @@ fn t7219_branches_on_single_keep_existing_ways() {
         assert_eq!(a.w.net.edge_way(siding), east_way(&a, siding), "siding takes the single's eastbound way");
         // T-7253: a branch the player explicitly set one-way ends an automatic single run there (while player-set
         // halves stay as set); returning the branch to automatic restores the single's automatic way.
-        assert_eq!(a.set_edge_oneway(siding, 3 - east_way(&a, siding)), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_oneway(&[siding], &[3 - east_way(&a, siding)]), 0, "{}", a.issues());
         if ways == [0, 0] {
             let lower_w = scenes::piece_near(&a, 400.0, -12.0);
             let lower_e = scenes::piece_near(&a, 900.0, -12.0);
             assert_eq!(a.w.net.edge_way(lower_w), 0, "one-way branch ends automatic run (west half two-way)");
             assert_eq!(a.w.net.edge_way(lower_e), 0, "one-way branch ends automatic run (east half two-way)");
-            assert_eq!(a.set_edge_oneway(siding, 0), 0, "{}", a.issues());
+            assert_eq!(a.set_edges_oneway(&[siding], &[0]), 0, "{}", a.issues());
         }
         check_existing(&a, &[siding], "after restoring siding to automatic (or on set legs)");
         assert_eq!(a.delete_edge(siding), 0, "{}", a.issues());
@@ -1675,14 +1739,14 @@ fn t7219_branches_on_single_keep_existing_ways() {
     let east = scenes::piece_near(&a, 900.0, -12.0);
     // Siding leaves eastbound, so the opposite-side stem is `west`. Setting `west` to two-way (3) makes `siding`
     // two-way even while `east` stays automatic one-way.
-    assert_eq!(a.set_edge_oneway(west, 3), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[west], &[3]), 0, "{}", a.issues());
     assert_eq!(a.edge_oneway(west), 3);
     assert_eq!(a.edge_oneway(east), 0, "set way stops at the fork");
     assert_eq!(a.w.net.edge_way(east), east_way(&a, east), "east stays automatic one-way");
     assert_eq!(a.w.net.edge_way(siding), 0, "siding reads its opposite-side stem (west, set two-way)");
     // Reversing `west` to westbound (opposite of east's automatic eastbound) flips `siding` to westbound.
     let west_wb = 3 - east_way(&a, west);
-    assert_eq!(a.set_edge_oneway(west, west_wb), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[west], &[west_wb]), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_way(siding), 3 - east_way(&a, siding), "siding reads west's set westbound way");
 }
 
@@ -1857,7 +1921,7 @@ fn t7359_shunt_before_an_unbuilt_station() {
     assert!(!net.cycle_past(&input.runs(), &cy.runs), "the shunt never reaches U");
     let back = &cy.runs[1];
     let e = net.shunt_m(&input.runs);
-    let &[(k, m)] = net.shunt_spans(e, &[es, w], back).as_slice() else { panic!("run 1 turns past E in one shunt") };
+    let &[(k, m, _)] = net.shunt_spans(e, &[es, w], back).as_slice() else { panic!("run 1 turns past E in one shunt") };
     assert_eq!(net.path_nodes(back[k - 1]).1, u, "the shunt's leg ends at U");
     assert!(net.stub_move_past(back[k - m - 1], back[k - m]), "a walk past U offers the way in too");
     assert!(!cy.past && !a.rests_on_unbuilt(0) && a.waited_ends(0, None).unwrap_or_default().is_empty());
@@ -1996,6 +2060,9 @@ fn t7443_a_train_turns_past_a_switch_before_a_dead_end() {
         });
         assert!((secs[0] - secs[1]).abs() < 0.1, "tail {tail} m: {secs:?} s");
     }
+    t8021_a_shunt_is_measured_from_the_first_switch_with_room();
+    t8021_return_through_both_switches();
+    t8021_shunt_over_a_slow_stub_move();
     t7443_a_track_end_is_a_turn_of_its_own();
     t7447_a_load_repair_lays_no_crossover_at_a_dead_end();
     t7447_a_waypoint_near_a_dead_end_asks_for_a_crossover();
@@ -2158,7 +2225,7 @@ fn t7447_a_waypoint_counts_only_where_trains_reach_it() {
             assert!(turn(&a) < 1.0, "{what}: turns at {:.0} m", turn(&a));
             continue;
         }
-        assert!(lines::tail_edges(&a.via_path(0, e, slot, at), 3).is_empty(), "{what}: the hover shows no way");
+        assert!(lines::hover_pieces(&a.via_path(0, e, slot, at)).next().is_none(), "{what}: the hover shows no way");
         if beyond.is_some() {
             assert_eq!(a.add_line_via(0, e, slot, at), 0, "{what}: {}", a.issues());
             assert!(a.line_broken(0) && a.w.net.line_vias(0).len() == 1);
@@ -2181,7 +2248,7 @@ fn t7447_a_waypoint_counts_only_where_trains_reach_it() {
         }
 
         let (e, slot, at) = place(&a, 2240.0);
-        assert!(lines::tail_edges(&a.via_path(0, e, slot, at), 3).contains(&(e as f64)), "{what}: the hover shows the way");
+        assert!(lines::hover_pieces(&a.via_path(0, e, slot, at)).any(|piece| piece == e), "{what}: the hover shows the way");
         assert_eq!(a.add_line_via(0, e, slot, at), 0, "{what}: {}", a.issues());
         a.settle_owed();
         let passes = |a: &TrackApi| {
@@ -2311,4 +2378,105 @@ fn t7359_unbuilt_station_before_the_first_one_way_leg() {
     assert!(a.rests_on_unbuilt(0));
     assert_eq!(a.waited_ends(0, None).unwrap_or_default(), [first]);
     assert_eq!(a.waited_ends(0, Some(&[Passed::Station(u)])).unwrap_or_default(), [first]);
+}
+
+fn shunt_switches(gap: f64) -> TrackApi {
+    use crate::track::wasm::test_util::{at_node, ends};
+
+    let mut a = scenes::straight(1, 1000.0, &[]).a;
+    let joint = at_node(&a, node_near(&a, 1000.0));
+    assert_eq!(a.add_route(&ends(joint, free(3000.0 + gap, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    for (x, y) in [(2000.0, 500.0), (2000.0 + gap, -500.0)] {
+        let join = on(scenes::piece_near(&a, x, 0.0), x, 0.0);
+        assert_eq!(a.add_route(&ends(join, free(x - 1500.0, y)), &[], 1, false), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a
+}
+
+fn t8021_a_shunt_is_measured_from_the_first_switch_with_room() {
+    use crate::track::shunt::Reversal;
+    let a = shunt_switches(72.0);
+    let net = &a.w.net;
+    let approach = [500.0, 1500.0, 2036.0, 2500.0].map(|x| {
+        let e = scenes::piece_near(&a, x, 0.0);
+        let t = net.piece_tracks(e).next().unwrap();
+        net.track_entry(t, u32::from(net.node_x[net.edge_a[e as usize] as usize] > x))
+    });
+    let path: Vec<_> = approach.into_iter().chain(approach.iter().rev().map(|&p| net.shunt_back(p).unwrap())).collect();
+    assert_eq!(net.reversal(220.0, &[], &path, 4), Reversal::Shunt { span: 2, rem: 148.0 });
+    assert_eq!(net.reversal(60.0, &[], &path, 4), Reversal::Shunt { span: 1, rem: 60.0 });
+    let stop = net.path_nodes(approach[2]).1;
+    assert!(!matches!(net.reversal(220.0, &[stop], &path, 4), Reversal::Shunt { span: 2, .. }));
+}
+
+fn shunt_station(a: &mut TrackApi, x: f64, y: f64, len: u16) -> u32 {
+    let e = scenes::piece_near(a, x, y);
+    assert_eq!(a.add_station_as(3, e, x, y, len, format!("S{x}-{y}"), scenes::TEMPLATE_SINGLE, 1, x, y), 0, "{}", a.issues());
+    a.last_stations()[0]
+}
+
+fn check_shunt_price(a: &TrackApi) {
+    let net = &a.w.net;
+    let input = CycleInput::line(net, 0, View::Planned).unwrap();
+    let cy = net.route_cycle(&input.runs()).unwrap();
+    input.runs().assert_price(cy.cost_s, route_secs(a, 0), None);
+}
+
+fn t8021_return_through_both_switches() {
+    use crate::track::wasm::test_util::{at_node, ends, place_of};
+    let mut a = shunt_switches(72.0);
+    let joint = at_node(&a, node_near(&a, 1000.0));
+    assert_eq!(a.add_route(&ends(joint, free(0.0, 300.0)), &[], 1, false), 0, "{}", a.issues());
+    let west = shunt_station(&mut a, 400.0, 0.0, 180);
+    let branch = shunt_station(&mut a, 400.0, 180.0, 180);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, west, branch);
+    // The waypoint makes the train pass the branch and come back to it.
+    let approach = scenes::piece_near(&a, 1500.0, 0.0);
+    assert_eq!(a.put_via(0, approach, 0, 0.5, None, Some(place_of(&a, 0, 0, 0)), false), 0, "{}", a.issues());
+    a.settle_owed();
+    assert!(a.w.svc.lines[0].running, "{}", a.issues());
+    let net = &a.w.net;
+    let path = net.line_path(0);
+    let &[k] = net.path_reversals(path).as_slice() else { panic!("{path:?}") };
+    assert_eq!(path_edge(path[k - 3]), approach);
+    assert_eq!(net.shunt_back(path[k - 3]), Some(path[k + 2]));
+    let run = &a.w.svc.lines[0].runs[0];
+    assert!((run.seg_len(k - 1) - 148.0).abs() < 1e-6);
+    check_shunt_price(&a);
+
+    let station = shunt_station(&mut a, 2036.0, 0.0, 60);
+    a.settle_owed();
+    let net = &a.w.net;
+    assert!(!net.station_built(station));
+    let stops = net.line_run_stops(0);
+    let spans = net.shunt_spans(net.shunt_m(&stops), &stops[0], net.line_path(0));
+    assert!(matches!(spans.as_slice(), [(_, 1, _)]), "{spans:?}");
+}
+
+fn t8021_shunt_over_a_slow_stub_move() {
+    use crate::track::wasm::test_util::{at_node, ends};
+    let mut a = scenes::straight(2, 4000.0, &[(2700.0, "East")]).a;
+    let join = on(edge_at(&a, 2000.0), 2000.0, 2.0);
+    a.set_route_join(&[2000.0, 2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(join, free(1928.0, 12.0)), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[]);
+    let switch = at_node(&a, a.route_end());
+    for y in [12.0, 512.0] {
+        assert_eq!(a.add_route(&ends(switch, free(428.0, y)), &[], 1, false), 0, "{}", a.issues());
+    }
+    let west = shunt_station(&mut a, 728.0, 12.0, 180);
+    let branch = shunt_station(&mut a, 728.0, 412.0, 180);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    add_line(&mut a, 0, west, branch);
+    let net = &a.w.net;
+    let path = net.line_path(0);
+    let &[k] = net.path_reversals(path).as_slice() else { panic!("{path:?}") };
+    let stops = net.line_run_stops(0);
+    let e = net.shunt_m(&stops);
+    assert!(matches!(net.reversal(e, &stops[0], path, k), crate::track::shunt::Reversal::Shunt { span: 2, .. }));
+    assert!(net.stub_w(path[k - 2], path[k - 1]).is_some_and(|w| w.slow_s > 0.0));
+    assert!(net.wrong_cost(e, &stops[0], path).all(|(_, s)| s == 0.0));
+    check_shunt_price(&a);
 }
