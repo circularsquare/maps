@@ -210,7 +210,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track (taking, 2026-12-29, agent t7193)
+- T-7193 [P2] {L:passing-tracks} {waits:last review, then the next sim round} Where both stop, the slower line takes the passing track
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -468,7 +468,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8368 [P2] {L:route-choice} {waits:reviewed, goes in with the next sim round} Walks between stations are measured on the ground everywhere
   - Context: Found while planning T-8265, 12-29: walks between zones are measured at the latitude of the first open zone in the registry's order. With New York open, 300 m east-west is about 247 m in London, 198 m at 60 N and 396 m on the equator. Plan notes/T-8368-plan.md; world data sees the figures before it lands.
   - Goal: A 300 m walk between two stations counts the same at every latitude and in every direction
-- T-8373 [P2] {L:track-rework} {waits:cloud builder B, after T-8272 and T-8381} Trains stay when an edit moves the last stop
+- T-8373 [P2] {L:track-rework} {waits:cloud builder B mends one case} Trains stay when an edit moves the last stop
   - Context: T-8348's look, 12-29 on player-big: a stop edit that lays a new turnback empties the line, also on master since T-5049; after Stop editing its trains come back one by one over 20 game minutes. Second step in notes/T-8348-plan.md, run 1 first. Trains would appear mid-line, against Anita's T-206 rule: ask her.
   - Goal: After Stop editing, the line has the trains its new timetable has under way at that minute, also while paused
 - T-8379 [P2] {L:track-rework} {after:T-8370} Compare laid terminal crossovers with the best possible set
