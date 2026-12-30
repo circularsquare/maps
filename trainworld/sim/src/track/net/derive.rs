@@ -248,11 +248,12 @@ impl Network {
                 refit.push(e);
             }
         }
+        let mut turned = vec![];
         let reached = if let Some(saved) = saved {
             // A removed anchor no longer leads to its former host.
             let hosts = recut.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| self.piece_nodes(e));
             let starts: Vec<u32> = nodes.iter().chain(&t.stations).copied().chain(hosts).collect();
-            self.update_stub_turns(saved, &self.stub_reach(&starts), &edges);
+            turned = self.update_stub_turns(saved, &self.stub_reach(&starts), &edges);
             self.track_part(starts.into_iter())
         } else {
             vec![]
@@ -415,6 +416,11 @@ impl Network {
         }
         d.rails = rails;
         d.edges = edges;
+        if !turned.is_empty() {
+            nodes.extend(turned);
+            nodes.sort_unstable();
+            nodes.dedup();
+        }
         d.nodes = nodes;
         #[cfg(test)]
         {

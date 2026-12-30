@@ -257,11 +257,29 @@ impl Network {
         (st != StubTurns::default()).then_some(st)
     }
 
-    pub(super) fn update_stub_turns(&mut self, saved: StubTurns, reached: &[u32], edges: &[u32]) {
+    /// The stations on a joint where only one of `was` and `now` has a train turn: their R58 mark reads it (`unusable_ends`).
+    fn stub_stations(&self, was: Option<&StubTurns>, now: Option<&StubTurns>) -> Vec<u32> {
+        let turns = |st: Option<&StubTurns>, other: Option<&StubTurns>| {
+            st.into_iter().flat_map(|x| &x.moves)
+                .filter(|m| other.is_none_or(|o| o.moves.binary_search(m).is_err()))
+                .filter(|m| self.edge_ok(path_edge(m.0)) && self.edge_ok(path_edge(m.1)) && self.turns_back(m.0, m.1))
+                .map(|m| self.path_nodes(m.0).1)
+                .filter(|&n| self.platform_len(n) > 0 && !self.one_sided(n))
+                .collect::<Vec<_>>()
+        };
+        [turns(was, now), turns(now, was)].concat()
+    }
+
+    /// Returns the stations whose mark may have changed (`stub_stations`), however far from what was edited.
+    pub(super) fn update_stub_turns(&mut self, saved: StubTurns, reached: &[u32], edges: &[u32]) -> Vec<u32> {
         let mut changed = false;
+        let mut stations = vec![];
         for &e in edges {
             if !self.edge_ok(e) {
-                changed |= self.stub_parts.remove(&e).is_some();
+                if let Some(was) = self.stub_parts.remove(&e) {
+                    changed = true;
+                    stations.extend(self.stub_stations(Some(&was), None));
+                }
             }
         }
         for &s in reached {
@@ -272,6 +290,7 @@ impl Network {
             let next = self.stub_part(s);
             if self.stub_parts.get(&s) != next.as_ref() {
                 changed = true;
+                stations.extend(self.stub_stations(self.stub_parts.get(&s), next.as_ref()));
                 if let Some(part) = next {
                     self.stub_parts.insert(s, part);
                 } else {
@@ -281,6 +300,7 @@ impl Network {
         }
         // Single id order preserves the old input order for ties in the unstable sorts.
         self.stubs = if changed { Self::merge_stub_parts(self.stub_parts.values()) } else { saved };
+        stations
     }
 
     #[cfg(test)]
