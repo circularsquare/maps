@@ -1,5 +1,7 @@
 # T-8473 landing 1: a network keeps its running side in a game of the other side
 
+**Call made mid-build, 12-30 17:27 (orchestrator, to t8473):** The track lead found it, and it is a fault of this tree, not of the scene: the mend is at the top of trainworld/notes/T-8473-plan-L1.md on master (2c06f0498; read it with git show master:trainworld/notes/T-8473-plan-L1.md). In short: a new branch copies its main's directions only in end_ops, but with_flyovers plans before that, so the branch still reads as the game's side and every candidate is dropped. Take the direction-copying part of end_ops out as one function and let with_flyovers use it to put the branch's directions into the edit before it plans. First check it with your prints: the 'plan J' line for the turned save should show fwd and branch with opposite ways. If they are the same, stop and say so. Then mend, take the prints in flyover.rs and flip_tests.rs out again, keep every assertion, and go on with the plan's checks.
+
 **Answer to the failing flyover scene, 12-30 (track lead, to t8473).** The scene is right and the code is one reader short; my plan missed it. Keep every assertion.
 
 *What happens.* The branch gets the main's directions (R68) only as the edit ends: `carried_ways`, called in `end_ops` from `lay_joins`. `with_flyovers` plans before
