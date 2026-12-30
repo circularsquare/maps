@@ -32,6 +32,8 @@
 
 **Call made mid-build, 12-30 10:40 (orchestrator, to t8314):** The tree is on today's master (3a541f2b3), no conflicts. Now: agent_cargo.py check, WASM, typecheck, held-saves (all 12 must pass, the two Helsinki pins too; if one doesn't, stop and report it with what each side gives, no repin), then edit-work --saves typical, then --saves big, each with its own claim. No game run and no cargo while check-smoke-36668 is still in cores.py list: that one holds up a build Anita waits for. The full Rust suite on this commit runs in the cloud. Report with both verdicts; Fate: done.
 
+**Call made mid-build, 12-30 10:42 (orchestrator, to t8314):** Review 4 passes the code (trainworld/notes/T-8314-review-4.md). One mend, no Rust: schedulePanel.dropTrainChanges is still in the 15 translations and their sources, which smoke refuses: node trainworld/checks/l10n.mjs drop schedulePanel.dropTrainChanges. And see that the message under the box has the red of the other field errors (its class 'bad' may have no rule there): use the class the other fields use. Then on with held saves and edit-work; WASM stays as it is.
+
 ## Simplest model
 
 Store `stop_s: Option<u32>` once on the arriving `RunStop`. The stop already belongs to a direction and follows the player's edits. No station lookup, saved visit numbers, matching after reroutes or second timetable. `trainworld/sim/src/track/runs.rs:66–80,213–230`.
