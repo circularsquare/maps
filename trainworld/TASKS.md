@@ -253,9 +253,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8315 [P2] {L:map-look} {waits:a free agent slot and t5266 off faces.ts; plan final} A small portrait of the train panel's random rider
   - Context: Anita 12-29, with a picture of the box: 'should show a little emoji portrait of them. i think theres enough space to the right of the from/to/purpose rows ... in a box roughly 3 lines tall. just the head, with the hat and hair, no need to add a body.'
   - Goal: A selected train's Random rider box shows a random face, a new one with each rider
-- T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text
-  - Context: Anita 12-29, with a picture: 'often the bar looks like 95% full but it says like 6 min left', and it 'often flips between' trips here, after your change, and in 356 cities, which 'doesnt always really feel connected to actual player input'. T-7916 mended the loading card's estimate. Her recording logs the bar.
-  - Goal: The bar's fill agrees with its time left, and its text changes only for something the player did or can see
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -438,7 +435,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8342 [P3] {L:world-tooling} The play tool opens a save without lines
   - Context: T-8183, 12-29: play.mjs start and reload never finish on a .save file with no lines, since fileReady in checks/lib/reads.mjs waits for a line. The game itself loads it.
   - Goal: play.mjs start and reload finish on a save with no lines
-- T-8345 [P2] {L:achievements} Thirteen new achievements
+- T-8345 [P2] {L:achievements} Thirteen new achievements (taking, 2026-12-29, agent t8345)
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29 ('yup can send it'). Names, rules and points in its table. Check first: can ferry stops and cable car stations join a complex; how to tell trains use all 8 tracks. Thresholds not marked hers are tried on real saves.
   - Goal: The thirteen can be earned, none already held by every big save, no scan of the network per edit
 - T-8346 [P3] {L:achievements} Pale medals for achievements from your other games
@@ -450,7 +447,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8350 [P2] {L:edit-speed} {after:T-8327} An edited city out of view waits for the quiet calculation
+- T-8350 [P2] {L:edit-speed} An edited city out of view waits for the quiet calculation
   - Context: T-8327's look, 12-29: once an edit's trips are final, a coarse city elsewhere is opened at full detail and solved at once: 135 s after 271 s on player-big, very probably Cairo. Plan notes/T-8350-plan.md; step 1 is one look that prints which city and why.
   - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
 - T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
@@ -469,7 +466,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
 - T-8356 [P2] {L:cleanup} The shader file gets room for the next change
-  - Context: Code health 12-29, drawing 1: rendererShaders.ts is one line under the 2,000 line limit, so the next change to it fails. Plan notes/T-8356-plan.md. The markers half was dropped: T-8169 and T-8209 change that code anyway.
+  - Context: On master. Left: one picture with track, a station and a train, taken with the looks in tree looks1; then close.
   - Goal: The line shaders have their own file, nothing looks different
 - T-8357 [P3] {L:cleanup} Stations are drawn by one loop, flags have names
   - Context: Code health 12-29, drawing 2, 4 and 6. Plan notes/T-8357-plan.md. Also deletes a station flag that every edit fills and nothing reads. After T-8356.
@@ -489,7 +486,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8362 [P2] {L:edit-speed} Asking a price no longer prices every station again
   - Context: From T-8333. Each price question adds up the whole network twice and prices every station anew: on the big save a station hover costs 3,297M instructions, a track hover 24M; blueprint prices took 89 s of the clock worker in Anita's recording. After T-8334.
   - Goal: Price questions use the station prices real edits charge from, equal to the bit
-- T-8363 [P2] {L:edit-speed} Work after an edit comes in short steps (taking, 2026-12-29, agent t8363)
+- T-8363 [P2] {L:edit-speed} Work after an edit comes in short steps
   - Context: From T-8333. After most edits the page prepares the undo in one go, 40 ms each, 97 times in Anita's recording; the first step of simplifying strokes adds 23 ms, 38 times.
   - Goal: Neither holds a frame, and an undo is still drawn at its click
 - T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points (taking, 2026-12-29, agent t8364)

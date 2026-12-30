@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8327 [P2] {L:map-look} The small trips bar fills evenly and keeps one text (2026-12-29): One bar and one text for trips being calculated; more changes while it runs no longer leave it nearly full with minutes to go. Close check (Neon): done.
+- T-7791 [P1] {L:timetables} Timetables let trains pass each other on single track (2026-12-29): In Exact, a train dragged on the timetable chart can meet another train at a station on single track, and the chart marks each meeting. Close check (Neon): done.
 - T-8218 [P3] {L:track-rework} Overlay shows the built neighbour's new curve (2026-12-29): closed without code: T-8179 (c7e4d5d49) already does it: the built neighbor's curve is solved again with Construct's own code and drawn; t6443 compares every rail before and after Construct to 1 mm. Anita tried planned track beside built track on 8800, 12-29: looks nice.
 - T-8344 [P2] {L:achievements} Region goals pay achievement points, with a 50% goal (2026-12-29): A notice and a short sound come with each achievement and region goal, there is a new goal at 50% transit share, and sandbox games show the achievements. Close check (Neon): done.
 - T-8343 [P2] {L:achievements} A sound for achievements, and their view in sandboxes (2026-12-29): A notice and a short sound come with each achievement and region goal, there is a new goal at 50% transit share, and sandbox games show the achievements. Close check (Neon): done.
