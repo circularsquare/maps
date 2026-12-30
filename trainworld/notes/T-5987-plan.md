@@ -45,7 +45,6 @@ notes/T-5987-check.md.
 5. The shared diagram carries no buses at all today: unchanged. Changelog: `--area schematic`. The test file's top names docs/ui-diagram.md "Buses and ferries".
 
 ## Production files
-None is in held-files-1230.txt.
 trainworld/app/src/diagram/thin.ts
 trainworld/app/src/diagram/borders.ts
 trainworld/app/src/diagram/draw.ts
