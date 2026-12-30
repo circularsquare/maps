@@ -387,10 +387,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8428 [P2] {L:checks} Test copies of the game always use matching city data
   - Context: Diagnosed 12-30: a tree keeps the last freeze's registry while data/packs moves on with a world run, so packs are refused and long trips are missing in game checks (275 packs in t8287). Old saves and live are fine. Plan: notes/T-8428-plan.md.
   - Goal: A tree's page serves the freeze that fits its registry, or refuses to start and says why
-- T-8429 [P3] {L:loading} One city's bad data no longer drops its neighbors' trips (taking, 2026-12-30, agent t8429)
+- T-8429 [P3] {L:loading} One city's bad data no longer drops its neighbors' trips
   - Context: From T-8428's diagnosis: one market pack that doesn't fit refuses every pack sent with it, and a load sends them all together. MarketPacks::add checks each pack's own targets, so only the bad one is refused, by name. Plan: notes/T-8429-plan.md.
   - Goal: A pack that doesn't fit is refused alone and named; the others open
-- T-8433 [P2] {L:map-look} Buses still vanish beside a tram in the schematic
+- T-8433 [P2] {L:map-look} Buses still vanish beside a tram in the schematic (taking, 2026-12-30, agent t8433)
   - Context: 8800 on 12-30 (1ff998fca, has T-8421): hongkong-tram-bus-day3, Bus 1 shows from Jackson Rd east and is hidden under Line 1 from there to Bonham Strand; a stub starts from nowhere. With Redraw with buses it shows all the way. Pictures: scratch/looks130/4b-schematic-zoom.png, 4c-redraw-with-buses.png.
   - Goal: In the schematic no bus is hidden under a rail line it runs beside, on any held save with both
 
@@ -425,6 +425,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8432 [P2] {L:checks} A landing with an outdated save level is refused
   - Context: T-7193 waited while master's level went up: its LOCALS_OUT_LEVEL stayed 132, so today's saves would have skipped its sorting on load (caught by hand 12-30). T-4248's old tree had the same. finish runs the gates after the rebase, so a gate catches it.
   - Goal: gates.mjs refuses a tree whose new or changed *_LEVEL in save.rs isn't the tree's own level
+- T-8434 [P3] {L:workflow} A brief says the plan's own counts are allowed
+  - Context: After T-8431: t8433 stopped too (12-30), over a node count its plan asks for, because the budget line says no other measuring. Four builders stopped on such a clash in one night, each costing a round.
+  - Goal: A builder never stops because its plan asks for a count or test that the budget line doesn't mention
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
