@@ -9,24 +9,29 @@ again: 20 minutes on 2 cores, at a time when 14 of 14 were taken.
 
 ## Steps
 1. `master_tests.py cloud <commit> --passed <n> --without-demand <n> --failed 0 --rust <version> --session <id>`, for the orchestrator only
-   (`twpaths.worker_run()` refuses, as in `record`). It refuses unless: the commit is on a `claude/` branch of origin (after a fetch),
+   (in a worker run it stops with a message and exit code 2; `record` stays silent as today). It refuses unless: the commit is on a `claude/` branch of origin (after a fetch),
    its workflow file and sim/ toolchain file, if there is one, are master's, `--failed` is 0, the Rust version is the workflow's, and
-   both counts are at least the last pass's minus 30 (a run of a few tests can't pass for a full one). It takes the sim/ hash from the
+   both counts reach a floor kept as two constants beside the command (1,750 with demand, 1,400 without: today's are 1,823 and 1,444;
+   a run of a few tests can't pass for a full one). It takes the sim/ hash from the
    commit itself.
 2. The record: a pass stays `[]`. A cloud pass goes in its own part of the same file (`cloud`: hash to commit, counts, session, time),
-   read by the same `_results`. A later run here or on GitHub writes `[]` as today and wins; a failure here on that sim/ wins too.
-3. `passed(sim)` and `status()` count both. `refusal(commit, tree, release=False)`: `deploy.py` passes `release=True`, which leaves
-   the cloud part out and says so in its message.
+   read by the same `_results`. A later run here or on GitHub writes `[]` as today and wins; a failure here on that sim/ wins too. `record` writes no empty `cloud` key (`chain.test.mjs` compares the whole file).
+3. `passed(sim, release=False)` and `status(..., release=False)` count both; `release=True` leaves the cloud part out.
+   `refusal(commit, tree, release=False)`: `deploy.py` passes `release=True`, and its message names the command that clears it,
+   `agent_cargo.py test --full --release`. That new flag makes the early exit in `agent_cargo.py` ask `passed(sim, release=True)`;
+   without it a cloud pass would end the run at once and a release could never get its own. `--force` keeps its meaning.
 4. One line in `docs/orchestrator/landing.md` beside GitHub's run, one in `notes/cloud-builders.md` (the cloud runs the workflow's
    Rust version and gives these figures in its closing message), and the entry in `docs/code-map.md`.
 
 **Tests** (extend `tools/test_master_tests.py`): a pass from the cloud is green for a landing and refused for a release; each refusal of
-step 1; a failure here beats the cloud's pass. No game, no cores.
+step 1; a failure here beats the cloud's pass; `--full --release` runs on a sim/ that only the cloud passed. No game, no cores.
 
 ## Production files
 - `trainworld/tools/master_tests.py`
 - `trainworld/tools/test_master_tests.py`
 - `trainworld/tools/deploy.py`
+- `trainworld/tools/agent_cargo.py`
+- `trainworld/tools/test_agent_cargo.py`
 - `trainworld/docs/orchestrator/landing.md`
 - `trainworld/notes/cloud-builders.md`
 - `trainworld/docs/code-map.md`
