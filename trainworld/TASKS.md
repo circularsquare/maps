@@ -400,11 +400,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8334 [P2] {L:edit-speed} {waits:Anita's next recording on 8800, behind:question blueprintQuote} The blueprint's price never holds up the next click
   - Context: On master. Left: the orchestrator's count on Anita's recorded clicks, whether about half of the edit waiting is gone.
   - Goal: No edit waits for a price question; work counted on her clicks shows about half the edit waiting gone
-- T-8336 [P2] {L:edit-speed} {waits:cloud builder B builds it, claude/t-8336} Handles and snapping look only near the pointer
-  - Context: T-8333 package B, 12-29: with a build tool out, pointer moves go through every station and track piece (stationEnds, NodeDrag.hit, snap's lists).
-  - Goal: A pointer move's work stays the same with 2,000 more pieces far away; a unit test guards it
 - T-8337 [P2] {L:edit-speed} {waits:reviewed and compared, goes in with the next app round} A hover asks only what is near the pointer
-  - Context: T-8333 package C, 12-29: what T-8310 leaves of the pointer's 20% of long frames; its first step measures. After T-8310 and T-8181.
+  - Context: On master: a hover looks at 260 marks on player-big where it looked at 1.1 million, the same answers at 571 spots. Left: a new piece in Speed, Profit and Level still walks the lines, T-8398.
   - Goal: Marks, trains and junctions under the pointer come from an index, none from a walk of all
 - T-8339 [P2] {L:edit-speed} {after:T-3418} No freeze when the map stops with a build tool (taking, 2026-12-29, agent t8339)
   - Context: T-8267, 12-29: with a build tool out the hill shading is drawn again each time the map stops, 85-137 ms in replays, about 8% of the long frames in Anita's recording (inferred). notes/T-8267.md 'Her play, 12-29'.
@@ -490,6 +487,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8399 [P4] {L:passing-tracks} Removing a planned crossover leaves platforms where they are
   - Context: From T-7193's third review: deleting a crossover whose cut has become real rejoins the piece, which counts as changed track and can move a lone express to the passing track. Undo restores it. After T-7193.
   - Goal: Joining a cut piece again never changes a line's platform
+- T-8400 [P2] {L:small-fixes} Trains drawn on another line's track after adding a line
+  - Context: Look agent 12-29, New York, new game with ?patch=check, on master too: line 1 on double track, then line 2 on level -1 with 4 trains added. T-4153 check: 29 train samples' strokes belong to another line; T-4274 check: the trains' slot tables differ. Scripts scratch/looks1/k3.js, m1.js.
+  - Goal: Both checks stay silent after adding lines and trains
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
