@@ -210,7 +210,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
+- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track (taking, 2026-12-29, agent t7193)
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -236,7 +236,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418b)
+- T-3418 [P3] {L:map-look} {waits:reviews done, goes in after T-7911's sixth part} Isochrone map mode
   - Context: Landing 1 is on master: travel times toward a point in sim/src/demand/travel_time.rs. Landing 2: the map asks for and draws the picture (notes/T-3418-plan.md).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
@@ -438,7 +438,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation
   - Context: T-8327's look, 12-29, confirmed by step 1: once an edit's trips are final, an edited city out of view (Cairo) is opened at full detail and solved at once: 145 s more on player-big. Plan notes/T-8350-plan.md.
   - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
-- T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
+- T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train (taking, 2026-12-29, agent t8351)
   - Context: T-7791's look, 12-29: dragging a train in the timetable can put it a minute behind another of its own line, and 'trains needed' went from 5 to 6, with no word about either while dragging. After T-7791 lands.
   - Goal: While dragging, the hint says when the new time needs another train
 - T-8352 [P3] {L:small-fixes} {waits:T-7911's last part on master: both change what Stop editing does. Anita said yes 12-29 (a-2026-12-29-62)} Undo survives a crossover built after stop editing
@@ -489,7 +489,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8379 [P2] {L:track-rework} {after:T-8370} Compare laid terminal crossovers with the best possible set
   - Context: Anita, 12-29: 'maybe we need a dedicated solver or something?' On the layout sweep, try every set of 1, then 2, then 3 crossovers per throat and compare with what the game lays: how many, and seconds. Count only; the track lead decides on a solver from it
   - Goal: Terminals get the fewest crossovers that serve the picked platforms
-- T-8386 [P2] {L:track-rework} Held saves check also counts trains an hour (taking, 2026-12-29, agent t8386)
+- T-8386 [P2] {L:track-rework} Held saves check also counts trains an hour
   - Context: Landing 6 of T-7911 cut five lines of the typical save from 25 to 15 trains an hour on opening, and the check only looks at ways and rail. A Neon can build it. notes/T-8386-plan.md
   - Goal: A landing that costs old saves trains is refused
 - T-8380 [P2] {L:edit-speed} Progress bars add up trips less often
@@ -510,10 +510,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8388 [P3] {L:track-rework} Removing all stops of a running line shows an error
   - Context: Seen on looks2 12-29 (not checked on master): Edit stops with Use exact stops, all stops of a running line removed: '[invariant] line.empty-run: running with 1 stops and 0 path entries'. The sim still calls a one stop line running.
   - Goal: A line with fewer than two stops isn't running, in either stops mode, and no error shows
-- T-8389 [P3] {L:track-rework} Exact stops says at once why a line stops running
+- T-8389 [P3] {L:track-rework} {waits:the track lead's call in notes/T-8389-plan.md, then T-8370} Exact stops says at once why a line stops running
   - Context: On master, by reading (notes/T-8217-review-L.md section 6): in Exact, a stop on a single track branch trains reach from one side both ways is stored without a route, and a later waypoint click is refused with 'This line already stops at this platform.' Confirm with one run first.
   - Goal: The stop edit itself says the platform would be used twice; a waypoint click never gets that message
-- T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money
+- T-8390 [P2] {L:edit-speed} Placing a planned station doesn't recount the network's money (taking, 2026-12-29, agent t8390)
   - Context: Package L of T-8333. On a big save the page takes 129 ms to take in each placed station against 33 ms for track (22 of 22 in Anita's 12-29 recording): any new station makes it redo fares, region shares and profit colors. The builder counts the recounts first.
   - Goal: A planned station no line uses costs the page no more than a piece of track
 
