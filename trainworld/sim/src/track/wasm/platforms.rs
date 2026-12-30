@@ -459,7 +459,15 @@ impl TrackApi {
                 push(s, side, place, other);
             }
             for end in net.line_runs(other).iter().filter_map(|run| run.last()).filter(|s| s.side < 2 && asked(s.node)) {
-                (0..16u8).filter(|&p| end.lit >> p & 1 != 0).for_each(|p| push(end.node, end.side, p, other));
+                // Trains leave each of them by the side they came in, but where the line's own way runs on past the station.
+                let [come, go] = self.end_runs(other, end.node);
+                let turns = come.last().zip(go.first()).is_none_or(|(&a, &b)| net.turns_back(a, b));
+                for p in (0..16u8).filter(|&p| end.lit >> p & 1 != 0) {
+                    push(end.node, end.side, p, other);
+                    if turns || end.place != Some(p) {
+                        push(end.node, 1 - end.side, p, other);
+                    }
+                }
             }
             let back = net.back_path(other);
             let entries = path.iter().copied().chain(back.into_iter().flatten());

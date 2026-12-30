@@ -1410,7 +1410,7 @@ export class StopMarkers {
     // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle, or all the
     // station's where its click is about the whole stop
     const nextPlat = !held && h && h.side !== null ? key : null;
-    const nextSt = !held && h && (nextPlat || this.platStations.has(h.id)) ? h.id : null;
+    const nextSt = !held && h && this.platStations.has(h.id) ? h.id : null;
     if (nextPlat !== this.hotPlat || nextSt !== this.hotStation) {
       this.hotPlat = nextPlat;
       this.hotStation = nextSt;
