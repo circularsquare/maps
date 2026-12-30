@@ -413,7 +413,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8418 [P2] {L:edit-speed} Making long lines' track one way doesn't freeze the hover
   - Context: On player-big, pointing at the middle piece of the longest or busiest line with the one way tool runs a search of 1.1 million states, 27 G of work, about 5 to 6 s. Seen while counting T-8413 (notes/T-8413.md).
   - Goal: That hover costs no more than others on the same line
-- T-8421 [P3] {L:map-look} A bus on a tram street shows in the schematic (taking, 2026-12-30, agent t8421)
+- T-8421 [P3] {L:map-look} {waits:t8421 traces why the trams have no legs} A bus on a tram street shows in the schematic (taking, 2026-12-30, agent t8421)
   - Context: Look at 28acddf97, 12-30: in Rome's real network a bus on Viale Trastevere, 1.4 km along trams 3 and 8, shows as one short dash; T-5987 draws buses beside rail lines but not here. Pictures scratch/looks8800-1230b/schematic.png and bus-map.png.
   - Goal: The whole bus line shows beside the trams, as it does beside a train line
 
@@ -531,10 +531,7 @@ Short fields; the full context is in each task's notes file.
 - T-8228 [P4] {L:world-rebuild} The water check ignores rivers a big zone can't keep
   - Context: The gate samples water polygons from 80 m across, but zones with a 50 m water mask keep nothing under 100 m wide. Kapit was parked for four 80 m river stretches (T-8162) and let through by hand. Sample only polygons wider than the mask's own min_width_m.
   - Goal: No zone is parked for water its mask can't hold.
-- T-7248 [P4] {L:small-fixes} {waits:cleared, in the next app round} The real network ghost follows the pointer while it moves
-  - Context: Street and real-route ghosts no longer wait on calculating (T-6772, 12-18). Left: with Snap to real world network on, the ghost stands still until the pointer has rested 0.12 s, then jumps.
-  - Goal: The ghost shows the newest route found while the pointer moves
-- T-8077 [P4] {L:small-fixes} Unused testing options leave the page address (taking, 2026-12-30, agent t8077)
+- T-8077 [P4] {L:small-fixes} {waits:cleared, in the next app round} Unused testing options leave the page address
   - Context: Anita 12-27: 'yeah lets do both'. About 24 names app/src reads that no check or tool uses. Each needs a look (docs, notes, unit tests, use by hand); one in doubt stays. The list is in the notes.
   - Goal: Every option the page reads is used by something
 - T-8300 [P4] {L:small-fixes} Undo's instant preview shows the track as it was
@@ -587,7 +584,7 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7416, closed 12-27 as one line, old saves only, platform pickable by hand. On loading, the A stays off the passing track though its own track with the other platform would do.
   - Goal: A local moves to the passing track whenever its own track allows, without going another way
   - Other: notes/T-7416.md
-- T-8290 [P4] {L:passing-tracks} {waits:two mends from its review} Departure spacing ignores flat crossings (taking, 2026-12-30, agent t8290)
+- T-8290 [P4] {L:passing-tracks} {waits:cleared; its full tests and edit counts run with the sim round} Departure spacing ignores flat crossings
   - Context: Was T-1937, closed 12-24 as unreported. Lines that meet only at a flat crossing aren't spread apart, so two trains now and then reach it together.
   - Goal: Lines meeting at a flat crossing get their departures spaced for it
 - T-8298 [P4] {L:passing-tracks} Passing tracks button also joins loose outer tracks
