@@ -22,9 +22,12 @@ how does this look for color blind people? maybe slightly different colormap. we
    players can tell them apart. Two named colors in `palette.ts` or the theme's CSS variables, for both themes, used only here; `--good` and `--bad` stay as they are
    elsewhere. Start from teal #1b9e9e and orange #d55e00 at the mix used today. Check both ends and the middle under deuteranopia and protanopia
    (a simulation matrix in scratch) and with the text still readable (contrast 4.5 or better) in both themes; adjust until they pass and report the values.
+7. **Ticking a box never adds a scroll bar.** Hers, 12-30: "once i check or uncheck something, it adds a horizontal scroll bar" (`checked.png`: a bar under the
+   speed table, which also takes a line of height). Find why the table's width or its frame changes on a tick (the bar's own room, the box's locked look, a
+   rerender) and take the cause away: point 5's fit must hold before and after a tick. Don't hide the bar with CSS where columns really are cut off.
 
 ## Tests and done
-Typecheck, gates, Vite config. Pictures from one game run: the window at 1080 x 700 at the top and scrolled to the cost table, light and dark, and one phone width.
+Typecheck, gates, Vite config. Pictures from one game run: the window at 1080 x 700 at the top and scrolled to the cost table, light and dark, before and after ticking a box, and one phone width.
 A strings list, old -> new. Unused message keys go in every language (`l10n.mjs`). `docs/ui-building.md` "The Modes window": the shading's colors and the headers.
 No changelog item unless the Modes window is already in a released version.
 
