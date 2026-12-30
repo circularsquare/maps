@@ -219,7 +219,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
 - T-4248 [P3] {L:track-drawing} Track across the 180th meridian
-  - Context: Landing 1, the flat map, is in. Left is landing 2 of notes/T-4248-L2-plan.md: ferry crossings, short distances and distance-based fares over 180 degrees longitude. Landing 3 is the schematic, no plan yet.
+  - Context: Landing 1, the flat map, is in. Plan: notes/T-4248-L2-plan.md. Left is landing 2: ferry crossings, short distances and distance-based fares over 180 degrees longitude. Landing 3 is the schematic, no plan yet.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
