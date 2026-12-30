@@ -1,5 +1,7 @@
 # T-8333 package J: the progress bars add up the solve's pieces twice a second, not twenty times
 
+**Call made mid-build, 12-29 21:07 (orchestrator, to t8380):** Review: trainworld/notes/T-8380-review.md in the main copy (Neon, FIX 1): unsent() shares the key 3:false with the whole solve and drops its kept sum on every tick; call wholeLeft directly there. Also keep serviceSizes' single kept entry from being swapped twice per tick on that path, if it takes a line or two; otherwise say what it costs. A test for that path: a whole solve with all plans in and a new city still fetching adds up at most twice a second. Then typecheck, demandKept.test.ts, load-bar-model.mjs, gates. The big save's counts stay under Left: the look agent runs your command.
+
 12-29, from reading master and CPU profiles saved before T-8327. No new run. Not in the scans: their agents left these files unread.
 ## What exists
 - While trips are calculated, `progress()` (workers/demandProgress.ts:71) runs every 100 ms: `jobProgress`, then `zoneProgress`. Each can call `wholeLeft`, whose `loadLeft` (game/loadLeft.ts:95) goes over every worker's every piece (each city's commutes and everyday trips in each period, each group's), once for the speeds and once per pass still to run. Two bars, so up to twenty sums a second.
