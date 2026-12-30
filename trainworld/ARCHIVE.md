@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8384 [P4] {L:edit-speed} Removing stops prices Sao Paulo's line 17 right first time (2026-12-30): closed without code: mended by T-8021, on master as 3e4e501ed.
+- T-8329 [P3] {L:track-drawing} A one-way single starts from the rail its ring marks (2026-12-30): closed without code: on master as a0c2a65cd; marks at stations are T-8401.
+- T-8365 [P3] {L:track-rework} Opening check accepts old platforms that fill their piece (2026-12-30): player-big opens without the red I8 banner. Close check (Neon): done.
+- T-8021 [P3] {L:edit-speed} Stored route price differs from its search (2026-12-30): The stored route's price agrees with the search on 41 held saves, to 0.00000004 s on Warsaw's line 5. Close check (Neon): done.
+- T-8412 [P4] {L:cleanup} Fare rows, tool notes and the schematic's rivers without copies (2026-12-30): 32 lines fewer in MoneyTab.tsx and ToolNotes.tsx, pictures the same byte for byte. Close check (Neon): done.
+- T-8307 [P4] {L:small-fixes} Points hold while an only line's end is moved (2026-12-30): Points and the fare estimate wait for the edit's own figure and never use one from before it. Close check (Neon): done.
 - T-8382 [P2] {L:map-look} Travel time map shows more detail near stations (2026-12-30): Zoomed in, the colors follow the walk from each station in small hexagons. Pictures of Cairo are in artifacts/trainworld/scratch/t8382. Close check (Neon): done.
 - T-8362 [P2] {L:edit-speed} Asking a price no longer prices every station again (2026-12-30): Previews and quotes keep each station's price until an edit touches it, equal to the bit to pricing all anew. Close check (Neon): done.
 - T-8396 [P3] {L:cleanup} The switched-off guess at a line's path goes (2026-12-30): The code behind LINE_PATH_AHEAD is gone. A stop's ghost, the click and Delete line work as before. Close check (Neon): done.

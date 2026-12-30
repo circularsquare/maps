@@ -50,7 +50,7 @@ import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied,
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, namePatch, patchMiss, sendOutside } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
-import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
+import { nameArrived, nameOwed, nameOwedStations, placedNameless, savedMark, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole } from "./clockPost";
 import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
@@ -443,6 +443,7 @@ async function dispatch(msg: ToClock) {
     return;
   }
   await ready;
+  if (msg.kind === "saveSlot" && msg.action === "earned") return manageSlot(msg);
   if (followUp && msg.kind === "edit" && TRAITS[msg.op.op].tidyUp) await waitForState();
   if (!cs.api) await repairPending();
   // T-4214: a name its stations took when applied (or for a station refused, or another game's) has nothing left to do
@@ -1013,6 +1014,12 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     const left = cs.api!.clip_left_out(), why = cs.api!.left_why().split("\n").filter(Boolean);
     const ok = bytes.length > 0 && await writeClip({ origin: msg.origin, from: msg.from, at: Date.now(), level: SAVE_LEVEL, bytes });
     send({ kind: "copied", seq: msg.seq, ok, left, why });
+  },
+  busStopNames: (msg) => {
+    if (msg.game !== game) return;
+    cs.api!.name_bus_stops(Uint32Array.from(msg.names, ([mark]) => mark), msg.names.map(([, name]) => name));
+    if (msg.names.some(([mark]) => !savedMark(mark))) markEdited();
+    later({ net: false, name: true, service: false, trips: false, path: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
   },
   stationName: (msg) => {
     const api = cs.api!;

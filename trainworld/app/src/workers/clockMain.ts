@@ -20,6 +20,7 @@ import { keepPlaces, lineRailsOf, linesById, railReach, railsByPiece, sameRails,
 import { parseHeldRails } from "./heldRails";
 import { publishSlots, saves } from "./slots";
 import { asProfileMeta, metaAt, metaLines, pathLength, profileOf, type ProfileMeta } from "../map/profiles";
+import { startBusNames } from "./clockNames";
 import { buildSnapshot, busRow, complexOfNodes, demandState, forgetKeeps, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { forgetWorked, upkeepAtLoad } from "./clockWorked";
@@ -866,6 +867,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", source?: "
   forgetKeeps();
   cs.clk = { t, rate: cs.clk.rate, at: wallNow() };
   game++;
+  startBusNames(cs.api!);
   cs.waitingStop = undefined;
   if (!reason) cs.edited = saves.edited = false;
   const lowered = cs.api!.take_counts_lowered();

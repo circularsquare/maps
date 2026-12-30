@@ -1,5 +1,7 @@
 # T-8210 — Count the passing plans a crossover really changes
 
+**Call made mid-build, 12-30 03:45 (orchestrator, to t8210):** Very good count. Stopping was right, and your table shows two better places. Measure both in the same tree with the same driver and rows (227/62, 227/63, 35/88, 35/89 and the controls), at most an hour, 2 cores; nothing is built for landing yet. (A) Evicted rates on plans that did not change, 7.5 to 8.0 G a slow click: MEMO = 16 in overtake.rs is smaller than the 22 to 24 updates of one settling. Count with room for 32, 64 and 128 answers: G saved, entries really used per plan at the end, bytes on player-big in all, cost of the lookup (it scans?), and whether dropping the oldest used rather than the oldest put in does the same with fewer. (B) Times that differ by under a billionth of a second, 7.4 to 8.7 G on three slow clicks: where the drift comes from (which sum is built up in another order after the edit), and what happens if a plan takes its times in whole steps of 2^-20 s once, where it is built (plans_of or its caller), so equal stretches compare equal: G saved, whether two neighbouring values still fall on different sides of a step, and how far holds, delays and trip times move on player-big, player-typical and shinkansen (largest and count over 0.001 s). Exact equality of the inputs stays; no tolerance in the comparison. For both together: the click's total. Write it into notes/T-8210.md under 'Two better places', with the smallest change for each in words, lines and risk. Remove the probes, report 'Code written' with no production change.
+
 ## Now [read]
 - The four slow clicks totalled 204 G under the old rule. Individual figures were 54.4, 51.3, 47.6 and 50.6 G (`trainworld/notes/T-8125.md:92–107`). These were a switched build, not an independent master run.
 - The attribution of 15–17 G to `sweep_held` and about 1.5 G to `fill_pass` is in **`trainworld/notes/T-8125-plan-2.md:91–94`**. I found no count of changed passing plans.
@@ -32,6 +34,13 @@
 With the adapted driver, `node artifacts/trainworld/scratch/t8210/count.mjs old rows` against master and `node artifacts/trainworld/scratch/t8210/count.mjs new rows` against the tree, selecting the corresponding build in the driver. Repeat with `own`.
 `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test overtake`, then `test --full` and `wasm` with the same runner. `node trainworld/checks/edit-work.mjs t8210 --saves typical,big`. `node trainworld/checks/gates.mjs --change fix`.
 Publish the before/after table, including the controls and unchanged answers. The count alone is a useful result if step 6 stops the work.
+
+## After the check (this wins over the steps)
+From T-8210-check.md (simplest, pass with fixes):
+- **Count first (steps 1 to 6), at most an hour, 2 cores.** Reset and read `counts()` round `settle()` too, so the click and what follows it are counted apart; line 63's print stays. Call count.mjs by its full path. Line numbers: the check gives today's.
+- **Build steps 7 and 8 only if** plans that differ in place alone, and whose rate was already in the old plan's memo, make up at least 5 G of a slow click (a tenth of click and settling together). Anything else, new rates, changed times, new stretches or whole rebuilds: stop, write the table into notes/T-8210.md, report what the costly misses are and what would help them.
+- Step 8 records an absorbed plan in `kept`, so stations sharing it don't scan again.
+- Without a change in production code: no edit-work, no full tests.
 
 ## Production files
 - `trainworld/sim/src/track/capacity.rs#update`

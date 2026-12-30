@@ -5,7 +5,7 @@
 // view's first), never at startup; a failed fetch is forgotten, so the next caller tries again.
 
 import { signal } from "@preact/signals";
-import { CITIES, cityNear, zoneBox, type City, type CityId } from "./cities";
+import { CITIES, cityNear, zoneBox, zonesTouching, type City, type CityId } from "./cities";
 import { normalise } from "./nameMatch";
 import { dataUrl } from "./dataBase";
 import { M_PER_DEG, M_PER_DEG_LAT } from "./frame";
@@ -58,7 +58,7 @@ function load(id: CityId): Promise<Place[]> {
 /** T-2447: one zone's place list (fetched once); empty where it has none */
 export const placesOfZone = (id: CityId): Promise<Place[]> => load(id).catch(() => []);
 
-const loadAll =(ids: CityId[]) => Promise.all(ids.map((id) => load(id).catch(() => []))).then(() => undefined);
+const loadAll = (ids: CityId[], strict = false) => Promise.all(ids.map((id) => strict ? load(id) : placesOfZone(id))).then(() => undefined);
 
 /** Metres from (lng, lat) to a zone's box (0 inside it). */
 function boxDistance(c: City, lng: number, lat: number): number {
@@ -113,29 +113,34 @@ const NAMING_M: Record<string, number> = {
 
 export interface NearPlace { place: Place; d: number; dx: number; dy: number }
 
-const ZONE = new Map(CITIES.map((c) => [c.id, c]));
-/** Every listed place within `maxM` (each way) of a point, with its distance, unsorted: only the lists of
- * zones whose boxes lie that near, as the lists loaded grow over a session. */
-function around(lng: number, lat: number, maxM: number): NearPlace[] {
+const PLACE_M = 6000, TOWN_M = 20_000;
+
+export function namingZones(stops: readonly { lng: number; lat: number }[]) {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const { lng, lat } of stops) {
+    w = Math.min(w, lng); e = Math.max(e, lng);
+    s = Math.min(s, lat); n = Math.max(n, lat);
+  }
+  return zonesTouching(w, s, e, n, TOWN_M * Math.SQRT2);
+}
+
+/** Bus names persist, so a missing list must leave the answer open for the next load. */
+export async function placesNear(lng: number, lat: number, zones?: City[]) {
+  const nearby = zones ?? namingZones([{ lng, lat }]);
+  await loadAll(nearby.filter(c => boxDistance(c, lng, lat) <= PLACE_M).map(c => c.id), !!zones);
   const kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180), ky = M_PER_DEG_LAT;
   const out: NearPlace[] = [];
-  for (const [id, list] of places.peek()) {
-    const z = ZONE.get(id);
-    if (z && boxDistance(z, lng, lat) > maxM * Math.SQRT2) continue;
+  for (const z of nearby) {
+    const list = places.peek().get(z.id);
+    if (!list || boxDistance(z, lng, lat) > TOWN_M * Math.SQRT2) continue;
     for (const p of list) {
       const dx = (lng - p.lng) * kx, dy = (lat - p.lat) * ky;
-      if (Math.abs(dx) > maxM || Math.abs(dy) > maxM) continue;
+      if (Math.abs(dx) > TOWN_M || Math.abs(dy) > TOWN_M) continue;
       out.push({ place: p, d: Math.hypot(dx, dy), dx, dy });
     }
   }
-  return out;
-}
-
-/** Places near a point that a station there could be named after, nearest first (loads the lists
- * first). Distance is measured to the place's label point. */
-export async function placesNear(lng: number, lat: number): Promise<NearPlace[]> {
-  await loadAll(CITIES.filter((c) => boxDistance(c, lng, lat) <= 6000).map((c) => c.id));
-  return around(lng, lat, 6000).filter((n) => n.d <= (NAMING_M[n.place.kind] ?? 2500)).sort((a, b) => a.d - b.d);
+  const near = out.filter(n => n.d <= (NAMING_M[n.place.kind] ?? 2500)).sort((a, b) => a.d - b.d);
+  return { near, towns: townsNear(out) };
 }
 
 // ---------------------------------------------------------------- name suggestions (T-534)
@@ -215,9 +220,8 @@ function townReach(p: Place): number {
 
 /** The city, town, village or hamlet a point lies in, best first: the label nearest relative to
  * its reach. */
-export async function townsNear(lng: number, lat: number): Promise<NearPlace[]> {
-  await loadAll(CITIES.filter((c) => boxDistance(c, lng, lat) <= 6000).map((c) => c.id));
-  return around(lng, lat, 20_000)
+function townsNear(places: NearPlace[]): NearPlace[] {
+  return places
     .map((n) => ({ n, f: n.d / townReach(n.place) }))
     .filter((x) => x.f <= 1)
     .sort((a, b) => a.f - b.f)

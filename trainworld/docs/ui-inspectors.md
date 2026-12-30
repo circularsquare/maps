@@ -733,7 +733,8 @@ counts parts (`LineTitle.tsx`, `schedule.tsx`) in buses:
 - **Stops**: in the line panel's order with its stop times, an Auto / Manual switch in the heading. Auto has a Stop spacing
   stepper from 400 m, the stops placing themselves along the route; the ends, the train stations met and the stops the player
   named have rows, the stops between are folded into one row each ("8 street stops"). Manual adds Edit stops and lists every stop. A
-  note says which stations are skipped until they are built.
+  note says which stations are skipped until they are built. Ends and manually placed stops keep their names,
+  also shown in Crowding, on hover and in the stop's panel. A name the player types takes precedence.
 - **The round trip**: running, dwell at stops (the line's dwell at each train station between the ends and 20 s at each other
   stop, a BRT station too, both ways) and turning at the ends. Then the fare and money rows.
 - No train kind, length or related lines. The Money tab's Vehicles list has a row for buses and one for articulated buses
@@ -771,7 +772,7 @@ instead.
 
 - Its scope is the stop's place: the stops of other bus lines and the train stations within demand's 100 m merge, chained
   (`busPlaces` in `game/busLinks.ts`, as the kernel's `merge_stations`; never two stops of one line).
-- Its title is the stop's name (the player's, else "Bus stop near X" for the nearest station within 1 km, else "Bus stop"),
+- Its title is the stop's name (the player's, else the automatic name, else "Bus stop near X" for the nearest station within 1 km, else "Bus stop"),
   renamed in place as a station's, with Show on the map. A name goes to the kept stop this place has, else to a new kept stop
   here. Under it, how many lines stop here when more than one does, and a button opening the train station there, when one is.
   Blueprint while its line is planned.

@@ -10,7 +10,7 @@ import { drawnEdge } from "./networkEdges";
 import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
 import { oneBox, slotLines, stationSpans, strokesFromRows } from "./trackStrokes";
-import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_BLUEPRINT, ST_OFF, ST_SHARED, ST_LOOK, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { boxKind, dotPickable, insideStation, PLATFORM_POINTS, platformPoints, platformShape, platformWayLine, shapeFromPoints, spanBox, spanFlags, stationShape, worldLineToLocal, ST_BLUEPRINT, ST_OFF, ST_SHARED, ST_LOOK, ST_ONE, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Parse `TrackApi.move_plan_rows()` into a `MovePlanView`, or undefined when empty. */
 export function parseMovePlan(rows?: Float64Array): MovePlanView | undefined {
@@ -338,6 +338,7 @@ export function movePlanStationShapeOf(raw: RawStations, i: number, project: Pro
 export function movePlanStationAt(raw: RawStations | null, ids: readonly number[], px: number, py: number, project: Project, style: StationStyle, padding = 7): number {
   if (!raw || !raw.count) return -1;
   for (let i = raw.count - 1; i >= 0; i--) {
+    if (!dotPickable(style, raw.st[i * 3 + 2])) continue;
     const s = movePlanStationShapeOf(raw, i, project, style);
     if (insideStation(s, px, py, padding)) return ids[i];
   }

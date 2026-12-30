@@ -42,6 +42,13 @@ Changelog: `venv/Scripts/python.exe trainworld/tools/changelog.py add "added a w
 **Docs.** `docs/ui-windows.md` "Achievements": the map, its rule and what a dot is. `docs/code-map.md`: the two new files. `wiki/points-and-goals.md`, after "The first one is the star.": "To see every region's best goal on a world map, open Achievements and click the map button." Then `venv/Scripts/python.exe trainworld/tools/wiki_build.py`.
 **Tests** (App logic): `npm run check --prefix trainworld/app`; one game run with `node trainworld/checks/play.mjs` on the big player save (19 regions at 10%, 2 at 20%): the whole world in light and dark, one zoomed in where dots have become shapes, one at phone size with a tapped region, the tick box with a second game. Then `node trainworld/checks/gates.mjs --change feature`.
 
+## After the check (this wins over the steps)
+From T-5764-check.md (simplest, pass with fixes). T-8346 is on master.
+- **Tests:** also `node trainworld/checks/i18n.mjs` and `npm run test:ts --prefix trainworld/app src/workers/saveFile.test.ts` (step 1 moves code out of `earnedOf`). `changelog.py add` with `--by <tree>`.
+- **Touch:** `data-tip` is written on `pointerdown` too, a tap that doesn't move sends no `pointermove`.
+- **All outlines arriving in a huge game:** `applyData` then follows every track into its region again (`trackZones.ts`) and posts 5 MB to the worker, once a page. Time that moment on the big player save, with the map open. Over 200 ms in one go: stop and report where it goes, before anything is changed there.
+- Anita sees pictures before it lands: the whole world in light and dark, one zoomed in, one at phone size, each a single file. It stops at "Code written".
+
 ## Production files
 - `trainworld/app/src/game/goalRules.ts`
 - `trainworld/app/src/game/otherGames.ts`

@@ -168,7 +168,7 @@ uniform float u_pixel;
 in vec3 a_st;
 in vec2 a_axis;          // half the platform along its track at its middle, local units
 in vec4 a_shape;         // the platform's middle from the node (xy), half the turn along it (z, not read), half its true width (w), local units
-in float a_sel;          // 1 drawn selected, -1 not drawn (hidden, T-3420)
+in float a_sel;          // 1 drawn selected, 0.25 kept, -1 not drawn (hidden, T-3420)
 in vec4 a_crowd;         // riders waiting (T-219): how full the platform's + and - side is (0-1),
                          // and whether that side is full (zw)
 in vec2 a_dcrowd;        // zoomed out (T-228): the station's fullest platform side, 0-1, and 1 if
@@ -178,6 +178,8 @@ in float a_tracks;       // the middle of its tracks across from its box's middl
 uniform highp sampler2D u_stline; // RG32F, per station ${PLATFORM_POINTS} texels: its track's centre line from the node (T-254)
 out vec2 v_p;            // in the platform's frame at its middle, px
 flat out vec3 v_size;    // half length, half width; 1 a waiting room, 3 a terminal
+uniform float u_fades[5];
+flat out float v_fade;
 flat out float v_dot;    // the dot's radius, 0 for a platform
 flat out float v_alpha;
 flat out vec4 v_crowd;
@@ -218,10 +220,11 @@ void main() {
   vec2 corner = vec2(float(gl_VertexID & 1) * 2.0 - 1.0, gl_VertexID < 2 ? -1.0 : 1.0);
   bool boxes = u_boxes > 0.5;
   bool sel = a_sel > 0.5;
+  v_fade = a_sel > 0.0 || v_hot > 0.5 ? 1.0 : u_fades[dotRank(flags)];
   bool noCrowd = !boxes || (flags & ${ST_BLUEPRINT}) != 0 || max(a_crowd.x, a_crowd.y) <= 0.0;
   bool noAnnex = u_room > 0 && (!boxes || (flags & ${ST_ROOM}) == 0);
   bool inBld = (flags & ${ST_BUILDING}) != 0;
-  if ((u_no_bp == 1 && (flags & ${ST_BLUEPRINT}) != 0) || (u_pass == 1) != sel || (u_layer == 2 && noCrowd) || noAnnex || (u_bld == 1 && inBld) || (u_bld == 2 && !inBld)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (v_fade == 0.0 || (u_no_bp == 1 && (flags & ${ST_BLUEPRINT}) != 0) || (u_pass == 1) != sel || (u_layer == 2 && noCrowd) || noAnnex || (u_bld == 1 && inBld) || (u_bld == 2 && !inBld)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // zoomed out a dot's pie is its platforms' crowd (T-228, T-553): the fullest side's share, and
   // whether it is full
   if (!boxes) v_crowd = vec4(a_dcrowd, 0.0, 0.0);
@@ -345,10 +348,12 @@ uniform float u_bridge;  // the white's half width, local units
 uniform highp int u_pass;
 uniform highp int u_no_bp; // 1: links to a blueprint station are not drawn
 in vec4 a_ends;          // its two ends, local units
-in vec2 a_bflag;         // drawn selected (both stations are), faded (either is a blueprint)
+in vec2 a_bflag;         // drawn selected (both stations are), blueprint bit + twice the lower dot rank
 in float a_idx;          // canonical bridge/connector index (for u_hot_st when culled/gathered)
 out vec2 v_p;
 flat out vec3 v_size;
+uniform float u_fades[5];
+flat out float v_fade;
 flat out float v_dot;
 flat out float v_alpha;
 flat out vec4 v_crowd;
@@ -372,13 +377,17 @@ void main() {
   v_corner = 0.0;
   v_scr = vec4(1.0, 0.0, 0.0, 1.0);
   v_crowd = vec4(0.0);
-  v_alpha = a_bflag.y > 0.5 ? 0.6 : 1.0;
+  int packedFlags = int(a_bflag.y + 0.5);
+  bool bp = (packedFlags & 1) != 0;
+  v_alpha = bp ? 0.6 : 1.0;
+  v_fade = v_hot > 0.5 ? 1.0 : u_fades[packedFlags >> 1];
+  if (v_fade == 0.0 || (u_pass == 1) != (a_bflag.x > 0.5) || (u_no_bp == 1 && bp)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec2 half_vp = u_viewport * 0.5;
   vec4 c0 = project(a_ends.xy), c1 = project(a_ends.zw);
   vec4 cx = project(a_ends.xy + vec2(u_bridge, 0.0));
   vec2 s0 = c0.xy / c0.w * half_vp, s1 = c1.xy / c1.w * half_vp;
   float len = length(s1 - s0);
-  if ((u_pass == 1) != (a_bflag.x > 0.5) || len < 1e-3 || (u_no_bp == 1 && a_bflag.y > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (len < 1e-3) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec2 u = (s1 - s0) / len, n = vec2(-u.y, u.x);
   float hw = length(cx.xy / cx.w * half_vp - s0) + u_ring, hl = 0.5 * len;
   v_size = vec3(hl, hw, 0.0);
@@ -411,6 +420,7 @@ uniform highp sampler2D u_stline;
 ${PROJECT_GLSL}
 in vec2 v_p;
 flat in vec3 v_size;
+flat in float v_fade;
 flat in float v_dot;
 flat in float v_alpha;
 flat in vec4 v_crowd;
@@ -452,7 +462,7 @@ void main() {
   if (u_layer == 0) {
     // the whole shape dark, painted white inside the rim next; a blueprint (faded to 0.6, T-2930)
     // is blueprint track's blue: a dark blue rim round a light blue fill
-    float a = (v_alpha < 0.99 && !bp ? outer - inner : outer) * (bp ? 1.0 : v_alpha);
+    float a = (v_fade < 1.0 || (v_alpha < 0.99 && !bp) ? outer - inner : outer) * (bp ? 1.0 : v_alpha);
     o = vec4(mix(bp ? u_bp_rail : u_ink, vec3(1.0), ${HOT_RIM_MIX} * v_hot) * a, a);
   } else if (u_layer == 1) {
     // marking where the track is drawn over the station (T-236): the white's inside, no colour
@@ -492,6 +502,7 @@ void main() {
     float am = inner * clamp(0.5 - y - yin, 0.0, 1.0) * clamp(cr.y * reach - abs(p.x) + 0.5, 0.0, 1.0);
     o = vec4((cr.z > 0.5 ? u_bad : u_crowd_rgb) * ap + (cr.w > 0.5 ? u_bad : u_crowd_rgb) * am, ap + am);
   }
+  o *= v_fade;
   if (u_pass == 0) o.rgb = mix(o.rgb, u_fade.rgb * o.a, u_fade.w);
 }`;
 

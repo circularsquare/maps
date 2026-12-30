@@ -90,6 +90,7 @@ const sampleMsg = (kind, extra = {}) => {
   if (kind === 'query') return { kind: 'query', seq: 1, q: { what: extra.what ?? 'today' } };
   if (kind === 'edit') return { kind: 'edit', seq: 1, op: { op: extra.op ?? 'addTrack' }, ...('game' in extra ? { game: extra.game } : {}) };
   if (kind === 'stationName') return { kind: 'stationName', ticket: 1, name: 'Central', game: extra.game ?? 7 };
+  if (kind === 'busStopNames') return { kind, names: [[1, 'Central']], game: extra.game ?? 7 };
   if (kind === 'epoch') return { kind: 'epoch', epoch: extra.epoch ?? 36000 };
   return { kind };
 };
@@ -250,9 +251,11 @@ for (const op of opNames) {
   assert.equal(goesAheadRule(msgSame, { ...baseEnv, hasPostedNet: false }), false, `edit:${op} (!hasPostedNet)`);
 }
 
-// Non-edit, non-stationName kinds never go ahead
+assert.equal(clockMsgClass(sampleMsg('busStopNames')), 'edit');
+assert.equal(goesAheadRule(sampleMsg('busStopNames'), baseEnv), true);
+assert.equal(goesAheadRule(sampleMsg('busStopNames', { game: 8 }), baseEnv), false);
 for (const kind of protocolKinds) {
-  if (kind === 'edit' || kind === 'stationName') continue;
+  if (kind === 'edit' || kind === 'stationName' || kind === 'busStopNames') continue;
   assert.equal(goesAheadRule(sampleMsg(kind), baseEnv), false, `${kind}: non-edit never goesAhead`);
 }
 

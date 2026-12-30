@@ -2,7 +2,8 @@ import type { Geometry } from "geojson";
 import type { Map as MlMap } from "maplibre-gl";
 import { compass } from "../game/places";
 import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
-import { countryAt, hoodsNear, placesNear, stationPlaceName, townsNear, type NearPlace } from "../game/placeList";
+import { countryAt, hoodsNear, placesNear, stationPlaceName, type NearPlace } from "../game/placeList";
+import type { City } from "../game/cities";
 import { display, STATION_NAME_SOURCES, type StationKind } from "../game/ui";
 import { language, type Lang } from "../i18n";
 import { countryNativeLang, isLatin, nativeCompass, nativeLang, nativeNumbered, nativeStation, readable, stationForm, type NativeLang } from "../i18n/nativeNames";
@@ -11,13 +12,13 @@ import type { NetworkBuffers } from "./networkTypes";
 import { edgesNear } from "./snapIndex";
 import { whenIdle } from "./cellIndex";
 import { NAME_M, realStationName } from "./realStations";
+import { busStreets, PARALLEL_SIN } from "./streetNames";
+import { roadTileTemplate } from "./busRoads";
+import { patientFetch } from "../workers/patientFetch";
 
 /** From this zoom the basemap's tiles carry street names. */
 export const STREET_NAME_ZOOM = 13;
 const STREET_M = 400;
-/** A street within this angle of the track's direction runs along it, and never names a station on
- * it (DECISIONS 2026-10-16). */
-const PARALLEL_DEG = 30;
 /** A taken nearest place gives way to an untaken one at most this much further away. */
 const PLACE_SLACK_M = 800;
 
@@ -247,21 +248,26 @@ function nearestOn(g: Geometry, lng: number, lat: number): { d: number; dir: [nu
   return { d: best, dir };
 }
 
-/** The nearest named street within STREET_M that crosses the track (more than PARALLEL_DEG off
+function streetName(props: Record<string, any>) {
+  const raw = nameOf(props);
+  // A station's own footbridge or exit (保土ヶ谷駅東口歩道橋) is no street to name one after.
+  if (!raw || props.class === "motorway" || endsInStation(raw.name) || /[駅驛站].*(歩道橋|陸橋|天桥|天橋|通路|口)$/.test(raw.name)) return null;
+  return raw.native ? raw.name : shorten(raw.name);
+}
+
+/** The nearest named street within STREET_M that crosses the track (more than 30 degrees off
  * its direction where it comes nearest), shortened; any street when the direction is unknown. */
 function crossStreets(map: MlMap, lng: number, lat: number, track: [number, number] | null): string[] {
   if (map.getZoom() < STREET_NAME_ZOOM) return []; // further out the tiles hold only the bigger roads
   const best = new Map<string, { d: number; dir: [number, number] | null }>();
   for (const f of features(map, "transportation_name", lng, lat, STREET_M)) {
-    const raw = nameOf(f.properties);
-    // a station's own footbridge or exit (保土ヶ谷駅東口歩道橋) is no street to name one after
-    if (!raw || f.properties?.class === "motorway" || endsInStation(raw.name) || /[駅驛站].*(歩道橋|陸橋|天桥|天橋|通路|口)$/.test(raw.name)) continue;
-    const name = raw.native ? raw.name : shorten(raw.name), n = nearestOn(f.geometry, lng, lat);
+    const name = streetName(f.properties);
+    if (!name) continue;
+    const n = nearestOn(f.geometry, lng, lat);
     if (n.d <= STREET_M && n.d < (best.get(name)?.d ?? Infinity)) best.set(name, n);
   }
-  const sinMax = Math.sin((PARALLEL_DEG * Math.PI) / 180);
   return [...best]
-    .filter(([, n]) => !track || !n.dir || Math.abs(track[0] * n.dir[1] - track[1] * n.dir[0]) > sinMax)
+    .filter(([, n]) => !track || !n.dir || Math.abs(track[0] * n.dir[1] - track[1] * n.dir[0]) > PARALLEL_SIN)
     .sort((a, b) => a[1].d - b[1].d)
     .map((e) => e[0]);
 }
@@ -285,19 +291,28 @@ function tilePlace(map: MlMap, lng: number, lat: number, taken: Set<string>): st
 export type NamedPoint = { name: string; lng: number; lat: number };
 export type ChooseName = (stations: Iterable<NamedPoint>) => string;
 
-export function nameSource(kind: StationKind) {
+type NameKind = StationKind | { routeLL: number[]; zones: City[]; old?: Set<string> };
+export function nameSource(kind: NameKind) {
   const d = display.peek();
-  return kind === "tram" ? d.tramNameSource : kind === "bus" || kind === "port" ? "real" : d.railNameSource;
+  if (typeof kind === "object") return d.busNameSource;
+  if (kind === "bus" || kind === "port") return d.busNameSource === "street" ? "real" : d.busNameSource;
+  return kind === "tram" ? d.tramNameSource : d.railNameSource;
 }
 
 // A hover may finish before an earlier click gets its name. Check availability only at assignment.
-export async function suggestNames(map: MlMap, lng: number, lat: number, track: [number, number] | null, kind: StationKind | null) {
-  const streets = crossStreets(map, lng, lat, track);
-  const reach = !kind || kind === "tram" || kind === "bus" ? NAME_M : 300;
-  const [listed, listedTowns, candidate] = await Promise.all([
-    placesNear(lng, lat).catch(() => []),
-    townsNear(lng, lat).catch(() => []),
-    kind === "port" ? null : realStationName(lng, lat, reach, kind === null).catch(() => null),
+export async function suggestNames(map: MlMap, lng: number, lat: number, track: [number, number] | null, kind: NameKind | null) {
+  const stop = typeof kind === "object" ? kind : null;
+  const bus = !!stop || kind === "bus";
+  const reach = !kind || bus || kind === "tram" ? NAME_M : 300;
+  const real = kind === "port" || stop?.old ? null : realStationName(lng, lat, reach, bus || kind === null);
+  const [{ near: listed, towns: listedTowns }, candidate, streets] = await Promise.all([
+    placesNear(lng, lat, stop?.zones),
+    bus ? real : real?.catch(() => null),
+    !stop ? crossStreets(map, lng, lat, track) : stop.old ? [] :
+      roadTileTemplate(map).then(url => {
+        if (!url) throw new Error("No road tile source");
+        return busStreets(url, lng, lat, stop.routeLL, patientFetch, streetName);
+      }),
   ]);
   const keep = (n: NearPlace) => !endsInStation(n.place.name, n.place.kind);
   const near = listed.filter(keep), towns = listedTowns.filter(keep);
@@ -305,12 +320,12 @@ export async function suggestNames(map: MlMap, lng: number, lat: number, track: 
     let shared = false;
     if (stations) for (const st of stations) {
       taken.add(st.name);
-      if (!shared && candidate && st.name === candidate.name) shared = candidate.shares(st);
+      if (!stop && !shared && candidate && st.name === candidate.name) shared = candidate.shares(st);
     }
     return {
       real: candidate && (shared || !taken.has(candidate.name)) ? candidate.name : null,
       street: streets.find((name) => !taken.has(name)) ?? null,
-      hood: placeName(hoodsNear(near), taken), town: placeName(towns, taken), near,
+      hood: placeName(hoodsNear(near), taken, stop?.old), town: placeName(towns, taken, stop?.old), near,
     };
   };
 }
@@ -320,7 +335,7 @@ export function numberedStation(taken: Set<string>) {
   for (let k = 1; ; k++) if (!taken.has(`Station ${k}`)) return `Station ${k}`;
 }
 
-export async function newStationName(map: MlMap, lng: number, lat: number, track: [number, number] | null, kind: StationKind): Promise<ChooseName> {
+export async function newStationName(map: MlMap, lng: number, lat: number, track: [number, number] | null, kind: NameKind): Promise<ChooseName> {
   const first = nameSource(kind);
   const suggest = await suggestNames(map, lng, lat, track, kind);
   return (stations) => {
@@ -328,7 +343,8 @@ export async function newStationName(map: MlMap, lng: number, lat: number, track
     const s = suggest(taken, stations);
     if (s[first]) return s[first];
     for (const source of STATION_NAME_SOURCES) if (source !== first && s[source]) return s[source];
-    return placeName(s.near, taken) ?? s.town ?? tilePlace(map, lng, lat, taken) ?? numberedStation(taken);
+    const stop = typeof kind === "object" ? kind : null;
+    return placeName(s.near, taken, stop?.old) ?? s.town ?? (stop ? "" : tilePlace(map, lng, lat, taken) ?? numberedStation(taken));
   };
 }
 
@@ -349,11 +365,12 @@ export async function nextSuggestion(map: MlMap, lng: number, lat: number, curre
  * another within PLACE_SLACK_M further, or the first with the way the station lies from it
  * ("North Williamsburg"), or with a number ("Williamsburg 2"). Null when no place is near.
  */
-export function placeName(near: NearPlace[], taken: Set<string>): string | null {
+export function placeName(near: NearPlace[], taken: Set<string>, reserved?: Set<string>): string | null {
+  const used = (name: string) => taken.has(name) || reserved?.has(name);
   const namedList = near.map((n) => ({ n, name: stationPlaceName(n.place) })).filter((x): x is { n: NearPlace; name: string } => !!x.name);
   if (!namedList.length) return null;
   const { n: first, name } = namedList[0];
-  const free = namedList.find((x) => x.n.d <= first.d + PLACE_SLACK_M && !taken.has(x.name));
+  const free = namedList.find((x) => x.n.d <= first.d + PLACE_SLACK_M && !used(x.name));
   if (free) return free.name;
   const mode = display.peek().stationNameLang;
   const asked = mode === "local" ? countryNativeLang(countryAt(first.place.lng, first.place.lat)) : mode === "auto" ? nativeLang(language.peek()) : null;
@@ -361,10 +378,10 @@ export function placeName(near: NearPlace[], taken: Set<string>): string | null 
   if (first.d > 150) {
     const way = compass(first.dx, first.dy);
     const named = lang ? nativeCompass(name, first.dx, first.dy, lang) : `${way[0].toUpperCase()}${way.slice(1)} ${name}`;
-    if (named && !taken.has(named)) return named;
+    if (named && !used(named)) return named;
   }
   const numbered = (k: number) => (lang ? nativeNumbered(name, k) : `${name} ${k}`);
-  for (let k = 2; ; k++) if (!taken.has(numbered(k))) return numbered(k);
+  for (let k = 2; ; k++) if (!used(numbered(k))) return numbered(k);
 }
 
 /** "West 42nd Street" -> "W 42nd St". */

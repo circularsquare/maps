@@ -1348,7 +1348,7 @@ fn walk_constant_is_in_minutes_and_the_walk_cost_is_flat() {
     assert!((p.asc_walk() - 1.0).abs() < 1e-6);
     // 1 km straight is 1.3 km at 6 km/h: 13 minutes, and 2 km twice that
     let (a, b) = (p.walk_trip_cost(1.0), p.walk_trip_cost(2.0));
-    assert!((a - 13.0 * p.walk_trip_w).abs() < 1e-3 && (b - 2.0 * a).abs() < 1e-3);
+    assert!((a - 13.0 * 1.5).abs() < 1e-3 && (b - 2.0 * a).abs() < 1e-3);
     assert_eq!(p.walk_trip_cost(WALK_REACH_KM + 0.1), NO_WALK);
 }
 
@@ -3033,9 +3033,9 @@ fn access_matches_a_full_scan() {
 fn access_and_drive_costs() {
     let p = Params::default();
     let easy_m = p.walk_easy_min * 60.0 * p.walk_mps / p.walk_detour;
-    assert!((p.access_cost(easy_m) - p.walk_easy_min * p.w_walk).abs() < 1e-3);
+    assert!((p.access_cost(easy_m) - p.walk_easy_min * 1.5).abs() < 1e-3);
     let km = |d: f32| p.access_cost(d + 1000.0) - p.access_cost(d);
-    assert!((km(easy_m + 100.0) / km(0.0) - p.w_walk_far / p.w_walk).abs() < 1e-3);
+    assert!((km(0.0) - 13.0 * 1.5).abs() < 1e-3 && (km(easy_m + 100.0) - 13.0 * 1.5).abs() < 1e-3);
     // 13 real minutes a straight km at 6 km/h on 1.3x the line
     assert!((p.walk_min(1000.0) - 13.0).abs() < 1e-3);
     let (dense, open) = (p.place_min_per_km(50_000.0), p.place_min_per_km(100.0));

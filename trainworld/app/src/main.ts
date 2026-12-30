@@ -26,7 +26,7 @@ import { clock, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, dismissAsk, display, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, playerPick, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, typesPromptPending, viaTap, VIDEO } from "./game/ui";
+import { ask, buildLevel, dismissAsk, display, lineDraft, stopRowAdd, isBuildTool, legacyPromptPending, loadChanges, loopTap, mapShade, offeredLevel, playerPick, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, startMarket, stopEditing, tab, tool, trackSettings, typesPromptPending, viaTap, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { BAY_STRIDE } from "./map/terminalBays";
@@ -37,7 +37,7 @@ import { addAllPassedSelected, constructBlueprints, constructPick, newLineKey, t
 import { hideUiKey } from "./ui/hideUi";
 import { helpKey } from "./ui/HelpPanel";
 import { followCapsLock, keyIsTheirs, releaseSelectsAfterMousePick } from "./game/keys";
-import { edit, noticeLog, stationsById, stopsQueued, world } from "./game/world";
+import { edit, linesById, noticeLog, stationsById, stopsQueued, world } from "./game/world";
 import "./map/aheadShow"; // T-4145: draws the edits waiting to show (game/pending.ts)
 import { anyPending, pendingTaken, pendingVersion } from "./game/pending";
 import { drawnEdgesOf } from "./map/lineAhead";
@@ -93,6 +93,7 @@ import { TouchBar } from "./ui/TouchBar";
 import { StopMarkers } from "./map/stopMarkers";
 import { BusStopMarkers } from "./map/busStops";
 import { busPlaceOf } from "./game/busLinks";
+import { startBusNaming } from "./map/busNames";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { DragBox } from "./map/dragBox";
@@ -345,6 +346,27 @@ setTrackHider({
 /** A click on the commuter bubbles (T-097; set below once the demand views start). */
 let demandClick: ((x: number, y: number, add: boolean, under?: boolean) => Selection | undefined) | null = null;
 let demandHover: ((x: number, y: number) => string[] | null) | null = null;
+const selectedGroup = computed(() => {
+  const sel = selection.value;
+  return sel?.kind === "group" ? lineGroups(world.value?.save.lines ?? []).get(sel.group) ?? [] : undefined;
+});
+const keptStops = computed(() => {
+  const sel = selection.value, w = world.value;
+  const lines = selectedGroup.value ?? (w && sel?.kind === "line" ? [linesById(w).get(sel.line)] : []);
+  const draft = stopEditing.value ? lineDraft.value : null;
+  const stops = lines.flatMap((l) => l && l.num !== draft?.line ? l.stops : []);
+  if (draft) stops.push(...draft.stops.map(String));
+  // The world and the station buffers can arrive on different frames.
+  let ids: string[] | undefined;
+  let kept = new Set<number>();
+  return (n: NetworkBuffers) => {
+    if (ids !== n.stationIds && stops.length) {
+      ids = n.stationIds;
+      kept = new Set(stops.map((id) => stationIndexOf(n, id)).filter((i) => i >= 0));
+    }
+    return kept.size ? kept : undefined;
+  };
+});
 const overlay = new Overlay(map, renderer, (time) => {
   let sel = selection.peek();
   // a selected train that has turned at its terminal is followed onto its next trip (T-245)
@@ -354,7 +376,7 @@ const overlay = new Overlay(map, renderer, (time) => {
   const n = renderer.net;
   const hovered = groupHover.peek();
   // T-1812: a selected group draws all its lines selected, until the pointer is on one of its columns
-  const groupLines = sel?.kind === "group" && hovered === null ? (lineGroups(world.peek()?.save.lines ?? []).get(sel.group) ?? []).map((l) => l.num) : undefined;
+  const groupLines = hovered === null ? selectedGroup.peek()?.map((l) => l.num) : undefined;
   // T-5735, T-5748: plain selecting's pick is the selected track (blueprintPick.ts): every piece of it drawn selected, one
   // narrowed to one track where requested (blueprintBox `refreshHighlight`)
   const pick = bpPicked.peek();
@@ -365,6 +387,7 @@ const overlay = new Overlay(map, renderer, (time) => {
     paint: answer.peek() ? "reach" : d.trackColour === "height" ? "level" : d.trackColour === "speed" || d.trackColour === "profit" || d.trackColour === "direction" ? d.trackColour : undefined,
     selLine: hovered ?? (sel?.kind === "line" || sel?.kind === "train" ? Number(sel.line) : -1),
     selLines: groupLines,
+    keptStations: n ? keptStops.peek()(n) : undefined,
     selTrain: sel?.kind === "train" ? sel : null, // T-242: drawn over the others with a halo
     // T-233: the other lines recede while stops are edited, and past the group view's hovered line (T-1791);
     // T-1812: a little for a selected line or group, T-5735: or track
@@ -444,6 +467,7 @@ if (urlChoice) {
   client.start(urlChoice);
 }
 startSaveSafety();
+startBusNaming(map, msg => client.post(msg));
 startDiagramView(client, document.getElementById("map")!); // T-2160
 // Demand views (T-084): network layers, the commuter dot map, a station's riders.
 const views = startDemandViews(overlay, map, (msg) => client.post(msg));
@@ -654,7 +678,7 @@ effect(() => {
   selection.value;
   display.value;
   tool.value; // T-3625: the station tool draws stations while they are hidden
-  stopEditing.value; // T-5264: one-way track chevrons show while editing stops
+  keptStops.value; // A paused map needs a redraw even when only the draft stops change.
   overlay.invalidate();
 });
 

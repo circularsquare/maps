@@ -7,7 +7,7 @@
 // the track, as the trains stop at its middle there (sim service.rs). Its width is fixed on the
 // ground too (T-204), so the box keeps one shape at every zoom. Zoomed out (below
 // STATION_BOX_ZOOM) every station is its own dot instead, a complex's dots joined by connectors under
-// one outline (T-313, renderer.ts), and below STATIONS_ZOOM stations are not drawn (T-205, T-542).
+// one outline (T-313, renderer.ts), and below STATIONS_ZOOM ordinary dots are hidden (T-205, T-542).
 // Selection never changes the size: a selected station gets an outline and a glow (T-189). The
 // player's links are drawn as thin bridges between two platforms (T-217, `bridgeEnds`,
 // `bridgeShape`).
@@ -486,6 +486,7 @@ export interface StationStyle {
   boxes: boolean;
   /** dot radius: ordinary, transfer */
   radius: [number, number];
+  fades: number[];
   /** a line's width (Height and Max speed show the track at it) */
   linePx: number;
   ringPx: number;
@@ -493,7 +494,7 @@ export interface StationStyle {
   boxLinePx: number;
   boxRingPx: number;
   halfPitchPx: number;
-  /** zoomed out below STATIONS_ZOOM: only selected stations are drawn and picked (T-205) */
+  /** zoomed out below STATIONS_ZOOM: only selected, kept and hovered stations are drawn and picked (T-205) */
   hidden?: boolean;
   /** T-5253: single-track drawn half width and unspread double-track outer edge (CSS px), matching PLATFORM_VS */
   trackHalfPx?: number;
@@ -777,11 +778,29 @@ float boxSidePx(float truePx, float perLoc, float mPx, int flags, int side, bool
 }
 `;
 export const DOT_GLSL = `
+int dotRank(int flags) {
+  return ((flags & ${ST_TRAM}) != 0 ? 0 : 2) + ((flags & ${ST_SHARED}) != 0 ? 1 : 0);
+}
 float dotRadius(int flags, vec2 radius, float line, float ring, float pixel) {
   float r = ((flags & ${ST_SHARED}) != 0 ? radius.y : radius.x) * ((flags & ${ST_TRAM}) != 0 ? ${TRAM_DOT.toFixed(2)} : 1.0);
   return max(r, ${(0.5 * PLAIN_COVER).toFixed(2)} * line + ring + pixel);
 }
 `;
+export function dotRank(flags: number) {
+  return (flags & ST_TRAM ? 0 : 2) + (flags & ST_SHARED ? 1 : 0);
+}
+
+export function dotFades(zoom: number, [single, shared]: StationStyle["radius"], ringPx: number) {
+  // Test the unexpanded radius so the minimum drawn size doesn't override the slider.
+  const minimum = interp(zoom, [[12.8, 0], [13, 1]]);
+  const fade = (r: number) => zoom < STATIONS_ZOOM ? 0 : Math.min(1, Math.max(minimum, (r - ringPx - 1) / 0.15));
+  return [fade(single * TRAM_DOT), fade(shared * TRAM_DOT), fade(single), fade(shared), 1];
+}
+
+export function dotPickable(style: StationStyle, flags: number) {
+  return style.fades[dotRank(flags)] >= 0.5;
+}
+
 /** The annex joined to a box (T-1416): the waiting room. */
 export const ANNEX_ROOM = 1;
 /** A terminal's box end where the track ends is a dark bar this many rims thick (T-1416, T-1527), a

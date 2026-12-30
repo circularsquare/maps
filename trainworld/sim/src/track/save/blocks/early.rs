@@ -504,7 +504,7 @@ pub(crate) fn read_lbh1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     for _ in 0..r.u()? {
         let (i, stops) = (r.ux()?, r.points()?);
         if let Some(Some(b)) = c.net.line_bus.get_mut(i) {
-            b.hand = Some(stops.into_iter().map(|p| HandStop { p, at: HandAt::Near, way: None }).collect());
+            b.hand = Some(stops.into_iter().map(|p| HandStop { p, at: HandAt::Near, way: None, mark: 0 }).collect());
         }
     }
     Ok(())

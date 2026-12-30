@@ -301,6 +301,38 @@ pub(crate) fn read_lbw1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
     Ok(())
 }
 
+pub(crate) fn assign_marks(c: &mut DecodeCtx) {
+    for route in c.net.line_bus.iter_mut().flatten() {
+        route.assign_marks(&mut c.net.stop_names);
+    }
+}
+
+pub(crate) fn write_lnb1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {
+    let names = |l: u32| {
+        c.net.line_bus[l as usize].iter().flat_map(|b| b.stop_marks()).enumerate().filter_map(|(slot, mark)| {
+            let name = c.net.stop_names.get(mark.checked_sub(1)? as usize)?;
+            (!name.is_empty()).then_some((slot, name))
+        }).collect::<Vec<_>>()
+    };
+    w.lists(tag, c.lines, names, |w, (slot, name)| {
+        w.u(slot as u64);
+        w.s(name);
+    });
+}
+
+pub(crate) fn read_lnb1(r: &mut R, c: &mut DecodeCtx) -> Result<(), String> {
+    for _ in 0..r.u()? {
+        let route = c.net.line_bus.get(r.ux()?).and_then(Option::as_ref);
+        for _ in 0..r.u()? {
+            let (slot, name) = (r.ux()?, r.s()?);
+            if let Some(mark) = route.and_then(|b| b.stop_marks().nth(slot)).filter(|&m| m != 0) {
+                c.net.stop_names[mark as usize - 1] = name;
+            }
+        }
+    }
+    Ok(())
+}
+
 // --- LBK1 ---
 
 pub(crate) fn write_lbk1(w: &mut W, c: &EncodeCtx, tag: &[u8; 4]) {

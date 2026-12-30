@@ -102,6 +102,7 @@ fn places(a: &TrackApi, l: u32) -> Vec<(i64, i64)> {
 /// kept, a stop taken out goes, and the last stop between stays. Every stop is served each way the bus runs.
 #[test]
 fn stops_by_hand_on_a_ring_add_and_go() {
+    bus_stop_names_follow_the_stop();
     let mut a = api();
     let b = a.new_line_id();
     assert_eq!(a.set_bus_line(b, &square(0.0, 0.0, 3000.0, true), 480, 600, 1200, 0x2d7dd2, "B1".into()), 0, "{}", a.issues());
@@ -360,6 +361,94 @@ fn degrees_at(a: &TrackApi, l: u32, x: f64, y: f64) -> Vec<Option<i64>> {
 /// The ids of a line's stops within 1 m of `x`, whichever road they are on.
 fn bus_stop_ids(a: &TrackApi, l: u32, x: f64) -> Vec<u32> {
     stops(a, l).into_iter().filter(|c| (c[1] - x).abs() < 1.0 && c[2].abs() < 30.0).map(|c| c[0] as u32).collect()
+}
+
+/// T-8250: docs/track-and-service.md "Stops by hand".
+fn bus_stop_names_follow_the_stop() {
+    let mut a = api();
+    let route = |x, y| [x, 0.0, 1.0, y, 0.0, 1.0];
+    let b = by_hand(&mut a, &route(0.0, 4000.0));
+    let put = |a: &mut TrackApi, l, x| assert_eq!(a.put_bus_stop(l, x, 0.0, false, None, None), 0, "{}", a.issues());
+    let marks = |a: &TrackApi, l| {
+        let m = a.bus_stop_marks(l);
+        let mut ids = std::collections::HashMap::new();
+        for (s, &k) in stops(a, l).iter().zip(&m) {
+            assert_ne!(k, 0);
+            assert_eq!(*ids.entry(k).or_insert(s[0]), s[0]);
+        }
+        m
+    };
+    put(&mut a, b, 1000.0);
+    put(&mut a, b, 3000.0);
+    assert!(!a.save().windows(4).any(|w| w == b"LNB1"));
+    let first = marks(&a, b);
+    assert_eq!(first.len(), 4);
+    a.name_bus_stops(&first, ["A", "B", "C", "D"].map(String::from).to_vec());
+    put(&mut a, b, 2000.0);
+    let added = marks(&a, b);
+    assert_eq!(added, [first[0], first[1], added[2], first[2], first[3]]);
+    a.undo();
+    assert_eq!(marks(&a, b), first);
+    a.redo();
+    assert_eq!(marks(&a, b), added);
+    put(&mut a, b, 2500.0);
+    a.name_bus_stops(&[added[2], first[0]], vec!["Middle".into(), "Wrong".into()]);
+    a.undo();
+    let names = |a: &TrackApi, l| marks(a, l).into_iter().map(|m| a.bus_stop_name(m)).collect::<Vec<_>>();
+    assert_eq!(names(&a, b), ["A", "B", "Middle", "C", "D"]);
+    let redraw = |a: &mut TrackApi, x, y| assert_eq!(a.set_bus_route(b, &route(x, y)), 0, "{}", a.issues());
+    redraw(&mut a, 100.0, 4500.0);
+    assert_eq!(names(&a, b), ["A", "B", "Middle", "C", ""]);
+    let mut reversed = marks(&a, b);
+    reversed.reverse();
+    redraw(&mut a, 4500.0, 100.0);
+    assert_eq!(marks(&a, b), reversed);
+    for x in [3190.0, 3060.0] {
+        redraw(&mut a, x, 100.0);
+        assert_eq!(names(&a, b), ["", "C", "Middle", "B", "A"]);
+    }
+    redraw(&mut a, 3000.0, 100.0);
+    assert_eq!(names(&a, b), ["C", "Middle", "B", "A"]);
+    for (x, y) in [(3000.0, 150.0), (3010.0, 150.0)] {
+        redraw(&mut a, x, y);
+        assert_eq!(names(&a, b), ["C", "Middle", "B", "A"]);
+    }
+    let copy = a.new_line_id();
+    assert_eq!(a.copy_line(b, copy, "Copy".into(), None, None, None), 0);
+    a.settle_owed();
+    assert_eq!(marks(&a, copy), marks(&a, b));
+    let ring = by_hand(&mut a, &square(5000.0, 0.0, 1000.0, true));
+    let half = marks(&a, ring)[1];
+    a.name_bus_stops(&[half], vec!["Half".into()]);
+    assert_eq!(a.set_bus_spacing(ring, 0.0), 0);
+    let auto = a.save();
+    let mut back = api();
+    assert!(back.load(&auto), "{}", back.issues());
+    assert_eq!(back.save(), auto);
+    a.undo();
+    assert_eq!(marks(&a, ring)[1], half);
+    put(&mut a, ring, 5500.0);
+    assert_eq!(marks(&a, ring)[2], half);
+    let saved = a.save();
+    for _ in 0..2 {
+        assert!(a.load(&saved), "{}", a.issues());
+        assert_eq!(names(&a, b), ["C", "Middle", "B", "A"]);
+        assert_eq!(names(&a, copy), names(&a, b));
+        assert_eq!(names(&a, ring)[2], "Half");
+        assert_eq!(a.save(), saved);
+    }
+    let open = by_hand(&mut a, &route(0.0, 4000.0));
+    put(&mut a, open, 1000.0);
+    assert_eq!(a.set_bus_stop(open, 0.0, 0.0, false), 0);
+    assert_eq!(a.put_bus_stop(open, 30.0, 0.0, true, None, None), 0);
+    let near = marks(&a, open)[0];
+    a.name_bus_stops(&[near], vec!["Near".into()]);
+    for far in [4200.0, 4300.0] {
+        assert_eq!(a.set_bus_route(open, &route(0.0, far)), 0);
+        assert!(a.bus_first_off(open));
+        assert_eq!(marks(&a, open)[0], near);
+        assert_eq!(names(&a, open)[0], "Near");
+    }
 }
 
 /// T-8198: shift click puts a stop on for one direction, then on that stop goes the way out, the way back, both.
