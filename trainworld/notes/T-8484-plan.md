@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-30 17:33 (orchestrator, to t8484):** Your claim 't8484' has held 2 cores for 13 minutes without a pid while others wait. If nothing of yours is running on it, release it now: venv\Scripts\python.exe cores.py release t8484. Claim again when you start the next run.
 
+**Call made mid-build, 12-30 17:57 (orchestrator, to t8484r):** Your claim 't8484r' has held a core for 15 minutes without a pid. If nothing of yours runs on it, release it: venv\Scripts\python.exe cores.py release t8484r. Your mend is small: typecheck and gates are enough, no new game run unless the mend can't be seen otherwise. Then report.
+
 Written 12-30 from the code on master. Nothing was built, tested or run. First come, first served stays (Anita, 12-30).
 **Differs from her words**: "Was 6 min" is the hover of a small clock button, not text in the row (her later message, 12-30). There is no "set all back" button.
 ## Diagnosis
