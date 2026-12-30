@@ -274,7 +274,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Goal Track 8 is 120 rules since 12-29 (hers: 'ok i think we can just set goal to 120'), counting each except and unless. 123 once T-8179's stack and T-8272 are in, 118 after T-7911, T-8174, T-8176 and T-8177, so nothing more to find.
   - Goal: docs/track-rules.md counts 120 or fewer, the goal's way, and still describes the whole track system
   - Other: notes/T-6609-plan.md
-- T-6660 [P4] {L:track-rework} {goal:T9} {waits:plan written; its rule to Anita once T-8370 and T-8183 part 2 are in} No refusal near the end of a track piece
+- T-6660 [P4] {L:track-rework} {goal:T9} {waits:takes merge 1 of T-6334-merges.md in; to Anita once T-8370 and T-8183 part 2 are in} No refusal near the end of a track piece
   - Context: Her 12-15: 'too close to end of piece of track: i dont understand why this is a thing. can we remove it? it's confusing.' Stations, junctions, branches and crossovers are refused within 5 m of a piece's end (SPLIT_ROOM, about 15 places in sim/src/track). A click that close could use the existing point instead. Needs an Opus plan.
   - Goal: Placing a station, branch or crossover near the end of a piece of track works, and no message mentions 5 m
 - T-7549 [P2] {L:track-rework} {goal:S1} {waits:city rebuilds (world data)} Every line runs on the premade real networks
@@ -401,7 +401,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8417 [P2] {L:track-rework} A stop click keeps the track you moved
   - Context: On master too: after dragging built track (not constructed yet), clicking a stop whose line needs a crossover on that track drops part of the move without a word, and Construct then does nothing (Track alignment error). Pictures scratch/looks115/c7-74.png, h3-built.png. T-8183's look, 12-30.
   - Goal: The move stays as drawn, the crossover goes on the moved track, and Construct builds both
-- T-8419 [P2] {L:track-rework} {after:T-8370} {waits:cloud builder A builds it on the branch of T-8370} A Terminal where two double tracks meet reaches every platform
+- T-8419 [P2] {L:track-rework} {after:T-8370} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
   - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
   - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
 - T-8420 [P3] {L:track-rework} {after:T-8419} Crossovers an earlier click left over come off again
@@ -413,6 +413,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8421 [P3] {L:map-look} {waits:cleared, in the next app round} A bus on a tram street shows in the schematic
   - Context: Look at 28acddf97, 12-30: in Rome's real network a bus on Viale Trastevere, 1.4 km along trams 3 and 8, shows as one short dash; T-5987 draws buses beside rail lines but not here. Pictures scratch/looks8800-1230b/schematic.png and bus-map.png.
   - Goal: The whole bus line shows beside the trams, as it does beside a train line
+- T-8422 [P3] {L:track-rework} A waypoint's place is priced by the stops' own search
+  - Context: Merge 2 in notes/T-6334-merges.md: price_vias and price_slots do one job twice; about 150 lines out, 40 in, and track rule R53 goes (goal Track 8). Players see nothing but how ties fall. Risk is speed: edit-work typical and big.
+  - Goal: One search prices stops and waypoints, R53 is gone, and no edit does more work
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
