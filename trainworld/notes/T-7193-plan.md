@@ -1,5 +1,7 @@
 # T-7193 plan: where both stop, the slower line takes the passing track
 
+**Call made mid-build, 12-30 18:27 (orchestrator, on the close check's finding):** Deleting, shortening, rerouting or breaking a line sorts the lines left at its passing stations in the same edit, as built. R117's words, which Anita approved, hold at all times and name no exception for deleting; without the sort the same lines would move at the next edit there, for no reason the player sees. Undo puts them all back. On the typical save 2 of 50 deletions moved others, two lines each.
+
 **Track lead's call, 12-30 07:00: the lists of the last round (`n2` in `scratch/t7193-krakow/fleet`) are good enough to land.** Run again by me against s104: "other ends here" 3, newly shared 1 (Medina), over 1% fewer trains only the accepted 42, 62, 63 and sandbox 18, Krakow's lines 1 and 2 as on s104, 8,318.4 -> 8,318.1 trains an hour in all.
 They are from before the change of 06:51 (`change2.py`: several inner platforms, and slower lines go back in where the fastest stays out). So the same three lists once more on the final code; it lands without me where they are no worse: at most 3, at most 1, no other line over 1% fewer.
 **R117, waits for her yes:** "At a station with passing tracks, lines stopping there with no platform picked use them, and the fastest of several keeps apart, even if that moves a line drawn earlier." It says both cases, has no "except", and passes the row check. The game's rule stays as built.
@@ -191,7 +193,7 @@ Draw an express and a local that both stop at a station with passing tracks, in 
 
 ## Not asked for
 
-Nothing. One thing left as it is: deleting the express leaves the locals where they stand until the next edit there.
+Nothing. (Until 12-30 this said that deleting an express starts no sort; the call at the top replaces it.)
 
 ## Docs and changelog
 
