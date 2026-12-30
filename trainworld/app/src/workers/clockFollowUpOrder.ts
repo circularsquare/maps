@@ -155,3 +155,27 @@ export function goesAheadRule(m: ToClock, env: GoesAheadEnv): boolean {
   const t = TRAITS[m.op.op];
   return !t.ownState && !t.tidyUp && !env.isService(m.op);
 }
+
+/** When an accepted edit is answered (T-8360; docs/architecture.md "Order of answers"):
+ * - `early`: at once; the track tool's next ghost needs only the model (T-1407).
+ * - `stopRows`: with the rows a task later, which the clicks already queued share; the next reads these stops (T-2766, T-4114).
+ * - `stateRows`: with the rows its own state builds, before the trains settle: a stop edit from a panel.
+ * - `rows`: after its rows, sent at once: a rename (T-3793), a line edit whose panel and list entries they hold (T-4147).
+ * - `patch`: at once, the map the tools pick on holding it; a paid one's with rails in it, which `chargeShares` reads.
+ * - `state`: after its full state. */
+export type AnswerAt = "early" | "stopRows" | "stateRows" | "rows" | "patch" | "state";
+
+/** The first that fits. `named`: `nameOnly`; `trips`: they change; `patched`: the patch's edges and nodes, undefined without one. */
+export function answerAt({ op, early, rows, click, service, named, trips, charge, patched, rowsCanGo }: {
+  op: EditOp["op"]; early: boolean; rows: boolean; click: boolean; service: boolean; named: boolean; trips: boolean;
+  charge: number; patched: number | undefined; rowsCanGo: boolean;
+}): AnswerAt {
+  const t = TRAITS[op];
+  if (early && !trips) return "early";
+  if (service) return "state";
+  if (rows) return rowsCanGo ? "stopRows" : "state";
+  if (t.lineStops) return "stateRows";
+  if (named || t.rowsFirst) return rowsCanGo ? "rows" : "state";
+  if (patched !== undefined && (click || t.patchFirst) && (charge <= 0 || patched > 0)) return "patch";
+  return "state";
+}

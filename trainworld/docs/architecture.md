@@ -149,7 +149,7 @@ Web first, so it can be shared as a link.
   else sees the model ahead of its state and an edit's answer comes with the first world holding it (the page splits a
   paid edit's charge by it).
 - **Every message kind has its answer to a waiting follow-up**: [the message table](../app/src/workers/clockFollowUpOrder.ts)
-  (`CLOCK_MSG_CLASS`) says which pass, wait or run it first. A panel reads its figures against the world it holds,
+  (`CLOCK_MSG_CLASS`) says which pass, wait or run it first, and when an edit is answered (`answerAt`). A panel reads its figures against the world it holds,
   so its questions wait in order (`keepUntilState`; a question from a game no longer in hand is answered empty,
   riders are dropped). Trips from a timer go after their state (`whenNoneWaits`). A new hour normally waits too.
   An epoch at least two hours ahead runs the follow-up first and replaces waiting epochs. Each edit's answer names the blocks run

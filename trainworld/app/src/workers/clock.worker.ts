@@ -32,7 +32,7 @@ import { isMemoryFailure, loadFailKey } from "../game/loadText";
 import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, pendingName, publishSlots, saves } from "./slots";
 import { setChannel } from "../game/trackBuild";
 import { setPublished } from "../game/localExtras";
-import { rowsFirst } from "./clockWordLines";
+import { answerAt } from "./clockFollowUpOrder";
 import { TRAITS } from "./editTraits";
 import { applyColours } from "./protocolState";
 import { keepDemandCosts, keepDemandFine } from "../game/inactiveCities";
@@ -826,37 +826,21 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // rebuilt, rescheduled or re-timed no line (a station on track no line runs over)
   const trips = settled || a.take_settled_running() || (moved && !((op.op === "route" || bpRemove || named) && !demand.length));
   const effectiveAt = service ? a.edit_time() : undefined;
-  // T-1407: the track tool's free segment is answered now (its next ghost needs only the model),
-  // its state a moment later (a junction it pays for has its money's split read off that state)
-  const early = !!msg.early && !trips;
-  if (early) answer(true);
-  // T-2766: a stop click's rows (the world, its money) and its answer after them, so the next click reads the stops
-  // this one left; T-4114: the rows a task later, after the clicks already queued, which share them (`rowsSoon`); the
-  // answers go with them (`Waiting.worldSent`). Its network follows at once in pieces (T-4463).
-  const stops = !!msg.rows && !early && !service && rowsCanGo();
-  if (stops) rowsSoon();
+  const at = answerAt({
+    op: op.op, early: !!msg.early, rows: !!msg.rows, click: !!msg.click, service, named, trips, charge,
+    patched: patch && patch.edges.length + patch.nodes.length, rowsCanGo: rowsCanGo(),
+  });
+  if (at === "early") answer(true);
+  else if (at === "stopRows") rowsSoon();
   // T-3795: a change of periods redoes every line's boarding before the full state (about a second on New York's
-  // real save), which the schedule window does not need: its rows go first. The answer stays after the full state,
-  // and the follow-up is not held as a stop click's is.
-  if (!stops && !early && op.op === "setPeriods") sendRows();
-  // T-3793: a name edit's rows (the world: labels, panels, lists) now and its answer after them; its state follows
-  // unheld. T-3803: that state leaves the renderer's network as it is, as a train count's does (nothing drawn in it
-  // has a name, and on a big save building it took most of a second, which the next edit waited behind)
-  // T-4147: and a line edit's list and panel entries (`rowsFirst`), its network still to come
-  const panelRows = (named || rowsFirst(op)) && !early && !service && !msg.rows;
-  const shareRows = panelRows && !!TRAITS[op.op].lineStops;
-  const renamed = panelRows && !shareRows && sendRows();
-  if (renamed) answer();
-  // A map click's patched edit (`click`: a station, a delete, a Construct) is answered now: the map the tools pick on
-  // holds it, and paid edits require a non-empty rail patch so `chargeShares` reads an exact patched click-world pair
-  // (empty patches and bus/BRT/building edits wait cleanly for their own full state).
-  const patched = !!patch && (msg.click || patchFirst) && (charge <= 0 || patch.edges.length + patch.nodes.length > 0) && !early && !panelRows && !stops;
-  if (patched) answer();
+  // real save), which the schedule window does not need: its rows go first, its answer after the full state.
+  else if (at === "rows" || op.op === "setPeriods") sendRows();
+  if (at === "rows" || at === "patch") answer();
   // T-1407: the state, the trips and the boarding hour (and the answer, so the world is up to
   // date when it arrives) after the previews asked meanwhile
   // T-3803: answered already, or once a world holding it went (a rows state when an edit comes before its own state);
   // an early answer's money split waits for the next state the page takes
-  let answered = early || renamed || patched, shares = early && charge > 0;
+  let answered = at === "early" || at === "rows" || at === "patch", shares = at === "early" && charge > 0;
   const rest = () => {
     // T-3758: a line's fare mode changes no train's run, yet demand reads it (`snapshot`); T-3892: nor need a boat size (its riders, fares);
     // T-3915: nor BRT on a route with no road in town (its fares); T-3944: which a Construct turns on (`snapshot: "paid"`)
@@ -867,13 +851,14 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     // Paid for something: keep it (T-029, autosave on construct), at the next quiet moment (T-4457)
     if (charge > 0) saves.due = true;
   };
-  const waiting: Waiting = { shareRows, owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
+  const waiting: Waiting = { shareRows: at === "stateRows", owes: () => !answered || shares, worldSent: () => { shares = false; if (!answered) { answered = true; answer(); } } };
   const fail = () => {
     // An early answer can still leave clicks waiting for this edit's network.
     if (answered) send({ kind: "networkAbandoned", seq: msg.seq });
     else { answered = true; failAnswer(msg); }
   };
-  later({ net: !service && !(renamed && named), name: renamed && named, service, effectiveAt, trips, path: !!msg.rows || stopsFirst, early, at: tA }, rest, fail, waiting, early ? EARLY_WAIT_MS : 0,
+  const name = at === "rows" && named;
+  later({ net: !service && !name, name, service, effectiveAt, trips, path: !!msg.rows || stopsFirst, early: at === "early", at: tA }, rest, fail, waiting, at === "early" ? EARLY_WAIT_MS : 0,
   // the boarding account's lines the edit moved (~1.5 ms a line; a train count on New York's
   // real save moves ~90 of them), a few a task, so a ghost asked meanwhile waits for one step;
   // a service edit's first step only before its state (T-3655)
