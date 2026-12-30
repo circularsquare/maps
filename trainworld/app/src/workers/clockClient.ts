@@ -23,7 +23,7 @@ import { setInactive } from "../game/inactiveCities";
 import { hiddenZones, setGameStart } from "../game/realms";
 import { home } from "../game/home";
 import { clockStepNow, fitView, gameStateIn, holdForGameLoad, loadCannotFinish, markAlive, networkInWithoutTrips, noteClockStep, noteConverting, noteLoad, noteLoadSlot } from "../game/loading";
-import { lastSaved, liveMoney, setMoneyState } from "../game/money";
+import { forgetMoneyWorld, lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandCovered, demandEdit, demandUpdating } from "../game/demand";
@@ -1296,6 +1296,7 @@ export class ClockClient {
         tool.value = "select";
         lineDraft.value = { line: null, stops: [] };
         this.forgetSent();
+        forgetMoneyWorld();
         // T-715: the clock the hold above sent is the old game's, which the worker ignores
         if (msg.game !== gameStamp.peek() && !msg.sameNumbers) { linesNumberedSink?.(msg.reason === "rebuilt"); numberedAt.value = msg.game; }
         gameStamp.value = msg.game; // (the feeds send the figures shown again under it)
