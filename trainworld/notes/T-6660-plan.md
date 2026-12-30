@@ -64,7 +64,54 @@ Why 5 m exists: a cut right beside a corner leaves no room for its curve (`cut_l
 - The computer is full: write everything first, then compile with `--min 2`. An Opus review follows; the full Rust suite is the landing's.
 
 ## Production files
-- trainworld/sim/src/track/net/paths.rs#joint#cut_spot#point_near#stretch_plan, trainworld/sim/src/track/net.rs#Issue, trainworld/sim/src/track/net/xo_room.rs#split_point_ok, trainworld/sim/src/track/wasm.rs#issue_kind
-- trainworld/sim/src/track/wasm/edits.rs#add_point, trainworld/sim/src/track/wasm/move_plan.rs#add_point_move_plan, trainworld/sim/src/track/wasm/move_draw.rs#laid_ops, trainworld/sim/src/track/wasm/draw.rs#cut_at#resolve
-- trainworld/sim/src/track/wasm/route.rs#drawn_crossover, trainworld/sim/src/track/wasm/manual_crossover.rs#plan_manual_crossover#join_crossover, trainworld/sim/src/track/wasm/edit_table_tests.rs#near_a_junction
-- trainworld/sim/src/app_tables.rs, trainworld/app/src/game/trackSpecs.ts, trainworld/app/src/map/toolPoint.ts#pointHover, trainworld/app/src/game/issues.ts, trainworld/app/src/i18n/, trainworld/docs/track-rules.md, trainworld/docs/track-and-service.md, trainworld/docs/ui-building.md, trainworld/changelog/next.json
+- `trainworld/sim/src/track/net/paths.rs#joint#cut_spot#point_near#stretch_plan`
+- `trainworld/sim/src/track/net.rs#Issue`
+- `trainworld/sim/src/track/net/xo_room.rs#split_point_ok`
+- `trainworld/sim/src/track/wasm.rs#issue_kind`
+- `trainworld/sim/src/track/wasm/edits.rs#add_point`
+- `trainworld/sim/src/track/wasm/move_plan.rs#add_point_move_plan`
+- `trainworld/sim/src/track/wasm/move_draw.rs#laid_ops`
+- `trainworld/sim/src/track/wasm/draw.rs#cut_at#resolve`
+- `trainworld/sim/src/track/wasm/route.rs#drawn_crossover`
+- `trainworld/sim/src/track/wasm/manual_crossover.rs#plan_manual_crossover#join_crossover`
+- `trainworld/sim/src/track/wasm/edit_table_tests.rs#near_a_junction`
+- `trainworld/sim/src/app_tables.rs`
+- `trainworld/app/src/game/trackSpecs.ts`
+- `trainworld/app/src/map/toolPoint.ts#pointHover`
+- `trainworld/app/src/game/issues.ts`
+- `trainworld/app/src/i18n/context.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/en.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/ar.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/ca.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/de.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/es.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/fr.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/id.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/it.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/ja.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/ko.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/pl.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/pt.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/ru.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/tr.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/zh-Hans.json#issues.splitPoint`
+- `trainworld/app/src/i18n/messages/zh-TW.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/ar.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/ca.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/de.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/es.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/fr.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/id.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/it.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/ja.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/ko.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/pl.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/pt.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/ru.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/tr.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/zh-Hans.json#issues.splitPoint`
+- `trainworld/app/src/i18n/sources/zh-TW.json#issues.splitPoint`
+- `trainworld/docs/track-rules.md`
+- `trainworld/docs/track-and-service.md`
+- `trainworld/docs/ui-building.md`
+- `trainworld/changelog/next.json`
