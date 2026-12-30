@@ -380,7 +380,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8366 [P4] {L:track-rework} {waits:T-8183 on master, then cloud builder B builds the track lead's model} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
-- T-8370 [P1] {L:track-rework} {after:T-7911} {waits:its count on the held saves, then the track lead's word on one shape} Trains backing out of a platform run over crossovers
+- T-8370 [P1] {L:track-rework} {after:T-7911} {waits:reviewed and mended (claude/t-8370, 09e258e02); the save replay and Anita's yes to R121} Trains backing out of a platform run over crossovers
   - Context: A train turning back may run against its track only to the nearest crossover, so each new one takes a turn away from other platforms. Anita's Terminal lost its route on Stop editing. notes/T-8370-plan.md, notes/T-7911-terminal-diagnosis.md
   - Goal: No crossover ever costs a line its way back
 - T-8371 [P2] {L:track-rework} {after:T-7911 and T-8370} Turn back signs and arrows show together
@@ -410,7 +410,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8411 [P3] {L:cleanup} {waits:cleared; equal trip figures on both builds, then the next sim round} The three trip calculators share fares, lines and readers
   - Context: Code scan 12-30 (notes/code-health-2026-12-30-demand-ui.md, points 1 to 4): local, everyday and longer trips each repeat eleven readers and ten fare setters, ferries are told twice, and five exports have no caller. Every new fare rule costs three copies, and a wrong order of calls caused T-3512.
   - Goal: One set of fare inputs and one set of readers, about 300 lines fewer, every trip figure the same to the bit
-- T-8413 [P3] {L:edit-speed} A united Korea save takes over six minutes to open (taking, 2026-12-30, agent t8413a)
+- T-8413 [P3] {L:edit-speed} {waits:four settings are being counted} A united Korea save takes over six minutes to open
   - Context: Seen 12-30 by the landing agent and the track lead: trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save (161 lines) needs 393 s in the script, the same without T-7911's landing 6, while other big saves need far less. First step: one run with the time of each step on opening, and whether a second opening after saving is quick.
   - Goal: The save opens in a time like other saves of its size, or we know which step costs it and why
 - T-8414 [P3] {L:edit-speed} {waits:cleared (claude/t-8414, 60fbcd6af); R81's new words need Anita's yes} Construct all skips planned crossovers no line uses
@@ -419,6 +419,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8415 [P3] {L:small-fixes} {waits:cleared, goes in with T-8352} A crossover's price goes to the city it is in
   - Context: From T-8352's review, on master: game/regionMoney.ts:82. A crossover cuts its host track and the new half counts as newly built, so near a city's edge with a long piece beyond, much of the price can be booked to the neighbouring zone.
   - Goal: Cutting built track books nothing, only the new crossover's price is booked, where it lies
+- T-8416 [P3] {L:cleanup} Builders can run the edit work count
+  - Context: The count asks for the tree by name, and the builders' command filter refuses that option even for their own tree, so t8413a stopped before counting.
+  - Goal: A builder's edit-work count on its own tree starts, with the filter as strict as before.
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -502,7 +505,7 @@ T-1345's LODES lumps (T-043).
 Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto airport (T-283).
 
 ### Russia's build (held)
-- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even (taking, 2026-12-30, agent t791after)
+- T-791 [P3] {L:jobs-places} {waits:world data: before the next full world run} Moscow's jobs are too even
   - Context: The big data run solves the places with it (notes/big-data-run.md); its changelog item comes with the first batch.
   - Goal: Moscow's jobs bunched in the centre and business districts as Mosstat's okrug figures are, by a proxy change for big cities.
   - Other: notes/someday.md
