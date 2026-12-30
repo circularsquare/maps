@@ -1,0 +1,7 @@
+1. **FIX: pressing + quickly makes the arrows vanish, and the next click can lose the pick (Exact lines, new in this mend).**
+   - **Steps:** pick the 8:00 tram and press +. Press + again after the first step is answered but before the table redraws. The redraw then shows the tram at 8:01, but the arrows and Remove disappear until the second step is answered and drawn. A third click there lands on the table's head and picks another tram or none (`TrainTable.tsx:744`, `:562`).
+   - **Cause:** the second press sets `from` back to Infinity (`trainMove.ts:74`), so `seen` is false (`TrainTable.tsx:535`). `movedTrip` then looks only for the old 8:00 (`trainMove.ts:32`), though the table already has the first step. The previous version searched at the time already sent.
+   - **Mend:** when a step is out, look for the landed time first, then `m.at`. Or store the version of the last landed step and use that for `seen`. The test never redraws between two steps, so it misses this.
+
+**No other fault found (code read only, nothing run).** (1) Midnight works both ways when both days share a list, and the same second on one run is refused. Friday 23:59 + with a weekend list drops the pick, but that tram has left the drawn day. (2) Undo and redo clear the steps, and a late answer doesn't restore one. (3) Entries go on an answer, refusal or worker failure; after a closed window or deleted line, at the next table read.
+VERDICT: FIX 1
