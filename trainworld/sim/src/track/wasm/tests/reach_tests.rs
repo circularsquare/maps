@@ -284,6 +284,27 @@ fn t6315_relay_cost_matches_the_charge_and_leaves_no_unused_blueprints() {
         a.lay_specs(&[crossovers::CrossoverSpec { ends: [[2000.0, 0.0], [2100.0, 0.0]], keys, way: 3, turn: false, node: None, alongside: false }], false, laid)
     });
     assert!(kept && a.end_ways(l)[0].is_some_and(|end| (end.keys, end.work) == (0b1111, 0b1111)), "{:?}", a.end_ways(l));
+
+    // Where the crossovers are built at once, a second try that wins drops the one too many and builds the others too.
+    a.unsketch_laid(&mut laid);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let mut laid = crossovers::Laid::default();
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.circuit.change_stop(0, 1, |s| s.light(0b1111));
+    laid.sketched.push(a.w.sketch(crate::track::world::Op::Line { id: l, data: Some(d) }, false).unwrap());
+    let mut first = 0;
+    let kept = a.lay_used(l, true, &mut laid, |a, laid, again| {
+        a.lay_lit_turns(l, |_| true, true, View::AsBuilt, laid);
+        if !again {
+            assert!(a.lay_specs(&[crossovers::CrossoverSpec { ends: [[2000.0, 0.0], [2100.0, 0.0]], keys, way: 3, turn: false, node: None, alongside: false }], true, laid));
+            first = laid.singles.len();
+        }
+        true
+    });
+    let net = &a.w.net;
+    assert!(kept && first > 1 && laid.singles.len() == first - 1, "{first} then {:?}", laid.singles);
+    assert!(laid.singles.iter().all(|&x| net.edge_built[x as usize] && net.node_x[net.edge_a[x as usize] as usize] > 2200.0), "built, and not the one at 2000");
+    assert_eq!(a.end_ways(l)[0].map(|end| end.work), Some(0b1111));
 }
 
 #[test]

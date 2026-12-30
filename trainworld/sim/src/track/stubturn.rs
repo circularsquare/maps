@@ -8,9 +8,10 @@
 //! (R where the track has a platform) or track end (R a bare or tail end). Where the corridor stops at a
 //! junction or change of track count, each connected track can lead back to a platform within `THROAT_MAX_M` of X.
 //! A single that joins the track on the way (a crossover or a branch) is passed straight ahead, and the walk past it
-//! ends `THROAT_MAX_M` from X too. It ends at the single where a train could turn within `THROAT_MAX_M` in both directions
-//! past the two: the steps of the one turn and of the other would join into a run against the track's way from one
-//! crossover to the other with no turn in it.
+//! ends `THROAT_MAX_M` from X too. Where a train could turn within `THROAT_MAX_M` in both directions past the two, the steps
+//! of the one turn and of the other would join into a run against the track's way from one crossover to the other with no
+//! turn in it. There only the walk that turns at a built Terminal goes past the other's crossover; where both or none do,
+//! each ends at the other's. A station not built yet, or not yet a built Terminal, never decides: the walk only marks it.
 //! A wrong-way leg
 //! inside the terminal throat (`throat::THROAT_MAX_M`) runs at the track's own speed; past it, running against the
 //! track's way is capped at `params::WRONG_WAY_V` (40 km/h, R73). The router prices the cruise-speed seconds that cap
@@ -90,14 +91,14 @@ impl StubTurns {
     }
 }
 
-/// The places the other way from X where a walk could turn, each within `THROAT_MAX_M` of it.
-struct Behind {
-    /// Metres to the nearest: infinite where there is none.
-    near: f64,
-    /// `near` for the places that trains running now can turn at.
-    built: f64,
-    /// The unbuilt stations among them.
-    planned: Vec<(u32, f64)>,
+/// A place where a stub walk could turn, `m` metres from X.
+struct TurnPlace {
+    m: f64,
+    station: Option<u32>,
+    /// A Terminal, built or not.
+    terminal: bool,
+    /// Trains running now can turn there.
+    now: bool,
 }
 
 /// A stub walk about to run entry `p`, `m` metres from X.
@@ -109,12 +110,12 @@ struct StubLeg {
     forked: bool,
     /// Where it last passed a place to turn, m from X.
     turned: Option<f64>,
-    /// `turned` for the places that trains running now can turn at.
-    turned_built: Option<f64>,
-    /// What unbuilt it passed that stands in its way.
-    passed: Vec<Passed>,
-    /// Planned singles it passed that stand in the way only of a turn past the throat.
-    planned: Vec<Passed>,
+    /// Where it first passed a built single, m from X.
+    past_built: Option<f64>,
+    /// The unbuilt stations it passed.
+    stations: Vec<Passed>,
+    /// The unbuilt singles it passed, each with where, m from X.
+    singles: Vec<(u32, f64)>,
 }
 
 /// A stub turn's W: the extra seconds its wrong-way legs past `THROAT_MAX_M` cost at `WRONG_WAY_V`, and R's node.
@@ -519,16 +520,18 @@ impl Network {
         (on.collect(), fork)
     }
 
-    /// Whether the end of entry `p`, a place to turn (`stub_end`), is one for trains running now.
-    fn turns_now(&self, p: PathEntry) -> bool {
+    /// The end of entry `p`, a place to turn (`stub_end`) `m` metres from X. `reached`: over built track.
+    fn turn_place(&self, p: PathEntry, m: f64, reached: bool) -> TurnPlace {
         let n = self.path_nodes(p).1;
-        self.entry_built(p) && (self.platform_len(n) == 0 || self.station_built(n) || !self.at_cut(p) && self.turn_end(n))
+        let station = (self.platform_len(n) > 0).then_some(n);
+        let now = reached && self.entry_built(p) && (station.is_none_or(|n| self.station_built(n)) || !self.at_cut(p) && self.turn_end(n));
+        TurnPlace { m, station, terminal: self.station_upgrades(n) & super::upgrades::TERMINAL != 0, now }
     }
 
-    /// The places to turn the other way from X, where a stub walk starts with entry `start`.
-    fn turn_behind(&self, start: PathEntry) -> Behind {
-        let mut found = Behind { near: f64::INFINITY, built: f64::INFINITY, planned: vec![] };
-        // (each entry with whether trains running now can get to it)
+    /// The places to turn within `THROAT_MAX_M` the other way from X, where a stub walk starts with entry `start`.
+    fn turns_behind(&self, start: PathEntry) -> Vec<TurnPlace> {
+        let mut places = vec![];
+        // (each entry with whether the way to it is built)
         let mut seen: Vec<(PathEntry, f64, bool)> = vec![];
         let mut pending = vec![(flip(start), 0.0, self.entry_built(start))];
         while let Some((p, m, built)) = pending.pop() {
@@ -536,13 +539,7 @@ impl Network {
             if p != flip(start) {
                 let (turns, on) = self.stub_end(p);
                 if turns {
-                    found.near = found.near.min(m);
-                    let n = self.path_nodes(p).1;
-                    if built && self.turns_now(p) {
-                        found.built = found.built.min(m);
-                    } else if self.platform_len(n) > 0 {
-                        found.planned.push((n, m));
-                    }
+                    places.push(self.turn_place(p, m, built));
                 }
                 if !on {
                     continue;
@@ -556,7 +553,7 @@ impl Network {
                 }
             }
         }
-        found
+        places
     }
 
     /// The walks from `start`, its first entry past X, to each place a train could turn, with what unbuilt each passed that
@@ -565,13 +562,10 @@ impl Network {
         const THROAT: f64 = super::throat::THROAT_MAX_M;
         let mut walks = vec![];
         let behind = std::cell::OnceCell::new();
-        // Whether a walk from a single `at` m along this one, back past X, could turn in the throat too, `turned` the last
-        // turning place passed. Their steps would then join into a run between the two crossovers against the track's
-        // way with no turn, so neither walk passes the other's.
-        let behind = || behind.get_or_init(|| self.turn_behind(start));
-        let meets = |at: f64, turned: Option<f64>| turned.map_or_else(|| at + behind().near, |t| at - t) <= THROAT;
-        let mut pending = vec![StubLeg { p: start, m: 0.0, out: vec![], forked: false, turned: None, turned_built: None, passed: vec![], planned: vec![] }];
-        while let Some(StubLeg { p, m, mut out, mut forked, mut turned, mut turned_built, mut passed, mut planned }) = pending.pop() {
+        // The places where a walk from a single `at` m along this one, back past X, could turn in the throat too.
+        let back = |at: f64| behind.get_or_init(|| self.turns_behind(start)).iter().filter(move |b| at + b.m <= THROAT);
+        let mut pending = vec![StubLeg { p: start, m: 0.0, out: vec![], forked: false, turned: None, past_built: None, stations: vec![], singles: vec![] }];
+        while let Some(StubLeg { p, m, mut out, mut forked, mut turned, past_built, mut stations, mut singles }) = pending.pop() {
             let e = path_edge(p);
             let Some(slot) = self.stub_slot(p) else { continue };
             if out.iter().any(|&q| path_edge(q) == e && part_field(q) == part_field(p)) {
@@ -580,8 +574,8 @@ impl Network {
             // T-8074: single track drawn on this piece doesn't cut it until it is built (T-7422), so what the walk passes
             // inside `p` is marked here; it goes on, for lines running already
             for q in self.windows_ahead(p).skip(1) {
-                let to = if meets(m + self.entry_len(q), turned) { &mut passed } else { &mut planned };
-                to.extend(super::pair_walk::single_links(self, self.path_nodes(q).1, [0, 1].map(|w| (e << 1 | w, slot))).map(Passed::Single));
+                let at = m + self.entry_len(q);
+                singles.extend(super::pair_walk::single_links(self, self.path_nodes(q).1, [0, 1].map(|w| (e << 1 | w, slot))).map(|x| (x, at)));
             }
             // Forks share one price at X. Only a complete turn inside the throat has zero slow seconds.
             let m = m + self.entry_len(p);
@@ -591,20 +585,24 @@ impl Network {
             out.push(p);
             let (turns, on) = self.stub_end(p);
             if turns {
-                // (a planned single takes no turn inside the throat away, once built either)
-                let far = planned.iter().filter(|_| m > THROAT);
-                walks.push((out.clone(), passed.iter().chain(far).copied().collect()));
-                turned = Some(m);
-                if self.turns_now(p) {
-                    turned_built = turned;
+                // The steps of this walk and of one back past X would join into a run between the two crossovers against the
+                // track's way with no turn. So only the one that turns at a built Terminal goes past the other's crossover,
+                // and neither does where both or none do. An unbuilt station counts only once it is built.
+                let here = self.turn_place(p, m, true);
+                let against = |at: f64| back(at).filter(|b| b.terminal || !(here.terminal && here.now));
+                if !past_built.is_some_and(|at| against(at).any(|b| b.now)) {
+                    let waits = past_built.into_iter().flat_map(against).filter_map(|b| b.station).map(Passed::Station);
+                    let in_way = singles.iter().filter(|x| m > THROAT || against(x.1).next().is_some()).map(|x| Passed::Single(x.0));
+                    walks.push((out.clone(), stations.iter().copied().chain(waits).chain(in_way).collect()));
                 }
+                turned = Some(m);
             }
             if !on {
                 continue;
             }
             let n = self.path_nodes(p).1;
             if self.platform_len(n) > 0 {
-                passed.push(Passed::Station(n));
+                stations.push(Passed::Station(n));
             } else if turns {
                 // (blueprint goes on past the end of built track, for planned lines. From built track only inside the
                 // throat, as at a fork, so running trains that turn here are not slowed by the longer walk.)
@@ -614,23 +612,17 @@ impl Network {
             if fork && m > THROAT {
                 continue;
             }
-            for (q, singles) in next {
-                let blocks = !singles.is_empty() && meets(m, turned);
-                let (waits, built): (Vec<u32>, Vec<u32>) = singles.into_iter().partition(|&x| self.edge_built[e as usize] && !self.edge_built[x as usize]);
-                let mut in_way: Vec<Passed> = vec![];
-                if blocks && !built.is_empty() {
-                    // (an unbuilt station in the throat takes no running train's turn: the walk only goes past it)
-                    let now = turned_built.map_or_else(|| m + behind().built, |t| m - t) <= THROAT;
-                    if now || !self.edge_built[e as usize] {
-                        continue;
-                    }
-                    if turned_built.is_none() {
-                        in_way.extend(behind().planned.iter().filter(|x| m + x.1 <= THROAT).map(|x| Passed::Station(x.0)));
-                    }
+            for (q, links) in next {
+                let (waits, built): (Vec<u32>, Vec<u32>) = links.into_iter().partition(|&x| self.edge_built[e as usize] && !self.edge_built[x as usize]);
+                // (on planned track nothing runs yet: there a place to turn, built or not, ends the walk at the crossover)
+                if !built.is_empty() && !self.edge_built[e as usize] && turned.map_or_else(|| back(m).next().is_some(), |t| m - t <= THROAT) {
+                    continue;
                 }
-                let mut leg = StubLeg { p: q, m, out: out.clone(), forked: forked || fork || !built.is_empty(), turned, turned_built, passed: passed.clone(), planned: planned.clone() };
-                leg.passed.extend(in_way);
-                if blocks { &mut leg.passed } else { &mut leg.planned }.extend(waits.into_iter().map(Passed::Single));
+                let mut leg = StubLeg {
+                    p: q, m, out: out.clone(), forked: forked || fork || !built.is_empty(), turned,
+                    past_built: past_built.or((!built.is_empty()).then_some(m)), stations: stations.clone(), singles: singles.clone(),
+                };
+                leg.singles.extend(waits.into_iter().map(|x| (x, m)));
                 pending.push(leg);
             }
         }
