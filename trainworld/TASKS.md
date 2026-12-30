@@ -342,7 +342,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8073 [P2] {L:real-networks} Offer the 23 trial cities as real networks
   - Context: Anita 12-28: 'yes new cities', for 0.6, after a look at each on the map. The 23 with every line running stand in notes/T-8073.md. First each is opened in the game and looked at; the good ones ship through world data. Then menu entry, running side, names in all languages.
   - Goal: Each of the 23 can be picked as a real world network, and looks right on the map
-- T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from
+- T-8215 [P3] {L:real-networks} {waits:a gap in the big data run, then its code can go on master} All of Taiwan as one real network to start from
   - Context: Anita said yes to the whole country as one start (12-29). Landings A, the build, and B, the New game window, are on master. Left: landing C, world data builds, judges and ships Taiwan (notes/T-8215-plan.md, 'Settled after the check' wins). Japan later.
   - Goal: A player can pick Taiwan in the Real world network list and start with all its rail lines, high speed trains included
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
@@ -413,7 +413,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8401 [P3] {L:track-rework} {after:T-8329} Track joins no train can use are marked at stations
   - Context: Review of T-8329: a single drawn from the loose track at a station, facing the wrong way, joins with no red mark; R58 leaves stations out. Count false marks on the saves first, then Anita's yes on R58's new text. Plan notes/T-8401-plan.md.
   - Goal: The red mark shows at a station too, never on track a running line uses
-- T-8392 [P2] {L:map-look} {waits:code cleared; the Vienna pictures, then goes in after T-8250} Smaller station size hides station dots sooner when zooming out
+- T-8392 [P2] {L:map-look} {waits:cleared, in stack104 after stack103} Smaller station size hides station dots sooner when zooming out
   - Context: Anita 12-29, with a picture of Guangzhou at 85%: 'if it would be below the floor, we dont show it at all, or something'. Dots are never narrower than the lines through them (ui-map.md, Dots), so zoomed out the slider does nothing. Plan: notes/T-8392-plan.md.
   - Goal: Zoomed out, a dot that would be smaller than its line isn't drawn, and the slider moves where that happens
 - T-8397 [P3] {L:passing-tracks} {waits:Anita has seen T-7193 on 8800; then one ask on R117's wording (T-8397-check-2.md)} Two locals keep sharing a passing track without their express
@@ -484,7 +484,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8110 [P2] {L:airports} Eleven more airports get airport trips
   - Context: 14 airports have their trips, in freeze 20261229-054833. Two more rows found 12-29: Ulaanbaatar 2,180,000 (2024) and St Kitts 337,676 (estimate), in scratch/orchestrator/t8110/rows2.csv; they join the next data run. Avalon, Santa Cruz and Freeport wait for three small files (asked 12-29). Nothing usable published for Vientiane, Yangon, Kabul, Alexandria, Paro and St Vincent after two searches.
   - Goal: Every airport over 0.5 million passengers a year brings airport trips to its zone.
-- T-8409 [P3] {L:airports} Big hubs leave out passengers changing planes (taking, 2026-12-30, agent t8409)
+- T-8409 [P3] {L:airports} Big hubs leave out passengers changing planes
   - Context: Rule M26 leaves out passengers changing planes, but only the US, Canada and 13 hubs have a share (HUB_OD_SHARE, od_share). Madrid, Zurich, Kuala Lumpur, Bangkok, Addis Ababa, Panama and others count every passenger, so they get too many trips. From T-8402.
   - Goal: Every airport over 5 million passengers a year with a known transfer share of 15% or more has its share, with a source, before the big data run reaches it.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
@@ -734,7 +734,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-5764 [P3] {L:achievements} {waits:T-8346 on master first} A map of all regions by highest goal reached
   - Context: notes/achievements-round-2.md, worked out with Anita 12-29. Replaces the 13 colors by peak share of 12-07: saves keep goals and no peak. Six colors, all 4,950 regions, small ones as dots, a box for other games (needs the pale medals task).
   - Goal: The achievements view opens a map of the world colored by each region's best goal, right on old saves too
-- T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it
+- T-5987 [P4] {L:map-look} Buses on a rail line's street drawn beside it (taking, 2026-12-30, agent t5987)
   - Context: After T-5647 (12-09) a bus on the same street as a rail line is drawn along it in the schematic, mostly hidden under it. Her 12-09: 'we can file buses drawing beside rail line as p4, i do want it but its not high prio'.
   - Goal: In the schematic, a bus that shares a street with a rail line is drawn beside the rail line, visible.
 - T-8301 [P4] {L:map-look} Trains move smoothly on trips that run for days
