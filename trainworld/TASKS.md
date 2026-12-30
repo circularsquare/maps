@@ -42,7 +42,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
   - Other: Folds T-2070: the next batch also confirms read-ahead. notes/T-3764.md
 - T-8241 [P3] {L:new-countries} Zones for Fiji, Chukotka and the Aleutians
-  - Context: None is registered, so T-4248's lookups over 180 have nothing to find, and a station on Adak would charge Petropavlovsk's fares, the nearest zone's. Their boxes and outlines must run on past 180, which the pipeline doesn't write yet (T-4248's landing 2, notes/T-4248.md on claude/t-4248-l2). World data's.
+  - Context: None is registered, so lookups over 180 have nothing to find; a station on Adak charges the nearest zone's fares. Boxes and outlines must run on past 180, which the pipeline doesn't write yet. World data's. Takes in about 20 files of zone, outline and pack lookups over 180 (table in notes/T-4248-plan-4.md).
   - Goal: Stations in Fiji, Chukotka and the Aleutians have a zone of their own country
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
@@ -215,7 +215,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} {waits:its plan is brought up to today's master (T-8368's projections stay); then after T-8204 and T-8314} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} {waits:plan 4 (notes/T-4248-plan-4.md) in its check; then after T-8204 and T-8314} Track across the 180th meridian
   - Context: Anita 12-29: 'lets have the gap be in a predictble spot and just leave it at 180 degrees.' The map's cut never moves. Two landings, the map first, then ferries. Plan: notes/T-4248-plan-3.md. Trees t4248, stack90 and stack91 stay until both are on master.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares over it are right
   - Other: notes/T-4248.md
@@ -554,9 +554,6 @@ Short fields; the full context is in each task's notes file.
   - Context: Was T-7416, closed 12-27 as one line, old saves only, platform pickable by hand. On loading, the A stays off the passing track though its own track with the other platform would do.
   - Goal: A local moves to the passing track whenever its own track allows, without going another way
   - Other: notes/T-7416.md
-- T-8290 [P4] {L:passing-tracks} {waits:cleared; its full tests and edit counts run with the sim round} Departure spacing ignores flat crossings
-  - Context: Was T-1937, closed 12-24 as unreported. Lines that meet only at a flat crossing aren't spread apart, so two trains now and then reach it together.
-  - Goal: Lines meeting at a flat crossing get their departures spaced for it
 - T-8298 [P4] {L:passing-tracks} Passing tracks button also joins loose outer tracks
   - Context: Was T-7659, closed 12-24 as only 2 of 26 such stations have room to join. The button refuses, though no train can pass. Changing rule R82 needs Anita's OK first.
   - Goal: The button makes a station with loose outer tracks usable for passing
