@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-30 17:01)
+# Trees waiting to land (landing agent, 12-30 17:05)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -46,6 +46,7 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
 **More on the round after**
 - **t8470** (T-8470, real lines' kinds, sim, r-19a64520): Opus PASS (newest t8470 file in review/). Its three cities are fine (Tokyo refuses until T-8474, as expected): rebase and land it in this round.
 - **t8481** (T-8481, station buildings to 200 points, sim and app, r-a0569de2, item t8481-1): ready. Opus's point is mended, the new drawing code and the shortcut in shared_area read here and good. en.json changes, other languages stay stale on the orchestrator's word.
+- **t8476** (T-8476, a station counts only for the tracks its platforms serve, sim, r-01995748, item t8476-1): Opus FIX 1, 2 (newest t8476 file in review/), both change the plan, so it waits for the orchestrator and the track lead since 17:05. Then its Astra builder once: the mends, gates, WASM. For the landing: full run, edit-work, `held-saves.mjs --landing` and by name, trains per hour, and Anita's save C:\Users\anita\Downloads\trainsworld-mumbai-day-1 (1).save: line 2 must turn back at Kalbadevi.
 
 **Later than round B**
 - **t4248c** (T-4248 landing 2, ferries over 180 degrees, sim and app, r-24fe1614): Opus FIX 1, 2 (artifacts/trainworld/review, newest t4248c file: port order in game/northUp.ts; a boat over 180 drawn across the map in map/trainEval.ts, its shader and trainCull.ts). Its Astra builder is resumed at the free slot after t8472's. Then full checks and one game run; its edit-work count is for the landing. Its level number is set at the landing, after 135 and 136. Lands with `--left`, landing 3 stays open.
