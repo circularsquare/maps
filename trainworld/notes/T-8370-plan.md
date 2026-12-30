@@ -28,7 +28,7 @@ never leaves a line without a route.
    New: `Passed::Single` is recorded only for a walk over 450 m. Under that it is no obstacle now or once built.
 3. **No run between two crossovers without turning.** The tables hold pairs of steps, so a walk entered at X2 and one that leaves at X1 would share steps where each passes the other's crossover. That
    needs a turning place R within 450 m past X1 and another, R', within 450 m the other way past X2. So a walk from X to R passes a built single Y only where the track, followed on from X away from R,
-   has no turning place (built or planned) within 450 m of Y. The test gives the same answer from both sides, so neither walk passes and both end as today. It sits in `stub_walk` alone: no reader of the
+   has no built turning place within 450 m of Y (a planned one only marks the walk `Passed::Station`: a drawn station never takes a running line's turn before Construct, R33, T-8370-review.md). The test gives the same answer from both sides, so neither walk passes and both end as today. It sits in `stub_walk` alone: no reader of the
    tables (`hop_way.rs`, `order_table.rs`, `detour.rs`, `cycle.rs`, `stubs_use_single`) changes. A turning place is where `stub_walk` would end a walk: a station, or a track end.
 4. `turn_end.rs`: `track_ways` runs its own walk over the joins, already past crossovers, so it says yes to turns the router refused. Leave it; after change 1 the two agree within 450 m. Take out what landing 6
    added only because of the nearest crossover (`straight_start`'s "the one trains run against its way first", `own_turn_end`) where the tests stay green without it. Say in the report what stayed and why.
