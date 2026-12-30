@@ -14,5 +14,37 @@
     "since": "2026-12-30",
     "by": "orch11",
     "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-16",
+    "title": "may a friend do everything inside the map,",
+    "text": "Ask Anita: may a friend do everything inside the map, including spending all the money and deleting lines? I'd say yes. The server can't enforce finer limits, and the owner can go back to an earlier copy. (from r-d53a4321 Design collaborative maps with friends, report)",
+    "since": "2026-12-30",
+    "by": "Design collaborative maps with friends",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-17",
+    "title": "Shared maps: does the leaderboard score count for the owner only?",
+    "text": "T-5138: a map shared with friends has one leaderboard score. Should it count for the owner only? I'd say yes. The stricter choice: a map leaves the leaderboards once a friend has built in it.",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-18",
+    "title": "Shared maps: may a friend do everything inside the map?",
+    "text": "T-5138: may a friend whose turn it is do everything in the map, including spending all the money and deleting lines? I'd say yes: the owner can go back to the copy from before that turn, and the last 5 turns are kept.",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
+  },
+  {
+    "id": "a-2026-12-30-19",
+    "title": "Shared maps: build them right after 0.6?",
+    "text": "T-5138: shared maps need Friends to be live first, which goes out with 0.6. Build them right after 0.6? I'd do that.",
+    "since": "2026-12-30",
+    "by": "orch11",
+    "role": "main"
   }
 ]
