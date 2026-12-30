@@ -528,10 +528,11 @@ impl TrackApi {
             Ok((d, kind, more)) => {
                 let snap = (self.dry.is_none() && kind != EditKind::Removal)
                     .then(|| self.click_snapshot(id)).flatten();
+                let ran = !self.w.net.line_broken[id as usize];
                 let r = if matches!(kind, EditKind::Removal | EditKind::Light) {
                     self.commit_line(id, d, vec![], kind, false).unwrap_or_else(|why| {
-                        // (the line runs to this end already, so what the platforms left lack is a crossover)
-                        let no_room = kind == EditKind::Light && why == PlatReach::NoRoute;
+                        // (a line that ran to this end lacks only a crossover for the platforms left)
+                        let no_room = ran && kind == EditKind::Light && why == PlatReach::NoRoute;
                         self.refuse_reach(id, if no_room { PlatReach::NoRoom { from: station, to: station } } else { why })
                     })
                 } else {

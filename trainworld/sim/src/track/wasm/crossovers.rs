@@ -1126,7 +1126,11 @@ impl TrackApi {
         }
         // 2. Collect auto-placed blueprint crossovers used by `line` and partition by host piece `built`.
         let mut xos = self.line_crossovers(line);
-        self.alone_crossovers(line, None).into_iter().for_each(|x| if !xos.contains(&x) { xos.push(x) });
+        let others: Vec<u32> = candidates.into_iter().filter(|&xo| self.is_blueprint_turnback(xo) && !xos.contains(&xo)).collect();
+        if !others.is_empty() {
+            let alone = self.alone_crossovers(line);
+            xos.extend(others.into_iter().filter(|xo| alone.contains(xo)));
+        }
         let mut to_build: Vec<u32> = vec![];
         let mut stay_bp: usize = 0;
         for xo in xos.into_iter().filter(|&xo| self.is_blueprint_turnback(xo)) {

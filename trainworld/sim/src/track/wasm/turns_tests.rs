@@ -994,6 +994,8 @@ fn t6215_any_two_platforms_of_four_get_their_crossovers() {
     }
     a_load_repair_lays_nothing_for_an_old_list();
     a_platform_with_no_room_alone_says_so();
+    a_crossover_bought_at_the_other_end_stays();
+    a_line_broken_elsewhere_gets_no_word_of_room();
     four_platforms_come_off_down_to_any_one(false);
     four_platforms_come_off_down_to_any_one(true);
 }
@@ -1023,6 +1025,65 @@ fn a_platform_with_no_room_alone_says_so() {
     assert_eq!(a.platform_stop(l, e, side as u32, 3), 1);
     assert!(a.issue_text().contains("NoRoomForCrossovers"), "{}", a.issues());
     assert_eq!((end(&a).keys(), a.line_broken(l)), (0b1001, false));
+}
+
+/// Automatic crossovers off and one drawn crossover near E: E's first platform alone needs a crossover at W too, and leaving
+/// Edit stops keeps it. With nothing left to build, leaving asks for no route.
+fn a_crossover_bought_at_the_other_end_stays() {
+    use crate::track::wasm::test_util::{api_rich, auto_off, draw_xo, scenes};
+    let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 6000.0, &[(800.0, "W"), (5200.0, "E")]);
+    let e = stations[1];
+    assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    draw_xo(&mut a, 4735.0, -2.0, 4815.0, 2.0);
+    auto_off(&mut a);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let end = |a: &TrackApi| *a.w.net.line_runs(l)[0].last().unwrap();
+    let at_w = |a: &TrackApi| singles(a).iter().filter(|&&x| a.w.net.node_x[a.w.net.edge_a[x as usize] as usize] < 2000.0).count();
+    for key in [3, 2, 1, 0] {
+        if end(&a).keys() >> key & 1 == 0 && a.platform_stop(l, e, end(&a).side as u32, key) != 0 {
+            assert_eq!(a.apply_crossover_offer(), 0, "{key}: {}", a.issues());
+        }
+        let laid = at_w(&a);
+        a.finalize_line_crossovers(l);
+        assert_eq!(at_w(&a), laid, "{key}: W keeps its crossovers");
+    }
+    assert_eq!((end(&a).keys(), at_w(&a)), (0b1111, 2));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    Network::take_search_counts();
+    a.finalize_line_crossovers(l);
+    assert_eq!(Network::take_search_counts(), (0, 0, 0, 0), "nothing left to build, no route asked for");
+    for key in 1..4 {
+        assert_eq!(a.platform_stop(l, e, end(&a).side as u32, key), 0, "{key} off: {}", a.issues());
+    }
+    assert_eq!((end(&a).keys(), a.line_broken(l)), (1, false));
+}
+
+/// A line broken in the middle isn't told that E has no room for a crossover, by a click on a platform there or by pointing at it.
+fn a_line_broken_elsewhere_gets_no_word_of_room() {
+    use crate::track::wasm::platforms::PlatReach;
+    use crate::track::wasm::test_util::{api_rich, scenes};
+    for auto in [false, true] {
+        let scenes::Straight { mut a, stations } = scenes::straight_on(api_rich(), 4, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
+        let e = stations[1];
+        assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        a.w.settle_owed();
+        if !auto {
+            crate::track::wasm::test_util::auto_off(&mut a);
+        }
+        let end = *a.w.net.line_runs(l)[0].last().unwrap();
+        let mid = scenes::piece_near(&a, 2000.0, 0.0);
+        assert_eq!(a.set_tracks_way(&[mid; 4], &[0, 1, 2, 3], &[1; 4]), 0, "{}", a.issues());
+        a.w.settle_owed();
+        assert!(a.line_broken(l) && !a.w.net.line_path(l).is_empty(), "premise: broken, with its old route");
+        let off = end.keys().trailing_zeros();
+        assert_eq!(a.can_platform_stop(l, e, end.side, off), PlatReach::NoRoute, "auto {auto}");
+        assert_eq!(a.platform_stop(l, e, end.side as u32, off), 1);
+        assert!(a.issue_text().contains("LinePath"), "auto {auto}: {}", a.issues());
+    }
 }
 
 /// An old save's open end names every platform while a load repair lays a line again: only its round trip gets a crossover.

@@ -1704,15 +1704,15 @@ impl TrackApi {
             if free.is_empty() {
                 break;
             }
-            let alone = self.alone_crossovers(l, Some(&free));
+            let alone = self.alone_crossovers(l);
             free.retain(|x| !alone.contains(x));
         }
         free
     }
 
     /// With turnbacks off, the crossovers line `l` runs over on each of an end's several platforms alone, which the player
-    /// bought so that the others can come off (`offer_way_to_platform`). With `among`, only at ends that can reach one of them.
-    pub(super) fn alone_crossovers(&self, l: u32, among: Option<&[u32]>) -> Vec<u32> {
+    /// bought so that the others can come off (`offer_way_to_platform`): near the end, farther out or at the line's other end.
+    pub(super) fn alone_crossovers(&self, l: u32) -> Vec<u32> {
         let mut out = vec![];
         if self.turnbacks_enabled() {
             return out;
@@ -1720,10 +1720,6 @@ impl TrackApi {
         let net = &self.w.net;
         for (r, at) in self.line_ends(l).into_iter().filter(|x| x.1.terminal) {
             let Some(end) = net.line_runs(l)[r].last().filter(|s| s.node == at.station && s.keys().count_ones() > 1) else { continue };
-            let line = self.end_runs(l, at.station);
-            if among.is_some_and(|xos| !net.turn_ways_reach([&line[0], &line[1]], xos)) {
-                continue;
-            }
             for key in (0..u16::BITS).map(|p| 1u16 << p).filter(|key| end.keys() & key != 0) {
                 let Some((_, Some(runs))) = self.on_platform_alone(l, r, key, &net.edit_from(l)) else { continue };
                 out.extend(runs.iter().flatten().map(|&p| path_edge(p)).filter(|&e| self.edge_crossover(e)));

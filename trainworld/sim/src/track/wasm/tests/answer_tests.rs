@@ -1373,6 +1373,9 @@ fn t6565_drawn_crossover_on_running_line_owes_nothing() {
 
 #[test]
 fn t7227_one_drawn_leg_gets_its_x() {
+    // (first, so that nothing below hides it)
+    t7226_auto_crossover_clears_blueprint_nodes_and_stretch();
+
     let (mut a, e, stops) = built_terminal_corridor(4000.0);
     let (mut twin, _, stops_t) = built_terminal_corridor(4000.0);
     assert_eq!(stops, stops_t);
@@ -1418,7 +1421,6 @@ fn t7227_one_drawn_leg_gets_its_x() {
     assert_eq!(a.cash(), twin.cash());
     assert_eq!(a.line_summary(l), twin.line_summary(l));
     assert_same_pieces(&a, &twin);
-    t7226_auto_crossover_clears_blueprint_nodes_and_stretch();
     legs_on_the_other_pair_share_a_drawn_crossovers_nodes();
     terminal_bought_over_a_drawn_leg_makes_its_junctions_real();
     a_load_repair_leaves_a_drawn_leg_planned();
