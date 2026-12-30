@@ -1562,6 +1562,10 @@ fn cut_singles_join_on_load() {
     assert!(passes(&via_joint) && !passes(&round_now), "only the mended line takes the joint: {via_joint:?}, the way round {round_now:?}");
     assert_eq!(joined(&new), [false; 5]);
     assert!(new.w.net.check_line(direct).is_err());
+    // A save from between has its cuts left alone, and the line they stopped goes round.
+    let between = open(CUT_JOINED_LEVEL);
+    assert_eq!(joined(&between), [false; 5]);
+    assert!(between.line_running(direct) && pieces(&between, direct) == round_now, "{}", between.line_issue(direct));
 }
 
 #[test]

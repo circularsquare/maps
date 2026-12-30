@@ -42,7 +42,7 @@ impl Network {
                 };
                 self.train_steps(cache.entry(p).or_default(), p, rules, |step| {
                     // (it may not stop at a station it can't come through)
-                    if step.way == Way::Owes && self.at_station(step.q) { return; }
+                    if !self.can_stand(step.q, step.way) { return; }
                     let (next, shunts) = if let StepKind::Shunt { metres: extra, .. } = step.kind {
                         (metres + extra, true)
                     } else {

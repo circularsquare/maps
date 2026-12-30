@@ -59,9 +59,10 @@ impl Network {
             (!rules.far.barred(self, q) && self.entry_d(q).is_some()).then(|| (q, self.entry_time(q), self.ways_along(st, legs.iter().copied())))
         };
         let exit = |q| exit_over(q, &[q]);
+        let owes = rules.view.view.planned_stations && self.owes_at_drawn(st, rules.way);
         let mut offer = |&(q, time_s, ways): &Exit, kind, past: bool| {
             if let Some(way) = ways[rules.way as usize] {
-                emit(Step { q, way, time_s, kind, past: past || self.waits_on(rules.view, q) });
+                emit(Step { q, way, time_s, kind, past: past || owes || self.waits_on(rules.view, q) });
             }
         };
         let moves = cache.moves.get_or_insert_with(|| {

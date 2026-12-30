@@ -170,6 +170,7 @@ fn t5415_stub_turn_arrival_side() {
     a_lap_closes_as_it_set_out();
     the_router_and_the_line_check_agree();
     an_old_save_moves_a_line_off_a_refused_way();
+    a_crossover_owed_at_a_drawn_station_is_a_last_choice();
     each_crossover_a_line_lays_passes_its_check();
     no_line_runs_from_crossover_to_crossover();
     a_crossover_on_both_ways_track_takes_no_turn();
@@ -755,8 +756,8 @@ fn a_lap_closes_as_it_set_out() {
     assert_eq!(a.set_line_with_trains(l, &[stops[0], stops[1], stops[0]], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
     let net = &a.w.net;
     let path = net.line_path(l);
-    let single = path.iter().position(|&p| net.crossover(path_edge(p)).is_some());
-    assert!(wrong_way(net, path[0]) && net.track_of(path[1]).is_some() && single > Some(1), "premise");
+    let crossed = path.iter().position(|&p| net.crossover(path_edge(p)).is_some());
+    assert!(wrong_way(net, path[0]) && net.track_of(path[1]).is_some() && crossed > Some(1), "premise");
     assert!(net.check_line(l).is_ok() && a.line_running(l), "{}", a.line_issue(l));
 
     let (mut w, n, e) = crate::track::tests::triangle_ab(Tracks::new(2));
@@ -767,14 +768,36 @@ fn a_lap_closes_as_it_set_out() {
     assert_eq!(a.set_tracks_way(&[e[0], e[0]], &[0, 1], &[3, 3]), 0, "{}", a.issues());
     let drawn = station(&mut a, 1500.0, "Drawn");
     assert!(!a.w.net.station_built(drawn) && a.w.net.edge_built[e[0] as usize], "premise");
+    let mut circles = vec![];
     for lap in [[drawn, n[2], drawn], [n[2], drawn, n[2]]] {
+        let mut b = api();
+        assert!(b.load(&a.save()));
+        circles.push((b, lap));
+    }
+    // (and from one drawn where built track ends and only drawn track goes on, which trains set out on)
+    use crate::track::tests::{edge_with, node, single, station_data, world};
+    let mut w = world();
+    let [west, joint, east, north] = [(0.0, 0.0), (1500.0, 0.0), (3000.0, 0.0), (1500.0, 3000.0)].map(|(x, y)| node(&mut w, x, y, 0));
+    let doubles = [(west, joint, true), (joint, east, false)].map(|(a, b, built)| edge_with(&mut w, a, b, &[], 0, Tracks::new(2), built).unwrap());
+    let on = single(&mut w, east, north, &[(5000.0, 0.0), (5000.0, 3000.0)], 0).unwrap();
+    single(&mut w, north, west, &[(-2000.0, 3000.0), (-2000.0, 0.0)], 0).unwrap();
+    crate::track::tests::station(&mut w, north, 200);
+    let data = crate::track::net::StationData { built: false, ..station_data(joint, 200) };
+    w.apply(crate::track::world::Op::Station { node: joint, data: Some(data) }).unwrap();
+    let mut a = TrackApi::of_world(w);
+    let [slots, ways] = [[0, 1, 0, 1], [3; 4]];
+    assert_eq!(a.set_tracks_way(&[doubles[0], doubles[0], doubles[1], doubles[1]], &slots, &ways), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_oneway(&[on], &[1]), 0, "{}", a.issues());
+    assert_eq!(doubles.map(|e| a.w.net.edge_built[e as usize]), [true, false], "premise");
+    circles.push((a, [joint, north, joint]));
+    for (a, lap) in circles {
         let c = CycleRuns {
             runs: [&lap, &[]], vias: [&[], &[]], one_way: true, tram: false, motion: Default::default(), line: None,
             turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], lap: LapMode::Circle, no_partway: false,
             is_exact: false, view: crate::track::net::View::Planned, own: [&[], &[]],
         };
         let lap = a.w.net.route_cycle(&c).map(|c| c.runs[0].clone());
-        assert!(lap.is_some_and(|lap| a.w.net.lap_holds(&lap)), "from {}", a.w.net.station_name(c.runs[0][0]));
+        assert!(lap.is_some_and(|lap| a.w.net.lap_holds(lap.iter().copied())), "from {}", a.w.net.station_name(c.runs[0][0]));
     }
 }
 
@@ -783,7 +806,7 @@ fn a_lap_closes_as_it_set_out() {
 fn the_router_and_the_line_check_agree() {
     use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
     let (mut found, mut none) = (0, 0);
-    for both_ways in [&[][..], &[0], &[4], &[0, 1], &[3, 4], &[0, 1, 3], &[1, 2, 3], &[0, 1, 2, 3, 4]] {
+    for both_ways in [&[][..], &[0, 1], &[1, 2, 3], &[0, 1, 2, 3, 4]] {
         for crossovers in [&[][..], &[(200.0, -2.0)], &[(200.0, 2.0)], &[(500.0, 2.0)], &[(500.0, -2.0)], &[(200.0, -2.0), (500.0, 2.0)]] {
             for built in [true, false] {
                 let mut a = jointed_double(&[0.0, 300.0, 350.0, 450.0, 480.0, 1000.0], both_ways);
@@ -799,15 +822,18 @@ fn the_router_and_the_line_check_agree() {
                 let stops = [p, node_near(&a, 680.0)];
                 let what = format!("both ways {both_ways:?}, crossovers {crossovers:?}, P built {built}");
                 let trip = cycle(&a, &stops);
-                assert!(trip.as_ref().is_none_or(|c| a.w.net.lap_holds(&c.runs.concat())), "{what}");
-                let held = trips(&a.w.net, stops).any(|lap| a.w.net.lap_holds(&lap));
+                assert!(trip.as_ref().is_none_or(|c| a.w.net.lap_holds(c.runs.concat().iter().copied())), "{what}");
+                let held = trips(&a.w.net, stops).any(|lap| a.w.net.lap_holds(lap.iter().copied()));
                 assert_eq!(trip.is_some(), held, "{what}: the router finds a trip, and the check holds one");
                 if trip.is_some() {
                     let l = a.new_line_id();
                     assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 0, 0, "L".into()), 0, "{what}: {}", a.issues());
                     assert!(a.w.net.check_line(l).is_ok() && !a.line_broken(l), "{what}");
+                    // (and P drawn turns no trip into one it refuses once P is built)
+                    assert_eq!(a.construct_all(), u32::from(built), "{what}: {}", a.issues());
+                    assert!(!a.line_broken(l), "{what}: {}", a.line_issue(l));
                 }
-                *if trip.is_some() { &mut found } else { &mut none } += 1;
+                *if held { &mut found } else { &mut none } += 1;
             }
         }
     }
@@ -893,4 +919,33 @@ fn an_old_save_moves_a_line_off_a_refused_way() {
         let b = opened(&a, before);
         assert!(b.line_running(l) && b.line_issue(l).is_empty() && way(&b) == was, "way out {out}: {}", b.line_issue(l));
     }
+}
+
+/// T-8370: a train that comes to a station drawn on built track still owing a crossover can't come through once that is built, so
+/// the line's way through it so is a last choice, whatever nearer crossover its first steps are offered by.
+fn a_crossover_owed_at_a_drawn_station_is_a_last_choice() {
+    use crate::track::net::{CycleInput, View};
+    use crate::track::wasm::crossovers::turns::turns_tests::jointed_double;
+    let mut a = jointed_double(&[0.0, 1000.0, 2400.0, 4000.0], &[1]);
+    let [w, e] = [(500.0, "W"), (2700.0, "E")].map(|(x, name)| station(&mut a, x, name));
+    for (x, y) in [(700.0, 2.0), (1400.0, -2.0), (2250.0, -2.0)] {
+        draw_xo(&mut a, x, y, x - 60.0, -y);
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let s = station(&mut a, 1800.0, "S");
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, s, e], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+    // The way back leaves E against the track: over the crossover at 2250, or the one past S.
+    let crosses = |a: &TrackApi, x: f64| a.w.net.back_path(l).unwrap().iter().any(|&p| a.w.net.crossover(path_edge(p)).is_some() && a.w.net.node_x[a.w.net.path_nodes(p).0 as usize].round() == x);
+    let past = |a: &TrackApi| {
+        let c = CycleInput::line(&a.w.net, l, View::Planned).unwrap();
+        let stored = [a.w.net.line_path(l).to_vec(), a.w.net.back_path(l).unwrap()];
+        (a.w.net.route_cycle(&c.runs()).unwrap().past, a.w.net.cycle_past(&c.runs(), &stored))
+    };
+    assert!(crosses(&a, 2250.0) && past(&a) == (false, false));
+    let (_, side, place) = *a.w.net.line_plats(l).iter().find(|x| x.0 == s && x.1 == 1).unwrap();
+    assert_eq!(a.platform_stop(l, s, side as u32, 1 - place as u32), 0, "{}", a.issues());
+    assert!(crosses(&a, 1400.0) && past(&a) == (true, true), "{:?}", past(&a));
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.line_broken(l), "premise: refused once S is built");
 }

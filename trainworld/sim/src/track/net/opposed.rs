@@ -66,7 +66,7 @@ impl Pass<'_> {
             let mut there = vec![];
             while let Some(at) = open.pop() {
                 *left = left.checked_sub(1)?;
-                if !at.stands && self.stops(at.p, self.layers[k]).is_some() {
+                if !at.stands && self.net.can_stand(at.p, at.way) && self.stops(at.p, self.layers[k]).is_some() {
                     there.extend(At::stops(self.net, at.p));
                     continue;
                 }

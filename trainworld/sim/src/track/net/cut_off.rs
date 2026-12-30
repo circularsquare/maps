@@ -105,7 +105,7 @@ impl<'a> Pass<'a> {
                     if dead.contains(&at) {
                         continue;
                     }
-                    if !stands && self.stops(p, layer).is_some() && good.as_ref().is_none_or(|g| g.contains(&p)) {
+                    if !stands && net.can_stand(p, at.way) && self.stops(p, layer).is_some() && good.as_ref().is_none_or(|g| g.contains(&p)) {
                         hit = Some(at);
                         break;
                     }

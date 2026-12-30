@@ -989,6 +989,7 @@ impl<'a> Pass<'a> {
                 StepKind::Shunt { secs, metres } => shunts.push(on(Leaves::Beyond(metres / 2.0, secs / 2.0), 0.0, shunt.unwrap().1)),
             }
         });
+        let owes = self.c.view.planned_stations && self.net.owes_at_drawn(st, way);
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
             // The far turn reverses beyond the crossover, clear of the platform.
             out.extend(self.cands(parts, st, true, off).filter_map(|CandStep { q, s, mut cand, time, out_m }| {
@@ -1005,7 +1006,7 @@ impl<'a> Pass<'a> {
                     (Leaves::Back, s + time, tc)
                 };
                 let way = self.way_over(way, st, leaves, q)?;
-                Some(Onward { q, way, leaves, run_s, extra_s, cand: Some(cand), past: self.net.waits_on(self.c.line_view(), q) })
+                Some(Onward { q, way, leaves, run_s, extra_s, cand: Some(cand), past: owes || self.net.waits_on(self.c.line_view(), q) })
             }));
         }
         out.extend(shunts);
@@ -1145,6 +1146,16 @@ impl<'a> Pass<'a> {
             }
             let (cost, st) = (labels[i].cost, labels[i].st);
             if best_at[&st] != i {
+                continue;
+            }
+            // A run that stands `Over` may go on wherever a `Crossed` one may, and an `Own` one wherever an `Owes` one may; but a
+            // trip that set out as one of those two closes only as itself.
+            let freer = match st.way {
+                Way::Crossed => Some(Way::Over),
+                Way::Owes => Some(Way::Own),
+                _ => None,
+            };
+            if freer.filter(|_| starts[st.start].1 != st.way).and_then(|way| best_at.get(&State { way, ..st })).is_some_and(|&j| (labels[j].past, labels[j].cost, labels[j].lays) <= (labels[i].past, labels[i].cost, labels[i].lays)) {
                 continue;
             }
             if best.as_ref().is_some_and(|&((bpast, price, ..), ..)| (hpast, f) > (bpast, price)) {
@@ -1289,7 +1300,7 @@ impl<'a> Pass<'a> {
                         // (a route that lays crossovers is checked once they are laid)
                         let laid = lays || !self.fixed.is_empty();
                         #[cfg(test)]
-                        assert!(laid || self.route_to(&labels, i).is_none_or(|route| net.lap_holds(&route.iter().map(|st| st.p).collect::<Vec<_>>())), "line {:?} takes a way its check refuses", self.c.line);
+                        assert!(laid || self.route_to(&labels, i).is_none_or(|route| net.lap_holds(route.iter().map(|st| st.p))), "line {:?} takes a way its check refuses", self.c.line);
                         if laid || self.passes_vias(&labels, i) {
                             best = Some((rank, i, cand));
                         } else {
@@ -1768,7 +1779,8 @@ impl Network {
 
     /// Whether stored cycle `runs` takes any `past` step in `c.view`.
     pub fn cycle_past(&self, c: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> bool {
-        if c.view.planned_stations && self.paths_past(c.runs, [&runs[0], &runs[1]], c.view) {
+        let owes = || self.laps(crate::track::runs::stops_closed(c.runs[0]), &runs[0], &runs[1]).any(|lap| self.lap_owes_at_drawn(lap));
+        if c.view.planned_stations && (self.paths_past(c.runs, [&runs[0], &runs[1]], c.view) || owes()) {
             return true;
         }
         if !c.view.built_only {

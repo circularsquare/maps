@@ -745,6 +745,12 @@ impl Network {
             && self.ways_hold(path)
     }
 
+    /// The laps trains run round and round: each way of a loop line, and out and back of any other.
+    pub(super) fn laps<'a>(&self, closed: bool, out: &'a [PathEntry], back: &'a [PathEntry]) -> impl Iterator<Item = impl Iterator<Item = PathEntry> + Clone + 'a> {
+        let laps = if closed { [(out, &[][..]), (back, &[])] } else { [(out, back), (&[][..], &[])] };
+        laps.into_iter().map(|(a, b)| a.iter().chain(b).copied())
+    }
+
     /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live
     /// non-busway tracks open to the line (`tram`: line has a tram stop), consecutive entries step on or reverse in a
     /// shunt `shunt_m` in, ends match, and the stops it makes match the path under `rules`. `stops` are the line's rows for this run,
@@ -842,8 +848,7 @@ impl Network {
             if let Some((run, _)) = self.line_gap(runs, path, return_path) {
                 return Err(if closed && run == 1 { Issue::NoLapBack { line: l } } else { Issue::NoWayBack { line: l } });
             }
-            // (each way round a circle is a lap of its own)
-            if !if circle { self.lap_holds(path) && self.lap_holds(return_path) } else { self.lap_holds(&[path, return_path].concat()) } {
+            if !self.laps(closed, path, return_path).all(|lap| self.lap_holds(lap)) {
                 return Err(Issue::LinePath { line: l });
             }
         }
