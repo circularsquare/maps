@@ -2080,6 +2080,55 @@ fn t7227_branch_construct_keeps_auto_joins() {
         assert!(c.unusable_at(s)[0] > 3099.0, "on the single, past the platform");
     }
 
+    // T-8401: a station built between a crossover and the station takes the trains that turned there: the edit lists the
+    // station both ways, whichever way the double was drawn.
+    for (from, to) in [(0.0, 3000.0), (3000.0, 0.0)] {
+        let mut c = api();
+        assert_eq!(c.add_route(&ends(free(from, 0.0), free(to, 0.0)), &[], 2, false), 0, "{}", c.issues());
+        let (host, s) = (c.route_pieces[0], node_near(&c, 3000.0, 0.0));
+        // the track that leads away, which runs east
+        let (out, at) = if from == 0.0 { (0.0, 3000.0) } else { (1.0, 0.0) };
+        c.set_route_ways(&[1]);
+        c.set_route_pick(&[host as f64, out, at, -1.0, 0.0, 0.0]);
+        assert_eq!(c.add_route(&ends(at_node(&c, s), free(6000.0, 2.0)), &[], 1, false), 0, "{}", c.issues());
+        c.set_route_ways(&[]);
+        old_node_station(&mut c, s, 200, "S");
+        let _ = c.take_touched();
+        draw_xo(&mut c, 2370.0, -2.0, 2490.0, 2.0);
+        // how many tracks have the mark there, and whether the last edit listed the station
+        let marked = |c: &mut TrackApi| {
+            let t = c.take_touched();
+            (c.w.net.unusable_ends(s).len(), t.get(1 + t[0] as usize..).is_some_and(|nodes| nodes.contains(&s)))
+        };
+        assert_eq!(marked(&mut c), (1, true), "trains turn there");
+        assert_eq!(c.add_station(3, edge_at(&c, 2700.0), 2700.0, 0.0, 100, "Q".into()), 0, "{}", c.issues());
+        assert_eq!(marked(&mut c), (2, true), "built");
+        let q = node_near(&c, 2700.0, 0.0);
+        assert_eq!((c.remove_station(q), marked(&mut c)), (0, (1, true)), "removed");
+        assert_eq!((c.undo(), marked(&mut c)), (0, (2, true)), "undone");
+    }
+
+    // T-8401: the same away from stations: two one-way singles, two crossovers between them, the second one way. The station
+    // takes the turn that train made past it, and with it the mark at that crossover's joint.
+    let mut c = api();
+    for (y, way) in [(-2.0, 2), (2.0, 1)] {
+        c.set_route_ways(&[way]);
+        assert_eq!(c.add_route(&ends(free(3000.0, y), free(0.0, y)), &[], 1, false), 0, "{}", c.issues());
+    }
+    c.set_route_ways(&[]);
+    for (on, x, y) in [([0.0, 1.0], 1620.0, -2.0), ([1.0, 0.0], 2450.0, 2.0)] {
+        c.set_route_join(&[x, y, x + 120.0, -y]);
+        assert_eq!(c.add_route(&[[2.0, on[0], x, y, 0.0], [2.0, on[1], x + 120.0, -y, 0.0]].concat(), &[], 1, false), 0, "{}", c.issues());
+    }
+    c.set_route_join(&[]);
+    assert_eq!(c.set_edges_oneway(&[c.route_pieces[0]], &[1]), 0, "{}", c.issues());
+    let marks = |c: &TrackApi| (0..c.w.net.node_count() as u32).filter(|&n| c.w.net.node_unusable(n) != 0).collect::<Vec<u32>>();
+    let (_, was) = (c.take_touched(), marks(&c));
+    // (piece 5 is the north single between the crossovers)
+    assert_eq!(c.add_station(3, 5, 2340.0, 0.0, 100, "Q".into()), 0, "{}", c.issues());
+    let t = c.take_touched();
+    assert!(was.len() == 1 && marks(&c).is_empty() && t[1 + t[0] as usize..].contains(&was[0]), "{was:?} {t:?}");
+
     // A single laid as a merge onto the track that carries on past the double, from the double's other rail, which runs the
     // other way: drawn from that rail or to it, it joins there.
     for to in [false, true] {
