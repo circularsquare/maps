@@ -219,7 +219,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
 - T-4248 [P3] {L:track-drawing} Track across the 180th meridian
-  - Context: Landing 1, the flat map, is in. Left is landing 2 of notes/T-4248-plan-4.md: ferry crossings, short distances and distance-based fares over 180 degrees longitude.
+  - Context: Landing 1, the flat map, is in. Left is landing 2 of notes/T-4248-L2-plan.md: ferry crossings, short distances and distance-based fares over 180 degrees longitude. Landing 3 is the schematic, no plan yet.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
 - T-7619 [P4] {L:track-drawing} Changing a station re-lays its joining track smoothly
@@ -372,6 +372,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8470 [P2] {L:real-networks} Real networks use each line's own kind of train
   - Context: Anita 12-30: 'do we actually correct place modes? ... ideally if we know something is a tram we do it as a tram'. Trams and high speed lines are set right. Metros and monorails start as plain Train, though the map data names them. Read the stored kind, never guess. World data rebuilds the cities.
   - Goal: In a real network each line has the mode the map data gives it, and every line still runs
+- T-8472 [P2] {L:real-networks} Pick a real network on a map
+  - Context: Anita 12-30: 'instead of a dropdown, be able to select regions on a map to include? ... a little zoomable map where we can click to include zones'. First of two steps (notes/real-network-map-design.md, version A): a Real world network button opens a small map, and a click picks the network of that region or all of Taiwan.
+  - Goal: In a new sandbox you pick a real network by clicking its region on a small map you can zoom
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
@@ -422,7 +425,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8464 [P3] {L:timetables} Stop time boxes on a loop name their direction
+- T-8464 [P3] {L:timetables} Stop time boxes on a loop name their direction (taking, 2026-12-30, agent t8464)
   - Context: Seen 12-30 on 8800: on a loop line in Exact, both stop time boxes read "via Station", so the directions can't be told apart. The tabs above say "via Financial District" and "via Theater District". From T-8314; T-8461 names its two boxes too, so use one helper. Picture: review/8800-stop-time.png.
   - Goal: Each stop time box carries the same direction name as its tab, loops too
 - T-8465 [P3] {L:small-fixes} The line list on phones shows whole names
