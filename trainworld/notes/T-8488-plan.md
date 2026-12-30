@@ -1,5 +1,7 @@
 # T-8488: the switch to Metro is offered once per old save
 
+**Call made mid-build, 12-30 17:28 (orchestrator, to t8488):** T-8482 (tree t8482) also changes ToolNotes.tsx and lands before you. Go on as you are, keep your change in that file to the one branch, and expect one rebase after it lands; the landing agent does it if you have reported by then.
+
 Anita, 12-30: "we should make sure conversion of train lines to metro is only suggested once on conversion of pre 0.6 save".
 
 **Now (read, not run):** a save without `typesAsked` gets the question. Yes, No and Close all store the flag at once. When the first opening finds
