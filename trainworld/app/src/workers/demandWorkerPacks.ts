@@ -82,8 +82,8 @@ export function openPacks(packs: { id: CityId; header: string; bin: ArrayBuffer;
         recompose();
       } catch (err) {
         if (isPanic(err)) throw err;
-        // composing checks each pack against the registry's row for its zone (the zone count) and
-        // names no pack: the ones just added are taken out again, the market stays as it was
+        // add rejects packs that disagree with the world individually. A composition error
+        // can still leave the cause unknown, so restore the previous market.
         for (const id of added) { state.marketPacks.remove(MARKET_OF[id]); reject(id, true, err); }
         recompose();
       }
