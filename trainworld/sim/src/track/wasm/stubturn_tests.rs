@@ -163,6 +163,65 @@ fn t5415_stub_turn_arrival_side() {
     let turn = crate::track::wasm::polylines::LINE_TURN;
     assert!((0..n).all(|i| lv[1 + i * stride + 8] as u32 & turn == 0), "stub-turn line has no turn branch rows");
     crate::track::wasm::polylines::polylines_tests::check_i5(&a, "t5415-stub-turn");
+    no_run_between_two_crossovers();
+    a_crossover_drawn_nearer_keeps_a_far_turn();
+}
+
+/// T-8370: a step of a walk past a crossover joins no run against a track's way from one crossover to another without a
+/// turn: between two stations 400 m apart, where trains of either could turn over both crossovers, or before one alone.
+fn no_run_between_two_crossovers() {
+    for stations in [&[(1800.0, "P"), (2200.0, "Q")][..], &[(1800.0, "P")], &[(2200.0, "Q")]] {
+        for (first, second) in [(false, false), (false, true), (true, false), (true, true)] {
+            let mut a = double(4000.0, false);
+            stations.iter().for_each(|&(x, name)| _ = station(&mut a, x, name));
+            for (x, down) in [(1920.0, first), (2020.0, second)] {
+                let y = if down { 2.0 } else { -2.0 };
+                draw_xo(&mut a, x, y, x + 60.0, -y);
+            }
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            let net = &a.w.net;
+            let single = |p: PathEntry| net.edge_tracks[path_edge(p) as usize] == 1;
+            // every run onto a track against its way from a crossover, as far as steps with no turn take it
+            let mut next: Vec<PathEntry> = net.stub_moves().iter().filter(|&&(p, q)| single(p) && wrong_way(net, q)).map(|m| m.1).collect();
+            assert!(stations.len() == 2 || (first, second) == (true, true) || !next.is_empty());
+            let mut seen = vec![];
+            while let Some(p) = next.pop() {
+                for q in net.stub_from(p).filter(|&q| !net.turns_back(p, q)) {
+                    assert!(!single(q), "{stations:?} {first} {second}: from one crossover to the other with no turn");
+                    if wrong_way(net, q) && !seen.contains(&q) {
+                        seen.push(q);
+                        next.push(q);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// T-8370: a line that runs and turns over a crossover 600 m before its last station keeps that way while a crossover is
+/// only drawn 300 m from it, and runs once that is built.
+fn a_crossover_drawn_nearer_keeps_a_far_turn() {
+    for down in [false, true] {
+        let mut a = double(4000.0, false);
+        let (w, e) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
+        draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+        draw_xo(&mut a, 2400.0, -2.0, 2300.0, 2.0);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.set_auto_crossovers(true);
+        let way = |a: &TrackApi| (a.w.net.line_path(l).to_vec(), a.w.net.back_path(l));
+        let was = way(&a);
+        assert!(a.line_running(l));
+        let y = if down { 2.0 } else { -2.0 };
+        draw_xo(&mut a, 2700.0, y, 2600.0, -y);
+        assert!(way(&a) == was && a.line_running(l), "{down}: {}", a.line_issue(l));
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.w.settle_owed();
+        assert_eq!((a.line_running(l), a.line_issue(l).as_str()), (true, ""), "{down}");
+        let singles = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.crossover(e).is_some()).count();
+        assert_eq!(singles, 3, "{down}: only those drawn");
+    }
 }
 
 /// Test 12: a stub used both ways is terminal throat (250 m to its crossover), so capacity holds its turns as a

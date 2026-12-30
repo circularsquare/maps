@@ -1657,3 +1657,104 @@ fn a_new_end_leaves_the_other_ends_list() {
     assert!(a.sketch_line(l, d, &mut laid) && a.move_end(l, 0, beside, f64::INFINITY, &mut laid), "premise: a way there");
     a.unsketch_laid(&mut laid);
 }
+
+/// T-8370, Anita's station: a double that widens to 7 tracks, with one crossover before the widening. A click on any platform
+/// lays at most the other leg of that crossover, in any order, and trains turn back at the station on all of them. Crossovers
+/// built one at a time between the platform tracks cost no platform its way, and with those there nothing is laid.
+pub(super) fn a_seven_track_throat_keeps_every_way() {
+    use super::crossover_tests::{node_near, on, singles};
+    use crate::track::wasm::test_util::{at_node, draw_xo, scenes};
+    let scene = || {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(-1250.0, 0.0), free(0.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let joint = node_near(&a, 0.0);
+        assert_eq!(a.add_route(&[at_node(&a, joint), free(605.0, 0.0)].concat(), &[], 7, false), 0, "{}", a.issues());
+        let (double, fan) = (scenes::piece_near(&a, -900.0, 0.0), scenes::piece_near(&a, 400.0, 0.0));
+        assert_eq!(a.add_station(3, double, -1000.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+        let e = anchor_on_every_track(&mut a, fan, 347.0);
+        let mut d = a.w.net.station_data(e).unwrap();
+        d.platform = 120;
+        assert_eq!(a.run(Op::Station { node: e, data: Some(d) }), 0, "{}", a.issues());
+        draw_xo(&mut a, -774.0, 2.0, -688.0, -2.0);
+        draw_xo(&mut a, -79.0, -2.0, -5.0, 2.0);
+        assert_eq!(a.set_station_upgrade(&[e], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.w.settle_owed();
+        (a, e)
+    };
+    let cross = |a: &mut TrackApi, x: [f64; 2], slots: [f64; 2]| {
+        let net = &a.w.net;
+        let holds = |e: u32| net.edge_ok(e) && net.edge_tracks[e as usize] == 7 && x.iter().all(|&x| net.project(e, x, 0.0).1 < 1.0);
+        let fan = (0..net.edge_count() as u32).find(|&e| holds(e)).unwrap();
+        let s = x.map(|x| net.project(fan, x, 0.0).0);
+        a.set_route_pick(&[fan as f64, slots[0], s[0], fan as f64, slots[1], s[1]]);
+        assert_eq!(a.add_route(&x.map(|x| on(fan, x, 0.0)).concat(), &[], 1, false), 0, "{x:?} {slots:?}: {}", a.issues());
+        a.set_route_pick(&[]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.w.settle_owed();
+    };
+    let ladder = [([5.0, 98.0], [3.0, 4.0]), ([104.0, 204.0], [2.0, 3.0]), ([104.0, 204.0], [4.0, 5.0]), ([224.0, 282.0], [1.0, 2.0]), ([224.0, 282.0], [5.0, 6.0])];
+    let line = |a: &mut TrackApi, e: u32| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[node_near(a, -1000.0), e], 4, 2, 0, 0, 0, "Line".into()), 0, "{}", a.issues());
+        l
+    };
+    let end = |a: &TrackApi, l: u32| *a.w.net.line_runs(l)[0].last().unwrap();
+    let click = |a: &mut TrackApi, l: u32, e: u32, key: u32, on: bool| {
+        if (end(a, l).keys() >> key & 1 == 1) != on {
+            assert_eq!(a.platform_stop(l, e, end(a, l).side as u32, key), 0, "{key} {on}: {}", a.issues());
+        }
+    };
+    // what the line laid by the time the player leaves Edit stops, when it runs, on every platform and turning back there
+    let left = |a: &mut TrackApi, l: u32, was: &[u32], keys: u16| {
+        a.finalize_line_crossovers(l);
+        a.w.settle_owed();
+        assert_eq!((end(a, l).keys(), a.line_issue(l).as_str()), (keys, ""));
+        assert_eq!(a.w.svc.lines[l as usize].ends[0].places() as u32, keys.count_ones());
+        let net = &a.w.net;
+        let ways = a.end_ways(l)[0].unwrap();
+        assert_eq!((ways.keys, ways.work), (keys, keys));
+        assert!(net.line_path(l).iter().chain(net.back_path(l).unwrap().iter()).all(|&p| net.node_x[net.path_nodes(p).1 as usize] < 500.0), "past the station");
+        let at = |n: u32| net.node_x[n as usize].round();
+        singles(a).into_iter().filter(|e| !was.contains(e)).map(|e| [at(net.edge_a[e as usize]), at(net.edge_b[e as usize])]).collect::<Vec<_>>()
+    };
+    // every platform by itself has a way in and out that turns back before the station
+    let all_alone = |a: &TrackApi, l: u32, what: &str| {
+        let net = &a.w.net;
+        for key in 0..7 {
+            let ways = a.on_platform_alone(l, 0, 1 << key, &net.edit_from(l)).and_then(|x| x.1);
+            let ways = ways.unwrap_or_else(|| panic!("{what}: platform {key} lost its way"));
+            assert!(ways.iter().flatten().all(|&p| net.node_x[net.path_nodes(p).1 as usize] < 500.0), "{what}: platform {key} past the station");
+        }
+    };
+    let leg = [[-5.0, -79.0]];
+    for key in 0..7 {
+        let (mut a, e) = scene();
+        let (was, l) = (singles(&a), line(&mut a, e));
+        click(&mut a, l, e, key, true);
+        (0..7).filter(|&k| k != key).for_each(|k| click(&mut a, l, e, k, false));
+        // (the south tracks lead away from the track trains leave by)
+        assert_eq!(left(&mut a, l, &was, 1 << key).len(), usize::from(key > 3), "platform {key} alone");
+    }
+    for crossed in [false, true] {
+        for order in [[0, 1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1, 0], [6, 0, 3, 1, 5, 2, 4]] {
+            let (mut a, e) = scene();
+            if crossed {
+                ladder.iter().for_each(|&(x, slots)| cross(&mut a, x, slots));
+            }
+            let (was, l) = (singles(&a), line(&mut a, e));
+            order.iter().for_each(|&key| click(&mut a, l, e, key, true));
+            assert_eq!(left(&mut a, l, &was, 0b1111111), leg[usize::from(crossed)..], "crossed {crossed} {order:?}");
+            if crossed {
+                continue;
+            }
+            all_alone(&a, l, "lit");
+            for (x, slots) in ladder {
+                cross(&mut a, x, slots);
+                all_alone(&a, l, &format!("{x:?} {slots:?}"));
+                left(&mut a, l, &was, 0b1111111);
+            }
+        }
+    }
+}

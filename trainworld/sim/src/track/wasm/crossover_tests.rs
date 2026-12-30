@@ -2,11 +2,11 @@ use super::platpic::PICTURE_ROW;
 use super::*;
 use crate::track::wasm::test_util::{api_bare as api, free};
 
-fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
+pub(super) fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
     [2.0, e as f64, x, y, 0.0]
 }
 
-fn node_near(a: &TrackApi, x: f64) -> u32 {
+pub(super) fn node_near(a: &TrackApi, x: f64) -> u32 {
     let n = &a.w.net;
     let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize]);
     (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
@@ -108,7 +108,7 @@ fn removing_a_drawn_crossover_clears_its_links() {
 }
 
 /// All live single-track pieces in `a`.
-fn singles(a: &TrackApi) -> Vec<u32> {
+pub(super) fn singles(a: &TrackApi) -> Vec<u32> {
     let net = &a.w.net;
     (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).collect()
 }
@@ -1548,6 +1548,7 @@ fn two_lines_past_a_seven_track_fan(terminal: bool, auto: bool) {
 /// shared `throat_walk` finder, mated when one leg is deleted, and stay isolated from a nearer single on slots 1 and 2.
 #[test]
 fn t7006_scissors_on_the_outer_tracks_past_a_fan() {
+    super::plats_tests::a_seven_track_throat_keeps_every_way();
     two_lines_past_a_seven_track_fan(true, true);
     two_lines_past_a_seven_track_fan(true, false);
     two_lines_past_a_seven_track_fan(false, true);
