@@ -16,6 +16,8 @@
 
 **Call made mid-build, 12-30 08:59 (orchestrator, answering t8314's question 3):** Yes, that is the intended test: rotate A to B and back with the shared helper, compare both complete runs, and undo of the second turn_end gives the original runs. Question: "turn_offers accepts a closed line only while it is a balloon, and the second turn_end makes a barbell, so another turn_end cannot reverse it. For the round trip I propose rotating the originals A to B and back with the shared helper and comparing both complete runs, plus undo of the second turn_end restoring the original runs. Is that the intended test?"
 
+**Call made mid-build, 12-30 09:42 (orchestrator, to t8314):** Well done on the shared rotation. All clear for WASM: the look agent works in another tree now and comes to yours after you. Do now, one at a time, each with its own claim: refreshed WASM, typecheck, held saves, typical edit-work, then the big one. Take no pictures. The blank chart is a separate task (T-8444). Then report Fate: done, with the edit-work verdicts.
+
 ## Simplest model
 
 Store `stop_s: Option<u32>` once on the arriving `RunStop`. The stop already belongs to a direction and follows the player's edits. No station lookup, saved visit numbers, matching after reroutes or second timetable. `trainworld/sim/src/track/runs.rs:66–80,213–230`.
