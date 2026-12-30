@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-30 16:52 (orchestrator, answering t4248c's question 2):** Yes: the count is the landing's. Go on with held-saves and the game here. Question: "T-4248: node trainworld/checks/edit-work.mjs t4248c --saves typical exited 1 because master changed trainworld/sim/src/track/daily.rs after d5e1f3ffb. It requires rebase and rebuild first. The resume says do not rebase. I would leave this count to landing and proceed with held-saves and the game here. Do you agree or want the tree resumed after your rebase?"
 
+**Call made mid-build, 12-30 16:58 (orchestrator, answering t4248c's question 3):** Yes, repeat it with the whole-world view first and the same asserts. Then also take the view a player has: from a normal city at a close zoom, pan over to Taveuni, and see the ferry move and be clickable on both sides of the line. Question: "T-4248 game setup: the Taveuni to Qamea ferry built and ran, 32950.545 m and ports in that order. My probe expected a plain anchor at longitude 0 zoom 5 before testing the crossing midpoint, but the NY round anchor still held that view by design, so setup found no sample discontinuity and stopped before the GPU check. I propose repeating once under A failing test with a whole-world view first to force a plain anchor and the same asserts. OK?"
+
 Landing 1, the map, is on master (6a1cddf4c). This plan replaces plan 4's outline of landing 2. The old commits (L4 `e12e1d1bd`,
 L5 `c952c74ae`) are read with `git show` only; carry a hunk by hand, never `git apply`, and never enter `.tw-trees/t4248`.
 
