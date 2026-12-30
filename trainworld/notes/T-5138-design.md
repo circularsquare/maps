@@ -169,6 +169,9 @@ Permanent numbers are a save change and can wait for B. Nothing of B should be b
 
 ## 7. Questions only Anita can answer
 
+**Answered 12-30:** taking turns for the first version ("fine for first version"); the leaderboard score counts for the owner only ("sure"); whoever has the turn may do everything in the map ("yeah"); built right after 0.6 ("yeah").
+
+
 1. **Whose leaderboard score is a shared map?** Pick: the owner's only, like any of their games. The other choice is that a map drops off the boards once a friend has built in it, which is stricter about five people building one map.
 2. **May a friend do everything inside the map, including spending all the money and deleting lines?** Pick: yes, with the owner able to go back to the copy from before any of the last 5 turns.
 
