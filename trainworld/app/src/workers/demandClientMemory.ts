@@ -92,6 +92,9 @@ export class DemandClientMemory {
   private growPer = 0;
   /** the last edit's wait to its final, ms, and the solving workers it ran on */
   editTimed: { ms: number; workers: number } | null = null;
+  editWait(n: number): number | null {
+    return this.editTimed ? waitOn(this.editTimed.ms, this.editTimed.workers, n, EDIT_SERIAL, false) : null;
+  }
 
   /** T-3932: the Cores slider's pick when the pool started (`coresPicked`): what this pool goes by until the next load,
    * whatever the slider says meanwhile */
@@ -773,7 +776,7 @@ export class DemandClientMemory {
     return {
       bytes,
       loadMs: load ? waitOn(load.ms, load.workers ?? n0, n, LOAD_SERIAL, true) : null,
-      editMs: this.editTimed ? waitOn(this.editTimed.ms, this.editTimed.workers, n, EDIT_SERIAL, false) : null,
+      editMs: this.editWait(n),
     };
   }
 }

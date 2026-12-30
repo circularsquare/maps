@@ -580,10 +580,6 @@ export const STALL_MS = Number(typeof location === "undefined" ? 0 : new URLSear
  * still expected, ms, as of `at` (performance.now()); null while there is no estimate */
 export interface ZoneStep { step: string; leftMs: number | null; at: number }
 export const zoneSteps = signal<ReadonlyMap<CityId, ZoneStep>>(new Map());
-/** T-2524: the running whole solve's time still expected (a load's, or the same network solved again after
- * a cached result), as of `at`; null when no such solve runs or there is no estimate. T-6202: `measured` once its
- * first pass is in (T-7916: game/loadLeft.ts), a guess before. */
-export const solveLeft = signal<{ version: number; leftMs: number; at: number; measured: boolean } | null>(null);
 /** The quiet since the last step, ms, once it is STALL_MS or more; else 0. */
 export const stalledMs = (now = performance.now()) => (now - stepAt >= STALL_MS ? now - stepAt : 0);
 /** how long nothing has moved, for a player */

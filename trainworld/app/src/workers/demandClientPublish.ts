@@ -15,7 +15,6 @@ import {
   demandStep,
   demandUpdating,
   demandView,
-  demandWork,
   finalWorld,
   focusZones,
   lineLoadsFor,
@@ -428,7 +427,6 @@ export class DemandClientPublish {
       this.coverEdits(s);
       demandUpdating.value = false;
       demandSolving.value = null;
-      demandWork.value = null;
       this.unsettled = null;
       // the figures kept may be a local result's, or this solve itself may be owed one quiet refresh after two holes:
       // it waits its 2 minutes again (a refused refresh does not come back by itself, or it would for good)
@@ -626,8 +624,6 @@ export class DemandClientPublish {
     demandStep.value = { done: 0, of: 1 };
     demandScope.value = s.cities.length;
     demandSolving.value = s.refresh.solving ? new Set(s.refresh.solving) : null;
-    const w = s.work;
-    demandWork.value = w && Array.from({ length: this.h.computeN }, (_, k) => w[k]).every(Boolean) ? w.slice(0, this.h.computeN) : null;
   }
 
   /** T-2453: views ask their questions again (`demandAskTurn`) */

@@ -8,10 +8,8 @@ import {
   demandStep,
   demandUpdating,
   demandView,
-  demandWork,
   editHeld,
   rowsCanCome,
-  solveRestarted,
 } from "../game/demand";
 import { isMemoryFailure } from "../game/loadText";
 import { demandRecovered, figuresHole } from "../game/crashCount";
@@ -102,7 +100,7 @@ export class DemandClientSolve {
           return;
         }
         if (s.refresh) this.h.pub.showRefresh(s);
-        // (an edit waiting behind a load is solved in its own city after it, never as long again)
+        // (the recorder distinguishes edits held behind an edit from those held behind a load)
         else if (this.h.gameSolved && editHeld.peek()?.sentAt !== s.sentAt) editHeld.value = { sentAt: s.sentAt };
       }
       this.h.asides.refineSoon();
@@ -148,10 +146,10 @@ export class DemandClientSolve {
 
   /** `level`: whether a zone coarse or not in `s` (`was`) may be open coarse or not now (`is`) */
   private fits(s: Solve, need: Set<CityId>, level: (was: boolean, is: boolean) => boolean): boolean {
-    const coarse = new Set(s.coarse ?? []);
-    return [...need].every((id) => this.h.packs.opened.has(id) && s.cities.includes(id) && level(coarse.has(id), this.h.levels.levelPosted.get(id) === LOD_COARSE))
+    const coarse = new Set(s.coarse), cities = new Set(s.cities), markets = new Set(s.markets);
+    return [...need].every((id) => this.h.packs.opened.has(id) && cities.has(id) && level(coarse.has(id), this.h.levels.levelPosted.get(id) === LOD_COARSE))
       && this.h.packs.marketWanted.every((id) => this.h.packs.opened.has(marketItem(id)) || !this.h.packs.fetching.has(marketItem(id)))
-      && [...this.h.packs.opened].every((item) => !isMarket(item) || s.markets.includes(marketZone(item)));
+      && [...this.h.packs.opened].every((item) => !isMarket(item) || markets.has(marketZone(item)));
   }
 
   /**
@@ -186,7 +184,7 @@ export class DemandClientSolve {
     if (!w || w.svc === s.svc) return false;
     // T-4617: under another border table every figure of the solve in hand is out of date: it stops at once, each time
     if ((w.svc.borders ?? "") !== (s.svc.borders ?? "")) return true;
-    const now = performance.now(), left = s.barrier ? wholeLeft(this.h, s, serviceSizes(this.h, s.svc, s.cities), ROUNDS, now) : unitsLeft(s, this.h.computeN, now);
+    const now = performance.now(), left = s.barrier ? wholeLeft(this.h, s, serviceSizes(this.h, s.svc, s.cities), ROUNDS, now) : unitsLeft(s, this.h.computeN, now)?.ms ?? null;
     if (left === null) return false;
     const ran = now - s.sentAt, all = ran + left;
     return ran < RESTART_SHARE * all && now - (s.restartFrom ?? s.sentAt) < all;
@@ -288,7 +286,6 @@ export class DemandClientSolve {
     const restartFrom = unfinished ? prev.restartFrom ?? prev.chainFrom ?? prev.sentAt : undefined;
     if (unfinished && this.wholeRuns(prev)) {
       prev.cutAfter = Math.round(performance.now() - prev.sentAt);
-      solveRestarted.value++;
     }
     this.h.cur = { ...(chainFrom !== undefined ? { chainFrom } : {}), ...(restartFrom !== undefined ? { restartFrom } : {}), version, svc, ids, layout, got: newGot(ROUNDS), published: -1, arrivedAt, sentAt: performance.now(), periodMs: [], setupMs: [], memBytes: [], cities, markets, coarse: this.h.levels.coarseOf(cities), sent: { cities: [...cities], markets: [...markets] }, showEstimates, newZones, barrier, ...(barrier ? { tally: newTally() } : {}), ...(refresh ? { refresh: { shown: false } } : {}), ...(refused ? { fresh: true } : {}) };
     this.h.pub.noteSolve(this.h.cur);
@@ -298,7 +295,6 @@ export class DemandClientSolve {
       // T-1790: after an edit the rounds all land at the end, so the steps are the local solve and the
       // whole one (`plan` says whether there is a local one), not rounds
       demandStep.value = { done: 0, of: barrier ? ROUNDS + 1 : 1 };
-      demandWork.value = null;
       editHeld.value = null;
       demandScope.value = cities.length;
       // T-327: rounds in step only where clicks are answered by round (`target`): it costs the final
@@ -612,8 +608,6 @@ export class DemandClientSolve {
       if (!msg.busy && msg.stage === 0 && msg.done[0] > 0) s.localEndAt = w[i].at;
       if (msg.busy && msg.stage === 1 && s.wholeAt === undefined) s.wholeAt = w[i].at;
       if (DEBUG_LOD) (s.workLog ??= []).push({ i, ...w[i] });
-      for (let k = 0; k < this.h.computeN; k++) if (!w[k]) return;
-      if (s === this.h.cur && (!s.refresh || s.refresh.shown)) demandWork.value = w.slice(0, this.h.computeN);
       return;
     }
     if (msg.kind === "plan") {

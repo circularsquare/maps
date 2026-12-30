@@ -350,6 +350,7 @@ export class DemandClient {
     this.pub.uncovered = [];
     demandBehindFrom.value = null;
     this.bars.endJob();
+    this.bars.endTrips();
     loadProgress.value = null;
     const held = !!this.hold || startup.peek() === "loading";
     this.hold = null;
@@ -551,6 +552,7 @@ export class DemandClient {
     this.queries.pendingQueries.clear();
     this.memCtrl.releaseRespawnWaits();
     this.bars.endJob();
+    this.bars.endTrips();
     this.hold = null;
     this.cacheSolve = null;
     this.asides.endFocus();
@@ -631,6 +633,7 @@ export class DemandClient {
     this.pub.judgeAway(key === this.lastKey);
     // T-2849: demand that failed will solve nothing, so no edit waits on it
     if (this.failed) { finalWorld.value = wv; return; }
+    this.bars.network(gameLoad, key !== this.lastKey);
     if (key === this.lastKey) {
       const same = this.latest();
       if (same) this.pub.netWorld.set(same, wv);

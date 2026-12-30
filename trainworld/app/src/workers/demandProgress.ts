@@ -5,10 +5,13 @@
 
 import { activeCity, type CityId } from "../game/cities";
 import { demandUpdating, focusZones } from "../game/demand";
-import { choosing, convertingNow, noteLoad, gameLoadArmed, gameWait, loadProgress, solveLeft, startup, zoneLoads, zoneSteps, type ZoneStep } from "../game/loading";
+import { editStamp } from "../game/editCap";
+import { editPrior } from "../game/editLeft";
+import { choosing, convertingNow, noteLoad, gameLoadArmed, gameWait, loadProgress, startup, zoneLoads, zoneSteps, type ZoneStep } from "../game/loading";
 import { barPlace, leftOf, rememberWait, STAGE_TEXT, type Stage, tickWait, type Wait } from "../game/loadBar";
 import { openingMs, rememberSpeed } from "../game/loadLeft";
 import { ROUNDS, READY_ROUND, HOLD_ROUND, OPEN_MS_PER_MB, PACE_SOLVE_MS, unitsLeft, OPEN_CITY_MS, OPEN_MARKET_MS, GUESS_BYTES, loadSizes, marketItem, isMarket, marketZone, serviceSizes, stopCount, wholeLeft } from "./demandLoadModel";
+import { addTrips, stepTrips, tripsWait, type TripsWait } from "../game/tripsWait";
 import type { DemandClient } from "./demandClient";
 
 /** the load the percentage describes: its items, the solve that completes it, its bar (`Wait`);
@@ -74,6 +77,23 @@ export class DemandProgress {
     this.zoneProgress();
   }
 
+  private trips: TripsWait | null = null;
+  private tripsAt = -Infinity;
+  private stamp = editStamp.peek();
+
+  /** Only a player's edit that changes demand can move the bar back. */
+  network(gameLoad: boolean, changed: boolean) {
+    const stamp = editStamp.peek();
+    if (gameLoad) this.endTrips();
+    else if (changed && stamp !== this.stamp) addTrips(this.trips);
+    this.stamp = stamp;
+  }
+
+  endTrips() {
+    this.trips = null;
+    tripsWait.value = null;
+  }
+
   /** T-6191: the running whole solve's wait (a game load's after its card, T-421), or T-3882's, a kept result shown with its
    * network's whole solve not sent yet: version -1 until the solve sent for it takes it over, the same wait */
   solveWait: (Wait & { version: number }) | null = null;
@@ -82,9 +102,8 @@ export class DemandProgress {
 
   /** T-343: every zone fetched (in every worker or bare) whose figures have not arrived, with its bar (game/loading.ts
    * `zoneLoads`) and time left (`zoneSteps`): the load in hand's for its zones, the running whole solve's for the zones
-   * left after the card (T-421), else its own wait; and the running whole solve's time left (`solveLeft`). */
-  zoneProgress() {
-    const now = performance.now();
+   * left after the card (T-421), else its own wait; and the running whole solve's time left. */
+  zoneProgress(now = performance.now()) {
     const next = new Map<CityId, number>();
     const steps = new Map<CityId, ZoneStep>();
     const load = loadProgress.peek();
@@ -95,27 +114,56 @@ export class DemandProgress {
     const whole = !!s && !this.h.failed && !!s.barrier && !s.rough && s.published < ROUNDS;
     const kept = !whole && !this.h.failed && (!s || s.rough) && !!net && demandUpdating.peek() && this.h.cache.cacheShown();
     if (whole && this.solveWait?.version === -1) this.solveWait.version = s!.version;
-    // (sized only when something here waits on a solve not sent yet: an edit's tick needs none)
     let unsentMs: number | undefined;
     const unsent = () => (unsentMs ??= sn && net ? wholeLeft(this.h, null, serviceSizes(this.h, net, sn), ROUNDS, now) : 0);
-    let left: { version: number; leftMs: number; at: number; measured: boolean } | null = null;
+    let left: { leftMs: number; measured: boolean } | null = null;
     if (whole || kept) {
       const version = whole ? s!.version : -1, measured = whole && s!.published >= 0;
       if (this.solveWait?.version !== version) this.solveWait = { version, since: whole ? s!.sentAt : now, best: 0 };
       const ms = whole ? wholeLeft(this.h, s, serviceSizes(this.h, s!.svc, s!.cities), ROUNDS, now) : unsent();
       tickWait(this.solveWait, { now, left: ms, measured });
-      left = { version, leftMs: ms, at: now, measured };
+      left = { leftMs: ms, measured };
     } else this.solveWait = null;
     // (an estimate that only counts down is not worth a render: the bars and the note count down between)
     const ends = (a: { leftMs: number | null; at: number }, b: { leftMs: number | null; at: number }) => (a.leftMs === null) === (b.leftMs === null) && Math.abs((a.at + (a.leftMs ?? 0)) - (b.at + (b.leftMs ?? 0))) < 1000;
-    const was = solveLeft.peek();
-    if (!left || !was || left.version !== was.version || !ends(left, was) || left.measured !== was.measured) solveLeft.value = left;
     const waits = new Map<CityId, Wait>();
     const loaded = this.loadedBy(sn);
-    // (a zone the solves must cover and no running solve does waits for one not sent yet: the whole of it; one an edit's
-    // solve covers, its workers' time left as the tag has it, else a whole solve's from its sending)
-    const editing = !whole && !!s && !s.rough && !this.h.failed && s.published < ROUNDS;
-    const edit = () => unitsLeft(s!, this.h.computeN, now) ?? leftOf(unsent(), now - s!.sentAt);
+    const pending = this.h.waiting;
+    // The last round can be in while its figures are still being prepared for the map.
+    const run = s && !s.rough && s.version > this.h.versionBeforeGame && (!s.refresh || s.refresh.shown)
+      && s.refinedAt === undefined && !s.refused ? s : null;
+    const prior = () => this.h.memCtrl.editWait(this.h.computeN) ?? editPrior.gapMs + editPrior.tailMs;
+    const edit = run && !run.barrier && run.published < ROUNDS
+      ? unitsLeft(run, this.h.computeN, now) ?? { ms: leftOf(prior(), now - run.sentAt), bounded: false }
+      : null;
+    const updating = demandUpdating.peek() || (!!pending && this.h.pub.uncovered.length > 0);
+    if (this.h.failed) {
+      this.endTrips();
+    } else if (this.trips ? now - this.tripsAt >= 250 || !updating : updating) {
+      // A market already on its way can outlive the selection that requested it.
+      // Once open, it joins the next solve even if it is no longer wanted.
+      const markets = [...this.h.packs.fetching].filter(id => isMarket(id) && !loaded(id));
+      // Publication can clear demandUpdating before flush can send the next
+      // calculation. Check the same coverage across that gap as during the solve.
+      const follows = !!pending || markets.length > 0 || (!!s && !!sn && !this.h.solver.covers(s, sn));
+      const queued = !!run && follows && !(pending && this.h.solver.quickHold(run));
+      // A check held for the edit can reopen a city after an otherwise final result.
+      // Keep ticking without charging for another solve until one is needed.
+      if (!updating && !follows) {
+        if (!this.h.levels.levelChangePending) this.endTrips();
+      } else {
+        const running = run ? edit?.ms ?? left?.leftMs ?? 0 : this.h.gameSolved ? prior() : sn && net ? unsent() : null;
+        const missing = follows && sn ? [...sn].filter(id => !loaded(id)).concat(markets) : markets;
+        const result = stepTrips(this.trips, {
+          now, sentAt: run?.sentAt ?? pending?.arrivedAt ?? now, left: running,
+          measured: edit?.bounded ?? !!left?.measured, followOn: queued ? prior() : 0,
+          data: missing.length ? this.dataLeft(missing, loaded, now) : 0,
+        });
+        this.trips = result.wait;
+        tripsWait.value = result.progress;
+      }
+      this.tripsAt = now;
+    }
     for (const id of [...this.h.packs.fetching, ...this.h.packs.fetchingBare, ...this.h.packs.fetchingUndecided]) {
       if (isMarket(id) || !this.h.pub.unsettledZone(id) || next.has(id) || this.h.pub.unsettled?.has(id) || this.h.failed) continue;
       // (a zone of the load in hand has the card's bar)
@@ -131,7 +179,7 @@ export class DemandProgress {
       waits.set(id, w);
       // its packs, then (T-2552) the solve that covers it; measured once a whole solve's passes are and it is open in every
       // solving worker
-      const ms = this.dataLeft([id], loaded, now) + (!toSolve ? 0 : covering ? covering.leftMs : editing && ofSolve ? edit() : unsent());
+      const ms = this.dataLeft([id], loaded, now) + (!toSolve ? 0 : covering ? covering.leftMs : edit && ofSolve ? edit.ms : unsent());
       const t = tickWait(w, { now, left: ms, measured: toSolve && !!covering?.measured && this.h.packs.opened.has(id) });
       next.set(id, t.shown);
       // T-4359: once open where the solves need it, it waits on the calculation, never on its packs
@@ -159,7 +207,7 @@ export class DemandProgress {
         steps.set(id, { step: STAGE_TEXT.demand, leftMs: left.leftMs, at: now });
       }
     }
-    const moving = waits.size > 0 || !!sw;
+    const moving = waits.size > 0 || !!sw || !!this.trips;
     const prev = zoneLoads.peek();
     if (next.size !== prev.size || [...next].some(([id, f]) => prev.get(id) !== f)) zoneLoads.value = next;
     const prevSteps = zoneSteps.peek();
