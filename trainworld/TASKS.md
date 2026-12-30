@@ -396,7 +396,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
   - Goal: When the express goes, the lines left use both tracks again
 - T-8398 [P3] {L:edit-speed} {waits:cleared, in the next app round} Hovering a new piece no longer walks the whole network
-  - Context: Counted 12-29 on player-big with T-8337: in Speed, Profit and Level each newly hovered piece walks about 330,000 line segments for its riders; Line view at zoom 5.8 tests about 12,600 segments per move. Figures: artifacts/trainworld/scratch/hov/looks2.json. After T-8337.
+  - Context: On master. Speed and Profit figures match the old ones on player-big but for the 22 meant pieces. Nothing left, close it.
   - Goal: A hover's work depends on what is under the pointer, whatever the network's size
 - T-8399 [P3] {L:passing-tracks} {after:T-7193} Planning no longer moves a running train to another platform
   - Context: A join counts as changed track, so deleting a planned crossover, placing a planned station near a joint, a longer platform on a joint or removing a station there can move an express to the passing track. By reading. Same tree: T-7193's sorting reads type and rank once per line (notes/T-8404-plan.md, saves about 5 of 19 ms on a hover). Plan: notes/T-8399-plan.md.
@@ -404,7 +404,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8406 [P3] {L:passing-tracks} {after:T-7193} Picking one platform moves none of the line's other stops
   - Context: On player-big, picking Banha side 0 for HSR5 also moves its stops on Banha side 1 and at Shibin El-Kawm. Lines 44 and 99 end there and turn back over the inner track; plat_uses counts that as running through, so the router leans 1.5 s off it. The rule says without stopping.
   - Goal: A line that ends at a station no longer counts as running through it.
-- T-8403 [P4] {L:small-fixes} Japanese text fits the top bar and the line list (taking, 2026-12-30, agent t8403)
+- T-8403 [P4] {L:small-fixes} {waits:top bar cleared for the next round; line list after Anita sees the picture} Japanese text fits the top bar and the line list
   - Context: Seen on 8800, 12-30, Fukuoka with the game in Japanese: the word for Sandbox runs into the clock in the top bar, and long line names are cut so early in the list that two lines look the same (JR Kagoshima Main Line's two parts). Look at other long languages too.
   - Goal: No overlap in the top bar in any language, and cut line names can be told apart
 - T-8408 [P4] {L:track-rework} {waits:T-8183 part 2 on master} Crossing marks and cable towers follow a waiting move

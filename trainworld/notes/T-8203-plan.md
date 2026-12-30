@@ -30,6 +30,17 @@ T-7911's landing 6 changes other lines in many of the same files; the second one
 
 ---
 
+## After the check for landing 1b (12-30; wins over 1b's steps)
+From T-8203-check-1b.md (Opus: simplest, pass with fixes). 1b starts only after Anita's yes (morning of 12-30).
+1. **Old saves:** on opening, any track line whose path or way back runs on tram track is stored as Tram, whatever type its listed stops say (a joined station's listed stop can be a monorail platform while the trains stand at the tram one). The count before any code takes every type except Tram, over all held saves: how many lines, and that none stops running.
+2. **Trials are priced like the stored line:** `CycleInput::of` and `net/cut_off.rs` take motion and turn time from the listed stops and the platforms, the same two lists as the store.
+3. **The review's case gets its real test:** a tram line with no tram stop left, on a one lap loop partly on tram track, with a one way platform at a middle stop; delete its first station: it is Tram, has a route and the right stops. `From<View>` gives Train silently: list the callers left and why Train is right for each, or give them the pick.
+4. `check_route_with` gets trial data of a stored line in onetrack.rs, mend.rs and load.rs: confirm one by one that the stored mode is right there.
+5. **A line that loses all its stops** becomes as new (hers, 12-28): the cars go back to the new mode's usual number too, not only the mode. Test it.
+6. Tests name their rule: autofill and added hop R26; mode, save and copy "Trains and lines" in docs/track-and-service.md.
+7. The docs' paragraph on converted track (track-and-service.md, about line 2821) changes too.
+8. `write_lty1` names every type, no `_ => None`.
+
 ## 1a: one function answers
 **Done when** no code outside `net/edit.rs` asks `stops_tram`, nothing outside the list under "Stays" works tram out from stops, and no expected result changed.
 
