@@ -6,6 +6,8 @@
 
 **Call made mid-build, 12-30 15:15 (orchestrator, to t8466):** From the orchestrator: T-8466 goes before everything on the cores. Your Rust test, WASM and save runs may claim with --first, on their word. If your build is still waiting for cores, stop that waiting command and start it again with --first (and --min 2).
 
+**Call made mid-build, 12-30 15:16 (orchestrator, answering t8466's question 1):** Correction: agent_cargo.py has no --first. Ignore that part, don't restart anything, just run your commands as usual: I am claiming cores for your whole session, and your builds start inside that claim by themselves. Question: "agent_cargo.py claim hardcodes --min 2 and exposes no --first argument for test, check or wasm. Test t8314 is already queued. I recommend leaving it queued and running the standard wrapper as required unless you can prioritize rust-t8466 from outside. May I proceed that way? The Korea probe can use a priority claim."
+
 **What happens.** `trainsworld-a-realistic-united-korea-gloomilktea-day-1737.save` (in artifacts/trainworld/held-saves) stops
 the sim on load with an index out of range in `build_run`. It did so twice on 7e514953a; the WASM of 12-30 08:54 opens it.
 
