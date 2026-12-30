@@ -42,7 +42,7 @@ check(draw(street, [[0, 0, 1, 0]]).ribbon[1] === 0, "one pitch of shared rail st
 check(draw([0, 2, 20, 2]).ribbon[1] === 2, "away from rail");
 check(draw(street, [street], true).ribbon[1] === 0, "ferry");
 check(draw(street, [street], false, true).stops[1] === -lane, "local dot");
-check(draw([0, 0.5, ...street]).ribbon[3] === 0, "fold leaves the bus as it was");
+check(draw([0, 0.5, ...street]).ribbon.at(-1) === -lane, "a short approach takes the other side instead of folding");
 check(draw(street, bundle.map(r => [0, r[1], 2, r[3]])).ribbon[1] === 0, "overlap shorter than move");
 const long = [0, 0, 1000, 5e-7];
 check(draw(long, [long]).ribbon[1] === -lane, "a long straight run uses the fit's angular tolerance");
@@ -78,3 +78,47 @@ const [east, north, south] = pitches([38330, 35500, 34000]);
 check(rome.ribbon.some((x, i, r) => i % 2 === 0 && x > east + 0.5 && x === r[i + 2] && r[i + 1] >= north && r[i + 3] <= south),
   "one straight clears both trams between the rounded turns on Viale Trastevere");
 check(rome.ribbon.every((y, i, r) => i % 2 === 0 || i === 1 || y <= r[i - 2]), "no fold at a collapsed jog");
+
+// Bus 1 leaves Hong Kong's tram on a short jog before Jackson Rd.
+const tram = [157.2175370988501, 322.6329791577556, 187.04155269612792, 292.8089635604777];
+const hongKong = draw([
+  156.9430522084479, 322.7127244992452, 157.13779175736053, 322.7127244992452,
+  184.7465103847614, 295.1040058718444, 184.7465103847614, 294.70057864115495,
+  194.11061211583353, 294.70057864115495,
+], [tram]);
+check(hongKong.ribbon.some((x, i, r) => i % 2 === 0 && x < 160 && r[i + 2] > 182 &&
+  (x + r[i + 1] - tram[0] - tram[1]) / Math.SQRT2 > lane - 1e-9),
+  "Bus 1 clears the tram for the whole diagonal before Jackson Rd");
+
+// On the Rudno route the two components of a tiny fitted diagonal differ by rounding.
+const poland = (v: number) => v / 172.3190854395862;
+const rudno = draw([
+  448831.1424401646, 31041.731563228368, 448921.8888407015, 30950.985162691457,
+  448921.8888528371, 30950.985174827074, 456249.46679138864, 30950.985174827074,
+].map(poland), [
+  [444953.5108188619, 30864.825634671608, 465018.37373144564, 30864.825634671608].map(poland),
+  [445097.7746236684, 31037.14472028605, 465018.37373102794, 31037.14472028605].map(poland),
+]);
+check(Math.abs(rudno.ribbon.at(-1)! - poland(30950.985174827074)) > 1, "a tiny jog cannot disable the offset along the route");
+
+// At Kraków's eight tracks the two approaches are too short for opposite sides.
+const krakow = draw([
+  208391.4903118678, 53393.02187371741, 208146.82219056226, 53148.35375241188,
+  208146.82219056226, 50885.144492006446, 208027.31121280586, 50765.63351425004,
+].map(poland), Array.from({ length: 8 }, (_, i) => {
+  const x = poland(208616.9068023709) - i;
+  return [x, poland(50695.34926880915), x, poland(53781.20861828345)];
+}));
+check(krakow.ribbon.some((x, i, r) => i % 2 === 0 && x > poland(208616.9068023709) && x === r[i + 2] && r[i + 1] - r[i + 3] > 6),
+  "a direct join keeps the bus clear when both sides fold");
+
+// Villaverde Bajo to Costillares. The offset overtakes the short westbound approach.
+const madrid = draw([
+  165.355, 435.131, 166.666, 433.820, 166.666, 427.421, 162.498, 423.253,
+  162.498, 421.449, 161.670, 421.449, 158.776, 418.555, 158.776, 406.179,
+], [
+  [166.666, 428.387, 166.666, 463.607], [161.670, 314.593, 161.670, 500.302],
+  [161.670, 421.449, 165.293, 425.072],
+]);
+check(madrid.ribbon.every((x, i, r) => i % 2 === 1 || !i || r[i + 1] > 427 || x <= r[i - 2]),
+  "the two surviving runs meet without turning back east");
