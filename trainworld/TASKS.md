@@ -411,6 +411,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8447 [P2] {L:small-fixes} Quieter bus and cable car arrivals, monorail and maglev colors (taking, 2026-12-30, agent t8447)
   - Context: Anita 12-30, with a picture of the mode buttons: cable car sound 'like 35% as loud', bus 'like 60%'; monorail 'a little lighter', it 'feels quite similar to rubber tyred', and 'shifted down like a px'; 'maglev can be a tad redder'. Her full words in the plan.
   - Goal: Bus arrivals play at 60% and cable cars at 35% of today; monorail reads apart from rubber-tired and sits 1 px lower; maglev is a little redder
+- T-8449 [P4] {L:small-fixes} Back while a real network downloads cancels the new game
+  - Context: Found in T-8442's review by reading: in ui/NewGame.tsx go() still calls onStart when Back was clicked while the real network was downloading, so the game starts though the player left the window. Files after T-8442.
+  - Goal: Back or Close during the download leaves the player where they were, and no game starts
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
