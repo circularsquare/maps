@@ -1,4 +1,4 @@
-# Trees waiting to land (landing agent, 12-30 15:13)
+# Trees waiting to land (landing agent, 12-30 15:15)
 
 How: docs/orchestrator/landing.md. Conflicts in `changelog/next.json` settle by themselves in `agent-tree.mjs rebase`.
 
@@ -16,7 +16,7 @@ a new name for each push) or to GitHub (`tw/stackN`, at most 20 runs a New York 
 
 ## Landing now
 
-Nothing is running. Last in: t4248b, 14:46 (6a1cddf4c, T-4248 landing 1; landing 2 stays open). Master's sim/ (26fc4c0e1) passed the full Rust tests here (1,826 passed). **It crashes on opening the held Korea save**, see T-8466 below.
+Nothing is running. Last in: t8464 (39af6f79f, 15:14); before it t4248b (6a1cddf4c, T-4248 landing 1; landing 2 stays open). Master's sim/ (26fc4c0e1) passed the full Rust tests here (1,826 passed). **It crashes on opening the held Korea save**, see T-8466 below.
 World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothing touches `pipeline/*.py` outside `real*.py`, nor realauto.json, without its word.
 
 - `--fixes-master` lands one tree alone, without `--and`. Run the whole round's sim/ in the joint tree first: the later finish then makes no run of its own.
@@ -43,7 +43,6 @@ World data's big run goes on (`bigrun-2`): sim/ and app/ land freely, but nothin
 
 **App only, land when ready, they wait for nothing:**
 - **t8469** (T-8469, the settings tick goes): Opus said FIX 1, 2, both small leftovers; its Helium builder mends them since 15:11. It rewords the live item c232: check it in next.json after the landing. buildSound.test.ts also changes in t8461.
-- **t8464** (T-8464, a loop's closing row names its next stop, r-41e3c30f, no changelog item): Opus looks since 15:12.
 
 Still being built, leave alone: t4248c, t8468.
 
