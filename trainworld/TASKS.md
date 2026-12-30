@@ -84,7 +84,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The slowest click, platform 5515 on the big save, still takes about 193 G, above the two seconds. Count it again once T-8115 and T-8121 are in, which cut the same search; then decide whether a fourth landing pays.
   - Goal: These answer in under about 2 seconds, with the same answer
   - Other: notes/T-7973-plan.md with notes/T-7973-L3-check.md (its fixes go in the brief); counts: notes/T-7778.md
-- T-8021 [P3] {L:edit-speed} {waits:a free builder place; resume t8021 with scratch/orchestrator/t8021_note2.txt} Stored route price differs from its search (taking, 2026-12-29, agent t8021)
+- T-8021 [P3] {L:edit-speed} {waits:reviewed and tested, goes in with one of the next two sim rounds} Stored route price differs from its search
   - Context: Step 3 of the plan stopped it, 12-29: the difference (4.5 s, Warsaw line 5) comes from the switch a shunt is measured from. The search counts piece 658 inside the 220 m shunt, the stored route counts it separately. The wrong-way charge is not the cause. Evidence notes/T-8021.md; being planned anew.
   - Goal: The two prices agree, or the check allows a difference shown to be harmless
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
@@ -412,7 +412,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8355 [P3] {L:cleanup} {waits:T-8362 on master first} Rerouting and station data say each thing once
   - Context: Code health 12-29 (notes/code-health-2026-12-29-track.md), plan notes/T-8355-plan.md: undo and rollback become a plain apply, nine copies of apply, merge and add to the undo step become one function. The shared station struct is dropped. After T-8362.
   - Goal: Undo is a plain apply, and an edit's follow-ups go through one function
-- T-8362 [P2] {L:edit-speed} Asking a price no longer prices every station again (taking, 2026-12-29, agent t8362)
+- T-8362 [P2] {L:edit-speed} {waits:in its second Opus review} Asking a price no longer prices every station again
   - Context: From T-8333. Each price question adds up the whole network twice and prices every station anew: on the big save a station hover costs 3,297M instructions, a track hover 24M; blueprint prices took 89 s of the clock worker in Anita's recording. After T-8334.
   - Goal: Price questions use the station prices real edits charge from, equal to the bit
 - T-8365 [P3] {L:track-rework} {waits:reviewed, goes in with a later sim round} Opening check accepts old platforms that fill their piece
