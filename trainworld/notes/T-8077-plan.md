@@ -29,6 +29,12 @@ new test. Budget row: App logic.
 **Docs, strings, changelog.** docs/code-map.md "URL switches", ui-panels.md (`figuresMs`), ui-demand-views.md (`stallMs`), architecture.md
 (`awayMs`), ui-map.md (`rawdem`), demand-runtime.md (`focusWorkers`): the half sentence naming the option. No strings, no changelog.
 
+## After the check (this wins over the steps)
+- 19 options go, not 20. T-2375 is on master, so `logo` goes in the same tree: main.ts's `START_LOGO`, docs/ui-windows.md's `?logo=0` and the welcome heading. `debugStall` goes once T-8411 is on master, with its worker half; otherwise leave it and say so.
+- `startMenu.welcome` goes from en.json, context.json, the 15 translations and their sources, if nothing else reads it.
+- With `saveRoom` also go `NO_BUFFER` (saveFile.ts), `roomMade` (clockSaveOpen.ts) and gzipCore.ts's `room` callback, each only if nothing else uses it.
+- Tests by name: `npm run check --prefix trainworld/app`, `npm run test:ts --prefix trainworld/app`, one `play.mjs` run.
+
 ## Production files
 - `trainworld/app/src/game/playerAway.ts#*`, `trainworld/app/src/game/figuresStopped.ts#*`, `trainworld/app/src/game/loading.ts#STALL_MS`
 - `trainworld/app/src/workers/demandClientCores.ts#MEM_FREE`, `trainworld/app/src/workers/demandAside.ts#*`
@@ -38,3 +44,4 @@ new test. Budget row: App logic.
 - `trainworld/app/src/ui/StartMenu.tsx#*`, `trainworld/app/src/map/strokeSlots.ts#*`, `trainworld/app/src/map/trainSlots.ts#*`
 - `trainworld/app/src/map/rendererTrains.ts#*`, `trainworld/app/src/map/rendererSelect.ts#*`, `trainworld/app/src/map/demFlat.ts#*`
 - `trainworld/app/src/map/regionsJson.ts#realExtraBase`, `trainworld/app/src/map/basemap.ts#*`
+- `trainworld/app/src/main.ts#START_LOGO`, `trainworld/app/src/map/renderer.ts#reachTest`, `trainworld/app/src/workers/gzipCore.ts#room`, `trainworld/app/src/workers/demandClientMemory.ts#debugStall`
