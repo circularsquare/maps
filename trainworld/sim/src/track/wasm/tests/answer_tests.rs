@@ -2019,6 +2019,30 @@ fn t7227_branch_construct_keeps_auto_joins() {
     assert_eq!(slot_bp, slot_tw, "Layout B: blueprint construct must match split twin");
     assert_eq!([setup_b(false, false, false).3, setup_b(true, false, false).3], [Some(1); 2], "Layout B, no track picked");
     assert_eq!([setup_b(false, true, true).3, setup_b(false, false, true).3], [Some(1), Some(0)], "Layout B, drawn to the junction: picked, not picked");
+
+    // A single laid as a merge onto the track that carries on past the double, from the double's other rail, which runs the
+    // other way: drawn from that rail or to it, it joins there.
+    for to in [false, true] {
+        let mut c = api();
+        assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+        let (host, j) = (c.route_pieces[0], node_near(&c, 1000.0, 0.0));
+        // eastbound trains keep to slot 1
+        let (loose, len) = (usize::from(to), c.w.net.edge_len[host as usize]);
+        let on = c.w.net.rail(host, c.w.net.edge_recs[host as usize].recs()[1 - loose].key).point(len);
+        c.set_route_join(&[on[0], on[1], f64::NAN, f64::NAN]);
+        assert_eq!(c.add_route(&ends(at_node(&c, j), free(3000.0, on[1])), &[], 1, false), 0, "{}", c.issues());
+        c.set_route_join(&[]);
+        let onto = [2.0, c.route_pieces[0] as f64, 1200.0, on[1], 0.0];
+        let (none, pick) = ([-1.0, 0.0, 0.0], [host as f64, loose as f64, len]);
+        let (s_ends, picks) = if to { ([onto, at_node(&c, j)], [none, pick]) } else { ([at_node(&c, j), onto], [pick, none]) };
+        c.set_route_ways(&[1]);
+        c.set_route_pick(&picks.concat());
+        assert_eq!(c.add_route(&s_ends.concat(), &[], 1, false), 0, "to {to}: {}", c.issues());
+        let merge = c.route_pieces[0];
+        assert!(c.w.net.host_run(merge).is_some_and(|r| r.tail), "to {to}: laid as a merge");
+        let joined = c.w.net.linked_ends(merge << 1 | u32::from(to), 0);
+        assert!(joined.iter().any(|&(o, sl)| o >> 1 == host && sl == loose) && joined.iter().all(|&(o, sl)| o >> 1 != host || sl == loose), "to {to}: on the picked rail: {joined:?}");
+    }
 }
 
 #[test]
