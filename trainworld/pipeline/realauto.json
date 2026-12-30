@@ -23,7 +23,7 @@
     "mel": {"FKN": [10, 6, 3], "BEG": [6, 2, 1]}
   },
   "cities": [
-    {"id": "tw", "name": "Taiwan", "country": "TW", "start": "tai", "left": true},
+    {"id": "tw", "name": "Taiwan", "country": "TW", "start": "tai", "left": true, "ship": true},
     {"id": "sha", "name": "Shanghai", "riders_m": 3774, "ship": true},
     {"id": "bei", "name": "Beijing", "riders_m": 3621, "ship": true},
     {"id": "gua", "name": "Guangzhou", "riders_m": 3255, "ship": true},
@@ -58,6 +58,26 @@
     {"id": "fuk", "name": "Fukuoka", "ship": true, "left": true},
     {"id": "spk", "name": "Sapporo", "ship": true, "left": true},
     {"id": "hij", "name": "Hiroshima", "ship": true, "left": true},
-    {"id": "mel", "name": "Melbourne", "ship": true, "left": true}
+    {"id": "mel", "name": "Melbourne", "ship": true, "left": true},
+    {"id": "kun", "name": "Kunming", "ship": true},
+    {"id": "kao", "name": "Kaohsiung", "ship": true},
+    {"id": "nin", "name": "Ningbo", "ship": true},
+    {"id": "kua", "name": "Kuala Lumpur", "ship": true},
+    {"id": "dua", "name": "Dubai", "ship": true},
+    {"id": "riy", "name": "Riyadh", "ship": true},
+    {"id": "tas", "name": "Tashkent", "ship": true},
+    {"id": "bar", "name": "Barcelona", "ship": true},
+    {"id": "wdc", "name": "Washington, DC", "ship": true},
+    {"id": "mon", "name": "Montreal", "ship": true},
+    {"id": "cic", "name": "Chicago", "ship": true},
+    {"id": "bus", "name": "Busan", "ship": true},
+    {"id": "mum", "name": "Mumbai", "ship": true},
+    {"id": "ben", "name": "Bengaluru", "ship": true},
+    {"id": "rom", "name": "Rome", "ship": true},
+    {"id": "lis", "name": "Lisbon", "ship": true},
+    {"id": "sto", "name": "Stockholm", "ship": true},
+    {"id": "bru", "name": "Brussels", "ship": true},
+    {"id": "rio", "name": "Rio de Janeiro", "ship": true},
+    {"id": "bue", "name": "Buenos Aires", "ship": true}
   ]
 }
