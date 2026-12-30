@@ -1261,7 +1261,6 @@
   "issues.internal": "Die Änderung ist fehlgeschlagen und wurde rückgängig gemacht.",
   "issues.levelRange": "Ebenen reichen von −30 bis +30.",
   "issues.linePath": "Kein Gleis verbindet diese Stationen in dieser Reihenfolge.",
-  "issues.lineSchedule": "Züge pro Stunde dürfen nicht negativ sein.",
   "issues.lineStops": "Eine Linie braucht mindestens zwei verschiedene Stationen.",
   "issues.maglevJoin": "Magnetschwebebahn-Gleise können nur mit anderen Magnetschwebebahn-Gleisen verbunden werden.",
   "issues.moneyBuild": "Nicht genug Geld zum Bauen. Das kostet {cost}.",

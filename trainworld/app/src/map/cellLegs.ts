@@ -2,7 +2,7 @@ import { effect, untracked } from "@preact/signals";
 import { activeCity, getWorldFrame, viewedZone, zonesTouching, type CityId } from "../game/cities";
 import { CityBubbles, type BubbleAsk } from "../game/cityBubbles";
 import { cityCells, demandAskTurn, demandView, legsKey } from "../game/demand";
-import { EARTH_R } from "../game/frame";
+import { EARTH_R, worldStep } from "../game/frame";
 import { isActive } from "../game/inactiveCities";
 import { zoneFailures } from "../game/loading";
 import { zoneShown } from "../game/realms";
@@ -97,7 +97,7 @@ export function near(lng: number, lat: number, r: number) {
   const [x, y] = f.fromLonLat(lng, lat);
   const dLat = (r / EARTH_R) * (180 / Math.PI), dLng = dLat / Math.cos((lat * Math.PI) / 180);
   const [ex] = f.fromLonLat(lng + dLng, lat), [, ny] = f.fromLonLat(lng, lat + dLat);
-  const rx = Math.abs(ex - x), ry = Math.abs(ny - y);
+  const rx = Math.abs(worldStep(ex - x)), ry = Math.abs(ny - y);
   let legs = 0, coming = false, touched = false, counted = false;
   for (const { id } of zonesTouching(lng - dLng, lat - dLat, lng + dLng, lat + dLat)) {
     if (!eligible(id)) continue;
@@ -111,7 +111,7 @@ export function near(lng: number, lat: number, r: number) {
     }
     counted = true;
     for (let i = 0; i < cells.legs.length; i++) {
-      const dx = (cells.xy[i * 2] - x) / rx, dy = (cells.xy[i * 2 + 1] - y) / ry;
+      const dx = worldStep(cells.xy[i * 2] - x) / rx, dy = (cells.xy[i * 2 + 1] - y) / ry;
       if (dx * dx + dy * dy <= 1) legs += cells.legs[i];
     }
   }

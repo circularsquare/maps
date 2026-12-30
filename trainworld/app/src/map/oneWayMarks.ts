@@ -6,7 +6,7 @@
 // stop or station. Both are drawn in the passes the stroke cache keeps (renderer.ts), so a frame
 // that redraws nothing draws none of them.
 
-import { F_BLUEPRINT, F_OFF, strokeSpan, type LineStrokes, type Strokes } from "./networkTypes";
+import { type LineStrokes, type Strokes } from "./networkTypes";
 import { type Pts, anchor, kAtY, WORLD_ANCHOR } from "./geo";
 import { BAND_SHARE, BAND_WIDTH_GLSL, placeRefs } from "./bandConstants";
 import { PLACE_GLSL } from "./linePlace";
@@ -331,77 +331,6 @@ export function rankGroup(out: number[], offsets: readonly number[], scales: rea
 
 const trackBand = (bpCode: number) => -(bpCode + 1);
 
-/** One-way single track's chevrons (T-3094, T-5264): one edge's strokes (e.g. placement ghost), which run a to b;
- * `way` 2 points them the other way. Always emits at least 1 chevron. */
-export function oneWayTrackChevrons(s: Strokes, way: 1 | 2, stops: readonly (readonly [number, number])[], out: number[]) {
-  if (!s.count) return;
-  const before = out.length;
-  const k = kAtY(s.seg[1]), step = CHEVRON_STEP_M * k, sign = way === 2 ? -1 : 1;
-  for (let i = 0; i < s.count; i++) {
-    const x0 = s.seg[i * 4], y0 = s.seg[i * 4 + 1], dx = s.seg[i * 4 + 2] - x0, dy = s.seg[i * 4 + 3] - y0;
-    const len = Math.hypot(dx, dy), d0 = s.dist[i];
-    if (!(len > 0)) continue;
-    for (let m = Math.ceil(d0 / step - 0.5); (m + 0.5) * step < d0 + len; m++) {
-      const t = ((m + 0.5) * step - d0) / len;
-      if (t < 0) continue;
-      const x = x0 + t * dx, y = y0 + t * dy;
-      let near = Infinity;
-      for (const p of stops) near = Math.min(near, Math.hypot(p[0] - x, p[1] - y));
-      const ux = sign * dx / len, uy = sign * dy / len;
-      out.push(x, y, ux, uy, 1e9, 1e9, 0, trackBand(1), -1, near < Infinity ? near / k : 1e9, 0, chevronLook(way, false), 0, 0);
-    }
-  }
-  if (out.length === before) {
-    const L = edgeLength({ a: 0, b: 0, way, strokes: s });
-    if (L > 0) edgeMarkAt({ a: 0, b: 0, way, strokes: s }, 0.5 * L, stopGrid(stops), out, true);
-  }
-  assignPeerClearance(out, before);
-}
-
-/** One edge of the network, for `oneWayTrackRuns`: its end nodes, `way` 1 running a to b, 2 b to a, 3 two-way. */
-export interface OneWayEdge { a: number; b: number; way: 1 | 2 | 3; strokes: Pick<Strokes, "seg" | "dist" | "count" | "flags" | "edge"> }
-
-/** One-way track's chevrons (T-3607, T-5264) for `aheadChevrons`: at least 1 per edge, non-overlapping. */
-export function oneWayTrackRuns(edges: readonly OneWayEdge[], stopList: readonly (readonly [number, number])[], out: number[]) {
-  const stops = stopGrid(stopList);
-  const before = out.length;
-  for (const e of edges) {
-    const L = edgeLength(e);
-    if (!L) continue;
-    const k = kAtY(e.strokes.seg[1]), Lm = L / k;
-    const count = Math.max(1, Math.floor(Lm / CHEVRON_STEP_M));
-    for (let i = 0; i < count; i++) {
-      edgeMarkAt(e, ((i + 0.5) / count) * L, stops, out);
-    }
-  }
-  assignPeerClearance(out, before);
-}
-
-function edgeLength(e: OneWayEdge): number {
-  return strokeSpan(e.strokes);
-}
-
-/** One mark `travel` local units along an edge in its running direction. */
-function edgeMarkAt(e: OneWayEdge, travel: number, stops: StopGrid, out: number[], ghost = false) {
-  const s = e.strokes, n = s.count, k = kAtY(s.seg[1]), sign = e.way === 2 ? -1 : 1;
-  const L = edgeLength(e), q = e.way === 2 ? L - travel : travel;
-  let lo = 0;
-  for (let j = 0; j < n; j++) {
-    const l = Math.hypot(s.seg[j * 4 + 2] - s.seg[j * 4], s.seg[j * 4 + 3] - s.seg[j * 4 + 1]);
-    if (s.dist[j] <= q && q <= s.dist[j] + l) { lo = j; break; }
-    if (s.dist[j] <= q && s.dist[j] >= s.dist[lo]) lo = j;
-  }
-  const x0 = s.seg[lo * 4], y0 = s.seg[lo * 4 + 1], dx = s.seg[lo * 4 + 2] - x0, dy = s.seg[lo * 4 + 3] - y0, len = Math.hypot(dx, dy);
-  if (!(len > 0)) return;
-  const t = Math.min(1, Math.max(0, (q - s.dist[lo]) / len));
-  const x = x0 + t * dx, y = y0 + t * dy;
-  const near = stops.nearest(x, y);
-  const ux = sign * dx / len, uy = sign * dy / len;
-  const flags = s.flags[lo];
-  const bpCode = ghost ? 1 : !(flags & F_BLUEPRINT) ? 0 : flags & F_OFF ? 2 : 1;
-  out.push(x, y, ux, uy, 1e9, 1e9, 0, trackBand(bpCode), ghost ? -1 : s.edge[lo], near / k, 0, chevronLook(e.way, !ghost), 0, 0);
-}
-
 const VS = `#version 300 es
 precision highp float;
 ${PROJECT_GLSL}
@@ -723,9 +652,4 @@ export function stopGridFlat(xy: readonly number[]): StopGrid {
       return found ? Math.sqrt(near2) : 1e9;
     },
   };
-}
-function stopGrid(stops: readonly (readonly [number, number])[]): StopGrid {
-  const xy: number[] = new Array(stops.length * 2);
-  for (let i = 0; i < stops.length; i++) { xy[i * 2] = stops[i][0]; xy[i * 2 + 1] = stops[i][1]; }
-  return stopGridFlat(xy);
 }

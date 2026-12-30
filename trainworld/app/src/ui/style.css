@@ -272,7 +272,7 @@ svg.mode { container: mode / inline-size; }
 .dep-sep { color: var(--muted); }
 .dep-mode { display: inline-flex; align-items: center; gap: 3px; }
 .stt-mode-btn svg, .dep-mode svg { width: 13px; height: 13px; flex: none; }
-.saves-head.sp-title h2 { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; }
+.saves-head.sp-title h2 { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
 .sp-title .sp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-title .sp-word { color: var(--muted); font-weight: 400; font-size: 14px; }
 .sp-title .sp-mode { margin-left: 14px; }
@@ -280,6 +280,10 @@ svg.mode { container: mode / inline-size; }
 .sp-title .cp-switch svg { width: 16px; height: 16px; flex: none; }
 .sp-title .sp-close { margin-left: auto; }
 .sp-title .cp-switch + .sp-close { margin-left: 8px; }
+.sp-title { position: sticky; top: 0; z-index: 5; background: var(--bg); }
+.window-notice { flex: 1 0 20%; min-width: 0; contain: inline-size; text-align: center; }
+.window-notice p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.window-notice .bad { color: var(--bad); }
 
 /* T-3456, T-5144, T-5281: Line crowding and upgrades panel (CrowdingPanel.tsx) */
 .saves-panel.crowd-panel { width: fit-content; max-width: min(1320px, calc(var(--win-w) - 40px)); }
@@ -377,6 +381,9 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 .sp-row.now { background: var(--tint); }
 .sp-row.now .sp-hour { background: color-mix(in srgb, var(--accent) 22%, var(--bg)); }
 @media (max-width: 720px) {
+  .sp-title { position: static; }
+  .window-notice { position: absolute; inset-inline: 0; bottom: 0; z-index: 5; pointer-events: none; }
+  .window-notice p { white-space: normal; overflow-wrap: anywhere; padding: 6px 10px; background: var(--bg); border-top: 1px solid var(--rule); }
   .sp-body { flex-direction: column; gap: 8px; }
   .sp-left, .sp-left.sp-nudge { flex: none; width: 100%; }
   .sp-right { width: 100%; }

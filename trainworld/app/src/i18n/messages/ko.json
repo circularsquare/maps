@@ -1261,7 +1261,6 @@
   "issues.internal": "그 편집은 실패해서 되돌렸어요.",
   "issues.levelRange": "레벨은 −30부터 +30까지예요.",
   "issues.linePath": "이 순서로 이 역들을 잇는 선로가 없어요.",
-  "issues.lineSchedule": "시간당 열차 수는 음수일 수 없어요.",
   "issues.lineStops": "노선에는 서로 다른 역이 2개 이상 필요해요.",
   "issues.maglevJoin": "자기부상열차 선로는 다른 자기부상열차 선로와만 이을 수 있어요.",
   "issues.moneyBuild": "건설할 자금이 부족해요. 비용 {cost}.",

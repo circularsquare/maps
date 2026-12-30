@@ -583,12 +583,23 @@ class ClashAndTickTest(unittest.TestCase):
         told = set()
         with mock.patch.object(watch, "overlap", return_value=found):
             got = watch.clash_lines(told)
-        self.assertEqual(len(got), 3)
-        self.assertTrue(any("clash: tools/x.py changed by t1 and t2" in t and tids == ["T-1", "T-2", "T-3"] for t, tids in got))
-        self.assertTrue(any("clash: tools/y.py changed by unknown and main" in t and tids == [] for t, tids in got))
-        self.assertTrue(any("clash: sim/src/track/wasm/lines.rs (order_gap, order_fault) changed by t1 and t2" in t
+        self.assertEqual(len(got), 2)
+        self.assertTrue(any("clash: main and unknown changed 1 file in common (tools/y.py)" in t and tids == [] for t, tids in got))
+        self.assertTrue(any("clash: t1 and t2 changed 2 files in common (sim/src/track/wasm/lines.rs (order_gap, order_fault), tools/x.py)" in t
                             and tids == ["T-1", "T-2", "T-3"] for t, tids in got))
         with mock.patch.object(watch, "overlap", return_value=found):
+            self.assertEqual(watch.clash_lines(told), [])
+
+    def test_clash_pair_only_repeats_for_new_files(self):
+        found = [{"file": f"trainworld/{n}.py", "owners": ["b", "a"]} for n in "edcba"]
+        told = set()
+        with mock.patch.object(watch, "overlap", return_value=found), mock.patch.object(watch, "tree_tasks", return_value={}):
+            (line, _), = watch.clash_lines(told)
+            self.assertIn("a and b changed 5 files in common (a.py, b.py, c.py)", line)
+            found.pop(0)
+            self.assertEqual(watch.clash_lines(told), [])
+            found.append({"file": "trainworld/z.py", "owners": ["a", "b"]})
+            self.assertEqual(len(watch.clash_lines(told)), 1)
             self.assertEqual(watch.clash_lines(told), [])
 
     def test_tick_routes_by_owner_skips_undue_looks_and_writes_state(self):

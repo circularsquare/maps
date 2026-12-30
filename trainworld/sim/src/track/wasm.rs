@@ -626,6 +626,7 @@ fn issue_kind(net: &Network, i: &Issue) -> String {
             GeomIssue::RampTooShort(_, m) => format!("Geom:RampTooShort:{m}"),
             GeomIssue::LevelRange(_) => "Geom:LevelRange".into(),
         },
+        Issue::DailyTaken { sec, .. } => format!("DailyTaken:{sec}"),
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
         Issue::Crossing { overlap: false, .. } => "Crossing".into(),
         Issue::SplitPoint { what, .. } => format!("SplitPoint:{what:?}"),

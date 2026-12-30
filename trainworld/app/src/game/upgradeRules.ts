@@ -131,6 +131,14 @@ export function upgradeCellState(s: StationInput, bit: number, ctx: UpgradeEligi
   return "ineligible";
 }
 
+export function complexUpgradeStations(stations: StationInput[], bit: number): StationInput[] {
+  // Housing disables the waiting room for the complex as a whole.
+  return stations.filter((s) => {
+    const state = upgradeCellState(s, bit, { oneTrack: false, housed: false, passingBarred: false });
+    return state !== "ineligible" && state !== "brtBuiltIn";
+  });
+}
+
 /** Split stations into bulk `toBuild` and `toRemove` lists for one upgrade row.
  *  Passing tracks are real track (never bulk-removed via `set_station_upgrade`) and wait for `passCosts` to load before bulk-building. */
 export function upgradeBulkLists(

@@ -34,7 +34,7 @@ import { speedColour, profitColour, rgb, rgbf, levelColour } from "../game/palet
 import type { ShadeColours } from "../game/shadeTable";
 import type { TrackPaint } from "./rendererParts";
 import type { LineInput, LineStats, WorldView } from "../game/types";
-import { anchor, kAtY, pxPerUnitAt, toLocal, type Anchor } from "./geo";
+import { anchor, kAtY, pxPerUnitAt, runToLocal, toLocal, type Anchor } from "./geo";
 import { compile, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import type { Overlay } from "./overlay";
 import { SPEED_LEVEL, speedAt } from "./networkEval";
@@ -749,8 +749,9 @@ export class BusLayer {
         info.set([l.id, flags, col, from], at * 4);
         cum[at++] = from;
       };
+      const route = runToLocal(l.route, a);
       for (let i = 0; i + 1 < l.route.length; i += 2) {
-        const [x, y] = toLocal(l.route[i], l.route[i + 1], a);
+        const x = route[i], y = route[i + 1];
         sumY += y;
         if (i > 0) {
           segment(px, py, x, y, run);
@@ -768,8 +769,7 @@ export class BusLayer {
       }
       range.set(l.id, [first, at - first]);
       for (let i = 0; !muted && i + 3 < l.spurs.length; i += 4) {
-        const [x0, y0] = toLocal(l.spurs[i], l.spurs[i + 1], a), [x1, y1] = toLocal(l.spurs[i + 2], l.spurs[i + 3], a);
-        seg.set([x0, y0, x1, y1], at * 4);
+        seg.set(runToLocal(l.spurs, a, i, 2), at * 4);
         info.set([l.id, (flags & ~FLAG_FERRY) | FLAG_SPUR, col, 0], at * 4);
         at++;
       }
@@ -796,8 +796,7 @@ export class BusLayer {
     const pickCount = at;
     for (const l of this.lines) {
       for (let i = 0; l.id !== this.muted && i + 3 < l.transfers.length; i += 4) {
-        const [x0, y0] = toLocal(l.transfers[i], l.transfers[i + 1], a), [x1, y1] = toLocal(l.transfers[i + 2], l.transfers[i + 3], a);
-        seg.set([x0, y0, x1, y1], at * 4);
+        seg.set(runToLocal(l.transfers, a, i, 2), at * 4);
         info.set([l.id, FLAG_TRANSFER, -1, 0], at * 4);
         at++;
       }
@@ -806,8 +805,7 @@ export class BusLayer {
     const linkStops: number[] = [];
     for (const k of this.linkSrc) {
       if (k.lines.includes(this.muted)) continue;
-      const [x0, y0] = toLocal(k.at[0], k.at[1], a), [x1, y1] = toLocal(k.at[2], k.at[3], a);
-      seg.set([x0, y0, x1, y1], at * 4);
+      seg.set(runToLocal(k.at, a), at * 4);
       info.set([-5, FLAG_TRANSFER | (k.bp ? FLAG_BLUEPRINT : 0), linkStops.length / 2, 0], at * 4);
       linkStops.push(k.stops[0], k.stops[1]);
       at++;
@@ -820,8 +818,9 @@ export class BusLayer {
       for (let k = 0; k + 1 < v.length; k += 2 + 2 * v[k + 1]) {
         const kind = v[k], n = v[k + 1], flags = FLAG_LANE | (l.faded ? FLAG_FADED : 0) | (kind < 2 ? FLAG_BLUEPRINT : 0) | (kind === 1 ? FLAG_LANE_FREE : 0);
         let px = 0, py = 0, run = 0;
+        const lane = runToLocal(v, a, k + 2, n);
         for (let i = 0; i < n; i++) {
-          const [x, y] = toLocal(v[k + 2 + 2 * i], v[k + 3 + 2 * i], a);
+          const x = lane[2 * i], y = lane[2 * i + 1];
           if (i > 0) {
             seg.set([px, py, x, y], at * 4);
             info.set([l.id, flags, col, run], at * 4);

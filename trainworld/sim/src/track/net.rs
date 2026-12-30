@@ -1075,6 +1075,9 @@ pub enum Issue {
     /// tracks (shared, so the others would lose them).
     OneTrackJoined { node: u32 },
     LineSchedule { line: u32 },
+    DailyTaken { line: u32, sec: u32 },
+    DailyFull { line: u32 },
+    DailyGone { line: u32 },
     /// A split point too near a node or outside the edge.
     SplitPoint { edge: u32, what: Placing },
     PointOnCrossover { edge: u32 },
@@ -1200,6 +1203,7 @@ impl Issue {
             NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line }
             | LinePath { line } | TramTrack { line } | NoTrackStop { line, .. } | NoWayBack { line } | NoLapBack { line }
             | OneWayReach { line } | PlatformTwice { line } | OneTrackStop { line, .. } | TurnsBackHere { line } | LineSchedule { line }
+            | DailyTaken { line, .. } | DailyFull { line } | DailyGone { line }
             | NeedCrossovers { line } | NoRoomForCrossovers { line, .. } => Target::Line(line),
             BridgeNoRoom | BridgeNoRoomStation | BridgeNoRoomJunction | BridgeNoRoomBuilt | NoSuchKeep { .. }
             | OutsideWorld { .. } | NothingToConstruct | BuildingCorners | BuildingEdgesCross | BuildingTooWide

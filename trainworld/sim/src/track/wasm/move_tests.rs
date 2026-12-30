@@ -88,6 +88,8 @@ fn a_moved_train_reads_its_move_and_a_step_past_its_end_says_why() {
     assert_eq!(a.move_train(c, 0, t[4] + 77.0, 60.0), 1);
     assert_eq!(a.move_refusal(c, 0, t[4] + 77.0, 60.0), "TrainMove:NoTrain:0::");
     assert_eq!(a.move_train(c, 0, t[4], 0.0), 0, "no step");
+
+    exact_refusals_name_the_problem_and_an_unchanged_time_is_a_noop();
 }
 
 /// The express timed behind a local moved by the player reads as moved with it, by the same seconds.
@@ -135,6 +137,8 @@ fn a_train_that_ran_moved_reads_the_move_it_ran() {
     let me = all.iter().find(|r| r[4] == t[4] && run_of(&a, r) == 0).unwrap();
     assert!(me[5] == 60.0 && me[6] == 1.0 && me[9] == 0.0, "{me:?}");
     assert!(all.iter().filter(|r| r[4] >= now).all(|r| r[5] == 0.0 && r[6] == 0.0), "the trains after it run unmoved");
+
+    exact_past_edits_show_the_stored_day();
 }
 
 /// T-4558: auto-space is a flag per line, one undoable edit, that a line's own removal clears.
@@ -192,6 +196,8 @@ fn moved_trains_reset_in_one_edit_and_a_weekend_move_is_the_weekends_only() {
     assert!(me[5] == 60.0 && me[6] == 1.0, "{me:?}");
     assert_eq!(bits(&rows(&a, c, t0, t1)), bits(&base), "the weekdays are as they were");
     assert_eq!(a.line_move_count(c), 1);
+
+    exact_friday_move_stays_on_friday_after_midnight();
 }
 
 /// T-4915: a train moved by the 90 s gap names the other line and its departure time at the shared stop in `line_trips`.
@@ -276,4 +282,101 @@ fn close_refusal_names_partner_line_only_for_other_line() {
     let why2 = a2.move_refusal(h as u32, 0, t2[4], 60.0);
     let f2: Vec<&str> = why2.split(':').collect();
     assert!(f2.len() == 5 && f2[0] == "TrainMove" && f2[1] == "Close" && f2[3].is_empty(), "{why2}");
+}
+
+// docs/track-and-service.md "Exact daily trains", docs/ui-windows.md "Schedule panel".
+fn exact_past_edits_show_the_stored_day() {
+    const NOW: u32 = 12 * 3600 + 19 * 60;
+    const PAST: u32 = NOW - 3600;
+    for weekend in [false, true] {
+        let (w, _, c) = crate::track::hours_tests::corridor(3);
+        let (mut a, l) = (api_on(w), c as u32);
+        assert_eq!(a.set_line_daily_count(l, 2, false), 0);
+        if weekend {
+            assert_eq!(a.set_daily_weekend_same(l, false), 0);
+        }
+        let lat = a.w.svc.lattice(&a.w.net, c).unwrap();
+        let day = (2..14).map(|d| d as f64 * DAY - lat.shift)
+            .find(|&start| (lat.row_at(start) == crate::track::params::WEEKEND) == weekend).unwrap();
+        let now = day + NOW as f64;
+        assert_eq!(a.add_daily_train(l, 0, PAST, weekend), 0);
+        assert_eq!(a.add_daily_train(l, 0, NOW - 30, weekend), 0);
+        a.set_now(now);
+        let check = |a: &TrackApi| {
+            let deps = a.line_daily_deps(l, weekend);
+            let trips = rows(a, l, day, day + DAY);
+            let mut i = 3;
+            for run in 0..2 {
+                let n = deps[i] as usize;
+                let shown: Vec<_> = trips.iter().filter(|t| run_of(a, t) == run && t[1] >= day).map(|t| t[1] - day).collect();
+                assert_eq!(shown, deps[i + 1..i + 1 + n]);
+                let node = a.w.svc.lines[c].stop_node(run as usize, 0).unwrap();
+                let board: Vec<_> = a.station_departures(l, node, day, day + DAY).chunks_exact(3)
+                    .filter(|d| d[0] == run as f64 && d[1] == 0.0).map(|d| d[2] - day).collect();
+                assert_eq!(board, shown);
+                i += n + 1;
+            }
+        };
+        check(&a);
+        for sec in [PAST, PAST + 60] {
+            assert_eq!(a.move_train(l, 0, day + sec as f64, 60.0), 0);
+            check(&a);
+        }
+        assert_eq!(a.remove_daily_train(l, 0, PAST + 120, weekend), 0);
+        check(&a);
+        assert_eq!(a.add_daily_train(l, 0, PAST, weekend), 0);
+        check(&a);
+        assert_eq!(a.move_daily_train(l, 0, PAST, PAST + 15, weekend), 0);
+        check(&a);
+        assert_eq!(a.remove_daily_train(l, 0, PAST + 15, weekend), 0);
+        check(&a);
+
+        assert_eq!(a.add_daily_train(l, 0, PAST, weekend), 0);
+        assert_eq!(a.move_train(l, 0, day + PAST as f64, 60.0), 0);
+        assert_eq!(a.remove_daily_train(l, 0, PAST + 60, weekend), 0);
+        check(&a);
+
+        let running = |a: &TrackApi| a.w.svc.trips(&a.w.net, now, now + 1.0).into_iter()
+            .find(|t| t.line == l && t.run == 0 && t.draw == now - 30.0).unwrap();
+        let was = running(&a);
+        assert_eq!(a.move_train(l, 0, now - 30.0, 60.0), 0);
+        check(&a);
+        assert_eq!(running(&a), was);
+    }
+}
+
+// docs/track-and-service.md "Exact daily trains", docs/ui-windows.md "Schedule panel".
+fn exact_refusals_name_the_problem_and_an_unchanged_time_is_a_noop() {
+    let (w, _, c) = crate::track::hours_tests::corridor(3);
+    let (mut a, l) = (api_on(w), c as u32);
+    let dep = 8 * 3600;
+    assert_eq!(a.set_line_daily_count(l, 2, false), 0);
+    assert_eq!(a.move_daily_train(l, 0, dep, dep, false), 0);
+    assert!(a.last_noop());
+    assert_ne!(a.remove_daily_train(l, 0, dep + 1, false), 0);
+    assert_eq!(a.issue_kinds(), "DailyGone");
+    assert_ne!(a.move_daily_train(l, 0, 17 * 3600, dep, false), 0);
+    assert_eq!(a.issue_kinds(), "DailyTaken:28800");
+    assert_eq!(a.set_line_daily_count(l, crate::track::daily::MAX_DAILY_DEPS as u32, false), 0);
+    assert_ne!(a.add_daily_train(l, 0, dep, false), 0);
+    assert_eq!(a.issue_kinds(), "DailyFull");
+    assert_ne!(a.step_line_daily_count(l, 1, false), 0);
+    assert_eq!(a.issue_kinds(), "DailyFull");
+}
+
+// docs/track-and-service.md "Exact daily trains", docs/ui-windows.md "Schedule panel".
+fn exact_friday_move_stays_on_friday_after_midnight() {
+    let (w, _, c) = crate::track::hours_tests::corridor(3);
+    let (mut a, l) = (api_on(w), c as u32);
+    assert_eq!(a.set_line_daily_count(l, 2, false), 0);
+    assert_eq!(a.set_daily_weekend_same(l, false), 0);
+    assert_eq!(a.add_daily_train(l, 0, 0, true), 0);
+    assert_eq!(a.add_daily_train(l, 0, 86340, false), 0);
+    let friday = 5.0 * DAY - a.w.svc.lines[c].shift;
+    let weekend = a.line_daily_deps(l, true);
+    assert_eq!(a.move_train(l, 0, friday + 86340.0, 60.0), 0);
+    assert_eq!(a.line_daily_deps(l, false)[4], 0.0);
+    assert_eq!(a.move_train(l, 0, friday, 60.0), 0);
+    assert_eq!(a.line_daily_deps(l, false)[4], 60.0);
+    assert_eq!(&a.line_daily_deps(l, true)[3..], &weekend[3..]);
 }

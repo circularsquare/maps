@@ -1,4 +1,11 @@
 # T-8461: Exact has a train count for each way
+
+**Call made mid-build, 12-30 14:12 (orchestrator, to t8461):** Good. The Opus review runs now, beside you; meanwhile finish what doesn't need it: WASM (agent_cargo.py wasm, --min 2), typecheck, the filters the plan names, and one game run on Anita's Shenzhen copy (Line 1, 243 and 245): the panel at desktop and at phone width into artifacts/trainworld/review/t8461-desktop.png and t8461-phone.png; press + on one way and see that only that number and its departures change, then - brings the old state back; switch another line from Simple to Exact and read both numbers. The full Rust suite stays the landing's. The sideSwitch.ask mismatch is master's, leave it. Changelog text: shorter and lower case, two items: 'in Exact, you can set the number of trains for each direction separately' and 'switching to Exact starts with the same number of trains each way'. Commit nothing; the review's points, if any, come in a later note. The orchestrator session may change meanwhile.
+
+**Call made mid-build, 12-30 14:14 (orchestrator, to t8461):** The Opus review (notes/T-8461-review.md, main checkout) passes everything but one fault, in daily.rs:158-161: each way's history restores the whole day's even flag, so 0 in both boxes, + on A, + on B, - on A leaves the day marked as not evenly spaced, and typing 10 then spaces trains unevenly. Fix: steps keeps only the list (Vec<u32>); a minus leaves even alone; a + turns even on only when every way is empty (spaces() covers an empty day). This replaces the plan's line about (bool, Vec<u32>). Approved change of an expected result: t7587's 'empty' case compares the departures, no longer the flag; say old and new in the report. Add that press order as a case and let step_both undo in either order. One rebuild after it, then the pictures.
+
+**Call made mid-build, 12-30 14:16 (orchestrator, answering t8461's question 1):** Yes: agent_cargo.py wasm without --min. The Shenzhen copy is C:/Users/anita/Downloads/trainsworld-hong-kong-day-18.save, the one T-8454 and T-8458 used: read it, never write it. Yes: page.screenshot for exactly those two paths in artifacts/trainworld/review. Question: "agent_cargo.py wasm --min 2 returned unknown wasm option: --min. May I use agent_cargo.py wasm as listed in the landing commands after the review fix? Which exact path is the Shenzhen copy (Downloads/trainsworld-hong-kong-day-18.save?), and may I use play.mjs page.screenshot for the two requested review paths outside scratch?"
+
 Written 2026-12-30, by reading tree t8454 and running master's sim in Node. No builds, no game opened. Line numbers are t8454's. Lands after T-8454 and T-8458 (all three change `SchedulePanel.tsx`).
 Hers, 13:08: "ok we can just have two boxes, one each way. probably ismpler." And yes to equal counts when a line switches.
 
@@ -44,7 +51,7 @@ No new strings. Reused: "Daily trams", "to {station}", "via {station}", "5 trams
 - `trainworld/sim/src/track/daily.rs`
 - `trainworld/sim/src/track/wasm/schedule.rs`
 - `trainworld/app/src/workers/clockEdits.ts`
-- `trainworld/app/src/workers/protocolEdits.ts`
+- `trainworld/app/src/workers/protocolEdits.ts#EditOp`
 - `trainworld/app/src/ui/inspector/SchedulePanel.tsx`
 - `trainworld/app/src/ui/inspector/schedule.tsx`
 - `trainworld/app/src/ui/style.css`

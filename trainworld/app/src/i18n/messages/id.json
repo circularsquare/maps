@@ -1261,7 +1261,6 @@
   "issues.internal": "Perubahan itu gagal dan dibatalkan.",
   "issues.levelRange": "Tingkat berkisar dari −30 sampai +30.",
   "issues.linePath": "Tidak ada rel yang menghubungkan stasiun-stasiun ini dengan urutan ini.",
-  "issues.lineSchedule": "Kereta per jam tidak boleh negatif.",
   "issues.lineStops": "Lini butuh minimal dua stasiun yang berbeda.",
   "issues.maglevJoin": "Rel maglev hanya bisa disambung ke rel maglev lain.",
   "issues.moneyBuild": "Uang tidak cukup untuk membangun ini. Biayanya {cost}.",

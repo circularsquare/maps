@@ -142,8 +142,9 @@ export function mergeLook(was: EdgeLook | undefined, look: EdgeLook): EdgeLook {
   return { ...rest, ...look, ...(look.spans && was?.spans ? { spans: [...was.spans, ...look.spans] } : {}) };
 }
 
-function moveShow(s: Show, dx: number, dy: number): Show {
-  const moved = { ...s };
+function moveShow(s: Show, from: Anchor, to: Anchor): Show {
+  const near = s.stations?.[0]?.lx ?? s.track?.[0]?.seg[0] ?? s.lineStrokes?.[0]?.seg[0] ?? s.rawStations?.[0]?.st[0];
+  const [dx, dy] = anchorShift(from, to, near), moved = { ...s };
   if (s.track) moved.track = s.track.map((t) => movedStrokes(t, dx, dy));
   if (s.lineStrokes) moved.lineStrokes = s.lineStrokes.map((t) => movedStrokes(t, dx, dy));
   if (s.stations) moved.stations = s.stations.map((b) => movedBox(b, dx, dy));
@@ -154,7 +155,7 @@ function moveShow(s: Show, dx: number, dy: number): Show {
 function atNow(e: Entry): Show {
   const now = anchor();
   if (e.anchor !== now) {
-    e.show = moveShow(e.show, ...anchorShift(e.anchor, now));
+    e.show = moveShow(e.show, e.anchor, now);
     e.anchor = now;
   }
   return e.show;

@@ -167,6 +167,17 @@ arrives) changes, and every answer names its anchor. Disc sizes use k at the dis
   changes in its approach. Positions the player clicks go to the worker as longitude and latitude
   or world metres in f64.
 
+**Over 180** [T-4248]. Longitudes come as -180 to 180.
+A step in world metres takes the short way round with `worldStep`. A flat view over 180 and under 180 degrees wide
+uses a round draw anchor (`Anchor.round`, `anchorWanted` in `map/geo.ts`). Drawing and picking hold each place
+near the anchor and each rail segment near its first point. A view under 40 degrees wide asks for this while
+the map still moves. Wider views wait until the map stops. The anchor keeps its coordinates if it still reaches
+the view and can hold it whole. At 180 degrees wide and above, the map shows the network once at its own longitudes.
+The camera turns by whole worlds to follow a round anchor's network (`heldWorlds` in `map/gl.ts`).
+A label or a mark, given by longitude, goes to the side nearest the middle of a view over 180 (`worldsEast`), and `mapView.ts`
+`followOver180` gives MapLibre's own `project` the same rule; `unproject` answers in -180 to 180. What a map shows runs on past
+180: compare it with `boxHolds` or `boxesMeet` (`viewBox`).
+
 ### Globe view (T-033)
 
 Settings > Map picks Flat or Globe. MapLibre's globe blends into the flat Mercator view between

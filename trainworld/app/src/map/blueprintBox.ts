@@ -25,6 +25,7 @@ import { reshapeSettings, display, selection, selectMode, tool } from "../game/u
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { touchInput } from "./touch";
+import { worldStep } from "../game/frame";
 import { edit, say, stationsByNum, world } from "../game/world";
 import { dragAhead } from "../game/pieceAhead";
 import { effect } from "@preact/signals";
@@ -460,7 +461,7 @@ export class BlueprintBox {
     m.moved = true;
     const ll = this.map.unproject([x, y]);
     const p = lngLatToPack(ll.lng, ll.lat);
-    m.dx = p.x - m.at.x;
+    m.dx = worldStep(p.x - m.at.x);
     m.dy = p.y - m.at.y;
     m.px = x;
     m.py = y;

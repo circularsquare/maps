@@ -19,8 +19,8 @@ import { tracePhase } from "../game/freezeTrace";
 import { watchGraphics } from "../game/loading";
 import { lighter } from "../game/lighter";
 import type { DrawOptions, NetworkRenderer } from "./renderer";
-import { anchor, EARTH_C, toLocal } from "./geo";
-import { cameraFrom, clipToCss, errorsTaken, mercToCss, sizeCanvasLike, takeErrors, type Camera } from "./gl";
+import { anchor, EARTH_C, toLocal, worldsEast } from "./geo";
+import { cameraFrom, errorsTaken, heldWorlds, mercToCss, sizeCanvasLike, takeErrors, type Camera } from "./gl";
 import { hidden } from "./visibility";
 import { warmLines } from "./pick";
 import { checkStrokes } from "./rendererStrokes";
@@ -409,17 +409,25 @@ export class Overlay {
   toScreenInto(x: number, y: number, out: { [i: number]: number }, at = 0) {
     const c = this.cam;
     if (!c) { out[at] = out[at + 1] = NaN; return; }
-    const o = anchor().merc;
-    if (c.globe) mercToCss(c, o[0] + x / EARTH_C, o[1] + y / EARTH_C, this.cssW, this.cssH, out, at);
-    else clipToCss(c.merc, o[0] + x / EARTH_C, o[1] + y / EARTH_C, this.cssW, this.cssH, out, at);
+    const a = anchor(), o = a.merc;
+    mercToCss(c, o[0] + x / EARTH_C, o[1] + y / EARTH_C, this.cssW, this.cssH, out, at, heldWorlds(c, a));
   }
 
   /** Mercator 0..1 -> CSS px in the map container, as `toScreenInto`. */
-  mercToScreen(mx: number, my: number, out: { [i: number]: number }, at = 0) {
+  mercToScreen(mx: number, my: number, out: { [i: number]: number }, at = 0, east?: number) {
     const c = this.cam;
     if (!c) { out[at] = out[at + 1] = NaN; return; }
-    if (c.globe) mercToCss(c, mx, my, this.cssW, this.cssH, out, at);
-    else clipToCss(c.merc, mx, my, this.cssW, this.cssH, out, at);
+    mercToCss(c, mx, my, this.cssW, this.cssH, out, at, east);
+  }
+
+  // Choosing each point's copy independently would draw and pick a route across the opposite meridian.
+  mercRunToScreen() {
+    let near = this.cam?.over ?? null;
+    return (mx: number, my: number, out: { [i: number]: number }) => {
+      const east = worldsEast(near, mx);
+      if (near !== null) near = mx + east;
+      this.mercToScreen(mx, my, out, 0, east);
+    };
   }
 
   /** CSS px in the map container -> local units of the current anchor on the globe's surface, or

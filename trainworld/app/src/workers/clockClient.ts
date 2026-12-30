@@ -155,6 +155,7 @@ export function purchaseText({ vehicle, cost }: VehiclePurchase) {
 }
 
 export interface EditAnswer {
+  noop?: boolean;
   ok: boolean;
   issues: string[];
   issueNodes?: number[];
@@ -450,15 +451,16 @@ export class ClockClient {
   /** called after the network at the new anchor is in place (main.ts) */
   onAnchor: (a: Anchor) => void = () => {};
 
-  /** The view moved (MapLibre's moveend): ask for a new draw anchor when it has travelled far. */
-  followView(lng: number, lat: number, zoom: number) {
-    const to = anchorWanted(lng, lat, zoom, this.wantedAnchor);
+  /** The view, `width` degrees wide, moved (MapLibre's moveend): ask for a new draw anchor when it has travelled far, or
+   * while it is still `moving`, only where the network is held on the other side of 180. */
+  followView(lng: number, lat: number, zoom: number, width: number, moving: boolean) {
+    const to = anchorWanted(lng, lat, zoom, this.wantedAnchor, width, moving);
     if (!to) return;
-    const a = makeAnchor(to[0], to[1], this.wantedAnchor.version + 1);
+    const a = makeAnchor(to.lng, to.lat, this.wantedAnchor.version + 1, to.round);
     this.anchors.set(a.version, a);
     for (const v of this.anchors.keys()) if (v < a.version - 8 && v !== anchor().version) this.anchors.delete(v);
     this.wantedAnchor = a;
-    this.post({ kind: "anchor", lng: a.lng, lat: a.lat, version: a.version });
+    this.post({ kind: "anchor", lng: a.lng, lat: a.lat, version: a.version, round: a.round });
   }
 
   /** The view's bounds after a move (T-302): the worker fetches the water masks near it ahead. */
@@ -472,10 +474,10 @@ export class ClockClient {
   }
 
   /** The anchor of `version`, as the worker reported it. */
-  private anchorOf(spec: { lng: number; lat: number; version: number }): Anchor {
+  private anchorOf(spec: Pick<Anchor, "lng" | "lat" | "version" | "round">): Anchor {
     let a = this.anchors.get(spec.version);
-    if (!a || a.lng !== spec.lng || a.lat !== spec.lat) {
-      this.anchors.set(spec.version, (a = makeAnchor(spec.lng, spec.lat, spec.version)));
+    if (!a || a.lng !== spec.lng || a.lat !== spec.lat || a.round !== spec.round) {
+      this.anchors.set(spec.version, (a = makeAnchor(spec.lng, spec.lat, spec.version, spec.round)));
     }
     return a;
   }
@@ -485,7 +487,7 @@ export class ClockClient {
   private toCurrentAnchor(version: number | undefined, verts: Float64Array, pts: Float32Array) {
     const from = version === undefined ? undefined : this.anchors.get(version), to = anchor();
     if (!from || from === to) return;
-    const [dx, dy] = anchorShift(from, to);
+    const [dx, dy] = anchorShift(from, to, verts[0] ?? pts[0]);
     for (let i = 0; i < verts.length; i += 4) { verts[i] += dx; verts[i + 1] += dy; }
     for (let i = 0; i < pts.length; i += 3) { pts[i] += dx; pts[i + 1] += dy; }
   }
@@ -958,7 +960,7 @@ export class ClockClient {
       stateOut = true;
       for (const f of stateOutListeners.splice(0)) f();
     }
-    if (msg.kind === "edited") trace("clock-answer", { seq: msg.seq, ok: msg.ok, ms: msg.ms });
+    if (msg.kind === "edited") trace("clock-answer", { seq: msg.seq, ok: msg.ok, ms: msg.ms, ...(!msg.ok && { issues: msg.issues.slice(0, 3) }) });
     if (msg.kind === "error") trace("clock-error", msg.message);
     if (this.deferred) { this.deferred.push(msg); return; }
     if ((msg.kind === "state" || msg.kind === "redraw") && !this.stateBusy) {
@@ -1420,7 +1422,7 @@ export class ClockClient {
         // the world before and after this edit (patched click world or full state) say where its money went
         const sh = this.shares.onEdited(msg, msg.upTo, this.worldBefore, world.value);
         if (sh) this.post({ kind: "chargeShares", seq: sh.seq, ...chargeShares(sh.before, sh.after, sh.line, sh.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, issueNodes: msg.issueNodes, charge: msg.charge, purchaseText: msg.purchase && purchaseText(msg.purchase), line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy, clickTier: msg.clickTier });
+        f?.({ ok: msg.ok, noop: msg.noop, issues: msg.issues, issueNodes: msg.issueNodes, charge: msg.charge, purchaseText: msg.purchase && purchaseText(msg.purchase), line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy, clickTier: msg.clickTier });
         break;
       }
       case "preview": {

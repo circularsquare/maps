@@ -17,6 +17,7 @@ import { live } from "../../map/live";
 import { cancelLink, linking, linksAmong, oneEach, startLink, stationNodes } from "../../game/links";
 import type { StationInput } from "../../game/types";
 import { inBuilding, oneTrackAny, upgradeCellState } from "../../game/upgradeEligibility";
+import { complexUpgradeStations } from "../../game/upgradeRules";
 import { hasUpgrade, PASSAGE_BASE, PASSAGE_PER_KM, passingFromStationCost, UPGRADE, UPGRADE_BITS, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
 import { moneyState } from "../../game/money";
 import { boughtUpkeep, upkeepScaleAt } from "../../game/regionRules";
@@ -229,17 +230,18 @@ function BuildingButton({ s }: { s: StationInput }) {
 function ComplexUpgrade({ u, members }: { u: UpgradeText; members: string[] }) {
   const w = world.value;
   const byId = w ? stationsById(w) : new Map<string, StationInput>();
-  // T-4012: a BRT station's waiting room is built in, so it is no part of the count
   // T-3964: a joined station once (its price is every stop node's)
-  const st = oneEach(members.map((id) => byId.get(id)).filter((x): x is StationInput => !!x && !(x.brt && u.bit === UPGRADE.waitingRoom)).map(shownStation));
+  const stations = oneEach(members.map((id) => byId.get(id)).filter((x): x is StationInput => !!x).map(shownStation));
+  const st = complexUpgradeStations(stations, u.bit);
   const nums = st.map((x) => x.num);
-  const costs = useClockQuery({ what: "upgradeCosts", nodes: nums, bit: u.bit }, [nums.join(","), w?.version], (d) => Array.from(d));
+  const costs = useClockQuery(nums.length ? { what: "upgradeCosts", nodes: nums, bit: u.bit } : null, [nums.join(","), u.bit, w?.version], (d) => Array.from(d));
+  if (!st.length) return null;
   const priceOf = (x: StationInput) => costs?.[nums.indexOf(x.num)] ?? 0;
   const have = st.filter((x) => hasUpgrade(x.upgrades, u.bit)), missing = st.filter((x) => !hasUpgrade(x.upgrades, u.bit));
-  const all = missing.length === 0, built = st.some((x) => x.built), name = st[0]?.name ?? "";
+  const all = missing.length === 0, built = st.some((x) => x.built), name = st[0].name;
   const state = !all ? "" : have.some((x) => x.built) ? " on" : " planned";
   const Ic = UPGRADE_ICONS[u.bit];
-  if (u.bit === UPGRADE.waitingRoom && !all && st.length && inBuilding(st.map((x) => x.id), true)) return (
+  if (u.bit === UPGRADE.waitingRoom && !all && inBuilding(st.map((x) => x.id), true)) return (
     <button class="btn icon upgrade" aria-label={u.name} disabled data-tip={`${u.name}\n${u.doesAll!()}\n${housedText()}`}>
       <Ic />
     </button>

@@ -64,7 +64,7 @@ function put(kind: StrokeKind, out: Record<string, TypedArray>, p: StrokePiece, 
   const n = p.strokes.count;
   for (const f of FIELDS[kind]) {
     if (f === "seg" && p.strokes.seg instanceof Float64Array) {
-      writeLocal(out.seg as Float32Array, to * WIDTH.seg, p.strokes.seg, 2);
+      writeLocal(out.seg as Float32Array, to * WIDTH.seg, p.strokes.seg, 2, undefined, 2, WIDTH.seg);
       continue;
     }
     const a = arrayOf(p, f);

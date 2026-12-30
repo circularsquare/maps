@@ -96,7 +96,7 @@ export function undo() {
   const s = nextUndo();
   if (!s) {
     undone.push("sim");
-    return edit({ op: "undo" }, true);
+    return edit({ op: "undo" });
   }
   undos.pop();
   redos.push(s);
@@ -109,7 +109,7 @@ export function redo() {
   fresh();
   const kind = undone.pop();
   const s = redos[redos.length - 1];
-  if (kind !== "setting" || !s || !isNow(s.from)) return edit({ op: "redo" }, true);
+  if (kind !== "setting" || !s || !isNow(s.from)) return edit({ op: "redo" });
   redos.pop();
   undos.push(s);
   version.value++;

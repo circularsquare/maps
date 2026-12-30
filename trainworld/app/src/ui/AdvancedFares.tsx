@@ -23,6 +23,7 @@ import { t, tCountry, tNumber, tRich } from "../i18n";
 import { tipKeys } from "./tip";
 import type { StationInput } from "../game/types";
 import { useModalDialog, useOutsideClose } from "./Modal";
+import { WindowNotice } from "./WindowNotice";
 import { advancedFares, fareAdding, FareButtons, FareGraph, FareNodeRows } from "./FareGraph";
 import { BusFareRow, chargedAt, fareCity, FareEffect, fareKindsInUse, fareRef, FerryFareRows, RailFareRow, placeMultiple, placeName, stepMultiple, TransferFareRow } from "./MoneyTab";
 import { Check, Icon, Segmented, Stepper } from "./widgets";
@@ -232,6 +233,7 @@ function Panel({ start }: { start: string }) {
       <div class="saves-inner">
         <div class="saves-head sp-title">
           <h2>{t("advancedFares.title")}</h2>
+          <WindowNotice />
           <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={tipKeys(t("modal.closeTip"))} onClick={close}><Icon.cross /></button>
         </div>
         <div class="af-tools">

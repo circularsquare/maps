@@ -1261,7 +1261,6 @@
   "issues.internal": "Aquest canvi ha fallat i s’ha desfet.",
   "issues.levelRange": "Els nivells van de −30 a +30.",
   "issues.linePath": "Cap via no uneix aquestes estacions en aquest ordre.",
-  "issues.lineSchedule": "Els trens per hora no poden ser negatius.",
   "issues.lineStops": "Una línia necessita almenys dues estacions diferents.",
   "issues.maglevJoin": "Les vies de maglev només es poden unir amb altres vies de maglev.",
   "issues.moneyBuild": "No tens prou diners per construir això. Costa {cost}.",

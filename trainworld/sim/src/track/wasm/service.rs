@@ -170,11 +170,10 @@ impl TrackApi {
     pub fn line_trips(&self, line: u32, t0: f64, t1: f64) -> Vec<f64> {
         let (net, svc) = (&self.w.net, &self.w.svc);
         let mv = svc.moves_of(line as usize);
-        let edited = svc.eras_of(line as usize).last().map(|e| e.until);
+        let (trips, edited) = self.schedule_trips(line as usize, t0, t1);
         // the trips that left before an edit are read on this one; with no moves each reads 0
         let lat = edited.filter(|_| !mv.is_empty()).and_then(|_| svc.lattice(net, line as usize));
-        svc.line_trips(net, line as usize, t0, t1)
-            .iter()
+        trips.iter()
             .flat_map(|t| {
                 let (by, oline, oat) = moved_info(svc, net, t);
                 let set = if edited.is_some_and(|until| t.dep < until) { lat.as_ref().map_or(0.0, |lat| lat.secs_now(&mv, t, None)) } else { t.moved as f64 };
@@ -258,14 +257,14 @@ impl TrackApi {
     /// it leaves (its trip's `draw` plus its profile's `dep` there), sorted by time. A run's last
     /// stop is never a departure; a stop the run passes twice is two.
     pub fn station_departures(&self, line: u32, node: u32, t0: f64, t1: f64) -> Vec<f64> {
-        let (net, svc) = (&self.w.net, &self.w.svc);
         let Some(ls) = self.svc_line(line) else { return vec![] };
+        let (trips, _) = self.schedule_trips(line as usize, t0, t1);
         let mut out: Vec<(f64, u8, usize)> = vec![];
         // the one place this reads a trip's timetable: its own (T-3346 stage 2)
         let prof = |t: &crate::track::service::Trip| ls.prof_of(t.run as usize, t.level as usize, t.var);
         if let Some(plan) = ls.bus.as_ref() {
             let n = plan.stops.len();
-            for t in svc.line_trips(net, line as usize, t0, t1) {
+            for t in trips {
                 let p = prof(&t);
                 for k in 0..n.saturating_sub(1) {
                     let idx = if t.run == 0 { k } else { n - 1 - k };
@@ -279,7 +278,7 @@ impl TrackApi {
                 }
             }
         } else {
-            for t in svc.line_trips(net, line as usize, t0, t1) {
+            for t in trips {
                 let p = prof(&t);
                 let n = ls.runs[t.run as usize].stop_idx.len();
                 for k in 0..n.saturating_sub(1) {
@@ -774,6 +773,16 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    // The board and chart must name the same editable departures, even in past hours.
+    fn schedule_trips(&self, l: usize, t0: f64, t1: f64) -> (Vec<crate::track::service::Trip>, Option<f64>) {
+        let (net, svc) = (&self.w.net, &self.w.svc);
+        if net.daily_of(l).is_some() {
+            (svc.line_trips_stored(net, l, t0, t1), None)
+        } else {
+            (svc.line_trips(net, l, t0, t1), svc.eras_of(l).last().map(|e| e.until))
+        }
+    }
+
     /// Rail-aware sampler over `[s_lo, s_hi]` of `(line, run)`, building each entry's lead-moved rail(s) once.
     pub(super) fn run_sampler(&self, line: u32, run: usize, s_lo: f64, s_hi: f64) -> RunSampler<'_> {
         let net = &self.w.net;

@@ -1261,7 +1261,6 @@
   "issues.internal": "Cette modification a échoué et a été annulée.",
   "issues.levelRange": "Les niveaux vont de −30 à +30.",
   "issues.linePath": "Aucune voie ne relie ces stations dans cet ordre.",
-  "issues.lineSchedule": "Le nombre de trains par heure ne peut pas être négatif.",
   "issues.lineStops": "Une ligne a besoin d’au moins deux stations différentes.",
   "issues.maglevJoin": "Une voie de maglev ne peut se raccorder qu’à d’autres voies de maglev.",
   "issues.moneyBuild": "Pas assez d’argent pour construire ceci. Coût : {cost}.",

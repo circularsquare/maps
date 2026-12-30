@@ -7,8 +7,8 @@ import { ANNEX_ROOM, ST_ROOM, ST_BLUEPRINT, ST_OFF, BOX_WIDTH_ZOOM, boxHalfPxAtB
 import { SHADES, shadeColours } from "../game/shades";
 import { world } from "../game/world";
 import { MOVING_PLACE_MS } from "./moving";
-import { anchor, anchorPsi, EARTH_C, kAtY, localToMercMatrix, mul4, pxPerUnitAt, unitPerPxAt, type Anchor } from "./geo";
-import { clipToCss, interp, localCamera, mercToCss, setCamera, viewCentreMerc, type Camera, type LocalCamera } from "./gl";
+import { anchor, anchorPsi, EARTH_C, kAtY, pxPerUnitAt, unitPerPxAt, type Anchor } from "./geo";
+import { clipToCss, heldWorlds, interp, localCamera, mercToCss, setCamera, viewCentreMerc, type Camera, type LocalCamera } from "./gl";
 import { StrokeCache } from "./strokeCache";
 import type { Around, StrokeSet } from "./strokeCheck";
 import { STENCIL_BIT } from "./buildingFloors";
@@ -85,7 +85,7 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   // T-3481: on-screen sizes are measured at the view's middle (local units), never at a station,
   // which can be in another city behind the globe (NaN) or where the globe's blend squeezes it
   const mid = viewCentreMerc(cam);
-  const midX = mid ? (mid[0] - a.merc[0]) * EARTH_C : n.stations[0] ?? 0, midY = mid ? (mid[1] - a.merc[1]) * EARTH_C : n.stations[1] ?? 0;
+  const midX = mid ? (mid[0] - heldWorlds(cam, a) - a.merc[0]) * EARTH_C : n.stations[0] ?? 0, midY = mid ? (mid[1] - a.merc[1]) * EARTH_C : n.stations[1] ?? 0;
   // The track through the boxes (T-236, Anita: "maybe the track on top of the station"): the
   // track and line strokes drawn again, no wider than TRACK_IN_BOX of the box's white and
   // without casing (a Line view line at its stored place as outside, `lineCapPx`), where the stencil marks a station's white (1 the unselected, 2 the selected).
@@ -1226,16 +1226,17 @@ export function useBridges(rnd: NetworkRenderer, lc: LocalCamera, vp: readonly [
 export function projector(_rnd: NetworkRenderer, cam: Camera, a: Anchor, w: number, h: number): Project {
   if (!cam.globe) {
     // the flat map: one matrix, as the shaders' u_matrix
-    const m = mul4(cam.merc, localToMercMatrix(a));
+    const m = localCamera(cam, a).m;
     return (x, y) => {
       const out: [number, number] = [0, 0];
       clipToCss(m, x, y, w, h, out);
       return out;
     };
   }
+  const k = heldWorlds(cam, a);
   return (x, y) => {
     const out: [number, number] = [0, 0];
-    mercToCss(cam, a.merc[0] + x / EARTH_C, a.merc[1] + y / EARTH_C, w, h, out);
+    mercToCss(cam, a.merc[0] + x / EARTH_C, a.merc[1] + y / EARTH_C, w, h, out, 0, k);
     return out;
   };
 }

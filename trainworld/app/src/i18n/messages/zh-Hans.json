@@ -1261,7 +1261,6 @@
   "issues.internal": "这次编辑失败了，已撤销。",
   "issues.levelRange": "层级范围为−30到+30。",
   "issues.linePath": "没有轨道按这个顺序连接这些车站。",
-  "issues.lineSchedule": "每小时班数不能是负数。",
   "issues.lineStops": "一条线路至少需要两座不同的车站。",
   "issues.maglevJoin": "磁悬浮轨道只能和其他磁悬浮轨道相接。",
   "issues.moneyBuild": "资金不足，建不了这个。费用为{cost}。",

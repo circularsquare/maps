@@ -1261,7 +1261,6 @@
   "issues.internal": "編集に失敗したため、元に戻しました。",
   "issues.levelRange": "高さは−30から+30までです。",
   "issues.linePath": "この順番で駅をつなぐ線路がありません。",
-  "issues.lineSchedule": "毎時の本数はマイナスにできません。",
   "issues.lineStops": "路線には異なる駅が2つ以上必要です。",
   "issues.maglevJoin": "リニアの線路は、ほかのリニアの線路としかつなげられません。",
   "issues.moneyBuild": "資金が足りないため建設できません。費用は{cost}です。",

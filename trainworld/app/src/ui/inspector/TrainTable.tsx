@@ -7,7 +7,7 @@
 // T-3817: the wheel zooms the table and chart together; only the columns that fit at the zoom are drawn,
 // every train's bullet is, the drawn ones in front. notes/T-3817.md.
 
-import { signal, type Signal } from "@preact/signals";
+import { batch, signal, type Signal } from "@preact/signals";
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { clock, lineSeconds } from "../../game/clock";
@@ -26,12 +26,12 @@ import { live } from "../../map/live";
 import type { NetworkBuffers } from "../../map/networkTypes";
 import { queryClock } from "../../workers/clockClient";
 import { useClockQuery, useFirstAsk } from "../useClockQuery";
-import { Alert, Chip, Segmented } from "../widgets";
+import { Chip, Segmented } from "../widgets";
 import { GUTTER, MareyBody, PAD_R, type DailyMove, type Links } from "./MareyChart";
 import { onGrid } from "./mareyMeet";
 import { lineTrips, type MovedBy } from "./lineTrips";
 import { movedText, TrainMove } from "./TrainMove";
-import { moveKey, pendingMove } from "../../game/trainMove";
+import { afterMoves, movedTrip, pendingFor, pendingMoves, stepMove } from "../../game/trainMove";
 import type { Shared } from "./mareyShare";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 import { dayKind, pickedOf, pickedTrain } from "./trainPick";
@@ -456,11 +456,16 @@ export function dayViewStart(l: LineInput, st: LineStats): number | null {
   return otherDay !== null && kind !== todayRow ? otherDay * DAY - (st.shift ?? 0) : null;
 }
 
+function weekendOf(line: LineInput, shift: number, ownWeekends: boolean) {
+  const country = lineCountry(line.stops);
+  return (at: number) => ownWeekends && rowIn(country, Math.floor((at + shift) / DAY)) === 1;
+}
+
 /** The timetable of `axis` (its stops as rows), or with `others` (a group's, T-4276) every station of theirs too
  * with `related`'s trains behind on the axis line's rows while other lines are shown
  * (T-3818), and the chart of `axis` under it. `tools` sit at the end of its direction choice. */
-export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools, alert, exact = false, ownWeekends = false, adding = false, onAddAt, onDragMove, onRemove }: {
-  axis: LineInput; st: LineStats; others?: readonly LineInput[]; related?: readonly Related[]; links: Links | null; group?: ReadonlySet<number>; plotH: number; tools?: ComponentChildren; alert?: string | null;
+export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools, exact = false, ownWeekends = false, adding = false, onAddAt, onDragMove, onRemove }: {
+  axis: LineInput; st: LineStats; others?: readonly LineInput[]; related?: readonly Related[]; links: Links | null; group?: ReadonlySet<number>; plotH: number; tools?: ComponentChildren;
   exact?: boolean; ownWeekends?: boolean; adding?: boolean; onAddAt?: (run: number, localSec: number, weekend: boolean) => void;
   onDragMove?: (run: number, fromLocalSec: number, toLocalSec: number, weekend: boolean) => DailyMove;
   onRemove?: (run: number, localSec: number, weekend: boolean) => void;
@@ -469,10 +474,9 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const names = stationNames(w), byId = stopsById(w);
   const n = axis.stops.length;
   const shift = st.shift ?? 0;
-  const country = lineCountry(axis.stops);
   /** whether a departure is one of the weekends' own: a line that runs the same trains every day has none. A new one when that
    * changes, as the chart keeps what it works out by it */
-  const isWeekendAt = useMemo(() => (gameSec: number) => ownWeekends && rowIn(country, Math.floor((gameSec + shift) / DAY)) === 1, [ownWeekends, country, shift]);
+  const isWeekendAt = useMemo(() => weekendOf(axis, shift, ownWeekends), [ownWeekends, axis.stops, shift]);
   const dark = uiShade.value === "dark";
   const now = clock.minute.value * 60;
   // from the hour before this one, a day on: what is coming, with the last hour for context
@@ -515,36 +519,41 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const colAt = useMemo(() => new Map(cols.map((c, i) => [c.key, i])), [cols]);
   // T-4555: the picked train found again in each answer (trainPick.ts); one of the other way turns the table round to it
   const sel = pickedTrain.value;
-  const p = pendingMove.value;
-  const selKey = sel ? moveKey({ line: sel.line, share: sel.share, run: sel.run, at: sel.at ?? sel.dep }) : null;
-  const pForSel = p && selKey && p.key === selKey ? p : null;
-  const selQuery = useMemo(
-    () => (sel && pForSel?.exact && pForSel.sent !== 0
-      ? { ...sel, dep: sel.dep + pForSel.sent, at: (sel.at ?? sel.dep) + pForSel.sent }
-      : sel),
-    [sel, pForSel?.exact, pForSel?.sent],
-  );
-  const found = useMemo(() => (selQuery && both ? pickedOf(selQuery, both[0].concat(both[1])) : null), [selQuery, both]);
-  useEffect(() => {
-    if (!sel || !both || pForSel) return;
-    if (!found) { pickedTrain.value = null; return; }
-    if (found.dep !== sel.dep || found.at !== sel.at || (found.share ?? 0) !== (sel.share ?? 0)) pickedTrain.value = { line: found.line, ...(found.share ? { share: found.share } : {}), run: found.run, dep: found.dep, at: found.at };
-    const d = both[1].includes(found) ? 1 : 0;
-    if (d !== dir) setPick(d);
-  }, [found, both, pForSel]);
-  const ownExact = !!(found && exact && found.line === axis.num);
+  const foundLine = sel ? linesByNum(w).get(sel.line) : undefined;
+  const foundStats = foundLine && w.lineStats[foundLine.id];
+  const ownExact = exact && sel?.line === axis.num;
   const foundDaily = useClockQuery(
-    found && !ownExact ? { what: "lineDaily", line: found.line } : null,
-    [found?.line, w.version],
-    (d) => (d[0] ?? 0) > 0,
+    sel && !ownExact ? { what: "lineDaily", line: sel.line } : null,
+    [sel?.line, w.version, ownExact],
+    (d) => ({ line: sel!.line, exact: d[0] > 0, weekends: d[1] > 0 }),
   );
-  const pickedExact = ownExact || !!foundDaily;
-  const moveAt = pForSel && sel ? (sel.at ?? sel.dep) : (found?.at ?? 0);
+  const daily = foundDaily?.line === sel?.line ? foundDaily : null;
+  const pickedExact = ownExact || !!daily?.exact;
+  const p = pendingMoves.value;
+  const pForSel = sel && pendingFor({ ...sel, at: sel.at ?? sel.dep }, p);
+  const version = read?.version ?? -1;
+  const seen = !!pForSel && version >= pForSel.from;
+  const found = useMemo(() => {
+    if (!sel || !both) return null;
+    const trips = both[0].concat(both[1]);
+    if (!pForSel?.m.exact) return pickedOf(sel, trips);
+    const weekend = ownExact || !foundLine ? isWeekendAt : weekendOf(foundLine, pForSel.m.shift, !!daily?.weekends);
+    return movedTrip(pForSel, trips, weekend);
+  }, [sel, both, pForSel, pForSel?.sent, isWeekendAt, ownExact, foundLine, daily]);
+  useEffect(() => {
+    batch(() => {
+      if (pendingMoves.peek() === p && p.some((q) => version >= q.from)) pendingMoves.value = p.filter((q) => version < q.from);
+      if (!sel || !both || (pForSel && !seen) || pickedTrain.peek() !== sel) return;
+      if (!found) { pickedTrain.value = null; return; }
+      if (found.dep !== sel.dep || found.at !== sel.at || (found.share ?? 0) !== (sel.share ?? 0)) pickedTrain.value = { line: found.line, ...(found.share ? { share: found.share } : {}), run: found.run, dep: found.dep, at: found.at };
+      const d = both[1].includes(found) ? 1 : 0;
+      if (d !== dir) setPick(d);
+    });
+  }, [found, both, p, pForSel, seen, version]);
   const picked = found?.key ?? null;
   const pickedAt = picked === null ? undefined : colAt.get(picked);
   // T-4556: the picked train's arrows sit in a band over the hour marks (rail only; bus and ferry lines have no moves)
-  const foundLine = found ? linesByNum(w).get(found.line) : undefined;
-  const foundStats = foundLine && w.lineStats[foundLine.id];
+  const target = found && (pForSel?.m ?? { line: found.line, share: found.share, run: found.run, at: found.at, exact: pickedExact, shift: foundStats?.shift ?? 0 });
   const pickedVehicle = foundStats && !foundStats.bus && pickedAt !== undefined ? vehicleOf(foundStats) : null;
   const band = pickedVehicle ? MOVE_H : 0;
   const nodeName = (node: number) => { for (const s of byId.values()) if (s.num === node) return names.get(s.id) ?? ""; return ""; };
@@ -687,6 +696,12 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
     zoomStep(d / prev, cx);
   };
   const onTouchEnd = (e: TouchEvent) => { pinch.current = e.touches.length === 2 ? span(e) : 0; };
+  const timeAt = (el: HTMLElement, cx: number) => day0 + (el.scrollLeft + cx - GUTTER) / scale;
+  const localSec = (at: number) => ((Math.round(at + shift) % DAY) + DAY) % DAY;
+  const addAt = onAddAt ? (gameSec: number) => {
+    const local = localSec(onGrid(gameSec, shift));
+    onAddAt(dir, local, isWeekendAt(gameSec));
+  } : undefined;
   // the bullet nearest the pointer in the head row, so one under others is reached too
   const bulletAt = (e: MouseEvent): { k: string | null; tip: string } => {
     const el = scroller.current;
@@ -695,7 +710,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
     const cx = (e.clientX - r.left) / z, cy = (e.clientY - r.top) / z;
     let k: string | null = null, tip = "";
     if (cx >= GUTTER && cy >= band + MARK_H && cols.length) {
-      const tt = day0 + (el.scrollLeft + cx - GUTTER) / scale;
+      const tt = timeAt(el, cx);
       // the nearest centre, a related line's counted REL_DROP px further, so the line's own win a tie
       let best = Infinity, j = -1;
       for (let i = lowerBound(times, tt - BULLET_HIT / scale); i < cols.length && (times[i] - tt) * scale <= BULLET_HIT; i++) {
@@ -722,6 +737,10 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
     if (dragged.current || el.closest?.(".marey-layer") || el.closest?.(".tt-move")) return;
     // nor a click on the table's own scrollbars
     if (el === sc && (e.offsetX >= sc.clientWidth || e.offsetY >= sc.clientHeight)) return;
+    if (adding && addAt && sc) {
+      const cx = (e.clientX - sc.getBoundingClientRect().left) / zoomOf(sc);
+      if (cx >= GUTTER) return addAt(timeAt(sc, cx));
+    }
     const k = el.closest?.(".tt-body [data-k]")?.getAttribute("data-k") ?? (el.closest?.(".tt-head") ? bulletAt(e).k : null);
     pickKey(k);
   };
@@ -805,7 +824,6 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
         )}
         {tools}
       </div>
-      {alert && <ul class="alerts" role="status"><Alert>{alert}</Alert></ul>}
       <div class="tt-scroll" ref={scroller} onScroll={onScroll} {...grab} style={{ marginRight: PAD_R + "px", maxHeight: `min(${rowsH + HEAD + 14}px, .44 * var(--win-h))` }}>
         <div class="tt-inner" style={{ width: GUTTER + width + "px", height: HEAD + rowsH + "px" }} onPointerOver={onOver} onPointerLeave={onOut}>
           <div class="tt-head" style={{ height: HEAD + "px" }} data-tip="" onPointerMove={onHeadMove}>
@@ -817,25 +835,15 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
             {fronts}
             {pickedAt !== undefined && <Raised part="head" i={pickedAt} cls="picked" veil={false} o={over} />}
             {<Lit part="head" hot={hot} at={colAt} picked={picked} o={over} />}
-            {found && pickedVehicle && (
+            {found && target && pickedVehicle && (
               <div class="tt-move" style={{ left: moveX(x0 + found.t * scale) + "px" }}>
-                <TrainMove vehicle={pickedVehicle}
-                  m={{ line: found.line, ...(found.share ? { share: found.share } : {}), run: found.run, at: moveAt, exact: pickedExact }}
-                  moved={found.set} version={read?.version ?? 0} nameOf={nodeName} shift={shift}
-                  onExactMoved={(delta) => {
-                    const cur = pickedTrain.peek();
-                    if (cur && cur.line === found.line && (cur.share ?? 0) === (found.share ?? 0) && cur.run === found.run && (cur.at ?? cur.dep) === moveAt) {
-                      pickedTrain.value = { ...cur, dep: moveAt + delta, at: moveAt + delta };
-                    }
-                  }} />
+                <TrainMove vehicle={pickedVehicle} m={target} moved={found.set} nameOf={nodeName} />
                 {exact && onRemove && found.line === axis.num && (
                   <button type="button" class="btn text mini" data-tip={t("schedulePanel.removeTrain", { vehicle: pickedVehicle })}
-                    onClick={() => {
-                      const sec = ((Math.round(found.at + shift) % DAY) + DAY) % DAY;
-                      const weekend = isWeekendAt(found.at);
-                      pendingMove.value = null;
+                    onClick={async () => {
                       pickedTrain.value = null;
-                      onRemove(found.run, sec, weekend);
+                      const at = await afterMoves(target);
+                      onRemove(target.run, localSec(at), isWeekendAt(at));
                     }}>{t("schedulePanel.removeTrain", { vehicle: pickedVehicle })}</button>
                 )}
               </div>
@@ -857,15 +865,15 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
           <Chart hot={hot} key={axis.num} l={axis} st={st} links={links} width={vw + PAD_R} plotH={plotH} group={group} dir={dir}
             win={win} view={{ t0: day0 + left / scale, k: scale }} picked={picked} onPick={onChartPick}
             exact={exact} adding={adding} weekendAt={isWeekendAt}
-            onAddAt={onAddAt ? (gameSec) => {
-              const local = ((Math.round(onGrid(gameSec, shift) + shift) % DAY) + DAY) % DAY;
-              onAddAt(dir, local, isWeekendAt(gameSec));
-            } : undefined}
+            onAddAt={addAt}
             onDragMove={onDragMove ? (run, dep, newDep) => {
-              const fromSec = ((Math.round(dep + shift) % DAY) + DAY) % DAY;
-              const toSec = ((Math.round(onGrid(newDep, shift) + shift) % DAY) + DAY) % DAY;
-              const move = onDragMove(run, fromSec, toSec, isWeekendAt(dep));
-              return { tip: move.tip, drop: () => { pendingMove.value = null; move.drop(); } };
+              const m = { line: axis.num, run, at: dep, exact: true, shift };
+              const to = onGrid(newDep, shift);
+              const move = (at: number) => onDragMove(run, localSec(at), localSec(to), isWeekendAt(at));
+              return {
+                tip: async (live) => move(await afterMoves(m)).tip(live),
+                drop: () => stepMove(m, 0, to - dep, (at) => move(at).drop()),
+              };
             } : undefined} />
         )}
       </div>

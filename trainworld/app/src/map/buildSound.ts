@@ -41,7 +41,7 @@ export const soundOf: Record<EditOp["op"], BuildSound | null> = {
 
 function afterEditSound(op: EditOp, a: EditAnswer) {
   const sound = soundOf[op.op];
-  if (!sound) return;
+  if (a.noop || !sound) return;
   switch (op.op) {
     case "stationUpgrade": case "link":
       if (!op.on || a.charge <= 0) return playBuild("pop");

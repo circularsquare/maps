@@ -1,5 +1,5 @@
 // Who holds which trainworld file (T-5761, T-6061): each open tree (a board agent with a tree) holds the files it changed (committed,
-// uncommitted or untracked, against its merge base with master, unless its text is master's now) and, until its agent reports the
+// uncommitted or untracked, excluding master's text and changes inherited by both trees) and, until its agent reports the
 // code written, the files declared for it at launch; the main tree holds its uncommitted and untracked files. Two owners may hold one code file (.rs, .ts/.tsx/.mjs/.js) only when no named part (function,
 // item, `use`, or `top`) is held by both: declare `path#fn1#fn2` (`#use` for use/import lines, `#top` for what stands above the first item) or `path#*` for a whole file (bare code files
 // and folders are refused at launch; an unknown name or stored bare path counts as the whole file). The flat message files
@@ -42,19 +42,19 @@ export function copiedAsMain(dir, root = twMaps()) {
   const same = (a, b) => { try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch { return false; } };
   return Object.keys(copiedRecord(dir)).filter((rel) => same(path.join(dir, rel), path.join(root, rel)));
 }
-// The files among `files` whose text in the tree is not master's, line ends aside (absent on both sides is the same too).
+// Line ends aside, absent on both sides is the same too.
 // latin1 keeps every byte, so binary files compare exactly.
-function unlikeMaster(dir, files) {
+function unlike(dir, files, ref) {
   const lf = (text) => text && text.replaceAll('\r\n', '\n');   // null (absent) and undefined (unreadable) pass through
   const now = (rel) => { try { return fs.readFileSync(path.join(dir, rel), 'latin1'); } catch (e) { return e.code === 'ENOENT' ? null : undefined; } };
-  const master = blobs(dir, 'master', files, 'latin1');
-  return files.filter((f, i) => lf(now(f)) !== lf(master[i]));
+  const before = blobs(dir, ref, files, 'latin1');
+  return files.filter((f, i) => lf(now(f)) !== lf(before[i]));
 }
 // A tree's own work under trainworld/: unedited copies, copies of master's file and the changelog (moved item by item at
 // landing) are not it.
 export function treeFiles(dir) {
   const drop = new Set(copiedUnedited(dir));
-  return unlikeMaster(dir, changedFiles(dir).filter((f) => f.startsWith('trainworld/') && !drop.has(f) && f !== CHANGELOG));
+  return unlike(dir, changedFiles(dir).filter((f) => f.startsWith('trainworld/') && !drop.has(f) && f !== CHANGELOG), 'master');
 }
 // The main tree's uncommitted and untracked files under trainworld/ (each file of an untracked folder, both names of a rename).
 export function mainDirty(root = twMaps()) {
@@ -161,14 +161,16 @@ export function fileItems(text, file) {
   return out;
 }
 
-// Named parts of `file` changed in `dir` against its merge base with master, or null for the whole file.
-export function partsOf(dir, file) {
+const commonBase = (dir, tip = 'master') => git(dir, 'merge-base', 'HEAD', tip).trim();
+const tipOf = (dir) => git(dir, 'rev-parse', 'HEAD').trim();
+
+export function partsOf(dir, file, base) {
   if (!dir || !(supportsParts(file) || isKeyed(file))) return null;
   const full = path.join(dir, file);
   if (!fs.existsSync(full)) return null;
   if (isKeyed(file)) {
     try {
-      const base = git(dir, 'merge-base', 'master', 'HEAD').trim();
+      base ??= commonBase(dir);
       const before = git(dir, 'ls-tree', base, '--', file) ? git(dir, 'show', `${base}:${file}`) : '{}';
       const keys = changedKeys(before, fs.readFileSync(full, 'utf8'));
       return keys.size ? keys : null;
@@ -176,8 +178,7 @@ export function partsOf(dir, file) {
   }
   let diff;
   try {
-    const base = git(dir, 'merge-base', 'master', 'HEAD').trim();
-    diff = git(dir, 'diff', '-U0', base, '--', file);
+    diff = git(dir, 'diff', '-U0', base ?? commonBase(dir), '--', file);
   } catch { return null; }
   if (!diff || /^(?:new file mode|deleted file mode|rename from|Binary files) /m.test(diff)) return null;
   const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
@@ -330,7 +331,7 @@ export function declarable(entries, root = twMaps(), { tracked, folders } = mast
   return { files, left, refused, added, tests };
 }
 
-function ownerPartsFor(o, file, root, cache) {
+function ownerPartsFor(o, file, root, cache, base) {
   if (o.name === MAIN) return null;
   let held = false;
   let parts = new Set();
@@ -343,7 +344,7 @@ function ownerPartsFor(o, file, root, cache) {
   }
   if (o.changed.includes(file)) {
     held = true;
-    parts = unionParts(parts, partsOf(o.dir, file));
+    parts = unionParts(parts, partsOf(o.dir, file, base));
   }
   return held ? parts : undefined;
 }
@@ -431,31 +432,27 @@ export function owners(root = twMaps()) {
   return out;
 }
 
-// Files two or more owners changed with overlapping parts: [{ file, owners, fns? }] (fns omitted on whole-file clashes).
+// A third tree can share different history with each side, so a file's owners cannot be grouped before comparison.
 export function clashes(list, root = twMaps()) {
-  const by = new Map();
-  for (const o of list) for (const f of new Set(o.changed)) if (!isDoc(f)) by.set(f, [...(by.get(f) ?? []), o]);
-  const cache = new Map();
   const out = [];
-  for (const [file, holders] of by) {
-    if (holders.length < 2) continue;
-    const hp = holders.map((o) => ({ name: o.name, parts: ownerPartsFor(o, file, root, cache) }));
-    const hitOwners = new Set();
-    const shared = new Set();
-    let whole = false;
-    for (let i = 0; i < hp.length; i++) {
-      for (let j = i + 1; j < hp.length; j++) {
-        const a = hp[i], b = hp[j];
-        const both = sharedParts(a.parts, b.parts);
+  for (const [i, a] of list.entries()) {
+    const files = new Set(a.changed.filter((f) => !neverClashes(f)));
+    for (const b of list.slice(i + 1)) {
+      let common = b.changed.filter((f) => files.has(f));
+      if (!common.length) continue;
+      const owners = [a.name, b.name];
+      if (owners.includes(MAIN)) {
+        for (const file of common) out.push({ file, owners });
+        continue;
+      }
+      const base = commonBase(a.dir, tipOf(b.dir));
+      common = unlike(b.dir, unlike(a.dir, common, base), base);
+      for (const file of common) {
+        const both = sharedParts(partsOf(a.dir, file, base), partsOf(b.dir, file, base));
         if (both && !both.length) continue;
-        hitOwners.add(a.name); hitOwners.add(b.name);
-        if (!both) whole = true;
-        else for (const p of both) shared.add(p);
+        out.push(both ? { file, owners, fns: both } : { file, owners });
       }
     }
-    if (!hitOwners.size) continue;
-    const names = holders.map((o) => o.name).filter((n) => hitOwners.has(n));
-    out.push(whole ? { file, owners: names } : { file, owners: names, fns: [...shared].sort() });
   }
   return out.sort((a, b) => a.file.localeCompare(b.file));
 }
@@ -476,8 +473,13 @@ export function launchBlocks(name, declared, list, root = twMaps()) {
   const cache = new Map();
   const out = [];
   const unknownLines = new Set();
-  for (const o of list) {
+  const dir = path.join(root, '.tw-trees', name);
+  const tip = fs.existsSync(path.join(dir, '.git')) ? tipOf(dir) : 'master';
+  for (let o of list) {
     if (o.name === name) continue;
+    const candidates = o.changed.filter((f) => mineByFile.has(f));
+    const base = o.name !== MAIN && candidates.length ? commonBase(o.dir, tip) : null;
+    if (base) o = { ...o, changed: unlike(o.dir, candidates, base) };
     const held = o.holds ?? o.declared ?? [];
     const heldFiles = [...new Set([...o.changed, ...held.map((d) => declEntry(d).file)])].filter((f) => !neverClashes(f));
     const hits = [];
@@ -485,7 +487,7 @@ export function launchBlocks(name, declared, list, root = twMaps()) {
       if (!mineByFile.has(f)) continue;
       const myFns = mineByFile.get(f);
       if (o.name === MAIN) { hits.push({ file: f, fns: null }); continue; }
-      const op = ownerPartsFor(o, f, root, cache);
+      const op = ownerPartsFor(o, f, root, cache, base);
       const mine = resolveDecl(myFns ? [...myFns] : null, f, root, cache);
       for (const u of mine.unknown) unknownLines.add(`${f.replace(/^trainworld\//, '')}#${u}: no such function in master's file, so the whole file counts`);
       const shared = sharedParts(mine.parts, op);
