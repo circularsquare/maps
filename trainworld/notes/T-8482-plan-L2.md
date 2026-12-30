@@ -2,7 +2,7 @@
 
 Written 12-30 against landing 1's code as it stood in tree t8482 that afternoon (not landed yet). The app was not built or run. App only: no Rust, no WASM build. Starts after landing 1 is on master.
 
-**Differs from her words**: no rounds from near to far (she dropped them, 12-30: "clicks are quite fast now. nvm about the rounds thing"). Everything else is as she asked. The picture of the scale has a second version (B) she didn't ask for.
+**Differs from her words**: no rounds from near to far (she dropped them, 12-30: "clicks are quite fast now. nvm about the rounds thing"). And pink in place of red on the scale: she picked version B of the picture (12-30: "i liek color map B").
 
 ## Model and invariant
 **Every pixel belongs to the nearest cell place, and a place with no cell in it stays clear.** Today only real cells compete for a pixel, so an edge with no neighbor needs a second rule, a fixed distance, and that draws a circle. With the empty places competing too, one rule draws every edge.
@@ -18,7 +18,7 @@ Cells exist only where people live or work, so the edge is where the city's data
 
 ## What the player will see
 - The outer edge and the edges of gaps are hexagon sides, like the borders between cells.
-- Colors keep changing up to 10 hours, in her order: light yellow, light green, light blue, light purple, red, dark yellow, dark green, dark blue, dark purple, dark red.
+- Colors keep changing up to 10 hours, in her order: light yellow, light green, light blue, light purple, pink, dark yellow, dark green, dark blue, dark purple, dark red.
 - The bar reads 0min, 30min, 1h, 2h, 4h, 10h.
 - The first picture after switching the tool on comes sooner when several cities are in view.
 
@@ -34,7 +34,7 @@ Cells exist only where people live or work, so the edge is where the city's data
    - The 0.75 reach stays, only as a limit on how far to look. It no longer shows.
 3. **Scale** (`travelState.ts`). One function gives a time's place on the bar, and the gradient, marks, marker and cell colors all read it, as they do now.
    - Even steps of 15 minutes for the first four (0, 15, 30, 45, 60 min), then logarithmic from 60 min to 10 h in five equal steps (60, 95, 151, 239, 379, 600 min). 10 h and more keep the last color.
-   - Colors, in order: `fff6b0 a8e37d 8ac6fa b893f7 f4534c 93791a 2a6b20 2f4d85 541a78 5c0a12`. Version B changes only the fifth, to `f0609a`.
+   - Colors, in order: `fff6b0 a8e37d 8ac6fa b893f7 f0609a 93791a 2a6b20 2f4d85 541a78 5c0a12` (version B, Anita's pick; version A had `f4534c` as the fifth).
    - Marks at 0, 30, 60, 120, 240 and 600 min, through the game's own duration text (`minutesText` turns 0 into 1min, so use `tDurationMin`). On a 300 px bar they sit at 0, 67, 133, 184, 234 and 300 px, so none touch. The builder checks the longest language (German "10 Std.") in the same screenshot run.
    - The hover's figure uses the same duration text, so 190 minutes reads "3h 10min to the pin" (now "190 min to the pin").
 4. **Head start** (`watchTravel`): switching the tool on calls `loadMarketRows()`. One line. See below.
@@ -52,7 +52,7 @@ Picture: `C:\Users\anita\projects\maps\artifacts\trainworld\review\t8482-scale.p
 - **Order**: every color is darker than the one before (lightness 96, 85, 80, 74, 66, 58, 47, 43, 36, 31), so a light and a dark version of one color can't be mixed up.
 - **Red-green color blind**: worst pair of times at least 1.5 steps apart, as a color difference (about 2 is barely visible). Today's scale 5.6, version A 4.4 (red at about 65 min against dark green at about 2 h), version B 7.6. The hover gives the figure either way.
 - **Dark map**: 6 h and more are the faintest there, still visible in the picture. Grey for "no route" can be close to some colors for color blind players, as it is today.
-- Recommended: A, her own order.
+- Settled: B, Anita's pick (12-30).
 
 ## How far out it measures
 No limit on time, and none is added. Transit counts however long it takes. Walking all the way counts up to 10 km (`WALK_REACH_KM`), walking to a station up to 3 km. Colored cells are those of the cities whose data is loaded and in view, and a cell with neither option is grey. Past 10 h the color stays dark red and the hover still gives the time.
@@ -78,7 +78,7 @@ The ownership kept in step 2 is made from the view, level and centers, and is re
 No changelog line if it goes out in the same update as T-3418.
 
 ## Not asked for
-Version B of the scale. Nothing else.
+Nothing: the scale is settled, version B (12-30).
 
 ## Deletes
 The old stops and colors, and the pixel loop in `picture` that both chose the owner and painted.
@@ -93,7 +93,7 @@ The old stops and colors, and the pixel loop in `picture` that both chose the ow
 
 Budget row: App logic (typecheck + 1 game run showing the change; no benchmarks)
 
-Estimate: 75 min, Astra. Waits for landing 1 on master and her pick of A or B (one color; A if she hasn't answered).
+Estimate: 75 min, Astra. Waits for landing 1 on master.
 
 ## Production files
 - `trainworld/app/src/map/travelPicture.ts` (new)
