@@ -2,6 +2,8 @@
 
 Track lead, 2026-12-30, the small version. Anita, 12-30: "i think flat water isn't like... something we absolutely have to get right necessarily. idk. is there a simple way to definitely improve it? if not we can maybe just leave it as it was?" No check needed. The full design is in git (348b22dbf), if it ever matters more.
 
+**Changed 12-30 after its review (the orchestrator's call, agreed):** only drawing goes to 90 m counted. The check on laid track stays 100 + 25, since 90 + 20 could refuse a cut near a bank, leave a piece out of a copy, or stop a blueprint from being built. So change 3 and the 20 m in change 4 are off, tests keep master's numbers for laid track, and dragging stays as today (the "Before" column).
+
 **Why it happens:** the game counts a river about 15 m narrower than it is drawn, and 12 to 15 m more or less depending on where the line starts. So a river counted at 100 m can be drawn up to 136.
 
 **Change:** two numbers, no new reading.
