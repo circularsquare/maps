@@ -1254,14 +1254,17 @@ impl TrackApi {
         for (line, relay) in lines {
             let (mark, built, view) = (laid.mark(), relay.built, relay.view());
             if relay.running && self.runs_join(line) {
-                let mut known = seed_known(laid, None);
-                if !self.w.net.line_path(line).is_empty() {
-                    self.lit_turns(line, built, false, view, laid, &mut known);
-                }
-                if let Some(inp) = CycleInput::line(&self.w.net, line, laid.line_view(view)) {
-                    let _ = self.lay_input(&inp, built, MidRun::UntilClosed, false, laid, &mut known);
-                }
-                if !self.planned_cycle_ok(line) {
+                let closes = self.lay_used(line, laid, |api, laid, _| {
+                    let mut known = seed_known(laid, None);
+                    if !api.w.net.line_path(line).is_empty() {
+                        api.lit_turns(line, built, false, view, laid, &mut known);
+                    }
+                    if let Some(inp) = CycleInput::line(&api.w.net, line, laid.line_view(view)) {
+                        let _ = api.lay_input(&inp, built, MidRun::UntilClosed, false, laid, &mut known);
+                    }
+                    api.planned_cycle_ok(line)
+                });
+                if !closes {
                     self.unlay_to(laid, mark);
                 }
             } else {

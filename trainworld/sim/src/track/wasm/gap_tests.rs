@@ -386,13 +386,14 @@ fn sikora_branch_between_platform_and_crossover_marks_turn_place() {
 
     let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
     auto_off(&mut a);
-    // Arrival-side crossovers at W (1080..1200) and E (2800..2920): trains reverse along the arrival track (`stub_walk`).
+    // Arrival-side crossovers at W (1080..1200) and E (2600..2720): trains reverse along the arrival track (`stub_walk`), at E
+    // over more than the 450 m within which they run past a branch.
     draw_xo(&mut a, 1080.0, 2.0, 1200.0, -2.0);
-    draw_xo(&mut a, 2800.0, 2.0, 2920.0, -2.0);
+    draw_xo(&mut a, 2600.0, 2.0, 2720.0, -2.0);
     let [sw, se] = [stations[0], stations[1]];
     let id = line(&mut a, &[sw, se]);
     assert!(!a.line_broken(id));
-    // Draw a single joining the eastbound (south, y = -2) track between E's crossover (2920) and E's platform (3140).
+    // Draw a single joining the eastbound (south, y = -2) track between E's crossover (2720) and E's platform (3140).
     let join_x = 3030.0;
     let host = edge_at(&a, join_x);
     let start = [2.0, host as f64, join_x, -2.0, 0.0];
