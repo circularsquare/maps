@@ -24,7 +24,7 @@ const BUSES_SHOWN = [
 
 type Cell = { text?: string; value?: number; rankText?: string; icon?: "train" | "person"; levels?: number[]; lowest?: number; shade?: string; tip?: string };
 type Column = {
-  title?: string; sub?: string; level?: number; tip?: string; country?: boolean; left?: boolean;
+  title?: string; label?: string; sub?: string; level?: number; tip?: string; country?: boolean; left?: boolean;
   group?: string; groupTip?: string; better?: "high" | "low";
   read: (row: Row) => Cell;
 };
@@ -113,7 +113,7 @@ function shades(cells: Cell[], better: Column["better"]) {
   if (!better || values.length < 2) return;
   for (const c of ranked) {
     const score = (2 * values.indexOf(c.rankText) / (values.length - 1) - 1) * (better === "high" ? 1 : -1);
-    c.shade = `color-mix(in srgb, var(--${score > 0 ? "good" : "bad"}) ${38 * Math.abs(score)}%, var(--bg))`;
+    c.shade = `color-mix(in srgb, var(--mode-${score > 0 ? "best" : "worst"}) ${38 * Math.abs(score)}%, var(--bg))`;
   }
 }
 
@@ -148,7 +148,7 @@ export function modeFigures(m: MoneyState) {
       })),
       { title: t("modesSheet.riders"), sub: "/ " + t("modesSheet.crush"), better: "high", read: r => number(r.room.rated, exact(r.room.rated) + " / " + exact(r.room.crush), exact(r.room.rated)) },
       { title: t("modesSheet.longest"), left: true, read: r => text(r.longest) },
-      { title: t("modesSheet.trainsHour"), sub: each, tip: t("modesSheet.trainsTip"), read: r => r.hourly === null ? {} : number(r.hourly) },
+      { title: t("modesSheet.tph"), label: t("modesSheet.trainsHour"), sub: each, tip: t("modesSheet.trainsHour") + "\n" + t("modesSheet.trainsTip"), read: r => r.hourly === null ? {} : number(r.hourly) },
       { group: t("modesSheet.cars", { count: CARS }), title: t("modesSheet.ridersHour"), sub: each, better: "high", read: r => {
         if (r.hourly === null) return {};
         const v = r.hourly * r.room.rated * r.cars;

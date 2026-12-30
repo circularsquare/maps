@@ -24,6 +24,9 @@
 /* T-2273: the ferry tool's leg from the active port to the pointer, over light or dark water */
 :root { --ferry-ghost: #1d4f91; }
 :root[data-shade="dark"] { --ferry-ghost: #9cc2ee; }
+/* T-8478: the Modes window's orange-to-teal scale (worst to best), distinct for red-green colour blindness */
+:root { --mode-worst: #d55e00; --mode-best: #0d8299; }
+:root[data-shade="dark"] { --mode-worst: #ec8432; --mode-best: #3dc0cf; }
 
 :root, .opening {
   --shade: color-mix(in srgb, var(--text) 6%, var(--bg));
@@ -759,28 +762,29 @@ body.resizing, body.resizing * { user-select: none; }
 .check:has(input:disabled) { cursor: default; }
 .check input:disabled { opacity: 0.35; }
 .saves-panel.modes-panel { width: min(1080px, calc(var(--win-w) - 40px)); font-size: 12px; }
-.modes-panel .saves-inner { padding: 12px 14px 16px; container-type: inline-size; }
-.modes-panel h3 { font-size: 14px; margin: 14px 0 6px; }
+.modes-panel .saves-inner { padding: 12px 14px 16px; container-type: inline-size; scrollbar-gutter: stable; }
+.modes-panel section + section { margin-top: 14px; }
 .modes-key { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
-.modes-key i { display: inline-block; width: 18px; height: 12px; vertical-align: middle; margin-inline: 3px;
-  background: color-mix(in srgb, var(--bad) 38%, var(--bg)); }
-.modes-key i + i { background: color-mix(in srgb, var(--good) 38%, var(--bg)); }
 .modes-scroll { overflow-x: auto; }
 .modes-panel table { border-spacing: 0 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.modes-panel :is(td, th) { text-align: end; font-weight: 400; padding: 2px 5px; height: 23px; border-inline-end: 2px solid var(--bg); }
-.modes-panel thead th { vertical-align: bottom; }
-.modes-panel :is(thead tr:last-child th, th[scope=colgroup]) { border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
+.modes-panel :is(td, th) { text-align: end; font-weight: 400; padding: 2px 3px; height: 23px; border-inline-end: 2px solid var(--bg); }
+.modes-panel thead :is(th, td) { vertical-align: bottom; }
+.modes-panel thead tr:not(:last-child) th:not(:first-child) { padding-bottom: 4px; border-bottom: 1px solid transparent; }
+.modes-panel thead tr:not(:last-child) th[scope=colgroup] { border-bottom-color: var(--rule); }
+.modes-panel thead tr:last-child :is(th, td) { border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
 .modes-panel th[scope=colgroup] { text-align: center; }
 .modes-panel th[scope=rowgroup] { padding-top: 8px; }
 .modes-panel .start { text-align: start; }
 .modes-panel th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--bg); text-align: start;
-  width: min(170px, 40cqi); max-width: min(190px, 40cqi); white-space: normal; overflow-wrap: anywhere; padding-inline-start: 1px; }
+  width: min(170px, 40cqi); max-width: min(190px, 40cqi); white-space: normal; overflow-wrap: anywhere; padding-inline-start: 3px; }
+.modes-panel thead th:not(:first-child) { position: relative; }
 .modes-panel :is(.modes-row, .check) { display: flex; align-items: center; gap: 6px; font-size: 14px; width: max-content; max-width: 100%; }
 .modes-panel th[scope=rowgroup] .check { font-size: inherit; }
 .modes-panel .mode-icon { display: inline-flex; flex: none; }
 .modes-panel :is(td, thead, .modes-key) svg { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; }
 .mode-level { display: inline-block; text-align: center; min-width: 24px; line-height: 18px; font-weight: 700; }
 .mode-level + .mode-level { margin-inline-start: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @container (max-width: 720px) {
   .modes-panel .saves-head { flex-wrap: wrap; }
   .modes-key { order: 1; flex-basis: 100%; }

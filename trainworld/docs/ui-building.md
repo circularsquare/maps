@@ -17,9 +17,9 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   2 by 2 grid, and under them Bus (U, [below](#drawing-a-bus-line)) and Ferry (O).
 - **The Modes window** (`game/modes.ts`, `game/modeFigures.ts`, `ui/ModesSheet.tsx`):
   a gray plus after the track type icons in the [track bar](#the-track-and-station-bars) (the last button of the
-  type pop-up on a phone) opens it. Three tables compare speed and capacity, cost and track limits for every mode,
-  including unticked modes. Each table scrolls sideways with the names held in place. Shading ranks the distinct displayed values
-  in each column from red (worst) to green (best), using the low end of a range and the flat part of upkeep.
+  type pop-up on a phone) opens it. Three tables (with no visible titles; each keeps its accessible name) compare speed and capacity, cost and track limits for every mode,
+  including unticked modes. Each table scrolls sideways with the names held in place when narrower than its columns. The cost table puts Track per km and Station on the same line as the other column names, with level chips on the unit line beneath; Trains per hour is abbreviated tph, with the full name in its hover. Shading ranks the distinct displayed values
+  in each column from orange (worst) to teal (best) so red-green color blind players can tell them apart, using the low end of a range and the flat part of upkeep.
   Speeds between stops include one dwell. Hourly capacity each way and running cost use ten cars or the longest
   train if shorter. Cabins use their minimum spacing for the hourly limit. Bus and ferry rows have no hourly limit.
   Bus on a busway uses BRT stops. A new BRT route includes

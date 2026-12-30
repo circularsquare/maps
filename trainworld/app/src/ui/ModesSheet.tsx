@@ -41,29 +41,47 @@ function Box({ modes, label }: { modes: readonly ModeSpec[]; label: ComponentChi
 }
 
 type Table = ReturnType<typeof modeFigures>[number];
+type Column = Table["columns"][number];
+
+function HeadCell({ c }: { c: Column }) {
+  return <>
+    {c.label ? <><span aria-hidden="true">{c.title}</span><span class="sr-only">{c.label}</span></> : c.title}
+    {c.country && <> <span role="img" aria-label={t("modesSheet.country")}><Icon.globe /></span></>}
+  </>;
+}
 
 function Figures({ table: { title, columns, rows }, boxes }: { table: Table; boxes: boolean }) {
   const grouped = columns.some(c => c.group);
+  const inlineGroups = grouped && columns.every(c => !c.group || c.level !== undefined);
   return <section>
-    <h3>{title}</h3>
     <div class="modes-scroll" tabIndex={0} role="region" aria-label={title}>
       <table aria-label={title}>
         <thead>
-          {grouped && <tr class="muted">
+          {grouped && <tr class={inlineGroups ? undefined : "muted"}>
             <th />
-            {columns.map(({ group, groupTip }, i) => {
-              if (!group) return <th />;
-              if (columns[i - 1]?.group === group) return null;
-              return <th scope="colgroup" colSpan={columns.filter(c => c.group === group).length} data-tip={groupTip}>{group}</th>;
+            {columns.map((c, i) => {
+              if (!c.group) {
+                return inlineGroups
+                  ? <th scope="col" class={c.left ? "start" : ""} data-tip={c.tip}><HeadCell c={c} /></th>
+                  : <th />;
+              }
+              if (columns[i - 1]?.group === c.group) return null;
+              return <th scope="colgroup" colSpan={columns.filter(x => x.group === c.group).length} data-tip={c.groupTip}>{c.group}</th>;
             })}
           </tr>}
           <tr>
             <th scope="col">{t("tripGraph.byMode")}</th>
-            {columns.map(c => <th scope="col" class={c.left ? "start" : ""} data-tip={c.tip}>
-              {c.level !== undefined ? <LevelChip level={c.level} /> : c.title}
-              {c.country && <> <span role="img" aria-label={t("modesSheet.country")}><Icon.globe /></span></>}
-              {c.sub && <div class="muted">{c.sub}</div>}
-            </th>)}
+            {columns.map(c => {
+              if (inlineGroups) {
+                return c.level !== undefined
+                  ? <th scope="col" data-tip={c.tip}><LevelChip level={c.level} /></th>
+                  : <th scope="col" class={c.left ? "start muted" : "muted"}>{c.sub}</th>;
+              }
+              return <th scope="col" class={c.left ? "start" : ""} data-tip={c.tip}>
+                {c.level !== undefined ? <LevelChip level={c.level} /> : <HeadCell c={c} />}
+                {c.sub && <div class="muted">{c.sub}</div>}
+              </th>;
+            })}
           </tr>
         </thead>
         {MODE_GROUPS.map(g => <tbody key={g.id}>
@@ -99,7 +117,6 @@ function Tables() {
 export function ModesSheet() {
   const key = <div class="modes-key muted">
     <span><span aria-hidden="true"><Icon.globe /></span> {t("modesSheet.country")}</span>
-    <span>{t("modesSheet.against")} <i /> {t("modesSheet.worst")} <i /> {t("modesSheet.best")}</span>
   </div>;
   return <Modal open={modesOpen.value} onClose={() => (modesOpen.value = false)} title={t("buildTab.modesHead")} head={key} cls="modes-panel">
     <Tables />
