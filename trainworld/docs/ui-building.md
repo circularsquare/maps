@@ -1273,9 +1273,12 @@ The map shows a circle per stop point automatically, one per platform for each w
 and at the line's end one per platform trains can turn back on ([Platforms at a line's end](#platforms-at-a-lines-end)). Clicking a stop never changes a track's direction. A Spanish station's two
 platform edges on one track share one pair. At through stations, a one-way track running against the
 arrival shows a dim circle for that direction unless a turn makes the platform available. Hovering or
-clicking it says why. Clicking it leaves the line and track unchanged. Platforms used by another rail
-line show small gray line symbols and a direction arrow, while the opposite-direction circle is grayed
-out if unchosen (allowed but discouraged).
+clicking it says why. Clicking it leaves the line and track unchanged.
+
+Platforms other rail lines stop at, turn back at or pass show small gray symbols of those lines, up to three and then how
+many more, with a direction arrow. The opposite-direction circle is grayed out if unchosen (allowed but discouraged). At a
+turn back sign the lines of both directions are one list, with no arrow and no gray, as trains there use the platform both
+ways. A normal line's circles have the same symbols (`usersOf`).
 
 Circles are anchored
 on their tracks and appear from zoom 12.5 at every station, regardless of platform length or track count.
@@ -1401,9 +1404,15 @@ with a grey ring, with the blueprint tint as above. The line's buttons on the ot
   automatic crossovers are off. Where none fits, the hover and the click say so.
 - While a waypoint or a row's stop is being added, the buttons show arrows, as a click there adds to the line.
 
-A click shows at once and the worker's answer replaces it. On a normal line every other station keeps its marker; a line on
-exact stops has a circle for each platform everywhere. On a normal line buttons show from zoom 14.5, and at any zoom
-where there are one or two. Shift+click on a button is one on its station.
+A click shows at once and the worker's answer replaces it. A line on exact stops has a circle for each platform everywhere.
+On a normal line buttons show from zoom 14.5, and at any zoom where there are one or two. Shift+click on a button is one
+on its station.
+
+**A normal line's other stops** show circles from zoom 14.5 where trains arriving one way have two or more platforms: those of
+each way it stops there. A click on an unlit one moves the stop there (R67). A lit one stands for its station, as the
+marker does: hovering lights all its circles, a click takes the whole stop off, and Shift+click makes it one way. Where there is nothing to
+choose the marker stays, and so it does at stations the line doesn't stop at, and everywhere while a stop or waypoint
+is being added.
 
 Under the name the tag offers to add, move or remove according to the trial click, or gives the click's
 own reason for refusal, then the marker's right-click row. The arrow dims for an opposing track or approach,

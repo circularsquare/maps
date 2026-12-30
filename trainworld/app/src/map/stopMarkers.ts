@@ -285,7 +285,7 @@ export class StopMarkers {
   private guessKey = (line: number, id: string) => `${line}:${id}`;
   /** T-4749: per station, its platforms for the line being edited, the worker's last word */
   private plats = new Map<string, Plat[]>();
-  /** T-5140: other rail lines occupying each platform `${station}/${side}/${place}` in exact mode */
+  /** T-5140: other rail lines occupying each platform `${station}/${side}/${place}` */
   private platUsers = new Map<string, number[]>();
   private linesByNum = new Map<number, LineInput>();
   /** T-4749: the platform buttons, by `${station}/${side}/${place}` */
@@ -464,7 +464,7 @@ export class StopMarkers {
     });
   }
 
-  /** T-4749, T-5140, T-6207: the line's platforms (and occupied-platform hints + platform visit numbers in exact mode)
+  /** T-4749, T-5140, T-6207: the line's platforms and the other lines on them (and platform visit numbers in exact mode)
    * from the worker; its answer ends the guesses settled before it was asked */
   private askPlats() {
     const line = this.line?.num, lineId = this.line?.id, stops = this.line?.stops, w = world.peek();
@@ -474,7 +474,7 @@ export class StopMarkers {
     void Promise.all([
       queryClock({ what: "linePlatforms", line }),
       queryClock({ what: "lineTurnSigns", line }),
-      exact ? queryClock({ what: "linePlatformUsers", line }) : Promise.resolve(null),
+      queryClock({ what: "linePlatformUsers", line }),
       exact ? queryClock({ what: "linePlatformVisits", line }) : Promise.resolve(null),
       exact ? queryClock({ what: "linePlatformsAgainst", line }) : Promise.resolve(null),
     ]).then(([d, signs, u, pv, dim]) => {
@@ -493,16 +493,38 @@ export class StopMarkers {
     });
   }
 
-  /** T-4749, T-3981: the platform circles station `id` takes instead of its marker, where a click may stop there: on an exact
-   * line, and where a normal line turns back. There every platform has a turn back sign, and of the others only the ones the
-   * line stops at show; a stop or waypoint being added takes any station's circles. */
+  /** T-4749, T-3981, T-8169: the platform circles station `id` takes instead of its marker, where a click may stop there: on an
+   * exact line, and on a normal one where it turns back or stops with a platform to choose. Where it turns back every platform
+   * has a turn back sign, and of the others only the ones the line stops at show; a normal line's other stops show the sides
+   * it stops on. A stop or waypoint being added takes any station's circles on an exact line, and markers on a normal one. */
   private buttonsFor(id: string, tier: StopTier): Plat[] | null {
     const rows = this.plats.get(id);
     if (!rows || NO_CLICK_TIERS.has(tier)) return null;
     const turns = rows.some((p) => !!p.turn);
     if (this.adding()) return this.exact ? rows.filter((p) => !p.against && p.turn !== 2) : null;
     if (turns) return rows.filter((p) => p.turn !== undefined || this.platOn(id, p));
-    return this.exact ? rows : null;
+    if (this.exact) return rows;
+    if (!isStop(tier)) return null;
+    const sides = new Set(rows.filter((p) => this.platOn(id, p)).map((p) => p.side)), at = rows.filter((p) => sides.has(p.side));
+    return at.length > sides.size ? at : null;
+  }
+
+  /** T-8169: whether a click on this circle takes the whole stop off, as its marker's would: a lit one where a normal line stops
+   * without turning back. */
+  private wholeStop(id: string, side: number, place: number): boolean {
+    const rows = this.exact ? undefined : this.plats.get(id);
+    if (!rows || rows.some((p) => !!p.turn)) return false;
+    const p = rows.find((q) => q.side === side && q.place === place);
+    return !!p && this.platOn(id, p) && !this.platStandsIn(id, p);
+  }
+
+  /** The other lines on platform `p` of station `id`, those there the other way, and whether it is a turn back sign: trains use
+   * the platform both ways there, so its lines are all one list. */
+  private usersOf(id: string, p: Plat): { same: number[]; opposite: number[]; sign: boolean } {
+    const sign = p.turn !== undefined && !this.adding();
+    const on = (side: number) => this.platUsers.get(`${id}/${side}/${p.place}`) ?? [];
+    const same = on(p.side), opposite = p.side < 2 ? on(1 - p.side) : [];
+    return sign ? { same: [...new Set([...same, ...opposite])], opposite: [], sign } : { same, opposite, sign };
   }
 
   /** Whether a click puts a waypoint or the armed row's stop on the line. */
@@ -657,14 +679,14 @@ export class StopMarkers {
     }, "map", pointerAt(target));
   }
 
-  /** T-5140: small gray line symbols + direction arrow on an occupied platform bubble in exact mode */
-  private setPlatHint(m: Mark, users: readonly number[], heading: number) {
-    if (!this.exact || !users.length) {
+  /** T-5140: small gray line symbols on an occupied platform bubble, with a direction arrow where `arrow` */
+  private setPlatHint(m: Mark, users: readonly number[], heading: number, arrow: boolean) {
+    if (!users.length) {
       if (m.hint) m.hint.style.display = "none";
       return;
     }
     const lines = sortLines(users.flatMap((num) => this.linesByNum.get(num) ?? []));
-    const key = `${lines.map((l) => l.num).join(",")}|${Math.round(heading / 5)}`;
+    const key = `${lines.map((l) => l.num).join(",")}|${arrow ? Math.round(heading / 5) : ""}`;
     if (!m.hint) {
       m.hint = document.createElement("span");
       m.hint.className = "plat-hint";
@@ -686,9 +708,11 @@ export class StopMarkers {
         more.textContent = `+${users.length - shown.length}`;
         m.hint.append(more);
       }
-      const arrow = headingChevron("", heading);
-      arrow.className = "heading-chevron plat-hint-arrow";
-      m.hint.append(arrow);
+      if (arrow) {
+        const way = headingChevron("", heading);
+        way.className = "heading-chevron plat-hint-arrow";
+        m.hint.append(way);
+      }
     }
     m.hint.style.display = "";
   }
@@ -809,6 +833,7 @@ export class StopMarkers {
     const key = this.guessKey(this.line.num, id), g = this.guess.get(key);
     this.guess.set(key, { tier, prev: g?.prev ?? prev, n: (g?.n ?? 0) + 1 });
     this.tiers.set(id, tier);
+    if (this.hotStation === id) this.clearHot();
     this.place();
     this.overlay.invalidate();
   }
@@ -961,9 +986,8 @@ export class StopMarkers {
       }
       const picked = this.platOn(id, p);
       const label = picked && this.exact ? p.num : undefined;
-      const sameUsers = this.exact ? (this.platUsers.get(item.key) ?? []) : [];
-      const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
-      const discouraged = this.exact && !picked && oppUsers.length > 0 && sameUsers.length === 0;
+      const { same, opposite, sign } = this.usersOf(id, p);
+      const discouraged = !picked && opposite.length > 0 && same.length === 0;
       // Highlight only the hovered circle when hovering on the map, or all circles of a station hovered from the list
       const isHot = this.hotPlat !== null ? this.hotPlat === item.key : lit.has(id);
       const unreachable = !picked && this.platWrongWay(id, p);
@@ -986,9 +1010,8 @@ export class StopMarkers {
       pm.el.style.setProperty("--lv", levelColour(item.level));
       pm.el.style.transform = `translate(${item.x}px, ${item.y}px)`;
       this.setNum(pm, label);
-      const sign = p.turn !== undefined && !this.adding();
       setTurnSign(pm.chev!, sign);
-      this.setPlatHint(pm, sameUsers, heading);
+      this.setPlatHint(pm, same, heading, !sign);
       if (label) {
         pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) translateX(${(item.d / 2 + (sign ? item.d / 3 : 5)).toFixed(1)}px) scale(${(item.d / 24).toFixed(2)})`;
       } else {
@@ -1190,7 +1213,8 @@ export class StopMarkers {
       const z = m.z ?? 0;
       if (rank > bestRank || (rank === bestRank && (z > bestZ || (z === bestZ && d < bestD)))) [best, bestRank, bestZ, bestD, side, place] = [m.id, rank, z, d, m.side, m.place];
     }
-    return best === null ? null : { id: best, side, place };
+    if (best === null) return null;
+    return side !== null && this.wholeStop(best, side, place) ? { id: best, side: null, place: 0 } : { id: best, side, place };
   }
 
   private servedFor: { w: WorldView; line: number; ids: Set<string> } | null = null;
@@ -1287,13 +1311,11 @@ export class StopMarkers {
       level: t("widgets.level", { level: levelLabel(lv) }),
     });
     const loop = this.loopHint(id);
-    const key = `${id}/${p.side}/${p.place}`;
-    const sameUsers = this.exact ? (this.platUsers.get(key) ?? []) : [];
-    const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
+    const { same, opposite } = this.usersOf(id, p);
     const isOn = this.platOn(id, p);
     const several = isOn && !!p.several;
     const reach = isOn && !several ? true : this.platReachOf(id, p);
-    const oppNote = this.exact && !isOn && reach !== false && oppUsers.length > 0 && sameUsers.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
+    const oppNote = !isOn && reach !== false && opposite.length > 0 && same.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
     const pin = isOn ? (p.pin ?? -1) : -1;
     const pinNote = pin === 1 ? [t("exactStops.pinnedTip")] : pin === 0 ? [t("exactStops.autoTip")] : [];
     const line = this.line?.name ?? "";
@@ -1385,9 +1407,10 @@ export class StopMarkers {
     const spot = op && aim && "over" in aim ? spotOf(op) : h?.id ?? (op ? spotOf(op) : "");
     if (this.reasonFor !== null && spot && spot !== this.reasonFor) this.hideTag();
     const held = this.reasonFor !== null;
-    // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle
+    // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle, or all the
+    // station's where its click is about the whole stop
     const nextPlat = !held && h && h.side !== null ? key : null;
-    const nextSt = nextPlat && h ? h.id : null;
+    const nextSt = !held && h && (nextPlat || this.platStations.has(h.id)) ? h.id : null;
     if (nextPlat !== this.hotPlat || nextSt !== this.hotStation) {
       this.hotPlat = nextPlat;
       this.hotStation = nextSt;

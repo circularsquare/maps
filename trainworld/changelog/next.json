@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c230",
+      "text": "zoom in while editing stops to pick a stop's platform",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8169",
+      "by": "cloud",
+      "at": "2026-12-30T05:08:37Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c229",
+      "text": "while editing stops, platforms show which other lines use them",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8169",
+      "by": "cloud",
+      "at": "2026-12-30T05:08:37Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c228",
       "text": "at a terminal, crossovers now go where the platform tracks meet and are shared, so fewer are added",
       "edited": null,
