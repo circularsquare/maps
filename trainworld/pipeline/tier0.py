@@ -557,10 +557,13 @@ def build_water(cfg, boundary):
 
 # ---------------------------------------------------------------- the cells
 
-def inside(cells, geom):
+def inside(cells, geom, own=None):
     ll = np.array([h3.cell_to_latlng(h3.int_to_str(int(c))) for c in cells])
     shapely.prepare(geom)
-    return shapely.contains_xy(geom, ll[:, 1], ll[:, 0]), ll
+    ok = shapely.contains_xy(geom, ll[:, 1], ll[:, 0])
+    if own is not None:  # The shipped outline is simplified after the pack's cells are chosen.
+        ok |= np.isin(cells, own)
+    return ok, ll
 
 
 # T-2099: an outside cell whose centre is on the sea gives its values to the nearest cell centred on land
@@ -602,14 +605,14 @@ def sea_test(bbox_ll):
     return wet
 
 
-def gather_cells(cells, boundary, grids, wet):
-    """The pack's cells (centre inside the boundary) and each grid summed onto them: (cells, lat/lon,
+def gather_cells(cells, boundary, grids, wet, *, own=None):
+    """The pack's cells (centre inside the boundary or already in the pack) and their grid sums: (cells, lat/lon,
     [arrays]). A cell outside whose centre is on the sea (`wet`, sea_test) gives its values to the
     nearest res-9 cell centred on land (inside the boundary or not on the sea) within GATHER_KM, when
     that one is inside (T-2099); the rule reads no other pack, so two packs across a strait never both
     take a cell. grids: {h3 int: value} dicts."""
     cells = np.asarray(cells, np.uint64)
-    ok, ll = inside(cells, boundary)
+    ok, ll = inside(cells, boundary, own)
     take = np.full(len(cells), -1, np.int64)
     out_i = np.flatnonzero(~ok)
     wet_i = out_i[wet(ll[out_i, 1], ll[out_i, 0])] if len(out_i) else out_i
@@ -618,7 +621,7 @@ def gather_cells(cells, boundary, grids, wet):
         rings = math.ceil(GATHER_KM / 0.2)  # neighbouring res-9 centres are about 0.3 km apart, never under 0.2
         disks = [[h3.str_to_int(c) for c in h3.grid_disk(h3.int_to_str(int(cells[i])), rings)] for i in wet_i]
         near = np.unique(np.fromiter((c for d in disks for c in d), np.uint64))
-        nin, nll = inside(near, boundary)
+        nin, nll = inside(near, boundary, own)
         land = nin | ~wet(nll[:, 1], nll[:, 0])
         at = {int(c): j for j, c in enumerate(near)}
         k = 111.32 * np.cos(np.radians(ll[wet_i, 0]))
@@ -666,8 +669,9 @@ def signals(city, cfg, boundary, mask):
     return out
 
 
-def signal_cells(city, cfg, boundary, mask, *, jobs_only=False):
+def signal_cells(city, cfg, boundary, mask, *, own=None):
     """A jobs rewrite needs only the building tiles and the local job-place list."""
+    jobs_only = own is not None
     t0 = time.time()
     epoch = cfg.get("epoch", 2020)
     near = near_outline(boundary)
@@ -707,7 +711,7 @@ def signal_cells(city, cfg, boundary, mask, *, jobs_only=False):
     cells = np.unique(np.concatenate([np.fromiter(g.keys(), np.uint64) for g in grids.values()] + [pids] + extra))
     if not jobs_only:
         grids.update(pop_ghs=pop_ghs, res_v=res_v)
-    cells, ll, arrays = gather_cells(cells, boundary, list(grids.values()), sea_test(near.bounds))
+    cells, ll, arrays = gather_cells(cells, boundary, list(grids.values()), sea_test(near.bounds), own=own)
     index = {int(c): i for i, c in enumerate(cells)}
     out = {"h3": cells, "lat": ll[:, 0], "lon": ll[:, 1], **dict(zip(grids, arrays))}
     # both of a pack's sums below are its host's alone, so guests (guests.py) move nothing on the host's cells
@@ -1163,7 +1167,7 @@ def update_jobs(city):
             with np.load(cache) as z:
                 sig = dict(z)
         else:
-            sig = signal_cells(city, dict(cfg, origin=(lon, lat)), boundary, None, jobs_only=True)
+            sig = signal_cells(city, dict(cfg, origin=(lon, lat)), boundary, None, own=a["h3"])
         points = np.column_stack((a["x_m"], a["y_m"])).astype(float)
         plat = lat + np.degrees(points[:, 1] / b.R_EARTH)
         plon = lon + np.degrees(points[:, 0] / (b.R_EARTH * np.cos(np.radians(lat))))

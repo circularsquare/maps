@@ -9,6 +9,7 @@ from unittest import mock
 
 import h3
 import numpy as np
+import shapely
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "tools"), str(HERE.parent / "checks")]
@@ -30,6 +31,24 @@ def signals():
 
 
 class Density(unittest.TestCase):
+    def test_tainan_pack_cell_outside_simplified_outline(self):
+        edge = "894bb1b6217ffff"
+        lat, lon = h3.cell_to_latlng(edge)
+        boundary = shapely.box(lon + .0002, lat - .01, lon + .02, lat + .01)
+        outside = h3.str_to_int(edge)
+        inside = h3.str_to_int(h3.latlng_to_cell(lat, lon + .01, 9))
+        neighbor = h3.str_to_int(h3.latlng_to_cell(lat, lon - .003, 9))
+        grid = {inside: 1., outside: 2., neighbor: 3.}
+
+        def dry(x, y):
+            return np.zeros(len(x), bool)
+
+        cells, _, _ = tier0.gather_cells(list(grid), boundary, [grid], dry)
+        np.testing.assert_array_equal(cells, [inside])
+        own = np.array([inside, outside], np.uint64)
+        cells, _, (values,) = tier0.gather_cells(list(grid), boundary, [grid], dry, own=own)
+        self.assertEqual(dict(zip(cells, values)), {inside: 1., outside: 2.})
+
     def test_lethbridge_west_edge(self):
         cell = h3.str_to_int("8912c46052bffff")
         sites = np.array([[-306040.66040888, 280692.09979766]])
