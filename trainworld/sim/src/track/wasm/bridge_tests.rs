@@ -278,6 +278,7 @@ fn ground_metres_api() -> TrackApi {
 
 #[test]
 fn t8272_raised_end_clears_the_remaining_water() {
+    a_ramp_high_enough_at_the_bank_is_built();
     for back in [false, true] {
         for (half, leg) in [(90.0, 140.0), (30.0, 60.0), (90.0, 3000.0)] {
             let mut a = ground_metres_api();
@@ -319,6 +320,98 @@ fn t8272_raised_end_clears_the_remaining_water() {
     assert_eq!(height(&a, a.route_pieces[0], 125.0), -LEVEL_H);
 }
 
+/// Track along x from `from` to `to` m, built.
+fn built_track(a: &mut TrackApi, from: (f64, f64), to: (f64, f64)) {
+    assert_eq!(a.add_route(&ends(a, from, to), &[], 2, false), 0, "{}", a.issue_kinds());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+}
+fn end_at(a: &TrackApi, x: f64) -> [f64; 5] {
+    let net = &a.w.net;
+    let (bx, by) = base(a);
+    let n = (0..net.node_count() as u32).find(|&n| net.node_ok(n) && (net.node_x[n as usize] - bx - x).hypot(net.node_y[n as usize] - by) < 1.0).unwrap();
+    [1.0, n as f64, 0.0, 0.0, 0.0]
+}
+/// The preview and the placement both refuse `e` for `why`, and nothing is laid.
+fn both_refuse(a: &mut TrackApi, e: &[f64], why: &str, tag: &str) {
+    let before = alive(a);
+    assert_eq!(a.preview_route(e, &[], 2, false)[0], 0.0, "{tag}");
+    assert_eq!(a.issue_kinds(), why, "{tag}");
+    assert_ne!(a.add_route(e, &[], 2, false), 0, "{tag}");
+    assert_eq!(a.issue_kinds(), why, "{tag}");
+    assert_eq!(alive(a), before, "{tag}");
+}
+
+/// 160 m down from an end left up in a river to built track on the ground: no bridge has room for its ramp there, but
+/// the drawing's own ramp is over half a level up at the bank.
+fn a_ramp_high_enough_at_the_bank_is_built() {
+    for back in [false, true] {
+        for (wet, accepted) in [(50.0, true), (90.0, false)] {
+            let mut a = ground_metres_api();
+            built_track(&mut a, (1160.0, 0.0), (2160.0, 0.0));
+            water(&mut a, &[(800.0, 1000.0 + wet)]);
+            assert_eq!(a.add_route(&ends(&a, (0.0, 0.0), (1000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_kinds());
+            assert_eq!(level_at_x(&a, 1000.0), 1);
+            let before = alive(&a);
+            let on = [end_at(&a, 1000.0), end_at(&a, 1160.0)];
+            let e = if back { [on[1], on[0]] } else { on }.concat();
+            let tag = format!("back {back} wet {wet}");
+            if !accepted {
+                both_refuse(&mut a, &e, "BridgeNoRoomBuilt", &tag);
+                continue;
+            }
+            assert_eq!(a.preview_route(&e, &[], 2, false)[0], 1.0, "{tag}: {}", a.issue_kinds());
+            assert_eq!(a.add_route(&e, &[], 2, false), 0, "{tag}: {}", a.issue_kinds());
+            assert!(problems(&a).is_empty(), "{tag}: {:?}", problems(&a));
+            let new = alive(&a).into_iter().find(|e| !before.contains(e)).unwrap();
+            let (x, y) = base(&a);
+            let h = height(&a, new, a.w.net.project(new, x + 1000.0 + wet, y).0);
+            assert!((LEVEL_H / 2.0..LEVEL_H).contains(&h), "{tag}: {h} m up at the bank");
+        }
+    }
+}
+
+/// 110 m of water with no room for a bridge, where the drawing also dips: under track farther on, or to a tunnel's end.
+fn water_is_not_crossed_flat_on_the_way_down() {
+    for back in [false, true] {
+        for crossing in [false, true] {
+            let mut a = ground_metres_api();
+            built_track(&mut a, (-1000.0, 0.0), (0.0, 0.0));
+            if crossing {
+                built_track(&mut a, (1000.0, -500.0), (1000.0, 500.0));
+            }
+            // nine cells of 12.5 m
+            water(&mut a, &[(15.0, 125.0)]);
+            a.set_route_ramp(true);
+            let (x, y) = base(&a);
+            let far = [0.0, 0.0, x + 2000.0, y, 0.0];
+            let on = [end_at(&a, 0.0), far];
+            let e = if back { [on[1], on[0]] } else { on }.concat();
+            both_refuse(&mut a, &e, "BridgeNoRoomBuilt", &format!("back {back} crossing {crossing}"));
+        }
+        // a blueprint end is lifted for a bridge instead
+        let mut a = ground_metres_api();
+        built_track(&mut a, (1000.0, -500.0), (1000.0, 500.0));
+        assert_eq!(a.add_route(&ends(&a, (-1000.0, 0.0), (0.0, 0.0)), &[], 2, false), 0, "{}", a.issue_kinds());
+        water(&mut a, &[(15.0, 125.0)]);
+        a.set_route_ramp(true);
+        let (x, y) = base(&a);
+        let on = [end_at(&a, 0.0), [0.0, 0.0, x + 2000.0, y, 0.0]];
+        let e = if back { [on[1], on[0]] } else { on }.concat();
+        assert_eq!(a.preview_route(&e, &[], 2, false)[0], 1.0, "back {back}: {}", a.issue_kinds());
+        assert_eq!(a.add_route(&e, &[], 2, false), 0, "back {back}: {}", a.issue_kinds());
+        assert_eq!(level_at_x(&a, 0.0), 1, "back {back}");
+        assert!(problems(&a).is_empty(), "back {back}: {:?}", problems(&a));
+        let mut a = ground_metres_api();
+        water(&mut a, &[(300.0, 410.0)]);
+        let mut e = ends(&a, (0.0, 0.0), (3000.0, 0.0));
+        e[9] = -1.0;
+        if back {
+            e.rotate_left(5);
+        }
+        both_refuse(&mut a, &e, "GroundOverWater", &format!("back {back} to a tunnel"));
+    }
+}
+
 fn wet_branch(inland: f64, built: bool) -> (TrackApi, [f64; 10]) {
     let mut a = ground_metres_api();
     let at = 1000.0 + inland;
@@ -349,6 +442,7 @@ fn t8272_wet_branch_counts_only_the_approach() {
 
 #[test]
 fn t8272_long_wet_branch_refused_before_construct() {
+    water_is_not_crossed_flat_on_the_way_down();
     let (mut a, branch) = wet_branch(90.0, true);
     assert_eq!(a.preview_route(&branch, &[], 2, false)[0], 0.0);
     assert_eq!(a.issue_kinds(), "GroundOverWater");

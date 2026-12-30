@@ -129,10 +129,10 @@ pub struct TrackApi {
     /// Whether the line just shaped is a bridge over water (`bridged`), and the drawing's pieces that are.
     route_on_bridge: bool,
     route_bridges: Vec<u32>,
-    /// T-656: the last route crossed water and had no room for a bridge's ramps.
-    bridge_refused: bool,
-    /// T-2414: what the refusal names, `BridgeNoRoom` or the end short of room.
-    bridge_short: Issue,
+    /// T-656: the line just shaped crosses water with no room for a bridge's ramps, so other ways are tried.
+    bridge_failed: bool,
+    /// T-8272: why the last route is refused, where it lies too low over water (`low_over_water`).
+    water_refused: Option<Issue>,
     /// T-418: a route from a heading to a free end is one tangent arc (`set_route_tangent`).
     route_tangent: bool,
     /// T-5417: true when the op returned by `route_op_at` is a player-drawn crossover (`crossover_ops`).
@@ -433,8 +433,8 @@ impl TrackApi {
             route_line: None,
             route_on_bridge: false,
             route_bridges: vec![],
-            bridge_refused: false,
-            bridge_short: Issue::BridgeNoRoom,
+            bridge_failed: false,
+            water_refused: None,
             route_tangent: false,
             route_is_crossover: false,
             impact: vec![],

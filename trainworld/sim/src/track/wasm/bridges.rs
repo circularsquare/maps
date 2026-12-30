@@ -8,9 +8,9 @@ fn end_levels(shape: &[Pi]) -> [Lv; 2] {
 
 impl TrackApi {
     /// T-656: `shape` as a bridge over wide water it crosses at ground level, or None where it needs
-    /// none. With no room on land for the ramps it is left as drawn and `bridge_refused` set, so the
-    /// edit fails and says why (`bridge_refusal`). `lift`: which ends are new nodes, free to stay
-    /// up on the bridge where they are over water (T-1269).
+    /// none. With no room on land for the ramps it is left as drawn and `bridge_failed` set, so other
+    /// ways are tried. `lift`: which ends are new nodes, free to stay up on the bridge where they are
+    /// over water (T-1269).
     fn bridged(&mut self, shape: &[Pi], lift: [bool; 2], full: bool) -> Option<Line> {
         let mask = self.w.net.water_mask.as_ref();
         // T-3106: street tram track follows a street, which crosses water on a bridge of its own
@@ -22,10 +22,25 @@ impl TrackApi {
         let wet = bridge::water(mask, &f, lift, end_levels(shape));
         let least = if full { geom::ramps().per_level } else { geom::ramps().floor };
         let b = bridge::over(&f, shape, &wet, [Lv::GROUND, Lv::of(1)], lift, least);
-        self.bridge_refused |= b.is_err();
+        self.bridge_failed |= b.is_err();
         let line = b.ok().flatten();
         self.route_on_bridge = line.is_some();
         line
+    }
+
+    /// T-8272: where `line` lies too low over water that needs a bridge, whichever way it was made. This refuses it: the
+    /// checks allow cut pieces two samples more. `lift`: which ends are new nodes.
+    pub(super) fn low_over_water(&self, line: &Line, lift: [bool; 2]) -> Option<f64> {
+        let net = &self.w.net;
+        let mask = net.water_mask.as_ref();
+        if self.route_kind == TrackKind::StreetTram || mask.is_empty() {
+            return None;
+        }
+        let f = geom::at_least(net.fit_shape(&line.v), self.route_kind.spec().min_radius);
+        if !f.issues.is_empty() {
+            return None;
+        }
+        geom::low_wet(&heights::vert(line.from, &line.ramps, f.len), &bridge::water(mask, &f, lift, [line.from, line.to()]))
     }
 
     /// T-2414: what a bridge refusal names: the end of `shape` (start first) with water within a

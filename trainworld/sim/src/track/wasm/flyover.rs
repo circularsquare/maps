@@ -350,12 +350,10 @@ impl TrackApi {
         // T-8221: only the ramps of a route laid as one piece move
         let one_piece = route_edges.len() == 1 && self.route_line.is_some();
         // a route the checks refuse anyway gets no flyover and no note
-        match self.w.sketch(Op::Batch(ops.clone()), true) {
-            Ok(inv) => self.w.unsketch(inv),
-            Err(_) => return (Op::Batch(ops), verts, nn, ne),
+        if self.refused_for(&Op::Batch(ops.clone())).is_some() {
+            return (Op::Batch(ops), verts, nn, ne);
         }
         let mut ids = max_end_id(&self.w.net, &ops);
-        let (saved_bridge, saved_short) = (self.bridge_refused, self.bridge_short.clone());
         for j in js {
             let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { break };
             let plan = self.plan_flyover(j, &route_edges, one_piece, &mut ids);
@@ -380,7 +378,6 @@ impl TrackApi {
             self.route_legs.push(leg);
             self.route_junctions.retain(|x| x.0 != j);
         }
-        (self.bridge_refused, self.bridge_short) = (saved_bridge, saved_short);
         (Op::Batch(ops), verts, nn, ne)
     }
 

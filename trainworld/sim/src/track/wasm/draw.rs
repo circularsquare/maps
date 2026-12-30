@@ -387,7 +387,7 @@ impl TrackApi {
                 (drawn, off, rows)
             }),
         );
-        let r = match self.bridge_refusal() {
+        let r = match self.water_refused.clone() {
             Some(issue) => Err(vec![issue]),
             None => r,
         };
@@ -758,15 +758,10 @@ impl TrackApi {
         if extra.is_empty() { op } else { Op::Batch(vec![op, Op::Batch(extra)]) }
     }
 
-    // The resampling allowance for cut pieces cannot make a refused bridge legal as flat track.
-    fn bridge_refusal(&self) -> Option<Issue> {
-        self.bridge_refused.then(|| self.bridge_short.clone())
-    }
-
     /// The edit drawing a route makes on the network as it is now, and its new nodes and pieces.
     fn drawn_op(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Result<(Op, Vec<u32>, Vec<u32>), Issue> {
         let (op, _, nn, ne) = self.route_op_placed(ends, pis, tracks, flying)?;
-        if let Some(issue) = self.bridge_refusal() {
+        if let Some(issue) = self.water_refused.clone() {
             self.release(&nn, &ne);
             return Err(issue);
         }

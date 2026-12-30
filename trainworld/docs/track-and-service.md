@@ -794,6 +794,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   from its position on the host track, just as it will after Construct.
   The drawing counts gaps of one sample (12.5 m) or less as water. Each bank can shift half a sample
   in the drawing and again on a cut piece, so validation allows two samples of slack (125 m in all).
+  A drawing gets no slack: its finished line, however it was made, is refused where it lies low over more than 100 m
+  (`TrackApi::low_over_water`). A bridge with no room refuses nothing by itself.
   The whole crossing counts even when only part of it lies low. Street tram track has no such limit
   because the street has its own bridge. Off-street tram track, including street tram track reshaped
   or rebuilt as tram track, follows the same rule as rail.
