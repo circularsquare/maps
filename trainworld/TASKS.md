@@ -90,7 +90,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8210 [P3] {L:edit-speed} {waits:T-8021 on master, same files (plan done)} Laying a crossover replans every overtake it touches
   - Context: Of the 50-58 G of a slow row click on the big save, 15-17 G is sweep_held in overtake.rs: the plans for fast trains passing slow ones, worked out again when a click lays a crossover (track lead, 12-28, while counting T-8125). First step: count which plans really changed.
   - Goal: A click that lays a crossover works out only the passing plans it changes, with the same result
-- T-8217 [P3] {L:edit-speed} Far waypoints on big networks take up to a minute
+- T-8217 [P3] {L:edit-speed} {waits:comparison on three lines of player-big, 1% each} Far waypoints on big networks take up to a minute
   - Context: Counted 12-29 (notes/T-8217.md): the search finds a good trip after 14 to 21 of 236 places and spends the rest shaving off about a minute of a 7 hour round trip. Plan, checked: notes/T-8217-plan-2.md, at most 15 more places once a trip is found (price_vias). About 45 minutes.
   - Goal: A far waypoint answers in about a quarter of the time, ordinary hovers no slower
 - T-8287 [P3] {L:edit-speed} {waits:one trace of a long delete on asianita-day568 with today's code (notes/T-8287-diagnosis.md); after T-8311's run} Deleting a long track on a big save doesn't hang
@@ -236,7 +236,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8264 [P3] {L:community} {waits:the app half is on master; the server deploy with 0.6, her yes} The server keeps modded scores, marked and hidden
   - Context: The server's half (shonei-server a862be8) goes out with 0.6's server deploy, on Anita's word.
   - Goal: Modded games' scores are stored with their mark and shown nowhere
-- T-3418 [P3] {L:map-look} Isochrone map mode (taking, 2026-12-29, agent t3418b)
+- T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Landing 1 is on master: travel times toward a point in sim/src/demand/travel_time.rs. Landing 2: the map asks for and draws the picture (notes/T-3418-plan.md).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
   - Other: Plan: notes/T-3418-plan.md
@@ -489,7 +489,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8379 [P2] {L:track-rework} {after:T-8370} Compare laid terminal crossovers with the best possible set
   - Context: Anita, 12-29: 'maybe we need a dedicated solver or something?' On the layout sweep, try every set of 1, then 2, then 3 crossovers per throat and compare with what the game lays: how many, and seconds. Count only; the track lead decides on a solver from it
   - Goal: Terminals get the fewest crossovers that serve the picked platforms
-- T-8386 [P2] {L:track-rework} Held saves check also counts trains an hour
+- T-8386 [P2] {L:track-rework} Held saves check also counts trains an hour (taking, 2026-12-29, agent t8386)
   - Context: Landing 6 of T-7911 cut five lines of the typical save from 25 to 15 trains an hour on opening, and the check only looks at ways and rail. A Neon can build it. notes/T-8386-plan.md
   - Goal: A landing that costs old saves trains is refused
 - T-8380 [P2] {L:edit-speed} Progress bars add up trips less often
@@ -507,6 +507,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8384 [P4] {L:edit-speed} Removing stops prices Sao Paulo's line 17 right first time
   - Context: T-8021, 12-29: on Sao Paulo day 925 ten stop removals on line 17 have a stored price 1.2 s off its search (1150.53 against 1151.74 s) and no other switch fits, so the cause is another one than T-8021's. Players see nothing; only our own check. notes/T-8021.md.
   - Goal: The two prices agree there without relaxing assert_price, or the difference is shown harmless
+- T-8388 [P3] {L:track-rework} Removing all stops of a running line shows an error
+  - Context: Seen on looks2 12-29 (not checked on master): Edit stops with Use exact stops, all stops of a running line removed: '[invariant] line.empty-run: running with 1 stops and 0 path entries'. The sim still calls a one stop line running.
+  - Goal: A line with fewer than two stops isn't running, in either stops mode, and no error shows
+- T-8389 [P3] {L:track-rework} Exact stops says at once why a line stops running
+  - Context: On master, by reading (notes/T-8217-review-L.md section 6): in Exact, a stop on a single track branch trains reach from one side both ways is stored without a route, and a later waypoint click is refused with 'This line already stops at this platform.' Confirm with one run first.
+  - Goal: The stop edit itself says the platform would be used twice; a waypoint click never gets that message
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
