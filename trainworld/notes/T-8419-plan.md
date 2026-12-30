@@ -30,7 +30,7 @@ At a Terminal reached by two double tracks, a line coming by one of them gets 3 
 At a station where two double tracks meet, clicking a further platform adds it, and an X is drawn on the double their line comes in on. Before, the platform was refused for lack of room.
 
 **Not asked for:** nothing. **Stops and waypoints:** no waypoint is touched. **Goals:** none less true; no new refusal.
-**Edit time:** only at an end that is refused today: one short walk, at most two crossovers laid and the ways asked once more. **Derived state:** none.
+**Edit time:** only at an end that is refused today: one short walk, and for each joint in reach (almost always one) two crossovers laid and the ways asked once more. **Derived state:** none.
 
 ## Done
 
@@ -39,7 +39,7 @@ At a station where two double tracks meet, clicking a further platform adds it, 
   - 21: 4 of 4. 24: 6 of 6. 22: 4 of 4 for both lines. If 22 stays at 3, report the ways it lacks and go on.
   - 30: report what it reaches. No target.
   - 29 (the game refuses to take the first platform off a line there): after the change, say whether it still refuses and which step does. Report only, no fix.
-- One lasting case, added to a test D1 or R80 already names in `wasm/turns_tests.rs` (both rows have as many tests as they may): scene 21's track (copy `drawn` for `TwoDoubles`, 4 tracks, one line), all four platforms clicked one at a time and reached. With automatic crossovers off, the reason for the platform lacking a way is the missing crossover.
+- One lasting case, added to `t6215_any_two_platforms_of_four_get_their_crossovers` in `wasm/turns_tests.rs` (D1 has as many tests as it may): scene 21's track (copy `drawn` for `TwoDoubles`, 4 tracks, one line), all four platforms clicked one at a time and reached. With automatic crossovers off, the reason for the platform lacking a way is the missing crossover.
 - Rust tests, then `edit-work.mjs` once with `--saves typical` and once with `--saves big`: no edit does more work than on master, or the report names it.
 - `docs/track-and-service.md`, the paragraph "Crossovers" on `lay_lit_turns`: one sentence for the last step. One changelog item, area track. No new strings.
 - The landing's save check: opening an old save lays these crossovers too (`relay_old_ends`). A line that loses over 1% of its trains, or an end platform, comes to the track lead.
