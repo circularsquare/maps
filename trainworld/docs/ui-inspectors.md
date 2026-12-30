@@ -816,7 +816,9 @@ instead.
   **By transit** and **By car** (the trip explorer's Effective time in minutes, asked of the demand workers for the two stations'
   points as the explorer would, in the period of the clock; the lower one bold). Between two zones the minutes are the regional
   market's. The rider stays the same until the train passes their stop, then a new one is drawn; a pair with no answer is redrawn
-  up to six times. The explorer button selects a trip between the same two stations (Back returns to the train), sets the purpose
+  up to six times. Each draw picks a portrait beside From, To and Purpose using the boarding stop's country and the same
+  hats as platform faces. Turning Faces off hides the portrait and turning it back on restores the same rider's look.
+  The explorer button selects a trip between the same two stations (Back returns to the train), sets the purpose
   filter to the rider's purpose and the explorer's period to the rider's.
 - **A selected train is followed** [`map/trainFollow.ts`]: when its trip ends and the track model hands it to the next departure
   there (`Trip::next`), the selection moves to that trip as it leaves, so inspector and highlight carry on. A train leaving

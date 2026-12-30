@@ -164,11 +164,12 @@ const HATS = {
   cap: { fill: "#f4a983", edge: "#c9714d" },
 };
 
-export function sprite(look: Look | Mood, c = document.createElement("canvas")): HTMLCanvasElement {
+export function sprite(look: Look | Mood, c = document.createElement("canvas"), pixelRatio = 1): HTMLCanvasElement {
   const l: Look = typeof look === "string" ? { mood: look, expr: "", acc: "", child: false, hair: "", tint: 0, skin: -1 } : look;
   const { mood, expr, acc, hair } = l;
-  c.width = c.height = SPRITE;
+  c.width = c.height = Math.round(SPRITE * pixelRatio);
   const g = c.getContext("2d")!;
+  g.scale(c.width / SPRITE, c.height / SPRITE);
   const mx = SPRITE / 2, my = FACE_Y;
   const { fill, edge, ink } = faceColours(l);
   g.lineCap = "round";
