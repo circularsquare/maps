@@ -381,7 +381,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from
   - Context: Anita 12-30: a refused change should say why in the schedule panel, not bottom left behind the darkened map. The line crowding and advanced fares windows hide theirs the same way, and a refused undo there says nothing at all. Second half of T-8454's plan, on its own.
   - Goal: Any refused edit made in one of the three windows shows its reason in that window
-- T-8461 [P2] {L:timetables} Exact has a train count for each way
+- T-8461 [P2] {L:timetables} Exact has a train count for each way (taking, 2026-12-30, agent t8461)
   - Context: Hers, 12-30: a line switching to Exact starts with the same number each way (yes; today it can be 1 to 3 apart), and two boxes, one each way (13:08, "probably simpler"). Today one box shows "243 and 245" and changes both, while Add and Remove change one way. Plan: notes/T-8461-plan.md, after T-8454 and T-8458.
   - Goal: In Exact each way has its own number with its own - and +, and both start equal when a line switches
 
@@ -410,11 +410,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8423 [P4] {L:cleanup} {waits:Anita: may the friend's old AWS scripts go (kept as a record since 11-24); tree t8423 is ready} Scripts nobody can run any more are deleted
   - Context: Nothing left, close it. The DECISIONS.md line is main's.
   - Goal: The files and their mentions in docs are gone; guard.py and bench.py work as before
-- T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing (taking, 2026-12-30, agent t8452)
+- T-8452 [P2] {L:workflow} A cloud builder's full test run counts at the landing
   - Context: 12-30: cloud A ran the full Rust tests on the exact commit, and finish ran them here again (20 minutes, 2 cores). A command of master_tests.py for the orchestrator only: commit, counts; refused unless the commit is on origin on a claude/ branch. The cloud must run Rust 1.99.0 as we do.
   - Goal: A landing whose sim/ passed at a cloud builder makes no second full run, and the record says who ran it
-- T-8460 [P2] {L:edit-speed} {waits:T-8418 on master (its late hop), and Anita on R53 (a-2026-12-30-30)} A waypoint on a stopped line comes within seconds
-  - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. New rule: it goes in the hop the line's alert names, else the nearest; at most 2 searches. Plan: notes/T-8460-plan.md, Astra, Opus review.
+- T-8460 [P2] {L:edit-speed} A waypoint on a stopped line comes within seconds
+  - Context: Polska day 15922, line 29 stopped (53 stops): a waypoint had not come after 306 s, 104 searches and as many crossover proposals. Hers, 12-30: put it between the nearest two stops; exact stops for a specific order. Plan: notes/T-8460-plan.md, Astra, Opus review.
   - Goal: A waypoint clicked or dragged on a stopped line is in place after at most two searches
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.

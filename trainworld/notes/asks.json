@@ -1,10 +1,1 @@
-[
-  {
-    "id": "a-2026-12-30-30",
-    "title": "Waypoint on a stopped line",
-    "text": "On a stopped line, may a new waypoint go between the two stops its alert names? Example: the alert says trains would go over an hour out of their way from Srodmiescie to Szydlowek. You click a waypoint somewhere on the track, and it goes between those two stops. Today the game tries every pair of stops, over 5 minutes on a 53 stop line, and then uses the nearest pair. Lines that run don't change, and you can still drag the waypoint to another place in the list. Rule R53 (T-8460).",
-    "since": "2026-12-30",
-    "by": "orch11",
-    "role": "main"
-  }
-]
+[]
