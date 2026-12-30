@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c229",
+      "text": "The price of a crossover near a city's edge counts for the city it is in, not its neighbour.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8415",
+      "by": "cloud2",
+      "at": "2026-12-30T09:07:57Z",
+      "rev": 1,
+      "area": "other",
+      "fix": true
+    },
+    {
       "id": "c228",
       "text": "Undo works after stop editing builds a crossover, and gives its price back.",
       "edited": null,
