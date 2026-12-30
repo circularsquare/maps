@@ -210,7 +210,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} {waits:last review, then the next sim round} Where both stop, the slower line takes the passing track
+- T-7193 [P2] {L:passing-tracks} {waits:last review, then the next sim round} Where both stop, the slower line takes the passing track (taking, 2026-12-29, agent t7193)
   - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
@@ -513,6 +513,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8396 [P3] {L:cleanup} The switched-off guess at a line's path goes
   - Context: Since T-6075 (12-10) a stop click shows only the calculated line; the guess drawn ahead of it is off behind LINE_PATH_AHEAD = false, with lineGuess, pathWord and their readers still there. Found by the cleanup scan of 12-29.
   - Goal: The code behind LINE_PATH_AHEAD is gone, and what a player sees stays the same
+- T-8397 [P3] {L:passing-tracks} Two locals keep sharing a passing track without their express
+  - Context: From T-7193's third review, notes/T-7193-review-3.md section 3: after the express is deleted, both slower lines stay on the outer track and the inner one is empty; two lines alike never separate by themselves. Master spread such lines over the platforms. After T-7193.
+  - Goal: When the express goes, the lines left use both tracks again
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
