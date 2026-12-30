@@ -13,6 +13,7 @@ import { pointerLocal } from "./pick";
 import { edgePad, edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
 import { edit, queueStopEdit, refusalText, say, sendStopEdit } from "../game/world";
+import { edgeOf } from "../game/worldDiff";
 import type { LineVia } from "../game/types";
 import { gameStamp, queryClock } from "../workers/clockClient";
 import type { EditOp, PlaceOut, PlaceStop, PlaceVia } from "../workers/protocol";
@@ -21,7 +22,7 @@ import { spotOf, type StopHit, type StopTier } from "./stopMarkers";
 import { nearestOn } from "./stationSnap";
 import { touchInput } from "./touch";
 import { guessRow, settleRow } from "../game/stopRowGuess";
-import { edgeById, railAt, railReach } from "./trackSnap";
+import { railAt, railReach } from "./trackSnap";
 import { slotHidden } from "./visibility";
 import { hoverPath } from "./lineToolAhead";
 import { clearXoHover, type DroppableXo, xoAt } from "./xoDrop";
@@ -161,10 +162,9 @@ export function trackPoint(tk: Tools, px: number, py: number, skipBusways = fals
   // outer track of 3 or 4 is further than that from)
   const unit = at[2] / 1.25, rnd = tk.overlay.renderer;
   const reach = railReach(rnd) * at[2] + edgePad(n);
-  const byId = edgeById(tk, w);
   let best = Infinity, hit: { edge: number; slot: number; at: number } | null = null;
   for (const { edge } of edgesNear(n, at[0], at[1], reach) ?? [...n.edgePts.keys()].map((edge) => ({ edge }))) {
-    const e = byId.get(edge), pts = n.edgePts.get(edge);
+    const e = edgeOf(w, edge), pts = n.edgePts.get(edge);
     if (!e || (skipBusways && e.kind === 4) || !pts || pts.length < 6) continue;
     const r = railAt(rnd, pts, e, at[0], at[1], unit);
     if (!r || r.px >= best) continue;

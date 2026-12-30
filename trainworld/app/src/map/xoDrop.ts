@@ -6,7 +6,8 @@ import { gameStamp, queryClock } from "../workers/clockClient";
 import { clickWorld } from "./clickMap";
 import { type Aim, aimAt } from "./lineTool";
 import { pointerLocal } from "./pick";
-import { edgeById, railAt } from "./trackSnap";
+import { railAt } from "./trackSnap";
+import { edgeOf } from "../game/worldDiff";
 import { pieceStrokes } from "./trackStrokes";
 import type { Tools } from "./tools";
 
@@ -61,10 +62,9 @@ export function xoAt(tk: Tools, px: number, py: number): DroppableXo | null {
   const at = pointerLocal(tk.overlay, px, py);
   if (!at) return null;
   const unit = at[2] / 1.25, rnd = tk.overlay.renderer;
-  const byId = edgeById(tk, w);
   let best = Infinity, hit: DroppableXo | null = null;
   for (const item of items) {
-    const e = byId.get(item.edge), pts = n.edgePts.get(item.edge);
+    const e = edgeOf(w, item.edge), pts = n.edgePts.get(item.edge);
     if (!e || !pts || pts.length < 6) continue;
     const r = railAt(rnd, pts, e, at[0], at[1], unit);
     if (!r || r.px >= best) continue;

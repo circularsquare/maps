@@ -451,11 +451,9 @@ export class Tools {
 
   snap(px: number, py: number, lngLat: { lng: number; lat: number }, nodes = true): Snap { return snap(this, px, py, lngLat, nodes); }
   joinPoint(hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][]; connect?: true } | undefined { return joinPoint(this, hit, px, py); }
-  edgeById_: { edges: unknown; map: Map<number, TrackEdge> } | null = null;
   edgesAt_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;
   trackEndPts(n: NonNullable<Tools["pickNet"]>, e: Pick<TrackEdge, "id" | "a" | "lengthM">, node: number): { x: number; y: number; slot: number; idx: number; s: number }[] { return trackEndPts(n, e, node); }
   pxPerMetre(lx: number, ly: number): number { return pxPerMetre(this, lx, ly); }
-  doubleIndex: { edges: unknown; ids: Set<number>; byNode: Map<number, number[]>; loose: Map<number, { edge: number; fromA: boolean }>; singles: Set<number> } | null = null;
   /** T-4105: set while Auto's probe snaps: the track families it may answer with */
   autoProbe: ReadonlySet<number> | null = null;
   autoPick(at?: { px: number; py: number; lng: number; lat: number }) { return autoPick(this, at); }
