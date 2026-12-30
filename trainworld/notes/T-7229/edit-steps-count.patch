@@ -1,0 +1,131 @@
+diff --git a/trainworld/checks/lib/edit-steps.mjs b/trainworld/checks/lib/edit-steps.mjs
+index 8dc97e64b..a0657b9ab 100644
+--- a/trainworld/checks/lib/edit-steps.mjs
++++ b/trainworld/checks/lib/edit-steps.mjs
+@@ -154,12 +154,20 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSa
+     afterEdit?.();
+     edit(`${name}-undo`, a => a.undo());
+   };
+-  const trial = (name, hover, op) => {
++  const preview = hover => {
++    let result;
+     // (a tree from before hovers paused has no `pointer_paused`)
+-    if (hover) measure(`${name}-hover`, () => { do hover(api); while (api.pointer_paused?.()); });
++    do result = hover(api); while (api.pointer_paused?.());
++    return result;
++  };
++  const restore = name => {
++    if (api.undo() !== 0) throw new Error(`${name} restore undo: ${api.issue_kinds()}`);
++  };
++  const trial = (name, hover, op) => {
++    if (hover) measure(`${name}-hover`, () => preview(hover));
+     editAndUndo(name, op);
+     edit(`${name}-redo`, a => a.redo());
+-    if (api.undo() !== 0) throw new Error(`${name} restore undo: ${api.issue_kinds()}`);
++    restore(name);
+     syncState(false);
+   };
+ 
+@@ -238,29 +246,33 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSa
+     }
+   }
+   const ei0 = api.edges_info();
+-  let busy = -1, bestRun = -1, bestLen = -1;
++  const running = [];
+   for (let i = 0; i < ei0.length; i += EDGE_INFO_STRIDE) {
+     const e = ei0[i];
+     if (ei0[i + EDGE_COL.built] !== 1 || api.edge_kind(e) !== 0) continue;
+-    const rc = runningOn.get(e) ?? 0, len = Math.floor(ei0[i + EDGE_COL.length]);
+-    if (rc > bestRun || (rc === bestRun && (len > bestLen || (len === bestLen && e < busy)))) {
+-      busy = e; bestRun = rc; bestLen = len;
+-    }
++    if (runningOn.has(e)) running.push({ e, lines: runningOn.get(e), len: ei0[i + EDGE_COL.length], tracks: ei0[i + EDGE_COL.tracks] });
+   }
+-  if (bestRun <= 0) throw new Error('No busy running regular edge');
+-  const er = api.edge_render(busy);
+-  let totalLen = 0;
+-  for (let k = 3; k < er.length; k += 3) totalLen += Math.hypot(er[k] - er[k - 3], er[k + 1] - er[k - 2]);
+-  let acc = 0, bx = er[0], by = er[1], bh = 0;
+-  for (let k = 3; k < er.length; k += 3) {
+-    const dx = er[k] - er[k - 3], dy = er[k + 1] - er[k - 2], seg = Math.hypot(dx, dy);
+-    if (acc + seg >= totalLen / 2) {
+-      const t = seg > 0 ? (totalLen / 2 - acc) / seg : 0;
+-      bx = er[k - 3] + dx * t; by = er[k - 2] + dy * t; bh = Math.atan2(dy, dx);
+-      break;
++  running.sort((a, b) => b.lines - a.lines || Math.floor(b.len) - Math.floor(a.len) || a.e - b.e);
++  if (!running.length) throw new Error('No busy running regular edge');
++  const busy = running[0].e;
++  const point = (e, fraction) => {
++    const er = api.edge_render(e);
++    let totalLen = 0;
++    for (let k = 3; k < er.length; k += 3) totalLen += Math.hypot(er[k] - er[k - 3], er[k + 1] - er[k - 2]);
++    let acc = 0, bx = er[0], by = er[1], bh = 0;
++    for (let k = 3; k < er.length; k += 3) {
++      const dx = er[k] - er[k - 3], dy = er[k + 1] - er[k - 2], seg = Math.hypot(dx, dy);
++      if (acc + seg >= totalLen * fraction) {
++        const t = seg > 0 ? (totalLen * fraction - acc) / seg : 0;
++        bx = er[k - 3] + dx * t; by = er[k - 2] + dy * t; bh = Math.atan2(dy, dx);
++        break;
++      }
++      acc += seg;
+     }
+-    acc += seg;
+-  }
++
++    return [bx, by, bh];
++  };
++  const [bx, by, bh] = point(busy, 0.5);
+ 
+   /** The nearest ground to the busiest track with nothing built on it, for the made network: its x = 0, and its y. */
+   const clearSite = () => {
+@@ -316,10 +328,15 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSa
+   station('station', main, x, y);
+   station('beside', beside, x, y + 30);
+   route('crossing', ends(free(x + 2000, y - 500), free(x + 2000, y + 500)), 2, false);
+-  const xo = Float64Array.from(ends(on(main, x + 1500, y + 2), on(main, x + 1700, y - 2)));
+-  const pick = a => a.set_route_pick(Float64Array.of(main, 0, 4500, main, 1, 4700));
+-  trial('crossover', a => { pick(a); return a.preview_route(xo, new Float64Array(), 1, false); },
+-    a => { pick(a); return a.add_route(xo, new Float64Array(), 1, false); });
++  const crossover = (e, from, to, start, finish) => {
++    const xo = Float64Array.from(ends(on(e, ...start), on(e, ...finish)));
++    const pick = a => a.set_route_pick(Float64Array.of(e, 0, from, e, 1, to));
++    return [
++      a => { pick(a); return a.preview_route(xo, new Float64Array(), 1, false); },
++      a => { pick(a); return a.add_route(xo, new Float64Array(), 1, false); },
++    ];
++  };
++  trial('crossover', ...crossover(main, 4500, 4700, [x + 1500, y + 2], [x + 1700, y - 2]));
+   route('flyover', ends(on(main, x + 1000, y), free(x + 3500, y - 1500)), 2, true);
+   route('merge', ends(atNode(joint), on(tail, x + 5500, y + 3000)), 1, false);
+   api.set_route_kind(4);
+@@ -429,6 +446,30 @@ export function runCity({ TrackApi, saveBytes, loadLevel, mod, measure, playerSa
+     const plannedStation = placeStation(blueprint, farX + 1500, farY, 'Far');
+     syncState(false);
+     changeSides('blueprint-platform-sides', plannedStation);
++
++    const busyCross = () => {
++      for (const { e, len, tracks } of running) {
++        if (tracks < 2) continue;
++        const half = Math.min(100, len / 4);
++        const from = len / 2 - half, to = len / 2 + half;
++        const actions = crossover(e, from, to, point(e, from / len), point(e, to / len));
++        if (preview(actions[0])[0] === 1) return actions;
++      }
++      throw new Error('No running piece fits busy-crossover');
++    };
++    trial('busy-crossover', ...busyCross());
++
++    const short = api.new_line_id();
++    const turnAt = (a, st) => a.set_line_with_trains(short, Uint32Array.of(busyLineStops[0], st), 2, 2, 1, 20, 120, 4, 0xcc3333, 'Short');
++    const turnStop = busyLineStops.slice(1, -1).find(st => {
++      if (turnAt(api, st) !== 0) return false;
++      const lays = api.droppable_crossovers(short).length > 0;
++      restore('busy-turnback');
++      return lays;
++    });
++    if (turnStop === undefined) throw new Error('No middle stop of the busiest line needs a crossover for busy-turnback');
++    syncState(false);
++    trial('busy-turnback', null, a => turnAt(a, turnStop));
+   }
+ 
+   api.free();
