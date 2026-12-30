@@ -210,8 +210,8 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-7193 [P2] {L:passing-tracks} {waits:a plan by the track lead: her yes to R117 came 12-29} Where both stop, the slower line takes the passing track
-  - Context: On hold (her 12-19 ~21:00: "okay we can hodl the assing track thing i guess", after her doubt "it seems hard"): no plan; look again after T-7185 lands, if players still report expresses stuck where both stop. Her 12-19 yes (a-2026-12-19-63): at a passing station where the express and the local both stop, the slower line takes the passing track and the express keeps the through platform, so it can pass. From notes/passing-tracks-sweep-2026-12-19.md and T-7119's plan 'Not asked for'.
+- T-7193 [P2] {L:passing-tracks} Where both stop, the slower line takes the passing track
+  - Context: Plan notes/T-7193-plan.md, checked 12-29. Anita said okay to R117's new text. An edit sorts the lines at the passing stations it touches, whichever was drawn first; saves are sorted once on load. In players' saves about half the shared stops have an express and a local on one platform. Astra, with an Opus review.
   - Goal: Where both lines stop at a passing station, the slower one stands on the passing track and the express passes it.
 - T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
   - Context: Three single branches meeting at J, two trains by the game's own timetable: one stood 1,109 s just before J on its way back, on the map only. Seen by t8170 in a made-up New York network. notes/T-8170.md, last lines. First see whether a real save shows it.
@@ -379,7 +379,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8135 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} Real networks' line ends run on by all that's missing
   - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
-- T-8215 [P3] {L:real-networks} Real networks built by country, players pick the zones
+- T-8215 [P3] {L:real-networks} Real networks built by country, players pick the zones (taking, 2026-12-29, agent t8215)
   - Context: Counts and design are done 12-29 (notes/T-8215.md): Taiwan 28 lines and 341 stations, Japan 857 and 8,391, high speed and many local trains missing. Left: Anita's answers on building all of Taiwan as one start and on filling in local trains, then a build plan.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
 - T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
@@ -489,13 +489,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8363 [P2] {L:edit-speed} Work after an edit comes in short steps
   - Context: From T-8333. After most edits the page prepares the undo in one go, 40 ms each, 97 times in Anita's recording; the first step of simplifying strokes adds 23 ms, 38 times.
   - Goal: Neither holds a frame, and an undo is still drawn at its click
-- T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points
+- T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points (taking, 2026-12-29, agent t8364)
   - Context: From T-8333. Each frame of a box drag works out every track point again, 24 ms in replays of the big save.
   - Goal: A point's place is worked out once per network; box and picks stay the same
 - T-8365 [P3] {L:track-rework} Opening check accepts old platforms that fill their piece
   - Context: Track lead 12-29 (notes/T-8365.md): the rails stay as they are. Two stations in one of 55 saves, and today's game refuses to lay such a station. A smooth curve would move built track on opening. Left: the red banner in our own checks on player-big, which players never see.
   - Goal: player-big opens without the I8 banner, and Boston's three places are still reported
-- T-8366 [P3] {L:track-rework} Waypoints stay put when their track is reshaped
+- T-8366 [P4] {L:track-rework} Waypoints stay put when their track is reshaped
   - Context: From T-8251 (branch claude/t-8251): planned stations now keep their place when blueprint track is dragged, but a waypoint is stored by its distance along the piece, so it slides along the track, on planned and built track alike. Stops and waypoints work the same way.
   - Goal: A waypoint goes to the point of the new track nearest where it stood, as a planned station does
 - T-8367 [P3] {L:small-fixes} Hair fits under the shop's hats
