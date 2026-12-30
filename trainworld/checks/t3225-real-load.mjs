@@ -2,7 +2,7 @@
 // new game sheet, Sandbox, the city picked in the sheet's Real world network list, Start; then seconds
 // from Start to the lines drawn (`drawn`), the first demand final (`final`) and the clock running
 // (`playable`), with the save's line and station counts and any page errors. From the maps root:
-//   node trainworld/checks/t3225-real-load.mjs [url] [city ...]      (default: every city in the list)
+//   node trainworld/checks/t3225-real-load.mjs [url] [id ...]      (default: every network in the list)
 // TW_CORES / TW_CORES_WANT as checks/cores.mjs. Writes artifacts/trainworld/t3225/load-<city>.json
 // and a shot of the sheet (sheet.png) and of each city once playable (<city>.png).
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -14,7 +14,7 @@ const until = process.env.T3225_UNTIL ?? 'playable';
 await mkdir(OUT, { recursive: true });
 const url = process.argv[2] ?? 'http://localhost:6136/';
 const all = JSON.parse(await readFile(new URL('../app/src/game/realNetworks.json', import.meta.url), 'utf8'));
-const cities = process.argv.length > 3 ? process.argv.slice(3) : all;
+const cities = process.argv.length > 3 ? process.argv.slice(3) : all.map(({ id }) => id);
 const SHOTS = process.env.SHOTS !== '0';
 const rows = [];
 for (const city of cities) {

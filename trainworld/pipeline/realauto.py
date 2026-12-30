@@ -1955,10 +1955,13 @@ def cmd_ship(ids, force=False):
 
 
 def write_app_list():
-    """The app's list of cities with a real network: every realnet.SHIPPED city whose save is in
-    data/packs/real."""
+    """Only offer networks with a shipped save."""
     import realnet
-    have = [c for c in realnet.SHIPPED if os.path.exists(os.path.join(ROOT, "data", "packs", "real", f"{c}.save"))]
+    have = []
+    for network in realnet.SHIPPED:
+        if os.path.exists(os.path.join(ROOT, "data", "packs", "real", f"{network}.save")):
+            row = entry(network)
+            have.append({"id": network, "start": row.get("start", network), **({"country": row["country"]} if row.get("country") else {})})
     body = json.dumps(have) + "\n"
     if not os.path.exists(APP_LIST) or open(APP_LIST, encoding="utf-8").read() != body:
         open(APP_LIST + ".part", "w", encoding="utf-8").write(body)

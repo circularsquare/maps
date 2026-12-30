@@ -417,7 +417,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   cs.home = h.home;
   cs.legacyAsked = h.legacyAsked === true;
   cs.typesAsked = h.typesAsked === true;
-  putLineage(fresh ? { origin: newGameId(), ...(fresh.start ? { real: fresh.start } : {}) } : cleanLineage(h.lineage, h.copy), fresh ? undefined : typeof h.copy === "string" && h.copy ? h.copy : undefined);
+  putLineage(fresh ? { origin: newGameId(), ...(fresh.start ? { real: fresh.realId ?? fresh.start } : {}) } : cleanLineage(h.lineage, h.copy), fresh ? undefined : typeof h.copy === "string" && h.copy ? h.copy : undefined);
   cs.modded = withModded(h.modded);
   cs.borders = h.mode === "sandbox" ? savedBorders(h.borders) : {};
   cs.lineShares = new Map(); // the last game's, whose countries would price this one's lines and upkeep
@@ -455,7 +455,7 @@ export function setNewGame(spec?: NewGameSpec) {
   cs.home = undefined;
   cs.legacyAsked = false;
   cs.typesAsked = true;
-  putLineage({ origin: newGameId(), ...(spec?.real && spec.start ? { real: spec.start } : {}) });
+  putLineage({ origin: newGameId() });
   cs.modded = withModded(g.modded);
   cs.newLineHeadway = cleanNewHeadways(g.newHeadway);
   cs.borders = {};
