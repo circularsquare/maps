@@ -268,3 +268,33 @@ impl Place {
         if self.pop > 0. { self.pop * (self.pop / (self.zones.max(1) as f64)).sqrt() } else { 0. }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{air_packs, composition, rows_json};
+    use super::*;
+
+    /// docs/demand-rules.md "Between cities" M194-M197, M199 and M200, their numbers written out: a test that counts
+    /// with the code's own constants would not notice one of them change.
+    #[test]
+    fn a_longer_trip_costs_what_the_rules_say() {
+        let is = |got: Cost, min: f32, usd: f32| assert!((got.min - min).abs() < 1e-3 && (got.usd - usd).abs() < 1e-3, "{got:?}, not {min} and ${usd}");
+        // 85 km of road before the routed ratios, parking at 20 and 30 cents a km, two in the car
+        is(routed_car(68., 20., 2., 1.2, 0.3), (15. + 60.) * 2. + 10., 85. * 1.2 * 0.3 / 2.);
+        is(Drive { ferry_km: 60., ferries: 2, ..Drive::RULE }.ferry_cost(), 2. * 90. + 120., (2. * 80. + 60. * 0.5) / 2.);
+        let (london, belfast, paris) = (("GB", -0.1, 51.5), ("GB", -5.93, 54.6), ("FR", 2.3, 48.9));
+        is(crossing_cost(london, paris), 60., 150. / 2.);
+        is(crossing_cost(belfast, london), 60., 150. / 2.);
+        is(crossing_cost(belfast, paris), 0., 0.);
+        is(crossing_cost(("JP", 140.7, 41.3), ("JP", 140.7, 41.5)), 240., 170. / 2.);
+        is(air_cost(750., 35., true), 35. + 135. + 25. + 30. + 60., 100. + 0.05 * 750.);
+        is(air_cost(750., 35., false), 35. + 135. + 25. + 30. + 60. + 60., 100. + 0.05 * 750.);
+        // of each place's two airports, the pair with the least minutes: 30 and 5 to drive, a direct flight
+        let packs = air_packs(false);
+        let mut rows: serde_json::Value = serde_json::from_str(&rows_json(&packs)).unwrap();
+        rows[0]["air"] = serde_json::json!([[10., []], [30., [2]]]);
+        rows[2]["air"] = serde_json::json!([[40., []], [5., []]]);
+        let far = IntercityApi::new(&composition(&packs, Some(&rows.to_string()))).unwrap().m.pr(0, 2);
+        is(far.fl, 30. + 5. + 135. + 25. + 30. + far.km as f32 / 750. * 60., 100. + 0.05 * far.km as f32);
+    }
+}
