@@ -510,6 +510,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8382 [P2] {L:map-look} {waits:T-3418's map on master} Travel time map shows more detail near stations
   - Context: Anita, 12-29, on T-3418's pictures: 'itd be nice if we had higher granularity at a local level. maybe even having lower granularity at a further level if thathelps, idk. especially far from stations.' After T-3418 is on master.
   - Goal: Zoomed in, the colors follow the walk from each station, without a slower map on a big save
+- T-8383 [P4] {L:edit-speed} Station tool past a loose end checks only nearby track
+  - Context: T-8336's review, 12-29: stationTool.ts boxParts filters every edge on each pointer move when the pointer is just past a loose track end, and with several candidates every line segment too. Never measured: count first.
+  - Goal: A pointer move past a loose end on the big save goes through only the track near it
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
