@@ -472,8 +472,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8399 [P4] {L:passing-tracks} Removing a planned crossover leaves platforms where they are
   - Context: From T-7193's third review: deleting a crossover whose cut has become real rejoins the piece, which counts as changed track and can move a lone express to the passing track. Undo restores it. After T-7193.
   - Goal: Joining a cut piece again never changes a line's platform
-- T-8400 [P3] {L:small-fixes} Trains drawn on another line's track after adding a line
-  - Context: Look agent 12-29, New York, new game with ?patch=check, on master too: line 1 on double track, then line 2 on level -1 with 4 trains added. T-4153 check: 29 train samples' strokes belong to another line; T-4274 check: the trains' slot tables differ. Lasts one update of 69, just as line 2 gets its first trains (both lines had stroke base 0); nothing seen on screen. Likely T-8348 (4c763db53), untested. Scripts scratch/looks1/k3.js, m1.js.
+- T-8400 [P2] {L:small-fixes} Returning trains jump to another track after New line
+  - Context: Read, not run: a new line without stops makes the page read other lines' return rows as own rows, until the next network. Returning trains are drawn on the way out; seen where the way back differs (loops, one-way track). Found by two ?patch=check errors in New York, 12-29.
   - Goal: Both checks stay silent after adding lines and trains
 - T-8402 [P3] {L:cleanup} Every demand rule's named test fails when it is broken
   - Context: T-6852 broke 57 demand rules on purpose: 19 of the named tests didn't notice (7 wrong, 12 emptied). The 113 Check cells filled before were never tried. Also no test covers what a longer trip's car, sea crossing and flight cost (M194, M196, M197, M199). Cloud builder B.
