@@ -3,6 +3,66 @@
   "line": "",
   "items": [
     {
+      "id": "c218",
+      "text": "US universities now use official student counts, so big state universities get more trips and many small colleges get fewer",
+      "edited": null,
+      "hidden": false,
+      "task": "T-315",
+      "by": "world-data",
+      "at": "2026-12-30T00:12:28Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": false
+    },
+    {
+      "id": "c217",
+      "text": "fixed the trips bar looking nearly full with minutes left after more changes",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8327",
+      "by": "t8327",
+      "at": "2026-12-30T00:07:02Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
+      "id": "c216",
+      "text": "in Exact, drag a train on the timetable chart to meet another train at a station on single track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7791",
+      "by": "cloud",
+      "at": "2026-12-30T00:01:59Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false
+    },
+    {
+      "id": "c215",
+      "text": "at a terminal, click the platforms a line turns back on, as many as you like",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7911",
+      "by": "l4",
+      "at": "2026-12-29T23:48:42Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c214",
+      "text": "a line's new last stop now goes to platforms other lines aren't using",
+      "edited": null,
+      "hidden": false,
+      "task": "T-7911",
+      "by": "l5",
+      "at": "2026-12-29T23:48:41Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c213",
       "text": "achievements play a short sound, and you can look at them in sandbox games",
       "edited": null,
