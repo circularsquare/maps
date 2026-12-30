@@ -352,9 +352,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8215 [P3] {L:real-networks} All of Taiwan as one real network to start from (taking, 2026-12-30, agent t8215c)
   - Context: Anita said yes to the whole country as one start (12-29). Landings A, the build, and B, the New game window, are on master. Left: landing C, world data builds, judges and ships Taiwan (notes/T-8215-plan.md, 'Settled after the check' wins). Japan later.
   - Goal: A player can pick Taiwan in the Real world network list and start with all its rail lines, high speed trains included
-- T-8256 [P3] {L:real-networks} Real networks store their track joins when built
-  - Context: The cities in the game are still the old builds; they are rebuilt once, together with T-8257 and T-8248.
-  - Goal: No joint in a shipped real network has an end without an id, and rebuilt cities run the same lines and stops.
 - T-8347 [P3] {L:real-networks} Try a British real network with intercity trains
   - Context: Anita wants to know how busy big intercity stations are (Penn, King's Cross, Howrah); our real networks leave out long-distance trains. Her yes to the plan 12-29 ("ok sure. can pass to world data i think"). Britain has a national timetable and published station counts. Waits for T-8215's landing A. Ships nothing.
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
