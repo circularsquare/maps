@@ -169,6 +169,12 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8203 and T-8204 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
+- T-8488 [P2] {L:other-modes} The switch to Metro is offered once per old save
+  - Context: Anita 12-30: 'we should make sure conversion of train lines to metro is only suggested once on conversion of pre 0.6 save'. Yes and No are remembered; a first opening that finds no line isn't, so a later one can ask (ToolNotes.tsx). notes/T-8488-plan.md
+  - Goal: A save from before 0.6 gets the question at its first opening in 0.6 or never; a game started in 0.6 never does
+- T-8489 [P3] {L:other-modes} A lower speed limit makes a line slightly cheaper
+  - Context: {waits:her talk about it} Anita 12-30: 'if we lower the speed limit of a line it reduces the costs slightly up to a point? we can discuss later'. Facts for the talk: notes/line-speed-cost-2026-12-30.md
+  - Goal: Agreed with Anita what a lower speed limit saves, and where it stops saving
 - T-2241 [P4] {L:passing-tracks} Three-speed lines with passing tracks
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
