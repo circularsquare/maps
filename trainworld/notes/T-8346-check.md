@@ -1,0 +1,34 @@
+VERDICT: simplest
+rule: An achievement earned in another game saved in this browser shows as a pale medal in place of the empty spot, with that game's name on hover, while n/N, points and toasts stay this game's only; exceptions: copies of shared networks, sandboxes and modded games never count (keep — Anita's call in [achievements-round-2.md](file:///C:/Users/anita/projects/maps/trainworld/notes/achievements-round-2.md#L71)), account-only games don't count until opened here (keep — first-version call in [achievements-round-2.md](file:///C:/Users/anita/projects/maps/trainworld/notes/achievements-round-2.md#L75)), and hidden achievements earned elsewhere show pale without counting in N (keep — [achievements-round-2.md](file:///C:/Users/anita/projects/maps/trainworld/notes/achievements-round-2.md#L70)).
+- Storing `earned: { steps, goals }` on `SlotSummary` ([saveFile.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t3377/trainworld/app/src/workers/saveFile.ts#L728-L756)) reuses the existing `listSlots()` / `saveSlotsState` / `save-slots` BroadcastChannel plumbing and feeds T-5764 with one eligibility helper (`earnedOf`). No second store, no save-file format change, no old system kept beside it.
+
+2. edit time ok
+- Nothing runs on edits, trials or previews: `slotSummary()` runs only on saves ([slots.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/slots.ts#L628), [slots.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/slots.ts#L738)), and `fillEarned()` runs once per un-backfilled slot when the achievements view opens, kicked off unawaited by `manageSlot` so edits are not queued behind it.
+- In the clock worker `decompressGzip` is synchronous ([gzip.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/gzip.ts#L10)), bounded by the plan's measurement on 157 real saves (0.24 s worst on 2.1 MB, median 0.14 MB), yielding to the worker event loop between saves at each `await readStored` and IDB transaction.
+
+3. derived state: `SlotSummary.earned` (summary of `SaveHeader` `achievements`, `stars`, `goals`, `mode`, `copy`/`lineage`, `modded` in IndexedDB); refreshed on every save in `clockSaveOpen.ts` `slotSummary()` ([clockSaveOpen.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t3377/trainworld/app/src/workers/clockSaveOpen.ts#L163-L172)) and backfilled for pre-existing or account-fetched slots ([cloud.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/cloud.ts#L187-L193)) by `fillEarned()` when the view opens.
+- Recomputing from save bytes on each view open would decompress every slot's gzip file every time. On the page, `otherGames` and `earnedElsewhere` are pure `computed` signals over `saveSlotsState`.
+
+4. visible: as asked
+- Matches [achievements-round-2.md](file:///C:/Users/anita/projects/maps/trainworld/notes/achievements-round-2.md#L65-L81): pale medal (~20% opacity, up to 30% if needed for light/dark legibility), rule + `"Earned in {name}"` hover, n/N and points unchanged, hidden firsts shown pale without raising N, sandbox showing pale medals with the existing sandbox line.
+
+5. limits: ok
+- No fixed speed/memory stop rule, no penalty/rule/test limit removed, no track rules touched.
+
+6. gaps: two fixes needed before launch (plus one minor hover detail):
+- **Fix 1 — backwards `stars` vs `goals` precedence in step 1 ([T-8346-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8346-plan.md#L14))**: the plan says `(10 from stars, else the highest key in goals)`. In the code, `stars` holds 10% and stays set when higher goals (20–50%) are recorded in `goals` ([goalRules.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/goalRules.ts#L19-L20), [clockWorked.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockWorked.ts#L223-L224)). Reverse it to: highest numeric key in `goals[z]` if any, else `10` if `z` is in `stars`.
+- **Fix 2 — missing master result for `t3734-two-tabs.mjs` ([T-8346-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8346-plan.md#L41))**: the plan runs existing game check `node trainworld/checks/t3734-two-tabs.mjs` without stating its result on master.
+- **Minor notes for the worker**:
+  - In [AchievementsView.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8361/trainworld/app/src/ui/inspector/AchievementsView.tsx#L162), unearned non-hidden firsts with `f.now?.()` (`change`, `trainsfan`) include `f.now?.()` in the hover; keep it alongside `f.rule?.()` and `achievementsView.elsewhere` (and note `withShare(tip, key)` at [AchievementsView.tsx](file:///C:/Users/anita/projects/maps/.tw-trees/t8361/trainworld/app/src/ui/inspector/AchievementsView.tsx#L32) takes a joined string, not an array).
+  - In `earnedOf(h)`, check `h.modded?.length` (not just `h.modded`) and `h.copy || h.lineage?.hops?.length`; in `slotSummary()`, pass `copy: copyOf`, `modded: cs.modded`, `mode` ([clockState.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/clockState.ts#L118-L123)).
+  - In `manageSlot` ([slots.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/slots.ts#L760-L809)), return early for `msg.action === "earned"` so it doesn't fall into the `else` branch.
+  - `--area schematic` is valid in [changelog.py](file:///C:/Users/anita/projects/maps/trainworld/tools/changelog.py#L60), though `other` fits achievements closer than `schematic` ([changelog-style.md](file:///C:/Users/anita/projects/maps/trainworld/docs/changelog-style.md#L12)).
+- **Safety checks verified**:
+  - `fillEarned()` re-reads `old` inside one `readwrite` transaction and puts `{ ...old, earned }` only if `old && old.at === stored.at && !old.earned`, leaving `at`, `edit`, `bytes`, `name`, `origin`, `release`, and `damaged` untouched. That preserves slot order (`b.at - a.at`, [saveFile.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t3377/trainworld/app/src/workers/saveFile.ts#L1246)), avoids triggering cloud sync (`changedHere`/`editedHere` in [cloud.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/cloud.ts#L106-L108)), preserves concurrent renames/deletes, and cannot lose another tab's autosave or trip its `seenEdit` check ([saveFile.ts](file:///C:/Users/anita/projects/maps/.tw-trees/t3377/trainworld/app/src/workers/saveFile.ts#L1278)).
+  - All commands in the plan are allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L279-L295) and fit the App logic + save-check budget ([CLAUDE.md](file:///C:/Users/anita/projects/maps/trainworld/CLAUDE.md#L119-L125)). All cited files and doc headings exist.
+
+## Goals
+- T-8346 has no goal tag in [TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L441).
+- goals: none further away ([GOALS.md](file:///C:/Users/anita/projects/maps/trainworld/GOALS.md)).
+
+CHECK: PASS WITH FIXES

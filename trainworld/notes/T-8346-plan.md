@@ -40,6 +40,14 @@ Changelog: `venv/Scripts/python.exe trainworld/tools/changelog.py add "achieveme
 **For T-5764 (the map).** It needs `earned.goals` and `otherGames`: with "Include other games" on, a region's color is the best of this game's `stars`/`goals` and every other game's `goals[region]`. It posts the same `"earned"` action when it opens. Nothing more to store.
 **Tests.** `npm run check --prefix trainworld/app`. One game run with `node trainworld/checks/play.mjs`: game A earns a step; new game B shows it pale with A's name, and n/N and points stay B's; take `earned` out of A's record and open the view again: it comes back, with A's `at` and `edit` unchanged; delete A: the medal goes. Pictures in light and dark, and one of a sandbox. As it writes to slots: `node trainworld/checks/t3734-two-tabs.mjs` (3 min). Then `node trainworld/checks/gates.mjs --change feature`.
 
+## After the check (this wins over the steps)
+
+- **Best goal per region, step 1, the other way round:** the highest key in `goals[z]` if there is one, else 10 if `z` is in `stars` (`stars` stays set when higher goals follow).
+- **`t3734-two-tabs.mjs`:** run it in the tree; if it fails, run it once on master before touching anything and give both results.
+- The hover of a first that isn't earned here keeps its present figure (`f.now?.()`: change, trainsfan) beside the rule and "Earned in {name}".
+- `earnedOf(h)` tests `h.modded?.length`, and `h.copy || h.lineage?.hops?.length`. `manageSlot` returns early for `earned`, so it doesn't fall into its last branch.
+- Changelog area `other`.
+
 ## Production files
 
 - `trainworld/app/src/workers/saveFile.ts`
