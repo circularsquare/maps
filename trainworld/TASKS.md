@@ -404,9 +404,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8419 [P2] {L:track-rework} {after:T-8370} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
   - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
   - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
-- T-8420 [P3] {L:track-rework} {after:T-8419} Crossovers an earlier click left over come off again
-  - Context: From T-8379's count, scenes 16, 17 and 19: with six platforms clicked one at a time, the first unbuilt crossover stays though the later two serve all six. lay_used looks only at the crossovers of the same click. Track lead plans it from T-8419's count
-  - Goal: Platforms clicked one at a time get no more unbuilt crossovers than they need
+- T-8420 [P3] {L:track-rework} {after:T-8419} {waits:cloud builder A, once its two mends of T-8419 are in} Platforms clicked singly get what picking them together gives
+  - Context: Plan: notes/T-8420-plan.md, checked. From T-8379's and T-8419's counts: in 14 of 24 click orders of scene 24 a platform is refused because an earlier crossover is in the way, and scenes 16, 17 and 19 keep one too many
+  - Goal: The order platforms are clicked in costs a line no platform and no extra unbuilt crossover
 - T-8418 [P2] {L:edit-speed} {waits:Anita's yes to the one hour limit (morning 12-30), then T-8370 first} Making a long line's track one way takes seconds
   - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
   - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
