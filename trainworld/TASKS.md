@@ -209,7 +209,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8156 [P3] {L:map-look} {waits:OpenFreeMap's next tile build, a week or so; then check again} Anglesey is drawn as land
   - Context: Emily! on Discord, 12-27, with a picture: the whole island is painted as sea with its roads on top, while Holy Island and the mainland are right (1586931985064923289). Cause (12-28, notes/T-8156-cause.md, checked on the live tiles): OpenFreeMap's own tiles of 12-20 have it as sea from zoom 6 up; nothing of ours paints it. Their next build may fix it: run artifacts/trainworld/scratch/orchestrator/anglesey_tiles.py again when the date in their tile address changes. Still sea then: an issue at OpenFreeMap, with Anita's yes. Ferries read the same tiles, so they can cross the island.
   - Goal: Anglesey is land at every zoom, and a check names any other island lost the same way
-- T-8469 [P2] {L:map-look} Settings no longer tick (taking, 2026-12-30, agent t8469)
+- T-8469 [P2] {L:map-look} Settings no longer tick
   - Context: Anita 12-30: 'i actually dont like it. its an unpleasant sound kinda nails on chalkboardy. i also think it just applies in way too many situations. for now lets just turn it off?' The tick came with T-8224 (app/src/map/buildSound.ts, buildVoices.ts, ui/widgets.tsx, main.ts). Snap, pop, knock, chime and the rest stay.
   - Goal: Changing a setting, a fare or a selection makes no sound; the achievement sound plays at 60% of its volume; building and trains sound as before
 
@@ -218,7 +218,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4248 [P3] {L:track-drawing} Track across the 180th meridian
+- T-4248 [P3] {L:track-drawing} Track across the 180th meridian (taking, 2026-12-30, agent t4248c)
   - Context: Landing 1, the flat map, is in. Plan: notes/T-4248-L2-plan.md. Left is landing 2: ferry crossings, short distances and distance-based fares over 180 degrees longitude. Landing 3 is the schematic, no plan yet.
   - Goal: Both sides of 180 are drawn and picked, ferries cross it, and distances and fares by distance over it are right
   - Other: notes/T-4248.md
@@ -363,7 +363,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8419 [P2] {L:track-rework} {waits:built in the cloud, in review; goes in after T-8370} A Terminal where two double tracks meet reaches every platform
   - Context: From T-8379's count, scenes 21, 22 and 24: a line coming by one of two doubles gets 3 of 4 or 3 of 6 picked platforms, and the game says there is no room though its own double has some. Plan: notes/T-8419-plan.md
   - Goal: Every platform picked at a Terminal is reached wherever the line's own double has room for crossovers
-- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds
+- T-8418 [P2] {L:edit-speed} Making a long line's track one way takes seconds (taking, 2026-12-30, agent t8418)
   - Context: On player-big: 5 s for the question, then 12 to 55 s for the edit, because the line is sent whole laps round the network (970 km becomes 15,385). Fix tried: a train never gets to its next stop over an hour later than the direct way; else the line stops. notes/T-8418-plan.md; patch in scratch/t8418/proto.patch. On claude/t-8370's code.
   - Goal: Question and edit take under 3 s, and no line goes round the network to reach its next stop
 - T-8425 [P3] {L:real-networks} {waits:world data's big run; then its counts to Anita first} All of Japan as one real network to start from
@@ -372,18 +372,24 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8470 [P2] {L:real-networks} Real networks use each line's own kind of train
   - Context: Anita 12-30: 'do we actually correct place modes? ... ideally if we know something is a tram we do it as a tram'. Trams and high speed lines are set right. Metros and monorails start as plain Train, though the map data names them. Read the stored kind, never guess. World data rebuilds the cities.
   - Goal: In a real network each line has the mode the map data gives it, and every line still runs
-- T-8472 [P2] {L:real-networks} Pick a real network on a map
+- T-8472 [P2] {L:real-networks} Pick a real network on a map (taking, 2026-12-30, agent t8472)
   - Context: Anita 12-30: 'instead of a dropdown, be able to select regions on a map to include? ... a little zoomable map where we can click to include zones'. First of two steps (notes/real-network-map-design.md, version A): a Real world network button opens a small map, and a click picks the network of that region or all of Taiwan.
   - Goal: In a new sandbox you pick a real network by clicking its region on a small map you can zoom
 - T-8473 [P2] {L:real-networks} {after:T-8472} Any mix of real cities and regions in one game
   - Context: Anita 12-30: 'if we click taipei we grab taipei from our built taiwan network'; 'everything gets cut off at edge'; 'i'd like combinations as well. people should be able to select all the built cities in the world if they want.' Design in notes/real-network-map-design.md and real-network-join-design.md (being written). Hard part: one running side for a whole game.
   - Goal: A new sandbox starts with exactly the regions you picked, from any of the built networks, every line cut at the edge of them and running
+- T-8474 [P2] {L:real-networks} {after:T-8470} Monorails and maglevs get their own track in real networks
+  - Context: Pipeline part of T-8470. Monorail track can't be below ground or shared with trains, but 10 monorail patterns in 6 cities are below ground and Tokyo's Tama Monorail shares track. Until it is in, builds of monorail cities can stop with an error. Then 62 cities are rebuilt once, with T-8405.
+  - Goal: Monorails and maglevs run on their own track above ground in rebuilt real networks, and every line still runs.
 - T-8438 [P3] {L:track-rework} {waits:T-8420 on master, then a cloud builder; plan and check are ready, it replaces T-8414} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 - T-8468 [P2] {L:track-rework} Flat track no longer crosses rivers wider than 100 m (taking, 2026-12-30, agent t8468)
   - Context: Anita 12-30: 'i can now draw a train at level 0 across the harlem river. i think thats >100m'. By reading, not measured: water counts in 25 m squares, so a river can measure 20 to 50 m narrower than drawn (artifacts/trainworld/review/harlem-water-2026-12-30.md). Measure some Harlem crossings first.
   - Goal: Flat track is refused where the water drawn is clearly wider than 100 m, and small water is still crossed flat
+- T-8476 [P2] {L:track-rework} Trains turn back beside a station on the other tracks
+  - Context: Anita 12-30, Mumbai: a line on two tracks of a quad can't turn back at its last station because another station stands at the same spot on the other two tracks. Built crossovers don't help. Cause found, plan: notes/T-8476-plan.md, small.
+  - Goal: A line on either pair of a quad turns back at its last station, whatever stands on the other pair
 - T-8440 [P4] {L:timetables} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -428,7 +434,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach
   - Context: From T-8460, by reading: a waypoint clicked on track no trip of a running line can reach is tried at every place of the line, each a full search, as on a stopped line before T-8460. Not timed. Count the searches on a big save first.
   - Goal: Such a click ends after a few searches, with the answer it gives today
-- T-8464 [P3] {L:timetables} Stop time boxes on a loop name their direction (taking, 2026-12-30, agent t8464)
+- T-8464 [P3] {L:timetables} Stop time boxes on a loop name their direction
   - Context: Seen 12-30 on 8800: on a loop line in Exact, both stop time boxes read "via Station", so the directions can't be told apart. The tabs above say "via Financial District" and "via Theater District". From T-8314; T-8461 names its two boxes too, so use one helper. Picture: review/8800-stop-time.png.
   - Goal: At a loop's first station each stop time box carries the same direction name as its tab. Its other stations are T-8471
 - T-8465 [P3] {L:small-fixes} The line list on phones shows whole names

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8475 [P2] {L:real-networks} Real cities are rebuilt with metros, monorails and maglevs (2026-12-30): closed without code: Filed twice by mistake: T-8474 is the same work, by world data.
 - T-8454 [P1] {L:timetables} Exact schedule changes work or say why (2026-12-30): closed without code: The code is on master (6473f789a). The two checks its report left were run after it: edit-work on the big save is the same in all 93 steps, and the full Rust tests pass.
 - T-8305 [P3] {L:track-simplify} Three station refusals say why (2026-12-30): Moving and removing a departed Exact train works; a refused change says why in Schedule, Line crowding or Advanced fares; station upgrades at ports and bus stations name the reason, and parking lots go on their complexes. Close check (Neon): done.
 - T-8458 [P1] {L:small-fixes} Refusals show inside the window they came from (2026-12-30): Moving and removing a departed Exact train works; a refused change says why in Schedule, Line crowding or Advanced fares; station upgrades at ports and bus stations name the reason, and parking lots go on their complexes. Close check (Neon): done.
