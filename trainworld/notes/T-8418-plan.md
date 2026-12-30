@@ -12,6 +12,8 @@
 
 **Call made mid-build, 12-30 10:49 (orchestrator, answering t8418's question 1):** Good. Finish the WASM, clean up, skip test --full (the cloud runs the full suite on your pushed branch), then report 'Code written' with the 13 tests and stop. I rebase at once: since only app files moved, your WASM stays valid, and edit-work typical and big run right after, before the next sim landing. I don't hold landings. Question: "Both mends complete, all 13 module tests passed. WASM queued. Master moved to b12bd8f7c during compilation, changing app/index.html, diagram/thin.ts and more app files, no sim changes. edit-work requires the same app base. Shall I finish WASM and test --full, remove temporary steps, then stop so you can rebase and hold landings for the counts? I recommend that unless you have another way."
 
+**Call made mid-build, 12-30 10:57 (orchestrator, to t8418):** For your information: master between f0a7ff819 and a fix now on its way can't load app/vite.config.ts (import.meta.glob is not a function), so app tests, Vite and game pages fail in a tree that has it. Not your fault and not yours to fix. Do what doesn't need the app; if only app checks are left, report 'Code written' naming them, and I resume you after the fix.
+
 **What happens.** The click asks which lines change (`trackWays` / `oneWays`), then the edit searches again. On player-big, before T-8370: 5 s for the question, 12 to 55 s for the edit.
 **Cause.** The click turns the whole stretch between two junctions one way. The return must serve the stops there against the only way left, so it runs a whole lap of the network per stop: line 35 goes from 970 to 15,385 km. Each lap floods the network again, and the edit then works out the timetable of a line that long.
 
