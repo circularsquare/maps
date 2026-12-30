@@ -1,5 +1,11 @@
 # T-8329 plan: a one-way single starts on the rail its ring marks
 
+**Track lead, 12-29 night: yes, a picked rail is the rail the track joins, also one that runs the other way.** Goal Track 5 ("Drawing or extending track starts and ends on the track you actually clicked") and R5 ("whatever ways they run") both say it. The player picked the rail and the direction; keeping both and marking a join trains can't use is right, moving one of them without a word isn't.
+- **Approved:** `t7227_branch_construct_keeps_auto_joins`, Layout B, `Some(1)` becomes `Some(0)`, in both copies.
+- **In the game run, also:** after the click, the red mark shows at the join of a picked rail that runs the other way. If it doesn't, stop and tell me: without it the player gets a join that doesn't work and no sign of it.
+- A single drawn where the ring marks no rail keeps today's swap.
+
+
 Read on master (15dda7a96 and later) on 12-29; nothing was run. The fault comes from T-8183's game look (report r-f8589bf0). **Worth doing, small.**
 
 **The rule afterwards:** the rail the ring marks is the rail the track joins, at its start and its end, whatever direction is set. Only where the ring marks no single rail does the direction choose it.
