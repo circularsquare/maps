@@ -379,7 +379,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8135 [P2] {L:real-networks} {waits:T-8193, then the city rebuild after tonight's world run covers these cities} Real networks' line ends run on by all that's missing
   - Context: Line ends now run on by all that is missing. Left: Osaka, Hong Kong and Moscow built again with every line running; the 40 trial cities are being built.
   - Goal: Osaka, Hong Kong, Moscow and the trial cities build with every line running
-- T-8215 [P3] {L:real-networks} Real networks built by country, players pick the zones (taking, 2026-12-29, agent t8215)
+- T-8215 [P3] {L:real-networks} Real networks built by country, players pick the zones
   - Context: Counts and design are done 12-29 (notes/T-8215.md): Taiwan 28 lines and 341 stations, Japan 857 and 8,391, high speed and many local trains missing. Left: Anita's answers on building all of Taiwan as one start and on filling in local trains, then a build plan.
   - Goal: Counts and a short design for her: one network per country, cut to the zones a player picks
 - T-8248 [P3] {L:real-networks} Real networks open without capacity alerts or repeated line names
@@ -447,8 +447,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8349 [P2] {L:edit-speed} {waits:a recording made with T-8340 that shows one of these lists; the plan found they cost under 1% of her long frames} The page's lists after an edit follow only what changed
   - Context: T-8333 package D, 12-29: after each edit or state the page goes through every track piece again for zones, the Build panel's upkeep, the station tool's layout, the delete tool and track picking. Rows 12 to 16 in notes/T-8333-scans.md.
   - Goal: On a big save an edit updates only its own pieces in these lists, and ?patch=check agrees with lists made from nothing
-- T-8350 [P2] {L:edit-speed} An edited city out of view waits for the quiet calculation
-  - Context: T-8327's look, 12-29: once an edit's trips are final, a coarse city elsewhere is opened at full detail and solved at once: 135 s after 271 s on player-big, very probably Cairo. Plan notes/T-8350-plan.md; step 1 is one look that prints which city and why.
+- T-8350 [P2] {L:edit-speed} Edited cities out of view wait for the quiet calculation (taking, 2026-12-29, agent t8350)
+  - Context: T-8327's look, 12-29, confirmed by step 1: once an edit's trips are final, an edited city out of view (Cairo) is opened at full detail and solved at once: 145 s more on player-big. Plan notes/T-8350-plan.md.
   - Goal: After an edit only a city in view or selected gets full detail at once, the others with the quiet calculation 2 minutes later
 - T-8351 [P3] {L:small-fixes} Say when a dragged train needs one more train
   - Context: T-7791's look, 12-29: dragging a train in the timetable can put it a minute behind another of its own line, and 'trains needed' went from 5 to 6, with no word about either while dragging. After T-7791 lands.
@@ -489,7 +489,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8363 [P2] {L:edit-speed} Work after an edit comes in short steps
   - Context: From T-8333. After most edits the page prepares the undo in one go, 40 ms each, 97 times in Anita's recording; the first step of simplifying strokes adds 23 ms, 38 times.
   - Goal: Neither holds a frame, and an undo is still drawn at its click
-- T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points (taking, 2026-12-29, agent t8364)
+- T-8364 [P3] {L:edit-speed} Dragging a selection box keeps its points
   - Context: From T-8333. Each frame of a box drag works out every track point again, 24 ms in replays of the big save.
   - Goal: A point's place is worked out once per network; box and picks stay the same
 - T-8365 [P3] {L:track-rework} Opening check accepts old platforms that fill their piece
