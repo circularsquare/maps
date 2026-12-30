@@ -784,7 +784,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   }
   if (r === 0) successfulEdits++;
   placedNameless(a, msg.op, game);
-  // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
+  // T-4145: what the page can show of the edit before its rows and network
   // T-4170: and whether a network follows (`later`'s `net` below: none for a service edit or a rename sent as rows)
   const word = wordAfter(a, op, applied, posted, before, charge);
   // A copy still being drawn ahead needs its colour until the shared network arrives.

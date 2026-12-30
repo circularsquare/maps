@@ -415,7 +415,7 @@ impl TrackApi {
     }
 
     /// One button per pointer read so an edit waits for at most one dry click. Empty if the button is gone.
-    /// With `path`, appends the dry click's `[n, edges(n), rows...]` tail when the click succeeds.
+    /// With `path`, appends the dry click's line rows when the click succeeds.
     pub fn platform_reach_at(&mut self, line: u32, station: u32, side: u8, place: u32, path: bool) -> Vec<f64> {
         self.pointed(Pointed::Platform { line, station, side: side as u32, place }, |a| {
             let Some((d, rows)) = a.reach_buttons(line, station) else { return vec![] };

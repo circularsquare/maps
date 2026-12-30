@@ -1958,7 +1958,7 @@ fn t7447_a_waypoint_counts_only_where_trains_reach_it() {
             assert!(turn(&a) < 1.0, "{what}: turns at {:.0} m", turn(&a));
             continue;
         }
-        assert!(lines::tail_edges(&a.via_path(0, e, slot, at), 3).is_empty(), "{what}: the hover shows no way");
+        assert!(lines::hover_pieces(&a.via_path(0, e, slot, at)).next().is_none(), "{what}: the hover shows no way");
         if beyond.is_some() {
             assert_eq!(a.add_line_via(0, e, slot, at), 0, "{what}: {}", a.issues());
             assert!(a.line_broken(0) && a.w.net.line_vias(0).len() == 1);
@@ -1981,7 +1981,7 @@ fn t7447_a_waypoint_counts_only_where_trains_reach_it() {
         }
 
         let (e, slot, at) = place(&a, 2240.0);
-        assert!(lines::tail_edges(&a.via_path(0, e, slot, at), 3).contains(&(e as f64)), "{what}: the hover shows the way");
+        assert!(lines::hover_pieces(&a.via_path(0, e, slot, at)).any(|piece| piece == e), "{what}: the hover shows the way");
         assert_eq!(a.add_line_via(0, e, slot, at), 0, "{what}: {}", a.issues());
         a.settle_owed();
         let passes = |a: &TrackApi| {

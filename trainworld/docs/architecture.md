@@ -340,14 +340,12 @@ After a network arrives, the page prepares the undo comparison in short idle sli
   change or a rebuild gives an edge the new type's flags (`kind`); one way gives it a way (`oneWay`) and the one-way
   chevrons are drawn again without those on the edges it names, with the new ones laid on the strokes of those it sets; a
   switched off station is drawn from its flags changed. A guess sent waits for its
-  answer however long its ground takes. Only an unsent guess expires after 15 s. Drawing a rail line's changed
-  path ahead of the calculated network (both at a stop click and from the worker's word) is off behind `LINE_PATH_AHEAD`
-  (`map/lineAhead.ts`), so stop clicks and stop removals wait for the calculated network; `editPath` (a dry run
-  of the very edit a click under the pointer would send, asked while the pointer is there, and for a station again
-  behind each click, since the worker answers in message order) feeds the hover tag's reversal, refusal and
-  warning and the ghost band over the path. The line panel's Delete
-  line still hides the line at the click (`edges: null`). For a stop click the network follows in pieces, ahead of train work that can
-  move running trains. A click arriving between pieces goes ahead and shares the final state and trips.
+  answer however long its ground takes. Only an unsent guess expires after 15 s. Stop clicks and stop removals
+  wait for the calculated network to change the line's path. While the pointer hovers, `editPath` runs the
+  click's edit as a dry run for the hover tag's reversal, refusal and warning and the ghost band over the path.
+  The line panel's Delete line hides the line at the click (`edges: null`). For a stop click the network follows
+  in pieces, ahead of train work that can move running trains. A click arriving between pieces goes ahead
+  and shares the final state and trips.
   While a stop click is unanswered, the client holds reads other than the line tool's
   (`STOP_READS`) and releases them as soon as it is answered. The clicked marker is drawn
   in its new tier at the click (`StopMarkers.guessClick`, settled when the edit is answered) and a rows world

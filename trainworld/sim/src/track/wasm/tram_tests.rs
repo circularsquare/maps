@@ -2666,12 +2666,10 @@ fn t7352_waiting(a: &TrackApi) -> Vec<u32> {
 /// Hover then click: both give line `l` the same route.
 #[track_caller]
 fn t7352_click_as_hovered(a: &mut TrackApi, l: u32, hover: impl Fn(&mut TrackApi) -> Vec<f64>, click: impl Fn(&mut TrackApi) -> u32) {
-    use super::lines::{drawn_edges, tail_edges, tail_rows};
+    use super::lines::tail_rows;
     let hover = hover(a);
     assert_eq!(click(a), 0, "{}", a.issues());
     a.settle_owed();
-    let edges: Vec<f64> = drawn_edges(&a.w.net, l, &a.w.net.line_data(l).unwrap()).into_iter().map(f64::from).collect();
-    assert_eq!(tail_edges(&hover, 3), edges, "the hover's route is the click's");
     assert_eq!(tail_rows(&hover, 3), a.line_polylines_of(&[l]));
 }
 
