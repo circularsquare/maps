@@ -18,6 +18,7 @@ use super::{
     roads, service, spacing, timing, upgrades,
 };
 
+mod again;
 mod history;
 mod impact;
 pub(crate) mod join;
@@ -29,6 +30,7 @@ mod remap;
 mod reroute;
 mod settle;
 
+use again::Again;
 pub(crate) use history::{flat_crossings_built, CostReader, KeptTrial};
 #[cfg(feature = "track-api")]
 pub(crate) use history::Sketch;
@@ -396,7 +398,7 @@ fn auto_keys(n: LineSchedule, l: usize, auto: Option<[u32; 5]>) -> [Option<u32>;
 #[derive(Clone, Debug)]
 struct Back {
     step: (Op, Rates),
-    again: Option<Op>,
+    again: Option<Again>,
 }
 
 /// Pre-Construct built costs captured for Option A pricing of a `MovePlan` (T-4864).
@@ -490,7 +492,7 @@ pub struct TrackWorld {
     /// each with the undo stack's length right after its undo (the entries above that are edits off
     /// the history made since, which a redo takes back first) and the edits off the history its undo
     /// took back, which its redo makes again (`step`)
-    redo: Vec<((Op, Rates), usize, Vec<Op>)>,
+    redo: Vec<((Op, Rates), usize, Vec<Again>)>,
     /// T-3646: the lines' states an undo or redo puts back in this commit (`Rates`), when it found
     /// the state the step left.
     restore_to: Option<(Vec<(u32, LineRates)>, bool)>,
