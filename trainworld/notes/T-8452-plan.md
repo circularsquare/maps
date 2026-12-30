@@ -11,6 +11,8 @@ cloud builders have no saves. On 12-30 T-8370 landed on a pass from GitHub and m
 save tests passed here on the same sim/. A failure in either makes it red. A release wants the full run here, once per release.
 
 ## Steps
+0. **First, the red tests on master.** `chain.test.mjs` fails 5 of 49 (5, 6, 9, 10, 11) since T-8456: its made-up project has no app config, so
+   "Vite config" fails there. The tool itself is fine. Give the fixture a tiny one that loads, and one case where it doesn't. No expected result changes.
 1. **One name for these tests.** Each test that reaches `kept_save`, directly or through a helper, has `kept_save` in its name. The ten that run
    by default: filters `t7112_her_day`, `t7118_her_warsaw`, `t7209_her_legionowo`, `t7112_ways_after_an_edit`, `t7237b_owed_work`,
    `t7313_capacity_reads`, `t7314_settle_leaves` (the last three in `scope_tests.rs`, through `copied_city`). Five `#[ignore]` ones too:
@@ -34,7 +36,7 @@ save tests passed here on the same sim/. A failure in either makes it red. A rel
    path with `--force` after GitHub's pass runs the save tests and finds green, not "not recorded". `status` names what is missing, and `testMaster` pushes nothing to GitHub when that is only `saves` (20 runs a day).
 5. **Release.** `deploy.py` asks for `full`. Its refusal names the command that clears it, `agent_cargo.py test --full --here`: `--here` counts only
    a full run on this computer, so a pass elsewhere doesn't end it early.
-6. Docs: one line each in `docs/orchestrator/landing.md`, `docs/orchestrator/publish.md`, `notes/cloud-builders.md`; the entry in `docs/code-map.md`.
+6. Docs (in `landing.md` also: a landing that changes a file `finish` uses runs `chain.test.mjs` first, about 5 minutes): one line each in `docs/orchestrator/landing.md`, `docs/orchestrator/publish.md`, `notes/cloud-builders.md`; the entry in `docs/code-map.md`.
 
 **What it costs and catches.** One compile of the test build (warm through the shared `_build/` folder, cold 11 minutes); it would
 have stopped T-8370 before it landed. If it takes over 5 minutes in a warm folder, say so in the report.
