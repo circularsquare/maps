@@ -1,0 +1,4 @@
+# T-8413 plan
+
+**Call made mid-build, 12-30 04:29 (orchestrator, answering t8413a's question 1):** Yes, your scene is right: a waypoint on track the line can't reach, hover and click, refusal checked, as a temporary step for these counts. Add one second refused scene if it is cheap: a stop on a platform the line reaches but can't leave (one way track against it), since there the search runs furthest before it gives up. All four numbers before the tests, as you propose. Question: "edit-work.mjs runs typical and big with successful own-way waypoints, no explicit refused line route. I propose a temporary edit-steps.mjs change for these counts only adding a disconnected waypoint from a long player line onto the isolated built track, hover and click with refusal verified, and comparing reopened network bytes across builds. Or is there a specific refused scene you want? I would run all four settings before the filtered test and check checkpoint."
+
