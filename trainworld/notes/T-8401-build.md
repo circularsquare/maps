@@ -2,8 +2,7 @@
 
 Branch `claude/t-8401`, on `origin/claude/t-8370` `09e258e02`. The count on 43 saves is in T-8401.md on master.
 
-**Rule.** R58's new words, as Anita approved them: 35 words where the gate allows 30, so that check refuses the row. The orchestrator is
-asking her for a shorter sentence. With a short text in their place every other gate passes.
+**Rule.** R58's sentence as Anita approved it, word for word (a-2026-12-30-20).
 
 **What changed**
 - `compile.rs` `unusable_ends`: the station exception is gone. At a station a track is also used where a train can turn round on it
@@ -32,6 +31,6 @@ turns on the double's track takes the mark off it; the station listed on draw, u
 between it and the crossover, the piece drawn both ways; the same away from stations. `t3164_one_way_pieces_no_train_can_use`: one expected
 result changed, by the new rule. Two singles both leading away from a station had no mark and now have it.
 
-**Checks.** Every mark before and after 49,146 random edits (throwaway code): 24 changed unlisted before, none now. Full Rust: 1,810
-passed, 10 failed, all for saves this machine doesn't have. Typecheck clean, and the test's save read through the app's own rows gives
+**Checks.** Every mark before and after 49,146 random edits (throwaway code): 24 changed unlisted before, none now. Full Rust on 1.99.0: 1,814
+passed with demand, 1,434 without, 10 failed in each, all for saves this machine doesn't have. Typecheck clean, and the test's save read through the app's own rows gives
 the mark, loses it and gets it back on undo. Not done: the picture for Anita, as there is no city data here.
